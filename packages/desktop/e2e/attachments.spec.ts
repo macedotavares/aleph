@@ -582,7 +582,7 @@ test('Settings › Storage counts the attachments, and Clean up trashes the unus
 
     // Settings › Storage shows one unused file; Clean up moves it to the
     // OS trash after the confirm.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane').waitFor()
     await page.locator('.settings-pane-nav button', { hasText: 'Storage' }).click()
     const unused = page.locator('.settings-item', { hasText: 'Unused' }).locator('.settings-item-description')
@@ -612,7 +612,7 @@ test('Clean up moves every file it can, counts again, and offers Finder for a fi
     for (const name of ['a.txt', 'b.txt', 'c.txt', 'd.txt']) writeFileSync(join(assets, name), name)
     // Locked, so the OS refuses to move it.
     execFileSync('chflags', ['uchg', join(assets, 'c.txt')])
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane').waitFor()
     await page.locator('.settings-pane-nav button', { hasText: 'Storage' }).click()
     const unused = page.locator('.settings-item', { hasText: 'Unused' }).locator('.settings-item-description')
@@ -642,9 +642,9 @@ test('copying a chip keeps the link, and pasting it lands live', async () => {
     await page.locator('.file-chip').waitFor()
 
     // Select the row's text and copy: the clipboard holds the org syntax.
-    await page.keyboard.press('Meta+ArrowLeft')
-    await page.keyboard.press('Meta+Shift+ArrowRight')
-    await page.keyboard.press('Meta+c')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+c')
     const clip = await page.evaluate(() => navigator.clipboard.readText())
     expect(clip).toBe('mock [[file:assets/shot.png][shot.png]]')
 
@@ -652,7 +652,7 @@ test('copying a chip keeps the link, and pasting it lands live', async () => {
     // both rows' links.
     await page.keyboard.press('Escape')
     await focusNewHomeRow(page)
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+v')
     await expect(page.locator('.file-chip')).toHaveCount(2)
     await page.keyboard.press('Escape')
     await expect
@@ -678,13 +678,13 @@ test('a selected chip copies its link, cuts out of the row, and pastes back live
     await page.keyboard.press('ArrowLeft')
     await expect(chip).toHaveAttribute('data-selected', 'true')
     await page.evaluate(() => navigator.clipboard.writeText(''))
-    await page.keyboard.press('Meta+c')
+    await page.keyboard.press('ControlOrMeta+c')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('[[file:assets/shot.png][shot.png]]')
     await expect(chip).toHaveCount(1)
 
     // Cut takes it out of the row, as Backspace on it does, and keeps the link.
     await page.evaluate(() => navigator.clipboard.writeText(''))
-    await page.keyboard.press('Meta+x')
+    await page.keyboard.press('ControlOrMeta+x')
     await expect(chip).toHaveCount(0)
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('[[file:assets/shot.png][shot.png]]')
     await expect.poll(() => orgText(ws.dir)).not.toContain('[[file:assets/shot.png]')
@@ -692,7 +692,7 @@ test('a selected chip copies its link, cuts out of the row, and pastes back live
     // Pasted into a fresh row, it comes back live.
     await page.keyboard.press('Escape')
     await focusNewHomeRow(page)
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+v')
     await expect(chip).toHaveCount(1)
     await page.keyboard.press('Escape')
     await expect.poll(() => orgText(ws.dir)).toContain('[[file:assets/shot.png][shot.png]]')
@@ -826,7 +826,7 @@ test('Enter on a selected chip is the click, and a split between chips never dup
     )
 
     // Any chip, from either side: eu, selected from its left.
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     for (let i = 0; i < 'test node '.length; i++) await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
     await expect(eu).toHaveAttribute('data-selected', 'true')
@@ -835,7 +835,7 @@ test('Enter on a selected chip is the click, and a split between chips never dup
     await expect(eu).not.toHaveAttribute('data-open', 'true')
     await expect(page.locator('.attachment-image')).toHaveCount(0)
     await expect(chips).toHaveCount(2)
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
 
     // With the caret BETWEEN the chips, Enter splits: one whole link in
     // each half, labels intact, nothing duplicated.
@@ -871,7 +871,7 @@ test('two chips traverse left to right and back, and both dress while open', asy
 
     // Xavier's repro, left to right: through the text, onto eu, past it,
     // over the space, onto Workshop, past it — never stuck after eu.
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     for (let i = 0; i < 11; i++) await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
     await expect(eu).toHaveAttribute('data-selected', 'true')
@@ -1020,7 +1020,7 @@ ${drawer('aa000000-0000-4000-a000-000000000004')}**** [[ref:${node}][Omega]]
     const chip = editor.locator('.file-chip')
     const link = editor.locator('.inline-link')
     await editor.click({ position: { x: 4, y: 8 } })
-    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await expect(chip).toHaveAttribute('data-in-selection', '')
     await expect(link).toHaveAttribute('data-in-selection', '')
 
@@ -1051,7 +1051,7 @@ ${drawer('aa000000-0000-4000-a000-000000000004')}**** [[ref:${node}][Omega]]
     const box = (await widget.boundingBox())!
     await widget.click({ position: { x: box.width - 4, y: box.height / 2 } })
     await expect(widget).toHaveAttribute('data-slot', 'caretRight')
-    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await expect(widget).toHaveAttribute('data-slot', 'selected')
     const ring = await widget.locator('xpath=ancestor::*[contains(@class, "block-title-cell")][1]').evaluate((el) => getComputedStyle(el, '::before').borderTopWidth)
     expect(ring).toBe('1px')

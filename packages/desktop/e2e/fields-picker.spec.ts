@@ -269,7 +269,7 @@ test.describe('the Fields picker', () => {
       await page.waitForTimeout(1500)
       await expect(row(page, 'notes')).toBeVisible()
       // The pick opens no row (2026-11-13): one undo takes the pick back.
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(3000)
       await expect(row(page, 'notes')).toHaveCount(0)
       expect(bindingNames(ws)).toEqual(['status'])

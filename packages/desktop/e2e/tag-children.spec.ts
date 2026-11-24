@@ -39,7 +39,7 @@ test('Children on a tag’s page: a row made under its block takes the tag, and 
 
     await gotoSection(page, 'Home')
     while (await page.locator('.hoist-title').count() > 0) {
-      await page.keyboard.press('Meta+Shift+.')
+      await page.keyboard.press('ControlOrMeta+Shift+.')
       await page.waitForTimeout(150)
     }
     await page.locator('.outline-item-row', { has: editor(page, 'Launch') }).locator('.outline-item-bullet').first().click()

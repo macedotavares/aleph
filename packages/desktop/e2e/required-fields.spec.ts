@@ -166,8 +166,8 @@ test.describe('the apply-tag prompt', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Library')
-      await text(page, 'Buy milk').click({ modifiers: ['Meta'] })
-      await text(page, 'Call mum').click({ modifiers: ['Meta'] })
+      await text(page, 'Buy milk').click({ modifiers: ['ControlOrMeta'] })
+      await text(page, 'Call mum').click({ modifiers: ['ControlOrMeta'] })
       await row(page, 'Buy milk').click({ button: 'right' })
       await menuItem(page, 'Add tag to 2 blocks').click()
       await page.keyboard.type('tas')

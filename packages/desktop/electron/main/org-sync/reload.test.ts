@@ -29,6 +29,7 @@ import { openDatabase } from '../db/index.js'
 import { loadBroadcast, loadFiles } from './load-files.js'
 import {
   planReload,
+  planReloadSteps,
   reloadByFiles,
   reloadByFilesLong,
   reloadByHeading,
@@ -411,7 +412,7 @@ const saved = (db: Database): WorkspaceTexts => {
  * both read them with a note that names a node.
  */
 /** What the reloads driven a step at a time ran: how many, their steps, and the steps of the tries that then threw for a file and rolled back. */
-const stepped = { reloads: 0, steps: 0, undone: 0 }
+const stepped = { reloads: 0, steps: 0, undone: 0, turns: 0 }
 
 /**
  * A plan's steps one at a time, in one transaction held open across them
@@ -885,7 +886,10 @@ async function compareByFilesInSteps(change: (before: WorkspaceTexts) => Workspa
   const made = filesCase(change, from)
   try {
     // Every plan through the steps, whatever its size, and a turn of the loop at each turn.
-    const turn = () => new Promise<void>(resolve => setImmediate(resolve))
+    const turn = () => {
+      stepped.turns++
+      return new Promise<void>(resolve => setImmediate(resolve))
+    }
     return made.compare(await reloadByFilesLong(made.kept, made.reload, { ...made.opts, long: 0 }, async plan => stepThrough(made.kept, plan), turn))
   } finally {
     made.close()
@@ -1178,6 +1182,8 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
     // The walk met the steps: a reload in ten ran through them.
     if (first === 1 && seeds >= 60) expect(stepped.reloads - ran.reloads).toBeGreaterThanOrEqual(4)
+    // And their turns: each read and comparison ended its task between its pieces (EA15b part 4b, step 7b).
+    if (first === 1 && seeds >= 60) expect(stepped.turns - ran.turns).toBeGreaterThanOrEqual(4 * 10)
     // The point of it: most reloads read a few of the files, which a walk
     // from a later seed, of a few, says nothing about.
     if (first === 1) expect(reads.read).toBeLessThan(reads.all / 2)
@@ -1264,6 +1270,57 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(diff).toBe('')
     expect(reads.kept).toBe(2)
     expect(reads.whole).toBe(0)
+  }, 120_000)
+
+  // EA15b part 4b, step 7b: a try's read and its comparison run in pieces
+  // between its turns. A month of 6,000 pages read whole on both sides, a
+  // text of about two million characters, ends its task six times or more.
+  it('a plan of a text past a million characters yields between its pieces', () => {
+    const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-01-05 Mon 10:00]\n:END:\n`
+    const id = (page: number, row: number) => `99999999-0000-4000-a000-${String(page * 10 + row).padStart(12, '0')}`
+    const pages: string[] = []
+    for (let page = 1; page <= 6000; page++) {
+      pages.push(`*** Page ${page}\n${drawer(id(page, 0))}`)
+      for (let row = 1; row <= 2; row++) pages.push(`**** Row ${row} of page ${page}\n${drawer(id(page, row))}`)
+    }
+    const source = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer(HOME)}** Library\n${drawer(LIBRARY)}${pages.join('')}`
+    const root = mkdtempSync(join(tmpdir(), 'aleph-reload-pieces-'))
+    try {
+      const first = load({ text: source, trash: '' }, join(root, 'first'))
+      const before = saved(first)
+      first.close()
+      expect(before.text.length).toBeGreaterThan(1 << 20)
+      const after = { ...before, text: before.text.replace('* Row 2 of page 3000\n', '* Row 2 of page 3000, edited\n') }
+      expect(after.text).not.toBe(before.text)
+      const opts = {
+        syncTagTemplate: (dd: Database, tag: string, at: number) => syncTagTemplate({ db: dd, requestOrgSync: () => {} }, tag, at),
+        now: NOW,
+      }
+      const kept = load(before, join(root, 'kept'))
+      const twin = load(before, join(root, 'twin'))
+      try {
+        const pieces = planReloadSteps(kept, before, after, opts)
+        let yields = 0
+        let at = pieces.next()
+        while (at.done !== true) {
+          yields++
+          at = pieces.next()
+        }
+        expect(yields).toBeGreaterThanOrEqual(6)
+        const inPieces = at.value
+        const inOne = planReload(twin, before, after, opts)
+        if (!('steps' in inPieces) || !('steps' in inOne)) throw new Error('the reload planned no steps')
+        expect(inPieces.size).toBe(inOne.size)
+        expect(stepThrough(kept, inPieces)).toEqual(stepThrough(twin, inOne))
+        const known = new Set([...after.text.matchAll(UUID)].map(m => m[0]))
+        expect(graphDiff(graphText(kept, known), graphText(twin, known))).toBe('')
+      } finally {
+        kept.close()
+        twin.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   }, 120_000)
 })
 

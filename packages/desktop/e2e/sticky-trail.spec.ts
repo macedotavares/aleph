@@ -45,7 +45,7 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
 
     // Open Aleph, forty rows long.
     await row(page, ALEPH).locator('.block-editor-input').first().click()
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(page.locator('.block-editor-input', { hasText: /^Step 40$/ })).toBeAttached()
 
     // A little: the trail holds, and the band takes its line.
@@ -103,9 +103,9 @@ test('a page with no path shows none at rest, and the title once it scrolls out'
     const { page } = ws
     await gotoSection(page, 'Home')
     await row(page, PROJECTS).locator('.block-editor-input').first().click()
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await row(page, ALEPH).locator('.block-editor-input').first().click()
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(page.locator('.block-editor-input', { hasText: /^Step 40$/ })).toBeAttached()
     await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
 

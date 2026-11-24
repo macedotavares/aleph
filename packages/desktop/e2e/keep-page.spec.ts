@@ -159,8 +159,8 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     expect(box!.x + box!.width).toBeLessThanOrEqual(cell!.x + cell!.width)
 
     // One undo takes the page back.
-    await page.keyboard.press('Meta+[')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+[')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(page.locator('.block-editor-input', { hasText: /^On keeping pages$/ })).toHaveCount(0)
   } finally {
     await ws.close()

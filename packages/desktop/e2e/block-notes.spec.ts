@@ -141,7 +141,7 @@ test('Enter in a title\'s note makes a first row under it', async () => {
 test('a note loaded from the file, emptied, goes away', async () => {
   await withNotes(async (page, ws) => {
     await noteOf(page, 'Parent row').click()
-    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Backspace')
     await page.keyboard.press('Escape')
     await expect(noteOf(page, 'Parent row')).toHaveCount(0)
@@ -167,7 +167,7 @@ test('undo takes a note back', async () => {
     await page.keyboard.type('undo me', { delay: 20 })
     await page.keyboard.press('Escape')
     await expect.poll(() => org(ws)).toContain('*** Plain row\nundo me\n')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(noteOf(page, 'Plain row')).toHaveCount(0)
     await expect.poll(() => org(ws)).toContain('*** Plain row\n*** Parent row')
   })

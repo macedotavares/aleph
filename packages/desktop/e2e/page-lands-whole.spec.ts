@@ -73,7 +73,7 @@ test('a node Cmd+F opens lands with its Properties section', async () => {
   try {
     const { page } = ws
     await gotoSection(page, 'Home')
-    await page.keyboard.press('Meta+f')
+    await page.keyboard.press('ControlOrMeta+f')
     await page.locator('.global-search-input').fill('Kickoff')
     const result = page.locator('.global-search-item', { hasText: 'Kickoff Aurora' }).first()
     await expect(result).toBeVisible()

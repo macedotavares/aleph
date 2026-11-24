@@ -341,7 +341,7 @@ test('the Move to… picker\'s search is a regular search field', async () => {
 
 test('Settings: the workspace name, and the emoji panel\'s search', async () => {
   await withWorkspace(ONE_PROPERTY_ONE_TAG, async ({ page }) => {
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Workspace' }).click()
     const name = page.locator('.settings-workspace-name')
@@ -468,7 +468,7 @@ test('Cmd+F and Cmd+K are a bar on the glass: the modal\'s corner and height, no
     await gotoSection(page, 'Library')
     await row(page, 'Write the thing').click()
     await page.keyboard.press('Escape')
-    for (const [name, key] of [['cmdF', 'Meta+f'], ['cmdK', 'Meta+k']] as const) {
+    for (const [name, key] of [['cmdF', 'ControlOrMeta+f'], ['cmdK', 'ControlOrMeta+k']] as const) {
       await page.keyboard.press(key)
       await page.locator('.global-search-input').waitFor()
       await checkField(page, {

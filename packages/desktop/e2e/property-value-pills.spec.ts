@@ -90,7 +90,7 @@ test.describe('removing a pill value', () => {
   test('Cmd+Backspace removes it from a caret slot in one press', async () => {
     await withDraft(async (page) => {
       await caretRightOf(page, 'stage', 0)
-      await page.keyboard.press('Meta+Backspace')
+      await page.keyboard.press('ControlOrMeta+Backspace')
       await expect(valuesOf(page, 'stage')).toHaveCount(0)
     })
   })
@@ -98,9 +98,9 @@ test.describe('removing a pill value', () => {
   test('undo brings the value back', async () => {
     await withDraft(async (page) => {
       await caretRightOf(page, 'stage', 0)
-      await page.keyboard.press('Meta+Backspace')
+      await page.keyboard.press('ControlOrMeta+Backspace')
       await expect(valuesOf(page, 'stage')).toHaveCount(0)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await expect(valuesOf(page, 'stage')).toHaveCount(1)
       await expect(valuesOf(page, 'stage').first()).toContainText('Todo')
     })
@@ -221,7 +221,7 @@ test.describe('removing a text value', () => {
   test('Cmd+Shift+Backspace hands the caret to the pill before it', async () => {
     await withDraft(async (page) => {
       await valuesOf(page, 'status').nth(2).locator('.block-editor-input').click()
-      await page.keyboard.press('Meta+Shift+Backspace')
+      await page.keyboard.press('ControlOrMeta+Shift+Backspace')
       await expect(valuesOf(page, 'status')).toHaveCount(2)
       await expect.poll(() => focused(page)).toMatchObject({ pill: true, slot: 'caretRight' })
     })
@@ -230,7 +230,7 @@ test.describe('removing a text value', () => {
   test('removing the first value hands the caret to the next one', async () => {
     await withDraft(async (page) => {
       await valuesOf(page, 'status').nth(0).locator('.block-editor-input').click()
-      await page.keyboard.press('Meta+Shift+Backspace')
+      await page.keyboard.press('ControlOrMeta+Shift+Backspace')
       await expect(valuesOf(page, 'status')).toHaveCount(2)
       await expect.poll(() => focused(page)).toMatchObject({ pill: true, slot: 'caretLeft' })
     })
@@ -303,7 +303,7 @@ test.describe('other keys beside a pill value', () => {
       await expect(valuesOf(page, 'status').nth(1).locator('.block-editor-input')).toHaveText('Anchor target z')
       await page.locator('.hoist-title, .section-title').first().click()
       await page.waitForTimeout(400)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await expect(valuesOf(page, 'status').nth(1).locator('.pill-widget')).toHaveText('Anchor target')
     })
   })
@@ -311,7 +311,7 @@ test.describe('other keys beside a pill value', () => {
   test('Cmd+Shift+Down reorders the field', async () => {
     await withDraft(async (page) => {
       await caretRightOf(page, 'status', 1)
-      await page.keyboard.press('Meta+Shift+ArrowDown')
+      await page.keyboard.press('ControlOrMeta+Shift+ArrowDown')
       const rows = valuesOf(page, 'status')
       await expect(rows.nth(1)).toContainText('last')
       await expect(rows.nth(2)).toContainText('Anchor target')
@@ -341,7 +341,7 @@ test.describe('a clone pill in the tree', () => {
       await pill.locator('.clone-pill').click()
       await page.keyboard.press('ArrowRight')
       await expect(pill).toHaveAttribute('data-slot', 'caretRight')
-      await page.keyboard.press('Meta+Backspace')
+      await page.keyboard.press('ControlOrMeta+Backspace')
       await expect(pill).toHaveCount(0)
       await expect(page.locator('.outline-item-row', { hasText: /^António$/ })).toHaveCount(0)
     })
@@ -361,7 +361,7 @@ test.describe('a clone pill in the tree', () => {
       expect(before.antonio).toBeGreaterThanOrEqual(0)
       expect(before.antonio).toBeLessThan(before.mais)
       await page.locator('.pill-widget .clone-pill').click()
-      await page.keyboard.press('Meta+Shift+ArrowDown')
+      await page.keyboard.press('ControlOrMeta+Shift+ArrowDown')
       await expect.poll(async () => {
         const after = await order()
         return after.antonio > after.mais

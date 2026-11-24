@@ -110,7 +110,7 @@ test('the setting turns the Calendar into one list of days, newest first, today 
   try {
     // Paged, as before: today's own page.
     await expect(page.locator('.section-title')).toHaveText(dayName(0))
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Calendar' }).click()
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
@@ -134,7 +134,7 @@ test('the setting turns the Calendar into one list of days, newest first, today 
     await expect(page.locator('.day-stream-day.is-empty .day-heading-label', { hasText: dayName(-2) })).toBeVisible()
 
     // Off again: today's page.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Calendar' }).click()
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
     await page.keyboard.press('Escape')
@@ -288,7 +288,7 @@ test('every way to a day opens it in the list: a link, a crumb, its name, a link
     await press(page, 'Today')
     await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
     await page.locator('.block-editor-input', { hasText: 'yesterday one' }).click()
-    await page.keyboard.press('Meta+Period')
+    await page.keyboard.press('ControlOrMeta+Period')
     await expect(page.locator('.hoist-title')).toHaveText('yesterday one')
     await page.locator('.breadcrumb-bar .crumb', { hasText: dayName(-1) }).click()
     await expect(page.locator('.day-stream')).toBeVisible()
@@ -342,7 +342,7 @@ test('a row opened from a day walks the calendar path, and Back lands on the day
     await press(page, 'Previous day')
     await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
     await page.locator('.block-editor-input', { hasText: 'yesterday one' }).click()
-    await page.keyboard.press('Meta+Period')
+    await page.keyboard.press('ControlOrMeta+Period')
     await expect(page.locator('.hoist-title')).toHaveText('yesterday one')
     const t = dated(-1)
     await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Calendar', String(t.y), MONTHS[t.m - 1]!, dayName(-1)])
@@ -414,7 +414,7 @@ test('turned on from a day’s page, the list opens on that day; the sidebar’s
     // Paged: a step to yesterday's page, which the section remembers.
     await page.locator('.calendar-nav-btn', { hasText: 'Previous day' }).click()
     await expect(page.locator('.section-title')).toHaveText(dayName(-1))
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Calendar' }).click()
     await page.getByRole('switch', { name: 'Continuous scrolling' }).click()
     await page.keyboard.press('Escape')

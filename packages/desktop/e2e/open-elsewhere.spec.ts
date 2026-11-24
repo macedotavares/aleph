@@ -52,24 +52,24 @@ test('Cmd opens a new tab from a link, a pill row, a clone pill and a bullet’s
     await expect(clonePill(page)).toBeVisible()
     const was = await folded(page)
 
-    await linkInText(page).click({ modifiers: ['Meta'] })
+    await linkInText(page).click({ modifiers: ['ControlOrMeta'] })
     await expect(tabs(page)).toHaveText(['Home', 'Project'])
     await expect(activeTab(page)).toHaveText('Project')
     await backHome(page)
 
-    await pillRow(page).click({ modifiers: ['Meta'] })
+    await pillRow(page).click({ modifiers: ['ControlOrMeta'] })
     await expect(tabs(page)).toHaveCount(3)
     await expect(activeTab(page)).toHaveText('Project')
     await backHome(page)
 
-    await clonePill(page).click({ modifiers: ['Meta'] })
+    await clonePill(page).click({ modifiers: ['ControlOrMeta'] })
     await expect(tabs(page)).toHaveCount(4)
     await expect(activeTab(page)).toHaveText('Meeting')
     await backHome(page)
     // The press opened the pill's node and selected no row.
     await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(0)
 
-    await projectBullet(page).dblclick({ modifiers: ['Meta'] })
+    await projectBullet(page).dblclick({ modifiers: ['ControlOrMeta'] })
     await expect(tabs(page)).toHaveCount(5)
     await expect(activeTab(page)).toHaveText('Project')
     await backHome(page)
@@ -170,14 +170,14 @@ test('Pinned\'s and Recent\'s entries open in a new tab with Cmd, the side pane 
     const { page } = ws
     await gotoSection(page, 'Home')
     // Meeting opened once, from Cmd+F, so Recent lists it; then back to Home.
-    await page.keyboard.press('Meta+f')
+    await page.keyboard.press('ControlOrMeta+f')
     await page.locator('.global-search-input').fill('Meeting')
     await page.locator('.global-search-item', { hasText: 'Meeting' }).first().click()
     await expect(page.locator('.hoist-title')).toHaveText(['Meeting'])
     await gotoSection(page, 'Home')
     await expect(page.locator('.hoist-title')).toHaveCount(0)
 
-    await sidebarEntry(page, 'Pinned', 'Project').click({ modifiers: ['Meta'] })
+    await sidebarEntry(page, 'Pinned', 'Project').click({ modifiers: ['ControlOrMeta'] })
     await expect(tabs(page)).toHaveText(['Home', 'Project'])
     await expect(activeTab(page)).toHaveText('Project')
     await backHome(page)
@@ -215,7 +215,7 @@ test('a result in Cmd+F opens to the side with Shift, in a new tab with Cmd, and
     const results = page.locator('.global-search-item')
     const hints = page.locator('.global-search-footer > span')
     async function search(query: string) {
-      await page.keyboard.press('Meta+f')
+      await page.keyboard.press('ControlOrMeta+f')
       await page.locator('.global-search-input').fill(query)
       await expect(results.first().locator('.suggestion-row-title')).toHaveText(query)
     }
@@ -239,14 +239,14 @@ test('a result in Cmd+F opens to the side with Shift, in a new tab with Cmd, and
     await expect(tabs(page)).toHaveCount(0)
 
     await search('Meeting')
-    await page.keyboard.press('Meta+Shift+Enter')
+    await page.keyboard.press('ControlOrMeta+Shift+Enter')
     await closed()
     await expect(tabs(page)).toHaveText(['Home', 'Meeting'])
     await expect(activeTab(page)).toHaveText('Meeting')
     await backHome(page)
 
     await search('Project')
-    await results.first().click({ modifiers: ['Meta'] })
+    await results.first().click({ modifiers: ['ControlOrMeta'] })
     await closed()
     await expect(tabs(page)).toHaveCount(3)
     await expect(activeTab(page)).toHaveText('Project')

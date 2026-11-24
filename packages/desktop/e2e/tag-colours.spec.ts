@@ -231,9 +231,9 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     await expect.poll(() => org(ws)).toMatch(/:COLOR: #[0-9a-f]{6}\n/)
     // The drag is one undo step.
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(value).toHaveAttribute('aria-label', 'Colour: Neutral')
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(value).toHaveAttribute('aria-label', /^Colour: #[0-9a-f]{6}$/)
 
     // Your own colour's cell carries a pencil on its corner (your Inbox of
@@ -292,10 +292,10 @@ test('a colour chosen is one undo step, and redo chooses it again', async () => 
     await page.locator('.tag-swatches-item[aria-label="Teal"]').click()
     await expect(value).toHaveAttribute('aria-label', 'Colour: Teal')
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(value).toHaveAttribute('aria-label', 'Colour: Neutral')
     await expect.poll(() => org(ws)).toContain(':COLOR: neutral\n')
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(value).toHaveAttribute('aria-label', 'Colour: Teal')
     await expect.poll(() => org(ws)).toContain(':COLOR: teal\n')
   } finally {
@@ -314,15 +314,15 @@ test('pinning and unpinning are undo steps', async () => {
     await page.locator('.block-context-menu-item', { hasText: 'Pin to sidebar' }).click()
     await expect(pinned).toHaveCount(1)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(pinned).toHaveCount(0)
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(pinned).toHaveCount(1)
 
     await row(page, PLAIN_ROW).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Unpin' }).click()
     await expect(pinned).toHaveCount(0)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(pinned).toHaveCount(1)
   } finally {
     await ws.close()

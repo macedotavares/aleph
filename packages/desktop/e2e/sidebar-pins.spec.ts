@@ -149,7 +149,7 @@ test('a pin drags to a new place, the press opening nothing, and Cmd+Z puts it b
     const offsets = await pinned(page).locator('.sidebar-pin').evaluateAll((els) => els.map((el) => (el as HTMLElement).style.transform || 'none'))
     expect(offsets.every((t) => t === 'none' || /translateY\(0px\)/.test(t) || t === 'translateY(0px) translateZ(0px)')).toBe(true)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => pinNames(page)).toEqual(['Project Alpha', 'Open tasks', 'Meeting with Ana', 'NOTES 2026', 'Plain page', 'Friday, 25 September'])
   } finally {
     await ws.close()

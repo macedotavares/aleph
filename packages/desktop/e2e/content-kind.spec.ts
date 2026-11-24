@@ -60,7 +60,7 @@ test('the Kind clause finds a date, a link and a number in the text', async () =
     await clause.getByLabel('Kind', { exact: true }).selectOption({ label: 'a number' })
     const plain = page.locator('.block-editor-input', { hasText: /^Plain words$/ }).first()
     await plain.click()
-    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('7')
     await page.keyboard.press('Escape')
     await expect.poll(() => results(page)).toEqual(['42', '7'])

@@ -111,7 +111,7 @@ test('a tag made task-making gives its blocks a box that sets status, in the fil
     await expect(statusPill(page)).toHaveText('Todo')
     await expect.poll(() => org(ws)).toContain(`:status: [[id:${TODO}][Todo]]`)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(box).toHaveClass(/is-done/)
     await expect(statusPill(page)).toHaveText('Done')
   } finally {

@@ -28,20 +28,20 @@ test('cutting text that holds a pill keeps the link, undoes, and pastes live', a
     const { page } = ws
     await gotoSection(page, 'Home')
     await page.locator('.block-editor-input', { hasText: /^call/ }).click()
-    await page.keyboard.press('Meta+ArrowLeft')
-    await page.keyboard.press('Meta+Shift+ArrowRight')
-    await page.keyboard.press('Meta+x')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+x')
     await expect
       .poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText()))
       .toBe(`call [[id:${TARGET}][Pill target]] today`)
     await expect(page.locator('.block-editor-input:focus')).toHaveText('')
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(page.locator('.block-editor-input:focus .inline-link')).toHaveText('Pill target')
 
     await page.locator('.block-editor-input', { hasText: /^last$/ }).click()
-    await page.keyboard.press('Meta+ArrowRight')
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+v')
     await expect(page.locator('.block-editor-input', { hasText: /^last/ }).locator('.inline-link')).toHaveText('Pill target')
     await page.keyboard.press('Escape')
     await expect.poll(() => headings(ws.dir)).toContain(`*** lastcall [[id:${TARGET}][Pill target]] today`)

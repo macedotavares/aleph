@@ -43,6 +43,7 @@ import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
 import { createdOfId, parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock, type OrgTagTask } from './types.js'
 import { CODE_KIND, QUOTE_KIND, type TaskState } from '@aleph/shared'
+import { scanHeadings } from './cut.js'
 
 /**
  * Rust's `str::lines()`: split on \n, drop one trailing \r per line, and do
@@ -601,5 +602,29 @@ export function parse(content: string, zone: string): OrgBlock[] {
   }
 
   if (hasBlock) push()
+  return blocks
+}
+
+/**
+ * `parse` in pieces (EA15b part 4b, step 7b): the text cut at heading
+ * starts (`scanHeadings`, the writer's cut), a piece closed at the first
+ * heading `chars` or more past its own start, the text before the first
+ * heading in the first piece. Each piece is parsed alone and its blocks
+ * appended, with a `yield` after each, so a caller can end its task between
+ * them. The parser reads a heading from its own lines alone, so the blocks
+ * are `parse`'s.
+ */
+export function* parseInChunks(content: string, zone: string, chars = 1 << 20): Generator<void, OrgBlock[], void> {
+  const starts = scanHeadings(content).starts
+  const blocks: OrgBlock[] = []
+  let from = 0
+  for (const at of starts) {
+    if (at - from < chars) continue
+    for (const b of parse(content.slice(from, at), zone)) blocks.push(b)
+    from = at
+    yield
+  }
+  for (const b of parse(content.slice(from), zone)) blocks.push(b)
+  yield
   return blocks
 }

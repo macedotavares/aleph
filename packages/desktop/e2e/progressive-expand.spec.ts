@@ -38,11 +38,11 @@ test('Cmd+Opt+→ reaches a grandchild beside an open properties table', async (
     await expect(detail).toHaveCount(0)
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     // The first press opens "Write the thing": its properties and "step one".
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(page.locator('.block-properties-item')).toHaveCount(1)
     await expect(page.locator('.block-editor-input', { hasText: /^step one$/ })).toBeVisible()
     // The second opens "step one", whatever the table holds.
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(detail).toBeVisible()
   } finally {
     await ws.close()
@@ -56,9 +56,9 @@ test('Cmd+←/→ move the caret to the ends of the line and expand nothing', as
     await gotoSection(page, 'Library')
     const title = page.locator('.block-editor-input', { hasText: 'Write the thing' }).first()
     await title.click()
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.type('A')
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type('Z')
     await expect(title).toHaveText('AWrite the thingZ')
     await expect(page.locator('.block-editor-input', { hasText: /^step one$/ })).toHaveCount(0)
@@ -87,15 +87,15 @@ test('Cmd+Opt+← closes a clone while its source stays open, and the next press
     await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
     const child = page.locator('.block-editor-input', { hasText: /^alpha's child$/ })
     await page.locator('.block-editor-input', { hasText: /^beta$/ }).click()
-    await page.keyboard.press('Meta+Alt+ArrowRight')
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(child).toHaveCount(2)
     // The clone closes: its child leaves, body and all, the source's stays.
-    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowLeft')
     await expect(child).toHaveCount(1)
     await expect.poll(() => page.locator('.outline-item-children').count()).toBe(2)
     // Then alpha and beta.
-    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowLeft')
     await expect(child).toHaveCount(0)
     await expect(page.locator('.block-editor-input', { hasText: /^alpha$/ })).toHaveCount(0)
   } finally {
@@ -133,13 +133,13 @@ test('in the continuous calendar Cmd+Opt+← stops at the days, and leaves a day
     await page.reload()
     await expect(today).toBeVisible()
     await page.locator('.block-editor-input', { hasText: /^a row today$/ }).click()
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(page.locator('.block-editor-input', { hasText: /^under it$/ })).toBeVisible()
-    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowLeft')
     await expect(page.locator('.block-editor-input', { hasText: /^under it$/ })).toHaveCount(0)
     // Nothing left to close but the days, which stay open, here and on their page.
-    await page.keyboard.press('Meta+Alt+ArrowLeft')
-    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowLeft')
     await expect(page.locator('.block-editor-input', { hasText: /^a row today$/ })).toBeVisible()
     const stored = await page.evaluate((store) => JSON.parse(localStorage.getItem(store) ?? '[]') as string[], CALENDAR_STATE)
     expect(stored).toContain(dayKey)
@@ -165,24 +165,24 @@ test('on the Tags page Cmd+Opt+← closes an open field, then each level above i
     // Open, a field shows its settings and its Options.
     const option = page.getByRole('button', { name: 'Type: Free' })
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-    await page.keyboard.press('Meta+Alt+ArrowRight')
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(status).toBeVisible()
     await expect(option).toHaveCount(0)
     // Opened by its bullet, as you had it open.
     await status.locator('.outline-item-bullet').click()
     await expect(option).toBeVisible()
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowLeft')
     await expect(option).toHaveCount(0)
     await expect(status).toBeVisible()
-    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowLeft')
     await expect(status).toHaveCount(0)
     await expect(fields).toBeVisible()
-    await page.keyboard.press('Meta+Alt+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowLeft')
     await expect(fields).toHaveCount(0)
     // The third level is the field's own rows.
-    for (let i = 0; i < 3; i++) await page.keyboard.press('Meta+Alt+ArrowRight')
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(option).toBeVisible()
   } finally {
     await ws.close()
@@ -234,7 +234,7 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
       // Open level by level until nothing new opens.
       let count = tags
       for (let i = 0; i < 8; i++) {
-        const next = await press('Meta+Alt+ArrowRight')
+        const next = await press('ControlOrMeta+Alt+ArrowRight')
         if (next === count) break
         count = next
       }
@@ -248,7 +248,7 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
       // Each press closes one level, fewer rows each time, down to the tags.
       const seen = [count]
       for (let i = 0; i < 8 && count > tags; i++) {
-        const next = await press('Meta+Alt+ArrowLeft')
+        const next = await press('ControlOrMeta+Alt+ArrowLeft')
         expect(next, `press ${i + 1} of Cmd+Opt+← after ${seen.join(', ')} rows`).toBeLessThan(count)
         count = next
         seen.push(count)
@@ -295,7 +295,7 @@ test('Cmd+Opt+← closes a search node whole and a row\'s Properties with their 
     const fields = () => page.locator('.block-properties-item .property-table-row, .block-properties-item .property-tray').count()
     // Everything open: Equipa, then Bruno's Properties; both search nodes with their queries.
     for (let i = 0; i < 4; i++) {
-      await page.keyboard.press('Meta+Alt+ArrowRight')
+      await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
       await page.waitForTimeout(600)
     }
     await expect.poll(queries).toEqual(['open', 'open'])
@@ -307,7 +307,7 @@ test('Cmd+Opt+← closes a search node whole and a row\'s Properties with their 
     // Closed a level a press: the search nodes whole, toggles and all, and
     // Bruno's Properties with Equipa's level.
     for (let i = 0; i < 4; i++) {
-      await page.keyboard.press('Meta+Alt+ArrowLeft')
+      await page.keyboard.press('ControlOrMeta+Alt+ArrowLeft')
       await page.waitForTimeout(600)
     }
     await expect.poll(queries).toEqual([])
@@ -315,7 +315,7 @@ test('Cmd+Opt+← closes a search node whole and a row\'s Properties with their 
     await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ })).toHaveCount(0)
     // Cmd+Opt+→ opens the rows, each query as it was.
     for (let i = 0; i < 3; i++) {
-      await page.keyboard.press('Meta+Alt+ArrowRight')
+      await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
       await page.waitForTimeout(600)
     }
     await expect(page.locator('.block-editor-input', { hasText: /^Bruno$/ }).first()).toBeVisible()
@@ -347,24 +347,24 @@ test('Cmd+↓ opens one more level of the caret\'s row at each press, and rings 
     await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
     const shown = (text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) })
     await shown('Top').click()
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(shown('Branch')).toBeVisible()
     await expect(shown('Lone leaf')).toBeVisible()
     await expect(shown('Twig')).toHaveCount(0)
     // The next press opens Branch, past the leaf beside it.
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(shown('Twig')).toBeVisible()
     await expect(shown('Leaf of the twig')).toHaveCount(0)
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(shown('Leaf of the twig')).toBeVisible()
     // Nothing under Top is left to open: the press rings, and the sibling stays closed.
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(page.locator('.outline-item-row[data-bell]', { has: shown('Top') }).first()).toBeAttached()
     await expect(shown('Under the sibling')).toHaveCount(0)
     // The caret stayed in Top all along.
     await expect(shown('Top')).toBeFocused()
     // Cmd+↑ closes the row whole.
-    await page.keyboard.press('Meta+ArrowUp')
+    await page.keyboard.press('ControlOrMeta+ArrowUp')
     await expect(shown('Branch')).toHaveCount(0)
   } finally {
     await ws.close()

@@ -152,11 +152,11 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
     await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
 
     // One step takes the choice and its search back, and one puts both again.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Freeform'])
     await expect.poll(() => projectDef(ws)).not.toMatch(/:VALUES: nodes\n/)
     await expect.poll(() => projectDef(ws)).not.toMatch(/:KIND: search\n/)
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
     await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
     await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
@@ -206,7 +206,7 @@ test('a new name becomes a node with the search\'s tag, and undo takes it back',
     await expect.poll(() => libraryOf(ws)).toMatch(/^\*\*\* Mercury\s+:project:$/m)
     await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:[^\]]+\]\[Mercury\]\]/)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws)).not.toContain('Mercury')
   } finally {
     await ws.close()
@@ -227,7 +227,7 @@ test('with no search, any node is a value, and a new name is a node that lives i
     // Rex's one place is this field: the value is Rex himself, his text, and
     // Cmd+Shift+Backspace takes the value away (docs/plans/exact-clones.md).
     await valueText(page).first().click()
-    await page.keyboard.press('Meta+Shift+Backspace')
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
     await page.waitForTimeout(300)
     await projectCell(page).locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(300)
@@ -240,7 +240,7 @@ test('with no search, any node is a value, and a new name is a node that lives i
     expect(libraryOf(ws)).not.toMatch(/^\*\*\* Mercury/m)
     await expect(valueRow(page).locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(0)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
   } finally {
     await ws.close()
@@ -260,7 +260,7 @@ test('a node made in a cell is renamed in place and kept', async () => {
     await expect(valueText(page)).toHaveText('Mercury II')
     await expect.poll(() => named(launchDrawer(ws))).toEqual(expect.arrayContaining([id, 'Mercury II']))
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => named(launchDrawer(ws))).toEqual(expect.arrayContaining([id, 'Mercury']))
   } finally {
     await ws.close()
@@ -290,7 +290,7 @@ test('a second node picks the one made in the first, and its last value sends it
 
     // The first, now its one place again, goes too: the node goes to the Trash.
     await valueText(page, 0).first().click()
-    await page.keyboard.press('Meta+Shift+Backspace')
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
     await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
     await expect.poll(() => trashText(ws)).toContain(`:ID: ${id}`)
   } finally {
@@ -341,7 +341,7 @@ test('a node outside the search is listed with the tag a pick gives it, and @ op
     await expect.poll(rexHeading).toMatch(/\s:(client:project|project:client):$/)
 
     // One step: the tag and the pick go together.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => launchDrawer(ws)).not.toContain('[Rex]]')
     await expect.poll(rexHeading).toMatch(/\s:client:$/)
   } finally {

@@ -120,7 +120,7 @@ test('under a childless title, ArrowDown reaches the + and typing starts the fir
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Ideas').click()
-    await page.keyboard.press('Meta+.')
+    await page.keyboard.press('ControlOrMeta+.')
     await expect(title(page)).toHaveText('Ideas')
     await page.waitForTimeout(400)
     expect(await focused(page)).toBe('title:Ideas')
@@ -203,12 +203,12 @@ test('Cmd+. hoists with the caret in the title; Cmd+Shift+. returns to the row',
   try {
     await gotoSection(page, 'Home')
     await text(page, 'Ideas').click()
-    await page.keyboard.press('Meta+.')
+    await page.keyboard.press('ControlOrMeta+.')
     await expect(title(page)).toHaveText('Ideas')
     await page.waitForTimeout(400)
     expect(await focused(page)).toBe('title:Ideas')
 
-    await page.keyboard.press('Meta+Shift+.')
+    await page.keyboard.press('ControlOrMeta+Shift+.')
     await expect(title(page)).toHaveCount(0)
     await page.waitForTimeout(400)
     expect(await focused(page)).toBe('row:Ideas')
@@ -296,7 +296,7 @@ test('Delete from the title returns to the parent, and undo brings it back', asy
     expect(org(ws.dir)).not.toContain('Reading list')
 
     await page.mouse.click(1200, 900)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(text(page, 'Reading list')).toBeVisible()
     await page.waitForTimeout(1500)
     expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** Reading list\n**** Dune\n**** Hyperion')

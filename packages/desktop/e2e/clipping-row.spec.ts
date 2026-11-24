@@ -383,7 +383,7 @@ ${drawer('cr000000-0000-4000-a000-000000000013')}`)
     const box = (await row.boundingBox())!
     await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2)
     await expect(row).toBeFocused()
-    await page.keyboard.press('Meta+Shift+Backspace')
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
     await expect(page.locator('.block-editor-input .file-chip')).toHaveCount(0)
     const org = () => workspaceText(ws.dir)
     await expect.poll(org).toMatch(/\n\*\* Library\n[\s\S]*\n\*\*\* \[\[file:assets\/paper\.pdf\]\[paper\.pdf\]\]\n[\s\S]*a passage under it/)

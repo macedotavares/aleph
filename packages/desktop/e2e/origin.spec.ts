@@ -42,7 +42,7 @@ function originIn(dir: string, text: string): string | null | undefined {
 /** `text` on the clipboard as another app puts it, pasted where the caret is. */
 async function paste(app: ElectronApplication, page: Page, text: string) {
   await app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text)
-  await page.keyboard.press('Meta+v')
+  await page.keyboard.press('ControlOrMeta+v')
   await page.waitForTimeout(400)
 }
 
@@ -135,14 +135,14 @@ test('the undo of a paste that filled an empty row takes its origin with its tex
     const made = page.locator('.block-editor-input', { hasText: /^From a web page$/ })
     await expect.poll(() => originIn(ws.dir, 'From a web page'), { timeout: 10_000 }).toBe('pasted')
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(made).toHaveCount(0)
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(made).toHaveCount(1)
     await expect.poll(() => originIn(ws.dir, 'From a web page'), { timeout: 10_000 }).toBe('pasted')
 
     // Undone again, the row is empty and yours: what you type in it is marked nothing.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(made).toHaveCount(0)
     // The emptied row is Home's last.
     await page.locator('.outline-item-row .block-editor-input').last().click()

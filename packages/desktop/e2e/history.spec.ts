@@ -12,8 +12,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { APP, gotoSection, launchWith, workspaceText, workspaceFiles } from './workspace.js'
 
-// The git the build carries, beside the app's binary in its bundle.
-const GIT = join(dirname(dirname(APP)), 'Resources/git/bin/git')
+// The git the build carries: in the Mac's bundle, `Contents/Resources` beside
+// `Contents/MacOS`; in a Linux build, `resources` beside the binary.
+const GIT = process.platform === 'darwin'
+  ? join(dirname(dirname(APP)), 'Resources/git/bin/git')
+  : join(dirname(APP), 'resources/git/bin/git')
 
 const STAMP = '[2026-10-08 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -29,7 +32,7 @@ test('an edit, then a quit, is a version that names the block', async () => {
     const { page } = ws
     await gotoSection(page, 'Home')
     await page.locator('.block-editor-input', { hasText: /^A first thought$/ }).click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(', kept')
     await page.waitForTimeout(1_500)
     await ws.app.close()

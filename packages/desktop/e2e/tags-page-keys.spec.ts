@@ -25,7 +25,7 @@ test('the arrows through open tags read no properties and refresh nothing', asyn
   try {
     await gotoSection(page, 'Tags')
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(page.locator('.block-editor-input', { hasText: /^Fields$/ })).toHaveCount(TAGS.length)
     await page.waitForTimeout(800)
 

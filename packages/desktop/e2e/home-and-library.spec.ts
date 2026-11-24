@@ -102,13 +102,13 @@ test('the sidebar keeps Home, Calendar and Graph; the Library, Tags, Properties 
     await page.locator('.sidebar-fold-toggle').click()
     await expect(page.locator('.sidebar-folded .sidebar-item')).toHaveCount(0)
     await expect(page.locator('.sidebar-folded')).toHaveCSS('border-top-width', '0px')
-    await page.keyboard.press('Meta+5')
+    await page.keyboard.press('ControlOrMeta+5')
     await expect(page.locator('.section-title')).toHaveText('Library')
-    await page.keyboard.press('Meta+6')
+    await page.keyboard.press('ControlOrMeta+6')
     await expect(page.locator('.section-title')).toHaveText('Tags')
-    await page.keyboard.press('Meta+7')
+    await page.keyboard.press('ControlOrMeta+7')
     await expect(page.locator('.section-title')).toHaveText('Properties')
-    await page.keyboard.press('Meta+8')
+    await page.keyboard.press('ControlOrMeta+8')
     await expect(page.locator('.trash-view')).toBeVisible()
   } finally {
     await ws.close()
@@ -200,7 +200,7 @@ test("the Library's top level shows no drop line and takes no reorder; a node dr
 
     // Inside Lonely, its rows drag as anywhere else.
     await main.locator('.block-editor-input', { hasText: /^Lonely\u200B?$/ }).first().click()
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(rowOf(page, 'Second thought')).toBeVisible()
     const first = (await rowOf(page, 'First thought').boundingBox())!
     await pressAndMoveTo(page, 'Second thought', { y: first.y + 3 })
@@ -238,7 +238,7 @@ test('a node in two places is filed; deleting one takes it out, and undo files i
     await expect(rowOf(page, 'Lonely')).toBeVisible()
     await expect(page.locator('.block-editor-input', { hasText: /^Dune$/ })).toHaveCount(0)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(800)
     await gotoSection(page, 'Home')
     await gotoSection(page, 'Library')
@@ -304,7 +304,7 @@ test('Move to… Home takes an orphan out of the Library, and undo puts it back'
     await expect(page.locator('.block-editor-input', { hasText: /^Lonely$/ })).toHaveCount(0)
     expect(org(ws.dir)).toMatch(/\*\*\* Ideas\n\*\*\* Lonely\n\*\* Library/)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(1500)
     await gotoSection(page, 'Home')
     await gotoSection(page, 'Library')
@@ -357,7 +357,7 @@ test('Delete everywhere takes a used Library node out of every place, and undo p
     await expect.poll(() => org(ws.dir)).not.toContain(DUNE)
     // No place keeps a row of it: Reading list holds nothing, Ideas follows it.
     expect(org(ws.dir)).toMatch(/\*\*\* Reading list\n\*\*\* Ideas/)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws.dir)).toBe(before)
   } finally {
     await ws.close()
@@ -494,7 +494,7 @@ for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
       await expect(pills).toHaveCount(0)
 
       // Undo: the editor shows the link again, and so does the file.
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await expect.poll(() => org(ws.dir)).toContain(`*** ${linked}\n`)
       await expect(pills).toHaveCount(1)
       await expect(editor).toHaveText(/^see Alpha​? here$/)
@@ -509,7 +509,7 @@ for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
       await page.keyboard.press('End')
       await expect(editor).toBeFocused()
       await expect(pills).toHaveCount(1)
-      await page.keyboard.press('Meta+Shift+z')
+      await page.keyboard.press('ControlOrMeta+Shift+z')
       await expect.poll(() => org(ws.dir)).toContain('*** see Alpha here\n')
       await expect(pills).toHaveCount(0)
       await expect(editor).toHaveText('see Alpha here')

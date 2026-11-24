@@ -83,7 +83,7 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
     expect(Math.abs(name.bottom - date.bottom), `the date ${(name.bottom - date.bottom).toFixed(2)}px above its name's baseline`).toBeLessThanOrEqual(0.75)
 
     // Undo takes the tag and the values its defaults wrote.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => drawerOf(ws, ROW)).not.toContain(':estado:')
   } finally {
     await ws.close()
@@ -301,7 +301,7 @@ test('a default set on a field in use offers to fill its empty fields, and one u
     for (const row of [ROW, OTHER]) await expect.poll(() => drawerOf(ws, row)).toMatch(/:idade: \[\[id:[^\]]+\]\[13\]\]/)
 
     // One undo takes both values; the default stays.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     for (const row of [ROW, OTHER]) await expect.poll(() => drawerOf(ws, row)).not.toContain(':idade:')
     expect(drawerOf(ws, AGE)).toContain(':DEFAULT: 13')
 
@@ -336,7 +336,7 @@ test('an undo takes a field’s Set by back', async () => {
     await settingRow(page, 'Set by').locator('.settings-row-value').click()
     await page.locator('.settings-popover .settings-popover-item', { hasText: /^Block created$/ }).click()
     await expect.poll(() => drawerOf(ws, WHEN)).toContain(':SET_BY: created')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => drawerOf(ws, WHEN)).not.toContain(':SET_BY:')
   } finally {
     await ws.close()
@@ -415,7 +415,7 @@ test('a task tagged under a meeting takes its projecto, and undo takes it away w
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
     await expect.poll(() => drawerOf(ws, id(33))).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => drawerOf(ws, id(33))).not.toContain(':projecto:')
   } finally {
     await ws.close()
@@ -443,11 +443,11 @@ test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo
     await expect.poll(() => drawerOf(ws, BOOK)).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
     // The disc lands with the fill (your answer of 2026-11-16).
     await expect(disc).toHaveAttribute('data-collapsed', '')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(parent).toBe(HOME_ID)
     await expect.poll(() => drawerOf(ws, BOOK)).not.toContain(':projecto:')
     await expect(disc).not.toHaveAttribute('data-collapsed', '')
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(parent).toBe(MEETING)
     await expect.poll(() => drawerOf(ws, BOOK)).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
   } finally {

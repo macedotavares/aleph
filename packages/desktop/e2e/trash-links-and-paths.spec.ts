@@ -88,7 +88,7 @@ test('a link in a trashed row opens its target, Back returns to the Trash, and a
     await expect(link('Target')).not.toHaveAttribute('data-trashed', 'true')
     await link('Target').click()
     await expect(page.locator('.hoist-title')).toHaveText('Target')
-    await page.keyboard.press('Meta+[')
+    await page.keyboard.press('ControlOrMeta+[')
     await expect(page.locator('.trash-entry').filter({ hasText: 'a row linking' })).toBeVisible()
     // A link to a node in the trash: nowhere to go, struck through.
     await expect(link('Gone too')).toHaveAttribute('data-trashed', 'true')

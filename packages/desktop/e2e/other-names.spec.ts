@@ -85,10 +85,10 @@ test('undo of a rename typed to one of her other names puts back every label, an
 
     // Two steps: the typing, then the deleting. The first leaves her name
     // empty for a moment, and no label empties with it.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await settle(page)
     expect(file(ws)).not.toContain(`[[id:${MARTA}][]]`)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await settle(page)
     const text = file(ws)
     expect(text).toContain('*** marta\n')
@@ -151,7 +151,7 @@ test('other names: set from the menu, shown as Also, and Make main keeps every m
     expect(text).toContain(`*** Liguei à [[id:${MARTA}][Marta]]`)
 
     // Undo puts the names back the way they were.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(page.locator('.hoist-title')).toHaveText('marta')
     await expect(also).toHaveText('AlsoSofi·Marta Pereira')
     await page.waitForTimeout(1500)

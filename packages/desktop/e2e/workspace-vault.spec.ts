@@ -8,9 +8,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron } from 'playwright'
-import { APP, writeWorkspaceText } from './workspace.js'
+import { APP, HIDDEN_WINDOW, writeWorkspaceText } from './workspace.js'
 
-const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_VERIFY_ORG_WRITES: '1', ALEPH_SAVE_POOL_BYTES: '0' } as Record<string, string>
+const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: HIDDEN_WINDOW, ALEPH_VERIFY_ORG_WRITES: '1', ALEPH_SAVE_POOL_BYTES: '0' } as Record<string, string>
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`

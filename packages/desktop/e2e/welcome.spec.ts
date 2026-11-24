@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
-import { APP, gotoSection } from './workspace.js'
+import { APP, gotoSection, HIDDEN_WINDOW } from './workspace.js'
 
 const rowText = (page: Page, text: string) =>
   page.locator('.app-main .outline-item-row .block-editor-input', { hasText: new RegExp(`^${text}$`) })
@@ -24,7 +24,7 @@ async function launchSetup(config: object | null): Promise<{ app: ElectronApplic
   const app = await electron.launch({
     executablePath: APP,
     args: [`--user-data-dir=${userData}`],
-    env: { ...process.env, ALEPH_BACKGROUND: '1' } as Record<string, string>,
+    env: { ...process.env, ALEPH_BACKGROUND: HIDDEN_WINDOW } as Record<string, string>,
   })
   const page = await app.firstWindow()
   await page.waitForSelector('.workspace-setup-title', { timeout: 30_000 })

@@ -59,7 +59,7 @@ test('a row opens to the side; the pane walks on its own; × closes it', async (
 
     // Cmd+[ with the caret in the pane steps back there.
     await text(side(page), 'A detail').click()
-    await page.keyboard.press('Meta+[')
+    await page.keyboard.press('ControlOrMeta+[')
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
     await expect(page.locator('.sidebar-item--active')).toContainText('Home')
     await side(page).getByLabel('Forward in the side pane').click()
@@ -240,10 +240,10 @@ test('Cmd+Z after a drop from the pane takes back the drop, then the typing befo
     await page.mouse.up()
     await expect(text(main(page), 'Item A')).toBeVisible()
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(text(side(page), 'Item A')).toBeVisible()
     await expect(text(main(page), 'Existing typed')).toBeVisible()
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(text(main(page), 'Existing')).toBeVisible()
   } finally {
     await ws.close()

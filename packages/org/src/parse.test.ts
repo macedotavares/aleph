@@ -4,7 +4,9 @@
 
 import { describe, it, expect } from 'vitest'
 import { hostTimeZone } from '@aleph/shared'
-import { parse as parseIn, parsePreamble } from './parse.js'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { parse as parseIn, parseInChunks, parsePreamble } from './parse.js'
 
 /** The Mac's zone: the times these tests write and read are its. */
 const ZONE = hostTimeZone()
@@ -212,5 +214,36 @@ describe('inline code in a heading', () => {
     const [block] = parse(`* TODO ${text}  :tag:\n`)
     expect(block!.content).toBe(text)
     expect(block!.tags).toEqual(['tag'])
+  })
+})
+
+// EA15b part 4b, step 7b: a reload's read runs in pieces between its turns.
+describe('parseInChunks', () => {
+  /** Drives the generator to its end; returns its blocks and how many pieces it parsed. */
+  const drive = (text: string, chars: number) => {
+    const it = parseInChunks(text, ZONE, chars)
+    let pieces = 0
+    for (;;) {
+      const r = it.next()
+      if (r.done === true) return { blocks: r.value, pieces }
+      pieces++
+    }
+  }
+
+  it("gives parse's blocks over every file of the corpus and their join", () => {
+    const corpus = resolve(import.meta.dirname, '../../desktop/electron/main/org-sync/corpus/workspace')
+    const files = (readdirSync(corpus, { recursive: true }) as string[]).filter(path => path.endsWith('.org')).sort()
+    expect(files.length).toBeGreaterThanOrEqual(8)
+    const texts = files.map(path => readFileSync(join(corpus, path), 'utf8'))
+    for (const [n, text] of texts.entries()) expect(drive(text, 2000).blocks, files[n]).toEqual(parse(text))
+    const join_ = texts.join('')
+    const whole = drive(join_, 2000)
+    expect(whole.blocks).toEqual(parse(join_))
+    expect(whole.pieces).toBeGreaterThanOrEqual(2)
+  })
+
+  it('keeps the text before the first heading in the first piece', () => {
+    const text = '#+title: Inbox\nloose words\n* One\n:PROPERTIES:\n:ID: a1\n:END:\n* Two\n'
+    expect(drive(text, 1).blocks).toEqual(parse(text))
   })
 })

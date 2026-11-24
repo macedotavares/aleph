@@ -83,7 +83,7 @@ test.afterAll(() => {
 
 /** Settings › Previews' switch, Add previews automatically, turned `on` or off from the Settings pane. */
 async function addAutomatically(page: Page, on = true) {
-  await page.keyboard.press('Meta+,')
+  await page.keyboard.press('ControlOrMeta+,')
   await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Previews' }).click()
   const toggle = page.getByRole('switch', { name: 'Add link previews automatically' })
   if ((await toggle.getAttribute('aria-checked')) !== String(on)) await toggle.click()
@@ -136,7 +136,7 @@ ${drawer('md300000-0000-4000-a000-000000000004')}`
     await expect(card).toHaveCount(1)
 
     // The switch: off, with no sites under it; on, the site the card came from, its own switch on.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Previews' }).click()
     const auto = page.getByRole('switch', { name: 'Add link previews automatically' })
     await expect(auto).toHaveAttribute('aria-checked', 'false')
@@ -180,7 +180,7 @@ ${drawer('md300000-0000-4000-a000-000000000001')}`
     expect(requests).toContain('/moss')
 
     // Its site switched off: the card that is there stays, and its next link gets none by itself.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Previews' }).click()
     await page.getByRole('switch', { name: 'Add previews from 127.0.0.1 automatically' }).click()
     await page.keyboard.press('Escape')
@@ -326,7 +326,7 @@ ${drawer(OWN)}`
     expect(text).toContain(`*** ${origin}/moss\n:PROPERTIES:\n:ID: ${OLD}`)
     expect(text).toContain(`[[${origin}/moss][the moss guide]]\n:PROPERTIES:\n:ID: ${OWN}`)
     // One undo puts the address back, and it stays.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => (workspaceText(ws.dir).match(/\]\[A Field Guide to Moss\]\]/g) ?? []).length).toBe(0)
     await page.waitForTimeout(1500)
     expect(workspaceText(ws.dir)).not.toContain('][A Field Guide to Moss]]')
@@ -389,7 +389,7 @@ ${drawer(ROW)}`
     await page.getByLabel('Link address').fill(`${origin}/lichens`)
     await page.getByLabel('Link address').press('Enter')
     await expect.poll(() => workspaceText(ws.dir)).toContain(`*** [[${origin}/lichens][Lichens]]\n`)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => workspaceText(ws.dir)).toContain(`*** [[${origin}/moss][The moss guide]]\n`)
     await row.locator('.block-editor-input').click({ button: 'right' })
     await items.filter({ hasText: 'Edit link…' }).click()
@@ -528,7 +528,7 @@ ${drawer(OTHER)}`
       await page.keyboard.press('End')
       await page.keyboard.type(' ')
       await app.evaluate(({ clipboard }, url) => clipboard.writeText(url), url)
-      await page.keyboard.press('Meta+v')
+      await page.keyboard.press('ControlOrMeta+v')
       await page.keyboard.type(' now')
       await page.locator('.section-title').first().click()
     }

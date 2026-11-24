@@ -205,7 +205,7 @@ test("Cmd+F's scrim blurs as it darkens: the container never fades", async () =>
       }
       requestAnimationFrame(tick)
     }))
-    await page.keyboard.press('Meta+f')
+    await page.keyboard.press('ControlOrMeta+f')
     const samples = await sampling
     expect(samples.length).toBeGreaterThan(0)
     expect(samples.every((s) => s.container === 1)).toBe(true)

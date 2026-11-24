@@ -81,9 +81,9 @@ test("Tab on a value, a move past its field's ends and Shift+Tab on its first ro
     await page.keyboard.press('Tab')
     await rung(value)
     // Cmd+Shift+↑ and ↓ on the field's only value.
-    await page.keyboard.press('Meta+Shift+ArrowUp')
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
     await rung(value)
-    await page.keyboard.press('Meta+Shift+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowDown')
     await rung(value)
     // Shift+Tab on the value's first row: it stays under the value.
     await value.locator('.outline-item-bullet').first().click()
@@ -122,7 +122,7 @@ test("Shift+Tab on a value in the Properties table rings and stays; ← at its s
     await expect(editor).toBeFocused()
     await expect(value).not.toHaveAttribute('data-bell', '')
     // ← at the very start still walks back along the table row to the name.
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('ArrowLeft')
     const name = page.locator('.property-table-row', { has: value }).locator('.property-table-key [data-pill-widget]')
     await expect(name).toBeFocused()
@@ -166,11 +166,11 @@ test('Cmd+↑ and Cmd+↓ with the caret in a value fold and open its rows', asy
     await value.locator('.block-editor-input').first().click()
     const money = page.locator('.property-field-values .block-editor-input', { hasText: /^money$/ })
     await expect(money).toHaveCount(0)
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(money).toBeVisible()
     // The page's rows were left alone.
     await expect(page.locator('.block-editor-input', { hasText: /^Sapiens$/ }).first()).toBeVisible()
-    await page.keyboard.press('Meta+ArrowUp')
+    await page.keyboard.press('ControlOrMeta+ArrowUp')
     await expect(money).toHaveCount(0)
   } finally {
     await ws.close()
