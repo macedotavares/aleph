@@ -152,7 +152,7 @@ test.describe('an ad-hoc key in the Fields picker', () => {
       await page.locator('.outline-item-add-row', { hasText: 'Add field' }).click()
       await page.waitForTimeout(700)
       const entry = page.locator('.field-candidate', { hasText: 'Create property from “Mood”' })
-      await expect(entry).toContainText('on 1 task block')
+      await expect(entry).toContainText('on 1 task node')
       await entry.dispatchEvent('mousedown')
       await page.waitForTimeout(1500)
       expect(bindingNames(ws)).toEqual(['status', 'Mood'])
