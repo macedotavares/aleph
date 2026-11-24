@@ -1391,10 +1391,22 @@ function inOutline(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlacement[] 
 }
 
 /**
+ * `alias` has no place of its own and is the node of a field's value: its
+ * only place is the field (FD5), which a node picker counts as a place, as
+ * `liveBlocks` does ("a named entry is where it's named"). `inOutline` then
+ * keeps it when its holder is live. `placed` is the alias of the row's
+ * chosen placement, null for a block with none.
+ */
+const VALUE_NODE_SQL = (alias: string, placed: string) =>
+  `(${placed}.id IS NULL AND EXISTS (SELECT 1 FROM block_property_values nv WHERE nv.ref_block_id = ${alias}.id))`
+
+/**
  * The blocks edited most recently, for a node picker with nothing typed yet:
  * the search node's node clause and `move to…` open on these. Live, placed
- * blocks with a name, drawn like a search hit; anchors, schema blocks and
- * calendar structure are left out.
+ * blocks with a name, drawn like a search hit, and a field's value that is a
+ * node of its own (shown by its field's breadcrumb), Date and Number values
+ * too, as nothing is typed to match; anchors, schema blocks and calendar
+ * structure are left out.
  */
 export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>): BlockWithPlacement[] {
   const { db } = ctx
@@ -1404,7 +1416,7 @@ export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>)
     `${SEARCH_ROW_SELECT}
          WHERE b.id NOT IN (SELECT block_id FROM trash)
          AND TRIM(b.content) <> ''
-         AND p.parent_id IS NOT NULL
+         AND (p.parent_id IS NOT NULL OR ${VALUE_NODE_SQL('b', 'p')})
          ${within === undefined ? '' : 'AND b.id IN (SELECT value FROM json_each(?))'}
          ORDER BY b.updated_at DESC
          LIMIT ?`,

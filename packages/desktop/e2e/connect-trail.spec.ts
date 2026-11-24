@@ -277,3 +277,38 @@ test('paths the same way fold under the cheapest, and "and 3 more like it" opens
     await ws.close()
   }
 })
+
+// A value typed in a field is a node whose only place is the field. With
+// nothing typed, Connect…'s list counts it as a place, as any other node;
+// a Date value too.
+const MEET_V = id(40)
+const CAROL_V = id(41)
+const FACT_V = id(42)
+const WHEN_V = id(43)
+
+const VALUE_ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Kiln session
+${drawer(MEET_V, `:participantes: [[id:${CAROL_V}][Ines Rocha]]\n:facto: [[id:${FACT_V}][Raised the firing curve]]\n:quando: [[id:${WHEN_V}][2026-11-20]]\n`)}**** Raised the firing curve
+${drawer(FACT_V, ':KIND: value\n')}**** 2026-11-20
+${drawer(WHEN_V, ':KIND: value\n')}*** Ines Rocha
+${drawer(CAROL_V)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
+${drawer(id(50), ':TYPE: search-result\n:INVERSE: Sessions\n')}*** facto
+${drawer(id(51), ':TYPE: free\n')}*** quando
+${drawer(id(52), ':TYPE: date\n')}`
+
+test('Connect…, with nothing typed, lists a value typed in a field, a Date value too', async () => {
+  const ws = await launchWith(VALUE_ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await openConnect(page, 'Ines Rocha')
+    const titles = page.locator('.picker-item .suggestion-row-title')
+    await expect(titles.filter({ hasText: /^Kiln session$/ })).toHaveCount(1)
+    await expect(titles.filter({ hasText: /^Raised the firing curve$/ })).toHaveCount(1)
+    await expect(titles.filter({ hasText: /^2026-11-20$/ })).toHaveCount(1)
+  } finally {
+    await ws.close()
+  }
+})

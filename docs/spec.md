@@ -3410,7 +3410,7 @@ the text after that `@`.
   and a breadcrumb to where it lives, never through the Library or Pinned
   (§11.12). A field's value with no place of its own lives in its field:
   its breadcrumb names the node and the field that hold it ("Ximena ›
-  idade"), in the node picker and Cmd+F too (2026-10-15). An empty query lists the nodes edited last, as Move to… opens (2026-11-24): up to 12, read at the `@` and shown when the read answers, without the row typed in and the row whose field it is; Create stays highlighted, so Enter makes a new node as before, and ↓ reaches the list; a character after the `@` searches, and the list read for an empty query is never offered for a typed one.
+  idade"), in the node picker and Cmd+F too (2026-10-15). An empty query lists the nodes edited last, as Move to… opens (2026-11-24): up to 12, read at the `@` and shown when the read answers, without the row typed in and the row whose field it is; Create stays highlighted, so Enter makes a new node as before, and ↓ reaches the list; a character after the `@` searches, and the list read for an empty query is never offered for a typed one. The list counts a field's value with no place of its own as a place, so it shows with the breadcrumb above and in Connect…'s list.
 - **The list** starts with "+ Create "<query>"" ("+ Create new block" when
   nothing is typed, named "Untitled"), then the results, or "No nodes match.". A
   node an other name matched lists its own row, then a row per such name,
