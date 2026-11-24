@@ -364,3 +364,17 @@ test('the block whose field it is is not offered as its own value', async () => 
     await ws.close()
   }
 })
+
+test('with no search, the block whose field it is is not offered as you type its name', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    await startProjectValue(page)
+    // Launch holds the field, and its name starts with what is typed.
+    await page.keyboard.type('Lau')
+    await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New "Lau"')
+    await expect(popup(page).locator('.mention-autocomplete-item', { hasText: /^Launch$/ })).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
