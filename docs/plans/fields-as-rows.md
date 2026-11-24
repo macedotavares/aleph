@@ -5,7 +5,7 @@ effort; Fable needed usage credits that day, and Miguel chose Opus). It
 replaces the planner's brief of the same day and assumes
 [one-field-type-for-writing.md](./one-field-type-for-writing.md) has landed.
 Rewritten the same day after Miguel's correction of the shape (section 1).
-**Three questions wait for Miguel (section 8); no code before his answers.**
+**Answered 2026-11-24 (section 8): marker only, the file now and the index in a stage after, and no format gate. Ready to build.**
 Examples are invented. Paths are relative to the repo root. The voice guide's
 word is *property*; the code's is *field*; both name the same thing here.
 
@@ -336,18 +336,15 @@ and compare. Dry run first on Miguel's Mac; the real run with him.
 An old build reads the Properties node as a row named "Properties" under the
 film, its property and value headings as rows under it, and the drawer as
 holding no values: it would save the film with no properties and keep the
-outline as rows. Question 3 asks how to stop it.
+outline as rows. Question 3: no computer runs an old build on the workspace.
 
 ## 6. Ordered steps
 
 Parts, each leaving the app whole.
 
-**Part 0, the format gate** (if question 3 is A). `.aleph/settings.json` gains
-`filesFormat: 2`, written by the build that writes the new shape. A build that
-reads a `filesFormat` above its own opens the workspace read-only, saying so.
-Ships in its own release before Part 1, so every computer holds a build that
-stops before the change. Check: a unit test opens a folder whose settings say
-`filesFormat: 3` and writes nothing; an e2e spec shows the read-only line.
+No Part 0: one Mac holds the workspace (question 3), so the conversion runs
+with Aleph quit and the new build opened next, as `one-field-type-for-writing.md`'s
+does.
 
 **Part 1, the reader.** Step 1, shared types (`OrgBlock` gains the two
 markers). Step 2, the parser reads them. Step 3, the load writes a Properties
@@ -392,7 +389,10 @@ document, save job, reload, kept index, labels), three files a run.
   the title. Stop if it fails.
 - The load in (P) past the budgets at 100k: report the profile. The heading
   count grows by about 60% at the corpus's density.
-- An old build saving converted files (question 3).
+- An old build saving converted files: one Mac holds the workspace (question
+  3). The order at the end is strict: quit Aleph, convert, open the new build.
+  A second computer on the workspace later needs the new build before it opens
+  it.
 
 ## 8. Questions for you
 
@@ -413,7 +413,7 @@ blocks.
 | Work | the index derives them, as it does today | a new id kept per property row, and its times |
 
 **Recommendation: A.** Nothing reads their ids, and they cost a sixth of today's
-bytes.
+bytes. *Your answer, 2026-11-24:* A, marker only.
 
 ### Q2. Does a value become a place in the index now?
 
@@ -430,6 +430,7 @@ Cloned in, the Library's filing of a node a property holds.
 
 **Recommendation: A.** The file and the index change apart, each held by its
 own tests, and the second plan starts from a file already in its new shape.
+*Your answer, 2026-11-24:* A, the file now and the index in a stage after.
 
 ### Q3. An old build opening converted files
 
@@ -444,11 +445,12 @@ opens the workspace after the conversion.
 | What catches a mistake | the gate | History's versions and the conversion's backup |
 
 **Recommendation: A.** One release ahead protects every later change of the
-files' format too.
+files' format too. *Your answer, 2026-11-24:* "there's no second mac yet. it's
+just us on this one." No gate; the order at the end is strict (section 7).
 
 ## 9. Claude's calls, to overturn
 
-- A roadmap stage of phase 1, "FR, properties as an outline", with Parts 0 to
+- A roadmap stage of phase 1, "FR, properties as an outline", with Parts 1 to
   3, raising the version at its first part. The brief left stage or item open.
 - The Properties node first among a node's children (decision 5), titled with
   Aleph's word whatever a hand edit wrote (decision 6).
