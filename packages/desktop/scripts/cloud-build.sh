@@ -34,3 +34,10 @@ node_modules/.bin/electron-builder --linux --dir $(node scripts/aleph-version.mj
 ASAR="$OUT/release/linux-unpacked/resources/app.asar"
 echo "app.asar: $(du -m "$ASAR" | cut -f1) MB (a whole build is 110 to 116)"
 echo "E2E_APP=$OUT/release/linux-unpacked/aleph"
+
+# The unit tests want the Node that Electron 44 runs, 24: the container's
+# default is 22, which has no Float16Array (40 of the first run's 51 failures).
+if [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 24 ]; then
+  echo "Node $(node -v) here: run the unit tests with Node 24 first on the PATH,"
+  echo "  export PATH=/opt/node24/bin:\$PATH"
+fi
