@@ -73,7 +73,7 @@ the loss the brief names first.
 
 ### 2.2 A helper that brings back property matches and column view
 
-About 30 lines of elisp (`helper.el`, scratchpad): `aleph-fields-here` reads
+About 30 lines of elisp (the appendix): `aleph-fields-here` reads
 the `name :: value` child headings of the heading at point, a link read as its
 label, and advice on `org-entry-get` and `org-cached-entry-get` answers a
 field's name from them. On shape (b):
@@ -429,3 +429,41 @@ At Part 2: engine.md's "Times, ids and the drawer" loses the paragraph on a
 value's times and gains one on value headings; "The folder and its files"
 names the form. CLAUDE.md's rule 2 names the bare value line; rule 3 the value
 heading under its first holder.
+
+## Appendix: the helper of section 2.2, as run
+
+The last form is the probe that printed section 2.2's output, run as
+`emacs --batch -Q -l helper.el shape-b.org`.
+
+```elisp
+;; aleph-fields: a field heading "** name :: value" under a holder answers
+;; org-entry-get for the holder, so property matches and column view read it.
+(require 'org) (require 'org-colview)
+(defconst aleph-field-re "^\\(\\*+\\) \\(.+?\\) :: \\(.*?\\)\\(?:[ \t]+:[[:alnum:]_@#%:]+:\\)?[ \t]*$")
+(defun aleph-fields-here ()
+  "The fields of the heading at point: (NAME . VALUE) from its child headings of the form name :: value."
+  (save-excursion
+   (if (not (ignore-errors (org-back-to-heading t) t)) nil
+    (let ((level (org-current-level)) (end (save-excursion (org-end-of-subtree t t))) out)
+      (while (re-search-forward aleph-field-re end t)
+        (when (= (length (match-string 1)) (1+ level))
+          (let ((name (match-string-no-properties 2)) (value (match-string-no-properties 3)))
+            (when (string-match "\\`\\[\\[[^]]+\\]\\[\\(.*\\)\\]\\]\\'" value) (setq value (match-string 1 value)))
+            (push (cons name value) out))))
+      (nreverse out)))))
+(defun aleph--entry-get (orig pom property &rest args)
+  (or (apply orig pom property args)
+      (and (stringp property) (not (member property org-special-properties))
+           (org-with-point-at pom (cdr (assoc-string property (aleph-fields-here) t))))))
+(advice-add (quote org-entry-get) :around (function aleph--entry-get))
+(advice-add (quote org-cached-entry-get) :around (lambda (orig pom prop) (or (funcall orig pom prop) (and (not (member prop org-special-properties)) (org-with-point-at pom (cdr (assoc-string prop (aleph-fields-here) t)))))))
+(with-current-buffer (find-file-noselect (expand-file-name (car command-line-args-left)))
+  (org-mode)
+  (princ (format "fields of the film: %S\n" (progn (goto-char (point-min)) (aleph-fields-here))))
+  (princ (format "match rating>3: %S\n" (org-map-entries (lambda () (org-get-heading t t t t)) "rating>3")))
+  (princ (format "match director={Lena}: %S\n" (org-map-entries (lambda () (org-get-heading t t t t)) "director={Lena}")))
+  (goto-char (point-min))
+  (insert "#+COLUMNS: %25ITEM %director %due %rating\n#+BEGIN: columnview :id global :maxlevel 1\n#+END:\n")
+  (goto-char (point-min)) (search-forward "#+BEGIN") (beginning-of-line) (org-update-dblock)
+  (princ (format "%s\n" (buffer-substring-no-properties (point-min) (save-excursion (search-forward "#+END:") (point))))))
+```
