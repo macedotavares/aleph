@@ -220,6 +220,19 @@ the render; `labels-catch-up.test.ts` holds the session's steps, quit, waits and
 relaunch, and `labels-steps.test.ts` the landings, a write and an edit from outside
 between steps, and the quit.
 
+A field's holders write its name as the title of their property heading
+(`docs/plans/fields-as-rows.md`, decision 7), so a definition's rename catches up
+the same way: the save writes the definition, migration v44's trigger lists it, and
+the steps render its holders, those of its values first and then the property rows
+naming it (`gatherHolders`, `Catching.fields`). The rename moves every holder's
+`block_properties.key` in the index at once, which the writer's triggers don't
+count as a change to the holder's file while the definition is live
+(`whenChanged`): a live definition's heading reads its name from the definition.
+A definition into or out of the trash changes its holders' headings at once
+(`touchedFiles`): one the file leaves out is named by its key alone. The heading's
+`:PROPERTY:` names the definition by its id throughout, so a read of a holder still
+behind takes no old name, and the label note keeps nothing a load needs for it.
+
 ## Change sets and what windows show
 
 Each call's writes reach every window as one change set, what they changed by kind

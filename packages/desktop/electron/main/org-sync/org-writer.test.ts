@@ -134,6 +134,11 @@ function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, str
       const was = VALUE_LINE.exec(a[i]!)
       const now = VALUE_LINE.exec(b[i]!)
       const valueLine = was !== null && (was[1]!.startsWith(':') || values.has(i))
+      // A property heading's title, its definition renamed and listed: the
+      // holders' headings catch up by steps (docs/plans/fields-as-rows.md, decision 7).
+      const property = /^(\*+) /u.exec(a[i]!)?.[1]
+      const definition = b[i + 1] === ':PROPERTIES:' ? /^:PROPERTY: (\S+)$/u.exec(b[i + 2] ?? '')?.[1] : undefined
+      if (property !== undefined && b[i]!.startsWith(`${property} `) && a[i + 2] === b[i + 2] && definition !== undefined && behind.has(definition)) continue
       if (!valueLine || now === null || was![1] !== now[1] || was![2] !== now[2] || !behind.has(was![2]!)) {
         expect.fail(`${label}: ${path} before the catch-up differs from a full render at line ${i + 1} beyond its holders' labels\n  saved: ${a[i]}\n  full:  ${b[i]}`)
       }
