@@ -220,10 +220,14 @@ last two runs (steps 7b and 8) finish first, since its plan reads the reload
 the refactor rewrites. Then the refactor: one type for writing in a field
 (`plans/one-field-type-for-writing.md`), then fields written as rows in the
 file, the drawer kept for Aleph's own data (backlog, Org file & data
-integrity). Then EA15's remaining parts (4c, 6, 7) and EA15c's budgets,
-measured on the new format. Reason: EA15 speeds up how the files are read and
-written, and the refactor rewrites how every field value is; budgets measured
-before it would be measured again after.
+integrity), then its index stage, a field's values read as places in the
+index (the author's answer, 2026-11-24, evening). Then EA15's remaining parts
+(4c, 6, 7) and EA15c's budgets, measured on the new format. Reason: EA15
+speeds up how the files are read and written, and the refactor rewrites how
+every field value is; budgets measured before it would be measured again
+after. The index stage goes before them for the same reason: it changes what
+every list, count and the Graph read for a value, and either order reaches
+collaboration on the same day.
 
 Rationale:
 - **U2 first** (✅ shipped 2026-09-29; its rationale is archived).
