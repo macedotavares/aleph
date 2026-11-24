@@ -51,6 +51,9 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 | The outside-reload probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~8 to 9 min each (8.1, 8.4 and 9.2 on 2026-11-22). It runs with the scratch build's model set aside, as the large-write probe does. `PROBE_PAGE=1` and `PROBE_PENDING=1` add their cases |
 | The long-lists probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=long-lists.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~3 min each (2.9 and 3.0 at the first two on 2026-11-22; 100k not run yet). It runs with the scratch build's model set aside, as the large-write probe does, on a folder grown with `pnpm grow-workspace … --long-list <rows>`, which adds the page of rows in your order the probe opens |
 | Phone app's unit tests (simulator) | ~1–2 min with the build |
+| In the cloud: readying a container (`cloud-build.sh`) | ~1.5 min |
+| In the cloud: the desktop unit suite, whole (3,213 tests on 2026-11-24), one worker | ~37 min |
+| In the cloud: the full e2e suite (999 tests on 2026-11-24), one runner | ~2 h at ~7 s a test; two runners side by side, ~1.5 h |
 
 ## In the cloud
 
@@ -85,8 +88,11 @@ bash packages/desktop/scripts/cloud-build.sh $SCRATCH
 It installs (`ONNXRUNTIME_NODE_INSTALL=skip`: the proxy cuts off
 onnxruntime's CUDA add-on), builds, and packages a Linux build into the
 scratchpad with no native rebuild (better-sqlite3's N-API prebuild loads in
-Electron as it is). Unit tests then run as on the Mac. E2E specs run under a
-virtual display:
+Electron as it is). Unit tests then run as on the Mac, with Node 24 first on
+the `PATH` (`export PATH=/opt/node24/bin:$PATH`): the container's default is
+22, which has no `Float16Array`. E2E specs run under a virtual display; on
+Linux the harness shows the window (a hidden one paints no frame) and turns
+on Chromium's software WebGL (the container has no GPU):
 
 ```
 cd packages/desktop
@@ -98,19 +104,29 @@ env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/linux-unpacked/aleph \
 The specs press `ControlOrMeta` where the Mac's Cmd is meant: Cmd on the
 Mac, Ctrl on Linux, as the app reads them. A new spec does the same.
 
-**What Linux can't check.** The specs of these run on the Mac:
+**What Linux can't check.** The specs of these run on the Mac. The first
+run's 68 failures of this kind are listed by test in `docs/cloud-runs.md`, so
+a later run reports only what's new.
 
 - The key names the app shows: Linux shows its own, not ⌘ ⌥ ⇧.
-- The system's appearance (`theme-switch.spec.ts`), the window's material and
-  the traffic lights.
+- Keys the two systems read otherwise: Cmd+arrows go to a line's ends on the
+  Mac and by word on Linux, and Option+arrows, Alt+Backspace, a character
+  typed with Option and Ctrl's Emacs keys are the Mac's.
+- Drawing measured in pixels: the virtual display draws at 1× where the Mac
+  draws at 2×, with Linux's fonts and software WebGL. Ink, the caret,
+  corners, a row's layout.
+- Timings: a spec bound in milliseconds runs over on the slower machine.
+- The system's appearance (`theme-switch.spec.ts`), the window's material,
+  the traffic lights, `chflags`, Location Services, the global key.
 - The file watch: FSEvents on the Mac, inotify on Linux. A reload's spec
   passing on Linux says the reload is right, not that the Mac's watch
   delivers what it expects.
 - File names that differ only in case: the Mac's disk ignores case, Linux's
   doesn't.
-- Search by meaning and the Map's built-in world: the container can't fetch
-  the model or the tiles (huggingface.co and OpenFreeMap are refused), so the
-  build has neither.
+- Search by meaning, the Map's built-in world and the spell checker's
+  dictionaries: the container can't fetch the model, the tiles or the
+  dictionaries (huggingface.co, OpenFreeMap and redirector.gvt1.com are
+  refused), so the build has none of them.
 
 **The results reach the Mac through git.** A cloud session commits on its
 branch and pushes it. Each run is a row in `docs/cloud-runs.md`: the date,
