@@ -496,6 +496,80 @@ holder.
   an older fault in reloading a fixed option renamed outside Aleph, filed
   apart.
 
+**Part 2, the writer** (2026-11-24, on Opus in a cloud session, the same
+branch after main's merge):
+
+- Step 5, `@aleph/org`: the holder's drawer loses its value lines; its
+  `PropertyValues` (`propertyValues`) are written as its outline, first among
+  its children (`writeOutline`). A value whose node has no place of its own
+  is written in full under its first live holder by id (`valueHeadings`),
+  rows or none; every other holder writes its link line. FD5's `:KIND: value`
+  heading is no longer written. The trash writes an entry's outline as the
+  file does; rows copied to the clipboard write every value as its line
+  (`outlineAsLines`). The fold escapes a value title's brackets in its label
+  (`Q1 [draft]`).
+- The save's cut (`scanHeadings`) keys nothing in an outline but a value
+  written in full, and the trace names the outline's own headings with no
+  id: a link line there is no placement. Keyed, a node's edit dropped every
+  holder's line naming it, and a word typed in a node 10,000 values name
+  rendered every holder.
+- Step 6: the file scope and `touchedFiles` give every placeless value its
+  heading in its first holder's file, with no condition on its rows. The
+  Date settle reads a stamp block with a place of its own as the date too
+  (`date-stamps.ts`; the reload walk's seed 13).
+- Step 7: a definition's rename catches up its holders' property headings:
+  v44 lists it, `gatherHolders` reads its property rows after its values'
+  holders (`Catching.fields`), and the writer's triggers skip a holder's
+  `block_properties.key` that moves with its live definition's name
+  (`whenChanged`). A definition into or out of the trash renders its
+  holders at once (`touchedFiles`): the file names one it leaves out by its
+  key alone.
+- Step 8: the document reader's `headless` rule and the applier's dating of
+  a value from its holders go. `unheaded-time.ts` goes too, its one rule
+  kept in the load as `namedTime` (below).
+- Step 9: `LOAD_VERSION` 30. The corpus's first screening gains a property
+  heading typed with no `:PROPERTY:` ("Energy level") and a value title with
+  brackets ("working title"): Part 1's load gives the corpus 55940e056bbe641b,
+  Part 2's ac210d5e67fe2dcf.
+- Step 10: `docs/engine.md` (The folder and its files; Times, ids and the
+  drawer; A rename's catch-up), CLAUDE.md's rules 1 to 3, spec §5.5 and the
+  other places it wrote a drawer value line, and the Emacs companion
+  (`docs/plans/emacs-org-file.md`), with `org-cached-entry-get` advised as
+  `org-entry-get` is: the appendix's closure called itself in a file loaded
+  without `lexical-binding`.
+
+Claude's calls in Part 2, to overturn:
+
+- A property heading typed with no `:PROPERTY:` is keyed by its title,
+  verbatim, as an ad-hoc key is written back; Part 1 made a slug of it.
+- `namedTime`: the plan has `unheaded-time.ts` go whole. Its rule stays in
+  the load for a block an older file's drawer line names with no heading:
+  without it, two loads of one older file (a History version restored, a
+  line typed by hand) gave such a value two times, the fault EA13d found
+  (`document.test.ts`, "loaded a day apart"). The conversion loads with
+  Part 1's build, so the converted files hold no such line.
+- A definition's rename still moves `block_properties.key` on every holder
+  row of the index at once, as before Part 2; only the files catch up by
+  steps. At 100,000 holders that update is the gesture's own cost, for
+  Verification 4 to measure.
+
+Found on the way, for the backlog:
+
+- A bare placement line naming a value's node (`*** [[id:…]]` under a row,
+  which only a hand edit writes) loads as a new row holding the link, and
+  files the value in the Library; Part 1 reads it the same. It should load
+  as a place of the node.
+- The agenda lists a Date value at its time with no words: the value
+  heading's title is the stamp alone, which the agenda strips. With
+  breadcrumbs on (`%b` in `org-agenda-prefix-format`) it names the holder.
+- The older reload fault Part 1 filed apart, a node renamed outside Aleph
+  whose label other holders' lines follow (a reload keeps the label
+  following, a load reads the old one as a label of its own): a fixed option
+  in `reload.test.ts`'s "retitle", seed 6, and now any value heading a
+  second holder links, which a hand edit of its title reaches.
+
+Checks, in `docs/cloud-runs.md`, 2026-11-24, fields-as-rows Part 2.
+
 ## Appendix: the helper of section 2.2, as run
 
 The last form is the probe that printed section 2.2's output, run as
