@@ -425,7 +425,7 @@ Cloned in, the Library's filing of a node a property holds.
 | | A: the file now, the index in a stage after | B: both in this stage |
 |---|---|---|
 | What you get now | exact times, values as rows in the file, Emacs | the same, and every list reads values as places |
-| Work | Parts 0 to 3 here | about twice: every read of placements, the Graph, filing, orphans, trails |
+| Work | Parts 1 to 3 here | about twice: every read of placements, the Graph, filing, orphans, trails |
 | What can break | the load and the writer, held by the walks | also every list and count, held by the kept tests |
 
 **Recommendation: A.** The file and the index change apart, each held by its
@@ -434,7 +434,7 @@ own tests, and the second plan starts from a file already in its new shape.
 
 ### Q3. An old build opening converted files
 
-**What and why now.** Part 0 exists only if you choose A. **Today** no build
+**What and why now.** A gate would be a part of its own before Part 1. **Today** no build
 checks the files' format. **Scenario**: a second Mac with last week's build
 opens the workspace after the conversion.
 
