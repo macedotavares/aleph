@@ -77,17 +77,32 @@ function endOfLine(text: string, at: number): number {
   return end === -1 ? text.length : end
 }
 
+/** The first line of the drawer of a Properties node as the writer writes one: its marker, with no `:ID:` before it. */
+const PROPERTIES_MARKER = ':KIND: properties\n'
+
 /**
  * Every heading of `text`, read in place, character by character: a scan
  * makes no string but the ids. A heading's block is its drawer's `:ID:`
  * (after a planning line, when it has one), or a placement line's link,
  * whose label may hold a `]`.
+ *
+ * A Properties outline (docs/plans/fields-as-rows.md) keys no block but the
+ * values it writes in full: its node, the property headings under it and a
+ * value's line under those are no blocks and no placements, so a link line
+ * there keys nothing. Keyed, every holder's line would be dropped with the
+ * node it names, and every holder with it. A value written in full keys its
+ * node, and the rows under it are rows.
  */
 export function scanHeadings(text: string): Headings {
   const out: Headings = { starts: [], levels: [], ids: [], full: [] }
+  /** The levels of the Properties nodes the scan stands in, innermost last. */
+  const outlines: number[] = []
   let at = starsAt(text, 0) > 0 ? 0 : nextHeading(text, 0)
   while (at !== -1) {
     const n = starsAt(text, at)
+    while (outlines.length > 0 && outlines[outlines.length - 1]! >= n) outlines.pop()
+    /** A property heading, or a value's: its outline's own, which keys no line. */
+    const inOutline = outlines.length > 0 && n <= outlines[outlines.length - 1]! + 2
     const eol = endOfLine(text, at)
     let line = Math.min(eol + 1, text.length)
     const c = text.charCodeAt(line)
@@ -104,7 +119,8 @@ export function scanHeadings(text: string): Headings {
       full = true
       const drawer = line + 13
       if (text.startsWith(':ID: ', drawer)) id = text.slice(drawer + 5, endOfLine(text, drawer))
-    } else if (text.startsWith(SPACE_BRACKET, at + n)) {
+      else if (!inOutline && text.startsWith(PROPERTIES_MARKER, drawer)) outlines.push(n)
+    } else if (!inOutline && text.startsWith(SPACE_BRACKET, at + n)) {
       // A placement line: the heading's text is its link, ` [[id:` or ` [[ref:`.
       const scheme = at + n + 3
       const from = text.startsWith('id:', scheme) ? scheme + 3 : text.startsWith('ref:', scheme) ? scheme + 4 : -1
@@ -138,13 +154,13 @@ function nextHeading(text: string, from: number): number {
 export class CutTrace implements WriteTrace {
   /** Each heading rendered or subtree taken, by the part it starts: -1 - index for a subtree taken. */
   private readonly at: number[] = []
-  private readonly ids: string[] = []
+  private readonly ids: Array<string | null> = []
   /** A subtree's parent, or a heading's: '' marks a heading rendered in full, null a placement line. */
   private readonly under: Array<string | null> = []
   private readonly levels: number[] = []
   private written: readonly string[] | null = null
 
-  heading(index: number, blockId: string, level: number, full: boolean): void {
+  heading(index: number, blockId: string | null, level: number, full: boolean): void {
     this.at.push(index)
     this.ids.push(blockId)
     this.under.push(full ? '' : null)
@@ -183,7 +199,7 @@ export class CutTrace implements WriteTrace {
       if (index >= 0) {
         out.starts.push(offsets[index]!)
         out.levels.push(this.levels[e]!)
-        out.ids.push(this.ids[e]!)
+        out.ids.push(this.ids[e] ?? null)
         out.full.push(this.under[e] === '')
       } else if (last === null || !last.copyInto(out, this.ids[e]!, this.under[e]!, offsets[-1 - index]!, this.levels[e]!)) {
         return null

@@ -61,6 +61,7 @@ import { renderTrash } from './trash-render.js'
 import { loadFiles } from './load-files.js'
 import { openDatabase } from '../db/index.js'
 import { graphDiff, graphOf, type Graph } from './test-support.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -235,7 +236,11 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.file).toContain(':hora: <2026-09-24 Thu 14:00-15:30>\n:hora+: <2026-10-01 Thu>--<2026-10-03 Sat>\n')
+    // Each Date value is its node's heading in the meeting's Properties
+    // outline, the stamp its title (docs/plans/fields-as-rows.md, decision 9).
+    const dates = writtenValues(kept.file, MEETING)
+    expect(dates.map(v => v.title)).toEqual(['<2026-09-24 Thu 14:00-15:30>', '<2026-10-01 Thu>--<2026-10-03 Sat>'])
+    expect(dates.every(v => v.id !== null)).toBe(true)
   })
 
   it('after edits: text, a new row, a tag, a value, a task ticked', () => {
@@ -308,7 +313,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.file).toContain('[Joana]]')
+    // The node made in its field has no place of its own: the project's
+    // outline writes it in full (docs/plans/fields-as-rows.md, decision 2).
+    expect(writtenValues(kept.file, PROJECT).some(v => v.title === 'Joana' && v.id !== null)).toBe(true)
   })
 
   it('after a block with rows under it goes to the trash', () => {

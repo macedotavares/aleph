@@ -20,14 +20,20 @@
 // with an `:ID:` is a row, whatever its drawer says.
 
 import { newBlockId } from '@aleph/shared'
-import { flattenOrgLabel } from './links.js'
-import { slugifyPropertyName } from './slugify.js'
+import { escapeOrgLabel, flattenOrgLabel } from './links.js'
 import { PROPERTIES_KIND, VALUE_HEADING_KIND, type OrgBlock } from './types.js'
 
-/** The key a property heading's values take among its holder's drawer values. */
+/**
+ * The key a property heading's values take among its holder's drawer values:
+ * its definition's, by `:PROPERTY:`; with none, its title as written, as a
+ * drawer line's key is read (`:Energy level:` stays `Energy level`). A key no
+ * definition names, which Aleph writes as the title, comes back as it was;
+ * one typed by hand resolves as a hand-typed drawer key does.
+ */
 function keyOf(p: OrgBlock): string | null {
   if (p.propertyOf !== null) return `prop@${p.propertyOf}`
-  return slugifyPropertyName(p.content) ?? (p.content.trim() === '' ? null : p.content.trim())
+  const title = p.content.trim()
+  return title === '' ? null : title
 }
 
 /**
@@ -85,7 +91,8 @@ function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
         if (x.id === null && rows.length === 0) holder.properties.push([key, x.content])
         else {
           const id = x.id ?? newBlockId(Date.now())
-          holder.properties.push([key, `[[id:${id}][${flattenOrgLabel(x.content)}]]`])
+          // Escaped as the writer escapes a label, so one ending in `]` reads back whole.
+          holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(flattenOrgLabel(x.content))}]]`])
           const shift = x.level - (holder.level + 1)
           const value: OrgBlock = { ...x, id, kind: VALUE_HEADING_KIND, level: holder.level + 1 }
           out.push(value)

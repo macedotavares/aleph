@@ -174,7 +174,7 @@ describe('serializeTrash', () => {
     data.blocks.set(T, ['T', at, at])
     data.blocks.set(CHILD, ['a row', at, at])
     data.blocks.set(A, ['A', at, at])
-    data.blockProps.set(T, [['rating', '4']])
+    data.propertyValues.set(T, [{ property: null, name: 'rating', values: [['4', null]] }])
     const marks = [`:TRASHED: ${STAMP}`, `:TRASHED_FROM: ${from(HOME, B)}`]
     const text = serializeTrash(data, [
       {
@@ -190,7 +190,8 @@ describe('serializeTrash', () => {
       },
     ])
     expect(text).toBe(
-      `* T\n:PROPERTIES:\n:ID: ${T}\n:CREATED: ${STAMP}\n:rating: 4\n${marks.join('\n')}\n:END:\n` +
+      `* T\n:PROPERTIES:\n:ID: ${T}\n:CREATED: ${STAMP}\n${marks.join('\n')}\n:END:\n` +
+        '** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n*** rating\n**** 4\n' +
         `** a row\n:PROPERTIES:\n:ID: ${CHILD}\n:CREATED: ${STAMP}\n:END:\n` +
         `** [[id:${A}][A]]\n`,
     )
@@ -202,5 +203,6 @@ describe('serializeTrash', () => {
       [2, null, false],
     ])
     expect(read[0]!.trashedFrom).toEqual([from(HOME, B)])
+    expect(read[0]!.properties).toEqual([['rating', '4']])
   })
 })

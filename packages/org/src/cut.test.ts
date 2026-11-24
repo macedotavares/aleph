@@ -52,7 +52,12 @@ function workspace(): SerializeData {
   place('h2', 'h3')
   data.notes.set('h1', '* not a heading\n** nor this\nsecond line')
   data.notes.set('h3', '*bold* starts a line')
-  data.blockProps.set('hv', [['role', '[[id:val][A value]]']])
+  data.propertyValues.set('hv', [
+    { property: null, name: 'role', values: [['[[id:val][A value]]', 'val']] },
+    // A definition's heading, a value living elsewhere (a line keyed by its
+    // link, as a scan keys it) and a text.
+    { property: 'df000000-0000-4000-a000-000000000001', name: 'Met with', values: [['[[id:p1][Mike]]', 'p1'], ['by phone', null]] },
+  ])
   data.valueHeadings.set('hv', ['val'])
   place('val', 'vc')
 
@@ -108,7 +113,7 @@ function only(data: SerializeData, ids: readonly string[], lists: readonly strin
   for (const id of ids) {
     const row = data.blocks.get(id)
     if (row !== undefined) out.blocks.set(id, row)
-    for (const key of ['tags', 'blockProps', 'notes', 'blockKinds', 'taskStates', 'closedAt', 'valueHeadings', 'clonedCanonical'] as const) {
+    for (const key of ['tags', 'propertyValues', 'notes', 'blockKinds', 'taskStates', 'closedAt', 'valueHeadings', 'clonedCanonical'] as const) {
       const value = (data[key] as Map<string, unknown>).get(id)
       if (value !== undefined) (out[key] as Map<string, unknown>).set(id, value)
     }
@@ -164,8 +169,9 @@ describe('a file cut by heading', () => {
     expect(text).toContain(',* not a heading\n,** nor this\n')
     expect(text).toContain(',* starred code\n')
     expect(text).toContain('\n*bold* starts a line\n')
-    // h1, h2, h3, c1, hv, val, vc, h4.
-    expect(new HeadingCut(text, HOME_BLOCK_ID).headings).toBe(8)
+    // h1, h2, h3, c1, hv, hv's Properties node, its two properties and
+    // three values, vc, h4.
+    expect(new HeadingCut(text, HOME_BLOCK_ID).headings).toBe(13)
   })
 
   it('renders a dropped heading again, taking what lies under it whole', () => {
@@ -208,7 +214,7 @@ describe('a file cut by heading', () => {
     expect(render(only(data, [HOME_BLOCK_ID, 'h4', 'h2'], [ROOT_BLOCK_ID, HOME_BLOCK_ID, 'h4', 'h2']), request, cut2)).toBe(again)
   })
 
-  it("keys a placement line by its link, and a value's heading by its holder", () => {
+  it("keys a placement line by its link, and a value's rows by the value", () => {
     const data = workspace()
     const files = serializeFolder(data)
     const month = new HeadingCut(files.get('calendar/2026-10.org')!, 'm')
@@ -216,8 +222,15 @@ describe('a file cut by heading', () => {
     expect(month.carries('p2')).toBe(false)
     expect(month.carries('d1')).toBe(true)
     const home = new HeadingCut(files.get('home.org')!, HOME_BLOCK_ID)
-    expect(home.holds('val', 'hv')).toBe(true)
+    // A value's heading sits under its property's, which keys no block
+    // (docs/plans/fields-as-rows.md): it renders with its holder, every time,
+    // and the rows under it stand.
+    expect(home.holds('val', 'hv')).toBe(false)
+    expect(home.carries('val')).toBe(true)
     expect(home.holds('vc', 'val')).toBe(true)
+    // A value's line keys nothing: keyed, a write to the node it names would
+    // drop every holder's line, and every holder with it.
+    expect(home.has('p1')).toBe(false)
     const favorites = new HeadingCut(files.get('favorites.org')!, FAVORITES_BLOCK_ID)
     expect(favorites.holds('p1', FAVORITES_BLOCK_ID)).toBe(true)
     // The node whose drawer the top holds is carried too, as its `:ID:` line says.

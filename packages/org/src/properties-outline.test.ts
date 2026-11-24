@@ -3,6 +3,10 @@
 
 import { describe, expect, it } from 'vitest'
 import { parse } from './parse.js'
+import { parsePropertyValues } from './property-values.js'
+import { serialize } from './serialize.js'
+import { emptySerializeData } from './serialize-types.js'
+import { ROOT_BLOCK_ID } from './types.js'
 
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-11-24 Tue 09:00]\n${extra}:END:\n`
 const FILM = '01a00000-0000-7000-8000-000000000001'
@@ -70,5 +74,108 @@ describe('a Properties outline', () => {
   it('leaves a Properties node with no heading above it as a row', () => {
     const text = props('*** rating\n**** 4\n').replace(/^\*\*/u, '*').replace('*** rating', '** rating').replace('**** 4', '*** 4')
     expect(parse(text, 'UTC').map(b => b.content)).toEqual(['Properties', 'rating', '4'])
+  })
+})
+
+// Part 2, the writer (docs/plans/fields-as-rows.md, section 5.1): what the
+// serializer writes, the reader reads back to the same values.
+describe('a Properties outline, written', () => {
+  const ROOT = ROOT_BLOCK_ID
+  const ZONE = 'UTC'
+  const T = Date.UTC(2026, 10, 24, 9, 0)
+  const VASE = '01a00000-0000-7000-8000-0000000000b1'
+  const CUP = '01a00000-0000-7000-8000-0000000000b2'
+  const SHARED = '01a00000-0000-7000-8000-0000000000e5'
+  const ROW = '01a00000-0000-7000-8000-0000000000e6'
+  const DEF_DIRECTOR = '01a00000-0000-7000-8000-0000000000d1'
+
+  const film = () => {
+    const data = emptySerializeData(ZONE)
+    data.blocks.set(ROOT, ['Root', T])
+    data.children.set(ROOT, [FILM, VASE, CUP])
+    for (const [id, text] of [[FILM, 'A film'], [VASE, 'A vase'], [CUP, 'A cup'], [LENA, 'Lena Varga'], [ROW, 'a row of notes']] as const) {
+      data.blocks.set(id, [text, T])
+    }
+    data.children.set(FILM, [ROW])
+    data.children.set(VASE, [])
+    // The values the film writes in full: they have no place of their own.
+    data.blocks.set(DUE, ['<2026-11-26 Thu>', T, T + 3 * 60_000])
+    data.blocks.set(RATING, ['4', T])
+    data.blocks.set(SHARED, ['glass', T])
+    data.notes.set(RATING, 'out of five')
+    data.children.set(RATING, ['01a00000-0000-7000-8000-0000000000e4'])
+    data.blocks.set('01a00000-0000-7000-8000-0000000000e4', ['a row under the value', T])
+    data.valueHeadings.set(FILM, [DUE, RATING])
+    data.valueHeadings.set(VASE, [SHARED])
+    data.propertyValues.set(FILM, [
+      { property: DEF_DIRECTOR, name: 'director', values: [[`[[id:${LENA}][Lena Varga]]`, LENA]] },
+      { property: DEF_DUE, name: 'due', values: [['<2026-11-26 Thu>', DUE]] },
+      { property: null, name: 'rating', values: [[`[[id:${RATING}][4]]`, RATING]] },
+      { property: null, name: 'Mood', values: [['calm', null], ['bright', null]] },
+      { property: null, name: 'empty', values: [] },
+    ])
+    data.propertyValues.set(VASE, [{ property: null, name: 'material', values: [[`[[id:${SHARED}][glass]]`, SHARED]] }])
+    data.propertyValues.set(CUP, [{ property: null, name: 'material', values: [[`[[id:${SHARED}][glass]]`, SHARED]] }])
+    return data
+  }
+
+  it('writes the node, a heading per property and per value, first under the holder', () => {
+    const text = serialize(film())
+    expect(text).toContain(
+      `** A film\n${d(FILM)}` +
+        '*** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n' +
+        `**** director\n:PROPERTIES:\n:PROPERTY: ${DEF_DIRECTOR}\n:END:\n***** [[id:${LENA}][Lena Varga]]\n` +
+        `**** due\n:PROPERTIES:\n:PROPERTY: ${DEF_DUE}\n:END:\n***** <2026-11-26 Thu>\n` +
+        `:PROPERTIES:\n:ID: ${DUE}\n:CREATED: [2026-11-24 Tue 09:00]\n:UPDATED: [2026-11-24 Tue 09:03]\n:END:\n` +
+        `**** rating\n***** 4\n${d(RATING)}out of five\n****** a row under the value\n` +
+        `${d('01a00000-0000-7000-8000-0000000000e4')}` +
+        '**** Mood\n***** calm\n***** bright\n' +
+        `*** a row of notes\n`,
+    )
+    // The drawer keeps Aleph's own keys alone; a property with no value writes nothing.
+    expect(text).not.toMatch(/^:(director|due|rating|Mood|empty)\+?:/mu)
+    expect(text).not.toContain('**** empty')
+    expect(text).not.toContain(':KIND: value')
+  })
+
+  it('reads back to the same values, the value nodes with their times, notes and rows', () => {
+    const blocks = parse(serialize(film()), ZONE)
+    const filmBlock = blocks.find(b => b.id === FILM)!
+    expect(filmBlock.properties).toEqual([
+      [`prop@${DEF_DIRECTOR}`, `[[id:${LENA}][Lena Varga]]`],
+      [`prop@${DEF_DUE}`, `[[id:${DUE}][<2026-11-26 Thu>]]`],
+      ['rating', `[[id:${RATING}][4]]`],
+      ['Mood', 'calm'],
+      ['Mood', 'bright'],
+    ])
+    const due = blocks.find(b => b.id === DUE)!
+    expect([due.kind, due.createdAt, due.updatedAt]).toEqual(['value', T, T + 3 * 60_000])
+    const rating = blocks.find(b => b.id === RATING)!
+    expect([rating.kind, rating.note]).toEqual(['value', 'out of five'])
+    expect(blocks.map(b => b.content)).not.toContain('Properties')
+    expect(blocks.map(b => b.content)).toContain('a row under the value')
+  })
+
+  it('writes a shared value in full under its home holder, a line under the others', () => {
+    const text = serialize(film())
+    expect(text.split(`:ID: ${SHARED}\n`)).toHaveLength(2)
+    expect(text).toContain(`** A cup\n${d(CUP)}*** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n**** material\n***** [[id:${SHARED}][glass]]\n`)
+    const blocks = parse(text, ZONE)
+    expect(blocks.find(b => b.id === VASE)!.properties).toEqual([['material', `[[id:${SHARED}][glass]]`]])
+    expect(blocks.find(b => b.id === CUP)!.properties).toEqual([['material', `[[id:${SHARED}][glass]]`]])
+  })
+
+  it('reads back a value heading whose title ends in a bracket as one value, its node kept', () => {
+    const [film] = parse(`* A film\n${d(FILM)}${props(`*** note\n**** Q1 [draft]\n${d(DUE)}`)}`, ZONE)
+    const [line] = film!.properties
+    expect(parsePropertyValues(line![1])).toEqual([['Q1 [draft]', DUE]])
+  })
+
+  it('reads a title with no definition as its key, as written, as a drawer key is read', () => {
+    const read = (title: string) =>
+      parse(`* A cup\n${d(CUP)}${props(`*** ${title}\n**** blue\n`)}`, ZONE)[0]!.properties
+    expect(read('Mood')).toEqual([['Mood', 'blue']])
+    expect(read('préço')).toEqual([['préço', 'blue']])
+    expect(read('Energy level')).toEqual([['Energy level', 'blue']])
   })
 })

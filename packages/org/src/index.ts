@@ -27,6 +27,7 @@ export {
   emptySerializeData,
   placementKey,
   type PropertyDef,
+  type PropertyValues,
   type SerializeData,
   type SubtreeCache,
   type TrashNode,

@@ -150,10 +150,16 @@ describe("a field value's time", () => {
   it('holds across a reload of its file changed outside Aleph, and a value the change adds takes its own', () => {
     loadWorkspace(db, SOURCE, { zone: ZONE, now: at('2026-11-24T09:00:00Z') })
     const before = { text: renderWorkspace(db).text, trash: '' }
-    // Another device's sync, or an editor: the holder retitled, a value added.
+    // Another device's sync, or an editor: the holder retitled, a value added
+    // to its Properties outline before the first, a heading with its times
+    // (docs/plans/fields-as-rows.md).
     const added = before.text
       .replace('* Kiln log\n', '* Kiln log, March\n')
-      .replace(`:firing: [[id:${GLAZE}]`, `:firing: [[id:${SECOND}][Crawled at the rim]]\n:firing+: [[id:${GLAZE}]`)
+      .replace(
+        new RegExp(`^(\\*+) (Glaze fired at cone six\\n:PROPERTIES:\\n:ID: ${GLAZE}\\n)`, 'mu'),
+        `$1 Crawled at the rim\n:PROPERTIES:\n:ID: ${SECOND}\n:CREATED: ${stamp(SECOND_VALUE_MADE)}\n:END:\n$1 $2`,
+      )
+    expect(added).toContain(`:ID: ${SECOND}\n`)
     expect(added).not.toBe(before.text)
     const reloaded = reloadByHeading(db, before, { text: added, trash: '' }, { now: at('2026-11-25T09:00:00Z') })
     expect(reloaded.ok).toBe(true)

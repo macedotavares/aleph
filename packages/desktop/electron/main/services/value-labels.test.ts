@@ -23,6 +23,7 @@ import { readChildrenWindows, readListWindows } from './list-window.js'
 import { executeSearchQuery, setBlockKind, setSearchQuery } from './search.js'
 import { SearchKeeper } from './search-kept.js'
 import { getBlockView, setBlockView } from './views.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -69,6 +70,8 @@ const stored = (ctx: Ctx, holder: string, property: string) =>
 const shown = (ctx: Ctx, holder: string) => writtenLabel(ctx.db, getBlockProperties(ctx, holder).find(p => p.propertyId === SPOUSE)!.values[0]!.id)
 /** The text the writer's render gave every file it wrote, joined. */
 const rendered = (writer: OrgWriter) => [...writer.render().files.values()].join('\n')
+/** The spouse value `holder`'s Properties outline writes, as its line (docs/plans/fields-as-rows.md). */
+const lineOf = (text: string, holder: string) => writtenValues(text, holder).find(v => v.definition === SPOUSE)?.title
 /** A render, then the catch-up's steps to the end (EA15b part 2c), each landed: every file they wrote, as last written, joined. */
 function caughtUp(writer: OrgWriter): string {
   const files = new Map<string, string | null>()
@@ -90,8 +93,8 @@ describe('a label that follows its node', () => {
       expect(shown(ctx, ME)).toBe('marta')
       expect(shown(ctx, NOTES)).toBe('Mãe')
       const out = serializeWorkspace(ctx.db)
-      expect(out).toContain(`:spouse: [[id:${MARTA}][marta]]`)
-      expect(out).toContain(`:spouse: [[id:${MARTA}][Mãe]]`)
+      expect(lineOf(out, ME)).toBe(`[[id:${MARTA}][marta]]`)
+      expect(lineOf(out, NOTES)).toBe(`[[id:${MARTA}][Mãe]]`)
     })
   })
 
@@ -110,8 +113,8 @@ describe('a label that follows its node', () => {
       expect(changes.drain()?.fields ?? []).not.toContain(ME)
       expect(ctx.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(1)
       const out = caughtUp(writer)
-      expect(out).toContain(`:spouse: [[id:${MARTA}][Marta Pereira]]`)
-      expect(out).toContain(`:spouse: [[id:${MARTA}][Mãe]]`)
+      expect(lineOf(out, ME)).toBe(`[[id:${MARTA}][Marta Pereira]]`)
+      expect(lineOf(out, NOTES)).toBe(`[[id:${MARTA}][Mãe]]`)
       expect(ctx.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
     })
   })
@@ -126,9 +129,9 @@ describe('a label that follows its node', () => {
       // Its own heading writes the new text; its holders' lines wait.
       const typing = rendered(writer)
       expect(typing).not.toContain(`[[id:${MARTA}][Marta Pereira]]`)
-      expect(serializeWorkspace(ctx.db)).toContain(`:spouse: [[id:${MARTA}][marta]]`)
+      expect(lineOf(serializeWorkspace(ctx.db), ME)).toBe(`[[id:${MARTA}][marta]]`)
       settleLabels(ctx, MARTA)
-      expect(caughtUp(writer)).toContain(`:spouse: [[id:${MARTA}][Marta Pereira]]`)
+      expect(lineOf(caughtUp(writer), ME)).toBe(`[[id:${MARTA}][Marta Pereira]]`)
     })
   })
 })
@@ -305,7 +308,10 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
       expect(typed.out.rows).toBeLessThan(50)
       expect(ended.out.rows).toBeLessThan(50)
       expect([...folder.values()].some(text => text.includes('* Phase 1 — Local\n:PROPERTIES:'))).toBe(true)
-      expect(folder.get('home.org')).not.toContain(`:iniciativa: [[id:${PHASE}][Phase 1 — Local]]`)
+      // The holders' lines keep the name from before until the catch-up reaches them.
+      for (const n of [0, HOLDERS - 1]) {
+        expect(writtenValues(folder.get('home.org')!, holder(n)).map(v => v.title)).toEqual([`[[id:${PHASE}][Phase 1]]`])
+      }
 
       // The catch-up, a step at a time: the steps that read the holders'
       // list write nothing, and each one that renders is saved here (EA15b part 2d).

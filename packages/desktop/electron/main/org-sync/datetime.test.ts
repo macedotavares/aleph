@@ -21,6 +21,7 @@ import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { renderFolder, serializeWorkspace } from './sync.js'
 import { writtenLabel } from '../services/labels.js'
+import { writtenTitles, writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -89,7 +90,8 @@ async function withDbAsync<T>(source: string, fn: (ctx: Ctx) => Promise<T>): Pro
   }
 }
 
-const drawerLines = (text: string, key: string) => text.split('\n').filter(l => l.startsWith(`:${key}: `))
+/** Every value of `key` in the text, as its holder's Properties outline titles it (docs/plans/fields-as-rows.md). */
+const titlesOf = writtenTitles
 
 /** The holder's first value of a field, its label as shown: a stamp in a text field follows its node (EA15b part 2). */
 const valueOf = (ctx: Ctx, holder: string, propertyId = HORA) => {
@@ -103,12 +105,9 @@ describe('a Date value in the file', () => {
       expect(valueOf(ctx, MEETING).value).toBe('2026-09-30')
       return serializeWorkspace(ctx.db)
     })
-    expect(drawerLines(once, 'hora')).toEqual([
-      ':hora: <2026-09-30 Wed>',
-      ':hora: <2026-10-01 Thu>--<2026-10-03 Sat>',
-      ':hora: <2026-10-02 Fri 14:00-15:30 +1w>',
-      `:hora: [[id:${EMPTY}][]]`,
-    ])
+    // Each its node's heading, the stamp its title: an empty value, empty.
+    expect(titlesOf(once, 'hora')).toEqual(['<2026-09-30 Wed>', '<2026-10-01 Thu>--<2026-10-03 Sat>', '<2026-10-02 Fri 14:00-15:30 +1w>', ''])
+    expect(writtenValues(once, LATER)).toEqual([{ property: 'hora', definition: HORA, title: '', id: EMPTY }])
     // A second load writes the same text.
     expect(withDb(once, ctx => serializeWorkspace(ctx.db))).toBe(once)
   })
@@ -120,7 +119,7 @@ describe('a Date value in the file', () => {
       expect(valueOf(ctx, CALL, NOTE).value).toBe('<2026-10-02 Fri>')
       expect(valueOf(ctx, LATER).value).toBe('')
       const text = serializeWorkspace(ctx.db)
-      expect(drawerLines(text, 'note')).toEqual([':note: <2026-10-02 Fri>'])
+      expect(titlesOf(text, 'note')).toEqual(['<2026-10-02 Fri>'])
     })
   })
 })
@@ -144,11 +143,11 @@ describe('a pick', () => {
         setDatePropertyValue(ctx, valueOf(ctx, LATER).id, '2026-10-02')
         check('an empty value picked')
         const text = serializeWorkspace(ctx.db)
-        expect(drawerLines(text, 'hora')).toEqual([
-          ':hora: <2026-10-08 Thu 22:00>--<2026-10-09 Fri 01:00>',
-          ':hora: <2026-10-01 Thu>--<2026-10-03 Sat>',
-          ':hora: <2026-10-09 Fri 09:00 +1w>',
-          ':hora: <2026-10-02 Fri>',
+        expect(titlesOf(text, 'hora')).toEqual([
+          '<2026-10-08 Thu 22:00>--<2026-10-09 Fri 01:00>',
+          '<2026-10-01 Thu>--<2026-10-03 Sat>',
+          '<2026-10-09 Fri 09:00 +1w>',
+          '<2026-10-02 Fri>',
         ])
         setDatePropertyValue(ctx, valueOf(ctx, LATER).id, '')
         check('cleared')
@@ -182,10 +181,10 @@ describe('a repeat set in Aleph (DT4)', () => {
         check('a repeat replaced')
         setDatePropertyValue(ctx, valueOf(ctx, CALL).id, '2026-10-09T09:00')
         check('a new pick keeps it')
-        expect(drawerLines(serializeWorkspace(ctx.db), 'hora').slice(0, 3)).toEqual([
-          ':hora: <2026-09-30 Wed +2w>',
-          ':hora: <2026-10-01 Thu>--<2026-10-03 Sat>',
-          ':hora: <2026-10-09 Fri 09:00 +1m>',
+        expect(titlesOf(serializeWorkspace(ctx.db), 'hora').slice(0, 3)).toEqual([
+          '<2026-09-30 Wed +2w>',
+          '<2026-10-01 Thu>--<2026-10-03 Sat>',
+          '<2026-10-09 Fri 09:00 +1m>',
         ])
         setDatePropertyValue(ctx, valueOf(ctx, MEETING).id, '2026-09-30', '')
         check('a repeat dropped')

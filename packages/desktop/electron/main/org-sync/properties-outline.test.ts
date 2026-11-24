@@ -1,14 +1,14 @@
 // A node's Properties outline, read by the load (docs/plans/fields-as-rows.md,
 // Part 1): the corpus with every drawer value written as a Properties outline
-// loads to the index its drawer lines load to, which the
-// render shows. A build of Part 1 reads both shapes and writes the drawer.
+// loads to the index its drawer lines load to, which the render shows. Since
+// Part 2 the render writes the outline itself.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
+import { createdOfId, resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
@@ -64,11 +64,13 @@ function asOutlines(text: string, defs: Array<{ id: string; name: string }>): { 
     }
     const drawer: string[] = [line]
     const found: Array<[string, string]> = []
+    let created: string | null = null
     let j = i + 1
     for (; lines[j] !== ':END:'; j++) {
       const v = VALUE.exec(lines[j]!)
       if (v !== null && v[1] !== v[1]!.toUpperCase()) found.push([v[1]!, v[2]!])
       else drawer.push(lines[j]!)
+      if (lines[j]!.startsWith(':CREATED: ')) created = lines[j]!
     }
     drawer.push(':END:')
     // The note, up to the next heading.
@@ -88,7 +90,13 @@ function asOutlines(text: string, defs: Array<{ id: string; name: string }>): { 
         values++
         const link = SOLE.exec(value)
         if (link !== null && headed.has(link[1]!)) out.push(`${s}** ${value}`)
-        else if (link !== null) out.push(`${s}** ${link[2]}`, ':PROPERTIES:', `:ID: ${link[1]}`, ':END:')
+        // A value heading carries its times, as the writer writes one: an id
+        // that holds none takes its holder's creation, as the drawer's read does.
+        else if (link !== null) {
+          out.push(`${s}** ${link[2]}`, ':PROPERTIES:', `:ID: ${link[1]}`)
+          if (createdOfId(link[1]!) === null && created !== null) out.push(created)
+          out.push(':END:')
+        }
         else out.push(`${s}** ${value}`)
       }
     }

@@ -17,6 +17,7 @@ import { restoreBlock, trashBlock } from '../services/trash.js'
 import { loadWorkspace } from './load.js'
 import { renderWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-10-22 Thu 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -97,7 +98,7 @@ describe('the trash file', () => {
       const { main, trash, loaded, back, trashBack } = roundTrip(ctx, again)
       expect(main).not.toContain(`:ID: ${SECOND}`)
       expect(trash).toMatch(new RegExp(`^\\* Second  :book:\\n:PROPERTIES:\\n:ID: ${SECOND}\\n`))
-      expect(trash).toContain(':rating: 4\n')
+      expect(writtenValues(trash, SECOND)).toEqual([{ property: 'rating', definition: RATING, title: '4', id: null }])
       expect(trash).toMatch(/:TRASHED: \[\d{4}-\d{2}-\d{2} \w{3} \d{2}:\d{2}\]\n/)
       // Its Library entry first, a tagged row's home, then where it stood.
       expect(trash).toContain(`:TRASHED_FROM: [[id:${LIBRARY}][Library]]`)
@@ -105,7 +106,11 @@ describe('the trash file', () => {
       expect(trash).toContain(`** Under the second\n:PROPERTIES:\n:ID: ${UNDER}\n`)
       // A load of the two gives them back, the value a node of its own.
       expect(back).toBe(main)
-      expect(trashBack).toContain(':rating: [[id:')
+      // Loaded, the value is a node of its own: the trash writes it in full in
+      // its holder's outline (docs/plans/fields-as-rows.md).
+      const backValues = writtenValues(trashBack, SECOND)
+      expect(backValues.map(v => [v.definition, v.title])).toEqual([[RATING, '4']])
+      expect(backValues[0]!.id).not.toBeNull()
       expect(stable(again, back, trashBack)).toBe(true)
       expect(loaded.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(SECOND)).toBeDefined()
     })
