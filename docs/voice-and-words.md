@@ -5,7 +5,8 @@ empty states, status lines, toasts, dialogs, errors, tooltips, the first-run
 tips, and later the labels. The strings themselves are listed in
 [copy-audit.md](./copy-audit.md). The voice, the glossary's main words and the
 spelling were decided with Miguel on 2026-11-18, and he approved the guide the
-same day. The questions still open are at the end. The rewrite that brings
+same day. The family words (parent, child, sibling, grandparent, ancestor,
+descendant) joined the Words on 2026-11-24, at his word. The questions still open are at the end. The rewrite that brings
 the strings to this guide is planned in
 [plans/copy-rewrite.md](./plans/copy-rewrite.md).
 
@@ -59,6 +60,11 @@ One word per idea, and one idea per word.
 | **place** | Where a node appears: under another node, on a page, as a property's value. One node can appear in several places. | "Porto appears in 2 places", "editing in 3 places" | row, instance, location (in this sense) |
 | **line** | Only in typing instructions. | "Type ? on an empty line" | as a count of things |
 | **page** | A node opened on its own, with everything under it. | "Open as a page" | screen, view (for a node) |
+| **parent** | The node another node sits under, one level up. A node at the top of a page has the page's node as its parent. A node in several places has a parent in each. | "Fill from the parent" | row above, container, owner |
+| **child, children** | A node that sits under another, one level down. | "has children", a tag's Children setting | sub-item, subnode, nested row |
+| **sibling** | A node with the same parent, before or after it. | "the sibling above" | neighbour, peer |
+| **grandparent** | The parent's parent. | "Shift+Tab moves it under its grandparent" | |
+| **ancestor, descendant** | Every node above a node, up to the top of its page; every node under it, at any depth. | "ancestor of", "descendant of" (a search's conditions) | |
 | **tag** | A label like #book that groups nodes and can give them properties. | "Add tag", "12 nodes carry #book" | category, type |
 | **property** | A named slot a tag gives its nodes, or one you add to a single node: author, due date. | "Add property", "a required property" | field, attribute, key |
 | **value** | What a property holds on one node. | "No node has this value now" | entry |
