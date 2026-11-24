@@ -256,7 +256,7 @@ for (const N of SIZES) {
       await expect(row(page, rowId(N))).toHaveClass(/is-selected/)
 
       // Copy holds every row.
-      await page.keyboard.press('Meta+c')
+      await page.keyboard.press('ControlOrMeta+c')
       await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toContain(`Row ${N}`)
       const copied = await ws.app.evaluate(({ clipboard }) => clipboard.readText())
       expect(copied).toContain('Row 1\n')
@@ -273,7 +273,7 @@ for (const N of SIZES) {
       console.log(`[windowed] ${N} rows deleted to the file in ${Date.now() - deleted} ms`)
       expect(readOrg(ws)).not.toContain(`*** Row ${N}\n`)
       const undone = Date.now()
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await expect.poll(() => readOrg(ws).includes(`*** Row ${N}\n`), { timeout: 6000 }).toBe(true)
       console.log(`[windowed] ${N} rows back in the file in ${Date.now() - undone} ms`)
       expect(readOrg(ws)).toContain('*** Row 1\n')

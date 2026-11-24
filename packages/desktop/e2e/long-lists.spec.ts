@@ -211,7 +211,7 @@ test('Tab under a closed row with a long list lands the row last at the key, the
     await gotoSection(page, 'Home')
     // Above closed, the caret at Mover's end, settled: the list is read ahead.
     await editor(page, 'Above').click()
-    if ((await editor(page, 'Item 1').count()) > 0) await page.keyboard.press('Meta+ArrowUp')
+    if ((await editor(page, 'Item 1').count()) > 0) await page.keyboard.press('ControlOrMeta+ArrowUp')
     await expect(editor(page, 'Item 1')).toHaveCount(0)
     await editor(page, 'Mover').click()
     await page.keyboard.press('End')

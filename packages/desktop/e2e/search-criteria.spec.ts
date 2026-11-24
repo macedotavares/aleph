@@ -163,7 +163,7 @@ test('a node clause\'s value comes out of the search, never out of the workspace
     // Cmd+Backspace, which on a tree row deletes the block.
     await pick()
     await value.locator('.pill-widget').click()
-    await page.keyboard.press('Meta+Backspace')
+    await page.keyboard.press('ControlOrMeta+Backspace')
     await expect(value.locator('.outline-item-add-row')).toHaveCount(1)
 
     // The menu's Delete says what it does here.

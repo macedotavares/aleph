@@ -102,7 +102,7 @@ test.describe('deleting a tag', () => {
       await page.waitForTimeout(900)
       await expect(row(page, 'task')).toHaveCount(0)
 
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(1200)
 
       await expect(row(page, 'task')).toBeVisible()
@@ -154,7 +154,7 @@ ${drawer('rt000000-0000-4000-a000-000000000012', ':COLOR: blue\n')}`)
     expect(org()).not.toMatch(/\n\*\*\* album\n/)
 
     // One undo: the tag, its carriers and the search back as they were.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(org).toMatch(/\*\*\* Album one {2}:album:\n/)
     expect(org()).toMatch(/\*\*\* Album two {2}:album:disco:\n/)
     expect(org()).toContain('"tags":["album"]')

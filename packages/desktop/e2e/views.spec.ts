@@ -136,7 +136,7 @@ test('View… follows an undo made while it is open', async () => {
     const groupBy = panel.getByLabel('Group by')
     await groupBy.selectOption({ label: 'None' })
     await expect.poll(() => drawerOf(ws, FRUIT)).not.toContain(':GROUP:')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':GROUP: field status\n')
     await expect(groupBy).toHaveValue(STATUS)
     // A change after it keeps the group the undo put back.
@@ -214,7 +214,7 @@ test('Clear takes the whole view off at once, and undo puts it back', async () =
     await expect.poll(() => drawerOf(ws, FRUIT)).not.toMatch(/:SORT:|:GROUP:/)
     await expect(chipOf(page, FRUIT).locator('.view-chip')).toHaveCount(0)
     await text(page, 'Pear').click()
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
     await expect.poll(() => drawerOf(ws, FRUIT)).toContain(':SORT: text\n:GROUP: field status\n')
 
@@ -274,7 +274,7 @@ test("the page title's View button opens View…, and carries a dot while a view
     await expect(page.locator('.view-panel')).toBeVisible()
     await button.click()
     await expect(page.locator('.view-panel')).toHaveCount(0)
-    await page.keyboard.press('Meta+[')
+    await page.keyboard.press('ControlOrMeta+[')
     await row(page, CHORES).locator('.outline-item-bullet').first().dblclick()
     await expect(button).toHaveAttribute('aria-label', 'View')
     await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
@@ -305,7 +305,7 @@ test('View… hides completed tasks, kept in the file, and undo shows them again
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
     await text(page, 'Shopping').click()
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Dishes', 'Laundry'])
     await expect.poll(() => drawerOf(ws, CHORES)).not.toContain(':FILTER:')
   } finally {
@@ -327,7 +327,7 @@ test('a move by hand in a sorted list asks to turn the sort off, and then moves'
     await page.keyboard.press('Escape')
 
     await text(page, 'Laundry').click()
-    await page.keyboard.press('Meta+Shift+ArrowUp')
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Turn the sort off?')
     await expect(dialog).toContainText('This list is sorted by text, so a node you move by hand wouldn’t show where you put it.')
@@ -536,7 +536,7 @@ test("a sorted list shows its field on each row; Show adds one and takes the sor
     await expect(detailsOf(page, 'Sopa')).toHaveCount(0)
     await expect(detailsOf(page, 'Bolo')).toContainText(/^\w+day, 16 October/)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => drawerOf(ws, RECIPES)).toContain(':SHOW: field tempo, field data\n')
     await expect(detailsOf(page, 'Sopa')).toHaveText('30')
   } finally {
@@ -665,8 +665,8 @@ test('a row made where a done task hides takes a position of its own', async () 
     }
     await enterAfterPostOffice('Stamps')
     // Ticked done: the view hides it.
-    await page.keyboard.press('Meta+Enter')
-    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(text(page, 'Stamps')).toHaveCount(0)
     await page.waitForTimeout(800)
     await enterAfterPostOffice('Envelopes')

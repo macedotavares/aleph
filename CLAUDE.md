@@ -494,6 +494,10 @@ user has open. Its hard rules:
   `env -u ELECTRON_RUN_AS_NODE`. Never package into `release/` while the
   user's Aleph runs: it has crashed it twice.
 - Stop a test's app by its pid, never by bundle id.
+- Checks can run in a cloud session, on Linux; every timing runs on the Mac
+  (since 2026-11-24). What goes where: `docs/testing.md`, In the cloud. The
+  cloud's results reach the Mac by git, a row a run in `docs/cloud-runs.md`,
+  each holding for its commit.
 - The user's own Aleph is rebuilt and relaunched at the end of the work by
   the session that did it, never by a subagent; their iPhone likewise.
 

@@ -81,7 +81,7 @@ test('the Map draws the built-in world, asks once, and reaches the web only afte
     expect(web.asked).toHaveLength(0)
 
     // The answer is kept: Settings › Places shows it, and a yes there reaches the web at once.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     const detailSwitch = page.getByRole('switch', { name: 'Draw streets and detail from the web' })
     await expect(detailSwitch).toHaveAttribute('aria-checked', 'false')
@@ -94,7 +94,7 @@ test('the Map draws the built-in world, asks once, and reaches the web only afte
     for (const req of web.asked) expect(req.headers['user-agent']).toMatch(/^Aleph\/\d/)
 
     // And off again: nothing more goes.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await page.getByRole('switch', { name: 'Draw streets and detail from the web' }).click()
     await page.keyboard.press('Escape')
@@ -112,11 +112,11 @@ test('Cmd+4 opens the Map, the sidebar’s fourth, and the folded four follow it
   try {
     const { page } = ws
     const active = page.locator('.sidebar-item--active .sidebar-item-label')
-    await page.keyboard.press('Meta+4')
+    await page.keyboard.press('ControlOrMeta+4')
     await expect(active).toHaveText('Map')
-    await page.keyboard.press('Meta+3')
+    await page.keyboard.press('ControlOrMeta+3')
     await expect(active).toHaveText('Graph')
-    await page.keyboard.press('Meta+5')
+    await page.keyboard.press('ControlOrMeta+5')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label, .sidebar-folded .sidebar-item--active .sidebar-item-label').first()).toHaveText('Library')
   } finally {
     await ws.close()
@@ -374,7 +374,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     await settled(page)
     await pin(page, PORTUGAL).dblclick()
     await expect(page.locator('.app-main .hoist-title', { hasText: 'Portugal' }).first()).toBeVisible()
-    await page.keyboard.press('Meta+[')
+    await page.keyboard.press('ControlOrMeta+[')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Map')
     // At zoom 6 Casa, Kitchen and Porto are one group: 3 notes and Porto's 1.
     await expect(group(CASA)).toHaveText('4')
@@ -597,9 +597,9 @@ test('the search finds your places at once, and the world’s after a yes, one o
 
     // One undo step takes both away; redo brings them back.
     await page.locator('.map-canvas').click({ position: { x: 600, y: 600 } })
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(tower).toHaveCount(0)
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(page.locator('.map-view [aria-label="Torre dos Clérigos, no notes"]')).toHaveCount(1)
   } finally {
     await ws.close()

@@ -84,7 +84,7 @@ test('a link to a tagged node opens it with no path, and Back returns to today',
     await expect(titles(page)).toHaveText(['José Silva'])
     await expect(page.locator('.breadcrumb-bar .crumb')).toHaveCount(0)
 
-    await page.keyboard.press('Meta+BracketLeft')
+    await page.keyboard.press('ControlOrMeta+BracketLeft')
     await expect(titles(page)).toHaveCount(0)
     await expect(joseLink(page)).toBeVisible()
   } finally {

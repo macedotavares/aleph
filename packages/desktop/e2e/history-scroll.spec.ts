@@ -31,15 +31,15 @@ test('Back returns to where the outline was scrolled, and Forward to where the n
     await page.waitForTimeout(500)
     const hoisted = await scrollTop(page)
 
-    await page.keyboard.press('Meta+[')
+    await page.keyboard.press('ControlOrMeta+[')
     await expect(row(page, 'Row 80')).toBeAttached()
     await expect.poll(() => scrollTop(page)).toBe(before)
 
-    await page.keyboard.press('Meta+]')
+    await page.keyboard.press('ControlOrMeta+]')
     await expect(page.locator('.hoist-title')).toHaveText('Row 60')
     await expect.poll(() => scrollTop(page)).toBe(hoisted)
 
-    await page.keyboard.press('Meta+[')
+    await page.keyboard.press('ControlOrMeta+[')
     await expect.poll(() => scrollTop(page)).toBe(before)
   } finally {
     await ws.close()

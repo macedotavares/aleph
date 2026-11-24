@@ -240,12 +240,12 @@ async function caretAfterPill(page: Page, text: string) {
 const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
 
 async function undo(page: Page) {
-  await page.keyboard.press('Meta+z')
+  await page.keyboard.press('ControlOrMeta+z')
   await page.waitForTimeout(250)
 }
 
 async function redo(page: Page) {
-  await page.keyboard.press('Meta+Shift+z')
+  await page.keyboard.press('ControlOrMeta+Shift+z')
   await page.waitForTimeout(250)
 }
 
@@ -256,7 +256,7 @@ async function redo(page: Page) {
 async function openHome(page: Page) {
   await gotoSection(page, 'Home')
   await editorOf(page, 'Groceries').click()
-  await page.keyboard.press('Meta+ArrowDown')
+  await page.keyboard.press('ControlOrMeta+ArrowDown')
   await page.waitForTimeout(300)
   await blur(page)
 }
@@ -520,7 +520,7 @@ test.describe('text', () => {
       await caretIn(page, 'Plans for May', 'end')
       await page.keyboard.type('xyz')
       // Straight away: the 300ms autosave is still pending.
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await expectScreen(page, HOME)
       await page.waitForTimeout(800)
       await expectScreen(page, HOME)
@@ -810,7 +810,7 @@ test.describe('rows', () => {
   test('moving a row up and down, each undone', async () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Plans for May', 'end')
-      await page.keyboard.press('Meta+Shift+ArrowUp')
+      await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
       const up = ['Plans for May', 'Groceries', '  milk', '  eggs', 'Call [Rafael] tomorrow', 'Rafael #pessoa']
       await expectScreen(page, up)
       await undo(page)
@@ -821,7 +821,7 @@ test.describe('rows', () => {
       await expectScreen(page, HOME)
 
       await caretIn(page, 'milk', 'end')
-      await page.keyboard.press('Meta+Shift+ArrowDown')
+      await page.keyboard.press('ControlOrMeta+Shift+ArrowDown')
       const down = replace(replace(HOME, '  milk', '  #'), '  eggs', '  milk').map((l) => (l === '  #' ? '  eggs' : l))
       await expectScreen(page, down)
       await undo(page)
@@ -858,9 +858,9 @@ test.describe('rows', () => {
   test('two moves in a row, undone one at a time', async () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Rafael', 'end')
-      await page.keyboard.press('Meta+Shift+ArrowUp')
+      await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
       await expectScreen(page, ['Groceries', '  milk', '  eggs', 'Plans for May', 'Rafael #pessoa', 'Call [Rafael] tomorrow'])
-      await page.keyboard.press('Meta+Shift+ArrowUp')
+      await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
       await expectScreen(page, ['Groceries', '  milk', '  eggs', 'Rafael #pessoa', 'Plans for May', 'Call [Rafael] tomorrow'])
       await undo(page)
       await expectScreen(page, ['Groceries', '  milk', '  eggs', 'Plans for May', 'Rafael #pessoa', 'Call [Rafael] tomorrow'])
@@ -873,7 +873,7 @@ test.describe('rows', () => {
   test('a row deleted with its children comes back whole', async () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Groceries', 'end')
-      await page.keyboard.press('Meta+Shift+Backspace')
+      await page.keyboard.press('ControlOrMeta+Shift+Backspace')
       const gone = HOME.filter((l) => !['Groceries', '  milk', '  eggs'].includes(l))
       await expectScreen(page, gone)
       await undo(page)
@@ -923,7 +923,7 @@ test.describe('rows', () => {
       await expectScreen(page, HOME)
 
       await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(2)
-      await page.keyboard.press('Meta+Shift+ArrowUp')
+      await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
       const up = ['Plans for May', 'Call [Rafael] tomorrow', 'Groceries', '  milk', '  eggs', 'Rafael #pessoa']
       await expectScreen(page, up)
       await undo(page)
@@ -1012,7 +1012,7 @@ test.describe('tags', () => {
       await page.keyboard.press('Enter')
       // The copied rows arrive collapsed, as a section's rows start.
       await page.waitForTimeout(400)
-      await page.keyboard.press('Meta+ArrowDown')
+      await page.keyboard.press('ControlOrMeta+ArrowDown')
       await blur(page)
       const tagged = replace(HOME, 'Plans for May', ['Plans for May #projeto', '  Goals', '  Risks'])
       await expectScreen(page, tagged)
@@ -1118,7 +1118,7 @@ test.describe('values', () => {
       await openRafael(page)
       await expectValues(page, 'role', ['designer'])
       await valuesOf(page, 'role').first().locator('.block-editor-input, .pill-widget').first().click()
-      await page.keyboard.press('Meta+Shift+Backspace')
+      await page.keyboard.press('ControlOrMeta+Shift+Backspace')
       await expectValues(page, 'role', [])
 
       await undo(page)
@@ -1283,7 +1283,7 @@ test.describe("a tag's fields", () => {
       await openPessoaFields(page)
       const role = page.locator('.app-main .outline-item-row[data-placement-id]').first()
       await role.locator('.block-editor-input, .pill-widget, .clone-pill').first().click()
-      await page.keyboard.press('Meta+Shift+Backspace')
+      await page.keyboard.press('ControlOrMeta+Shift+Backspace')
       await expect.poll(() => fieldRows(page)).toEqual([])
 
       await undo(page)
@@ -1445,7 +1445,7 @@ test.describe('tasks', () => {
   test('a checkbox added with Cmd+Enter comes off', async () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Plans for May', 'end')
-      await page.keyboard.press('Meta+Enter')
+      await page.keyboard.press('ControlOrMeta+Enter')
       const box = rowOf(page, 'Plans for May').locator('.task-checkbox, [role="checkbox"]')
       await expect(box).toHaveCount(1)
       await undo(page)

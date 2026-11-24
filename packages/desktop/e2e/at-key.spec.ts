@@ -92,7 +92,7 @@ async function withHome(fn: (page: Page, ws: Workspace) => Promise<void>) {
   try {
     await gotoSection(ws.page, 'Home')
     await editorOf(ws.page, 'Bravo').click()
-    await ws.page.keyboard.press('Meta+ArrowDown')
+    await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
     await ws.page.waitForTimeout(300)
     await fn(ws.page, ws)
   } finally {
@@ -117,7 +117,7 @@ test.describe('a row gesture at its key', () => {
   test('Tab under a closed row with rows opens it, its rows in the first frame', async () => {
     await withHome(async (page) => {
       await editorOf(page, 'Bravo').click()
-      await page.keyboard.press('Meta+ArrowUp')
+      await page.keyboard.press('ControlOrMeta+ArrowUp')
       await page.waitForTimeout(300)
       await caretAtEnd(page, 'Charlie')
       const { first, after } = await firstFrameAndAfter(page, 'Tab')
@@ -173,12 +173,12 @@ test.describe('a row gesture at its key', () => {
   test('the tick, Cmd+Shift+↑ and Backspace on an empty row paint at the key', async () => {
     await withHome(async (page) => {
       await caretAtEnd(page, 'Foxtrot')
-      const tick = await firstFrameAndAfter(page, 'Meta+Enter')
+      const tick = await firstFrameAndAfter(page, 'ControlOrMeta+Enter')
       expect(tick.first.find((l) => l.endsWith('Foxtrot'))).toMatch(/\[done\]/)
       expect(tick.after).toEqual(tick.first)
 
       await caretAtEnd(page, 'Echo')
-      const up = await firstFrameAndAfter(page, 'Meta+Shift+ArrowUp')
+      const up = await firstFrameAndAfter(page, 'ControlOrMeta+Shift+ArrowUp')
       expect(up.first.indexOf('Echo')).toBeLessThan(up.first.indexOf('Delta'))
       expect(up.after).toEqual(up.first)
 
@@ -234,7 +234,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
     try {
       await gotoSection(ws.page, 'Home')
       await editorOf(ws.page, 'Bravo').click()
-      await ws.page.keyboard.press('Meta+ArrowDown')
+      await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
       await ws.page.waitForTimeout(300)
       await caretAtEnd(ws.page, 'alpha')
       await ws.page.waitForTimeout(300)
@@ -249,7 +249,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
   test('Cmd+D copies the row with its rows after it, in the first frame', async () => {
     await withHome(async (page) => {
       await caretAtEnd(page, 'Bravo')
-      const { first, after } = await firstFrameAndAfter(page, 'Meta+d')
+      const { first, after } = await firstFrameAndAfter(page, 'ControlOrMeta+d')
       const at = first.indexOf('Bravo')
       expect(first.slice(at, at + 7)).toEqual(['Bravo', '  b1', '  b2', 'Bravo', '  b1', '  b2', 'Charlie'])
       expect(after).toEqual(first)
@@ -260,7 +260,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
     await withHome(async (page, ws) => {
       await caretAtEnd(page, 'Delta')
       await ws.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), '- one\n  - two\n- three')
-      const { first, after } = await firstFrameAndAfter(page, 'Meta+v')
+      const { first, after } = await firstFrameAndAfter(page, 'ControlOrMeta+v')
       const at = first.indexOf('Delta')
       expect(first.slice(at, at + 5)).toEqual(['Delta', 'one', '  two', 'three', 'Echo'])
       expect(after).toEqual(first)
@@ -290,11 +290,11 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
       await caretAtEnd(page, 'Charlie')
       await page.keyboard.press('Tab')
       await page.waitForTimeout(400)
-      const undo = await firstFrameAndAfter(page, 'Meta+z')
+      const undo = await firstFrameAndAfter(page, 'ControlOrMeta+z')
       expect(undo.first).toContain('Charlie')
       expect(undo.first).not.toContain('  Charlie')
       expect(undo.after).toEqual(undo.first)
-      const redo = await firstFrameAndAfter(page, 'Meta+Shift+z')
+      const redo = await firstFrameAndAfter(page, 'ControlOrMeta+Shift+z')
       expect(redo.first).toContain('  Charlie')
       expect(redo.after).toEqual(redo.first)
     })
@@ -386,7 +386,7 @@ test.describe('a link alone on a row, at its key', () => {
   test('Cmd+D copies a link alone after it, in the first frame', async () => {
     await withLinks(async (page) => {
       await caretIn(page, 'Xavier', 'end')
-      const { first, after } = await firstFrameAndAfter(page, 'Meta+d')
+      const { first, after } = await firstFrameAndAfter(page, 'ControlOrMeta+d')
       const at = trimmed(first).indexOf('Bravo')
       expect(trimmed(first).slice(at, at + 4)).toEqual(['Bravo', 'Xavier', 'Xavier', 'Charlie'])
       expect(trimmed(after)).toEqual(trimmed(first))
@@ -442,7 +442,7 @@ async function withChildTags(fn: (page: Page, ws: Workspace) => Promise<void>) {
     await gotoSection(ws.page, 'Home')
     for (const name of ['Standup', 'Retro']) {
       await editorOf(ws.page, name).click()
-      await ws.page.keyboard.press('Meta+ArrowDown')
+      await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
     }
     await ws.page.waitForTimeout(300)
     await fn(ws.page, ws)
@@ -477,7 +477,7 @@ test.describe('a row made under a block whose tags give its rows a tag, at its k
     await withChildTags(async (page, ws) => {
       await caretAtEnd(page, 'Budget')
       await ws.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), 'one\ntwo\nthree')
-      const { first, after } = await firstFrameAndAfter(page, 'Meta+v', readTagged)
+      const { first, after } = await firstFrameAndAfter(page, 'ControlOrMeta+v', readTagged)
       const at = first.indexOf('  Budgetone')
       expect(first.slice(at, at + 3)).toEqual(['  Budgetone', '  [todo] two #action', '  [todo] three #action'])
       expect(after).toEqual(first)
@@ -489,10 +489,10 @@ test.describe('a row made under a block whose tags give its rows a tag, at its k
       await caretAtEnd(page, 'Budget')
       await page.keyboard.press('Enter')
       await page.waitForTimeout(400)
-      const undo = await firstFrameAndAfter(page, 'Meta+z', readTagged)
+      const undo = await firstFrameAndAfter(page, 'ControlOrMeta+z', readTagged)
       expect(undo.first).not.toContain('  [todo] #action')
       expect(undo.after).toEqual(undo.first)
-      const redo = await firstFrameAndAfter(page, 'Meta+Shift+z', readTagged)
+      const redo = await firstFrameAndAfter(page, 'ControlOrMeta+Shift+z', readTagged)
       const at = redo.first.indexOf('  Budget')
       expect(redo.first.slice(at, at + 2)).toEqual(['  Budget', '  [todo] #action'])
       expect(redo.after).toEqual(redo.first)
@@ -502,7 +502,7 @@ test.describe('a row made under a block whose tags give its rows a tag, at its k
   test('Cmd+D copies the row with the tag it takes, in the first frame', async () => {
     await withChildTags(async (page) => {
       await caretAtEnd(page, 'Budget')
-      const { first, after } = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const { first, after } = await firstFrameAndAfter(page, 'ControlOrMeta+d', readTagged)
       const at = first.indexOf('  Budget')
       expect(first.slice(at, at + 2)).toEqual(['  Budget', '  [todo] Budget #action'])
       expect(after).toEqual(first)
@@ -564,7 +564,7 @@ async function withCopies(fn: (page: Page, ws: Workspace) => Promise<void>) {
   try {
     await gotoSection(ws.page, 'Home')
     await editorOf(ws.page, 'Plan the trip').click()
-    await ws.page.keyboard.press('Meta+ArrowDown')
+    await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
     await ws.page.waitForTimeout(300)
     await fn(ws.page, ws)
   } finally {
@@ -577,7 +577,7 @@ test.describe('a Duplicate of rows a plain copy leaves, at its key', () => {
     await withCopies(async (page, ws) => {
       await caretAtEnd(page, 'Plan the trip')
       await countCalls(ws, ['apply_outline_edit', 'duplicate_rows'])
-      const { first, after } = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const { first, after } = await firstFrameAndAfter(page, 'ControlOrMeta+d', readTagged)
       const at = first.indexOf('Plan the trip #trip')
       expect(first.slice(at, at + 6)).toEqual(['Plan the trip #trip', '  Pack', '  Book the flight', 'Plan the trip #trip', '  Pack', '  Book the flight'])
       expect(after).toEqual(first)
@@ -592,7 +592,7 @@ test.describe('a Duplicate of rows a plain copy leaves, at its key', () => {
     await withCopies(async (page, ws) => {
       await caretAtEnd(page, 'Water the plants')
       await countCalls(ws, ['apply_outline_edit', 'duplicate_rows'])
-      const { first, after } = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const { first, after } = await firstFrameAndAfter(page, 'ControlOrMeta+d', readTagged)
       const at = first.indexOf('Water the plants #chore')
       expect(first.slice(at, at + 2)).toEqual(['Water the plants #chore', 'Water the plants #chore'])
       expect(after).toEqual(first)
@@ -603,12 +603,12 @@ test.describe('a Duplicate of rows a plain copy leaves, at its key', () => {
   test('Cmd+D copies a dated task, and a row whose field holds a value, in the first frame', async () => {
     await withCopies(async (page) => {
       await caretAtEnd(page, 'Call the bank')
-      const dated = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const dated = await firstFrameAndAfter(page, 'ControlOrMeta+d', readTagged)
       const at = dated.first.indexOf('[todo] Call the bank')
       expect(dated.first.slice(at, at + 2)).toEqual(['[todo] Call the bank', '[todo] Call the bank'])
       expect(dated.after).toEqual(dated.first)
       await caretAtEnd(page, "Ana's visit")
-      const held = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const held = await firstFrameAndAfter(page, 'ControlOrMeta+d', readTagged)
       const there = held.first.indexOf("Ana's visit #visit")
       expect(held.first.slice(there, there + 2)).toEqual(["Ana's visit #visit", "Ana's visit #visit"])
       expect(held.after).toEqual(held.first)
@@ -618,13 +618,13 @@ test.describe('a Duplicate of rows a plain copy leaves, at its key', () => {
   test('undo and redo of Cmd+D on a tagged row paint at their keys', async () => {
     await withCopies(async (page) => {
       await caretAtEnd(page, 'Plan the trip')
-      await page.keyboard.press('Meta+d')
+      await page.keyboard.press('ControlOrMeta+d')
       await page.waitForTimeout(400)
       await page.keyboard.press('Escape')
-      const undo = await firstFrameAndAfter(page, 'Meta+z', readTagged)
+      const undo = await firstFrameAndAfter(page, 'ControlOrMeta+z', readTagged)
       expect(undo.first.filter((line) => line === 'Plan the trip #trip')).toHaveLength(1)
       expect(undo.after).toEqual(undo.first)
-      const redo = await firstFrameAndAfter(page, 'Meta+Shift+z', readTagged)
+      const redo = await firstFrameAndAfter(page, 'ControlOrMeta+Shift+z', readTagged)
       expect(redo.first.filter((line) => line === 'Plan the trip #trip')).toHaveLength(2)
       expect(redo.after).toEqual(redo.first)
     })
@@ -635,17 +635,17 @@ test.describe('a Duplicate of rows a plain copy leaves, at its key', () => {
   test('undo and redo of Cmd+D on a plain row with rows paint at their keys', async () => {
     await withCopies(async (page) => {
       await caretAtEnd(page, 'Errands')
-      await page.keyboard.press('Meta+ArrowDown')
+      await page.keyboard.press('ControlOrMeta+ArrowDown')
       await page.waitForTimeout(300)
-      const made = await firstFrameAndAfter(page, 'Meta+d', readTagged)
+      const made = await firstFrameAndAfter(page, 'ControlOrMeta+d', readTagged)
       const at = made.first.indexOf('Errands')
       expect(made.first.slice(at, at + 6)).toEqual(['Errands', '  Milk', '  Bread', 'Errands', '  Milk', '  Bread'])
       expect(made.after).toEqual(made.first)
       await page.keyboard.press('Escape')
-      const undo = await firstFrameAndAfter(page, 'Meta+z', readTagged)
+      const undo = await firstFrameAndAfter(page, 'ControlOrMeta+z', readTagged)
       expect(undo.first.filter((line) => line === 'Errands')).toHaveLength(1)
       expect(undo.after).toEqual(undo.first)
-      const redo = await firstFrameAndAfter(page, 'Meta+Shift+z', readTagged)
+      const redo = await firstFrameAndAfter(page, 'ControlOrMeta+Shift+z', readTagged)
       const back = redo.first.indexOf('Errands')
       expect(redo.first.slice(back, back + 6)).toEqual(['Errands', '  Milk', '  Bread', 'Errands', '  Milk', '  Bread'])
       expect(redo.after).toEqual(redo.first)
@@ -743,7 +743,7 @@ const pillOf = (page: Page, text: string) =>
 /** The caret after a field's pill, focused with no click (a click opens its node). */
 async function caretAfterPill(page: Page, text: string) {
   await pillOf(page, text).focus()
-  await page.keyboard.press('Meta+ArrowRight')
+  await page.keyboard.press('ControlOrMeta+ArrowRight')
   await expect(pillOf(page, text)).toHaveAttribute('data-slot', 'caretRight')
   // The caret settles: what the row's next gesture needs is read ahead.
   await page.waitForTimeout(250)

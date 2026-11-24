@@ -21,7 +21,7 @@ test('a pasted URL with a fragment opens no menu, a typed # at a word start does
 
     // A real paste, through the clipboard, so the input event is a paste.
     await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), URL)
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+v')
     await page.waitForTimeout(300)
     await expect(page.locator('.mention-autocomplete-create')).toHaveCount(0)
     await expect(page.locator('.mention-autocomplete-item')).toHaveCount(0)

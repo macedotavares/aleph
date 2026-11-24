@@ -35,7 +35,7 @@ async function trashTheNote(ws: Workspace): Promise<void> {
   const { page } = ws
   await gotoSection(page, 'Home')
   await page.locator('.block-editor-input', { hasText: /^A note to lose$/ }).click()
-  await page.keyboard.press('Meta+Shift+Backspace')
+  await page.keyboard.press('ControlOrMeta+Shift+Backspace')
   await expect.poll(() => readOrg(ws)).not.toContain(NOTE)
 }
 
@@ -69,7 +69,7 @@ test('a trashed row is listed where it was, and Restore puts it back', async () 
     await expect.poll(() => readOrg(ws)).toContain(NOTE)
     expect(readOrg(ws).indexOf(NOTE)).toBeLessThan(readOrg(ws).indexOf('The next one'))
     // One undo puts it back in the trash.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => readOrg(ws)).not.toContain(NOTE)
   } finally {
     await ws.close()
@@ -285,7 +285,7 @@ test('a row you made, undone, leaves nothing in the Trash, and Redo makes it aga
 
     // Undo until the row is gone.
     for (let i = 0; i < 12 && readOrg(ws).includes('A row I made'); i++) {
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(250)
     }
     await expect.poll(() => readOrg(ws)).not.toContain('A row I made')
@@ -297,7 +297,7 @@ test('a row you made, undone, leaves nothing in the Trash, and Redo makes it aga
     // Redo makes them again, the row under it in its place.
     await gotoSection(page, 'Home')
     for (let i = 0; i < 12 && !readOrg(ws).includes('and one under it'); i++) {
-      await page.keyboard.press('Meta+Shift+z')
+      await page.keyboard.press('ControlOrMeta+Shift+z')
       await page.waitForTimeout(250)
     }
     await expect.poll(() => readOrg(ws)).toMatch(/\*\*\* A row I made\n:PROPERTIES:[^*]*\*\*\*\* and one under it\n/)

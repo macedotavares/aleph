@@ -20,7 +20,7 @@ const row = (page: Page, text: string) =>
 const bullet = (page: Page, text: string) => row(page, text).locator('.outline-item-bullet').first()
 
 async function runCollapseAll(page: Page): Promise<void> {
-  await page.keyboard.press('Meta+k')
+  await page.keyboard.press('ControlOrMeta+k')
   const palette = page.getByRole('dialog', { name: 'Actions' })
   await expect(palette).toBeVisible()
   await page.keyboard.type('Collapse all')
@@ -70,7 +70,7 @@ test('Collapse all folds every row of the page, the deeper ones too, and leaves 
     await runCollapseAll(page)
     await expect(editor(page, 'Bravo one deep')).toHaveCount(0)
     await expect(editor(page, 'Bravo one')).toBeFocused()
-    await page.keyboard.press('Meta+Shift+.')
+    await page.keyboard.press('ControlOrMeta+Shift+.')
     await expect(editor(page, 'Alpha one')).toBeVisible()
   } finally {
     await ws.close()

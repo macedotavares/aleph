@@ -47,11 +47,11 @@ test('Cmd+Enter adds a box, ticks it, and takes it off; the parent counts it; th
   try {
     await openTrip(page)
     await text(page, 'Book flights').click()
-    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'false')
     await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '0/1')
 
-    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'true')
     await expect(row(page, 'Book flights')).toHaveClass(/is-task-done/)
     await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).toHaveAttribute('data-task-count', '1/1')
@@ -59,7 +59,7 @@ test('Cmd+Enter adds a box, ticks it, and takes it off; the parent counts it; th
     await expect.poll(() => org(ws.dir)).toMatch(/\*\*\*\* DONE Book flights\nCLOSED: \[[^\]]+\]\n\*\*\*\* Book hotel\n/)
 
     // The caret stayed in the row: a third Cmd+Enter takes the box off.
-    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book flights')).toHaveCount(0)
     await expect(row(page, 'Plan the trip').locator('.block-title-cell').first()).not.toHaveAttribute('data-task-count')
     await expect.poll(() => org(ws.dir)).toContain('**** Book flights\n**** Book hotel\n')
@@ -76,7 +76,7 @@ test('a click ticks the box, undo unticks it, and a restart keeps what is left',
     await box(page, 'Finish Dune').click()
     await expect(box(page, 'Finish Dune')).toHaveAttribute('aria-checked', 'true')
     await expect.poll(() => org(ws.dir)).toContain(`*** DONE Finish [[id:${DUNE}][Dune]]`)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(box(page, 'Finish Dune')).toHaveAttribute('aria-checked', 'false')
     await box(page, 'Finish Dune').click()
     await page.waitForTimeout(1500)
@@ -210,7 +210,7 @@ test('Enter on an empty task outdents it with its box, and Backspace takes the b
   try {
     await openTrip(page)
     await text(page, 'Book hotel').click()
-    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book hotel')).toHaveAttribute('aria-checked', 'false')
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
@@ -293,7 +293,7 @@ ${drawer('tb000000-0000-4000-a000-0000000000b1')}`)
     await expect(page.locator('.drawn-caret:not([data-off])')).toBeVisible()
     await page.waitForTimeout(300)
 
-    for (const [label, key, boxes] of [['the box goes', 'Backspace', 0], ['the box comes', 'Meta+Enter', 1]] as const) {
+    for (const [label, key, boxes] of [['the box goes', 'Backspace', 0], ['the box comes', 'ControlOrMeta+Enter', 1]] as const) {
       const frames = await caretFrames(page, 300, () => page.keyboard.press(key))
       await expect(tagged.locator(':scope > .task-checkbox')).toHaveCount(boxes)
       // The text moved, and every frame drew the caret at its edge.
@@ -311,15 +311,15 @@ test('Cmd+Enter on a selection ticks every box, then takes them off', async () =
   const { page } = ws
   try {
     await openTrip(page)
-    await text(page, 'Book flights').click({ modifiers: ['Meta'] })
-    await text(page, 'Book hotel').click({ modifiers: ['Meta'] })
-    await page.keyboard.press('Meta+Enter')
+    await text(page, 'Book flights').click({ modifiers: ['ControlOrMeta'] })
+    await text(page, 'Book hotel').click({ modifiers: ['ControlOrMeta'] })
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'false')
     await expect(box(page, 'Book hotel')).toHaveAttribute('aria-checked', 'false')
-    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book flights')).toHaveAttribute('aria-checked', 'true')
     await expect(box(page, 'Book hotel')).toHaveAttribute('aria-checked', 'true')
-    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(box(page, 'Book flights')).toHaveCount(0)
     await expect(box(page, 'Book hotel')).toHaveCount(0)
   } finally {
@@ -336,7 +336,7 @@ test('"[] " typed first in a hoisted title makes the block a task', async () => 
     await expect(page.locator('.hoist-title')).toHaveText('Ideas')
     await page.locator('.hoist-title').click()
     // To the start of the title.
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.type('[] ')
     await expect(page.locator('.hoist-title-morph > .task-checkbox')).toHaveAttribute('aria-checked', 'false')
     await expect(page.locator('.hoist-title')).toHaveText('Ideas')

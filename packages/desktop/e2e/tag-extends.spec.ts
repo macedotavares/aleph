@@ -103,10 +103,10 @@ test('extending #task gives a child tag\'s blocks its fields, in the file, after
     await expect.poll(() => fieldsOf(page, FIX)).toEqual(['+ Due Date', '+ Priority', '+ Repo'])
 
     // One undo takes the link and the fields it brought.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => fieldsOf(page, FIX)).toEqual(['+ Repo'])
     await expect.poll(() => org(ws)).not.toContain(':EXTENDS:')
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(() => fieldsOf(page, FIX)).toEqual(['+ Due Date', '+ Priority', '+ Repo'])
     await expect.poll(() => org(ws)).toContain(':EXTENDS: task\n')
 

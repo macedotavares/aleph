@@ -72,7 +72,7 @@ test('a filter keeps the matching rows under their parents, in the file and afte
 
     // A row typed out of the filter stays until it's left.
     await text(page, 'Talk about the budget').click()
-    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('Talk about the room')
     await page.waitForTimeout(600)
     await expect(text(page, 'Talk about the room')).toBeVisible()

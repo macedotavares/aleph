@@ -60,7 +60,7 @@ test('moves a row under a searched block, and undo puts it back', async () => {
     expect(org(ws.dir)).toMatch(/\*\*\* Reading list\n\*\*\*\* Dune\n\*\*\* Ideas/)
 
     await page.mouse.click(1200, 900)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(2000)
     expect(org(ws.dir)).toMatch(/\*\*\* Reading list\n\*\*\* Dune\n\*\*\* Ideas/)
   } finally {
@@ -78,7 +78,7 @@ test('offers no destination inside the row itself, and moves to Today', async ()
     // "Dune sequel" sits under Ideas, so only the top-level Dune is offered.
     await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Dune'])
 
-    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Backspace')
     await expect(page.locator('.picker-item').first()).toHaveText('Today')
     // Nothing inside the row is offered among the recent blocks either.

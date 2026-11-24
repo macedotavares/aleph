@@ -85,8 +85,8 @@ test('a tree gesture on a search result rings the bell and changes nothing', asy
       ['Shift+Tab', () => results.last(), 'end'],
       ['Backspace', () => results.last(), 'start'],
       ['Delete', () => results.first(), 'end'],
-      ['Meta+Shift+ArrowUp', () => results.last(), 'end'],
-      ['Meta+Shift+ArrowDown', () => results.first(), 'end'],
+      ['ControlOrMeta+Shift+ArrowUp', () => results.last(), 'end'],
+      ['ControlOrMeta+Shift+ArrowDown', () => results.first(), 'end'],
     ]
     for (const [key, target, at] of cases) {
       await caret(page, target(), at)

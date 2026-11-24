@@ -52,6 +52,78 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 | The long-lists probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=long-lists.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~3 min each (2.9 and 3.0 at the first two on 2026-11-22; 100k not run yet). It runs with the scratch build's model set aside, as the large-write probe does, on a folder grown with `pnpm grow-workspace … --long-list <rows>`, which adds the page of rows in your order the probe opens |
 | Phone app's unit tests (simulator) | ~1–2 min with the build |
 
+## In the cloud
+
+Since 2026-11-24 (the user's word), a run that checks what Aleph does can go
+to a Claude Code session in the cloud, and a run that times it stays on the
+Mac. The cloud's machine is a Linux container: 4 x86 cores of a server shared
+with other tenants, and 16 GB. Pass or fail and every count (statements, rows
+read, files written, tries, `apart: 0`) mean there what they mean on the Mac.
+Its times don't: Aleph's parser and SQLite moved 10 to 20% between runs a
+minute apart, single runs up to 1.8×, and the host took CPU away in every
+run (measured 2026-11-24). A quarter second is judged on the Mac.
+
+| In the cloud | On the Mac |
+|---|---|
+| Unit tests: touched files, and the full suite | Every timing: the probes (`pnpm efficiency`), `pnpm test:perf`, anything judged in milliseconds |
+| `pnpm typecheck`, and the other packages' tests | The e2e specs Linux can't check (below) |
+| The deeper walks | The user's Aleph, packaged and relaunched |
+| E2E specs, on a Linux build | The phone and the simulator |
+| | The backlog: `pnpm backlog` reads the workspace in iCloud |
+
+The rules above hold there too, the guard and the routine's steps among them,
+but the Memory section and the measuring lock are the Mac's: a cloud run
+never waits for either. A run moved to the cloud frees the Mac's one lane for
+the probes.
+
+**Readying a container**, once a session, about a minute and a half:
+
+```
+bash packages/desktop/scripts/cloud-build.sh $SCRATCH
+```
+
+It installs (`ONNXRUNTIME_NODE_INSTALL=skip`: the proxy cuts off
+onnxruntime's CUDA add-on), builds, and packages a Linux build into the
+scratchpad with no native rebuild (better-sqlite3's N-API prebuild loads in
+Electron as it is). Unit tests then run as on the Mac. E2E specs run under a
+virtual display:
+
+```
+cd packages/desktop
+env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/linux-unpacked/aleph \
+  xvfb-run -a -s "-screen 0 1440x900x24" \
+  node_modules/.bin/playwright test e2e/<spec>.ts --workers=1 --trace off
+```
+
+The specs press `ControlOrMeta` where the Mac's Cmd is meant: Cmd on the
+Mac, Ctrl on Linux, as the app reads them. A new spec does the same.
+
+**What Linux can't check.** The specs of these run on the Mac:
+
+- The key names the app shows: Linux shows its own, not ⌘ ⌥ ⇧.
+- The system's appearance (`theme-switch.spec.ts`), the window's material and
+  the traffic lights.
+- The file watch: FSEvents on the Mac, inotify on Linux. A reload's spec
+  passing on Linux says the reload is right, not that the Mac's watch
+  delivers what it expects.
+- File names that differ only in case: the Mac's disk ignores case, Linux's
+  doesn't.
+- Search by meaning and the Map's built-in world: the container can't fetch
+  the model or the tiles (huggingface.co and OpenFreeMap are refused), so the
+  build has neither.
+
+**The results reach the Mac through git.** A cloud session commits on its
+branch and pushes it. Each run is a row in `docs/cloud-runs.md`: the date,
+the commit, what ran, how long it took, what passed, and each failure with
+whether it is Linux's alone. A result holds for its commit: after a merge or
+a change, run it again. The Mac's session merges the branch
+(`git fetch origin <branch> && git merge FETCH_HEAD`), reads the rows, and a
+stage's write-up names the cloud's runs beside the Mac's.
+
+**A failure only the cloud shows** is checked on the Mac before anything is
+changed for it: the same spec, on the Mac's build. A failure the Mac shows
+too is a failure.
+
 ## Memory
 
 The Mac has 16 GB and often only ~3.5 GB free. On 2026-10-05 a random-walk

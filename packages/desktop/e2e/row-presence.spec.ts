@@ -153,20 +153,20 @@ test.describe('rows arrive and leave', () => {
   test('undo brings a deleted row back with a fade, and redo takes it with a closing space', async () => {
     const { ws, page } = await open()
     try {
-      await page.locator('.block-editor-input', { hasText: /^Charlie$/ }).click({ modifiers: ['Meta'] })
+      await page.locator('.block-editor-input', { hasText: /^Charlie$/ }).click({ modifiers: ['ControlOrMeta'] })
       await page.waitForTimeout(150)
       const deleting = await record(page, 600, () => page.keyboard.press('Backspace'))
       expect(deleting.some((f) => f.standIns.length === 1)).toBe(true)
       noJumps(deleting, 'Delta four')
 
       await page.waitForTimeout(200)
-      const undoing = await record(page, 450, () => page.keyboard.press('Meta+z'))
+      const undoing = await record(page, 450, () => page.keyboard.press('ControlOrMeta+z'))
       const back = undoing.find((f) => rowIn(f, 'Charlie') !== undefined)!
       expect(rowIn(back, 'Charlie')!.opacity).toBeLessThan(0.6)
       expect(rowIn(undoing[undoing.length - 1]!, 'Charlie')!.opacity).toBe(1)
 
       await page.waitForTimeout(200)
-      const redoing = await record(page, 600, () => page.keyboard.press('Meta+Shift+z'))
+      const redoing = await record(page, 600, () => page.keyboard.press('ControlOrMeta+Shift+z'))
       expect(redoing.some((f) => f.standIns.length === 1)).toBe(true)
       noJumps(redoing, 'Delta four')
     } finally {
@@ -179,7 +179,7 @@ test.describe('rows arrive and leave', () => {
     try {
       await page.locator(`.outline-item-row[data-row-block-id="${BRAVO}"] .outline-item-bullet`).first().click()
       await page.waitForTimeout(400)
-      await page.locator('.block-editor-input', { hasText: /^Bravo one$/ }).click({ modifiers: ['Meta'] })
+      await page.locator('.block-editor-input', { hasText: /^Bravo one$/ }).click({ modifiers: ['ControlOrMeta'] })
       await page.waitForTimeout(150)
       const deleting = await record(page, 600, () => page.keyboard.press('Backspace'))
       const gone = deleting.find((f) => rowIn(f, 'Bravo one') === undefined)!

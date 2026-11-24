@@ -65,11 +65,11 @@ test('a node lists who points at it under the field’s name, and the name is se
     await input.fill('Sites')
     await page.keyboard.press('Enter')
     await expect.poll(org).toMatch(/:INVERSE: Sites\n/)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(org).toMatch(/:INVERSE: Places\n/)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(org).not.toMatch(/\*\*\* site\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:INVERSE:/)
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(org).toMatch(/\*\*\* site\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:INVERSE: Places\n:END:\n/)
 
     await gotoSection(page, 'Home')
@@ -248,9 +248,9 @@ test('a field on two tags sets each one’s heading and switch apart, and the va
     await expect(section('Iniciativas').locator('.block-editor-input', { hasText: /^Weekly$/ })).toHaveCount(0)
 
     // Each was one step: two undos take both back.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(projecto).not.toContain(':PART_OF_FOR:')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(projecto).not.toContain(':INVERSE_FOR:')
   } finally {
     await ws.close()

@@ -58,12 +58,12 @@ test('Cmd+click toggles rows; Shift+click takes a range', async () => {
     await gotoSection(page, 'Home')
     await expand(page, 'Bravo')
 
-    await text(page, 'Alpha').click({ modifiers: ['Meta'] })
-    await text(page, 'Charlie').click({ modifiers: ['Meta'] })
-    await text(page, 'Bravo one').click({ modifiers: ['Meta'] })
+    await text(page, 'Alpha').click({ modifiers: ['ControlOrMeta'] })
+    await text(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
+    await text(page, 'Bravo one').click({ modifiers: ['ControlOrMeta'] })
     expect(await selected(page)).toEqual(['Alpha', 'Bravo one', 'Charlie'])
 
-    await text(page, 'Charlie').click({ modifiers: ['Meta'] })
+    await text(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
     expect(await selected(page)).toEqual(['Alpha', 'Bravo one'])
 
     // Shift+click measures from the last Cmd+clicked row, across levels.
@@ -79,7 +79,7 @@ test('Cmd+click toggles rows; Shift+click takes a range', async () => {
     // Cmd+click with a row being edited: that row joins first.
     await page.keyboard.press('Escape')
     await text(page, 'Echo').click()
-    await text(page, 'Charlie').click({ modifiers: ['Meta'] })
+    await text(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
     expect(await selected(page)).toEqual(['Charlie', 'Echo'])
   } finally {
     await ws.close()
@@ -91,17 +91,17 @@ test('Cmd+drag adds a marquee to the selection', async () => {
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    await text(page, 'Alpha').click({ modifiers: ['Meta'] })
+    await text(page, 'Alpha').click({ modifiers: ['ControlOrMeta'] })
 
     // Drag from the whitespace right of Delta down past Echo, holding Cmd.
     const d = (await row(page, 'Delta').boundingBox())!
     const e = (await row(page, 'Echo').boundingBox())!
-    await page.keyboard.down('Meta')
+    await page.keyboard.down('ControlOrMeta')
     await page.mouse.move(d.x + d.width - 4, d.y + d.height / 2)
     await page.mouse.down()
     await page.mouse.move(d.x + d.width - 30, e.y + e.height - 2, { steps: 8 })
     await page.mouse.up()
-    await page.keyboard.up('Meta')
+    await page.keyboard.up('ControlOrMeta')
     expect(await selected(page)).toEqual(['Alpha', 'Delta', 'Echo'])
   } finally {
     await ws.close()
@@ -113,8 +113,8 @@ test('Tab and Shift+Tab move the selection, and one Cmd+Z undoes each', async ()
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    await text(page, 'Charlie').click({ modifiers: ['Meta'] })
-    await text(page, 'Delta').click({ modifiers: ['Meta'] })
+    await text(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
+    await text(page, 'Delta').click({ modifiers: ['ControlOrMeta'] })
 
     await page.keyboard.press('Tab')
     await expect.poll(() => org(ws.dir)).toContain('**** Bravo two\n**** Charlie\n**** Delta\n*** Echo')
@@ -124,9 +124,9 @@ test('Tab and Shift+Tab move the selection, and one Cmd+Z undoes each', async ()
     await page.keyboard.press('Shift+Tab')
     await expect.poll(() => org(ws.dir)).toContain('**** Bravo two\n*** Charlie\n*** Delta\n*** Echo')
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws.dir)).toContain('**** Bravo two\n**** Charlie\n**** Delta\n*** Echo')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws.dir)).toContain('**** Bravo two\n*** Charlie\n*** Delta\n*** Echo')
   } finally {
     await ws.close()
@@ -185,7 +185,7 @@ test('Tab and Shift+Tab on a selection leave every row at its height', async () 
       if (main) main.scrollTop = main.scrollHeight
     })
     await page.waitForTimeout(300)
-    await text(page, 'Pick one').click({ modifiers: ['Meta'] })
+    await text(page, 'Pick one').click({ modifiers: ['ControlOrMeta'] })
     await text(page, 'Pick five').click({ modifiers: ['Shift'] })
     expect(await selected(page)).toEqual(['Pick one', 'Pick two', 'Pick three', 'Pick four', 'Pick five'])
 
@@ -208,8 +208,8 @@ test('a selected child travels with its selected parent', async () => {
   try {
     await gotoSection(page, 'Home')
     await expand(page, 'Bravo')
-    await text(page, 'Bravo').click({ modifiers: ['Meta'] })
-    await text(page, 'Bravo one').click({ modifiers: ['Meta'] })
+    await text(page, 'Bravo').click({ modifiers: ['ControlOrMeta'] })
+    await text(page, 'Bravo one').click({ modifiers: ['ControlOrMeta'] })
     await page.keyboard.press('Tab')
     // Bravo goes under Alpha with both its children; Bravo one stays Bravo's.
     await expect.poll(() => org(ws.dir)).toContain('*** Alpha\n**** Bravo\n***** Bravo one\n***** Bravo two\n*** Charlie')
@@ -223,8 +223,8 @@ test('the menu moves and deletes the whole selection', async () => {
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    await text(page, 'Alpha').click({ modifiers: ['Meta'] })
-    await text(page, 'Echo').click({ modifiers: ['Meta'] })
+    await text(page, 'Alpha').click({ modifiers: ['ControlOrMeta'] })
+    await text(page, 'Echo').click({ modifiers: ['ControlOrMeta'] })
 
     await row(page, 'Alpha').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Move 2 blocks to…' }).click()
@@ -235,18 +235,18 @@ test('the menu moves and deletes the whole selection', async () => {
     await expect.poll(() => org(ws.dir)).toContain('*** Charlie\n**** Alpha\n**** Echo\n*** Delta')
 
     await page.mouse.click(1200, 900)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws.dir)).toContain('*** Alpha\n*** Bravo')
 
-    await text(page, 'Charlie').click({ modifiers: ['Meta'] })
-    await text(page, 'Delta').click({ modifiers: ['Meta'] })
+    await text(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
+    await text(page, 'Delta').click({ modifiers: ['ControlOrMeta'] })
     await row(page, 'Delta').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete 2 blocks' }).click()
     await expect.poll(() => org(ws.dir)).not.toContain('*** Charlie')
     expect(org(ws.dir)).not.toContain('*** Delta')
 
     await page.mouse.click(1200, 900)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws.dir)).toContain('*** Charlie\n*** Delta')
   } finally {
     await ws.close()

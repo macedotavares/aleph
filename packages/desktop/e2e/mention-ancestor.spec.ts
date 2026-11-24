@@ -36,7 +36,7 @@ test('mentioning the parent a row sits under leaves a row with a link', async ()
       await page.waitForTimeout(400)
     }
     await first.click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(400)
     await page.keyboard.type('@Projeto', { delay: 40 })

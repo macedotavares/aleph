@@ -33,7 +33,7 @@ async function hoistAndReturn(page: Page, id: string, name: string, by: 'bullet'
     await row(page, id).locator('.outline-item-bullet').first().dblclick()
   } else {
     await row(page, id).locator('.block-editor-input').first().click()
-    await page.keyboard.press('Meta+Period')
+    await page.keyboard.press('ControlOrMeta+Period')
   }
   await expect(page.locator('.hoist-title')).toHaveText(name)
   await expect(page.locator('.breadcrumb-bar .crumb', { hasText: 'Library' })).toHaveCount(0)
@@ -88,9 +88,9 @@ test.describe('unhoisting returns where the hoist came from', () => {
       const { page } = ws
       await gotoSection(page, 'Calendar')
       await row(page, ANA).locator('.block-editor-input').first().click()
-      await page.keyboard.press('Meta+Period')
+      await page.keyboard.press('ControlOrMeta+Period')
       await expect(page.locator('.hoist-title')).toHaveText('Ana')
-      await page.keyboard.press('Meta+BracketLeft')
+      await page.keyboard.press('ControlOrMeta+BracketLeft')
       await expect(page.locator('.hoist-title')).toHaveCount(0)
       await expect(row(page, ANA)).toBeVisible()
       await expect(page.locator('.section-title', { hasText: 'Library' })).toHaveCount(0)

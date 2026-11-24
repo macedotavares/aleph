@@ -81,7 +81,7 @@ test('a field, a button, a chip, a menu and the Cmd+F modal are squircles; a swi
     await expect(menu).toHaveCount(0)
 
     // The Cmd+F modal.
-    await page.keyboard.press('Meta+f')
+    await page.keyboard.press('ControlOrMeta+f')
     const modal = page.locator('.global-search-modal')
     await expect(modal).toBeVisible()
     await page.waitForTimeout(500)
@@ -93,7 +93,7 @@ test('a field, a button, a chip, a menu and the Cmd+F modal are squircles; a swi
     await expect(modal).toHaveCount(0)
 
     // Settings: a field, a button and a switch; and a clear button's wash.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Workspace' }).click()
     const name = page.locator('.settings-workspace-name')
@@ -127,7 +127,7 @@ test('a field, a button, a chip, a menu and the Cmd+F modal are squircles; a swi
       await page.mouse.move(1, 1)
       await expectCorner(page, 'a switch', toggle, 'round', theme)
     }
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.waitForTimeout(300)
 
   } finally {
@@ -205,14 +205,14 @@ test('a ::before layer is a squircle: a tag chip keeps its corners on hover, and
     // A segmented control: its track and its sliding mark. Read from the
     // computed shape: the track's sunken fill sits too close to the pane's
     // ground for a pixel reading to hold.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Sidebar' }).click()
     const track = page.locator('.settings-pane .segmented-control').first()
     await track.waitFor()
     expect((await drawn(track)).shape, 'a segmented control\'s track').toBe(SHAPE.squircle)
     expect((await drawn(track.locator('.segmented-mark'))).shape, 'a segmented control\'s mark').toBe(SHAPE.squircle)
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
   } finally {
     await ws.close()
   }

@@ -24,7 +24,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 async function mentionRow(page: Page, before: string, after: string) {
   await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
   await page.locator('.block-editor-input', { hasText: /^Today$/ }).first().click()
-  await page.keyboard.press('Meta+ArrowRight')
+  await page.keyboard.press('ControlOrMeta+ArrowRight')
   await page.keyboard.press('Enter')
   // The new row takes the caret once it mounts.
   await page.waitForTimeout(400)
@@ -81,7 +81,7 @@ test('Delete from the start takes a leading space before the pill', async () => 
     const withMention = await rows.count()
 
     // Cmd+← goes to the start of the line, before the space.
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('Delete')
     await expect.poll(() => focused(page)).toEqual({ text: 'Rafael', pillSelected: false })
     await page.keyboard.press('Delete')

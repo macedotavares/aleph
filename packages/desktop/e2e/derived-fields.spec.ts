@@ -84,13 +84,13 @@ test('undo brings a field taken off a block back, value and all', async () => {
     await expect.poll(() => org(ws)).toContain(':HIDDEN: status\n')
     expect(org(ws)).not.toContain(':status: [[id:')
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(keys(page)).toHaveText(['status'])
     await expect(tray(page)).toHaveText(['+ Where'])
     await expect.poll(() => org(ws)).toContain(':status: [[id:')
     expect(org(ws)).not.toContain(':HIDDEN:')
 
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(keys(page)).toHaveCount(0)
     await expect.poll(() => org(ws)).toContain(':HIDDEN: status\n')
   } finally {
@@ -158,7 +158,7 @@ test('the fields follow a reorder of the tag\'s Fields', async () => {
     await row(page, 'Fields').locator('.outline-item-bullet').first().dblclick()
     await page.waitForTimeout(700)
     await row(page, 'where').locator('.clone-pill').first().click()
-    await page.keyboard.press('Meta+Shift+ArrowUp')
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
     await expect.poll(() => {
       const text = org(ws)
       return text.indexOf(`[[ref:${WHERE}]`) < text.indexOf('[status]]')

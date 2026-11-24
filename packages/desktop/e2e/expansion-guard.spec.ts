@@ -36,14 +36,14 @@ test('a step past 1,000 rows asks, and Cmd+Opt+→ again takes it', async () => 
   try {
     await home(page)
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(toast(page)).toContainText('1,200 rows would open at once, enough to slow Aleph down.')
     // Nothing focused: no row to hoist into, so Proceed alone.
     await expect(toast(page).locator('.toast-action')).toHaveText(['Proceed⌥⌘→'])
     await page.waitForTimeout(500)
     await expect(children(page)).toHaveCount(0)
 
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(children(page).first()).toBeVisible()
     await expect(toast(page)).toHaveCount(0)
   } finally {
@@ -57,7 +57,7 @@ test('Hoist into this row opens the caret\'s row as its page', async () => {
   try {
     await home(page)
     await page.locator('.block-editor-input', { hasText: /^Parent 2$/ }).click()
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(toast(page).locator('.toast-action')).toHaveText(['Proceed⌥⌘→', 'Hoist into this row⌘.'])
     await toast(page).locator('.toast-action', { hasText: 'Hoist into this row' }).click()
     await expect(page.locator('.hoist-title')).toHaveText('Parent 2')
@@ -73,7 +73,7 @@ test('any other key sends the toast away and opens nothing; so does a press else
   try {
     await home(page)
     await page.locator('.block-editor-input', { hasText: /^Parent 1$/ }).click()
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(toast(page)).toBeVisible()
     await page.keyboard.press('ArrowDown')
     await expect(toast(page)).toHaveCount(0)
@@ -81,7 +81,7 @@ test('any other key sends the toast away and opens nothing; so does a press else
     await expect(page.locator('.block-editor-input:focus')).toHaveText('Parent 2')
     await expect(children(page)).toHaveCount(0)
 
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(toast(page)).toBeVisible()
     await page.locator('.block-editor-input', { hasText: /^Parent 3$/ }).click()
     await expect(toast(page)).toHaveCount(0)
@@ -97,7 +97,7 @@ test('a step under the line opens at once', async () => {
   try {
     await home(page)
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-    await page.keyboard.press('Meta+Alt+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
     await expect(children(page)).toHaveCount(20)
     await expect(toast(page)).toHaveCount(0)
   } finally {

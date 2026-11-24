@@ -72,7 +72,7 @@ test('backticks make code, saved as ~code~, and the file reads back the same', a
   try {
     await gotoSection(page, 'Home')
     await row(page, 'first').click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' run `npm install` now')
     const typed = await state(page)
     expect(typed.html).toBe(`first run ${code('npm install')} now`)
@@ -172,20 +172,20 @@ test('Cmd+E makes a selection code and back, a step of its own', async () => {
       getSelection()!.removeAllRanges()
       getSelection()!.addRange(r)
     })
-    await page.keyboard.press('Meta+e')
+    await page.keyboard.press('ControlOrMeta+e')
     expect((await state(page)).html).toBe(`run ${code('npm')} now`)
     expect(await page.evaluate(() => getSelection()!.toString())).toBe('npm')
     await expect.poll(() => headings(ws.dir)).toContain('*** run ~npm~ now')
 
     // With the caret in the code, it goes back to text.
     await caretTo(page, 6)
-    await page.keyboard.press('Meta+e')
+    await page.keyboard.press('ControlOrMeta+e')
     expect((await state(page)).html).toBe('run npm now')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(row(page, 'run ')).toHaveText('run `npm` now')
     // Outside code with nothing selected, the row rings its bell.
     await row(page, 'first').click()
-    await page.keyboard.press('Meta+e')
+    await page.keyboard.press('ControlOrMeta+e')
     expect((await state(page)).html).toBe('first')
   } finally {
     await ws.close()
@@ -221,7 +221,7 @@ test('a copy holds the backticks; inside code no menu opens', async () => {
       getSelection()!.removeAllRanges()
       getSelection()!.addRange(r)
     })
-    await page.keyboard.press('Meta+c')
+    await page.keyboard.press('ControlOrMeta+c')
     await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe('a `npm` b')
 
     await caretTo(page, 4)

@@ -24,26 +24,26 @@ test('a closing marker typed, and the shortcuts, make emphasis Org reads', async
     await gotoSection(page, 'Home')
     const row = page.locator('.block-editor-input', { hasText: /^Notes/ }).first()
     await row.click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' see *bold* after', { delay: 30 })
     await expect(row.locator('.em-bold')).toHaveText('bold')
     await expect.poll(() => readOrg(ws)).toContain('*** Notes see *bold* after\n')
 
     // Cmd+I on the word "after", selected from its end.
     for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowLeft')
-    await page.keyboard.press('Meta+i')
+    await page.keyboard.press('ControlOrMeta+i')
     await expect(row.locator('.em-italic')).toHaveText('after')
     await expect.poll(() => readOrg(ws)).toContain('*** Notes see *bold* /after/\n')
 
     // Cmd+U at the caret, at the italic word's end, then typing: what is
     // typed takes the styles before the caret, and the underline.
     await page.keyboard.press('ArrowRight')
-    await page.keyboard.press('Meta+u')
+    await page.keyboard.press('ControlOrMeta+u')
     await page.keyboard.type('!', { delay: 30 })
     await expect.poll(() => readOrg(ws)).toContain('*** Notes see *bold* /after\u200b_!_/\n')
 
     // One undo takes the underline's typing back.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => readOrg(ws)).toContain('*** Notes see *bold* /after/\n')
 
     // A reopen draws it from the file.

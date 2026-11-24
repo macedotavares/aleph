@@ -240,7 +240,7 @@ test.describe('the drawn caret', () => {
       await endOfLine(first)
       await expectAligned(page, 'a click past the line’s end: that line')
       await collapseAt(page, 5)
-      await page.keyboard.press('Meta+ArrowRight')
+      await page.keyboard.press('ControlOrMeta+ArrowRight')
       await expectAligned(page, 'Cmd+→: the line’s end')
       await page.keyboard.press('ArrowRight')
       await expectAligned(page, '→ from the line’s end')
@@ -254,7 +254,7 @@ test.describe('the drawn caret', () => {
       await page.keyboard.press('ArrowUp')
       await expectAligned(page, '↑ onto a short line’s end')
       await collapseAt(page, second.start + 2)
-      await page.keyboard.press('Meta+ArrowLeft')
+      await page.keyboard.press('ControlOrMeta+ArrowLeft')
       await expectAligned(page, 'Cmd+←: the line’s start')
       await page.keyboard.type('Hey')
       await expectAligned(page, 'typing')
@@ -313,7 +313,7 @@ test.describe('the drawn caret', () => {
       await expectAligned(page, 'the hoisted title')
 
       // Fields: the search box, the tag input and a picker's search.
-      await page.keyboard.press('Meta+f')
+      await page.keyboard.press('ControlOrMeta+f')
       await expect(page.locator('.global-search-input')).toBeFocused()
       await page.keyboard.type('coisas')
       await page.keyboard.press('ArrowLeft')
@@ -336,7 +336,7 @@ test.describe('the drawn caret', () => {
 
       // An empty row has no text to measure at all.
       await editor(page, /^first idea$/).click()
-      await page.keyboard.press('Meta+ArrowRight')
+      await page.keyboard.press('ControlOrMeta+ArrowRight')
       await page.keyboard.press('Enter')
       await expectAligned(page, 'an empty row')
     } finally {
@@ -394,7 +394,7 @@ test.describe('the drawn caret', () => {
       const { page } = ws
       await gotoSection(page, 'Home')
       await editor(page, /^Row two$/).click()
-      await page.keyboard.press('Meta+ArrowRight')
+      await page.keyboard.press('ControlOrMeta+ArrowRight')
       await page.waitForTimeout(300)
 
       // After each paint, read where the caret was drawn.
@@ -554,7 +554,7 @@ test.describe('the drawn caret', () => {
       await expectBandTall(page, 'the hoisted title')
 
       // The search box.
-      await page.keyboard.press('Meta+f')
+      await page.keyboard.press('ControlOrMeta+f')
       await expect(page.locator('.global-search-input')).toBeFocused()
       await page.keyboard.type('coisas')
       await page.keyboard.press('ArrowLeft')
@@ -594,12 +594,12 @@ ${drawer('00000000-0000-0000-0000-000000000003')}`)
     }
     // Right after the pick, and after walking to it from the row's start.
     await expect.poll(stands).toBe(true)
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
     await expect.poll(stands).toBe(true)
     // A click right of the link puts it there too.
     const box = (await editor.boundingBox())!
-    await page.keyboard.press('Meta+ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2)
     await expect.poll(stands).toBe(true)
   } finally {

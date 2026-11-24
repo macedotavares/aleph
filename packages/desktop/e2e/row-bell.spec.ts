@@ -139,15 +139,15 @@ test.describe('the visual bell', () => {
       await gotoSection(page, 'Home')
       const under = page.locator('.block-editor-input', { hasText: /^Under the first$/ })
       await row(page, 'Second').locator('.block-editor-input').click()
-      await page.keyboard.press('Meta+Alt+ArrowRight')
+      await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
       await expect(under).toBeVisible()
 
-      expect(await rang(page, 'Meta+Alt+ArrowLeft')).toEqual([])
+      expect(await rang(page, 'ControlOrMeta+Alt+ArrowLeft')).toEqual([])
       await expect(under).toHaveCount(0)
-      expect(await rang(page, 'Meta+Alt+ArrowLeft')).toEqual(['Second'])
+      expect(await rang(page, 'ControlOrMeta+Alt+ArrowLeft')).toEqual(['Second'])
       // With nothing focused, the outline's first row.
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-      expect(await rang(page, 'Meta+Alt+ArrowLeft')).toEqual(['First'])
+      expect(await rang(page, 'ControlOrMeta+Alt+ArrowLeft')).toEqual(['First'])
       await expect(row(page, 'First')).toBeVisible()
       await expect(row(page, 'Second')).toBeVisible()
     } finally {
@@ -161,15 +161,15 @@ test.describe('the visual bell', () => {
       const { page } = ws
       await gotoSection(page, 'Home')
       await row(page, 'First').locator('.block-editor-input').click()
-      await page.keyboard.press('Meta+.')
+      await page.keyboard.press('ControlOrMeta+.')
       await expect(row(page, 'Under the first')).toBeVisible()
       await expect(row(page, 'Second')).toHaveCount(0)
 
       await row(page, 'Under the first').locator('.block-editor-input').click()
-      expect(await rang(page, 'Meta+Shift+.')).toEqual([])
+      expect(await rang(page, 'ControlOrMeta+Shift+.')).toEqual([])
       await expect(row(page, 'Second')).toBeVisible()
       await row(page, 'Second').locator('.block-editor-input').click()
-      expect(await rang(page, 'Meta+Shift+.')).toEqual(['Second'])
+      expect(await rang(page, 'ControlOrMeta+Shift+.')).toEqual(['Second'])
       await expect(row(page, 'Second')).toBeVisible()
     } finally {
       await ws.close()
@@ -182,8 +182,8 @@ test.describe('the visual bell', () => {
       const { page } = ws
       await gotoSection(page, 'Home')
       await row(page, 'Second').locator('.block-editor-input').click()
-      expect(await rang(page, 'Meta+z')).toEqual(['Second'])
-      expect(await rang(page, 'Meta+Shift+z')).toEqual(['Second'])
+      expect(await rang(page, 'ControlOrMeta+z')).toEqual(['Second'])
+      expect(await rang(page, 'ControlOrMeta+Shift+z')).toEqual(['Second'])
       await expect(row(page, 'Second')).toBeVisible()
     } finally {
       await ws.close()

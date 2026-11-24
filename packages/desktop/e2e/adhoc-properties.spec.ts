@@ -64,7 +64,7 @@ test.describe('an ad-hoc key in a block’s properties', () => {
 
       // Undo puts the ad-hoc key back.
       await page.mouse.click(1200, 900)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(3000)
       await expect(page.locator('.property-table-key-adhoc', { hasText: 'Mood' })).toBeVisible()
       expect(org(ws)).toMatch(/:Mood: \[\[id:[^\]]+\]\[calm\]\]/)

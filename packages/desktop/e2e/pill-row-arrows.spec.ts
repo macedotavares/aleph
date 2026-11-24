@@ -83,7 +83,7 @@ test('↑/↓ keep the caret’s column through pill rows', async () => {
     await caretIn(page, 'omega', 'start')
     await step(page, 'ArrowUp', 'Beatriz caretLeft')
     await step(page, 'ArrowUp', 'António caretLeft')
-    await step(page, 'Meta+ArrowRight', 'António caretRight')
+    await step(page, 'ControlOrMeta+ArrowRight', 'António caretRight')
     await step(page, 'ArrowDown', 'Beatriz caretRight')
     await step(page, 'ArrowUp', 'António caretRight')
 

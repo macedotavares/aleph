@@ -25,7 +25,7 @@ const palette = (page: Page) => page.getByRole('dialog', { name: 'Actions' })
 const text = (page: Page, s: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${s}$`) }).first()
 
 async function quickCaptureFromPalette(page: Page): Promise<void> {
-  await page.keyboard.press('Meta+k')
+  await page.keyboard.press('ControlOrMeta+k')
   await expect(palette(page)).toBeVisible()
   await page.keyboard.type('quick capture')
   await expect(palette(page).locator('.global-search-item--selected')).toContainText('Quick capture')
@@ -89,10 +89,10 @@ test('a draft lands at the end of today on Enter, and nothing of it before', asy
     await quickCaptureFromPalette(page)
     await captureRow(capture, 'Boxed')
     const box = capture.locator('.capture-window .task-checkbox')
-    await capture.keyboard.press('Meta+Enter')
+    await capture.keyboard.press('ControlOrMeta+Enter')
     await expect(box).toHaveCount(1)
     await expect(box).not.toHaveClass(/is-done/)
-    await capture.keyboard.press('Meta+Enter')
+    await capture.keyboard.press('ControlOrMeta+Enter')
     await expect(box).toHaveClass(/is-done/)
     await capture.keyboard.press('Enter')
     await expect.poll(() => readOrg(ws)).toMatch(/\* DONE Boxed\n/)
@@ -180,7 +180,7 @@ test('the global key is held, and Settings › Shortcuts gives it others', async
     expect(await held('Control+Alt+Space')).toBe(true)
 
     await gotoSection(page, 'Home')
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Shortcuts' }).click()
     const keys = page.getByLabel('Quick capture keys')
@@ -321,14 +321,14 @@ test('a shortcut changed in the main window works in an open capture at once', a
     await quickCaptureFromPalette(page)
     const capture = await opened
     await captureRow(capture, 'Tag me')
-    await capture.keyboard.press('Meta+t')
+    await capture.keyboard.press('ControlOrMeta+t')
     await expect(capture.locator('.block-tag-input')).toHaveCount(0)
 
     // Settings › Shortcuts saves through the same call: an action's keys are
     // the workspace's settings, which every window takes.
     await page.evaluate(() => window.aleph.setWorkspaceSettings({ shortcuts: { 'row.add-tag': 'Mod+T' } }))
     await capture.locator('.capture-window .block-editor-input').click()
-    await capture.keyboard.press('Meta+t')
+    await capture.keyboard.press('ControlOrMeta+t')
     await expect(capture.locator('.block-tag-input')).toBeFocused()
   } finally {
     await ws.close()
