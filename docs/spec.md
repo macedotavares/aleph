@@ -3613,7 +3613,8 @@ Groups, each a disclosure with a count, in order:
 2. **Mentioned in**: blocks whose text links to the node, newest edit first.
 3. **Cloned in**: each other place, drawn as its parent's row, under a
    breadcrumb to the grandparent. It leaves out the place you came from, the
-   Library, Favorites and trashed parents.
+   Library, Favorites, trashed parents, and a field's places in tags'
+   `Fields`, which Used by tags lists (2026-11-24).
 4. **Appears as <property>**, one group per field: the blocks whose value is
    the node, or holds a pill of it. A field with an inverse name has its
    holders listed under the node's Properties (§5.5's inverse relations);

@@ -162,9 +162,9 @@ test.describe('a tag is a block wherever it appears', () => {
 
       const section = page.locator('.references-section', { has: page.locator('.references-heading') })
       await expect(section).toContainText('Used by tags')
-      // Scoped to THIS subsection: a "Cloned in" entry also mentions the tag
-      // in its breadcrumb, because `status` is placed inside the tag's
-      // `Fields` container.
+      // `status` is placed inside the tag's `Fields` container, and that place
+      // is listed here alone: "Cloned in" leaves it out (2026-11-24).
+      await expect(section.locator('.references-subsection').filter({ hasText: 'Cloned in' })).toHaveCount(0)
       const subsection = section
         .locator('.references-subsection')
         .filter({ hasText: 'Used by tags' })

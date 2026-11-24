@@ -2230,6 +2230,11 @@ export function getBlockReferences(
     if (parentBlockRow === undefined) {
       continue
     }
+    // A field's place in a tag's Fields is listed under "Used by tags",
+    // which names the tag: listed here too, it read twice.
+    if (parentBlockRow[5] === FIELDS_KIND) {
+      continue
+    }
     const parentBlock = toBlock({
       id: parentBlockRow[0],
       content: parentBlockRow[1],
