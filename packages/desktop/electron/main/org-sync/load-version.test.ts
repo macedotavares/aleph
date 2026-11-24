@@ -80,7 +80,11 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // freeform (docs/plans/one-field-type-for-writing.md); the corpus's `crew`.
 // Version 29 reads a node's Properties outline (docs/plans/fields-as-rows.md,
 // Part 1), which a load before it read as rows; the corpus's two screenings.
-const RECORDED = { version: 29, digest: '2941c72fc961a4d0' }
+// Version 30 reads a property heading typed with no `:PROPERTY:` by its title,
+// verbatim, where 29 made a slug of it, and a value heading's title holding
+// brackets as its label (docs/plans/fields-as-rows.md, Part 2); the first
+// screening's "Energy level" and "working title".
+const RECORDED = { version: 30, digest: 'ac210d5e67fe2dcf' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

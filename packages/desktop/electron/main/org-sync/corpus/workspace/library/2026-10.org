@@ -86,6 +86,14 @@ A note on the screening.
 :END:
 *** rating
 **** 4
+*** Energy level
+**** high
+*** working title
+**** Cut [draft]
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000039
+:CREATED: [2026-10-28 Wed 10:11]
+:END:
 *** mood
 **** quiet, with a row under it
 :PROPERTIES:
