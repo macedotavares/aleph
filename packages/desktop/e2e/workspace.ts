@@ -40,9 +40,26 @@ export const APP = process.env['E2E_APP'] ?? resolve(
 // writes through the thread pool, as a large file's go (EA15b, part 1c,
 // docs/plans/ea15-the-budgets.md), where the suite's small files would land
 // at once.
+/**
+ * `ALEPH_BACKGROUND` for every spec's launch: the window kept hidden on the
+ * Mac, and shown on Linux. A Linux window never shown is never mapped, and
+ * Chromium paints it no frame, so a screenshot waits for one until it times
+ * out. Linux's e2e runs in the cloud on a virtual display no one sees
+ * (docs/testing.md, In the cloud), where showing it takes nothing from anyone.
+ */
+export const HIDDEN_WINDOW = process.platform === 'darwin' ? '1' : '0'
+
+/**
+ * Chromium's switches for a Linux launch. The cloud's container has no GPU,
+ * and Chromium falls back to its software WebGL only when told to: without
+ * it the Graph and the Map have no WebGL2 and never draw. The Mac's launch
+ * takes none.
+ */
+const LINUX_SWITCHES = process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : []
+
 const BACKGROUND_ENV = {
   ...process.env,
-  ALEPH_BACKGROUND: '1',
+  ALEPH_BACKGROUND: HIDDEN_WINDOW,
   ALEPH_VERIFY_ORG_WRITES: '1',
   ALEPH_VERIFY_CHANGES: '1',
   ALEPH_VERIFY_RELOAD: '1',
@@ -116,7 +133,7 @@ export async function launchWith(org: string, { checkChanges = true, env = {} }:
   const start = async () => {
     const next = await electron.launch({
       executablePath: APP,
-      args: [`--user-data-dir=${userData}`],
+      args: [`--user-data-dir=${userData}`, ...LINUX_SWITCHES],
       // A test's own variables after the harness's: a stand-in for a web service.
       env: { ...(checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' }), ...env },
     })

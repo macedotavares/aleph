@@ -12,24 +12,24 @@ test('Cmd+1, 2, 3 open the sidebar sections, even from a row being edited', asyn
     const active = page.locator('.sidebar-item--active .sidebar-item-label')
     await expect(active).toHaveText('Home')
 
-    await page.keyboard.press('Meta+3')
+    await page.keyboard.press('ControlOrMeta+3')
     await expect(active).toHaveText('Graph')
     await expect(page.locator('.graph-view')).toBeVisible()
 
-    await page.keyboard.press('Meta+2')
+    await page.keyboard.press('ControlOrMeta+2')
     await expect(active).toHaveText('Calendar')
 
     // With the caret in a row, the shortcut still switches, and types no digit.
-    await page.keyboard.press('Meta+1')
+    await page.keyboard.press('ControlOrMeta+1')
     await expect(active).toHaveText('Home')
     await page.locator('.outline-item-add-row').first().click()
     const editor = page.locator('.block-editor-input:focus')
     await expect(editor).toHaveCount(1)
     await page.waitForTimeout(400)
     await page.keyboard.type('draft', { delay: 40 })
-    await page.keyboard.press('Meta+3')
+    await page.keyboard.press('ControlOrMeta+3')
     await expect(active).toHaveText('Graph')
-    await page.keyboard.press('Meta+1')
+    await page.keyboard.press('ControlOrMeta+1')
     await expect(active).toHaveText('Home')
     await expect(page.locator('.block-editor-input', { hasText: /3/ })).toHaveCount(0)
   } finally {
@@ -50,15 +50,15 @@ test('Cmd+Shift+2 opens Today, where Cmd+2 returns to the day left', async () =>
     await expect(marker).toHaveCount(0)
     const yesterday = await day.textContent()
 
-    await page.keyboard.press('Meta+1')
+    await page.keyboard.press('ControlOrMeta+1')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
-    await page.keyboard.press('Meta+2')
+    await page.keyboard.press('ControlOrMeta+2')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
     await expect(day).toHaveText(yesterday!)
 
-    await page.keyboard.press('Meta+1')
+    await page.keyboard.press('ControlOrMeta+1')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
-    await page.keyboard.press('Meta+Shift+Digit2')
+    await page.keyboard.press('ControlOrMeta+Shift+Digit2')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
     await expect(marker).toBeVisible()
     // On today, the sidebar's "Go to Today" goes, though today's day was

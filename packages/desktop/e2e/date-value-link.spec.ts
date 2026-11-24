@@ -111,7 +111,7 @@ test('a press beside a date places the caret; two Backspaces take the value; typ
     await expect.poll(() => readOrg(ws)).not.toContain(':when:')
 
     // One undo step brings it back.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(page.locator('.outline-item-row[data-property-value-id] .pill-widget .clone-pill')).toHaveText('Thursday, 24 September')
   } finally {
     await ws.close()
@@ -176,7 +176,7 @@ test('a day click holds the picker, the caret in its time field; a start, an end
     await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September, 14:00–15:30')
 
     // One undo step takes the pick back.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September')
 
     // Done writes the draft, as Enter and a press outside do.

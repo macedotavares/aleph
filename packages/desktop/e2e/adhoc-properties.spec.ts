@@ -64,7 +64,7 @@ test.describe('an ad-hoc key in a block’s properties', () => {
 
       // Undo puts the ad-hoc key back.
       await page.mouse.click(1200, 900)
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(3000)
       await expect(page.locator('.property-table-key-adhoc', { hasText: 'Mood' })).toBeVisible()
       expect(org(ws)).toMatch(/:Mood: \[\[id:[^\]]+\]\[calm\]\]/)
@@ -152,7 +152,7 @@ test.describe('an ad-hoc key in the Fields picker', () => {
       await page.locator('.outline-item-add-row', { hasText: 'Add field' }).click()
       await page.waitForTimeout(700)
       const entry = page.locator('.field-candidate', { hasText: 'Create property from “Mood”' })
-      await expect(entry).toContainText('on 1 task block')
+      await expect(entry).toContainText('on 1 task node')
       await entry.dispatchEvent('mousedown')
       await page.waitForTimeout(1500)
       expect(bindingNames(ws)).toEqual(['status', 'Mood'])

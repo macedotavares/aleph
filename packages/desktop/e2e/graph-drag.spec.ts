@@ -255,7 +255,7 @@ test('a drag is no undo step, and Reset layout asks before it clears the places'
     const nodeId = (await waitForGraph(page)).nodes[0]!.id
     const dropped = await dragAndSave(page, ws.dir, nodeId)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(2500)
     expect(savedPlaces(ws.dir).get(nodeId)).toEqual(dropped)
 
@@ -277,7 +277,7 @@ test('a drag is no undo step, and Reset layout asks before it clears the places'
     }
     await expect.poll(elsewhere, { timeout: 15_000 }).toBe(true)
     await page.waitForTimeout(2500) // the new layout settles, and saves
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(2500)
     expect(elsewhere()).toBe(true)
   } finally {

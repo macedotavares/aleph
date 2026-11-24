@@ -14,7 +14,7 @@ import { launchWith, ONE_PROPERTY_ONE_TAG, writeWorkspaceText } from './workspac
 import { centreBelow, elementInk, textInk } from './ink.js'
 
 async function openWorkspacePage(page: Page): Promise<void> {
-  await page.keyboard.press('Meta+,')
+  await page.keyboard.press('ControlOrMeta+,')
   await expect(page.locator('.settings-pane')).toBeVisible()
   await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Workspace' }).click()
   await expect(page.locator('.settings-pane-title')).toHaveText('Workspace')

@@ -45,7 +45,7 @@ test('a row made with Places on links to where it was made, shown on its page', 
   try {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setGeolocationOverride', { latitude: 38.7486, longitude: -9.1452, accuracy: 15 })
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await expect(page.locator('.settings-pane-title')).toHaveText('Places')
     // Off, the switch alone: what's under it shows once it's on (your Inbox of 2026-11-17).
@@ -102,7 +102,7 @@ test('a row landed from the quick-capture window with Places on links to where i
   try {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setGeolocationOverride', { latitude: 38.7486, longitude: -9.1452, accuracy: 15 })
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await page.getByLabel('Record where notes are made').click()
     await expect(page.getByText(/Aleph knows where you are, to within about \d+ metres/)).toBeVisible()
@@ -112,7 +112,7 @@ test('a row landed from the quick-capture window with Places on links to where i
     await page.waitForTimeout(800)
 
     const opened = app.waitForEvent('window')
-    await page.keyboard.press('Meta+k')
+    await page.keyboard.press('ControlOrMeta+k')
     const palette = page.getByRole('dialog', { name: 'Actions' })
     await expect(palette).toBeVisible()
     await page.keyboard.type('quick capture')
@@ -139,7 +139,7 @@ test('Settings says when the system can’t tell where you are, and where to all
     const cdp = await page.context().newCDPSession(page)
     // No coordinates: the reading fails as the system's would.
     await cdp.send('Emulation.setGeolocationOverride', {})
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await page.getByLabel('Record where notes are made').click()
     await expect(page.getByText(/couldn’t tell where you are\. Check that location services are on under System Settings/)).toBeVisible()
@@ -188,7 +188,7 @@ test('the places keep their field, their tag and their names through your rename
   try {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setGeolocationOverride', { latitude: 38.7486, longitude: -9.1452, accuracy: 15 })
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await page.getByLabel('Record where notes are made').click()
     await expect(page.getByText(/Aleph knows where you are/)).toBeVisible()

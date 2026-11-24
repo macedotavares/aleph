@@ -13,7 +13,7 @@ for (const theme of ['light', 'dark']) {
     const { page } = ws
     try {
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
-      await page.keyboard.press('Meta+,')
+      await page.keyboard.press('ControlOrMeta+,')
       const pane = page.locator('.settings-pane')
       await expect(pane).toBeVisible()
       await pane.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))

@@ -103,7 +103,7 @@ test('a new name is offered first; choosing it adds the option and picks it, and
     await expect.poll(() => optionsOf(ws)).toEqual([...STAGES, 'Blocked'])
     await expect.poll(() => draftDrawer(ws)).toMatch(/\]\[Blocked\]\]/)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => optionsOf(ws)).toEqual(STAGES)
     await expect.poll(() => draftDrawer(ws)).not.toContain('Blocked')
   })
@@ -179,7 +179,7 @@ test('a click on a single pick opens its list, and Enter on a row swaps it in on
     await expect(popup(page)).toBeHidden()
     await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Doing\]\]\n/)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(stagePill(page)).toHaveText('Todo')
     await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Todo\]\]\n/)
     expect(optionsOf(ws)).toEqual(STAGES)

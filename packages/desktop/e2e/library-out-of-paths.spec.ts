@@ -63,7 +63,7 @@ test("a search result's path names where the node lives, the Library only before
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await page.keyboard.press('Meta+f')
+    await page.keyboard.press('ControlOrMeta+f')
     await page.locator('.global-search-input').fill('José')
     const jose = page.locator('.global-search-item', { hasText: 'José Silva' }).first()
     await expect(jose.locator('.suggestion-row-crumbs')).toHaveText('Home › People')
@@ -109,7 +109,7 @@ test('a node Cmd+F opened, filed in the Library, has no Library crumb', async ()
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await page.keyboard.press('Meta+f')
+    await page.keyboard.press('ControlOrMeta+f')
     await page.locator('.global-search-input').fill('a note under')
     await page.locator('.global-search-item', { hasText: 'a note under Zeferino' }).first().click()
     await expect(page.locator('.hoist-title')).toHaveText('a note under Zeferino')
@@ -159,7 +159,7 @@ test("a pin goes with the node's last place, and undo brings both back", async (
     await expect(pin(page, 'Tarefas')).toBeVisible()
 
     await page.mouse.click(1200, 900)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(page.locator(`.app-main .outline-item-row[data-row-block-id="${JOSE}"]`).first()).toBeVisible()
     await expect(pin(page, 'José Silva')).toBeVisible()
   } finally {
@@ -213,7 +213,7 @@ test("a row under a Library node opens under that node, from Recent and from a l
     // From a link on Home, the same.
     await gotoSection(page, 'Home')
     while (await page.locator('.hoist-title').count() > 0) {
-      await page.keyboard.press('Meta+Shift+.')
+      await page.keyboard.press('ControlOrMeta+Shift+.')
       await page.waitForTimeout(150)
     }
     await page.locator(`.inline-link[data-link-id="${HELENA}"]`).first().click()

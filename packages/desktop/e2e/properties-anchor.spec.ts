@@ -109,7 +109,7 @@ test.describe('a row added under Properties', () => {
         await page.waitForTimeout(800)
         // Renamed, by the keys, onto a name another one has.
         await row(page, made).locator('.block-editor-input').click()
-        await page.keyboard.press('Meta+a')
+        await page.keyboard.press('ControlOrMeta+a')
         await page.keyboard.type(taken)
         await page.waitForTimeout(800)
         await expect(focusedRow(page).locator('.chip--warning')).toHaveText(section === 'Tags' ? 'Another tag has this name' : 'Another property has this name')
@@ -169,7 +169,7 @@ for (const where of ['row', 'title'] as const) {
         await expect(page.locator('.hoist-title')).toHaveText('place')
         await page.locator('.hoist-title').click()
       }
-      await page.keyboard.press('Meta+a')
+      await page.keyboard.press('ControlOrMeta+a')
       // Typed with a pause, as you do: "lu" is saved as the tag's name on
       // the way (your rename of 2026-11-18 made a second #lugar from it).
       await page.keyboard.type('lu')
@@ -200,7 +200,7 @@ for (const where of ['row', 'title'] as const) {
       expect(joined.match(/\* lugar\n/g) ?? []).toHaveLength(1)
 
       // One undo splits them: each tag on its own row again, as it was.
-      await page.keyboard.press('Meta+z')
+      await page.keyboard.press('ControlOrMeta+z')
       if (where === 'row') {
         await expect(row(page, 'place')).toBeVisible()
         await expect(row(page, 'lugar')).toBeVisible()

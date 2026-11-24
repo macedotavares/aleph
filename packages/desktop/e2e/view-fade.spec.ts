@@ -96,9 +96,9 @@ test.describe('views cross-fade', () => {
       await page.waitForTimeout(200)
       arrivesWhole(await record(page, 700, () => sidebar(page, 'Home').click()), [TODAY, 'Home'])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 700, () => page.keyboard.press('Meta+[')), ['Home', TODAY])
+      arrivesWhole(await record(page, 700, () => page.keyboard.press('ControlOrMeta+[')), ['Home', TODAY])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 700, () => page.keyboard.press('Meta+]')), [TODAY, 'Home'])
+      arrivesWhole(await record(page, 700, () => page.keyboard.press('ControlOrMeta+]')), [TODAY, 'Home'])
     } finally {
       await ws.close()
     }
@@ -178,7 +178,7 @@ test.describe('views cross-fade', () => {
         // The title's first frame stands where the pill stood, smaller, and it settles in place.
         expect(transforms[0], section).toMatch(/scale\(0\.\d+\)/)
         expect(transforms[transforms.length - 1]).toMatch(/none|translateX\(0px\) translateY\(0px\) scale\(1\)/)
-        await page.keyboard.press('Meta+[')
+        await page.keyboard.press('ControlOrMeta+[')
         await page.waitForTimeout(400)
       }
     } finally {
@@ -280,7 +280,7 @@ test.describe('views cross-fade', () => {
     try {
       const { page } = ws
       await gotoSection(page, 'Home')
-      await page.keyboard.press('Meta+,')
+      await page.keyboard.press('ControlOrMeta+,')
       await expect(page.locator('.settings-pane')).toBeVisible()
       const frames = await record(page, 700, () => sidebar(page, 'Calendar').click())
       expect(frames.some((f) => f.fading)).toBe(false)

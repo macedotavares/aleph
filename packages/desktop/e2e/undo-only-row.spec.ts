@@ -40,9 +40,9 @@ test('undoing the only row of a day leaves the caret on its +', async () => {
     await page.waitForTimeout(400)
     await page.keyboard.type('x')
     await page.waitForTimeout(400)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(400)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     // The keeper acts 60 ms after focus is lost.
     await page.waitForTimeout(400)
 

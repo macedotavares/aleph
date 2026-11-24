@@ -214,7 +214,7 @@ test('a search node pinned and on Home reads its results once for each change se
     const runs = () => app.evaluate(() => (globalThis as unknown as { runs: string[] }).runs.length)
     const named = () => app.evaluate(() => (globalThis as unknown as { named: number }).named)
     await homeEditor(page, 'Call the plumber').click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' now', { delay: 30 })
     // Both are collapsed, and read again as the change sets name the node:
     // one read for each, shared by the two, where each read its own.

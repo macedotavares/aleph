@@ -71,7 +71,7 @@ test('``` makes a code block: lines, indent, Cmd+Enter out, and the file reads b
   try {
     await gotoSection(page, 'Home')
     await row(page, 'first').click()
-    await page.keyboard.press('Meta+ArrowRight')
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.press('Enter')
     await expect.poll(async () => (await focused(page)).text).toBe('')
     await page.keyboard.type('```')
@@ -92,7 +92,7 @@ test('``` makes a code block: lines, indent, Cmd+Enter out, and the file reads b
     expect(await focused(page)).toEqual({ code: true, text: 'def f(x):\n  if x:\n    return 1\n\n  y', caret: 35 })
 
     // Cmd+Enter leaves for a new row after the block.
-    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect.poll(async () => (await focused(page)).code).toBe(false)
     await page.keyboard.type('after')
     await expect.poll(() => file(ws.dir)).toContain(
@@ -182,7 +182,7 @@ test('the menu turns a row into code and code into rows, each one undo step', as
     await page.locator('.block-context-menu-item', { hasText: 'Turn into code block' }).click()
     // A link reads as its label.
     await expect(codeRows(page)).toHaveText(['first last row', GREET])
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(codeRows(page)).toHaveText([GREET])
     await expect(row(page, 'first')).toHaveText('first last row')
 
@@ -196,7 +196,7 @@ test('the menu turns a row into code and code into rows, each one undo step', as
       'return f"hello, {name}"',
       'last',
     ])
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(codeRows(page)).toHaveText([GREET])
     await expect.poll(() => file(ws.dir)).toContain('#+begin_src python\ndef greet(name):')
   } finally {
@@ -210,13 +210,13 @@ test('Backspace in an empty code block makes it a plain row; undo brings the cod
   try {
     await gotoSection(page, 'Home')
     await codeRows(page).first().click()
-    await page.keyboard.press('Meta+a')
+    await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Backspace')
     expect(await focused(page)).toEqual({ code: true, text: '', caret: 0 })
     await page.keyboard.press('Backspace')
     await expect.poll(async () => (await focused(page)).code).toBe(false)
-    await page.keyboard.press('Meta+z')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(codeRows(page)).toHaveText([GREET])
   } finally {
     await ws.close()

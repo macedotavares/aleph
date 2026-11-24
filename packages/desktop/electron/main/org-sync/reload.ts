@@ -63,6 +63,7 @@ import {
   graftTrash,
   indexToKey,
   parse,
+  parseInChunks,
   parsePreamble,
   parseTrashPlace,
   readInPart,
@@ -233,13 +234,22 @@ interface Read {
   order: Map<string, number>
 }
 
-/** What a load reads in `texts`, their times in `zone`. */
-function read(texts: WorkspaceTexts, now: number, zone: string): Read {
-  const grafted = graftTrash(parse(texts.text, zone), parse(texts.trash, zone))
+/**
+ * What a load reads in `texts`, their times in `zone`, in pieces (EA15b
+ * part 4b, step 7b): the text parsed a piece at a time, then the Trash's
+ * grafted, the definitions and bindings, the tree, and the lists, with a
+ * `yield` between each, so a reload in turns ends its task there.
+ */
+function* readSteps(texts: WorkspaceTexts, now: number, zone: string): Generator<void, Read, void> {
+  const parsed = yield* parseInChunks(texts.text, zone)
+  const grafted = graftTrash(parsed, parse(texts.trash, zone))
+  yield
   const blocks = grafted.blocks
   const definitions = readDefinitions(blocks, now)
   const bindings = readBindings(blocks, new Set(grafted.trashed.keys()))
+  yield
   const tree = readTree(blocks, definitionIds(definitions), now, zone)
+  yield
   const byId = new Map<string, TreeBlock>()
   const entries = new Map<string, Entry[]>()
   const parents = new Map<string, string[]>()
@@ -266,6 +276,7 @@ function read(texts: WorkspaceTexts, now: number, zone: string): Read {
     if (!order.has(step.id)) order.set(step.id, order.size)
     if (step.slot !== null && step.parentId !== null) place(step.parentId, step.id, `home ${step.id}`)
   }
+  yield
   return {
     blocks,
     trashed: grafted.trashed,
@@ -411,6 +422,31 @@ const STUBS_STEP = 50
  * heading read anew gained.
  */
 export function planReload(db: Database, before: WorkspaceTexts, after: WorkspaceTexts, opts: ReloadOptions = {}): Reloaded | ReloadPlan {
+  return drive(planReloadSteps(db, before, after, opts))
+}
+
+/** A generator of pieces driven to its end, in one task. */
+function drive<T>(steps: Generator<void, T, void>): T {
+  let at = steps.next()
+  while (at.done !== true) at = steps.next()
+  return at.value
+}
+
+/** Every so many headings, ids, lists or blocks, a piece of the comparison ends (EA15b part 4b, step 7b). */
+const PIECE_HEADINGS = 2000
+const PIECE_IDS = 500
+const PIECE_LISTS = 50
+
+/**
+ * `planReload` in pieces (EA15b part 4b, step 7b): the two reads, each in
+ * pieces of its own, and the comparison, with a `yield` every
+ * `PIECE_HEADINGS` headings compared, every `PIECE_IDS` ids looked up in
+ * the index or blocks placed again, and every `PIECE_LISTS` lists planned.
+ * A reload in turns ends its task at each (`readTries`, `Turn`'s `part`);
+ * the line it holds keeps the index as it was between them. Returns what
+ * `planReload` returns, and throws what it throws.
+ */
+export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: WorkspaceTexts, opts: ReloadOptions = {}): Generator<void, Reloaded | ReloadPlan, void> {
   const now = opts.now ?? Date.now()
   /** The files the texts hold, when they are some of the folder's. */
   const reads = opts.scope
@@ -420,8 +456,8 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
   // Both read in the zone the index read the files in, which the save
   // after writes them in (docs/plans/home-time-zone.md).
   const zone = readIndexZone(db)
-  const b = read(before, now, zone)
-  const a = read(after, now, zone)
+  const b = yield* readSteps(before, now, zone)
+  const a = yield* readSteps(after, now, zone)
 
   // A heading read with children left out is one heading, under one parent,
   // in both texts: otherwise its file is read whole (EA15b part 4).
@@ -450,9 +486,11 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
   // What differs: headings whose own rows read differently, came or went.
   const own = new Set<string>()
   const went = new Set<string>()
+  let compared = 0
   for (const [id, step] of a.byId) {
     const was = b.byId.get(id)
     if (step.minted || was === undefined || ownOf(was) !== ownOf(step)) own.add(id)
+    if (++compared % PIECE_HEADINGS === 0) yield
   }
   for (const [id, d] of a.defs) {
     const was = b.defs.get(id)
@@ -472,12 +510,19 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
   // holds by a month the read leaves out (EA12c), reads that month.
   if (reads !== undefined) {
     const gained = [...own].filter(id => a.byId.get(id)?.minted !== true && !b.byId.has(id) && !b.defs.has(id))
-    const need = beyond(reads, [...gained, ...went].map(id => reads.where.headingFile(id)))
+    const files: Array<string | null> = []
+    let looked = 0
+    for (const id of [...gained, ...went]) {
+      files.push(reads.where.headingFile(id))
+      if (++looked % PIECE_IDS === 0) yield
+    }
+    const need = beyond(reads, files)
     // One gained that the index holds in the part of a file the texts leave
     // out: a copy too, and that file is read whole (EA15b part 4).
     for (const id of gained) {
       const file = reads.where.headingFile(id)
       if (file !== null && reads.parts?.has(file) === true) need.push(file)
+      if (++looked % PIECE_IDS === 0) yield
     }
     if (need.length > 0) throw new NeedFiles([...new Set(need)])
   }
@@ -535,7 +580,9 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
   {
     const placeOf = statement(db, 'SELECT id, position FROM placements WHERE parent_id = ? AND block_id = ?')
     const placesUnder = statement(db, 'SELECT id, block_id FROM placements WHERE parent_id = ?')
+    let planned = 0
     for (const parent of lists) {
+      if (planned++ > 0 && planned % PIECE_LISTS === 1) yield
       // A list the texts hold in part is never written: its file is read whole.
       if (reads?.ajar?.has(parent) === true) throw new NeedFiles([reads.ajar.get(parent)!])
       const was = b.entries.get(parent) ?? []
@@ -598,10 +645,12 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
    * its heading, unless the Library holds it, whose place does whatever
    * their order.
    */
-  const placedNeeds = (): Set<string> => {
+  const placedNeeds = function* (): Generator<void, Set<string>, void> {
     const need = new Set<string>()
     if (reads === undefined) return need
+    let looked = 0
     for (const id of new Set([...reorder, ...placed])) {
+      if (looked++ > 0 && looked % PIECE_IDS === 1) yield
       // The Library holds it still: the text found places it there, or
       // the index does at a place the texts leave out. A place the text
       // Aleph wrote shows and the text found doesn't is gone (F13).
@@ -625,7 +674,7 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
   // gone are dropped, a page among them reads as made at no time, and a
   // place under it as one in a file of 1970, which nothing needs.
   {
-    const need = placedNeeds()
+    const need = yield* placedNeeds()
     // And the files of the texts that link a heading gone, which the stub
     // pass reads once the heading's row went (`settleNamedSteps`): a text
     // in a file the read leaves out, or in one read in part.
@@ -635,7 +684,9 @@ export function planReload(db: Database, before: WorkspaceTexts, after: Workspac
         "SELECT l.source_id FROM block_links l WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash)",
         { pluck: true },
       )
+      let looked = 0
       for (const id of went) {
+        if (looked++ > 0 && looked % PIECE_IDS === 1) yield
         for (const source of linkers.all(id) as string[]) {
           if (a.order.has(source) || went.has(source)) continue
           const file = reads.where.headingFile(source)
@@ -1376,7 +1427,9 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
     }
     let planned: Reloaded | ReloadPlan | NeedFiles
     try {
-      planned = planReload(db, { text: texts.before, trash: trash.before }, { text: texts.after, trash: trash.after }, scope === undefined ? opts : { ...opts, scope })
+      planned = yield* asTurns(
+        planReloadSteps(db, { text: texts.before, trash: trash.before }, { text: texts.after, trash: trash.after }, scope === undefined ? opts : { ...opts, scope }),
+      )
     } catch (err) {
       if (!(err instanceof NeedFiles)) throw err
       planned = err
@@ -1397,6 +1450,16 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
     }
     return { ...outcome, ...took }
   }
+}
+
+/** A comparison's pieces as the turns of a reload by file: each piece's end is a `part`. */
+function* asTurns<T>(steps: Generator<void, T, void>): Generator<Turn, T, Outcome | undefined> {
+  let at = steps.next()
+  while (at.done !== true) {
+    yield { turn: 'part' }
+    at = steps.next()
+  }
+  return at.value
 }
 
 /** A plan run by `run`: its result, or the files it threw for, the transaction rolled back. */

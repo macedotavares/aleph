@@ -363,15 +363,17 @@ describe('a change of many headings made outside Aleph', () => {
     expect(without).not.toBe(home())
     writeFileSync(homePath(), without + rows(30, 'whole'))
     await untilInTurns(s)
-    // Two turns before the first slice, 5 ms each on this clock: after the
-    // first try's ask, and between the second try's read and its comparison.
+    // Turns before the first slice, 5 ms each on this clock: after the first
+    // try's ask, between the second try's read and its comparison, and
+    // between the pieces of each try's reads and comparison (step 7b).
     const held = Date.now()
     for (let ms = 0; ms < 200 && !db.inTransaction; ms++) {
       expect(ctx(s).line!.busy).toBe(true)
       await vi.advanceTimersByTimeAsync(1)
     }
     expect(db.inTransaction).toBe(true)
-    expect(Date.now() - held).toBe(10)
+    expect(Date.now() - held).toBeGreaterThan(10)
+    expect((Date.now() - held) % 5).toBe(0)
     await untilLanded(s)
     expect(logged(spy, LARGE)).toBe(1)
     expect(logged(spy, /^\[org\] reloaded 1 file by heading .* in 2 tries, .*, in slices\)$/u)).toBe(1)

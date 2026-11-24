@@ -73,9 +73,9 @@ test("a task's Date value repeats every 2 weeks: the stamp, the icon, a tick, an
     await expect(icon).toBeVisible()
 
     // One undo each: the tick, then the repeat.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => whenOf(ws, MEETING)).toBe('<2026-09-24 Thu +2w>')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => whenOf(ws, MEETING)).toBe('<2026-09-24 Thu>')
     await expect(icon).toHaveCount(0)
   } finally {
@@ -104,7 +104,7 @@ test('words fill the Repeat row; a value that is no task offers none, and its wo
 
     // Given its checkbox, the row is a task, and its value offers a repeat.
     await page.locator('.block-editor-input', { hasText: /^Note$/ }).first().click()
-    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.press('ControlOrMeta+Enter')
     await expect(page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Note$/ }) }).first().locator('.task-checkbox')).toBeVisible()
     ;({ picker } = await openPicker(page, 'Note'))
     await expect(picker.getByRole('button', { name: '+ Repeat' })).toBeVisible()

@@ -125,7 +125,7 @@ test('a row opened in a new tab keeps the path it has where it stands', async ()
     const { page } = ws
     await gotoSection(page, 'Home')
     await text(page, 'Project').click()
-    await page.keyboard.press('Meta+Period')
+    await page.keyboard.press('ControlOrMeta+Period')
     await expect(page.locator('.hoist-title')).toHaveCount(1)
     await expect(page.locator('.hoist-title')).toHaveText('Project')
     // From its row menu: the step walked to, Home › Project above it, as a
@@ -155,7 +155,7 @@ test("the File menu's New Tab (Cmd+T) opens the search box too, and Cmd+Shift+T 
     await expect(page.locator('.titlebar-tabs')).toHaveCount(0)
 
     await text(page, 'Notes').click()
-    await page.keyboard.press('Meta+Shift+t')
+    await page.keyboard.press('ControlOrMeta+Shift+t')
     await expect(page.locator('.block-tag-input')).toBeFocused()
   } finally {
     await ws.close()
@@ -226,7 +226,7 @@ test('a tab switched back to keeps its scroll, its open rows and a row’s Refer
     const { page, app } = ws
     await gotoSection(page, 'Home')
     await text(page, 'alpha').click()
-    await page.keyboard.press('Meta+ArrowDown')
+    await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(text(page, "alpha's child")).toBeVisible()
     await page.locator('.outline-item-row', { has: text(page, 'beta') }).locator('.block-reference-count').first().click()
     await expect(page.locator('.block-reference-count.is-active')).toHaveCount(1)

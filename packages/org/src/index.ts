@@ -1,4 +1,4 @@
-export { parse, parsePreamble } from './parse.js'
+export { parse, parseInChunks, parsePreamble } from './parse.js'
 export { foldPropertiesOutlines } from './properties-outline.js'
 export { headingAsLoaded } from './heading-line.js'
 export { formatAliases, parseAliases } from './aliases.js'

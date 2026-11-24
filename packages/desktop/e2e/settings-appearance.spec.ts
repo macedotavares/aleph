@@ -26,7 +26,7 @@ async function resolved(page: Page, token: string): Promise<string> {
 }
 
 async function openSettings(page: Page): Promise<void> {
-  await page.keyboard.press('Meta+,')
+  await page.keyboard.press('ControlOrMeta+,')
   await expect(page.locator('.settings-pane')).toBeVisible()
 }
 

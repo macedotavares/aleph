@@ -11,7 +11,7 @@ const sidebarRow = (page: Page, name: string) => page.locator('.sidebar-sections
 const active = (page: Page) => page.locator('.sidebar-item--active').first()
 
 async function setFeature(page: Page, name: 'Graph' | 'Map', on: boolean) {
-  await page.keyboard.press('Meta+,')
+  await page.keyboard.press('ControlOrMeta+,')
   await expect(page.locator('.settings-pane')).toBeVisible()
   await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Features' }).click()
   const toggle = page.locator('.settings-pane').getByRole('switch', { name })
@@ -24,7 +24,7 @@ async function setFeature(page: Page, name: 'Graph' | 'Map', on: boolean) {
 }
 
 async function paletteNames(page: Page, query: string): Promise<string[]> {
-  await page.keyboard.press('Meta+k')
+  await page.keyboard.press('ControlOrMeta+k')
   await page.keyboard.type(query, { delay: 20 })
   await page.waitForTimeout(300)
   const names = await page.locator('.palette-item .palette-item-name').allTextContents()
@@ -43,7 +43,7 @@ test('the Graph turned off leaves no trace, the keys close up, and it comes back
     await expect(sidebarRow(page, 'Graph')).toHaveCount(0)
     await expect(sidebarRow(page, 'Map')).toHaveCount(1)
     // Cmd+3 is the Map's now.
-    await page.keyboard.press('Meta+3')
+    await page.keyboard.press('ControlOrMeta+3')
     await expect(active(page)).toHaveText(/^Map/)
     await gotoSection(page, 'Home')
     expect(await paletteNames(page, 'graph')).not.toContain('Graph')
@@ -56,7 +56,7 @@ test('the Graph turned off leaves no trace, the keys close up, and it comes back
 
     await setFeature(page, 'Graph', true)
     await expect(sidebarRow(page, 'Graph')).toHaveCount(1)
-    await page.keyboard.press('Meta+3')
+    await page.keyboard.press('ControlOrMeta+3')
     await expect(active(page)).toHaveText(/^Graph/)
     await expect(page.locator('.graph-keeper[data-showing="true"]')).toHaveCount(1)
   } finally {
@@ -69,7 +69,7 @@ test('the Map turned off leaves the sidebar, the keys, the palette and Settings 
   const { page } = ws
   try {
     await gotoSection(page, 'Home')
-    await page.keyboard.press('Meta+4')
+    await page.keyboard.press('ControlOrMeta+4')
     await expect(active(page)).toHaveText(/^Map/)
     await setFeature(page, 'Map', false)
     // The page that showed it goes Home.
@@ -77,10 +77,10 @@ test('the Map turned off leaves the sidebar, the keys, the palette and Settings 
     await expect(sidebarRow(page, 'Map')).toHaveCount(0)
     await expect(page.locator('.map-keeper')).toHaveCount(0)
     // Cmd+4 is the Library's now.
-    await page.keyboard.press('Meta+4')
+    await page.keyboard.press('ControlOrMeta+4')
     await expect(page.locator('.hoist-title, .section-title').first()).toHaveText(/Library/)
     expect(await paletteNames(page, 'map')).not.toContain('Map')
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await expect(page.locator('.settings-pane .settings-group-title', { hasText: /^Map$/ })).toHaveCount(0)
     await page.getByRole('button', { name: 'Close settings' }).click()

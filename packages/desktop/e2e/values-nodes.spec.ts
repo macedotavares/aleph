@@ -206,7 +206,7 @@ test('a new name becomes a node with the search\'s tag, and undo takes it back',
     await expect.poll(() => libraryOf(ws)).toMatch(/^\*\*\* Mercury\s+:project:$/m)
     await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:[^\]]+\]\[Mercury\]\]/)
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws)).not.toContain('Mercury')
   } finally {
     await ws.close()
@@ -227,7 +227,7 @@ test('with no search, any node is a value, and a new name is a node that lives i
     // Rex's one place is this field: the value is Rex himself, his text, and
     // Cmd+Shift+Backspace takes the value away (docs/plans/exact-clones.md).
     await valueText(page).first().click()
-    await page.keyboard.press('Meta+Shift+Backspace')
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
     await page.waitForTimeout(300)
     await projectCell(page).locator('.outline-item-add-row').first().click()
     await page.waitForTimeout(300)
@@ -341,7 +341,7 @@ test('a node outside the search is listed with the tag a pick gives it, and @ op
     await expect.poll(rexHeading).toMatch(/\s:(client:project|project:client):$/)
 
     // One step: the tag and the pick go together.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => launchDrawer(ws)).not.toContain('[Rex]]')
     await expect.poll(rexHeading).toMatch(/\s:client:$/)
   } finally {

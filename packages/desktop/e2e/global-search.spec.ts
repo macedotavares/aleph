@@ -52,7 +52,7 @@ async function indexed(page: Page): Promise<void> {
 }
 
 async function openSearch(page: Page, query: string): Promise<void> {
-  await page.keyboard.press('Meta+f')
+  await page.keyboard.press('ControlOrMeta+f')
   await page.locator('.global-search-input').fill(query)
 }
 
@@ -219,24 +219,24 @@ test('Enter opens the best match wherever the pointer rests', async () => {
   await expect(ws.page.locator('.hoist-title')).toHaveText([first])
   await ws.page.mouse.move(0, 0)
   // Reopened for the afterEach's Escape.
-  await ws.page.keyboard.press('Meta+f')
+  await ws.page.keyboard.press('ControlOrMeta+f')
 })
 
 test('Cmd+Enter links the result at the caret of the row being edited, and undo takes it out', async () => {
   await libraryRoot(ws.page)
   await ws.page.locator('.block-editor-input', { hasText: /^Escrever sobre$/ }).click()
-  await ws.page.keyboard.press('Meta+ArrowRight')
+  await ws.page.keyboard.press('ControlOrMeta+ArrowRight')
   await ws.page.keyboard.type(' a ')
   await openSearch(ws.page, 'loja online')
   await expect(ws.page.locator('.global-search-footer')).toContainText('Insert a link')
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
-  await ws.page.keyboard.press('Meta+Enter')
+  await ws.page.keyboard.press('ControlOrMeta+Enter')
   await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
   await expect.poll(() => org(ws), { timeout: 10_000 }).toContain(`*** Escrever sobre a [[id:${SHOP}][Loja online Lusomar]]`)
-  await ws.page.keyboard.press('Meta+z')
+  await ws.page.keyboard.press('ControlOrMeta+z')
   await expect.poll(() => org(ws), { timeout: 10_000 }).not.toContain(`[[id:${SHOP}]`)
   // Reopened for the afterEach's Escape.
-  await ws.page.keyboard.press('Meta+f')
+  await ws.page.keyboard.press('ControlOrMeta+f')
 })
 
 // TASKS.md, 2026-10-08: the box took the caret, and the empty row the + had
@@ -247,11 +247,11 @@ test('Cmd+Enter links the result into an empty row the + just made', async () =>
   await openSearch(ws.page, 'loja online')
   await expect(ws.page.locator('.global-search-footer')).toContainText('Insert a link')
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
-  await ws.page.keyboard.press('Meta+Enter')
+  await ws.page.keyboard.press('ControlOrMeta+Enter')
   await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
   await expect.poll(() => home(ws), { timeout: 10_000 }).toContain(`[[id:${SHOP}]`)
   // Reopened for the afterEach's Escape.
-  await ws.page.keyboard.press('Meta+f')
+  await ws.page.keyboard.press('ControlOrMeta+f')
 })
 
 test('Escape from the box puts the caret back in the empty row it was opened from', async () => {
@@ -265,7 +265,7 @@ test('Escape from the box puts the caret back in the empty row it was opened fro
   await ws.page.keyboard.type('voltei')
   await expect(ws.page.locator('.block-editor-input:focus')).toHaveText('voltei')
   // Reopened for the afterEach's Escape.
-  await ws.page.keyboard.press('Meta+f')
+  await ws.page.keyboard.press('ControlOrMeta+f')
 })
 
 test('opening a result from an empty row leaves no empty row behind', async () => {
@@ -277,7 +277,7 @@ test('opening a result from an empty row leaves no empty row behind', async () =
   await gotoSection(ws.page, 'Home')
   await expect.poll(() => emptyRows(ws.page)).toBe(0)
   // Reopened for the afterEach's Escape.
-  await ws.page.keyboard.press('Meta+f')
+  await ws.page.keyboard.press('ControlOrMeta+f')
 })
 
 // Your Inbox, 2026-10-27: ↑ in the empty field goes back through the
@@ -300,7 +300,7 @@ test('↑ in the empty field brings back the recent searches, ↓ the newer ones
     await page.keyboard.press('Escape')
     await expect(page.locator('.global-search-modal')).toHaveCount(0)
 
-    await page.keyboard.press('Meta+f')
+    await page.keyboard.press('ControlOrMeta+f')
     await expect(field()).toHaveValue('')
     await page.keyboard.press('ArrowUp')
     await expect(field()).toHaveValue('Lusomar')
@@ -318,7 +318,7 @@ test('↑ in the empty field brings back the recent searches, ↓ the newer ones
     await page.keyboard.press('Escape')
     await opened('bacalhau')
     page = await own.relaunch()
-    await page.keyboard.press('Meta+f')
+    await page.keyboard.press('ControlOrMeta+f')
     await expect(field()).toBeFocused()
     await page.keyboard.press('ArrowUp')
     await expect(field()).toHaveValue('bacalhau')

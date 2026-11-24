@@ -274,7 +274,7 @@ test.describe('a row’s tags follow its text', () => {
       }
       const typed = rowOf(page, 'Weekly leads')
       await editorOf(typed).click()
-      await page.keyboard.press('Meta+ArrowRight')
+      await page.keyboard.press('ControlOrMeta+ArrowRight')
       await expect.poll(() => caretAtEnd(page)).toMatchObject({ atEnd: true })
       const afterText = await gap(typed)
       expect(afterText).toBeGreaterThan(1)
@@ -319,7 +319,7 @@ test.describe('a row’s tags follow its text', () => {
       }
       const typed = rowOf(page, 'Weekly leads')
       await editorOf(typed).click()
-      await page.keyboard.press('Meta+ArrowRight')
+      await page.keyboard.press('ControlOrMeta+ArrowRight')
       await check(typed, 'with text')
 
       const task = rowOf(page, 'A short task')

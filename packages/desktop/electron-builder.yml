@@ -22,9 +22,6 @@ files:
   - out/**/*
   - package.json
   - licenses/**/*
-  # onnxruntime-node ships every platform's binaries; the app is macOS only.
-  - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/**'
-  - '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**'
 
 # Semantic search's model, fetched by scripts/fetch-model.mjs before the
 # build (docs/plans/s2-semantic-index.md).
@@ -56,6 +53,17 @@ npmRebuild: true
 
 mac:
   category: public.app-category.productivity
+  # onnxruntime-node ships every platform's binaries; the Mac's build keeps
+  # the Mac's. The Linux build the cloud runs e2e on keeps Linux's
+  # (docs/testing.md, In the cloud). The list repeats the top-level `files`:
+  # a platform's list of exclusions alone packs the whole folder, sources and
+  # specs with it (2026-11-24: 1,407 files, 12.6 MB more in app.asar).
+  files:
+    - out/**/*
+    - package.json
+    - licenses/**/*
+    - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/**'
+    - '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**'
   # The Icon Composer icon, light, dark and tinted as macOS draws them
   # (macOS 26 and later): compiled by Xcode's `actool` into the bundle's
   # Assets.car, which needs Xcode 26 or later to build. The same run makes

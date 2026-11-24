@@ -34,7 +34,7 @@ test('Tab under a clone, then undo: the place is the node\'s own again', async (
     // Under the clone the place becomes a wrapper, a block holding the link.
     await expect.poll(() => org(ws)).toMatch(new RegExp(`\\*\\*\\*\\* \\[\\[id:${ANTONIO}\\]\\[António\\]\\]\\n:PROPERTIES:`))
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws)).toContain(`**** [[id:${ANTONIO}][António]]\n`)
     expect(org(ws)).not.toContain(`[[ref:${ANTONIO}]`)
   } finally {
@@ -125,7 +125,7 @@ test('a row nested under a clone and deleted leaves the clone as it was, and tha
 
     // One undo puts the row back under the clone.
     await gotoSection(page, 'Home')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws)).toMatch(new RegExp(`${wrapped.source}[^*]*:END:\\n\\*\\*\\*\\*\\* coisas\\n`))
   } finally {
     await ws.close()

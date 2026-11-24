@@ -134,9 +134,9 @@ test('a web link is one piece, a press selects it and shows its toolbar, and Cmd
     expect(await opened()).toEqual(['https://example.com/a'])
 
     // Cmd+click opens it once, and leaves the page where it is.
-    await page.keyboard.down('Meta')
+    await page.keyboard.down('ControlOrMeta')
     await page.mouse.click(mid.x, mid.y)
-    await page.keyboard.up('Meta')
+    await page.keyboard.up('ControlOrMeta')
     await expect.poll(opened).toEqual(['https://example.com/a', 'https://example.com/a'])
     await page.waitForTimeout(300)
     expect(await opened()).toHaveLength(2)
@@ -183,7 +183,7 @@ test('the caret steps over a web link, Backspace takes it in two steps, and typi
     await page.keyboard.press('Backspace')
     await saved(ws, '*** see ! now')
     await expect(see.locator('.web-link')).toHaveCount(0)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await saved(ws, '*** see [[https://example.com/a][the site]]! now')
   } finally {
     await ws.close()
@@ -236,20 +236,20 @@ test('an address pasted over selected text links it, undone in one step', async 
     await page.keyboard.type(' ok')
     await select(page, read, 'the docs')
     await app.evaluate(({ clipboard }) => clipboard.writeText('https://docs.example.com/guide'))
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+v')
     await saved(ws, '*** read [[https://docs.example.com/guide][the docs]] today ok')
     await expect(read.locator('.web-link')).toHaveText('the docs')
     // Over the link, selected whole: its new address.
     await selectAround(read, '.web-link')
     await app.evaluate(({ clipboard }) => clipboard.writeText('example.org'))
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+v')
     await saved(ws, '*** read [[https://example.org][the docs]] today ok')
     // Undo takes back the address, then the link, then the typing.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await saved(ws, '*** read [[https://docs.example.com/guide][the docs]] today ok')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await saved(ws, '*** read the docs today ok\n')
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await saved(ws, '*** read the docs today\n')
   } finally {
     await ws.close()
@@ -264,7 +264,7 @@ test('an address pasted alone is a web link to itself, and one typed is a pill o
     await page.locator('.outline-item-add-row').first().click()
     await expect(caretRow(page)).toHaveCount(1)
     await app.evaluate(({ clipboard }) => clipboard.writeText('https://pasted.example.com/page'))
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+v')
     // Org's link with no description: Emacs shows the address, as before.
     await saved(ws, '*** [[https://pasted.example.com/page]]\n')
     await expect(page.locator('.web-link', { hasText: 'https://pasted.example.com/page' })).toHaveCount(1)
@@ -272,7 +272,7 @@ test('an address pasted alone is a web link to itself, and one typed is a pill o
     await page.locator('.outline-item-add-row').first().click()
     await expect(caretRow(page)).toHaveText('')
     await app.evaluate(({ clipboard }) => clipboard.writeText('example.org'))
-    await page.keyboard.press('Meta+v')
+    await page.keyboard.press('ControlOrMeta+v')
     await saved(ws, '*** [[https://example.org][example.org]]\n')
 
     // Typed: plain text while its word is typed, a pill at the space after it,

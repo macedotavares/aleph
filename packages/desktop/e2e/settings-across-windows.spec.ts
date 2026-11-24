@@ -44,7 +44,7 @@ test('a setting changed in one window shows in the other at once', async () => {
     await expect(editor).toHaveAttribute('spellcheck', 'false')
 
     // The text size and the spellcheck switch, from the first window's Settings.
-    await page.keyboard.press('Meta+,')
+    await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     const field = (label: string) => page.locator('.settings-item', { has: page.locator('.settings-item-label', { hasText: label }) })
     await field('Text size').locator('.segmented-option', { hasText: 'Large' }).click()
@@ -74,7 +74,7 @@ test('a setting changed in one window shows in the other at once', async () => {
     // Previews' switch: the other window's Settings shows it as
     // this one leaves it.
     const previews = (p: Page) => p.getByRole('switch', { name: 'Add link previews automatically' })
-    await second.keyboard.press('Meta+,')
+    await second.keyboard.press('ControlOrMeta+,')
     await expect(second.locator('.settings-pane')).toBeVisible()
     await rail(second, 'Previews')
     await expect(previews(second)).toHaveAttribute('aria-checked', 'false')

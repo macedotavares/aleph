@@ -67,7 +67,7 @@ test('a pill\'s label is edited from its menu, and survives a rename of the targ
 
     // Undo restores the custom label.
     await page.mouse.click(1200, 900)
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(2000)
     expect(org(ws.dir)).toContain(`[[id:${DUNE}][the book]]`)
   } finally {

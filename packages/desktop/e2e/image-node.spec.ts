@@ -125,7 +125,7 @@ test("Cmd+. on a selected chip opens the image's page; its title renames the fil
   const { page } = ws
   try {
     await editor(page, TEXT).locator('.file-chip').click()
-    await page.keyboard.press('Meta+.')
+    await page.keyboard.press('ControlOrMeta+.')
     const title = page.locator('.hoist-title--file')
     await expect(title).toHaveText('beach.png')
     await expect(title.locator('.file-chip-thumb')).toHaveCount(0)
@@ -152,7 +152,7 @@ test("Cmd+. on a selected chip opens the image's page; its title renames the fil
     expect(renamed).not.toContain('beach.png')
 
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => asset(ws, 'beach.png')).toBe(true)
     expect(asset(ws, 'praia.png')).toBe(false)
     await expect.poll(() => org(ws)).toContain(`Went to the [[id:${IMG}][beach.png]] today`)
@@ -189,7 +189,7 @@ test("a fresh mention of an image, hoisted before it leaves its row, opens the i
     await expect(page.locator('.hoist-title .file-chip')).toHaveCount(0)
     // One level up is Diary, where the row it left is a clone of the image
     // now, written as a placement line.
-    await page.keyboard.press('Meta+Shift+.')
+    await page.keyboard.press('ControlOrMeta+Shift+.')
     await expect(page.locator('.hoist-title:not(.hoist-title--file)')).toHaveText('Diary')
     await expect(page.locator(`.outline-item-row[data-row-block-id="${IMG}"]`)).toHaveCount(1)
     await expect(page.locator('.outline-item-row.is-virtual-pill')).toHaveCount(0)
@@ -225,7 +225,7 @@ test("a copied chip pasted alone on a row joins the image's node", async () => {
     await expect(diary.locator(`.outline-item-row[data-row-block-id="${IMG}"]`)).toHaveCount(1)
     await expect.poll(() => org(ws)).toMatch(new RegExp(`\\*\\*\\* Diary\\n(:[^\\n]*\\n)*\\*\\*\\*\\* \\[\\[ref:${IMG}\\]`))
     // One undo makes it the pasted file again.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(diary.locator(`.outline-item-row[data-row-block-id="${IMG}"]`)).toHaveCount(0)
     await expect(diary.locator('.file-chip')).toHaveCount(1)
   } finally {

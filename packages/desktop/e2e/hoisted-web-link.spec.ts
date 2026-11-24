@@ -50,13 +50,13 @@ test('Cmd+click on a web link in a page you have opened opens it, in a row and i
     const tabCount = await tabs.count()
 
     // A link in one of the page's rows.
-    await page.locator(`${main} .outline-item-row .web-link`).first().click({ modifiers: ['Meta'] })
+    await page.locator(`${main} .outline-item-row .web-link`).first().click({ modifiers: ['ControlOrMeta'] })
     await expect.poll(opened).toEqual(['https://example.com/a'])
 
     // A link that is the page's own title.
     const titleLink = page.locator(`${main} .hoist-title .web-link`)
     await expect(titleLink).toHaveCount(1)
-    await titleLink.click({ modifiers: ['Meta'] })
+    await titleLink.click({ modifiers: ['ControlOrMeta'] })
     await expect.poll(opened).toEqual(['https://example.com/a', 'https://example.com/k'])
 
     // A plain press opens nothing, and neither opens a tab.
@@ -78,7 +78,7 @@ test('Cmd+click on a page that is one web address opens it from the title', asyn
     await hoist(page, BARE, 'https://example.com/bare')
     const titleLink = page.locator(`${main} .hoist-title .auto-link, ${main} .hoist-title .web-link`)
     await expect(titleLink).toHaveCount(1)
-    await titleLink.click({ modifiers: ['Meta'] })
+    await titleLink.click({ modifiers: ['ControlOrMeta'] })
     await expect.poll(opened).toEqual(['https://example.com/bare'])
     await titleLink.click()
     await page.waitForTimeout(300)
