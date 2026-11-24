@@ -8,8 +8,8 @@ import { localDataService } from '../services/local-data-service.js'
  * query, came first, and Enter linked the row to itself (TASKS.md,
  * 2026-10-08).
  */
-export function useSearchBlocks(query: string | null, exclude?: string): BlockWithPlacement[] {
-  return useSearchBlocksRead(query, exclude).results
+export function useSearchBlocks(query: string | null, exclude?: string | readonly string[], recentWhenEmpty = false): BlockWithPlacement[] {
+  return useSearchBlocksRead(query, exclude, recentWhenEmpty).results
 }
 
 /**
@@ -20,33 +20,54 @@ export function useSearchBlocks(query: string | null, exclude?: string): BlockWi
  */
 export function useSearchBlocksRead(
   query: string | null,
-  exclude?: string,
+  exclude?: string | readonly string[],
+  /**
+   * An empty query lists the nodes edited last (`recentBlocks`, as Move to…
+   * opens), read at once with no wait for a key. It stays the query's own
+   * empty answer (`answeredFor` is `''`); a typed query searches as before.
+   */
+  recentWhenEmpty = false,
 ): { results: BlockWithPlacement[]; answeredFor: string | null } {
   const [state, setState] = useState<{ results: BlockWithPlacement[]; answeredFor: string | null }>({
     results: [],
     answeredFor: null,
   })
 
+  const excluded = exclude === undefined ? '' : typeof exclude === 'string' ? exclude : exclude.join('\u0000')
+
   useEffect(() => {
-    if (query === null || query.length === 0) {
+    const left = new Set(excluded === '' ? [] : excluded.split('\u0000'))
+    const keep = (found: BlockWithPlacement[]) => (left.size === 0 ? found : found.filter((r) => !left.has(r.block.id)))
+    if (query === null || (query.length === 0 && !recentWhenEmpty)) {
       setState({ results: [], answeredFor: null })
       return
     }
     let cancelled = false
+    if (query.length === 0) {
+      // The keystroke has landed; the list fills when the read answers.
+      localDataService.recentBlocks().then((found) => {
+        if (!cancelled) setState({ results: keep(found), answeredFor: '' })
+      })
+      return () => {
+        cancelled = true
+      }
+    }
     const timer = setTimeout(() => {
       localDataService.searchBlocks(query).then((found) => {
         if (cancelled) return
-        setState({
-          results: exclude === undefined ? found : found.filter((r) => r.block.id !== exclude),
-          answeredFor: query,
-        })
+        setState({ results: keep(found), answeredFor: query })
       })
     }, 150)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [query, exclude])
+  }, [query, excluded, recentWhenEmpty])
 
+  // The recent list answers the empty query alone: once a character is typed
+  // it is dropped in that render, so no caller offers a node that was never
+  // matched to the typed text (Enter picked one in the 150 ms before the
+  // search answered). A typed query's own stale results are as they were.
+  if (state.answeredFor === '' && query !== '') return { results: [], answeredFor: null }
   return state
 }

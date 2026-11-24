@@ -61,6 +61,7 @@ export interface MentionTagPopups {
 
 export function useMentionTagPopups({
   blockId,
+  alsoLeaveOut,
   mentionQuery,
   tagQuery,
   tagWordStart = true,
@@ -73,6 +74,8 @@ export function useMentionTagPopups({
 }: {
   /** The row being typed in: never a result of its own @ menu. */
   blockId: string
+  /** The block whose field the row is a value of: left out of the menu's list too. */
+  alsoLeaveOut?: string
   mentionQuery: string | null
   tagQuery: string | null
   /** Whether the `#` starts a word (`TriggerQuery.wordStart`): its menu's first highlight hangs on it. */
@@ -88,7 +91,10 @@ export function useMentionTagPopups({
   slashQuery?: string | null
   removeSlashQuery?: () => void
 }): MentionTagPopups {
-  const found = useSearchBlocks(mentionQuery, blockId)
+  // With nothing typed after the `@`, the nodes edited last (the other node
+  // pickers' list); a typed character searches as before.
+  const leftOut = useMemo(() => (alsoLeaveOut === undefined ? [blockId] : [blockId, alsoLeaveOut]), [blockId, alsoLeaveOut])
+  const found = useSearchBlocks(mentionQuery, leftOut, true)
   const mentionResults = useMemo(() => mentionRows(found, mentionQuery), [found, mentionQuery])
 
   // A row's link: its node, or a date's day, made first when it has none yet.
@@ -108,8 +114,10 @@ export function useMentionTagPopups({
   )
   const [selectedMentionIndex, setSelectedMentionIndex] = useState(0)
   useEffect(() => {
-    setSelectedMentionIndex(firstMentionRow(mentionResults))
-  }, [mentionResults])
+    // Nothing typed after the `@`: Enter creates, as with an empty list
+    // before the recent nodes came; ↓ reaches them.
+    setSelectedMentionIndex(mentionQuery === '' ? -1 : firstMentionRow(mentionResults))
+  }, [mentionResults, mentionQuery])
 
   // The palette's actions on the row (K1, docs/plans/command-palette.md),
   // read while the row holds the caret. None matching, the menu stays shut

@@ -233,6 +233,8 @@ interface OutlineItemProps {
    */
   propertyValueId?: string | undefined
   propertyId?: string | undefined
+  /** The block whose field a value row is in: left out of its @ menu, as the row itself is. */
+  fieldHolderId?: string | undefined
   /**
    * The tag whose subtree this row sits in, when it sits in one. Only an
    * ancestor knows it, and a binding inside a `Fields` container needs it:
@@ -338,6 +340,7 @@ function OutlineItemRow({
   rowExtrasAppend,
   parentKind,
   propertyValueId,
+  fieldHolderId,
   propertyId,
   tagContext,
   decorationOverrides,
@@ -2390,6 +2393,7 @@ function OutlineItemRow({
     handlePopupKeys,
   } = useMentionTagPopups({
     blockId: item.block.id,
+    ...(fieldHolderId !== undefined ? { alsoLeaveOut: fieldHolderId } : {}),
     mentionQuery,
     tagQuery,
     tagWordStart,
