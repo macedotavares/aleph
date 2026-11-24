@@ -217,10 +217,14 @@ test('the places keep their field, their tag and their names through your rename
     await page.keyboard.press('Enter')
     await page.keyboard.type('Written in Montijo')
     await page.keyboard.press('Escape')
-    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\* Montijo  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:pertence_a: \[\[id:[^\]]+\]\[Lisbon\]\]/)
+    // Montijo's part-of value, in its Properties outline under the field's
+    // name as renamed (docs/plans/fields-as-rows.md).
+    await expect
+      .poll(() => workspaceText(ws.dir))
+      .toMatch(/^\*+ Montijo  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:END:\n\*+ Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n\*+ Pertence a\n:PROPERTIES:\n:PROPERTY: [^\n]+\n:END:\n\*+ \[\[id:[^\]]+\]\[Lisbon\]\]$/m)
     const text = workspaceText(ws.dir)
     expect(text).not.toMatch(/^\* within$/m)
-    expect(text).not.toContain(':place:')
+    expect(text).not.toMatch(/^(?::place:|\*+ place$)/mu)
     expect(text).not.toMatch(/^\* Lisboa /m)
     expect(text).toMatch(/\* lugar\n:PROPERTIES:\n(?:.*\n)*?:ALEPH_ROLE: places\n:END:/)
     expect(text).toMatch(/\* Pertence a\n:PROPERTIES:\n(?:.*\n)*?:ALEPH_ROLE: place-within\n:END:/)

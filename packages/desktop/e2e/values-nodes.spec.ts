@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
+import { valueLinks } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -51,8 +52,9 @@ ${d('00000000-0000-0000-0000-000000000005')}*** project
 ${declaration[declared]}`
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
-const launchDrawer = (ws: Workspace) => org(ws).split('*** Launch')[1]?.split(':END:')[0] ?? ''
-const liftoffDrawer = (ws: Workspace) => org(ws).split('*** Liftoff')[1]?.split(':END:')[0] ?? ''
+// Each row's values as the links they name, from its Properties outline (docs/plans/fields-as-rows.md).
+const launchDrawer = (ws: Workspace) => valueLinks(org(ws), 'tv000000-0000-4000-a000-000000000010')
+const liftoffDrawer = (ws: Workspace) => valueLinks(org(ws), 'tv000000-0000-4000-a000-000000000011')
 const trashText = (ws: Workspace) => {
   try {
     return readFileSync(join(ws.dir, '.aleph', 'trash.org'), 'utf8')

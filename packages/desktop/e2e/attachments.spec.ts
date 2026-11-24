@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { VALUE_EDITING, gotoSection, launchWith, openFieldFromTray, workspaceText } from './workspace.js'
+import { writtenTitles } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -388,12 +389,13 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
     await chip.click()
     await expect(statusRow.locator('.attachment-image')).toHaveCount(1)
 
-    // An image value stays a literal (decided 2026-10-02): the drawer line
-    // carries the file link itself, and no hidden Library block appears.
+    // An image value stays a literal (decided 2026-10-02): its heading in the
+    // holder's Properties outline carries the file link itself
+    // (docs/plans/fields-as-rows.md), and no hidden Library block appears.
     await page.keyboard.press('Escape')
     await expect
-      .poll(() => orgText(ws.dir))
-      .toMatch(/:status: \[\[file:assets\/pasted-[^\]]+\]\[pasted-[^\]]+\]\]/)
+      .poll(() => writtenTitles(orgText(ws.dir), 'status').join('\n'))
+      .toMatch(/^\[\[file:assets\/pasted-[^\]]+\]\[pasted-[^\]]+\]\]$/mu)
 
     // A drop on the cell appends beside it, the whole row the target. The
     // pasted figure stays open, as set above, and the dropped one opens as
@@ -483,7 +485,7 @@ test('an empty field takes files too: + then Backspace, the menu, and a drop on 
     await expect
       .poll(() => loaded(statusRow.locator('.attachment-image img')))
       .toBeGreaterThan(0)
-    await expect.poll(() => orgText(ws.dir)).toContain(':status: [[file:assets/foto.png][foto.png]]')
+    await expect.poll(() => writtenTitles(orgText(ws.dir), 'status')).toContain('[[file:assets/foto.png][foto.png]]')
 
     // The outline's own + row carries the same menu.
     await gotoSection(page, 'Home')

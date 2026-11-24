@@ -7,11 +7,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, type Workspace, workspaceText } from './workspace.js'
+import { valueLines } from '../test-support/org-text.js'
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 
-/** Draft's drawer, where its property values are written. */
-const draftDrawer = (ws: Workspace) => org(ws).split('*** Draft')[1]?.split(':END:')[0] ?? ''
+const DRAFT = 'aa000000-0000-4000-a000-000100000011'
+
+/** Draft's values, as its Properties outline writes them, `property: title` (docs/plans/fields-as-rows.md). */
+const draftDrawer = (ws: Workspace) => valueLines(org(ws), DRAFT)
 
 /**
  * The option headings in `stage`'s Options container, in order, at whatever
@@ -87,7 +90,7 @@ test('typing filters the options, and Enter picks the first match', async () => 
     await expect(popup(page).locator('.mention-autocomplete-item')).toHaveText(['Doing'])
     await page.keyboard.press('Enter')
     await expect(stagePill(page)).toHaveText('Doing')
-    await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Doing\]\]/)
+    await expect.poll(() => draftDrawer(ws)).toMatch(/^stage: \[\[id:[^\]]+\]\[Doing\]\]/mu)
     expect(optionsOf(ws)).toEqual(STAGES)
   })
 })
@@ -117,7 +120,7 @@ test('leaving the cell keeps only a pick: an option typed out is picked, other t
     await leave(page)
     await page.waitForTimeout(800)
     await expect(stageRow(page).locator('.property-field-values .outline-item-row[data-property-value-id]')).toHaveCount(0)
-    await expect.poll(() => draftDrawer(ws)).not.toContain(':stage:')
+    await expect.poll(() => draftDrawer(ws)).not.toContain('stage:')
 
     await startValue(page)
     await page.keyboard.type('todo')
@@ -143,7 +146,7 @@ test('typing on a pick replaces it: left alone it comes back, and another pick s
     await leave(page)
     await expect(stagePill(page)).toHaveText('Todo')
     await page.waitForTimeout(1200)
-    expect(draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Todo\]\]\n/)
+    expect(draftDrawer(ws)).toMatch(/^stage: \[\[id:[^\]]+\]\[Todo\]\]\n/mu)
 
     await stagePill(page).click()
     await page.keyboard.type('Doi')
@@ -151,7 +154,7 @@ test('typing on a pick replaces it: left alone it comes back, and another pick s
     await expect(popup(page).locator('.mention-autocomplete-item')).toHaveText(['Doing'])
     await page.keyboard.press('Enter')
     await expect(stagePill(page)).toHaveText('Doing')
-    await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Doing\]\]\n/)
+    await expect.poll(() => draftDrawer(ws)).toMatch(/^stage: \[\[id:[^\]]+\]\[Doing\]\]\n/mu)
     expect(optionsOf(ws)).toEqual(STAGES)
   })
 })
@@ -177,11 +180,11 @@ test('a click on a single pick opens its list, and Enter on a row swaps it in on
     await page.keyboard.press('Enter')
     await expect(stagePill(page)).toHaveText('Doing')
     await expect(popup(page)).toBeHidden()
-    await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Doing\]\]\n/)
+    await expect.poll(() => draftDrawer(ws)).toMatch(/^stage: \[\[id:[^\]]+\]\[Doing\]\]\n/mu)
 
     await page.keyboard.press('ControlOrMeta+z')
     await expect(stagePill(page)).toHaveText('Todo')
-    await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Todo\]\]\n/)
+    await expect.poll(() => draftDrawer(ws)).toMatch(/^stage: \[\[id:[^\]]+\]\[Todo\]\]\n/mu)
     expect(optionsOf(ws)).toEqual(STAGES)
   })
 })
@@ -197,7 +200,7 @@ test('the list a click opened: a click on a row picks it, Escape closes it, and 
     await stagePill(page).click()
     await popup(page).locator('.mention-autocomplete-item', { hasText: 'Backlog' }).click()
     await expect(stagePill(page)).toHaveText('Backlog')
-    await expect.poll(() => draftDrawer(ws)).toMatch(/:stage: \[\[id:[^\]]+\]\[Backlog\]\]\n/)
+    await expect.poll(() => draftDrawer(ws)).toMatch(/^stage: \[\[id:[^\]]+\]\[Backlog\]\]\n/mu)
 
     // A second click closes it, and a third opens it again.
     await stagePill(page).click()
@@ -219,6 +222,6 @@ test('the list a click opened: a click on a row picks it, Escape closes it, and 
     await page.keyboard.press('Backspace')
     await expect(stageRow(page).locator('.property-field-values .outline-item-row[data-property-value-id]')).toHaveCount(0)
     await expect(popup(page)).toBeHidden()
-    await expect.poll(() => draftDrawer(ws)).not.toContain(':stage:')
+    await expect.poll(() => draftDrawer(ws)).not.toContain('stage:')
   })
 })

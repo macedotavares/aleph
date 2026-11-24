@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
+import { propertyTexts } from '../test-support/org-text.js'
 
 const WHERE = 'a1000000-0000-4000-a000-0000000000c1'
 // #task binds status (filled on the one block) and where (empty: no row).
@@ -76,18 +77,18 @@ test('undo brings a field taken off a block back, value and all', async () => {
   const { page } = ws
   try {
     await openTask(page)
-    await expect.poll(() => org(ws)).toContain(':status: [[id:')
+    await expect.poll(() => propertyTexts(org(ws), 'status').length).toBe(1)
     await keys(page).filter({ hasText: /^status$/ }).click()
     await page.keyboard.press('Backspace')
     await expect(keys(page)).toHaveCount(0)
     await expect(tray(page)).toHaveText(['+ Status', '+ Where'])
     await expect.poll(() => org(ws)).toContain(':HIDDEN: status\n')
-    expect(org(ws)).not.toContain(':status: [[id:')
+    expect(propertyTexts(org(ws), 'status')).toEqual([])
 
     await page.keyboard.press('ControlOrMeta+z')
     await expect(keys(page)).toHaveText(['status'])
     await expect(tray(page)).toHaveText(['+ Where'])
-    await expect.poll(() => org(ws)).toContain(':status: [[id:')
+    await expect.poll(() => propertyTexts(org(ws), 'status').length).toBe(1)
     expect(org(ws)).not.toContain(':HIDDEN:')
 
     await page.keyboard.press('ControlOrMeta+Shift+z')
