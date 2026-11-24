@@ -102,16 +102,10 @@ const VALUES_SOURCE =
   h(4, '42', COUNT, ':KIND: value\n') +
   h(3, 'Carol Pires', CAROL) +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'attendees', ATTENDEES, ':TYPE: free
-:VALUES: nodes
-:INVERSE: Meetings
-') +
-  h(3, 'finding', FINDING, ':TYPE: free
-') +
-  h(3, 'held', WHENDEF, ':TYPE: date
-') +
-  h(3, 'count', COUNTDEF, ':TYPE: number
-')
+  h(3, 'attendees', ATTENDEES, ':TYPE: free\n:VALUES: nodes\n:INVERSE: Meetings\n') +
+  h(3, 'finding', FINDING, ':TYPE: free\n') +
+  h(3, 'held', WHENDEF, ':TYPE: date\n') +
+  h(3, 'count', COUNTDEF, ':TYPE: number\n')
 
 describe('recentBlocks and field values', () => {
   it('lists a value typed in a field, with the node and field that hold it, Date and Number values too', () => {

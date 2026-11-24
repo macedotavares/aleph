@@ -294,12 +294,8 @@ ${drawer(FACT_V, ':KIND: value\n')}**** 2026-11-20
 ${drawer(WHEN_V, ':KIND: value\n')}*** Ines Rocha
 ${drawer(CAROL_V)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** attendees
-${drawer(id(50), ':TYPE: free
-:VALUES: nodes
-:INVERSE: Sessions
-')}*** finding
-${drawer(id(51), ':TYPE: free
-')}*** held
+${drawer(id(50), ':TYPE: free\n:VALUES: nodes\n:INVERSE: Sessions\n')}*** finding
+${drawer(id(51), ':TYPE: free\n')}*** held
 ${drawer(id(52), ':TYPE: date\n')}`
 
 test('Connect…, with nothing typed, lists a value typed in a field, a Date value too', async () => {
