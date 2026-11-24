@@ -240,8 +240,16 @@ test('with no search, any node is a value, and a new name is a node that lives i
     expect(libraryOf(ws)).not.toMatch(/^\*\*\* Mercury/m)
     await expect(valueRow(page).locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(0)
 
+    // Undo lands on an empty value in the cell, its caret back in it, as a
+    // first pick's undo does in any field that keeps only a pick
+    // (`pickValue`), and leaving the cell removes it: the field is empty, and
+    // Mercury is gone with the step.
     await page.keyboard.press('ControlOrMeta+z')
+    await expect(valueText(page)).toHaveText('')
+    await expect(valueText(page).first()).toBeFocused()
+    await row(page, 'Launch').locator('.block-editor-input').first().click()
     await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+    expect(org(ws)).not.toContain('Mercury')
   } finally {
     await ws.close()
   }
@@ -275,6 +283,9 @@ test('a second node picks the one made in the first, and its last value sends it
     await page.keyboard.press('Escape')
     await startProjectValue(page, 'Liftoff', 1)
     await page.keyboard.type('Merc')
+    // The list answers 150 ms after the last key (`useSearchBlocksRead`), and
+    // an Enter before it picks nothing: Enter picks the highlighted row.
+    await expect(popup(page).locator('.mention-autocomplete-item--selected')).toHaveText('Mercury')
     await page.keyboard.press('Enter')
     await expect.poll(() => named(liftoffDrawer(ws))?.[1]).toBe(id)
     // Two places: a clone in both.
