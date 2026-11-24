@@ -41,6 +41,7 @@ import { lastWrittenDir, orgWriteStaging } from './workspace-folder.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { holderLabels } from '../../test-support/org-text.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -570,7 +571,8 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     /** How many of Home's tasks the file writes with each name of the node. */
     const filesSay = () => {
       const says: Record<string, number> = {}
-      for (const m of home().matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))) says[m[1]!] = (says[m[1]!] ?? 0) + 1
+      // Each holder's line (docs/plans/fields-as-rows.md); Phase 1's own placement line in Home is none.
+      for (const label of holderLabels(home(), 'fase', NODE)) says[label] = (says[label] ?? 0) + 1
       return says
     }
     const behind = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number

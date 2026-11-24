@@ -1206,10 +1206,10 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   }
 
   // The holders of a value whose facts changed: only a value with no place
-  // is written from its row (`ownLine`) or under its first holder (FD5),
-  // and one whose places changed may have just lost or gained its last.
-  // And the values a changed holder keeps children of (FD5), whose heading
-  // may move to another holder.
+  // is written in full, in its first holder's Properties outline, and one
+  // whose places changed may have just lost or gained its last. And the
+  // values with no place a changed holder holds, whose heading may move to
+  // another holder (docs/plans/fields-as-rows.md).
   for (const id of db
     .prepare(
       'SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
@@ -1224,7 +1224,6 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
     .prepare(
       'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
         'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL ' +
-        'AND EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = v.ref_block_id) ' +
         'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id AND p.parent_id IS NOT NULL)',
     )
     .pluck()

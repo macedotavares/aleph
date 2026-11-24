@@ -29,6 +29,7 @@ import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
+import { holderLabels } from '../../test-support/org-text.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -115,7 +116,8 @@ async function settle(s: WorkspaceSession): Promise<void> {
 
 const read = (path: string) => readFileSync(join(folder(), path), 'utf8')
 /** The labels the files give Phase 1 in its holders' fields, file by file. */
-const labelsIn = (text: string) => [...text.matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))].map(m => m[1]!)
+/** The labels the holders' lines give the node (docs/plans/fields-as-rows.md). */
+const labelsIn = (text: string) => holderLabels(text, 'fase', NODE)
 const holderFiles = () => [...MONTHS, 'home.org']
 const filesSay = () => Object.fromEntries(holderFiles().map(path => [path, [...new Set(labelsIn(read(path)))]]))
 const behind = (s: WorkspaceSession) => s.getCtx()!.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number

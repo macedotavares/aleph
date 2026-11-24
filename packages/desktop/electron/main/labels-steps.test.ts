@@ -15,6 +15,7 @@ import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
+import { holderLabels } from '../../test-support/org-text.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 // A holder a step, so a catch-up of a few dozen holders takes many steps.
@@ -81,7 +82,8 @@ async function settle(s: WorkspaceSession): Promise<void> {
   await vi.advanceTimersByTimeAsync(1_500)
 }
 const read = (path: string) => readFileSync(join(folder(), path), 'utf8')
-const labelsIn = (text: string) => [...text.matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))].map(m => m[1]!)
+/** The labels the holders' lines give the node (docs/plans/fields-as-rows.md). */
+const labelsIn = (text: string) => holderLabels(text, 'fase', NODE)
 /** How many holders the folder's files show with the new name. */
 const written = () =>
   FILES.filter(path => existsSync(join(folder(), path))).reduce((n, path) => n + labelsIn(read(path)).filter(l => l === 'Phase 1 — Local').length, 0)

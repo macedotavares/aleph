@@ -51,6 +51,7 @@ import { loadWorkspace } from './load.js'
 import { throughFolder } from './test-support.js'
 import { DIRECTOR, FILM, SOURCE, WRITE, valueBlockOf } from '../../../test-support/writer-workspace.js'
 import { listRowsApart } from '../../../test-support/list-rows.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const NOW = Date.UTC(2026, 9, 28, 12)
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
@@ -462,8 +463,10 @@ function compare(change: (before: WorkspaceTexts) => WorkspaceTexts, renamed = f
       if (renamed) {
         updateBlock({ db: kept, requestOrgSync: () => {} }, DONE, DONE_RENAMED, null, { at: NOW })
         const now = saved(kept)
-        // The holders' lines as the files still hold them.
-        const text = now.text.replaceAll(`:status: [[id:${DONE}][${DONE_RENAMED}]]`, `:status: [[id:${DONE}][Done]]`)
+        // The holders' lines as the files still hold them: each a line of a
+        // Properties outline (docs/plans/fields-as-rows.md), the option's own
+        // heading under its definition.
+        const text = now.text.replaceAll(`[[id:${DONE}][${DONE_RENAMED}]]`, `[[id:${DONE}][Done]]`)
         if (text === now.text || !text.includes(`* ${DONE_RENAMED}\n`)) return 'the rename left no holder behind'
         before = { text, trash: now.trash }
         if (!behindNote(kept).has(DONE)) return 'the rename is not listed'
@@ -618,7 +621,7 @@ describe('a reload by heading builds what a full load of the new text builds', (
   // reload dropped the value's node and made it again from the first stored
   // label, the empty one, and the next save wrote `[[id:…][]]` into the
   // other row.
-  it('a value with no heading keeps its name when a row holding it is read anew', () => {
+  it('a value written under its first holder keeps its name when a row holding it is read anew', () => {
     const V = '77777777-0000-4000-a000-000000000001'
     const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-01-05 Mon 10:00]\n${extra}:END:\n`
     const rowsOf = ['77777777-0000-4000-a000-000000000002', '77777777-0000-4000-a000-000000000003']
@@ -635,7 +638,11 @@ describe('a reload by heading builds what a full load of the new text builds', (
       const rendered = renderFolder(first)
       const before: WorkspaceTexts = { text: joinFolder(rendered.files).text, trash: renderTrash(first, rendered.written).text }
       first.close()
-      expect(before.text).not.toContain(`:ID: ${V}`)
+      // The value's node has no place: Row A, its first holder by id, writes it
+      // in full in its Properties outline; Row B its line
+      // (docs/plans/fields-as-rows.md, decision 8).
+      expect(writtenValues(before.text, rowsOf[0]!)).toEqual([{ property: 'prio', definition: '77777777-0000-4000-a000-000000000004', title: 'alta', id: V }])
+      expect(writtenValues(before.text, rowsOf[1]!)).toEqual([{ property: 'prio', definition: '77777777-0000-4000-a000-000000000004', title: `[[id:${V}][alta]]`, id: null }])
       for (const [i, title] of ['Row A', 'Row B'].entries()) {
         const after: WorkspaceTexts = { text: before.text.replace(`* ${title}\n`, `* ${title}, edited in Emacs\n`), trash: before.trash }
         expect(after.text).not.toBe(before.text)
@@ -699,7 +706,7 @@ describe('a reload by heading builds what a full load of the new text builds', (
       const before = savedFrom(phaseSource('Phase 1'), join(root, 'first'))
       const after: WorkspaceTexts = { text: before.text.replace('* Phase 1\n', '* Phase 1 — Local\n'), trash: before.trash }
       expect(after.text).not.toBe(before.text)
-      expect(after.text).toContain(`:fase: [[id:${PHASE}][Phase 1]]`)
+      expect(after.text).toContain(`* [[id:${PHASE}][Phase 1]]`)
       const kept = load(before, join(root, 'kept'))
       try {
         const reloaded = reloadByHeading(kept, before, after, { syncTagTemplate: loadBroadcast, now: NOW })
@@ -743,10 +750,10 @@ describe('a reload by heading builds what a full load of the new text builds', (
     const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
     try {
       const before = savedFrom(phaseSource('Fase um'), join(root, 'first'))
-      expect(before.text).toContain(`:fase: [[id:${PHASE}][Fase um]]`)
+      expect(before.text).toContain(`* [[id:${PHASE}][Fase um]]`)
       const after: WorkspaceTexts = { text: before.text.replace('* Row A\n', '* Row A, edited in Emacs\n'), trash: before.trash }
       expect(after.text).not.toBe(before.text)
-      expect(after.text).toContain(`:fase: [[id:${PHASE}][Phase 1]]`)
+      expect(after.text).toContain(`* [[id:${PHASE}][Phase 1]]`)
       const kept = load(before, join(root, 'kept'))
       try {
         // The rename, in Aleph: the trigger lists the node, with the name from before.
