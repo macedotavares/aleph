@@ -49,6 +49,14 @@ export const APP = process.env['E2E_APP'] ?? resolve(
  */
 export const HIDDEN_WINDOW = process.platform === 'darwin' ? '1' : '0'
 
+/**
+ * Chromium's switches for a Linux launch. The cloud's container has no GPU,
+ * and Chromium falls back to its software WebGL only when told to: without
+ * it the Graph and the Map have no WebGL2 and never draw. The Mac's launch
+ * takes none.
+ */
+const LINUX_SWITCHES = process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : []
+
 const BACKGROUND_ENV = {
   ...process.env,
   ALEPH_BACKGROUND: HIDDEN_WINDOW,
@@ -125,7 +133,7 @@ export async function launchWith(org: string, { checkChanges = true, env = {} }:
   const start = async () => {
     const next = await electron.launch({
       executablePath: APP,
-      args: [`--user-data-dir=${userData}`],
+      args: [`--user-data-dir=${userData}`, ...LINUX_SWITCHES],
       // A test's own variables after the harness's: a stand-in for a web service.
       env: { ...(checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' }), ...env },
     })
