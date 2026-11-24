@@ -78,7 +78,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // the load's own time. The corpus's Meeting gained a value of each kind.
 // Version 28 reads a field's `:VALUES: nodes`, which a load before it read as
 // freeform (docs/plans/one-field-type-for-writing.md); the corpus's `crew`.
-const RECORDED = { version: 28, digest: '8ef207f2dcaf652b' }
+// Version 29 reads a node's Properties outline (docs/plans/fields-as-rows.md,
+// Part 1), which a load before it read as rows; the corpus's two screenings.
+const RECORDED = { version: 29, digest: '2941c72fc961a4d0' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

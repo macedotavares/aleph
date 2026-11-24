@@ -42,6 +42,7 @@ import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
 import { createdOfId, parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock, type OrgTagTask } from './types.js'
+import { foldPropertiesOutlines } from './properties-outline.js'
 import { CODE_KIND, QUOTE_KIND, type TaskState } from '@aleph/shared'
 
 /**
@@ -192,6 +193,7 @@ interface Accum {
   radius: string | null
   quiet: boolean
   role: string | null
+  propertyOf: string | null
 }
 
 function emptyAccum(): Accum {
@@ -259,6 +261,7 @@ function emptyAccum(): Accum {
     radius: null,
     quiet: false,
     role: null,
+    propertyOf: null,
   }
 }
 
@@ -268,7 +271,16 @@ function emptyToNull(v: string): string | null {
   return s === '' ? null : s
 }
 
+/**
+ * The blocks of `content`, a node's Properties outline read into its values
+ * (`foldPropertiesOutlines`, docs/plans/fields-as-rows.md).
+ */
 export function parse(content: string, zone: string): OrgBlock[] {
+  return foldPropertiesOutlines(parseLines(content, zone))
+}
+
+/** The blocks of `content` as its lines write them. */
+function parseLines(content: string, zone: string): OrgBlock[] {
   const blocks: OrgBlock[] = []
   let cur = emptyAccum()
   let inProps = false
@@ -295,6 +307,7 @@ export function parse(content: string, zone: string): OrgBlock[] {
       radius: cur.radius,
       quiet: cur.quiet,
       role: cur.role,
+      propertyOf: cur.propertyOf,
       id: cur.id,
       tags: cur.tags,
       // With no `:CREATED:`, the time its id holds (EA12c).
@@ -535,6 +548,9 @@ export function parse(content: string, zone: string): OrgBlock[] {
         cur.templateTag = emptyToNull(t.slice(':TEMPLATE_TAG:'.length))
       } else if (t.startsWith(':TEMPLATE_SOURCE:')) {
         cur.templateSourceId = emptyToNull(t.slice(':TEMPLATE_SOURCE:'.length))
+      } else if (t.startsWith(':PROPERTY:')) {
+        // A property heading's definition (docs/plans/fields-as-rows.md).
+        cur.propertyOf = emptyToNull(t.slice(':PROPERTY:'.length))
       } else if (t.startsWith(':COLOR:')) {
         // A tag block's colour (docs/plans/tag-colours.md). Reserved, so it
         // needs its own arm: the generic branch below drops a reserved key

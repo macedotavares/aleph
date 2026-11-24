@@ -96,6 +96,18 @@ value into the file. The document keeps no times for such a block (the
 reader's `headless`): the applier gives a new one this rule's time and
 leaves an existing one's as it is.
 
+Since 2026-11-24 a load also reads a node's values written as its
+Properties outline (`docs/plans/fields-as-rows.md`, Part 1): a child
+heading with `:KIND: properties` and no `:ID:`, a heading per property
+under it (`:PROPERTY:` and the definition's id, or its name), a heading per
+value under each. `@aleph/org`'s `parse` folds the outline into the
+holder's drawer values (`foldPropertiesOutlines`): a bare link line is the
+value's line, a value heading is FD5's value heading, which keeps its id,
+times, note and rows. A reload's cut (`readInPart`) reads an outline as its
+holder's own lines, wherever it stands among the holder's children, so a
+part holds all of a node's values or none. The writer still writes the
+drawer (Part 2 writes the outline).
+
 A year of the
 Calendar takes its id from its date (`yearBlockId`), and since EA13 a
 month and a day theirs (`monthBlockId`, `dayBlockId`), so two devices

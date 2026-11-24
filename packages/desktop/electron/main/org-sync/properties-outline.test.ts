@@ -1,0 +1,156 @@
+// A node's Properties outline, read by the load (docs/plans/fields-as-rows.md,
+// Part 1): the corpus with every drawer value written as a Properties outline
+// loads to the index its drawer lines load to, which the
+// render shows. A build of Part 1 reads both shapes and writes the drawer.
+
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { loadFiles } from './load-files.js'
+import { renderWorkspace } from './sync.js'
+import { corpusText } from './test-support.js'
+import { getBlockProperties } from '../services/blocks.js'
+import { writtenLabel } from '../services/labels.js'
+
+const NOW = Date.UTC(2026, 10, 24, 12)
+const trash = readFileSync(join(import.meta.dirname, 'corpus', 'trash.org'), 'utf8')
+const VALUE = /^:([^:\s]+?)\+?: (.*)$/u
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
+const SOLE = /^\[\[id:([0-9a-f-]{36})\]\[([^\]]*)\]\]$/u
+
+function withIndex<T>(text: string, read: (db: Database) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'aleph-properties-outline-'))
+  const db = openDatabase(dir)
+  try {
+    loadFiles(db, text, { zone: hostTimeZone(), trash, now: NOW })
+    return read(db)
+  } finally {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * `text` with each node's drawer values written as its Properties outline,
+ * after its drawer and note: a property heading naming its definition, a
+ * bare line for a value whose node has a heading, a heading with the value's
+ * id for one whose node has none, and a heading of its text for a value
+ * written whole on its line.
+ */
+function asOutlines(text: string, defs: Array<{ id: string; name: string }>): { text: string; values: number } {
+  const ids = new Set(defs.map(d => d.id))
+  const slugs = new Map<string, string[]>()
+  for (const d of defs) {
+    const slug = slugifyPropertyName(d.name)
+    if (slug !== null) slugs.set(slug, [...(slugs.get(slug) ?? []), d.id])
+  }
+  const headed = new Set([...text.matchAll(/^:ID: (\S+)$/gmu)].map(m => m[1]!))
+  const lines = text.split('\n')
+  const out: string[] = []
+  let level = 0
+  let values = 0
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    const stars = /^(\*+) /u.exec(line)
+    if (stars !== null) level = stars[1]!.length
+    if (line !== ':PROPERTIES:' || level === 0) {
+      out.push(line)
+      continue
+    }
+    const drawer: string[] = [line]
+    const found: Array<[string, string]> = []
+    let j = i + 1
+    for (; lines[j] !== ':END:'; j++) {
+      const v = VALUE.exec(lines[j]!)
+      if (v !== null && v[1] !== v[1]!.toUpperCase()) found.push([v[1]!, v[2]!])
+      else drawer.push(lines[j]!)
+    }
+    drawer.push(':END:')
+    // The note, up to the next heading.
+    for (j++; j < lines.length && !/^\*+ /u.test(lines[j]!); j++) drawer.push(lines[j]!)
+    out.push(...drawer)
+    i = j - 1
+    if (found.length === 0) continue
+    const s = '*'.repeat(level + 1)
+    out.push(`${s} Properties`, ':PROPERTIES:', ':KIND: properties', ':END:')
+    const byKey = new Map<string, string[]>()
+    for (const [key, value] of found) byKey.set(key, [...(byKey.get(key) ?? []), value])
+    for (const [key, list] of byKey) {
+      const def = resolveDrawerKey(key, ids, slugs)
+      out.push(`${s}* ${def === null ? key : defs.find(d => d.id === def)!.name}`)
+      if (def !== null) out.push(':PROPERTIES:', `:PROPERTY: ${def}`, ':END:')
+      for (const value of list) {
+        values++
+        const link = SOLE.exec(value)
+        if (link !== null && headed.has(link[1]!)) out.push(`${s}** ${value}`)
+        else if (link !== null) out.push(`${s}** ${link[2]}`, ':PROPERTIES:', `:ID: ${link[1]}`, ':END:')
+        else out.push(`${s}** ${value}`)
+      }
+    }
+  }
+  return { text: out.join('\n'), values }
+}
+
+describe('a Properties outline at load', () => {
+  it('loads the corpus’s values as its drawer lines do, and renders the same files', () => {
+    const text = corpusText()
+    const { rendered, defs } = withIndex(text, db => ({
+      rendered: renderWorkspace(db).text,
+      defs: db.prepare('SELECT b.id AS id, b.content AS name FROM property_definitions d JOIN blocks b ON b.id = d.id').all() as Array<{ id: string; name: string }>,
+    }))
+    const outlined = asOutlines(text, defs)
+    expect(outlined.values).toBeGreaterThanOrEqual(8)
+    expect(outlined.text).toContain(':KIND: properties')
+    expect(outlined.text).not.toMatch(/^:mood: /mu)
+    // The ids a load makes for a heading typed with no drawer differ at each
+    // load: each reads as the order it first appears in.
+    const known = new Set(text.match(UUID) ?? [])
+    const settled = (rendered: string) => {
+      const made = new Map<string, string>()
+      return rendered.replace(UUID, id => (known.has(id) ? id : (made.get(id) ?? (made.set(id, `made-${made.size}`), `made-${made.size - 1}`))))
+    }
+    expect(settled(withIndex(outlined.text, db => renderWorkspace(db).text))).toBe(settled(rendered))
+  })
+
+  it('reads the corpus’s outlines: a picked node, a node made in its field and shared, a Date, a value with a row, an outline after a row', () => {
+    const SCREENING = '01a1f600-0000-7a00-a000-000000000031'
+    const SECOND = '01a1f600-0000-7a00-a000-000000000037'
+    const LENA = '01a1f600-0000-7a00-a000-000000000032'
+    withIndex(corpusText(), db => {
+      const ctx = { db, requestOrgSync: () => {} }
+      const fields = (id: string) =>
+        Object.fromEntries(getBlockProperties(ctx, id).map(f => [f.key, f.values.map(v => [writtenLabel(db, v.id) ?? v.value, v.refBlockId])]))
+      const screening = fields(SCREENING)
+      expect(screening['crew']).toEqual([['Ana', 'fd000000-0000-4000-a000-000000000004'], ['Lena Varga', LENA]])
+      expect(screening['rating']?.map(([label]) => label)).toEqual(['4'])
+      expect(screening['hora']?.[0]?.[1]).toBe('01a1f600-0000-7a00-a000-000000000033')
+      expect(screening['mood']?.[0]?.[1]).toBe('01a1f600-0000-7a00-a000-000000000034')
+      expect(fields(SECOND)['crew']).toEqual([['Lena Varga', LENA]])
+      // A node made in its field has no place; its row is its value's.
+      expect(db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(LENA)).toBe(0)
+      expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().get('01a1f600-0000-7a00-a000-000000000035')).toBe('01a1f600-0000-7a00-a000-000000000034')
+      // The screening's own children: its row alone, and its note kept.
+      expect(db.prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position').pluck().all(SCREENING)).toEqual(['A row of the screening'])
+      expect(db.prepare('SELECT note FROM blocks WHERE id = ?').pluck().get(SCREENING)).toBe('A note on the screening.')
+      // The times a value heading carries.
+      const lena = db.prepare('SELECT created_at, updated_at FROM blocks WHERE id = ?').get(LENA) as { created_at: number; updated_at: number }
+      expect(lena.updated_at).toBeGreaterThan(lena.created_at)
+    })
+  })
+
+  it('gives a value heading its own times', () => {
+    const text = corpusText().replace(
+      /^(\*+)( Meeting  :event:\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n)/mu,
+      '$1$2$1* Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n$1** remark\n$1*** seen twice\n:PROPERTIES:\n:ID: 01a1f600-0000-7a00-a000-0000000000f1\n:CREATED: [2026-11-02 Mon 08:15]\n:UPDATED: [2026-11-03 Tue 09:30]\n:END:\n',
+    )
+    expect(text).toContain('seen twice')
+    const times = withIndex(text, db => db.prepare('SELECT created_at, updated_at FROM blocks WHERE id = ?').get('01a1f600-0000-7a00-a000-0000000000f1')) as { created_at: number; updated_at: number }
+    const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi).getTime()
+    expect(times).toEqual({ created_at: local(2026, 10, 2, 8, 15), updated_at: local(2026, 10, 3, 9, 30) })
+  })
+})

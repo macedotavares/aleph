@@ -1,0 +1,100 @@
+// A node's Properties outline (docs/plans/fields-as-rows.md, Part 1): its
+// property values written as an outline under it, read here into the shapes
+// a load already reads.
+//
+//   * A film
+//   ** Properties                 :KIND: properties, no id
+//   *** due                       :PROPERTY: <the definition's id>
+//   **** <2026-11-26 Thu>         a value: its node, with its id and times
+//   *** director
+//   **** [[id:…][Lena Varga]]     a value whose node has its home elsewhere
+//
+// Each value joins its holder's drawer values, `[key, text]`, as a drawer
+// line does: the key `prop@<id>` for a property heading that names its
+// definition, else its title as a drawer key. A value heading with an id, or
+// with rows under it, is also the value's node: it is read as a value heading
+// of FD5 (`:KIND: value`, under the holder), which carries the node's id,
+// times, note and rows; its line in the drawer links to it. A bare value line
+// or a value heading with no id and nothing under it is its text alone.
+// The Properties node and the property headings are no blocks: a heading
+// with an `:ID:` is a row, whatever its drawer says.
+
+import { newBlockId } from '@aleph/shared'
+import { flattenOrgLabel } from './links.js'
+import { slugifyPropertyName } from './slugify.js'
+import { PROPERTIES_KIND, VALUE_HEADING_KIND, type OrgBlock } from './types.js'
+
+/** The key a property heading's values take among its holder's drawer values. */
+function keyOf(p: OrgBlock): string | null {
+  if (p.propertyOf !== null) return `prop@${p.propertyOf}`
+  return slugifyPropertyName(p.content) ?? (p.content.trim() === '' ? null : p.content.trim())
+}
+
+/**
+ * `blocks` with every Properties outline read into its holder's values. A
+ * value's own outline (a node held as a value holds values too) is read by
+ * the next pass, once the value stands under its holder. A Properties node
+ * with no heading above it is a row.
+ */
+export function foldPropertiesOutlines(blocks: OrgBlock[]): OrgBlock[] {
+  let at = blocks
+  for (;;) {
+    const pass = foldOnce(at)
+    if (pass.folded === 0) return at
+    at = pass.out
+  }
+}
+
+function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
+  if (!blocks.some(b => b.kind === PROPERTIES_KIND && b.id === null)) return { out: blocks, folded: 0 }
+  let folded = 0
+  const out: OrgBlock[] = []
+  /** The blocks written, by level, the last at each: a Properties node's holder is the nearest above it. */
+  const above: OrgBlock[] = []
+  let i = 0
+  while (i < blocks.length) {
+    const b = blocks[i]!
+    while (above.length > 0 && above[above.length - 1]!.level >= b.level) above.pop()
+    const holder = above.length > 0 ? above[above.length - 1]! : null
+    // A Properties node carries its marker and no id of its own: a heading
+    // with an id is a row, whatever its drawer says.
+    if (b.kind !== PROPERTIES_KIND || b.id !== null || holder === null) {
+      out.push(b)
+      above.push(b)
+      i++
+      continue
+    }
+    folded++
+    // The Properties node's subtree: its properties, their values, and the values' rows.
+    let end = i + 1
+    while (end < blocks.length && blocks[end]!.level > b.level) end++
+    let key: string | null = null
+    let j = i + 1
+    while (j < end) {
+      const x = blocks[j]!
+      if (x.level === b.level + 1) {
+        key = keyOf(x)
+        j++
+        continue
+      }
+      // A value, with the rows under it.
+      let last = j + 1
+      while (last < end && blocks[last]!.level > x.level) last++
+      if (key !== null) {
+        const rows = blocks.slice(j + 1, last)
+        if (x.id === null && rows.length === 0) holder.properties.push([key, x.content])
+        else {
+          const id = x.id ?? newBlockId(Date.now())
+          holder.properties.push([key, `[[id:${id}][${flattenOrgLabel(x.content)}]]`])
+          const shift = x.level - (holder.level + 1)
+          const value: OrgBlock = { ...x, id, kind: VALUE_HEADING_KIND, level: holder.level + 1 }
+          out.push(value)
+          for (const r of rows) out.push({ ...r, level: r.level - shift })
+        }
+      }
+      j = last
+    }
+    i = end
+  }
+  return { out, folded }
+}

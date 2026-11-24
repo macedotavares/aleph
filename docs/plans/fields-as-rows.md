@@ -237,7 +237,8 @@ is drawn. What the user can notice:
    drawer with its `:ID:`") holds: they carry a drawer, and they are no
    blocks.
 4. **Told apart by their markers.** A heading is the Properties node when its
-   drawer says `:KIND: properties`; a heading under it is a property, named by
+   drawer says `:KIND: properties` and holds no `:ID:` (a heading with an id is
+   a row, whatever its drawer says; found by the part walk, 2026-11-24); a heading under it is a property, named by
    `:PROPERTY:`, or by its title when the line has none (one typed by hand). A
    heading under a property is a value. Reason: robust to any text in a title,
    and to a hand-typed property.
@@ -465,6 +466,35 @@ value's times and gains one on the Properties outline; "The folder and its
 files" names the shape. CLAUDE.md's rule 1 names the two headings that are no
 blocks; rule 2 the bare value line; rule 3 the value heading under its first
 holder.
+
+## As built
+
+**Part 1, the reader** (2026-11-24, on Opus in a cloud session, branch
+`claude/properties-outline` from the merge's branch):
+
+- `@aleph/org`: `properties-outline.ts` folds each outline into its holder's
+  drawer values at the end of `parse`, a value heading becoming FD5's value
+  heading (`:KIND: value`), so the load, the reload and the backlog's script
+  read it with no change of their own. A value's own outline is folded by a
+  second pass. `OrgBlock.propertyOf` reads `:PROPERTY:`, which joins
+  `RESERVED_KEYS`; `PROPERTIES_KIND` is exported.
+- `part.ts`: an outline leaves the cut's headings, its lines its holder's own
+  wherever they stand, and a heading's subtree ends where the file's headings
+  end it. Without it, a part that leaves a node's alike children out left an
+  outline written after a child out too.
+- The corpus gains two screenings in `library/2026-10.org` (decision 13's
+  shapes); `LOAD_VERSION` is 29.
+- When this meets EA15b part 4b's step 7b (`claude/ea15b-4b-run5`):
+  `parseInChunks` parses its pieces with `parseLines` and folds once at its
+  end, since an outline may straddle two pieces.
+- Checks run in the cloud: the org package's suite (270), the new unit tests,
+  `load-version`, `reload` (77 of 78), `kept-index`, `org-writer`,
+  `document`, `live-reload`, `found-reload`, `long-reload`,
+  `property-values-roundtrip`, `open-workspace` (its known root-only
+  failure). The one reload failure, "by file, after one edit: retitle",
+  seed 6, fails on main too once the corpus holds the merge's `crew` field:
+  an older fault in reloading a fixed option renamed outside Aleph, filed
+  apart.
 
 ## Appendix: the helper of section 2.2, as run
 
