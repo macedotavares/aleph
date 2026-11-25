@@ -221,7 +221,7 @@ test('the places keep their field, their tag and their names through your rename
     // name as renamed (docs/plans/fields-as-rows.md).
     await expect
       .poll(() => workspaceText(ws.dir))
-      .toMatch(/^\*+ Montijo  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:END:\n\*+ Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n\*+ Pertence a\n:PROPERTIES:\n:PROPERTY: [^\n]+\n:END:\n\*+ \[\[id:[^\]]+\]\[Lisbon\]\]$/m)
+      .toMatch(/^\*+ Montijo  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:END:\n\*+ Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n\*+ \[\[id:[^\]]+\]\[Pertence a\]\]\n\*+ \[\[id:[^\]]+\]\[Lisbon\]\]$/m)
     const text = workspaceText(ws.dir)
     expect(text).not.toMatch(/^\* within$/m)
     expect(text).not.toMatch(/^(?::place:|\*+ place$)/mu)

@@ -101,7 +101,7 @@ test('a property renamed writes its field at once, and its holders\' headings ca
     await page.keyboard.press('Escape')
 
     // The field's own heading takes the name; Draft's property heading follows
-    // once the writes pause, its `:PROPERTY:` naming the field throughout, and
+    // once the writes pause, its link naming the field throughout, and
     // its value as it was.
     await expect.poll(() => workspaceText(ws.dir)).toMatch(new RegExp(`^\\*+ stage\n:PROPERTIES:\n:ID: ${STATUS}\n`, 'mu'))
     await expect.poll(() => writtenValues(workspaceText(ws.dir), DRAFT)).toEqual([

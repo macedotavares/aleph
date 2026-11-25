@@ -60,8 +60,10 @@ test.describe('an ad-hoc key in a block’s properties', () => {
       await expect(page.locator('.property-table-key-adhoc')).toHaveCount(0)
       // The holder's Mood heading names the new definition, its value under it
       // (docs/plans/fields-as-rows.md).
-      expect(org(ws)).toMatch(/^\*+ Mood\n:PROPERTIES:\n:PROPERTY: [^\n]+\n:END:\n\*+ calm\n/mu)
-      expect(org(ws)).toMatch(/\*\*\* Mood\n:PROPERTIES:\n[^*]*:TYPE: free\n/)
+      // Its heading is one link to it; a Free field writes no :TYPE: (docs/plans/leaner-files.md).
+      expect(org(ws)).toMatch(/^\*+ \[\[id:[^\]]+\]\[Mood\]\]\n\*+ calm\n/mu)
+      expect(org(ws)).toMatch(/\*\*\* Mood\n:PROPERTIES:\n:ID: [^\n]+\n[^*]*:END:\n/)
+      expect(org(ws)).not.toMatch(/\*\*\* Mood\n:PROPERTIES:\n[^*]*:TYPE: free\n/)
 
       // Undo puts the ad-hoc key back.
       await page.mouse.click(1200, 900)

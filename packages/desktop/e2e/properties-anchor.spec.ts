@@ -53,7 +53,9 @@ test.describe('a row added under Properties', () => {
       await page.waitForTimeout(1500)
 
       const org = workspaceText(ws.dir)
-      expect(org).toMatch(/\*\*\* servings\n:PROPERTIES:\n:ID: [0-9a-f-]+\n(?::CREATED: [^\n]+\n)?(?::UPDATED: [^\n]+\n)?:TYPE: free\n/)
+      // A Free field writes no :TYPE: (docs/plans/leaner-files.md).
+      expect(org).toMatch(/\*\*\* servings\n:PROPERTIES:\n:ID: [0-9a-f-]+\n(?::CREATED: [^\n]+\n)?(?::UPDATED: [^\n]+\n)?(?::[A-Z_]+: [^\n]*\n)*:END:\n/)
+      expect(org).not.toMatch(/\*\*\* servings\n:PROPERTIES:\n[^*]*:TYPE: free\n/)
 
       // And it is still a property after the index is rebuilt from the file.
       const next = await ws.reopen()
