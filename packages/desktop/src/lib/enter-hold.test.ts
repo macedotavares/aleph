@@ -1,7 +1,8 @@
 // Enter's hold (`enter-hold.ts`): the text typed between Enter and the
 // caret's arrival in the new row goes into the new row, typed on the row
 // being left or on the page once focus has fallen there (the row being left
-// mounted again, 2026-11-24).
+// mounted again, 2026-11-24), and back into the row being left when the Enter
+// is refused.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { holdEnterTyping } from './enter-hold.js'
@@ -86,6 +87,43 @@ describe('holdEnterTyping', () => {
     // The hold is over: a letter on the page is the keeper's again.
     made.blur()
     expect(press('x')).toBe(false)
+  })
+
+  it('puts the letters typed on the page back into the row being left when the Enter is refused', () => {
+    // The insertion lands where focus is at the call: the row being left.
+    const into: Array<{ text: string; at: Element | null }> = []
+    document.execCommand = ((_: string, __: boolean, text: string) => {
+      into.push({ text, at: document.activeElement })
+      return true
+    }) as typeof document.execCommand
+    const left = editor('left')
+    left.focus()
+    const hold = holdEnterTyping(left)
+    expect(typeIn(left, 'm')).toBe(true)
+    left.blur()
+    expect(document.activeElement).toBe(document.body)
+    expect(press('a')).toBe(true)
+    expect(press('p')).toBe(true)
+    hold.release()
+    expect(into).toEqual([{ text: 'map', at: left }])
+  })
+
+  it('puts them into the row being left mounted again, when its first editor is gone', () => {
+    const into: Array<{ text: string; at: Element | null }> = []
+    document.execCommand = ((_: string, __: boolean, text: string) => {
+      into.push({ text, at: document.activeElement })
+      return true
+    }) as typeof document.execCommand
+    const left = editor('left')
+    left.focus()
+    const hold = holdEnterTyping(left)
+    left.remove()
+    left.blur()
+    const again = editor('left')
+    expect(press('o')).toBe(true)
+    expect(press('k')).toBe(true)
+    hold.release()
+    expect(into).toEqual([{ text: 'ok', at: again }])
   })
 
   it('leaves a key pressed in another editor to that editor', () => {

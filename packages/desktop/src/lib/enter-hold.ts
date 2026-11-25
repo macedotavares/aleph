@@ -12,8 +12,12 @@
 // Focus can fall to the page in that wait: the row being left mounted again
 // (a long page's window, 2026-11-24) takes its editor away. A character
 // typed then is held too, so the focus keeper (`useFocusKeeper`) never sees
-// it and starts no second row at the page's end with it.
+// it and starts no second row at the page's end with it. If the Enter is
+// refused or its write fails, that text goes back into the row being left
+// with the rest, at the caret the key left there: its editor mounted again
+// when the first one is gone.
 
+import { getCursorOffsetWithin, setCursorAt } from './editor-dom.js'
 import { typesCharacter } from './keys.js'
 
 export interface EnterHold {
@@ -31,7 +35,21 @@ function focusOnPage(): boolean {
   return a === null || a === document.body || a === document.documentElement
 }
 
+/** The row being left's editor now: `el`, or the one mounted in its place. */
+function editorNow(el: HTMLElement): HTMLElement | null {
+  if (el.isConnected) return el
+  const id = el.dataset.blockId
+  if (id === undefined) return null
+  const title = el.dataset.titleRow !== undefined
+  for (const node of document.querySelectorAll<HTMLElement>('[data-block-id]')) {
+    if (node.dataset.blockId === id && node.isContentEditable && (node.dataset.titleRow !== undefined) === title) return node
+  }
+  return null
+}
+
 export function holdEnterTyping(el: HTMLElement): EnterHold {
+  // Where the key left the caret, for text going back once focus has left the row.
+  const at = getCursorOffsetWithin(el)
   let typed = ''
   let target: string | null = null
   let done = false
@@ -48,6 +66,17 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
     e.preventDefault()
     e.stopPropagation()
     typed += e.key
+  }
+
+  /** Text going back into the row being left: focus fell to the page, so the caret goes back to it first. */
+  const backInto = (): HTMLElement | null => {
+    if (typed === '' || !focusOnPage()) return el
+    const editor = editorNow(el)
+    if (editor === null) return el
+    editor.focus()
+    const length = editor.textContent?.length ?? 0
+    setCursorAt(editor, Math.min(at ?? length, length))
+    return editor
   }
 
   const finish = (into: HTMLElement | null) => {
@@ -76,7 +105,7 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
   el.addEventListener('beforeinput', hold)
   window.addEventListener('keydown', holdOnPage, true)
   document.addEventListener('focusin', onFocusIn)
-  const timer = window.setTimeout(() => finish(el), HOLD_LIMIT_MS)
+  const timer = window.setTimeout(() => finish(backInto()), HOLD_LIMIT_MS)
 
   return {
     landIn(blockId) {
@@ -85,7 +114,7 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
       if (isTarget(active)) queueMicrotask(() => finish(active))
     },
     release() {
-      finish(el)
+      if (!done) finish(backInto())
     },
   }
 }
