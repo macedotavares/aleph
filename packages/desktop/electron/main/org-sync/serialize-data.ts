@@ -895,7 +895,8 @@ export class SerializeModel {
     const properties: PropertyValues[] = []
     for (const r of this.propRowsOf.get(holder) ?? []) {
       if (r.values.length === 0) continue
-      // A live definition's heading names it by `:PROPERTY:`. A null
+      // A live definition's heading names it by its link (`[[id:<definition>][name]]`,
+      // docs/plans/leaner-files.md). A null
       // property_id is an ad-hoc key, written back VERBATIM as the title, not
       // slugified, not validated; a definition the index no longer holds
       // live keeps the drawer key it had, which names nothing, as one.

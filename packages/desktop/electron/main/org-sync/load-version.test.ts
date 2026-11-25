@@ -84,7 +84,14 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // verbatim, where 29 made a slug of it, and a value heading's title holding
 // brackets as its label (docs/plans/fields-as-rows.md, Part 2); the first
 // screening's "Energy level" and "working title".
-const RECORDED = { version: 30, digest: 'ac210d5e67fe2dcf' }
+// Version 31 reads a property heading written as one link to its definition,
+// and a month or a day of the Calendar written with no drawer, its id from its
+// date and found so by a trash entry's calendar chain; and it gives a year,
+// month or day its date's midnight as its times, leaving aside any its drawer
+// holds (docs/plans/leaner-files.md). The corpus gained a bare November with a
+// row on its 3rd, a trash entry naming that day, the second screening's
+// rating as a link line, and a definition, mood, with no :TYPE: or :MULTI:.
+const RECORDED = { version: 31, digest: '4a0a89eaf514bfe3' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

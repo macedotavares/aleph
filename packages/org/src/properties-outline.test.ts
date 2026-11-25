@@ -1,6 +1,7 @@
 // A node's Properties outline read into its values
 // (docs/plans/fields-as-rows.md, Part 1).
 
+import { formatOrgLink } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { parse } from './parse.js'
 import { parsePropertyValues } from './property-values.js'
@@ -71,6 +72,29 @@ describe('a Properties outline', () => {
     expect(blocks[0]!.properties).toEqual([])
   })
 
+  describe('a property heading written as one link to its definition (docs/plans/leaner-files.md)', () => {
+    const DEF = '01a00000-0000-7000-8000-0000000000f1'
+    const OTHER = '01a00000-0000-7000-8000-0000000000f2'
+    const keys = (heading: string) => parse(`* A film\n${d(FILM)}` + props(`${heading}**** Todo\n`), 'UTC')[0]!.properties
+
+    it('folds its values to the definition the link names', () => {
+      expect(keys(`*** [[id:${DEF}][status]]\n`)).toEqual([[`prop@${DEF}`, 'Todo']])
+    })
+
+    it('folds to the :PROPERTY: id when an older drawer names another', () => {
+      expect(keys(`*** [[id:${DEF}][status]]\n:PROPERTIES:\n:PROPERTY: ${OTHER}\n:END:\n`)).toEqual([[`prop@${OTHER}`, 'Todo']])
+    })
+
+    it('reads a ref: link title verbatim', () => {
+      expect(keys(`*** [[ref:${DEF}][status]]\n`)).toEqual([[`[[ref:${DEF}][status]]`, 'Todo']])
+    })
+
+    it('folds a label holding an escaped bracket to the id', () => {
+      expect(keys(`*** ${formatOrgLink(DEF, 'odd]')}\n`)).toEqual([[`prop@${DEF}`, 'Todo']])
+      expect(keys(`*** ${formatOrgLink(DEF, 'a [[b]] c')}\n`)).toEqual([[`prop@${DEF}`, 'Todo']])
+    })
+  })
+
   it('leaves a Properties node with no heading above it as a row', () => {
     const text = props('*** rating\n**** 4\n').replace(/^\*\*/u, '*').replace('*** rating', '** rating').replace('**** 4', '*** 4')
     expect(parse(text, 'UTC').map(b => b.content)).toEqual(['Properties', 'rating', '4'])
@@ -124,8 +148,8 @@ describe('a Properties outline, written', () => {
     expect(text).toContain(
       `** A film\n${d(FILM)}` +
         '*** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n' +
-        `**** director\n:PROPERTIES:\n:PROPERTY: ${DEF_DIRECTOR}\n:END:\n***** [[id:${LENA}][Lena Varga]]\n` +
-        `**** due\n:PROPERTIES:\n:PROPERTY: ${DEF_DUE}\n:END:\n***** <2026-11-26 Thu>\n` +
+        `**** [[id:${DEF_DIRECTOR}][director]]\n***** [[id:${LENA}][Lena Varga]]\n` +
+        `**** [[id:${DEF_DUE}][due]]\n***** <2026-11-26 Thu>\n` +
         `:PROPERTIES:\n:ID: ${DUE}\n:CREATED: [2026-11-24 Tue 09:00]\n:UPDATED: [2026-11-24 Tue 09:03]\n:END:\n` +
         `**** rating\n***** 4\n${d(RATING)}out of five\n****** a row under the value\n` +
         `${d('01a00000-0000-7000-8000-0000000000e4')}` +

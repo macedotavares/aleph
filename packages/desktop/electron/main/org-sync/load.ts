@@ -933,9 +933,11 @@ export function* writeTreeSteps(
     const own = scope.own(blockId)
     // An anchor the file dates nowhere, as the Calendar and the Library are
     // (EA12c), keeps the time it holds: the workspace's creation.
+    // A year's, a month's or a day's times are its date's (docs/plans/leaner-files.md): the files write none, and a
+    // load leaves aside any an older file wrote, so files with and without them load alike.
     const blockCreatedAt =
-      block.createdAt ?? step.ownDate ?? step.dateAbove ?? (ANCHOR_SET.has(blockId) ? (anchorCreated.get(blockId) as number | undefined) : undefined) ?? now
-    const blockUpdatedAt = block.updatedAt ?? blockCreatedAt
+      step.ownDate ?? block.createdAt ?? step.dateAbove ?? (ANCHOR_SET.has(blockId) ? (anchorCreated.get(blockId) as number | undefined) : undefined) ?? now
+    const blockUpdatedAt = step.ownDate ?? block.updatedAt ?? blockCreatedAt
 
     if (own) {
       insertBlock.run(

@@ -4,14 +4,15 @@
 //
 //   * A film
 //   ** Properties                 :KIND: properties, no id
-//   *** due                       :PROPERTY: <the definition's id>
+//   *** [[id:…][due]]             one link to its definition, no drawer
 //   **** <2026-11-26 Thu>         a value: its node, with its id and times
-//   *** director
+//   *** director                  a key no definition names, its title
 //   **** [[id:…][Lena Varga]]     a value whose node has its home elsewhere
 //
 // Each value joins its holder's drawer values, `[key, text]`, as a drawer
 // line does: the key `prop@<id>` for a property heading that names its
-// definition, else its title as a drawer key. A value heading with an id, or
+// definition (by its title's one `id:` link, docs/plans/leaner-files.md, or
+// by `:PROPERTY:` in older files), else its title as a drawer key. A value heading with an id, or
 // with rows under it, is also the value's node: it is read as a value heading
 // of FD5 (`:KIND: value`, under the holder), which carries the node's id,
 // times, note and rows; its line in the drawer links to it. A bare value line
@@ -20,19 +21,23 @@
 // with an `:ID:` is a row, whatever its drawer says.
 
 import { newBlockId } from '@aleph/shared'
-import { escapeOrgLabel } from './links.js'
+import { escapeOrgLabel, parseSolePlacementHeading } from './links.js'
 import { PROPERTIES_KIND, VALUE_HEADING_KIND, type OrgBlock } from './types.js'
 
 /**
  * The key a property heading's values take among its holder's drawer values:
- * its definition's, by `:PROPERTY:`; with none, its title as written, as a
- * drawer line's key is read (`:Energy level:` stays `Energy level`). A key no
- * definition names, which Aleph writes as the title, comes back as it was;
+ * its definition's, by `:PROPERTY:` (older files), else by a title that is
+ * one `id:` link (docs/plans/leaner-files.md: the label never decides, so a
+ * label renamed in Emacs changes nothing); with neither, its title as written,
+ * as a drawer line's key is read (`:Energy level:` stays `Energy level`). A
+ * key no definition names, which Aleph writes as the title, comes back as it was;
  * one typed by hand resolves as a hand-typed drawer key does.
  */
 function keyOf(p: OrgBlock): string | null {
   if (p.propertyOf !== null) return `prop@${p.propertyOf}`
   const title = p.content.trim()
+  const link = parseSolePlacementHeading(title)
+  if (link !== null && !link.isReference) return `prop@${link.uuid}`
   return title === '' ? null : title
 }
 

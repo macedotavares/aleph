@@ -56,7 +56,7 @@ test.afterAll(() => server.close())
  * address, no page title made its label.
  */
 const addressLine = (url: string) =>
-  new RegExp(`^\\*+ Address\\n:PROPERTIES:\\n:PROPERTY: \\S+\\n:END:\\n\\*+ ${url.replace(/[.:/]/g, (c) => `\\${c}`)}\\n:PROPERTIES:\\n:ID: `, 'm')
+  new RegExp(`^\\*+ \\[\\[id:[^\\]]+\\]\\[Address\\]\\]\\n\\*+ ${url.replace(/[.:/]/g, (c) => `\\${c}`)}\\n:PROPERTIES:\\n:ID: `, 'm')
 /** A web link's toolbar, over its pill once pressed (docs/plans/web-link-pill.md). */
 const linkBar = (page: Page) => page.locator('.floating-toolbar[aria-label="Link"]')
 

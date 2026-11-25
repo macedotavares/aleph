@@ -1,0 +1,7 @@
+#+title: 2026-11 November
+* 2026-11-03 Tuesday
+** A row on a day written bare
+:PROPERTIES:
+:ID: 01a1a0b0-be20-7a00-a000-000000000041
+:CREATED: [2026-11-03 Tue 09:15]
+:END:

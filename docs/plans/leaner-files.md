@@ -6,20 +6,20 @@ Examples are invented. The counts come from Miguel's workspace, read without wri
 
 ## 1. The decision
 
-**Outcome (the item).** The files leave out the lines a load rebuilds by itself. Each property heading is one link line. Days and months carry no times and no drawer. A property definition writes its type and multi only when they differ from the default.
+**Outcome (the item).** The files leave out the lines a load rebuilds by itself. Each property heading is one link line. Days and months carry no times; their drawer holds their `:ID:` alone. A property definition writes its type and multi only when they differ from the default.
 
 Miguel's answers of 2026-11-25 (settled):
 
 1. Each property heading becomes one line, `*** [[id:<definition id>][name]]`, with no drawer. The id stays so renames resolve. Emacs opens the definition from the link. Rule 2 gains this exception inside an outline, as `Fields` bindings already are one.
 2. The Properties heading keeps its `:KIND: properties` drawer (fields-as-rows, decision 4).
-3. Days and months carry no times. A day or month whose id is its date's writes no drawer at all. A month file whose month has its date's id writes no top drawer, only `#+title:`. A one-off script gives the older days and months their date ids, so none of them writes a drawer. The script runs with Aleph quit, dry run first, the real run with Miguel.
+3. Days and months carry no times. Their drawer holds their `:ID:` alone, and a month file's top its drawer with `:ID:`, then `#+title:` (Miguel's answer of 2026-11-25 at Step 8's stop, which replaced the first: no day or month is written bare). A one-off script gives the older days and months their date ids. The script runs with Aleph quit, dry run first, the real run with Miguel.
 4. Tags, property definitions and their Fields, Template and Options headings keep their times.
 5. A definition writes `:TYPE:` only when it isn't `free`, and `:MULTI:` only when it is `false`.
 6. This item goes before the index stage (backlog 01a20fb9-c6b8), so the file format settles first.
 
 Left as they are, by earlier answers: rows' `:CREATED:` on every heading (2026-11-20), values' ids and times, and the empty Fields and Template headings.
 
-Two costs of answer 3 came to light while planning: plain Emacs can't follow a link to a day whose heading has no `:ID:`, and History finds a re-keyed day page's versions only from the conversion on. Section 9 asked about both, and Miguel answered on 2026-11-25: a day or month a link names keeps a drawer with its `:ID:` (Q1, B), and the older days and months are re-keyed (Q2, A). The steps below follow those answers.
+Two costs of answer 3's first form came to light while planning: plain Emacs can't follow a link to a day whose heading has no `:ID:`, and History finds a re-keyed day page's versions only from the conversion on. Section 9 asked about both, and Miguel answered on 2026-11-25: a day or month a link names keeps a drawer with its `:ID:` (Q1, B), and the older days and months are re-keyed (Q2, A). The build then stopped at Step 8: the reload, a save in the jobs process and History's scan key a heading by its `:ID:` alone, and read a bare day as no block. Miguel's answer: every day and month keeps its drawer with `:ID:` alone, and loses only its times. Q1 falls away. The steps below follow it; the reader of a bare month or day (Part 1) stays, for one typed by hand.
 
 ## 2. Measured
 
@@ -30,9 +30,9 @@ All numbers come from the live folder and a copy of its index in the scratchpad,
 | What goes | Lines | Bytes of the lines | Notes |
 |---|---|---|---|
 | Property headings' drawers (3,942 × 3) | 11,826 | 264,114 | Each title gains `[[id:…][` and `]]`, about 45 bytes, about 177 KB in all |
-| Calendar drawers (255 days and 12 months, 4 lines each), less the 9 linked days' `:ID:` drawers (Q1) | 1,041 | about 24,000 | 27 lines stay |
+| Calendar times (255 days and 12 months, one `:CREATED:` line each) | 267 | about 7,500 | The drawers stay, `:ID:` alone |
 | `:TYPE: free` (37) and `:MULTI: true` (22) | 59 | 730 | |
-| **Total** | **12,926 (16.3%)** | net about −112 KB (3.0%) | |
+| **Total** | **12,152 (15.3%)** | net about −95 KB (2.6%) | |
 
 The trash file holds 5 property headings, 15 more lines. 24 of the 27 files change, and so does the trash file. The number of headings stays the same.
 
@@ -105,15 +105,8 @@ Miguel's (section 1): D1 to D6 are answers 1 to 6. The rest are Claude's, each w
   - It costs one string compare per write.
   - It fixes the same drift for years, which write no times today.
   - It covers date ids only. After the conversion every calendar block in Miguel's workspace has one. A random-id calendar block (another workspace, a hand edit) can still drift in a session until its next rebuild. Section 8 names this.
-- **D11. Bare means bare.** A month or a day writes no drawer only when all of these hold:
-  - it stands in a dated chain (a year under the Calendar reading as a year, a month under it reading as a month, a day under that month reading as a day: the load's `calendarDateOf`);
-  - its id is the one its heading gives (`datedIdOfHeading`);
-  - its drawer would hold `:ID:` alone, with no other key and no trash marks;
-  - it has no note, no planning line, no task keyword and no tags;
-  - no link names it (`linkedIds`, Q1's answer): a linked day keeps `:ID:` so plain Emacs follows the link.
-
-  Anything else keeps a drawer with `:ID:` first, no times, then its keys. Reason: Org reads a note's first line after a bare heading as a planning line when it starts `SCHEDULED:`. And the cut keys a bare heading by reading its text as a date, which tags would break. In Miguel's files every day and month is bare after the conversion.
-- **D12. The writer's cut and the reload's read in part key a bare month or day by its date's id.** A bare heading's text is read as a date (`scanHeadings`). A file's top with no `:ID:` and a `#+title:` reading as a month is the month (`fileTopNode`, used by `HeadingCut` and `readInPart`). Reason: without it the cut keys nothing under a bare day. Every save of a month file would then render it whole, and the reload in part would lose the file's node.
+- **D11. Every month and day keeps its drawer, `:ID:` first, with no times** (Miguel, 2026-11-25, at Step 8's stop). The first form wrote a month or a day bare when it held nothing but its title and rows; the reload, a save in the jobs process and History's scan read it as no block. The writer still marks dated calendar headings (`Walk.dated`), so a random-id day under a dated month writes no times either.
+- **D12. The writer's cut and the reload's read in part key a bare month or day by its date's id.** Aleph writes none since D11's answer; one typed by hand in Emacs is read so. A bare heading's text is read as a date (`scanHeadings`). A file's top with no `:ID:` and a `#+title:` reading as a month is the month (`fileTopNode`, used by `HeadingCut` and `readInPart`). Reason: without it the cut keys nothing under a bare day. Every save of a month file would then render it whole, and the reload in part would lose the file's node.
 - **D13. The trash's calendar chain (`withCalendarPlaces`) finds a sibling by its id or by its heading's date.** Reason: a bare day has no id in the parsed text. Matched by id alone, a trash entry naming it inserted a second day with the date id, and the load then gave the bare one a fresh random id. Matching by heading also stops a second month being inserted beside a random-id month of the same date.
 - **D14. A backlog item, with no version bump and no tag.** Reason: the Properties outline (fields-as-rows) shipped the same way on 2026-11-25 at version 0.1.65, and no roadmap stage names this work.
 - **D15. One branch, `claude/leaner-files`, in the worktree `.claude/worktrees/leaner-files`, a commit per part, merged by the main session.** Reasons:
@@ -144,7 +137,7 @@ Miguel's (section 1): D1 to D6 are answers 1 to 6. The rest are Claude's, each w
 - **The writer** (`serialize.ts`, `folder.ts`'s comments):
   - `renderPropertyHeading` writes the link line (D7). `writeOutline` tells the trace the heading has no drawer (`full = false`), as the scan reads it. The trash file and the clipboard write it the same way.
   - `renderDefinition` writes `:TYPE:` and `:MULTI:` only when they differ (D5).
-  - `renderBlock` writes no times for a quiet node, a date id or a dated calendar heading, and no drawer when D11 holds.
+  - `renderBlock` writes no times for a quiet node, a date id or a dated calendar heading, and always writes the drawer with `:ID:` first (D11).
   - The walk marks dated calendar headings (`Walk.dated`), and `serializeFiles` seeds a month file's year.
 - **`org-writer.ts`'s `touchedFiles`.** No change. A bare day's shape reads its own facts alone. Under Q1's option B it reads whether a link names it, and `touchedFiles` already renders a date whose links changed ("an empty one is written while linked").
 - **The reload, the document, History.** No code change.
@@ -333,7 +326,7 @@ Run from `packages/desktop` of the worktree unless a step says otherwise. Check 
   - a Free, multi definition writes neither key; a Number, single one writes both; a Free, single one writes `:MULTI: false` alone.
 - Check: `pnpm -C ../org test`. Fix only tests that assert the old writer text, by updating their expected text; list them in the commit.
 
-**Step 7. The calendar written bare and without times.**
+**Step 7. The calendar written without times.** As built after D11's answer: the drawer-left-out condition below is not built, and every month and day keeps `:ID:`.
 - `packages/org/src/serialize.ts`:
   - `Walk` gains `dated: Set<string>`. Every place that builds a `Walk` (`serialize`, `serializeFolder`, `serializeFiles`) starts it empty.
   - Add:
@@ -374,7 +367,7 @@ Run from `packages/desktop` of the worktree unless a step says otherwise. Check 
 - Check: `pnpm -C ../org test` passes.
 
 **Step 8. The desktop's tests and the writer's walk.**
-- `electron/main/org-sync/org-writer.test.ts`: two walk cases, "a note on a day, set and cleared" and "a link to a bare day typed, then removed". The day's drawer comes with the note or the link and goes with it, and every file equals a full render after each save.
+- `electron/main/org-sync/org-writer.test.ts`: a walk case, "a note on a day, set and cleared": the day keeps its drawer with `:ID:` alone, the note comes and goes, and no time is written. (The case "a link to a bare day typed, then removed" fell away with D11's answer.) The day's drawer comes with the note or the link and goes with it, and every file equals a full render after each save.
 - Update the comments that name `:PROPERTY:` as the heading's link in `org-sync/serialize-data.ts` (~898) and `org-sync/org-writer.ts` (~1223). Don't touch `db/migrations/v44.ts`: a migration is never edited.
 - Run the held files, three a call:
   - `org-sync/org-writer.test.ts`, `change-sets.test.ts`, `document/document.test.ts` (about 150 s);
@@ -397,7 +390,7 @@ Run from `packages/desktop` of the worktree unless a step says otherwise. Check 
 
 **Step 10. End to end.**
 - New `e2e/leaner-files.spec.ts`, on `ONE_PROPERTY_ONE_TAG`, mirroring `adhoc-properties.spec.ts`:
-  1. Open today (as `today-marker.spec.ts` does) and type a row. Read `calendar/<yyyy>-<mm>.org` from `ws.dir`: it starts with `#+title: `, and today's heading is followed by the row's heading with no drawer between them.
+  1. Open today (as `today-marker.spec.ts` does) and type a row. Read `calendar/<yyyy>-<mm>.org` from `ws.dir`: it starts with its drawer holding `:ID:` alone, then `#+title: `, and today's heading is followed by a drawer holding its `:ID:` alone, then the row's heading.
   2. Pick another option for the tagged node's `status`. `workspaceText(ws.dir)` matches `/^\*+ \[\[id:[^\]]+\]\[status\]\]\n\*+ /m`, and holds no `:PROPERTY:` line under it.
   3. `ws.relaunch()`: the row and the value are there.
 - Scratch build, with the worktree's `npm_config_user_agent`:
@@ -445,7 +438,7 @@ Run from `packages/desktop` of the worktree unless a step says otherwise. Check 
    - Re-sort each list as `graphOf` sorts it: `children` by parent alone with a stable sort, so siblings keep their order; every other list by each element's JSON text.
    - `graphDiff(A', graphOf(D) without file and trashFile)` must be empty.
    - Times: for every id present on both sides, set A's calendar blocks (depths 1 to 3, ids mapped) to their date's midnight (`zonedInstant`), then compare `created_at` and `updated_at` to the minute; all must equal. Print how many calendar times moved: 238 on 2026-11-25.
-7. Print lines and bytes per file, before and after, and the totals. On 2026-11-25 expect about −12,926 lines and −112 KB, and the same heading count.
+7. Print lines and bytes per file, before and after, and the totals. On 2026-11-25 expect about −12,152 lines (11,826 property headings, 267 calendar times, 59 defaults) and about −95 KB, and the same heading count.
 8. Without `--write`, print "dry run: nothing written" and stop. With `--write`:
    - stop if an Aleph process runs (`pgrep -f 'Aleph.app/Contents/MacOS/Aleph'`), if any file read in 1 changed since, if `captures/` holds a file, or if `.aleph/devices/` holds more than one device folder;
    - copy each file about to change to `$SCRATCH/leaner-files/backup/<path>`;
@@ -476,7 +469,7 @@ Check: the canonical check passes; the counts match section 2 or differ only by 
 7. Emacs, `emacs --batch -Q` with the companion of Step 9 loaded:
    - every file of the converted copy parses;
    - `aleph-fields-here` on a holder lists property names that hold no `[[`;
-   - with no companion loaded, `(org-id-find "<a linked re-keyed day's id>")` returns that day's month file and the line of its heading (one of the 9 linked days);
+   - with no companion loaded, `(org-id-find "<a re-keyed day's id>")` returns that day's month file and the line of its heading;
    - `(org-id-find "<a definition's id>")` returns `properties.org`.
 8. Remove `$SCRATCH/wt-base` (`git worktree remove --force`) after the hand-back's numbers are written.
 
@@ -512,7 +505,7 @@ Leave the scripts in the scratchpad.
 | The site | `pnpm --filter @aleph/site test` | passes: it parses the folder with `@aleph/org` | seconds |
 | E2E | Step 10's command on a scratch build | 16 specs pass | about 7 min with the build |
 | The large-write probe at 28k | Step 10 | within 10% of the ledger's last 28k row | about 10 min |
-| Dry run | Step 11 | canonical; 239 days and 11 months mapped; 255 org replacements; 136 places moved; comparison empty; 238 calendar times moved; about −12,926 lines | under a minute |
+| Dry run | Step 11 | canonical; 239 days and 11 months mapped; 255 org replacements; 136 places moved; comparison empty; 238 calendar times moved; about −12,152 lines | under a minute |
 | Rehearsal | Step 12 | all of Step 12's checks hold | about 10 min |
 | Emacs | Step 12, item 7 | as listed | seconds |
 
@@ -557,7 +550,7 @@ Known and accepted, each named here:
 
 Each goes to Miguel through the picker with this brief. Answer both before Part 1 starts. Answers are recorded here.
 
-### Q1. Does a day that a link names keep its id line in the file?
+### Q1. Does a day that a link names keep its id line in the file? (Fell away, 2026-11-25: every day keeps its id line, D11.)
 
 **What and why now.** Your answer 3 takes the id line off every day and month. That also takes away the target of a link to a day. This sets the writer's rule in Step 7.
 
@@ -630,7 +623,7 @@ Each goes to Miguel through the picker with this brief. Answer both before Part 
 
 **CLAUDE.md, Org File Serialization Rules.**
 - Rule 1:
-  - After "…the Mac's zone at an open that finds none.", add: "The Calendar's years, months and days are the exception (since <date>, `docs/plans/leaner-files.md`). Their date is their time, so they write none. A month or a day whose id is its date's, which holds nothing but its title and its rows and which no link names, writes no drawer, and a month's file its `#+title:` alone: a load gives it its id from its date. A linked one keeps `:ID:` alone, so any Org tool follows the link."
+  - After "…the Mac's zone at an open that finds none.", add: "The Calendar's years, months and days write no times (since <date>, `docs/plans/leaner-files.md`): their date is their time, and a load gives them their date's midnight. Their drawer holds their `:ID:`, as every block's does."
   - "`:CREATED:` is written on every heading, whatever the id holds" becomes "`:CREATED:` is written on every heading but the Calendar's, whatever the id holds".
   - The Properties sentence becomes: "A node's values are its Properties outline (since 2026-11-24, `docs/plans/fields-as-rows.md`): its Properties heading (`:KIND: properties`), whose drawer holds that marker alone, no `:ID:` and no times, and under it a heading per property, one line linking its definition, `[[id:<definition id>][name]]`, with no drawer (since <date>, `docs/plans/leaner-files.md`). Neither is a block."
 - Rule 2: after its first paragraph, add "Inside a Properties outline a heading that is one link is no placement: a property heading links its definition, as a `Fields` binding links its field, and a value's line names its node."
@@ -638,11 +631,10 @@ Each goes to Miguel through the picker with this brief. Answer both before Part 
   - "New drawer keys are written only when they differ from the default." becomes "A drawer key is written only when it differs from the default, a definition's `:TYPE:` and `:MULTI:` among them (since <date>)."
 
 **docs/engine.md.**
-- *The folder and its files*: after "(the drawer, Org's file-level one, then its heading as `#+title:`)" add "; a month whose id is its date's holds its `#+title:` alone".
 - *Times, ids and the drawer*, the Properties paragraph:
   - "titled with the property's name and naming its definition by `:PROPERTY:` and the definition's id (a key no live definition names is its title alone, verbatim)" becomes "one line linking its definition, `[[id:<definition id>][name]]`, with no drawer (a key no live definition names is its title alone, verbatim; a name that flattens to nothing keeps its `:PROPERTY:` drawer)";
   - the next paragraph's "A property heading with no `:PROPERTY:` (typed by hand) is named by its title, verbatim." becomes "A property heading is named by its `:PROPERTY:`, which older files and History's versions hold, else by a title that is one `id:` link, else by its title verbatim."
-- *Times, ids and the drawer*, the calendar paragraph: replace its last sentence with: "The Calendar, the Library and every year, month and day write no times. A calendar heading's times are its date's midnight in the home zone, and a load leaves aside any it finds written. A month or a day whose id is its date's, which holds nothing but its title and its rows and which no link names, writes no drawer: a load gives it back its id (`datedId`), the writer's cut and the read in part key it by its heading (`scanHeadings`, `fileTopNode`), and the trash's calendar chain finds it by its heading. The index holds a calendar block's `updated_at` at its `created_at` (`calendar_times_hold`, migration v45)."
+- *Times, ids and the drawer*, the calendar paragraph: replace its last sentence with: "The Calendar, the Library and every year, month and day write no times, their drawer holding `:ID:` and their other keys. A calendar heading's times are its date's midnight in the home zone, and a load leaves aside any it finds written. A month or a day typed by hand with no drawer reads as its date: a load gives it its id (`datedId`), the writer's cut and the read in part key it by its heading (`scanHeadings`, `fileTopNode`), and the trash's calendar chain finds it by its heading. The index holds a calendar block's `updated_at` at its `created_at` (`calendar_times_hold`, migration v45)."
 - *Times, ids and the drawer*, the drawer-keys paragraph: after "a field's drawer ends with its own", add "(`:TYPE:` only when it isn't Free, `:MULTI:` only when single)".
 
 **docs/spec.md.**
@@ -657,4 +649,27 @@ Each goes to Miguel through the picker with this brief. Answer both before Part 
 
 ## As built
 
-(Empty until Part 1 lands.)
+Built 2026-11-25 on `claude/leaner-files`, Parts 1 to 3. Part 4 is the main session's, with Miguel.
+
+**Part 1** (`cafdc6e2`, and `ab1d0fb5`): Steps 1 to 5 as written. `LOAD_VERSION` 31, digest `4a0a89eaf514bfe3`, which Part 2 left where it was.
+
+**The stop at Step 8, and the answer.** The first build wrote a month or a day bare (D11's first form). The held walks then failed: the reload refused every text holding one (`planReloadSteps` counts it minted), a save in the jobs process counted them left out of the files (`idsIn` in `file-scope.ts` reads `:ID:` lines), and History's scan (`sections.ts`) passed a bare day's rows to its parent, so a day's page would have listed no version. Miguel's answer, 2026-11-25: every month and day keeps its drawer with `:ID:` alone and loses only its times (D11 as it stands now). Those readers are unchanged. The wip commit (`81efe07d`) holds the first form; `87df6afc` replaces it.
+
+**Part 2** (`87df6afc`, `d6330b76`): Steps 6 to 10 with D11's answer. The org-writer walk keeps one day case, a note set and cleared. `reload.test.ts`'s two edits that found nothing once the writer stopped writing the old shapes became `propertyAsDrawer` and `freeTypeOn`, the shapes a hand edit or a History version brings back.
+
+**Calls beyond the plan, to overturn.**
+- The trash's calendar chain gives a sibling it finds by its heading, with no id, the id its date gives it (`withCalendarPlaces`). Without it the graft filed an entry from a hand-typed bare day in the Library.
+- `readInPart` joins the pieces it keeps in the order they stand in the text (`ab1d0fb5`). The corpus's new file moved `part.test.ts`'s seeds, and its walk then found an older bug: a child kept whole came after its holder's Properties outline and read as a value. The walk fails the same way with main's reader.
+- The e2e spec's second part edits the tagged node's title (a letter typed) where the plan said to pick another status option: either save writes the holder's outline, and the title edit needs no picker.
+- `convert.mts --rehearsal` passes over the check for a running Aleph, so the rehearsal could write its copy while Miguel's Aleph ran on his folder. The real run has no such flag.
+- The probe's 28k folder is showoff grown by two copies, 27,532 blocks: the workspace grew since the ledger's 30,940.
+
+**Checks.**
+- Typechecks clean. Org package 299 tests, shared `block-id` 6, the site 80.
+- The held desktop files of Steps 4, 5 and 8, three a call: all pass (132, 146, 17, 16, 17, 27, 55, and `load-version`).
+- E2E on a scratch build (`app.asar` 119 MB): the 16 specs, 74 tests, pass.
+- The large-write probe at 28k, the main process's hold in the gesture, this branch against the base build on the same folder (and the ledger's last 28k row): paste 96 / 96 (91); Select All's Delete 92 / 144 (86); its undo 95 / 72 (82); undo the paste 124 / 95 (85); redo it 92 / 94 (92); delete #bug from 1,206 rows 142 / 135 (121, 1,480 rows); its save on the main process 13 / 16 (9); undo the tag's delete 102 / 100 (178); redo it 94 / 95 (103). The moves run both ways, the base's as large as the branch's. One hold has no counterpart in the base run: 432 ms in the redo's later work, 25 s after it.
+- The probe again on the branch, the main session, the same folder and build: paste 95; Select All's Delete 92; its undo 66; undo the paste 87; redo it 90; delete #bug 131; undo the tag's delete 93; redo it 91. Every gesture within 10% of the ledger's row (delete #bug 8% over, the base's 135 above it), and no hold past 82 ms after any gesture: the first run's 432 ms and its three rows past 10% were the run's, and the stop condition doesn't hold.
+- Dry run on the live folder, read only: canonical; 239 days and 11 months mapped; 255 replacements in the org files (none in `.aleph`); 136 places moved across 61 group files; the comparison empty; 238 calendar times moved to midnight, every other block's times alike; 79,372 → 67,217 lines (−12,155), 3,718,468 → 3,622,181 bytes, 19,891 headings both sides; 24 of 27 files change, and the trash file 137 → 122 lines.
+- Rehearsal on a copy: the same counts; after the open and a row typed, every org file's hash unchanged but `calendar/2026-11.org`, which gained the row; no copy heading (19,892 headings); the device log gained a file; no `[document]` or `[org]` error, the open rebuilding the index from the files; the probe's index holds what a fresh load builds, and all 136 re-keyed days sit at their group file's place.
+- Emacs 31, `--batch -Q`: the 27 files parse; with no companion, `org-id-find` finds a re-keyed day at its heading in its month file and a definition at its level-1 heading in `properties.org`; `aleph-fields-here` on 50 holders gives 69 property names, none holding `[[`.

@@ -308,6 +308,52 @@ const EDITS: Record<string, Edit> = {
     trash.splice(e.at, e.end - e.at)
     return `delete ${e.title} for good`
   },
+  // The shapes of docs/plans/leaner-files.md, as an older file meets them.
+  bareDay(lines, pick) {
+    // A day's drawer taken off: a load gives it the id its date gives it.
+    const h = pick(below(lines, CALENDAR).filter(h => h.level === 5 && lines[h.at + 1] === ':PROPERTIES:'))
+    const end = lines.indexOf(':END:', h.at)
+    lines.splice(h.at + 1, end - h.at)
+    return `bare ${h.title}`
+  },
+  propertyAsDrawer(lines, pick) {
+    // A property heading's link line written back as its title and a
+    // `:PROPERTY:` drawer, as a hand edit or a History version brings it.
+    const at = pick(
+      lines.flatMap((l, i) => {
+        const m = /^(\*+) \[\[id:[^\]]+\]\[.*\]\]$/u.exec(l)
+        if (m === null) return []
+        // Its Properties heading, a level up, holds the marker.
+        for (let j = i - 1; j >= 0; j--) {
+          const up = /^(\*+) /u.exec(lines[j]!)
+          if (up === null) continue
+          if (up[1]!.length >= m[1]!.length) continue
+          return up[1]!.length === m[1]!.length - 1 && lines[j + 1] === ':PROPERTIES:' && lines[j + 2] === ':KIND: properties' ? [i] : []
+        }
+        return []
+      }),
+    )
+    const m = /^(\*+) \[\[id:([^\]]+)\]\[(.*)\]\]$/u.exec(lines[at]!)!
+    const title = m[3]!.replaceAll('\u200b', '')
+    lines.splice(at, 1, `${m[1]} ${title}`, ':PROPERTIES:', `:PROPERTY: ${m[2]}`, ':END:')
+    return `property ${title} with a drawer`
+  },
+  freeTypeOn(lines, pick) {
+    // A definition's default type or multi written out, as an older file holds it.
+    const p = headings(lines).find(h => h.id === PROPERTIES)!
+    const defs = headings(lines).filter(h => h.at > p.at && h.at < p.end && h.level === p.level + 1 && h.id !== null)
+    const d = pick(defs)
+    const end = lines.indexOf(':END:', d.at)
+    const drawer = lines.slice(d.at + 1, end)
+    const choices = [...(drawer.some(l => l.startsWith(':TYPE: ')) ? [] : [':TYPE: free']), ...(drawer.some(l => l.startsWith(':MULTI: ')) ? [] : [':MULTI: true'])]
+    if (choices.length === 0) return null
+    const line = pick(choices)
+    // After its id and times, where the writer wrote it.
+    let at = d.at + 2
+    while (at < end && /^:(ID|CREATED|UPDATED|TYPE): /u.test(lines[at]!)) at++
+    lines.splice(at, 0, line)
+    return `${line} written on ${d.title}`
+  },
 }
 function edit(texts: WorkspaceTexts, seed: number, count: number): { texts: WorkspaceTexts; done: string[] } {
   const r = rng(seed)

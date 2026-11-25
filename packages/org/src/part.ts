@@ -15,7 +15,7 @@
 // be one heading under one parent in both texts, and writes no list of
 // theirs; where that fails it reads the file whole.
 
-import { scanHeadings, type Headings } from './cut.js'
+import { fileTopNode, scanHeadings, type Headings } from './cut.js'
 
 export interface PartRead {
   /** The text Aleph last wrote, and the text found, each cut down to what differs between them. */
@@ -23,7 +23,7 @@ export interface PartRead {
   after: string
   /** The headings kept with children left out, by block. */
   ajar: string[]
-  /** The node the file's top names in its drawer, null with none, and whether the top's own headings are left out where alike. */
+  /** The node the file's top names (`fileTopNode`), null with none, and whether the top's own headings are left out where alike. */
   top: string | null
   topAjar: boolean
   /** How many headings each text holds, and how many its part keeps. */
@@ -150,25 +150,29 @@ const WHOLE = 2
 function emit(c: Cut, mark: Uint8Array): { text: string; kept: number } {
   const { text, h, ends, next } = c
   const n = h.starts.length
-  const parts: string[] = [text.slice(0, n === 0 ? text.length : h.starts[0])]
+  // Each part kept, by where it stands in the text: a Properties outline
+  // written after a child goes after that child, as written, so a child kept
+  // whole that sits deeper than the outline reads as no value of it.
+  const parts: Array<[at: number, part: string]> = [[0, text.slice(0, n === 0 ? text.length : h.starts[0])]]
   let kept = 0
   let i = 0
   while (i < n) {
     const m = mark[i]
     if (m === WHOLE) {
-      parts.push(text.slice(h.starts[i], ends[i]))
+      parts.push([h.starts[i]!, text.slice(h.starts[i], ends[i])])
       kept += next[i]! - i
       i = next[i]!
     } else if (m === OWN) {
       const own = i + 1 < n ? Math.min(h.starts[i + 1]!, ends[i]!) : ends[i]!
-      parts.push(text.slice(h.starts[i], own))
+      parts.push([h.starts[i]!, text.slice(h.starts[i], own)])
       // Its Properties outlines written after a child: its own lines too.
-      for (const [from, to] of c.outlines.get(i) ?? []) if (from >= own) parts.push(text.slice(from, to))
+      for (const [from, to] of c.outlines.get(i) ?? []) if (from >= own) parts.push([from, text.slice(from, to)])
       kept++
       i++
     } else i = next[i]!
   }
-  return { text: parts.join(''), kept }
+  parts.sort((x, y) => x[0] - y[0])
+  return { text: parts.map(p => p[1]).join(''), kept }
 }
 
 /**
@@ -262,7 +266,7 @@ export function readInPart(before: string, after: string): PartRead {
     before: b.text,
     after: a.text,
     ajar,
-    top: /^:ID: (\S+)$/mu.exec(before.slice(0, B.h.starts.length === 0 ? before.length : B.h.starts[0]))?.[1] ?? null,
+    top: fileTopNode(before.slice(0, B.h.starts.length === 0 ? before.length : B.h.starts[0])),
     topAjar,
     headings: { before: B.h.starts.length, after: A.h.starts.length },
     kept: { before: b.kept, after: a.kept },

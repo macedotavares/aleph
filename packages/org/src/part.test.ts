@@ -1,3 +1,4 @@
+import { dayBlockId, monthBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -34,6 +35,24 @@ describe('a changed file read in part (EA15b part 4)', () => {
     // The node's rows, alike, are left out: its outline is its own lines.
     expect(part.after).not.toContain('row 1 of p0')
     expect(part.kept.after).toBeLessThan(part.headings.after)
+  })
+
+  // A heading typed outside Aleph between a node's own lines and its
+  // Properties outline, deeper than the outline's properties, and kept whole:
+  // emitted after the outline, it read as a value of its last property
+  // (seen on the corpus's files once the corpus grew, 2026-11-25).
+  it('keeps a child kept whole before the Properties outline written after it', () => {
+    const text = (child: string) =>
+      row(1, 'p0', 'Page p0') +
+      `${child}** A row\n:PROPERTIES:\n:ID: p0-r\n:END:\n` +
+      `** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n*** mood\n**** calm\n` +
+      page('p1', 2)
+    const before = text('')
+    const after = text('**** typed outside\n')
+    const part = readInPart(before, after)
+    const page0 = (t: string) => parse(t, 'UTC').find(b => b.id === 'p0')!
+    expect(page0(part.after).properties).toEqual(page0(after).properties)
+    expect(page0(part.after).properties).toEqual([['mood', 'calm']])
   })
 
   it('keeps nothing of two texts that are alike', () => {
@@ -98,6 +117,20 @@ describe('a changed file read in part (EA15b part 4)', () => {
     const part = readInPart(before, before.replace('row 1 of p2', 'row one of p2'))
     expect(part.top).toBe('month')
     expect(part.before.startsWith(top)).toBe(true)
+  })
+
+  it('keys a month and its days written bare by their dates (docs/plans/leaner-files.md)', () => {
+    const month = (title: string) =>
+      `#+title: 2026-11 November\n* 2026-11-03 Tuesday\n${row(2, 'r3', title)}* 2026-11-04 Wednesday\n${row(2, 'r4', 'a row on the 4th')}`
+    const before = month('a row on the 3rd')
+    const after = month('a row on the 3rd, edited')
+    const part = readInPart(before, after)
+    expect(part.top).toBe(monthBlockId(2026, 11))
+    expect(part.after).toContain('* 2026-11-03 Tuesday\n')
+    expect(part.after).toContain('a row on the 3rd, edited')
+    expect(part.after).not.toContain('2026-11-04')
+    expect(part.after).not.toContain('a row on the 4th')
+    expect(part.ajar).toEqual([dayBlockId(2026, 11, 3)])
   })
 
   // The corpus the reload's tests load (`packages/desktop/electron/main/org-sync/corpus/`):

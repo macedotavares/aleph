@@ -15,7 +15,7 @@ export function withoutPropertyDrawers(text: string): string {
 export interface WrittenValue {
   /** Its property heading's title. */
   property: string
-  /** The property's definition, its heading's `:PROPERTY:`; null for a key no definition names. */
+  /** The property's definition, its heading's link or, in an older file, its `:PROPERTY:`; null for a key no definition names. */
   definition: string | null
   /** The value heading's title: its node's text where the holder writes the node in full, else its line. */
   title: string
@@ -24,6 +24,18 @@ export interface WrittenValue {
 }
 
 const HEADING = /^(\*+) (.*)$/u
+const PROPERTY_LINK = /^\[\[id:([^\]]+)\]\[(.*)\]\]$/u
+
+/**
+ * A property heading's name and definition, as either shape writes it: one
+ * link to its definition, labelled with its name (docs/plans/leaner-files.md),
+ * or its name with a `:PROPERTY:` drawer, as older files hold it.
+ */
+function propertyHeading(lines: readonly string[], at: number, title: string): { title: string; definition: string | null } {
+  const link = PROPERTY_LINK.exec(title)
+  if (link !== null) return { title: link[2]!.replaceAll('\u200b', ''), definition: link[1]! }
+  return { title, definition: drawerValue(lines, at, 'PROPERTY') }
+}
 
 /** The `:KEY:`'s value in the drawer right under the heading at `at`, or null. */
 function drawerValue(lines: readonly string[], at: number, key: string): string | null {
@@ -66,7 +78,7 @@ export function writtenValues(text: string, holderId: string): WrittenValue[] {
       if (n === level + 1 && drawerValue(lines, i, 'KIND') === 'properties' && drawerValue(lines, i, 'ID') === null) outline = n
       continue
     }
-    if (n === outline + 1) property = { title: m[2]!, definition: drawerValue(lines, i, 'PROPERTY') }
+    if (n === outline + 1) property = propertyHeading(lines, i, m[2]!)
     else if (n === outline + 2 && property !== null) {
       out.push({ property: property.title, definition: property.definition, title: m[2]!, id: drawerValue(lines, i, 'ID') })
     }
@@ -87,7 +99,7 @@ export function writtenTitles(text: string, property: string): string[] {
     const n = m[1]!.length
     while (outlines.length > 0 && outlines[outlines.length - 1]! >= n) outlines.pop()
     const top = outlines[outlines.length - 1]
-    if (top !== undefined && n === top + 1) current = m[2]!
+    if (top !== undefined && n === top + 1) current = propertyHeading(lines, i, m[2]!).title
     else if (top !== undefined && n === top + 2) {
       if (current === property) out.push(m[2]!)
     } else if (drawerValue(lines, i, 'KIND') === 'properties' && drawerValue(lines, i, 'ID') === null) outlines.push(n)

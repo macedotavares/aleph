@@ -21,6 +21,7 @@
 // is read again, and the map from blocks to headings keeps its ids, whose
 // hashes V8 keeps: at 106 MB, 5 ms where a scan takes 90.
 
+import { datedIdOfHeading } from '@aleph/shared'
 import type { SubtreeCache, WriteTrace } from './serialize-types.js'
 
 const STAR = 42
@@ -126,6 +127,13 @@ export function scanHeadings(text: string): Headings {
       const from = text.startsWith('id:', scheme) ? scheme + 3 : text.startsWith('ref:', scheme) ? scheme + 4 : -1
       const close = from === -1 ? -1 : text.indexOf(']', from)
       if (close !== -1 && close < eol) id = text.slice(from, close)
+    } else if (!inOutline) {
+      // A month or a day of the Calendar written bare (docs/plans/leaner-files.md): keyed by the id its date gives it.
+      const dated = datedIdOfHeading(text.slice(at + n, eol))
+      if (dated !== null) {
+        id = dated
+        full = true
+      }
     }
     out.starts.push(at)
     out.levels.push(n)
@@ -134,6 +142,14 @@ export function scanHeadings(text: string): Headings {
     at = nextHeading(text, Math.min(eol + 1, text.length))
   }
   return out
+}
+
+/** The node a file's top names: its drawer's `:ID:`, or a month written bare, by its `#+title:` (docs/plans/leaner-files.md). */
+export function fileTopNode(top: string): string | null {
+  const id = /^:ID: (\S+)$/mu.exec(top)
+  if (id !== null) return id[1]!
+  const title = /^#\+title:(.*)$/imu.exec(top)
+  return title === null ? null : datedIdOfHeading(title[1]!)
 }
 
 /** The next line from `from` on that is a heading; -1 with none. */
@@ -230,7 +246,7 @@ export class HeadingCut implements SubtreeCache {
   private readonly byBlock = new Map<string, number | number[]>()
   /** The headings whose subtrees a write changed. */
   private readonly dropped: Uint8Array
-  /** The id in the drawer at the file's top, before its first heading: the node's; null with none. */
+  /** The node the file's top names, before its first heading (`fileTopNode`); null with none. */
   private readonly top: string | null
   /** The block the file's level-1 headings sit under. */
   private readonly node: string | null
@@ -275,8 +291,7 @@ export class HeadingCut implements SubtreeCache {
       else known.push(i)
     }
     for (const i of open) this.ends[i] = text.length
-    const top = /^:ID: (\S+)$/mu.exec(text.slice(0, count === 0 ? text.length : starts[0]))
-    this.top = top === null ? null : top[1]!
+    this.top = fileTopNode(text.slice(0, count === 0 ? text.length : starts[0]))
     this.node = node ?? this.top
     this.dropped = new Uint8Array(count)
   }
