@@ -20,7 +20,8 @@ import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths, getBlockAncestors, getBlockBreadcrumbs, getBlockReferences } from './placements.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
-import { TrashHeldWatch } from './trash-held.js'
+import { settleTrashHeld, TrashHeldWatch } from './trash-held.js'
+import { deleteForGood, emptyTrash } from './trash-view.js'
 import { removeValue } from './value-removal.js'
 
 const STAMP = '[2026-11-25 Wed 09:00]'
@@ -191,26 +192,42 @@ describe('paths', () => {
     }))
 })
 
-describe('the Trash', () => {
-  /** The entry `block` went to the Trash with: null for an entry of its own, undefined out of the Trash. */
-  const heldWith = (db: Database, block: string) =>
-    db.prepare('SELECT root_id FROM trash WHERE block_id = ?').pluck().get(block) as string | null | undefined
-  const OUT = undefined
-  const mentionsOf = (ctx: Ctx, block: string) => JSON.stringify(getBlockReferences(ctx, block, 50, 0, 50, 0, 50, 0, null))
-  const trashText = (db: Database) => renderTrash(db, renderWorkspace(db).written).text
-  /** A node's field of a definition, as the cell addresses it: its row, or the one its first value makes. */
-  const fieldOf = (db: Database, holder: string, definition: string): FieldAddress => {
-    const row = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(holder, definition) as string | undefined
-    return { id: row ?? fieldRowId(holder, definition), blockId: holder, propertyId: definition }
-  }
-  const valueIdOf = (db: Database, holder: string, block: string) =>
-    db
-      .prepare(
-        'SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?',
-      )
-      .pluck()
-      .get(holder, block) as string
+/**
+ * A second workspace: a shelf, which holds the only row of a node the film's
+ * `director` comes to name once the shelf is in the Trash. Loaded with that
+ * value, the node would be a clone and the Library would give it a second row.
+ */
+const X = id(15)
+const SHELF =
+  h(1, 'Root', ROOT) +
+  h(2, 'Home', HOME) +
+  h(3, 'A film', F) +
+  h(3, 'A shelf', X) +
+  h(4, 'Lena Varga', P) +
+  h(5, 'born in Faro', PR) +
+  h(2, 'Properties', DEFINITIONS) +
+  h(3, 'director', D, ':TYPE: free\n')
 
+/** The entry `block` went to the Trash with: null for an entry of its own, undefined out of the Trash. */
+const heldWith = (db: Database, block: string) =>
+  db.prepare('SELECT root_id FROM trash WHERE block_id = ?').pluck().get(block) as string | null | undefined
+const OUT = undefined
+const mentionsOf = (ctx: Ctx, block: string) => JSON.stringify(getBlockReferences(ctx, block, 50, 0, 50, 0, 50, 0, null))
+const trashText = (db: Database) => renderTrash(db, renderWorkspace(db).written).text
+/** A node's field of a definition, as the cell addresses it: its row, or the one its first value makes. */
+const fieldOf = (db: Database, holder: string, definition: string): FieldAddress => {
+  const row = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(holder, definition) as string | undefined
+  return { id: row ?? fieldRowId(holder, definition), blockId: holder, propertyId: definition }
+}
+const valueIdOf = (db: Database, holder: string, block: string) =>
+  db
+    .prepare(
+      'SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?',
+    )
+    .pluck()
+    .get(holder, block) as string | undefined
+
+describe('the Trash', () => {
   it('holds the value that lives in a trashed node’s field, and the row under it, as it holds the node’s row and the row under that', () =>
     withDb((ctx, db) => {
       trashBlock(ctx, F)
@@ -289,18 +306,6 @@ describe('the Trash', () => {
     }))
 
   describe('a node whose only row is under a trashed node, held by a live node’s field', () => {
-    /** A shelf, which holds the row of the node the film's `director` names. */
-    const X = id(15)
-    const SHELF =
-      h(1, 'Root', ROOT) +
-      h(2, 'Home', HOME) +
-      h(3, 'A film', F) +
-      h(3, 'A shelf', X) +
-      h(4, 'Lena Varga', P) +
-      h(5, 'born in Faro', PR) +
-      h(2, 'Properties', DEFINITIONS) +
-      h(3, 'director', D, ':TYPE: free\n')
-
     /** The shelf in the Trash, then the film's `director` naming the node on it. */
     const shelved = (fn: (ctx: Ctx, db: Database, watch: TrashHeldWatch) => void) =>
       withDb((ctx, db) => {
@@ -325,7 +330,7 @@ describe('the Trash', () => {
         expect([P, PR].map(block => heldWith(db, block))).toEqual([OUT, OUT])
         expect([...liveAmong(db, [P, PR])].sort()).toEqual([P, PR].sort())
 
-        removeValue(ctx, valueIdOf(db, F, P), true)
+        removeValue(ctx, valueIdOf(db, F, P)!, true)
         watch.settle()
         expect([P, PR].map(block => heldWith(db, block))).toEqual([X, X])
         expect(liveAmong(db, [P, PR]).size).toBe(0)
@@ -388,7 +393,7 @@ describe('the Trash', () => {
     filmTrashed((ctx, db, watch) => {
       expect(heldWith(db, W)).toBe(OUT)
       // The play's `motto` cleared: the film's field alone holds the node now.
-      expect(removeValue(ctx, valueIdOf(db, G, W), true)).toEqual({ trashed: null })
+      expect(removeValue(ctx, valueIdOf(db, G, W)!, true)).toEqual({ trashed: null })
       watch.settle()
       expect(valuesOf(db, W)).toBe(1)
       expect(heldWith(db, W)).toBe(F)
@@ -436,4 +441,84 @@ describe('the Trash', () => {
       expect(heldWith(db, id(17))).toBe(F)
       expect(heldWith(db, P)).toBe(OUT)
     }))
+})
+
+describe('Delete for good', () => {
+  const inIndex = (db: Database, block: string) => db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(block) !== undefined
+  const textOf = (db: Database, block: string) => db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(block) as string | undefined
+  const YES = true
+  const NO = false
+
+  for (const [how, run] of [
+    ['Delete for good', (ctx: Ctx) => deleteForGood(ctx, [F])],
+    ['Empty trash', (ctx: Ctx) => emptyTrash(ctx)],
+  ] as const) {
+    it(`${how} takes the value that lives in the node’s field and the row under it, as it takes the node’s row and the row under that`, () =>
+      withDb((ctx, db) => {
+        trashBlock(ctx, F)
+        run(ctx)
+        // The twins first: a row of the film and the row under it.
+        expect([F, R, RR].map(block => inIndex(db, block))).toEqual([NO, NO, NO])
+        expect([V, VR].map(block => inIndex(db, block))).toEqual([NO, NO])
+        expect(db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+        // What a live node holds stays whole: the node the play's `motto` holds too,
+        // the picked node with its row, and the rest of the outline.
+        expect([W, P, PR, M, G].map(block => inIndex(db, block))).toEqual([YES, YES, YES, YES, YES])
+        expect([W, P, PR].map(block => textOf(db, block))).toEqual(['Keep it short', 'Lena Varga', 'born in Faro'])
+        expect(valueIdOf(db, G, W)).toBeDefined()
+        expect(valuesOf(db, W)).toBe(1)
+        expect(parentsOf(db, P)).toEqual([LIBRARY])
+        expect(parentsOf(db, PR)).toEqual([P])
+        // And the files write it as before: the play holds its value in full.
+        const main = renderWorkspace(db)
+        expect(main.text).toContain(`:ID: ${W}\n`)
+        expect(main.text).toContain(`:ID: ${PR}\n`)
+        expect(renderTrash(db, main.written).text).toBe('')
+      }))
+  }
+
+  describe('a node a live node’s field holds, whose only row is under the trashed node', () => {
+    for (const [how, run] of [
+      ['Delete for good', (ctx: Ctx) => deleteForGood(ctx, [X])],
+      ['Empty trash', (ctx: Ctx) => emptyTrash(ctx)],
+    ] as const) {
+      it(`${how} leaves it, with the row under it`, () =>
+        withDb((ctx, db) => {
+          trashBlock(ctx, X)
+          addPropertyValue(ctx, fieldOf(db, F, D), 'Lena Varga', P)
+          settleTrashHeld(db)
+          expect(parentsOf(db, P)).toEqual([X])
+          expect([...liveAmong(db, [P, PR])].sort()).toEqual([P, PR].sort())
+
+          run(ctx)
+          expect(inIndex(db, X)).toBe(NO)
+          expect([P, PR].map(block => textOf(db, block))).toEqual(['Lena Varga', 'born in Faro'])
+          expect(parentsOf(db, PR)).toEqual([P])
+          expect(valueIdOf(db, F, P)).toBeDefined()
+          expect([...liveAmong(db, [P, PR])].sort()).toEqual([P, PR].sort())
+        }, SHELF))
+    }
+  })
+
+  for (const [name, row] of [
+    ['the row under a trashed node’s row', RR],
+    ['the row under a trashed node’s value', VR],
+  ] as const) {
+    it(`leaves ${name} that a live node’s field holds`, () =>
+      withDb((ctx, db) => {
+        trashBlock(ctx, F)
+        // The play's `motto` gains it, as an undo or a merge writes a value.
+        addPropertyValue(ctx, fieldOf(db, G, T), 'a scene', row)
+        settleTrashHeld(db)
+        expect(heldWith(db, row)).toBe(OUT)
+        expect([...liveAmong(db, [row])]).toEqual([row])
+        const text = textOf(db, row)
+
+        deleteForGood(ctx, [F])
+        expect(inIndex(db, F)).toBe(NO)
+        expect(textOf(db, row)).toBe(text)
+        expect(valueIdOf(db, G, row)).toBeDefined()
+        expect(db.prepare('SELECT COUNT(*) FROM block_links WHERE source_id = ? AND target = ?').pluck().get(row, M)).toBe(1)
+      }))
+  }
 })

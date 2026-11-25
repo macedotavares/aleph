@@ -59,6 +59,7 @@ The scripts are in the planning session's scratchpad (`values-as-places/`: `buil
 | The path above the row under the value: zoomed in, on a search hit, on a References entry | starts at the value | runs through the film: A film › A slow first act | none; the crumbs draw as they do |
 | The film in the Trash | the value and its row still count as live: a mention in that row shows in References | they are in the Trash with the film and come back with a restore | none |
 | Delete for good | the value's node and its row stay in the index, unseen | they go with the film; a value another live node also holds stays | none |
+| Delete for good or Empty trash, a node whose only row is under the trashed block and that a live node's field names | deleted, and rebuilt as an empty stub from the value's label (on main before this stage) | kept with its rows and text | none |
 | History, the film's versions | an edit to the value's text isn't counted under the film, and a restore leaves the text | counted, and restored | none |
 | A link line naming the value's node, typed under a row in the file | loads as a new row holding a link | loads as a second place of the node | none |
 
@@ -311,6 +312,7 @@ A third route, one SQL view over both tables, is out: 3.6 s for a page's counts 
 - No roadmap stage mark and no version raise (decision 9).
 - `LOAD_VERSION` 32 (decision 10).
 - `org-sync/`, `document/` and the Graph keep their own SQL for values; their walks hold them.
+- Delete for good counts every field that names a node as a place outside the set, whether or not the node has a row (the main session's call, 2026-11-25; step 5 wrote "for a node with no row"). It asks whether a node is held anywhere outside the set, which is liveness, and decision 5 has liveness pass through every field; a named node is where it's named, for deletes too. Decision 4 stays for paths and the subtree. `ownedBy` reads a node's holders one at a time and stops at the first one outside the set.
 - The Trash's triggers hear one write more than step 4 lists (the main session's call, 2026-11-25): a value taken, or bound to another node, when the node it named has no row of its own and a trashed node's field holds it too. With step 4's three conditions that node counted as live until the next settle. The trigger tests for a row first, since the rest of the condition reads every value naming the node.
 
 ## 8. For docs/engine.md, CLAUDE.md and the roadmap
