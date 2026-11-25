@@ -67,7 +67,8 @@ const libraryOf = (ws: Workspace) => (org(ws).split('** Library')[1] ?? '').spli
 /** A search one level under the definition, asking for #project. */
 const TAGGED_UNDER_DEF = /^(\*+) project\n[\s\S]*?^\1\* *\n:PROPERTIES:\n(?:.*\n)*?:KIND: search\n:QUERY: .*"tags":\["project"\]/m
 /** The `project` definition and what is under it, in the file. */
-const projectDef = (ws: Workspace) => (org(ws).split('** Properties')[1] ?? '').split(/^\*\*\* (?!project)/m)[0] ?? ''
+// The anchor's heading as a whole line: a node's own Properties outline (`**** Properties`) holds the words too.
+const projectDef = (ws: Workspace) => (org(ws).split(/^\*\* Properties$/m)[1] ?? '').split(/^\*\*\* (?!project)/m)[0] ?? ''
 
 function row(page: Page, text: string) {
   return page
