@@ -2870,6 +2870,81 @@ For the main session to apply with you, once the part is built. In "The Org File
 
 **From the planning, for the runs** (2026-11-22). Executors by step: 1 and 8 fable/medium; 2 and 6 (the load path), 3 (the write line), 4 and 5 (the save path) and 7 (the load path, the line and the window) fable/high. About twelve hours in six runs: steps 1 and 2; steps 3 and 4; step 5; steps 6 and 7a together; step 7b; step 8 with the probes. Steps 1 to 6 are prototyped, their unit tests run. Step 7 has no prototype: its two halves are commits of their own so the first can land alone. Not measured: the prototype at 100k (a simulator stayed booted), so the slices, the commit, the checkpoint and the tries' pieces at that size are step 8's to confirm; step 7 in any form; 500k and a million; a second computer on the folder; search by meaning on; the e2e specs on the prototype; the page case; a reload whose file passes 16 MiB found by a save's timer (the prototype's files were under it at 28k and 56k).
 
+**Part 4b, built 2026-11-23 to 25** (six runs, five by an executor on Fable and step 7b's in a cloud session on Opus, its check run again on the Mac: 8ff17129, 8160bec4, 9c829d1f, 4a281c74, c819201e, 7f49d920, 8c8411c7, a3ed56dd, and this write-up). Steps 1 to 8 as planned. At 100k a change of thousands of headings now holds the main process 204 ms at the most, where it held 5.3 s, and 12.2 s when a save found it. Every goal is met but one, a slice's slowest, and one stop condition was met in the measure: slices past 100 ms at 100k on more than three slices, in one of the four large cases (below).
+
+The probe (`audit/outside-reload.spec.ts`, search by meaning off, the counters and the profiler on, the two cases found by a save in the default run), on showoff grown from the folder as it stood on 2026-11-25 (8,380 blocks a copy), `library/2026-10.org` at 5.5, 11.1 and 18.0 MB with 14,780, 29,560 and 48,035 headings. In every run: no divergence (`apart: 0`), no try rolled back (the line's `fail` is in no profile), one `a large write (outside, …)` a reload, no checkpoint refused, no answer of the found job dropped. The four large cases ran twice at 100k, and a cell there gives both runs. The main process's longest hold, ms, where a row names nothing else:
+
+| | 28k (31,794 blocks) | 56k (63,018) | 100k (102,048) | Expected | Part 4, at 100k |
+|---|---|---|---|---|---|
+| A word changed in a row | 105 | 140 | 95 | 150, 169, 145 | 132 |
+| A row added, with no drawer | 92 | 123 | 71 | | 91 |
+| 20 rows moved to another page | 117 | 157 | 111 | | 139 |
+| The file replaced by the one at launch | 131 | 143 | 113 | | 136 |
+| A word changed with an unsaved edit in another file | 74 | 134 | 109 | | 145 |
+| Those five: the reload itself, peak heap | 63 to 84 ms, 37 to 60 MB | 92 to 110 ms, 79 to 105 MB | 53 to 96 ms, 108 to 137 MB | | 68 to 127 ms, 114 to 140 MB |
+| An older month found by the watch, a tenth of its pages gone (1,464 / 2,928 / 4,758 headings) | 71 | 93 | 143, 140 | 250 | 1,605 |
+| Its reload: time, tries, files read whole | 1.9 s, 3, 9 | 4.2 s, 3, 17 | 8.2 and 8.4 s, 3, 27 of 183 | 3 tries, none rolled back | 15.8 s, 3, one rolled back |
+| Its tries, before the first slice: holds of 20 ms or more, the longest | 9, 51 ms | 10, 81 ms | 14, 101 and 107 ms | 250 | 1,459 to 1,605 ms a try |
+| Its slices: count, median, longest | 23, 36 ms, 72 | 56, 35 ms, 82 | 123 and 126, 37 ms, 107 and 110 | 50, 100 | 127, 35 ms, 819 |
+| Its commit, then its checkpoint | 40, 46 | 47, 73 | 64 and 71, 121 and 118 | 250 each | 219, one task |
+| The newer month back, found by the watch | 68 | 116 | 204, 180 | 250 | 5,277 |
+| Its reload: time, tries, files read whole | 2.0 s, 2, 2 | 4.9 s, 2, 2 | 10.1 and 9.7 s, 2, 2 | 2 tries | 18.2 s, 2 |
+| Its slices: count, median, longest, how many past 100 ms | 34, 37 ms, 71, none | 90, 38 ms, 120, 1 | 194 and 186, 39 ms, 209 and 185, 2 and 2 | 50, 100 | 222, 35 ms, 5,282 |
+| Its commit, then its checkpoint | 38, 44 | 57, 89 | 86, 144 and 142 | 250 each | 249, one task |
+| The older month found by the save of an unsaved edit | 70 | 88 | 132, 134 | 250 | 12,153, one go |
+| Its reload; its slices: count, median, longest; its commit, its checkpoint | 1.9 s; 24, 35 ms, 71; 39, 43 | 4.0 s; 53, 35 ms, 83; 45, 66 | 7.5 and 7.6 s; 112 and 113, 37 ms, 106; 60 and 61, 110 and 111 | | |
+| The newer month found the same way | 64 | 112 | 195, 181 | 250 | one go |
+| Its reload; its slices: count, median, longest, how many past 100 ms; its commit, its checkpoint | 1.8 s; 31, 36 ms, 64, none; 33, 35 | 4.4 s; 83, 36 ms, 117, 1; 45, 69 | 10.7 and 10.5 s; 180 and 179, 37 and 38 ms, 199 and 185, 16 and 14; 87 and 85, 141 and 140 | 100 a slice | |
+| The save after each large reload: whole, and on the main process | 0.6 to 0.7 s, 7 to 9 ms | 1.3 to 1.4 s, 10 ms | 2.1 to 2.4 s, 14 to 16 ms | 50 | 594 to 748 ms |
+| The changed file's read in the jobs process | on the main process | on the main process | 204 to 361 ms there, a save's timer starting it too | | 249 to 419 ms |
+| Peak heap: the older month's reloads, the newer one's | 235 to 257, 153 to 154 MB | 409 to 423, 256 to 286 MB | 673 to 716, 432 to 461 MB | about 0.8 GB | 834, 449 MB |
+| The window's line shows, counted from the file's change | 0.6 s | 0.7 to 1.0 s | 1.0 to 1.3 s | 0.3 s into the reload | at the first slice |
+| A page added at the file's end, with its id (`PROBE_PAGE=1`) | | | 153, in 2 tries, 2 files whole, 6 tasks of 76 to 153 ms, heap 410 MB | to report | 2,050, one task |
+
+How the rows were taken. A hold is a gap the probe's 5 ms timer saw in the main process. A slice's median and the count past 100 ms are the holds inside the write's span; its longest is the line's own figure. The line shows about 0.25 s after the reload starts in every case: before it come the watch's 300 ms, and at 100k the read in the jobs process. Found by a save, it shows 1.6 to 1.8 s after the word was typed. It reads `Reading what changed outside Aleph…`, takes its count in place when the slices start, and stays until the reload's toast, with no gap in any run.
+
+**The stop condition met: slices past 100 ms at 100k on more than three slices.** One case of the four: the newer month found by a save's timer, 16 slices of 101 to 195 ms in the first run and 14 of 104 to 181 ms in the second, all but one of them 2.2 to 5.1 s into the write. By its profile the pass is the tree's writes (`writeTreeSteps`), in one statement, `INSERT OR REPLACE INTO placements`: single runs of 70 to 135 ms. The same change found by the watch writes the same 4,758 places in runs of 20 to 44 ms and has two slices past 100 ms. Over the whole reload that statement takes 2,496 ms found by the save and 1,456 ms found by the watch. Some of the long slices also carry a change set of 44 to 66 ms (`settleCounts`, `settlePlaces`, `fieldsNaming`): in the save's case a day's page is open with the caret in a row. At 28k and 56k the runs are 20 to 30 ms in both cases. The cause is not known. The time is inside SQLite, in the insert or in a trigger on it; the triggers read for this (the lists' counts, the kept graph's log, the kept counts' log, the calendar's days, the writer's, the document's and the change sets' records) each read by a key. One candidate, still to check: the index's page cache at its default 2 MB (E26), emptied by the wider reads of the save's case between two slices. Nothing was changed for it. Filed as E70.
+
+**The other slices past 100 ms at 100k**, each alone in its write:
+- The older month's first slice, 104 to 110 ms: the plan's last piece (32 ms) and the first slice (72 ms, 31 of them its change set) share a task.
+- One slice of the newer month's tree writes, 108 and 109 ms, 41 ms of it its change set.
+- One slice of 180 to 204 ms near the end of the newer month's write: the stubs made 50 a step (30 ms) with the kept graph settling behind them in the change set (`settleGraph`, 102 ms). Step 2 cut the stubs; the kept graph's settle of one change set is whole.
+
+**The commit and the checkpoint.** At 100k the commit takes 60 to 87 ms and the checkpoint 110 to 144 ms, each in its task, where one task took 219 to 249 ms. The hold around the checkpoint is 132 to 168 ms: a tick of the document's translator (25 ms) runs in the same turn of the loop, just before it. The checkpoint costs 25 to 30 ms a thousand headings, so it passes 250 ms from about 8,000 headings in one reload (E44's rest). After the checkpoint the window's calls that waited behind the line are answered in one task: 56 to 72 ms, and 99 and 125 ms in the save's case at 100k, where a day's page is open and its search queries waited (85 ms of the 125). The large-write probe at 100k (`audit/large-write.spec.ts`, once): each gesture's longest hold is 82 to 126 ms, where part 3 measured 98 to 194; a tag's delete from 5,018 rows commits in 62 ms and checkpoints in 102 ms, 179 ms in one task before; `apart: 0`.
+
+**What each fix took off, at 100k, from the profiles.** The Library's refile: 76 ms in all, in steps (5,277 ms in one). The day clones' read: 5 ms (743 to 814). The filing: 139 ms in steps (161 whole). The save's landing: 14 to 16 ms (594 to 754), the document's flush 12 to 21 ms. A try's plan: 2.2 s of the main process over three tries, in tasks of 43 to 107 ms (the parser 0.8 s, `readTree` 0.3 s).
+
+**The e2e specs** (`live-reload`, `large-write`, `history`) pass on the build, 15 tests. A scratch spec, thrown away after, held two points of the list below: a reload of one try whose text passes a million characters shows the reading line (0.6 s after the file changed), then its count; and the line was looked at in both themes, one line of 227 px, its text whole.
+
+**Found by the runs, left as they are.**
+1. `refileInLibrary` and `reconcileFilingInOrder` are called by tests alone now: the reload calls their step forms.
+2. The reload's walks never reach the refile's table form (64 pages or more) or a second chunk of a pass. The twin test and the counting tests hold those.
+3. The task fields are read in SQLite's order within each chunk of 200.
+4. The deeper walk reads 1,873 files of 3,200, as the plan said (one run saw 1,899).
+5. A save can land between a large write's commit task and its checkpoint task. A test that reads the write's log line waits for `line.busy`.
+6. With a jobs process, the save's timer reads `org_files` twice a debounced save (`movedIn`, then `foundHere`).
+7. Under `ALEPH_VERIFY_RELOAD` a landing in slices leaves `saveOwed` set, so `afterTaking` arms a save that writes nothing.
+8. `long-reload.test.ts` runs a real `fs.watch` under the test's clock.
+9. A reload in turns of fewer than 100 headings logs `, in slices`: the page case does.
+10. A try rolled back under a reservation reports its own end, so the window's line fades and comes back, and the window takes input between the two while the line still holds every call. Rare: a field renamed outside with many headings changed. Not seen in the probe.
+11. `docs/copy-audit.md`'s line links for rows 398 to 405 are 4 to 6 lines off.
+12. `long-reload.test.ts`'s case for a try past a million characters counts two turns or more before the first slice.
+13. The ledger's number: the plan calls the document's cost a record E67, which the kept Graph's colours took the same day (c1c2a4d6), and the Library filter's plan names E68. It is filed as E69.
+
+**The role can step between a reload's turns** (read from the code; no test ran it). The watch's poll, every 5 s, and `devicesSoon` call `role.tick()` when no save flies, no take applies and no large write runs. `writing` is true inside the line's slices alone: between a reload's tries and the pieces of its plan it is false, with `slicing` set. With a second computer on the folder, used after this one while a reload is in turns, the tick yields the role there. `flush` saves what Aleph holds in one go, the tenure ends, and the reload goes on to its landing on a computer that no longer writes the files. It writes the change into its index, which a computer without the role leaves to the writer (`reloadFiles` starts with that check); its save holds the files back, and its log carries the change to the new writer, which reloads the same file itself. A heading with an `:ID:` then arrives twice with the same content. A heading written outside with no drawer gets an id on each computer, and would land twice. The gap is older than this part: since part 4 the tick runs while changed files are read in the jobs process (`reading`). Closing it is one condition in two places (`!reloading()` beside `!writing`) and a case in `writer-role.test.ts`. The role then waits for a reload's landing as it waits for a large write's: 2 s at 28k, up to 11 s at 100k. Not built, since no step of this plan names it.
+
+Against the Verification table: the scratch build's `app.asar` is 113.8 MB with better-sqlite3 unpacked; the small cases hold 131 ms or less at 28k (expected 150), 157 at 56k (169), 113 at 100k (145); no large case holds past 204 ms at any size; the tries are 3 and 2 with none rolled back; the heap reaches 716 MB while a file is read whole (expected about 0.8 GB). The probes took 10.1, 10.6 and 11.4 minutes with the two cases found by a save, the page case 2.7, the large-write probe 10.1. Not run in step 8: the unit tests and the deeper walk, which the steps ran and the session ran again after step 7b; this step changed the probe and docs.
+
+The calls above stand as written. Filed in the ledger: E55, E56, E58 and E59 fixed, E31 for a change of thousands of headings, E44 with its cause and what is left, E54 with the asks, E69 and E70 new. Not measured: 500k and a million, a second computer on the folder, search by meaning on, a try rolled back in the window. The "For CLAUDE.md" lines are the main session's to apply. The results are in the run's scratchpad, `run6/results/`.
+
+**Part 4c, next** (to plan). Reading a file the comparison asks for by its headings (E54), and a page added to a large month (E53). What this part's measure leaves for it, at 100k:
+
+- **The older month still takes three tries, and each reads its files whole**: 27 of 183 files, 2.8 s from the reload's start to its first slice, 2.2 s of it the plan in pieces, with a heap of 673 to 716 MB. At a million a month of 190 MB would not fit (E28).
+- **The page added**: 1.5 s in 2 tries, 2 files whole, a heap of 410 MB, its longest task 153 ms: the save after it, which renders on the main process (151 ms of its 199).
+- **What the tries ask for** is in "What 4c takes" above, from the prototype's log, with the deeper walk's counts. The first try's asks come from the Trash's entries under the Library, the second's from the places of the blocks placed again.
+- **Its goal**, from the planning: the older month in two tries of under 100 ms each, no file past a few hundred headings read on the main process, the heap under 200 MB, and a page added to a large month reading a bounded number of headings.
+- **Beside it, pieces of their own**: the placement's insert at 100k (E70), the checkpoint as it grows (E44's rest), the document's cost a record (E69), the kept graph's settle of one change set, and the role's tick during a reload (above).
+
 ### Part 5b, E34: each list's rows are kept in the index, a window counts in from the list's nearer end, and a page read ahead takes its first window (planned 2026-11-22)
 
 A long list is one past 500 rows: the Library, a page someone pasted or imported thousands of rows into, a long day. Since EA10 its page reads it by window, a few hundred rows at a time, with the list's length beside them. Today that length is counted from every row of the list at each read, and so is the count a row shows of its own list. The budgets are 250 ms for a gesture or a hold of the main process and 50 ms for a background step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
