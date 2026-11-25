@@ -5,13 +5,18 @@
 // (`ALEPH_SAVE_POOL_BYTES=0`). A write that lands while a save flies keeps
 // the index marked and is the next save's; a quit, or anything that reads the
 // folder, lands it first; a row left meanwhile cuts the version its edit
-// reaches; a save that fails gives its edits to the next.
+// reaches; a save that fails gives its edits to the next. A file edited
+// outside Aleph while a save that writes it flies is never written over
+// (LR1): the landing asks first, whichever lands it, lands nothing, and the
+// reload takes the edit in.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { LIBRARY_BLOCK_ID } from '@aleph/org'
+import { renderFolder } from './org-sync/sync.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { EncodedText, blobId, readOrgFileRecords, readOrgFileState } from './org-file-state.js'
 import { startSaveBytes, type SaveBytes } from './save-bytes.js'
@@ -32,6 +37,16 @@ const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** A note worth keeping
 ${drawer(NOTE)}`
+
+const OTHER = 'fb000000-0000-4000-a000-000000000002'
+const PAGE = 'fb000000-0000-4000-a000-000000000003'
+const JANUARY = 'library/2026-01.org'
+/** `ORG` with a second note on Home, and a Library page made in January: a file a save of Home never writes. */
+const TWO = `${ORG}*** A second note
+${drawer(OTHER)}** Library
+${drawer(LIBRARY_BLOCK_ID)}*** A page of January
+:PROPERTIES:\n:ID: ${PAGE}\n:CREATED: [2026-01-05 Mon 09:00]\n:END:
+`
 
 let root: string
 let session: WorkspaceSession | null = null
@@ -103,6 +118,13 @@ const subjects = () =>
     .split('\n')
     .filter(line => line !== '')
 const headText = () => createGit(GIT, repo()).runSync(['cat-file', 'blob', 'main:home.org'])
+const content = (s: WorkspaceSession, id: string) => ctx(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
+const january = () => readFileSync(join(folder(), JANUARY), 'utf8')
+/** Whether every file the layout names is what a render of the whole index writes. */
+const inStep = (s: WorkspaceSession) => [...renderFolder(ctx(s).db).files].every(([path, text]) => readFileSync(join(folder(), path), 'utf8') === text)
+const logged = (spy: { mock: { calls: unknown[][] } }, line: RegExp) => spy.mock.calls.filter(call => line.test(String(call[0]))).length
+const MET = /^\[org\] a save found 1 file changed outside Aleph as it landed/u
+const MERGED = /^\[org\] reloaded 1 file by heading .*merged with an unsaved edit, 0 conflicts/u
 
 describe("a save's bytes through the thread pool", () => {
   it('land after the call that rendered them, with their record, their copy and its mark in the same tick', async () => {
@@ -246,5 +268,123 @@ describe("a save's bytes through the thread pool", () => {
     expect(home()).toContain('Typed while app data was in the way')
     expect(marked(s)).toBe(false)
     expect(readOrgFileRecords(ctx(s).db).get('home.org')?.blob).toBe(blobId(home()))
+  })
+})
+
+// LR1: the save's caller read the folder before the render, and the flight
+// lands some turns later. A file it writes, edited in another app meanwhile,
+// keeps its edit, whichever lands the flight: the pool, or a caller that
+// must have it landed (`settle`: a quit, History opening). Nothing of the
+// flight is written, the reload merges the edit with what Aleph holds, and
+// the save after it writes both.
+describe('a file edited outside Aleph while a save flies', () => {
+  beforeEach(() => {
+    writeFolderText(folder(), TWO)
+  })
+
+  /** Typed in Aleph, its save in flight, and Home's file edited in another app before it lands. */
+  function flyThenEditOutside(s: WorkspaceSession): void {
+    typeAndSave(s, 'Typed in Aleph')
+    expect(home()).not.toContain('Typed in Aleph')
+    writeFileSync(join(folder(), 'home.org'), home().replace('* A second note\n', '* A second note, edited outside\n'))
+  }
+
+  it('keeps its edit when the pool lands the save: nothing of the flight is written, the reload takes it in, and its save writes both', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    const log = vi.spyOn(console, 'log')
+    flyThenEditOutside(s)
+
+    await landed(() => expect(home()).toContain('* Typed in Aleph\n'))
+    expect(home()).toContain('* A second note, edited outside\n')
+    expect(content(s, OTHER)).toBe('A second note, edited outside')
+    expect(content(s, NOTE)).toBe('Typed in Aleph')
+    expect(logged(log, MET)).toBe(1)
+    expect(logged(log, MERGED)).toBe(1)
+    expect(marked(s)).toBe(false)
+    expect(readOrgFileRecords(ctx(s).db).get('home.org')?.blob).toBe(blobId(home()))
+    expect(new LastWritten(lastWrittenDir(ctx(s).indexDir!)).rendered('home.org')).toBe(home())
+    expect(inStep(s)).toBe(true)
+    await landed(() => expect(staged(s)).toEqual([]))
+  })
+
+  it('keeps its edit when a quit lands the save: the two merge as at any quit, and the next launch loads both', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    flyThenEditOutside(s)
+    s.close()
+    session = null
+    expect(home()).toContain('* A second note, edited outside\n')
+    expect(home()).toContain('* Typed in Aleph\n')
+
+    const again = start()
+    expect(content(again, OTHER)).toBe('A second note, edited outside')
+    expect(content(again, NOTE)).toBe('Typed in Aleph')
+    expect(marked(again)).toBe(false)
+    expect(inStep(again)).toBe(true)
+  })
+
+  it('keeps its edit when History opening lands the save: the reload goes first, and the version listed holds both', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    await ctx(s).history!.settled()
+    const log = vi.spyOn(console, 'log')
+    flyThenEditOutside(s)
+
+    await ctx(s).settleVersion!()
+    expect(home()).toContain('* A second note, edited outside\n')
+    expect(home()).toContain('* Typed in Aleph\n')
+    expect(content(s, OTHER)).toBe('A second note, edited outside')
+    expect(logged(log, MET)).toBe(1)
+    expect(logged(log, MERGED)).toBe(1)
+    expect(marked(s)).toBe(false)
+    expect(inStep(s)).toBe(true)
+    expect(headText()).toContain('* A second note, edited outside\n')
+    expect(headText()).toContain('* Typed in Aleph\n')
+    await landed(() => expect(staged(s)).toEqual([]))
+  })
+
+  it('still being written outside as the save lands is waited for, then loaded, and nothing lands over it', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    typeAndSave(s, 'Typed in Aleph')
+    // Another app is half way through writing Home's file: its last line has no end yet.
+    const edited = home().replace('* A second note\n', '* A second note, edited outside\n')
+    writeFileSync(join(folder(), 'home.org'), edited.slice(0, -1))
+    const log = vi.spyOn(console, 'log')
+    await landed(() => expect(logged(log, MET)).toBe(1))
+    // Nothing landed: the file waits as it is, and the index keeps its mark.
+    expect(home()).toBe(edited.slice(0, -1))
+    expect(marked(s)).toBe(true)
+
+    // The write outside ends: the file loads, merged, and the save writes both.
+    writeFileSync(join(folder(), 'home.org'), edited)
+    vi.advanceTimersByTime(1_100)
+    await landed(() => expect(home()).toContain('* Typed in Aleph\n'))
+    expect(home()).toContain('* A second note, edited outside\n')
+    expect(content(s, OTHER)).toBe('A second note, edited outside')
+    expect(marked(s)).toBe(false)
+    expect(inStep(s)).toBe(true)
+  })
+
+  it('in a file the save does not write lets it land, and loads after it', async () => {
+    vi.useFakeTimers()
+    const s = start()
+    const log = vi.spyOn(console, 'log')
+    typeAndSave(s, 'Typed in Aleph')
+    // January's file, which the edit never reaches, is edited in another app meanwhile.
+    writeFileSync(join(folder(), JANUARY), january().replace('* A page of January\n', '* A page, edited outside\n'))
+
+    await landed(() => expect(home()).toContain('* Typed in Aleph\n'))
+    expect(logged(log, /^\[org\] a save found /u)).toBe(0)
+    expect(january()).toContain('* A page, edited outside\n')
+    // The watch's reload takes the edit in, with nothing of Aleph's pending.
+    await vi.advanceTimersByTimeAsync(6_000)
+    await landed(() => expect(content(s, PAGE)).toBe('A page, edited outside'))
+    expect(logged(log, /merged with an unsaved edit/u)).toBe(0)
+    expect(january()).toContain('* A page, edited outside\n')
+    expect(home()).toContain('* Typed in Aleph\n')
+    await landed(() => expect(marked(s)).toBe(false))
+    expect(inStep(s)).toBe(true)
   })
 })

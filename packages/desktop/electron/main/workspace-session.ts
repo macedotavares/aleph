@@ -1638,10 +1638,16 @@ export function createWorkspaceSession(
       const rendered = new Set([...out.files].filter(([, text]) => text !== null).map(([path]) => path))
       // How long the main process held for it before the pool took it; null while it lands at once.
       const timing = { start, held: null as number | null }
+      /** Its bytes went through the pool: turns passed between the folder as its caller read it and its landing. */
+      let flew = false
       const next = new SaveFlight(texts, staging, `s${++flights}`, {
         changes: blobs => changesFrom(texts, whole, path => blobs.get(path)!),
         writes: () => role.writing,
-        land: landing => landSave(landing, { trash, unwritten, by, how, timing, labels: out.labels, rendered }),
+        land: landing => {
+          // A file it would write, changed outside Aleph while it flew (LR1): nothing of it lands.
+          if (flew && metOutside(landing)) return
+          landSave(landing, { trash, unwritten, by, how, timing, labels: out.labels, rendered })
+        },
         failed: () => {
           if (flight === next) flight = null
           // Its edits are the next save's, which a write or a quit asks for.
@@ -1656,8 +1662,37 @@ export function createWorkspaceSession(
         next.finish()
         return
       }
+      flew = true
       next.fly()
       timing.held = performance.now() - start
+    }
+
+    /**
+     * A save that flew through the thread pool, about to land, whoever lands
+     * it (the pool, or `settle`): whether a file it would write changed
+     * outside Aleph while it flew (LR1). Its caller read the folder before
+     * the render, and the flight lands some turns later, so the landing asks
+     * again, about those files alone, as a large save's does (`saveAway`).
+     * With one changed, nothing of the flight lands: what it staged is
+     * removed, and its edits are the next save's, whole, as after a write
+     * that failed. Whoever asked for the landing reads the folder next and
+     * takes the merge (a reload, a quit); the save armed here takes it
+     * otherwise, through the reload in place that goes before it. A file the
+     * flight doesn't write is the watch's to load, after the landing. A save
+     * that lands at once asks nothing: no turn passed since its caller's read.
+     */
+    const metOutside = (landing: Landing): boolean => {
+      if (!role.writing) return false
+      const met = outsideAmong([...landing.changes.keys()])
+      if (met === 0) return false
+      console.log(`[org] a save found ${met} ${met === 1 ? 'file' : 'files'} changed outside Aleph as it landed; nothing of it is written, and the reload goes first`)
+      flight = null
+      if (landing.staged !== null) unstage(landing.staged)
+      dirty = true
+      writer.reset('a save met a file changed outside Aleph')
+      saveOwed = true
+      afterFlight()
+      return true
     }
 
     /**
@@ -2187,6 +2222,12 @@ export function createWorkspaceSession(
           if (result.check?.clean === true) {
             savedSince = new Set()
           } else {
+            // The folder was read before the job started, and the full
+            // render writes every file its record calls apart: a file
+            // changed outside Aleph while the job read is never written
+            // over (LR1). The watch loads it, and its reload's landing asks
+            // for the check again, which still holds the files to render.
+            if (outside().size > 0) return
             console.error(`[org] the idle check found the index and the files apart (${result.check?.reason ?? 'no reason given'}); everything is rendered`)
             try {
               checkFull()

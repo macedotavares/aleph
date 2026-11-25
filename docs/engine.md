@@ -162,7 +162,7 @@ EA12a). Its texts' blob ids are hashed and their files staged through the thread
 and the save lands in one tick, the renames with their record (`save-flight.ts`,
 EA15b): anything that reads the folder, its record, Aleph's copies or History's
 pending versions lands a save in flight first (`settle` in `workspace-session.ts`),
-and a large file is written in one request (`writeWhole`). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
+and a large file is written in one request (`writeWhole`). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). A save whose bytes flew through the thread pool asks the same at its landing, whoever lands it (the pool, or `settle`), of the files it would write (`metOutside`): its caller read the folder before the render, and the flight lands some turns later. With one changed nothing of it lands, its edits are the next save's, whole, as after a write that failed, and the save armed there reads the folder first, so the file loads through the reload in place, merged with what Aleph holds; a caller that asked for the landing (a quit, History opening) takes the merge itself (`save-pool.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
 equal to a full render, and joined into the text the index renders whole: extend it,
 and the triggers and `touchedFiles` in `org-writer.ts`, when a heading's text reads a
 new table or another block's fact; `touchedFiles` reaches a tag whose task setting
@@ -172,7 +172,11 @@ saves wrote since it last ran, each alone from the index (`org-sync/file-scope.t
 `renderFiles`: a file's blocks found from its node down, with what their text reads
 from other files read exactly), and `org-writer.test.ts` holds every file rendered
 alone to the full render: a fact a heading's text reads from another block joins
-`SerializeModel.loadFiles`.
+`SerializeModel.loadFiles`. The check reads the folder before it starts, and waits
+while a file changed outside Aleph; its render runs in the jobs process, so a check
+that finds a file apart reads the folder again before the full render that heals it,
+and with a file changed outside meanwhile it writes nothing: the watch loads the
+file, and the reload's landing asks for the check again (`idle-check.test.ts`).
 
 ## A rename's catch-up
 
