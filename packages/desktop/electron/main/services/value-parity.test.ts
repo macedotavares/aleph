@@ -9,12 +9,19 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import type { FieldAddress } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { getRenderingCount } from './blocks.js'
+import { renderWorkspace } from '../org-sync/sync.js'
+import { renderTrash } from '../org-sync/trash-render.js'
+import { addPropertyValue, getRenderingCount } from './blocks.js'
 import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths, getBlockAncestors, getBlockBreadcrumbs, getBlockReferences } from './placements.js'
+import { fieldRowId } from './tag-fields.js'
+import { restoreBlock, trashBlock } from './trash.js'
+import { settleTrashHeld, TrashHeldWatch } from './trash-held.js'
+import { removeValue } from './value-removal.js'
 
 const STAMP = '[2026-11-25 Wed 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -181,5 +188,220 @@ describe('paths', () => {
       const pathOf = (block: string) => mentions.find(entry => entry.block.id === block)!.ancestors.map(entry => entry.blockId)
       expect(pathOf(RR).slice(-2)).toEqual([F, R])
       expect(asRow(pathOf(VR))).toEqual(pathOf(RR))
+    }))
+})
+
+describe('the Trash', () => {
+  /** The entry `block` went to the Trash with: null for an entry of its own, undefined out of the Trash. */
+  const heldWith = (db: Database, block: string) =>
+    db.prepare('SELECT root_id FROM trash WHERE block_id = ?').pluck().get(block) as string | null | undefined
+  const OUT = undefined
+  const mentionsOf = (ctx: Ctx, block: string) => JSON.stringify(getBlockReferences(ctx, block, 50, 0, 50, 0, 50, 0, null))
+  const trashText = (db: Database) => renderTrash(db, renderWorkspace(db).written).text
+  /** A node's field of a definition, as the cell addresses it: its row, or the one its first value makes. */
+  const fieldOf = (db: Database, holder: string, definition: string): FieldAddress => {
+    const row = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(holder, definition) as string | undefined
+    return { id: row ?? fieldRowId(holder, definition), blockId: holder, propertyId: definition }
+  }
+  const valueIdOf = (db: Database, holder: string, block: string) =>
+    db
+      .prepare(
+        'SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?',
+      )
+      .pluck()
+      .get(holder, block) as string
+
+  it('holds the value that lives in a trashed node’s field, and the row under it, as it holds the node’s row and the row under that', () =>
+    withDb((ctx, db) => {
+      trashBlock(ctx, F)
+      expect(heldWith(db, F)).toBeNull()
+      // The twins: a row of the film, and the row under it.
+      expect([R, RR].map(block => heldWith(db, block))).toEqual([F, F])
+      expect([V, VR].map(block => heldWith(db, block))).toEqual([F, F])
+      // A value a live node holds too, a picked node with its row, and the rest of the outline.
+      expect([W, P, PR, M, G].map(block => heldWith(db, block))).toEqual([OUT, OUT, OUT, OUT, OUT])
+    }))
+
+  it('a mention in the row under a trashed node’s value is listed no more, as one in the row under its row is not', () =>
+    withDb(ctx => {
+      trashBlock(ctx, F)
+      const references = mentionsOf(ctx, M)
+      expect(references).not.toContain(RR)
+      expect(references).not.toContain(VR)
+    }))
+
+  it('the Trash’s file writes the value and the row under it', () =>
+    withDb((ctx, db) => {
+      trashBlock(ctx, F)
+      const text = trashText(db)
+      expect(text).toContain('A slow first act')
+      expect(text).toContain(`:ID: ${V}\n`)
+      expect(text).toContain('the kitchen scene')
+      expect(text).toContain(`:ID: ${VR}\n`)
+      // And the film's row with its own, beside them.
+      expect(text).toContain(`:ID: ${R}\n`)
+      expect(text).toContain(`:ID: ${RR}\n`)
+      // The org file writes none of them.
+      const main = renderWorkspace(db).text
+      for (const block of [F, V, VR, R, RR]) expect(main).not.toContain(`:ID: ${block}\n`)
+    }))
+
+  it('the Trash’s file is the same text whether or not the held rows are settled', () =>
+    withDb((ctx, db) => {
+      trashBlock(ctx, F)
+      const settled = trashText(db)
+      // As an index held before this stage: the film's rows held, its values not.
+      db.prepare('DELETE FROM trash WHERE block_id IN (?, ?)').run(V, VR)
+      expect(trashText(db)).toBe(settled)
+    }))
+
+  it('a load of the two files holds what the session held', () =>
+    withDb((ctx, db) => {
+      trashBlock(ctx, F)
+      const main = renderWorkspace(db)
+      const trash = renderTrash(db, main.written).text
+      const held = (from: Database) => from.prepare('SELECT block_id, root_id FROM trash ORDER BY block_id').all()
+      const dir = mkdtempSync(join(tmpdir(), 'aleph-value-parity-again-'))
+      const again = openDatabase(dir)
+      try {
+        loadWorkspace(again, main.text, { trash })
+        expect(held(again)).toEqual(held(db))
+        expect(valuesOf(again, V)).toBe(1)
+        expect(parentsOf(again, VR)).toEqual([V])
+        const back = renderWorkspace(again)
+        expect(back.text).toBe(main.text)
+        expect(renderTrash(again, back.written).text).toBe(trash)
+      } finally {
+        again.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }))
+
+  it('a restore brings the value and the row under it back, and its path is the one it had', () =>
+    withDb((ctx, db) => {
+      const before = getBlockAncestors(ctx, VR)
+      trashBlock(ctx, F)
+      restoreBlock(ctx, F)
+      expect([F, V, VR, R, RR, W, P, PR, M, G].map(block => heldWith(db, block))).toEqual(Array.from({ length: 10 }, () => OUT))
+      expect(getBlockAncestors(ctx, VR)).toEqual(before)
+      expect(before.slice(-2)).toEqual([F, V])
+      expect(mentionsOf(ctx, M)).toContain(VR)
+    }))
+
+  describe('a node whose only row is under a trashed node, held by a live node’s field', () => {
+    /** A shelf, which holds the row of the node the film's `director` names. */
+    const X = id(15)
+    const SHELF =
+      h(1, 'Root', ROOT) +
+      h(2, 'Home', HOME) +
+      h(3, 'A film', F) +
+      h(3, 'A shelf', X) +
+      h(4, 'Lena Varga', P) +
+      h(5, 'born in Faro', PR) +
+      h(2, 'Properties', DEFINITIONS) +
+      h(3, 'director', D, ':TYPE: free\n')
+
+    /** The shelf in the Trash, then the film's `director` naming the node on it. */
+    const shelved = (fn: (ctx: Ctx, db: Database, watch: TrashHeldWatch) => void) =>
+      withDb((ctx, db) => {
+        trashBlock(ctx, X)
+        expect([P, PR].map(block => heldWith(db, block))).toEqual([X, X])
+        const watch = new TrashHeldWatch(db)
+        watch.install()
+        try {
+          fn(ctx, db, watch)
+        } finally {
+          watch.uninstall()
+        }
+      }, SHELF)
+
+    it('lives on while the field holds it, and goes to the Trash with its row when the value is removed', () =>
+      shelved((ctx, db, watch) => {
+        addPropertyValue(ctx, fieldOf(db, F, D), 'Lena Varga', P)
+        watch.settle()
+        // The fixture is what it says: one row, under the trashed shelf, and the film's field.
+        expect(parentsOf(db, P)).toEqual([X])
+        expect(valuesOf(db, P)).toBe(1)
+        expect([P, PR].map(block => heldWith(db, block))).toEqual([OUT, OUT])
+        expect([...liveAmong(db, [P, PR])].sort()).toEqual([P, PR].sort())
+
+        removeValue(ctx, valueIdOf(db, F, P), true)
+        watch.settle()
+        expect([P, PR].map(block => heldWith(db, block))).toEqual([X, X])
+        expect(liveAmong(db, [P, PR]).size).toBe(0)
+      }))
+
+    it('follows a value bound to another node, out of the Trash and back in', () =>
+      shelved((ctx, db, watch) => {
+        // A node of the film's own, typed in its field: it lives there.
+        const typed = id(16)
+        db.prepare('INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, ?, 1, 1)').run(typed, 'Someone else')
+        const value = addPropertyValue(ctx, fieldOf(db, F, D), 'Someone else', typed)
+        watch.settle()
+        expect([P, PR].map(block => heldWith(db, block))).toEqual([X, X])
+
+        // Bound to the node on the shelf, as an undo binds a value back.
+        db.prepare('UPDATE block_property_values SET ref_block_id = ? WHERE id = ?').run(P, value.id)
+        watch.settle()
+        expect([P, PR].map(block => heldWith(db, block))).toEqual([OUT, OUT])
+
+        db.prepare('UPDATE block_property_values SET ref_block_id = ? WHERE id = ?').run(typed, value.id)
+        watch.settle()
+        expect([P, PR].map(block => heldWith(db, block))).toEqual([X, X])
+      }))
+
+    it('a value written far from the Trash asks for no settle', () =>
+      shelved((ctx, db, watch) => {
+        // A row held by hand, which a settle would let go.
+        const stray = id(17)
+        const node = db.prepare('INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, ?, 1, 1)')
+        node.run(stray, 'Held by hand')
+        db.prepare('INSERT INTO trash (block_id, trashed_at, root_id) VALUES (?, 1, ?)').run(stray, X)
+        watch.settle()
+        expect(heldWith(db, stray)).toBe(X)
+
+        const far = id(19)
+        node.run(far, 'Far away')
+        const value = addPropertyValue(ctx, fieldOf(db, F, D), 'Far away', far)
+        watch.settle()
+        expect(heldWith(db, stray)).toBe(X)
+        removeValue(ctx, value.id, false)
+        watch.settle()
+        expect(heldWith(db, stray)).toBe(X)
+      }))
+  })
+
+  it('a value two nodes hold goes with the trashed one once the live one lets go of it', () =>
+    withDb((ctx, db) => {
+      trashBlock(ctx, F)
+      expect(heldWith(db, W)).toBe(OUT)
+      // The play's `motto` cleared: the film's field alone holds the node now.
+      expect(removeValue(ctx, valueIdOf(db, G, W), true)).toEqual({ trashed: null })
+      settleTrashHeld(db)
+      expect(valuesOf(db, W)).toBe(1)
+      expect(heldWith(db, W)).toBe(F)
+      restoreBlock(ctx, F)
+      expect(heldWith(db, W)).toBe(OUT)
+      expect([...liveAmong(db, [W])]).toEqual([W])
+    }))
+
+  it('a value of a trashed node that a live node’s field gains comes out of the Trash, with the row under it', () =>
+    withDb((ctx, db) => {
+      const watch = new TrashHeldWatch(db)
+      watch.install()
+      try {
+        trashBlock(ctx, F)
+        expect([V, VR].map(block => heldWith(db, block))).toEqual([F, F])
+        // The play's `motto` gains the film's value, as a merge from another device writes it.
+        const motto = fieldOf(db, G, T)
+        db.prepare(
+          'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 2, 2)',
+        ).run(id(18), motto.id, 'A slow first act', V)
+        watch.settle()
+        expect([V, VR].map(block => heldWith(db, block))).toEqual([OUT, OUT])
+        expect([R, RR].map(block => heldWith(db, block))).toEqual([F, F])
+      } finally {
+        watch.uninstall()
+      }
     }))
 })
