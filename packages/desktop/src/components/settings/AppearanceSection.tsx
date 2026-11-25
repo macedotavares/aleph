@@ -112,7 +112,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
         <SettingsRow
           label={SETTINGS.spellcheck.label}
           setting={SETTINGS.spellcheck.id}
-          description="Marks misspelled words in what you write. The system's text replacements apply either way."
+          description="Underlines misspelled words as you write. Your text replacements work either way."
         >
           <Switch checked={spellcheck} onChange={setSpellcheck} label={SETTINGS.spellcheck.label} />
         </SettingsRow>
@@ -120,7 +120,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
 
       <SettingsGroup
         title="Colours"
-        note="The tint and the accent apply as you pick them; Revert takes them back to how they were when Settings opened."
+        note="Each colour changes as you pick it. Revert puts back the colours you had when you opened Settings."
         actions={
           <>
             <Button
@@ -156,7 +156,7 @@ export function AppearanceSection({ draft }: { draft: ReturnType<typeof useAppea
             valueText={percent(chromeSat)}
           />
         </SettingsRow>
-        <SettingsRow label={SETTINGS.chromeDepth.label} setting={SETTINGS.chromeDepth.id} description="How far the chrome steps from white, or how deep its greys go in the dark.">
+        <SettingsRow label={SETTINGS.chromeDepth.label} setting={SETTINGS.chromeDepth.id} description="How far the window steps from white in the light theme, and how deep its greys go in the dark one.">
           <ColorStrip
             value={appearance.chromeDepth}
             onChange={(t) => set({ chromeDepth: t })}

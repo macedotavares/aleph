@@ -189,8 +189,8 @@ test('the global key is held, and Settings › Shortcuts gives it others', async
     // Keys every app types are refused.
     await keys.click()
     await page.keyboard.press('Tab')
-    await expect(page.locator('.shortcut-notice')).toContainText('works in every app')
-    await expect(keys).toHaveText('Type the keys')
+    await expect(page.locator('.shortcut-notice')).toHaveText('Quick capture works in every app, so its keys need ⌘, ⌃ or ⌥. An F key alone works too.')
+    await expect(keys).toHaveText('Type the keys…')
 
     await page.keyboard.press('Control+Alt+KeyJ')
     await expect(keys).toHaveText('⌃⌥J')

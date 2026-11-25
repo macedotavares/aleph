@@ -40,7 +40,7 @@ test('new keys for Bold run it, the old ones do nothing, and a relaunch keeps th
     const bold = page.getByLabel('Bold keys')
     await expect(bold).toHaveText('⌘B')
     await bold.click()
-    await expect(bold).toHaveText('Type the keys')
+    await expect(bold).toHaveText('Type the keys…')
     await page.keyboard.press('ControlOrMeta+Shift+B')
     await expect(bold).toHaveText('⇧⌘B')
     await page.keyboard.press('Escape')
@@ -85,7 +85,7 @@ test('keys another action had move, and it says so', async () => {
     await page.keyboard.press('ControlOrMeta+b')
     await expect(page.getByLabel('Italic keys')).toHaveText('⌘B')
     await expect(page.getByLabel('Bold keys')).toHaveText('None')
-    await expect(page.locator('.shortcut-notice')).toContainText('Bold')
+    await expect(page.locator('.shortcut-notice')).toHaveText('⌘B belonged to Bold, which has no keys now.')
     // Backspace leaves an action with none.
     await page.getByLabel('Underline keys').click()
     await page.keyboard.press('Backspace')

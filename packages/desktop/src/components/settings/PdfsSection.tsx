@@ -18,7 +18,7 @@ export function PdfsSection() {
         <DefaultTagRow
           label={SETTINGS.clippingsTag.label}
           setting={SETTINGS.clippingsTag.id}
-          description="Every clipping you make from a PDF takes this tag. The clippings you have keep their tags."
+          description="Every clipping you make from a PDF gets this tag. Clippings you’ve already made keep the tags they have."
           read={readClippingsTag}
           choose={chooseClippingsTag}
         />

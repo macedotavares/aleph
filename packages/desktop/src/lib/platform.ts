@@ -20,5 +20,17 @@ export const SYSTEM_NAME = IS_MAC ? 'macOS' : 'The system'
 /** The file manager by its name, inside a sentence: Finder on the Mac. */
 export const FILE_MANAGER = IS_MAC ? 'Finder' : 'your file manager'
 
+/** The computer you're on, inside a sentence: this Mac on the Mac, as the main process's `thisComputerWord`. */
+export const THIS_COMPUTER = IS_MAC ? 'this Mac' : IS_WINDOWS ? 'this PC' : 'this computer'
+
+/** Your computer, inside a sentence: your Mac on the Mac. */
+export const YOUR_COMPUTER = IS_MAC ? 'your Mac' : IS_WINDOWS ? 'your PC' : 'your computer'
+
+/**
+ * Where the system keeps the files it deletes, inside a sentence: Finder's
+ * Trash on the Mac, named so it reads apart from Aleph's own Trash.
+ */
+export const FILES_TRASH = IS_MAC ? 'Finder’s Trash' : IS_WINDOWS ? 'the Recycle Bin' : 'the system’s trash'
+
 /** A URL link's tooltip: a plain click edits it, so it says how it opens. */
 export const AUTO_LINK_HINT = IS_MAC ? '⌘-click to open' : 'Ctrl+click to open'

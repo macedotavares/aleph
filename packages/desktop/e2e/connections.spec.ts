@@ -120,7 +120,7 @@ test('the API on while another app holds its port says so in Settings, and serve
     await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Connections' }).click()
-    const line = `Another app on this Mac is using port ${port}. Quit it or turn its API off, then turn this on again.`
+    const line = `Another app on this Mac is using port ${port}, so scripts can’t connect. Quit that app or turn its API off, then turn this switch on again.`
     await expect(page.getByText(line)).toBeVisible()
     await expect(page.getByRole('switch', { name: 'Let scripts connect' })).not.toBeChecked()
     await expect(page.getByText('Address', { exact: true })).toHaveCount(0)
