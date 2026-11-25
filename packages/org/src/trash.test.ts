@@ -161,6 +161,54 @@ describe('the graft', () => {
     })
   }
 
+  // docs/plans/leaner-files.md: a month or a day written bare has no id in
+  // the text. Matched by id alone, a second day with the date's id went in
+  // beside it, and the load gave the bare one a fresh random id.
+  it('finds a month and a day written bare by their headings, adds no second, and puts the entry under the day', () => {
+    const calendar =
+      h(1, 'Root', ROOT_BLOCK_ID) +
+      h(2, 'Calendar', DAYS_BLOCK_ID) +
+      h(3, '2026', yearBlockId(2026)) +
+      '**** 2026-11 November\n***** 2026-11-03 Tuesday\n' +
+      h(6, 'A row on the 3rd', A) +
+      h(2, 'Library', LIBRARY_BLOCK_ID)
+    const trash = entry('T', T, [`[[id:${dayBlockId(2026, 11, 3)}][2026-11-03 Tuesday]]`])
+    const blocks = graftTrash(parse(calendar), parse(trash)).blocks
+    expect(blocks.filter(b => b.content === '2026-11-03 Tuesday')).toHaveLength(1)
+    expect(blocks.filter(b => b.content === '2026-11 November')).toHaveLength(1)
+    expect(blocks.map(b => `${b.level} ${b.id ?? b.content}`)).toEqual([
+      `1 ${ROOT_BLOCK_ID}`,
+      `2 ${DAYS_BLOCK_ID}`,
+      `3 ${yearBlockId(2026)}`,
+      // Each given the id its date gives it, as a load gives it.
+      `4 ${monthBlockId(2026, 11)}`,
+      `5 ${dayBlockId(2026, 11, 3)}`,
+      `6 ${T}`,
+      `6 ${A}`,
+      `2 ${LIBRARY_BLOCK_ID}`,
+    ])
+  })
+
+  it('finds a month with a random id by its heading, and makes the day under it', () => {
+    const NOV = '01a18261-a600-7000-8000-000000000011'
+    const calendar =
+      h(1, 'Root', ROOT_BLOCK_ID) +
+      h(2, 'Calendar', DAYS_BLOCK_ID) +
+      h(3, '2026', yearBlockId(2026)) +
+      h(4, '2026-11 November', NOV) +
+      h(2, 'Library', LIBRARY_BLOCK_ID)
+    const trash = entry('T', T, [`[[id:${dayBlockId(2026, 11, 5)}][2026-11-05 Thursday]]`])
+    expect(outline(calendar, trash)).toEqual([
+      `1 ${ROOT_BLOCK_ID}`,
+      `2 ${DAYS_BLOCK_ID}`,
+      `3 ${yearBlockId(2026)}`,
+      `4 ${NOV}`,
+      `5 ${dayBlockId(2026, 11, 5)}`,
+      `6 ${T}`,
+      `2 ${LIBRARY_BLOCK_ID}`,
+    ])
+  })
+
   it('an entry with no time or no id is not the trash’s', () => {
     const trash = h(1, 'typed in Emacs', T, `:TRASHED_FROM: ${from(HOME, null)}\n`) + `* no drawer\n`
     expect(outline(MAIN, trash)).toEqual(outline(MAIN, ''))

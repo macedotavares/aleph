@@ -1,6 +1,7 @@
 // A node's Properties outline read into its values
 // (docs/plans/fields-as-rows.md, Part 1).
 
+import { formatOrgLink } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { parse } from './parse.js'
 import { parsePropertyValues } from './property-values.js'
@@ -69,6 +70,29 @@ describe('a Properties outline', () => {
     const blocks = parse(text, 'UTC')
     expect(blocks.map(b => b.content)).toEqual(['A film', 'Properties', 'due :: soon', 'Marked, with an id', 'rating'])
     expect(blocks[0]!.properties).toEqual([])
+  })
+
+  describe('a property heading written as one link to its definition (docs/plans/leaner-files.md)', () => {
+    const DEF = '01a00000-0000-7000-8000-0000000000f1'
+    const OTHER = '01a00000-0000-7000-8000-0000000000f2'
+    const keys = (heading: string) => parse(`* A film\n${d(FILM)}` + props(`${heading}**** Todo\n`), 'UTC')[0]!.properties
+
+    it('folds its values to the definition the link names', () => {
+      expect(keys(`*** [[id:${DEF}][status]]\n`)).toEqual([[`prop@${DEF}`, 'Todo']])
+    })
+
+    it('folds to the :PROPERTY: id when an older drawer names another', () => {
+      expect(keys(`*** [[id:${DEF}][status]]\n:PROPERTIES:\n:PROPERTY: ${OTHER}\n:END:\n`)).toEqual([[`prop@${OTHER}`, 'Todo']])
+    })
+
+    it('reads a ref: link title verbatim', () => {
+      expect(keys(`*** [[ref:${DEF}][status]]\n`)).toEqual([[`[[ref:${DEF}][status]]`, 'Todo']])
+    })
+
+    it('folds a label holding an escaped bracket to the id', () => {
+      expect(keys(`*** ${formatOrgLink(DEF, 'odd]')}\n`)).toEqual([[`prop@${DEF}`, 'Todo']])
+      expect(keys(`*** ${formatOrgLink(DEF, 'a [[b]] c')}\n`)).toEqual([[`prop@${DEF}`, 'Todo']])
+    })
   })
 
   it('leaves a Properties node with no heading above it as a row', () => {

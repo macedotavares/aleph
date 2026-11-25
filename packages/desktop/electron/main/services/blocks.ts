@@ -4029,9 +4029,10 @@ function findOrCreateCalendarChild(
   // One with its date's id kept elsewhere (a day moved out of its month, or
   // renamed in Emacs) leaves the id to it.
   const blockId = dated !== null && !blockExists(db, dated.id) ? dated.id : newBlockId(now)
-  // Its times say nothing: a load gives it its first moment, in the home
-  // zone, which its id holds (EA12c, EA13).
-  const at = blockId === dated?.id ? zonedInstant(dated.y, dated.m, dated.d, 0, 0, readIndexZone(db)) : now
+  // Its times are its date's first moment, in the home zone, as a load gives
+  // them (docs/plans/leaner-files.md): the files write none. So is one whose
+  // date's id another block holds, which takes a fresh id.
+  const at = dated !== null ? zonedInstant(dated.y, dated.m, dated.d, 0, 0, readIndexZone(db)) : now
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(blockId, heading, at, at)

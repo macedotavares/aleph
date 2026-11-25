@@ -75,3 +75,8 @@
 :KIND: search
 :QUERY: {"filter":null}
 :END:
+* mood
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000042
+:CREATED: [2026-11-24 Tue 10:00]
+:END:

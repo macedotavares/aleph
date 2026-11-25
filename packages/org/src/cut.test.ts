@@ -2,7 +2,7 @@
 // a subtree the last save wrote goes in whole, its blocks unread, and a
 // dropped heading renders again around the subtrees under it.
 
-import { CODE_KIND, hostTimeZone, yearBlockId } from '@aleph/shared'
+import { CODE_KIND, dayBlockId, hostTimeZone, monthBlockId, yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { CutTrace, HeadingCut, restar } from './cut.js'
 import { serializeFiles, serializeFolder, type FileRequest } from './serialize.js'
@@ -258,6 +258,23 @@ describe('a file cut by heading', () => {
     const text = serializeFolder(workspace()).get('home.org')!
     expect(text).toContain('* DONE Done task\nCLOSED: ')
     expect(new HeadingCut(text, HOME_BLOCK_ID).holds('h4', HOME_BLOCK_ID)).toBe(true)
+  })
+})
+
+describe('a month and its days written bare (docs/plans/leaner-files.md)', () => {
+  it('keys a month and its days written bare by their dates', () => {
+    const row = '019a49c1-1a40-7000-8000-000000000001'
+    const text = `#+title: 2026-11 November\n* 2026-11-03 Tuesday\n** A row\n:PROPERTIES:\n:ID: ${row}\n:END:\n* 2026-11-04 Wednesday\n`
+    const cut = new HeadingCut(text, null)
+    expect(cut.carries(monthBlockId(2026, 11))).toBe(true)
+    expect(cut.holds(dayBlockId(2026, 11, 3), monthBlockId(2026, 11))).toBe(true)
+    expect(cut.holds(dayBlockId(2026, 11, 4), monthBlockId(2026, 11))).toBe(true)
+    expect(cut.get(row, dayBlockId(2026, 11, 3), 2)).toBe(`** A row\n:PROPERTIES:\n:ID: ${row}\n:END:\n`)
+  })
+
+  it('keys no heading with no drawer whose text reads as no date', () => {
+    const cut = new HeadingCut('* Notes on 2026-11-03\n** Under it\n', 'n')
+    expect(cut.topLevel()).toBeNull()
   })
 })
 

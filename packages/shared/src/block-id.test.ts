@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateOfId, dayBlockId, monthBlockId, newBlockId, timeOfId, yearBlockId, yearOfId } from './block-id.js'
+import { dateOfId, datedIdOfHeading, dayBlockId, monthBlockId, newBlockId, timeOfId, yearBlockId, yearOfId } from './block-id.js'
 
 describe('block ids (EA12c)', () => {
   it('makes a UUIDv7 holding the time it is given', () => {
@@ -40,5 +40,13 @@ describe('block ids (EA12c)', () => {
     expect(yearOfId(dayBlockId(2026, 11, 5))).toBeNull()
     expect(timeOfId(dayBlockId(2026, 11, 5))).toBeNull()
     expect(dateOfId('00000000-0000-0000-0000-000000000003')).toBeNull()
+  })
+
+  it("gives a month's or a day's heading the id its date gives it (docs/plans/leaner-files.md)", () => {
+    expect(datedIdOfHeading('2026-11-25 Wednesday')).toBe('00000000-0000-0000-0003-000020261125')
+    expect(datedIdOfHeading(' 2026-11 November ')).toBe('00000000-0000-0000-0003-000020261100')
+    for (const text of ['2026', 'Notes 2026-11-25', '2026-02-30 Monday', '2026-11-25 Wednesday  :tag:']) {
+      expect(datedIdOfHeading(text)).toBeNull()
+    }
   })
 })

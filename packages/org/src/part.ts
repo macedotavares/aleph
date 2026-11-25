@@ -15,7 +15,7 @@
 // be one heading under one parent in both texts, and writes no list of
 // theirs; where that fails it reads the file whole.
 
-import { scanHeadings, type Headings } from './cut.js'
+import { fileTopNode, scanHeadings, type Headings } from './cut.js'
 
 export interface PartRead {
   /** The text Aleph last wrote, and the text found, each cut down to what differs between them. */
@@ -23,7 +23,7 @@ export interface PartRead {
   after: string
   /** The headings kept with children left out, by block. */
   ajar: string[]
-  /** The node the file's top names in its drawer, null with none, and whether the top's own headings are left out where alike. */
+  /** The node the file's top names (`fileTopNode`), null with none, and whether the top's own headings are left out where alike. */
   top: string | null
   topAjar: boolean
   /** How many headings each text holds, and how many its part keeps. */
@@ -262,7 +262,7 @@ export function readInPart(before: string, after: string): PartRead {
     before: b.text,
     after: a.text,
     ajar,
-    top: /^:ID: (\S+)$/mu.exec(before.slice(0, B.h.starts.length === 0 ? before.length : B.h.starts[0]))?.[1] ?? null,
+    top: fileTopNode(before.slice(0, B.h.starts.length === 0 ? before.length : B.h.starts[0])),
     topAjar,
     headings: { before: B.h.starts.length, after: A.h.starts.length },
     kept: { before: b.kept, after: a.kept },

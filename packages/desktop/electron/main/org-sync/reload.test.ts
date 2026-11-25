@@ -308,6 +308,30 @@ const EDITS: Record<string, Edit> = {
     trash.splice(e.at, e.end - e.at)
     return `delete ${e.title} for good`
   },
+  // The shapes of docs/plans/leaner-files.md, as an older file meets them.
+  bareDay(lines, pick) {
+    // A day's drawer taken off: a load gives it the id its date gives it.
+    const h = pick(below(lines, CALENDAR).filter(h => h.level === 5 && lines[h.at + 1] === ':PROPERTIES:'))
+    const end = lines.indexOf(':END:', h.at)
+    lines.splice(h.at + 1, end - h.at)
+    return `bare ${h.title}`
+  },
+  propertyAsLink(lines, pick) {
+    // A property heading's `:PROPERTY:` drawer written as its title's link.
+    const at = pick(lines.flatMap((l, i) => (/^\*+ /u.test(l) && lines[i + 1] === ':PROPERTIES:' && /^:PROPERTY: \S+$/u.test(lines[i + 2] ?? '') && lines[i + 3] === ':END:' ? [i] : [])))
+    const m = /^(\*+) (.*)$/u.exec(lines[at]!)!
+    const id = lines[at + 2]!.slice(':PROPERTY: '.length)
+    lines.splice(at, 4, `${m[1]} [[id:${id}][${m[2]}]]`)
+    return `property ${m[2]} as a link`
+  },
+  freeTypeOff(lines, pick) {
+    // A definition's default type or multi left out.
+    const p = headings(lines).find(h => h.id === PROPERTIES)!
+    const at = pick(lines.flatMap((l, i) => (i > p.at && i < p.end && (l === ':TYPE: free' || l === ':MULTI: true') ? [i] : [])))
+    const line = lines[at]!
+    lines.splice(at, 1)
+    return `${line} left out`
+  },
 }
 function edit(texts: WorkspaceTexts, seed: number, count: number): { texts: WorkspaceTexts; done: string[] } {
   const r = rng(seed)

@@ -12,6 +12,8 @@
 // they meet is one day: the year, month and day in the last group, the day
 // `00` for a month.
 
+import { readDayHeading, readMonthHeading } from './calendar-names.js'
+
 const hex = (b: number): string => b.toString(16).padStart(2, '0')
 
 /** A new block's id, a UUIDv7 holding `at`, the time it is made. */
@@ -77,4 +79,12 @@ export function dateOfId(id: string): { y: number; m: number; d: number | null }
   // A year's id reads as year 0, which no calendar holds.
   if (y < 1 || m < 1 || m > 12 || d > 31) return null
   return { y, m, d: d === 0 ? null : d }
+}
+
+/** The id a load gives a month's or a day's heading from its date (`monthBlockId`, `dayBlockId`); null for any other text. */
+export function datedIdOfHeading(text: string): string | null {
+  const day = readDayHeading(text)
+  if (day !== null) return dayBlockId(day.y, day.m, day.d)
+  const month = readMonthHeading(text)
+  return month === null ? null : monthBlockId(month.y, month.m)
 }

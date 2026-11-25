@@ -1,3 +1,4 @@
+import { dayBlockId, monthBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -98,6 +99,20 @@ describe('a changed file read in part (EA15b part 4)', () => {
     const part = readInPart(before, before.replace('row 1 of p2', 'row one of p2'))
     expect(part.top).toBe('month')
     expect(part.before.startsWith(top)).toBe(true)
+  })
+
+  it('keys a month and its days written bare by their dates (docs/plans/leaner-files.md)', () => {
+    const month = (title: string) =>
+      `#+title: 2026-11 November\n* 2026-11-03 Tuesday\n${row(2, 'r3', title)}* 2026-11-04 Wednesday\n${row(2, 'r4', 'a row on the 4th')}`
+    const before = month('a row on the 3rd')
+    const after = month('a row on the 3rd, edited')
+    const part = readInPart(before, after)
+    expect(part.top).toBe(monthBlockId(2026, 11))
+    expect(part.after).toContain('* 2026-11-03 Tuesday\n')
+    expect(part.after).toContain('a row on the 3rd, edited')
+    expect(part.after).not.toContain('2026-11-04')
+    expect(part.after).not.toContain('a row on the 4th')
+    expect(part.ajar).toEqual([dayBlockId(2026, 11, 3)])
   })
 
   // The corpus the reload's tests load (`packages/desktop/electron/main/org-sync/corpus/`):
