@@ -494,7 +494,7 @@ holder.
   failure). The one reload failure, "by file, after one edit: retitle",
   seed 6, fails on main too once the corpus holds the merge's `crew` field:
   an older fault in reloading a fixed option renamed outside Aleph, filed
-  apart.
+  apart (the test's, Part 2 found: below).
 
 **Part 2, the writer** (2026-11-24, on Opus in a cloud session, the same
 branch after main's merge):
@@ -562,11 +562,10 @@ Found on the way, for the backlog:
 - The agenda lists a Date value at its time with no words: the value
   heading's title is the stamp alone, which the agenda strips. With
   breadcrumbs on (`%b` in `org-agenda-prefix-format`) it names the holder.
-- The older reload fault Part 1 filed apart, a node renamed outside Aleph
-  whose label other holders' lines follow (a reload keeps the label
-  following, a load reads the old one as a label of its own): a fixed option
-  in `reload.test.ts`'s "retitle", seed 6, and now any value heading a
-  second holder links, which a hand edit of its title reaches.
+- The reload failure Part 1 filed apart ("by file, after one edit:
+  retitle", and the deeper walk's seed 290) was the test's: its walk by
+  file loaded its fresh copy without the note of renames behind. Main's
+  c49bd85 fixes it; merged here, `reload.test.ts` passes whole.
 
 Checks, in `docs/cloud-runs.md`, 2026-11-24, fields-as-rows Part 2.
 
