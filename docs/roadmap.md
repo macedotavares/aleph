@@ -1247,8 +1247,10 @@ From the decision round of 2026-10-08 and 09 (each entry's answers are in
 - **The duplicates clean-up** and **ad-hoc keys**, which import needs: a
   Tana or Workflowy import brings duplicates in bulk, and an Obsidian
   note's frontmatter is a set of ad-hoc keys.
-- **Block styles** (headings, quotes, dividers, callouts), **icons** on
-  nodes and tags, and **UI translation** (Portuguese and French first).
+- **Block styles** (headings, quotes, dividers, callouts) and **UI
+  translation** (Portuguese and French first). Icons on nodes and tags
+  moved to phase 1 on 2026-11-25 at the author's word, planned once with
+  page banners.
 - **A copy that remembers its source**, designed once with F1's pinned
   embeds and F3's forks (Open decisions, below).
 
@@ -1536,7 +1538,8 @@ its answer, and no gap carries `[ASK FIRST]` any more.
   above (DT1 to VZ2).
 - **Phase 2**: live reload, with the capture watcher.
 - **Phase 3**, the first release, as the switchers' day-one set: import and
-  export, block styles, icons and UI translation. Rows on the clipboard,
+  export, block styles and UI translation (icons moved to phase 1 with page
+  banners, 2026-11-25). Rows on the clipboard,
   once Claude's third pick here, shipped 2026-10-07.
 - **Phase 4**: sync between the author's devices.
 - **Parked**, each with what brings it back: tables, math, diagrams,
