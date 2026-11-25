@@ -74,6 +74,7 @@ import { getTagChildTag } from './services/tag-children.js'
 import { setBlockView } from './services/views.js'
 import { setBlockKind, setSearchQuery } from './services/search.js'
 import { restoreBlock, trashBlock } from './services/trash.js'
+import { setTagFieldSetting } from './services/tag-field-settings.js'
 
 let dir: string
 let db: Database
@@ -361,7 +362,9 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
     const references = [before.references.get(id)!, after.references.get(id)!] as const
     entryRowsNamed(`the References of ${id}`, ...references)
     if (references[0].shown !== references[1].shown) {
-      const named = has(c.refs, id) || has(c.places, id) || has(c.lists, id) || entryMoved(...references)
+      // A field's heading or part-of switch, its own or a tag's, moves its
+      // holders between References and a named section: the definitions.
+      const named = has(c.refs, id) || has(c.places, id) || has(c.lists, id) || global('definitions') || entryMoved(...references)
       if (!named) out.push(`the References of ${id}: ${references[0].shown} → ${references[1].shown}`)
     }
     // A clipping's lists (its PDF's rows, the other clippings; 2026-11-13):
@@ -506,6 +509,26 @@ describe('a change set names what each write changed', () => {
     expect(changes.drain()!.places).toContain(PERSON)
   })
 
+  // A holder whose field has a heading, its own or its tag's, is listed
+  // under it on the value's page, and out of References (inverse-by-tag.md).
+  it("lands a holder moved between an option's References and a field's heading by the definitions", () => {
+    const { ctx, changes, misses } = session()
+    const { check } = checking(ctx, changes, misses)
+    const holders = () => getBlockReferences(ctx, TODO, 1000, 0, 1000, 0, 1000, 0, null).appearsAsProperty.flatMap(g => g.entries.map(e => e.block.id))
+    expect(holders()).toContain(WRITE)
+    setTagFieldSetting(ctx, STATUS, 'task', { inverseName: 'Steps' })
+    expect(holders()).not.toContain(WRITE)
+    check("a tag's heading for the field")
+    setTagFieldSetting(ctx, STATUS, 'task', { inverseName: null })
+    expect(holders()).toContain(WRITE)
+    check("the tag's heading taken away")
+    updatePropertyDefinition(ctx, STATUS, { partOf: true })
+    expect(holders()).not.toContain(WRITE)
+    check("the field's own part-of switch")
+    updatePropertyDefinition(ctx, STATUS, { partOf: false })
+    check("the field's own part-of switch off")
+  })
+
   it('names a search node whose query changed, and a list whose view changed', () => {
     const { ctx, changes } = session()
     setSearchQuery(ctx, 'fd000000-0000-4000-a000-000000000009', { filter: { kind: 'relation', target: PERSON } } as never)
@@ -586,6 +609,9 @@ describe("a random walk over the writer's operations, and the rest of a change s
         if (values.length > 0) removePropertyValue(ctx, pick(values))
       },
       () => updatePropertyDefinition(ctx, STATUS, { name: pick(['status', 'state']) }),
+      // A field's fill settings: its default, and its switch to take the row above's.
+      () => updatePropertyDefinition(ctx, DIRECTOR, { defaultValue: random() < 0.5 ? null : `[[id:${pick(live())}][x]]` }),
+      () => updatePropertyDefinition(ctx, STATUS, { fromParent: random() < 0.5 }),
       () => renameTag(ctx, pick(['idea', 'thought']), pick(['idea', 'thought'])),
       () => (random() < 0.5 ? addTagProperty : removeTagProperty)(ctx, 'task', DIRECTOR),
     )

@@ -228,11 +228,13 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
   }
 
   // What every row reads from the definitions and the tags' settings: its
-  // fields, whether it can be ticked, the named sections pointing at it.
+  // fields, whether it can be ticked, the named sections pointing at it. A
+  // field's heading or part-of switch, its own or a tag's, moves its holders
+  // between a named section and References: both are read again.
   if (definitions || tagSettings) {
     for (const topic of screen.topics) {
       if (topic.startsWith('properties:') || topic.startsWith('can-tick:')) topics.add(topic)
-      if (definitions && topic.startsWith('inverse:')) topics.add(topic)
+      if (definitions && (topic.startsWith('inverse:') || topic.startsWith('references:'))) topics.add(topic)
     }
   }
 
