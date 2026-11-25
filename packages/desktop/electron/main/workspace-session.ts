@@ -674,7 +674,12 @@ export function createWorkspaceSession(
         syncLabelsNote()
         // What this computer held back while another wrote the files, and the trash file whole.
         const ahead = takeAhead(db)
-        if (from === null && ahead.length === 0) return
+        if (from === null && ahead.length === 0) {
+          // A rename's holders this computer's index lists, with no save to
+          // follow: they follow once the writes pause (EA15b part 2c).
+          if (writer.labelsDue()) armCatchUp(ORG_FLUSH_DEBOUNCE_MS)
+          return
+        }
         writer.touch(ahead)
         requestOrgSync()
       },

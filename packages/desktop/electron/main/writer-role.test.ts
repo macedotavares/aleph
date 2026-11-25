@@ -482,6 +482,59 @@ describe("the note of a rename's catch-up (EA15b part 2d)", () => {
   }, 60_000)
 })
 
+describe("a rename's catch-up as the role passes (EA15b part 2c)", () => {
+  // A computer that takes the files with no writer before it: its own
+  // tenure the last, or none at all. The renamed nodes its index lists
+  // follow at once, with no write of yours to start them.
+  it('a computer that takes the files with no writer before it writes the holders of the nodes it lists at once', async () => {
+    const NODE = 'aa000000-0000-4000-a000-000000000003'
+    const FIELD = 'aa000000-0000-4000-a000-000000000004'
+    const ON_HOME = 'aa000000-0000-4000-a000-000000000005'
+    const page = (m: number, n: number) => `aa000000-0000-4000-a${String(m).padStart(3, '0')}-${String(n).padStart(12, '0')}`
+    const at = (id: string, created: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${created}\n${extra}:END:\n`
+    // Phase 1, named by a task on Home and by six months of Library pages:
+    // seven files of holders, more than the catch-up's first step renders.
+    const value = `:fase: [[id:${NODE}][Phase 1]]\n`
+    const AT = '[2026-01-05 Mon 09:00]'
+    let text = `* Root\n${at(ROOT_BLOCK_ID, AT)}** Home\n${at(HOME_BLOCK_ID, AT)}`
+    text += `*** Phase 1\n${at(NODE, '[2025-12-01 Mon 09:00]')}*** A task on Home\n${at(ON_HOME, AT, value)}`
+    text += `** Library\n${at(LIBRARY_BLOCK_ID, AT)}`
+    for (let m = 1; m <= 6; m++) for (let n = 0; n < 3; n++) text += `*** Page ${m}.${n}\n${at(page(m, n), `[2026-0${m}-0${n + 1} Thu 10:00]`, value)}`
+    writeFolderText(folder, text + `** Properties\n${at(PROPERTIES_BLOCK_ID, AT)}*** fase\n${at(FIELD, AT, ':TYPE: free\n')}`)
+    const holderFiles = ['home.org', ...[1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)]
+    const labelsIn = (path: string) =>
+      new Set([...readFileSync(join(folder, path), 'utf8').matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))].map(m => m[1]!))
+    const behind = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT id FROM labels_behind').pluck().all() as string[]
+
+    // Alone, the second computer writes the files. It renames the node and
+    // quits with no time to spare: the catch-up writes one step, and its
+    // index keeps the node listed for the rest.
+    const first = await computer('b')
+    expect(first.writesFiles()).toBe(true)
+    updateBlock(ctxOf(first), NODE, 'Phase 1 — Local', null)
+    open.splice(open.indexOf(first), 1)
+    await first.quit(0)
+    expect(holderFiles.some(path => labelsIn(path).has('Phase 1'))).toBe(true)
+
+    // Another computer, opened and used since, which never took the files:
+    // its file says so. The second opens again and leaves the files to it.
+    const another = join(folder, '.aleph', 'devices', 'aa000000-0000-4000-a000-0000000000ff', 'device.json')
+    mkdirSync(dirname(another), { recursive: true })
+    const say = (seen: number) => writeFileSync(another, JSON.stringify({ name: 'Another computer', kind: 'desktop', seen, used: Date.now(), writes: null }))
+    say(Date.now())
+    const b = await computer('b')
+    expect(b.writesFiles()).toBe(false)
+    expect(behind(b)).toEqual([NODE])
+
+    // The other closes without taking them: the second takes the files,
+    // with no writer before it, and its catch-up goes on with no write of yours.
+    say(0)
+    await until(() => b.writesFiles())
+    await until(() => behind(b).length === 0, 5000)
+    for (const path of holderFiles) expect(labelsIn(path)).toEqual(new Set(['Phase 1 — Local']))
+  }, 60_000)
+})
+
 describe("the folder's copies (EA13c)", () => {
   /** The Graph's places' group file the note is written in (EA14d, part 5). */
   const positions = () => join(folder, '.aleph', placesFile(placeGroup(NOTE)))

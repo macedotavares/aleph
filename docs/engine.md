@@ -188,7 +188,9 @@ leaves the list with the landing of the save that wrote its last holder (`landed
 the rows rendered and not yet written live in the writer alone (`unsaved`,
 `ahead()`), so a crash loses no more than a second of rendering, and everything that
 waits for the list waits for them too (`labelsBehind`). A quit, which writes as far
-as half its hold allows, or a crash resumes at the next launch. While a node is
+as half its hold allows, or a crash resumes at the next launch, or on a computer
+that doesn't write the files then, once it takes them, with or without a writer
+before it (`took`, `writer-role.test.ts`). While a node is
 listed, the names its holders' files may still hold are kept in
 `labels_behind_names` (migration v42: the name from before by the trigger, each name
 a render writes by the writer), and written out as `.aleph/labels-behind.json` by
