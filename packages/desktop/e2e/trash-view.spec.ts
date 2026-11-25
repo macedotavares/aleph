@@ -9,7 +9,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { textInk, elementInk } from './ink.js'
-import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, workspaceText, quitApp } from './workspace.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -219,7 +219,7 @@ ${drawer(DEEP)}`
     await expect.poll(() => readTrash(ws) ?? '').toContain(NOTE)
     // Two days back, in the folder's trash file, which a fresh index reads;
     // written with the app shut, which writes the file as it quits.
-    await ws.app.close()
+    await quitApp(ws.app)
     const before = new Date(Date.now() - 2 * 86_400_000)
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     const pad = (n: number) => String(n).padStart(2, '0')

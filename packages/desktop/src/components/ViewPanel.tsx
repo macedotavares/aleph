@@ -35,7 +35,9 @@ import { Button } from './buttons/Button.js'
 // match, each under its parents, with the search node's own editor
 // (docs/plans/view-filter.md); a search node lists by its query and has no
 // filter, nor Completed but to turn off one its file holds (your answers
-// of 2026-11-14).
+// of 2026-11-14). The Library has Filter too, combined with its Show: the
+// list shows the nodes both keep, its filter testing its own nodes alone
+// (docs/plans/library-filter.md).
 //
 // Its layout (your answer of 2026-11-20): one line of settings, Sort, Group,
 // Show, Completed and Paths, each a label and its control at one distance,
@@ -235,7 +237,7 @@ export function ViewPanel({
             </label>
           )}
         </div>
-        {!isSearch && blockId !== LIBRARY_BLOCK_ID && (
+        {!isSearch && (
           <div className="view-panel-row--filter">
             <span className="view-panel-label">Filter</span>
             <div className="view-panel-filter">

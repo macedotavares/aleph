@@ -61,17 +61,28 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
   const count = Math.max(0, Math.floor(read.count))
   const view = parentId === null ? null : getBlockView(db, parentId)
   const ordered = view !== null && (view.sort !== null || view.groupPropertyId !== null)
+  // Under the Library's filter, its own nodes it shows alone (D1,
+  // `library-filter.ts`); a read under the Library at any other depth
+  // reads whole.
+  const library =
+    read.within === LIBRARY_BLOCK_ID && parentId === LIBRARY_BLOCK_ID && ctx.filters?.library.get() != null ? ctx.filters.library : null
   // Under a filtered list, the rows it shows here alone; a sorted one's
   // few rows are sorted at the read.
-  const filter = read.within === undefined ? null : (ctx.filters?.get(read.within) ?? null)
-  const kept = ordered && filter === null ? (ctx.lists?.kept(ctx, parentId!, view, orphansOnly(read)) ?? null) : null
+  const filter = read.within === undefined || read.within === LIBRARY_BLOCK_ID ? null : (ctx.filters?.get(read.within) ?? null)
+  const shows = library === null ? undefined : (block: string) => library.shows(block)
+  const kept = ordered && filter === null ? (ctx.lists?.kept(ctx, parentId!, view, orphansOnly(read), shows) ?? null) : null
   if (kept !== null) {
     const window = fromKept(ctx, parentId!, view!, kept, read.at, count)
     finishWindow(ctx, parentId, window.rows)
     return window
   }
   const base: ChildRowsWindow = {}
-  if (orphansOnly(read)) base.only = [...(ctx.lists?.orphans(ctx) ?? libraryOrphans(db))]
+  if (orphansOnly(read)) {
+    const orphans = [...(ctx.lists?.orphans(ctx) ?? libraryOrphans(db))]
+    base.only = shows === undefined ? orphans : orphans.filter(shows)
+  } else if (library !== null) {
+    base.only = library.shownIds()
+  }
   if (filter !== null) base.shown = parentId === null ? [] : (filter.shownIn.get(parentId) ?? [])
   const window = ordered ? inViewOrder(ctx, parentId!, view, base, read.at, count) : inYourOrder(ctx, parentId, view, base, read.at, count)
   finishWindow(ctx, parentId, window.rows)
@@ -80,7 +91,7 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
   return window
 }
 
-/** The Library's filter: its orphans alone. */
+/** The Library's Show: its orphans alone. */
 function orphansOnly(read: ChildrenWindowRead): boolean {
   return read.orphansOnly === true && read.parentId === LIBRARY_BLOCK_ID
 }

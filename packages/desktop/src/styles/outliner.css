@@ -1327,9 +1327,13 @@ body.outliner-dnd-active * {
   user-select: none;
 }
 
-/* Leading-slot icon — either the tag shape (default) or the remove button
-   (on hover). Both share a fixed-width slot so the pill doesn't jiggle
-   when the swap happens. The tag is the tag bullet's own glyph (D30). */
+/* Leading-slot icon: the tag shape (default) and the remove button (on
+   hover) share one 13px slot, the cross laid over the icon's place, so the
+   pill doesn't jiggle when they change places. The tag is the tag bullet's
+   own glyph (D30). On hover the icon shrinks to nothing as it fades out and
+   the cross grows from nothing as it fades in, over `quick` (Motion, rule 6;
+   the fill's edge runs with them, primitives.css); leaving runs the reverse.
+   Under reduced motion nothing scales and the two fade (rule 7). */
 .block-tag-icon,
 .block-tag-remove {
   width: 13px;
@@ -1351,7 +1355,18 @@ body.outliner-dnd-active * {
   transform: translateY(1px);
 }
 
+.block-tag-icon {
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+
 .block-tag-remove {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--space-2);
+  margin-block: auto;
   background: none;
   border: none;
   padding: 0;
@@ -1359,15 +1374,44 @@ body.outliner-dnd-active * {
      doesn't flash red; the red says what a click there does. */
   color: var(--ink-muted);
   cursor: pointer;
-  display: none;
-}
-
-.block-tag:hover .block-tag-icon {
-  display: none;
+  /* Hidden at rest, so the keyboard doesn't land on it; the visibility
+     change waits out the fade. */
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out),
+    visibility var(--motion-quick) var(--ease-out);
 }
 
 .block-tag:hover .block-tag-remove {
-  display: inline-flex;
+  opacity: 1;
+  visibility: visible;
+}
+
+.block-tag:not(.block-tag--readonly):hover .block-tag-icon {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block-tag-remove {
+    transform: scale(0);
+  }
+
+  .block-tag:hover .block-tag-remove {
+    transform: none;
+  }
+
+  .block-tag:not(.block-tag--readonly):hover .block-tag-icon {
+    transform: translateY(1px) scale(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block-tag-icon,
+  .block-tag-remove {
+    transition: opacity var(--motion-quick) var(--ease-out), visibility var(--motion-quick) var(--ease-out);
+  }
 }
 
 .block-tag-remove:hover {
@@ -1399,11 +1443,6 @@ body.outliner-dnd-active * {
   color: inherit;
   font: inherit;
   cursor: inherit;
-}
-
-.block-tag.block-tag--readonly:hover .block-tag-icon {
-  /* No icon swap on the read-only variant — no remove button to reveal. */
-  display: inline-flex;
 }
 
 /* Wrapper around the input + autocomplete — sibling of .block-tags in the

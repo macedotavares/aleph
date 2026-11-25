@@ -23,7 +23,8 @@ elif [ $# -eq 0 ]; then
   exit 2
 fi
 
-LOCK="${TMPDIR:-/tmp}/aleph-vitest.lock"
+# A fixed path, whatever TMPDIR a session gives: two sessions never run at once.
+LOCK="/tmp/aleph-vitest-$(id -u).lock"
 until mkdir "$LOCK" 2>/dev/null; do
   holder=$(cat "$LOCK/pid" 2>/dev/null)
   if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then rm -rf "$LOCK"; continue; fi

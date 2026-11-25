@@ -519,8 +519,9 @@ function PropertyValueRow({
   const anyNodeAnswered = useRef(false)
   const { results: anyNodeFound, answeredFor: anyNodeAnsweredFor } = useSearchBlocksRead(
     wantSuggestions && anyNode ? typedName : null,
-    // Nothing typed: the nodes edited last, without the block whose field this is.
-    typedName === '' ? holderId : undefined,
+    // The block whose field this is is never its own value (spec §5.5): left
+    // out of the nodes edited last, and of what a typed name finds.
+    holderId,
     true,
   )
   const anyNodeResults = useMemo(() => anyNodeFound.filter((r) => r.near === undefined), [anyNodeFound])

@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, type Workspace, writeWorkspaceText } from './workspace.js'
+import { gotoSection, launchWith, type Workspace, writeWorkspaceText, quitApp } from './workspace.js'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -46,7 +46,7 @@ test('a relaunch opens the kept index, and takes an outside edit by heading', as
     expect(ws.lastOpen()).toBe('kept')
 
     // Emacs, or a git pull, while Aleph is closed.
-    await ws.app.close()
+    await quitApp(ws.app)
     writeFileSync(orgPath(ws), readFileSync(orgPath(ws), 'utf8').replace('* Alpha', '* Alpha, edited in Emacs'))
     const again = await ws.relaunch()
     await gotoSection(again, 'Home')

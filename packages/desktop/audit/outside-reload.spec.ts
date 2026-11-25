@@ -5,20 +5,23 @@
 // peak of its memory, what it read and wrote, the scopes' and statements'
 // times, a CPU profile, and what the reload, the write line and the saves
 // said of it in the log (the headings read in part, the files read and the
-// tries, the read in the jobs process, the slices and their commit).
+// tries, the read in the jobs process, the slices, their commit and the
+// checkpoint after it), and each line the window showed at its foot, with
+// its time (the reading line, its count, the reload's toast).
 //
 // It runs with search by meaning off, the scratch build's model set aside
 // (`Contents/Resources/models` moved out of the bundle) and
-// `AUDIT_INDEX_MINUTES=0`. About 8 to 9 minutes at 28k, 56k and 100k.
+// `AUDIT_INDEX_MINUTES=0`. About 10 to 11.5 minutes at 28k, 56k and 100k.
 //
 //   AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=<folder> AUDIT_LABEL=or-28k pnpm efficiency
 //
 // `PROBE_PAGE=1` adds a page made outside at the file's end (E53, E54).
-// `PROBE_PENDING=1` adds the older file and the newer one again, each found
-// by the debounced save of a word typed 800 ms before, which reloads in one
-// go. `PROBE_ONLY=word,page` runs those steps alone, `PROBE_PROFILE=0`
-// leaves the profiler off, `PROBE_OLDER` sets the share of the pages an
-// older version lacks (0.1).
+// The older file and the newer one run twice: found by the watch, and found
+// by the debounced save of a word typed 800 ms before, whose reload lands in
+// slices as the watch's does (EA15b part 4b); `PROBE_PENDING=0` leaves the
+// second pair out. `PROBE_ONLY=word,page` runs those steps alone,
+// `PROBE_PROFILE=0` leaves the profiler off, `PROBE_OLDER` sets the share of
+// the pages an older version lacks (0.1).
 
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -70,7 +73,23 @@ async function install(s: Session): Promise<void> {
       },
     }
   })
+  // Every toast the window draws, at each change: when, and its text ('' for none).
+  await s.page.evaluate(() => {
+    const w = window as unknown as { __probeToasts: Array<{ at: number; text: string }> }
+    w.__probeToasts = []
+    let last = ''
+    const note = () => {
+      const now = [...document.querySelectorAll('.toast')].map(el => el.querySelector('.toast-text')?.textContent ?? el.textContent ?? '').join(' + ')
+      if (now === last) return
+      last = now
+      w.__probeToasts.push({ at: Date.now(), text: now })
+    }
+    new MutationObserver(note).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
 }
+/** The window's toasts since the last take. */
+const takeToasts = (s: Session) =>
+  s.page.evaluate(() => (window as unknown as { __probeToasts: Array<{ at: number; text: string }> }).__probeToasts.splice(0))
 /** A reload, as the session logged it at its landing. */
 interface Reloaded {
   files: number
@@ -94,12 +113,14 @@ interface Written {
   over: number
   longest: number
   commit: number
+  /** The WAL's checkpoint, the task after the commit's; null when SQLite refused it. */
+  checkpoint: number | null
 }
 
 const IN_PART = /\[org\] read (\d+) changed files? in part in (\d+) ms: (\d+) of (\d+) headings/u
 const RELOADED =
   /\[org\] reloaded (\d+) files? by heading in (\d+) ms \((\d+) of (\d+) files read, (\d+) whole, in (\d+) (?:try|tries), (\d+) headings and (\d+) lists written, (\d+) headings changed outside(.*)\)$/u
-const WRITTEN = /\[org\] a large write \((\w+), (\d+)\) ran in (\d+) slices? over (\d+) ms, the longest (\d+) ms, its commit (\d+) ms/u
+const WRITTEN = /\[org\] a large write \((\w+), (\d+)\) ran in (\d+) slices? over (\d+) ms, the longest (\d+) ms, its commit (\d+) ms(?:, its checkpoint (\d+) ms)?/u
 const SAVED = /\[org\] (?:saved \d+ files?|nothing to write|\d+ files? held back for the computer that writes them) in \d+ ms/u
 
 /** What the reload, the write line and the saves said in `lines`. */
@@ -131,7 +152,7 @@ function said(lines: readonly string[]) {
       })
     }
     const w = WRITTEN.exec(line)
-    if (w !== null) writes.push({ kind: w[1]!, total: Number(w[2]), slices: Number(w[3]), over: Number(w[4]), longest: Number(w[5]), commit: Number(w[6]) })
+    if (w !== null) writes.push({ kind: w[1]!, total: Number(w[2]), slices: Number(w[3]), over: Number(w[4]), longest: Number(w[5]), commit: Number(w[6]), checkpoint: w[7] === undefined ? null : Number(w[7]) })
     if (SAVED.test(line)) saves.push(line.replace(/^.*\[org\] /u, '').slice(0, 300))
     if (/reloaded from the files|its answer is dropped|in the jobs process failed|refused/u.test(line)) other.push(line.slice(0, 300))
   }
@@ -250,6 +271,7 @@ test('a large file changed outside Aleph', async () => {
         await pause(s.page, 800)
       }
       await take(s)
+      await takeToasts(s)
       const logFrom = s.run.log.length
       const resultsFrom = s.run.results.length
       await profStart()
@@ -257,6 +279,7 @@ test('a large file changed outside Aleph', async () => {
       const m: Measured = await s.measure(gesture, act, { quiet: 4000, max: 900_000, settle: true })
       await profStop(slug)
       const taken = await take(s)
+      const toasts = (await takeToasts(s)).map(x => ({ after: x.at - started, text: x.text.slice(0, 80) }))
       const measures = s.run.results.slice(resultsFrom)
       const scopes = (x: Measured) => Object.fromEntries(Object.entries(x.main.scopes).map(([k, v]) => [k, { count: v.count, ms: Math.round(v.ms) }]))
       const sql = (x: Measured) =>
@@ -289,6 +312,7 @@ test('a large file changed outside Aleph', async () => {
         medianHold: median(holds.map(h => h.ms)),
         holdsOver100: holds.filter(h => h.ms > 100).length,
         ...heard,
+        toasts,
         peakMB: Object.fromEntries(Object.entries(taken.peak).map(([k, v]) => [k, Math.round(v / 1_048_576)])),
         memoryAfter: measures.map(x => x.memory ?? null),
         statements: measures.map(x => ({ count: x.main.sql.reduce((n, q) => n + q.count, 0), ms: Math.round(x.main.sql.reduce((n, q) => n + q.ms, 0)) })),
@@ -308,7 +332,10 @@ test('a large file changed outside Aleph', async () => {
         const how = `${r.away === null ? 'read here' : `read in the jobs process in ${r.away} ms`}${r.sliced ? ', in slices' : ''}${r.merged ? ', merged' : ''}`
         console.log(`[probe] ${gesture}: reloaded ${r.files} files in ${r.took} ms: ${r.read} of ${r.of} files read, ${r.whole} whole, ${r.tries} tries, ${r.headings} headings and ${r.lists} lists written, ${r.outside} changed outside (${how})`)
       }
-      for (const w of heard.writes) console.log(`[probe] ${gesture}: a large write (${w.kind}, ${w.total}) in ${w.slices} slices over ${w.over} ms, the longest ${w.longest} ms, its commit ${w.commit} ms`)
+      for (const w of heard.writes) console.log(`[probe] ${gesture}: a large write (${w.kind}, ${w.total}) in ${w.slices} slices over ${w.over} ms, the longest ${w.longest} ms, its commit ${w.commit} ms, its checkpoint ${w.checkpoint ?? 'not run'}${w.checkpoint === null ? '' : ' ms'}`)
+      // The reading line and its count, as runs: each text's first time, a count's digits left out.
+      const shown = toasts.map(x => ({ after: x.after, text: x.text.replace(/\d[\d,.]*/gu, 'N') })).filter((x, i, all) => i === 0 || all[i - 1]!.text !== x.text)
+      if (shown.length > 0) console.log(`[probe] ${gesture}: the window showed ${shown.map(x => `${x.text === '' ? '(nothing)' : `"${x.text}"`}@${x.after}`).join(', ')}`)
       for (const v of heard.saves.slice(0, 4)) console.log(`[probe] ${gesture}: ${v}`)
       for (const o of heard.other.slice(0, 4)) console.log(`[probe] ${gesture}: app: ${o}`)
       for (const f of rec.failures.slice(0, 4)) console.log(`[probe] ${gesture}: app said: ${f}`)
@@ -384,8 +411,8 @@ test('a large file changed outside Aleph', async () => {
       })
     }
     // The older file and the newer one again, each found by the debounced save of a word typed in a day's
-    // row 800 ms before (the save's timer is 1 s, the watch's 300 ms): the save's own reload, in one go.
-    if (process.env['PROBE_PENDING'] === '1') {
+    // row 800 ms before (the save's timer is 1 s, the watch's 300 ms): the save's own reload, in slices.
+    if (process.env['PROBE_PENDING'] !== '0') {
       const typeFirst = async () => {
         await openUrl(`aleph://id/${t.day.id}`)
         await pause(s.page, 1500)

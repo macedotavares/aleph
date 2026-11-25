@@ -31,7 +31,7 @@ export function layoutOps(ctx: Ctx, walk: { at: { n: number }; pick: <T>(xs: rea
       const next = pick<WorkspaceSettings>([
         { ...now, previews: { ...now.previews, sites } },
         { ...now, text: { ...now.text, size: pick(['small', 'default', 'large'] as const) } },
-        { ...now, library: { view: at.n % 4 === 0 ? null : { sort: pick(['created desc', 'text asc']), group: null, filter: null, show: null } } },
+        { ...now, library: { view: at.n % 4 === 0 ? null : { sort: pick(['created desc', 'text asc']), group: null, filter: null, where: null, show: null } } },
       ])
       writeSettingsToIndex(ctx.db, next, at.n)
     },

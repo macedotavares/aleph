@@ -69,7 +69,8 @@ scroll, window) stays out of it. The Library's view is the exception (EA12c): th
 hold its pages in the order they were made, whatever it shows, and its view lives in
 the settings (its `library` section, in the drawer's words), which every open and every
 take of another device's settings bring into its view row (`applyLibraryView`); a load
-gives it Created, newest first.
+gives it Created, newest first. The section holds its filter's query too (`where`, the
+`:FILTER_QUERY:` text as one string, since 2026-11-25, `docs/plans/library-filter.md`).
 
 ## Times, ids and the drawer
 
@@ -190,7 +191,7 @@ EA12a). Its texts' blob ids are hashed and their files staged through the thread
 and the save lands in one tick, the renames with their record (`save-flight.ts`,
 EA15b): anything that reads the folder, its record, Aleph's copies or History's
 pending versions lands a save in flight first (`settle` in `workspace-session.ts`),
-and a large file is written in one request (`writeWhole`). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
+and a large file is written in one request (`writeWhole`). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). A save whose bytes flew through the thread pool asks the same at its landing, whoever lands it (the pool, or `settle`), of the files it would write (`metOutside`): its caller read the folder before the render, and the flight lands some turns later. With one changed nothing of it lands, its edits are the next save's, whole, as after a write that failed, and the save armed there reads the folder first, so the file loads through the reload in place, merged with what Aleph holds; a caller that asked for the landing (a quit, History opening) takes the merge itself (`save-pool.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
 equal to a full render, and joined into the text the index renders whole: extend it,
 and the triggers and `touchedFiles` in `org-writer.ts`, when a heading's text reads a
 new table or another block's fact; `touchedFiles` reaches a tag whose task setting
@@ -200,7 +201,11 @@ saves wrote since it last ran, each alone from the index (`org-sync/file-scope.t
 `renderFiles`: a file's blocks found from its node down, with what their text reads
 from other files read exactly), and `org-writer.test.ts` holds every file rendered
 alone to the full render: a fact a heading's text reads from another block joins
-`SerializeModel.loadFiles`.
+`SerializeModel.loadFiles`. The check reads the folder before it starts, and waits
+while a file changed outside Aleph; its render runs in the jobs process, so a check
+that finds a file apart reads the folder again before the full render that heals it,
+and with a file changed outside meanwhile it writes nothing: the watch loads the
+file, and the reload's landing asks for the check again (`idle-check.test.ts`).
 
 ## A rename's catch-up
 
@@ -216,7 +221,9 @@ leaves the list with the landing of the save that wrote its last holder (`landed
 the rows rendered and not yet written live in the writer alone (`unsaved`,
 `ahead()`), so a crash loses no more than a second of rendering, and everything that
 waits for the list waits for them too (`labelsBehind`). A quit, which writes as far
-as half its hold allows, or a crash resumes at the next launch. While a node is
+as half its hold allows, or a crash resumes at the next launch, or on a computer
+that doesn't write the files then, once it takes them, with or without a writer
+before it (`took`, `writer-role.test.ts`). While a node is
 listed, the names its holders' files may still hold are kept in
 `labels_behind_names` (migration v42: the name from before by the trigger, each name
 a render writes by the writer), and written out as `.aleph/labels-behind.json` by
@@ -329,6 +336,21 @@ changed in its `lists`; a window under it reads with `within`.
 `list-filter.test.ts` holds the kept rows to a fresh build after each
 write of a walk.
 
+The Library's filter (`services/library-filter.ts`, `ListFilters.library`,
+docs/plans/library-filter.md) tests the Library's own nodes alone, and keeps
+a set of the ids it matches. Its first build runs on the search thread,
+the query joined with "a child of the Library", and the writes made while
+it ran are re-tested once it is back; a large write holds its whole runs
+back, as the kept searches' and orders' are held. After that each change
+set re-tests the ids it names (its blocks, tags, fields, references,
+places, and the nodes whose lists changed), and names the Library when the
+nodes it shows or their count changed. A window under it is cut from the
+Library's kept order (`ListKeeper.kept` with `shows`), the nodes it doesn't
+show skipped, with no second sort; with no kept order, the read takes the
+shown ids as `only`. A read under the Library at any other depth reads
+whole. `list-filter.test.ts` holds the set to a fresh build after each
+write of a walk, and `list-kept.test.ts` the cut to a whole sort.
+
 ## Kept searches
 
 A search node's results are kept in the main process (EA8,
@@ -404,7 +426,7 @@ window's ids, positions and time (`docs/plans/every-paste-at-the-key.md`).
 
 ## A large write of your own
 
-A write whose size a selection or a tag's use sets (a paste of rows, a selection's Delete, a tag deleted from its rows, the undo and redo of each) runs in slices once it reaches 100 rows (EA15b part 3, `docs/plans/ea15-the-budgets.md`). Its service is written as steps (`WriteSteps`, a generator), and the write line (`services/write-line.ts`, one a session, `ctx.line`) runs them inside one transaction held open across ticks: 40 ms a slice, its steps and its change set together, the event loop turning between. Every other call waits its turn behind it, in the order made (`turn`: the window's calls, a connection's, a capture's filing), so no answer holds half a write. The session parks what would write the index or read it whole (`writing`, beside `taking`): the save, a rename's catch-up, the document, a take, the watch's reload, the role, the folder's copies, the idle check, the snapshot, a swap. It ends in one commit; a step that throws rolls everything back and every window reads everything again; a quit finishes it first (`finish`); a crash leaves nothing. A write waits for a save in flight and for a take applying. The rows an undo takes away are kept by step (`beginTaking`, `services/take-away.ts`), so a redo finds them all. The undo and the redo of a tag's delete are one call each (`put_tag_back_on_blocks`, `remove_tag_from_blocks`). The line reports each write's count to the windows (`aleph:long-write`), which show it once it has run 300 ms with as long to go, and take no input until it ends (`useLongWrite`, `LongWriteGate`; `e2e/large-write.spec.ts`). `services/write-line.test.ts` holds each service's steps to its call in one go, and `long-write.test.ts` what the session parks.
+A write whose size a selection or a tag's use sets (a paste of rows, a selection's Delete, a tag deleted from its rows, the undo and redo of each) runs in slices once it reaches 100 rows (EA15b part 3, `docs/plans/ea15-the-budgets.md`). Its service is written as steps (`WriteSteps`, a generator), and the write line (`services/write-line.ts`, one a session, `ctx.line`) runs them inside one transaction held open across ticks: 40 ms a slice, its steps and its change set together, the event loop turning between. Every other call waits its turn behind it, in the order made (`turn`: the window's calls, a connection's, a capture's filing), so no answer holds half a write. The session parks what would write the index or read it whole (`writing`, beside `taking`): the save, a rename's catch-up, the document, a take, the watch's reload, the role, the folder's copies, the idle check, the snapshot, a swap. It ends in one commit; the commit is a task of its own after the last slice, and the WAL's checkpoint another after it (`wal_autocheckpoint` off for that commit), the line still held: together they cost what the commit did, in two tasks; a step that throws rolls everything back and every window reads everything again; a quit finishes it first (`finish`); a crash leaves nothing. A write waits for a save in flight and for a take applying. The rows an undo takes away are kept by step (`beginTaking`, `services/take-away.ts`), so a redo finds them all. The undo and the redo of a tag's delete are one call each (`put_tag_back_on_blocks`, `remove_tag_from_blocks`). The line reports each write's count to the windows (`aleph:long-write`), which show it once it has run 300 ms with as long to go, and take no input until it ends (`useLongWrite`, `LongWriteGate`; `e2e/large-write.spec.ts`). `services/write-line.test.ts` holds each service's steps to its call in one go, and `long-write.test.ts` what the session parks.
 
 ## Devices in step
 
@@ -419,7 +441,7 @@ each again in the document's form (`document/reader.ts`: what the files
 hold, a name another block shows kept by id, a value written as its own line
 kept as that line, a year, month or day the files leave out left out, times
 to the minute) and loads a bucket only where a record reads differently from
-its projection. A tick translates 10 ids at a time for 25 ms, and a save that comes due with more than 20 ids still to translate waits for the translator (`whenCaughtUp`), so this device's log holds what its files hold when it names them (`role.wrote`). `document/document.test.ts` holds the document to the index
+its projection. A tick translates 10 ids at a time for 25 ms, and a save that comes due with more than 20 ids still to translate waits for the translator (`whenCaughtUp`), so this device's log holds what its files hold when it names them (`role.wrote`). The log's timer follows the translator the same way. `document/document.test.ts` holds the document to the index
 after each write of a walk and to a seed of the saved files after each of
 the writer's cases: a table, column or rule the files gain that the document
 must keep joins the reader, and the write that changes it the triggers.
@@ -431,7 +453,10 @@ the upkeep a merge needs (`document/merge-upkeep.ts`). One computer writes
 the files and does the chores, the one in use (`document/role.ts`, each
 computer's part in its `device.json`). Another saves into its log alone,
 holds back the files its render reads otherwise (`org_files_ahead`), and
-takes a file a writer named as written. Anything that writes the folder's
+takes a file a writer named as written. A writer giving the role up writes
+what it holds first (`roleHooks.flush`), after a look at the folder: a save
+that would write a file changed outside Aleph is left unwritten, the next
+writer reads that file, and the edit held goes by this computer's log (LR1). Anything that writes the folder's
 shared files asks `role.writing` first: the base, History's versions and
 bundles, and the `.aleph/` copies too (EA13c). A computer new to a workspace
 another has seeded joins its document from the base and the logs, never
@@ -473,7 +498,7 @@ the files of the nodes above them (`reloadByFiles`, EA12a); what the others hold
 the index's (`IndexFiles`), and where the comparison needs another file it writes
 nothing and asks for it (`NeedFiles`): a new place the reload reads another file's
 blocks joins those asks, and `reload.test.ts`'s walk by file, held to a full load of
-the folder. A changed file is read in part (EA15b part 4, `docs/plans/ea15-the-budgets.md`): its text and the text Aleph last wrote to it are cut by heading and walked together (`@aleph/org`'s `readInPart`), and the reload reads the headings that differ and the ones above them; under a heading whose children changed, every child by its own lines. A heading kept with children left out is `ajar`: the reload holds it to be one heading under one parent in both texts and writes no list of it. Where the comparison needs what a part leaves out (a heading the index holds there, a place of a block placed again, a text linking a stub, a row a Trash entry names) it asks for the file whole, as it asks for a file the read leaves out. `tags.org` and `properties.org` are always read whole. `reload.test.ts`'s walk by file reads every changed file in part and holds the result to a full load. An unsaved edit that reaches none of the files read leaves them read in part (`OrgWriter.reaching`). Changed files of 16 MiB or more are read in the jobs process (`found-job.ts`): it hashes each, cuts it against Aleph's copy, stages the copy of the file as found and stores its text in History's repository, and the session lands the parts in its turn (`reading`), saves waiting meanwhile. Before the copy moves to the file as found, the writer holds the file from the text its last save wrote (`prime`), so the save after a reload renders the headings the reload wrote; a file whose render is the text found has its copy marked the writer's again. A reload that writes 100 headings or more runs through the write line in slices (`planReload`, kind `outside`). It merges by heading with an edit Aleph holds
+the folder. A changed file is read in part (EA15b part 4, `docs/plans/ea15-the-budgets.md`): its text and the text Aleph last wrote to it are cut by heading and walked together (`@aleph/org`'s `readInPart`), and the reload reads the headings that differ and the ones above them; under a heading whose children changed, every child by its own lines. A heading kept with children left out is `ajar`: the reload holds it to be one heading under one parent in both texts and writes no list of it. Where the comparison needs what a part leaves out (a heading the index holds there, a place of a block placed again, a text linking a stub, a row a Trash entry names) it asks for the file whole, as it asks for a file the read leaves out. `tags.org` and `properties.org` are always read whole. `reload.test.ts`'s walk by file reads every changed file in part and holds the result to a full load. An unsaved edit that reaches none of the files read leaves them read in part (`OrgWriter.reaching`). Changed files of 16 MiB or more are read in the jobs process (`found-job.ts`): it hashes each, cuts it against Aleph's copy, stages the copy of the file as found and stores its text in History's repository, and the session lands the parts in its turn (`reading`), saves waiting meanwhile. Before the copy moves to the file as found, the writer holds the file from the text its last save wrote (`prime`), so the save after a reload renders the headings the reload wrote; a file whose render is the text found has its copy marked the writer's again. A reload that writes 100 headings or more runs through the write line in slices (`planReload`, kind `outside`). What a reload needs of the files it left out it asks before its first write (EA15b part 4b): the lists it writes are planned from the index's places, and the places of a block placed again and the texts linking a heading gone are asked for, before any step runs; a step asks only for what the writes alone can tell (a field renamed, a link a heading read anew gained), and then its try rolls back. A reload goes in turns once a try asks for more files, reads a text past a million characters, or writes 100 headings or more: the write line is held from the first turn to the landing (`WriteLine.reserve`, `slicing`), each try is a task of its own, and a large text is parsed and compared in pieces (`parseInChunks`, `planReloadSteps`). The window shows the line from the first turn, with no count until the comparison has one. The writer's role waits for the landing: between two turns no tick passes it to another computer, which would read the same change again (`writer-role.test.ts`). The passes after the writes run a chunk a step: the Library's refile reads the pages that stay into a table once and finds each moving page's neighbours there (`refileInLibrarySteps`), the filing, the stubs, the sources and a list's places go 50 to 200 a step, and the day clones are read from the blocks touched. The save after a reload in turns is the debounced one: it follows the document's translator and reads the folder first. The reload a debounced save makes runs the same way, its large files read in the jobs process. It merges by heading with an edit Aleph holds
 unsaved, a heading changed on both sides keeping Aleph's text with the file's beside
 it as a copy; a launch loads it, and History keeps every version. A state the session keeps that a load would not rebuild (a trashed
 block's rows, a field's `trashed` source, a field row whose last value went) is settled at the next open, and

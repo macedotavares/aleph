@@ -107,7 +107,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E28 | A million blocks can't be opened: the main process and its worker threads share one heap of about 4 GB (found 2026-11-14, EA15a) | opens | opens | not measured | opens; at 500k a worker thread ran out a minute after a tag deleted from 22,825 rows, and Aleph quit; at a million the first open ran out after 5¾ minutes | the first open of a large workspace, and any large write after it |
 | E29 | The first open and a second computer's join hold the main process from start to end (found 2026-11-14, EA15a) | the open 4.8 s, the join 4.4 s | 5.7 s, 9.6 s | not measured | 21 s, 36 s; at 500k 133 s and 257 s | every first open, every rebuild, every computer's first join |
 | E30 | A save renders its whole file (found 2026-11-14, EA15a) | a Tab 63 ms | 157 ms | not measured | 397 ms, its file 4.9 MB; at 500k 2.0 s, and 1.8 s again at the idle check, its file 24 MB | every save of a row in a large file: a pause in typing, Tab, a tick, a tag, an undo |
-| E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a; ✅ fixed 2026-11-22 for a change of few headings, EA15b part 4; a change of thousands is part 4b) | 0.12 s | 0.27 s; since, at 28k with a 5.5 MB file, 92 to 150 ms | not measured; since, at 56k with a 10.9 MB file, 118 to 169 ms | 0.71 s; with a 19 MB file 1.7 to 2.9 s, 91 to 145 ms since; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
+| E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a; ✅ fixed 2026-11-22 for a change of few headings, EA15b part 4, and 2026-11-25 for a change of thousands, part 4b) | 0.12 s | 0.27 s; since, at 28k with a 5.5 MB file, 92 to 150 ms | not measured; since, at 56k with a 10.9 MB file, 118 to 169 ms | 0.71 s; with a 19 MB file 1.7 to 2.9 s, 91 to 145 ms since; a change of 4,758 headings 1.6 to 12.2 s a hold, 132 to 204 ms since part 4b; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
 | E32 | A relaunch on the kept index settles whole tables (found 2026-11-14, EA15a) | 0.22 s, 5 whole reads | 0.23 s, 3 | not measured | 0.55 s, 3, and 12,614 rows rewritten at a quiet launch | every launch |
 | E33 | A large write of your own holds the main process for its whole length (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 3) | a paste of 1,000 rows 0.72 s; a tag deleted from 275 rows 0.28 s | 0.83 s; 1,375 rows 1.0 s; since, at 28k, the longest hold 91 ms for the paste and 121 ms for 1,480 rows | not measured; since, at 56k, 97 ms and 119 ms for 2,960 rows | 1.2 s, then 2.4 s for its later work; 4,675 rows 5.0 s; at 500k the paste 2.6 s then 16.8 s, and 22,825 rows past the probe's 30 s; since, at 100k, 98 ms for the paste and 190 ms for 5,180 rows, each save 6 to 27 ms on the main process; 500k not run since | every large paste, a tag deleted from many rows, an undo of either |
 | E34 | A long list counts its whole length at every open (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 5b) | the Library 22 ms | 17 ms; since, at 28k, no count: the Library's first open 1,579 statements in 25 ms | not measured; since, at 56k, no count: 1,621 statements in 19 ms | 25 ms; at 500k 276 ms, its count 273 ms; 100k not run since | every open of a list past 500 rows |
@@ -1269,6 +1269,37 @@ million blocks would walk and test a million rows at such a move. Not yet
 measured at the four sizes; `pnpm efficiency` gains a filtered list when
 this is measured.
 
+**The Library's own path** (2026-11-25, `docs/plans/library-filter.md`).
+The Library never takes that walk. Measured on SQLite alone at planning, a
+made-up Library with one row under each node: the walk of everything under
+it took 99 ms at 28,000 nodes and 590 ms at 84,000, about 2 s at a million
+blocks' Library, at every Enter inside a page. So the Library's filter
+tests its own nodes alone (`services/library-filter.ts`): a set of the
+matching ids, built whole on the search thread, then the ids each change
+set names re-tested (0.4 to 1.2 ms for 20 ids at those sizes), and its
+windows cut from the Library's kept order (0.5 and 1.4 ms at the far end).
+Its first build at a million is E68. The probe (`audit/library-filter.spec.ts`,
+model set aside) on showoff grown to 31,814 and 63,058 blocks, the Library
+7,301 and 14,597 nodes, for three filters (rows under a node, the letter
+"e", made in the last 30 days):
+
+| At 28k / 56k | Rows under a node | The letter "e" | Made in 30 days |
+|---|---|---|---|
+| Nodes shown | 5,409 / 10,813 | 3,193 / 6,387 | 1,824 / 3,648 |
+| The filter set, its first window (the build) | 54 / 94 ms | 40 / 73 ms | 32 / 55 ms |
+| The same window again; a window at the end | 7 / 8 ms; 7 / 11 ms | 3 / 7 ms; 8 / 8 ms | 3 / 5 ms; 6 / 8 ms |
+| A window of the orphans under it | 12 / 22 ms | 8 / 25 ms | 11 / 12 ms |
+| The counts; with Orphans | 0 / 1 ms; 99 / 200 ms, the first ask (E62) | 1 / 1 ms; 1 / 0 ms | 1 / 1 ms; 0 / 1 ms |
+| A node filed by a tag: the call, the window after | 22 / 20 ms, 31 / 60 ms | 17 / 20 ms, 5 / 4 ms | 12 / 10 ms, 4 / 4 ms |
+| A Library node's text changed: the call, the window after | 13 / 13 ms, 5 / 5 ms | 11 / 15 ms, 4 / 4 ms | 11 / 10 ms, 4 / 4 ms |
+| Longest hold of the main process | 104 / 196 ms | 73 / 104 ms | 65 / 102 ms |
+
+Every hold stays under a quarter second at both sizes. The longest are not
+the filter's: the first ask for the orphans (E62: 97 ms at 28k, 196 ms at
+56k), and the save a second after each write (48 to 146 ms). The filter's
+re-test of a write's ids is one statement of 3.4 to 4.1 ms, and the windows
+after a write land in 4 to 60 ms.
+
 ### E28 — A million blocks can't be opened: the main process and its worker threads share one heap of about 4 GB *(critical at scale)*
 
 Found 2026-11-14 by EA15a's measure
@@ -1441,6 +1472,40 @@ rebuild after a refused reload (E57). `reload.test.ts`, `part.test.ts`,
 `found-reload.test.ts`, `long-reload.test.ts` and `e2e/live-reload.spec.ts`
 hold it, and the kept views are held through a reload in slices by
 `test-support/outside-reload.ts`'s cases in their five tests.
+
+**Fixed 2026-11-25 for a change of thousands of headings** (EA15b part 4b,
+Part 4b, built: 8ff17129 to a3ed56dd). A reload asks for the files it needs
+before its first write. It goes in turns once a try asks for more files,
+reads a text past a million characters or writes 100 headings or more: the
+write line is held, each try is a task, a large text is parsed and compared
+in pieces, and the window shows a line from 0.3 s in. The passes after the
+writes run a chunk a step (E55, E56), the commit and the checkpoint are a
+task each (E44), the save after it follows the document (E58), and the
+reload a save's timer makes runs the same way (E59). The same probe, the
+two cases found by a save in its default run, on showoff grown to 31,794,
+63,018 and 102,048 blocks, the month 5.5, 11.1 and 18.0 MB, the main
+process's longest hold:
+
+| | 28k | 56k | 100k, two runs | Part 4, at 100k |
+|---|---|---|---|---|
+| An older month found by the watch, a tenth of its pages gone (1,464 / 2,928 / 4,758 headings) | 71 ms, landed in 1.9 s | 93 ms, 4.2 s | 143 and 140 ms, 8.2 and 8.4 s | 1,605 ms, 15.8 s |
+| The newer month back | 68 ms, 2.0 s | 116 ms, 4.9 s | 204 and 180 ms, 10.1 and 9.7 s | 5,277 ms, 18.2 s |
+| The older month found by a save's timer | 70 ms, 1.9 s | 88 ms, 4.0 s | 132 and 134 ms, 7.5 and 7.6 s | 12,153 ms, one go |
+| The newer one found the same way | 64 ms, 1.8 s | 112 ms, 4.4 s | 195 and 181 ms, 10.7 and 10.5 s | one go |
+| A page added at the file's end | | | 153 ms | 2,050 ms |
+| The five small cases | 74 to 131 ms | 123 to 157 ms | 71 to 113 ms | 91 to 145 ms |
+
+No try rolls back, and a slice runs 35 to 39 ms at its median. What a file
+asked for whole still costs (E54, part 4c): the older month takes three
+tries and reads 27 of 183 files whole at 100k, 2.8 s before its first slice
+in tasks of 107 ms or less, with a heap of 673 to 716 MB. What stays past
+100 ms a slice at 100k: a placement's insert in the newer month found by a
+save, 14 to 16 slices (E70); one slice of 180 to 204 ms, the kept graph
+settling behind the stubs; and the checkpoint with a tick of the
+document's, 132 to 168 ms (E44). `reload.test.ts`, `long-reload.test.ts`,
+`long-reload-save.test.ts`, `found-reload.test.ts`, `write-line.test.ts`,
+`library-filing.test.ts`, `clone-repairs.test.ts`, `@aleph/org`'s
+`parse.test.ts` and `e2e/live-reload.spec.ts` hold it.
 
 ### E32 — A relaunch on the kept index settles whole tables *(high, every launch)*
 
@@ -1644,7 +1709,7 @@ a large save's start holds the main process a frame or two.
 Measured again 2026-11-22: 68 and 67 ms before two of the tag's three saves
 at 100k, 41 ms or less at every other large save's start.
 
-### E44 — The commit of a large write is one task that grows with it *(medium at scale)*
+### E44 — The commit of a large write is one task that grows with it *(medium at scale, in part ✅ fixed 2026-11-23)*
 
 Found by the same planning: 83 ms after 1,000 rows taken away and 116 ms
 after a tag came off 5,110 rows, at 100k. One transaction makes the write
@@ -1658,6 +1723,21 @@ gesture: 52, 112 and 179 ms after the tag came off 1,480, 2,960 and 5,180
 rows; 165 and 159 ms after its undo and its redo at 100k; 114 ms after
 1,000 rows taken away at 100k; 2 to 6 ms after a Delete of 1,014 rows or
 its undo.
+
+**Its cause, and what part 4b took off it** (9c829d1f, 2026-11-23). Two
+thirds of a large commit was the WAL's checkpoint: SQLite checkpoints
+inside the commit that takes the WAL past 1,000 pages. The line turns
+`wal_autocheckpoint` off for its commit and checkpoints in the task after
+it, still held. Measured 2026-11-25 at 100k: a tag's delete from 5,018 rows
+commits in 62 ms and checkpoints in 102 ms (179 ms in one task before); a
+reload of 4,758 headings commits in 60 to 87 ms and checkpoints in 110 to
+144 ms (219 to 249 ms in one). The hold around that checkpoint is 132 to
+168 ms: a tick of the document's translator runs in the same turn of the
+loop, before it. What is left: the checkpoint grows with the write, 25 to
+30 ms a thousand headings of a reload, so it passes 250 ms from about 8,000
+headings; and the commit alone is past the 50 ms of the test above. The fix
+direction stands. `services/write-line.test.ts` holds the two tasks and the
+checkpoint put back.
 
 ### E45 — History's version after a large save reads every changed file's copy at once *(medium at scale)*
 
@@ -1767,8 +1847,22 @@ takes 3 tries at every size: the trash asks first for `library/2026-11.org`,
 `library/2026-10.org` and `calendar/2026-11.org`, before any write; then a
 step asks, about 17 slices in at 28k, for `library/1970-01.org` and each
 year's October, and the try rolls back.
+Measured 2026-11-25 on part 4b, which asks before the first write
+(7f49d920): no try rolls back, and `library/1970-01.org` is asked for no
+more. The older month still takes 3 tries and reads 9, 17 and 27 files
+whole at 28k, 56k and 100k; at 100k that is 2.8 s before its first slice
+and a heap of 673 to 716 MB. The newer one takes 2 tries and 2 files. The
+page added: 2 tries, 2 files whole, 1.5 s, a heap of 410 MB, its longest
+hold 153 ms. The asks, from the planning's log at 28k: the first try's come
+from the Trash, 20 of whose 28 entries stand under the Library, whose list
+the change writes; 34 of the ids they name are in `library/2026-11.org`,
+in the part of `library/2026-10.org` the texts leave out and in
+`calendar/2026-11.org`, each asked for whole. The second's come from the
+1,468 blocks placed again, whose places are in each year's October. In the
+deeper walk of the reload by file: 415 asks by the Trash, 157 by the
+comparison, 64 by a step. Part 4c.
 
-### E55 — The Library's refile places each page by a query that grows with the change *(high at scale, in part ✅ fixed 2026-11-22)*
+### E55 — The Library's refile places each page by a query that grows with the change *(high at scale, ✅ fixed 2026-11-23)*
 
 Found by the same planning: `refileInLibrary` took 6.7 s for 910 pages at
 100k, each neighbour query building the list of moving pages again.
@@ -1782,13 +1876,30 @@ Library's own pages (an index on the placements under the Library by their
 block's time, or the list read once and walked), and the refile cut into
 steps. **Test**: 1,000 pages refiled at 100k take no step past 50 ms.
 
-### E56 — `convertDayClonesToLinks` is one statement over every touched block *(medium at scale)*
+**Fixed 2026-11-23** (EA15b part 4b, 8ff17129). A refile of 64 pages or
+more reads the pages that stay into a temp table once, 2,000 a step, finds
+each moving page's neighbours there by two lookups, and places 50 pages a
+step (`refileInLibrarySteps`); a smaller one keeps the list form. Measured
+2026-11-25 from the probe's profiles, the newer month back: 19, 44 and
+76 ms in all at 28k, 56k and 100k, for about 370, 740 and 1,200 pages, in
+steps. `library-filing.test.ts` holds its positions to the list form's on a
+twin, and that no neighbour is read from the blocks by their time.
+
+### E56 — `convertDayClonesToLinks` is one statement over every touched block *(medium at scale, ✅ fixed 2026-11-23)*
 
 Found by the same planning: 774 ms for about 5,000 touched blocks. Left
 whole by part 4. Measured 2026-11-22: 743 and 749 ms at 100k for 5,124
 headings, 241 and 256 ms at 56k, 64 ms at 28k. **Fix** direction, part 4b:
 the pass by the blocks the reload touched, in steps. **Test**: a reload of
 5,000 headings at 100k spends no step past 50 ms in it.
+
+**Fixed 2026-11-23** (EA15b part 4b, 8160bec4). SQLite's own join order
+walked the Calendar from its years. The read is written from the touched
+blocks up (`CROSS JOIN`), ordered by the Calendar's keys, the order the old
+walk gave its rows. Measured 2026-11-25 from the probe's profiles: 1 to
+5 ms in a reload of 1,464 to 4,758 headings, at every size. The same commit
+cut the other passes over the touched blocks into chunks of 50 to 200 a
+step. `clone-repairs.test.ts` holds the query's plan and the rows' order.
 
 ### E57 — A reload the files refuse rebuilds the index on the main process *(high at scale, rare)*
 
@@ -1799,7 +1910,7 @@ measured. **Fix** direction: the rebuild in the jobs process, as the first
 open's (part 8), and the swap's reads with it. **Test**: a refused reload
 at 100k holds the main process 250 ms or less.
 
-### E58 — The save after a reload in slices lands with the document's step in its tick *(high at scale)*
+### E58 — The save after a reload in slices lands with the document's step in its tick *(high at scale, ✅ fixed 2026-11-23)*
 
 Found 2026-11-22 by part 4's measure. After a reload of thousands of
 headings the save renders in the jobs process, and its landing then holds
@@ -1810,7 +1921,19 @@ your own shows 7 ms there (E25). **Fix** direction, part 4b: the reload's
 rows handed to the document's timed ticks, as a large write's are. **Test**:
 the landing after a reload of 5,000 headings at 100k holds 50 ms or less.
 
-### E59 — The reload a debounced save makes runs in one go *(high at scale)*
+**Fixed 2026-11-23** (EA15b part 4b, 4a281c74). The save after a reload in
+slices is the debounced one, which waits for the document's translator and
+reads the folder first; the timer that writes the document's log waits for
+the translator too, which ends a hold of 2.2 s that part 4b's planning
+traced to it. Measured 2026-11-25: the landing holds the main process 7 to
+9, 10 and 14 to 16 ms at 28k, 56k and 100k, the save 0.6 to 2.4 s in the
+jobs process. After a reload's end the document's ticks run about 25 ms
+each; the longest hold there is the window's calls that waited behind the
+line, answered in one task: 56 to 72 ms, and 99 and 125 ms at 100k with a
+day's page open, 85 ms of it that page's search queries.
+`long-reload-save.test.ts` holds both waits.
+
+### E59 — The reload a debounced save makes runs in one go *(high at scale, ✅ fixed 2026-11-23)*
 
 Found 2026-11-22 by part 4's measure. Part 4 slices the reload the watch
 starts. With an edit waiting, the save's timer (1 s) can reach the changed
@@ -1822,6 +1945,16 @@ of 17 files 2.8 s), with a heap of 830 MB. **Fix**, decided (Miguel's answer
 A of part 3 and his rule of no hampered usage), part 4b: that reload takes
 the sliced path too, the window showing its count. **Test**: a twin of
 `long-reload.test.ts`'s first case with a row typed before the file changes.
+
+**Fixed 2026-11-23** (EA15b part 4b, c819201e, with the turns of
+8c8411c7). The save's timer lists the folder, hands changed files of
+16 MiB or more to the jobs process, and its reload goes in turns and lands
+in slices, as the watch's does. Measured 2026-11-25, a word typed and the
+month replaced 800 ms later: the longest hold is 70, 88 and 132 to 134 ms
+for the older month at 28k, 56k and 100k, and 64, 112 and 181 to 195 ms for
+the newer one back; at 100k the file is read in the jobs process in 222 to
+255 ms. The newer one's write has 14 to 16 slices past 100 ms at 100k
+(E70). `long-reload.test.ts` and `found-reload.test.ts` hold it.
 
 ### E60 — A page read ahead of its view reads its whole list *(high at scale, ✅ fixed 2026-11-22 for pages; the calendar's day preload left)*
 
@@ -1923,6 +2056,57 @@ pass answers them all. Since: 0.67 s for the same drag with the Graph kept,
 `e2e/graph-rest.spec.ts` holds it: a drag of the accent strip with the
 Graph hidden reads no style inside it, and the Graph shows the new accent
 when it comes back.
+
+### E68 — The Library filter's first build at a million blocks *(medium at scale, accepted for now)*
+
+Found 2026-11-24 by the planning of the Library's filter
+([`plans/library-filter.md`](./plans/library-filter.md), Budget); accepted
+by Miguel the same day, for EA15's remaining parts. A broad filter on the
+Library ("has rows under it", "not #tag") builds its set of matches in
+about 0.75 s at a million blocks' Library (~280,000 nodes, projected from
+221 to 229 ms at 84,000 on SQLite alone). The build runs on the search
+thread, so the main process holds none of it, but the filtered list lands
+that late. It happens at the first filtered open, at each change to the
+criteria, and after a change to a field's definition or a tag's settings.
+A narrow filter (a tag) builds in about 40 ms there. **Fix** direction:
+fill the first window from the kept order's head as the build goes, with
+E62. **Test**: the first filtered window at 100k lands in 250 ms for a
+broad filter.
+
+### E69 — The document reads a reload's records at half a millisecond each *(medium at scale)*
+
+Found 2026-11-22 in the planning of EA15b part 4b, which calls it E67 (a
+number the kept Graph's colours took the same day; the Library filter's
+plan names E68). Reading 5,126 headings and 1,290 lists into the document
+after a reload takes about 3.5 s of the main process at 100k, in ticks of
+25 ms: 0.55 ms a record, two fifths of it loading a bucket for the record
+(`docFor`: 372 of 822 ms in the ticks). Since part 4b nothing holds the
+process for it, and the save after a large reload lands that much later.
+Measured 2026-11-25: 1.7 to 2.8 s of ticks over a reload of 4,758 headings
+at 100k. **Fix** direction: a bucket loaded once for the records of a tick
+that share it, or the translation in the jobs process. **Test**: the
+records of a reload of 5,000 headings at 100k translate in a second of the
+main process or less.
+
+### E70 — A placement's insert runs tens of milliseconds in a large reload at 100k *(medium at scale, cause to find)*
+
+Found 2026-11-25 by part 4b's measure, in both of its runs at 100k. The
+newer month, 4,758 headings, found by the save of an unsaved edit: 16 and
+14 slices of 101 to 195 ms, 2.2 to 5.1 s into the write. By its profile the
+time is in the tree's writes (`writeTreeSteps`), in single runs of
+`INSERT OR REPLACE INTO placements` of 70 to 135 ms. The same change found
+by the watch writes the same places in runs of 20 to 44 ms, with two slices
+past 100 ms; over the reload the statement takes 2,496 ms in the first case
+and 1,456 ms in the second. In the save's case a day's page is open with
+the caret in a row, and its change sets run 44 to 66 ms. At 28k and 56k the
+runs are 20 to 30 ms. The time is inside SQLite, in the insert or in a
+trigger on it; the triggers read for this each read by a key. One
+candidate, still to check: the index's page cache at its default 2 MB
+(E26), emptied by the save case's wider reads between two slices. **Fix**
+direction: the cause first, the statement and its triggers timed on the
+grown index with the cache at 2 MB and at 64 MB. **Test**: a reload of
+5,000 headings at 100k, found by a save with a day's page open, has no
+slice past 100 ms.
 
 ### E37 — A portal opened every row under its node *(critical)*
 

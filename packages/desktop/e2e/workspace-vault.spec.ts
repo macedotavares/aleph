@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron } from 'playwright'
-import { APP, HIDDEN_WINDOW, writeWorkspaceText } from './workspace.js'
+import { APP, HIDDEN_WINDOW, writeWorkspaceText, quitApp } from './workspace.js'
 
 const BACKGROUND_ENV = { ...process.env, ALEPH_BACKGROUND: HIDDEN_WINDOW, ALEPH_VERIFY_ORG_WRITES: '1', ALEPH_SAVE_POOL_BYTES: '0' } as Record<string, string>
 
@@ -39,7 +39,7 @@ test('a file the layout doesn’t name is left out of the load, and as it was', 
     await expect(page.locator('.block-editor-input', { hasText: /^A conflict copy$/ })).toHaveCount(0)
     expect(readFileSync(join(dir, 'home 2.org'), 'utf8')).toBe('* A conflict copy\n')
   } finally {
-    await app.close().catch(() => {})
+    await quitApp(app)
     rmSync(root, { recursive: true, force: true })
   }
 })

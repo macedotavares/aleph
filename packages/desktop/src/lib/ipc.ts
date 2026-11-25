@@ -1016,9 +1016,9 @@ export async function holdFilterRow(list: string, row: string | null): Promise<v
   await invoke<void>('hold_filter_row', { list, row })
 }
 
-/** A filtered list's count of the rows its filter matches, of all its rows. */
-export async function getListFilterCounts(list: string): Promise<{ matched: number; total: number } | null> {
-  return invoke<{ matched: number; total: number } | null>('get_list_filter_counts', { list })
+/** A filtered list's count of the rows its filter matches, of all its rows; the Library's of its orphans alone with `orphansOnly`. */
+export async function getListFilterCounts(list: string, orphansOnly = false): Promise<{ matched: number; total: number } | null> {
+  return invoke<{ matched: number; total: number } | null>('get_list_filter_counts', { list, orphansOnly })
 }
 
 /** Windows of several nodes' rows, each with its list's length (EA10). */

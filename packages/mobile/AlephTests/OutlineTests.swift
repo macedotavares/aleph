@@ -256,3 +256,31 @@ private func node(titled title: String) -> String {
     // Its own page, opened from the list, shows all of its rows.
     #expect(Outline.rows(of: "meetings", in: s, open: []).map(\.node) == ["call", "standup"])
 }
+
+@Test func theLibrarysFilterPicksItsNodesAndLeavesTheirRowsWhole() throws {
+    // The Library's filter (docs/plans/library-filter.md) tests its own nodes
+    // alone: Saga matches, Errands doesn't, and Saga opened in place shows
+    // both of its rows, which the filter never tested.
+    let json = """
+    {"version":1,"writtenAt":0,"orgSha256":"","resultsSha256":"",
+     "roots":{"home":"library","library":"library","calendar":"library","tags":"library","pinned":[]},
+     "days":{},"tags":{},"fields":{},
+     "nodes":{
+      "library":{"title":"Library","created":0,"updated":0,
+        "rows":[{"id":"saga"},{"id":"errands"}],
+        "filter":{"matched":1,"total":2,"shown":{"library":["saga"]},"ownRows":true}},
+      "saga":{"title":"A long saga","created":0,"updated":0,"rows":[{"id":"first"},{"id":"second"}]},
+      "first":{"title":"the first chapter","created":0,"updated":0},
+      "second":{"title":"the second chapter","created":0,"updated":0},
+      "errands":{"title":"Errands","created":0,"updated":0,"rows":[{"id":"milk"}]},
+      "milk":{"title":"milk","created":0,"updated":0}
+     }}
+    """
+    let s = try JSONDecoder().decode(GraphSnapshot.self, from: Data(json.utf8))
+    #expect(s.nodes["library"]?.filter?.ownRows == true)
+    let top = Outline.rows(of: "library", in: s, open: [])
+    #expect(top.map(\.node) == ["saga"])
+    #expect(top[0].holds == true)
+    let opened = Outline.rows(of: "library", in: s, open: [top[0].id])
+    #expect(opened.map(\.node) == ["saga", "first", "second"])
+}

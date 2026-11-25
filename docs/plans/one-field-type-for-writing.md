@@ -433,3 +433,32 @@ no copy of the workspace and Node 22.
   three new tests of Step 14 among them; item 6, the phone's tests; Part 3,
   the conversion's dry run on the workspace.
 
+
+On the Mac, 2026-11-24, evening:
+
+- `semantic/indexer.test.ts` 39 of 39; the phone's tests 57 of 57.
+- Main merged in (c2db5d60: EA15b part 4b step 7b, the take-away test
+  list's fix, the cloud's Linux e2e harness). No conflicts; the branch's
+  five new Cmd presses are written `ControlOrMeta`. `LOAD_VERSION` stays 28.
+- Four e2e failures, each an expectation, none a behaviour:
+  - `row-consistency.spec.ts`, two tests: a Free freeform field now lists
+    "Listed on the value as" and the part-of switch, as section 1 and
+    decision 9 say.
+  - `values-nodes.spec.ts`, the undo of `New "Mercury"`: undo lands on an
+    empty value in the cell, as every first pick's undo does in a field that
+    keeps only a pick (`pickValue`). The drawer names that empty block, with
+    an empty label, until the cell is left. The test leaves the cell first.
+  - `values-nodes.spec.ts`, the second row's `Merc`: the list answers
+    150 ms after the last key, and an Enter before it picks nothing. The
+    test waits for Mercury highlighted.
+- After the fixes: the 16 specs the branch touches, with
+  `fixed-options-picker` and `value-children`, 99 of 99 on a scratch build.
+- Found, not fixed, both older than this branch (main's build shows each):
+  - `org-sync/reload.test.ts`, "after one edit: retitle", fails here. The
+    corpus's new `crew` field moves the walk's seed 6 onto the `Done`
+    option, and a fixed option retitled outside Aleph reloads by file to an
+    empty value label where a full load keeps the drawer's `Done`. A direct
+    case on main fails the same way; a plain node a value names passes.
+  - Undo of a first pick, then a click elsewhere before the caret is back
+    in the cell: the empty value is never removed, and the file keeps
+    `[[id:…][]]` naming a block with no heading.

@@ -223,6 +223,14 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
 }
 
 /**
+ * A placement of a property definition under a tag's Fields container: the
+ * tag lists it under "Used by tags" (`tag_properties`), so "Cloned in" leaves
+ * it out. Written for `placements` with no alias.
+ */
+const IN_FIELDS_SQL = `(block_id IN (SELECT id FROM property_definitions)
+  AND parent_id IN (SELECT id FROM blocks WHERE kind = '${FIELDS_KIND}'))`
+
+/**
  * How many of each block's placements References never lists: its Library
  * entry, which filing makes and the user never placed
  * (docs/plans/library-home-clones.md, D3), and its pin under Favorites, a
@@ -238,7 +246,7 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
   for (const [id, n] of rawAll(
     ctx,
     `SELECT block_id, COUNT(DISTINCT parent_id) FROM placements
-       WHERE parent_id IN (?, ?) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
+       WHERE (parent_id IN (?, ?) OR ${IN_FIELDS_SQL}) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
     JSON.stringify(blockIds),
@@ -2180,6 +2188,13 @@ export function getBlockReferences(
   // carries, and surfacing them produces phantom "Cloned in" entries.
   const blockTrashed = countOr(ctx, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', blockId)
 
+  const fieldsParents = new Set(
+    pluckAll<string>(
+      ctx,
+      `SELECT parent_id FROM placements WHERE block_id = ? AND ${IN_FIELDS_SQL}`,
+      blockId,
+    ),
+  )
   const cloneParentIds: (string | null)[] =
     blockTrashed > 0
       ? []
@@ -2199,6 +2214,8 @@ export function getBlockReferences(
           // Nor the Library entry, which filing makes
           // (docs/plans/library-home-clones.md, D3).
           .filter((pid) => pid !== LIBRARY_BLOCK_ID)
+          // Nor a tag's Fields, for a property: "Used by tags" lists it.
+          .filter((pid) => pid === null || !fieldsParents.has(pid))
 
   // Dedup parent ids while preserving order.
   const seenParents = new Set<string>()

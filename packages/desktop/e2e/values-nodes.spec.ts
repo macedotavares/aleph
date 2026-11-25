@@ -139,7 +139,7 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
     await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Free', 'Number', 'Date', 'Boolean'])
     await page.keyboard.press('Escape')
     await expect(page.locator('.settings-popover')).toHaveCount(0)
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Suggest saved', 'Fill from the row above', 'Default'])
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Suggest saved', 'Fill from the parent', 'Default'])
     await valuesRow(page).locator('.settings-row-value').first().click()
     await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Freeform', 'Fixed options', 'Nodes'])
     await page.locator('.settings-popover').getByText('Nodes', { exact: true }).click()
@@ -149,16 +149,16 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
     await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Free'])
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
     // The search says what the cell offers: Suggest saved and Default go.
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Fill from the row above'])
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Fill from the parent'])
     await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
     await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
 
     // One step takes the choice and its search back, and one puts both again.
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Freeform'])
     await expect.poll(() => projectDef(ws)).not.toMatch(/:VALUES: nodes\n/)
     await expect.poll(() => projectDef(ws)).not.toMatch(/:KIND: search\n/)
-    await page.keyboard.press('Meta+Shift+z')
+    await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
     await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
     await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
@@ -242,8 +242,16 @@ test('with no search, any node is a value, and a new name is a node that lives i
     expect(libraryOf(ws)).not.toMatch(/^\*\*\* Mercury/m)
     await expect(valueRow(page).locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(0)
 
-    await page.keyboard.press('Meta+z')
+    // Undo lands on an empty value in the cell, its caret back in it, as a
+    // first pick's undo does in any field that keeps only a pick
+    // (`pickValue`), and leaving the cell removes it: the field is empty, and
+    // Mercury is gone with the step.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(valueText(page)).toHaveText('')
+    await expect(valueText(page).first()).toBeFocused()
+    await row(page, 'Launch').locator('.block-editor-input').first().click()
     await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+    expect(org(ws)).not.toContain('Mercury')
   } finally {
     await ws.close()
   }
@@ -262,7 +270,7 @@ test('a node made in a cell is renamed in place and kept', async () => {
     await expect(valueText(page)).toHaveText('Mercury II')
     await expect.poll(() => named(launchDrawer(ws))).toEqual(expect.arrayContaining([id, 'Mercury II']))
 
-    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => named(launchDrawer(ws))).toEqual(expect.arrayContaining([id, 'Mercury']))
   } finally {
     await ws.close()
@@ -277,6 +285,9 @@ test('a second node picks the one made in the first, and its last value sends it
     await page.keyboard.press('Escape')
     await startProjectValue(page, 'Liftoff', 1)
     await page.keyboard.type('Merc')
+    // The list answers 150 ms after the last key (`useSearchBlocksRead`), and
+    // an Enter before it picks nothing: Enter picks the highlighted row.
+    await expect(popup(page).locator('.mention-autocomplete-item--selected')).toHaveText('Mercury')
     await page.keyboard.press('Enter')
     await expect.poll(() => named(liftoffDrawer(ws))?.[1]).toBe(id)
     // Two places: a clone in both.
@@ -292,7 +303,7 @@ test('a second node picks the one made in the first, and its last value sends it
 
     // The first, now its one place again, goes too: the node goes to the Trash.
     await valueText(page, 0).first().click()
-    await page.keyboard.press('Meta+Shift+Backspace')
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
     await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
     await expect.poll(() => trashText(ws)).toContain(`:ID: ${id}`)
   } finally {
@@ -362,6 +373,20 @@ test('the block whose field it is is not offered as its own value', async () => 
     await expect(popup(page).locator('.mention-autocomplete-create').locator('.property-name-suggestion-type')).toHaveText('+ #project')
     // No row offers it: not as a result, nor as a node outside the search.
     await expect(popup(page).locator('.mention-autocomplete-item')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('with no search, the block whose field it is is not offered as you type its name', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    await startProjectValue(page)
+    // Launch holds the field, and its name starts with what is typed.
+    await page.keyboard.type('Lau')
+    await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New "Lau"')
+    await expect(popup(page).locator('.mention-autocomplete-item', { hasText: /^Launch$/ })).toHaveCount(0)
   } finally {
     await ws.close()
   }
