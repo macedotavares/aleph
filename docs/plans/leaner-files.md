@@ -649,16 +649,26 @@ Each goes to Miguel through the picker with this brief. Answer both before Part 
 
 ## As built
 
-**Stopped at Step 8 on 2026-11-25** (section 8, a held walk failing for a reason other than an expected old text). Parts 1 and the writer's Steps 6 and 7 are built; Steps 8 to 13 are not done.
+Built 2026-11-25 on `claude/leaner-files`, Parts 1 to 3. Part 4 is the main session's, with Miguel.
 
-**Part 1** (`cafdc6e2`): Steps 1 to 5 as written. `LOAD_VERSION` 31, digest `4a0a89eaf514bfe3`.
+**Part 1** (`cafdc6e2`, and `ab1d0fb5`): Steps 1 to 5 as written. `LOAD_VERSION` 31, digest `4a0a89eaf514bfe3`, which Part 2 left where it was.
+
+**The stop at Step 8, and the answer.** The first build wrote a month or a day bare (D11's first form). The held walks then failed: the reload refused every text holding one (`planReloadSteps` counts it minted), a save in the jobs process counted them left out of the files (`idsIn` in `file-scope.ts` reads `:ID:` lines), and History's scan (`sections.ts`) passed a bare day's rows to its parent, so a day's page would have listed no version. Miguel's answer, 2026-11-25: every month and day keeps its drawer with `:ID:` alone and loses only its times (D11 as it stands now). Those readers are unchanged. The wip commit (`81efe07d`) holds the first form; `87df6afc` replaces it.
+
+**Part 2** (`87df6afc`, `d6330b76`): Steps 6 to 10 with D11's answer. The org-writer walk keeps one day case, a note set and cleared. `reload.test.ts`'s two edits that found nothing once the writer stopped writing the old shapes became `propertyAsDrawer` and `freeTypeOn`, the shapes a hand edit or a History version brings back.
 
 **Calls beyond the plan, to overturn.**
-- The trash's calendar chain gives a sibling it finds by its heading, with no id, the id its date gives it (`withCalendarPlaces`). Without it the chain found the bare day but the graft, which finds a parent by id, filed the entry in the Library.
-- `readInPart` joins the pieces it keeps in the order they stand in the text (`ab1d0fb5`). The corpus's new file moved `part.test.ts`'s seeds, and a walk then found an older bug: a child kept whole came after its holder's Properties outline and read as a value. The same walk fails with main's reader on the grown corpus.
+- The trash's calendar chain gives a sibling it finds by its heading, with no id, the id its date gives it (`withCalendarPlaces`). Without it the graft filed an entry from a hand-typed bare day in the Library.
+- `readInPart` joins the pieces it keeps in the order they stand in the text (`ab1d0fb5`). The corpus's new file moved `part.test.ts`'s seeds, and its walk then found an older bug: a child kept whole came after its holder's Properties outline and read as a value. The walk fails the same way with main's reader.
+- The e2e spec's second part edits the tagged node's title (a letter typed) where the plan said to pick another status option: either save writes the holder's outline, and the title edit needs no picker.
+- `convert.mts --rehearsal` passes over the check for a running Aleph, so the rehearsal could write its copy while Miguel's Aleph ran on his folder. The real run has no such flag.
+- The probe's 28k folder is showoff grown by two copies, 27,532 blocks: the workspace grew since the ledger's 30,940.
 
-**What stopped it** (Step 8, Part 2's writer in place):
-- The reload refuses every text holding a bare month or day: its read of the text Aleph wrote finds them minted (`planReloadSteps`, "the text the index holds has a heading with no id"). 43 of `reload.test.ts`'s cases fail. Section 5 says the reload needs no change; section 8 forbids changing `reload.ts` to pass.
-- `idsIn` (`file-scope.ts`), which a save in the jobs process uses to know what a file writes, reads `:ID:` lines alone: a bare month's file top and its bare days count as left out of the files (`save-job.test.ts`, 3 cases; `org-writer.test.ts`'s handed-over walk, seed 1 step 6, the month and day of 2026-09).
-- History's scan (`sections.ts`, `scanSections` and `scanFile`) keys a heading by `:ID:` alone: a bare day passes its rows to its parent, and a bare month file's node becomes the parent given. A day's or a month's page would list no version after the conversion; section 3 expects versions from it on. No test fails for this.
-- Not checked: `reload.ts`'s own `idsIn` (the trash entries a reload by file reads), `version-page.ts` and `merge.ts`, which key headings by `:ID:` too.
+**Checks.**
+- Typechecks clean. Org package 299 tests, shared `block-id` 6, the site 80.
+- The held desktop files of Steps 4, 5 and 8, three a call: all pass (132, 146, 17, 16, 17, 27, 55, and `load-version`).
+- E2E on a scratch build (`app.asar` 119 MB): the 16 specs, 74 tests, pass.
+- The large-write probe at 28k, the main process's hold in the gesture, this branch against the base build on the same folder (and the ledger's last 28k row): paste 96 / 96 (91); Select All's Delete 92 / 144 (86); its undo 95 / 72 (82); undo the paste 124 / 95 (85); redo it 92 / 94 (92); delete #bug from 1,206 rows 142 / 135 (121, 1,480 rows); its save on the main process 13 / 16 (9); undo the tag's delete 102 / 100 (178); redo it 94 / 95 (103). The moves run both ways, the base's as large as the branch's. One hold has no counterpart in the base run: 432 ms in the redo's later work, 25 s after it.
+- Dry run on the live folder, read only: canonical; 239 days and 11 months mapped; 255 replacements in the org files (none in `.aleph`); 136 places moved across 61 group files; the comparison empty; 238 calendar times moved to midnight, every other block's times alike; 79,372 → 67,217 lines (−12,155), 3,718,468 → 3,622,181 bytes, 19,891 headings both sides; 24 of 27 files change, and the trash file 137 → 122 lines.
+- Rehearsal on a copy: the same counts; after the open and a row typed, every org file's hash unchanged but `calendar/2026-11.org`, which gained the row; no copy heading (19,892 headings); the device log gained a file; no `[document]` or `[org]` error, the open rebuilding the index from the files; the probe's index holds what a fresh load builds, and all 136 re-keyed days sit at their group file's place.
+- Emacs 31, `--batch -Q`: the 27 files parse; with no companion, `org-id-find` finds a re-keyed day at its heading in its month file and a definition at its level-1 heading in `properties.org`; `aleph-fields-here` on 50 holders gives 69 property names, none holding `[[`.
