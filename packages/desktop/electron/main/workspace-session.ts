@@ -1164,6 +1164,8 @@ export function createWorkspaceSession(
      * What would write the index or the files, or read them whole, waits
      * for its landing: the debounced save, a rename's catch-up, the idle
      * check, a take, a filing of the phone's captures, a swap, the watch.
+     * The writer's role waits for the tries and slices alone (`slicing`):
+     * a reload still reading asks the role at its landing.
      */
     const reloading = () => reading !== null || slicing !== null
     /** The import running in the jobs process, stopped at a switch or quit. */
@@ -3168,8 +3170,9 @@ export function createWorkspaceSession(
         // and files, which may pass the role (EA13b).
         captures.poll()
         takeFromDevices()
-        // The role waits for a save in flight, a take or a large write to land: the next poll steps.
-        if (flight === null && !taking && !writing) role.tick()
+        // The role waits for a save in flight, a take, a large write or a reload in turns (`slicing`) to land: the
+        // next poll steps. A reload whose files the jobs process reads lets it pass: its landing asks the role first.
+        if (flight === null && !taking && !writing && slicing === null) role.tick()
         // The writer's versions, as its bundles land (EA13c).
         if (!role.writing) history?.takeBundles()
         if (watchTimer !== null || stopped || !db.open || flight !== null || reloading()) return
@@ -3188,7 +3191,7 @@ export function createWorkspaceSession(
         devicesTimer = null
         if (stopped || current?.ctx.db !== db) return
         takeFromDevices()
-        if (flight === null && !taking && !writing) role.tick()
+        if (flight === null && !taking && !writing && slicing === null) role.tick()
       }), DEVICES_SETTLE_MS)
     }
     const watchSoon = (waited: number) => {

@@ -25,7 +25,8 @@ import { hashText } from './org-file-state.js'
 import { getBlockView } from './services/views.js'
 import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
 import { LIBRARY_BLOCK_ID, placeGroup, type WorkspaceSettings } from '@aleph/shared'
-import { PROPERTIES_BLOCK_ID } from '@aleph/org'
+import { HOME_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
+import { WriteLine } from './services/write-line.js'
 import { LABELS_NOTE_FILE } from './labels-note.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
@@ -157,6 +158,66 @@ describe('which computer writes the files', () => {
     await until(() => b.writesFiles())
     updateBlock(ctxOf(b), OTHER, 'Written once the first closed', null)
     await until(() => file().includes('Written once the first closed'))
+  }, 60_000)
+
+  it('waits for a reload in turns to land before it passes, and a heading written outside lands once', async () => {
+    // Home holds Zed, which a Library page links: a reload that drops Zed's
+    // heading asks for the page's file after its first try, and goes on in
+    // turns (EA15b part 4b).
+    const ZED = 'aa000000-0000-4000-a000-000000000003'
+    const PAGE = 'aa000000-0000-4000-a000-000000000004'
+    const SEE = 'aa000000-0000-4000-a000-000000000005'
+    writeFolderText(
+      folder,
+      `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}*** A note worth keeping\n${drawer(NOTE)}*** Another note\n${drawer(OTHER)}*** Zed\n${drawer(ZED)}` +
+        `** Library\n${drawer(LIBRARY_BLOCK_ID)}*** A page that names Zed\n${drawer(PAGE)}**** See [[id:${ZED}][Zed]]\n${drawer(SEE)}`,
+    )
+    // Each turn of a reload ends at a gate the test opens: the turns last as long as the case needs.
+    let gate: () => void = () => {}
+    const opened = new Promise<void>(r => (gate = r))
+    let turns = 0
+    const reserve = WriteLine.prototype.reserve
+    vi.spyOn(WriteLine.prototype, 'reserve').mockImplementation(function (this: WriteLine, kind) {
+      const held = reserve.call(this, kind)
+      return {
+        id: held.id,
+        release: () => held.release(),
+        pause: () => {
+          turns++
+          return held.pause().then(() => opened)
+        },
+      }
+    })
+    try {
+      const [a, b] = await two()
+      // Zed's heading goes, and a heading with no drawer comes, typed in Emacs.
+      writeFileSync(org, file().replace(/^\*+ Zed\n:PROPERTIES:\n(?::[^\n]*\n)*?:END:\n/mu, '') + '* Added in Emacs\n')
+      await until(() => turns > 0)
+      expect(idsOf(a, 'Added in Emacs')).toHaveLength(0)
+      // You turn to the other computer while the first is between two turns.
+      typeOn(b, OTHER, 'Typed on the second mid-reload')
+      // Past the watch's poll and the devices' settle: the first keeps the role while its reload runs.
+      const end = Date.now() + 6_000
+      while (Date.now() < end) {
+        expect(a.writesFiles()).toBe(true)
+        await sleep(100)
+      }
+      expect(idsOf(a, 'Added in Emacs')).toHaveLength(0)
+      // The reload lands on the writer, which gives the heading its id, and the role passes after.
+      gate()
+      await until(() => idsOf(a, 'Added in Emacs').length > 0)
+      await until(() => b.writesFiles() && !a.writesFiles())
+      await until(() => file().includes('Typed on the second mid-reload'))
+      await until(() => idsOf(b, 'Added in Emacs').length > 0)
+      await sleep(1500)
+      expect(idsOf(a, 'Added in Emacs')).toHaveLength(1)
+      expect(idsOf(b, 'Added in Emacs')).toEqual(idsOf(a, 'Added in Emacs'))
+      expect(file().match(/^\* Added in Emacs$/gmu)).toHaveLength(1)
+      expect(file()).toContain(`:ID: ${idsOf(a, 'Added in Emacs')[0]}`)
+    } finally {
+      gate()
+      vi.restoreAllMocks()
+    }
   }, 60_000)
 })
 
