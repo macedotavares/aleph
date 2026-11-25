@@ -152,7 +152,8 @@ nine tests on timeouts alone. So:
   each process a 2 GB heap, runs two workers (one with `--full`), and
   stops the run once its own processes pass 2.5 GB (3.5 GB with `--full`).
   It counts only the processes it started, and a second guarded run waits
-  for the first, so two sessions never stack runs.
+  for the first, so two sessions never stack runs. Its lock is
+  `/tmp/aleph-vitest-<uid>.lock`, the same under any `TMPDIR`.
 - A killed vitest leaves its workers alive (`node (vitest N)`, 0.5–0.9 GB
   each); the guard kills them with it. Never `pkill` every vitest on the
   Mac: another session's run is among them.
