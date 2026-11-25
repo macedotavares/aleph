@@ -65,7 +65,10 @@ async function caretToEnd(page: Page) {
 }
 
 async function removeTagIn(row: ReturnType<Page['locator']>) {
-  await row.locator('.block-tag').first().hover()
+  const chip = row.locator('.block-tag').first()
+  await chip.hover()
+  // The cross grows in over the hover's motion (e2e/tag-chip-hover-motion.spec.ts): click it settled.
+  await expect.poll(() => chip.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
   await row.getByLabel('Remove tag pessoa').click({ force: true })
 }
 

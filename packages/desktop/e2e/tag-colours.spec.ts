@@ -176,7 +176,8 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
 
     await gotoSection(page, 'Home')
     expect((await colorOf(page, ALPHA_ROW)).chip).toBe(teal)
-    expect(await row(page, ALPHA_ROW).locator('.block-tag').first().evaluate(el => getComputedStyle(el).backgroundColor)).toBe(wash)
+    // The wash is the chip's fill layer, which animates on hover (primitives.css).
+    expect(await row(page, ALPHA_ROW).locator('.block-tag').first().evaluate(el => getComputedStyle(el, '::before').backgroundColor)).toBe(wash)
     await expect.poll(() => org(ws)).toContain(':COLOR: teal\n')
     expect(org(ws)).not.toContain(':COLOR: neutral\n')
 
