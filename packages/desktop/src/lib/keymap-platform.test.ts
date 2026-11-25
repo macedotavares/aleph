@@ -9,7 +9,7 @@ vi.mock('./platform.js', () => ({
   },
 }))
 
-import { bindKeys, effectiveKeys, eventMatches, keysOf, resetKeymap, tabStep } from './keymap.js'
+import { bindKeys, effectiveKeys, eventMatches, historyStep, keysOf, resetKeymap, tabStep } from './keymap.js'
 import { changeWorkspaceSettings } from './workspace-settings.js'
 
 const press = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init)
@@ -159,5 +159,33 @@ describe('the tab step reads the keys of next-tab and previous-tab', () => {
     changeWorkspaceSettings({ shortcuts: { 'app.previous-tab': null } })
     expect(tabStep(ctrlShiftTab())).toBe(0)
     expect(tabStep(ctrlTab())).toBe(1)
+  })
+})
+
+describe('the history step reads the keys of Back and Forward', () => {
+  const cmdOpen = () => press({ key: '[', code: 'BracketLeft', metaKey: true })
+  const cmdClose = () => press({ key: ']', code: 'BracketRight', metaKey: true })
+  const cmdB = () => press({ key: 'b', code: 'KeyB', metaKey: true, altKey: true })
+
+  it('steps by the defaults', () => {
+    platform.mac = true
+    expect(historyStep(cmdOpen())).toBe(-1)
+    expect(historyStep(cmdClose())).toBe(1)
+    expect(historyStep(press({ key: '[', code: 'BracketLeft' }))).toBe(0)
+  })
+
+  it('steps back by a rebound key and leaves the old one alone', () => {
+    platform.mac = true
+    changeWorkspaceSettings({ shortcuts: { 'go.back': 'Mod+Alt+B' } })
+    expect(historyStep(cmdB())).toBe(-1)
+    expect(historyStep(cmdOpen())).toBe(0)
+    expect(historyStep(cmdClose())).toBe(1)
+  })
+
+  it('steps no more once an action is unbound', () => {
+    platform.mac = true
+    changeWorkspaceSettings({ shortcuts: { 'go.forward': null } })
+    expect(historyStep(cmdClose())).toBe(0)
+    expect(historyStep(cmdOpen())).toBe(-1)
   })
 })

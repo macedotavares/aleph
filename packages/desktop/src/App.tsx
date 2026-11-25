@@ -78,7 +78,7 @@ import type { PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
 import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { useReadAhead } from './hooks/useReadAhead.js'
-import { effectiveKeys, eventMatches, tabStep } from './lib/keymap.js'
+import { effectiveKeys, eventMatches, historyStep, tabStep } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
 import { RowLayoutScope, SIDE_MAP_ROW_LAYOUT_GROUP, SIDE_ROW_LAYOUT_GROUP } from './lib/row-layout-group.js'
@@ -116,13 +116,15 @@ function MainTitlebar({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      // Cmd/Ctrl + [ = back, Cmd/Ctrl + ] = forward (Finder/Safari convention).
-      // The bracket the layout types, with Option or not: a Portuguese layout
-      // types `[` with Option+8 (K2, `eventMatches`). With the caret in the
-      // side pane, its own (W3).
+      // Back and Forward, Cmd/Ctrl + [ and ] by default (Finder/Safari
+      // convention), by the keys the two actions answer to now, so a
+      // rebinding holds here too. The bracket the layout types, with Option
+      // or not: a Portuguese layout types `[` with Option+8 (K2,
+      // `eventMatches`). With the caret in the side pane, its own (W3).
       const side = sidePane.focusedPane()
-      if (eventMatches('Mod+[', e)) { e.preventDefault(); (side?.back ?? navigateBack)() }
-      else if (eventMatches('Mod+]', e)) { e.preventDefault(); (side?.forward ?? navigateForward)() }
+      const go = historyStep(e)
+      if (go === -1) { e.preventDefault(); (side?.back ?? navigateBack)() }
+      else if (go === 1) { e.preventDefault(); (side?.forward ?? navigateForward)() }
       // The next tab and the one before (W1), as a browser's, by the keys the
       // two actions answer to now, so a rebinding holds here too.
       else {

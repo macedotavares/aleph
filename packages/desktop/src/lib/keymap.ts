@@ -208,6 +208,19 @@ export function tabStep(e: KeyboardEvent): 1 | -1 | 0 {
   return 0
 }
 
+/**
+ * The step through history a press makes by the keys `go.back` and
+ * `go.forward` answer to now: -1 for Back, 1 for Forward, 0 for neither. A
+ * rebinding, or an action left unbound, holds here.
+ */
+export function historyStep(e: KeyboardEvent): 1 | -1 | 0 {
+  const back = effectiveKeys('go.back')
+  const forward = effectiveKeys('go.forward')
+  if (back && eventMatches(back, e)) return -1
+  if (forward && eventMatches(forward, e)) return 1
+  return 0
+}
+
 function matchesPress(k: Parsed, e: KeyboardEvent): boolean {
   if (IS_MAC) {
     if (isModKey(e) !== k.mod || e.ctrlKey !== k.ctrl) return false
