@@ -23,6 +23,7 @@ import {
   MENTION,
   PERSON,
   PROJECT,
+  DAY,
   DAY_ROW,
   SCENARIOS,
   SOURCE,
@@ -38,7 +39,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { blobId, leftOut, readIndexZone, recordUnwritten, unwrittenBlocks, type Unwritten } from '../org-file-state.js'
-import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, updateBlock } from '../services/blocks.js'
+import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, setBlockNote, updateBlock } from '../services/blocks.js'
 import { movePlacement } from '../services/placements.js'
 import { settleLabels } from '../services/labels.js'
 import { trashBlock } from '../services/trash.js'
@@ -89,8 +90,13 @@ function sameAsFull(db: Database, out: RenderedOrg): void {
  */
 const VALUE_LINE = /^(:[^\s:]+: |\*+ )\[\[id:([^\]]+)\]\[.*\]\]$/u
 
-/** The lines of `lines` that are a value's line in a Properties outline: a heading's line there places nothing. */
-function outlineValueLines(lines: readonly string[]): Set<number> {
+/**
+ * The lines of `lines` that are a value's line in a Properties outline: a
+ * heading's line there places nothing. With `depth` 1, the property
+ * headings' lines instead, each one link to its definition
+ * (docs/plans/leaner-files.md).
+ */
+function outlineValueLines(lines: readonly string[], depth = 2): Set<number> {
   const out = new Set<number>()
   const outlines: number[] = []
   let level = 0
@@ -101,7 +107,7 @@ function outlineValueLines(lines: readonly string[]): Set<number> {
       level = stars[1]!.length
       headed = true
       while (outlines.length > 0 && outlines[outlines.length - 1]! >= level) outlines.pop()
-      if (outlines.length > 0 && level === outlines[outlines.length - 1]! + 2) out.add(i)
+      if (outlines.length > 0 && level === outlines[outlines.length - 1]! + depth) out.add(i)
       continue
     }
     if (lines[i] === ':ID: ' || /^:ID: /u.test(lines[i]!)) headed = false
@@ -129,6 +135,7 @@ function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, str
     const b = text.split('\n')
     if (a.length !== b.length) same(`${label}: ${path} before the catch-up differs from a full render beyond its holders' labels`, saved, text)
     const values = outlineValueLines(b)
+    const properties = outlineValueLines(b, 1)
     for (let i = 0; i < a.length; i++) {
       if (a[i] === b[i]) continue
       const was = VALUE_LINE.exec(a[i]!)
@@ -139,6 +146,8 @@ function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, str
       const property = /^(\*+) /u.exec(a[i]!)?.[1]
       const definition = b[i + 1] === ':PROPERTIES:' ? /^:PROPERTY: (\S+)$/u.exec(b[i + 2] ?? '')?.[1] : undefined
       if (property !== undefined && b[i]!.startsWith(`${property} `) && a[i + 2] === b[i + 2] && definition !== undefined && behind.has(definition)) continue
+      // The same, its heading one link to its definition (docs/plans/leaner-files.md).
+      if (properties.has(i) && was !== null && now !== null && was[1] === now[1] && was[2] === now[2] && behind.has(now[2]!)) continue
       if (!valueLine || now === null || was![1] !== now[1] || was![2] !== now[2] || !behind.has(was![2]!)) {
         expect.fail(`${label}: ${path} before the catch-up differs from a full render at line ${i + 1} beyond its holders' labels\n  saved: ${a[i]}\n  full:  ${b[i]}`)
       }
@@ -414,6 +423,34 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
 
 describe('a save that reads what changed writes what a full render writes', () => {
   for (const [name, run] of SCENARIOS) it(name, () => withWorkspace(run))
+})
+
+// docs/plans/leaner-files.md: a month or a day whose id is its date's, holding
+// nothing but its title and its rows, and named by no link, is written bare.
+describe('a day written bare gains its drawer with what it holds, and loses it after', () => {
+  const month = (ctx: Ctx) => renderFolder(ctx.db).files.get('calendar/2026-09.org')!
+  const bare = '#+title: 2026-09 September\n* 2026-09-30 Wednesday\n** Something happened\n'
+
+  it('a note on a day, set and cleared', () =>
+    withWorkspace((ctx, check) => {
+      expect(month(ctx).startsWith(bare)).toBe(true)
+      setBlockNote(ctx, DAY, 'A line on the day')
+      check('a note on a day')
+      expect(month(ctx)).toContain(`* 2026-09-30 Wednesday\n:PROPERTIES:\n:ID: ${DAY}\n:END:\nA line on the day\n`)
+      setBlockNote(ctx, DAY, '')
+      check('the note cleared')
+      expect(month(ctx).startsWith(bare)).toBe(true)
+    }))
+
+  it('a link to a bare day typed, then removed', () =>
+    withWorkspace((ctx, check) => {
+      updateBlock(ctx, MENTION, `Lunch with [[id:${PERSON}][Ana]] on [[id:${DAY}][the 30th]]`, null)
+      check('a link to the day')
+      expect(month(ctx)).toContain(`* 2026-09-30 Wednesday\n:PROPERTIES:\n:ID: ${DAY}\n:END:\n** Something happened\n`)
+      updateBlock(ctx, MENTION, `Lunch with [[id:${PERSON}][Ana]]`, null)
+      check('the link gone')
+      expect(month(ctx).startsWith(bare)).toBe(true)
+    }))
 })
 
 describe('a tag change writes what it touches (P3)', () => {

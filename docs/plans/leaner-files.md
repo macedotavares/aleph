@@ -657,4 +657,16 @@ Each goes to Miguel through the picker with this brief. Answer both before Part 
 
 ## As built
 
-(Empty until Part 1 lands.)
+**Stopped at Step 8 on 2026-11-25** (section 8, a held walk failing for a reason other than an expected old text). Parts 1 and the writer's Steps 6 and 7 are built; Steps 8 to 13 are not done.
+
+**Part 1** (`cafdc6e2`): Steps 1 to 5 as written. `LOAD_VERSION` 31, digest `4a0a89eaf514bfe3`.
+
+**Calls beyond the plan, to overturn.**
+- The trash's calendar chain gives a sibling it finds by its heading, with no id, the id its date gives it (`withCalendarPlaces`). Without it the chain found the bare day but the graft, which finds a parent by id, filed the entry in the Library.
+- `readInPart` joins the pieces it keeps in the order they stand in the text (`ab1d0fb5`). The corpus's new file moved `part.test.ts`'s seeds, and a walk then found an older bug: a child kept whole came after its holder's Properties outline and read as a value. The same walk fails with main's reader on the grown corpus.
+
+**What stopped it** (Step 8, Part 2's writer in place):
+- The reload refuses every text holding a bare month or day: its read of the text Aleph wrote finds them minted (`planReloadSteps`, "the text the index holds has a heading with no id"). 43 of `reload.test.ts`'s cases fail. Section 5 says the reload needs no change; section 8 forbids changing `reload.ts` to pass.
+- `idsIn` (`file-scope.ts`), which a save in the jobs process uses to know what a file writes, reads `:ID:` lines alone: a bare month's file top and its bare days count as left out of the files (`save-job.test.ts`, 3 cases; `org-writer.test.ts`'s handed-over walk, seed 1 step 6, the month and day of 2026-09).
+- History's scan (`sections.ts`, `scanSections` and `scanFile`) keys a heading by `:ID:` alone: a bare day passes its rows to its parent, and a bare month file's node becomes the parent given. A day's or a month's page would list no version after the conversion; section 3 expects versions from it on. No test fails for this.
+- Not checked: `reload.ts`'s own `idsIn` (the trash entries a reload by file reads), `version-page.ts` and `merge.ts`, which key headings by `:ID:` too.

@@ -1220,8 +1220,8 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // A definition whose drawer key changed moves the keys of the holders that
   // name it in `:HIDDEN:` or a view. A renamed one's holders' property
   // headings write its name and catch up by steps, as a value's label does
-  // (v44, `gatherHolders`): the heading's `:PROPERTY:` names it by its id
-  // throughout. One into or out of the trash changes its holders' headings
+  // (v44, `gatherHolders`): the heading's link names it by its id
+  // throughout, whatever its label says (docs/plans/leaner-files.md). One into or out of the trash changes its holders' headings
   // at once: a definition the file leaves out is named by its key alone.
   const keys = keysBefore === null || blocks.size > 0 ? definitionKeys(db) : keysBefore
   let definitions = false

@@ -148,8 +148,8 @@ describe('a Properties outline, written', () => {
     expect(text).toContain(
       `** A film\n${d(FILM)}` +
         '*** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n' +
-        `**** director\n:PROPERTIES:\n:PROPERTY: ${DEF_DIRECTOR}\n:END:\n***** [[id:${LENA}][Lena Varga]]\n` +
-        `**** due\n:PROPERTIES:\n:PROPERTY: ${DEF_DUE}\n:END:\n***** <2026-11-26 Thu>\n` +
+        `**** [[id:${DEF_DIRECTOR}][director]]\n***** [[id:${LENA}][Lena Varga]]\n` +
+        `**** [[id:${DEF_DUE}][due]]\n***** <2026-11-26 Thu>\n` +
         `:PROPERTIES:\n:ID: ${DUE}\n:CREATED: [2026-11-24 Tue 09:00]\n:UPDATED: [2026-11-24 Tue 09:03]\n:END:\n` +
         `**** rating\n***** 4\n${d(RATING)}out of five\n****** a row under the value\n` +
         `${d('01a00000-0000-7000-8000-0000000000e4')}` +

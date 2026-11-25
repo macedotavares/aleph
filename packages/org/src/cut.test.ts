@@ -20,6 +20,9 @@ import {
 const ZONE = hostTimeZone()
 const at = (y: number, m: number, d: number, h = 9) => new Date(y, m - 1, d, h, 0).getTime()
 const Y2026 = yearBlockId(2026)
+const NOV = monthBlockId(2026, 11)
+const NOV3 = dayBlockId(2026, 11, 3)
+const NOV4 = dayBlockId(2026, 11, 4)
 
 /** Every shape a file's headings take: notes and code with stars, clones, a value's heading, tags, definitions, a task. */
 function workspace(): SerializeData {
@@ -74,11 +77,26 @@ function workspace(): SerializeData {
   block('d', '2026-10-28 Wednesday')
   block('d1', 'met [[id:p1][Mike]]')
   place(DAYS_BLOCK_ID, Y2026)
-  place(Y2026, 'm')
+  place(Y2026, 'm', NOV)
   place('m', 'd')
   place('d', 'd1', 'p2')
   data.clonedCanonical.set('p2', LIBRARY_BLOCK_ID)
   data.linkedIds.add('p1')
+  // A month and its days written bare (docs/plans/leaner-files.md): the 3rd
+  // with a row, the 4th with a note, which keeps its drawer, and a 5th with
+  // a random id, which keeps one too.
+  block(NOV, '2026-11 November', at(2026, 11, 1, 0))
+  block(NOV3, '2026-11-03 Tuesday', at(2026, 11, 3, 0))
+  block(NOV4, '2026-11-04 Wednesday', at(2026, 11, 4, 0))
+  block('n5', '2026-11-05 Thursday', at(2026, 11, 5, 0))
+  block('n3r', 'a row on the 3rd', at(2026, 11, 3))
+  block('n3s', 'under it', at(2026, 11, 3))
+  block('n5r', 'a row on the 5th', at(2026, 11, 5))
+  place(NOV, NOV3, NOV4, 'n5')
+  place(NOV3, 'n3r')
+  place('n3r', 'n3s')
+  place('n5', 'n5r')
+  data.notes.set(NOV4, 'a line on the 4th')
 
   block('t', 'pessoa')
   block('tf', 'Fields')
@@ -105,6 +123,7 @@ const FILES: ReadonlyArray<{ request: FileRequest; node: string }> = [
   { request: { path: 'favorites.org', kind: 'anchor', nodeId: FAVORITES_BLOCK_ID }, node: FAVORITES_BLOCK_ID },
   { request: { path: 'library/2026-10.org', kind: 'library', pages: ['p2', 'p3'] }, node: LIBRARY_BLOCK_ID },
   { request: { path: 'calendar/2026-10.org', kind: 'month', nodeId: 'm', yearId: Y2026 }, node: 'm' },
+  { request: { path: 'calendar/2026-11.org', kind: 'month', nodeId: NOV, yearId: Y2026 }, node: NOV },
 ]
 
 /** `data` with only the rows of `ids` and the lists of `lists`: what a save by heading reads. */
@@ -270,6 +289,21 @@ describe('a month and its days written bare (docs/plans/leaner-files.md)', () =>
     expect(cut.holds(dayBlockId(2026, 11, 3), monthBlockId(2026, 11))).toBe(true)
     expect(cut.holds(dayBlockId(2026, 11, 4), monthBlockId(2026, 11))).toBe(true)
     expect(cut.get(row, dayBlockId(2026, 11, 3), 2)).toBe(`** A row\n:PROPERTIES:\n:ID: ${row}\n:END:\n`)
+  })
+
+  it("renders a row under a bare day again, taking the month's other days whole", () => {
+    const data = workspace()
+    const request = FILES.find(f => f.request.path === 'calendar/2026-11.org')!.request
+    const text = serializeFolder(data).get(request.path)!
+    expect(text.startsWith('#+title: 2026-11 November\n* 2026-11-03 Tuesday\n** a row on the 3rd\n')).toBe(true)
+    const cut = new HeadingCut(text, NOV)
+    data.blocks.set('n3r', ['a row on the 3rd, edited', at(2026, 11, 3), at(2026, 11, 6)])
+    cut.drop('n3r')
+    const after = serializeFolder(data).get(request.path)!
+    // The month, the 3rd and its row render again; the 4th, the 5th and the row under the edited one are the text's.
+    expect(render(only(data, [NOV, NOV3, 'n3r'], [NOV, NOV3, 'n3r']), request, cut)).toBe(after)
+    expect(cut.holds(NOV4, NOV)).toBe(true)
+    expect(cut.holds('n3s', 'n3r')).toBe(true)
   })
 
   it('keys no heading with no drawer whose text reads as no date', () => {
