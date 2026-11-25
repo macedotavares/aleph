@@ -84,7 +84,7 @@ and Show paths, its criteria all in its query.
   view's `where`) and `bare` (no disclosure), in the View panel's Filter
   row, "None" until asked for. A search node's panel has no Filter, and
   Completed only while its file holds one. The Library's view keeps no
-  filter.
+  filter. (Replaced 2026-11-25: the Library has one, below.)
 - **The phone** (built 2026-11-19): the snapshot carries each filtered
   list's `filter`, its counts and the nodes of the rows it shows under each
   node, which the main process runs from the session's keeper beside the
@@ -115,3 +115,58 @@ and Show paths, its criteria all in its query.
 - Checks: `e2e/view-filter.spec.ts` (one line at 1280 px with the sort's
   direction showing, inside the outline area at 1280 and 700 px, the
   label's alignment), and the specs of `views.spec.ts`.
+
+## The Library (2026-11-25)
+
+Planned in `docs/plans/library-filter.md`, built as written; its decisions
+in short:
+
+- **Its own nodes alone** (D1): the filter tests the Library's nodes, and a
+  node opened in place shows all of its rows. A walk of everything under
+  the Library would walk most of the workspace at every Enter inside a page.
+- **With Show** (D2): Orphans and the filter keep what both keep. Orphans
+  stays unsaved and goes back to All, as before.
+- **The chip** (D3): "Filtered: 40 of 1,805" of the Library's nodes,
+  "Orphans · Filtered: 2 of 12" of its orphans; its resting sort is never
+  named, under a filter too. Every list's chip gives its numbers
+  thousands separators.
+- **Kept in the settings** (D4, D5): `library.view.where`, the
+  `:FILTER_QUERY:` text as one string, so the document between devices keeps
+  it whole. `applyLibraryView` brings it into the index at every open.
+- **The keeper** (D6, D13): `LibraryFilter` (`services/library-filter.ts`),
+  owned by `ListFilters` as `library`: a set of the matching node ids,
+  built whole on the search thread from the query joined with "a child of
+  the Library", the writes made meanwhile re-tested after; each change set
+  then re-tests the ids it names. A large write holds its whole runs back.
+- **The window** (D7): cut from the Library's kept order, the nodes the
+  filter doesn't show skipped; with no kept order, read by `only`.
+- **Typing** (D8): a Library node typed out of the filter stays until it's
+  left. No node new to the list is held: the Library takes no rows typed
+  into it.
+- **The phone** (D9): the snapshot's `filter` names the Library's list
+  alone, with `ownRows`, and the phone stops the filter there.
+- **Empty states** (D11): the filter's, the orphans' as before, and with
+  both on, "No orphans match the filter. Clear it to see them all."
+
+| State | What shows | Motion |
+|---|---|---|
+| No filter | as before | none |
+| Editing | the Library answering each criterion | rows leave and arrive as a re-read brings them, no travel |
+| Filtered | "Filtered: 40 of 1,805", the View button's dot | the chip changes in place |
+| Filtered with Orphans | "Orphans · Filtered: 2 of 12" | the same |
+| None match | the filter's empty state, or the orphans' one | as the other empty states |
+| Typing a node out of the filter | it stays | it leaves when you go, without travel |
+| A node opened in place | all its rows | as any row's opening |
+| On the phone | the matching nodes, the line under the title, each node's rows whole | none |
+
+- Checks: `list-filter.test.ts` ("the Library's filter": its matches and
+  rows, a node typed out of it, the search thread's catch-up, and a walk
+  for each of four filters held to a fresh build, the Library named
+  whenever its nodes changed), `list-kept.test.ts` (the Library read under
+  its filter, with Orphans and without, cut from its kept order and equal
+  to a whole sort), `list-window.test.ts` (every window under the filter a
+  slice of the whole read), `statement-scans.test.ts` (a write's take and
+  a window cut read no table whole), `library-view.test.ts` (the settings'
+  round trip), `snapshot.test.ts` and the phone's `OutlineTests`
+  (`ownRows`), `e2e/view-filter.spec.ts`, and the probe
+  `audit/library-filter.spec.ts`.

@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
-import { APP, gotoSection, HIDDEN_WINDOW } from './workspace.js'
+import { APP, gotoSection, HIDDEN_WINDOW, quitApp } from './workspace.js'
 
 const rowText = (page: Page, text: string) =>
   page.locator('.app-main .outline-item-row .block-editor-input', { hasText: new RegExp(`^${text}$`) })
@@ -56,7 +56,7 @@ test('the Welcome screen says what a workspace is, and the first one starts with
     await gotoSection(page, 'Home')
     await expect(rowText(page, 'This node is tagged idea')).toHaveCount(1)
   } finally {
-    await app.close().catch(() => {})
+    await quitApp(app)
     rmSync(root, { recursive: true, force: true })
   }
 })
@@ -80,7 +80,7 @@ test('a missing workspace says where Aleph looked, and a folder that isn’t one
       'This folder holds no home.org, so it isn’t an Aleph workspace. Choose a folder Aleph made, or create a new workspace.',
     )
   } finally {
-    await app.close().catch(() => {})
+    await quitApp(app)
     rmSync(own, { recursive: true, force: true })
     rmSync(root, { recursive: true, force: true })
   }

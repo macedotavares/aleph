@@ -1678,6 +1678,15 @@ the View button carries its dot, the chip under the title reads "Orphans",
 and Clear lists all of it again. The choice lasts while you stay in the
 Library and is not written to the file. An empty list says "No orphans.
 Every node in the Library appears outside it, or something links to it."
+The panel has the Filter every other list has (since 2026-11-25,
+`docs/plans/library-filter.md`): it tests the Library's own nodes alone,
+and a node opened in place shows all of its rows. It works with Show: with
+Orphans on, the list shows the orphans the filter matches, and the chip
+reads "Orphans · Filtered: 2 of 12"; with the filter alone, "Filtered: 40 of
+1,805", of the Library's nodes. With both on and none matching, the list
+says "No orphans match the filter. Clear it to see them all." The filter's
+query is kept in the workspace's settings (`library.view.where`), and
+reaches the phone, which shows the matching nodes, each one's rows whole.
 The Library rests on its own view, Created, newest first: there its View
 button shows no dot and no chip names it, and Clear brings it back from any
 other (since 2026-11-13).
@@ -3771,7 +3780,9 @@ a view, set on a parent or a search node and kept in the file on it
   editor. The list's line says "Filtered: 3 of 12". A row you type in that
   stops matching stays until you leave it, and so does a row new to the
   list. Kept in the drawer as `:FILTER_QUERY:`. A search node lists by its query
-  and has no filter; the Library filters by its orphans. The phone shows
+  and has no filter. The Library's filter picks its own nodes alone, works
+  with its Orphans, and keeps its query in the workspace's settings (§6.3,
+  since 2026-11-25). The phone shows
   the list as filtered, with its line under the page's title or the open
   row (since 2026-11-19): the Mac runs each list's filter beside its search
   nodes' queries, and the snapshot carries the rows it shows under each

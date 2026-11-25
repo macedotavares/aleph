@@ -162,9 +162,8 @@ test.describe('a tag is a block wherever it appears', () => {
 
       const section = page.locator('.references-section', { has: page.locator('.references-heading') })
       await expect(section).toContainText('Used by tags')
-      // `status` is placed inside the tag's `Fields` container, and that place
-      // is listed here alone: "Cloned in" leaves it out (2026-11-24).
-      await expect(section.locator('.references-subsection').filter({ hasText: 'Cloned in' })).toHaveCount(0)
+      // Scoped to THIS subsection, which is where the tag's `Fields`
+      // placement of `status` is listed.
       const subsection = section
         .locator('.references-subsection')
         .filter({ hasText: 'Used by tags' })
@@ -179,6 +178,29 @@ test.describe('a tag is a block wherever it appears', () => {
       await page.waitForTimeout(800)
       await expect(page.locator('.hoist-title')).toHaveText('task')
       await expect(row(page, 'Fields')).toBeVisible()
+    } finally {
+      await ws.close()
+    }
+  })
+})
+
+test.describe('a property placed in a tag\'s Fields', () => {
+  test('is listed under Used by tags and left out of Cloned in', async () => {
+    const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Properties')
+      await row(page, 'status').locator('.outline-item-bullet').first().dblclick()
+      await page.waitForTimeout(800)
+
+      const section = page.locator('.references-section', { has: page.locator('.references-heading') })
+      const used = section.locator('.references-subsection').filter({ hasText: 'Used by tags' }).first()
+      await expect(used.locator('.references-entry').first()).toContainText('task')
+      // The tag's Fields container is the property's only place besides its
+      // own home, so no Cloned in entry names the tag.
+      const cloned = section.locator('.references-subsection').filter({ hasText: 'Cloned in' })
+      await expect(cloned.locator('.references-entry').filter({ hasText: 'Fields' })).toHaveCount(0)
+      await expect(cloned.locator('.references-entry').filter({ hasText: 'task' })).toHaveCount(0)
     } finally {
       await ws.close()
     }

@@ -83,7 +83,8 @@ export interface SnapshotNode {
   /**
    * Its list's filter (docs/plans/view-filter.md), run by the Mac, as a
    * search node's results are: the rows under it show only where `shown`
-   * names them, at every depth, until a list with a filter of its own.
+   * names them, at every depth, until a list with a filter of its own, and
+   * no further than the list's own rows when `ownRows`.
    */
   filter?: SnapshotFilter
 }
@@ -96,6 +97,12 @@ export interface SnapshotFilter {
   total: number
   /** Each node under the list whose rows show any, by its id: the nodes of the rows it shows, in no order. */
   shown: Record<string, string[]>
+  /**
+   * The filter picks the list's own rows alone and the rows under each show
+   * whole: the Library's (docs/plans/library-filter.md). `shown` then names
+   * the list alone.
+   */
+  ownRows?: true
 }
 
 /** A stretch of a row's text: plain, inline code, or a link, with its emphasis (E1). */

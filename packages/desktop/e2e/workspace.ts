@@ -12,6 +12,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import { quitApp } from '../test-support/quit-app.js'
+
+// The quit every spec takes: between turns, as a person's quit is (`quit-app.ts`).
+export { quitApp }
 
 // The one `pnpm package` builds, or `E2E_APP`: a build kept apart, so a
 // run leaves the Aleph in use on its own build, as the probe's `AUDIT_APP`.
@@ -151,13 +155,13 @@ export async function launchWith(org: string, { checkChanges = true, env = {} }:
     page: first.page,
     dir,
     close: async () => {
-      await ws.app.close().catch(() => {})
+      await quitApp(ws.app)
       const found = divergences(userData)
       rmSync(dir, { recursive: true, force: true })
       if (found !== '') throw new Error(found)
     },
     reopen: async () => {
-      await ws.app.close().catch(() => {})
+      await quitApp(ws.app)
       const found = divergences(userData)
       if (found !== '') throw new Error(found)
       rmSync(join(userData, 'workspaces'), { recursive: true, force: true })
@@ -167,7 +171,7 @@ export async function launchWith(org: string, { checkChanges = true, env = {} }:
       return page
     },
     relaunch: async () => {
-      await ws.app.close().catch(() => {})
+      await quitApp(ws.app)
       const { next, page } = await start()
       ws.app = next
       ws.page = page

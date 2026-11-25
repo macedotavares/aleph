@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { BlockWithPlacement, GraphSnapshot, SnapshotNode } from '@aleph/shared'
-import { hostTimeZone, snapshotProblems } from '@aleph/shared'
+import { hostTimeZone, LIBRARY_RESTING_VIEW, snapshotProblems } from '@aleph/shared'
 import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
 import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
@@ -30,7 +30,8 @@ import {
 } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { deleteRendering } from '../services/delete-rendering.js'
-import { batchLinkOnlyTargets, createPlacement, getChildren, linkRowCloneOf, pinBlock } from '../services/placements.js'
+import { ListFilters } from '../services/list-filter.js'
+import { batchLinkOnlyTargets, countChildRows, createPlacement, getChildren, linkRowCloneOf, pinBlock } from '../services/placements.js'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
 import { WorkspaceCopies } from '../workspace-files.js'
@@ -402,6 +403,33 @@ describe('a filtered list on the phone', () => {
       const unfiltered = buildSnapshot(ctx, loadSerializeData(db))!
       const ran = (await filterResults(ctx, [PLANS]))!
       expect(withResults(unfiltered, new Map(), '', ran, new Set()).nodes[PLANS]!.filter).toBeUndefined()
+    } finally {
+      db.close()
+    }
+  })
+
+  // The Library's filter picks its own nodes alone (docs/plans/library-filter.md,
+  // D9): the snapshot names the Library's list alone, and says the rows under
+  // each show whole.
+  it("carries the Library's filter on its own nodes, the rows under each whole", async () => {
+    writeFolderText(root, WITH_FILTER)
+    const db = openIndex(join(root, 'index'), root)
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    try {
+      setBlockView(ctx, LIBRARY, { ...LIBRARY_RESTING_VIEW, where: { filter: { kind: 'text', text: 'thought' } } })
+      const snapshot = await snapshotOf(ctx)
+      const filter = snapshot.nodes[LIBRARY]!.filter!
+      expect(filter.ownRows).toBe(true)
+      expect(Object.keys(filter.shown)).toEqual([LIBRARY])
+      expect(filter.shown[LIBRARY]).toEqual([ORPHAN])
+      const keeper = new ListFilters()
+      await keeper.ready({ ...ctx, filters: keeper }, LIBRARY)
+      expect(filter.matched).toBe(keeper.library.get()!.matched.size)
+      expect(filter.total).toBe(countChildRows(ctx, LIBRARY, {}))
+      expect(filter.total).toBeGreaterThan(filter.matched)
+      // Plans keeps its own, which names the rows under it.
+      expect(snapshot.nodes[PLANS]!.filter!.ownRows).toBeUndefined()
+      expect(snapshotProblems(snapshot)).toEqual([])
     } finally {
       db.close()
     }

@@ -26,6 +26,7 @@ import { listClippingIds } from './services/clippings.js'
 import type { Ctx } from './services/context.js'
 import { deleteRendering } from './services/delete-rendering.js'
 import { readEntriesWindows } from './services/entries-window.js'
+import { ListFilters } from './services/list-filter.js'
 import { ListKeeper } from './services/list-kept.js'
 import { readChildrenWindow, readListWindows } from './services/list-window.js'
 import {
@@ -42,7 +43,7 @@ import { setTagChildTag } from './services/tag-children.js'
 import { restoreBlock } from './services/trash.js'
 import { readTrashWindows } from './services/trash-view.js'
 import { setBlockView } from './services/views.js'
-import type { BlockView, FilterNode } from '@aleph/shared'
+import { LIBRARY_RESTING_VIEW, type BlockView, type FilterNode } from '@aleph/shared'
 
 const STAMP = '[2026-10-23 Fri 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -436,6 +437,41 @@ describe("the statements a gesture's services run", () => {
       expect(scans).toEqual([])
     })
   }
+
+  // The Library's filter (docs/plans/library-filter.md) re-tests the ids a
+  // write names, and its window is cut from the Library's kept order: neither
+  // reads a table whole, or walks the Library's list.
+  it("the Library's filter, taking a write and cutting a window, reads no table whole", async () => {
+    const library = () => ctx.db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck().get(LIBRARY) as number
+    expect(library()).toBeGreaterThan(50)
+    setBlockView(ctx, LIBRARY, { ...LIBRARY_RESTING_VIEW, where: { filter: { kind: 'tag', op: 'has-any', tags: ['task'] } } })
+    const lists = new ListKeeper({ from: 0 })
+    const filters = new ListFilters()
+    const kept: Ctx = { ...ctx, lists, filters }
+    const read = { parentId: LIBRARY, within: LIBRARY }
+    await readListWindows(kept, [{ ...read, at: { index: 0 }, count: 50 }])
+    expect(filters.library.get()!.matched.size).toBeGreaterThan(50)
+    ran.clear()
+    recording = true
+    try {
+      filters.take(kept, { blocks: [id(4)], tags: [id(4)], fields: [], places: [], tagNames: ['task'], lists: [HOME], refs: [], queries: [], results: [], related: [], globals: [] })
+      await readListWindows(kept, [{ ...read, at: { index: 40 }, count: 50 }])
+    } finally {
+      recording = false
+      setBlockView(ctx, LIBRARY, LIBRARY_RESTING_VIEW)
+    }
+    expect(ran.size).toBeGreaterThan(0)
+    // The clone rule's count (`clone-rule.ts`) takes the Library's id to
+    // leave its places out, and its search of a row's own rows is by that
+    // row: no walk of the Library's list.
+    const leavesOut = (sql: string) => /parent_id IS NOT \?/.test(sql)
+    const scans = [...ran].flatMap(([sql, { db, args }]) =>
+      [...wholeScans(sql, db, args, partial), ...(leavesOut(sql) ? [] : listWalks(sql, db, args, LIBRARY))].map(
+        (scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`,
+      ),
+    )
+    expect(scans).toEqual([])
+  })
 
   // A list's length is kept (EA15b part 5b, `services/list-rows.ts`): a window
   // of a list in your order counts no whole list. The rows before its anchor

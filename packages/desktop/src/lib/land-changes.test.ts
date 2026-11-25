@@ -100,11 +100,12 @@ describe('the landing of a change set', () => {
 
   it('reads every field, tick and named section on screen when a definition or a tag setting changes', () => {
     const defs = land({ globals: ['definitions'] })
-    expect(defs.topics).toEqual(expect.arrayContaining(['properties:a', 'properties:b', 'can-tick:a', 'inverse:a', 'property-definitions']))
-    expect(defs.topics).not.toContain('references:a')
+    // A field's heading moves its holders between a named section and References.
+    expect(defs.topics).toEqual(expect.arrayContaining(['properties:a', 'properties:b', 'can-tick:a', 'inverse:a', 'references:a', 'property-definitions']))
     const tags = land({ globals: ['tag-settings'] })
     expect(tags.topics).toEqual(expect.arrayContaining(['properties:a', 'can-tick:a', 'tag-settings']))
     expect(tags.topics).not.toContain('inverse:a')
+    expect(tags.topics).not.toContain('references:a')
     expect(land({ globals: ['trash'] }).topics).toContain('trash')
   })
 

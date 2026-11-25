@@ -157,7 +157,10 @@ files would build. Anything the user makes must reach the files.
   `save-job.test.ts`, with `org-writer.test.ts`'s walk through the job, holds
   it to a full render. A save rendered away from the main process asks, at
   its landing and when `settle` stops it, whether a file it would write
-  changed outside Aleph (`save-away.test.ts`).
+  changed outside Aleph (`save-away.test.ts`). A save that flew through the
+  thread pool asks the same at its landing, whoever lands it (`metOutside`,
+  `save-pool.test.ts`), and the idle check's job asks the folder again
+  before the render that heals (`idle-check.test.ts`).
 - **A rename's catch-up** (`labels-catch-up.test.ts`, `labels-steps.test.ts`,
   and `org-writer.test.ts` before and after it): what reads the folder whole
   waits for `labels_behind` to empty as it waits for a save in flight, and no
@@ -232,7 +235,12 @@ files would build. Anything the user makes must reach the files.
   changed file in part, and a heading shape or pass the load gains joins its
   edits. Anything in the session that writes the folder or reads it whole
   waits while a changed file is being read (`reading`), as it waits for
-  `taking` (`found-reload.test.ts`).
+  `taking` (`found-reload.test.ts`), and while a reload runs in turns
+  (`reloading()`). A file the reload's comparison needs is asked for in
+  `planReload`, before its first write; a step asks only for what its own
+  writes reveal (`long-reload.test.ts`). A pass of the reload over the
+  blocks it touched yields between chunks (`settleSteps`): a new pass takes
+  its ids a chunk a step, or says why it runs whole.
 - **Writing from outside** (`packages/desktop/scripts/backlog.ts`): its
   writes skip rule §11's approval only because a session the user directs is
   the user's hand. A feature that writes the workspace from outside (the API

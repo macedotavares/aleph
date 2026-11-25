@@ -47,18 +47,20 @@ nonisolated enum Outline {
         func walk(_ id: String, key: String, depth: Int, path: Set<String>, above: SnapshotFilter?) {
             guard let node = snapshot.nodes[id] else { return }
             let within = filter(of: node, above: above)
+            // A filter on the list's own rows alone (the Library's) stops there: the rows under each show whole.
+            let below = within?.ownRows == true ? nil : within
             for (i, row) in children(of: id, node, within: within).enumerated() where snapshot.nodes[row.id] != nil {
                 let k = "\(key)/\(i):\(row.id)"
                 let cycle = path.contains(row.id)
                 var visible = VisibleRow(id: k, node: row.id, depth: depth, clone: row.clone == true, cycle: cycle)
                 // Under a filter, a row opens on the rows it shows there: its bullet says so.
                 if within != nil, let child = snapshot.nodes[row.id] {
-                    let under = children(of: row.id, child, within: filter(of: child, above: within))
+                    let under = children(of: row.id, child, within: filter(of: child, above: below))
                     visible.holds = !under.isEmpty || !(child.fields ?? []).isEmpty
                 }
                 out.append(visible)
                 if !cycle, open.contains(k) {
-                    walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: within)
+                    walk(row.id, key: k, depth: depth + 1, path: path.union([row.id]), above: below)
                 }
             }
         }

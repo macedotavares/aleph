@@ -5,14 +5,16 @@
 // and the list's length. Held over the writer's random walk, views set on
 // random rows as it goes, at every kind of window: a jump, a step past a
 // row, the rows before one, and a reveal. So is every list of entries: a
-// tag's rows, each References section, each named section, the Trash.
+// tag's rows, each References section, each named section, the Trash. And
+// the Library under its filter (docs/plans/library-filter.md): its nodes the
+// filter shows, with Orphans and without.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type EntriesList, type ListAt, type ReferenceEntry } from '@aleph/shared'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, LIBRARY_RESTING_VIEW, type BlockView, type BlockWithPlacement, type EntriesList, type ListAt, type ReferenceEntry } from '@aleph/shared'
 import { DONE, HOME, PERSON, SOURCE, STATUS, DIRECTOR, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -21,6 +23,7 @@ import { planning } from './candidates.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { readEntriesWindows } from './entries-window.js'
+import { ListFilters } from './list-filter.js'
 import { countStretch, readChildrenWindow } from './list-window.js'
 import { getBlockReferences, getChildren, getInverseRelations, getUnlinkedMentions } from './placements.js'
 import { readTrashWindows } from './trash-view.js'
@@ -74,9 +77,19 @@ function parents(): Array<string | null> {
 /** The kinds of list the windows met, so a walk that met none of one fails. */
 const seen = new Set<string>()
 
-/** The windows of one list `random` picks, each against its slice of the whole read; what differs. */
-function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, random: () => number): string[] {
-  const whole = wholeShown(ctx, parentId, orphansOnly)
+/**
+ * The windows of one list `random` picks, each against its slice of the
+ * whole read; what differs. With `within`, the Library under its filter:
+ * the whole read cut to the nodes it shows, ranked among themselves.
+ */
+function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, random: () => number, within = false): string[] {
+  const library = within ? ctx.filters!.library : null
+  const whole =
+    library === null
+      ? wholeShown(ctx, parentId, orphansOnly)
+      : wholeShown(ctx, parentId, orphansOnly)
+          .filter((row) => library.shows(row.block.id))
+          .map((row, i) => (row.view === undefined ? row : { ...row, view: { ...row.view, rank: i } }))
   const n = whole.length
   if (orphansOnly && n > 0) seen.add('orphans')
   if (n > 1) {
@@ -89,7 +102,7 @@ function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, r
   }
   const out: string[] = []
   const expectWindow = (label: string, at: ListAt, count: number, start: number, end = start + count) => {
-    const got = readChildrenWindow(ctx, { parentId, at, count, ...(orphansOnly ? { orphansOnly } : {}) })
+    const got = readChildrenWindow(ctx, { parentId, at, count, ...(orphansOnly ? { orphansOnly } : {}), ...(within && parentId !== null ? { within: parentId } : {}) })
     const from = Math.max(0, Math.min(start, n))
     const want = whole.slice(from, Math.max(from, Math.min(n, end)))
     try {
@@ -101,7 +114,7 @@ function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, r
       expect(got.rows.every((row) => row.facts !== undefined)).toBe(true)
       expect(got.rows.map((row, i) => (want[i]?.facts === undefined ? { ...row, facts: undefined } : row))).toEqual(want)
     } catch (e) {
-      out.push(`${parentId ?? 'roots'}${orphansOnly ? ' (orphans)' : ''}, ${label}: ${(e as Error).message.split('\n').slice(0, 6).join(' ')}`)
+      out.push(`${parentId ?? 'roots'}${orphansOnly ? ' (orphans)' : ''}${within ? ' (filtered)' : ''}, ${label}: ${(e as Error).message.split('\n').slice(0, 6).join(' ')}`)
     }
   }
   const pickIndex = () => Math.floor(random() * (n + 1))
@@ -267,6 +280,41 @@ describe('a list read by window', () => {
       if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
     }
     expect([...seen].sort()).toEqual(['done hidden', 'field', 'fields shown', 'grouped', 'mentions', 'named', 'orphans', 'sorted', 'trash', 'unlinked'])
+  }, 180_000)
+
+  it("gives every window of the Library under its filter as the same slice of its whole read, over the writer's walk", async () => {
+    const base = ctxOf()
+    const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0x11b7f))
+    const { ops, at, pick } = walkOps(base, random)
+    for (const name of ['Orphan A', 'Orphan B', 'Orphan C']) {
+      const row = createBlock(base, name, null, HOME, `o-${name}`)
+      addTag(base, row.block.id, 'note')
+      deleteRendering(base, row.placement.id)
+      removeTag(base, row.block.id, 'note')
+    }
+    // Orphan B and the Library's tasks.
+    const where = { filter: { kind: 'any' as const, children: [{ kind: 'text' as const, text: 'orphan b' }, { kind: 'tag' as const, op: 'has-any' as const, tags: ['task'] }] } }
+    setBlockView(base, LIBRARY_BLOCK_ID, { ...LIBRARY_RESTING_VIEW, where })
+    let cut = 0
+    for (at.n = 0; at.n < 300; at.n++) {
+      if (at.n % 50 === 0) await new Promise((resolve) => setImmediate(resolve))
+      try {
+        pick(ops)()
+      } catch {
+        // A refused operation changes nothing, or rolls back what it began.
+      }
+      // The filter built fresh for the index as it is now; its upkeep is `list-filter.test.ts`'s.
+      const filters = new ListFilters()
+      const ctx: Ctx = { ...base, filters }
+      await filters.ready(ctx, LIBRARY_BLOCK_ID)
+      expect(filters.library.get(), `step ${at.n}`).not.toBeNull()
+      const wrong = [...wrongWindows(ctx, LIBRARY_BLOCK_ID, false, random, true), ...wrongWindows(ctx, LIBRARY_BLOCK_ID, true, random, true)]
+      if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
+      const shown = filters.library.get()!.matched.size
+      if (shown > 0 && shown < getChildren(ctx, LIBRARY_BLOCK_ID).length) cut++
+    }
+    // The filter left some of the Library's nodes out at most steps.
+    expect(cut).toBeGreaterThan(150)
   }, 180_000)
 
   it('reads a long list by window in your order and in its view', () => {

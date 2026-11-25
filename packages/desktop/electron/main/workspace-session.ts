@@ -615,10 +615,20 @@ export function createWorkspaceSession(
         settle()
         if (timer !== null) clearTimeout(timer)
         timer = null
-        if (dirty || writer.changed() || writer.ahead()) save()
+        // A file changed outside Aleph is never written over (LR1, F11):
+        // when the save would write one, this computer writes nothing more.
+        // The next writer reads the file, and the edit held here reaches it
+        // by this computer's log, through the save armed below. The save
+        // writes the files the edit reaches (`reaching`); with a whole
+        // render owed, or a catch-up's steps rendered, any file.
+        const changed = outside()
+        const reach = changed.size === 0 || writer.ahead() ? null : writer.reaching()
+        const over = changed.size > 0 && (reach === null || [...changed.keys()].some(path => reach.has(path)))
+        if (!over && (dirty || writer.changed() || writer.ahead())) save()
         // A rename's holders, written whole while this computer still writes
         // the files, so the versions handed over hold none half caught up
         // (EA15b part 2c). One a typing still defers waits for the next writer.
+        // With a file changed outside Aleph it writes nothing, as at a close.
         catchUpNow(Infinity, Infinity, true)
         if (versionWaits()) {
           history?.dropPending()
@@ -626,6 +636,7 @@ export function createWorkspaceSession(
         } else history?.commitPending()
         // The versions so far reach the folder's copy, for the next writer to hold (EA13c).
         history?.handOver()
+        if (over && dirty) armSave(ORG_FLUSH_DEBOUNCE_MS)
       },
       ready: tenure => {
         const records = readOrgFileRecords(db)
@@ -663,7 +674,12 @@ export function createWorkspaceSession(
         syncLabelsNote()
         // What this computer held back while another wrote the files, and the trash file whole.
         const ahead = takeAhead(db)
-        if (from === null && ahead.length === 0) return
+        if (from === null && ahead.length === 0) {
+          // A rename's holders this computer's index lists, with no save to
+          // follow: they follow once the writes pause (EA15b part 2c).
+          if (writer.labelsDue()) armCatchUp(ORG_FLUSH_DEBOUNCE_MS)
+          return
+        }
         writer.touch(ahead)
         requestOrgSync()
       },
@@ -905,8 +921,9 @@ export function createWorkspaceSession(
     // docs/plans/ea10-long-lists-by-window.md, §2).
     const lists = new ListKeeper({ orders: searchRuns === null ? null : (parentId, view, only) => searchRuns.order(parentId, view, only) })
     // And the rows each filtered list shows (docs/plans/view-filter.md):
-    // a change set names the lists whose shown rows it changed.
-    const filters = new ListFilters(sendLists)
+    // a change set names the lists whose shown rows it changed. The
+    // Library's is built on the same thread (docs/plans/library-filter.md).
+    const filters = new ListFilters(sendLists, { runs: searchRuns === null ? null : (filter, limit, meaning) => searchRuns.run(filter, limit, meaning) })
     // Each change set names the search nodes whose results changed, and
     // the phone's snapshot hears them; a node whose query no re-test keeps
     // is named once writing pauses, in a change set of its own.
@@ -1083,6 +1100,7 @@ export function createWorkspaceSession(
         // reads committed rows alone, and would miss the slices made so far.
         searches.hold()
         lists.hold()
+        filters.holdRuns()
         // The rows held for a redo, as they stand: a rollback puts them back so.
         markTaking(db)
       },
@@ -1116,6 +1134,7 @@ export function createWorkspaceSession(
         // The runs that waited start now, on the write committed or rolled back.
         searches.unhold()
         lists.unhold()
+        filters.unholdRuns()
         // A reload of many headings lands with its commit, before a save or a call that waited (`slicing`).
         try {
           slicing?.ended(committed)
@@ -1161,6 +1180,8 @@ export function createWorkspaceSession(
      * What would write the index or the files, or read them whole, waits
      * for its landing: the debounced save, a rename's catch-up, the idle
      * check, a take, a filing of the phone's captures, a swap, the watch.
+     * The writer's role waits for the tries and slices alone (`slicing`):
+     * a reload still reading asks the role at its landing.
      */
     const reloading = () => reading !== null || slicing !== null
     /** The import running in the jobs process, stopped at a switch or quit. */
@@ -1617,10 +1638,16 @@ export function createWorkspaceSession(
       const rendered = new Set([...out.files].filter(([, text]) => text !== null).map(([path]) => path))
       // How long the main process held for it before the pool took it; null while it lands at once.
       const timing = { start, held: null as number | null }
+      /** Its bytes went through the pool: turns passed between the folder as its caller read it and its landing. */
+      let flew = false
       const next = new SaveFlight(texts, staging, `s${++flights}`, {
         changes: blobs => changesFrom(texts, whole, path => blobs.get(path)!),
         writes: () => role.writing,
-        land: landing => landSave(landing, { trash, unwritten, by, how, timing, labels: out.labels, rendered }),
+        land: landing => {
+          // A file it would write, changed outside Aleph while it flew (LR1): nothing of it lands.
+          if (flew && metOutside(landing)) return
+          landSave(landing, { trash, unwritten, by, how, timing, labels: out.labels, rendered })
+        },
         failed: () => {
           if (flight === next) flight = null
           // Its edits are the next save's, which a write or a quit asks for.
@@ -1635,8 +1662,37 @@ export function createWorkspaceSession(
         next.finish()
         return
       }
+      flew = true
       next.fly()
       timing.held = performance.now() - start
+    }
+
+    /**
+     * A save that flew through the thread pool, about to land, whoever lands
+     * it (the pool, or `settle`): whether a file it would write changed
+     * outside Aleph while it flew (LR1). Its caller read the folder before
+     * the render, and the flight lands some turns later, so the landing asks
+     * again, about those files alone, as a large save's does (`saveAway`).
+     * With one changed, nothing of the flight lands: what it staged is
+     * removed, and its edits are the next save's, whole, as after a write
+     * that failed. Whoever asked for the landing reads the folder next and
+     * takes the merge (a reload, a quit); the save armed here takes it
+     * otherwise, through the reload in place that goes before it. A file the
+     * flight doesn't write is the watch's to load, after the landing. A save
+     * that lands at once asks nothing: no turn passed since its caller's read.
+     */
+    const metOutside = (landing: Landing): boolean => {
+      if (!role.writing) return false
+      const met = outsideAmong([...landing.changes.keys()])
+      if (met === 0) return false
+      console.log(`[org] a save found ${met} ${met === 1 ? 'file' : 'files'} changed outside Aleph as it landed; nothing of it is written, and the reload goes first`)
+      flight = null
+      if (landing.staged !== null) unstage(landing.staged)
+      dirty = true
+      writer.reset('a save met a file changed outside Aleph')
+      saveOwed = true
+      afterFlight()
+      return true
     }
 
     /**
@@ -2166,6 +2222,12 @@ export function createWorkspaceSession(
           if (result.check?.clean === true) {
             savedSince = new Set()
           } else {
+            // The folder was read before the job started, and the full
+            // render writes every file its record calls apart: a file
+            // changed outside Aleph while the job read is never written
+            // over (LR1). The watch loads it, and its reload's landing asks
+            // for the check again, which still holds the files to render.
+            if (outside().size > 0) return
             console.error(`[org] the idle check found the index and the files apart (${result.check?.reason ?? 'no reason given'}); everything is rendered`)
             try {
               checkFull()
@@ -3165,8 +3227,9 @@ export function createWorkspaceSession(
         // and files, which may pass the role (EA13b).
         captures.poll()
         takeFromDevices()
-        // The role waits for a save in flight, a take or a large write to land: the next poll steps.
-        if (flight === null && !taking && !writing) role.tick()
+        // The role waits for a save in flight, a take, a large write or a reload in turns (`slicing`) to land: the
+        // next poll steps. A reload whose files the jobs process reads lets it pass: its landing asks the role first.
+        if (flight === null && !taking && !writing && slicing === null) role.tick()
         // The writer's versions, as its bundles land (EA13c).
         if (!role.writing) history?.takeBundles()
         if (watchTimer !== null || stopped || !db.open || flight !== null || reloading()) return
@@ -3185,7 +3248,7 @@ export function createWorkspaceSession(
         devicesTimer = null
         if (stopped || current?.ctx.db !== db) return
         takeFromDevices()
-        if (flight === null && !taking && !writing) role.tick()
+        if (flight === null && !taking && !writing && slicing === null) role.tick()
       }), DEVICES_SETTLE_MS)
     }
     const watchSoon = (waited: number) => {
