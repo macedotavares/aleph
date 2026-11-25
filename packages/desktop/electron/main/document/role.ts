@@ -146,7 +146,12 @@ export function namedIn(tenure: Tenure, path: string, blob: string | null): bool
 
 /** What the session does for the role. */
 export interface RoleHooks {
-  /** The saves still waiting, written now: the last files of a tenure that ends. */
+  /**
+   * The saves still waiting, written now: the last files of a tenure that
+   * ends. A save that would write a file changed outside Aleph is left
+   * unwritten: the next writer reads the file, and the edit held here goes
+   * by this computer's log.
+   */
   flush(): void
   /** Whether the folder holds what `tenure` named, and the index has taken what it had: the role can pass. */
   ready(tenure: Tenure): boolean

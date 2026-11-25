@@ -615,10 +615,20 @@ export function createWorkspaceSession(
         settle()
         if (timer !== null) clearTimeout(timer)
         timer = null
-        if (dirty || writer.changed() || writer.ahead()) save()
+        // A file changed outside Aleph is never written over (LR1, F11):
+        // when the save would write one, this computer writes nothing more.
+        // The next writer reads the file, and the edit held here reaches it
+        // by this computer's log, through the save armed below. The save
+        // writes the files the edit reaches (`reaching`); with a whole
+        // render owed, or a catch-up's steps rendered, any file.
+        const changed = outside()
+        const reach = changed.size === 0 || writer.ahead() ? null : writer.reaching()
+        const over = changed.size > 0 && (reach === null || [...changed.keys()].some(path => reach.has(path)))
+        if (!over && (dirty || writer.changed() || writer.ahead())) save()
         // A rename's holders, written whole while this computer still writes
         // the files, so the versions handed over hold none half caught up
         // (EA15b part 2c). One a typing still defers waits for the next writer.
+        // With a file changed outside Aleph it writes nothing, as at a close.
         catchUpNow(Infinity, Infinity, true)
         if (versionWaits()) {
           history?.dropPending()
@@ -626,6 +636,7 @@ export function createWorkspaceSession(
         } else history?.commitPending()
         // The versions so far reach the folder's copy, for the next writer to hold (EA13c).
         history?.handOver()
+        if (over && dirty) armSave(ORG_FLUSH_DEBOUNCE_MS)
       },
       ready: tenure => {
         const records = readOrgFileRecords(db)

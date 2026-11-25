@@ -405,7 +405,10 @@ the upkeep a merge needs (`document/merge-upkeep.ts`). One computer writes
 the files and does the chores, the one in use (`document/role.ts`, each
 computer's part in its `device.json`). Another saves into its log alone,
 holds back the files its render reads otherwise (`org_files_ahead`), and
-takes a file a writer named as written. Anything that writes the folder's
+takes a file a writer named as written. A writer giving the role up writes
+what it holds first (`roleHooks.flush`), after a look at the folder: a save
+that would write a file changed outside Aleph is left unwritten, the next
+writer reads that file, and the edit held goes by this computer's log (LR1). Anything that writes the folder's
 shared files asks `role.writing` first: the base, History's versions and
 bundles, and the `.aleph/` copies too (EA13c). A computer new to a workspace
 another has seeded joins its document from the base and the logs, never

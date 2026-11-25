@@ -160,6 +160,33 @@ describe('which computer writes the files', () => {
     await until(() => file().includes('Written once the first closed'))
   }, 60_000)
 
+  it('hands the files over without writing over one edited outside Aleph in that moment, and both edits stand', async () => {
+    const [a, b] = await two()
+    // Past the second of the other's last word in its file: its next gesture is written at once.
+    await sleep(1100)
+    // An edit the first holds unsaved, a heading typed in Emacs in the same
+    // file, and you turn to the other computer: all before the first's
+    // save, its watch or its role's next step runs (LR1, F11).
+    updateBlock(ctxOf(a), NOTE, 'Held unsaved on the first', null)
+    appendFileSync(org, '* Added in Emacs\n')
+    typeOn(b, OTHER, 'Typed on the second at the hand-over')
+    await until(() => b.writesFiles() && !a.writesFiles())
+    // The heading was read before its file was written: the writer gives it its id, once.
+    await until(() => idsOf(b, 'Added in Emacs').length > 0)
+    await until(() => idsOf(a, 'Added in Emacs').length > 0)
+    // And the edit the first held reaches the files through its log.
+    await until(() => file().includes('Held unsaved on the first') && file().includes('Typed on the second at the hand-over'))
+    await until(() => file().includes(`:ID: ${idsOf(b, 'Added in Emacs')[0]}`))
+    await sleep(1500)
+    expect(idsOf(a, 'Added in Emacs')).toHaveLength(1)
+    expect(idsOf(b, 'Added in Emacs')).toEqual(idsOf(a, 'Added in Emacs'))
+    expect(file().match(/^\* Added in Emacs$/gmu)).toHaveLength(1)
+    for (const s of [a, b]) {
+      expect(contentOf(s, NOTE)).toBe('Held unsaved on the first')
+      expect(contentOf(s, OTHER)).toBe('Typed on the second at the hand-over')
+    }
+  }, 60_000)
+
   it('waits for a reload in turns to land before it passes, and a heading written outside lands once', async () => {
     // Home holds Zed, which a Library page links: a reload that drops Zed's
     // heading asks for the page's file after its first try, and goes on in
