@@ -673,3 +673,10 @@ Built 2026-11-25 on `claude/leaner-files`, Parts 1 to 3. Part 4 is the main sess
 - Dry run on the live folder, read only: canonical; 239 days and 11 months mapped; 255 replacements in the org files (none in `.aleph`); 136 places moved across 61 group files; the comparison empty; 238 calendar times moved to midnight, every other block's times alike; 79,372 → 67,217 lines (−12,155), 3,718,468 → 3,622,181 bytes, 19,891 headings both sides; 24 of 27 files change, and the trash file 137 → 122 lines.
 - Rehearsal on a copy: the same counts; after the open and a row typed, every org file's hash unchanged but `calendar/2026-11.org`, which gained the row; no copy heading (19,892 headings); the device log gained a file; no `[document]` or `[org]` error, the open rebuilding the index from the files; the probe's index holds what a fresh load builds, and all 136 re-keyed days sit at their group file's place.
 - Emacs 31, `--batch -Q`: the 27 files parse; with no companion, `org-id-find` finds a re-keyed day at its heading in its month file and a definition at its level-1 heading in `properties.org`; `aleph-fields-here` on 50 holders gives 69 property names, none holding `[[`.
+
+**Part 4, with Miguel** (2026-11-25, the main session, at his "go now"):
+
+- Merged into main as e59b33c7 and pushed. The dry run again on the live folder, Aleph running: the same counts as the rehearsal, the comparison empty.
+- His Aleph quit at 19:08; `base.mts` again (canonical), then `convert.mts --write` at 19:10: 24 org files, the trash file and 61 place groups written, the kept index moved to the backup; 79,387 → 67,229 lines, 19,896 headings both sides.
+- Packaged from main and opened at 19:11. The open rebuilt the index from the files: all 255 days on their date ids, every calendar block at its date's midnight with its edit time equal, and no org file written by the open.
+- Miguel looked: the Calendar and the Graph look fine. Ticked in the backlog the same evening.
