@@ -2947,6 +2947,226 @@ The calls above stand as written. Filed in the ledger: E55, E56, E58 and E59 fix
 - **Its goal**, from the planning: the older month in two tries of under 100 ms each, no file past a few hundred headings read on the main process, the heap under 200 MB, and a page added to a large month reading a bounded number of headings.
 - **Beside it, pieces of their own**: the placement's insert at 100k (E70), the checkpoint as it grows (E44's rest), the document's cost a record (E69), the kept graph's settle of one change set, and the role's tick during a reload (above).
 
+### Part 4c, E54 and E53: a file asked for is read by the headings asked for, and a list that changed at one end keeps only that end (planned 2026-11-25)
+
+Part 4b left the large changes from outside under a quarter second for each task. The cost it left is reading. At 100k nodes, when an older version of the 19 MB Library month comes back, the reload reads 26 files whole and makes 4 tries, and its heap reaches 1.1 to 1.4 GB. A single page added to the end of that month reads 3 files whole. The page's own month is read by 7,682 headings, because its top list changed. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the budgets are 250 ms for a hold of the main process and 100 ms for a slice.
+
+What changes for you: nothing you see at your size. At 100k, the reading time and the memory a large change from outside costs fall by an order of magnitude. A million-node workspace stops running out of memory on a reload (E28). No migration, `LOAD_VERSION` stays the same, no new file in the folder, no new string on screen. Desktop only.
+
+No question blocks the build. Only the part reader (step 1) was prototyped, as a scratch copy. The reload's half (steps 2 to 4) has no prototype. Its oracle is `reload.test.ts`'s walk by file and the deeper walk.
+
+Planned on Opus at medium effort, at Miguel's word of 2026-11-25 (EA15 resumes beside the index stage, `docs/plans/values-as-places.md`, answer A).
+
+#### Read and measured
+
+**What ran (2026-11-25, main at 03bf7e7e, headless, under the measuring lock):** showoff copied without its history, devices, document, snapshot or assets, and grown to 27,676 and 108,928 blocks (`pnpm grow-workspace`). Each copy was loaded, rendered by the writer, and loaded again from that render, so the base text is what the first open's save writes. On that index `reloadByFiles` ran in one go on the largest month, `library/2026-10.org` (5 M characters and 22,260 headings at 28k; 18 M and 89,040 at 100k), for two cases from `audit/outside-reload.spec.ts`: the last tenth of its pages gone, and a page added at its end. `IndexFiles`' lookups were wrapped, so each try's asks are traced to the ids that caused them. Then a scratch copy of `part.ts` with the two new behaviours (below) was run on the same texts.
+
+The scripts and results are kept in the planning session's scratchpad, `ea15-4c/bench/` and `ea15-4c/r2-*.txt`. The grown copies were removed. Another session's scratch build overlapped the first runs, so every number here comes from a second run taken after it had ended. The part reader's cuts ran twice, and both runs are within 5 ms of each other.
+
+**The reload today, headless (the app adds the watch, the job and the slices):**
+
+| | 28k | 100k |
+|---|---|---|
+| Older month: tries, files read whole, time, heap peak | 4, 8, 1.2 s, 452 MB | 4, 26, 5.0 s, 1,359 MB |
+| Its first try's part of the month (headings kept, of the changed side) | 1,728 | 6,912 |
+| Page added: tries, files read whole, time, heap peak | 3, 3, 0.5 s, 321 MB | 3, 3, 1.9 s, 1,765 MB |
+| Its first try's part of the month | 1,922 | 7,682 |
+
+**What each ask came from (100k; 28k the same, fewer Octobers).** The count is the ids looked up in each asked file, an upper bound on what the ask needs:
+
+| Try | File asked whole | Its headings | Ids that caused the ask |
+|---|---|---|---|
+| 1 (the Trash) | `library/2026-10.org`, held in part | 89,040 | 1 |
+| 1 (the Trash) | `library/2026-11.org` | 61,548 | 7 |
+| 2 (the Trash, once November is held) | `calendar/2026-11.org` | 66 | 1 |
+| 3 (blocks placed again, older month only) | each year's `calendar/YYYY-10.org`, 12 files | 240 each | 16 each (about 10 blocks' day places and their days) |
+
+The page added makes tries 1 and 2 alone.
+
+**The part reader with the two new behaviours (scratch copy, 100k, the 19 MB month):**
+
+| | Today | With the window (E53) | With the window and the kept headings (E54) |
+|---|---|---|---|
+| Older month: headings kept, before / after | 11,340 / 6,912 | 4,429 / 1 | |
+| Its characters | 12.0 M | 1.85 M | |
+| Page added: headings kept, before / after | 7,680 / 7,682 | 1 / 3 | 4 / 6 (1 id kept) |
+| Its characters | 11.4 M | 2 K | 4 K |
+| Time of the cut | 37 to 42 ms | 30 to 32 ms | 39 ms |
+| November unchanged, 7 ids kept: headings, characters, time | | | 7, 10 K, 21 to 23 ms |
+| A calendar October, 16 ids kept | | | 16 headings, 3 K, under 1 ms |
+
+Reading the 19 MB month from disk takes 4 to 10 ms.
+
+**What the numbers say.**
+- **Every ask is a few ids.** No ask needs more than 16 headings of a file. The reload reads 26 files whole for about 200 ids.
+- **The 4,429 headings left on the older month's before-side are the pages that went.** The comparison needs them to know what went. That cost belongs to the change, and no cut takes it off.
+- **E53 is the window.** When a list's children differ, the alike children at its start and its end are left out, except one neighbour on each side. The planner's list write already keeps a list's alike start and end and writes the places between its two neighbours' keys (`generateNKeysBetween`). With the neighbours in the text, the index's rows between them are exactly the text's middle, so the write is the one a whole read makes.
+- **E54 is the kept headings.** An unchanged file asked for is cut to the asked headings and the ones above them: 21 ms for the 12 MB November, where the whole file costs a parse of 61,548 headings.
+- **The Library is the hard case "What 4c takes" named, and today's code already answers it.** The Library's list always spans files: a try that reads October's file holds none of November's pages, and the Library is not ajar for that. The list is written between neighbours (`spansFiles` asks for every file when it can't be), and `refileInLibrarySteps` places each page put back by its time among the pages that stay. A November read for 7 pages is the same situation with 7 pages more. So the Library need not count as ajar in a month read for its kept headings alone.
+- **Try 2 and try 3 come from asking in sequence.** Try 2's ask comes from Trash entries that only touch something once November's pages are held. That can be worked out from the index before any text is read. Try 3's asks come from the comparison, which today is skipped while the Trash asks.
+
+**Where the earlier notes differ from the code.**
+- Today an unchanged file a try asks for is read whole, on both sides of the comparison. "What 4c takes" implied the file is cut the same way; that is new work (decision 5).
+- Headless, the older month makes 4 tries, where part 4b's app measure saw 3, and it asks for each year's October in calendar files. The difference is likely how the app's first try splits its asks. Not checked in the app.
+- The goal "no file past a few hundred headings read on the main process" can't hold for the older month as written: the pages that went (4,429 headings at 100k) have to be read to know what went. The goal below states it for unchanged files only.
+
+#### Goal and non-goals
+
+**Goal.** At 100k, on the probe's cases:
+- the older month and the newer one back each take 2 tries or fewer; the page added takes 2 or fewer;
+- no unchanged file is read whole for an ask the index can name by heading;
+- the page added reads 10 headings or fewer of its month;
+- each try's read and its plan are tasks of 100 ms or less;
+- the reload's heap stays under 200 MB above the session's for the page added, and under 400 MB for the older month (its gone pages are about 1.85 M characters);
+- part 4b's holds stay 250 ms or less, the small cases 145 ms or less, and `apart: 0` everywhere.
+
+**At every size:** the index after a reload is what a load of the folder builds (`reload.test.ts`, the walk by file and the deeper walk), and everything part 4b's goal listed still holds.
+
+**Non-goals.**
+- The pages that went are still read on the before-side.
+- A copy of a heading (the `gained` ask), a heading gone the index places in a file left out (the `went` ask), a field renamed (`'all'`), and an ajar list that changed: each still asks for its file whole. All are rare, and none was measured.
+- E70 (the placement insert), E44's rest, E69, and the kept graph's settle.
+- 500k and a million, which belong to the catalogue. The phone.
+
+#### Decisions already made
+
+1. **The window is the part reader's rule wherever a list's children differ** (E53). The alike children at the start and the end are left out, except the nearest one on each side. A child is alike when it has the same key, the same level and the same text under it (`same`). The parent is reported in `windowed`, or as `topWindowed` for the file's top list. Reason: measured, 7,682 headings kept become 3.
+2. **No window when a key repeats or a child has no key**, in either text: every child stays, as today. Reason: a load keeps a block's last place in a list (`uq_placements_block_parent`), and a window could hold the wrong one.
+3. **A windowed list is never written whole.** If the planner finds no neighbours' keys (`between === null`), it asks for the file whole (`NeedFiles([file])`). Reason: written whole, the list would drop the children the window left out.
+4. **`readInPart` takes `keep`, a set of ids** (E54). Every heading of the file whose id is in `keep`, a full heading or a link line, is kept by its own lines. So is every heading above it. A kept heading with children left out is ajar, as today. A kept child that falls in a windowed list's left-out run widens the window to reach it, so the window stays one contiguous run. Reason: the neighbours' keys are right only for a contiguous run.
+5. **An unchanged file with headings to keep is cut too.** `textsInPart` runs `readInPart(was, was, { keep })` for it; today such a file is read whole. Reason: measured, 21 ms and 10 K characters for the November month, where today the whole file is parsed.
+6. **A changed file the jobs process cut, that a later try asks headings of, is cut again on the main process** with the asked headings kept: both texts read (4 to 10 ms each) and cut (39 ms) at 100k, in the try's read task. Reason: under 100 ms, and it adds no second call to the jobs process. Part 4b's decision 23 (the found job is not asked again) stands.
+7. **The Library is not ajar in a month file read only for its kept headings.** For every other node, and for a changed month whose top list is alike, ajar stays as today. Reason: the Library's list spans files already, and it is written between neighbours with the refile behind it (above).
+8. **`NeedFiles` carries headings beside files.** `new NeedFiles(need: string[] | 'all', headings?: ReadonlyMap<string, ReadonlySet<string>>)`, headings by file. These ask by heading:
+   - the Trash's ids and places outside the texts (`trashRead`'s `outside`);
+   - the places of a block placed again (`placedNeeds`: `placeFiles` beyond the read, and `placeParents` in a part), plus a place under a windowed parent that the text leaves out;
+   - the texts linking a heading gone;
+   - the stubs' first links (`settleNamedSteps`).
+
+   These still ask for the whole file: an ajar heading that changed (the check after `readSteps`), an ajar list read anew, `gained` and `went` beyond the read, `spansFiles`, and a field renamed. Reason: the first four are what the trace saw. The rest are rare and need the whole list.
+9. **`readTries` keeps `wanted`, headings by file, beside `asked`.** A file in `asked` is read whole from then on, and its headings in `wanted` drop out. `FilesReload.texts(paths, whole, keep)` takes `wanted`. `MOST_READS` stays at 6.
+10. **`trashRead` works out its asks to the end before it answers.** The ids it asks for count as held, and the entries are looked at again until no new id is asked. Reason: try 2 at 100k is this second look.
+11. **A try whose Trash asks only by heading still runs its comparison.** The comparison's by-heading and by-file asks join the Trash's. A full plan it returns is set aside, and an `'all'` it throws is dropped; the next try finds either again if it still holds. Reason: try 3's asks come from the comparison, and on the windowed texts the comparison is small. That joins the measured three rounds of asks into one.
+12. **The window and the kept headings land as options of `readInPart`, off by default** (step 1), and the reload turns them on (steps 2 and 3). Reason: step 1 then builds beside the index stage without changing any behaviour.
+13. **The ledger's numbers, the probe and the counters stay as they are**, except that the probe's log line gains the headings kept in the parts (`inPart.kept`), which the session already counts.
+
+#### Ordered steps
+
+Steps 2 to 4 wait until the index stage (`docs/plans/values-as-places.md`) has merged to main: its step 9 edits the reload's `step.kind === 'link'` handling and `reload.test.ts`'s walk, and its step 4 the Trash's held rows, beside `trashRead`'s asks. Step 1 may build beside it. Work in a worktree of your own: `git worktree add .claude/worktrees/ea15b-4c main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Merge main before each step's check. Paths are under `packages/desktop/electron/main/` unless they say otherwise. The scratch prototype of step 1 is `ea15-4c/bench/part-proto.mts` in the planning session's scratchpad. It is a sketch: its `keep` doesn't widen a window and its ajar bookkeeping is loose. This plan rules where the two differ.
+
+1. **The part reader's window and kept headings, off by default.** *The org package; no overlap with the index stage.* Executor: fable/high.
+   - **`packages/org/src/part.ts`:**
+     - `readInPart(before, after, opts: { window?: boolean; keep?: ReadonlySet<string> } = {})`.
+     - `PartRead` gains `windowed: string[]` (each parent held by a window) and `topWindowed: boolean`.
+     - The window (decisions 1 and 2), in the branch where the children differ, before `count`. Measure the alike run at the start (`p`) and at the end (`q`). With `p > 1` or `q > 1`, children before index `p - 1` and after `length - q` are left out (`SKIP`), and the rest go through today's branch. Record each window's bounds by parent, for the widening.
+     - `keep` (decision 4), after the walk and before `emit`, on each side. Each heading whose id (`h.ids`) is in `keep` gets `OWN` where it is `SKIP`, and so does each heading above it up to the file's top. A heading made `OWN` this way that has children left out goes into `ajar`, once. Any top-level heading left out makes `topAjar` true. A kept child in a windowed list's left-out run marks `OWN` every child between the window and it, each alike one with children joining `ajar`.
+     - The file's header comment gains two sentences, one for the window and one for `keep`.
+   - **Tests, `packages/org/src/part.test.ts`:**
+     - `'a page added at the end of a month of 2,000 pages keeps the page and its neighbour'`: with `{ window: true }`, `kept.after` is 3 or less (the page, its row, the neighbour) and `windowed` is empty with `topWindowed` true. Without the option it keeps 2,002. The first assertion fails before the step.
+     - `'a month that lost its last 200 of 2,000 pages keeps one page after'`: `kept.after` is 1.
+     - `'no window where a key repeats'`: a page written twice keeps every child, as today.
+     - `'an unchanged file keeps the asked headings and the way down to them'`: 3 ids at different depths; `before === after`; the kept headings are those 3 and their ancestors; `topAjar` true; each ancestor with other children is in `ajar`.
+     - `'a kept heading in a window's left-out run widens the window to it'`: the kept children form one run.
+     - The corpus walk (`'keeps headings that read as the whole text's …'`) runs a second time with `{ window: true }` and a random `keep` of 3 ids, and still holds.
+   - **Check.** In `packages/org`: `node_modules/.bin/vitest run src/part.test.ts src/parse.test.ts` passes. `pnpm typecheck` in `packages/desktop` passes.
+   - **Commit:** `perf(org): a part can keep a window of a list that changed at one end, and the headings asked for`.
+
+2. **The reload reads by window (E53).** *The load path.* Executor: fable/high.
+   - **`org-sync/reload.ts`:**
+     - `FilesTexts` and `ReadScope` gain `windowed?: ReadonlyMap<string, string>` (a parent and its file).
+     - `textsInPart` calls `readInPart(was, is, { window: true })` and fills `windowed` from `part.windowed`, plus `partNode(path, part)` when `topWindowed`.
+     - `partStands` is false when `topWindowed` and `partNode` is null, as for `topAjar`.
+     - In `planReloadSteps`' list loop: `if (between === null && reads?.windowed?.has(parent) === true) throw new NeedFiles([reads.windowed.get(parent)!])`, before the `spansFiles` line.
+     - In `placedNeeds`, a place whose parent is in `windowed`, in a file of `parts`, that neither text places the block under, asks for that file. In this step it is a file ask; step 3 turns it into a heading ask.
+     - `readTries` passes `windowed` into the scope.
+   - **`found-job.ts`:** `readInPart(base, text, { window: true })`.
+   - **`workspace-session.ts`:** the `texts` callback returns `windowed: part.windowed`.
+   - **Tests, `org-sync/reload.test.ts`,** in the by-file block, through the harness it uses (`compareByFilesInSteps`):
+     - `'a page added to a month of 2,000 pages reads 3 headings of it'`: the texts handed to the plan hold 3 headings of the month after, and the index equals a full load. It fails before this step (2,002).
+     - The walk by file (`'after random edits, … reading fewer files than the folder holds'`) holds with no assertion changed.
+   - **Check.** `pnpm test:guarded electron/main/org-sync/reload.test.ts electron/main/long-reload.test.ts electron/main/found-reload.test.ts electron/main/live-reload.test.ts electron/main/org-sync/kept-index.test.ts` passes, about 4 min. Then the deeper walk once: `RELOAD_SEEDS=400 RELOAD_EDITS=6 NODE_OPTIONS=--max-old-space-size=2048 node_modules/.bin/vitest run --maxWorkers=1 electron/main/org-sync/reload.test.ts -t 'reading fewer files than the folder holds'`. It prints no `seed N (` line; ignore its count of files read, as part 4b did. `pnpm typecheck` passes.
+   - **Commit:** `perf(reload): a list that changed at one end is read by its window`.
+
+3. **Asks by heading (E54).** *The load path and the session.* Executor: fable/high.
+   - **`org-sync/reload.ts`:**
+     - `NeedFiles` gains `headings` (decision 8), and its message names the files of both.
+     - `readTries`: `const wanted = new Map<string, Set<string>>()`. `ask(need, headings)` adds the files of `headings` to `read` through `withNodes`, and their ids to `wanted`, except files already in `asked`. It calls `reload.texts(read, whole ? read : asked, wanted)`. In `took`, `whole` counts files read with no part.
+     - `FilesReload.texts(paths, whole, keep: ReadonlyMap<string, ReadonlySet<string>>)`.
+     - `textsInPart(base, theirs, whole, made, keep = new Map())`. A path in `keep` and not in `whole` is cut with `{ window: true, keep }`, whether or not it changed (decision 5). Such a path is taken out of `made` (decision 6). A Library month (`path.startsWith(`${LIBRARY_DIR}/`)`) that is unchanged and cut for `keep` alone does not put the Library into `ajar` (decision 7).
+     - Ask sites (decision 8). `trashRead` returns `{ need, headings }`: an id or a place outside, in a file read in part or not read, becomes a heading ask of that file; an `ajar.get(parentId)` stays a file ask. In `placedNeeds`, each file beyond the read, and each file in `parts`, asks the block's id by heading in that file. In the links of a heading gone, and in `settleNamedSteps`' `firstLink`, the source's id is asked by heading in its file.
+   - **`workspace-session.ts`:** the `texts` callback takes `keep`. A path of `keep` is not taken from `made`. `base` and `theirs` read it as they read any other path, and `textsInPart` gets `keep`.
+   - **Tests, `org-sync/reload.test.ts`,** by file:
+     - `'a trash entry after a page of another month reads that page alone'`: two Library months, A and B. A Trash entry placed under the Library after a page P of B. A's last page removed outside. The reload's second try reads B in part, holding P and nothing else of B's pages; `whole` counts no month; the index equals a full load. It fails before this step (B read whole).
+     - `'a block placed again reads its day's place alone'`: a page of the changed month with a link line under a day of another year's month. The page removed. The other month's file is read in part, and the index equals a full load.
+     - The reload.test.ts harness's own `FilesReload` gains the third argument.
+   - **Check.** Step 2's runs plus `electron/main/long-reload-save.test.ts electron/main/writer-role.test.ts electron/main/labels-steps.test.ts`, about 5 min. The deeper walk: no `seed N (` line. `pnpm typecheck` passes.
+   - **Commit:** `perf(reload): a file the comparison needs is read by the headings it asks for`.
+
+4. **One round of asks.** *The load path.* Executor: fable/medium.
+   - **`org-sync/reload.ts`:**
+     - `trashRead` works out its asks to the end (decision 10). After a pass, the ids it would ask for join `held`, and the entries are looked at again, until a pass asks nothing new. It still never reads a text.
+     - `readTries` (decision 11): when `kept.need` is null and `kept.headings` is not empty, the try grafts the entries it found relevant and runs `planReloadSteps` through `asTurns`. A `NeedFiles` the plan throws joins the asks (its `'all'` is dropped), and a plan it returns is set aside. Then `ask` and `yield { turn: 'try' }`.
+   - **Tests.**
+     - `org-sync/reload.test.ts`: `'a trash entry that reaches a third file through a page asked for is asked in the same try'` (three files, two hops): the reload takes 2 tries. It fails before this step (3).
+     - `long-reload.test.ts`: its case `'a try that needs another file asks before its first write, and the second try lands'` holds with no assertion changed.
+   - **Check.** Step 3's runs, then the deeper walk. `pnpm typecheck` passes.
+   - **Commit:** `perf(reload): a try asks for everything the index can name at once`.
+
+5. **Measure, then write it down.** Run Verification. Then:
+   - `audit/outside-reload.spec.ts`: the reload's line in the log carries `inPart.kept`, and the probe reports it.
+   - `docs/plans/ea15-the-budgets.md`: "Part 4c, built", with the table.
+   - `docs/efficiency-audit.md`: E53 and E54 fixed with their numbers; E31's section updated.
+   - `docs/engine.md` and, for the main session, `CLAUDE.md`: the texts below.
+   - **Commit:** `docs(ea15): part 4c built and probed`. No version raise, no tag, no backlog change.
+
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes |
+|---|---|---|---|
+| Unit, per step | each step's check | all pass; each new counting case fails before its code | 1 to 5 min |
+| The deeper walk | step 2's command, after steps 2, 3 and 4 | no `seed N (` line | about 1.5 min |
+| Types | `pnpm typecheck` | clean | about 1 min |
+| Scratch build | as part 4b's Verification table, output to `$SCRATCH/release` | `app.asar` 110 to 122 MB, better-sqlite3 unpacked | about 2 min |
+| E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph node_modules/.bin/playwright test e2e/live-reload.spec.ts e2e/large-write.spec.ts e2e/history.spec.ts --workers=1` | all pass | about 3 min |
+| Probe at 28k and 56k | part 4b's commands, with `PROBE_PAGE=1` | small cases as 4b (131 and 157 ms or less); the four large cases 2 tries or fewer, no hold past 250 ms, `apart: 0`; the page added 2 tries, its month's part 10 headings or fewer | about 11 and 12 min |
+| Probe at 100k | `--blocks 100000`, `PROBE_PAGE=1`, only with 4 GB free plus inactive and no simulator you didn't boot | small cases 145 ms or less; large cases 2 tries or fewer, each try's tasks 100 ms or less, no hold past 250 ms; the heap's peak under 400 MB for the older month and under 200 MB above the session's for the page; `apart: 0` | about 14 min |
+
+Hold the measuring lock (`/private/tmp/claude-501/aleph-ea15-measuring.lock`, taken with `set -o noclobber`, removed by a trap) for every build, test and probe. Keep the build and each probe in commands of their own. The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+Stop and report on any of these:
+- **A divergence.** Any `reload-divergence.log`, `differs from a load of the files`, or `apart` other than 0. Or a failure in `reload.test.ts`, `kept-index.test.ts`, `org-writer.test.ts`, `document.test.ts` or `devices.test.ts`. Change no existing assertion.
+- **A seed of the deeper walk differs.** Report the seed, its edits, and the step that broke it. Above all, a window or a widening that left a place out.
+- **The Library's list differs after a reload that read a month for kept headings.** Report the pages and their positions. Do not put the Library back into ajar without saying so: that undoes decision 7.
+- **A try's read task past 100 ms at 100k** on a file re-cut on the main process. Report the file's size and the cut's time. Do not ask the jobs process again without a plan line for it.
+- **More than 2 tries** in a probe case after step 4. Report each try's asks: which site, which ids.
+- **The index stage moved `reload.ts` or `trash-held.ts` under you.** Merge, and run the step's check again. A failure that names a value's link line (the index stage's step 9) is that stage's to look at with you. Stop.
+- **Memory, the user's Aleph, the working tree.** Part 4b's rules hold.
+
+#### Claude's calls, to overturn
+
+- **The Library is written with a month read for a few of its pages**, exactly as it is today with that month unread. The refile places the pages put back.
+- **A file cut in the jobs process is cut again on the main process when a later try asks headings of it.** About 60 ms at 100k for the 19 MB month.
+- **The rare asks still read whole files:** a copied heading, a gone heading the index places elsewhere, an ajar list that changed, a field renamed.
+- **A try runs its comparison even when the Trash asks.** The work is spent to save a try, and a plan that comes out of it is set aside.
+
+#### Questions for you
+
+None.
+
+#### For docs/engine.md
+
+In "Launch, reload and the kept index", after part 4b's paragraph:
+
+> A list whose children changed at one end is read by its window (EA15b part 4c): the alike children at its start and its end are left out, but for one neighbour on each side, and the list is written between the neighbours' keys; a windowed list is never written whole, its file read whole instead. What a reload needs of a file it left out it asks by heading where it can name them (`NeedFiles`' headings): the Trash's ids and places, the places of a block placed again, the texts linking a heading gone. Such a file is cut to those headings and the ones above them, changed or not, and a heading kept in a window's left-out run widens the window to it. The Library is not ajar in a month read for a few of its pages: its list spans files, and the refile places what moved. A try asks for everything the index can name at once: the Trash's asks are followed to their end, and the comparison runs beside them.
+
+#### For CLAUDE.md
+
+For the main session to apply, once the part is built. In the **Launch and reload** line: "A new place the reload asks for a file asks by the headings it needs (`NeedFiles`' headings), or says why it needs the whole file; a list read by its window is never written whole (`windowed`)."
+
+**From the planning, for the runs** (2026-11-25). Executors by step: 1, 2 and 3 fable/high (the part reader's rules and the load path, no prototype past step 1's sketch); 4 and 5 fable/medium. Four runs: step 1, beside the index stage; step 2; step 3; steps 4 and 5 with the probes. Not measured: steps 2 to 4 in any form, so the tries, the heap and the tasks above are predictions from the trace; the app at any size; 500k and a million.
+
 ### Part 5b, E34: each list's rows are kept in the index, a window counts in from the list's nearer end, and a page read ahead takes its first window (planned 2026-11-22)
 
 A long list is one past 500 rows: the Library, a page someone pasted or imported thousands of rows into, a long day. Since EA10 its page reads it by window, a few hundred rows at a time, with the list's length beside them. Today that length is counted from every row of the list at each read, and so is the count a row shows of its own list. The budgets are 250 ms for a gesture or a hold of the main process and 50 ms for a background step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
