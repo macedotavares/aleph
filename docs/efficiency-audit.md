@@ -1269,6 +1269,37 @@ million blocks would walk and test a million rows at such a move. Not yet
 measured at the four sizes; `pnpm efficiency` gains a filtered list when
 this is measured.
 
+**The Library's own path** (2026-11-25, `docs/plans/library-filter.md`).
+The Library never takes that walk. Measured on SQLite alone at planning, a
+made-up Library with one row under each node: the walk of everything under
+it took 99 ms at 28,000 nodes and 590 ms at 84,000, about 2 s at a million
+blocks' Library, at every Enter inside a page. So the Library's filter
+tests its own nodes alone (`services/library-filter.ts`): a set of the
+matching ids, built whole on the search thread, then the ids each change
+set names re-tested (0.4 to 1.2 ms for 20 ids at those sizes), and its
+windows cut from the Library's kept order (0.5 and 1.4 ms at the far end).
+Its first build at a million is E68. The probe (`audit/library-filter.spec.ts`,
+model set aside) on showoff grown to 31,814 and 63,058 blocks, the Library
+7,301 and 14,597 nodes, for three filters (rows under a node, the letter
+"e", made in the last 30 days):
+
+| At 28k / 56k | Rows under a node | The letter "e" | Made in 30 days |
+|---|---|---|---|
+| Nodes shown | 5,409 / 10,813 | 3,193 / 6,387 | 1,824 / 3,648 |
+| The filter set, its first window (the build) | 54 / 94 ms | 40 / 73 ms | 32 / 55 ms |
+| The same window again; a window at the end | 7 / 8 ms; 7 / 11 ms | 3 / 7 ms; 8 / 8 ms | 3 / 5 ms; 6 / 8 ms |
+| A window of the orphans under it | 12 / 22 ms | 8 / 25 ms | 11 / 12 ms |
+| The counts; with Orphans | 0 / 1 ms; 99 / 200 ms, the first ask (E62) | 1 / 1 ms; 1 / 0 ms | 1 / 1 ms; 0 / 1 ms |
+| A node filed by a tag: the call, the window after | 22 / 20 ms, 31 / 60 ms | 17 / 20 ms, 5 / 4 ms | 12 / 10 ms, 4 / 4 ms |
+| A Library node's text changed: the call, the window after | 13 / 13 ms, 5 / 5 ms | 11 / 15 ms, 4 / 4 ms | 11 / 10 ms, 4 / 4 ms |
+| Longest hold of the main process | 104 / 196 ms | 73 / 104 ms | 65 / 102 ms |
+
+Every hold stays under a quarter second at both sizes. The longest are not
+the filter's: the first ask for the orphans (E62: 97 ms at 28k, 196 ms at
+56k), and the save a second after each write (48 to 146 ms). The filter's
+re-test of a write's ids is one statement of 3.4 to 4.1 ms, and the windows
+after a write land in 4 to 60 ms.
+
 ### E28 — A million blocks can't be opened: the main process and its worker threads share one heap of about 4 GB *(critical at scale)*
 
 Found 2026-11-14 by EA15a's measure
@@ -2025,6 +2056,22 @@ pass answers them all. Since: 0.67 s for the same drag with the Graph kept,
 `e2e/graph-rest.spec.ts` holds it: a drag of the accent strip with the
 Graph hidden reads no style inside it, and the Graph shows the new accent
 when it comes back.
+
+### E68 — The Library filter's first build at a million blocks *(medium at scale, accepted for now)*
+
+Found 2026-11-24 by the planning of the Library's filter
+([`plans/library-filter.md`](./plans/library-filter.md), Budget); accepted
+by Miguel the same day, for EA15's remaining parts. A broad filter on the
+Library ("has rows under it", "not #tag") builds its set of matches in
+about 0.75 s at a million blocks' Library (~280,000 nodes, projected from
+221 to 229 ms at 84,000 on SQLite alone). The build runs on the search
+thread, so the main process holds none of it, but the filtered list lands
+that late. It happens at the first filtered open, at each change to the
+criteria, and after a change to a field's definition or a tag's settings.
+A narrow filter (a tag) builds in about 40 ms there. **Fix** direction:
+fill the first window from the kept order's head as the build goes, with
+E62. **Test**: the first filtered window at 100k lands in 250 ms for a
+broad filter.
 
 ### E69 — The document reads a reload's records at half a millisecond each *(medium at scale)*
 

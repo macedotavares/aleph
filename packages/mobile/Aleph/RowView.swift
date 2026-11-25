@@ -324,6 +324,8 @@ struct FilterLine: View {
         Text("Filtered: \(filter.matched) of \(filter.total)")
             .font(Face.text(.footnote))
             .foregroundStyle(Ink.muted)
-            .accessibilityLabel("\(filter.matched) of the \(filter.total) rows under it match the filter, each shown under its parents.")
+            .accessibilityLabel(filter.ownRows == true
+                ? "\(filter.matched) of the \(filter.total) rows under it match the filter."
+                : "\(filter.matched) of the \(filter.total) rows under it match the filter, each shown under its parents.")
     }
 }

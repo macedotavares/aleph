@@ -1027,10 +1027,11 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // A page whose view filters shows the rows its filter matches, each under
   // its parents (docs/plans/view-filter.md); a search node lists by its query.
   const filtered = !isSearchKind && hoistedBlock?.view?.where != null ? hoistedBlockId : null
+  // The Library's Show and its filter read together: the orphans the filter matches.
   const { items: storedItems, loading: storedLoading, held, want, readAround } = useChildren(
     hoistedBlockId,
     true,
-    orphansOnly ? { orphansOnly } : filtered !== null ? { within: filtered } : undefined,
+    orphansOnly || filtered !== null ? { ...(orphansOnly ? { orphansOnly } : {}), ...(filtered !== null ? { within: filtered } : {}) } : undefined,
   )
   // For search-kind hoisted blocks, swap stored children for the dynamic
   // search results. The hooks always run (stable hook order); we just pick
@@ -1297,10 +1298,13 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
 
   return (
     <ListFilterContext.Provider value={filtered}>
-      {orphansOnly && items.length === 0 && (
+      {orphansOnly && filtered === null && items.length === 0 && (
         <EmptyState className="outliner-empty">No orphans. Every node in the Library appears outside it, or something links to it.</EmptyState>
       )}
-      {filtered !== null && !storedLoading && items.length === 0 && (
+      {orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
+        <EmptyState className="outliner-empty">No orphans match the filter. Clear it to see them all.</EmptyState>
+      )}
+      {!orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
         <EmptyState className="outliner-empty">No nodes match the filter. Clear it to see them all.</EmptyState>
       )}
       {hoistedBlock?.kind === FIELDS_KIND && (

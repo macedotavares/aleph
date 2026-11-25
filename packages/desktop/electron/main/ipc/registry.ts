@@ -240,7 +240,7 @@ export const HANDLERS: Record<string, Handler> = {
   // A connection's step undone or redone (docs/plans/mcp-and-api.md): an
   // undo as you, a redo as its app.
   apply_connection_ops: (c, x) => connectionTools.applyStepOps(c, a(x, 'ops'), a<string | null>(x, 'app')),
-  get_list_filter_counts: (c, x) => listFilter.listFilterCounts(c, a(x, 'list')),
+  get_list_filter_counts: (c, x) => listFilter.listFilterCounts(c, a(x, 'list'), a<boolean | undefined>(x, 'orphansOnly') === true),
   // Where a node was made (docs/plans/where-made.md).
   get_made_in: (c, x) => places.madeIn(c, a(x, 'id')),
   get_place_chains: (c, x) => places.placeChains(c, a<string[]>(x, 'ids')),

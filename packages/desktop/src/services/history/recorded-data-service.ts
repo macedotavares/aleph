@@ -105,7 +105,7 @@ export class RecordedLocalDataService implements LocalDataService {
   getListCounts(ids: string[]) { return this.raw.getListCounts(ids) }
   holdFilterRow(list: string, row: string | null) { return this.raw.holdFilterRow(list, row) }
   applyConnectionOps(ops: WorkspaceOp[], app: string | null) { return this.raw.applyConnectionOps(ops, app) }
-  getListFilterCounts(list: string) { return this.raw.getListFilterCounts(list) }
+  getListFilterCounts(list: string, orphansOnly = false) { return this.raw.getListFilterCounts(list, orphansOnly) }
   placementsUnder(rootId: string, placementIds: string[]) { return this.raw.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return this.raw.countRowsUnder(blockIds) }
   getBlockReferences(

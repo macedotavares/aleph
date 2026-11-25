@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { useChildren, WHOLE_LIST } from '../hooks/useChildren.js'
 import { useFieldName } from '../hooks/useFieldName.js'
 import { contentToPlainText } from '../lib/render-links.js'
@@ -19,7 +19,9 @@ import { Button } from './buttons/Button.js'
 // (2026-11-13). Fields the
 // rows show besides the sort's, and a search node's paths, are named too
 // (`:SHOW:`, 2026-10-14). A filter says how many rows it matches of how
-// many the list holds, "Filtered: 3 of 12" (docs/plans/view-filter.md).
+// many the list holds, "Filtered: 3 of 12" (docs/plans/view-filter.md);
+// the Library's, how many of its nodes, or of its orphans with Orphans on,
+// "Orphans · Filtered: 2 of 12" (docs/plans/library-filter.md).
 
 const SORT_WORDS = { text: 'Text', created: 'Created', edited: 'Edited' } as const
 
@@ -39,14 +41,17 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
   }
   const sortField = useFieldName(view.sort?.by === 'field' ? view.sort.propertyId : null)
   const groupField = useFieldName(view.groupPropertyId)
-  const counts = useFilterCounts(blockId, view.where != null)
+  const isLibrary = blockId === LIBRARY_BLOCK_ID
+  const counts = useFilterCounts(blockId, view.where != null, orphansOnly)
   const parts: string[] = []
   const said: string[] = []
   if (orphansOnly) {
     parts.push('Orphans')
     said.push('Only the nodes that nothing links to and that appear nowhere outside the Library.')
   }
-  if (view.sort !== null) {
+  // The Library's own sort, under a filter, it doesn't name either.
+  const restingSort = isLibrary && view.sort?.by === 'created' && view.sort.desc
+  if (view.sort !== null && !restingSort) {
     const by = view.sort.by === 'field' ? sortField : SORT_WORDS[view.sort.by]
     parts.push(`${by} ${view.sort.desc ? '↓' : '↑'}`)
     said.push(sortSentence(view.sort.by, sortField, view.sort.desc))
@@ -60,8 +65,8 @@ export function ViewChip({ blockId, view: own }: { blockId: string; view: BlockV
     said.push('Done tasks are hidden.')
   }
   if (view.where != null) {
-    parts.push(counts === null ? 'Filtered' : `Filtered: ${counts.matched} of ${counts.total}`)
-    said.push(filterSentence(counts))
+    parts.push(counts === null ? 'Filtered' : `Filtered: ${counts.matched.toLocaleString('en')} of ${counts.total.toLocaleString('en')}`)
+    said.push(isLibrary ? libraryFilterSentence(counts, orphansOnly) : filterSentence(counts))
   }
   if (view.showPath) {
     parts.push('Paths')
@@ -127,18 +132,44 @@ function filterSentence(counts: { matched: number; total: number } | null): stri
     : `${matched.toLocaleString('en')} ${of} match the filter, each shown under its parents.`
 }
 
-/** A filtered list's count of the rows its filter matches, read again as its rows change. */
-function useFilterCounts(blockId: string, filtered: boolean): { matched: number; total: number } | null {
+/**
+ * What the Library's filter keeps, with its counts once they are read: of
+ * its own nodes, or of its orphans with Orphans on.
+ */
+function libraryFilterSentence(counts: { matched: number; total: number } | null, orphansOnly: boolean): string {
+  if (orphansOnly) {
+    if (counts === null) return 'Only the orphans that the filter matches.'
+    const { matched, total } = counts
+    if (total === 0) return 'The Library has no orphans.'
+    if (total === 1) return matched === 1 ? 'The one orphan matches the filter.' : 'The one orphan doesn’t match the filter.'
+    const of = `of the ${total.toLocaleString('en')} orphans`
+    if (matched === 0) return `None ${of} match the filter.`
+    return matched === 1 ? `1 ${of} matches the filter.` : `${matched.toLocaleString('en')} ${of} match the filter.`
+  }
+  if (counts === null) return 'Only the Library’s nodes that the filter matches.'
+  const { matched, total } = counts
+  if (total === 0) return 'The Library holds no nodes.'
+  if (total === 1) return matched === 1 ? 'The Library’s one node matches the filter.' : 'The Library’s one node doesn’t match the filter.'
+  const of = `of the Library’s ${total.toLocaleString('en')} nodes`
+  if (matched === 0) return `None ${of} match the filter.`
+  return matched === 1 ? `1 ${of} matches the filter.` : `${matched.toLocaleString('en')} ${of} match the filter.`
+}
+
+/**
+ * A filtered list's count of the rows its filter matches, read again as its
+ * rows change; the Library's of its orphans alone with `orphansOnly`.
+ */
+function useFilterCounts(blockId: string, filtered: boolean, orphansOnly: boolean): { matched: number; total: number } | null {
   const [counts, setCounts] = useState<{ matched: number; total: number } | null>(null)
   const version = useTopicVersion(`children:${blockId}`)
   useEffect(() => {
     if (!filtered) return setCounts(null)
     let live = true
-    void localDataService.getListFilterCounts(blockId).then((c) => live && setCounts(c))
+    void localDataService.getListFilterCounts(blockId, orphansOnly).then((c) => live && setCounts(c))
     return () => {
       live = false
     }
-  }, [blockId, filtered, version])
+  }, [blockId, filtered, orphansOnly, version])
   return counts
 }
 

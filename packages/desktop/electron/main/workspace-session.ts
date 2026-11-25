@@ -905,8 +905,9 @@ export function createWorkspaceSession(
     // docs/plans/ea10-long-lists-by-window.md, §2).
     const lists = new ListKeeper({ orders: searchRuns === null ? null : (parentId, view, only) => searchRuns.order(parentId, view, only) })
     // And the rows each filtered list shows (docs/plans/view-filter.md):
-    // a change set names the lists whose shown rows it changed.
-    const filters = new ListFilters(sendLists)
+    // a change set names the lists whose shown rows it changed. The
+    // Library's is built on the same thread (docs/plans/library-filter.md).
+    const filters = new ListFilters(sendLists, { runs: searchRuns === null ? null : (filter, limit, meaning) => searchRuns.run(filter, limit, meaning) })
     // Each change set names the search nodes whose results changed, and
     // the phone's snapshot hears them; a node whose query no re-test keeps
     // is named once writing pauses, in a change set of its own.
@@ -1083,6 +1084,7 @@ export function createWorkspaceSession(
         // reads committed rows alone, and would miss the slices made so far.
         searches.hold()
         lists.hold()
+        filters.holdRuns()
         // The rows held for a redo, as they stand: a rollback puts them back so.
         markTaking(db)
       },
@@ -1116,6 +1118,7 @@ export function createWorkspaceSession(
         // The runs that waited start now, on the write committed or rolled back.
         searches.unhold()
         lists.unhold()
+        filters.unholdRuns()
         // A reload of many headings lands with its commit, before a save or a call that waited (`slicing`).
         try {
           slicing?.ended(committed)

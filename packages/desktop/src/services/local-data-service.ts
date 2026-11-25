@@ -146,7 +146,7 @@ export interface LocalDataService {
   /** A connection's step undone (as you, `app` null) or redone (as its app). */
   applyConnectionOps(ops: WorkspaceOp[], app: string | null): Promise<string[]>
   /** A filtered list's count of the rows its filter matches, of all its rows. */
-  getListFilterCounts(list: string): Promise<{ matched: number; total: number } | null>
+  getListFilterCounts(list: string, orphansOnly?: boolean): Promise<{ matched: number; total: number } | null>
   /** Which of `placementIds` sit in the page of `rootId`, rows on screen or not. */
   placementsUnder(rootId: string, placementIds: string[]): Promise<string[]>
   /** How many rows opening `blockIds` shows: their children and field values (the expansion guard). */
@@ -523,7 +523,7 @@ class ElectronLocalDataService implements LocalDataService {
   getListCounts(ids: string[]) { return ipc.getListCounts(ids) }
   holdFilterRow(list: string, row: string | null) { return ipc.holdFilterRow(list, row) }
   applyConnectionOps(ops: WorkspaceOp[], app: string | null) { return ipc.applyConnectionOps(ops, app) }
-  getListFilterCounts(list: string) { return ipc.getListFilterCounts(list) }
+  getListFilterCounts(list: string, orphansOnly = false) { return ipc.getListFilterCounts(list, orphansOnly) }
   placementsUnder(rootId: string, placementIds: string[]) { return ipc.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return ipc.countRowsUnder(blockIds) }
   createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {

@@ -195,11 +195,17 @@ export class ListKeeper {
     return false
   }
 
-  /** The list's kept order as it is now, for `view`; null when none is kept. */
-  kept(ctx: Ctx, parentId: string, view: BlockView, orphansOnly: boolean): KeptOrder | null {
+  /**
+   * The list's kept order as it is now, for `view`; null when none is kept.
+   * With `shows`, the rows it shows alone (the Library's filter,
+   * `library-filter.ts`): cut from the kept order, with no second sort. A
+   * row it doesn't show has no index there (-1).
+   */
+  kept(ctx: Ctx, parentId: string, view: BlockView, orphansOnly: boolean, shows?: (block: string) => boolean): KeptOrder | null {
     const kept = this.lists.get(keyOf(parentId, orphansOnly))
     if (kept === undefined || kept.viewText !== JSON.stringify(view)) return null
     kept.asked = ++this.clock
+    if (shows !== undefined) return this.orderOf(ctx, { ...kept, entries: kept.entries.filter((e) => shows(e.block)) })
     return this.orderOf(ctx, kept)
   }
 

@@ -169,10 +169,7 @@ export function setBlockView(ctx: Ctx, blockId: string, view: BlockView | null):
   if (view?.sort?.by === 'field' && view.sort.propertyId === null) throw AppError.invalidInput('a field sort names a field')
   if (view?.showFields != null && !view.showFields.every(field)) throw AppError.invalidInput('no such field to show')
   const now = nowMs()
-  // The Library filters by its orphans alone (`LibraryFilter`): its view
-  // keeps no filter of its own.
-  const own = view !== null && blockId === LIBRARY_BLOCK_ID && view.where != null ? { ...view, where: null } : view
-  const shown = own?.showFields == null ? own : { ...own, showFields: [...new Set(own.showFields)] }
+  const shown = view?.showFields == null ? view : { ...view, showFields: [...new Set(view.showFields)] }
   writeViewRow(db, blockId, shown, now)
   // The Library's view is the folder's settings', and no file's (EA12c).
   if (blockId === LIBRARY_BLOCK_ID) {
@@ -215,7 +212,7 @@ export function applyLibraryView(db: Database, settings: LibrarySettings, now: n
     lines === null
       ? null
       : readDrawerView(
-          { viewSort: lines.sort, viewGroup: lines.group, viewFilter: lines.filter, viewShow: lines.show },
+          { viewSort: lines.sort, viewGroup: lines.group, viewFilter: lines.filter, viewWhere: lines.where, viewShow: lines.show },
           key => byKey.get(key) ?? null,
         )
   const before = JSON.stringify(getBlockView(db, LIBRARY_BLOCK_ID))
