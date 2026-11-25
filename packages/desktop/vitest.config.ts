@@ -22,7 +22,8 @@ export default defineConfig({
         test: {
           name: 'main',
           environment: 'node',
-          include: ['electron/**/*.test.ts'],
+          // `test-support/`: the harnesses' own helpers (`quit-app.ts`).
+          include: ['electron/**/*.test.ts', 'test-support/**/*.test.ts'],
         },
       },
     ],

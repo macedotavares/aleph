@@ -279,6 +279,11 @@ worktree of its own, so its build never takes the other's unfinished code
   `page.mouse.click` at its `boundingBox()` centre, as a person does.
 - Marks beside text are held within 0.75 px from pixels
   (`packages/desktop/e2e/ink.ts`), in both themes.
+- A spec or a probe quits the app with `quitApp(app)`
+  (`packages/desktop/test-support/quit-app.ts`), never `app.close()`.
+  Playwright's close sends the quit through the inspector, which Node runs
+  inside whatever the main process is running: inside a statement reading
+  rows, the final save found the connection busy (2026-11-25).
 
 ## The site
 
