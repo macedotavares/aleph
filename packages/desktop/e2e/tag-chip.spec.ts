@@ -23,6 +23,8 @@ test('on hover the cross sits outside the fill, and the chip keeps its width', a
     await chip.hover()
     const cross = chip.locator('.block-tag-remove')
     await expect(cross).toBeVisible()
+    // The hover animates (e2e/tag-chip-hover-motion.spec.ts): read it settled.
+    await expect.poll(() => chip.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
     const hovered = { chip: (await chip.boundingBox())!, name: (await name.boundingBox())! }
     expect(hovered.chip.width).toBeCloseTo(atRest.chip.width, 0)
     expect(hovered.name.x).toBeCloseTo(atRest.name.x, 0)

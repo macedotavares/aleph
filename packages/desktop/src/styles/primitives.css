@@ -495,28 +495,40 @@
    the same point, so nothing moves between the states: 4px from the chip's
    edge and 4px before the name, which sets the tag's ink 5px from the name
    and the cross's 6px. The fill is a layer of its own, since a background
-   can't start partway into its box with rounded ends. */
+   can't start partway into its box with rounded ends, and it is the layer
+   that animates: at rest it spans the chip, on hover its left edge runs to
+   the slot's end over `quick` (Motion, rule 6, ambient state), while the icon
+   shrinks and fades out and the cross grows and fades in (outliner.css).
+   Leaving runs the reverse. Under reduced motion the edge and the scale
+   jump and the two fades stay (rule 7). */
 .block-tag:not(.block-tag--readonly) {
   position: relative;
   isolation: isolate;
   cursor: pointer;
   padding-left: var(--space-2);
   gap: var(--space-2);
-}
-
-.block-tag:not(.block-tag--readonly):hover {
   background: transparent;
-  transition: color var(--motion-quick) var(--ease-out);
 }
 
-/* From the end of the slot: the chip's left padding and the 13px slot. */
-.block-tag:not(.block-tag--readonly):hover::before {
+.block-tag:not(.block-tag--readonly)::before {
   content: '';
   position: absolute;
-  inset: 0 0 0 calc(var(--space-2) + 13px);
+  inset: 0;
   z-index: -1;
   border-radius: inherit;
   background: var(--tag-wash);
+  transition: left var(--motion-quick) var(--ease-out);
+}
+
+/* To the end of the slot: the chip's left padding and the 13px slot. */
+.block-tag:not(.block-tag--readonly):hover::before {
+  left: calc(var(--space-2) + 13px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block-tag:not(.block-tag--readonly)::before {
+    transition: none;
+  }
 }
 
 .chip--warning {
