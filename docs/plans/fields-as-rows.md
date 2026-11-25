@@ -569,6 +569,50 @@ Found on the way, for the backlog:
 
 Checks, in `docs/cloud-runs.md`, 2026-11-24, fields-as-rows Part 2.
 
+**Checked on the Mac** (2026-11-25, main merged at 98944ecc):
+
+- Unit: the files each part touched and the held walks, 377 tests, one
+  failing: main's newer walk of the role's catch-up read drawer lines
+  (86d896b9). The org package, 279.
+- E2E, the whole suite on a scratch build: 988 passed, 16 failed. Eleven
+  were the build's (the meaning model and the Map's world are files git
+  doesn't track, missing in a new worktree); two were specs that found a
+  definition's heading by a plain match a node's own outline now also
+  holds (857aab51); two were main's, the tag chip's specs after 115592a2
+  (98944ecc); one waits for a decision on main (a field's count under
+  Properties after bfbf46aa). Each failed file again: 47 passed.
+- The conversion's dry run on the workspace (Verification 5) compares the
+  index loaded from the converted files with the one from the files
+  before, table by table. It found the fold reading a value heading's
+  title as its words alone: seven file-link values lost their address
+  (3748d33a). After the fix every table matches: 11 of 27 files change and
+  the trash; 3.26 to 3.69 MB (+13%); 10,084 to 19,753 headings (+96%).
+- Bytes, parse and load (Verification 7), on copies grown from the
+  workspace, the old format with main's code and the new with this
+  branch's, parse the median of five, load of three:
+
+  | Grown to | Bytes | Headings | Parse | Load |
+  |---|---|---|---|---|
+  | 25,000 blocks | 12.7 to 14.3 MB | 38,137 to 76,813 | 112 to 145 ms | 4.00 to 3.99 s |
+  | 56,000 | 25.4 to 28.5 MB | 75,541 to 152,893 | 211 to 292 ms | 8.74 to 8.75 s |
+  | 100,000 | 41.2 to 46.3 MB | 122,296 to 247,993 | 340 to 480 ms | 15.8 to 16.3 s |
+
+- The rename probe (Verification 4), on the option the most values name
+  (4,048, 8,096 and 13,156 holders): typing held the main process 56, 82
+  and 195 ms at 28k, 56k and 100k; the edit's end and the catch-up 110,
+  41 and 47 ms; every step 33 ms or less on the main process but one of
+  96 ms at 28k, its first. At 100k against main on the old format, the
+  same day: the first open 18.5 s against 17.8; typing 195 ms against 163;
+  the catch-up 118 steps against 103, 6.5 s against 5.7 from the edit's
+  end, 114 MB written against 84. Every run's idle check found the files
+  as a full render writes them.
+- Emacs 31.1 (Verification 3), `emacs --batch -Q`: every file of the
+  converted workspace parses (19,753 headings, 1.3 s) and of the grown
+  25k copy (76,813, 3.3 s); the agenda lists a Date value on its day under
+  its node; with the companion a property match finds 960 holders (1.3 s,
+  5.3 s at 25k) and column view reads the properties.
+- The phone (Verification 6): this branch changes nothing it reads.
+
 ## Appendix: the helper of section 2.2, as run
 
 The last form is the probe that printed section 2.2's output, run as
