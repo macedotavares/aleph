@@ -20,7 +20,7 @@ import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths, getBlockAncestors, getBlockBreadcrumbs, getBlockReferences } from './placements.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
-import { settleTrashHeld, TrashHeldWatch } from './trash-held.js'
+import { TrashHeldWatch } from './trash-held.js'
 import { removeValue } from './value-removal.js'
 
 const STAMP = '[2026-11-25 Wed 09:00]'
@@ -371,13 +371,25 @@ describe('the Trash', () => {
       }))
   })
 
-  it('a value two nodes hold goes with the trashed one once the live one lets go of it', () =>
+  /** `fn` with the session's watch on the held rows, the film in the Trash. */
+  const filmTrashed = (fn: (ctx: Ctx, db: Database, watch: TrashHeldWatch) => void) =>
     withDb((ctx, db) => {
-      trashBlock(ctx, F)
+      const watch = new TrashHeldWatch(db)
+      watch.install()
+      try {
+        trashBlock(ctx, F)
+        fn(ctx, db, watch)
+      } finally {
+        watch.uninstall()
+      }
+    })
+
+  it('a value two nodes hold goes with the trashed one once the live one lets go of it', () =>
+    filmTrashed((ctx, db, watch) => {
       expect(heldWith(db, W)).toBe(OUT)
       // The play's `motto` cleared: the film's field alone holds the node now.
       expect(removeValue(ctx, valueIdOf(db, G, W), true)).toEqual({ trashed: null })
-      settleTrashHeld(db)
+      watch.settle()
       expect(valuesOf(db, W)).toBe(1)
       expect(heldWith(db, W)).toBe(F)
       restoreBlock(ctx, F)
@@ -385,23 +397,43 @@ describe('the Trash', () => {
       expect([...liveAmong(db, [W])]).toEqual([W])
     }))
 
-  it('a value of a trashed node that a live node’s field gains comes out of the Trash, with the row under it', () =>
-    withDb((ctx, db) => {
-      const watch = new TrashHeldWatch(db)
-      watch.install()
-      try {
-        trashBlock(ctx, F)
-        expect([V, VR].map(block => heldWith(db, block))).toEqual([F, F])
-        // The play's `motto` gains the film's value, as a merge from another device writes it.
-        const motto = fieldOf(db, G, T)
-        db.prepare(
-          'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 2, 2)',
-        ).run(id(18), motto.id, 'A slow first act', V)
-        watch.settle()
-        expect([V, VR].map(block => heldWith(db, block))).toEqual([OUT, OUT])
-        expect([R, RR].map(block => heldWith(db, block))).toEqual([F, F])
-      } finally {
-        watch.uninstall()
-      }
+  it('and once the live one’s value is bound to another node', () =>
+    filmTrashed((_ctx, db, watch) => {
+      db.prepare('INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, ?, 1, 1)').run(id(20), 'Say less')
+      db.prepare('UPDATE block_property_values SET ref_block_id = ? WHERE id = ?').run(id(20), valueIdOf(db, G, W))
+      watch.settle()
+      expect(valuesOf(db, W)).toBe(1)
+      expect(heldWith(db, W)).toBe(F)
+    }))
+
+  it('a value of a trashed node that a live node’s field gains comes out of the Trash, with the row under it, and goes back once it is taken', () =>
+    filmTrashed((_ctx, db, watch) => {
+      expect([V, VR].map(block => heldWith(db, block))).toEqual([F, F])
+      // The play's `motto` gains the film's value, as a merge from another device writes it.
+      const motto = fieldOf(db, G, T)
+      db.prepare(
+        'INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 2, 2)',
+      ).run(id(18), motto.id, 'A slow first act', V)
+      watch.settle()
+      expect([V, VR].map(block => heldWith(db, block))).toEqual([OUT, OUT])
+      expect([R, RR].map(block => heldWith(db, block))).toEqual([F, F])
+      db.prepare('DELETE FROM block_property_values WHERE id = ?').run(id(18))
+      watch.settle()
+      expect([V, VR].map(block => heldWith(db, block))).toEqual([F, F])
+    }))
+
+  it('a value taken from a node with a row of its own asks for no settle, whatever the Trash holds of its fields', () =>
+    filmTrashed((ctx, db, watch) => {
+      // The picked node has its row in the Library, and the trashed film's `director` names it.
+      expect([rowsOf(db, P), valuesOf(db, P)]).toEqual([1, 1])
+      // A row held by hand, which a settle would let go.
+      db.prepare('INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, ?, 1, 1)').run(id(17), 'Held by hand')
+      db.prepare('INSERT INTO trash (block_id, trashed_at, root_id) VALUES (?, 1, ?)').run(id(17), F)
+      const value = addPropertyValue(ctx, fieldOf(db, G, D), 'Lena Varga', P)
+      watch.settle()
+      removeValue(ctx, value.id, false)
+      watch.settle()
+      expect(heldWith(db, id(17))).toBe(F)
+      expect(heldWith(db, P)).toBe(OUT)
     }))
 })

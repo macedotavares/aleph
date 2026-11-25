@@ -311,6 +311,7 @@ A third route, one SQL view over both tables, is out: 3.6 s for a page's counts 
 - No roadmap stage mark and no version raise (decision 9).
 - `LOAD_VERSION` 32 (decision 10).
 - `org-sync/`, `document/` and the Graph keep their own SQL for values; their walks hold them.
+- The Trash's triggers hear one write more than step 4 lists (the main session's call, 2026-11-25): a value taken, or bound to another node, when the node it named has no row of its own and a trashed node's field holds it too. With step 4's three conditions that node counted as live until the next settle. The trigger tests for a row first, since the rest of the condition reads every value naming the node.
 
 ## 8. For docs/engine.md, CLAUDE.md and the roadmap
 

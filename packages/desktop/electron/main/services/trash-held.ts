@@ -114,13 +114,24 @@ const valueHeld = (row: string): string =>
 /** The node it names has a row in the trash. */
 const valueRowed = (row: string): string =>
   `EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = ${row}.ref_block_id AND p.parent_id IN (SELECT block_id FROM main.trash))`
+/**
+ * The node it names has no row of its own, and a field of a node in the
+ * trash holds it too: the live holder gone, it goes with that node. The
+ * test for a row comes first: the rest reads every value naming the node,
+ * and a node many fields name has a row (an option, a picked node).
+ */
+const valueLeftToTrash = (row: string): string =>
+  `(NOT EXISTS (SELECT 1 FROM main.placements o WHERE o.block_id = ${row}.ref_block_id) ` +
+  'AND EXISTS (SELECT 1 FROM main.block_property_values v JOIN main.block_properties bp ON bp.id = v.property_id ' +
+  `WHERE v.ref_block_id = ${row}.ref_block_id AND bp.block_id IN (SELECT block_id FROM main.trash)))`
 
 /**
  * The writes after which the held rows may differ: an entry in or out of
  * the trash, and a place added or taken where the trash is, a block in it or
  * a parent in it, or a block with a place in it. A value is a place: one
- * written or taken where the trash is, a node in it or a holder in it, or a
- * node with a row in it. Temporary triggers, as the org writer's
+ * written or taken where the trash is, a node in it or a holder in it, a
+ * node with a row in it, or a node with no row that a field in it holds too.
+ * Temporary triggers, as the org writer's
  * (`org-sync/org-writer.ts`); they go with the connection.
  */
 const TRIGGERS: ReadonlyArray<readonly [name: string, sql: string]> = [
@@ -145,11 +156,14 @@ const TRIGGERS: ReadonlyArray<readonly [name: string, sql: string]> = [
       'OR EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = NEW.block_id AND p.parent_id IN (SELECT block_id FROM main.trash)))',
   ],
   ['value_insert', `AFTER INSERT ON main.block_property_values WHEN ${valueNamed('NEW')} OR ${valueHeld('NEW')}`],
-  ['value_delete', `AFTER DELETE ON main.block_property_values WHEN ${valueNamed('OLD')} OR ${valueRowed('OLD')}`],
+  [
+    'value_delete',
+    `AFTER DELETE ON main.block_property_values WHEN ${valueNamed('OLD')} OR ${valueRowed('OLD')} OR ${valueLeftToTrash('OLD')}`,
+  ],
   [
     'value_update',
     'AFTER UPDATE OF ref_block_id, property_id ON main.block_property_values WHEN ' +
-      `${valueNamed('OLD')} OR ${valueRowed('OLD')} OR ${valueNamed('NEW')} OR ${valueHeld('NEW')}`,
+      `${valueNamed('OLD')} OR ${valueRowed('OLD')} OR ${valueLeftToTrash('OLD')} OR ${valueNamed('NEW')} OR ${valueHeld('NEW')}`,
   ],
 ]
 
