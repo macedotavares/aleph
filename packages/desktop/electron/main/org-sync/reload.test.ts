@@ -949,7 +949,9 @@ function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: Wor
       reads.reloads++
       reads.whole = reloaded.whole
       reads.tries = reloaded.tries
-      const fresh = load({ text: joinFolder(afterFiles).text, trash: edited.trash }, join(root, 'fresh'))
+      // With the note of renames still catching up, as `compare()` loads: a
+      // reload's index is what a load of the files with the note builds.
+      const fresh = load({ text: joinFolder(afterFiles).text, trash: edited.trash }, join(root, 'fresh'), behindNote(index))
       try {
         const known = new Set([...joinFolder(afterFiles).text.matchAll(UUID), ...edited.trash.matchAll(UUID)].map(m => m[0]))
         const k = graphText(index, known)
@@ -1053,7 +1055,25 @@ const TRASHED_AFTER_UNDER_IT =
   ':CREATED: [2026-10-28 Wed 09:52]\n:UPDATED: [2026-10-28 Wed 09:52]\n:TRASHED: [2026-10-29 Thu 10:00]\n' +
   `:TRASHED_FROM: [[id:${PASTED}][Pasted task]] after [[id:${UNDER_IT}][under it]]\n:END:\n`
 
+/**
+ * Done, the option of the status field the corpus's tasks name, retitled in
+ * its file outside Aleph: the holders' lines still read Done.
+ */
+function retitleDoneOutside(before: WorkspaceTexts): WorkspaceTexts {
+  const heading = /^(\*+) Done\n(:PROPERTIES:\n:ID: fc000000-0000-4000-a000-000000000003\n)/mu
+  if (!heading.test(before.text)) throw new Error('the corpus holds no Done option')
+  return { ...before, text: before.text.replace(heading, `$1 ${DONE_RENAMED}\n$2`) }
+}
+
 describe('a reload by file builds what a full load of the folder builds (EA12a)', () => {
+  // A node values name, retitled outside Aleph: the reload lists it behind
+  // and stores its holders' labels empty, as a load of the files with the
+  // note builds (EA15b part 2d; docs/engine.md, A rename's catch-up). Any
+  // such node: the status field's option Done is the corpus's.
+  it('a node values name, retitled outside, its holders left behind', () => {
+    expect(compareByFiles(retitleDoneOutside)).toBe('')
+  })
+
   it('a trail’s row placed again under its own trail, first', () => {
     expect(compareByFiles(placeTrailRowFirst)).toBe('')
   })
