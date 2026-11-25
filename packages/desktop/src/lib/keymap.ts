@@ -7,7 +7,8 @@
 // leaves those alone: a binding in one workspace changes no other.
 //
 // Keys are written `Mod+Shift+K`: `Mod` is Cmd on the Mac and Ctrl
-// elsewhere. A letter matches its key on the layout, or its place; a digit
+// elsewhere, where a `Ctrl+` binding reads the same key (`Ctrl+Tab` matches
+// Control+Tab) and wins over a `Mod+` one for the same press. A letter matches its key on the layout, or its place; a digit
 // its place, since Shift changes what a digit types; a symbol (`[`, `.`)
 // the character the layout produces, with or without Option, which is how
 // a Portuguese layout types `[` (Option+8): Cmd+[ is Cmd+Option+8 there.
@@ -145,10 +146,14 @@ function parse(keys: string): Parsed {
   return { mod: parts.includes('Mod'), ctrl: parts.includes('Ctrl'), alt: parts.includes('Alt'), shift: parts.includes('Shift'), key }
 }
 
+/** Off the Mac, Mod is Ctrl: the one Control key, whichever of the two names it. */
+const control = (k: Parsed) => k.mod || k.ctrl
+
 const sameKeys = (a: string, b: string) => {
   const x = parse(a)
   const y = parse(b)
-  return x.mod === y.mod && x.ctrl === y.ctrl && x.alt === y.alt && x.shift === y.shift && x.key.toLowerCase() === y.key.toLowerCase()
+  const sameControl = IS_MAC ? x.mod === y.mod && x.ctrl === y.ctrl : control(x) === control(y)
+  return sameControl && x.alt === y.alt && x.shift === y.shift && x.key.toLowerCase() === y.key.toLowerCase()
 }
 
 const NAMED = new Set(['Enter', 'Tab', 'Backspace', 'Delete', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Space'])
@@ -156,11 +161,44 @@ const isLetter = (k: string) => /^[a-z]$/i.test(k)
 const isDigit = (k: string) => /^\d$/.test(k)
 const isNamed = (k: string) => NAMED.has(k) || /^F\d{1,2}$/.test(k)
 
-/** Whether the press `e` is `keys`. */
+let ctrlBound: { overrides: Keymap; bindings: Parsed[] } | null = null
+
+/** The keys in force that name Ctrl, as the person's changes leave them: theirs, else each action's default. */
+function ctrlBindings(): Parsed[] {
+  const overrides = currentOverrides()
+  if (ctrlBound === null || ctrlBound.overrides !== overrides) {
+    const bindings: Parsed[] = []
+    for (const k of effectiveAll(overrides)) if (k.ctrl) bindings.push(k)
+    ctrlBound = { overrides, bindings }
+  }
+  return ctrlBound.bindings
+}
+
+/** A global action's keys are the system's, which takes them before any window: they shadow nothing in one. */
+function effectiveAll(overrides: Keymap): Parsed[] {
+  const all: Parsed[] = []
+  for (const [id, keys] of Object.entries(overrides)) if (keys !== null && !isGlobalAction(id)) all.push(parse(keys))
+  for (const a of ACTION_CATALOG) if (a.keys !== undefined && !Object.hasOwn(overrides, a.id) && !isGlobalAction(a.id)) all.push(parse(a.keys))
+  return all
+}
+
+/**
+ * Whether the press `e` is `keys`. Off the Mac, Ctrl is the command key, so
+ * `Ctrl+Tab` and `Mod+Tab` are one press there; when a binding that names
+ * Ctrl and one that names Mod both read a press, the one naming Ctrl is the
+ * more specific and takes it. On the Mac they are two keys, Control and
+ * Command, and neither yields.
+ */
 export function eventMatches(keys: string, e: KeyboardEvent): boolean {
   const k = parse(keys)
-  if (isModKey(e) !== k.mod) return false
-  if (IS_MAC && e.ctrlKey !== k.ctrl) return false
+  if (!matchesPress(k, e)) return false
+  return IS_MAC || !k.mod || k.ctrl || !ctrlBindings().some((c) => matchesPress(c, e))
+}
+
+function matchesPress(k: Parsed, e: KeyboardEvent): boolean {
+  if (IS_MAC) {
+    if (isModKey(e) !== k.mod || e.ctrlKey !== k.ctrl) return false
+  } else if (e.ctrlKey !== control(k)) return false
   if (isLetter(k.key)) {
     const L = k.key.toUpperCase()
     if (e.code !== `Key${L}` && e.key.toUpperCase() !== L) return false
