@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSettingPatch } from '@aleph/shared'
+import type { BlockWithPlacement, PropertyDefinition, ValuesMode, PropertyDefinitionPatch, TagFieldSettingPatch } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { historyStore } from '../services/history/index.js'
 import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
@@ -61,14 +61,14 @@ export function usePropertyDefinitions() {
     return updated
   }, [definitions, bump])
 
-  // The type, and for Search result its source: an empty search written
-  // under the definition, whose panel opens to be filled. One undo step
-  // takes both back (docs/plans/property-types.md, revised 2026-10-13).
-  // Returns the search it wrote, for the caller to open its row.
-  const setType = useCallback(async (id: string, type: PrimitiveType): Promise<BlockWithPlacement | null> => {
-    return historyStore.batch(`property-type-${id}`, async () => {
-      await update(id, { type })
-      const made = type === 'search-result' ? await localDataService.createSourceSearch(id) : null
+  // The Values choice, and for nodes its search: an empty search written under
+  // the definition, whose panel opens to be filled. One undo step takes both
+  // back (docs/plans/one-field-type-for-writing.md). Returns the search it
+  // wrote, for the caller to open its row.
+  const setValuesMode = useCallback(async (id: string, valuesMode: ValuesMode): Promise<BlockWithPlacement | null> => {
+    return historyStore.batch(`property-values-${id}`, async () => {
+      await update(id, { valuesMode })
+      const made = valuesMode === 'nodes' ? await localDataService.createSourceSearch(id) : null
       if (made !== null) bump()
       return made
     }, id)
@@ -92,7 +92,7 @@ export function usePropertyDefinitions() {
     bump()
   }, [refresh, bump])
 
-  return { definitions: definitions ?? NONE, create, update, setType, remove, refresh, setTagSetting }
+  return { definitions: definitions ?? NONE, create, update, setValuesMode, remove, refresh, setTagSetting }
 }
 
 const NONE: PropertyDefinition[] = []

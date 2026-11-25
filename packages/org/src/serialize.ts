@@ -308,6 +308,7 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   // and CLAUDE.md's serialization rules are explicit that the org file
   // stays free of drawer noise nobody needs.
   if (def.valuesMode === 'fixed') out.push(`:VALUES: fixed\n`)
+  else if (def.valuesMode === 'nodes') out.push(':VALUES: nodes\n')
   if (!def.suggestSaved) out.push(':SUGGEST: false\n')
   if (def.defaultValue != null && def.defaultValue !== '') out.push(`:DEFAULT: ${def.defaultValue}\n`)
   // Inverse relations (docs/plans/part-of-and-inverse.md): last in the drawer.

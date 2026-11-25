@@ -57,8 +57,8 @@ ${drawer(TAG_I)}${fields(31, [PROJECTO, 'projecto'])}*** reunião
 ${drawer(TAG_R)}${fields(32, [PROJECTO, 'projecto'])}*** nota
 ${drawer(TAG_N)}${fields(33, [PROJECTO, 'projecto'])}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** projecto
-${drawer(PROJECTO, ':TYPE: search-result\n:MULTI: false\n:INVERSE: Iniciativas\n:PART_OF: t\n:INVERSE_FOR: #reunião "Reuniões" #nota ""\n:PART_OF_FOR: #reunião nil #nota nil\n')}*** iniciativa
-${drawer(INICIATIVA, ':TYPE: search-result\n:MULTI: false\n:PART_OF: t\n')}`
+${drawer(PROJECTO, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:INVERSE: Iniciativas\n:PART_OF: t\n:INVERSE_FOR: #reunião "Reuniões" #nota ""\n:PART_OF_FOR: #reunião nil #nota nil\n')}*** iniciativa
+${drawer(INICIATIVA, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:PART_OF: t\n')}`
 
 const dirs: string[] = []
 afterEach(() => {

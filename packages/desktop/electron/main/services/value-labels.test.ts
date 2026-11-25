@@ -195,7 +195,7 @@ describe('a word typed in a node 10,000 values name (E22)', () => {
       const nodes: Record<string, [string, SearchQuery]> = {}
       const queries: Record<string, FilterNode> = {
         open: { kind: 'task', state: 'todo' },
-        node: { kind: 'property', key: 'iniciativa', op: 'eq', values: [{ type: 'search-result', raw: 'Phase 1', refBlockId: PHASE }] },
+        node: { kind: 'property', key: 'iniciativa', op: 'eq', values: [{ type: 'free', raw: 'Phase 1', refBlockId: PHASE }] },
         text: { kind: 'property', key: 'iniciativa', op: 'eq', values: [{ type: 'free', raw: 'Phase 1' }] },
       }
       for (const [name, filter] of Object.entries(queries)) {

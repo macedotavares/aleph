@@ -244,14 +244,14 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
     await expect(settingRow(page, 'Type').locator('.settings-row-value')).toHaveText('Date')
     await expect(settingRow(page, 'Set by').locator('.settings-row-value')).toHaveText('Block created')
     await settingRow(page, 'Type').locator('.settings-row-value').click()
-    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Free', 'Number', 'Date', 'Boolean', 'Search result'])
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Free', 'Number', 'Date', 'Boolean'])
     await page.keyboard.press('Escape')
 
     // A Date the user sets: Set by · You, with Multi and a Default that
     // copies a variable. The list opens rows in place: criado folds first.
     await open('criado')
     await open('quando')
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by', 'Multi', 'Fill from the row above', 'Default'])
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Set by', 'Multi', 'Fill from the parent', 'Default'])
     await settingRow(page, 'Default').locator('.settings-row-value').click()
     await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['None', 'Block created', 'Today', 'Now'])
     await page.locator('.settings-popover .settings-popover-item', { hasText: /^Now$/ }).click()
@@ -455,14 +455,14 @@ test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo
   }
 })
 
-test('a field’s settings offer Fill from the row above, written in its drawer only when on', async () => {
+test('a field’s settings offer Fill from the parent, written in its drawer only when on', async () => {
   const ws = await launchWith(FROM_PARENT)
   const { page } = ws
   try {
     await gotoSection(page, 'Properties')
     const row = page.locator(`.outline-item-row[data-row-block-id="${PROJECTO}"]`).first()
     await row.locator('.outline-item-toggle').first().click()
-    const setting = page.locator('.settings-row', { hasText: 'Fill from the row above' })
+    const setting = page.locator('.settings-row', { hasText: 'Fill from the parent' })
     await expect(setting).toBeVisible()
     await expect(setting).toContainText('On')
   } finally {

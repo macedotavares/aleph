@@ -6,6 +6,7 @@ import {
   TAGS_BLOCK_ID,
   generateKeyBetween,
   keepsOnlyAPick,
+  picksNodes,
   suggestionsApply,
   displayTagName,
   formatOrgLink,
@@ -67,8 +68,8 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 //   - Saved values and a fixed Options list are offered as you type, and a
 //     fixed property keeps only a pick (docs/plans/select-property-picker.md).
 //     There the list is the one picker: `@` opens no mention list, and a
-//     search result also lists the nodes outside its source, which a pick
-//     gives the source's tag.
+//     field whose values are nodes also lists the nodes outside its source,
+//     which a pick gives the source's tag.
 //   - A mismatch chip when the text does not parse as the declared type.
 //   - The bullet hoists by the block's canonical path, because this row's
 //     view ancestors run through whatever block holds the property.
@@ -96,9 +97,9 @@ interface PropertyValueOutlineItemProps {
   propertyValuesMode?: ValuesMode
   /** Whether to offer values already used for this property. Absent means yes. */
   propertySuggestSaved?: boolean
-  /** For `search-result`: the tag a new node gets, from the source search. */
+  /** For Values · nodes: the tag a new node gets, from the source search. */
   propertySourceTag?: string | null
-  /** For `search-result`: whether the definition has a source search. Without one, any node. */
+  /** For Values · nodes: whether the definition has a source search. Without one, any node. */
   propertyHasSource?: boolean
   siblingValues: PropertyValue[]
   selfIndex: number
@@ -189,13 +190,13 @@ function PropertyValueRow({
   // They arrive as props rather than from `usePropertyDefinitions`, which
   // would fetch every definition in the workspace once per value row and
   // again on every data-version bump.
-  // Fixed options and search results both keep only a pick; they differ in
-  // where the choices come from and what a new name becomes.
+  // Fixed options and a field whose values are nodes both keep only a pick;
+  // they differ in where the choices come from and what a new name becomes.
   const optionsConstrained = keepsOnlyAPick(propertyType, propertyValuesMode)
-  const searchResult = propertyType === 'search-result'
-  // A search result with no source search takes any node, found as you type.
-  const anyNode = searchResult && !propertyHasSource
-  const suggestSaved = (propertySuggestSaved ?? true) && suggestionsApply(propertyType)
+  const nodes = picksNodes(propertyType, propertyValuesMode)
+  // A field whose values are nodes, with no source search, takes any node, found as you type.
+  const anyNode = nodes && !propertyHasSource
+  const suggestSaved = (propertySuggestSaved ?? true) && suggestionsApply(propertyType, propertyValuesMode)
   // Typed into since the cell took focus. A fixed property checks only an
   // edit, so a value saved before it was fixed stays until it is changed.
   const edited = useRef(false)
@@ -203,6 +204,14 @@ function PropertyValueRow({
   // that replaces that node lists it in the Trash with this text, the
   // letters typed to find the pick left out (2026-11-20).
   const entered = useRef<{ blockId: string; content: string } | null>(null)
+  // A value that is its node's only place is the node (exact-clones.md,
+  // decision 8): the cell's editor was entered holding its name, and no draft
+  // stands over a pick. Typing renames it, and leaving keeps it, as in a
+  // Freeform cell (docs/plans/one-field-type-for-writing.md, step 10).
+  const renaming = useCallback(
+    () => nodes && entered.current !== null && entered.current.blockId === blockId && entered.current.content.trim() !== '' && !replacing.has(value.id),
+    [nodes, blockId, value.id],
+  )
 
   // ---- gestures the field owns ------------------------------------------
 
@@ -360,12 +369,12 @@ function PropertyValueRow({
     // name, or on a link to one, picks it; anything else is dropped, and the
     // value goes back to what it held before the edit.
     const from = replacing.get(value.id)
-    if (optionsConstrained && propertyDefId !== null && (edited.current || from)) {
+    if (optionsConstrained && !renaming() && propertyDefId !== null && (edited.current || from)) {
       edited.current = false
       replacing.delete(value.id)
       isProcessing.current = true
       try {
-        const option = await optionNamedBy(propertyDefId, propertyType, content)
+        const option = await optionNamedBy(propertyDefId, propertyType, propertyValuesMode, content)
         if (option) await pickValue(value.id, from, option)
         else if (from) await restoreValue(value.id, from)
         else if (row.tags.length === 0) onRemoveValue(value.id, propertyId)
@@ -396,7 +405,7 @@ function PropertyValueRow({
         // Target may be missing or trashed — leave the value as-is.
       }
     }
-  }, [blockId, value.id, propertyId, propertyDefId, optionsConstrained, onRemoveValue, bump])
+  }, [blockId, value.id, propertyId, propertyDefId, optionsConstrained, renaming, onRemoveValue, bump])
 
   // Typing against a pill. The tree reifies by retargeting the placement onto
   // a new wrapper block; a field rebinds the VALUE at one. The wrapper is an
@@ -498,6 +507,7 @@ function PropertyValueRow({
   const { options: resolvedOptions, answered: optionsAnswered } = useResolvedOptions(
     wantSuggestions && optionsConstrained && !anyNode ? propertyDefId : null,
     propertyType,
+    propertyValuesMode,
   )
   // A cell that keeps only a pick opens no mention list, so an `@` typed
   // there out of habit is no part of the name.
@@ -509,8 +519,9 @@ function PropertyValueRow({
   const anyNodeAnswered = useRef(false)
   const { results: anyNodeFound, answeredFor: anyNodeAnsweredFor } = useSearchBlocksRead(
     wantSuggestions && anyNode ? typedName : null,
-    // Nothing typed: the nodes edited last, without the block whose field this is.
-    typedName === '' ? holderId : undefined,
+    // The block whose field this is is never its own value (spec §5.5): left
+    // out of the nodes edited last, and of what a typed name finds.
+    holderId,
     true,
   )
   const anyNodeResults = useMemo(() => anyNodeFound.filter((r) => r.near === undefined), [anyNodeFound])
@@ -539,14 +550,14 @@ function PropertyValueRow({
     return [...options, ...ambientSuggestResults.filter(b => !seen.has(b.id))]
   }, [optionsConstrained, suggestSaved, ambientSuggestResults, choices, anyNode, typedName, blockId])
 
-  // A search result whose source asks for a tag also lists the other nodes
+  // A field whose values are nodes, whose source asks for a tag, also lists the other nodes
   // whose text starts with the typed name, after its own: "Porto" offers
   // Porto or Porto Alegre, never Piloto no Porto (your answer of
   // 2026-11-13; any row holding the word came before). A pick gives one the tag, which
   // puts it among the source's results. Without them a node made inline and
   // never tagged was offered only as a new node of the same name, and the
   // @-mention that found it was dropped when the cell was left.
-  const offersOutside = searchResult && propertySourceTag !== null
+  const offersOutside = nodes && propertySourceTag !== null
   const outsideFound = useSearchBlocks(wantSuggestions && offersOutside && typedName !== '' ? typedName : null)
   const outsideResults = useMemo(() => {
     if (!offersOutside) return []
@@ -572,17 +583,17 @@ function PropertyValueRow({
   }, [offersOutside, outsideFound, choices, suggestResults, blockId, holderId, typedWords])
 
   // A name that is none of the choices is offered as a new one, last in the
-  // list. A fixed property adds it to Options. A search result makes a node:
+  // list. A fixed property adds it to Options. A field whose values are nodes makes a node:
   // with its source's tag when the source asks for one, plain when there is
   // no source (any node), and none for a source that asks for no tag, since
   // the node would never be among its results.
-  const offersNew = !searchResult || anyNode || propertySourceTag !== null
+  const offersNew = !nodes || anyNode || propertySourceTag !== null
   // "New" is offered once the read of the choices has answered for this
   // focus. Before it, the choices are empty because nothing was read, and a
   // name that is already a node showed as new for a frame or two (01a1f9f8).
   // An any-node field with nothing typed lists the nodes edited last, and
   // "New" needs a typed name, so it has no wait.
-  // The options and search-result paths read once per focus.
+  // The options and the nodes paths read once per focus.
   // Any-node: the first answer since this focus, for any query. After it,
   // typing shows "New" at once, as before.
   if (!isFocused) anyNodeAnswered.current = false
@@ -634,7 +645,7 @@ function PropertyValueRow({
   // and its keys: a character starts a draft over the pick with the list
   // filtered, and Backspace clears the field, as before. ↑, ↓, Enter and
   // Escape are the list's while it shows (`handlePillKeyDown`).
-  const opensOnPress = optionsConstrained && !searchResult && !propertyMulti && propertyDefId !== null
+  const opensOnPress = optionsConstrained && !nodes && !propertyMulti && propertyDefId !== null
   const openedOnPill = useRef(false)
   const pressPill = useCallback((widget: HTMLElement) => {
     // A second press on the pill closes the list it opened.
@@ -656,6 +667,7 @@ function PropertyValueRow({
   const applySuggestion = useCallback(async (b: Block) => {
     setIsFocused(false)
     isProcessing.current = true
+    const constrained = optionsConstrained && !renaming()
     try {
       // Undo goes back to the pick this replaced: the one typing replaced,
       // or the pill's own when its list was opened by a press. With none, a
@@ -664,10 +676,10 @@ function PropertyValueRow({
         replacing.get(value.id) ??
         (openedOnPill.current
           ? { id: blockId, label: contentToPlainText(block.content) }
-          : optionsConstrained ? undefined : { id: blockId, label: currentText })
+          : constrained ? undefined : { id: blockId, label: currentText })
       openedOnPill.current = false
       // A freeform draft's typing is a step of its own, before the pick.
-      if (!optionsConstrained) flushTextEdit()
+      if (!constrained) flushTextEdit()
       replacing.delete(value.id)
       edited.current = false
       // Only while the cell holds the node it was entered with: typing on a
@@ -679,7 +691,7 @@ function PropertyValueRow({
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [value.id, blockId, block.content, currentText, optionsConstrained, bump, onPicked])
+  }, [value.id, blockId, block.content, currentText, optionsConstrained, renaming, bump, onPicked])
 
   const pickOutside = useCallback(async (b: Block) => {
     if (propertySourceTag === null) return
@@ -702,7 +714,7 @@ function PropertyValueRow({
     isProcessing.current = true
     try {
       const prior = replacing.get(value.id)
-      if (searchResult && propertySourceTag !== null) {
+      if (nodes && propertySourceTag !== null) {
         await createTaggedAndPick(value.id, propertySourceTag, name, prior)
         replacing.delete(value.id)
         edited.current = false
@@ -719,7 +731,7 @@ function PropertyValueRow({
     } finally {
       requestAnimationFrame(() => { isProcessing.current = false })
     }
-  }, [propertyDefId, value.id, searchResult, anyNode, propertySourceTag, bump, onPicked])
+  }, [propertyDefId, value.id, nodes, anyNode, propertySourceTag, bump, onPicked])
 
   const suggestOpen = useCallback(
     (row: RowContext) =>
@@ -729,7 +741,7 @@ function PropertyValueRow({
 
   // A fixed property has nothing to keep but a pick, so once a name is typed
   // Enter picks the highlighted row, with no arrow key first.
-  const enterPicks = optionsConstrained && typedName !== ''
+  const enterPicks = optionsConstrained && typedName !== '' && !renaming()
 
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext): boolean => {
@@ -848,7 +860,7 @@ function PropertyValueRow({
       edited.current = false
       // What a fixed cell's editor holds is a draft, thrown away when the
       // edit ends; the pick that ends it is the undo step.
-      if (optionsConstrained) untrackTextEdits(blockId)
+      if (optionsConstrained && !renaming()) untrackTextEdits(blockId)
     },
     onEditorInput: (content) => {
       focusedEditor.current = document.activeElement
@@ -960,8 +972,8 @@ function PropertyValueRow({
               onPick: (b) => { void pickOutside(b) },
             }}
             create={newOptionName === null ? null : {
-              label: !searchResult ? `Add "${newOptionName}" to options` : `New "${newOptionName}"`,
-              ...(searchResult && propertySourceTag !== null ? { tag: displayTagName(propertySourceTag) } : {}),
+              label: !nodes ? `Add "${newOptionName}" to options` : `New "${newOptionName}"`,
+              ...(nodes && propertySourceTag !== null ? { tag: displayTagName(propertySourceTag) } : {}),
               onCreate: () => { void addOption(newOptionName) },
             }}
           />
@@ -1036,7 +1048,6 @@ function typeMismatchLabel(propertyType: PrimitiveType | undefined, content: str
       return trimmed === 'true' || trimmed === 'false' ? null : 'Not true or false'
     case 'date':
     case 'free':
-    case 'search-result':
       return null
   }
 }

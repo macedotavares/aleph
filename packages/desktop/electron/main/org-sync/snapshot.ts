@@ -96,7 +96,6 @@ const TYPES: Record<PrimitiveType, true> = {
   number: true,
   date: true,
   boolean: true,
-  'search-result': true,
 }
 
 /** A kind the index holds that the app knows; one typed in Emacs that it doesn't is none. */

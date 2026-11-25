@@ -107,7 +107,7 @@ ${drawer(id(28))}****** Meeting on the autumn harvest and this year's yield  :ta
 ${drawer(MEETING)}****** bought jars and lids for the winter passata
 ${drawer(DAY_ROW)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** topic
-${drawer(TOPIC, ':TYPE: search-result\n:MULTI: false\n')}`
+${drawer(TOPIC, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}`
 
 const dirs: string[] = []
 afterEach(() => {

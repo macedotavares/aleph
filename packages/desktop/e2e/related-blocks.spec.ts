@@ -99,7 +99,7 @@ ${drawer(id(11))}*** Estou estoirado, hoje deito-me cedo
 ${drawer(id(12))}*** Renovar o seguro do carro antes de março
 ${drawer(id(13))}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** prato
-${drawer(FIELD, ':TYPE: search-result\n:MULTI: false\n')}`
+${drawer(FIELD, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}`
 
 test('a page filed in the Library lists a tagged item filed beside it, and leaves out the row beside it under Home', async () => {
   test.setTimeout(240_000)

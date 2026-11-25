@@ -1,4 +1,4 @@
-import type { Block, PrimitiveType } from '@aleph/shared'
+import type { Block, PrimitiveType, ValuesMode } from '@aleph/shared'
 import { generateKeyBetween } from '@aleph/shared'
 import { contentToPlainText, parseSoleLink } from '../lib/render-links.js'
 import { resolveOptions } from '../lib/property-options.js'
@@ -58,8 +58,8 @@ export async function addOptionAndPick(
 
 /**
  * A new node carrying `tag`, named `text`, picked, as one undo step: a
- * name typed into a search result whose source asks for that tag
- * (docs/plans/property-types.md). The tag files it in the Library.
+ * name typed into a field whose values are nodes, whose source asks for
+ * that tag (docs/plans/property-types.md). The tag files it in the Library.
  */
 export async function createTaggedAndPick(
   valueId: string,
@@ -109,10 +109,9 @@ export async function restoreValue(valueId: string, from: ValueRef): Promise<voi
 
 /**
  * A new plain node named `text`, picked, as one undo step: a name typed into
- * a search result with no source, where any node is a value. It is filed in
- * the Library as a link target, as an @-mention's new node is, and becomes
- * an orphan if the value goes. A value alone would not file it: that is how
- * a freeform value lives, as the value and nowhere else.
+ * a field that takes any node. It lives in its field, as a value typed in a
+ * Freeform field does, and nothing is filed in the Library (your rule of
+ * 2026-11-14, docs/plans/one-field-type-for-writing.md).
  */
 export async function createNodeAndPick(
   valueId: string,
@@ -120,7 +119,7 @@ export async function createNodeAndPick(
   prior: ValueRef | undefined,
 ): Promise<void> {
   await historyStore.batch('new-node-value', async () => {
-    const node = await localDataService.createLinkTarget(text)
+    const node = await localDataService.createBlock(text, null, null, generateKeyBetween(null, null))
     await pickValue(valueId, prior, node.block)
   }, valueId)
 }
@@ -129,8 +128,8 @@ export async function createNodeAndPick(
  * The option a finished edit names: a link to one, or its name typed out,
  * ignoring case. Null when it names none.
  */
-export async function optionNamedBy(defId: string, type: PrimitiveType | undefined, content: string): Promise<Block | null> {
-  const options = (await resolveOptions(defId, type)).map((o) => o.block.block)
+export async function optionNamedBy(defId: string, type: PrimitiveType | undefined, mode: ValuesMode | undefined, content: string): Promise<Block | null> {
+  const options = (await resolveOptions(defId, type, mode)).map((o) => o.block.block)
   const link = parseSoleLink(content)
   if (link) return options.find((o) => o.id === link.id) ?? null
   const typed = norm(content)

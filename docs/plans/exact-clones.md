@@ -74,6 +74,8 @@ A row either is a node or mentions one.
    typed ad-hoc in that field for the first time, then no"). A node with a
    row and a field is filed, tagged or not; a node only fields hold files
    nothing by them. Claude had built it as filing nothing, and asked.
+   Since 2026-11-24 a node made by `New "…"` in a cell is typed ad hoc there
+   too: it lives in its field (`one-field-type-for-writing.md`).
 8. **A value that is its node's only place is the node** (your pick,
    2026-11-19, with "i want as much consistency as possible between outline
    rows and property fields"): round, the node's own text, typing renames

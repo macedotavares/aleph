@@ -58,3 +58,20 @@
 :TYPE: date
 :MULTI: true
 :END:
+* crew
+:PROPERTIES:
+:ID: 5d0c6a1e-7b3f-4e52-9a61-3f0e8b7c2d14
+:CREATED: [2026-11-24 Tue 10:00]
+:UPDATED: [2026-11-24 Tue 10:00]
+:TYPE: free
+:MULTI: true
+:VALUES: nodes
+:END:
+** 
+:PROPERTIES:
+:ID: 9e4b2f70-1c8d-4a36-b5e9-6a7d0c3f8b21
+:CREATED: [2026-11-24 Tue 10:00]
+:UPDATED: [2026-11-24 Tue 10:00]
+:KIND: search
+:QUERY: {"filter":null}
+:END:

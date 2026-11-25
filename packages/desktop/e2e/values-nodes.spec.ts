@@ -1,9 +1,9 @@
-// A property whose values are the nodes a search finds
-// (docs/plans/property-types.md): Type · Search result writes an empty
-// search under the definition with its panel open, where any search is
-// built; the cell lists what it finds; a new name becomes a node with the
-// search's tag, a plain node when there is no search, and nothing for a
-// search that asks for no tag.
+// A field whose values are the nodes a search finds
+// (docs/plans/one-field-type-for-writing.md): Values · Nodes on a Free field
+// writes an empty search under the definition with its panel open, where any
+// search is built; the cell lists what it finds; a new name becomes a node with the
+// search's tag, a node that lives in its field when there is no search, and
+// nothing for a search that asks for no tag.
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,23 +18,24 @@ const TAG_PROJECT = '{"kind":"tag","op":"has-any","tags":["project"]}'
 const OPEN_TASKS = '{"kind":"task","state":"todo"}'
 
 /**
- * `project` on `#task`, declared four ways: plain text; a search result with
- * no search; a search result whose search asks for no tag; a search result
- * whose search asks for #project.
+ * `project` on `#task`, declared four ways: plain text; Values · Nodes with
+ * no search; with a search that asks for no tag; with a search that asks
+ * for #project.
  */
 type Declared = 'text' | 'any-node' | 'untagged-search' | 'tagged-search'
 const declaration: Record<Declared, string> = {
   text: d(PROJECT, ':TYPE: free\n:MULTI: false\n'),
-  'any-node': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n'),
-  'untagged-search': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n') +
+  'any-node': d(PROJECT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n'),
+  'untagged-search': d(PROJECT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n') +
     `**** Open tasks\n${d('tv000000-0000-4000-a000-000000000042', query(OPEN_TASKS))}`,
-  'tagged-search': d(PROJECT, ':TYPE: search-result\n:MULTI: false\n') +
+  'tagged-search': d(PROJECT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n') +
     `**** Nodes tagged project\n${d('tv000000-0000-4000-a000-000000000043', query(TAG_PROJECT))}`,
 }
 const workspace = (declared: Declared) => `* Root
 ${d('00000000-0000-0000-0000-000000000001')}** Home
 ${d('00000000-0000-0000-0000-000000000008')}*** Launch  :task:
-${d('tv000000-0000-4000-a000-000000000010')}** Library
+${d('tv000000-0000-4000-a000-000000000010')}*** Liftoff  :task:
+${d('tv000000-0000-4000-a000-000000000011')}** Library
 ${d('00000000-0000-0000-0000-000000000002')}*** Apollo  :project:
 ${d('tv000000-0000-4000-a000-000000000020')}*** Gemini  :project:
 ${d('tv000000-0000-4000-a000-000000000021')}*** Rex  :client:
@@ -51,6 +52,14 @@ ${declaration[declared]}`
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 const launchDrawer = (ws: Workspace) => org(ws).split('*** Launch')[1]?.split(':END:')[0] ?? ''
+const liftoffDrawer = (ws: Workspace) => org(ws).split('*** Liftoff')[1]?.split(':END:')[0] ?? ''
+const trashText = (ws: Workspace) => {
+  try {
+    return readFileSync(join(ws.dir, '.aleph', 'trash.org'), 'utf8')
+  } catch {
+    return ''
+  }
+}
 /** The Library's rows, as headings. */
 const libraryOf = (ws: Workspace) => (org(ws).split('** Library')[1] ?? '').split(/^\*\* /m)[0] ?? ''
 /** A search one level under the definition, asking for #project. */
@@ -68,11 +77,15 @@ function row(page: Page, text: string) {
 const typeRow = (page: Page) =>
   page.locator('.settings-row').filter({ has: page.locator('.settings-row-label', { hasText: /^Type$/ }) }).first()
 
-const projectCell = (page: Page) =>
+const valuesRow = (page: Page) =>
+  page.locator('.settings-row').filter({ has: page.locator('.settings-row-label', { hasText: /^Values$/ }) }).first()
+
+/** The project field of the `n`th row open, in the page's order. */
+const projectCell = (page: Page, n = 0) =>
   page
     .locator('.property-table-row')
     .filter({ has: page.locator('.property-table-key .clone-pill', { hasText: /^project$/ }) })
-    .first()
+    .nth(n)
 
 async function openDefinition(page: Page) {
   await gotoSection(page, 'Properties')
@@ -80,12 +93,12 @@ async function openDefinition(page: Page) {
   await page.waitForTimeout(500)
 }
 
-async function startProjectValue(page: Page) {
-  await gotoSection(page, 'Home')
-  await row(page, 'Launch').locator('.outline-item-bullet').first().click()
+async function startProjectValue(page: Page, rowName = 'Launch', n = 0) {
+  if (n === 0) await gotoSection(page, 'Home')
+  await row(page, rowName).locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(600)
   await openFieldFromTray(page, 'Project')
-  await projectCell(page).locator('.outline-item-add-row').first().click()
+  await projectCell(page, n).locator('.outline-item-add-row').first().click()
   await page.waitForTimeout(500)
 }
 
@@ -96,23 +109,58 @@ const popup = (page: Page) => page.locator('.mention-autocomplete').first()
  * in it, its own text, where one held elsewhere too is a pill
  * (docs/plans/exact-clones.md, your answer of 2026-11-19).
  */
-const valueText = (page: Page) =>
-  projectCell(page).locator('.property-field-values .outline-item-row[data-property-value-id] :is(.block-editor-input, .clone-pill)')
+const valueText = (page: Page, n = 0) =>
+  projectCell(page, n).locator('.property-field-values .outline-item-row[data-property-value-id] :is(.block-editor-input, .clone-pill)')
+const valueRow = (page: Page, n = 0) => projectCell(page, n).locator('.property-field-values .outline-item-row[data-property-value-id]').first()
+/** The id the drawer's project value names, with its label. */
+const named = (drawer: string) => /:project: \[\[id:([^\]]+)\]\[([^\]]+)\]\]/.exec(drawer)
 
-test('Type · Search result opens its search to build, lists what it finds, and survives a restart', async () => {
+/** Launch's project made by `New "Mercury"` in a field with no search; its id. */
+async function newMercury(ws: Workspace): Promise<string> {
+  const { page } = ws
+  await startProjectValue(page)
+  await page.keyboard.type('Mercury')
+  await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New "Mercury"')
+  await page.keyboard.press('Enter')
+  await expect(valueText(page)).toHaveText('Mercury')
+  await expect.poll(() => named(launchDrawer(ws))?.[2]).toBe('Mercury')
+  return named(launchDrawer(ws))![1]!
+}
+
+test('Values · Nodes writes its search to build, lists what it finds, and survives a restart', async () => {
   const ws = await launchWith(workspace('text'))
   let page = ws.page
   try {
     await openDefinition(page)
+    // Writing in a field is one type: the Type row names no Search result.
     await typeRow(page).locator('.settings-row-value').first().click()
-    await page.locator('.settings-popover').getByText('Search result', { exact: true }).click()
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Free', 'Number', 'Date', 'Boolean'])
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.settings-popover')).toHaveCount(0)
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Suggest saved', 'Fill from the parent', 'Default'])
+    await valuesRow(page).locator('.settings-row-value').first().click()
+    await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Freeform', 'Fixed options', 'Nodes'])
+    await page.locator('.settings-popover').getByText('Nodes', { exact: true }).click()
     // An empty search under the definition, its panel open: no tag asked
     // for, and until it has a clause any node is a value.
     await expect(page.locator('.search-setup-actions')).toBeVisible()
-    await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Search result'])
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Fill from the row above'])
-    await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: search-result\n/)
+    await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Free'])
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
+    // The search says what the cell offers: Suggest saved and Default go.
+    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Fill from the parent'])
+    await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
     await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
+
+    // One step takes the choice and its search back, and one puts both again.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Freeform'])
+    await expect.poll(() => projectDef(ws)).not.toMatch(/:VALUES: nodes\n/)
+    await expect.poll(() => projectDef(ws)).not.toMatch(/:KIND: search\n/)
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
+    await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
+    await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
+    await expect(page.locator('.search-setup-actions')).toBeVisible()
 
     // A tag clause, built in the panel as in any search.
     await page.locator('.search-setup-actions button', { hasText: '+ Tag' }).click()
@@ -136,7 +184,8 @@ test('Type · Search result opens its search to build, lists what it finds, and 
 
     page = await ws.reopen()
     await openDefinition(page)
-    await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Search result'])
+    await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Free'])
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
     // The search came back with its clause, under the definition.
     await expect.poll(() => projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
   } finally {
@@ -164,7 +213,7 @@ test('a new name becomes a node with the search\'s tag, and undo takes it back',
   }
 })
 
-test('with no search, any node is a value, and a new name is a plain node filed in the Library', async () => {
+test('with no search, any node is a value, and a new name is a node that lives in its field', async () => {
   const ws = await launchWith(workspace('any-node'))
   const { page } = ws
   try {
@@ -186,7 +235,75 @@ test('with no search, any node is a value, and a new name is a plain node filed 
     await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New "Mercury"')
     await page.keyboard.press('Enter')
     await expect(valueText(page)).toHaveText('Mercury')
-    await expect.poll(() => libraryOf(ws)).toMatch(/^\*\*\* Mercury$/m)
+    await expect.poll(() => launchDrawer(ws)).toMatch(/:project: \[\[id:[^\]]+\]\[Mercury\]\]/)
+    // It lives in its field: the Library gains nothing, and its one place is no clone.
+    expect(libraryOf(ws)).not.toMatch(/^\*\*\* Mercury/m)
+    await expect(valueRow(page).locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(0)
+
+    // Undo lands on an empty value in the cell, its caret back in it, as a
+    // first pick's undo does in any field that keeps only a pick
+    // (`pickValue`), and leaving the cell removes it: the field is empty, and
+    // Mercury is gone with the step.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(valueText(page)).toHaveText('')
+    await expect(valueText(page).first()).toBeFocused()
+    await row(page, 'Launch').locator('.block-editor-input').first().click()
+    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+    expect(org(ws)).not.toContain('Mercury')
+  } finally {
+    await ws.close()
+  }
+})
+
+// Step 10: a value that is its node's only place is the node, renamed in its cell.
+test('a node made in a cell is renamed in place and kept', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    const id = await newMercury(ws)
+    await valueText(page).first().click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' II')
+    await row(page, 'Launch').locator('.block-editor-input').first().click()
+    await expect(valueText(page)).toHaveText('Mercury II')
+    await expect.poll(() => named(launchDrawer(ws))).toEqual(expect.arrayContaining([id, 'Mercury II']))
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => named(launchDrawer(ws))).toEqual(expect.arrayContaining([id, 'Mercury']))
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a second node picks the one made in the first, and its last value sends it to the Trash', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    const id = await newMercury(ws)
+    await page.keyboard.press('Escape')
+    await startProjectValue(page, 'Liftoff', 1)
+    await page.keyboard.type('Merc')
+    // The list answers 150 ms after the last key (`useSearchBlocksRead`), and
+    // an Enter before it picks nothing: Enter picks the highlighted row.
+    await expect(popup(page).locator('.mention-autocomplete-item--selected')).toHaveText('Mercury')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => named(liftoffDrawer(ws))?.[1]).toBe(id)
+    // Two places: a clone in both.
+    await expect(valueRow(page, 0).locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(1)
+    await expect(valueRow(page, 1).locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(1)
+
+    // Backspace twice on the second value's pill removes it.
+    await valueRow(page, 1).locator('.clone-pill').first().click()
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => liftoffDrawer(ws)).not.toContain(':project:')
+    expect(trashText(ws)).not.toContain(id)
+
+    // The first, now its one place again, goes too: the node goes to the Trash.
+    await valueText(page, 0).first().click()
+    await page.keyboard.press('ControlOrMeta+Shift+Backspace')
+    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+    await expect.poll(() => trashText(ws)).toContain(`:ID: ${id}`)
   } finally {
     await ws.close()
   }
@@ -254,6 +371,20 @@ test('the block whose field it is is not offered as its own value', async () => 
     await expect(popup(page).locator('.mention-autocomplete-create').locator('.property-name-suggestion-type')).toHaveText('+ #project')
     // No row offers it: not as a result, nor as a node outside the search.
     await expect(popup(page).locator('.mention-autocomplete-item')).toHaveCount(0)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('with no search, the block whose field it is is not offered as you type its name', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    await startProjectValue(page)
+    // Launch holds the field, and its name starts with what is typed.
+    await page.keyboard.type('Lau')
+    await expect(popup(page).locator('.mention-autocomplete-create')).toHaveText('+ New "Lau"')
+    await expect(popup(page).locator('.mention-autocomplete-item', { hasText: /^Launch$/ })).toHaveCount(0)
   } finally {
     await ws.close()
   }

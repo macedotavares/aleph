@@ -32,7 +32,7 @@ ${drawer(CAROL)}*** Duarte Vaz
 ${drawer(DUARTE)}*** Lunch with [[id:${CAROL}][Carolina Pires]] and [[id:${DUARTE}][Duarte Vaz]]
 ${drawer(LUNCH)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
-${drawer(id(10), ':TYPE: search-result\n:INVERSE: Reuniões\n')}`
+${drawer(id(10), ':TYPE: free\n:VALUES: nodes\n:INVERSE: Reuniões\n')}`
 
 function rowOf(page: Page, title: string) {
   return page

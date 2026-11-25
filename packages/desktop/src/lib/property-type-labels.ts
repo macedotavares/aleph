@@ -1,4 +1,4 @@
-import type { PrimitiveType } from '@aleph/shared'
+import type { PrimitiveType, ValuesMode } from '@aleph/shared'
 
 /**
  * How a property type is named to the user. One table: the settings rows
@@ -9,5 +9,11 @@ export const PROPERTY_TYPE_LABELS: Record<PrimitiveType, string> = {
   number: 'Number',
   date: 'Date',
   boolean: 'Boolean',
-  'search-result': 'Search result',
+}
+
+/** How a Values choice is named to the user. */
+export const VALUES_MODE_LABELS: Record<ValuesMode, string> = {
+  freeform: 'Freeform',
+  fixed: 'Fixed options',
+  nodes: 'Nodes',
 }

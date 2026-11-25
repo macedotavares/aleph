@@ -219,7 +219,7 @@ test('a node a field holds is a clone on its one row, and Tab under it makes a r
   const source = SOURCE.replace(
     `${drawer(ALICE)}*** Leads Weekly\n`,
     `${drawer(ALICE)}**** her own child\n*** Leads Weekly\n*** Bob\n:PROPERTIES:\n:ID: ${BOB}\n:CREATED: ${STAMP}\n:knows: [[id:${ALICE}][Alice]]\n:END:\n`,
-  ) + `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** knows\n:PROPERTIES:\n:ID: ${KNOWS}\n:CREATED: ${STAMP}\n:TYPE: search-result\n:MULTI: t\n:END:\n`
+  ) + `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** knows\n:PROPERTIES:\n:ID: ${KNOWS}\n:CREATED: ${STAMP}\n:TYPE: free\n:MULTI: t\n:VALUES: nodes\n:END:\n`
   const ws = await launchWith(source)
   const { page } = ws
   try {

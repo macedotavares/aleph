@@ -1,4 +1,4 @@
-import type { BlockWithPlacement, PrimitiveType } from '@aleph/shared'
+import { picksNodes, type BlockWithPlacement, type PrimitiveType, type ValuesMode } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 
 // One option resolved from one of the property def's child placements.
@@ -12,18 +12,18 @@ export interface ResolvedOption {
 
 // Resolve a property def's options.
 //
-// A `search-result` property's are the results of its source searches, the
-// definition's own search-node children (docs/plans/property-types.md).
-// With none, any node is a value, found as the user types; this returns
-// nothing for it.
+// Those of a field whose values are nodes (Values · nodes,
+// docs/plans/one-field-type-for-writing.md) are the results of its source
+// searches, the definition's own search-node children. With none, any node
+// is a value, found as the user types; this returns nothing for it.
 //
-// Any other type's come from its `Options` container — the `:KIND: options`
+// Any other field's come from its `Options` container — the `:KIND: options`
 // child that exists only once the property is declared `fixed`. Options hold
 // values of the property's own type, and each child dispatches:
 //   - child with children → its direct children
 //   - leaf child          → the child itself
 //   - search-kind child   → nothing: a search there would make the values
-//                           nodes, which is Search result's job
+//                           nodes, which is Nodes' job
 //
 // The container is the whole point. Options used to be the definition's
 // own children, which meant a definition that happened to gain a child
@@ -37,10 +37,11 @@ export interface ResolvedOption {
 export async function resolveOptions(
   propertyDefId: string,
   type: PrimitiveType | undefined,
+  mode: ValuesMode | undefined,
 ): Promise<ResolvedOption[]> {
-  const searchResult = type === 'search-result'
+  const nodes = picksNodes(type, mode)
   let sources: BlockWithPlacement[]
-  if (searchResult) {
+  if (nodes) {
     sources = (await localDataService.getChildren(propertyDefId)).filter((c) => c.block.kind === 'search')
   } else {
     const containerId = await localDataService.getOptionsContainer(propertyDefId)
@@ -51,7 +52,7 @@ export async function resolveOptions(
   const out: ResolvedOption[] = []
   const seen = new Set<string>()
   for (const src of sources) {
-    const resolved = searchResult ? await searchResults(src) : await optionsOf(src)
+    const resolved = nodes ? await searchResults(src) : await optionsOf(src)
     for (const block of resolved) {
       if (seen.has(block.block.id)) continue
       seen.add(block.block.id)

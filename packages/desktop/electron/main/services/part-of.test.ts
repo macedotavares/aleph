@@ -33,7 +33,7 @@ const DISTRICT = 'po000000-0000-4000-a000-000000000013'
 const MARKET = 'po000000-0000-4000-a000-000000000014'
 const REGION = 'po000000-0000-4000-a000-000000000015'
 
-const field = (extra = '') => `:TYPE: search-result\n:MULTI: false\n${extra}`
+const field = (extra = '') => `:TYPE: free\n:MULTI: false\n:VALUES: nodes\n${extra}`
 
 // A street of Alfama, of Lisbon, of Portugal, each link a part-of field;
 // Lardo's market is Portugal, a field that is no part-of; North and South

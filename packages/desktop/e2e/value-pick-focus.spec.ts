@@ -39,7 +39,7 @@ const SEED =
   `***** [[ref:${PART}][participantes]]\n` +
   h(3, 'colega', 'pk000000-0000-4000-a000-000000000032') +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'participantes', PART, ':TYPE: search-result\n:MULTI: true\n') +
+  h(3, 'participantes', PART, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n') +
   h(4, 'Nodes tagged colega', 'pk000000-0000-4000-a000-000000000011', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["colega"]}]}}\n')
 
 function values(page: Page) {

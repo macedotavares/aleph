@@ -414,5 +414,51 @@ Each is asked through the picker, from a brief with your own fields and counts, 
 
 ## As built
 
-Not built yet.
+Built 2026-11-24 on branch `claude/one-field-type`. Part 1 was begun on Fable
+(87fb391, stopped at the account's Fable limit) and finished on Opus in a
+cloud session; Part 2 was built on Opus there. The cloud session had no Mac,
+no copy of the workspace and Node 22.
 
+- Every step as written. Part 1's documents are its own commit after the
+  work in progress. LOAD_VERSION is 28, main having moved to 27 meanwhile.
+- Step 14's spec gained a second task row, Liftoff, for the second holder.
+  `startProjectValue`, `projectCell` and `valueText` take which row's field.
+- Checks run in the cloud: the three typechecks clean; the org package's
+  test; Verification item 3's files, 317 of 318 passing, the one failure a
+  50 ms budget in `value-labels.test.ts` that fails on main there too (61 ms);
+  item 4's held walks all passing, but `semantic/indexer.test.ts`, which
+  needs `Float16Array` (Node 22 has it behind a flag only); the new unit
+  tests of Steps 11 to 13, each failing before its fix.
+- Left for the Mac: item 4's `indexer.test.ts`; item 5, every e2e spec, the
+  three new tests of Step 14 among them; item 6, the phone's tests; Part 3,
+  the conversion's dry run on the workspace.
+
+
+On the Mac, 2026-11-24, evening:
+
+- `semantic/indexer.test.ts` 39 of 39; the phone's tests 57 of 57.
+- Main merged in (c2db5d60: EA15b part 4b step 7b, the take-away test
+  list's fix, the cloud's Linux e2e harness). No conflicts; the branch's
+  five new Cmd presses are written `ControlOrMeta`. `LOAD_VERSION` stays 28.
+- Four e2e failures, each an expectation, none a behaviour:
+  - `row-consistency.spec.ts`, two tests: a Free freeform field now lists
+    "Listed on the value as" and the part-of switch, as section 1 and
+    decision 9 say.
+  - `values-nodes.spec.ts`, the undo of `New "Mercury"`: undo lands on an
+    empty value in the cell, as every first pick's undo does in a field that
+    keeps only a pick (`pickValue`). The drawer names that empty block, with
+    an empty label, until the cell is left. The test leaves the cell first.
+  - `values-nodes.spec.ts`, the second row's `Merc`: the list answers
+    150 ms after the last key, and an Enter before it picks nothing. The
+    test waits for Mercury highlighted.
+- After the fixes: the 16 specs the branch touches, with
+  `fixed-options-picker` and `value-children`, 99 of 99 on a scratch build.
+- Found, not fixed, both older than this branch (main's build shows each):
+  - `org-sync/reload.test.ts`, "after one edit: retitle", fails here. The
+    corpus's new `crew` field moves the walk's seed 6 onto the `Done`
+    option, and a fixed option retitled outside Aleph reloads by file to an
+    empty value label where a full load keeps the drawer's `Done`. A direct
+    case on main fails the same way; a plain node a value names passes.
+  - Undo of a first pick, then a click elsewhere before the caret is back
+    in the cell: the empty value is never removed, and the file keeps
+    `[[id:…][]]` naming a block with no heading.

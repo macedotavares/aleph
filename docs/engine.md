@@ -482,7 +482,8 @@ unchanged, and writes the trash file, then each org file it changed, by a rename
 several behind a list. It refuses files
 that changed while it ran, or ones a full render would rewrite elsewhere. A running Aleph reloads the
 result (LR1), and History keeps the version before. Its ops take any block;
-only its named refs are the backlog's. It is the base of an API. Its limits:
+only its named refs are the backlog's. A field whose values are nodes takes a
+value by its ref; text is refused. It is the base of an API. Its limits:
 nothing in the app answers a caller, it runs from the repo, the app's undo
 never reaches its changes, and a heading the user holds unsaved keeps their
 text with the script's beside it as a copy. Its writes skip rule §11's approval

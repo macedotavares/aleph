@@ -44,6 +44,8 @@ writes them (the definition's row is already a writer table), and
 
 ## On the definition
 
+*2026-11-24:* the two rows show on every Free field, whatever its Values choice, and on fixed options; a holder counts when its value names the node itself, a value with words beside a mention staying under Appears as ([one-field-type-for-writing.md](./one-field-type-for-writing.md)).
+
 Two settings rows on a node-valued field (type `search-result`, fixed
 options included), after Multiple, in the definition's rows
 (`PropertySettingsRows`, D13):

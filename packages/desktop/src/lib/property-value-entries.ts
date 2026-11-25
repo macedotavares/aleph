@@ -1,4 +1,4 @@
-import { foldValueText, type PrimitiveType } from '@aleph/shared'
+import { foldValueText, type PrimitiveType, type ValuesMode } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { resolveOptions } from './property-options.js'
 
@@ -23,9 +23,10 @@ export interface PropertyValueEntry {
 export async function loadPropertyValueEntries(
   propertyId: string,
   type: PrimitiveType | undefined,
+  mode: ValuesMode | undefined,
 ): Promise<PropertyValueEntry[]> {
   const [options, counts] = await Promise.all([
-    resolveOptions(propertyId, type),
+    resolveOptions(propertyId, type, mode),
     localDataService.getPropertyValueCounts(propertyId),
   ])
   const countByText = new Map(counts.map((c) => [foldValueText(c.text), c.count]))

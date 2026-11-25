@@ -7,7 +7,7 @@
 // anything else is the text. A field set by a variable takes no default.
 
 import { newBlockId } from '@aleph/shared'
-import { formatDateValue, resolveSystemVariable, systemVariable, type PrimitiveType } from '@aleph/shared'
+import { formatDateValue, picksNodes, readValuesMode, resolveSystemVariable, systemVariable, type PrimitiveType } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { nowMs } from './context.js'
 import { statement } from '../db/statements.js'
@@ -38,7 +38,7 @@ function valueBlock(ctx: Ctx, content: string, now: number): string {
 function reads(ctx: Ctx) {
   const db = ctx.db
   return {
-    def: statement(db, 'SELECT type, default_value, set_by FROM property_definitions WHERE id = ?'),
+    def: statement(db, 'SELECT type, default_value, set_by, values_mode FROM property_definitions WHERE id = ?'),
     times: statement(db, 'SELECT created_at, updated_at FROM blocks WHERE id = ?'),
     holds: statement(
       db,
@@ -49,12 +49,15 @@ function reads(ctx: Ctx) {
   }
 }
 
-type Def = { type: PrimitiveType; default_value: string | null; set_by: string | null }
+type Def = { type: PrimitiveType; default_value: string | null; set_by: string | null; values_mode: string | null }
 
 /** The field's default, when it has one a block can take. */
 function defaultOf(r: ReturnType<typeof reads>, propertyId: string): Def | null {
   const d = r.def.get(propertyId) as Def | undefined
   if (d === undefined || d.default_value === null || d.default_value === '' || d.set_by !== null) return null
+  // A Default is left unapplied while Values is Nodes: a typed default would
+  // write text into a field that takes only nodes (docs/plans/one-field-type-for-writing.md).
+  if (picksNodes(d.type, readValuesMode(d.values_mode))) return null
   return d
 }
 

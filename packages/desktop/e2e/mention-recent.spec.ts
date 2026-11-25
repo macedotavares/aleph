@@ -29,7 +29,7 @@ const SOURCE =
   `***** [[ref:${REF}][related]]\n` +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
   h(3, 'remark', NOTE, ':TYPE: free\n') +
-  h(3, 'related', REF, ':TYPE: search-result\n:MULTI: true\n')
+  h(3, 'related', REF, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n')
 
 /** Zoom into the memo row, and open one of its fields from the tray. */
 async function openField(page: Page, name: string) {
@@ -86,7 +86,7 @@ test("a lone @ in a Free field's value lists the recent nodes, without the row w
   }
 })
 
-test('a Search result field that takes any node lists the recent nodes with nothing typed', async () => {
+test('a Nodes field that takes any node lists the recent nodes with nothing typed', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {

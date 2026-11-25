@@ -6,15 +6,14 @@ import type { SearchQuery } from './search.js'
  * What a property's values are (docs/plans/property-types.md). A type earns
  * its place when it changes how a value is entered, compared, sorted or
  * added up, or which settings mean anything for it; how a value looks is
- * the renderer's. `search-result`: a node that a search finds, the search
- * being the definition's search-node children, or any node when it has none.
+ * the renderer's. A field whose values are nodes is Free with
+ * `:VALUES: nodes` (docs/plans/one-field-type-for-writing.md).
  */
 export type PrimitiveType =
   | 'free'
   | 'number'
   | 'date'
   | 'boolean'
-  | 'search-result'
 
 /**
  * A field's default (FD4): written as its value when a tag that binds it is
@@ -352,16 +351,18 @@ export interface BlockTag {
  *
  * `freeform` — anything the user types.
  * `fixed` — only the values the definition's `Options` container holds.
+ * `nodes`: only a node, one the definition's search finds, or any node while
+ * it has no search that asks for something.
  *
  * Declared, never inferred. Before this existed the constraint was derived
  * as `resolvedOptions.length > 0`, so a definition that happened to gain a
  * child silently became a picker with no way to say otherwise.
  *
  * A third mode, `tagged`, made a value a node carrying a tag; it was the
- * type's job, and `search-result` took it over (docs/plans/property-types.md).
- * The loader migrates it.
+ * type's job, and a Search result type took it over until 2026-11-24
+ * (docs/plans/property-types.md). The loader migrates it.
  */
-export type ValuesMode = 'freeform' | 'fixed'
+export type ValuesMode = 'freeform' | 'fixed' | 'nodes'
 
 /**
  * The section a part-of field's values list its holders under until the
@@ -431,12 +432,12 @@ export interface PropertyDefinition {
    */
   tagSettings: TagFieldSetting[]
   /**
-   * For `search-result`: the tag its first source search asks for, read
+   * For Values · nodes: the tag its first source search asks for, read
    * from that search's first tag clause, and the tag a new value is given.
    * Null when no search asks for one, and for the other types.
    */
   sourceTag: string | null
-  /** For `search-result`: whether the definition has a source search at all. */
+  /** For Values · nodes: whether the definition has a source search at all. */
   hasSource: boolean
   createdAt: number
   updatedAt: number
@@ -1068,7 +1069,7 @@ export interface BlockProperty {
   // fetching every definition per row would be one IPC call per value.
   propertyValuesMode: ValuesMode
   propertySuggestSaved: boolean
-  /** The definition's `sourceTag`: what a new node in a `search-result` cell is tagged with. */
+  /** The definition's `sourceTag`: what a new node in a Values · nodes cell is tagged with. */
   propertySourceTag: string | null
   /** The definition's `hasSource`: with none, any node is a value. */
   propertyHasSource: boolean
