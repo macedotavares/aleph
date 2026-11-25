@@ -14,7 +14,7 @@ export function CalendarSettingsSection() {
         <SettingsRow
           label={SETTINGS.continuous.label}
           setting={SETTINGS.continuous.id}
-          description="Every day in one page, newest first, opening on today: the days before it below, a week ahead above. Every way to a day, a link or a crumb, opens it here."
+          description="Shows every day on one page, opening on today, with a week ahead above it and the days before it below. Any link to a day opens it there."
         >
           <Switch checked={continuous} onChange={setContinuous} label={SETTINGS.continuous.label} />
         </SettingsRow>

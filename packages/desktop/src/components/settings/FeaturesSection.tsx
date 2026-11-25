@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { setFeature, useFeatures } from '../../lib/features.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
+import { THIS_COMPUTER } from '../../lib/platform.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 
@@ -26,7 +27,7 @@ export function FeaturesSection() {
   }
   return (
     <SettingsPage>
-      <SettingsGroup title="Sections" note="On this computer alone: your other computers keep their own.">
+      <SettingsGroup title="Sections" note={`These switches apply to ${THIS_COMPUTER} alone. Your other computers keep their own.`}>
         <SettingsRow
           label={SETTINGS.graph.label}
           setting={SETTINGS.graph.id}

@@ -3,6 +3,8 @@ import { workspaceName } from '@aleph/shared'
 import { useSemanticStatus } from '../../hooks/useSemanticSearch.js'
 import { useWorkspaceDevices } from '../../hooks/useWorkspaceDevices.js'
 import { deviceLine } from '../../lib/device-line.js'
+import { meaningLine } from '../../lib/meaning-status.js'
+import { YOUR_COMPUTER } from '../../lib/platform.js'
 import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
 import { getWorkspaceStatus } from '../../lib/ipc.js'
 import { heldEmojiSet, loadEmojiSet } from '../../lib/emoji-source.js'
@@ -20,35 +22,18 @@ import { TextInput } from '../buttons/TextInput.js'
 // it is, and shows in the switcher, the recent workspaces and the window's
 // title. The emoji comes from Aleph's own panel (docs/plans/emoji-panel.md).
 
-/** About how long, in words: a minute, minutes, hours. */
-function timeLeft(seconds: number): string {
-  if (seconds < 90) return 'about a minute left'
-  if (seconds < 90 * 60) return `about ${Math.round(seconds / 60)} minutes left`
-  return `about ${Math.round(seconds / 3600)} hours left`
-}
-
 /**
  * The semantic index, in one line (EA9, docs/plans/ea9-semantic-index-by-change.md,
- * §5): ready, building or checking with how far it has got, stopped, or off.
- * Text alone, changing in place as each pass's status lands.
+ * §5): up to date, getting ready or checking with how far it has got,
+ * stopped, or not in this build (`lib/meaning-status.ts`). Text alone,
+ * changing in place as each pass's status lands.
  */
 function SemanticIndexGroup() {
   const status = useSemanticStatus()
   if (status === null) return null
-  const n = (x: number) => x.toLocaleString()
-  const says =
-    status.model === null
-      ? 'No model in this build.'
-      : status.error !== null
-        ? `Stopped: ${status.error}`
-        : status.pass?.kind === 'build'
-          ? `${n(status.pass.done)} of ${n(status.pass.of)} blocks indexed${status.pass.secondsLeft === null ? '' : `, ${timeLeft(status.pass.secondsLeft)}`}. It works on the efficiency cores, faster while the Mac is on power and you're away.`
-          : status.pass?.kind === 'check'
-            ? `Checking ${n(status.pass.done)} of ${n(status.pass.of)} blocks.`
-            : `${n(status.indexed)} blocks indexed.`
   return (
     <SettingsGroup title="Search by meaning">
-      <SettingsRow label="Index" description={says} />
+      <SettingsRow label="Index" description={meaningLine(status)} />
     </SettingsGroup>
   )
 }
@@ -63,7 +48,7 @@ function DevicesGroup() {
   const read = useWorkspaceDevices()
   if (read === null) return null
   return (
-    <SettingsGroup title="Devices" note="The computers and phones that share this workspace through its folder.">
+    <SettingsGroup title="Devices" note="The computers and phones that share this workspace through its synced folder.">
       {read.list.devices.map((d) => (
         <SettingsRow key={d.id} label={d.name} description={deviceLine(d, read.list.thisComputer, read.now)} />
       ))}
@@ -109,7 +94,7 @@ export function WorkspaceSettingsSection() {
         <SettingsRow
           label={SETTINGS.workspaceName.label}
           setting={SETTINGS.workspaceName.id}
-          description="The emoji and the name show in the switcher and the recent workspaces, the name in the window's title. Its folder keeps its own."
+          description="The emoji and the name show in the workspace menu and the list of recent workspaces, and the name in the window’s title. The workspace’s folder keeps its own name."
         >
           <span className="settings-workspace-emoji-box">
             <Button
@@ -165,7 +150,7 @@ export function WorkspaceSettingsSection() {
           changing it rewrites every file (a parked item of its own). */}
       {settings.timeZone !== null && (
         <SettingsGroup title="Time zone">
-          <SettingsRow label="Zone of the files" description="Every time in this workspace’s files is written in this zone, wherever your Mac is.">
+          <SettingsRow label="Zone of the files" description={`Every time in this workspace’s files is written in this zone, wherever ${YOUR_COMPUTER} is.`}>
             <span className="settings-item-value" data-testid="workspace-time-zone">
               {settings.timeZone}
             </span>

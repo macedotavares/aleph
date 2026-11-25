@@ -16,6 +16,7 @@ import { useFeatures } from '../../lib/features.js'
 import { actionOff, goSection, sectionKeys } from '../../lib/sections.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { Button } from '../buttons/Button.js'
+import { SYSTEM_NAME, THIS_COMPUTER } from '../../lib/platform.js'
 
 // Settings › Shortcuts (K2, docs/plans/custom-shortcuts.md): every action
 // the palette offers, by group, with its keys. A press on the keys records
@@ -35,6 +36,12 @@ import { Button } from '../buttons/Button.js'
 /** The groups with actions keys can be given to: Settings' (`lib/settings-catalog.ts`) take none. */
 const GROUPS = ACTION_GROUPS.filter((g) => ACTION_CATALOG.some((a) => a.group === g))
 const nameOf = (id: string) => catalogAction(id)?.name ?? id
+
+/** The modifiers a key that works in every app needs, as this system writes them: "⌘, ⌃ or ⌥" on the Mac, "Ctrl or Alt" elsewhere. */
+const GLOBAL_MODIFIERS = (() => {
+  const names = [...new Set(['Mod', 'Ctrl', 'Alt'].map(formatKeys))]
+  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
+})()
 
 export function ShortcutsSection() {
   const keymap = useKeymap()
@@ -78,16 +85,16 @@ export function ShortcutsSection() {
       const keys = keysOf(e)
       if (keys === null) return
       if (isGlobalAction(id) && acceleratorOf(keys) === null) {
-        setNotice(`${nameOf(id)} works in every app: its keys need Cmd, Ctrl or Option.`)
+        setNotice(`${nameOf(id)} works in every app, so its keys need ${GLOBAL_MODIFIERS}. An F key alone works too.`)
         return
       }
       const holder = isGlobalAction(id) ? null : globalHolder(keys)
       if (holder !== null) {
-        setNotice(`${formatKeys(keys)} is ${nameOf(holder)}'s, which works in every app: ${nameOf(id)} keeps its keys.`)
+        setNotice(`${formatKeys(keys)} belongs to ${nameOf(holder)}, which works in every app. ${nameOf(id)} keeps its keys.`)
         return
       }
       const took = bindKeys(id, keys)
-      setNotice(took === null ? null : `${formatKeys(keys)} was ${nameOf(took)}'s: it has no keys now.`)
+      setNotice(took === null ? null : `${formatKeys(keys)} belonged to ${nameOf(took)}, which has no keys now.`)
       setRecordingId(null)
     }
     window.addEventListener('keydown', onKeyDown, true)
@@ -103,7 +110,7 @@ export function ShortcutsSection() {
         notice !== null ? (
           <span className="shortcut-notice">{notice}</span>
         ) : (
-          'Click an action’s keys, then type new ones. Backspace leaves it with none; Escape keeps what it had.'
+          `Click an action’s keys, then type new ones. Press ${formatKeys('Backspace')} to leave it with none, or ${formatKeys('Escape')} to keep the ones it had.`
         )
       }
     >
@@ -133,9 +140,9 @@ export function ShortcutsSection() {
                 label={a.name}
                 description={
                   unheld ? (
-                    <span className="shortcut-unheld">macOS or another app has these keys: give it others.</span>
+                    <span className="shortcut-unheld">{SYSTEM_NAME} or another app already uses these keys. Click them to choose others.</span>
                   ) : heldBy !== null ? (
-                    <span className="shortcut-unheld">{nameOf(heldBy)} has these keys on this Mac: give it others.</span>
+                    <span className="shortcut-unheld">{nameOf(heldBy)} uses these keys on {THIS_COMPUTER}. Click them to choose others.</span>
                   ) : undefined
                 }
               >
@@ -149,10 +156,10 @@ export function ShortcutsSection() {
                   aria-pressed={recording}
                   aria-label={`${a.name} keys`}
                   disabled={a.fixed === true}
-                  title={a.fixed === true ? 'Set by the app menu' : 'Record keys'}
+                  title={a.fixed === true ? 'The app menu sets these keys, so they can’t change.' : 'Record keys'}
                   onClick={() => setRecordingId(recording ? null : a.id)}
                 >
-                  {recording ? 'Type the keys' : keys !== undefined ? formatKeys(keys) : 'None'}
+                  {recording ? 'Type the keys…' : keys !== undefined ? formatKeys(keys) : 'None'}
                 </Button>
               </SettingsRow>
             )

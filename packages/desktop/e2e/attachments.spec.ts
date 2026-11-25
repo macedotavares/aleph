@@ -588,10 +588,13 @@ test('Settings › Storage counts the attachments, and Clean up trashes the unus
     await page.locator('.settings-pane').waitFor()
     await page.locator('.settings-pane-nav button', { hasText: 'Storage' }).click()
     const unused = page.locator('.settings-item', { hasText: 'Unused' }).locator('.settings-item-description')
-    await expect(unused).toContainText('1 file')
+    await expect(unused).toHaveText('1 file (70 B) isn’t linked from any node.')
     await page.locator('.settings-item .btn', { hasText: 'Clean up…' }).click()
+    const dialog = page.locator('.confirm-dialog')
+    await expect(dialog.locator('.confirm-title')).toHaveText('Move 1 unused file to Finder’s Trash?')
+    await expect(dialog.locator('.confirm-body')).toHaveText('No node links to this file (70 B). Undo can’t bring it back. It waits in Finder’s Trash until you empty it.')
     await page.locator('.confirm-dialog .btn--danger, .confirm-dialog .btn--primary').first().click()
-    await expect(unused).toContainText('moved to the Trash')
+    await expect(unused).toHaveText('Aleph moved 1 file to Finder’s Trash.')
     await expect.poll(() => readdirSync(join(ws.dir, 'assets')).length).toBe(0)
   } finally {
     await ws.close()
@@ -621,7 +624,7 @@ test('Clean up moves every file it can, counts again, and offers Finder for a fi
     await expect(unused).toContainText('4 files')
     await page.locator('.settings-item .btn', { hasText: 'Clean up…' }).click()
     await page.locator('.confirm-dialog .btn--danger, .confirm-dialog .btn--primary').first().click()
-    await expect(unused).toHaveText('1 file (5 B) is named by no block. macOS kept Aleph from moving it; Finder can. 3 others moved to the Trash.')
+    await expect(unused).toHaveText('1 file (5 B) isn’t linked from any node. macOS didn’t let Aleph move it. You can move it in Finder. Aleph moved the other 3 files to Finder’s Trash.')
     expect(readdirSync(assets)).toEqual(['c.txt'])
     // The file manager can move it: Show in Finder, and no Clean up, which
     // would be refused again.

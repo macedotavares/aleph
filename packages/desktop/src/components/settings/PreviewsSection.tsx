@@ -17,12 +17,12 @@ export function PreviewsSection() {
   const previews = usePreviews()
   const names = Object.keys(previews.sites).sort()
   return (
-    <SettingsPage lead="A web link can show a player or a preview card under its row. Show or remove one from the link's toolbar; what you've shown stays, whatever is set here.">
+    <SettingsPage lead="A web link can show a player or a preview card under it. Show or remove one from the link’s toolbar. A preview you’ve shown stays, whatever you set here.">
       <SettingsGroup>
         <SettingsRow
           label={SETTINGS.previews.label}
           setting={SETTINGS.previews.id}
-          description="A link you paste or type gets its preview by itself, and its site's icon, read from the link's page. Off, Aleph reads a page only when you show its preview."
+          description="A link you paste or type gets its preview and its site’s icon at once. Aleph reads them from the link’s page, so the site sees your internet address. With this off, Aleph reads a page only when you show its preview."
         >
           <Switch checked={previews.on} onChange={(on) => void addPreviewsAutomatically(on)} label={SETTINGS.previews.on} />
         </SettingsRow>
@@ -30,7 +30,7 @@ export function PreviewsSection() {
       {previews.on && (
         <SettingsGroup title="Sites">
           {names.length === 0 ? (
-            <SettingsEmpty>No sites yet: each joins with its first preview.</SettingsEmpty>
+            <SettingsEmpty>No sites yet. A site joins this list with its first preview.</SettingsEmpty>
           ) : (
             names.map((site) => (
               <SettingsRow key={site} label={site} setting={previewSiteSetting(site).id}>
@@ -43,7 +43,7 @@ export function PreviewsSection() {
                   variant="ghost"
                   iconOnly
                   aria-label={`Forget ${site}`}
-                  title={`Forget ${site}: it joins again, on, with its next preview`}
+                  title={`Forget ${site} until its next preview, which adds it back turned on`}
                   onClick={() => void answerPreviewSite(site, null)}
                 >
                   <Icon name="delete" size={16} />

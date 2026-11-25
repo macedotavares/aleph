@@ -181,7 +181,7 @@ export function EmojiPanel({
           type="text"
           boxClassName="emoji-panel-search-box"
           className="emoji-panel-search"
-          placeholder="Search emoji"
+          placeholder="Search emoji…"
           aria-label="Search emoji"
           value={query}
           // Frimousse moves through the grid with the arrows while its
@@ -222,14 +222,14 @@ export function EmojiPanel({
           <EmojiPicker.Loading>
             <Drawing onDrawn={onDrawn} />
           </EmojiPicker.Loading>
-          {query.trim() !== '' && data.emojis.length === 0 && <EmptyState size="list" className="emoji-panel-empty">{`No emoji for “${query.trim()}”`}</EmptyState>}
+          {query.trim() !== '' && data.emojis.length === 0 && <EmptyState size="list" className="emoji-panel-empty">{`No emoji match “${query.trim()}”.`}</EmptyState>}
           <EmojiPicker.List className="emoji-panel-list" components={{ CategoryHeader, Row, Emoji }} />
         </EmojiPicker.Viewport>
         <div className="emoji-panel-footer">
           <EmojiPicker.ActiveEmoji>
             {({ emoji }) =>
               emoji === undefined ? (
-                <span className="emoji-panel-hint">{query.trim() === '' ? 'Pick an emoji' : `${data.emojis.length} found`}</span>
+                <span className="emoji-panel-hint">{query.trim() === '' ? 'Pick an emoji' : `${data.emojis.length.toLocaleString('en')} found`}</span>
               ) : (
                 <>
                   <span className="emoji-panel-active">{emoji.emoji}</span>

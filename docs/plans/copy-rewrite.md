@@ -82,7 +82,9 @@ Highest stakes and first impressions first:
 4. Search and the command palette.
 5. Graph, Map, Trails, PDFs, web previews (the Map's strings take
    "location").
-6. Settings.
+6. Settings. Applied 2026-11-25, with no review, ahead of sections 4 and
+   5 at Miguel's word of the same day: the commit the audit's table names,
+   which section 4's catch-up starts from.
 7. The app frame.
 8. AI apps and scripts (the local API's errors).
 9. The phone.
