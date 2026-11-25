@@ -4,10 +4,15 @@
 // relaunch; its line says how many rows match; a row typed out of the
 // filter stays until it's left; Clear brings every row back. The panel
 // opens wide with the filter's editor, Sort and Group on one line, inside
-// the outline area, and fits a narrow window.
+// the outline area, and fits a narrow window. The Library's filter
+// (docs/plans/library-filter.md) keeps its own nodes the criteria match,
+// with its Orphans too, in the folder's settings and after a relaunch.
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
+import { centreBelow, textInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
@@ -152,6 +157,133 @@ test('the panel opens wide with its filter, Sort and Group on one line, Complete
     expect(b.panel!.right).toBeLessThanOrEqual(b.area.right)
     expect(b.scrolls).toBe(false)
     expect(b.filter).not.toBeNull()
+  } finally {
+    await ws.close()
+  }
+})
+
+// --- the Library's filter (docs/plans/library-filter.md) ---------------------------
+
+const lf = (n: number) => `lf000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+const lfDrawer = (id: string, day: number) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-11-${day} Mon 09:00]\n:END:\n`
+// Five nodes in the Library, newest first: two sagas, the first with two
+// chapters under it and placed on Home too, the second an orphan; Garden
+// notes an orphan; Kitchen list and Old letters placed twice on Home, which
+// keeps an untagged node filed.
+const LIBRARY_SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Shelf
+${drawer(lf(10))}**** [[id:${lf(1)}][Saga of the long voyage]]
+**** [[id:${lf(4)}][Kitchen list]]
+**** [[id:${lf(5)}][Old letters]]
+*** Desk
+${drawer(lf(13))}**** [[id:${lf(4)}][Kitchen list]]
+**** [[id:${lf(5)}][Old letters]]
+** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Saga of the long voyage  :saga:
+${lfDrawer(lf(1), 20)}**** Chapter one
+${lfDrawer(lf(11), 20)}**** Chapter two
+${lfDrawer(lf(12), 20)}*** Saga of the quiet harbour  :saga:
+${lfDrawer(lf(2), 19)}*** Garden notes
+${lfDrawer(lf(3), 18)}*** Kitchen list
+${lfDrawer(lf(4), 17)}*** Old letters
+${lfDrawer(lf(5), 16)}** Tags
+${drawer('00000000-0000-0000-0000-000000000004')}*** saga
+${drawer(lf(20))}`
+
+/** The texts of the Library's own rows, in order. */
+const libraryRows = (page: Page): Promise<string[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.outline-item-row[data-parent-block-id="00000000-0000-0000-0000-000000000002"]')].map((row) =>
+      (row.querySelector('.block-editor-input, .pill-widget')?.textContent ?? '').replace(/\u200B/g, '').trim(),
+    ),
+  )
+/** The texts of the rows shown under a Library node opened in place. */
+const rowsUnder = (page: Page, blockId: string): Promise<string[]> =>
+  page.evaluate((id) => {
+    const item = document.querySelector(`.outline-item-row[data-row-block-id="${id}"]`)?.parentElement
+    return [...(item?.querySelectorAll(':scope > .outline-item-children .outline-item-row .block-editor-input') ?? [])].map((el) => el.textContent ?? '')
+  }, blockId)
+const libraryWhere = (ws: Workspace): string | null => {
+  try {
+    return (JSON.parse(readFileSync(join(ws.dir, '.aleph', 'settings.json'), 'utf8')) as { library?: { view?: { where?: string } } }).library?.view?.where ?? null
+  } catch {
+    return null
+  }
+}
+
+test("the Library's filter keeps its matching nodes, with Orphans, in the settings and after a relaunch", async () => {
+  const ws = await launchWith(LIBRARY_SOURCE)
+  let { page } = ws
+  try {
+    await gotoSection(page, 'Library')
+    await expect.poll(() => libraryRows(page)).toEqual(['Saga of the long voyage', 'Saga of the quiet harbour', 'Garden notes', 'Kitchen list', 'Old letters'])
+    const button = page.locator('.section-title-wrapper .page-view-button')
+    await expect(button.locator('.page-view-button-dot')).toHaveCount(0)
+    await button.click()
+    const panel = page.locator('.view-panel')
+    await expect(panel.locator('.view-panel-row--filter > .view-panel-label')).toHaveText('Filter')
+    await panel.locator('.search-setup-actions button', { hasText: '+ Text' }).click()
+    await panel.locator('.search-clause-row').last().locator('input').fill('saga')
+    // The matching nodes alone, in the Library's order.
+    await expect.poll(() => libraryRows(page)).toEqual(['Saga of the long voyage', 'Saga of the quiet harbour'])
+    await expect.poll(() => libraryWhere(ws)).toBe('{"filter":{"kind":"all","children":[{"kind":"text","text":"saga"}]}}')
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    const chip = page.locator('.hoist-title-view .view-chip')
+    await expect(chip).toHaveText('Filtered: 2 of 5')
+    await expect(chip).toHaveAttribute('title', '2 of the Library’s 5 nodes match the filter.')
+    await expect(button.locator('.page-view-button-dot')).toHaveCount(1)
+
+    // The chip's words and Clear beside it stand on one centre, both themes.
+    const clear = page.locator('.hoist-title-view .view-chip-clear')
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.waitForTimeout(200)
+      const dy = centreBelow(await textInk(page, chip, '2'), await textInk(page, clear, 'C'))
+      console.log(`the chip's count against Clear's capital, ${theme}: ${dy.toFixed(2)}px`)
+      expect(Math.abs(dy), `the chip's count against Clear's capital, ${theme}`).toBeLessThanOrEqual(0.75)
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
+
+    // A node opened in place shows all its rows, which the filter never tests.
+    await page.locator(`.outline-item-row[data-row-block-id="${lf(1)}"]`).first().locator('.outline-item-bullet').first().click()
+    await expect.poll(() => rowsUnder(page, lf(1))).toEqual(['Chapter one', 'Chapter two'])
+
+    // Orphans: the orphans the filter matches.
+    await button.click()
+    await panel.locator('.segmented-option', { hasText: 'Orphans (2)' }).click()
+    await expect.poll(() => libraryRows(page)).toEqual(['Saga of the quiet harbour'])
+    await page.keyboard.press('Escape')
+    await expect(chip).toHaveText('Orphans · Filtered: 1 of 2')
+    await expect(chip).toHaveAttribute(
+      'title',
+      'Only the nodes that nothing links to and that appear nowhere outside the Library. 1 of the 2 orphans matches the filter.',
+    )
+
+    // A node typed out of the filter stays until it's left; then none match.
+    const harbour = page.locator('.block-editor-input', { hasText: /^Saga of the quiet harbour$/ }).first()
+    await harbour.click()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('The quiet harbour')
+    await page.waitForTimeout(600)
+    await expect(page.locator('.block-editor-input', { hasText: /^The quiet harbour$/ })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => libraryRows(page)).toEqual([])
+    await expect(page.locator('.outliner-empty')).toHaveText('No orphans match the filter. Clear it to see them all.')
+    await expect(chip).toHaveText('Orphans · Filtered: 0 of 2')
+
+    // After a relaunch: the filter kept, Orphans back on All.
+    page = await ws.relaunch()
+    await gotoSection(page, 'Library')
+    await expect.poll(() => libraryRows(page)).toEqual(['Saga of the long voyage'])
+    await expect(page.locator('.hoist-title-view .view-chip')).toHaveText('Filtered: 1 of 5')
+
+    // Clear: all five back, and the dot gone.
+    await page.locator('.hoist-title-view .view-chip-clear').click()
+    await expect.poll(() => libraryRows(page)).toEqual(['Saga of the long voyage', 'The quiet harbour', 'Garden notes', 'Kitchen list', 'Old letters'])
+    await expect(page.locator('.section-title-wrapper .page-view-button .page-view-button-dot')).toHaveCount(0)
+    await expect.poll(() => libraryWhere(ws)).toBeNull()
   } finally {
     await ws.close()
   }

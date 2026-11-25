@@ -68,7 +68,8 @@ scroll, window) stays out of it. The Library's view is the exception (EA12c): th
 hold its pages in the order they were made, whatever it shows, and its view lives in
 the settings (its `library` section, in the drawer's words), which every open and every
 take of another device's settings bring into its view row (`applyLibraryView`); a load
-gives it Created, newest first.
+gives it Created, newest first. The section holds its filter's query too (`where`, the
+`:FILTER_QUERY:` text as one string, since 2026-11-25, `docs/plans/library-filter.md`).
 
 ## Times, ids and the drawer
 
@@ -286,6 +287,21 @@ rows it names under a filtered list and names the lists whose shown rows
 changed in its `lists`; a window under it reads with `within`.
 `list-filter.test.ts` holds the kept rows to a fresh build after each
 write of a walk.
+
+The Library's filter (`services/library-filter.ts`, `ListFilters.library`,
+docs/plans/library-filter.md) tests the Library's own nodes alone, and keeps
+a set of the ids it matches. Its first build runs on the search thread,
+the query joined with "a child of the Library", and the writes made while
+it ran are re-tested once it is back; a large write holds its whole runs
+back, as the kept searches' and orders' are held. After that each change
+set re-tests the ids it names (its blocks, tags, fields, references,
+places, and the nodes whose lists changed), and names the Library when the
+nodes it shows or their count changed. A window under it is cut from the
+Library's kept order (`ListKeeper.kept` with `shows`), the nodes it doesn't
+show skipped, with no second sort; with no kept order, the read takes the
+shown ids as `only`. A read under the Library at any other depth reads
+whole. `list-filter.test.ts` holds the set to a fresh build after each
+write of a walk, and `list-kept.test.ts` the cut to a whole sort.
 
 ## Kept searches
 

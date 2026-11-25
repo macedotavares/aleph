@@ -447,7 +447,7 @@ describe("the folder's copies (EA13c)", () => {
       writeSettingsToIndex(ctxOf(s).db, fn(settingsFromIndex(ctxOf(s).db)), Date.now())
       ctxOf(s).requestOrgSync()
     }
-    change(b, now => ({ ...now, text: { ...now.text, size: 'large' }, library: { view: { sort: 'text asc', group: null, filter: null, show: null } } }))
+    change(b, now => ({ ...now, text: { ...now.text, size: 'large' }, library: { view: { sort: 'text asc', group: null, filter: null, where: null, show: null } } }))
     await until(() => settingsFromIndex(ctxOf(a).db).text.size === 'large')
     expect(getBlockView(ctxOf(a).db, LIBRARY_BLOCK_ID)?.sort).toEqual({ by: 'text', propertyId: null, desc: false })
     await until(() => settingsText().includes('"size": "large"'))

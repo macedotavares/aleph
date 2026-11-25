@@ -4,14 +4,16 @@
 // cut from a kept order equals the same window of the list sorted whole at
 // that moment, row for row, and the kept orphans equal `libraryOrphans`; so
 // do they with each whole sort answered late, as the search thread answers,
-// the walk's writes made while it was out.
+// the walk's writes made while it was out. The Library read under its
+// filter (docs/plans/library-filter.md), with Orphans and without, is cut
+// from its kept order and equals the same read sorted whole.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, LIBRARY_BLOCK_ID, OPTIONS_KIND, type BlockView, type ChildrenWindowRead, type ListAt } from '@aleph/shared'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, OPTIONS_KIND, type BlockView, type ChildrenWindowRead, type FilterNode, type ListAt } from '@aleph/shared'
 import { DIRECTOR, DONE, HOME, PROJECT, SOURCE, STATUS, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
@@ -23,6 +25,7 @@ import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { deferredLabelsFrom, settleLabels } from './labels.js'
 import { libraryOrphans } from './library-filing.js'
+import { ListFilters } from './list-filter.js'
 import { ListKeeper, sortWhole, type OrderColumns, type WholeOrders } from './list-kept.js'
 import { readChildrenWindows, readListWindows } from './list-window.js'
 import { movePlacement } from './placements.js'
@@ -79,10 +82,13 @@ function session(late = false) {
       }
     : null
   const lists = new ListKeeper({ from: 0, orders })
-  const ctx: Ctx = { ...whole, lists }
+  const filters = new ListFilters()
+  const ctx: Ctx = { ...whole, lists, filters }
   const step = () => {
     const body = changes.drain()
-    if (body !== null) lists.take(ctx, body)
+    if (body === null) return
+    filters.take(ctx, body)
+    lists.take(ctx, body)
   }
   return { ctx, whole, lists, step, sorts: () => sorts }
 }
@@ -93,9 +99,25 @@ function orderedLists(): Array<[parentId: string, orphansOnly: boolean]> {
   return ids.flatMap((id): Array<[string, boolean]> => (id === LIBRARY_BLOCK_ID ? [[id, false], [id, true]] : [[id, false]]))
 }
 
+/** The lists the walk reads: each ordered one, and the Library under its filter, with Orphans and without, while it has one. */
+function walkedLists(): Array<[parentId: string, orphansOnly: boolean, within: boolean]> {
+  const ordered = orderedLists().map(([id, orphansOnly]): [string, boolean, boolean] => [id, orphansOnly, false])
+  if (getBlockView(db, LIBRARY_BLOCK_ID)?.where == null || !ordered.some(([id]) => id === LIBRARY_BLOCK_ID)) return ordered
+  return [...ordered, [LIBRARY_BLOCK_ID, false, true], [LIBRARY_BLOCK_ID, true, true]]
+}
+
+/** The Library's filter the walk sets: its tagged nodes. */
+const LIBRARY_FILTER: FilterNode = { kind: 'tag', op: 'has-any', tags: ['task'] }
+
 /** The windows `random` picks of one list, read through its kept order, against the list sorted whole now; what differs. */
-async function wrongWindows(ctx: Ctx, whole: Ctx, parentId: string, orphansOnly: boolean, random: () => number): Promise<string[]> {
-  const read = (at: ListAt, count: number): ChildrenWindowRead => ({ parentId, at, count, ...(orphansOnly ? { orphansOnly } : {}) })
+async function wrongWindows(ctx: Ctx, whole: Ctx, parentId: string, orphansOnly: boolean, random: () => number, within = false): Promise<string[]> {
+  // Under the Library's filter, the whole read takes a filter built fresh.
+  if (within) {
+    const fresh = new ListFilters()
+    whole = { ...whole, filters: fresh }
+    await fresh.ready(whole, parentId)
+  }
+  const read = (at: ListAt, count: number): ChildrenWindowRead => ({ parentId, at, count, ...(orphansOnly ? { orphansOnly } : {}), ...(within ? { within: parentId } : {}) })
   const all = readChildrenWindows(whole, [read({ index: 0 }, Number.MAX_SAFE_INTEGER)])[0]!
   const n = all.length
   const reads: Array<[string, ChildrenWindowRead]> = [['whole', read({ index: 0 }, n + 1)]]
@@ -118,7 +140,7 @@ async function wrongWindows(ctx: Ctx, whole: Ctx, parentId: string, orphansOnly:
     try {
       expect(got[i]).toEqual(want[i])
     } catch (e) {
-      out.push(`${parentId}${orphansOnly ? ' (orphans)' : ''}, ${label}: ${(e as Error).message.split('\n').slice(0, 8).join(' ')}`)
+      out.push(`${parentId}${orphansOnly ? ' (orphans)' : ''}${within ? ' (filtered)' : ''}, ${label}: ${(e as Error).message.split('\n').slice(0, 8).join(' ')}`)
     }
   })
   return out
@@ -284,7 +306,11 @@ describe("a long list's kept order", () => {
         deleteRendering(ctx, row.placement.id)
         removeTag(ctx, row.block.id, 'note')
       }
-      setBlockView(ctx, LIBRARY_BLOCK_ID, VIEWS[0]!)
+      // And one tagged, which the Library's filter keeps, with Orphans on too.
+      const tagged = createBlock(ctx, 'Orphan D', null, HOME, 'o-Orphan D')
+      addTag(ctx, tagged.block.id, 'task')
+      deleteRendering(ctx, tagged.placement.id)
+      setBlockView(ctx, LIBRARY_BLOCK_ID, { ...VIEWS[0]!, where: { filter: LIBRARY_FILTER } })
       step()
       const live = () =>
         db.prepare("SELECT id FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND kind IS NULL AND id NOT LIKE '00000000-0000-0000-0000-%' ORDER BY rowid").pluck().all() as string[]
@@ -313,6 +339,9 @@ describe("a long list's kept order", () => {
       )
       let moved = 0
       let dropped = 0
+      // Steps whose Library, under its filter, showed nodes, and orphans among them.
+      let filteredSteps = 0
+      let orphansShown = 0
       let before = keptNow(ctx, lists)
       for (at.n = 0; at.n < STEPS; at.n++) {
         if (at.n % 50 === 0) await new Promise((resolve) => setImmediate(resolve))
@@ -352,11 +381,18 @@ describe("a long list's kept order", () => {
           else if (now.rows !== was.rows) moved++
         }
         if (reading !== null) await reading
-        const all = orderedLists()
+        const all = walkedLists()
         const checked = at.n % 25 === 24 ? all : Array.from({ length: Math.min(3, all.length) }, () => pick(all))
+        // The Library under its filter, read every step while it has one.
+        for (const list of all) if (list[2] && !checked.includes(list)) checked.push(list)
+        if (all.some((list) => list[2])) {
+          const [plain, orphans] = await readListWindows(ctx, [true, false].map((o) => ({ parentId: LIBRARY_BLOCK_ID, at: { index: 0 }, count: 0, within: LIBRARY_BLOCK_ID, ...(o ? {} : { orphansOnly: true }) })))
+          if (plain!.length > 0) filteredSteps++
+          if (orphans!.length > 0) orphansShown++
+        }
         const wrong: string[] = []
-        for (const [parentId, orphansOnly] of checked) {
-          wrong.push(...(await wrongWindows(ctx, whole, parentId, orphansOnly, random)))
+        for (const [parentId, orphansOnly, within] of checked) {
+          wrong.push(...(await wrongWindows(ctx, whole, parentId, orphansOnly, random, within)))
         }
         const orphans = [...lists.orphans(ctx)].sort()
         const fresh = [...libraryOrphans(db)].sort()
@@ -367,6 +403,8 @@ describe("a long list's kept order", () => {
       // The walk moved rows in kept orders, and let some go.
       expect(moved).toBeGreaterThan(20)
       expect(dropped).toBeGreaterThan(0)
+      expect(filteredSteps).toBeGreaterThan(STEPS / 2)
+      expect(orphansShown).toBeGreaterThan(STEPS / 10)
     }, 240_000)
   }
 })

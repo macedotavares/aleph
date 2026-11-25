@@ -740,8 +740,11 @@ function OutlineItemRow({
     isDrawnTemplate(item.block.id)
   // The filtered list this row stands under, and the one its own rows show
   // under: its own when its view filters (docs/plans/view-filter.md).
+  // The Library's filter picks its nodes alone; the rows under one show
+  // whole (docs/plans/library-filter.md). Its own rows keep it above them,
+  // so their hold still goes out.
   const filterAbove = useListFilter()
-  const filterHere = item.block.view?.where != null && !isSearchKind ? item.block.id : filterAbove
+  const filterHere = item.block.view?.where != null && !isSearchKind ? item.block.id : filterAbove === LIBRARY_BLOCK_ID ? null : filterAbove
   const { items: storedChildren, loading: childrenLoading, held: childrenHeld, want: wantChildren } = useChildren(
     item.block.id,
     readsChildren,

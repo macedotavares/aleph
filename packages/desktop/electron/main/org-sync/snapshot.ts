@@ -483,7 +483,8 @@ export function withResults(
       const held = ids.filter(r => Object.hasOwn(snapshot.nodes, r))
       if (held.length > 0) shown[parent] = held
     }
-    snapshot.nodes[id]!.filter = { matched: filter.matched, total: filter.total, shown }
+    // The Library's says the rows under its nodes show whole (docs/plans/library-filter.md).
+    snapshot.nodes[id]!.filter = { matched: filter.matched, total: filter.total, shown, ...(filter.ownRows === true ? { ownRows: true as const } : {}) }
   }
   snapshot.resultsSha256 = sha
   return snapshot

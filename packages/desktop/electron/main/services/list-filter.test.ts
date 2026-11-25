@@ -11,21 +11,23 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { formatViewWhere, NO_VIEW, type FilterNode, type SearchQuery } from '@aleph/shared'
-import { DETAIL, HOME, PROJECT, SOURCE, STEP, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { formatViewWhere, LIBRARY_BLOCK_ID, LIBRARY_RESTING_VIEW, NO_VIEW, type FilterNode, type SearchQuery } from '@aleph/shared'
+import { DETAIL, HOME, PERSON, PROJECT, SOURCE, STEP, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { letGo } from '../../../test-support/let-go.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
 import { ChangeSets, type ChangeSetBody } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
-import { createBlock, updateBlock } from './blocks.js'
+import { addTag, createBlock, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { ListFilters } from './list-filter.js'
 import { readChildrenWindow } from './list-window.js'
 import { positionAfterLast } from './positions.js'
+import { compileQuery, matchBlocks } from './search.js'
 import { TrashHeldWatch } from './trash-held.js'
-import { setBlockView } from './views.js'
+import { getBlockView, setBlockView } from './views.js'
 
 let dir: string
 let db: Database
@@ -79,7 +81,7 @@ describe('a filtered list', () => {
     filterOn(ctx, HOME, { kind: 'text', text: 'detail' })
     changes.drain()
     await filters.ready(ctx, HOME)
-    filters.hold(HOME, placementOf(DETAIL))
+    filters.hold(ctx, HOME, placementOf(DETAIL))
     updateBlock(ctx, DETAIL, 'A thing', null)
     filters.take(ctx, changes.drain()!)
     expect(filters.get(HOME)!.shown.has(placementOf(DETAIL))).toBe(true)
@@ -89,11 +91,114 @@ describe('a filtered list', () => {
     filters.take(ctx, changes.drain()!)
     expect(filters.get(HOME)!.shown.has(placementOf(made))).toBe(true)
     // Left, it goes, and the lists it leaves are told.
-    filters.hold(HOME, null)
+    filters.hold(ctx, HOME, null)
     expect(filters.get(HOME)!.shown.size).toBe(0)
     expect(notified.at(-1)).toContain(STEP)
   })
 })
+
+// The Library's filter (docs/plans/library-filter.md, `library-filter.ts`):
+// the Library's own nodes its query matches, their rows whole.
+const LIBRARY = LIBRARY_BLOCK_ID
+const libraryOn = (ctx: Ctx, filter: FilterNode) => setBlockView(ctx, LIBRARY, { ...LIBRARY_RESTING_VIEW, where: where(filter) })
+const libraryPlacementOf = (block: string) =>
+  db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(block, LIBRARY) as string
+/** The Library's nodes, out of the Trash. */
+const libraryNodes = () =>
+  db.prepare('SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash)').pluck().all(LIBRARY) as string[]
+/** A fresh build's matches, made on the main process. */
+async function freshMatches(ctx: Ctx): Promise<string[]> {
+  const fresh = new ListFilters()
+  await fresh.ready({ ...ctx, filters: fresh }, LIBRARY)
+  return [...(fresh.library.get()?.matched ?? [])].sort()
+}
+
+describe("the Library's filter", () => {
+  it("keeps the Library's nodes its query matches, and leaves their rows whole", async () => {
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
+    // Two rows filed: Project, with a step under it, and Ana.
+    addTag(ctx, PROJECT, 'task')
+    addTag(ctx, PERSON, 'task')
+    expect(libraryNodes()).toEqual(expect.arrayContaining([PROJECT, PERSON]))
+    libraryOn(ctx, { kind: 'text', text: 'project' })
+    await filters.ready(ctx, LIBRARY)
+    expect([...filters.library.get()!.matched]).toEqual([PROJECT])
+    const library = readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50, within: LIBRARY })
+    expect(library.rows.map((r) => r.block.id)).toEqual([PROJECT])
+    expect(library.length).toBe(1)
+    // Project's rows show whole: its step, which the query doesn't match.
+    const own = readChildrenWindow(ctx, { parentId: PROJECT, at: { index: 0 }, count: 50 })
+    const under = readChildrenWindow(ctx, { parentId: PROJECT, at: { index: 0 }, count: 50, within: LIBRARY })
+    expect(under).toEqual(own)
+    expect(under.rows.map((r) => r.block.id)).toEqual([STEP])
+    // Its count of rows is its own.
+    expect(library.rows[0]!.facts?.children).toBe(1)
+  })
+
+  it("keeps a node typed out of it until it's left", async () => {
+    const notified: Array<Array<string | null>> = []
+    const filters = new ListFilters((lists) => notified.push([...lists]))
+    const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
+    const writer = new OrgWriter(db)
+    writer.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    addTag(ctx, PROJECT, 'task')
+    libraryOn(ctx, { kind: 'text', text: 'project' })
+    changes.drain()
+    await filters.ready(ctx, LIBRARY)
+    filters.hold(ctx, LIBRARY, libraryPlacementOf(PROJECT))
+    updateBlock(ctx, PROJECT, 'A plan', null)
+    const body = changes.drain()!
+    filters.take(ctx, body)
+    expect(filters.library.get()!.matched.size).toBe(0)
+    expect(filters.library.shows(PROJECT)).toBe(true)
+    // Left, it goes, and the Library is told.
+    expect(filters.hold(ctx, LIBRARY, null)).toEqual([LIBRARY])
+    expect(filters.library.shows(PROJECT)).toBe(false)
+    expect(notified.at(-1)).toEqual([LIBRARY])
+    expect(readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50, within: LIBRARY }).rows).toEqual([])
+  })
+
+  it('catches up with the writes made while the search thread ran it', async () => {
+    let filters: ListFilters
+    const writer = new OrgWriter(db)
+    writer.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    const base: Ctx = { db, requestOrgSync: () => {} }
+    let ctx: Ctx = base
+    // The thread's run: the matches it read, then a write lands before its answer.
+    let wrote = false
+    filters = new ListFilters(() => {}, {
+      runs: async (filter, limit) => {
+        const older = matchBlocks(ctx, (await compileQuery(ctx, filter))!, new Set(), limit, { kept: true })
+        if (!wrote) {
+          wrote = true
+          addTag(ctx, PERSON, 'task')
+          filters.take(ctx, changes.drain()!)
+        }
+        return older
+      },
+    })
+    ctx = { ...base, filters }
+    libraryOn(ctx, { kind: 'tag', op: 'has-any', tags: ['task'] })
+    changes.drain()
+    const kept = await filters.library.ready(ctx)
+    expect(wrote).toBe(true)
+    expect(kept!.matched.has(PERSON)).toBe(true)
+    expect([...kept!.matched].sort()).toEqual(await freshMatches(ctx))
+  })
+})
+
+/** The Library's filters the walk keeps: by text, by a tag, by its absence, by rows under a node. */
+const LIBRARY_FILTERS: Array<[name: string, filter: FilterNode]> = [
+  ['text', { kind: 'text', text: 'a' }],
+  ['a tag', { kind: 'tag', op: 'has-any', tags: ['task'] }],
+  ['no tag', { kind: 'not', child: { kind: 'tag', op: 'has-any', tags: ['task'] } }],
+  ['rows under it', { kind: 'shape', shape: 'children' }],
+]
 
 /** The filters the walk keeps: on Home and on Project, by text, by a tag, by a field, by a task's state. */
 const FILTERS: Array<[list: string, filter: FilterNode]> = [
@@ -233,6 +338,64 @@ describe.each(FILTERS)('a filter on %s', (list, filter) => {
         const now = [...(kept.shownIn.get(parent) ?? [])].sort().join()
         if (was !== now) expect(named.has(parent), `step ${at.n}: ${parent} not named`).toBe(true)
       }
+    }
+  }, 300_000)
+})
+
+describe.each(LIBRARY_FILTERS)("the Library's filter by %s", (_name, filter) => {
+  it(`follows a random walk of ${STEPS} steps`, async () => {
+    const writer = new OrgWriter(db)
+    writer.install()
+    writer.render()
+    const trashHeld = new TrashHeldWatch(db)
+    trashHeld.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => trashHeld.settle(), filters }
+    // Some nodes filed before the walk starts, one with a row under it.
+    addTag(ctx, PROJECT, 'task')
+    addTag(ctx, PERSON, 'task')
+    libraryOn(ctx, filter)
+    changes.drain()
+    await filters.ready(ctx, LIBRARY)
+    const random = seeded(Number(process.env['ALEPH_WALK_SEED'] ?? 0x11b7))
+    const { ops, at, pick } = walkOps(ctx, random)
+    for (at.n = 0; at.n < STEPS; at.n++) {
+      if (at.n % 10 === 0) await letGo()
+      const before = new Set(filters.library.get()?.matched ?? [])
+      const write = () => {
+        try {
+          pick(ops)()
+        } catch {
+          // A refused operation changes nothing, or rolls back what it began.
+        }
+      }
+      // One step in ten is a large write of three, in slices (EA15b part 3).
+      const sliced: ChangeSetBody[] = []
+      let letGoFilter = false
+      const slice = () => {
+        const part = changes.drain()
+        if (part === null) return
+        filters.take(ctx, part)
+        sliced.push(part)
+        if (filters.library.get() === null) letGoFilter = true
+      }
+      if (throughLineAt(at.n)) await throughLine(db, [write, write, write], slice)
+      else write()
+      const body = changes.drain()
+      if (body !== null) filters.take(ctx, body)
+      const bodies = [...sliced, ...(body === null ? [] : [body])]
+      // The walk may set the Library's view: its filter is then its own.
+      if (formatViewWhere(getBlockView(db, LIBRARY)?.where) === null) libraryOn(ctx, filter)
+      const letGone = letGoFilter || filters.library.get() === null
+      const kept = filters.library.get() ?? (await filters.library.ready(ctx))
+      expect(kept, `step ${at.n}`).not.toBeNull()
+      expect([...kept!.matched].sort(), `step ${at.n}`).toEqual(await freshMatches(ctx))
+      // The Library was named whenever the nodes it shows changed, for a window to read it again.
+      if (bodies.length === 0 || letGone) continue
+      const same = before.size === kept!.matched.size && [...before].every((id) => kept!.matched.has(id))
+      if (!same) expect(new Set(bodies.flatMap((b) => b.lists)).has(LIBRARY), `step ${at.n}: the Library not named`).toBe(true)
     }
   }, 300_000)
 })

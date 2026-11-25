@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_LIBRARY_SETTINGS, readLibrarySettings } from '@aleph/shared'
+import { DEFAULT_LIBRARY_SETTINGS, LIBRARY_RESTING_VIEW, formatViewWhere, readLibrarySettings, type SearchQuery } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -51,7 +51,7 @@ describe("the Library's view (EA12c)", () => {
     withWorkspace((ctx, folder) => {
       const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
       setBlockView(ctx, LIBRARY, { sort: { by: 'field', propertyId: rating.id, desc: false }, groupPropertyId: null, hideDone: true, showFields: null, showPath: false })
-      expect(readWorkspaceSettings(folder).library).toEqual({ view: { sort: 'field rating', group: null, filter: 'hide-done', show: null } })
+      expect(readWorkspaceSettings(folder).library).toEqual({ view: { sort: 'field rating', group: null, filter: 'hide-done', where: null, show: null } })
       expect(JSON.parse(readFileSync(join(folder, '.aleph', 'settings.json'), 'utf8')).library).toBeDefined()
       expect(serializeWorkspace(ctx.db)).toMatch(/\*\* Library\n:PROPERTIES:\n:ID: [^\n]+\n:END:\n/)
       // Turned off: the pages oldest first, kept as no view.
@@ -64,10 +64,29 @@ describe("the Library's view (EA12c)", () => {
   it('comes into the index from the settings at an open, its fields by their keys', () => {
     withWorkspace(ctx => {
       const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
-      expect(applyLibraryView(ctx.db, { view: { sort: 'field rating desc', group: null, filter: null, show: null } }, Date.now())).toBe(true)
+      expect(applyLibraryView(ctx.db, { view: { sort: 'field rating desc', group: null, filter: null, where: null, show: null } }, Date.now())).toBe(true)
       expect(getBlockView(ctx.db, LIBRARY)?.sort).toEqual({ by: 'field', propertyId: rating.id, desc: true })
       applyLibraryView(ctx.db, DEFAULT_LIBRARY_SETTINGS, Date.now())
       expect(getBlockView(ctx.db, LIBRARY)?.sort).toEqual({ by: 'created', propertyId: null, desc: true })
+    })
+  })
+
+  it("keeps a filter in the folder's settings, in the drawer's words, and brings it back at an open", () => {
+    withWorkspace((ctx, folder) => {
+      const where: SearchQuery = { filter: { kind: 'text', text: 'saga' } }
+      setBlockView(ctx, LIBRARY, { ...LIBRARY_RESTING_VIEW, where })
+      const settings = readWorkspaceSettings(folder).library
+      expect(settings.view?.where).toBe(formatViewWhere(where))
+      // No file holds it.
+      expect(serializeWorkspace(ctx.db)).not.toContain('FILTER_QUERY')
+      // An open brings it from the settings into the index.
+      applyLibraryView(ctx.db, DEFAULT_LIBRARY_SETTINGS, Date.now())
+      expect(getBlockView(ctx.db, LIBRARY)?.where ?? null).toBeNull()
+      expect(applyLibraryView(ctx.db, settings, Date.now())).toBe(true)
+      expect(getBlockView(ctx.db, LIBRARY)?.where).toEqual(where)
+      // Cleared, the settings hold none.
+      setBlockView(ctx, LIBRARY, LIBRARY_RESTING_VIEW)
+      expect(readWorkspaceSettings(folder).library.view?.where ?? null).toBeNull()
     })
   })
 
@@ -75,6 +94,6 @@ describe("the Library's view (EA12c)", () => {
     expect(readLibrarySettings(undefined)).toEqual(DEFAULT_LIBRARY_SETTINGS)
     expect(readLibrarySettings({ view: 'created' })).toEqual(DEFAULT_LIBRARY_SETTINGS)
     expect(readLibrarySettings({ view: null })).toEqual({ view: null })
-    expect(readLibrarySettings({ view: { sort: ' text asc ', group: 3 } })).toEqual({ view: { sort: 'text asc', group: null, filter: null, show: null } })
+    expect(readLibrarySettings({ view: { sort: ' text asc ', group: 3 } })).toEqual({ view: { sort: 'text asc', group: null, filter: null, where: null, show: null } })
   })
 })
