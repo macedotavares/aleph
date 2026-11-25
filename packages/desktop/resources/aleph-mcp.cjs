@@ -7,6 +7,11 @@
 // and answers; with Aleph closed, or the MCP off, a call says so. Bundled
 // with the app and run by its own binary as Node (ELECTRON_RUN_AS_NODE=1),
 // so nothing else needs installing. No dependencies.
+//
+// At the start it gives the app Aleph's guide, how a workspace is organised
+// (`GUIDE` in connection-tools.ts), as the MCP's instructions. With
+// ALEPH_MCP_LOG set to a file, it adds one JSON line there for each message it
+// answers (docs/plans/mcp-guide.md, the check `pnpm mcp-eval` scores).
 
 'use strict'
 
@@ -18,6 +23,8 @@ const readline = require('node:readline')
 const SOCKET = process.env.ALEPH_SOCKET || ''
 const TOKEN = process.env.ALEPH_TOKEN || ''
 const PROTOCOL = '2025-06-18'
+const LOG = process.env.ALEPH_MCP_LOG || ''
+const FALLBACK = 'Aleph is an outliner. Every node has an id; read_node shows a node with its child nodes, search finds nodes by their words. Writes reach the workspace at once, each a step its owner can undo in Aleph.'
 
 // The app's name as a row it writes will say it ("Written by Claude").
 const NAMES = { 'claude-ai': 'Claude', 'claude-code': 'Claude Code', cursor: 'Cursor', 'cursor-vscode': 'Cursor', windsurf: 'Windsurf', zed: 'Zed' }
@@ -52,6 +59,29 @@ function ask(request) {
   })
 }
 
+/** One line in the log, when there is one; a failed write is left alone. */
+function log(entry) {
+  if (LOG === '') return
+  try {
+    fs.appendFileSync(LOG, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`)
+  } catch {
+    // The log is for a check; the app's call goes on without it.
+  }
+}
+
+/** The guide: Aleph's own, the one it left beside its socket when Aleph is closed, or one sentence. */
+async function guide() {
+  try {
+    return String(await ask({ method: 'guide' }))
+  } catch {
+    try {
+      return fs.readFileSync(path.join(path.dirname(SOCKET), 'connections-guide.txt'), 'utf8')
+    } catch {
+      return FALLBACK
+    }
+  }
+}
+
 /** The tools: Aleph's own list, or the one it left beside its socket when Aleph is closed. */
 async function tools() {
   try {
@@ -67,17 +97,26 @@ async function tools() {
 
 async function handle(message) {
   const { id, method, params } = message
-  const reply = (result) => send({ jsonrpc: '2.0', id, result })
-  const fail = (code, text) => send({ jsonrpc: '2.0', id, error: { code, message: text } })
+  const entry = { method, ...(method === 'initialize' ? {} : { client: app }) }
+  const reply = (result) => {
+    send({ jsonrpc: '2.0', id, result })
+    const text = result && Array.isArray(result.content) ? result.content.map((c) => c.text).join('\n') : JSON.stringify(result)
+    log({ ...entry, ...(result && result.isError ? { isError: true } : {}), reply: String(text).slice(0, 2000) })
+  }
+  const fail = (code, text) => {
+    send({ jsonrpc: '2.0', id, error: { code, message: text } })
+    log({ ...entry, isError: true, reply: text })
+  }
   switch (method) {
     case 'initialize': {
       const client = (params && params.clientInfo) || {}
       app = NAMES[client.name] || client.title || client.name || app
+      entry.client = app
       return reply({
         protocolVersion: (params && params.protocolVersion) || PROTOCOL,
         capabilities: { tools: {} },
         serverInfo: { name: 'aleph', version: '1.0.0' },
-        instructions: 'Aleph is an outliner. Every node has an id; read_node shows a node with its rows, search finds nodes by their words. Writes reach the workspace at once, each a step its owner can undo in Aleph.',
+        instructions: await guide(),
       })
     }
     case 'notifications/initialized':
@@ -88,6 +127,8 @@ async function handle(message) {
     case 'tools/list':
       return reply({ tools: await tools() })
     case 'tools/call': {
+      entry.tool = params && params.name
+      entry.args = (params && params.arguments) || {}
       try {
         const text = await ask({ method: 'call', tool: params && params.name, args: (params && params.arguments) || {} })
         return reply({ content: [{ type: 'text', text: String(text) }] })

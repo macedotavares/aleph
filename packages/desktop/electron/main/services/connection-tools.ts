@@ -1,61 +1,273 @@
-// What a connection you turn on can do (docs/plans/mcp-and-api.md): the MCP's
-// tools, which the local API offers too. Reads go through Aleph's own reads;
-// writes through the workspace's ops (`workspace-ops.ts`), with the app as
-// the actor, so a row it makes says so (F6). Each write answers with the
-// step a window keeps in its undo, named for the app: the ops that undo it
-// and the ops that make it again.
+// What a connection you turn on can do (docs/plans/mcp-and-api.md,
+// docs/plans/mcp-guide.md): the MCP's guide and tools, which the local API
+// offers too. Reads go through Aleph's own reads; writes through the
+// workspace's ops (`workspace-ops.ts`), with the app as the actor, so a node
+// it makes says so (F6). Each write answers with the step a window keeps in
+// its undo, named for the app: the ops that undo it and the ops that make it
+// again. The words an app reads are Aleph's (docs/voice-and-words.md): a
+// model repeats them to the person.
 
-import { newBlockId, type ConnectionStep, type FilterNode, type WorkspaceOp } from '@aleph/shared'
+import {
+  calendarLabel,
+  DAYS_BLOCK_ID,
+  dayHeading,
+  monthHeading,
+  newBlockId,
+  readDayHeading,
+  ROOT_BLOCK_ID,
+  TAGS_BLOCK_ID,
+  unescapeOrgLabel,
+  type AncestorEntry,
+  type ConnectionStep,
+  type FieldValue,
+  type FilterNode,
+  type PropertyDefinition,
+  type SearchQuery,
+  type WorkspaceOp,
+} from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
-import { getBlock, getBlockProperties, getBlockTags, getOrCreateToday, getPropertyDefinitions, readTaggedWindow } from './blocks.js'
+import { getBlock, getBlockProperties, getBlockTags, getOrCreateDate, getPropertyDefinitions, getTagFieldIds, readTaggedWindow } from './blocks.js'
+import { findCalendarChild } from './calendar-blocks.js'
+import { batchPlaceCounts } from './clone-rule.js'
+import { idFromApp, noProperty, optionsOf, propertyNamed, queryForApp, queryFromApp, tagFromApp } from './connection-query.js'
 import { searchAll } from './global-search.js'
-import { getBlockReferences, getChildren, stripOrgLinks } from './placements.js'
-import { executeSearchQuery, getPropertyValueCounts } from './search.js'
-import { applyOp, placementOf, resolveRef } from './workspace-ops.js'
+import { tagCarrierCounts } from './kept-counts.js'
+import { buildAncestorPaths, convertToClone, getBlockReferences, getChildren, pathParentId, stripOrgLinks } from './placements.js'
+import { soleLinkTarget } from './canonical.js'
+import { executeSearchQuery, getPropertyValueCounts, getSearchQuery } from './search.js'
+import { getTagExtends } from './tag-extends.js'
+import { getTagTask } from './tag-tasks.js'
+import { applyOp, placementOf } from './workspace-ops.js'
 
-/** A tool as the MCP lists it: its name, what it does, and its arguments' schema. */
+/** A tool as the MCP lists it: its name, its title, what it does, its arguments' schema, and what it touches. */
 export interface ToolDef {
   name: string
+  title: string
   description: string
   inputSchema: Record<string, unknown>
+  annotations: { readOnlyHint: boolean; destructiveHint?: boolean; openWorldHint: false }
 }
 
-const ID = { type: 'string', description: "A node's id, or the start of one (8 characters or more). 'today' names today's day." }
+/** What an app reads first, at the connection: how a workspace is organised, and how to work in it. */
+export const GUIDE = `Aleph is an outliner. Everything a person writes in it is a node: a line of text, a book, a person, a day. A node has an id and its text, and may hold a note, tags, properties, a checkbox and child nodes. Every node opens as a page.
+
+How a workspace is organised:
+- The Calendar holds one day for each date. A day holds what the person wrote that day. A new node with no other home goes on today's day: give the parent "today", or a date as YYYY-MM-DD for another day. In the Calendar, only days hold nodes: a year or a month refuses them.
+- Home is the person's own outline: the projects, areas and lists they built. Put a node there under the node they name.
+- The Library is kept by Aleph. It lists every tagged node, every node in two or more places, and nodes that only a link names. Never add or move a node into it. A tagged node made on a day stays on that day, and the Library lists it too: leave it where it is.
+- A tag, such as #book or #task, says what kind of thing a node is, and gives its nodes properties. A property is a named slot holding a value on one node: Author is “George Eliot”, Status is Active, Project is the node “Greenhouse rebuild”. A value is text, a number, a date, one of the property's options, or another node. tags_and_properties lists the workspace's tags and properties. Use the ones it has, spelt as it spells them. A tag named in a write that no node carries yet is made new; make one only when the person asks.
+- A node can appear in several places. Each place shows the same node, so an edit shows in all of them. references lists a node's places, the nodes whose text mentions it, and the properties holding it as a value. To mention a node in text, write its link: [[id:<id>][<its text>]]. A node whose whole text is one link shows the linked node in that place.
+- A task is a node with a checkbox, open or done. tick marks it done; untick opens it again. add_nodes makes one with "task": "open". A tag can make every node carrying it a task.
+- A search node lists every node that matches its search, and keeps the list current. add_search_node makes one; read_search_node reads what it lists.
+
+How to work:
+- Follow the workspace's own pattern. Before adding a node of a kind it already holds (a task, a book, a person), read one or two of them with tagged and read_node, and add yours the same way: the same tag, the same properties, the same kind of parent.
+- Find a node with search, by its words, or with search_by_meaning when the person describes it in other words. Read it before changing it.
+- An id can be given by its first 8 characters.
+- Each write reaches the workspace at once, as one step the person can undo in Aleph, named for this app.
+- Speak of the workspace in Aleph's words: node, place, page, tag, property, value, task (open or done), search node, the Calendar, the Library, Home, the Trash.`
+
+const ID = { type: 'string', description: "A node's id or its first 8 characters; 'today' or YYYY-MM-DD for a day." }
+const AT = { type: 'string', enum: ['first', 'last'], description: "Where among the parent's child nodes: 'last' by default." }
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false })
+const NODE_VALUE = { anyOf: [{ type: 'string' }, { type: 'number' }, object({ node: ID }, ['node'])] }
+const NODE = object(
+  {
+    text: { type: 'string', description: 'One line. A link [[id:<id>][<text>]] mentions a node.' },
+    note: { type: 'string', description: 'One line, with no links.' },
+    tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, without #.' },
+    properties: {
+      type: 'object',
+      additionalProperties: { anyOf: [...NODE_VALUE.anyOf, { type: 'array', items: NODE_VALUE }] },
+      description: 'Property name to value: text, a number, an option by its name, a date as YYYY-MM-DD, or {"node": id}. A list for several values.',
+    },
+    task: { type: 'string', enum: ['open', 'done'], description: 'Gives the node a checkbox.' },
+    children: { type: 'array', items: { type: 'object' }, description: 'Child nodes, each written as this node is.' },
+  },
+  ['text'],
+)
+const LIMIT_20 = { type: 'number', description: '20 by default, 100 at most.' }
+const LIMIT_50 = { type: 'number', description: '50 by default, 200 at most.' }
+const TAG = { type: 'string', description: 'Without #.' }
+const QUERY = {
+  type: 'object',
+  description: `What the search node finds: one condition, or several joined, as Aleph keeps it in the file.
+- {"kind":"all","children":[…]}: every condition holds. "any": at least one. {"kind":"not","child":{…}}: the condition fails.
+- {"kind":"tag","tags":["book"],"op":"has-any"}: by tag. op: has-any (the default), has-all, exists (any tag), not-exists (no tag). A tag includes the tags that extend it.
+- {"kind":"property","key":"Status","op":"eq","values":["Active"]}: by a property's value. op: eq (is), neq (is not, or empty), has-any (is one of), has-all, exists (holds a value), not-exists (empty), lt, lte, gt, gte (numbers and dates). A value: text, a number, an option's name, a date as YYYY-MM-DD or YYYY-MM-DDTHH:MM, "today" or "now" (they move with the clock), or {"node": id}.
+- {"kind":"relation","relation":"child-of","target":id}: by where a node sits or what it links. relation: child-of, parent-of, descendant-of, ancestor-of, links-to, linked-from, references (links, places and values naming the target), part-of (along part-of properties; "depth" for how many steps, left out for the whole chain), made-at (written at a location, or one inside it). target: an id; "this" for the node the search node sits under; "this-parent" for that node's parent.
+- {"kind":"text","text":"seed trays"}: every word, each the start of a word, in the text, other names or note. "exact": true for the words in that order.
+- {"kind":"meaning","text":"winter planting","count":25}: the count nodes closest in meaning among what the other conditions allow. Never inside not.
+- {"kind":"task","state":"open"}: open, done, or any.
+- {"kind":"time","field":"created","op":"within","days":7}: "field": created, edited, or done (when a task was ticked). op: on, before or after a "date" (YYYY-MM-DD; YYYY-MM-DDTHH:MM with before and after; "today" with on), or within the last "days".
+- {"kind":"shape","shape":"multi-placed"}: in two or more places. "children": has child nodes.
+- {"kind":"block-kind","is":"search"}: search, code, quote, trail, link, number or date.
+- {"kind":"origin","from":"app"}: written outside Aleph's own typing: elsewhere, pasted, phone or app. "edited": "yes" or "no", whether the person edited it since.
+Example, the open tasks of a project held in a Project property: {"kind":"all","children":[{"kind":"task","state":"open"},{"kind":"property","key":"Project","op":"eq","values":[{"node":"0196f3a2"}]}]}`,
+}
+
+const READ = { readOnlyHint: true, openWorldHint: false } as const
+const WRITE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const
+const ADD = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const
 
 export const TOOLS: ToolDef[] = [
-  { name: 'search', description: 'Find nodes by the words they show, as Aleph\'s search finds them: each word starts a word of the row, accents and case aside.', inputSchema: object({ query: { type: 'string' }, limit: { type: 'number' } }, ['query']) },
-  { name: 'search_by_meaning', description: 'Find nodes close in meaning to a text, from Aleph\'s semantic index.', inputSchema: object({ text: { type: 'string' }, limit: { type: 'number' } }, ['text']) },
-  { name: 'read_node', description: "A node's page: its text, note, tags, task state, fields, and its rows, to a depth.", inputSchema: object({ id: ID, depth: { type: 'number', description: 'How many levels of rows, 1 to 4; 2 by default.' } }, ['id']) },
-  { name: 'references', description: 'The rows that mention a node.', inputSchema: object({ id: ID }, ['id']) },
-  { name: 'today', description: "Today's day in the Calendar, with its rows.", inputSchema: object({}) },
-  { name: 'field_values', description: "A field's values across the workspace, with how many nodes hold each.", inputSchema: object({ field: { type: 'string' } }, ['field']) },
-  { name: 'tagged', description: 'The nodes carrying a tag.', inputSchema: object({ tag: { type: 'string' }, limit: { type: 'number' } }, ['tag']) },
   {
-    name: 'add_rows',
-    description: "Make rows under a node ('today' for today's day), at its end unless said otherwise. Each row may take a note, tags and fields.",
-    inputSchema: object(
-      {
-        parent: ID,
-        rows: {
-          type: 'array',
-          items: object({ text: { type: 'string' }, note: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, fields: { type: 'object', additionalProperties: { type: 'string' } } }, ['text']),
-        },
-        at: { type: 'string', description: "'first' or 'last'" },
-      },
-      ['parent', 'rows'],
-    ),
+    name: 'search',
+    title: 'Search',
+    description:
+      "Finds nodes by their words, as Aleph's search box does: nodes named by the words first, then nodes whose text or note holds every word (each word the start of a word, accents and case aside), then, once search by meaning is ready, nodes close in meaning. Answers each node's id, text, tags, task state and the nodes it mentions. Use it to find a node before reading or changing it.",
+    inputSchema: object({ query: { type: 'string' }, limit: LIMIT_20 }, ['query']),
+    annotations: READ,
   },
-  { name: 'edit_row', description: "Change a row's text or note.", inputSchema: object({ id: ID, text: { type: 'string' }, note: { type: 'string' } }, ['id']) },
-  { name: 'move_row', description: 'Move a row under another node, at its end unless said otherwise.', inputSchema: object({ id: ID, to: ID, at: { type: 'string', description: "'first' or 'last'" } }, ['id', 'to']) },
-  { name: 'trash_row', description: 'Move a row to the Trash, with the rows only it holds.', inputSchema: object({ id: ID }, ['id']) },
-  { name: 'set_field', description: "Give a node a field's value: text, an option by its name, or a node by its id.", inputSchema: object({ id: ID, field: { type: 'string' }, value: { type: 'string' }, node: ID }, ['id', 'field']) },
-  { name: 'clear_field', description: "Take every value of a field off a node.", inputSchema: object({ id: ID, field: { type: 'string' } }, ['id', 'field']) },
-  { name: 'tag', description: 'Add a tag to a node.', inputSchema: object({ id: ID, tag: { type: 'string' } }, ['id', 'tag']) },
-  { name: 'untag', description: 'Take a tag off a node.', inputSchema: object({ id: ID, tag: { type: 'string' } }, ['id', 'tag']) },
-  { name: 'tick', description: 'Mark a task done.', inputSchema: object({ id: ID }, ['id']) },
-  { name: 'untick', description: 'Mark a task open again.', inputSchema: object({ id: ID }, ['id']) },
+  {
+    name: 'search_by_meaning',
+    title: 'Search by meaning',
+    description:
+      'Finds the nodes closest in meaning to a text, whatever words or language they use, closest first. Use it when search finds nothing, or the person describes a node in their own words. Finds nothing while Aleph is still getting search by meaning ready.',
+    inputSchema: object({ text: { type: 'string' }, limit: LIMIT_20 }, ['text']),
+    annotations: READ,
+  },
+  {
+    name: 'read_node',
+    title: 'Read a node',
+    description:
+      "A node's page: its text, note, tags, task state, every property its tags give it with the values it holds, how many places it appears in, and its child nodes to a depth, each with its id, text, tags, task state and the nodes it mentions. A day by 'today' or its date; a day with nothing on it reads as empty. For a search node, its search and how many nodes it lists: read_search_node reads them.",
+    inputSchema: object({ id: ID, depth: { type: 'number', description: 'Levels of child nodes, 1 to 4; 2 by default.' } }, ['id']),
+    annotations: READ,
+  },
+  {
+    name: 'references',
+    title: 'Places and references',
+    description:
+      "Where a node appears and what names it: its places (each parent it sits under, with that parent's path), the nodes whose text mentions it, and the properties holding it as a value, with the nodes holding them. Use it to find a node's other places. Up to 50 of each.",
+    inputSchema: object({ id: ID }, ['id']),
+    annotations: READ,
+  },
+  {
+    name: 'today',
+    title: 'Today',
+    description: "Today's day in the Calendar: its date and its child nodes. The same as read_node with 'today'.",
+    inputSchema: object({}),
+    annotations: READ,
+  },
+  {
+    name: 'tagged',
+    title: 'Nodes with a tag',
+    description: 'The nodes carrying a tag. Read one or two before adding a node of that kind, and add yours the same way.',
+    inputSchema: object({ tag: TAG, limit: LIMIT_50 }, ['tag']),
+    annotations: READ,
+  },
+  {
+    name: 'tags_and_properties',
+    title: 'Tags and properties',
+    description:
+      "The workspace's tags, each with how many nodes carry it, the properties it gives them, the tags it extends, and whether it makes its nodes tasks; and its properties, each with what its values are (text, number, date, yes or no, or a node), whether a node holds one value or several, and its options when it has a fixed list. Read it before tagging a node or setting a property.",
+    inputSchema: object({}),
+    annotations: READ,
+  },
+  {
+    name: 'property_values',
+    title: 'Values of a property',
+    description: 'Every value a property holds across the workspace, with how many nodes hold each. Use it to match the values already in use.',
+    inputSchema: object({ property: { type: 'string' } }, ['property']),
+    annotations: READ,
+  },
+  {
+    name: 'read_search_node',
+    title: 'Read a search node',
+    description:
+      'What a search node lists, in the order it shows them: each node\'s id, text, tags, task state, the nodes it mentions, and the path to where it lives. Also its search, in the form add_search_node takes. A search node lists 200 nodes at most; "total" counts them, and "more" says whether more nodes lie past this page.',
+    inputSchema: object({ id: ID, offset: { type: 'number', description: '0 by default.' }, limit: LIMIT_50 }, ['id']),
+    annotations: READ,
+  },
+  {
+    name: 'add_nodes',
+    title: 'Add nodes',
+    description:
+      "Makes new nodes under a parent, in the order given: 'today' or a date (YYYY-MM-DD) for a day in the Calendar, or a node's id. A node with no other home the person named goes on today's day. Each new node takes its text, and may take a note, tags, properties, a checkbox and child nodes. Answers each new node's id.",
+    inputSchema: object({ parent: ID, nodes: { type: 'array', items: NODE }, at: AT }, ['parent', 'nodes']),
+    annotations: ADD,
+  },
+  {
+    name: 'edit_node',
+    title: 'Edit a node',
+    description: "Changes a node's text, its note, or both. It changes the node in every place it appears.",
+    inputSchema: object({ id: ID, text: { type: 'string', description: 'One line.' }, note: { type: 'string', description: 'One line, with no links; empty takes the note away.' } }, ['id']),
+    annotations: WRITE,
+  },
+  {
+    name: 'move_node',
+    title: 'Move a node',
+    description: 'Moves a node from one place to under another parent. For a node in several places, from names the parent it leaves. Never into the Library, the Calendar, a year or a month.',
+    inputSchema: object({ id: ID, to: ID, from: ID, at: AT }, ['id', 'to']),
+    annotations: WRITE,
+  },
+  {
+    name: 'delete_node',
+    title: 'Delete a node',
+    description: 'Deletes a node: it leaves every place it appears in and goes to the Trash, with the child nodes only it holds. Undo in Aleph brings it back.',
+    inputSchema: object({ id: ID }, ['id']),
+    annotations: WRITE,
+  },
+  {
+    name: 'set_property',
+    title: 'Set a property',
+    description:
+      "Gives a node a property's value: text, a number, a date as YYYY-MM-DD, one of its options by name (value), or another node by its id (node). A property holding one value has it replaced; one holding several gains it. The property must exist: tags_and_properties lists them. Properties are made in Aleph, by the person.",
+    inputSchema: object({ id: ID, property: { type: 'string' }, value: { type: ['string', 'number'] }, node: ID }, ['id', 'property']),
+    annotations: WRITE,
+  },
+  {
+    name: 'clear_property',
+    title: 'Clear a property',
+    description: 'Takes every value of a property off a node.',
+    inputSchema: object({ id: ID, property: { type: 'string' } }, ['id', 'property']),
+    annotations: WRITE,
+  },
+  {
+    name: 'tag',
+    title: 'Add a tag',
+    description: "Adds a tag to a node, which gives it the tag's properties and, for some tags, a checkbox. A tag no node carries yet is made new.",
+    inputSchema: object({ id: ID, tag: TAG }, ['id', 'tag']),
+    annotations: WRITE,
+  },
+  {
+    name: 'untag',
+    title: 'Remove a tag',
+    description: 'Takes a tag off a node. The values its properties hold stay.',
+    inputSchema: object({ id: ID, tag: TAG }, ['id', 'tag']),
+    annotations: WRITE,
+  },
+  {
+    name: 'tick',
+    title: 'Mark done',
+    description: 'Marks a task done. A node with no checkbox gains one, ticked.',
+    inputSchema: object({ id: ID }, ['id']),
+    annotations: WRITE,
+  },
+  {
+    name: 'untick',
+    title: 'Mark open',
+    description: 'Marks a task open again. A node with no checkbox gains one, open.',
+    inputSchema: object({ id: ID }, ['id']),
+    annotations: WRITE,
+  },
+  {
+    name: 'add_search_node',
+    title: 'Add a search node',
+    description:
+      "Makes a search node under a parent: 'today' or a date for a day, or a node's id. With no place named, it goes on today's day. Answers its id, how many nodes it lists, and the first 20. A search that names a property, a tag or a node the workspace lacks is refused, with each problem named.",
+    inputSchema: object({ parent: ID, title: { type: 'string', description: 'Its text; left out, it reads “Untitled search”.' }, query: QUERY, at: AT }, ['parent', 'query']),
+    annotations: ADD,
+  },
+  {
+    name: 'edit_search_node',
+    title: 'Edit a search',
+    description: "Replaces a search node's search, whole. Answers how many nodes it lists now, and the first 20. Its title changes with edit_node.",
+    inputSchema: object({ id: ID, query: { type: 'object', description: 'As add_search_node takes it.' } }, ['id', 'query']),
+    annotations: WRITE,
+  },
 ]
 
 /** What a tool answers: its text for the app, and for a write the step a window keeps. */
@@ -68,58 +280,248 @@ type Args = Record<string, unknown>
 
 const str = (x: Args, key: string): string => {
   const v = x[key]
-  if (typeof v !== 'string' || v.trim() === '') throw AppError.invalidInput(`${key} is needed`)
+  if (typeof v !== 'string' || v.trim() === '') throw AppError.invalidInput(`${key} is needed.`)
   return v
 }
 const opt = (x: Args, key: string): string | undefined => (typeof x[key] === 'string' ? (x[key] as string) : undefined)
-const num = (x: Args, key: string, fallback: number, most: number): number => {
+const num = (x: Args, key: string, fallback: number, most: number, least = 1): number => {
   const v = x[key]
-  return typeof v === 'number' && Number.isFinite(v) ? Math.max(1, Math.min(most, Math.floor(v))) : fallback
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(least, Math.min(most, Math.floor(v))) : fallback
+}
+const json = (value: unknown) => JSON.stringify(value, null, 2)
+const contentOf = (ctx: Ctx, id: string) => (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined) ?? ''
+
+// --- refs -----------------------------------------------------------------------------
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** A day the app names, by 'today' or its date; null when the ref names no day. */
+function dayRef(ref: string): { y: number; m: number; d: number; iso: string } | null {
+  if (ref === 'today') {
+    const now = new Date()
+    const [y, m, d] = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    return { y, m, d, iso: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` }
+  }
+  const match = DATE.exec(ref)
+  if (match === null) return null
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const date = new Date(Date.UTC(y, m - 1, d))
+  if (date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) throw AppError.invalidInput(`“${ref}” is no date in the Calendar: write YYYY-MM-DD.`)
+  return { y, m, d, iso: ref }
 }
 
-/** A ref the app gives: `today`, or an id or its start. */
+/** A day's block, found and never made: null while nothing is on that day. */
+function findDay(ctx: Ctx, day: { y: number; m: number; d: number }): string | null {
+  const year = findCalendarChild(ctx.db, DAYS_BLOCK_ID, 1, String(day.y))
+  const month = year === null ? null : findCalendarChild(ctx.db, year, 2, monthHeading(day.y, day.m))
+  return month === null ? null : findCalendarChild(ctx.db, month, 3, dayHeading(day.y, day.m, day.d))
+}
+
+/** An id or its start, as the app gives it. */
+function idRef(ctx: Ctx, ref: string): string {
+  const found = idFromApp(ctx.db, ref)
+  if ('problem' in found) throw AppError.invalidInput(found.problem)
+  return found.id
+}
+
+/** A ref to write under: a day by 'today' or its date, made when it isn't there; or a node's id. */
 function nodeRef(ctx: Ctx, ref: string): string {
-  return ref === 'today' ? getOrCreateToday(ctx).dayId : resolveRef(ctx.db, ref, new Map())
+  const day = dayRef(ref)
+  return day === null ? idRef(ctx, ref) : getOrCreateDate(ctx, day.y, day.m, day.d).dayId
 }
 
-/** A row as an app reads it: its id, its text with links as their labels, its tags, its task. */
+/** A ref to read: a day not there yet reads as its date alone. */
+function readRef(ctx: Ctx, ref: string): { id: string } | { id: null; date: string } {
+  const day = dayRef(ref)
+  if (day === null) return { id: idRef(ctx, ref) }
+  const id = findDay(ctx, day)
+  return id === null ? { id: null, date: day.iso } : { id }
+}
+
+/** A day's date, when the node is a day in the Calendar. */
+function dayDate(ctx: Ctx, id: string): string | null {
+  const date = readDayHeading(contentOf(ctx, id))
+  if (date === null) return null
+  const up = ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck()
+  const month = up.get(id) as string | undefined
+  const year = month === undefined ? undefined : (up.get(month) as string | undefined)
+  if (year === undefined || up.get(year) !== DAYS_BLOCK_ID) return null
+  return `${date.y}-${String(date.m).padStart(2, '0')}-${String(date.d).padStart(2, '0')}`
+}
+
+const dayText = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
+  return calendarLabel('day', dayHeading(y, m, d)) ?? iso
+}
+
+// --- what an app reads ----------------------------------------------------------------
+
+const LINK = /\[\[id:([0-9a-f-]+)\]\[((?:(?!\]\]).)*)\]\]/gu
+
+/** The nodes a text links to, each once, by id and label. */
+function mentionsOf(content: string): Array<{ id: string; text: string }> {
+  const out = new Map<string, string>()
+  for (const m of content.matchAll(LINK)) if (!out.has(m[1]!)) out.set(m[1]!, unescapeOrgLabel(m[2]!))
+  return [...out].map(([id, text]) => ({ id, text }))
+}
+
+/** A node as an app reads it: its id, its text with links as their labels, its tags, its task, the nodes it mentions. */
 function rowOf(ctx: Ctx, row: { block: { id: string; content: string; task?: string | null } }) {
   const tags = getBlockTags(ctx, row.block.id).map((t) => t.tag)
-  return { id: row.block.id, text: stripOrgLinks(row.block.content), ...(tags.length > 0 ? { tags } : {}), ...(row.block.task ? { task: row.block.task } : {}) }
+  const mentions = mentionsOf(row.block.content)
+  return {
+    id: row.block.id,
+    text: stripOrgLinks(row.block.content),
+    ...(tags.length > 0 ? { tags } : {}),
+    ...(row.block.task ? { task: row.block.task === 'todo' ? 'open' : row.block.task } : {}),
+    ...(mentions.length > 0 ? { mentions } : {}),
+  }
 }
 
 function rowsUnder(ctx: Ctx, id: string, depth: number): unknown[] {
-  return getChildren(ctx, id).map((row) => ({ ...rowOf(ctx, row), ...(depth > 1 && (row.facts?.children ?? 1) > 0 ? { rows: rowsUnder(ctx, row.block.id, depth - 1) } : {}) }))
+  return getChildren(ctx, id).map((row) => ({
+    ...rowOf(ctx, row),
+    ...((row.facts?.places ?? 1) > 1 ? { places: row.facts!.places } : {}),
+    ...(depth > 1 && (row.facts?.children ?? 1) > 0 ? { rows: rowsUnder(ctx, row.block.id, depth - 1) } : {}),
+  }))
 }
 
-function fieldsOf(ctx: Ctx, id: string): Record<string, string[]> {
-  const out: Record<string, string[]> = {}
+/** A path as an app reads it: each node's text above, from the top, Root left out. */
+const pathOf = (ancestors: readonly AncestorEntry[]) =>
+  ancestors
+    .filter((a) => a.blockId !== ROOT_BLOCK_ID)
+    .map((a) => stripOrgLinks(a.content))
+    .join(' › ')
+
+/**
+ * Every property a node's tags give it and every one it holds, an empty one
+ * as []. A value naming a node reads as {node, text}; text, a date or an
+ * option as its text. A value's own block is unplaced, an option sits under
+ * its Options, and a node sits where it lives.
+ */
+function propertiesOf(ctx: Ctx, id: string): Record<string, unknown[]> {
+  const fixed = new Set(getPropertyDefinitions(ctx).filter((d) => d.valuesMode === 'fixed').map((d) => d.id))
+  const placed = ctx.db.prepare('SELECT 1 FROM placements WHERE block_id = ? LIMIT 1').pluck()
+  const out: Record<string, unknown[]> = {}
   for (const p of getBlockProperties(ctx, id)) {
-    const values = (p.values as Array<{ value?: unknown; refContent?: unknown }>).map((v) => String(v.refContent ?? v.value ?? ''))
-    if (values.length > 0) out[p.key] = values.map(stripOrgLinks)
+    if (p.hidden === true) continue
+    out[p.key] = p.values.map((v) => {
+      if (v.refBlockId === null || v.refBlockId === '') return stripOrgLinks(v.value)
+      const text = stripOrgLinks(v.value !== '' ? v.value : contentOf(ctx, v.refBlockId))
+      return fixed.has(p.propertyId ?? '') || placed.get(v.refBlockId) === undefined ? text : { node: v.refBlockId, text: stripOrgLinks(contentOf(ctx, v.refBlockId)) }
+    })
   }
   return out
 }
 
-const json = (value: unknown) => JSON.stringify(value, null, 2)
+/** What a search node lists, a page of it. */
+async function searchPage(ctx: Ctx, id: string, offset: number, limit: number) {
+  const query = getSearchQuery(ctx, id) ?? { filter: null }
+  const rows = await executeSearchQuery(ctx, id, query)
+  const page = rows.slice(offset, offset + limit)
+  const starts = page.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId))
+  const paths = buildAncestorPaths(ctx, starts)
+  return {
+    id,
+    text: stripOrgLinks(contentOf(ctx, id)),
+    search: queryForApp(query.filter),
+    total: rows.length,
+    offset,
+    more: offset + page.length < rows.length,
+    rows: page.map((r, i) => ({ ...rowOf(ctx, r), path: pathOf(starts[i] === null ? [] : (paths.get(starts[i]!) ?? [])) })),
+  }
+}
+
+/** A parent as an app reads it: a day by its date. */
+function parentOf(ctx: Ctx, id: string): { id: string; text: string } {
+  const date = dayDate(ctx, id)
+  return { id, text: date !== null ? dayText(date) : stripOrgLinks(contentOf(ctx, id)) }
+}
+
+const isSearchNode = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) === 'search'
+const noSearchNode = (id: string) => AppError.invalidInput(`${id} is no search node: add_search_node makes one.`)
+
+/** The workspace's tags and properties, as tags_and_properties answers them. */
+function tagsAndProperties(ctx: Ctx) {
+  const defs = getPropertyDefinitions(ctx)
+  const nameOf = new Map(defs.map((d) => [d.id, d.name]))
+  const tags = ctx.db
+    .prepare('SELECT b.id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position')
+    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
+  const counts = tagCarrierCounts(ctx.db, tags.map((t) => t.name))
+  const listed = tags
+    .map((t) => {
+      const properties = getTagFieldIds(ctx, t.name).flatMap((id) => (nameOf.has(id) ? [nameOf.get(id)!] : []))
+      const extend = getTagExtends(ctx, t.id).parents
+      const tasks = getTagTask(ctx, t.id).effective?.mode === 'on'
+      return {
+        name: t.name,
+        nodes: counts.get(t.name) ?? 0,
+        ...(properties.length > 0 ? { properties } : {}),
+        ...(extend.length > 0 ? { extends: extend } : {}),
+        ...(tasks ? { tasks: true } : {}),
+      }
+    })
+    .sort((a, b) => b.nodes - a.nodes)
+    .slice(0, 200)
+  const properties = defs.slice(0, 200).map((d) => {
+    const options = d.valuesMode === 'fixed' ? optionsOf(ctx, d.id) : []
+    return {
+      name: d.name,
+      values: valuesOf(d),
+      several: d.multi,
+      ...(d.valuesMode === 'fixed' ? { options: options.length > 30 ? [...options.slice(0, 30), `and ${options.length - 30} more`] : options } : {}),
+    }
+  })
+  return { tags: listed, properties }
+}
+
+const valuesOf = (d: PropertyDefinition): string =>
+  d.type === 'free' ? 'text' : d.type === 'number' ? 'number' : d.type === 'date' ? 'date' : d.type === 'boolean' ? 'yes or no' : 'node'
+
+// --- what an app writes ---------------------------------------------------------------
 
 /** The text of a node, for a step's name. */
 const labelOf = (ctx: Ctx, id: string) => {
-  const text = stripOrgLinks((ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined) ?? '').trim()
-  return text.length > 40 ? `${text.slice(0, 40)}…` : text || 'a row'
+  const date = dayDate(ctx, id)
+  const text = date !== null ? dayText(date) : stripOrgLinks(contentOf(ctx, id)).trim()
+  return text.length > 40 ? `${text.slice(0, 40)}…` : text || 'a node'
 }
 
-/** A field's values on a node, as the ops give them back. */
+/** The definition an app names; refused when the workspace has none. */
+function definitionOf(ctx: Ctx, name: string): PropertyDefinition {
+  const def = propertyNamed(ctx, name)
+  if (def === undefined) throw AppError.invalidInput(noProperty(name))
+  return def
+}
+
+/** A value an app gives a property, as the ops take it: an option checked against the list. */
+function valueFor(ctx: Ctx, def: PropertyDefinition, given: unknown): FieldValue {
+  if (given !== null && typeof given === 'object' && !Array.isArray(given)) {
+    const ref = (given as Args)['node']
+    if (typeof ref !== 'string' || ref === '') throw AppError.invalidInput('node is needed.')
+    return { ref: idRef(ctx, ref) }
+  }
+  if (typeof given !== 'string' && typeof given !== 'number') throw AppError.invalidInput('a value is text, a number or {"node": id}.')
+  const text = String(given)
+  if (def.valuesMode === 'fixed') {
+    const options = optionsOf(ctx, def.id)
+    const option = options.find((o) => o === text) ?? options.find((o) => o.toLowerCase() === text.trim().toLowerCase())
+    if (option === undefined) throw AppError.invalidInput(`“${text}” is none of ${def.name}’s options: ${options.slice(0, 10).join(', ')}.`)
+    return option
+  }
+  return text
+}
+
+/** A property's values on a node, as the ops give them back. */
 function fieldValues(ctx: Ctx, id: string, field: string): WorkspaceOp[] {
   const prop = getBlockProperties(ctx, id).find((p) => p.key === field)
   if (prop === undefined) return []
-  return (prop.values as Array<{ value?: unknown; refBlockId?: unknown }>).map((v) =>
-    typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: String(v.value ?? '') },
-  )
+  return prop.values.map((v) => (typeof v.refBlockId === 'string' && v.refBlockId !== '' ? { op: 'field', id, field, ref: v.refBlockId } : { op: 'field', id, field, value: String(v.value ?? '') }))
 }
 
 /** Runs a write's ops as the app, in one transaction; its step back and forth. */
-function write(ctx: Ctx, app: string, label: string, redo: WorkspaceOp[], undo: WorkspaceOp[], first: WorkspaceOp[] = redo): ToolAnswer {
+function write(ctx: Ctx, app: string, label: string, redo: WorkspaceOp[], undo: WorkspaceOp[], first: WorkspaceOp[] = redo): { text: string; step: ConnectionStep } {
   const as: Ctx = { ...ctx, actor: app }
   const done = ctx.db.transaction(() => {
     const named = new Map<string, string>()
@@ -137,6 +539,70 @@ export function applyStepOps(ctx: Ctx, ops: WorkspaceOp[], app: string | null): 
   })()
 }
 
+/**
+ * A new node whose whole text is one link, with nothing under it, made a
+ * place of the linked node when the clone rule allows it: the node it links
+ * to, or null when it stays a node holding the link (a node in no other
+ * place, a day, one this parent holds already). The new node goes.
+ */
+function asPlaceOf(ctx: Ctx, id: string, parent: string): string | null {
+  const target = soleLinkTarget(contentOf(ctx, id).trim())
+  if (target === null) return null
+  const db = ctx.db
+  if (db.prepare('SELECT 1 FROM placements WHERE parent_id = ? LIMIT 1').get(id) !== undefined) return null
+  if (db.prepare('SELECT 1 FROM placements WHERE parent_id = ? AND block_id = ?').get(parent, target) !== undefined) return null
+  const place = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, parent) as string | undefined
+  if (place === undefined) return null
+  try {
+    return convertToClone(ctx, place, target).block.id
+  } catch (e) {
+    if (e instanceof AppError) return null
+    throw e
+  }
+}
+
+const DEEPEST = 4
+
+/** add_nodes' nodes as ops, each child under its parent, in order; every name checked before anything is written. */
+function nodesAsOps(ctx: Ctx, given: unknown[], parent: string, at: 'first' | 'last', depth: number, ops: WorkspaceOp[], made: Array<{ id: string; text: string }>): string[] {
+  if (depth > DEEPEST) throw AppError.invalidInput(`children go ${DEEPEST} levels deep at most.`)
+  const ids: string[] = []
+  given.forEach((raw, i) => {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw AppError.invalidInput('text is needed.')
+    const n = raw as Args
+    const text = str(n, 'text')
+    const id = newBlockId()
+    const fields: Record<string, FieldValue | FieldValue[]> = {}
+    const props = n['properties']
+    if (props !== null && typeof props === 'object' && !Array.isArray(props)) {
+      for (const [name, value] of Object.entries(props as Args)) {
+        const def = definitionOf(ctx, name)
+        fields[def.name] = Array.isArray(value) ? value.map((v) => valueFor(ctx, def, v)) : valueFor(ctx, def, value)
+      }
+    }
+    const tags = Array.isArray(n['tags']) ? (n['tags'] as unknown[]).flatMap((t) => (typeof t === 'string' && tagFromApp(t) !== '' ? [tagFromApp(t)] : [])) : []
+    ops.push({
+      op: 'add',
+      parent,
+      text,
+      id,
+      at: i === 0 ? at : { after: ids[i - 1]! },
+      ...(typeof n['note'] === 'string' ? { note: n['note'] } : {}),
+      ...(tags.length > 0 ? { tags } : {}),
+      ...(Object.keys(fields).length > 0 ? { fields } : {}),
+    })
+    const task = n['task']
+    if (task !== undefined) {
+      if (task !== 'open' && task !== 'done') throw AppError.invalidInput('task takes one of: open, done.')
+      ops.push({ op: 'task', id, state: task === 'open' ? 'todo' : 'done' })
+    }
+    made.push({ id, text: stripOrgLinks(text) })
+    ids.push(id)
+    if (Array.isArray(n['children']) && n['children'].length > 0) nodesAsOps(ctx, n['children'], id, 'last', depth + 1, ops, made)
+  })
+  return ids
+}
+
 /** Runs a tool for an app. */
 export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Promise<ToolAnswer> {
   const db = ctx.db
@@ -147,64 +613,97 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       const filter: FilterNode = { kind: 'meaning', text: str(x, 'text'), count: num(x, 'limit', 20, 100) }
       return { text: json((await executeSearchQuery(ctx, 'connection', { filter })).map((r) => rowOf(ctx, r))) }
     }
-    case 'read_node': {
-      const id = nodeRef(ctx, str(x, 'id'))
+    case 'read_node':
+    case 'today': {
+      const found = readRef(ctx, name === 'today' ? 'today' : str(x, 'id'))
+      if (found.id === null) return { text: json({ date: found.date, text: dayText(found.date), rows: [] }) }
+      const id = found.id
       const block = getBlock(ctx, id)
+      const date = dayDate(ctx, id)
+      if (name === 'today') return { text: json({ id, date, text: dayText(date!), rows: rowsUnder(ctx, id, 2) }) }
       const tags = getBlockTags(ctx, id).map((t) => t.tag)
+      const search = isSearchNode(ctx, id) ? (getSearchQuery(ctx, id) ?? { filter: null }) : null
       return {
         text: json({
           id,
-          text: stripOrgLinks(block.content),
+          ...(date !== null ? { date } : {}),
+          text: date !== null ? dayText(date) : stripOrgLinks(block.content),
           ...(block.note ? { note: block.note } : {}),
           ...(tags.length > 0 ? { tags } : {}),
-          ...(block.task ? { task: block.task } : {}),
-          fields: fieldsOf(ctx, id),
+          ...(block.task ? { task: block.task === 'todo' ? 'open' : block.task } : {}),
+          properties: propertiesOf(ctx, id),
+          places: batchPlaceCounts(ctx, [id]).get(id)?.places ?? 0,
+          ...(search !== null ? { search: queryForApp(search.filter), lists: (await executeSearchQuery(ctx, id, search)).length } : {}),
           rows: rowsUnder(ctx, id, num(x, 'depth', 2, 4)),
         }),
       }
     }
     case 'references': {
-      const id = nodeRef(ctx, str(x, 'id'))
-      const refs = getBlockReferences(ctx, id, 50, 0, 0, 0, 0, 0, null)
-      return { text: json(refs.mentionedIn.map((e) => ({ ...rowOf(ctx, e), path: e.ancestors.map((a) => stripOrgLinks(a.content)).join(' › ') }))) }
+      const id = idRefOrDay(ctx, str(x, 'id'))
+      const refs = getBlockReferences(ctx, id, 50, 0, 50, 0, 50, 0, null)
+      return {
+        text: json({
+          places: refs.clonedIn.map((e) => ({ parent: { id: e.parent.block.id, text: stripOrgLinks(e.parent.block.content) }, path: pathOf(e.ancestors) })),
+          mentions: refs.mentionedIn.map((e) => ({ ...rowOf(ctx, e), path: pathOf(e.ancestors) })),
+          values: refs.appearsAsProperty.flatMap((g) => g.entries.map((e) => ({ property: g.propertyName, holder: rowOf(ctx, e), path: pathOf(e.ancestors) }))),
+        }),
+      }
     }
-    case 'today': {
-      const { dayId } = getOrCreateToday(ctx)
-      return { text: json({ id: dayId, text: getBlock(ctx, dayId).content, rows: rowsUnder(ctx, dayId, 2) }) }
-    }
-    case 'field_values': {
-      const def = getPropertyDefinitions(ctx).find((d) => d.name === str(x, 'field'))
-      if (def === undefined) throw AppError.invalidInput(`no field named “${str(x, 'field')}”`)
-      return { text: json(getPropertyValueCounts(ctx, def.id)) }
-    }
+    case 'property_values':
+      return { text: json(getPropertyValueCounts(ctx, definitionOf(ctx, str(x, 'property')).id)) }
     case 'tagged': {
-      const window = readTaggedWindow(ctx, str(x, 'tag'), 0, num(x, 'limit', 50, 200))
+      const window = readTaggedWindow(ctx, tagFromApp(str(x, 'tag')), 0, num(x, 'limit', 50, 200))
       return { text: json(window.rows.map((e) => rowOf(ctx, e))) }
     }
-    case 'add_rows': {
-      const parent = nodeRef(ctx, str(x, 'parent'))
-      const rows = Array.isArray(x['rows']) ? (x['rows'] as Args[]) : []
-      if (rows.length === 0) throw AppError.invalidInput('rows are needed')
-      const at = x['at'] === 'first' ? 'first' : 'last'
-      const ids = rows.map(() => newBlockId())
-      // Made in order: each after the one before, the first where asked.
-      const made: WorkspaceOp[] = rows.map((r, i) => ({
-        op: 'add',
-        parent,
-        text: str(r, 'text'),
-        id: ids[i]!,
-        ...(i === 0 ? { at } : { at: { after: ids[i - 1]! } }),
-        ...(typeof r['note'] === 'string' ? { note: r['note'] } : {}),
-        ...(Array.isArray(r['tags']) ? { tags: (r['tags'] as unknown[]).filter((t): t is string => typeof t === 'string') } : {}),
-        ...(r['fields'] !== null && typeof r['fields'] === 'object' ? { fields: r['fields'] as Record<string, string> } : {}),
-      }))
-      const label = `${rows.length === 1 ? 'a row' : `${rows.length} rows`} under ${labelOf(ctx, parent)}`
-      const undo: WorkspaceOp[] = [...ids].reverse().map((id) => ({ op: 'take-away', id }))
-      const redo: WorkspaceOp[] = ids.map((id) => ({ op: 'bring-back', id }))
-      return write(ctx, app, label, redo, undo, made)
+    case 'tags_and_properties':
+      return { text: json(tagsAndProperties(ctx)) }
+    case 'read_search_node': {
+      const id = idRef(ctx, str(x, 'id'))
+      if (!isSearchNode(ctx, id)) throw noSearchNode(id)
+      return { text: json(await searchPage(ctx, id, num(x, 'offset', 0, Number.MAX_SAFE_INTEGER, 0), num(x, 'limit', 50, 200))) }
     }
-    case 'edit_row': {
-      const id = nodeRef(ctx, str(x, 'id'))
+    case 'add_nodes': {
+      const given = Array.isArray(x['nodes']) ? (x['nodes'] as unknown[]) : []
+      if (given.length === 0) throw AppError.invalidInput('nodes is needed.')
+      const at = x['at'] === 'first' ? 'first' : 'last'
+      // Every name is checked before the day is made or anything is written.
+      const ops: WorkspaceOp[] = []
+      const made: Array<{ id: string; text: string }> = []
+      const parentRef = str(x, 'parent')
+      if (dayRef(parentRef) === null) idRef(ctx, parentRef)
+      const placeholder = '$parent'
+      const top = nodesAsOps(ctx, given, placeholder, at, 1, ops, made)
+      const parent = nodeRef(ctx, parentRef)
+      for (const op of ops) if (op.op === 'add' && op.parent === placeholder) op.parent = parent
+      const label = `${top.length === 1 ? 'a node' : `${top.length} nodes`} under ${labelOf(ctx, parent)}`
+      // In one transaction: the nodes, then each new node at the top whose
+      // whole text is one link to a node in another place made a place of
+      // that node, as the blur and the load make it (the clone rule,
+      // docs/plans/exact-clones.md).
+      const as: Ctx = { ...ctx, actor: app }
+      const placed = ctx.db.transaction(() => {
+        const named = new Map<string, string>()
+        for (const op of ops) applyOp(as, op, named)
+        const out = new Map<string, string>()
+        for (const id of top) {
+          const target = asPlaceOf(as, id, parent)
+          if (target !== null) out.set(id, target)
+        }
+        return out
+      })()
+      // Its undo takes each new node away, and each new place; its redo
+      // makes them again, a place as the link it was made from.
+      const undo: WorkspaceOp[] = [...top].reverse().map((id) => (placed.has(id) ? { op: 'remove', id: placed.get(id)!, from: parent } : { op: 'take-away', id }))
+      const redo: WorkspaceOp[] = top.map((id, i) => {
+        if (!placed.has(id)) return { op: 'bring-back', id }
+        const add = ops.find((op) => op.op === 'add' && op.id === id) as Extract<WorkspaceOp, { op: 'add' }>
+        return { op: 'add', parent, text: add.text, id, at: i === 0 ? at : { after: top[i - 1]! } }
+      })
+      const answer = made.map((m) => (placed.has(m.id) ? { id: placed.get(m.id)!, text: stripOrgLinks(contentOf(ctx, placed.get(m.id)!)), newPlace: true } : m))
+      return { text: json({ parent: parentOf(ctx, parent), made: answer }), step: { app, label: `${app}: ${label}`, undo, redo } }
+    }
+    case 'edit_node': {
+      const id = idRefOrDay(ctx, str(x, 'id'))
       const block = getBlock(ctx, id)
       const redo: WorkspaceOp[] = []
       const undo: WorkspaceOp[] = []
@@ -218,13 +717,14 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
         redo.push({ op: 'note', id, note })
         undo.push({ op: 'note', id, note: block.note ?? '' })
       }
-      if (redo.length === 0) throw AppError.invalidInput('text or note is needed')
+      if (redo.length === 0) throw AppError.invalidInput('text or note is needed.')
       return write(ctx, app, `edited ${labelOf(ctx, id)}`, redo, undo)
     }
-    case 'move_row': {
-      const id = nodeRef(ctx, str(x, 'id'))
+    case 'move_node': {
+      const id = idRef(ctx, str(x, 'id'))
       const to = nodeRef(ctx, str(x, 'to'))
-      const place = placementOf(db, id, null)
+      const from = opt(x, 'from')
+      const place = placementOf(db, id, from === undefined ? null : idRefOrDay(ctx, from))
       const was = db.prepare('SELECT parent_id, position FROM placements WHERE id = ?').get(place) as { parent_id: string; position: string }
       const before = db
         .prepare('SELECT block_id FROM placements WHERE parent_id = ? AND position < ? ORDER BY position DESC LIMIT 1')
@@ -235,40 +735,73 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       const undo: WorkspaceOp[] = [{ op: 'move', id, from: to, to: was.parent_id, at: before === undefined ? 'first' : { after: before } }]
       return write(ctx, app, `moved ${labelOf(ctx, id)} under ${labelOf(ctx, to)}`, redo, undo)
     }
-    case 'trash_row': {
-      const id = nodeRef(ctx, str(x, 'id'))
+    case 'delete_node': {
+      const id = idRef(ctx, str(x, 'id'))
       return write(ctx, app, `${labelOf(ctx, id)} to the Trash`, [{ op: 'trash', id }], [{ op: 'bring-back', id }])
     }
-    case 'set_field':
-    case 'clear_field': {
-      const id = nodeRef(ctx, str(x, 'id'))
-      const field = str(x, 'field')
+    case 'set_property':
+    case 'clear_property': {
+      const id = idRefOrDay(ctx, str(x, 'id'))
+      const field = definitionOf(ctx, str(x, 'property')).name
       const before = fieldValues(ctx, id, field)
       const node = opt(x, 'node')
-      const value = opt(x, 'value')
-      if (name === 'set_field' && node === undefined && value === undefined) throw AppError.invalidInput('value or node is needed')
-      const redo: WorkspaceOp[] =
-        name === 'clear_field'
-          ? [{ op: 'unfield', id, field }]
-          : [node !== undefined ? { op: 'field', id, field, ref: nodeRef(ctx, node) } : { op: 'field', id, field, value: value! }]
+      const given = typeof x['value'] === 'number' ? x['value'] : opt(x, 'value')
+      let redo: WorkspaceOp[]
+      if (name === 'clear_property') redo = [{ op: 'unfield', id, field }]
+      else {
+        if (node === undefined && given === undefined) throw AppError.invalidInput('value or node is needed.')
+        const value = valueFor(ctx, definitionOf(ctx, field), node !== undefined ? { node } : given)
+        redo = [typeof value === 'string' ? { op: 'field', id, field, value } : { op: 'field', id, field, ref: value.ref }]
+      }
       const undo: WorkspaceOp[] = [{ op: 'unfield', id, field }, ...before]
       return write(ctx, app, `${field} of ${labelOf(ctx, id)}`, redo, undo)
     }
     case 'tag':
     case 'untag': {
-      const id = nodeRef(ctx, str(x, 'id'))
-      const tag = str(x, 'tag')
+      const id = idRefOrDay(ctx, str(x, 'id'))
+      const tag = tagFromApp(str(x, 'tag'))
+      if (tag === '') throw AppError.invalidInput('tag is needed.')
       const other = name === 'tag' ? 'untag' : 'tag'
       return write(ctx, app, `${name === 'tag' ? 'tagged' : 'untagged'} ${labelOf(ctx, id)} #${tag}`, [{ op: name, id, tag }], [{ op: other, id, tag }])
     }
     case 'tick':
     case 'untick': {
-      const id = nodeRef(ctx, str(x, 'id'))
+      const id = idRef(ctx, str(x, 'id'))
       const state = (db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(id) as 'todo' | 'done' | null | undefined) ?? null
       const next = name === 'tick' ? 'done' : 'todo'
       return write(ctx, app, `${name === 'tick' ? 'ticked' : 'unticked'} ${labelOf(ctx, id)}`, [{ op: 'task', id, state: next }], [{ op: 'task', id, state }])
     }
+    case 'add_search_node': {
+      // The search is read first: a refused one writes nothing, the day included.
+      const filter = queryFromApp(ctx, x['query'])
+      const parentRef = str(x, 'parent')
+      if (dayRef(parentRef) === null) idRef(ctx, parentRef)
+      const parent = nodeRef(ctx, parentRef)
+      const title = opt(x, 'title')?.trim() ?? ''
+      const id = newBlockId()
+      const at = x['at'] === 'first' ? 'first' : 'last'
+      const query: SearchQuery = { filter }
+      const made: WorkspaceOp[] = [{ op: 'add', parent, text: title, id, at, query }]
+      const label = `search node “${title === '' ? 'Untitled search' : title}” under ${labelOf(ctx, parent)}`
+      const step = write(ctx, app, label, [{ op: 'bring-back', id }], [{ op: 'take-away', id }], made).step
+      return { text: json({ parent: parentOf(ctx, parent), ...(await searchPage(ctx, id, 0, 20)) }), step }
+    }
+    case 'edit_search_node': {
+      const id = idRef(ctx, str(x, 'id'))
+      if (!isSearchNode(ctx, id)) throw noSearchNode(id)
+      const filter = queryFromApp(ctx, x['query'])
+      const before = getSearchQuery(ctx, id) ?? { filter: null }
+      const step = write(ctx, app, `the search of ${labelOf(ctx, id)}`, [{ op: 'query', id, query: { filter } }], [{ op: 'query', id, query: before }]).step
+      return { text: json(await searchPage(ctx, id, 0, 20)), step }
+    }
     default:
       throw AppError.invalidInput(`no tool named ${name}`)
   }
+}
+
+/** An id, or a day there already: a write to a day not made yet has nothing to change. */
+function idRefOrDay(ctx: Ctx, ref: string): string {
+  const found = readRef(ctx, ref)
+  if (found.id === null) throw AppError.invalidInput(`nothing is on ${found.date} yet.`)
+  return found.id
 }

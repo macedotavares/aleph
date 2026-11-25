@@ -4596,10 +4596,20 @@ origin (`:ORIGIN:`). Built 2026-11-16: Settings › Connections turns on the
 MCP (an app runs the bundled `aleph-mcp` command, which passes its calls to
 the running Aleph over a socket in app data, with a token) and the local
 API (the same tools over HTTP on localhost, the token as a bearer), each
-off until then. The tools read (search by words and by meaning, a node's
-page, its references, today, a field's values, a tag's nodes) and write
-(rows made, edited, moved, trashed; fields set and cleared; tags; ticks),
-each write a step of the window's undo named for the app ("Claude: 2 rows
+off until then. Since 2026-11-25 (`docs/plans/mcp-guide.md`) an app reads
+Aleph's guide at the connection, how a workspace is organised (the
+Calendar's days, Home, the Library, tags and properties, places, tasks,
+search nodes), and 21 tools in Aleph's words. Nine read: search, search by
+meaning, a node's page (a day by its date), its places and references,
+today, a tag's nodes, the tags and properties, a property's values, and
+what a search node lists. Twelve write: nodes added (with tags,
+properties, a checkbox and child nodes; a node whose whole text is one
+link to a node in another place becomes a place of it), edited, moved,
+deleted; properties set and cleared; tags added and removed; tasks marked
+done and open; search nodes made and their searches changed. A search is
+written in the shape the file keeps, and one that names a property, a tag
+or a node the workspace lacks is refused with each problem named. Each
+write is a step of the window's undo named for the app ("Claude: 2 nodes
 under Home"), recorded in the activity log.
 
 AI is parked, undecided, since 2026-09-29, and no phase plans a generative

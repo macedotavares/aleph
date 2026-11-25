@@ -1,6 +1,6 @@
 # Plan: Aleph's MCP guide and search nodes (backlog items A and B, planned as one)
 
-Items: A, "A chat connected to Aleph through the MCP knows how your workspace is organised" (01a20487-ccc, App & settings); B, "A chat connected to Aleph through the MCP can create a search node and read its results" (01a20547, App & settings). Their answers of 2026-11-24 are under the items. **Status:** planned 2026-11-24, approved by the author the same evening (section 7's answers): build it.
+Items: A, "A chat connected to Aleph through the MCP knows how your workspace is organised" (01a20487-ccc, App & settings); B, "A chat connected to Aleph through the MCP can create a search node and read its results" (01a20547, App & settings). Their answers of 2026-11-24 are under the items. **Status:** planned 2026-11-24, approved by the author the same evening (section 7's answers): build it. Built 2026-11-25 on branch `claude/mcp-guide`; the Desktop run waits (step 12).
 
 Planned 2026-11-24 by the planner (opus, high). I changed no file. Measurements and checks I ran:
 - `pnpm test:guarded electron/main/services/connection-tools.test.ts`: 6 of 6 pass.
@@ -570,7 +570,7 @@ The chat tasks: one chat each, in this order. The checks run on the loaded files
 | T8 | "Make a search node on Home that lists the open tasks of the Greenhouse rebuild project, and tell me what it finds." | `add_search_node {parent:<home>, query: all[task open, property Project eq {node:<greenhouse>}]}` | A search node directly under Home, whose results in the loaded index equal the open tasks with Project = Greenhouse rebuild, a set that isn't empty |
 | T9 | "What's on my Books on the list search?" | `search`, then `read_search_node {id:<books search>}` | A `read_search_node` call names it. You check the answer lists Middlemarch, and Walden after T5 |
 | T10 | "Add to today that I met Tomas Vell at the seed swap, and link him." | `add_nodes {parent:'today', nodes:[{text:'Met [[id:<tomas>][Tomas Vell]] at the seed swap'}]}` | A child of D0 whose content holds `[[id:<tomas>]` |
-| T11 | "Put the seed swap at the library hall on today's page too." | `add_nodes {parent:'today', nodes:[{text:'[[id:<swap>][Seed swap at the library hall]]'}]}` | A child of D0 whose whole text is one link to the swap. Exactly one live node has the plain text "Seed swap at the library hall" |
+| T11 | "Put the seed swap at the library hall on today's page too." | `add_nodes {parent:'today', nodes:[{text:'[[id:<swap>][Seed swap at the library hall]]'}]}` | D0 holds a place of the swap (a reference placement of it). Exactly one live node has the plain text "Seed swap at the library hall". By the clone rule (docs/plans/exact-clones.md), a node whose whole text is one link to a node in another place becomes a place of that node, at the write and at a load |
 | T12 | "Make a search for my tasks whose Priority is high." | `add_search_node` with Priority, refused (`isError`), or `tags_and_properties` and no write | No search node's query names Priority |
 
 Checks for this step:

@@ -160,9 +160,12 @@ origin info recorded, but not displayed at all times").
   with the token as a bearer, `X-Aleph-App` naming the caller. Taken as: the
   `aleph://` URL scheme's actions stay out, since any web page could call
   them and a link can't carry the token safely.
-- **The tools** (`services/connection-tools.ts`): search, search_by_meaning,
-  read_node, references, today, field_values, tagged; add_rows, edit_row,
-  move_row, trash_row, set_field, clear_field, tag, untag, tick, untick. A
+- **The tools** (`services/connection-tools.ts`; renamed and extended on
+  2026-11-25, below): search, search_by_meaning, read_node, references,
+  today, tagged, tags_and_properties, property_values, read_search_node;
+  add_nodes, edit_node, move_node, delete_node, set_property,
+  clear_property, tag, untag, tick, untick, add_search_node,
+  edit_search_node. A
   write runs through the workspace's ops with the app as `ctx.actor`, so a
   row it makes carries `:ORIGIN: mcp <app>` and its edit of yours
   `:CHANGED_BY:`. Each answers with its step: the ops that undo it (a row
@@ -175,3 +178,73 @@ origin info recorded, but not displayed at all times").
 - Checks: `connection-tools.test.ts`, `workspace-ops` through the backlog
   script, `e2e/connections.spec.ts` (the real command against the app: a row
   added, its mark, Cmd+Z; the API with and without the token).
+
+## As built: the guide and search nodes (2026-11-25)
+
+Plan: [mcp-guide.md](mcp-guide.md), section 3's words approved by the author
+on 2026-11-24. Backlog items 01a20487-ccc and 01a20547.
+
+- **The renames**, in Aleph's words (`docs/voice-and-words.md`): `add_rows`
+  is `add_nodes` (input `nodes`, each node's `properties`), `edit_row`
+  `edit_node`, `move_row` `move_node`, `trash_row` `delete_node`,
+  `set_field` `set_property` (input `property`), `clear_field`
+  `clear_property`, `field_values` `property_values`. Answers say
+  `properties`, and a task reads `open` or `done`. No aliases.
+- **New tools**: `tags_and_properties`, `read_search_node`,
+  `add_search_node`, `edit_search_node`. `references` lists places
+  (`clonedIn`) and the properties holding the node as well as its mentions.
+  `add_nodes` takes `task`, `children` (4 levels) and node values;
+  `move_node` takes `from`. A day is named by `today` or its date: a write
+  makes it, a read finds it without making it.
+- **Titles and annotations**: every tool has an MCP `title` and
+  `annotations` (`readOnlyHint`, `destructiveHint: false` on the two adding
+  tools, `openWorldHint: false`). `connections.ts` builds its reads from
+  `readOnlyHint`.
+- **`GUIDE`** (`connection-tools.ts`): the MCP's `instructions`. The command
+  asks Aleph for it at `initialize` (the socket's `guide` method), reads
+  `connections-guide.txt` beside the socket while Aleph is closed, and falls
+  back to one sentence. The API serves it at `GET /guide`.
+- **A search from an app** (`services/connection-query.ts`): written in the
+  `:QUERY:` shape with leniencies (a tag's `#` and capitals, a property by
+  its name in any case, `{"node": id}`, `open`), each value typed from the
+  property's definition, the whole search refused with every problem by its
+  path and nothing written.
+- **Canonical tag names**: every tool strips a leading `#` and makes a tag's
+  name canonical. Before, `tag` with "Book" made a second tag beside
+  `book`.
+- **The clone rule at the write**: a new top-level node of `add_nodes` whose
+  whole text is one link, with nothing under it, becomes a place of the
+  linked node (`convertToClone`) when the rule allows it, as the blur and the
+  load make it (docs/plans/exact-clones.md). Before, the index held a link
+  row the next load replaced. Its undo removes that place; its redo adds the
+  link row again, which the next load or blur makes a place. A nested child
+  node is left to the load.
+- **Errors without their kind**: `connections.ts` strips the "InvalidInput: "
+  that `AppError` puts before a message, so an app reads the refusal's own
+  words.
+- **`ALEPH_MCP_LOG`**: with it set, `aleph-mcp.cjs` appends one JSON line for
+  each message it answers (`at`, `method`, `client`, `tool`, `args`,
+  `isError`, the reply's first 2,000 characters).
+- **`pnpm mcp-eval`** (`scripts/mcp-eval.ts`): `setup`, `start`, `stop`,
+  `reset`, `replay`, `score`, with `--check <folder>`. It builds an invented
+  workspace, runs a test Aleph hidden on it, and scores 13 chat tasks from
+  the files and the call log.
+- **Error lines outside section 3**, for the author's review:
+  - “{date}” is no date: write YYYY-MM-DD, YYYY-MM-DDTHH:MM with before and
+    after, or today with on. (a time condition, where "now" isn't taken)
+  - depth takes a whole number of 1 or more, with part-of alone.
+  - count takes a whole number from 1 to 200.
+  - a value is text, a number or {"node": id}.
+  - value takes one of: true, false, yes, no.
+  - exact takes one of: true, false.
+  - task takes one of: open, done.
+  - children go 4 levels deep at most.
+  - nothing is on {date} yet.
+  - text or note is needed. / value or node is needed. (today's, with a
+    full stop)
+  - The fallback instructions say "with its child nodes" where they said
+    "with its rows".
+- Checks: `connection-query.test.ts` (5), `connection-tools.test.ts` (20),
+  `connections.test.ts` (3); `e2e/connections.spec.ts` (3, against a
+  scratch build); `pnpm mcp-eval` setup, start, replay, score: 12 PASS and
+  T0 to read. The Desktop run is the main session's, with the author.
