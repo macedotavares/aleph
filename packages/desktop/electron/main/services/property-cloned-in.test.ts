@@ -1,6 +1,7 @@
 // A property's "Cloned in" leaves out the places it holds inside a tag's
 // Fields container, which "Used by tags" lists (`tag_properties`). A place
-// anywhere else still shows, and a row's count agrees with the list.
+// anywhere else still shows. A row's count still counts those places,
+// which References lists under Used by tags.
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -67,9 +68,11 @@ describe('a property in tags\' Fields, in Cloned in', () => {
     })
   })
 
-  it('takes the Fields places out of a row\'s reference count too', () => {
+  it('keeps the Fields places in a row\'s reference count, since References lists them under Used by tags', () => {
+    // Your decision of 2026-09-30, kept on 2026-11-25: a field's row under
+    // Properties counts its places in tags' Fields (e2e/field-reference-count.spec.ts).
     withCtx((ctx) => {
-      expect(batchUnlistedPlacements(ctx, [DUE]).get(DUE)).toBe(2)
+      expect(batchUnlistedPlacements(ctx, [DUE]).get(DUE) ?? 0).toBe(0)
     })
   })
 })

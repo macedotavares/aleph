@@ -225,7 +225,9 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
 /**
  * A placement of a property definition under a tag's Fields container: the
  * tag lists it under "Used by tags" (`tag_properties`), so "Cloned in" leaves
- * it out. Written for `placements` with no alias.
+ * it out. The row's count keeps it, since References lists it there (the
+ * user's decision of 2026-09-30, kept 2026-11-25). Written for `placements`
+ * with no alias.
  */
 const IN_FIELDS_SQL = `(block_id IN (SELECT id FROM property_definitions)
   AND parent_id IN (SELECT id FROM blocks WHERE kind = '${FIELDS_KIND}'))`
@@ -246,7 +248,7 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
   for (const [id, n] of rawAll(
     ctx,
     `SELECT block_id, COUNT(DISTINCT parent_id) FROM placements
-       WHERE (parent_id IN (?, ?) OR ${IN_FIELDS_SQL}) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
+       WHERE parent_id IN (?, ?) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
     LIBRARY_BLOCK_ID,
     FAVORITES_BLOCK_ID,
     JSON.stringify(blockIds),
