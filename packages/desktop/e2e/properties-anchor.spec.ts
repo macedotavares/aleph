@@ -8,8 +8,6 @@
 // from its position alone, opened into nothing, and was never written to
 // the org file. docs/plans/tag-property-creation.md, stage S1.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import type { Locator, Page } from 'playwright'
@@ -126,7 +124,9 @@ test.describe('a row added under Properties', () => {
         await page.waitForTimeout(1500)
         const org = workspaceText(ws.dir)
         expect(org).toMatch(new RegExp(`\\* ${made}\n`))
-        expect(org.match(new RegExp(`\\* ${taken}\n`, 'g')) ?? []).toHaveLength(1)
+        // One block of that name: a holder's property heading in its
+        // Properties outline (docs/plans/fields-as-rows.md) is none.
+        expect(org.match(new RegExp(`\\* ${taken}\n:PROPERTIES:\n:ID: `, 'g')) ?? []).toHaveLength(1)
       } finally {
         await ws.close()
       }

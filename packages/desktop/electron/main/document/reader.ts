@@ -185,14 +185,6 @@ export class DocumentReader {
       const v = row[column]
       if (v !== null && v !== undefined && v !== '') own[key] = TIMES.has(column) ? minute(Number(v)) : v
     }
-    // A field's value its holders' lines name by link alone, with no rows of
-    // its own, has no heading in the files, and so no times: each read of the
-    // files dates it from its id, or its holders (`unheadedTime`), and an
-    // edit in the session moves its time on that device alone.
-    if (this.headless(id)) {
-      delete own['created']
-      delete own['updated']
-    }
     // The files write when a task closed while it is done (`CLOSED:`): a
     // merge can keep one device's tick undone and the other's time.
     if (row.task_state !== 'done') delete own['closed']
@@ -430,17 +422,6 @@ export class DocumentReader {
     ).get({ id, days: DAYS_BLOCK_ID }) as number | null
     cache.set(id, depth)
     return depth
-  }
-
-  /** Whether the files write no heading for `id`: it stands nowhere and holds no rows. */
-  private headless(id: string): boolean {
-    return (
-      statement(
-        this.db,
-        'SELECT NOT EXISTS (SELECT 1 FROM placements WHERE block_id = @id) AND NOT EXISTS (SELECT 1 FROM placements WHERE parent_id = @id)',
-        { pluck: true },
-      ).get({ id }) === 1
-    )
   }
 
   /** A year, month or day the files leave out: the writer's calendar pruning (`@aleph/org`'s `isEmptyCalendarSubtree`). */

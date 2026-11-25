@@ -3,11 +3,10 @@
 // A day link written before DT1 reads as the day; a pick with a time and an
 // end is one stamp, `<2026-09-24 Thu 14:00-15:30>`.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { graphNode, waitForSettled } from './graph.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { propertyTexts } from '../test-support/org-text.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -69,7 +68,7 @@ test('a press beside a date places the caret; two Backspaces take the value; typ
   const ws = await launchWith(source(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
-    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu>')
+    await expect.poll(() => propertyTexts(readOrg(ws), 'when')).toContain('<2026-09-24 Thu>')
     const value = await openMeeting(ws)
     const widget = value.locator('.pill-widget')
     const pill = widget.locator('.clone-pill')
@@ -108,7 +107,7 @@ test('a press beside a date places the caret; two Backspaces take the value; typ
     await expect(widget).toHaveAttribute('data-slot', 'selected')
     await page.keyboard.press('Backspace')
     await expect(value).toHaveCount(0)
-    await expect.poll(() => readOrg(ws)).not.toContain(':when:')
+    await expect.poll(() => propertyTexts(readOrg(ws), 'when')).toEqual([])
 
     // One undo step brings it back.
     await page.keyboard.press('ControlOrMeta+z')
@@ -166,7 +165,7 @@ test('a day click holds the picker, the caret in its time field; a start, an end
     await expect(picker).toHaveCount(0)
 
     await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September, 14:00–15:30')
-    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu 14:00-15:30>')
+    await expect.poll(() => propertyTexts(readOrg(ws), 'when')).toContain('<2026-09-24 Thu 14:00-15:30>')
 
     // Escape leaves the value as it was.
     await value.locator('.date-property-trigger').click()
@@ -186,7 +185,7 @@ test('a day click holds the picker, the caret in its time field; a start, an end
     await picker.getByRole('button', { name: 'Done' }).click()
     await expect(picker).toHaveCount(0)
     await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Friday, 25 September')
-    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-25 Fri>')
+    await expect.poll(() => propertyTexts(readOrg(ws), 'when')).toContain('<2026-09-25 Fri>')
   } finally {
     await ws.close()
   }
@@ -246,7 +245,7 @@ test('the time field beside the day is there from the start, masked as it is typ
     // Left with the hour alone, it is the whole hour.
     await time.press('Enter')
     await expect(value.locator('.pill-widget .clone-pill')).toHaveText('Thursday, 24 September, 13:00')
-    await expect.poll(() => readOrg(ws)).toContain(':when: <2026-09-24 Thu 13:00>')
+    await expect.poll(() => propertyTexts(readOrg(ws), 'when')).toContain('<2026-09-24 Thu 13:00>')
     // The words still read, and what isn't a time is dropped as typed.
     await value.locator('.date-property-trigger').click()
     const again = page.getByLabel('Start time')
@@ -276,7 +275,7 @@ test('a key typed on an empty Date field goes to the picker, which opens with th
     await expect(field).toBeFocused()
     await field.press('Enter')
     await expect(page.locator('.outline-item-row[data-property-value-id] .pill-widget .clone-pill')).toContainText('13:00')
-    await expect.poll(() => readOrg(ws)).toMatch(/:when: <\d{4}-\d{2}-\d{2} \w+ 13:00>/)
+    await expect.poll(() => propertyTexts(readOrg(ws), 'when').join('\n')).toMatch(/^<\d{4}-\d{2}-\d{2} \w+ 13:00>$/mu)
   } finally {
     await ws.close()
   }

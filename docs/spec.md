@@ -798,10 +798,11 @@ that holds pills or chips puts their canonical syntax on the clipboard
   switch; and Edit link…. Keep page's panel opens under the row. A field's
   value (a kept page's Address) keeps its address: the page's title labels
   rows of the outline alone; a value holding a labelled web link writes it
-  on its drawer line whole. A link just pasted or typed, a row's whole
-  text, takes its page's title as its label once its card has it,
-  `[[url][title]]`, one undo step that stays undone; an address written
-  before and a label of yours keep theirs (since 2026-11-17).
+  whole as its line in its holder's Properties outline. A link just pasted
+  or typed, a row's whole text, takes its page's title as its label once
+  its card has it, `[[url][title]]`, one undo step that stays undone; an
+  address written before and a label of yours keep theirs (since
+  2026-11-17).
 - **Getting a file in**: Cmd+V with a file or image on the clipboard (text
   beside it wins and pastes as text), "Attach file…" in the row's menu, or
   a drag from the OS — onto a row's middle (highlighted; the chips land at
@@ -817,9 +818,9 @@ that holds pills or chips puts their canonical syntax on the clipboard
   is taken the same way, where the caret blinks after the + (a field just
   opened from its chip included): files as a drop's, a line of text as
   the start of the entry, as typing it would (2026-11-14). A value whose links are file-only stays a literal: its
-  drawer line carries the content verbatim
-  (`:captura: [[file:assets/x.png][x.png]]`), legible in Emacs and
-  rebuilt whole at the next load. Deleting a sole-image value's figure
+  line in its holder's Properties outline carries the content verbatim
+  (`**** [[file:assets/x.png][x.png]]` under `*** captura`), legible in
+  Emacs and rebuilt whole at the next load. Deleting a sole-image value's figure
   removes the value.
 
 ### 4.3 Cross-Device Sync (Private Graph)
@@ -1412,13 +1413,20 @@ had (since 2026-11-13); a definition left empty is trashed. Its
 References show "Used by tags" and "Appears as <name>".
 
 **Values are nodes.** Every value is a block with no placement of its own,
-written on the drawer line of the block that holds it as a link:
-`:idade: [[id:…][13]]`. Text beside a pill is written whole on its line
-(`:director: Directed by [[id:…][Chen Ka-wing]]`), and the pill counts as a
-reference to its target. A hand-typed `:mood: happy` becomes a link line at
-the next save. A value can point at any node, a search node or a day. Value
-cells render through the same row as any block: Enter adds a value
-(Multiple only), Backspace removes one, and moving a row reorders values.
+written in its holder's Properties outline (since 2026-11-24,
+`docs/plans/fields-as-rows.md`): the holder's first child, a heading titled
+`Properties` with `:KIND: properties`, holds a heading per field, titled
+with its name and naming its definition by `:PROPERTY:`, and under each its
+values in order. A value is written as a row is: its node's heading, with
+its `:ID:`, its times, its note and its rows, or, where the node stands
+elsewhere (a picked node, an option), a bare link line, `[[id:…][Lena Varga]]`.
+Text beside a pill is the value heading's title
+(`Directed by [[id:…][Chen Ka-wing]]`), and the pill counts as a reference
+to its target. A hand-typed drawer line, `:mood: happy`, or a heading typed
+under a property becomes a value, written into the outline at the next save.
+A value can point at any node, a search node or a day. Value cells render
+through the same row as any block: Enter adds a value (Multiple only),
+Backspace removes one, and moving a row reorders values.
 
 **A value opens onto its node's fields** (2026-10-13), as the node does
 anywhere, and a filled one gives its folded bullet the disc. A node already
@@ -1427,14 +1435,13 @@ nest for ever.
 
 **A value keeps children** (FD5, 2026-10-09, `docs/plans/fields.md`):
 Shift+Enter on a value makes its first child, its bullet opens them, and
-they are rows like any other. In the file, a value that keeps children is
-written as a heading under the block holding it, before that block's own
-children, with `:KIND: value` and the value's children under it; the
-value stays on the holder's drawer line. A value several blocks share is
-written so under its first holder, by id, and its children show wherever
-it does. The load reads the heading as the value's block, with no place
-in the outline. A Date value keeps none: its block holds the stamp, and
-its bullet opens the day.
+they are rows like any other. In the file they are rows under the value's
+heading, which a value several blocks share has under its first holder, by
+id, the others writing its link line; its children show wherever it does.
+The load reads the heading as the value's block, with no place in the
+outline, and still reads FD5's `:KIND: value` heading of older files. A
+Date value keeps none: its block holds the stamp, the value heading's title
+(`<2026-11-26 Thu>`), which the agenda lists, and its bullet opens the day.
 
 **Fixed options** (`:VALUES: fixed`) take their options from the definition's
 `Options` container, which holds values of the property's own type, and the
@@ -4743,9 +4750,17 @@ so its drawer holds the ID alone.
 :ID: 5b0c…
 :CREATED: [2026-09-20 Sun 16:40]
 :UPDATED: [2026-09-27 Sun 11:05]
-:estado: [[id:9e1a…][activo]]
 :END:
 A launch planned for the spring.
+** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+*** estado
+:PROPERTIES:
+:PROPERTY: 4d2e…
+:END:
+**** [[id:9e1a…][activo]]
 ** TODO Draft the brief
 :PROPERTIES: …
 ```

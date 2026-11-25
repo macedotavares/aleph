@@ -29,6 +29,7 @@ import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
+import { holderLabels } from '../../test-support/org-text.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -114,8 +115,8 @@ async function settle(s: WorkspaceSession): Promise<void> {
 }
 
 const read = (path: string) => readFileSync(join(folder(), path), 'utf8')
-/** The labels the files give Phase 1 in its holders' fields, file by file. */
-const labelsIn = (text: string) => [...text.matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))].map(m => m[1]!)
+/** The labels the holders' lines give the node (docs/plans/fields-as-rows.md). */
+const labelsIn = (text: string) => holderLabels(text, 'fase', NODE)
 const holderFiles = () => [...MONTHS, 'home.org']
 const filesSay = () => Object.fromEntries(holderFiles().map(path => [path, [...new Set(labelsIn(read(path)))]]))
 const behind = (s: WorkspaceSession) => s.getCtx()!.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
@@ -180,6 +181,40 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     // The note went with the landing that wrote the last holder.
     expect(noted()).toBe(false)
     // And the idle check finds every file as the index would write it.
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  // A field renamed (docs/plans/fields-as-rows.md, decision 7): its holders
+  // write its name as their property heading's title, which catches up as a
+  // value's label does; the heading's `:PROPERTY:` names it throughout.
+  it('writes a field renamed at once, and its holders\' property headings once the writes pause', async () => {
+    const outlined = source().replaceAll(
+      `:fase: [[id:${NODE}][Phase 1]]\n:END:\n`,
+      `:END:\n**** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n***** fase\n:PROPERTIES:\n:PROPERTY: ${FIELD}\n:END:\n****** [[id:${NODE}][Phase 1]]\n`,
+    )
+    expect(outlined).not.toContain(':fase:')
+    rmSync(folder(), { recursive: true, force: true })
+    mkdirSync(folder(), { recursive: true })
+    writeFolderText(folder(), outlined)
+    const titles = (path: string) => [...read(path).matchAll(new RegExp(`^\\*+ (.*)\\n:PROPERTIES:\\n:PROPERTY: ${FIELD}\\n`, 'gmu'))].map(m => m[1]!)
+    const headings = () => Object.fromEntries(holderFiles().map(path => [path, [...new Set(titles(path))]]))
+    const s = start()
+    await settle(s)
+    expect(headings()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['fase']])))
+    updateBlock(s.getCtx()!, FIELD, 'Fase do projecto', null)
+    // The save: the definition, and no holder's file.
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(read('properties.org')).toContain('* Fase do projecto\n')
+    expect(headings()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['fase']])))
+    expect(behind(s)).toBe(1)
+    // The steps, then the save that lands them.
+    for (let n = 0; n < 40 && behind(s) > 0; n++) await vi.advanceTimersByTimeAsync(25)
+    expect(behind(s)).toBe(0)
+    expect(headings()).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Fase do projecto']])))
+    // The values are as they were, and the idle check finds every file as the index writes it.
+    const values = (path: string) => [...new Set(holderLabels(read(path), 'Fase do projecto', NODE))]
+    expect(Object.fromEntries(holderFiles().map(path => [path, values(path)]))).toEqual(Object.fromEntries(holderFiles().map(path => [path, ['Phase 1']])))
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
   })

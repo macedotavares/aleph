@@ -1,4 +1,5 @@
 export { parse, parseInChunks, parsePreamble } from './parse.js'
+export { foldPropertiesOutlines } from './properties-outline.js'
 export { headingAsLoaded } from './heading-line.js'
 export { formatAliases, parseAliases } from './aliases.js'
 export { formatInverseFor, formatPartOfFor, parseInverseFor, parsePartOfFor, type TagInverse, type TagPartOf } from './tag-field-settings.js'
@@ -26,6 +27,7 @@ export {
   emptySerializeData,
   placementKey,
   type PropertyDef,
+  type PropertyValues,
   type SerializeData,
   type SubtreeCache,
   type TrashNode,
@@ -42,6 +44,7 @@ export {
   PROPERTIES_BLOCK_ID,
   RESERVED_KEYS,
   VALUE_HEADING_KIND,
+  PROPERTIES_KIND,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,

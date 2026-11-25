@@ -4,11 +4,10 @@
 // docs/plans/tag-property-creation.md, S5, flows F5 and F6. The fixture adds
 // an ad-hoc `:Mood:` to the tagged `Write the thing`.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
+import { writtenTitles } from '../test-support/org-text.js'
 
 const WITH_MOOD = ONE_PROPERTY_ONE_TAG.replace(
   ':status: [[id:aa000000-0000-4000-a000-000100000009][in progress]]\n',
@@ -59,7 +58,9 @@ test.describe('an ad-hoc key in a block’s properties', () => {
       await page.waitForTimeout(1500)
 
       await expect(page.locator('.property-table-key-adhoc')).toHaveCount(0)
-      expect(org(ws)).toMatch(/:mood: \[\[id:[^\]]+\]\[calm\]\]/)
+      // The holder's Mood heading names the new definition, its value under it
+      // (docs/plans/fields-as-rows.md).
+      expect(org(ws)).toMatch(/^\*+ Mood\n:PROPERTIES:\n:PROPERTY: [^\n]+\n:END:\n\*+ calm\n/mu)
       expect(org(ws)).toMatch(/\*\*\* Mood\n:PROPERTIES:\n[^*]*:TYPE: free\n/)
 
       // Undo puts the ad-hoc key back.
@@ -67,7 +68,8 @@ test.describe('an ad-hoc key in a block’s properties', () => {
       await page.keyboard.press('ControlOrMeta+z')
       await page.waitForTimeout(3000)
       await expect(page.locator('.property-table-key-adhoc', { hasText: 'Mood' })).toBeVisible()
-      expect(org(ws)).toMatch(/:Mood: \[\[id:[^\]]+\]\[calm\]\]/)
+      // The key's heading names no definition, its value under it.
+      expect(org(ws)).toMatch(/^\*+ Mood\n\*+ calm\n:PROPERTIES:\n:ID: /mu)
     } finally {
       await ws.close()
     }
@@ -130,7 +132,7 @@ test.describe('a property name in the pane', () => {
       await page.waitForTimeout(1500)
       await expect(page.locator('.property-table-key').filter({ hasText: 'notes' })).toHaveCount(0)
       // Off the block; the definition is still under Properties.
-      expect(org(ws)).not.toContain(':notes: true')
+      expect(writtenTitles(org(ws), 'notes')).toEqual([])
       expect(org(ws)).toMatch(/\*\*\* notes\n:PROPERTIES:/)
     } finally {
       await ws.close()

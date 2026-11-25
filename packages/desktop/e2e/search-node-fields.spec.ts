@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
+import { valueLines } from '../test-support/org-text.js'
 
 const STAMP = '[2026-10-11 Sun 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -87,10 +88,13 @@ test("a value given to a search node's field lands in its drawer beside its quer
       const at = text.indexOf(`:ID: ${SEARCH}`)
       return text.slice(at, text.indexOf(':END:', at))
     }
-    // A typed value is its own node, written as a link to it, as on any node.
-    await expect.poll(drawerOf).toMatch(/:owner: (\[\[id:[^\]]+\]\[)?Ana(\]\])?\n/)
+    // A typed value is its own node, written in the search node's Properties
+    // outline as on any node (docs/plans/fields-as-rows.md); its query stays
+    // in its drawer.
+    const values = () => valueLines(org(ws), SEARCH)
+    await expect.poll(values).toMatch(/^owner: (\[\[id:[^\]]+\]\[)?Ana(\]\])?\n/mu)
     expect(drawerOf()).toContain(`:QUERY: ${QUERY}`)
-    expect(drawerOf()).toMatch(/:subject: .*Phase 2/)
+    expect(values()).toMatch(/^subject: .*Phase 2/mu)
 
     // And it reads back.
     const next = await ws.reopen()

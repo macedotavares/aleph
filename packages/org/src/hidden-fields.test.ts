@@ -31,7 +31,7 @@ describe(':HIDDEN: on a block', () => {
     expect(block).toMatchObject({ hiddenKeys: [], properties: [['hidden', 'yes']] })
   })
 
-  it('serializes before the value lines', () => {
+  it('serializes in the drawer, the values in the Properties outline after it', () => {
     const data = emptySerializeData(ZONE)
     const at = new Date(2026, 9, 5, 12, 0).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
@@ -39,9 +39,10 @@ describe(':HIDDEN: on a block', () => {
     data.children.set(ROOT_BLOCK_ID, [NOTE])
     data.tags.set(NOTE, ['task'])
     data.hiddenFields.set(NOTE, ['status', 'due'])
-    data.blockProps.set(NOTE, [['priority', 'high']])
+    data.propertyValues.set(NOTE, [{ property: null, name: 'priority', values: [['high', null]] }])
     expect(serialize(data)).toContain(
-      `** A task  :task:\n:PROPERTIES:\n:ID: ${NOTE}\n:CREATED: ${STAMP}\n:HIDDEN: status due\n:priority: high\n:END:\n`,
+      `** A task  :task:\n:PROPERTIES:\n:ID: ${NOTE}\n:CREATED: ${STAMP}\n:HIDDEN: status due\n:END:\n` +
+        '*** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n**** priority\n***** high\n',
     )
   })
 

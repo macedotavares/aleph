@@ -45,6 +45,26 @@ export interface PropertyDef {
   updatedAt?: number
 }
 
+/**
+ * A property's values on one holder, as its Properties outline writes them
+ * (docs/plans/fields-as-rows.md): a heading per property, a heading per value
+ * under it.
+ */
+export interface PropertyValues {
+  /** The definition, written `:PROPERTY:` on its heading; null for a key no definition names, which its title alone names. */
+  property: string | null
+  /** The heading's title: the definition's name, or the key as written. */
+  name: string
+  /**
+   * Each value in order: its line, as a drawer wrote it (a link to its
+   * node with its label, its node's own text where the node lives in that
+   * line alone, or the text itself), and the node it names. A value whose
+   * node the holder writes in full (`valueHeadings`) is that node's heading
+   * instead of its line.
+   */
+  values: ReadonlyArray<readonly [line: string, ref: string | null]>
+}
+
 export interface SerializeData {
   /**
    * The zone every time is written in, an IANA name: the workspace's home
@@ -67,8 +87,12 @@ export interface SerializeData {
   clonedCanonical: Map<string, string>
   /** Placements with is_reference = 1, keyed by {@link placementKey}. */
   referencePlacements: Set<string>
-  /** blockId -> [serializedKey, renderedValue] pairs, one entry per VALUE. */
-  blockProps: Map<string, Array<readonly [string, string]>>
+  /**
+   * holderId -> its properties that hold values, in the table's order:
+   * written as its Properties outline (docs/plans/fields-as-rows.md).
+   * Holders with none are absent.
+   */
+  propertyValues: Map<string, PropertyValues[]>
   /**
    * blockId -> the drawer keys of the tag fields hidden on it, written as
    * `:HIDDEN:` (docs/plans/p3-tag-changes-without-a-row-per-block.md).
@@ -114,9 +138,10 @@ export interface SerializeData {
   roles?: Map<string, string>
   views: Map<string, { sort: string | null; group: string | null; filter: string | null; where?: string | null; show: string | null }>
   /**
-   * holderId -> the values whose headings it writes (FD5, docs/plans/fields.md):
-   * value blocks with children, no place of their own, written under their
-   * first holder before its children, `:KIND: value`.
+   * holderId -> the values it writes in full (docs/plans/fields-as-rows.md,
+   * decisions 2 and 8): each a value block with no place of its own, its
+   * heading in the holder's Properties outline with its rows under it, under
+   * its first live holder by id. Every other holder writes it as a line.
    */
   valueHeadings: Map<string, string[]>
   /**
@@ -191,7 +216,7 @@ export function emptySerializeData(zone: string): SerializeData {
     linkedIds: new Set(),
     clonedCanonical: new Map(),
     referencePlacements: new Set(),
-    blockProps: new Map(),
+    propertyValues: new Map(),
     hiddenFields: new Map(),
     templateDeleted: new Map(),
     aliases: new Map(),
@@ -247,8 +272,13 @@ export interface SubtreeCache {
  * into its text.
  */
 export interface WriteTrace {
-  /** A heading rendered, its stars the part at `index`; a placement line isn't `full`. */
-  heading(index: number, blockId: string, level: number, full: boolean): void
+  /**
+   * A heading rendered, its stars the part at `index`; a placement line isn't
+   * `full`. A heading that is no block (a Properties outline's node, its
+   * property headings, a value's line) has none, as a scan reads it
+   * (`scanHeadings`).
+   */
+  heading(index: number, blockId: string | null, level: number, full: boolean): void
   /** The subtree of `blockId` under `parentId`, taken whole from the `SubtreeCache` as the part at `index`. */
   held(index: number, blockId: string, parentId: string, level: number): void
   /** The file's parts, as they join into its text. */

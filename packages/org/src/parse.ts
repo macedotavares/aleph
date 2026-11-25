@@ -42,6 +42,7 @@ import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
 import { createdOfId, parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock, type OrgTagTask } from './types.js'
+import { foldPropertiesOutlines } from './properties-outline.js'
 import { CODE_KIND, QUOTE_KIND, type TaskState } from '@aleph/shared'
 import { scanHeadings } from './cut.js'
 
@@ -193,6 +194,7 @@ interface Accum {
   radius: string | null
   quiet: boolean
   role: string | null
+  propertyOf: string | null
 }
 
 function emptyAccum(): Accum {
@@ -260,6 +262,7 @@ function emptyAccum(): Accum {
     radius: null,
     quiet: false,
     role: null,
+    propertyOf: null,
   }
 }
 
@@ -269,7 +272,16 @@ function emptyToNull(v: string): string | null {
   return s === '' ? null : s
 }
 
+/**
+ * The blocks of `content`, a node's Properties outline read into its values
+ * (`foldPropertiesOutlines`, docs/plans/fields-as-rows.md).
+ */
 export function parse(content: string, zone: string): OrgBlock[] {
+  return foldPropertiesOutlines(parseLines(content, zone))
+}
+
+/** The blocks of `content` as its lines write them. */
+function parseLines(content: string, zone: string): OrgBlock[] {
   const blocks: OrgBlock[] = []
   let cur = emptyAccum()
   let inProps = false
@@ -296,6 +308,7 @@ export function parse(content: string, zone: string): OrgBlock[] {
       radius: cur.radius,
       quiet: cur.quiet,
       role: cur.role,
+      propertyOf: cur.propertyOf,
       id: cur.id,
       tags: cur.tags,
       // With no `:CREATED:`, the time its id holds (EA12c).
@@ -536,6 +549,9 @@ export function parse(content: string, zone: string): OrgBlock[] {
         cur.templateTag = emptyToNull(t.slice(':TEMPLATE_TAG:'.length))
       } else if (t.startsWith(':TEMPLATE_SOURCE:')) {
         cur.templateSourceId = emptyToNull(t.slice(':TEMPLATE_SOURCE:'.length))
+      } else if (t.startsWith(':PROPERTY:')) {
+        // A property heading's definition (docs/plans/fields-as-rows.md).
+        cur.propertyOf = emptyToNull(t.slice(':PROPERTY:'.length))
       } else if (t.startsWith(':COLOR:')) {
         // A tag block's colour (docs/plans/tag-colours.md). Reserved, so it
         // needs its own arm: the generic branch below drops a reserved key
@@ -609,10 +625,12 @@ export function parse(content: string, zone: string): OrgBlock[] {
  * `parse` in pieces (EA15b part 4b, step 7b): the text cut at heading
  * starts (`scanHeadings`, the writer's cut), a piece closed at the first
  * heading `chars` or more past its own start, the text before the first
- * heading in the first piece. Each piece is parsed alone and its blocks
- * appended, with a `yield` after each, so a caller can end its task between
- * them. The parser reads a heading from its own lines alone, so the blocks
- * are `parse`'s.
+ * heading in the first piece. Each piece's lines are parsed alone and its
+ * blocks appended, with a `yield` after each, so a caller can end its task
+ * between them. The parser reads a heading from its own lines alone; the
+ * Properties outlines are folded once, at the end, since an outline may
+ * straddle two pieces (docs/plans/fields-as-rows.md). So the blocks are
+ * `parse`'s.
  */
 export function* parseInChunks(content: string, zone: string, chars = 1 << 20): Generator<void, OrgBlock[], void> {
   const starts = scanHeadings(content).starts
@@ -620,11 +638,11 @@ export function* parseInChunks(content: string, zone: string, chars = 1 << 20): 
   let from = 0
   for (const at of starts) {
     if (at - from < chars) continue
-    for (const b of parse(content.slice(from, at), zone)) blocks.push(b)
+    for (const b of parseLines(content.slice(from, at), zone)) blocks.push(b)
     from = at
     yield
   }
-  for (const b of parse(content.slice(from), zone)) blocks.push(b)
+  for (const b of parseLines(content.slice(from), zone)) blocks.push(b)
   yield
-  return blocks
+  return foldPropertiesOutlines(blocks)
 }

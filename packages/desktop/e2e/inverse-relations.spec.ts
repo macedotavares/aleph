@@ -207,7 +207,8 @@ test('a field on two tags sets each one’s heading and switch apart, and the va
   const ws = await launchWith(BY_TAG)
   const { page } = ws
   const org = () => workspaceText(ws.dir)
-  const projecto = () => org().split('*** projecto')[1]?.split(':END:')[0] ?? ''
+  // The definition's heading as a whole line: a holder's own `projecto` property heading, deeper, holds the words too.
+  const projecto = () => org().split(/^\*\*\* projecto$/m)[1]?.split(':END:')[0] ?? ''
   try {
     await gotoSection(page, 'Properties')
     const field = page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^projecto$/ }) }).first()

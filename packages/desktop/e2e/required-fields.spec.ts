@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
+import { propertyTexts } from '../test-support/org-text.js'
 
 const WITH_ROWS = ONE_PROPERTY_ONE_TAG.replace(
   '*** in progress',
@@ -93,9 +94,9 @@ test.describe('the apply-tag prompt', () => {
 
       await expect(page.locator('.property-field-required-hint')).toHaveCount(0)
       const file = org(ws)
-      const heading = file.indexOf('Buy milk')
-      const next = file.indexOf('\n***', heading)
-      expect(file.slice(heading, next)).toMatch(/:task:[\s\S]*:status: .*waiting/)
+      expect(file).toMatch(/\* Buy milk  :task:\n/)
+      // The value, in the row's Properties outline (docs/plans/fields-as-rows.md).
+      expect(propertyTexts(file, 'status').some(t => /waiting/u.test(t))).toBe(true)
     } finally {
       await ws.close()
     }

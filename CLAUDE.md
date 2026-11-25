@@ -287,23 +287,29 @@ format contract.
    nothing: a block's fields are read from its tags. A note (body text under
    the heading) follows the drawer. The trash file alone closes a drawer with
    `:TRASHED:` and its `:TRASHED_FROM:` lines (EA4); the org file never
-   writes them, and a load ignores them there.
+   writes them, and a load ignores them there. A node's values are its
+   Properties outline (since 2026-11-24, `docs/plans/fields-as-rows.md`):
+   its Properties heading (`:KIND: properties`) and the property headings
+   under it (`:PROPERTY:` and the definition's id) are no blocks, and their
+   drawer holds their marker alone, no `:ID:` and no times.
 
 2. **Placement lines stay bare.** A heading with no drawer whose whole text
    is one link is how the file marks a placement: a node's own placement
    elsewhere (`[[id:…]]`), a reference placement or a `Fields` binding
-   (`[[ref:…]]`), a pin. Never give one a drawer: it would load back as a
+   (`[[ref:…]]`), a pin, a value whose node is written elsewhere, under its
+   property heading. Never give one a drawer: it would load back as a
    block of its own holding the link, and the placement would be lost.
 
 3. **One heading per `:ID:`, across the folder.** Aleph writes each block
    once, in full, at its home placement, in the file that holds it, and link
    lines everywhere else. A second heading with an `:ID:` already loaded,
    which only an edit outside Aleph makes, loads as a copy with a fresh ID,
-   in the file read second (the files are read in the layout's order). A property value that keeps children has no place
-   of its own: its heading, `:KIND: value`, is written under its first
-   holder (`docs/plans/fields.md`, FD5). A value holding a web link with a
-   label writes its own line, as one holding a file link does, since its
-   label alone would lose the address.
+   in the file read second (the files are read in the layout's order). A
+   value whose node has no place of its own is written in full, its
+   heading with its id, times, note and rows, in its first holder's
+   Properties outline, by id; every other holder writes its link line. A
+   value holding a web link with a label writes its own line, as one
+   holding a file link does, since its label alone would lose the address.
 
 4. **The file outlives the app.** Read the file in plain Emacs with Aleph
    gone. A feature that leaves it unreadable or unnavigable there, or loses

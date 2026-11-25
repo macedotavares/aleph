@@ -782,11 +782,10 @@ describe('another device (EA13b)', () => {
     }, [true, false])
   }, 300_000)
 
-  // A field's value its holder's line names, with no heading, has no times in
-  // the document: the device that takes it dates it as a load of the files
-  // does, from its id, or from its holders when its id holds no time, and
-  // keeps that time through a later take (org-sync/unheaded-time.ts).
-  it("dates a field's value it takes from its id, or its holder, never by the take", async () => {
+  // A field's value is its node's heading in its holder's Properties outline,
+  // with its times (docs/plans/fields-as-rows.md): the device that takes it
+  // takes them from the document, whatever its id holds, and an edit's too.
+  it("takes a field's value with its times, as its heading in the files holds them", async () => {
     await withDevices(async (a, b) => {
       const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
       const made = Date.UTC(2026, 10, 3, 9, 17, 25)
@@ -800,15 +799,16 @@ describe('another device (EA13b)', () => {
       b.doc.settle()
       const times = (id: string) => b.ctx.db.prepare('SELECT created_at, updated_at FROM blocks WHERE id = ?').get(id)
       expect(times(typed)).toEqual({ created_at: minute(made), updated_at: minute(made) })
-      const holderMade = minute(b.ctx.db.prepare('SELECT created_at FROM blocks WHERE id = ?').pluck().get(WRITE) as number)
-      expect(times(old)).toEqual({ created_at: holderMade, updated_at: holderMade })
-      // Edited on a: b takes the text and keeps the time it gave the value.
+      expect(times(old)).toEqual({ created_at: minute(made), updated_at: minute(made) })
+      // Edited on a: b takes the text and the edit's time, to the minute.
       updateBlock(a.ctx, typed, 'Shot on film, in March', null)
       settled(a)
+      const edited = a.ctx.db.prepare('SELECT updated_at FROM blocks WHERE id = ?').pluck().get(typed) as number
+      expect(minute(edited)).not.toBe(minute(made))
       b.doc.take()
       b.doc.settle()
       expect(b.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(typed)).toBe('Shot on film, in March')
-      expect(times(typed)).toEqual({ created_at: minute(made), updated_at: minute(made) })
+      expect(times(typed)).toEqual({ created_at: minute(made), updated_at: minute(edited) })
     })
   })
 })

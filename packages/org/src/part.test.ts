@@ -15,6 +15,27 @@ function held(whole: string, part: string): void {
 }
 
 describe('a changed file read in part (EA15b part 4)', () => {
+  // docs/plans/fields-as-rows.md, Part 1: a node's Properties outline is its
+  // own lines, so a value edited in place is read with its other values.
+  it('keeps a node’s Properties outline whole with the node, when one value changes', () => {
+    const outline = (rating: string) =>
+      page('p0', 3).replace(
+        /^(\* Page p0\n:PROPERTIES:\n:ID: p0\n:END:\n)/u,
+        `$1** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n*** rating\n**** ${rating}\n*** mood\n**** calm\n**** tense\n`,
+      ) + page('p1', 3)
+    const before = outline('3')
+    const after = outline('4')
+    expect(after).not.toBe(before)
+    const part = readInPart(before, after)
+    const page0 = (text: string) => parse(text, 'UTC').find(b => b.id === 'p0')!
+    expect(page0(part.after).properties).toEqual(page0(after).properties)
+    expect(page0(part.before).properties).toEqual(page0(before).properties)
+    expect(page0(part.after).properties).toEqual([['rating', '4'], ['mood', 'calm'], ['mood', 'tense']])
+    // The node's rows, alike, are left out: its outline is its own lines.
+    expect(part.after).not.toContain('row 1 of p0')
+    expect(part.kept.after).toBeLessThan(part.headings.after)
+  })
+
   it('keeps nothing of two texts that are alike', () => {
     const text = file(20, 5)
     const part = readInPart(text, text)

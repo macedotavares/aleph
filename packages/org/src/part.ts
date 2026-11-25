@@ -40,10 +40,76 @@ interface Cut {
   /** Each heading's children, and the file's top-level headings. */
   kids: number[][]
   top: number[]
+  /** Each heading's Properties outlines, by where their lines stand: its own lines, wherever they are. */
+  outlines: Map<number, Array<[number, number]>>
+}
+
+/**
+ * Whether the heading at `at` is a node's Properties outline: a drawer that
+ * says `:KIND: properties` (docs/plans/fields-as-rows.md).
+ */
+function isPropertiesNode(text: string, at: number): boolean {
+  const line = text.indexOf('\n', at)
+  if (line === -1 || !text.startsWith(':PROPERTIES:\n', line + 1)) return false
+  const end = text.indexOf('\n:END:', line)
+  const kind = text.indexOf('\n:KIND: properties\n', line)
+  return kind !== -1 && (end === -1 || kind < end)
+}
+
+/**
+ * The headings of `text` with each Properties outline left out, its lines
+ * its holder's own wherever they stand (`outlines`, by the holder's index):
+ * a value is read with its holder's other values, and a part never holds
+ * some of a node's values (docs/plans/fields-as-rows.md). One with no
+ * heading above it stays a heading.
+ */
+function headingsOf(text: string): { h: Headings; outlines: Map<number, Array<[number, number]>>; ends: number[] | null } {
+  const h = scanHeadings(text)
+  const outlines = new Map<number, Array<[number, number]>>()
+  const n = h.starts.length
+  const isOutline = (i: number) => h.full[i] && h.ids[i] === null && isPropertiesNode(text, h.starts[i]!)
+  let i = 0
+  while (i < n && !isOutline(i)) i++
+  if (i === n) return { h, outlines, ends: null }
+  // Where each heading's subtree ends among all the headings, a Properties
+  // outline included: one after a child ends that child's subtree.
+  const endOf = new Array<number>(n).fill(text.length)
+  const open: number[] = []
+  for (let k = 0; k < n; k++) {
+    while (open.length > 0 && h.levels[open[open.length - 1]!]! >= h.levels[k]!) endOf[open.pop()!] = h.starts[k]!
+    open.push(k)
+  }
+  const ends: number[] = []
+  const out: Headings = { starts: [], levels: [], ids: [], full: [] }
+  i = 0
+  while (i < n) {
+    const level = h.levels[i]!
+    if (isOutline(i)) {
+      let holder = out.levels.length - 1
+      while (holder >= 0 && out.levels[holder]! >= level) holder--
+      if (holder >= 0 && out.levels[holder] === level - 1) {
+        const from = h.starts[i]!
+        i++
+        while (i < n && h.levels[i]! > level) i++
+        const to = i < n ? h.starts[i]! : text.length
+        const list = outlines.get(holder)
+        if (list === undefined) outlines.set(holder, [[from, to]])
+        else list.push([from, to])
+        continue
+      }
+    }
+    out.starts.push(h.starts[i]!)
+    ends.push(endOf[i]!)
+    out.levels.push(level)
+    out.ids.push(h.ids[i]!)
+    out.full.push(h.full[i]!)
+    i++
+  }
+  return { h: out, outlines, ends }
 }
 
 function cut(text: string): Cut {
-  const h = scanHeadings(text)
+  const { h, outlines, ends: subtreeEnds } = headingsOf(text)
   const n = h.starts.length
   const ends = new Array<number>(n)
   const next = new Array<number>(n)
@@ -69,7 +135,10 @@ function cut(text: string): Cut {
     ends[j] = text.length
     next[j] = n
   }
-  return { text, h, ends, next, kids, top }
+  // With Properties outlines left out, a subtree ends where the file's own
+  // headings end it.
+  if (subtreeEnds !== null) for (let j = 0; j < n; j++) ends[j] = subtreeEnds[j]!
+  return { text, h, ends, next, kids, top, outlines }
 }
 
 const EMPTY: number[] = []
@@ -91,7 +160,10 @@ function emit(c: Cut, mark: Uint8Array): { text: string; kept: number } {
       kept += next[i]! - i
       i = next[i]!
     } else if (m === OWN) {
-      parts.push(text.slice(h.starts[i], i + 1 < n ? Math.min(h.starts[i + 1]!, ends[i]!) : ends[i]))
+      const own = i + 1 < n ? Math.min(h.starts[i + 1]!, ends[i]!) : ends[i]!
+      parts.push(text.slice(h.starts[i], own))
+      // Its Properties outlines written after a child: its own lines too.
+      for (const [from, to] of c.outlines.get(i) ?? []) if (from >= own) parts.push(text.slice(from, to))
       kept++
       i++
     } else i = next[i]!

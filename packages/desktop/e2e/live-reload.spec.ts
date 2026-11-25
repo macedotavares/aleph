@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { writtenValues } from '../test-support/org-text.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -453,6 +454,43 @@ test('a file the layout doesn’t name is left out, and the toast names it', asy
     writeFileSync(join(ws.dir, 'library', 'by hand.org'), '* Put here by hand\n')
     const next = await ws.relaunch()
     await expect(next.locator('.toast')).toHaveText('Left out of the workspace: home 2.org, library/by hand.org')
+  } finally {
+    await ws.close()
+  }
+})
+
+// A value typed into the file by hand, as a heading in a Properties outline
+// (docs/plans/fields-as-rows.md, Part 2, Verification 2): the open window
+// shows it as the row's value, and no row called Properties appears.
+test('a value heading typed into a Properties outline by hand is read as the row\'s value', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const org = join(ws.dir, 'home.org')
+  try {
+    await gotoSection(page, 'Home')
+    await expect(editorOf(page, FIRST)).toHaveText('First row')
+    const outline = '** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n*** mood\n**** calm, typed in Emacs\n'
+    writeFileSync(org, readFileSync(org, 'utf8').replace(`:ID: ${FIRST}\n:CREATED: ${STAMP}\n:END:\n`, `:ID: ${FIRST}\n:CREATED: ${STAMP}\n:END:\n${outline}`))
+    await expect(page.locator('.toast .toast-text')).toContainText('Updated from the file')
+    await expect(page.locator('.block-editor-input', { hasText: /^Properties$/ })).toHaveCount(0)
+    await expect(page.locator('.block-editor-input', { hasText: /^calm, typed in Emacs$/ })).toHaveCount(0)
+
+    // On the row's page, its value.
+    await page.locator('.outline-item-row').filter({ has: editorOf(page, FIRST) }).first().locator('.outline-item-bullet').first().click()
+    const values = page.locator('.property-table')
+    await expect(values).toContainText(/mood/i)
+    await expect(values).toContainText('calm, typed in Emacs')
+
+    // The row's next save writes the value back with its own id and times,
+    // under the property as typed.
+    await gotoSection(page, 'Home')
+    await editorOf(page, FIRST).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(', edited')
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(() => writtenValues(readFileSync(org, 'utf8'), FIRST).map(v => [v.property, v.title, v.id !== null]))
+      .toEqual([['mood', 'calm, typed in Emacs', true]])
   } finally {
     await ws.close()
   }

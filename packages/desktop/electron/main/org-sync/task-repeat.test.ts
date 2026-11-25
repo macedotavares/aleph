@@ -13,6 +13,7 @@ import { undoRepeat } from '../services/task-repeat.js'
 import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { renderFolder, serializeWorkspace } from './sync.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const WEEKLY = 'fd000000-0000-4000-a000-000000000001'
@@ -93,12 +94,14 @@ describe('a tick on a repeating task', () => {
           '*** TODO Weekly review',
           'SCHEDULED: <2026-10-09 Fri 09:00 +1w> DEADLINE: <2026-10-03 Sat>',
           ':PROPERTIES:',
-          ':hora: <2026-10-09 Fri 10:00 +1w>',
           LAST,
           ':END:',
           'Body stamp <2026-10-03 Sat +1d> here.',
         ].join('\n'),
       )
+      // Its Date value is its node's heading, in its Properties outline after
+      // the note (docs/plans/fields-as-rows.md), the stamp moved on too.
+      expect(writtenValues(text, WEEKLY).map(v => [v.definition, v.title])).toEqual([[HORA, '<2026-10-09 Fri 10:00 +1w>']])
       expect(entry(text, 'Catch up')).toBe(['*** TODO Catch up', 'SCHEDULED: <2026-10-13 Tue ++1w>', ':PROPERTIES:', LAST, ':END:'].join('\n'))
       expect(entry(text, 'Water plants')).toContain('SCHEDULED: <2026-10-12 Mon 08:00-09:00 .+3d>')
       expect(entry(text, 'Monthly')).toContain('DEADLINE: <2026-03-03 Tue +1m -3d>')

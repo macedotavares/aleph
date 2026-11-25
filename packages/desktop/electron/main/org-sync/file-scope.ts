@@ -46,9 +46,9 @@ const LIBRARY_FILE = /^library\/(-?\d+)-(\d{2})\.org$/u
 
 /** How the walk reads a block's list: as `writeChildren` writes it under that block. */
 type Visit =
-  /** A row: its values that keep children first (FD5), then its children. */
+  /** A row, or a value its holder writes in full: its Properties outline first, then its children. */
   | 'row'
-  /** A tag block, a definition or a value's heading: its children alone. */
+  /** A tag block or a definition: its children alone. */
   | 'children'
   /** The Tags anchor: each named tag block, in full. */
   | 'tags'
@@ -302,14 +302,15 @@ export class IndexFiles extends IndexWalk {
     if (this.isTrashed(id) || this.rowOf.get(id) === undefined) return null
     const parents = this.reachedParents(id)
     if (parents.length === 0) {
-      // Under a value's heading (FD5), which no place reaches: the walk
-      // writes it in full there all the same.
+      // Under a value's heading, which no place reaches: the walk writes it
+      // in full there all the same.
       for (const p of this.places(id)) {
         const file = this.headingFile(p.parent, depth + 1)
         if (file !== null) return file
       }
-      // A value that keeps children, written under its first live holder (FD5).
-      if (this.places(id).length > 0 || this.children(id).length === 0) return null
+      // A value with no place of its own, written in full in its first live
+      // holder's Properties outline (docs/plans/fields-as-rows.md).
+      if (this.places(id).length > 0) return null
       const holder = this.firstHolder.get(id, id) as string | null | undefined
       return holder === null || holder === undefined ? null : this.headingFile(holder, depth + 1)
     }
@@ -908,15 +909,21 @@ class FileScopeWalk extends IndexWalk {
     this.visit(id, 'row')
   }
 
-  /** A value `holder` holds, written as a heading under it when it keeps children, has no place, and `holder` is its first live holder (FD5). */
+  /**
+   * A value `holder` holds, written in full in its Properties outline when it
+   * has no place of its own and `holder` is its first live holder
+   * (docs/plans/fields-as-rows.md): its heading, its outline and its rows.
+   * The cut keys none of it under `holder` (a property heading stands
+   * between), so its list is read whole.
+   */
   private valueHeading(ref: string, holder: string): void {
     if (ref === holder || !this.hasRow(ref) || this.isTrashed(ref)) return
-    if (this.children(ref).length === 0 || this.places(ref).length > 0) return
+    if (this.places(ref).length > 0) return
     if (this.firstHolder.get(ref, ref) !== holder) return
     const list = this.valueHeadings.get(holder)
     if (list === undefined) this.valueHeadings.set(holder, [ref])
     else if (!list.includes(ref)) list.push(ref)
-    if (!this.held(ref, holder)) this.visit(ref, 'children')
+    this.visit(ref, 'row')
   }
 
   /** The values `holder`'s fields hold, as blocks. */

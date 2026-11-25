@@ -15,6 +15,7 @@ import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { writtenLabel } from '../services/labels.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const MONDAY = 'aa000000-0000-4000-a000-000000000001'
 const TUESDAY = 'aa000000-0000-4000-a000-000000000002'
@@ -104,16 +105,18 @@ describe('promoteAdhocKey', () => {
     expect(type).toBe('free')
   })
 
-  it('survives the file: the key is written as the property’s slug and loads back linked', () => {
+  it('survives the file: the key’s heading names the property and loads back linked', () => {
     const [text, reloaded, twice] = withCtx((ctx) => {
       promoteAdhocKey(ctx, 'Mood')
       const first = serializeWorkspace(ctx.db)
       loadWorkspace(ctx.db, first)
       return [first, props(ctx, MONDAY), serializeWorkspace(ctx.db)] as const
     })
-    // The one-time diff: `:Mood:` becomes the definition's slug.
-    // (A text value is written as a link to its value block.)
-    expect(text).toMatch(/:mood: \[\[id:[^\]]+\]\[calm\]\]/)
+    // The one-time diff: the key's heading in Monday's Properties outline
+    // names the definition (docs/plans/fields-as-rows.md); the text value's
+    // block, which has no place, is its heading there.
+    const mood = (text: string) => writtenValues(text, MONDAY).filter(v => v.property === 'Mood')
+    expect(mood(text).map(v => [v.definition !== null, v.title, v.id !== null])).toEqual([[true, 'calm', true]])
     expect(text).not.toContain(':Mood:')
     expect(reloaded['mood'] ?? reloaded['Mood']).toEqual(['Mood', ['calm']])
     expect(twice).toBe(text)
@@ -127,7 +130,7 @@ describe('promoteAdhocKey', () => {
     })
     expect(monday['Mood']).toEqual([null, ['calm']])
     expect(defs).toEqual(['energy'])
-    expect(text).toMatch(/:Mood: \[\[id:[^\]]+\]\[calm\]\]/)
+    expect(writtenValues(text, MONDAY).filter(v => v.property === 'Mood').map(v => [v.definition, v.title])).toEqual([[null, 'calm']])
   })
 
   it('links to an existing property of exactly that name, creating none', () => {

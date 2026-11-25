@@ -24,6 +24,7 @@ import { placeGroup } from '@aleph/shared'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { LastWritten, lastWrittenDir, type FolderChanges, type FolderTexts } from './workspace-folder.js'
 import { LABELS_NOTE_FILE, renderLabelsNote, writeLabelsNote } from './labels-note.js'
+import { holderLabels } from '../../test-support/org-text.js'
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -235,7 +236,9 @@ describe('opening a workspace', () => {
           }),
         )
         if (!opened.ok) throw opened.error
-        const lines = [...readFolderText(folder).matchAll(/^:fase: .*$/gmu)].map(m => m[0])
+        // Each holder's line for the node: a drawer's, as the files were found,
+        // or a Properties outline's (docs/plans/fields-as-rows.md), its link.
+        const lines = holderLabels(readFolderText(folder), 'fase', NODE).map(label => `[[id:${NODE}][${label}]]`)
         const labels = opened.db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ?').pluck().all(NODE)
         const listed = opened.db.prepare('SELECT id FROM labels_behind').pluck().all()
         const names = opened.db.prepare('SELECT name FROM labels_behind_names WHERE id = ?').pluck().all(NODE)
@@ -246,7 +249,7 @@ describe('opening a workspace', () => {
       expect(openIn('noted', true)).toEqual({
         path: 'rebuilt',
         // The open's write leaves both lines reading the node's name.
-        lines: [`:fase: [[id:${NODE}][New]]`, `:fase: [[id:${NODE}][New]]`],
+        lines: [`[[id:${NODE}][New]]`, `[[id:${NODE}][New]]`],
         labels: ['', ''],
         listed: [NODE],
         names: ['Old'],
@@ -257,7 +260,7 @@ describe('opening a workspace', () => {
       })
       expect(openIn('bare', false)).toEqual({
         path: 'rebuilt',
-        lines: [`:fase: [[id:${NODE}][Old]]`, `:fase: [[id:${NODE}][Old]]`],
+        lines: [`[[id:${NODE}][Old]]`, `[[id:${NODE}][Old]]`],
         labels: ['Old', 'Old'],
         listed: [],
         names: [],

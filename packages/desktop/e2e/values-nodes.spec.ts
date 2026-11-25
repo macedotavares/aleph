@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
+import { valueLinks } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -51,8 +52,9 @@ ${d('00000000-0000-0000-0000-000000000005')}*** project
 ${declaration[declared]}`
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
-const launchDrawer = (ws: Workspace) => org(ws).split('*** Launch')[1]?.split(':END:')[0] ?? ''
-const liftoffDrawer = (ws: Workspace) => org(ws).split('*** Liftoff')[1]?.split(':END:')[0] ?? ''
+// Each row's values as the links they name, from its Properties outline (docs/plans/fields-as-rows.md).
+const launchDrawer = (ws: Workspace) => valueLinks(org(ws), 'tv000000-0000-4000-a000-000000000010')
+const liftoffDrawer = (ws: Workspace) => valueLinks(org(ws), 'tv000000-0000-4000-a000-000000000011')
 const trashText = (ws: Workspace) => {
   try {
     return readFileSync(join(ws.dir, '.aleph', 'trash.org'), 'utf8')
@@ -65,7 +67,8 @@ const libraryOf = (ws: Workspace) => (org(ws).split('** Library')[1] ?? '').spli
 /** A search one level under the definition, asking for #project. */
 const TAGGED_UNDER_DEF = /^(\*+) project\n[\s\S]*?^\1\* *\n:PROPERTIES:\n(?:.*\n)*?:KIND: search\n:QUERY: .*"tags":\["project"\]/m
 /** The `project` definition and what is under it, in the file. */
-const projectDef = (ws: Workspace) => (org(ws).split('** Properties')[1] ?? '').split(/^\*\*\* (?!project)/m)[0] ?? ''
+// The anchor's heading as a whole line: a node's own Properties outline (`**** Properties`) holds the words too.
+const projectDef = (ws: Workspace) => (org(ws).split(/^\*\* Properties$/m)[1] ?? '').split(/^\*\*\* (?!project)/m)[0] ?? ''
 
 function row(page: Page, text: string) {
   return page

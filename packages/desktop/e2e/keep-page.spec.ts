@@ -50,6 +50,13 @@ test.beforeAll(async () => {
 
 test.afterAll(() => server.close())
 
+/**
+ * The Address's value in the kept page's Properties outline
+ * (docs/plans/fields-as-rows.md): its node's heading, titled with the bare
+ * address, no page title made its label.
+ */
+const addressLine = (url: string) =>
+  new RegExp(`^\\*+ Address\\n:PROPERTIES:\\n:PROPERTY: \\S+\\n:END:\\n\\*+ ${url.replace(/[.:/]/g, (c) => `\\${c}`)}\\n:PROPERTIES:\\n:ID: `, 'm')
 /** A web link's toolbar, over its pill once pressed (docs/plans/web-link-pill.md). */
 const linkBar = (page: Page) => page.locator('.floating-toolbar[aria-label="Link"]')
 
@@ -103,7 +110,8 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     expect(pictures).toHaveLength(1)
     const head = readFileSync(join(ws.dir, 'assets', pictures[0]!))
     expect([head.subarray(0, 4).toString(), head.subarray(8, 12).toString()]).toEqual(['RIFF', 'WEBP'])
-    await expect.poll(() => workspaceText(ws.dir)).toMatch(/:picture: .*\[\[file:assets\/[^\]]+\.webp\]\[On keeping pages\]\]/)
+    // Its value, a heading in the page's Properties outline (docs/plans/fields-as-rows.md).
+    await expect.poll(() => workspaceText(ws.dir)).toMatch(/^\*+ .*\[\[file:assets\/[^\]]+\.webp\]\[On keeping pages\]\]$/mu)
 
     // The copy: the image inside it, the page's script gone.
     const files = readdirSync(join(ws.dir, 'assets')).filter((f) => f.endsWith('.html'))
@@ -139,7 +147,7 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await expect(page.locator('.file-chip')).toHaveCount(2)
     // The Address keeps its address: a field's value takes no page title as its label (2026-11-17).
     await page.waitForTimeout(1500)
-    expect(workspaceText(ws.dir)).toMatch(new RegExp(`:address: \\[\\[id:[^\\]]+\\]\\[${url.replace(/[.:/]/g, (c) => `\\${c}`)}\\]\\]`))
+    expect(workspaceText(ws.dir)).toMatch(addressLine(url))
     // The address's card, shown from its link, stays inside its column, narrower than the card's 480 px.
     await page.setViewportSize({ width: 1000, height: 800 })
     await field('Address').locator('.auto-link, .web-link').first().click()
@@ -152,7 +160,7 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await expect(card).toBeVisible()
     // A field's value keeps its address with its card showing too.
     await page.waitForTimeout(1200)
-    expect(workspaceText(ws.dir)).toMatch(new RegExp(`:address: \\[\\[id:[^\\]]+\\]\\[${url.replace(/[.:/]/g, (c) => `\\${c}`)}\\]\\]`))
+    expect(workspaceText(ws.dir)).toMatch(addressLine(url))
     const cell = await field('Address').locator('.property-table-values').boundingBox()
     const box = await card.boundingBox()
     expect(cell!.width).toBeLessThan(480)

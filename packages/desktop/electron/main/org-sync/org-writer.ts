@@ -109,10 +109,25 @@ const WHOLE_FILES = [HOME_FILE, 'tags.org', 'properties.org']
 const EVENTS = ['insert', 'update', 'delete'] as const
 const MONTH_FILE = /^calendar\/(\d{4})-\d{2}\.org$/u
 
-/** An update's condition: a column changed. One that writes what was there records nothing. */
+/**
+ * An update's condition: a column changed. One that writes what was there records nothing.
+ *
+ * A property row's key is its definition's name, and a live definition's
+ * property heading reads the definition's: a rename moves every holder's key
+ * at once, and their headings catch up by steps (v44,
+ * docs/plans/fields-as-rows.md, decision 7). The row's time is written
+ * nowhere. So a key moves its holder's file only for a key no live
+ * definition names.
+ */
 function whenChanged(db: Database, table: string): string {
   const columns = db.prepare(`SELECT name FROM pragma_table_info(?, 'main')`).pluck().all(table) as string[]
-  return `WHEN ${columns.map(c => `old."${c}" IS NOT new."${c}"`).join(' OR ')}`
+  const moved = (names: readonly string[]) => names.map(c => `old."${c}" IS NOT new."${c}"`).join(' OR ')
+  if (table !== 'block_properties') return `WHEN ${moved(columns)}`
+  return (
+    `WHEN ${moved(columns.filter(c => c !== 'key' && c !== 'updated_at'))} OR (old."key" IS NOT new."key" AND (new.property_id IS NULL ` +
+    'OR NOT EXISTS (SELECT 1 FROM main.property_definitions d WHERE d.id = new.property_id) ' +
+    'OR EXISTS (SELECT 1 FROM main.trash t WHERE t.block_id = new.property_id)))'
+  )
 }
 
 /** The files the writer keeps between saves, at most: the last ones written (EA12b). */
@@ -259,8 +274,13 @@ export interface Catching {
   holders: string[] | null
   /** The rows read so far, each a value's holder and when it was made. */
   gathered: Array<{ id: string; made: number }>
-  /** The last value row read. */
+  /** The last value row read, or field row (`fields`). */
   after: number
+  /**
+   * Reading a definition's field rows, its values' done: each holder's
+   * property heading writes its name (docs/plans/fields-as-rows.md, decision 7).
+   */
+  fields: boolean
   /** The next holder a step marks. */
   at: number
   /** The steps that rendered holders of it so far: the first two take fewer (`firstHolders`). */
@@ -558,7 +578,7 @@ export class OrgWriter {
       // Its last holder is rendered: it waits for the save that lands them.
       if (entry !== undefined && entry.name === name && waiting.get(id) === entry) continue
       if (entry === undefined || entry.name !== name) {
-        entry = { name, holders: null, gathered: [], after: 0, at: 0, steps: 0 }
+        entry = { name, holders: null, gathered: [], after: 0, fields: false, at: 0, steps: 0 }
         this.catching.set(id, entry)
         this.named.add(id)
         // The name this catch-up renders is one a holder's file may hold,
@@ -1041,7 +1061,9 @@ export function labelsBehind(db: Database): boolean {
 /**
  * A part of the holders of the values whose label follows `id`, read into
  * `entry` by value rowid: chunks of `gatherChunk` rows, `gatherRows` a call
- * at most. Once a chunk comes back short the list is whole: `entry.holders`
+ * at most. A definition's holders of its field follow, by field rowid: each
+ * writes its name as its property heading's title (docs/plans/fields-as-rows.md,
+ * decision 7). Once a chunk comes back short the list is whole: `entry.holders`
  * is set, in order of making, then by id, each holder once. A Library
  * page's file is its month of making, so a large file is caught up in one
  * run of steps and stays held. A value added between two calls needs no
@@ -1056,14 +1078,26 @@ function gatherHolders(db: Database, id: string, entry: Catching, costs: StepCos
       'LEFT JOIN blocks b ON b.id = bp.block_id ' +
       "WHERE v.ref_block_id = ? AND v.value = '' AND v.rowid > ? ORDER BY v.rowid LIMIT ?",
   )
+  const fields = statement(
+    db,
+    'SELECT bp.rowid AS r, bp.block_id AS id, COALESCE(b.created_at, 0) AS made ' +
+      'FROM block_properties bp LEFT JOIN blocks b ON b.id = bp.block_id ' +
+      'WHERE bp.property_id = ? AND bp.rowid > ? AND EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = bp.id) ' +
+      'ORDER BY bp.rowid LIMIT ?',
+  )
   let read = 0
   let ended = false
   while (read < costs.gatherRows && !ended) {
-    const rows = chunk.all(id, entry.after, costs.gatherChunk) as Array<{ r: number; id: string; made: number }>
+    const rows = (entry.fields ? fields : chunk).all(id, entry.after, costs.gatherChunk) as Array<{ r: number; id: string; made: number }>
     for (const row of rows) entry.gathered.push({ id: row.id, made: row.made })
     read += rows.length
     if (rows.length > 0) entry.after = rows[rows.length - 1]!.r
-    ended = rows.length < costs.gatherChunk
+    if (rows.length < costs.gatherChunk) {
+      if (!entry.fields && statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?', { pluck: true }).get(id) !== undefined) {
+        entry.fields = true
+        entry.after = 0
+      } else ended = true
+    }
   }
   if (!ended) return read
   entry.gathered.sort((a, b) => a.made - b.made || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
@@ -1183,7 +1217,12 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
     }
   }
 
-  // A definition whose drawer key changed moves its holders' keys.
+  // A definition whose drawer key changed moves the keys of the holders that
+  // name it in `:HIDDEN:` or a view. A renamed one's holders' property
+  // headings write its name and catch up by steps, as a value's label does
+  // (v44, `gatherHolders`): the heading's `:PROPERTY:` names it by its id
+  // throughout. One into or out of the trash changes its holders' headings
+  // at once: a definition the file leaves out is named by its key alone.
   const keys = keysBefore === null || blocks.size > 0 ? definitionKeys(db) : keysBefore
   let definitions = false
   if (keysBefore !== null && keys !== keysBefore) {
@@ -1193,8 +1232,7 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
       const named = json(moved)
       for (const id of db
         .prepare(
-          'SELECT block_id FROM block_properties WHERE property_id IN (SELECT value FROM json_each(@named)) ' +
-            'UNION SELECT block_id FROM block_hidden_fields WHERE property_id IN (SELECT value FROM json_each(@named)) ' +
+          'SELECT block_id FROM block_hidden_fields WHERE property_id IN (SELECT value FROM json_each(@named)) ' +
             'UNION SELECT v.block_id FROM block_views v, json_each(@named) d ' +
             'WHERE v.sort_property_id = d.value OR v.group_property_id = d.value OR instr(v.show_fields, d.value) > 0',
         )
@@ -1203,13 +1241,25 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
         blocks.add(id)
       }
     }
+    const shown = moved.filter(id => keysBefore.has(id) !== keys.has(id))
+    if (shown.length > 0) {
+      for (const id of db
+        .prepare(
+          'SELECT DISTINCT bp.block_id FROM block_properties bp WHERE bp.property_id IN (SELECT value FROM json_each(?)) ' +
+            'AND EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = bp.id)',
+        )
+        .pluck()
+        .all(json(shown)) as string[]) {
+        blocks.add(id)
+      }
+    }
   }
 
   // The holders of a value whose facts changed: only a value with no place
-  // is written from its row (`ownLine`) or under its first holder (FD5),
-  // and one whose places changed may have just lost or gained its last.
-  // And the values a changed holder keeps children of (FD5), whose heading
-  // may move to another holder.
+  // is written in full, in its first holder's Properties outline, and one
+  // whose places changed may have just lost or gained its last. And the
+  // values with no place a changed holder holds, whose heading may move to
+  // another holder (docs/plans/fields-as-rows.md).
   for (const id of db
     .prepare(
       'SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
@@ -1224,7 +1274,6 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
     .prepare(
       'SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
         'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL ' +
-        'AND EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = v.ref_block_id) ' +
         'AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id AND p.parent_id IS NOT NULL)',
     )
     .pluck()

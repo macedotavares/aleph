@@ -16,6 +16,106 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-11-24, fields-as-rows Part 2
+
+Branch `claude/properties-outline`, main merged at 67084d8, then Part 2's
+steps 5 to 10 (4f3544b to b6854a2), the specs that read values from the
+outline (7b62899), and main's c49bd85 merged (e767785). The machine: as
+the first run's, Node 24 for the unit tests.
+
+**For the Mac's session, in short:**
+
+- Part 2 passes every check the cloud can run but its known failures: the
+  unit files each step touched and the held walks, the value specs (323
+  tests) and the three of Verification 2, and Verification 3 in Emacs 29.3
+  on the corpus as Part 2 writes it.
+- One failure on any machine that isn't Part 2's: `search-criteria.spec.ts`,
+  "a property clause picks from the options and the values in use", fails
+  on the merge commit's build too: the picker lists "This node" and "This
+  node's parent" before the options, which the spec doesn't expect.
+- Main's c49bd85 is merged here: with it `reload.test.ts` passes whole, its
+  "retitle" failure the test's.
+- Left for the Mac: Verification 4 to 7 (efficiency, the conversion's dry
+  run, the phone, bytes and timings), Verification 3 on a grown copy of the
+  workspace, and every timing below.
+
+### Unit tests and type checks
+
+| Run | Code | Result |
+|---|---|---|
+| After the merge: `@aleph/org`, load-version, reload, kept-index, org-writer, document, live-reload, found-reload, long-reload, property-values-roundtrip, open-workspace | 67084d8 | org 273 passed; desktop 291 passed, 2 failed |
+| Steps 5 and 6: the 61 files they touch | 026309c | 787 passed, 5 failed |
+| Step 7: labels-catch-up, labels-steps, kept-index, load-version, save-away, save-job, value-labels | 6338a0f | 97 passed, 1 failed |
+| Step 7: org-writer, labels-catch-up, labels-steps, reload | 6338a0f | 144 passed, 2 failed |
+| Step 8: devices, document, role, store, writer-role, value-times, load-version, kept-index | a47987b | 150 passed |
+| Step 9, its corpus with a shape since dropped: load-version, kept-index, properties-outline, snapshot-format, folder, clone-repairs, semantic-eval, reload | 61bd629's first version | 129 passed, 1 failed, 1 skipped (no model) |
+| `@aleph/org`, the whole package | b6854a2 | 278 passed |
+| `pnpm typecheck`: org, shared, desktop | b6854a2 | clean |
+| The held walks, three files a run: org-writer, change-sets, document | b6854a2 | 130 passed |
+| save-job, reload, kept-index | b6854a2 | 138 passed, 1 failed |
+| labels-catch-up, labels-steps, devices | b6854a2 | 52 passed |
+| The corpus's: properties-outline, snapshot-format, folder, clone-repairs, load-version | b6854a2 | 17 passed |
+| reload, main's c49bd85 merged | e767785 | 76 passed |
+
+Every failure is known:
+
+- **The test's, fixed on main:** `reload.test.ts`, "by file, after one
+  edit: retitle" (seed 1, then seed 6 once the corpus grew), and the deeper
+  walk's seed 290 while it lasted. Part 1 filed it apart as an older fault
+  of the reload; main's c49bd85 shows it was the walk's fresh copy, loaded
+  without the note of renames behind. Merged, `reload.test.ts` passes
+  whole.
+- **The cloud's:** `value-labels.test.ts`, a catch-up step under 50 ms (89 ms
+  here); `open-workspace.test.ts` and `workspace-trash.test.ts`, root reads a
+  file `chmod 000` made unreadable.
+
+### E2E
+
+| Run | Build | Result |
+|---|---|---|
+| The value specs before they read the outline: a first look | 026309c | 137 passed, 32 failed |
+| The same 9 files' failures on the merge commit's build, to sort them | 67084d8 | 50 passed, 7 failed |
+| Every spec that reads values or fields from the files, and row-consistency, tags-and-properties, emacs-file and task-repeat: 46 files | 6338a0f | 289 passed, 34 failed |
+| The 34 again, after the specs' fixes (by title where a spec's lines moved) | b6854a2 | 8 pass, 26 fail |
+| keep-page's first test, 3 times on each build | 67084d8, b6854a2 | 2 of 3, 3 of 3 |
+
+The three of Verification 2 are `properties-outline.spec.ts` (a value's edit
+time through a rebuild from the files; a property renamed, its holders'
+headings catching up) and `live-reload.spec.ts`, "a value heading typed into
+a Properties outline by hand is read as the row's value".
+
+The 34, sorted:
+
+- **Fixed in the specs since (8):** keep-page's Address and the address it
+  keeps as its value's own heading; live-reload's and properties-outline's
+  new tests (a key the table shows capitalized, a node's fields opened in
+  place); undo-gestures' values and outline read from the file (3);
+  value-children's rows under a value and where-made's place, by their
+  levels.
+- **On the merge commit's build too, not Part 2's (7):** row-consistency
+  (2) and values-nodes (4; the Mac's run of the merge's branch failed two of
+  them, so two may be the cloud's), and search-criteria (above).
+- **The cloud's, on the first run's lists (19):** keys the two systems read
+  otherwise (attachments 4, undo-gestures 2, value-children's Shift+Tab),
+  macOS's own (attachments' Clean up, where-made's Location Services), no
+  model for search by meaning (connect-trail 2, related-blocks 2), what the
+  container can't fetch (the Map 3), drawing measured in pixels
+  (inverse-relations, the Map's names, pill-row-box).
+- keep-page's page line, waited for 10 s while the picture is captured,
+  missed once in three on the merge commit's build under load: the cloud's.
+
+### Emacs (Verification 3)
+
+`emacs -Q` 29.3, installed in the container, on the corpus loaded and
+rendered by Part 2's writer (9 files, 138 headings): every file opens and
+parses; the agenda lists a Date value on its day, at its time, with no words
+(its title is the stamp alone); with the companion of
+`docs/plans/emacs-org-file.md`, `rating>3` and `crew={Lena}` match and Org's
+column view lists the screening's properties, loaded with and without
+`lexical-binding`. The appendix's helper as written recursed without
+`lexical-binding`; the companion advises `org-cached-entry-get` as
+`org-entry-get` is. A grown copy of the workspace is the Mac's.
+
 ## 2026-11-24, the first run
 
 Branch `claude/laughing-faraday-ckuyyi`. The code under test is main's

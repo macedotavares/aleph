@@ -13,6 +13,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { addPropertyValue, createBlock, getBlockProperties } from './blocks.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -67,7 +68,11 @@ describe('a value that keeps children', () => {
   it('writes back as it was read, and a second load reads the same', () =>
     withDb(SOURCE, (_ctx, db) => {
       const text = serializeWorkspace(db)
-      expect(text).toMatch(/\*\*\* Sapiens\n[\s\S]*?:resumo: \[\[id:vc000000-0000-4000-a000-000000000002\]\[How we got here\]\]\n:END:\n\*\*\*\* How we got here\n:PROPERTIES:\n:ID: vc000000-0000-4000-a000-000000000002\n[\s\S]*?:KIND: value\n:END:\n\*\*\*\*\* money\n/)
+      // The value is its node's heading in the book's Properties outline, its
+      // rows under it (docs/plans/fields-as-rows.md); no `:KIND: value` (FD5).
+      expect(writtenValues(text, BOOK)).toEqual([{ property: 'resumo', definition: RESUMO, title: 'How we got here', id: SUMMARY }])
+      expect(text).toMatch(/^\*{6} How we got here\n:PROPERTIES:\n:ID: vc000000-0000-4000-a000-000000000002\n(?::[A-Z]+: .*\n)*:END:\n\*{7} money\n/mu)
+      expect(text).not.toContain(':KIND: value')
       // The value's heading comes before the holder's own children.
       expect(text.indexOf('**** How we got here')).toBeLessThan(text.indexOf('**** A note on the cover'))
       withDb(text, (_c, again) => expect(serializeWorkspace(again)).toBe(text))
@@ -81,8 +86,8 @@ describe('a value that keeps children', () => {
       addPropertyValue(ctx, { id: 'f', blockId: OTHER, propertyId: RESUMO }, 'Short', value.block.id)
       createBlock(ctx, 'a first point', null, value.block.id, 'a0')
       const text = serializeWorkspace(db)
-      expect(text).toContain(`:resumo: [[id:${value.block.id}][Short]]`)
-      expect(text).toMatch(/\*\*\*\* Short\n:PROPERTIES:\n[\s\S]*?:KIND: value\n:END:\n\*\*\*\*\* a first point\n/)
+      expect(writtenValues(text, OTHER)).toEqual([{ property: 'resumo', definition: RESUMO, title: 'Short', id: value.block.id }])
+      expect(text).toMatch(new RegExp(`^(\\*+) Short\\n:PROPERTIES:\\n:ID: ${value.block.id}\\n(?::[A-Z]+: .*\\n)*:END:\\n\\1\\* a first point\\n`, 'mu'))
       withDb(text, (_c, again) => expect(childrenOf(again, value.block.id)).toEqual(['a first point']))
     }))
 })

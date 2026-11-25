@@ -31,6 +31,7 @@ import {
   placementKey,
   propertyDrawerKey,
   type PropertyDef,
+  type PropertyValues,
   type SerializeData,
 } from '@aleph/org'
 import { statement } from '../db/statements.js'
@@ -883,34 +884,32 @@ export class SerializeModel {
   }
 
   /**
-   * One drawer entry per VALUE. A property row with no values contributes
-   * nothing at all — not even an empty key line. And the block's hidden
-   * marks, as `:HIDDEN:`.
+   * The block's properties that hold values, for its Properties outline
+   * (docs/plans/fields-as-rows.md): one entry per property, its values in
+   * order, each with its line (`ownLine`, or a link with its label, or its
+   * text). A property row with no values contributes nothing at all. And
+   * the block's hidden marks, as `:HIDDEN:`.
    */
   private setDrawer(holder: string): void {
     const g = this.globals!
-    const entries: Array<readonly [string, string]> = []
+    const properties: PropertyValues[] = []
     for (const r of this.propRowsOf.get(holder) ?? []) {
       if (r.values.length === 0) continue
-      // A null property_id means an ad-hoc key, written back VERBATIM — not
-      // slugified, not validated.
-      const serializedKey =
-        r.propertyId !== null
-          ? propertyDrawerKey(r.propertyId, g.propDefNames.get(r.propertyId) ?? r.key, g.slugIndex)
-          : r.key
-      for (const [value, refId] of r.values) {
+      // A live definition's heading names it by `:PROPERTY:`. A null
+      // property_id is an ad-hoc key, written back VERBATIM as the title, not
+      // slugified, not validated; a definition the index no longer holds
+      // live keeps the drawer key it had, which names nothing, as one.
+      const name = r.propertyId === null ? undefined : g.propDefNames.get(r.propertyId)
+      const values = r.values.map(([value, refId]): readonly [string, string | null] => {
         const line = refId !== null ? this.ownLine(refId) : null
-        entries.push(
-          line !== null
-            ? ([serializedKey, line] as const)
-            : refId !== null
-              ? ([serializedKey, `[[id:${refId}][${escapeOrgLabel(flattenOrgLabel(value))}]]`] as const)
-              : ([serializedKey, value] as const),
-        )
-      }
+        if (line !== null) return [line, refId]
+        return refId !== null ? [`[[id:${refId}][${escapeOrgLabel(flattenOrgLabel(value))}]]`, refId] : [value, null]
+      })
+      if (r.propertyId !== null && name !== undefined) properties.push({ property: r.propertyId, name, values })
+      else properties.push({ property: null, name: r.propertyId === null ? r.key : propertyDrawerKey(r.propertyId, r.key, g.slugIndex), values })
     }
-    if (entries.length > 0) this.data.blockProps.set(holder, entries)
-    else this.data.blockProps.delete(holder)
+    if (properties.length > 0) this.data.propertyValues.set(holder, properties)
+    else this.data.propertyValues.delete(holder)
 
     // `:HIDDEN:`. A mark on a definition the file leaves out (one in the
     // trash) is not written, since its key would name nothing.
@@ -937,15 +936,16 @@ export class SerializeModel {
   }
 
   /**
-   * The values that keep children (FD5, docs/plans/fields.md): a value
-   * block with children and no place of its own is written as a heading
-   * under its first live holder (by id), before that holder's children.
-   * Worked out whole each time: few values keep children.
+   * The values each holder writes in full (docs/plans/fields-as-rows.md,
+   * decisions 2 and 8): a value block with no place of its own is its
+   * heading in the Properties outline of its first live holder (by id), its
+   * rows under it; every other holder writes its line. Worked out whole, at
+   * a full read.
    */
   private setValueHeadings(): void {
     const next = new Map<string, string[]>()
     for (const [ref, holders] of this.refHolders) {
-      if (!this.data.children.has(ref) || !this.rows.has(ref)) continue
+      if (!this.rows.has(ref)) continue
       if ((this.placementsOf.get(ref)?.length ?? 0) > 0) continue
       const holder = [...holders.keys()].filter(h => this.rows.has(h) && h !== ref).sort()[0]
       if (holder === undefined) continue

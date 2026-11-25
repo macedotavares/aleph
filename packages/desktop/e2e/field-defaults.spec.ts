@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { elementInk, textInk } from './ink.js'
+import { propertyTexts, valueLines } from '../test-support/org-text.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -46,11 +47,15 @@ const SOURCE =
   h(3, 'criado', MADE, ':TYPE: date\n:MULTI: false\n:SET_BY: created\n') +
   h(3, 'idade', AGE, ':TYPE: number\n:MULTI: false\n')
 
+/** A block's drawer, as the file holds it: a definition's settings, a block's own keys. */
 const drawerOf = (ws: Workspace, blockId: string) => {
   const text = workspaceText(ws.dir)
   const at = text.indexOf(`:ID: ${blockId}`)
   return text.slice(at, text.indexOf(':END:', at))
 }
+
+/** A block's values as its Properties outline writes them, `property: title` (docs/plans/fields-as-rows.md). */
+const valuesOf = (ws: Workspace, blockId: string) => valueLines(workspaceText(ws.dir), blockId)
 
 test("a tag typed on a row writes its fields' defaults, and a Created field shows the block's time", async () => {
   const ws = await launchWith(SOURCE)
@@ -62,12 +67,12 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
     await page.keyboard.type(' #tare', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
-    await expect.poll(() => drawerOf(ws, ROW)).toContain(`:estado: [[id:${TODO}][to do]]`)
-    const drawer = drawerOf(ws, ROW)
-    expect(drawer).toMatch(/:quando: <\d{4}-\d{2}-\d{2} \w{3}>/)
-    // A value is a node, written as its link.
-    expect(drawer).toMatch(/:nota: \[\[id:[^\]]+\]\[por ver\]\]/)
-    expect(drawer).not.toContain(':criado:')
+    await expect.poll(() => valuesOf(ws, ROW)).toContain(`estado: [[id:${TODO}][to do]]`)
+    const values = valuesOf(ws, ROW)
+    expect(values).toMatch(/^quando: <\d{4}-\d{2}-\d{2} \w{3}>$/mu)
+    // A value is a node, written as its heading.
+    expect(values).toContain('nota: por ver\n')
+    expect(values).not.toContain('criado:')
 
     // The row's fields: Created reads the block's own time.
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`).first()
@@ -84,7 +89,7 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
 
     // Undo takes the tag and the values its defaults wrote.
     await page.keyboard.press('ControlOrMeta+z')
-    await expect.poll(() => drawerOf(ws, ROW)).not.toContain(':estado:')
+    await expect.poll(() => valuesOf(ws, ROW)).not.toContain('estado:')
   } finally {
     await ws.close()
   }
@@ -161,7 +166,7 @@ test("a system field's value has a bullet where the other values' bullets are, a
     expect(await made.innerHTML()).toBe(html)
     await expect(page.locator('.block-context-menu, .settings-popover')).toHaveCount(0)
     expect(await mark.evaluate((el) => getComputedStyle(el).cursor)).toBe('default')
-    expect(workspaceText(ws.dir)).not.toContain(':criado:')
+    expect(propertyTexts(workspaceText(ws.dir), 'criado')).toEqual([])
   } finally {
     await ws.close()
   }
@@ -211,7 +216,7 @@ test("a number field's Default is typed in place, drawn as the other settings' v
     await page.keyboard.type(' #tare', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
-    await expect.poll(() => drawerOf(ws, ROW)).toMatch(/:idade: (13|\[\[id:[^\]]+\]\[13\]\])\n/)
+    await expect.poll(() => valuesOf(ws, ROW)).toMatch(/^idade: (13|\[\[id:[^\]]+\]\[13\]\])\n/mu)
   } finally {
     await ws.close()
   }
@@ -264,8 +269,8 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
     // Now copies the moment: a stamp with its time.
-    await expect.poll(() => drawerOf(ws, ROW)).toMatch(/:quando: <\d{4}-\d{2}-\d{2} \w{3} \d{2}:\d{2}>/)
-    expect(drawerOf(ws, ROW)).not.toContain(':criado:')
+    await expect.poll(() => valuesOf(ws, ROW)).toMatch(/^quando: <\d{4}-\d{2}-\d{2} \w{3} \d{2}:\d{2}>$/mu)
+    expect(valuesOf(ws, ROW)).not.toContain('criado:')
   } finally {
     await ws.close()
   }
@@ -295,14 +300,14 @@ test('a default set on a field in use offers to fill its empty fields, and one u
     await expect(dialog.locator('.confirm-body')).toHaveText('In 2 nodes, idade is empty. Each takes 13, the new default. Undo empties them again.')
     // Asked after the default is set: the file holds it either way.
     await expect.poll(() => drawerOf(ws, AGE)).toContain(':DEFAULT: 13')
-    expect(drawerOf(ws, ROW)).not.toContain(':idade:')
+    expect(valuesOf(ws, ROW)).not.toContain('idade:')
     await dialog.getByRole('button', { name: 'Fill' }).click()
     await expect(dialog).toHaveCount(0)
-    for (const row of [ROW, OTHER]) await expect.poll(() => drawerOf(ws, row)).toMatch(/:idade: \[\[id:[^\]]+\]\[13\]\]/)
+    for (const row of [ROW, OTHER]) await expect.poll(() => valuesOf(ws, row)).toContain('idade: 13\n')
 
     // One undo takes both values; the default stays.
     await page.keyboard.press('ControlOrMeta+z')
-    for (const row of [ROW, OTHER]) await expect.poll(() => drawerOf(ws, row)).not.toContain(':idade:')
+    for (const row of [ROW, OTHER]) await expect.poll(() => valuesOf(ws, row)).not.toContain('idade:')
     expect(drawerOf(ws, AGE)).toContain(':DEFAULT: 13')
 
     // Not now: Cancel fills nothing.
@@ -313,7 +318,7 @@ test('a default set on a field in use offers to fill its empty fields, and one u
     await expect(dialog.locator('.confirm-body')).toHaveText('In 2 nodes, idade is empty. Each takes 14, the new default. Undo empties them again.')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect.poll(() => drawerOf(ws, AGE)).toContain(':DEFAULT: 14')
-    expect(drawerOf(ws, ROW)).not.toContain(':idade:')
+    expect(valuesOf(ws, ROW)).not.toContain('idade:')
   } finally {
     await ws.close()
   }
@@ -370,7 +375,7 @@ test('a Date set by Task done shows the tick, and goes empty on an untick', asyn
     const d = new Date()
     const month = d.toLocaleString('en-GB', { month: 'long' })
     await expect(cell).toContainText(`${d.getDate()} ${month}`)
-    await expect.poll(() => drawerOf(ws, SHIP)).not.toContain(':feito:')
+    await expect.poll(() => valuesOf(ws, SHIP)).not.toContain('feito:')
     await row.locator('.task-checkbox').first().click()
     await expect(cell).toHaveText('')
   } finally {
@@ -414,9 +419,9 @@ test('a task tagged under a meeting takes its projecto, and undo takes it away w
     await page.keyboard.type(' #tare', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
-    await expect.poll(() => drawerOf(ws, id(33))).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
+    await expect.poll(() => valuesOf(ws, id(33))).toContain(`projecto: [[id:${CARD}][CardAvantaj]]`)
     await page.keyboard.press('ControlOrMeta+z')
-    await expect.poll(() => drawerOf(ws, id(33))).not.toContain(':projecto:')
+    await expect.poll(() => valuesOf(ws, id(33))).not.toContain('projecto:')
   } finally {
     await ws.close()
   }
@@ -440,16 +445,16 @@ test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo
     // It stands under the meeting, its projecto CardAvantaj.
     const parent = () => page.locator(`.outline-item-row[data-row-block-id="${BOOK}"]`).first().getAttribute('data-parent-block-id')
     await expect.poll(parent).toBe(MEETING)
-    await expect.poll(() => drawerOf(ws, BOOK)).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
+    await expect.poll(() => valuesOf(ws, BOOK)).toContain(`projecto: [[id:${CARD}][CardAvantaj]]`)
     // The disc lands with the fill (your answer of 2026-11-16).
     await expect(disc).toHaveAttribute('data-collapsed', '')
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(parent).toBe(HOME_ID)
-    await expect.poll(() => drawerOf(ws, BOOK)).not.toContain(':projecto:')
+    await expect.poll(() => valuesOf(ws, BOOK)).not.toContain('projecto:')
     await expect(disc).not.toHaveAttribute('data-collapsed', '')
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(parent).toBe(MEETING)
-    await expect.poll(() => drawerOf(ws, BOOK)).toContain(`:projecto: [[id:${CARD}][CardAvantaj]]`)
+    await expect.poll(() => valuesOf(ws, BOOK)).toContain(`projecto: [[id:${CARD}][CardAvantaj]]`)
   } finally {
     await ws.close()
   }

@@ -78,7 +78,13 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // the load's own time. The corpus's Meeting gained a value of each kind.
 // Version 28 reads a field's `:VALUES: nodes`, which a load before it read as
 // freeform (docs/plans/one-field-type-for-writing.md); the corpus's `crew`.
-const RECORDED = { version: 28, digest: '8ef207f2dcaf652b' }
+// Version 29 reads a node's Properties outline (docs/plans/fields-as-rows.md,
+// Part 1), which a load before it read as rows; the corpus's two screenings.
+// Version 30 reads a property heading typed with no `:PROPERTY:` by its title,
+// verbatim, where 29 made a slug of it, and a value heading's title holding
+// brackets as its label (docs/plans/fields-as-rows.md, Part 2); the first
+// screening's "Energy level" and "working title".
+const RECORDED = { version: 30, digest: 'ac210d5e67fe2dcf' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

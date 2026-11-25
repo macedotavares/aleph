@@ -26,7 +26,8 @@ The Calendar's, the Library's and a year's file is written only while it holds
 something beyond its id and title: their ids are fixed or their date's
 (`yearBlockId`), their times say nothing, and the join makes them where no file
 holds them (EA12c).
-The Library's pages are written in a file per month of their making, and the Library
+A node's values are its Properties outline, the first of its children (Times, ids and
+the drawer). The Library's pages are written in a file per month of their making, and the Library
 keeps them in the order they were made; rows go in a day, never straight under the
 Calendar, a year or a month. The folder is Root, which no file holds: a load makes it
 from Home's creation. Files the layout doesn't name are left out of the load.
@@ -80,22 +81,50 @@ load dates a calendar day at its midnight there. A load reads a missing `:CREATE
 wrote, from the id, to the minute, and a missing `:UPDATED:` as the
 creation.
 
-A field's value typed in a holder's drawer, `[[id:…][label]]` with no
-heading of its own, has no times in the files. Every read of its file (a
-load, a reload, a take from another device) dates it the same way
-(`org-sync/unheaded-time.ts`): from its id, to the minute, as a heading
-with no `:CREATED:` is dated. An id that holds no time (a UUIDv4 from
-before EA12c) takes its earliest holder's creation, to the minute: a value
-is typed into a block that stands already. A value written whole on its
-line, whose block each load makes again with a fresh id, takes its
-holder's. A value with rows under it has its `:KIND: value` heading, and
-the times that heading carries. A node a text links with no heading of its
-own is dated by the same rule. An edit to a value's text moves its time in
-the session, and the next read of its file takes it back to this (the
-user's answer of 2026-11-24): an exact edit time would write a time per
-value into the file. The document keeps no times for such a block (the
-reader's `headless`): the applier gives a new one this rule's time and
-leaves an existing one's as it is.
+A node's values are written as its Properties outline (since 2026-11-24,
+`docs/plans/fields-as-rows.md`): the first of its children, after its drawer
+and note, is a heading titled `Properties` with `:KIND: properties` and no
+`:ID:` in its drawer; under it, a heading per property that holds values, in
+the table's order, titled with the property's name and naming its
+definition by `:PROPERTY:` and the definition's id (a key no live
+definition names is its title alone, verbatim); under each, its values in
+order. Neither the Properties node nor a property heading is a block. A
+value whose node has no place of its own (a typed value, a node made in a
+Nodes cell) is written in full as any row, its heading carrying the node's
+`:ID:`, its times, its note and its rows, under its first holder by id
+(`setValueHeadings`); every other holder, and every holder of a node that
+stands elsewhere (a picked node, an option, a page), writes a bare link
+line, `[[id:…][label]]`, the placement line a clone writes (rule 2). A
+value the line says whole (a Date's stamp, a web link with its label, text
+holding pills) is a bare heading holding the line, which each load makes a
+block of again with a fresh id and its holder's times. The trash file
+writes an entry's outline as the org file does; rows copied to the
+clipboard write every value as its line (`serializeSubtree`).
+
+`@aleph/org`'s `parse` folds the outline into the holder's values
+(`foldPropertiesOutlines`), so the load reads them as it read drawer lines
+and FD5's `:KIND: value` headings, which it still reads (History's older
+versions, a line typed by hand) and the next save writes as an outline. A
+property heading with no `:PROPERTY:` (typed by hand) is named by its title,
+verbatim. A reload's cut (`readInPart`) reads an outline as its holder's
+own lines, wherever it stands among the holder's children, so a part holds
+all of a node's values or none. The save's cut (`scanHeadings`) keys
+nothing in an outline but a value written in full: the Properties node, a
+property heading and a value's link line are no blocks and no placements,
+so a node's edit never drops the holders' lines that name it, and a value
+written in full keys its node, its rows rows. A save of a value renders its
+first holder's file
+(`touchedFiles`, `FileScope.valueHeading`). A property heading's title is a
+label that a definition's rename catches up by steps (A rename's
+catch-up).
+
+Every value's times are its heading's. A node a value or a text names with
+no heading of its own (an older file's drawer line, an edit outside Aleph)
+is dated the same at every read (`namedTime` in `org-sync/load.ts`): by its
+id, to the minute; when its id holds no time, by the earliest holder of a
+value naming it, which it can't be older than; else by the load. The save
+after the load writes its heading with that time. Two loads of one older
+file so make one document (EA13d).
 
 A year of the
 Calendar takes its id from its date (`yearBlockId`), and since EA13 a
@@ -121,8 +150,8 @@ marks, `:REQUIRED:`,
 `:HIDDEN:` (the tag fields × took off this block, by their drawer keys,
 `docs/plans/p3-tag-changes-without-a-row-per-block.md`),
 `:TEMPLATE_DELETED:` (the rows of its tags' Templates whose copies you
-took out of it, as links, `docs/plans/template-rows-you-delete.md`), and
-one line per property value. A tag block's drawer carries its own
+took out of it, as links, `docs/plans/template-rows-you-delete.md`). Its
+values are its Properties outline, above. A tag block's drawer carries its own
 keys after the times: `:COLOR:`, `:EXTENDS:` (the tags it extends, by
 name, `docs/plans/t7-tag-inheritance.md`), `:CHILDREN:` (the tag a row
 made under one of its blocks takes, by name), and its task setting,
@@ -214,6 +243,19 @@ before the catch-up to a full render but for those holders' labels, and after it
 the render; `labels-catch-up.test.ts` holds the session's steps, quit, waits and
 relaunch, and `labels-steps.test.ts` the landings, a write and an edit from outside
 between steps, and the quit.
+
+A field's holders write its name as the title of their property heading
+(`docs/plans/fields-as-rows.md`, decision 7), so a definition's rename catches up
+the same way: the save writes the definition, migration v44's trigger lists it, and
+the steps render its holders, those of its values first and then the property rows
+naming it (`gatherHolders`, `Catching.fields`). The rename moves every holder's
+`block_properties.key` in the index at once, which the writer's triggers don't
+count as a change to the holder's file while the definition is live
+(`whenChanged`): a live definition's heading reads its name from the definition.
+A definition into or out of the trash changes its holders' headings at once
+(`touchedFiles`): one the file leaves out is named by its key alone. The heading's
+`:PROPERTY:` names the definition by its id throughout, so a read of a holder still
+behind takes no old name, and the label note keeps nothing a load needs for it.
 
 ## Change sets and what windows show
 

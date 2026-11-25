@@ -18,19 +18,21 @@ const parse = (text: string) => parseIn(text, ZONE)
 const MEETING = 'aa000000-0000-4000-a000-000000000001'
 
 describe("a field's later values", () => {
-  it('are written as :key+:', () => {
+  // Aleph writes a key's values as headings under its property heading
+  // (docs/plans/fields-as-rows.md); `:key+:` is read, as Org writes it.
+  it('are written as headings under their property, in order', () => {
     const data = emptySerializeData(ZONE)
     const at = new Date(2026, 9, 12, 12, 0).getTime()
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
     data.blocks.set(MEETING, ['Kick-off', at])
     data.children.set(ROOT_BLOCK_ID, [MEETING])
-    data.blockProps.set(MEETING, [
-      ['cliente', 'Acme Corp'],
-      ['local', 'Lisboa'],
-      ['cliente', 'Lardo'],
-      ['cliente', 'Northly'],
+    data.propertyValues.set(MEETING, [
+      { property: null, name: 'cliente', values: [['Acme Corp', null], ['Lardo', null], ['Northly', null]] },
+      { property: null, name: 'local', values: [['Lisboa', null]] },
     ])
-    expect(serialize(data)).toContain(':cliente: Acme Corp\n:local: Lisboa\n:cliente+: Lardo\n:cliente+: Northly\n:END:\n')
+    const text = serialize(data)
+    expect(text).not.toContain(':cliente')
+    expect(text).toContain('*** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n**** cliente\n***** Acme Corp\n***** Lardo\n***** Northly\n**** local\n***** Lisboa\n')
   })
 
   it('read back as values of the key, in order', () => {
@@ -48,9 +50,8 @@ describe("a field's later values", () => {
     data.blocks.set(ROOT_BLOCK_ID, ['Root', at])
     data.blocks.set(MEETING, ['Kick-off', at])
     data.children.set(ROOT_BLOCK_ID, [MEETING])
-    const props: Array<[string, string]> = [['cliente', 'Acme Corp'], ['cliente', 'Lardo']]
-    data.blockProps.set(MEETING, props)
+    data.propertyValues.set(MEETING, [{ property: null, name: 'cliente', values: [['Acme Corp', null], ['Lardo', null]] }])
     const kickOff = parse(serialize(data)).find(b => b.content === 'Kick-off')!
-    expect(kickOff.properties).toEqual(props)
+    expect(kickOff.properties).toEqual([['cliente', 'Acme Corp'], ['cliente', 'Lardo']])
   })
 })

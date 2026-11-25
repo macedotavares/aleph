@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { propertyTexts } from '../test-support/org-text.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -51,7 +52,8 @@ test("Shift+Enter on a value makes its child, which the file keeps under the val
     await expect(page.locator('.block-editor-input:focus')).toHaveText('')
     await page.keyboard.type('nations', { delay: 30 })
     await page.keyboard.press('Escape')
-    await expect.poll(() => org(ws)).toMatch(/:KIND: value\n:END:\n\*\*\*\*\* nations\n/)
+    // Under the value's heading in the book's Properties outline (docs/plans/fields-as-rows.md).
+    await expect.poll(() => org(ws)).toMatch(/^(\*+) How we got here\n:PROPERTIES:\n(?:.*\n)*?:END:\n(?:[\s\S]*?\n)?\1\* nations\n/mu)
 
     page = await ws.relaunch()
     await gotoSection(page, 'Home')
@@ -92,13 +94,13 @@ test("Tab on a value, a move past its field's ends and Shift+Tab on its first ro
     await page.keyboard.press('Shift+Tab')
     await rung(money)
     await expect(page.locator('.property-field-values .outline-item-children .block-editor-input', { hasText: /^money$/ })).toBeVisible()
-    expect(org(ws)).toMatch(/\n\*\*\*\* How we got here\n[\s\S]*?\n\*\*\*\*\* money\n[\s\S]*?\n\*\*\*\*\* religion\n/)
+    expect(org(ws)).toMatch(/^(\*+) How we got here\n[\s\S]*?\n\1\* money\n[\s\S]*?\n\1\* religion\n/mu)
     // Deeper, rows indent and outdent as anywhere: religion under money, and back.
     await page.locator('.property-field-values .block-editor-input', { hasText: /^religion$/ }).click()
     await page.keyboard.press('Tab')
-    await expect.poll(() => org(ws)).toMatch(/\n\*\*\*\*\* money\n[\s\S]*?\n\*\*\*\*\*\* religion\n/)
+    await expect.poll(() => org(ws)).toMatch(/^(\*+) money\n[\s\S]*?\n\1\* religion\n/m)
     await page.keyboard.press('Shift+Tab')
-    await expect.poll(() => org(ws)).toMatch(/\n\*\*\*\*\* money\n[\s\S]*?\n\*\*\*\*\* religion\n/)
+    await expect.poll(() => org(ws)).toMatch(/^(\*+) money\n[\s\S]*?\n\1 religion\n/m)
   } finally {
     await ws.close()
   }
@@ -126,7 +128,9 @@ test("Shift+Tab on a value in the Properties table rings and stays; ← at its s
     await page.keyboard.press('ArrowLeft')
     const name = page.locator('.property-table-row', { has: value }).locator('.property-table-key [data-pill-widget]')
     await expect(name).toBeFocused()
-    expect(org(ws)).toMatch(/\*\*\* Other\n(?:.*\n)*?:resumo: \[\[id:[^\]]+\]\[A plain one\]\]\n/)
+    // The value stands: its line as the file was written, or its node's
+    // heading in Other's Properties outline (docs/plans/fields-as-rows.md).
+    expect(propertyTexts(org(ws), 'resumo').some(t => t === 'A plain one' || /^\[\[id:[^\]]+\]\[A plain one\]\]$/u.test(t))).toBe(true)
   } finally {
     await ws.close()
   }
@@ -150,7 +154,8 @@ test('Shift+Enter on a value with no children yet opens the row on its new child
     await page.keyboard.type('first', { delay: 30 })
     await expect(child).toHaveText('first')
     await page.keyboard.press('Escape')
-    await expect.poll(() => org(ws)).toMatch(/\*\*\*\* A plain one\n(?:.*\n)*?:KIND: value\n:END:\n\*\*\*\*\* first\n/)
+    await expect.poll(() => org(ws)).toMatch(/^(\*+) A plain one\n:PROPERTIES:\n(?:.*\n)*?:END:\n\1\* first\n/mu)
+    expect(org(ws)).not.toContain(':KIND: value')
   } finally {
     await ws.close()
   }
