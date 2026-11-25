@@ -171,7 +171,7 @@ These change the file broadly or touch fragile code:
               (let ((pend (save-excursion (org-end-of-subtree t t))))
                 (outline-next-heading)
                 (while (< (point) pend)
-                  (let ((name (org-get-heading t t t t)) (flevel (org-current-level))
+                  (let ((name (aleph--label (org-get-heading t t t t))) (flevel (org-current-level))
                         (fend (save-excursion (org-end-of-subtree t t))) vals)
                     (outline-next-heading)
                     (while (< (point) fend)

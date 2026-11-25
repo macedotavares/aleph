@@ -20,7 +20,7 @@
 // two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
-import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, datedIdOfHeading, formatOrgLink, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -181,15 +181,11 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, marks:
   // Every block heading carries a drawer: its :ID:, when it was made, and
   // when it was last edited where that's a later minute
   // (docs/plans/row-ids-and-times.md, EA12c). The placement lines stay bare, because a bare heading that is
-  // only a link is how the file marks a placement. The one exception is a
-  // month or a day of the Calendar written bare (docs/plans/leaner-files.md):
-  // its id is its date's and it holds nothing but its title and its rows, so
-  // a load gives it back its id from its heading (below).
+  // only a link is how the file marks a placement.
   // Fixed key order. Alphabetising is invisible to the parser but fails
   // byte comparison on every drawer in the file.
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${blockId}\n`)
-  const keysFrom = out.length
   // The Calendar's, the Library's and a year's times say nothing (EA12c), and
   // nor do a month's and a day's: their date is their time
   // (docs/plans/leaner-files.md). So is a block whose id is a date's, wherever it stands.
@@ -279,24 +275,6 @@ function renderBlock(blockId: string, data: SerializeData, drawer = true, marks:
   if (lastRepeat !== undefined) out.push(`:LAST_REPEAT: ${formatOrgTimestamp(lastRepeat, data.zone)}\n`)
   // The trash file's own lines, last (EA4).
   for (const line of marks) out.push(`${line}\n`)
-  // A month or a day written bare (docs/plans/leaner-files.md): one that
-  // reads as its date where it stands, whose id is the one its heading
-  // gives, and whose drawer would hold its id alone, with no note, planning
-  // line, task or tags; and that no link names, so any Org tool follows a
-  // link to it by its `:ID:`.
-  if (
-    dated &&
-    out.length === keysFrom &&
-    note === '' &&
-    planningLine === '' &&
-    task == null &&
-    (tags?.length ?? 0) === 0 &&
-    datedIdOfHeading(content) === blockId &&
-    !data.linkedIds.has(blockId)
-  ) {
-    out.splice(keysFrom - 2)
-    return out.join('')
-  }
   out.push(':END:\n')
   // A code block's code, as Org's source block, before its note.
   if (isCode) for (const line of srcBlockLines(content, data.codeHeaders.get(blockId))) out.push(`${line}\n`)

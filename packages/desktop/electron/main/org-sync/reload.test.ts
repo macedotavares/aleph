@@ -316,21 +316,43 @@ const EDITS: Record<string, Edit> = {
     lines.splice(h.at + 1, end - h.at)
     return `bare ${h.title}`
   },
-  propertyAsLink(lines, pick) {
-    // A property heading's `:PROPERTY:` drawer written as its title's link.
-    const at = pick(lines.flatMap((l, i) => (/^\*+ /u.test(l) && lines[i + 1] === ':PROPERTIES:' && /^:PROPERTY: \S+$/u.test(lines[i + 2] ?? '') && lines[i + 3] === ':END:' ? [i] : [])))
-    const m = /^(\*+) (.*)$/u.exec(lines[at]!)!
-    const id = lines[at + 2]!.slice(':PROPERTY: '.length)
-    lines.splice(at, 4, `${m[1]} [[id:${id}][${m[2]}]]`)
-    return `property ${m[2]} as a link`
+  propertyAsDrawer(lines, pick) {
+    // A property heading's link line written back as its title and a
+    // `:PROPERTY:` drawer, as a hand edit or a History version brings it.
+    const at = pick(
+      lines.flatMap((l, i) => {
+        const m = /^(\*+) \[\[id:[^\]]+\]\[.*\]\]$/u.exec(l)
+        if (m === null) return []
+        // Its Properties heading, a level up, holds the marker.
+        for (let j = i - 1; j >= 0; j--) {
+          const up = /^(\*+) /u.exec(lines[j]!)
+          if (up === null) continue
+          if (up[1]!.length >= m[1]!.length) continue
+          return up[1]!.length === m[1]!.length - 1 && lines[j + 1] === ':PROPERTIES:' && lines[j + 2] === ':KIND: properties' ? [i] : []
+        }
+        return []
+      }),
+    )
+    const m = /^(\*+) \[\[id:([^\]]+)\]\[(.*)\]\]$/u.exec(lines[at]!)!
+    const title = m[3]!.replaceAll('\u200b', '')
+    lines.splice(at, 1, `${m[1]} ${title}`, ':PROPERTIES:', `:PROPERTY: ${m[2]}`, ':END:')
+    return `property ${title} with a drawer`
   },
-  freeTypeOff(lines, pick) {
-    // A definition's default type or multi left out.
+  freeTypeOn(lines, pick) {
+    // A definition's default type or multi written out, as an older file holds it.
     const p = headings(lines).find(h => h.id === PROPERTIES)!
-    const at = pick(lines.flatMap((l, i) => (i > p.at && i < p.end && (l === ':TYPE: free' || l === ':MULTI: true') ? [i] : [])))
-    const line = lines[at]!
-    lines.splice(at, 1)
-    return `${line} left out`
+    const defs = headings(lines).filter(h => h.at > p.at && h.at < p.end && h.level === p.level + 1 && h.id !== null)
+    const d = pick(defs)
+    const end = lines.indexOf(':END:', d.at)
+    const drawer = lines.slice(d.at + 1, end)
+    const choices = [...(drawer.some(l => l.startsWith(':TYPE: ')) ? [] : [':TYPE: free']), ...(drawer.some(l => l.startsWith(':MULTI: ')) ? [] : [':MULTI: true'])]
+    if (choices.length === 0) return null
+    const line = pick(choices)
+    // After its id and times, where the writer wrote it.
+    let at = d.at + 2
+    while (at < end && /^:(ID|CREATED|UPDATED|TYPE): /u.test(lines[at]!)) at++
+    lines.splice(at, 0, line)
+    return `${line} written on ${d.title}`
   },
 }
 function edit(texts: WorkspaceTexts, seed: number, count: number): { texts: WorkspaceTexts; done: string[] } {

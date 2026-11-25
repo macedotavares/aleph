@@ -187,7 +187,7 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
 
   // A field renamed (docs/plans/fields-as-rows.md, decision 7): its holders
   // write its name as their property heading's title, which catches up as a
-  // value's label does; the heading's `:PROPERTY:` names it throughout.
+  // value's label does; the heading's link names it throughout.
   it('writes a field renamed at once, and its holders\' property headings once the writes pause', async () => {
     const outlined = source().replaceAll(
       `:fase: [[id:${NODE}][Phase 1]]\n:END:\n`,
@@ -197,7 +197,11 @@ describe("a rename's holders in a session (EA15b part 2c)", () => {
     rmSync(folder(), { recursive: true, force: true })
     mkdirSync(folder(), { recursive: true })
     writeFolderText(folder(), outlined)
-    const titles = (path: string) => [...read(path).matchAll(new RegExp(`^\\*+ (.*)\\n:PROPERTIES:\\n:PROPERTY: ${FIELD}\\n`, 'gmu'))].map(m => m[1]!)
+    // A holder's property heading, in either shape: its title over a
+    // `:PROPERTY:` drawer, as this source writes it, or one link to the
+    // definition, as the writer writes it (docs/plans/leaner-files.md).
+    const titles = (path: string) =>
+      [...read(path).matchAll(new RegExp(`^\\*+ (?:(.*)\\n:PROPERTIES:\\n:PROPERTY: ${FIELD}\\n|\\[\\[id:${FIELD}\\]\\[(.*)\\]\\]\\n)`, 'gmu'))].map(m => m[1] ?? m[2]!)
     const headings = () => Object.fromEntries(holderFiles().map(path => [path, [...new Set(titles(path))]]))
     const s = start()
     await settle(s)

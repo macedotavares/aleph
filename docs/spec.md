@@ -967,7 +967,9 @@ The workspace is a tree, and a graph, of blocks. A block has:
   lands in another minute. A drawer with no `:CREATED:`, which a build
   between those dates wrote, reads it back from the ID. A row typed in Emacs with no
   `:CREATED:` takes the date of the calendar day above it, or the time Aleph
-  first loads it.
+  first loads it. A year, month or day of the Calendar has no times of its
+  own: its date is its time, and the file writes none; its drawer holds its
+  `:ID:` (since 2026-11-25, `docs/plans/leaner-files.md`).
 
 Private blocks have no author: the workspace is single-user by definition.
 Published blocks carry `author_pubkey` and `signature` (phase 3, §9.3).
@@ -1119,7 +1121,7 @@ sorted or added up; how a value looks is the renderer's
 (`docs/plans/property-types.md`, 2026-09-29). Free was named Text until
 2026-11-17 (your word: a field called Text left you to guess it holds
 pictures too); its bullet is Fluent's shapes, a circle behind a square,
-where Text's was a T, and the file writes `:TYPE: free`. A type Aleph
+where Text's was a T, and the file writes no `:TYPE:` for it. A type Aleph
 doesn't know is kept as written and treated as Free, its bullet Free's.
 Search result was a type from 2026-09-29 to 2026-11-24, when it became
 Free's Values choice Nodes (`docs/plans/one-field-type-for-writing.md`). A URL in any text is a link, and a
@@ -1416,7 +1418,7 @@ References show "Used by tags" and "Appears as <name>".
 written in its holder's Properties outline (since 2026-11-24,
 `docs/plans/fields-as-rows.md`): the holder's first child, a heading titled
 `Properties` with `:KIND: properties`, holds a heading per field, titled
-with its name and naming its definition by `:PROPERTY:`, and under each its
+as one line linking its definition, and under each its
 values in order. A value is written as a row is: its node's heading, with
 its `:ID:`, its times, its note and its rows, or, where the node stands
 elsewhere (a picked node, an option), a bare link line, `[[id:…][Lena Varga]]`.
@@ -4756,10 +4758,7 @@ A launch planned for the spring.
 :PROPERTIES:
 :KIND: properties
 :END:
-*** estado
-:PROPERTIES:
-:PROPERTY: 4d2e…
-:END:
+*** [[id:4d2e…][estado]]
 **** [[id:9e1a…][activo]]
 ** TODO Draft the brief
 :PROPERTIES: …
@@ -4778,9 +4777,10 @@ A launch planned for the spring.
 
 `tags.org` holds each tag with its `Fields` (`*** [[ref:3f2d…][estado]]`
 under `** Fields`, whose drawer says `:KIND: fields`) and `properties.org`
-each definition (`* estado`, its drawer with `:TYPE: free`, `:MULTI: false`,
+each definition (`* estado`, its drawer with `:MULTI: false`,
 `:VALUES: fixed`, then its `** Options`). `:PROPERTIES: …` stands for a
-drawer like the one under Projects. The headings with no drawer,
+drawer like the one under Projects; a month's and a day's hold `:ID:` alone,
+with no times. The headings with no drawer,
 `** [[id:5b0c…][Mercury]]` under Projects and the `Fields` binding, are
 placement lines (§7.1).
 
@@ -4856,7 +4856,7 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 ```
 
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
-`:TYPE:`, `:MULTI:`, and `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`
+and `:TYPE:`, `:MULTI:`, `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`
 and `:DEFAULT:` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES ORIGIN CHANGED_BY MADE_AT GEO RADIUS QUIET TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND

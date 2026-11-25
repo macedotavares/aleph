@@ -82,9 +82,9 @@ function workspace(): SerializeData {
   place('d', 'd1', 'p2')
   data.clonedCanonical.set('p2', LIBRARY_BLOCK_ID)
   data.linkedIds.add('p1')
-  // A month and its days written bare (docs/plans/leaner-files.md): the 3rd
-  // with a row, the 4th with a note, which keeps its drawer, and a 5th with
-  // a random id, which keeps one too.
+  // A month and its days with their date ids, which write no times
+  // (docs/plans/leaner-files.md): the 3rd with a row, the 4th with a note,
+  // and a 5th with a random id.
   block(NOV, '2026-11 November', at(2026, 11, 1, 0))
   block(NOV3, '2026-11-03 Tuesday', at(2026, 11, 3, 0))
   block(NOV4, '2026-11-04 Wednesday', at(2026, 11, 4, 0))
@@ -280,7 +280,7 @@ describe('a file cut by heading', () => {
   })
 })
 
-describe('a month and its days written bare (docs/plans/leaner-files.md)', () => {
+describe('a month and its days (docs/plans/leaner-files.md)', () => {
   it('keys a month and its days written bare by their dates', () => {
     const row = '019a49c1-1a40-7000-8000-000000000001'
     const text = `#+title: 2026-11 November\n* 2026-11-03 Tuesday\n** A row\n:PROPERTIES:\n:ID: ${row}\n:END:\n* 2026-11-04 Wednesday\n`
@@ -291,11 +291,11 @@ describe('a month and its days written bare (docs/plans/leaner-files.md)', () =>
     expect(cut.get(row, dayBlockId(2026, 11, 3), 2)).toBe(`** A row\n:PROPERTIES:\n:ID: ${row}\n:END:\n`)
   })
 
-  it("renders a row under a bare day again, taking the month's other days whole", () => {
+  it("renders a row under a day again, taking the month's other days whole", () => {
     const data = workspace()
     const request = FILES.find(f => f.request.path === 'calendar/2026-11.org')!.request
     const text = serializeFolder(data).get(request.path)!
-    expect(text.startsWith('#+title: 2026-11 November\n* 2026-11-03 Tuesday\n** a row on the 3rd\n')).toBe(true)
+    expect(text).toContain(`#+title: 2026-11 November\n* 2026-11-03 Tuesday\n:PROPERTIES:\n:ID: ${NOV3}\n:END:\n** a row on the 3rd\n`)
     const cut = new HeadingCut(text, NOV)
     data.blocks.set('n3r', ['a row on the 3rd, edited', at(2026, 11, 3), at(2026, 11, 6)])
     cut.drop('n3r')

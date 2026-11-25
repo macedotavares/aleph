@@ -85,9 +85,10 @@ A node's values are written as its Properties outline (since 2026-11-24,
 `docs/plans/fields-as-rows.md`): the first of its children, after its drawer
 and note, is a heading titled `Properties` with `:KIND: properties` and no
 `:ID:` in its drawer; under it, a heading per property that holds values, in
-the table's order, titled with the property's name and naming its
-definition by `:PROPERTY:` and the definition's id (a key no live
-definition names is its title alone, verbatim); under each, its values in
+the table's order, one line linking its definition, `[[id:<definition
+id>][name]]`, with no drawer (since 2026-11-25, `docs/plans/leaner-files.md`;
+a key no live definition names is its title alone, verbatim; a name that
+flattens to nothing keeps its `:PROPERTY:` drawer); under each, its values in
 order. Neither the Properties node nor a property heading is a block. A
 value whose node has no place of its own (a typed value, a node made in a
 Nodes cell) is written in full as any row, its heading carrying the node's
@@ -105,8 +106,9 @@ clipboard write every value as its line (`serializeSubtree`).
 (`foldPropertiesOutlines`), so the load reads them as it read drawer lines
 and FD5's `:KIND: value` headings, which it still reads (History's older
 versions, a line typed by hand) and the next save writes as an outline. A
-property heading with no `:PROPERTY:` (typed by hand) is named by its title,
-verbatim. A reload's cut (`readInPart`) reads an outline as its holder's
+property heading is named by its `:PROPERTY:`, which older files and
+History's versions hold, else by a title that is one `id:` link, else by its
+title verbatim. A reload's cut (`readInPart`) reads an outline as its holder's
 own lines, wherever it stands among the holder's children, so a part holds
 all of a node's values or none. The save's cut (`scanHeadings`) keys
 nothing in an outline but a value written in full: the Properties node, a
@@ -132,7 +134,16 @@ month and a day theirs (`monthBlockId`, `dayBlockId`), so two devices
 that make a day apart make one; their id holds their date's midnight in
 the home zone, as a UUIDv7 holds its time. The Calendar, the Library and
 a year write no times (`isQuietNode`), so their files stay unwritten
-while they hold only their id and title.
+while they hold only their id and title. The Calendar, the Library and
+every year, month and day write no times, their drawer holding `:ID:` and
+their other keys (since 2026-11-25, `docs/plans/leaner-files.md`). A
+calendar heading's times are its date's midnight in the home zone, and a
+load leaves aside any it finds written. A month or a day typed by hand with
+no drawer reads as its date: a load gives it its id (`datedId`), the
+writer's cut and the read in part key it by its heading (`scanHeadings`,
+`fileTopNode`), and the trash's calendar chain finds it by its heading. The
+index holds a calendar block's `updated_at` at its `created_at`
+(`calendar_times_hold`, migration v45).
 
 After its times, the drawer carries whatever else the block has, in a
 fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
@@ -158,7 +169,8 @@ made under one of its blocks takes, by name), and its task setting,
 `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`
 (`docs/plans/t9-tag-driven-tasks.md`), then `:CLIPPINGS: on` on the
 one tag every new clipping takes (Settings › PDFs), then `:ALEPH_ROLE:`
-on a tag Aleph relies on (rule 12); a field's drawer ends with its own.
+on a tag Aleph relies on (rule 12); a field's drawer ends with its own
+(`:TYPE:` only when it isn't Free, `:MULTI:` only when single).
 
 ## History
 

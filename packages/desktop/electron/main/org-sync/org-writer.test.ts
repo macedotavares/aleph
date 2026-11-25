@@ -25,6 +25,7 @@ import {
   PROJECT,
   DAY,
   DAY_ROW,
+  MONTH,
   SCENARIOS,
   SOURCE,
   STEP,
@@ -425,31 +426,22 @@ describe('a save that reads what changed writes what a full render writes', () =
   for (const [name, run] of SCENARIOS) it(name, () => withWorkspace(run))
 })
 
-// docs/plans/leaner-files.md: a month or a day whose id is its date's, holding
-// nothing but its title and its rows, and named by no link, is written bare.
-describe('a day written bare gains its drawer with what it holds, and loses it after', () => {
+// docs/plans/leaner-files.md: a month and a day write their `:ID:` and no
+// times, whatever a write on them sets.
+describe('a day keeps its drawer with its id alone through a note set and cleared', () => {
   const month = (ctx: Ctx) => renderFolder(ctx.db).files.get('calendar/2026-09.org')!
-  const bare = '#+title: 2026-09 September\n* 2026-09-30 Wednesday\n** Something happened\n'
+  const day = `* 2026-09-30 Wednesday\n:PROPERTIES:\n:ID: ${DAY}\n:END:\n`
 
   it('a note on a day, set and cleared', () =>
     withWorkspace((ctx, check) => {
-      expect(month(ctx).startsWith(bare)).toBe(true)
+      expect(month(ctx)).toContain(`${day}** Something happened\n`)
       setBlockNote(ctx, DAY, 'A line on the day')
       check('a note on a day')
-      expect(month(ctx)).toContain(`* 2026-09-30 Wednesday\n:PROPERTIES:\n:ID: ${DAY}\n:END:\nA line on the day\n`)
+      expect(month(ctx)).toContain(`${day}A line on the day\n`)
       setBlockNote(ctx, DAY, '')
       check('the note cleared')
-      expect(month(ctx).startsWith(bare)).toBe(true)
-    }))
-
-  it('a link to a bare day typed, then removed', () =>
-    withWorkspace((ctx, check) => {
-      updateBlock(ctx, MENTION, `Lunch with [[id:${PERSON}][Ana]] on [[id:${DAY}][the 30th]]`, null)
-      check('a link to the day')
-      expect(month(ctx)).toContain(`* 2026-09-30 Wednesday\n:PROPERTIES:\n:ID: ${DAY}\n:END:\n** Something happened\n`)
-      updateBlock(ctx, MENTION, `Lunch with [[id:${PERSON}][Ana]]`, null)
-      check('the link gone')
-      expect(month(ctx).startsWith(bare)).toBe(true)
+      expect(month(ctx)).toContain(`${day}** Something happened\n`)
+      expect(month(ctx).startsWith(`:PROPERTIES:\n:ID: ${MONTH}\n:END:\n#+title: 2026-09 September\n`)).toBe(true)
     }))
 })
 

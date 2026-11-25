@@ -271,14 +271,17 @@ format contract.
    writes them, in the workspace's home zone wherever the Mac is (since
    2026-11-04, `docs/plans/home-time-zone.md`): `timeZone` in
    `.aleph/settings.json`, the Mac's zone at an open that finds none. The
-   clipboard is the Mac's, in its zone. Since 2026-09-29
+   Calendar's years, months and days write no times (since 2026-11-25,
+   `docs/plans/leaner-files.md`): their date is their time, and a load
+   gives them their date's midnight. Their drawer holds their `:ID:`, as
+   every block's does. The clipboard is the Mac's, in its zone. Since 2026-09-29
    (`docs/plans/row-ids-and-times.md`) every block has a stable identity and
    keeps its times across launches: plain rows, tag blocks, calendar years,
    months and days, containers, definitions and anchors alike. Since EA12c
    (2026-11-04, `docs/plans/ea12-the-folder-of-org-files.md`) a new block's
    id is a UUIDv7 holding when it was made, from `@aleph/shared`'s
    `newBlockId`, the one maker every caller uses. `:CREATED:` is written on
-   every heading, whatever the id holds, so plain Emacs and any other Org
+   every heading but the Calendar's, whatever the id holds, so plain Emacs and any other Org
    tool show when a row was made: since 2026-11-21, at the user's answer of
    2026-11-20, which reversed EA12c's trim (written then only when the id
    held no time or another minute). `:UPDATED:` is written only when its
@@ -289,9 +292,11 @@ format contract.
    `:TRASHED:` and its `:TRASHED_FROM:` lines (EA4); the org file never
    writes them, and a load ignores them there. A node's values are its
    Properties outline (since 2026-11-24, `docs/plans/fields-as-rows.md`):
-   its Properties heading (`:KIND: properties`) and the property headings
-   under it (`:PROPERTY:` and the definition's id) are no blocks, and their
-   drawer holds their marker alone, no `:ID:` and no times.
+   its Properties heading (`:KIND: properties`), whose drawer holds that
+   marker alone, no `:ID:` and no times, and under it a heading per
+   property, one line linking its definition, `[[id:<definition id>][name]]`,
+   with no drawer (since 2026-11-25, `docs/plans/leaner-files.md`). Neither
+   is a block.
 
 2. **Placement lines stay bare.** A heading with no drawer whose whole text
    is one link is how the file marks a placement: a node's own placement
@@ -299,6 +304,9 @@ format contract.
    (`[[ref:…]]`), a pin, a value whose node is written elsewhere, under its
    property heading. Never give one a drawer: it would load back as a
    block of its own holding the link, and the placement would be lost.
+   Inside a Properties outline a heading that is one link is no placement:
+   a property heading links its definition, as a `Fields` binding links its
+   field, and a value's line names its node.
 
 3. **One heading per `:ID:`, across the folder.** Aleph writes each block
    once, in full, at its home placement, in the file that holds it, and link
@@ -314,8 +322,9 @@ format contract.
 4. **The file outlives the app.** Read the file in plain Emacs with Aleph
    gone. A feature that leaves it unreadable or unnavigable there, or loses
    what the user made, needs a written reason in its plan. `ref:` links,
-   which need a small elisp companion, are the standing example. New drawer
-   keys are written only when they differ from the default.
+   which need a small elisp companion, are the standing example. A drawer
+   key is written only when it differs from the default, a definition's
+   `:TYPE:` and `:MULTI:` among them (since 2026-11-25).
 
 ---
 

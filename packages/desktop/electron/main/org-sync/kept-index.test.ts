@@ -268,7 +268,8 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     })
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.file).toContain(':TYPE: free\n:MULTI: true\n:VALUES: nodes\n')
+    // Free and multi are the defaults, left out (docs/plans/leaner-files.md).
+    expect(kept.file).toMatch(/:ID: [^\n]+\n:CREATED: [^\n]+\n(:UPDATED: [^\n]+\n)?:VALUES: nodes\n/u)
   })
 
   it('after a row saved with its text ending in a space, the caret still in it (2026-11-14)', () => {
@@ -770,7 +771,8 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.trashFile).toContain(':TYPE: free')
+    // A single Free field writes :MULTI: false alone (docs/plans/leaner-files.md).
+    expect(kept.trashFile).toContain(':MULTI: false\n:VALUES: fixed\n')
     expect(kept.trashFile).toContain(`:ID: ${TODO}`)
   })
 
