@@ -150,25 +150,29 @@ const WHOLE = 2
 function emit(c: Cut, mark: Uint8Array): { text: string; kept: number } {
   const { text, h, ends, next } = c
   const n = h.starts.length
-  const parts: string[] = [text.slice(0, n === 0 ? text.length : h.starts[0])]
+  // Each part kept, by where it stands in the text: a Properties outline
+  // written after a child goes after that child, as written, so a child kept
+  // whole that sits deeper than the outline reads as no value of it.
+  const parts: Array<[at: number, part: string]> = [[0, text.slice(0, n === 0 ? text.length : h.starts[0])]]
   let kept = 0
   let i = 0
   while (i < n) {
     const m = mark[i]
     if (m === WHOLE) {
-      parts.push(text.slice(h.starts[i], ends[i]))
+      parts.push([h.starts[i]!, text.slice(h.starts[i], ends[i])])
       kept += next[i]! - i
       i = next[i]!
     } else if (m === OWN) {
       const own = i + 1 < n ? Math.min(h.starts[i + 1]!, ends[i]!) : ends[i]!
-      parts.push(text.slice(h.starts[i], own))
+      parts.push([h.starts[i]!, text.slice(h.starts[i], own)])
       // Its Properties outlines written after a child: its own lines too.
-      for (const [from, to] of c.outlines.get(i) ?? []) if (from >= own) parts.push(text.slice(from, to))
+      for (const [from, to] of c.outlines.get(i) ?? []) if (from >= own) parts.push([from, text.slice(from, to)])
       kept++
       i++
     } else i = next[i]!
   }
-  return { text: parts.join(''), kept }
+  parts.sort((x, y) => x[0] - y[0])
+  return { text: parts.map(p => p[1]).join(''), kept }
 }
 
 /**

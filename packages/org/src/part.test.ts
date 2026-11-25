@@ -37,6 +37,24 @@ describe('a changed file read in part (EA15b part 4)', () => {
     expect(part.kept.after).toBeLessThan(part.headings.after)
   })
 
+  // A heading typed outside Aleph between a node's own lines and its
+  // Properties outline, deeper than the outline's properties, and kept whole:
+  // emitted after the outline, it read as a value of its last property
+  // (seen on the corpus's files once the corpus grew, 2026-11-25).
+  it('keeps a child kept whole before the Properties outline written after it', () => {
+    const text = (child: string) =>
+      row(1, 'p0', 'Page p0') +
+      `${child}** A row\n:PROPERTIES:\n:ID: p0-r\n:END:\n` +
+      `** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n*** mood\n**** calm\n` +
+      page('p1', 2)
+    const before = text('')
+    const after = text('**** typed outside\n')
+    const part = readInPart(before, after)
+    const page0 = (t: string) => parse(t, 'UTC').find(b => b.id === 'p0')!
+    expect(page0(part.after).properties).toEqual(page0(after).properties)
+    expect(page0(part.after).properties).toEqual([['mood', 'calm']])
+  })
+
   it('keeps nothing of two texts that are alike', () => {
     const text = file(20, 5)
     const part = readInPart(text, text)
