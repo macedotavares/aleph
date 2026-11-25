@@ -298,7 +298,7 @@ A third route, one SQL view over both tables, is out: 3.6 s for a page's counts 
 
 **Recommendation: A.** You get the same result on screen, and B's cost is a silent change to the statements that draw every list. The roadmap's own words for this stage are "a field's values read as places in the index", which A does.
 
-*Your answer:*
+*Your answer, 2026-11-25:* A, now. Asked whether Claude would design it this way from scratch, the answer was no: from scratch, one table of places, each place saying whether it is a row or a value in which property, with the old names kept as views over it ("rows only", "values only") so the 482 statements read as they do. Its cost now is the 38 kept triggers on the two tables (15 on `placements`, 23 on the value tables) moved onto the one table, in the engine's most sensitive part, before any feature needs it. A leads toward it: every place question asks `node-places.ts`, so the move later retargets the module and two views. Filed as a parked backlog item, brought back when the phone's sync (M6) or collaboration plans how places sync.
 
 ## 7. Claude's calls, to overturn
 
