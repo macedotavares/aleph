@@ -75,6 +75,7 @@ import { attachViews, getBlockView, placeInView } from './views.js'
 import { attachRowFacts } from './row-facts.js'
 import { listRows } from './list-rows.js'
 import { noteCopyMoved } from './template-declines.js'
+import { firstLiveFieldHolder } from './node-places.js'
 
 /**
  * The place a page opens a block through when it was reached with no "from"
@@ -1870,7 +1871,8 @@ export function buildAncestorPaths(
   // outside the Library when it has one (LOCATION_ORDER). A trashed parent is
   // no place. Looked up as the walk climbs, one indexed query per ancestor:
   // loading every placement to draw twenty breadcrumbs took 100 ms at 100,000
-  // blocks (S3, docs/plans/s3-search-box.md).
+  // blocks (S3, docs/plans/s3-search-box.md). A node with no such parent
+  // that lives in a field is under its first live holder (`node-places.ts`).
   const parentStmt = ctx.db
     .prepare(
       `SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL
@@ -1881,7 +1883,7 @@ export function buildAncestorPaths(
   const parentOf = (id: string): string | undefined => {
     if (!parentMap.has(id)) {
       try {
-        parentMap.set(id, (parentStmt.get(id) as string | undefined) ?? undefined)
+        parentMap.set(id, (parentStmt.get(id) as string | undefined) ?? firstLiveFieldHolder(ctx.db, id) ?? undefined)
       } catch {
         // Callers degrade to a shorter breadcrumb.
         parentMap.set(id, undefined)
@@ -2735,7 +2737,8 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
   for (let i = 0; i < 15; i += 1) {
     // Prefer the Library placement when the block has more than one,
     // so hoisting from a non-canonical context (e.g. a property field)
-    // still yields the same breadcrumb trail as hoisting from Library.
+    // still yields the same breadcrumb trail as hoisting from Library. A
+    // node with no row lives in its field, under its first live holder.
     const parentId =
       pluckGet<string | null>(
         ctx,
@@ -2745,7 +2748,7 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
                  LIMIT 1`,
         currentId,
         LIBRARY_BLOCK_ID,
-      ) ?? null
+      ) ?? firstLiveFieldHolder(ctx.db, currentId)
 
     if (parentId !== null) {
       path.push(parentId)
@@ -2805,6 +2808,11 @@ function solePlaceOf(ctx: Ctx, blockId: string, depth = 0): { stack: string[]; f
   return through === null ? null : { stack: [...through.stack, parent], from: through.from }
 }
 
+/**
+ * The path above `startId`, Root left out: each node's row parent, its
+ * Library entry first, or, for a node with no row, the first live holder
+ * of the field it lives in (`firstLiveFieldHolder`).
+ */
 function walkAncestors(ctx: Ctx, startId: string): string[] {
   const path: string[] = []
   let current = startId
@@ -2818,7 +2826,7 @@ function walkAncestors(ctx: Ctx, startId: string): string[] {
                      LIMIT 1`,
         current,
         LIBRARY_BLOCK_ID,
-      ) ?? null
+      ) ?? firstLiveFieldHolder(ctx.db, current)
     if (parent !== null) {
       path.push(parent)
       current = parent
@@ -2853,34 +2861,6 @@ export function getBlockBreadcrumbs(ctx: Ctx, blockId: string): BlockBreadcrumbs
       ancestors,
       ancestorEntries: fetchAncestorEntries(ctx, ancestors),
       ...(sole !== null ? { solePlace: sole.stack, ...(sole.from > 0 ? { solePathFrom: sole.from } : {}) } : {}),
-    }
-  }
-
-  // Orphan block — fall back to the owner of the property field
-  // referencing it. This is the case the user sees when hoisting a value
-  // that was created inline in a property field (no Library placement).
-  const ownerRow = rawGet(
-    ctx,
-    `SELECT bp.block_id
-             FROM block_property_values bpv
-             JOIN block_properties bp ON bp.id = bpv.property_id
-             WHERE bpv.ref_block_id = ?
-             LIMIT 1`,
-    blockId,
-  ) as [string] | undefined
-
-  if (ownerRow !== undefined) {
-    const ownerId = ownerRow[0]
-    const ownerTrashed =
-      (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', ownerId) ??
-        0) !== 0
-    if (!ownerTrashed) {
-      const breadcrumbs = walkAncestors(ctx, ownerId)
-      breadcrumbs.push(ownerId)
-      return {
-        ancestors: breadcrumbs,
-        ancestorEntries: fetchAncestorEntries(ctx, breadcrumbs),
-      }
     }
   }
 

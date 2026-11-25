@@ -14,7 +14,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { getRenderingCount } from './blocks.js'
 import { liveAmong } from './library-filing.js'
-import { getBlockBreadcrumbs } from './placements.js'
+import { buildAncestorPaths, getBlockAncestors, getBlockBreadcrumbs, getBlockReferences } from './placements.js'
 
 const STAMP = '[2026-11-25 Wed 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -131,5 +131,55 @@ describe('what held before the stage', () => {
     withDb(ctx => {
       expect(getRenderingCount(ctx, P)).toBe(2)
       expect(getRenderingCount(ctx, W)).toBe(2)
+    }))
+})
+
+describe('paths', () => {
+  /** `path` with the value standing where its twin row stands. */
+  const asRow = (path: readonly string[]) => path.map(block => (block === V ? R : block))
+
+  it('the path above the row under a value runs through the value’s holder, as its twin’s runs through the row’s parent', () =>
+    withDb(ctx => {
+      const twin = getBlockAncestors(ctx, RR)
+      expect(twin.slice(-2)).toEqual([F, R])
+      expect(asRow(getBlockAncestors(ctx, VR))).toEqual(twin)
+    }))
+
+  it('the crumbs of the row under a value do too', () =>
+    withDb(ctx => {
+      const twin = getBlockBreadcrumbs(ctx, RR)
+      expect(twin.ancestors.slice(-2)).toEqual([F, R])
+      const crumbs = getBlockBreadcrumbs(ctx, VR)
+      expect(asRow(crumbs.ancestors)).toEqual(twin.ancestors)
+      expect(asRow(crumbs.ancestorEntries.map(entry => entry.blockId))).toEqual(twin.ancestorEntries.map(entry => entry.blockId))
+      expect(crumbs.ancestorEntries.map(entry => entry.content).slice(-2)).toEqual(['A film', 'A slow first act'])
+      expect(asRow(crumbs.solePlace ?? [])).toEqual(twin.solePlace)
+    }))
+
+  it('a listed entry’s path names the holder before the value, as it names the parent before the row', () =>
+    withDb(ctx => {
+      const paths = buildAncestorPaths(ctx, [V, R])
+      const twin = paths.get(R)!.map(entry => entry.blockId)
+      expect(twin.slice(-2)).toEqual([F, R])
+      expect(asRow(paths.get(V)!.map(entry => entry.blockId))).toEqual(twin)
+      expect(paths.get(V)!.map(entry => entry.content).slice(-2)).toEqual(['A film', 'A slow first act'])
+    }))
+
+  it('a node two fields hold takes its path through its first holder', () =>
+    withDb(ctx => {
+      expect(getBlockAncestors(ctx, W).at(-1)).toBe(F)
+      expect(getBlockAncestors(ctx, W)).toEqual([...getBlockAncestors(ctx, F), F])
+    }))
+
+  it('a mention in the row under a value is listed as one in a row’s row is', () =>
+    withDb(ctx => {
+      const references = JSON.stringify(getBlockReferences(ctx, M, 50, 0, 50, 0, 50, 0, null))
+      expect(references).toContain(RR)
+      expect(references).toContain(VR)
+      // Each entry's path: the film, then the value or the row.
+      const mentions = getBlockReferences(ctx, M, 50, 0, 50, 0, 50, 0, null).mentionedIn
+      const pathOf = (block: string) => mentions.find(entry => entry.block.id === block)!.ancestors.map(entry => entry.blockId)
+      expect(pathOf(RR).slice(-2)).toEqual([F, R])
+      expect(asRow(pathOf(VR))).toEqual(pathOf(RR))
     }))
 })

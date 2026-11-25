@@ -116,6 +116,7 @@ import {
   writeBox,
 } from './tag-tasks.js'
 import { sourceOf } from './node-sources.js'
+import { firstLiveFieldHolder } from './node-places.js'
 import { readIndexZone } from '../org-file-state.js'
 import { asRelabel } from '../db/relabel.js'
 
@@ -1625,22 +1626,12 @@ export function getReferenceCount(ctx: Ctx, id: string): number {
 }
 
 /**
- * For a block that has no placement (e.g. an orphan property-value block),
- * return the id of the block that owns the property field referencing it,
- * so the UI can navigate "to where this block is visible". Returns null if
- * no such reference exists.
+ * For a node with no row of its own, which lives in a field: the node whose
+ * field holds it, the first of them out of the Trash, so the UI can go to
+ * where it shows. Null when no live node's field holds it.
  */
 export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
-  const owner = scalar<string>(
-    ctx.db,
-    `SELECT bp.block_id
-             FROM block_property_values bpv
-             JOIN block_properties bp ON bp.id = bpv.property_id
-             WHERE bpv.ref_block_id = ?
-             LIMIT 1`,
-    [blockId],
-  )
-  return owner ?? null
+  return firstLiveFieldHolder(ctx.db, blockId)
 }
 
 /**
