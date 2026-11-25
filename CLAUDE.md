@@ -157,7 +157,10 @@ files would build. Anything the user makes must reach the files.
   `save-job.test.ts`, with `org-writer.test.ts`'s walk through the job, holds
   it to a full render. A save rendered away from the main process asks, at
   its landing and when `settle` stops it, whether a file it would write
-  changed outside Aleph (`save-away.test.ts`).
+  changed outside Aleph (`save-away.test.ts`). A save that flew through the
+  thread pool asks the same at its landing, whoever lands it (`metOutside`,
+  `save-pool.test.ts`), and the idle check's job asks the folder again
+  before the render that heals (`idle-check.test.ts`).
 - **A rename's catch-up** (`labels-catch-up.test.ts`, `labels-steps.test.ts`,
   and `org-writer.test.ts` before and after it): what reads the folder whole
   waits for `labels_behind` to empty as it waits for a save in flight, and no
