@@ -217,7 +217,8 @@ wait for it to go.
 **Paused after part 4b, for the properties refactor** (the author's word,
 2026-11-24, which sets the rule above aside for this stretch). EA15b part 4b's
 last two runs (steps 7b and 8) finish first, since its plan reads the reload
-the refactor rewrites. Then the refactor: one type for writing in a field
+the refactor rewrites (both done 2026-11-25, `plans/ea15-the-budgets.md`,
+"Part 4b, built"). Then the refactor: one type for writing in a field
 (`plans/one-field-type-for-writing.md`), then fields written as rows in the
 file, the drawer kept for Aleph's own data (backlog, Org file & data
 integrity), then its index stage, a field's values read as places in the

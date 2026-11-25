@@ -232,7 +232,12 @@ files would build. Anything the user makes must reach the files.
   changed file in part, and a heading shape or pass the load gains joins its
   edits. Anything in the session that writes the folder or reads it whole
   waits while a changed file is being read (`reading`), as it waits for
-  `taking` (`found-reload.test.ts`).
+  `taking` (`found-reload.test.ts`), and while a reload runs in turns
+  (`reloading()`). A file the reload's comparison needs is asked for in
+  `planReload`, before its first write; a step asks only for what its own
+  writes reveal (`long-reload.test.ts`). A pass of the reload over the
+  blocks it touched yields between chunks (`settleSteps`): a new pass takes
+  its ids a chunk a step, or says why it runs whole.
 - **Writing from outside** (`packages/desktop/scripts/backlog.ts`): its
   writes skip rule §11's approval only because a session the user directs is
   the user's hand. A feature that writes the workspace from outside (the API
