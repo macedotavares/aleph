@@ -195,6 +195,19 @@ export function eventMatches(keys: string, e: KeyboardEvent): boolean {
   return IS_MAC || !k.mod || k.ctrl || !ctrlBindings().some((c) => matchesPress(c, e))
 }
 
+/**
+ * The tab step a press makes by the keys `app.next-tab` and
+ * `app.previous-tab` answer to now: 1 for the next tab, -1 for the one
+ * before, 0 for neither. A rebinding, or an action left unbound, holds here.
+ */
+export function tabStep(e: KeyboardEvent): 1 | -1 | 0 {
+  const next = effectiveKeys('app.next-tab')
+  const previous = effectiveKeys('app.previous-tab')
+  if (next && eventMatches(next, e)) return 1
+  if (previous && eventMatches(previous, e)) return -1
+  return 0
+}
+
 function matchesPress(k: Parsed, e: KeyboardEvent): boolean {
   if (IS_MAC) {
     if (isModKey(e) !== k.mod || e.ctrlKey !== k.ctrl) return false

@@ -9,7 +9,7 @@ vi.mock('./platform.js', () => ({
   },
 }))
 
-import { bindKeys, effectiveKeys, eventMatches, keysOf, resetKeymap } from './keymap.js'
+import { bindKeys, effectiveKeys, eventMatches, keysOf, resetKeymap, tabStep } from './keymap.js'
 import { changeWorkspaceSettings } from './workspace-settings.js'
 
 const press = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init)
@@ -131,5 +131,33 @@ describe('a Ctrl binding and a Mod binding of the same key, off the Mac', () => 
     expect(effectiveKeys('app.next-tab')).toBeUndefined()
     expect(effectiveKeys('row.note')).toBe('Mod+Tab')
     expect(eventMatches('Mod+Tab', ctrlTab())).toBe(true)
+  })
+})
+
+describe('the tab step reads the keys of next-tab and previous-tab', () => {
+  const ctrlTab = () => press({ ...TAB, ctrlKey: true })
+  const ctrlShiftTab = () => press({ ...TAB, ctrlKey: true, shiftKey: true })
+  const ctrlJ = () => press({ key: 'j', code: 'KeyJ', ctrlKey: true })
+
+  it('steps by the defaults', () => {
+    platform.mac = true
+    expect(tabStep(ctrlTab())).toBe(1)
+    expect(tabStep(ctrlShiftTab())).toBe(-1)
+    expect(tabStep(press({ ...TAB }))).toBe(0)
+  })
+
+  it('steps by a rebound key and leaves the old one alone', () => {
+    platform.mac = true
+    changeWorkspaceSettings({ shortcuts: { 'app.next-tab': 'Ctrl+J' } })
+    expect(tabStep(ctrlJ())).toBe(1)
+    expect(tabStep(ctrlTab())).toBe(0)
+    expect(tabStep(ctrlShiftTab())).toBe(-1)
+  })
+
+  it('steps no more once an action is unbound', () => {
+    platform.mac = true
+    changeWorkspaceSettings({ shortcuts: { 'app.previous-tab': null } })
+    expect(tabStep(ctrlShiftTab())).toBe(0)
+    expect(tabStep(ctrlTab())).toBe(1)
   })
 })
