@@ -27,6 +27,7 @@ import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js
 import { LIBRARY_BLOCK_ID, placeGroup, type WorkspaceSettings } from '@aleph/shared'
 import { HOME_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
 import { WriteLine } from './services/write-line.js'
+import { holderLabels } from '../../test-support/org-text.js'
 import { LABELS_NOTE_FILE } from './labels-note.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
@@ -502,8 +503,9 @@ describe("a rename's catch-up as the role passes (EA15b part 2c)", () => {
     for (let m = 1; m <= 6; m++) for (let n = 0; n < 3; n++) text += `*** Page ${m}.${n}\n${at(page(m, n), `[2026-0${m}-0${n + 1} Thu 10:00]`, value)}`
     writeFolderText(folder, text + `** Properties\n${at(PROPERTIES_BLOCK_ID, AT)}*** fase\n${at(FIELD, AT, ':TYPE: free\n')}`)
     const holderFiles = ['home.org', ...[1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)]
-    const labelsIn = (path: string) =>
-      new Set([...readFileSync(join(folder, path), 'utf8').matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))].map(m => m[1]!))
+    // A drawer line in a file not saved since it was written so, a
+    // Properties outline's line once saved (docs/plans/fields-as-rows.md).
+    const labelsIn = (path: string) => new Set(holderLabels(readFileSync(join(folder, path), 'utf8'), 'fase', NODE))
     const behind = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT id FROM labels_behind').pluck().all() as string[]
 
     // Alone, the second computer writes the files. It renames the node and
