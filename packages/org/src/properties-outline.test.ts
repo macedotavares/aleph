@@ -171,6 +171,18 @@ describe('a Properties outline, written', () => {
     expect(parsePropertyValues(line![1])).toEqual([['Q1 [draft]', DUE]])
   })
 
+  it('reads back a value heading whose title holds a link with its links whole, as the drawer line held it', () => {
+    // A kept page's local copy, and words beside a mention: their labels
+    // alone would lose the file's address and the mention.
+    const file = '[[file:assets/A saved page.html][A saved page]]'
+    const mention = `Directed by [[id:${LENA}][Lena Varga]], with others`
+    const [film] = parse(
+      `* A film\n${d(FILM)}${props(`*** copy\n**** ${file}\n${d(DUE)}*** credit\n**** ${mention}\n${d(RATING)}`)}`,
+      ZONE,
+    )
+    expect(film!.properties.map(([, line]) => parsePropertyValues(line))).toEqual([[[file, DUE]], [[mention, RATING]]])
+  })
+
   it('reads a title with no definition as its key, as written, as a drawer key is read', () => {
     const read = (title: string) =>
       parse(`* A cup\n${d(CUP)}${props(`*** ${title}\n**** blue\n`)}`, ZONE)[0]!.properties

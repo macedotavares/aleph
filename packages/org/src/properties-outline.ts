@@ -20,7 +20,7 @@
 // with an `:ID:` is a row, whatever its drawer says.
 
 import { newBlockId } from '@aleph/shared'
-import { escapeOrgLabel, flattenOrgLabel } from './links.js'
+import { escapeOrgLabel } from './links.js'
 import { PROPERTIES_KIND, VALUE_HEADING_KIND, type OrgBlock } from './types.js'
 
 /**
@@ -91,8 +91,11 @@ function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
         if (x.id === null && rows.length === 0) holder.properties.push([key, x.content])
         else {
           const id = x.id ?? newBlockId(Date.now())
-          // Escaped as the writer escapes a label, so one ending in `]` reads back whole.
-          holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(flattenOrgLabel(x.content))}]]`])
+          // The title whole, as a drawer line held the value: a file or web
+          // link's address, and a mention beside words, stay in the value's
+          // text, which its label alone would lose. Escaped as the writer
+          // escapes a label, so one ending in `]` reads back whole.
+          holder.properties.push([key, `[[id:${id}][${escapeOrgLabel(x.content)}]]`])
           const shift = x.level - (holder.level + 1)
           const value: OrgBlock = { ...x, id, kind: VALUE_HEADING_KIND, level: holder.level + 1 }
           out.push(value)
