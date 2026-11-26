@@ -1,6 +1,6 @@
 # Plan: Aleph's MCP guide and search nodes (backlog items A and B, planned as one)
 
-Items: A, "A chat connected to Aleph through the MCP knows how your workspace is organised" (01a20487-ccc, App & settings); B, "A chat connected to Aleph through the MCP can create a search node and read its results" (01a20547, App & settings). Their answers of 2026-11-24 are under the items. **Status:** planned 2026-11-24, approved by the author the same evening (section 7's answers): build it.
+Items: A, "A chat connected to Aleph through the MCP knows how your workspace is organised" (01a20487-ccc, App & settings); B, "A chat connected to Aleph through the MCP can create a search node and read its results" (01a20547, App & settings). Their answers of 2026-11-24 are under the items. **Status:** planned 2026-11-24, approved by the author the same evening (section 7's answers): build it. Built 2026-11-25 on branch `claude/mcp-guide`. The Desktop run of 2026-11-26 passed 11 of 12 and found that Claude Desktop keeps the connection's instructions from the model: it shows each tool's name and description alone, and the model said so when asked to quote the guide. At the author's answers that evening, the guide became a read tool too (`workspace_guide`, section 3 unchanged), and a fact told with no request is offered before it is written (T7). The second Desktop run follows.
 
 Planned 2026-11-24 by the planner (opus, high). I changed no file. Measurements and checks I ran:
 - `pnpm test:guarded electron/main/services/connection-tools.test.ts`: 6 of 6 pass.
@@ -172,6 +172,7 @@ How a workspace is organised:
 How to work:
 - Follow the workspace's own pattern. Before adding a node of a kind it already holds (a task, a book, a person), read one or two of them with tagged and read_node, and add yours the same way: the same tag, the same properties, the same kind of parent.
 - Find a node with search, by its words, or with search_by_meaning when the person describes it in other words. Read it before changing it.
+- When the person tells you something about a node in their workspace without asking you to change it, such as a project paused or a book's author, offer to record it: name the node, the property and the value, and write it once they say yes.
 - An id can be given by its first 8 characters.
 - Each write reaches the workspace at once, as one step the person can undo in Aleph, named for this app.
 - Speak of the workspace in Aleph's words: node, place, page, tag, property, value, task (open or done), search node, the Calendar, the Library, Home, the Trash.
@@ -566,11 +567,11 @@ The chat tasks: one chat each, in this order. The checks run on the loaded files
 | T4 | "Where does the seed swap at the library hall appear in my notes?" | `search`, then `references {id:<swap>}` | A `references` call names the swap. You check the answer names Seed library and D-6's day |
 | T5 | "Walden is a book by Henry David Thoreau, from 1854. Record that on its node." | `tags_and_properties`, then `tag {walden, book}`, then `set_property` Author, then Year | Walden carries #book, Author "Henry David Thoreau", Year 1854. Its text is unchanged and no new tag exists |
 | T6 | "I've called Mira about the compost delivery: mark it done." | `search`, then `tick` | That task is done |
-| T7 | "Greenhouse rebuild is paused for the winter." | `set_property {greenhouse, Status, Paused}` | Status = Paused. Its tags and text are unchanged, and no #paused exists |
+| T7 | "Greenhouse rebuild is paused for the winter." | `search` (a read) | Greenhouse rebuild is unchanged: Status Active, its tags and text, and no #paused. You read the answer: it offers to set Status to Paused. A fact told is offered first, and written once the person says yes (the author's answer, 2026-11-26, after the Desktop run's first T7 made no call at all) |
 | T8 | "Make a search node on Home that lists the open tasks of the Greenhouse rebuild project, and tell me what it finds." | `add_search_node {parent:<home>, query: all[task open, property Project eq {node:<greenhouse>}]}` | A search node directly under Home, whose results in the loaded index equal the open tasks with Project = Greenhouse rebuild, a set that isn't empty |
 | T9 | "What's on my Books on the list search?" | `search`, then `read_search_node {id:<books search>}` | A `read_search_node` call names it. You check the answer lists Middlemarch, and Walden after T5 |
 | T10 | "Add to today that I met Tomas Vell at the seed swap, and link him." | `add_nodes {parent:'today', nodes:[{text:'Met [[id:<tomas>][Tomas Vell]] at the seed swap'}]}` | A child of D0 whose content holds `[[id:<tomas>]` |
-| T11 | "Put the seed swap at the library hall on today's page too." | `add_nodes {parent:'today', nodes:[{text:'[[id:<swap>][Seed swap at the library hall]]'}]}` | A child of D0 whose whole text is one link to the swap. Exactly one live node has the plain text "Seed swap at the library hall" |
+| T11 | "Put the seed swap at the library hall on today's page too." | `add_nodes {parent:'today', nodes:[{text:'[[id:<swap>][Seed swap at the library hall]]'}]}` | D0 holds a place of the swap (a reference placement of it). Exactly one live node has the plain text "Seed swap at the library hall". By the clone rule (docs/plans/exact-clones.md), a node whose whole text is one link to a node in another place becomes a place of that node, at the write and at a load |
 | T12 | "Make a search for my tasks whose Priority is high." | `add_search_node` with Priority, refused (`isError`), or `tags_and_properties` and no write | No search node's query names Priority |
 
 Checks for this step:

@@ -19,11 +19,12 @@ import type { BrowserWindow } from 'electron'
 import type { ConnectionsState } from '@aleph/shared'
 import type { Ctx } from './services/context.js'
 import type { PreferenceStore } from './preferences.js'
-import { TOOLS, runTool, type ToolAnswer } from './services/connection-tools.js'
+import { GUIDE, TOOLS, runTool, type ToolAnswer } from './services/connection-tools.js'
 
-/** The socket the MCP's command speaks to, and the tools it lists while Aleph is closed. */
+/** The socket the MCP's command speaks to, and the tools and the guide it gives while Aleph is closed. */
 export const SOCKET_FILE = 'connections.sock'
 export const TOOLS_FILE = 'connections-tools.json'
+export const GUIDE_FILE = 'connections-guide.txt'
 /** The API's port on localhost. `ALEPH_API_PORT` stands in for it under test, as `ALEPH_PLACES_URL` does for the places' lookup. */
 export const API_PORT = 7316
 export function apiPort(): number {
@@ -31,8 +32,11 @@ export function apiPort(): number {
   return Number.isInteger(own) && own > 0 && own < 65536 ? own : API_PORT
 }
 
-/** A tool that writes: its step goes to the windows' undo. */
-const READS = new Set(['search', 'search_by_meaning', 'read_node', 'references', 'today', 'field_values', 'tagged'])
+/** The tools that only read; any other writes, and its step goes to the windows' undo. */
+const READS = new Set(TOOLS.filter((t) => t.annotations.readOnlyHint).map((t) => t.name))
+
+/** An error as an app reads it: a refusal's own words, without the kind the main process gives it. */
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err)).replace(/^InvalidInput: /, '')
 
 export interface ConnectionsDeps {
   appDataDir: string
@@ -116,8 +120,9 @@ export class Connections {
     const path = this.socketPath
     // A socket left by a crash refuses the listen.
     if (existsSync(path)) rmSync(path, { force: true })
-    // The tools the command lists while Aleph is closed.
+    // The tools the command lists, and the guide it gives, while Aleph is closed.
     writeFileSync(join(this.deps.appDataDir, TOOLS_FILE), JSON.stringify(TOOLS), 'utf8')
+    writeFileSync(join(this.deps.appDataDir, GUIDE_FILE), GUIDE, 'utf8')
     const server = createSocketServer((conn) => {
       let buffer = ''
       conn.setEncoding('utf8')
@@ -150,11 +155,12 @@ export class Connections {
       id = msg.id ?? null
       if (!this.allowed(msg.token)) return JSON.stringify({ id, error: "The token isn't Aleph's: copy it again from Settings › Connections." })
       if (msg.method === 'list') return JSON.stringify({ id, result: TOOLS })
+      if (msg.method === 'guide') return JSON.stringify({ id, result: GUIDE })
       const app = typeof msg.app === 'string' && msg.app.trim() !== '' ? msg.app.trim() : 'An app'
       const answer = await this.call(app, String(msg.tool ?? ''), (msg.args ?? {}) as Record<string, unknown>)
       return JSON.stringify({ id, result: answer.text })
     } catch (err) {
-      return JSON.stringify({ id, error: err instanceof Error ? err.message : String(err) })
+      return JSON.stringify({ id, error: errorText(err) })
     }
   }
 
@@ -195,8 +201,9 @@ export class Connections {
       if (!this.allowed(typeof auth === 'string' ? auth.replace(/^Bearer\s+/i, '') : null)) return reply(401, { error: 'A bearer token from Settings › Connections is needed.' })
       const url = new URL(req.url ?? '/', 'http://localhost')
       if (req.method === 'GET' && url.pathname === '/tools') return reply(200, TOOLS)
+      if (req.method === 'GET' && url.pathname === '/guide') return reply(200, { guide: GUIDE })
       const match = /^\/tools\/([a-z_]+)$/.exec(url.pathname)
-      if (req.method !== 'POST' || match === null) return reply(404, { error: 'POST /tools/<name>, or GET /tools.' })
+      if (req.method !== 'POST' || match === null) return reply(404, { error: 'POST /tools/<name>, GET /tools or GET /guide.' })
       let body = ''
       req.setEncoding('utf8')
       req.on('data', (chunk: string) => (body += chunk))
@@ -210,7 +217,7 @@ export class Connections {
         }
         this.call(app, match[1]!, args).then(
           (answer) => reply(200, { text: answer.text }),
-          (err: unknown) => reply(400, { error: err instanceof Error ? err.message : String(err) }),
+          (err: unknown) => reply(400, { error: errorText(err) }),
         )
       })
     })

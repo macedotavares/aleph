@@ -2,7 +2,9 @@
 // the `aleph-mcp` command an AI app runs reaches the open workspace, its
 // write lands in the window as a row that says where it came from, and the
 // window's undo takes it back. The local API answers the same tools with the
-// token, and refuses a call without it. Both are off until turned on.
+// token, and refuses a call without it. Both are off until turned on. The
+// app reads Aleph's guide at the start, and can make a search node the window
+// shows (docs/plans/mcp-guide.md).
 
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
@@ -34,7 +36,10 @@ function freePort(): Promise<number> {
 }
 
 /** Runs the MCP's command with `messages`, as an app would, and gives back its replies by id. */
-function mcp(env: Record<string, string>, messages: object[]): Promise<Map<number, { result?: { content: Array<{ text: string }>; isError?: boolean; tools?: unknown[] } }>> {
+function mcp(
+  env: Record<string, string>,
+  messages: object[],
+): Promise<Map<number, { result?: { content: Array<{ text: string }>; isError?: boolean; tools?: Array<{ name: string; title?: string }>; instructions?: string } }>> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [SCRIPT], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'inherit'] })
     const replies = new Map()
@@ -57,7 +62,7 @@ function mcp(env: Record<string, string>, messages: object[]): Promise<Map<numbe
   })
 }
 
-test('an AI app adds rows through the MCP, as itself, and the window undoes them; the API takes the token', async () => {
+test('an AI app adds a node through the MCP, as itself, and the window undoes it; the API takes the token', async () => {
   const ws = await launchWith(SOURCE, { env: { ALEPH_API_PORT: String(await freePort()) } })
   const { page } = ws
   try {
@@ -74,7 +79,7 @@ test('an AI app adds rows through the MCP, as itself, and the window undoes them
       { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-ai', version: '1' } } },
       { method: 'notifications/initialized' },
       { id: 2, method: 'tools/list' },
-      { id: 3, method: 'tools/call', params: { name: 'add_rows', arguments: { parent: HOME, rows: [{ text: 'Written by the app' }] } } },
+      { id: 3, method: 'tools/call', params: { name: 'add_nodes', arguments: { parent: HOME, nodes: [{ text: 'Written by the app' }] } } },
     ])
     expect((replies.get(2)?.result?.tools ?? []).length).toBeGreaterThan(10)
     expect(replies.get(3)?.result?.isError).toBeUndefined()
@@ -99,6 +104,59 @@ test('an AI app adds rows through the MCP, as itself, and the window undoes them
     const found = await call({ Authorization: `Bearer ${on.token}` })
     expect(found.status).toBe(200)
     expect(found.body).toContain('A row of yours')
+  } finally {
+    await ws.close()
+  }
+})
+
+const TASKS_SOURCE = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** TODO Repot the fern  :task:
+${drawer('cn000000-0000-4000-a000-000000000002')}*** TODO Oil the hinges  :task:
+${drawer('cn000000-0000-4000-a000-000000000003')}*** A row of yours
+${drawer('cn000000-0000-4000-a000-000000000001')}`
+
+test('an AI app reads the guide, makes a search node the window shows, and the window undoes it', async () => {
+  const ws = await launchWith(TASKS_SOURCE, { env: { ALEPH_API_PORT: String(await freePort()) } })
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    const on = (await page.evaluate(() => (window as unknown as { aleph: { setConnections: (p: object) => Promise<ConnectionsState> } }).aleph.setConnections({ mcp: true, api: true }))) as ConnectionsState
+    const env = (JSON.parse(on.mcpConfig) as { mcpServers: { aleph: { env: Record<string, string> } } }).mcpServers.aleph.env
+
+    const replies = await mcp(env, [
+      { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-ai', version: '1' } } },
+      { method: 'notifications/initialized' },
+      { id: 2, method: 'tools/list' },
+      { id: 3, method: 'tools/call', params: { name: 'add_search_node', arguments: { parent: HOME, title: 'Open tasks', query: { kind: 'task', state: 'open' } } } },
+    ])
+    expect(replies.get(1)?.result?.instructions).toContain('The Calendar holds one day for each date')
+    const tools = replies.get(2)?.result?.tools ?? []
+    expect(tools).toHaveLength(21)
+    expect(tools.find((t) => t.name === 'add_search_node')?.title).toBe('Add a search node')
+    expect(replies.get(3)?.result?.isError).toBeUndefined()
+
+    // In the window: the search node, with both tasks under it once it opens.
+    const search = page
+      .locator('.app-main .outline-item', { has: page.locator(':scope > .outline-item-row .block-editor-input', { hasText: /^Open tasks$/ }) })
+      .first()
+    await expect(search).toBeVisible()
+    await search.locator('.outline-item-toggle').first().click()
+    const results = search.locator('.outline-item-children .block-editor-input')
+    await expect(results).toHaveCount(2)
+    await expect(results.filter({ hasText: 'Repot the fern' })).toHaveCount(1)
+    await expect(results.filter({ hasText: 'Oil the hinges' })).toHaveCount(1)
+
+    // The window's undo takes it away.
+    await page.locator('.block-editor-input', { hasText: 'A row of yours' }).click()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(page.locator('.app-main .block-editor-input', { hasText: 'Open tasks' })).toHaveCount(0)
+
+    // The API gives the guide too, with the token.
+    const res = await fetch(`${on.apiUrl}/guide`, { headers: { Authorization: `Bearer ${on.token}` } })
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as { guide: string }).guide).toContain('Calendar')
   } finally {
     await ws.close()
   }

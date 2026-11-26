@@ -125,13 +125,13 @@ function changes(a: Files, b: Files): Map<string, string | null> {
 const same = (a: Files, b: Files) => a.trash === b.trash && changes(a, b).size === 0
 
 /** The workspace in `folder`: the org files a load reads, and the trash file. */
-function readFiles(folder: string): Files {
+export function readFiles(folder: string): Files {
   const org = readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))
   return { org, trash: readTrash(folder), zone: homeTimeZone(folder) }
 }
 
 /** A throwaway index of the two files, handed to `use`, then gone. */
-function withIndex<T>(files: Files, use: (ctx: Ctx) => T): T {
+export function withIndex<T>(files: Files, use: (ctx: Ctx) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-backlog-'))
   const db = openDatabase(dir)
   try {

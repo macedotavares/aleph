@@ -32,6 +32,7 @@
     "kernel": "tsx scripts/assemble-kernel.ts",
     "related-eval": "tsx scripts/related-eval.ts",
     "trail-eval": "tsx scripts/trail-eval.ts",
+    "mcp-eval": "tsx scripts/mcp-eval.ts",
     "fetch-model": "node scripts/fetch-model.mjs",
     "map:world": "tsx scripts/map-world.ts",
     "map:styles": "tsx scripts/map-styles.ts"
