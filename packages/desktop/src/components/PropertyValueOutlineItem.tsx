@@ -809,8 +809,11 @@ function PropertyValueRow({
     return false
   }, [suggestResults, selectedSuggestIndex, outsideResults, outsideStart, newOptionName, applySuggestion, pickOutside, addOption])
 
-  // The Enter that waited runs once the lists answer for the typed text, and
-  // is dropped when the caret leaves or a key changes the text after it.
+  // The Enter that waited runs once the lists answer for the text then typed.
+  // Typing after it keeps it waiting: a key's input can reach the cell after
+  // the Enter's own keydown (the pill hands its first character to an editor
+  // that mounts a frame later), so the Enter is the last key either way. It
+  // is dropped when the caret leaves or on Escape.
   useEffect(() => {
     if (!enterWaits) return
     if (!isFocused) { setEnterWaits(false); return }
@@ -939,7 +942,6 @@ function PropertyValueRow({
       focusedEditor.current = document.activeElement
       setIsFocused(true)
       setCurrentText(content)
-      setEnterWaits(false)
       edited.current = true
     },
     // A value is one cell: strip formatting AND collapse newlines so a
