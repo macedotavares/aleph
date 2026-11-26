@@ -88,7 +88,7 @@ import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { ensureTagColors } from '../services/tag-colors.js'
 import { settleStoredSources } from '../services/tag-fields.js'
-import { behindNote, followBehind, listBehind } from '../services/labels-behind.js'
+import { behindNote, followBehind, listBehind, writtenName } from '../services/labels-behind.js'
 import { nodeValueLabel } from '../services/value-labels.js'
 import { blocksAtOrBelow, lineageOf, loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
@@ -673,7 +673,8 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
    * The files a block placed again needs read: its other places are in
    * files the read leaves out, and its places' order says which one writes
    * its heading, unless the Library holds it, whose place does whatever
-   * their order.
+   * their order. And the file of its heading, when it lives in a field and
+   * the texts hold no heading of it.
    */
   const placedNeeds = function* (): Generator<void, Set<string>, void> {
     const need = new Set<string>()
@@ -697,6 +698,16 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
         for (const place of reads.where.placeParents(id)) {
           if (place.file !== null && reads.parts.has(place.file) && !held.has(place.parent)) need.add(place.file)
         }
+      }
+      // Its heading, where neither text holds it and no place of its own
+      // leads to it: a value's node, written under its first holder
+      // (docs/plans/fields-as-rows.md), in a file the read leaves out or in
+      // the part of one the texts leave out. A place makes it a page the
+      // Library may file, and pages made in one minute stand there in the
+      // order a load makes their blocks, which its heading's place says.
+      if (!a.order.has(id) && !b.order.has(id)) {
+        const file = reads.where.headingFile(id)
+        if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) need.add(file)
       }
     }
     return need
@@ -779,7 +790,8 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
     const namedBefore = new Set<string>()
     // The text of each value's node dropped below, which has no heading to
     // read it from again: its values' labels are stored empty since E22, so
-    // the stub made again takes its name from here (F7, EA15b part 2d).
+    // the stub made again takes its name from here (F7, EA15b part 2d). And
+    // the name of each heading gone, as a value's line writes it.
     const nameBefore = new Map<string, string>()
     const contentOf = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
     // The name each heading read anew had, as a value shows it: a heading
@@ -808,6 +820,14 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       if (a.byId.has(id)) {
         const had = nameOf.get(id) as { content: string; kind: string | null } | undefined
         if (had !== undefined) wasNamed.set(id, nodeValueLabel(had.content, had.kind))
+      } else if (!a.defs.has(id) && !nameBefore.has(id)) {
+        // A heading gone that a value still names is made again as a load
+        // makes it, from its holder's line: a value's node written under its
+        // first holder, deleted there, while another holder's line names it
+        // (docs/plans/fields-as-rows.md). That line holds the name Aleph
+        // wrote, and its label is stored empty, so the name is kept here.
+        const name = writtenName(db, id)
+        if (name !== null) nameBefore.set(id, name)
       }
       dropBlock.run(id)
     }
@@ -983,7 +1003,7 @@ interface Touched {
   tags: ReadonlySet<string>
   /** What the headings read anew linked to or held as values before. */
   named: ReadonlySet<string>
-  /** The text of each value's node the reload dropped with a holder read anew, which no heading gives back (F7). */
+  /** The text of each value's node the reload dropped with a holder read anew, which no heading gives back (F7), and the name of each heading gone. */
   names: ReadonlyMap<string, string>
   /** The tags they carried before. */
   tagsBefore: ReadonlySet<string>
