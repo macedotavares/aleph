@@ -19,6 +19,7 @@ import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, isCalendarBlock } from './cal
 import { countUpTo, planning } from './candidates.js'
 import { settleCounts, tagCarrierCounts } from './kept-counts.js'
 import { liveAmong } from './library-filing.js'
+import { fieldCountSql } from './node-places.js'
 import { statement } from '../db/statements.js'
 
 // ---------------------------------------------------------------------------
@@ -1530,7 +1531,7 @@ export function searchRows(ctx: Ctx, ids: readonly string[]): BlockWithPlacement
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
             p.id, p.block_id, p.parent_id, p.position, p.created_at,
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-            (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+            ${fieldCountSql('b.id')} AS prop_value_refs,
             (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
             b.task_state, b.note, b.code_header, b.template_tag
        FROM json_each(?) c CROSS JOIN blocks b ON b.id = c.value

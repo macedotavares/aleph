@@ -15,6 +15,7 @@
 import { LIBRARY_BLOCK_ID, type FieldAddress, type PropertyValue, type RebindText, type ReboundValue, type RemovedValue } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { inFieldSql } from './node-places.js'
 import { addPropertyValue, rebindPropertyValueRef, removePropertyValue, updateBlock } from './blocks.js'
 import { fileInLibrary } from './library-filing.js'
 import { restoreBlock, trashBlock } from './trash.js'
@@ -118,7 +119,7 @@ function livesNowhere(ctx: Ctx, id: string): boolean {
     db,
     `SELECT EXISTS (SELECT 1 FROM placements WHERE block_id = @id)
          OR EXISTS (SELECT 1 FROM trash WHERE block_id = @id)
-         OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = @id)
+         OR ${inFieldSql('@id')}
          OR EXISTS (SELECT 1 FROM block_links l WHERE l.target = @id AND l.kind = 'id'
                       AND l.source_id NOT IN (SELECT block_id FROM trash))
          OR NOT EXISTS (SELECT 1 FROM blocks WHERE id = @id)`,

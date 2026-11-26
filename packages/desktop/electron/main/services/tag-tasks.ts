@@ -30,6 +30,7 @@ import {
 } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { fieldCount } from './node-places.js'
 import { runSteps, type WriteSteps } from './write-line.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
@@ -195,7 +196,7 @@ function isPrivate(db: Database, blockId: string): boolean {
   return (
     n('SELECT COUNT(*) FROM placements WHERE block_id = ?') === 0 &&
     n('SELECT COUNT(*) FROM placements WHERE parent_id = ?') === 0 &&
-    n('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?') <= 1
+    fieldCount(db, blockId) <= 1
   )
 }
 

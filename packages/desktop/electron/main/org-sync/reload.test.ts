@@ -354,6 +354,22 @@ const EDITS: Record<string, Edit> = {
     lines.splice(at, 0, line)
     return `${line} written on ${d.title}`
   },
+  placeValue(lines, pick) {
+    // A link line naming a value's node, typed under a row: a second place of
+    // a node that lived in its field alone (docs/plans/values-as-places.md).
+    const hs = headings(lines)
+    const values = hs.filter(v => {
+      if (v.id === null) return false
+      const outline = [...hs].reverse().find(up => up.at < v.at && up.level <= v.level - 2)
+      return outline !== undefined && outline.level === v.level - 2 && lines[outline.at + 1] === ':PROPERTIES:' && lines[outline.at + 2] === ':KIND: properties'
+    })
+    const target = pick(values)
+    const h = pick(rows(lines).filter(h => h.id !== null && h.id !== target.id && (h.at < target.at || h.at >= target.end)))
+    let at = h.at + 1
+    while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[id:${target.id}][${target.title.replace(/[[\]]/gu, '')}]]`)
+    return `place the value ${target.title} under ${h.title}`
+  },
 }
 function edit(texts: WorkspaceTexts, seed: number, count: number): { texts: WorkspaceTexts; done: string[] } {
   const r = rng(seed)

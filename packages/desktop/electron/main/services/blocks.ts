@@ -116,6 +116,7 @@ import {
   writeBox,
 } from './tag-tasks.js'
 import { sourceOf } from './node-sources.js'
+import { fieldCount, fieldCountSql, firstLiveFieldHolder, inFieldSql } from './node-places.js'
 import { readIndexZone } from '../org-file-state.js'
 import { asRelabel } from '../db/relabel.js'
 
@@ -1024,7 +1025,7 @@ const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updat
                 COALESCE(p.position, '') AS p_position,
                 COALESCE(p.created_at, b.created_at) AS p_created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind, b.task_state, b.note, b.code_header, b.template_tag, b.clip_place, b.clip_document
          FROM blocks b
          LEFT JOIN placements p ON p.id = (
@@ -1398,7 +1399,7 @@ function inOutline(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlacement[] 
  * chosen placement, null for a block with none.
  */
 const VALUE_NODE_SQL = (alias: string, placed: string) =>
-  `(${placed}.id IS NULL AND EXISTS (SELECT 1 FROM block_property_values nv WHERE nv.ref_block_id = ${alias}.id))`
+  `(${placed}.id IS NULL AND ${inFieldSql(`${alias}.id`)})`
 
 /**
  * The blocks edited most recently, for a node picker with nothing typed yet:
@@ -1570,10 +1571,7 @@ export function getRenderingCount(ctx: Ctx, id: string): number {
   const { db } = ctx
   const placements =
     scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
-  const propRefs =
-    scalar<number>(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', [
-      id,
-    ]) ?? 0
+  const propRefs = fieldCount(db, id)
   return placements + propRefs
 }
 
@@ -1611,10 +1609,7 @@ export function getReferenceCount(ctx: Ctx, id: string): number {
   const { db } = ctx
   const placements =
     scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
-  const propRefs =
-    scalar<number>(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', [
-      id,
-    ]) ?? 0
+  const propRefs = fieldCount(db, id)
   const mentions = countBlockMentions(ctx, id)
   // What References lists: its Library entry and its pin never are
   // (`batchUnlistedPlacements`), and a tag's carriers are
@@ -1625,22 +1620,12 @@ export function getReferenceCount(ctx: Ctx, id: string): number {
 }
 
 /**
- * For a block that has no placement (e.g. an orphan property-value block),
- * return the id of the block that owns the property field referencing it,
- * so the UI can navigate "to where this block is visible". Returns null if
- * no such reference exists.
+ * For a node with no row of its own, which lives in a field: the node whose
+ * field holds it, the first of them out of the Trash, so the UI can go to
+ * where it shows. Null when no live node's field holds it.
  */
 export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
-  const owner = scalar<string>(
-    ctx.db,
-    `SELECT bp.block_id
-             FROM block_property_values bpv
-             JOIN block_properties bp ON bp.id = bpv.property_id
-             WHERE bpv.ref_block_id = ?
-             LIMIT 1`,
-    [blockId],
-  )
-  return owner ?? null
+  return firstLiveFieldHolder(ctx.db, blockId)
 }
 
 /**
@@ -2359,7 +2344,7 @@ function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number, carrie
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind
          FROM (
              SELECT b.id, b.updated_at AS at, b.rowid AS r
@@ -3017,12 +3002,7 @@ export function rebindPropertyValueRef(
       scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [oldRef]) ?? 0
     const children =
       scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', [oldRef]) ?? 0
-    const otherRefs =
-      scalar<number>(
-        db,
-        'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?',
-        [oldRef],
-      ) ?? 0
+    const otherRefs = fieldCount(db, oldRef)
     if (placements === 0 && children === 0 && otherRefs === 0) {
       db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(
         oldRef,

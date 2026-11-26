@@ -35,6 +35,7 @@ import { setOwnTagRole } from './own-roles.js'
 import { OWN_TAGS, type OwnTagRole } from '@aleph/shared'
 import { getTagChildTag, setTagChildTag } from './tag-children.js'
 import { trashBlock } from './trash.js'
+import { fieldCount } from './node-places.js'
 
 const live = 'id NOT IN (SELECT block_id FROM trash)'
 
@@ -183,7 +184,6 @@ function templateCopies(ctx: Ctx, tag: string): TemplateCopy[] {
   const parentsOfBlock = db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck()
   const childrenOf = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
   const sourceText = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
-  const valueRefs = db.prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?').pluck()
   const trashed = db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck()
 
   const out: TemplateCopy[] = []
@@ -207,7 +207,7 @@ function templateCopies(ctx: Ctx, tag: string): TemplateCopy[] {
       subtree.push(id)
       if (c.source === null || sourceText.get(c.source) !== c.content) unedited = false
       if (id !== copy.id && (parentsOfBlock.all(id) as string[]).length > 1) unedited = false
-      if (((valueRefs.get(id) as number | undefined) ?? 0) > 0) unedited = false
+      if (fieldCount(db, id) > 0) unedited = false
       frontier.push(...(childrenOf.all(id) as string[]))
     }
     out.push({ id: copy.id, subtree, unedited })
