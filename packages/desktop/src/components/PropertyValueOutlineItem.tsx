@@ -35,6 +35,7 @@ import {
   createNodeAndPick,
   createTaggedAndPick,
   draftOverPick,
+  isMadeEmpty,
   isOptionName,
   optionNamedBy,
   pickValue,
@@ -83,6 +84,9 @@ import { useCollapseContext } from '../contexts/CollapseContext.js'
 // a pick rebinds the value onto a fresh draft, which remounts the row, so
 // this outlives the row that started it. Read when the edit ends.
 const replacing = new Map<string, ValueRef>()
+
+/** The focus keeper's turn to bring the caret back is 60 ms; a cell it has not reached by now is not getting it. */
+const LEAVE_AFTER_MS = 250
 
 interface PropertyValueOutlineItemProps {
   value: PropertyValue
@@ -406,6 +410,36 @@ function PropertyValueRow({
       }
     }
   }, [blockId, value.id, propertyId, propertyDefId, optionsConstrained, renaming, onRemoveValue, bump])
+
+  // An undo of a first pick lands the value on an empty block, which leaving
+  // the cell removes (the blur above). A click that comes before the caret is
+  // back in the cell leaves nothing to blur: the value stayed, and was written
+  // as an empty heading (01a20ee7-adb5). So a cell that mounts on one removes
+  // its value as soon as the caret is known to be elsewhere: at once when it
+  // is on another row, and when it is on none, after the focus keeper's turn
+  // to bring it here (`useFocusKeeper`, 60 ms), unless it came.
+  const leaveRef = useRef({ remove: onRemoveValue, propertyId, bump })
+  leaveRef.current = { remove: onRemoveValue, propertyId, bump }
+  const valueId = value.id
+  const emptyOnMount = optionsConstrained && block.content === '' && isMadeEmpty(blockId)
+  useEffect(() => {
+    if (!emptyOnMount) return
+    const inCell = () =>
+      document.querySelector(`[data-property-value-id="${CSS.escape(valueId)}"]`)?.contains(document.activeElement) ?? false
+    const leave = () => {
+      if (inCell()) return
+      const { remove, propertyId: pid, bump: bumpNow } = leaveRef.current
+      remove(valueId, pid)
+      bumpNow()
+    }
+    const a = document.activeElement
+    if (a !== null && a !== document.body && a !== document.documentElement) {
+      leave()
+      return
+    }
+    const timer = window.setTimeout(leave, LEAVE_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [emptyOnMount, valueId])
 
   // Typing against a pill. The tree reifies by retargeting the placement onto
   // a new wrapper block; a field rebinds the VALUE at one. The wrapper is an

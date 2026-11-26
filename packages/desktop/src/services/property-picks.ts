@@ -30,8 +30,22 @@ export async function pickValue(valueId: string, prior: ValueRef | undefined, ta
   await recordRebindPropertyValueRef(valueId, from.id, from.label, target.id, target.content, entered)
 }
 
+/**
+ * The blocks `pickValue` made to stand for "nothing picked", for an undo to
+ * land on. Such a block holds no text and is in no file until a value points
+ * at it, which is why a cell showing one must be left, or never entered, to
+ * remove its value (`PropertyValueOutlineItem`).
+ */
+const madeEmpty = new Set<string>()
+
+/** Whether `blockId` is an empty block `pickValue` made for an undo to land on. */
+export function isMadeEmpty(blockId: string): boolean {
+  return madeEmpty.has(blockId)
+}
+
 async function emptyValue(): Promise<ValueRef> {
   const empty = await rawLocalDataService.createBlock('', null, null, generateKeyBetween(null, null))
+  madeEmpty.add(empty.block.id)
   return { id: empty.block.id, label: '' }
 }
 

@@ -324,6 +324,65 @@ test('with no search, any node is a value, and a new name is a node that lives i
   }
 })
 
+// 01a20ee7-adb5: the undo of a first pick lands on an empty value, and a click
+// elsewhere before the caret is back in the cell must not leave it in the file.
+test('undoing a first pick, then clicking elsewhere before the caret returns, leaves no empty value', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    await newMercury(ws)
+    // Undo and the click land in one task: the click is the first thing the
+    // page sees after the undo's keys, before the value's row has remounted.
+    await page.evaluate(() => {
+      const holder = [...document.querySelectorAll<HTMLElement>('.outline-item-row')]
+        .find(r => r.querySelector('.block-editor-input')?.textContent === 'Launch')
+      const editor = holder?.querySelector<HTMLElement>('.block-editor-input')
+      if (!editor) throw new Error('no Launch row')
+      const mac = navigator.platform.includes('Mac')
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }))
+      editor.focus()
+    })
+    await page.waitForTimeout(1500)
+    await expect(valueText(page)).toHaveCount(0)
+    // The field is empty and the file holds no value for it: before the fix it
+    // held `****** ` under Launch's `project`, an empty heading, and the
+    // index a value pointing at that block.
+    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+    expect(org(ws)).not.toContain('Mercury')
+    const text = org(ws)
+    const launch = text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0]!
+    expect(launch).not.toMatch(/^\*+ $/m)
+  } finally {
+    await ws.close()
+  }
+})
+
+// The same, with the click on no row: the caret is on no row and the focus
+// keeper, which a click suspends, never brings it back to the cell.
+test('undoing a first pick, then clicking on no row before the caret returns, leaves no empty value', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    await newMercury(ws)
+    await page.evaluate(() => {
+      const mac = navigator.platform.includes('Mac')
+      const active = document.activeElement as HTMLElement | null
+      active?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }))
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      active?.blur()
+    })
+    await page.waitForTimeout(1500)
+    await expect(valueText(page)).toHaveCount(0)
+    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+    expect(org(ws)).not.toContain('Mercury')
+    const text = org(ws)
+    const launch = text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0]!
+    expect(launch).not.toMatch(/^\*+ $/m)
+  } finally {
+    await ws.close()
+  }
+})
+
 // Step 10: a value that is its node's only place is the node, renamed in its cell.
 test('a node made in a cell is renamed in place and kept', async () => {
   const ws = await launchWith(workspace('any-node'))
