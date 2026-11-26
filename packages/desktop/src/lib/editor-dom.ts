@@ -758,7 +758,9 @@ export function serializeSelection(el: HTMLElement): string | null {
 }
 
 /** Split the editor DOM at the current cursor position, returning the
- * canonical content before and after the cursor. */
+ * canonical content before and after the cursor. A selection is cut out: the
+ * head ends where it starts and the tail begins where it ends, so the text
+ * it holds is in neither half. */
 export function splitAtCursor(el: HTMLElement): { head: string; tail: string } {
   const sel = window.getSelection()
   if (!sel || sel.rangeCount === 0) {
@@ -769,32 +771,39 @@ export function splitAtCursor(el: HTMLElement): { head: string; tail: string } {
   before.selectNodeContents(el)
   const after = document.createRange()
   after.selectNodeContents(el)
-  // A boundary inside an atomic island (a pill, a chip) would clone the
-  // island into BOTH halves: its data attributes serialize whole from a
-  // partial clone, so the link would duplicate, one empty label and one
-  // mangled (the Inbox bug of 2026-10-04). Snap out of it: at the island's
-  // start edge to before it, where the caret shows; strictly inside to
-  // after it, the atomic rule `locateVisibleOffset` documents.
-  const island = atomicIslandAround(range.startContainer, el)
-  if (island) {
-    const lead = document.createRange()
-    lead.selectNodeContents(island)
-    lead.setEnd(range.startContainer, range.startOffset)
-    if (lead.toString().replace(ZWSP_RE, '') === '') {
-      before.setEndBefore(island)
-      after.setStartBefore(island)
-    } else {
-      before.setEndAfter(island)
-      after.setStartAfter(island)
-    }
-  } else {
-    before.setEnd(range.startContainer, range.startOffset)
-    after.setStart(range.startContainer, range.startOffset)
-  }
+  const cutStart = outsideIslands(range.startContainer, range.startOffset, el)
+  const cutEnd = range.collapsed ? cutStart : outsideIslands(range.endContainer, range.endOffset, el)
+  before.setEnd(cutStart.startContainer, cutStart.startOffset)
+  after.setStart(cutEnd.startContainer, cutEnd.startOffset)
   return {
     head: serializeEditorDOM(before.cloneContents()),
     tail: serializeEditorDOM(after.cloneContents()),
   }
+}
+
+/**
+ * The boundary (a collapsed range) a cut at `node`/`offset` takes. A boundary
+ * inside an atomic island (a pill, a chip) would clone the island into BOTH
+ * halves: its data attributes serialize whole from a partial clone, so the
+ * link would duplicate, one empty label and one mangled (the Inbox bug of
+ * 2026-10-04). It snaps out of the island: at the island's start edge to
+ * before it, where the caret shows; strictly inside to after it, the atomic
+ * rule `locateVisibleOffset` documents. Both ends of a selection take it.
+ */
+function outsideIslands(node: Node, offset: number, el: HTMLElement): Range {
+  const boundary = document.createRange()
+  const island = atomicIslandAround(node, el)
+  if (island === null) {
+    boundary.setStart(node, offset)
+  } else {
+    const lead = document.createRange()
+    lead.selectNodeContents(island)
+    lead.setEnd(node, offset)
+    if (lead.toString().replace(ZWSP_RE, '') === '') boundary.setStartBefore(island)
+    else boundary.setStartAfter(island)
+  }
+  boundary.collapse(true)
+  return boundary
 }
 
 /** The atoms of a row's editor: a pill, a chip, a web link. */

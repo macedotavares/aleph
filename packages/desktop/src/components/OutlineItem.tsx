@@ -1030,9 +1030,14 @@ function OutlineItemRow({
     const placement = item.placement
     if (placement === null) return
       if (atLibraryTop) { ringBell(); return }
+      // Enter at the start with a selection cut out: the row keeps what
+      // followed the selection (`cutsStart`), so its text changes.
+      const rowText = divRef.current ? serializeEditorDOM(divRef.current) : item.block.content
+      const cutsStart = head === '' && !opts.below && tail !== rowText
       // Enter inside a tag's or a field's name rings and changes nothing
       // (`configSplitRefused`): a name is changed by typing in its row.
-      if (configRow !== null && configSplitRefused(configRow, head, tail)) { ringBell(); return }
+      // A selection cut from the start of one rings too: the name changes by typing.
+      if (configRow !== null && (configSplitRefused(configRow, head, tail) || cutsStart)) { ringBell(); return }
       // A field's own row drawn under its Values setting (its search, its
       // Options) makes no sibling: the row would land in the file after it
       // and be drawn below the settings, the caret jumping past them, as a
@@ -1133,6 +1138,7 @@ function OutlineItemRow({
             // The row keeps its tail until the list shows the new row, and
             // drops it in that commit (the layout effect below).
             if (where !== 'above') pendingCutRef.current = { newBlockId: madeId, head }
+            else if (cutsStart) pendingCutRef.current = { newBlockId: madeId, head: tail }
             // The caret goes to the start of the new row (SPEC §11.3).
             landIn(madeId, where === 'above' ? undefined : 0)
             isProcessing.current = false
@@ -1158,6 +1164,11 @@ function OutlineItemRow({
               generateKeyBetween(prevSibling?.placement.position ?? null, placement.position),
             )
             await carryTask(created.block.id)
+            // A selection from the start was cut out: the row keeps its tail.
+            if (cutsStart) {
+              await localDataService.updateBlock(item.block.id, tail, null)
+              pendingCutRef.current = { newBlockId: created.block.id, head: tail }
+            }
             bump()
             landIn(created.block.id)
             return

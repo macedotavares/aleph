@@ -189,6 +189,20 @@ describe('Enter at the key', () => {
     expect(applyOutlineOps(lists, split.edit.ops, split.rows).get('home')!.map((r) => r.block.content)).toEqual(['a', '', 'b', 'c'])
   })
 
+  it('cuts a selection from the row’s start out: an empty row above, the row keeping what followed, one edit', () => {
+    const { b, lists } = outline()
+    const split = splitEdit({ row: b, list: lists.get('home')!, children: null, head: '', tail: ' two', before: 'one two', where: 'above', made, task: null })!
+    expect(split.edit.ops.map((op) => op.kind)).toEqual(['text', 'create'])
+    expect(split.edit.ops[0]).toMatchObject({ kind: 'text', blockId: 'b', content: ' two', before: 'one two' })
+    const out = applyOutlineOps(lists, split.edit.ops, split.rows)
+    expect(out.get('home')!.map((r) => r.block.content)).toEqual(['a', '', ' two', 'c'])
+  })
+
+  it('writes no text for a tag’s name cut at its start: the name changes by typing', () => {
+    const { b, lists } = outline()
+    expect(configSplitEdit('tag', { row: b, list: lists.get('home')!, children: null, head: '', tail: 'two', before: 'one two', where: 'above', made, task: null })).toBeNull()
+  })
+
   it('makes the first row among the row’s own, and tints the tail’s links from the row’s', () => {
     const { a, lists } = outline()
     const linked = { ...a, facts: { ...a.facts!, links: { x: ['idea'] } } }

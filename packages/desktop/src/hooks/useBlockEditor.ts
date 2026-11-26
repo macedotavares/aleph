@@ -1090,6 +1090,11 @@ export function useBlockEditor({
           return
         }
 
+        // A selection is cut out by the split: the row keeps what came before
+        // it, the new row holds what came after, and the selected text is in
+        // neither (`splitAtCursor`).
+        const selection = window.getSelection()
+        const selected = selection !== null && selection.rangeCount > 0 && !selection.getRangeAt(0).collapsed
         const offset = getCursorOffset(el)
         const { head, tail } = splitAtCursor(el)
 
@@ -1103,7 +1108,10 @@ export function useBlockEditor({
         if (tail === '') {
           // Cursor at end — DOM already shows `head`. Rewriting via
           // setEditorContent would destroy the caret and the focus never
-          // makes it to the new (empty) block.
+          // makes it to the new (empty) block. A selection that reaches the
+          // end is still in the DOM, and goes with the cut: held, the row's
+          // commit that shows the new row drops it.
+          if (selected && !holdSplitTailRef.current) setEditorContent(el, head)
           handlersRef.current.onEnter(head, tail)
           return
         }
@@ -1593,9 +1601,7 @@ export function useBlockEditor({
       // consumer (which creates the sibling blocks and persists everything).
       // If the user has a non-collapsed selection, drop it first so the
       // pasted content REPLACES the selection (mirrors execCommand's behaviour
-      // for the single-line branch). Without this, splitAtCursor's boundaries
-      // both lock to the selection start and the selected text would survive
-      // in `tail`.
+      // for the single-line branch), and the row shows `head + lines[0]`.
       // The paste is a step of its own: the typing before it closes first.
       closeTypingRun()
       // The row as it was, which the paste's undo writes back.

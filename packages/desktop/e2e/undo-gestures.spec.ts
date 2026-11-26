@@ -225,6 +225,24 @@ async function caretIn(page: Page, text: string, offset: number | 'end') {
   }, offset)
 }
 
+/**
+ * Focus the row reading `text` and select the characters from `from` to `to`
+ * of its text, as Shift+arrows would leave them.
+ */
+async function selectIn(page: Page, text: string, from: number, to: number) {
+  await editorOf(page, text).click()
+  await page.evaluate(([from, to]) => {
+    const el = document.activeElement as HTMLElement
+    const node = el.firstChild!
+    const range = document.createRange()
+    range.setStart(node, from!)
+    range.setEnd(node, to!)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+  }, [from, to])
+}
+
 /** Focus the row reading `text` and put the caret just after its first pill. */
 async function caretAfterPill(page: Page, text: string) {
   await editorOf(page, text).click()
@@ -573,6 +591,59 @@ test.describe('rows', () => {
       await undo(page)
       await expectScreen(page, HOME)
 
+      await expectScreen(await afterReload(ws), HOME)
+    })
+  })
+
+  // Enter on a selection takes the selected text out: the row keeps what came
+  // before it, the new row holds what came after (backlog 01a214c1-f). The
+  // removal and the split are one undo step.
+  test('Enter on a selection in the middle of a row removes it and splits the row there; one undo brings both back', async () => {
+    await withHome(async (page, ws) => {
+      await selectIn(page, 'Plans for May', 5, 9)
+      await page.keyboard.press('Enter')
+      // The split is on screen by the next frame: the row feels instant.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))))
+      const split = replace(HOME, 'Plans for May', ['Plans', 'May'])
+      expect(await screen(page)).toEqual(split)
+      await expectScreen(page, split)
+
+      await undo(page)
+      await expectScreen(page, HOME)
+      await redo(page)
+      await expectScreen(page, split)
+      await undo(page)
+      await expectScreen(page, HOME)
+
+      await expectScreen(await afterReload(ws), HOME)
+    })
+  })
+
+  test('Enter on a selection from the start of a row removes it and makes an empty row above', async () => {
+    await withHome(async (page, ws) => {
+      await selectIn(page, 'Plans for May', 0, 6)
+      await page.keyboard.press('Enter')
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))))
+      const cut = replace(HOME, 'Plans for May', ['', 'for May'])
+      expect(await screen(page)).toEqual(cut)
+      await expectScreen(page, cut)
+      await page.waitForTimeout(800)
+      await expectScreen(await afterReload(ws), cut)
+    })
+  })
+
+  test('Enter on a selection that reaches the end of a row removes it and makes an empty row after', async () => {
+    await withHome(async (page, ws) => {
+      await selectIn(page, 'Plans for May', 9, 13)
+      await page.keyboard.press('Enter')
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))))
+      const cut = replace(HOME, 'Plans for May', ['Plans for', ''])
+      expect(await screen(page)).toEqual(cut)
+      await expectScreen(page, cut)
+
+      await undo(page)
+      await expectScreen(page, HOME)
+      await page.waitForTimeout(800)
       await expectScreen(await afterReload(ws), HOME)
     })
   })

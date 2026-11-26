@@ -423,6 +423,67 @@ describe('splitAtCursor', () => {
     el.remove()
   })
 
+  // A selection is cut out (the backlog's Enter-on-a-selection bug): the head
+  // ends where it starts and the tail begins where it ends.
+  function placeSelection(from: [Node, number], to: [Node, number]) {
+    const range = document.createRange()
+    range.setStart(from[0], from[1])
+    range.setEnd(to[0], to[1])
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(range)
+  }
+
+  it('cuts a selection out: the head ends at its start and the tail begins at its end', () => {
+    const el = mounted('one two three')
+    const text = el.firstChild!
+    placeSelection([text, 4], [text, 7])
+    expect(splitAtCursor(el)).toEqual({ head: 'one ', tail: ' three' })
+    el.remove()
+  })
+
+  it('cuts a selection from the row start: nothing before it, what follows in the tail', () => {
+    const el = mounted('one two three')
+    const text = el.firstChild!
+    placeSelection([text, 0], [text, 4])
+    expect(splitAtCursor(el)).toEqual({ head: '', tail: 'two three' })
+    el.remove()
+  })
+
+  it('cuts a selection that reaches the row end: the tail is empty', () => {
+    const el = mounted('one two three')
+    const text = el.firstChild!
+    placeSelection([text, 3], [text, 13])
+    expect(splitAtCursor(el)).toEqual({ head: 'one', tail: '' })
+    el.remove()
+  })
+
+  it('splits a collapsed caret as before', () => {
+    const el = mounted('one two three')
+    placeCollapsed(el.firstChild!, 7)
+    expect(splitAtCursor(el)).toEqual({ head: 'one two', tail: ' three' })
+    el.remove()
+  })
+
+  it('a selection that ends inside a pill snaps the tail after it, the link whole in neither half', () => {
+    const el = mounted('see [[id:aa000000-0000-4000-a000-000000000001][the label]] after')
+    const pill = el.querySelector('.inline-link')!
+    placeSelection([el.firstChild!, 1], [firstTextInside(pill), 2])
+    expect(splitAtCursor(el)).toEqual({ head: 's', tail: ' after' })
+    el.remove()
+  })
+
+  it("a selection that ends at a pill's start edge keeps the pill in the tail", () => {
+    const el = mounted('see [[id:aa000000-0000-4000-a000-000000000001][the label]] after')
+    const pill = el.querySelector('.inline-link')!
+    placeSelection([el.firstChild!, 1], [pill, 0])
+    expect(splitAtCursor(el)).toEqual({
+      head: 's',
+      tail: '[[id:aa000000-0000-4000-a000-000000000001][the label]] after',
+    })
+    el.remove()
+  })
+
   it('a boundary inside a pill snaps after it too', () => {
     const el = mounted('see [[id:aa000000-0000-4000-a000-000000000001][the label]] after')
     const pill = el.querySelector('.inline-link')!

@@ -126,14 +126,15 @@ export interface Split {
   list: readonly BlockWithPlacement[]
   /** Its own rows, when they show: the new row goes first among them. */
   children: readonly BlockWithPlacement[] | null
-  /** The text before the caret, and after it. */
+  /** The text before the caret, and after it; a selection is in neither. */
   head: string
   tail: string
   /** The text the row held as the key came: its editor's, saved before the key's write. */
   before: string
   /**
    * Where the new row goes: `above` (Enter at the start, the row's text
-   * staying), `after` it, or `first` among its own rows.
+   * staying, or cut to its tail when a selection from the start was cut
+   * out), `after` it, or `first` among its own rows.
    */
   where: 'above' | 'after' | 'first'
   /** The new row's ids and time, made by the caller. */
@@ -190,7 +191,10 @@ export function splitEdit(s: Split): KeyEdit | null {
   const under = s.under ?? null
   if (!takesUnder(create, under)) return null
   const ops: OutlineOp[] = []
-  if (where !== 'above' && s.head !== s.before) ops.push({ kind: 'text', blockId: row.block.id, content: s.head, before: s.before, at: s.made.at })
+  // The row keeps its head; above, it keeps its tail, which differs from
+  // what it held only when a selection from its start was cut out.
+  const kept = where === 'above' ? s.tail : s.head
+  if (kept !== s.before) ops.push({ kind: 'text', blockId: row.block.id, content: kept, before: s.before, at: s.made.at })
   ops.push(create)
   const lists = new Map<string, readonly BlockWithPlacement[]>()
   if (where === 'first') lists.set(listKey(row.block.id), s.children!)
@@ -263,6 +267,7 @@ export function configSplitEdit(kind: ConfigRow, s: Split): KeyEdit | null {
   if (kind !== 'tag' && kind !== 'in-fields') return null
   if (s.where === 'first') return null
   if (s.where === 'after' && (s.tail !== '' || s.head !== s.before)) return null
+  if (s.where === 'above' && s.tail !== s.before) return null
   return splitEdit(s)
 }
 
