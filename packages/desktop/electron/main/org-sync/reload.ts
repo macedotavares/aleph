@@ -41,7 +41,10 @@
 // (`NeedFiles`' headings): a row a trash entry names, a place a block
 // placed again holds in a file the read leaves out, a text linking a
 // heading gone. That file, changed or not, is cut down to those headings
-// and the ones above them.
+// and the ones above them. A try asks for everything the index can name at
+// once (step 4): the Trash's asks are followed to their end, a row asked
+// for counting as held, and where they are by heading alone the comparison
+// runs beside them and its asks join theirs.
 //
 // In slices (EA15b part 4, step 7): the comparison and the writes are apart
 // (`planReload`). The writes are steps, a generator with no transaction of
@@ -1501,7 +1504,9 @@ const PLAN_TURN_CHARS = 1 << 20
  * caller to run, which sends back what became of it. A try that needs more
  * files, before its plan or from it, is followed by one that reads them: a
  * file asked for whole in full, one asked for by heading cut down to the
- * headings asked of it so far (EA15b part 4c). Between the two, and between
+ * headings asked of it so far (EA15b part 4c). A try whose Trash asks by
+ * heading alone runs its comparison too, for what it asks, and sets its
+ * plan aside (`trashRead`). Between the two, and between
  * a long read and its comparison, it yields a `Turn`, which its caller
  * passes over or ends its task at; a turn is answered with nothing. Returns
  * the reload's result.
@@ -1551,11 +1556,6 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
     if (!whole) {
       const where = new IndexFiles(db)
       const kept = trashRead(read, texts, reload.trash, where)
-      if (kept.need !== null || kept.headings.size > 0) {
-        ask(kept.need ?? [], kept.headings)
-        yield { turn: 'try' }
-        continue
-      }
       trash = kept
       scope = {
         files: read,
@@ -1563,6 +1563,27 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
         ...(texts.parts === undefined ? {} : { parts: texts.parts }),
         ...(texts.ajar === undefined ? {} : { ajar: texts.ajar }),
         ...(texts.windowed === undefined ? {} : { windowed: texts.windowed }),
+      }
+      if (kept.need !== null || kept.headings.size > 0) {
+        const headings = new Map([...kept.headings].map(([path, ids]) => [path, new Set(ids)]))
+        // The Trash asks by heading alone: the comparison runs beside it,
+        // on the entries that touch what the texts hold and ask for
+        // nothing, and the headings it asks for are read in the same try
+        // (part 4c, step 4). A plan it returns is set aside, and so is an
+        // ask for a file whole or for every file, which texts without the
+        // rows the Trash asked for can make where the next try's won't:
+        // the next try finds any of them again if it still holds.
+        if (kept.need === null) {
+          try {
+            yield* asTurns(planReloadSteps(db, { text: texts.before, trash: trash.before }, { text: texts.after, trash: trash.after }, { ...opts, scope }))
+          } catch (err) {
+            if (!(err instanceof NeedFiles)) throw err
+            for (const [path, ids] of err.headings) for (const id of ids) askHeading(headings, path, id)
+          }
+        }
+        ask(kept.need ?? [], headings)
+        yield { turn: 'try' }
+        continue
       }
     }
     let planned: Reloaded | ReloadPlan | NeedFiles
@@ -1762,6 +1783,15 @@ function trashEntries(text: string): { head: string; entries: Array<{ key: strin
  * (`headings`, EA15b part 4c): its file is cut down to the row and the ones
  * above it. A place under a heading held with children left out, or under a
  * list read by its window, asks for that file whole (`need`).
+ *
+ * The asks are worked out to their end (part 4c, step 4): what a pass asks
+ * for by heading counts as held in the next, where an entry that touched
+ * nothing may touch a row asked for and name more, until a pass asks for
+ * nothing new. No text is read for it. With asks, `before` and `after` are
+ * the entries that touch what the texts do hold and ask for nothing, for a
+ * comparison run beside the asks. An entry that asks is left out of it: the
+ * graft would set it last under its parent, the row it goes after not being
+ * there yet, and the list would read as changed where it isn't.
  */
 function trashRead(
   read: ReadonlySet<string>,
@@ -1792,35 +1822,48 @@ function trashRead(
   const need = new Set<string>()
   const headings = new Map<string, Set<string>>()
   const relevant = new Set<string>()
-  for (const entry of [...before.entries, ...after.entries]) {
+  /** The ids asked for by heading so far: held, to the next pass. */
+  const asked = new Set<string>()
+  /** The entries that ask for something. */
+  const asking = new Set<string>()
+  const entries = [...before.entries, ...after.entries].map(entry => {
     // Each place's parent, and the row it goes after there, which the graft finds in the files.
     const from = [...entry.text.matchAll(TRASHED_FROM)].map(m => parseTrashPlace(m[1]!)).filter((p): p is NonNullable<typeof p> => p !== null)
-    const places = from.flatMap(p => (p.afterId === null ? [p.parentId] : [p.parentId, p.afterId]))
-    const ids = idsIn(entry.text)
-    // A place under a heading the texts hold with children left out reads
-    // alike in both: it touches nothing they hold (EA15b part 4).
-    const touches = ids.some(id => held.has(id)) || from.some(p => !ajar.has(p.parentId) && (held.has(p.parentId) || (p.afterId !== null && held.has(p.afterId))))
-    const changed = was.get(entry.key) !== is.get(entry.key)
-    if (touches) relevant.add(entry.key)
-    if (!touches && !changed) continue
-    // What it names is in the texts, or is asked for by its heading; each
-    // list it is placed in is there in full, or its file is read whole.
-    let asks = 0
-    for (const id of [...places, ...ids]) {
-      const file = outside(id)
-      if (file === null) continue
-      askHeading(headings, file, id)
-      asks++
+    return { key: entry.key, from, ids: idsIn(entry.text), changed: was.get(entry.key) !== is.get(entry.key) }
+  })
+  for (;;) {
+    const had = asked.size + need.size
+    for (const entry of entries) {
+      const { from, ids } = entry
+      const places = from.flatMap(p => (p.afterId === null ? [p.parentId] : [p.parentId, p.afterId]))
+      // A place under a heading the texts hold with children left out reads
+      // alike in both: it touches nothing they hold (EA15b part 4).
+      const touching = (has: (id: string) => boolean) =>
+        ids.some(has) || from.some(p => !ajar.has(p.parentId) && (has(p.parentId) || (p.afterId !== null && has(p.afterId))))
+      if (touching(id => held.has(id))) relevant.add(entry.key)
+      const touches = relevant.has(entry.key) || touching(id => asked.has(id))
+      if (!touches && !entry.changed) continue
+      // What it names is in the texts, or is asked for by its heading; each
+      // list it is placed in is there in full, or its file is read whole.
+      let asks = 0
+      for (const id of [...places, ...ids]) {
+        const file = outside(id)
+        if (file === null) continue
+        askHeading(headings, file, id)
+        asks++
+      }
+      for (const p of from) {
+        const file = ajar.get(p.parentId) ?? windowed(p.parentId)
+        if (file === null) continue
+        need.add(file)
+        asks++
+      }
+      if (!touches && asks === 0) return { before: '', after: '', need: 'all', headings: new Map() }
+      if (asks > 0) asking.add(entry.key)
     }
-    for (const p of from) {
-      const file = ajar.get(p.parentId) ?? windowed(p.parentId)
-      if (file === null) continue
-      need.add(file)
-      asks++
-    }
-    if (!touches && asks === 0) return { before: '', after: '', need: 'all', headings: new Map() }
+    for (const ids of headings.values()) for (const id of ids) asked.add(id)
+    if (asked.size + need.size === had) break
   }
-  if (need.size > 0 || headings.size > 0) return { before: '', after: '', need: need.size > 0 ? [...need] : null, headings }
-  const keep = (t: { head: string; entries: Array<{ key: string; text: string }> }) => t.head + t.entries.filter(e => relevant.has(e.key)).map(e => e.text).join('')
-  return { before: keep(before), after: keep(after), need: null, headings }
+  const keep = (t: { head: string; entries: Array<{ key: string; text: string }> }) => t.head + t.entries.filter(e => relevant.has(e.key) && !asking.has(e.key)).map(e => e.text).join('')
+  return { before: keep(before), after: keep(after), need: need.size > 0 ? [...need] : null, headings }
 }

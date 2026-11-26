@@ -1539,6 +1539,72 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(reads.whole).toBe(0)
   }, 120_000)
 
+  // One round of asks (EA15b part 4c, step 4). The Trash holds a page that
+  // went from the Library after a page of February with no rows, and a row
+  // that went from under that page and from under a page of March, which
+  // has none either. January's last page is removed outside. The first
+  // entry names February's page; the second touches nothing the texts hold
+  // until that page is asked for, and then names March's. Both are asked in
+  // the first try, each month cut down to its page.
+  it('a trash entry that reaches a third file through a page asked for is asked in the same try', async () => {
+    const bare = (m: number) => pageId(m, 40, 0)
+    const bareOf = (m: number, day: string) => `*** A page with no rows of month ${m}\n${pageDrawer(bare(m), `2026-0${m}-${day} 11:30`)}`
+    const source =
+      `${rootAndHome}** Library\n${pageDrawer(LIBRARY, '2026-01-05 Mon 10:00')}` +
+      `${monthOfPages(1, '05 Mon')}${monthOfPages(2, '03 Tue')}${bareOf(2, '03 Tue')}${monthOfPages(3, '03 Tue')}${bareOf(3, '03 Tue')}`
+    const times = ':CREATED: [2026-03-04 Wed 10:39]\n:UPDATED: [2026-03-04 Wed 10:39]\n:TRASHED: [2026-03-10 Tue 10:00]\n'
+    const trash =
+      `* A page trashed from the Library\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-000000000031\n${times}` +
+      `:TRASHED_FROM: [[id:${LIBRARY}][Library]] after [[id:${bare(2)}][A page with no rows of month 2]]\n:END:\n` +
+      `* A row trashed from under two pages\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-000000000032\n${times}` +
+      `:TRASHED_FROM: [[id:${bare(2)}][A page with no rows of month 2]]\n` +
+      `:TRASHED_FROM+: [[id:${bare(3)}][A page with no rows of month 3]]\n:END:\n`
+    const diff = await compareByFilesInSteps(
+      before => {
+        if (!before.trash.includes(`:TRASHED_FROM+: [[id:${bare(3)}]`)) throw new Error('the row went from under one page')
+        return removed(pageId(1, 30, 0))(before)
+      },
+      { text: source, trash },
+    )
+    expect(diff).toBe('')
+    expect(reads.tries).toBe(2)
+    expect([...reads.parts].sort()).toEqual(['library/2026-01.org', 'library/2026-02.org', 'library/2026-03.org'])
+    expect(idsOf(reads.after.get('library/2026-02.org'))).toEqual([bare(2)])
+    expect(idsOf(reads.after.get('library/2026-03.org'))).toEqual([bare(3)])
+    expect(reads.whole).toBe(0)
+  }, 120_000)
+
+  // The comparison beside the Trash's asks (EA15b part 4c, step 4). The
+  // Trash holds a page that went from the Library after a page of February,
+  // and a tagged page of January is placed under a day of another year's
+  // October as well. That page's heading is removed outside. The Trash asks
+  // for February's page, and the comparison, run in the same try, for the
+  // page's place under the day: one more read holds both.
+  it('a trash entry’s page and a block’s other place are asked in the same try', () => {
+    const page = pageId(1, 12, 0)
+    const after = pageId(2, 20, 0)
+    const days: string[] = []
+    for (let day = 1; day <= 20; day++) {
+      days.push(`***** ${dayHeading(2025, 10, day)}\n`)
+      for (let row = 1; row <= 3; row++) days.push(`****** Row ${row} of day ${day}\n${pageDrawer(pageId(9, day, row), '2025-10-01 Wed 09:00')}`)
+      if (day === 7) days.push(`****** [[id:${page}][Page 12 of month 1]]\n`)
+    }
+    const calendar =
+      `** Calendar\n:PROPERTIES:\n:ID: ${CALENDAR}\n:END:\n*** 2025\n:PROPERTIES:\n:ID: ${yearBlockId(2025)}\n:END:\n` +
+      `**** ${monthHeading(2025, 10)}\n${days.join('')}`
+    const source = `${rootAndHome}** Library\n${pageDrawer(LIBRARY, '2026-01-05 Mon 10:00')}${monthOfPages(1, '05 Mon', 12)}${monthOfPages(2, '03 Tue')}${calendar}`
+    const trash =
+      '* A page trashed from the Library\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-000000000041\n' +
+      ':CREATED: [2026-02-03 Tue 10:39]\n:UPDATED: [2026-02-03 Tue 10:39]\n:TRASHED: [2026-02-10 Tue 10:00]\n' +
+      `:TRASHED_FROM: [[id:${LIBRARY}][Library]] after [[id:${after}][Page 20 of month 2]]\n:END:\n`
+    const october = 'calendar/2025-10.org'
+    expect(compareByFiles(removed(page), { text: source, trash })).toBe('')
+    expect(reads.tries).toBe(2)
+    expect([...reads.parts].sort()).toEqual([october, 'library/2026-01.org', 'library/2026-02.org'])
+    expect(idsOf(reads.after.get('library/2026-02.org'))).toEqual([after])
+    expect(reads.whole).toBe(0)
+  }, 120_000)
+
   // EA15b part 4b, step 7b: a try's read and its comparison run in pieces
   // between its turns. A month of 6,000 pages read whole on both sides, a
   // text of about two million characters, ends its task six times or more.
