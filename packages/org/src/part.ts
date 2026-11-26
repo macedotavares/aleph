@@ -23,6 +23,16 @@
 // falls in a window's left-out run widens the window to reach it. A file
 // that didn't change, read for the headings asked of it, is cut once: its
 // two parts are one.
+//
+// With `open` (EA15b part 4d), a heading asked for comes with its rows:
+// every child of it stays, by its own lines at least, so its list is there
+// in full, and it is neither ajar nor windowed.
+//
+// With `topSpans` (EA15b part 4d), the file's top list is part of a list
+// that spans files (a Library month's pages): a heading kept in its
+// window's left-out run stays alone, the window as it was, since such a
+// list is written between two neighbours whatever the files hold between
+// them.
 
 import { fileTopNode, scanHeadings, type Headings } from './cut.js'
 
@@ -48,6 +58,10 @@ export interface PartOptions {
   window?: boolean
   /** The ids to keep: each heading of one by its own lines, with the headings above it. */
   keep?: ReadonlySet<string>
+  /** The ids to keep with their rows: each heading of one as `keep` keeps it, and every child of it by its own lines at least, so its list is there in full. The node the file's top names opens the file's top list. */
+  open?: ReadonlySet<string>
+  /** The file's top list is part of one that spans files (a Library month's pages): a heading kept in its window's left-out run stays alone, and the window as it was. */
+  topSpans?: boolean
 }
 
 interface Cut {
@@ -212,6 +226,8 @@ interface Window {
   ka: number[]
   lo: number
   hi: number
+  /** The file's top list. */
+  top: boolean
 }
 
 /** The key a heading takes in its list: its block, in full or as a link line. Null with none. */
@@ -313,7 +329,9 @@ function keepAsked(c: Cut, mark: Uint8Array, keep: ReadonlySet<string>, plain: S
  * `opts.keep`, the headings of those ids are kept as well.
  */
 export function readInPart(before: string, after: string, opts: PartOptions = {}): PartRead {
-  const keep = opts.keep !== undefined && opts.keep.size > 0 ? opts.keep : null
+  const open = opts.open !== undefined && opts.open.size > 0 ? opts.open : null
+  const asked = new Set([...(opts.keep ?? []), ...(opts.open ?? [])])
+  const keep = asked.size > 0 ? asked : null
   // One text on both sides, an unchanged file read for the headings asked
   // of it: cut once and marked once. The walk marks the two sides alike
   // there, heading for heading, so one cut and one set of marks stand for
@@ -393,7 +411,7 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
       const lo = Math.max(0, p - 1)
       const hi = Math.max(0, q - 1)
       if (lo + hi > 0 && placedOnce(B, kb) && placedOnce(A, ka)) {
-        windows.push({ kb, ka, lo, hi })
+        windows.push({ kb, ka, lo, hi, top: parent === null })
         if (keep !== null) plain.add(kb).add(ka)
         if (parent === null) topWindowed = true
         else windowed.push(parent)
@@ -437,7 +455,9 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
         made.push(i)
       } else mark[i] = WHOLE
     }
-    for (const { kb, ka, lo, hi } of windows) {
+    for (const { kb, ka, lo, hi, top } of windows) {
+      // A top list that spans files: a heading kept in its left-out run stays alone.
+      if (top && opts.topSpans === true) continue
       let k = 0
       while (k < lo && markB[kb[k]!] === SKIP && markA[ka[k]!] === SKIP) k++
       for (; k < lo; k++) {
@@ -464,13 +484,59 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
       }
     }
   }
+  // A heading asked for with its rows: every child of it stays, by its own
+  // lines at least, in both texts, so its list is there in full. It is then
+  // no heading held ajar, and its list no window; a child kept so with
+  // children of its own left out is ajar.
+  const top = fileTopNode(before.slice(0, B.h.starts.length === 0 ? before.length : B.h.starts[0]))
+  if (open !== null) {
+    const full = new Set<string>()
+    let topFull = false
+    const named = new Set(ajar)
+    const sides = one ? ([[B, markB]] as const) : ([[B, markB], [A, markA]] as const)
+    for (const [c, mark] of sides) {
+      const openList = (list: number[]): void => {
+        for (const k of list) {
+          if (mark[k] !== SKIP) continue
+          if (!c.h.full[k]) {
+            mark[k] = WHOLE
+            continue
+          }
+          mark[k] = OWN
+          const id = c.h.ids[k]
+          if (id !== null && id !== undefined && c.kids[k]!.length > 0 && !named.has(id)) {
+            named.add(id)
+            ajar.push(id)
+          }
+        }
+      }
+      if (top !== null && open.has(top)) {
+        openList(c.top)
+        topFull = true
+      }
+      for (let i = 0; i < c.h.starts.length; i++) {
+        const id = c.h.ids[i]
+        if (id === null || id === undefined || !open.has(id) || !c.h.full[i] || mark[i] !== OWN) continue
+        openList(c.kids[i]!)
+        full.add(id)
+      }
+    }
+    if (full.size > 0) {
+      for (let k = ajar.length - 1; k >= 0; k--) if (full.has(ajar[k]!)) ajar.splice(k, 1)
+      for (let k = windowed.length - 1; k >= 0; k--) if (full.has(windowed[k]!)) windowed.splice(k, 1)
+    }
+    if (topFull) {
+      topAjar = false
+      topWindowed = false
+    }
+  }
   const b = emit(B, markB)
   const a = one ? b : emit(A, markA)
   return {
     before: b.text,
     after: a.text,
     ajar,
-    top: fileTopNode(before.slice(0, B.h.starts.length === 0 ? before.length : B.h.starts[0])),
+    top,
     topAjar,
     headings: { before: B.h.starts.length, after: A.h.starts.length },
     kept: { before: b.kept, after: a.kept },
