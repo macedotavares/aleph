@@ -656,8 +656,8 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     // A reload that asks for more goes in turns, each try a task of its own.
     expect(reloads(log)[0]).toMatch(/, read in the jobs process in \d+ ms, in slices\)$/u)
     expect(reloads(log)[0]).toMatch(/ 0 whole, in 2 tries, /u)
-    // The third page, the four after it and the page typed, of the month's 22 headings.
-    expect(lines(log).filter(line => /^\[org\] read 1 changed file in part in \d+ ms: 6 of 22 headings$/u.test(line))).toHaveLength(1)
+    // The third page, alone beside the window, with the window's two: the last page and the page typed, of the month's 22 headings.
+    expect(lines(log).filter(line => /^\[org\] read 1 changed file in part in \d+ ms: 3 of 22 headings$/u.test(line))).toHaveLength(1)
     await until(() => readOrgFileState(ctxOf(s).db)?.dirty === false)
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
     expect(stagedLeft()).toEqual([])

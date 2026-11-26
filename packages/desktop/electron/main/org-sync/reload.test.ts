@@ -1011,8 +1011,8 @@ function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: Wor
     const reload: FilesReload = {
       changed,
       all,
-      texts: (paths, whole, keep) => {
-        const part = textsInPart(among(files, paths), among(afterFiles, paths), whole, new Map(), keep)
+      texts: (paths, whole, keep, open) => {
+        const part = textsInPart(among(files, paths), among(afterFiles, paths), whole, new Map(), keep, open)
         reads.kept = part.kept
         reads.parts = part.parts
         reads.after = part.after
@@ -1281,14 +1281,15 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     }, 60_000)
   }
 
-  // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand, and
-  // `RELOAD_FROM=62 RELOAD_SEEDS=62` one seed of it.
-  it('after random edits, a few at a time, reading fewer files than the folder holds', async () => {
+  /**
+   * The walk by file from `from`: random edits, a few at a time, each
+   * reload held to a full load of the folder. One in ten runs in steps.
+   */
+  const walkByFile = async (from: WorkspaceTexts): Promise<{ seeds: number; first: number; failures: string[] }> => {
     const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
     const most = Number(process.env['RELOAD_EDITS'] ?? 4)
     const first = Number(process.env['RELOAD_FROM'] ?? 1)
     const failures: string[] = []
-    const ran = { ...stepped }
     for (let seed = first; seed <= seeds; seed++) {
       let done: string[] = []
       const change = (texts: WorkspaceTexts) => {
@@ -1297,9 +1298,17 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
         return edited.texts
       }
       // One in ten in steps, each try's plan a step at a time (EA15b part 4, step 7).
-      const diff = seed % 10 === 0 ? await compareByFilesInSteps(change) : compareByFiles(change)
+      const diff = seed % 10 === 0 ? await compareByFilesInSteps(change, from) : compareByFiles(change, from)
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
     }
+    return { seeds, first, failures }
+  }
+
+  // `RELOAD_SEEDS=400 RELOAD_EDITS=6` runs a longer walk by hand, and
+  // `RELOAD_FROM=62 RELOAD_SEEDS=62` one seed of it.
+  it('after random edits, a few at a time, reading fewer files than the folder holds', async () => {
+    const ran = { ...stepped }
+    const { seeds, first, failures } = await walkByFile(corpus)
     expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
     // The walk met the steps: a reload in ten ran through them.
     if (first === 1 && seeds >= 60) expect(stepped.reloads - ran.reloads).toBeGreaterThanOrEqual(4)
@@ -1308,6 +1317,21 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     // The point of it: most reloads read a few of the files, which a walk
     // from a later seed, of a few, says nothing about.
     if (first === 1) expect(reads.read).toBeLessThan(reads.all / 2)
+  }, 600_000)
+
+  // The same walk with two entries more in the Trash, each with a place
+  // under the Library and one under a page of rows (EA15b part 4d): the
+  // shape a tagged node leaves when it is deleted from a page that lists it.
+  // The walk's edits put them back and delete them for good among the rest.
+  it('after the same random edits, with Trash entries that stood under the Library and under a page', async () => {
+    const twoPlaces = (n: number, at: string, after: string, under: string, row: string | null) =>
+      `* A node trashed from the Library and from under a page, ${n}\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-0000000000${n}\n` +
+      `:CREATED: [2026-10-28 Wed 09:5${n % 10}]\n:TRASHED: [${at}]\n` +
+      `:TRASHED_FROM: [[id:${LIBRARY}][Library]] after [[id:${after}][a page]]\n` +
+      `:TRASHED_FROM+: [[id:${under}][a page]]${row === null ? '' : ` after [[id:${row}][a row]]`}\n:END:\n`
+    const trash = corpus.trash + twoPlaces(71, '2026-10-30 Fri 10:00', MEETING, PASTED, UNDER_IT) + twoPlaces(72, '2026-10-31 Sat 10:00', DETAIL, MEETING, null)
+    const { seeds, first, failures } = await walkByFile({ text: corpus.text, trash })
+    expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
   }, 600_000)
 
   // The deeper walk's seeds of 2026-11-11 (`RELOAD_SEEDS=400
@@ -1612,6 +1636,72 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(reads.tries).toBe(2)
     expect([...reads.parts].sort()).toEqual([october, 'library/2026-01.org', 'library/2026-02.org'])
     expect(idsOf(reads.after.get('library/2026-02.org'))).toEqual([after])
+    expect(reads.whole).toBe(0)
+  }, 120_000)
+
+  // Asked with its rows (EA15b part 4d). The Trash holds a node that went
+  // from the Library after a page of February and from under a page of
+  // January, after that page's first row. A page is added at January's end
+  // outside. The entry's place under January's page is read with that
+  // page's rows, and no file whole.
+  const trashedFromTwo = (parent: string, row: string, after: string) =>
+    '* A node trashed from the Library and from under a page\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-000000000051\n' +
+    ':CREATED: [2026-02-03 Tue 10:39]\n:UPDATED: [2026-02-03 Tue 10:39]\n:TRASHED: [2026-02-10 Tue 10:00]\n' +
+    `:TRASHED_FROM: [[id:${LIBRARY}][Library]] after [[id:${after}][Page 20 of month 2]]\n` +
+    `:TRASHED_FROM+: [[id:${parent}][Page 10 of month 1]] after [[id:${row}][Row 1 of page 10 of month 1]]\n:END:\n`
+  const twoMonths = `${rootAndHome}** Library\n${pageDrawer(LIBRARY, '2026-01-05 Mon 10:00')}${monthOfPages(1, '05 Mon')}${monthOfPages(2, '03 Tue')}`
+  const pageAddedToJanuary = (before: WorkspaceTexts): WorkspaceTexts => {
+    const lines = before.text.split('\n')
+    const last = headings(lines).find(h => h.id === pageId(1, 30, 0))
+    if (last === undefined) throw new Error('the month holds no such page')
+    const stars = '*'.repeat(last.level)
+    const added = `${stars} A page made outside\n${pageDrawer(pageId(1, 31, 0), '2026-01-05 Mon 11:20')}${stars}* Its row\n${pageDrawer(pageId(1, 31, 1), '2026-01-05 Mon 11:20')}`
+    lines.splice(last.end, 0, ...added.split('\n').slice(0, -1))
+    return { ...before, text: lines.join('\n') }
+  }
+  it('a trash entry under a page left out of a month, and a page added at the month’s end: the page is read with its rows', async () => {
+    const parent = pageId(1, 10, 0)
+    const trash = trashedFromTwo(parent, pageId(1, 10, 1), pageId(2, 20, 0))
+    const diff = await compareByFilesInSteps(pageAddedToJanuary, { text: twoMonths, trash })
+    expect(diff).toBe('')
+    expect(reads.tries).toBe(2)
+    expect([...reads.parts].sort()).toEqual(['library/2026-01.org', 'library/2026-02.org'])
+    expect(reads.whole).toBe(0)
+    // January: the page the entry stood under with its two rows, the last page before the new one, the new page and its row.
+    expect(idsOf(reads.after.get('library/2026-01.org'))).toEqual([parent, pageId(1, 10, 1), pageId(1, 10, 2), pageId(1, 30, 0), pageId(1, 31, 0), pageId(1, 31, 1)])
+  }, 120_000)
+
+  // A Library month's window does not widen (part 4d): a page asked for in
+  // the run it leaves out stays alone. The hard cases write the Library's
+  // list from a neighbour far from the window, and the refile places what moved.
+  const trashedAfter = (after: string, n: number) =>
+    `* A page trashed from the Library\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-0000000000${n}\n` +
+    ':CREATED: [2026-01-05 Mon 10:09]\n:UPDATED: [2026-01-05 Mon 10:09]\n:TRASHED: [2026-02-10 Tue 10:00]\n' +
+    `:TRASHED_FROM: [[id:${LIBRARY}][Library]] after [[id:${after}][Page 5 of month 1]]\n:END:\n`
+  it('a page put back outside at the month’s end, its trash entry far from there, and a page trashed outside from after a page far from it', async () => {
+    const far = pageId(1, 5, 0)
+    // Put back: the entry leaves the trash file, and its heading is typed at January's end.
+    const putBack = (before: WorkspaceTexts): WorkspaceTexts => {
+      const lines = before.text.split('\n')
+      const last = headings(lines).find(h => h.id === pageId(1, 30, 0))
+      if (last === undefined) throw new Error('the month holds no such page')
+      lines.splice(last.end, 0, ...`${'*'.repeat(last.level)} A page trashed from the Library\n${pageDrawer('44444444-0000-4000-a000-000000000061', '2026-01-05 Mon 10:09')}`.split('\n').slice(0, -1))
+      return { text: lines.join('\n'), trash: '' }
+    }
+    expect(await compareByFilesInSteps(putBack, { text: twoMonths, trash: trashedAfter(far, 61) })).toBe('')
+    expect(reads.whole).toBe(0)
+    // Trashed outside: January's last page leaves the file, and the trash file gains it, after a page far from it.
+    const trashedOutside = (before: WorkspaceTexts): WorkspaceTexts => {
+      const gone = removed(pageId(1, 30, 0))(before)
+      const entry =
+        `* Page 30 of month 1\n:PROPERTIES:\n:ID: ${pageId(1, 30, 0)}\n:CREATED: [2026-01-05 Mon 10:58]\n:TRASHED: [2026-02-11 Wed 10:00]\n` +
+        `:TRASHED_FROM: [[id:${LIBRARY}][Library]] after [[id:${far}][Page 5 of month 1]]\n:END:\n`
+      return { text: gone.text, trash: before.trash + entry }
+    }
+    expect(compareByFiles(trashedOutside, { text: twoMonths, trash: '' })).toBe('')
+    expect(reads.whole).toBe(0)
+    // And with an entry already after the far page.
+    expect(compareByFiles(trashedOutside, { text: twoMonths, trash: trashedAfter(far, 62) })).toBe('')
     expect(reads.whole).toBe(0)
   }, 120_000)
 
