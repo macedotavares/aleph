@@ -643,7 +643,8 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
    * The files a block placed again needs read: its other places are in
    * files the read leaves out, and its places' order says which one writes
    * its heading, unless the Library holds it, whose place does whatever
-   * their order.
+   * their order. And the file of its heading, when it lives in a field and
+   * the texts hold no heading of it.
    */
   const placedNeeds = function* (): Generator<void, Set<string>, void> {
     const need = new Set<string>()
@@ -666,6 +667,16 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
         for (const place of reads.where.placeParents(id)) {
           if (place.file !== null && reads.parts.has(place.file) && !held.has(place.parent)) need.add(place.file)
         }
+      }
+      // Its heading, where neither text holds it and no place of its own
+      // leads to it: a value's node, written under its first holder
+      // (docs/plans/fields-as-rows.md), in a file the read leaves out or in
+      // the part of one the texts leave out. A place makes it a page the
+      // Library may file, and pages made in one minute stand there in the
+      // order a load makes their blocks, which its heading's place says.
+      if (!a.order.has(id) && !b.order.has(id)) {
+        const file = reads.where.headingFile(id)
+        if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) need.add(file)
       }
     }
     return need
