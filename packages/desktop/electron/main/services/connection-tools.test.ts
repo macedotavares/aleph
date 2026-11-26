@@ -9,8 +9,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { dayBlockId, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
-import { DAY, DETAIL, DIRECTOR, FILM, HOME, MENTION, PERSON, PROJECT, SEARCH, SHARED, SOURCE, STEP, WRITE } from '../../../test-support/writer-workspace.js'
+import { calendarLabel, dayBlockId, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { DAY, DAY_ROW, DETAIL, DIRECTOR, FILM, MONTH, HOME, MENTION, PERSON, PROJECT, SEARCH, SHARED, SOURCE, STEP, WRITE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -91,6 +91,16 @@ describe('a connection', () => {
     const answer = await runTool(ctx(), 'Claude', 'workspace_guide', {})
     expect(answer.text).toBe(GUIDE)
     expect(answer.step).toBeUndefined()
+  })
+
+  it('names a day of the Calendar as Aleph shows it, as a place and along a path', async () => {
+    const day = calendarLabel('day', '2026-09-30 Wednesday')!
+    const { read } = await call<{ places: Array<{ parent: { id: string; text: string }; path: string }> }>('references', { id: DAY_ROW })
+    const onDay = read.places.find((p) => p.parent.id === DAY)!
+    expect(onDay.parent.text).toBe(day)
+    expect(onDay.path).toBe('Calendar › 2026 › September')
+    const { read: month } = await call<{ rows: Array<{ id: string; text: string }> }>('read_node', { id: MONTH })
+    expect(month.rows.find((r) => r.id === DAY)?.text).toBe(day)
   })
 
   it('reads a node with its child nodes, and finds it by its words', async () => {

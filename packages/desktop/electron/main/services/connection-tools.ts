@@ -383,7 +383,7 @@ function rowOf(ctx: Ctx, row: { block: { id: string; content: string; task?: str
   const mentions = mentionsOf(row.block.content)
   return {
     id: row.block.id,
-    text: stripOrgLinks(row.block.content),
+    text: shownText(ctx, row.block.id, row.block.content),
     ...(tags.length > 0 ? { tags } : {}),
     ...(row.block.task ? { task: row.block.task === 'todo' ? 'open' : row.block.task } : {}),
     ...(mentions.length > 0 ? { mentions } : {}),
@@ -398,12 +398,29 @@ function rowsUnder(ctx: Ctx, id: string, depth: number): unknown[] {
   }))
 }
 
-/** A path as an app reads it: each node's text above, from the top, Root left out. */
-const pathOf = (ancestors: readonly AncestorEntry[]) =>
-  ancestors
-    .filter((a) => a.blockId !== ROOT_BLOCK_ID)
-    .map((a) => stripOrgLinks(a.content))
+const CALENDAR_LEVELS = ['year', 'month', 'day'] as const
+
+/**
+ * A path as an app reads it: each node's text above, from the top, Root left
+ * out. The Calendar's years, months and days read as Aleph shows them
+ * ("Friday, 20 November"), as read_node names a day.
+ */
+const pathOf = (ancestors: readonly AncestorEntry[]) => {
+  const calendar = ancestors.findIndex((a) => a.blockId === DAYS_BLOCK_ID)
+  return ancestors
+    .flatMap((a, i) => {
+      if (a.blockId === ROOT_BLOCK_ID) return []
+      const level = calendar < 0 || i <= calendar ? undefined : CALENDAR_LEVELS[i - calendar - 1]
+      return [(level === undefined ? null : calendarLabel(level, a.content)) ?? stripOrgLinks(a.content)]
+    })
     .join(' › ')
+}
+
+/** A node's text as Aleph shows it: a day of the Calendar by its label, as read_node names it. */
+function shownText(ctx: Ctx, id: string, content: string): string {
+  const date = dayDate(ctx, id)
+  return date === null ? stripOrgLinks(content) : dayText(date)
+}
 
 /**
  * Every property a node's tags give it and every one it holds, an empty one
@@ -657,7 +674,7 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       const refs = getBlockReferences(ctx, id, 50, 0, 50, 0, 50, 0, null)
       return {
         text: json({
-          places: refs.clonedIn.map((e) => ({ parent: { id: e.parent.block.id, text: stripOrgLinks(e.parent.block.content) }, path: pathOf(e.ancestors) })),
+          places: refs.clonedIn.map((e) => ({ parent: { id: e.parent.block.id, text: shownText(ctx, e.parent.block.id, e.parent.block.content) }, path: pathOf(e.ancestors) })),
           mentions: refs.mentionedIn.map((e) => ({ ...rowOf(ctx, e), path: pathOf(e.ancestors) })),
           values: refs.appearsAsProperty.flatMap((g) => g.entries.map((e) => ({ property: g.propertyName, holder: rowOf(ctx, e), path: pathOf(e.ancestors) }))),
         }),
