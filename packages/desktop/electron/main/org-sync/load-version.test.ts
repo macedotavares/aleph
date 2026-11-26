@@ -94,8 +94,9 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // Its digest moved without a raise when the corpus gained a link line naming
 // a value's node under a row, the first screening's mood under its row
 // (docs/plans/values-as-places.md, step 9): a load already read it as a second
-// place of the node, so a kept index holds what a load builds.
-const RECORDED = { version: 31, digest: '9de56459e0a5269b' }
+// place of the node. Version 32: a load holds in the Trash the values that
+// live only in a trashed node's fields (docs/plans/values-as-places.md, step 4).
+const RECORDED = { version: 32, digest: '9de56459e0a5269b' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
