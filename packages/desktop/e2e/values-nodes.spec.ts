@@ -151,7 +151,9 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
     // The search says what the cell offers: Suggest saved and Default go.
     await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Fill from the parent'])
-    await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
+    // Free is the type a load assumes, so the drawer leaves it out (leaner files, 2026-11-25).
+    await expect.poll(() => projectDef(ws)).toMatch(/:MULTI: false\n:VALUES: nodes\n/)
+    await expect.poll(() => projectDef(ws)).not.toMatch(/:TYPE:/)
     await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
 
     // One step takes the choice and its search back, and one puts both again.
@@ -161,7 +163,9 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
     await expect.poll(() => projectDef(ws)).not.toMatch(/:KIND: search\n/)
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
-    await expect.poll(() => projectDef(ws)).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
+    // Free is the type a load assumes, so the drawer leaves it out (leaner files, 2026-11-25).
+    await expect.poll(() => projectDef(ws)).toMatch(/:MULTI: false\n:VALUES: nodes\n/)
+    await expect.poll(() => projectDef(ws)).not.toMatch(/:TYPE:/)
     await expect.poll(() => projectDef(ws)).toMatch(/:KIND: search\n/)
     await expect(page.locator('.search-setup-actions')).toBeVisible()
 
