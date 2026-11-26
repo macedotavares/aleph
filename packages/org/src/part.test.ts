@@ -318,6 +318,19 @@ describe('a list read by its window, and the headings asked for (EA15b part 4c)'
     expect(readInPart(before, bare, { window: true }).kept.after).toBe(51)
   })
 
+  it('no window where a block is in the list as a heading and as a link line', () => {
+    const before = file(50, 1)
+    // The page placed again by a line typed first: a load keeps the last of
+    // its two places, the heading's, which a window at the list's start
+    // would leave out.
+    const placedAgain = '* [[id:p40][p40]]\n' + before
+    const part = readInPart(before, placedAgain, { window: true })
+    expect(part).toEqual(readInPart(before, placedAgain))
+    expect(part.topWindowed).toBe(false)
+    expect(part.kept).toEqual({ before: 50, after: 51 })
+    expect(readInPart(placedAgain, before, { window: true })).toEqual(readInPart(placedAgain, before))
+  })
+
   it('an unchanged file keeps the asked headings and the way down to them', () => {
     const text = file(20, 5)
     const part = readInPart(text, text, { keep: new Set(['p3', 'p7-2', 'p11-4-a']) })

@@ -32,6 +32,12 @@
 // placed again, a text linking a stub, a row a trash entry names), it asks
 // for the file, which is read whole from then on.
 //
+// By window (EA15b part 4c): a list whose children changed at one end is
+// read without the alike children at its start and its end, but for the
+// neighbour on each side (`windowed`). It is written between those two, as
+// any list is; where the index gives no keys between them, its file is read
+// whole, since written whole it would drop the children left out.
+//
 // In slices (EA15b part 4, step 7): the comparison and the writes are apart
 // (`planReload`). The writes are steps, a generator with no transaction of
 // its own, which a reload in one go drives to its end inside one
@@ -192,6 +198,8 @@ export interface ReadScope {
   parts?: ReadonlySet<string>
   /** Each heading the texts hold with children left out, and its file. */
   ajar?: ReadonlyMap<string, string>
+  /** Each heading whose list the texts hold by its window (EA15b part 4c), and its file: the alike children at its start and its end left out, but for a neighbour on each side. */
+  windowed?: ReadonlyMap<string, string>
 }
 
 /** The comparison needs files it doesn't hold: it writes nothing, and the reload runs again with them. */
@@ -343,6 +351,12 @@ function keysReadDifferently(h: OrgBlock, x: FieldLookups, y: FieldLookups): boo
 function spansFiles(parent: string, a: Read, b: Read): boolean {
   if (parent === ROOT_BLOCK_ID || parent === LIBRARY_BLOCK_ID || parent === DAYS_BLOCK_ID) return true
   return (a.byId.get(parent) ?? b.byId.get(parent))?.parentId === DAYS_BLOCK_ID
+}
+
+/** How many places the index holds under `parent` after the key `from` and before the key `to`, each null for the list's own end. */
+function rowsBetween(db: Database, parent: string, from: string | null, to: string | null): number {
+  const sql = `SELECT COUNT(*) FROM placements WHERE parent_id = ?${from === null ? '' : ' AND position > ?'}${to === null ? '' : ' AND position < ?'}`
+  return statement(db, sql, { pluck: true }).get(parent, ...[from, to].filter((key): key is string => key !== null)) as number
 }
 
 /** The rows a heading owns, besides its block and its places. */
@@ -611,8 +625,24 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
           } catch {
             between = null
           }
+          // A list read by its window writes the rows between its two
+          // neighbours, which have to be the text's middle and no others. A
+          // Trash entry grafted into the window can stand elsewhere in the
+          // whole list (after a row the window leaves out, or last, past
+          // the rows after the window), and the list's start or end then
+          // reads past a neighbour. A list that spans files is written
+          // between neighbours whatever the other files place there.
+          if (between !== null && reads?.windowed?.has(parent) === true && !spansFiles(parent, a, b)) {
+            const from = lo?.position ?? null
+            const to = hi?.position ?? null
+            const inside = rows.every(r => (from === null || r.row!.position > from) && (to === null || r.row!.position < to))
+            if (!inside || rowsBetween(db, parent, from, to) !== rows.length) between = null
+          }
         }
       }
+      // A list read by its window is never written whole, which would drop
+      // the children the window leaves out: its file is read whole.
+      if (between === null && reads?.windowed?.has(parent) === true) throw new NeedFiles([reads.windowed.get(parent)!])
       // Otherwise, written whole: the files a read leaves out place rows
       // in Root's, the Library's, the Calendar's and a year's lists too.
       if (between === null && reads !== undefined && spansFiles(parent, a, b)) throw new NeedFiles('all')
@@ -660,7 +690,8 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       if (inLibraryNow) continue
       for (const file of beyond(reads, reads.where.placeFiles(id))) need.add(file)
       // A place the index holds in the part of a file the texts leave
-      // out, under a parent neither text shows it under.
+      // out, under a parent neither text shows it under: a heading left
+      // out, or a list's window that leaves the place out (`windowed`).
       if (reads.parts !== undefined) {
         const held = new Set([...(b.placesOf.get(id)?.split('\n') ?? []), ...(a.placesOf.get(id)?.split('\n') ?? [])])
         for (const place of reads.where.placeParents(id)) {
@@ -1279,6 +1310,8 @@ export interface FilesTexts {
   /** The files read in part, and each heading kept with children left out, with its file (EA15b part 4). */
   parts?: ReadonlySet<string>
   ajar?: ReadonlyMap<string, string>
+  /** Each heading whose list is read by its window, with its file (EA15b part 4c). */
+  windowed?: ReadonlyMap<string, string>
 }
 
 /** What a reload by file reads from: the session's files, its copies and its trash. */
@@ -1301,18 +1334,20 @@ const partNode = (path: string, part: PartRead): string | null => part.top ?? (p
 
 /**
  * Whether `part` stands for the two texts of the file at `path` in a read:
- * one whose top is left out, in a file that names no node, is read whole.
+ * one whose top is left out, or read by its window, in a file that names no
+ * node, is read whole.
  */
 export function partStands(path: string, part: PartRead): boolean {
-  return !NEVER_IN_PART.has(path) && !(part.topAjar && partNode(path, part) === null)
+  return !NEVER_IN_PART.has(path) && !((part.topAjar || part.topWindowed) && partNode(path, part) === null)
 }
 
 /**
  * The files at `paths` as the index holds them (`base`) and as they load
  * (`theirs`), each changed one outside `whole` cut down to what differs
- * (`readInPart`, EA15b part 4), for `FilesReload.texts`. A Library month's
- * top is the Library. A file whose top is left out and names no node is
- * read whole. `made` holds the parts the jobs process cut already
+ * (`readInPart`, EA15b part 4), a list that changed at one end read by its
+ * window (part 4c), for `FilesReload.texts`. A Library month's top is the
+ * Library. A file whose top is left out, or read by its window, and names
+ * no node is read whole. `made` holds the parts the jobs process cut already
  * (`found-job.ts`): each stands for its file's two texts, which `base` and
  * `theirs` then leave out, and is one `partStands` passed.
  */
@@ -1321,11 +1356,20 @@ export function textsInPart(
   theirs: ReadonlyMap<string, string>,
   whole: ReadonlySet<string>,
   made: ReadonlyMap<string, PartRead> = new Map(),
-): { before: Map<string, string>; after: Map<string, string>; parts: Set<string>; ajar: Map<string, string>; headings: number; kept: number } {
+): {
+  before: Map<string, string>
+  after: Map<string, string>
+  parts: Set<string>
+  ajar: Map<string, string>
+  windowed: Map<string, string>
+  headings: number
+  kept: number
+} {
   const before = new Map(base)
   const after = new Map(theirs)
   const parts = new Set<string>()
   const ajar = new Map<string, string>()
+  const windowed = new Map<string, string>()
   let headings = 0
   let kept = 0
   const take = (path: string, part: PartRead) => {
@@ -1334,17 +1378,19 @@ export function textsInPart(
     parts.add(path)
     for (const id of part.ajar) ajar.set(id, path)
     if (part.topAjar) ajar.set(partNode(path, part)!, path)
+    for (const id of part.windowed) windowed.set(id, path)
+    if (part.topWindowed) windowed.set(partNode(path, part)!, path)
     headings += part.headings.after
     kept += part.kept.after
   }
   for (const [path, was] of base) {
     const is = theirs.get(path)
     if (is === undefined || is === was || whole.has(path) || NEVER_IN_PART.has(path) || made.has(path)) continue
-    const part = readInPart(was, is)
+    const part = readInPart(was, is, { window: true })
     if (partStands(path, part)) take(path, part)
   }
   for (const [path, part] of made) take(path, part)
-  return { before, after, parts, ajar, headings, kept }
+  return { before, after, parts, ajar, windowed, headings, kept }
 }
 
 /** How many times a reload reads more files before it reads them all. */
@@ -1423,7 +1469,13 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
         continue
       }
       trash = kept
-      scope = { files: read, where, ...(texts.parts === undefined ? {} : { parts: texts.parts }), ...(texts.ajar === undefined ? {} : { ajar: texts.ajar }) }
+      scope = {
+        files: read,
+        where,
+        ...(texts.parts === undefined ? {} : { parts: texts.parts }),
+        ...(texts.ajar === undefined ? {} : { ajar: texts.ajar }),
+        ...(texts.windowed === undefined ? {} : { windowed: texts.windowed }),
+      }
     }
     let planned: Reloaded | ReloadPlan | NeedFiles
     try {
@@ -1631,6 +1683,12 @@ function trashRead(
   const is = new Map(after.entries.map(e => [e.key, e.text]))
   const parts = texts.parts ?? new Set<string>()
   const ajar = texts.ajar ?? new Map<string, string>()
+  // The file of a list read by its window that an entry is placed in: the
+  // graft sets an entry after the row its place names, or last where the
+  // texts hold no such row, and a window can leave that row out, or the
+  // rows the entry goes after. The Library is the exception: its pages
+  // stand in the order they were made, whatever place the graft gives one.
+  const windowed = (parent: string): string | null => (parent === LIBRARY_BLOCK_ID ? null : (texts.windowed?.get(parent) ?? null))
   // The file of an id the texts don't hold: one the read leaves out, or one
   // read in part, which leaves the id's heading out (EA15b part 4).
   const outside = (id: string): string | null => {
@@ -1652,7 +1710,7 @@ function trashRead(
     if (touches) relevant.add(entry.key)
     if (!touches && !changed) continue
     // What it names is in the texts, each list in full, or its file is read whole.
-    const files = [...[...places, ...ids].map(outside), ...from.map(p => ajar.get(p.parentId) ?? null)].filter((f): f is string => f !== null)
+    const files = [...[...places, ...ids].map(outside), ...from.map(p => ajar.get(p.parentId) ?? windowed(p.parentId))].filter((f): f is string => f !== null)
     for (const file of files) need.add(file)
     if (!touches && files.length === 0) return { before: '', after: '', need: 'all' }
   }

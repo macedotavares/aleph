@@ -239,6 +239,17 @@ function keyedOnce(c: Cut, list: number[]): boolean {
   return true
 }
 
+/** Whether every heading of `list` names a block, and no two the same one, as a heading or as a link line. */
+function placedOnce(c: Cut, list: number[]): boolean {
+  const seen = new Set<string>()
+  for (const i of list) {
+    const id = c.h.ids[i]
+    if (id === null || id === undefined || seen.has(id)) return false
+    seen.add(id)
+  }
+  return true
+}
+
 /**
  * Keeps every heading of `c` whose id is in `keep`, and each heading above
  * it, where the walk left it out: by its own lines, as the walk keeps a
@@ -362,9 +373,9 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
     }
     // The window: the alike children at the start and at the end are left
     // out, but for the nearest one on each side, the neighbours the list is
-    // written between. None where a key repeats or a child has no key, in
-    // either text: a load keeps a block's last place in a list, and a window
-    // could hold another.
+    // written between. None where a block is in the list twice, as a heading
+    // or as a link line, or a child names none, in either text: a load keeps
+    // a block's last place in a list, and a window could hold another.
     if (opts.window === true) {
       const most = Math.min(kb.length, ka.length)
       let p = 0
@@ -373,7 +384,7 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
       while (q < most - p && alikeAt(kb[kb.length - 1 - q]!, ka[ka.length - 1 - q]!)) q++
       const lo = Math.max(0, p - 1)
       const hi = Math.max(0, q - 1)
-      if (lo + hi > 0 && keyedOnce(B, kb) && keyedOnce(A, ka)) {
+      if (lo + hi > 0 && placedOnce(B, kb) && placedOnce(A, ka)) {
         windows.push({ kb, ka, lo, hi })
         if (keep !== null) plain.add(kb).add(ka)
         if (parent === null) topWindowed = true

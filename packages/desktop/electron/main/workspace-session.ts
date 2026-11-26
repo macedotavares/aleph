@@ -2416,7 +2416,7 @@ export function createWorkspaceSession(
             inPart.headings = part.headings
             inPart.kept = part.kept
             inPart.ms += performance.now() - at
-            return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar }
+            return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar, windowed: part.windowed }
           }
           const held = joinFolder(ours(paths)).text
           const both = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {

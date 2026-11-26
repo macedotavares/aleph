@@ -994,7 +994,7 @@ function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: Wor
       texts: (paths, whole) => {
         const part = textsInPart(among(files, paths), among(afterFiles, paths), whole)
         reads.kept = part.kept
-        return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar }
+        return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar, windowed: part.windowed }
       },
       trash: { before: before.trash, after: edited.trash },
     }
@@ -1358,6 +1358,35 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     )
     expect(diff).toBe('')
     expect(reads.kept).toBe(2)
+    expect(reads.whole).toBe(0)
+  }, 120_000)
+
+  // A list read by its window (EA15b part 4c): the pages before the new one
+  // read alike in both texts and are left out, but for the last of them, the
+  // neighbour the Library's list is written after.
+  it('a page added to a month of 2,000 pages reads 3 headings of it', async () => {
+    const drawer = (id: string, day = '05 Mon') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-01-${day} 10:00]\n:END:\n`
+    const id = (page: number, row: number) => `99999999-0000-4000-a000-${String(page * 10 + row).padStart(12, '0')}`
+    const pages: string[] = []
+    for (let page = 1; page <= 2000; page++) {
+      pages.push(`*** Page ${page}\n${drawer(id(page, 0))}`)
+      for (let row = 1; row <= 5; row++) pages.push(`**** Row ${row} of page ${page}\n${drawer(id(page, row))}`)
+    }
+    const source = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer(HOME)}** Library\n${drawer(LIBRARY)}${pages.join('')}`
+    const diff = await compareByFilesInSteps(
+      texts => {
+        const lines = texts.text.split('\n')
+        const last = headings(lines).find(h => h.id === id(2000, 0))
+        if (last === undefined) throw new Error('the month holds no such page')
+        const stars = '*'.repeat(last.level)
+        const added = `${stars} Page 2001\n${drawer(id(2001, 0), '06 Tue')}${stars}* Row 1 of page 2001\n${drawer(id(2001, 1), '06 Tue')}`
+        lines.splice(last.end, 0, ...added.split('\n').slice(0, -1))
+        return { ...texts, text: lines.join('\n') }
+      },
+      { text: source, trash: '' },
+    )
+    expect(diff).toBe('')
+    expect(reads.kept).toBe(3)
     expect(reads.whole).toBe(0)
   }, 120_000)
 
