@@ -21,7 +21,7 @@
 // with an `:ID:` is a row, whatever its drawer says.
 
 import { newBlockId } from '@aleph/shared'
-import { escapeOrgLabel, parseSolePlacementHeading } from './links.js'
+import { escapeOrgLabel, parsePlacementLine } from './links.js'
 import { PROPERTIES_KIND, VALUE_HEADING_KIND, type OrgBlock } from './types.js'
 
 /**
@@ -36,9 +36,20 @@ import { PROPERTIES_KIND, VALUE_HEADING_KIND, type OrgBlock } from './types.js'
 function keyOf(p: OrgBlock): string | null {
   if (p.propertyOf !== null) return `prop@${p.propertyOf}`
   const title = p.content.trim()
-  const link = parseSolePlacementHeading(title)
+  const link = parsePlacementLine(title)
   if (link !== null && !link.isReference) return `prop@${link.uuid}`
   return title === '' ? null : title
+}
+
+/**
+ * A bare value line as its holder's drawer would hold it. One link with no
+ * label, typed in Emacs (`[[id:X]]`), names its node as a labelled one does,
+ * its label empty, which follows the node's name, as a load stores a label
+ * that is the name (the user's answer, 2026-11-26).
+ */
+function valueLine(content: string): string {
+  const link = parsePlacementLine(content)
+  return link !== null && !link.isReference && link.label === '' ? `[[id:${link.uuid}][]]` : content
 }
 
 /**
@@ -93,7 +104,7 @@ function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
       while (last < end && blocks[last]!.level > x.level) last++
       if (key !== null) {
         const rows = blocks.slice(j + 1, last)
-        if (x.id === null && rows.length === 0) holder.properties.push([key, x.content])
+        if (x.id === null && rows.length === 0) holder.properties.push([key, valueLine(x.content)])
         else {
           const id = x.id ?? newBlockId(Date.now())
           // The title whole, as a drawer line held the value: a file or web

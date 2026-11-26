@@ -49,6 +49,24 @@ describe('a Properties outline', () => {
     expect(blocks[1]!.createdAt).toBe(Date.UTC(2026, 10, 24, 9, 0))
   })
 
+  it('reads a property heading and a value line with no label as their labelled forms (2026-11-26)', () => {
+    const text = (due: string, director: string) =>
+      `* A film\n${d(FILM)}` + props(`*** ${due}\n**** <2026-11-26 Thu>\n${d(DUE)}*** director\n**** ${director}\n`)
+    const [bare] = parse(text(`[[id:${DEF_DUE}]]`, `[[id:${LENA}]]`), 'UTC')
+    const [labelled] = parse(text(`[[id:${DEF_DUE}][due]]`, `[[id:${LENA}][Lena Varga]]`), 'UTC')
+    // The definition's key either way; the value names its node, its label
+    // empty, which follows the node's name.
+    expect(bare!.properties).toEqual([
+      [`prop@${DEF_DUE}`, `[[id:${DUE}][<2026-11-26 Thu>]]`],
+      ['director', `[[id:${LENA}][]]`],
+    ])
+    expect(labelled!.properties.map(([k]) => k)).toEqual(bare!.properties.map(([k]) => k))
+    expect(parsePropertyValues(bare!.properties[1]![1])).toEqual([['', LENA]])
+    // A bare link beside words stays the value's text.
+    const [worded] = parse(text('due', `See [[id:${LENA}]]`), 'UTC')
+    expect(worded!.properties[1]).toEqual(['director', `See [[id:${LENA}]]`])
+  })
+
   it('reads the same after a child, beside drawer values', () => {
     const text = `* A film\n${d(FILM, ':rating: 3\n')}** A row of notes\n${d('01a00000-0000-7000-8000-000000000002')}` + props('*** rating\n**** 4\n')
     const [film, row] = parse(text, 'UTC')

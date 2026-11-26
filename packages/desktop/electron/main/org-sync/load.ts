@@ -22,7 +22,7 @@ import {
   parsePreamble,
   parseOrgLink,
   parsePropertyValues,
-  parseSolePlacementHeading,
+  parsePlacementLine,
   resolveDrawerKey,
   buildPropertySlugIndex,
   ANCHOR_IDS,
@@ -490,7 +490,7 @@ export function readBindings(blocks: readonly OrgBlock[], trashed: ReadonlySet<s
     // A binding: a sole link inside the tag's Fields container. One to a
     // definition in the trash binds nothing, as the writer leaves it out.
     if (inFields && block.level === tagsLevel + 3 && currentTag !== null) {
-      const sole = parseSolePlacementHeading(block.content)
+      const sole = parsePlacementLine(block.content)
       if (sole !== null && !trashed.has(sole.uuid)) {
         read.bindings.push({ tag: currentTag, propertyId: sole.uuid, position })
         position += 1
@@ -761,7 +761,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     const hasChildren = (blocks[index + 1]?.level ?? 0) > block.level
     const wrapsChildren = hasChildren && tagsSubtreeLevel === null
     if (block.id === null && block.note === '' && block.task === null && block.planning === null && !wrapsChildren) {
-      const sole = parseSolePlacementHeading(block.content)
+      const sole = parsePlacementLine(block.content)
       if (sole !== null) {
         if (parentId !== null) {
           steps.push({ kind: 'link', target: sole.uuid, parentId, slot: nextSlot(parentId), reference: sole.isReference })

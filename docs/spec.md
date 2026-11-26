@@ -4908,7 +4908,9 @@ otherwise (§5.2).
   is a placement of the linked node: `[[id:…]]` for the node's own,
   `[[ref:…]]` for a reference placement (§7.1). It loads as a placement only
   when it has no note, task keyword, planning line or children; otherwise it
-  is a block of its own holding the link.
+  is a block of its own holding the link. Aleph writes the node's name as its
+  label. One typed with no label, `[[id:…]]` alone, loads the same, and the
+  next save writes the name in (2026-11-26).
 - **Dates**: `[[id:<day-uuid>][Friday, 25 September]]` in text. A date
   property's value is an active Org timestamp, which Emacs's agenda reads:
   `:hora: <2026-09-25 Fri>`, `<2026-10-08 Thu 14:00-15:30>`, and a range

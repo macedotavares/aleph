@@ -216,16 +216,33 @@ describe('a line naming a value’s node, typed under a row', () => {
     expect(second.rendered).toBe(first.rendered)
   })
 
-  it('a link with no label is a row holding the link, for a value’s node as for a node with a row', () => {
-    // The format's rule for every node (`parseSolePlacementHeading`): a placement line carries its label.
+  /** A render with the ids a load mints (a tag Aleph makes, its Fields) as one word, so two loads' renders compare. */
+  const minted = (text: string) => text.replace(UUID, x => (/^0[0d]000000-/u.test(x) ? x : '<minted>'))
+
+  it('a link with no label loads as the line with its label, for a value’s node as for a node with a row (2026-11-26)', () => {
+    // A placement line is told from a row by its drawer alone (CLAUDE.md, rule 2).
+    const names: Record<string, string> = { [TYPED]: 'A slow first act', [UNDER]: 'the kitchen scene' }
     for (const target of [TYPED, UNDER]) {
-      const { index: built } = loaded(film(`**** [[id:${target}]]\n`))
-      expect(built.underList).toHaveLength(1)
-      const [row, text] = built.underList[0]!
-      expect(row).not.toBe(target)
-      expect(text).toBe(`[[id:${target}]]`)
-      expect(built.blocks).toBe(loaded(film('')).index.blocks + 1)
-      expect(built.places).not.toContain(LIST)
+      const bare = loaded(film(`**** [[id:${target}]]\n`))
+      const labelled = loaded(film(`**** [[id:${target}][${names[target]}]]\n`))
+      expect(bare.index).toEqual(labelled.index)
+      expect(bare.index.underList).toEqual([[target, names[target]]])
+      // The save writes the name in.
+      expect(minted(bare.rendered)).toBe(minted(labelled.rendered))
     }
+  })
+
+  it('a property heading and a value line with no label load as their labelled forms', () => {
+    const bare = loaded(film('').replace(`***** [[id:${SUMMARY}][summary]]`, `***** [[id:${SUMMARY}]]`))
+    const plain = loaded(film(''))
+    expect(bare.index).toEqual(plain.index)
+    expect(minted(bare.rendered)).toBe(minted(plain.rendered))
+    // The list holding the film's value as its own: a value line naming it with no label.
+    const held = (value: string) => loaded(film(`**** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n***** [[id:${SUMMARY}]]\n****** ${value}\n`))
+    const bareValue = held(`[[id:${TYPED}]]`)
+    const labelledValue = held(`[[id:${TYPED}][A slow first act]]`)
+    expect(bareValue.index).toEqual(labelledValue.index)
+    expect(bareValue.index.values).toBe(2)
+    expect(minted(bareValue.rendered)).toBe(minted(labelledValue.rendered))
   })
 })

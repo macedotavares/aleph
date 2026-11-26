@@ -11,7 +11,7 @@
 // Stars are left out of own lines: a move changes the two parents' child
 // lists, and leaves the moved block's own lines alone.
 
-import { parseSolePlacementHeading } from './links.js'
+import { parsePlacementLine } from './links.js'
 
 /** The parent of a top-level heading. */
 export const FILE_ROOT = '<file>'
@@ -98,7 +98,7 @@ export function scanSections(text: string): Sections {
       stack.push({ level, id })
       continue
     }
-    const link = parseSolePlacementHeading(rest)
+    const link = parsePlacementLine(rest)
     if (link !== null) {
       pushTo(childrenOf, parent, link.uuid)
       pushTo(places, link.uuid, parent)

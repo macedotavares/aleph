@@ -96,7 +96,12 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // (docs/plans/values-as-places.md, step 9): a load already read it as a second
 // place of the node. Version 32: a load holds in the Trash the values that
 // live only in a trashed node's fields (docs/plans/values-as-places.md, step 4).
-const RECORDED = { version: 32, digest: '9de56459e0a5269b' }
+// Version 33 reads a heading with no drawer whose whole text is one link with
+// no label, `[[id:X]]` as Emacs lets one be typed, as a place of its node, as
+// it reads one with its label (the user's answer of 2026-11-26): a load before
+// it made a row holding the link. The corpus's "A first step" placed again in
+// Home so.
+const RECORDED = { version: 33, digest: 'd4c3456e98e35c3e' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

@@ -32,6 +32,20 @@ keeps them in the order they were made; rows go in a day, never straight under t
 Calendar, a year or a month. The folder is Root, which no file holds: a load makes it
 from Home's creation. Files the layout doesn't name are left out of the load.
 
+A heading with no drawer whose whole text is one link is a placement line
+(`CLAUDE.md`, rule 2): `[[id:…]]` places its node, `[[ref:…]]` places it as
+a reference, and a tag's `Fields` binding is one. Aleph writes each with its
+node's name as the label. A link with no label typed alone on a heading
+(`[[id:X]]`, as Emacs lets one be typed) reads the same, its label empty, and
+the next save writes the name in (the user's answer of 2026-11-26,
+`@aleph/org`'s `parsePlacementLine`, `LOAD_VERSION` 33). So do a property
+heading linking its definition and a value's line naming its node, in a
+Properties outline. Every reader of a file's heading lines goes by it: the
+load, the reload's cut, History's sections and pages, the merge, the trash's
+places and a paste. The drawer alone tells a place from a row: a heading with
+a drawer whose text is one link is a row holding the link. A row's text, once
+in the index, reads as one link only with its label (`parseSolePlacementHeading`).
+
 ## Copies in `.aleph/`
 
 Graph positions and image widths, which a load can't rebuild, live in the index with a
@@ -138,7 +152,8 @@ Nodes cell) is written in full as any row, its heading carrying the node's
 `:ID:`, its times, its note and its rows, under its first holder by id
 (`setValueHeadings`); every other holder, and every holder of a node that
 stands elsewhere (a picked node, an option, a page), writes a bare link
-line, `[[id:…][label]]`, the placement line a clone writes (rule 2). A
+line, `[[id:…][label]]`, the placement line a clone writes (rule 2; one
+typed with no label reads as its node's, The folder and its files). A
 value the line says whole (a Date's stamp, a web link with its label, text
 holding pills) is a bare heading holding the line, which each load makes a
 block of again with a fresh id and its holder's times. The trash file

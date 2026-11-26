@@ -495,3 +495,53 @@ test('a value heading typed into a Properties outline by hand is read as the row
     await ws.close()
   }
 })
+
+// A link with no label typed alone on a heading in Emacs (the user's answer
+// of 2026-11-26): the window shows its node there, the node itself with its
+// clone mark and its rows, and the save that follows writes the node's name in.
+test('a link with no label written into the file shows its node there, and the save writes the name in', async () => {
+  const CHILD = 'lr000000-0000-4000-a000-000000000003'
+  const HOME = '00000000-0000-0000-0000-000000000008'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer(HOME)}*** First row
+${drawer(FIRST)}**** A row under the first
+${drawer(CHILD)}*** Second row
+${drawer(SECOND)}`)
+  const { page } = ws
+  const org = join(ws.dir, 'home.org')
+  /** The rows under `parent` showing `text`, as an editor or, a clone's, as a pill. */
+  const rowsOf = (parent: string, text: string) =>
+    page.locator(`.app-main .outline-item-row[data-parent-block-id="${parent}"]`, {
+      has: page.locator('.block-editor-input, .pill-widget', { hasText: new RegExp(`^${text}​?$`, 'u') }),
+    })
+  /** Opens a row whose bullet says it hides rows. */
+  const open = async (row: ReturnType<typeof rowsOf>) => {
+    const bullet = row.locator('.outline-item-bullet').first()
+    if ((await bullet.getAttribute('data-collapsed')) !== null) await bullet.click()
+  }
+  try {
+    await gotoSection(page, 'Home')
+    await expect(rowsOf(HOME, 'First row')).toHaveCount(1)
+    // Emacs places the first row under the second, with no label.
+    writeFileSync(org, `${readFileSync(org, 'utf8')}** [[id:${FIRST}]]\n`)
+    await expect(page.locator('.toast .toast-text')).toContainText('Updated from the file')
+    await open(rowsOf(HOME, 'Second row'))
+    // The node in both places, each with the clone mark; no row holds the link's text.
+    const places = [rowsOf(HOME, 'First row'), rowsOf(SECOND, 'First row')]
+    for (const place of places) {
+      await expect(place).toHaveCount(1)
+      await expect(place.locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(1)
+    }
+    await expect(page.locator('.app-main .outline-item-row', { hasText: /\[\[id:/u })).toHaveCount(0)
+    // Its row under it in the new place, once open: the node's own.
+    await open(places[1]!)
+    await expect(page.locator(`.app-main .block-editor-input[data-block-id="${CHILD}"]`)).toHaveCount(1)
+    await expect(rowsOf(FIRST, 'A row under the first')).toHaveCount(1)
+    // The save after the reload writes the name in as the line's label.
+    await expect.poll(() => readFileSync(org, 'utf8')).toContain(`** [[id:${FIRST}][First row]]\n`)
+    expect(readFileSync(org, 'utf8')).not.toContain(`[[id:${FIRST}]]\n`)
+  } finally {
+    await ws.close()
+  }
+})

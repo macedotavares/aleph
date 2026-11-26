@@ -11,7 +11,7 @@
 
 import { CODE_KIND, DAYS_BLOCK_ID, codeTitle, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, readDayHeading, readMonthHeading, readYearHeading, yearBlockId } from '@aleph/shared'
 import { plainOrgBlock } from './fragment.js'
-import { flattenOrgLabel, parseSolePlacementHeading } from './links.js'
+import { flattenOrgLabel, parsePlacementLine } from './links.js'
 import { LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
 
 /** A place a trashed block held. */
@@ -256,7 +256,7 @@ function subtreeEnds(blocks: readonly OrgBlock[]): number[] {
 
 /** The id a child heading places: its own, or the block its placement line names. */
 function placedId(b: OrgBlock): string | null {
-  return b.id ?? parseSolePlacementHeading(b.content)?.uuid ?? null
+  return b.id ?? parsePlacementLine(b.content)?.uuid ?? null
 }
 
 /**

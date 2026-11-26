@@ -37,6 +37,12 @@ describe('scanSections', () => {
     expect([...s.byId.keys()]).toContain('t1')
   })
 
+  it('reads a link line with no label as a place, as one with its label', () => {
+    const s = scanSections(FILE.replace('**** [[id:kickoff][Kickoff]]', '**** [[id:kickoff]]'))
+    expect(s.byId.get('people')!.children).toEqual(['ana', 'kickoff'])
+    expect(s.places.get('kickoff')).toEqual(['project', 'people'])
+  })
+
   it('counts a heading with no id in its parent', () => {
     const s = scanSections(`* A\n${drawer('a')}** typed in Emacs\n`)
     expect(s.byId.get('a')!.children).toEqual(['text:typed in Emacs'])

@@ -234,8 +234,18 @@ const EDITS: Record<string, Edit> = {
     lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[id:${target.id}][${target.title.replace(/[[\]]/gu, '')}]]`)
     return `place ${target.title} under ${h.title}`
   },
+  bareLink(lines, pick) {
+    // A link with no label typed alone on a heading: a place of its node, as
+    // one with its label is (the user's answer, 2026-11-26).
+    const h = pick(rows(lines).filter(h => h.id !== null))
+    const target = pick(headings(lines).filter(t => t.id !== null && !isAnchor(t) && t.id !== h.id))
+    let at = h.at + 1
+    while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+    lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[${pick(['id', 'ref'])}:${target.id}]]`)
+    return `place ${target.title} under ${h.title} with no label`
+  },
   unlink(lines, pick) {
-    const h = pick(headings(lines).filter(h => h.id === null && /^\[\[(id|ref):[^\]]+\]\[[^\]]*\]\]$/u.test(h.title) && h.end === h.at + 1))
+    const h = pick(headings(lines).filter(h => h.id === null && /^\[\[(id|ref):[^\]]+\](?:\[[^\]]*\])?\]$/u.test(h.title) && h.end === h.at + 1))
     lines.splice(h.at, 1)
     return `remove the line placing ${h.title}`
   },
