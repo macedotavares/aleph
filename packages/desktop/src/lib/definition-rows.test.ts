@@ -14,7 +14,7 @@ describe('where a field\'s own rows show (one-field-type-for-writing.md, section
   it('draws the search under Values while Values is Nodes, and the rest below', () => {
     const at = definitionRows('nodes', rows, true)
     expect(ids(at.values)).toEqual(['search'])
-    expect(ids(at.listed)).toEqual(['note', 'options'])
+    expect(ids(at.listed)).toEqual(['note'])
   })
 
   it('draws the Options under Values while Values is Fixed options, and hides the search', () => {
@@ -23,16 +23,22 @@ describe('where a field\'s own rows show (one-field-type-for-writing.md, section
     expect(ids(at.listed)).toEqual(['note'])
   })
 
-  it('keeps the search hidden while Values is Freeform, the Options where they stood', () => {
+  it('hides the search and the Options while Values is Freeform', () => {
     const at = definitionRows('freeform', rows, true)
     expect(ids(at.values)).toEqual([])
-    expect(ids(at.listed)).toEqual(['note', 'options'])
+    expect(ids(at.listed)).toEqual(['note'])
   })
 
-  it('without the settings drawn, nests nothing and still hides the search off Nodes', () => {
-    expect(ids(definitionRows('nodes', rows, false).listed)).toEqual(['note', 'options', 'search'])
+  it('hides the Options while Values is Nodes, beside the search drawn under it', () => {
+    const at = definitionRows('nodes', [options, search], true)
+    expect(ids(at.values)).toEqual(['search'])
+    expect(ids(at.listed)).toEqual([])
+  })
+
+  it('without the settings drawn, nests nothing and still hides each off its own choice', () => {
+    expect(ids(definitionRows('nodes', rows, false).listed)).toEqual(['note', 'search'])
     expect(ids(definitionRows('fixed', rows, false).listed)).toEqual(['note', 'options'])
-    expect(ids(definitionRows('freeform', rows, false).listed)).toEqual(['note', 'options'])
+    expect(ids(definitionRows('freeform', rows, false).listed)).toEqual(['note'])
   })
 
   it('leaves a row that is no definition as it is, the same list', () => {

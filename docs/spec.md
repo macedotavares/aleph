@@ -1500,7 +1500,7 @@ removed value does, and Restore brings it back to the Library; the
 letters typed to find the pick, and a cell entered empty, make no entry.
 
 **The `Options` container** (`:KIND: options`) appears with Fixed options,
-and stays, unenforced, when the setting changes back. Each of its children
+and stays in the file, unenforced, when the setting changes back. It hides while Values is Freeform or Nodes, as the Nodes search hides off Nodes, and comes back under Values with its options as it was (2026-11-26). Enter on its row, or on the search's, drawn under Values, rings the bell and makes no row; an option's Enter makes the next option. Each of its children
 is a source: a leaf gives itself and a child with children gives its
 children. A search node there gives nothing, since its results would make
 the values nodes, which is Nodes' job; a Nodes field's own searches give

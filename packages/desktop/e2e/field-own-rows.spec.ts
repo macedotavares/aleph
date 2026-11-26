@@ -376,3 +376,136 @@ test('a row dragged beside a field\'s own row under Values is refused', async ()
     await ws.close()
   }
 })
+
+/** Opens the Options list under Values when it is folded. */
+async function openOptions(page: Page) {
+  await expect(underValues(page).locator('.outline-item-row .block-editor-input').first()).toBeVisible()
+  await page.waitForTimeout(700)
+  if ((await underValues(page).locator('.outline-item-row .block-editor-input').count()) === 1) await expandRow(page, STAGE_OPTIONS)
+  await expect(underValues(page).locator('.outline-item-row .block-editor-input')).not.toHaveCount(1)
+}
+
+// Your answer of 2026-11-26: a field's Options list hides while Values isn't
+// Fixed options, kept in the file, as its search does while Values isn't
+// Nodes, and comes back under Values as it was.
+test('a field\'s Options hide while Values is Freeform or Nodes, stay in the file, and come back with Fixed options, on its row and on its page', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const pick = async (choice: string) => {
+    await valuesRow(page).locator('.settings-row-value').first().click()
+    await page.locator('.settings-popover').getByText(choice, { exact: true }).click()
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText([choice])
+  }
+  const optionsRow = () => main(page).locator(`.outline-item-row[data-row-block-id="${STAGE_OPTIONS}"]`)
+  const optionsInFile = () => {
+    const text = workspaceText(ws.dir)
+    return text.includes(`:ID: ${STAGE_OPTIONS}\n`) && text.includes('Draft') && text.includes('Final')
+  }
+  const hidden = async (what: string) => {
+    await expect(optionsRow(), what).toHaveCount(0)
+    expect(optionsInFile(), `${what}: the file keeps the Options`).toBe(true)
+    // The rows the page draws are the rows the model lists, none left out of both.
+    const drawn = await drawnKeys(page)
+    expect((await modelKeys(page)).visible).toEqual(drawn)
+  }
+  try {
+    for (const surface of ['row', 'page'] as const) {
+      await gotoSection(page, 'Properties')
+      if (surface === 'row') await expandRow(page, STAGE)
+      else await openPage(page, STAGE, 'stage')
+      await expect(optionsRow()).toHaveCount(1)
+      await expect(underValues(page).locator(`.outline-item-row[data-row-block-id="${STAGE_OPTIONS}"]`)).toHaveCount(1)
+
+      await pick('Freeform')
+      await hidden(`${surface}: Freeform`)
+      // The field's one row below the settings is first and last drawn: the arrows and the move have nowhere past the hidden list.
+      await caretIn(page, STAGE_NOTE)
+      const up = await walk(page, 'ArrowUp', 1)
+      expect(up[0]).toBe(surface === 'row' ? await keyOf(page, STAGE) : 'title')
+      await caretIn(page, STAGE_NOTE)
+      await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
+      await page.waitForTimeout(300)
+      expect(await fileOrder(ws, STAGE)).toEqual(['Why stages are fixed', 'options', 'search'])
+
+      await pick('Nodes')
+      await hidden(`${surface}: Nodes`)
+
+      await pick('Fixed options')
+      await expect(optionsRow()).toHaveCount(1)
+      await expect(underValues(page).locator(`.outline-item-row[data-row-block-id="${STAGE_OPTIONS}"]`)).toHaveCount(1)
+      // As it was: its two options, intact.
+      await openOptions(page)
+      await expect(underValues(page).locator('.outline-item-row .block-editor-input')).toHaveText(['Options', 'Draft', 'Final'])
+      expect(await fileOrder(ws, STAGE)).toEqual(['Why stages are fixed', 'options', 'search'])
+      await page.keyboard.press('Escape')
+    }
+  } finally {
+    await ws.close()
+  }
+})
+
+// Your answer of 2026-11-26: Enter in a row drawn under Values makes no row.
+// It would land below the settings, past the rows between.
+test('Enter in a field\'s search or Options row under Values rings and makes no row; Enter on an option still makes the next', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const watchBells = () => page.evaluate(() => {
+    const w = window as unknown as { __bells: string[] }
+    w.__bells = []
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const el = r.target as HTMLElement
+        if (r.attributeName === 'data-bell' && el.hasAttribute('data-bell')) w.__bells.push(el.dataset['rowBlockId'] ?? '')
+      }
+    }).observe(document.querySelector('.app-main')!, { attributes: true, subtree: true, attributeFilter: ['data-bell'] })
+  })
+  const bells = () => page.evaluate(() => (window as unknown as { __bells: string[] }).__bells)
+  const rowCount = () => main(page).locator('.outline-item-row').count()
+  const refused = async (blockId: string, steps: string[]) => {
+    for (const step of steps) {
+      await caretIn(page, blockId)
+      if (step !== 'End') await page.keyboard.press(step)
+      const before = { rows: await rowCount(), file: workspaceText(ws.dir), caret: await focusedKey(page) }
+      const rung = (await bells()).length
+      await page.keyboard.press('Enter')
+      await expect.poll(async () => (await bells()).length).toBeGreaterThan(rung)
+      expect((await bells()).at(-1)).toBe(blockId)
+      await page.waitForTimeout(400)
+      expect(await rowCount(), `${step}: no row in the DOM`).toBe(before.rows)
+      expect(workspaceText(ws.dir), `${step}: the file unchanged`).toBe(before.file)
+      expect(await focusedKey(page), `${step}: the caret stays`).toBe(before.caret)
+    }
+  }
+  try {
+    for (const surface of ['row', 'page'] as const) {
+      await gotoSection(page, 'Properties')
+      if (surface === 'row') await expandRow(page, PROJECT)
+      else await openPage(page, PROJECT, 'project')
+      await watchBells()
+      // The search: at its end, in the middle of its text, at its start.
+      await refused(PROJECT_SEARCH, ['End', 'Home', 'ArrowRight'])
+      await page.keyboard.press('Escape')
+      // Fold it again: the first Values row on screen is the next field's.
+      if (surface === 'row') await expandRow(page, PROJECT)
+      await gotoSection(page, 'Properties')
+      if (surface === 'row') await expandRow(page, STAGE)
+      else await openPage(page, STAGE, 'stage')
+      await watchBells()
+      await openOptions(page)
+      await refused(STAGE_OPTIONS, ['End'])
+      // An option's Enter makes the next option, inside the list.
+      const before = (await fileOrder(ws, STAGE)).length
+      await caretIn(page, id(23))
+      await page.keyboard.press('Enter')
+      await expect(underValues(page).locator('.outline-item-row .block-editor-input')).toHaveCount(4)
+      await expect.poll(() => workspaceText(ws.dir).split(`:KIND: options\n`)[1]!.split(/\n\*+ .*\n:PROPERTIES:/).length).toBeGreaterThan(3)
+      expect((await fileOrder(ws, STAGE)).length).toBe(before)
+      await page.keyboard.press('Escape')
+      // Take the option back out for the next surface.
+      await page.keyboard.press('Backspace')
+      await page.waitForTimeout(200)
+    }
+  } finally {
+    await ws.close()
+  }
+})
