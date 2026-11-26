@@ -378,7 +378,7 @@ So three "Today" cells of section 1 were wrong or half wrong: References already
 5. Restore through fields: a restore takes back a value's text and the rows under it. Four questions for its plan: a value held by a field outside the page now, where a row comes back as a copy and a value's copy needs the restored value row bound to it; a value's node deleted since, which has to be made again before its holder's values are written (`writeOwn`'s order, since `copyOwnRows` writes no node for a value whose node is gone); `copySubtree` of a node holding a typed value, whose copy would name the original's value node; and `sameSubtree` comparing children through fields.
 6. A link with no label, `[[id:…]]`, typed alone on a heading: a row holding the link today, for every node. Whether it should read as a placement is the format's question (step 9).
 
-**For CLAUDE.md, waiting for Miguel's word.** Section 8's bullet is not in CLAUDE.md yet. As the plan has it, for "The Org Files Are the Source of Truth", after "Kept searches":
+**For CLAUDE.md, applied 2026-11-26 at Miguel's word.** Section 8's bullet, as the plan has it, for "The Org Files Are the Source of Truth", after "Kept searches":
 
 > - **Where a node stands** (`services/value-parity.test.ts` holds each reader's answer for a value to its answer for a row): a node's places are its rows and the fields that hold it. A new read of where a node is, what holds it or what is under a node takes its SQL from `services/node-places.ts` and joins the test. A walk passes through a field only to a node with no row of its own.
 

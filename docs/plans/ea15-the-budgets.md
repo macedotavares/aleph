@@ -3245,7 +3245,7 @@ At 28k the small cases hold 63 to 131 ms (131 expected). At 56k they hold 124 to
 3. The 56k small cases above their expectation, one run.
 4. A list with a trashed row under it, the Library aside, takes no window (decision 3a's cost).
 
-**For CLAUDE.md, waiting for Miguel's word.** The main session applies it once he says so. In "The Org Files Are the Source of Truth", the **Launch and reload** line gains: "A new place the reload asks for a file asks by the headings it needs (`NeedFiles`' headings), or says why it needs the whole file; a list read by its window is never written whole (`windowed`)."
+**For CLAUDE.md, applied 2026-11-26 at Miguel's word.** In "The Org Files Are the Source of Truth", the **Launch and reload** line gains: "A new place the reload asks for a file asks by the headings it needs (`NeedFiles`' headings), or says why it needs the whole file; a list read by its window is never written whole (`windowed`)."
 
 Filed in the ledger: E53 and E54 with what is built and what stays, E31 with this part's numbers. `docs/engine.md` has the plan's text, a sentence for step 2's guards and one each for step 3's and step 4's. Not measured: 500k and a million, a second computer on the folder, search by meaning on, the asks at 56k and 100k (traced at 28k alone). The results and logs are in the run's scratchpad, `ea15-4c-run/` (`results/`, `or-28k.log`, `or-56k.log`, `or-100k.log`, `trace-28k.log`); the builds and the grown copies were removed.
 

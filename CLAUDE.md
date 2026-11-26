@@ -191,6 +191,12 @@ files would build. Anything the user makes must reach the files.
   reads the node a value names joins `valueReadsOf`. A re-test builds no list
   from the tables (`statement-scans.test.ts`); a count a query reads is kept
   in `services/kept-counts.ts` (`kept-counts.test.ts`).
+- **Where a node stands** (`services/value-parity.test.ts` holds each
+  reader's answer for a value to its answer for a row): a node's places are
+  its rows and the fields that hold it. A new read of where a node is, what
+  holds it or what is under a node takes its SQL from
+  `services/node-places.ts` and joins the test. A walk passes through a field
+  only to a node with no row of its own.
 - **The Graph** (`graph-kept.test.ts` holds the kept graph to a whole
   projection, and a window's copy to it): a new kind of edge, or a write that
   changes what one reads, joins both rules (`settleGraph`, `projectGraph`)
@@ -240,7 +246,10 @@ files would build. Anything the user makes must reach the files.
   `planReload`, before its first write; a step asks only for what its own
   writes reveal (`long-reload.test.ts`). A pass of the reload over the
   blocks it touched yields between chunks (`settleSteps`): a new pass takes
-  its ids a chunk a step, or says why it runs whole.
+  its ids a chunk a step, or says why it runs whole. A new place the reload
+  asks for a file asks by the headings it needs (`NeedFiles`' headings), or
+  says why it needs the whole file; a list read by its window is never
+  written whole (`windowed`).
 - **Writing from outside** (`packages/desktop/scripts/backlog.ts`): its
   writes skip rule §11's approval only because a session the user directs is
   the user's hand. A feature that writes the workspace from outside (the API
