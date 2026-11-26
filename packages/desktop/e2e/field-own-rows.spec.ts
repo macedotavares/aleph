@@ -509,3 +509,161 @@ test('Enter in a field\'s search or Options row under Values rings and makes no 
     await ws.close()
   }
 })
+
+/** One frame of a Values choice: where the rows around Values' own rows stand. */
+interface ArrivalFrame {
+  /** Milliseconds since the recording started. */
+  t: number
+  /** The space between the Values row and the settings row after it: the arrivals' own. */
+  space: number
+  /** The top of the first row below the settings. */
+  below: number
+  /** Values' own rows are drawn. */
+  shown: boolean
+  /** Their list's opacity, 0 while not drawn. */
+  opacity: number
+  /** The visible-rows model lists the rows drawn, in their order. */
+  model: boolean
+}
+
+/**
+ * Records, on every frame for `ms` from before `gesture`, the space under
+ * Values and the row `below` the settings. Read on requestAnimationFrame,
+ * before the frame's paint: motion's and the Web Animations' values are
+ * the frame's, and a box's rect says where it is drawn.
+ */
+async function recordArrival(page: Page, below: string, ms: number, gesture: () => Promise<void>): Promise<ArrivalFrame[]> {
+  const frames = page.evaluate(({ below, ms }) => new Promise<ArrivalFrame[]>((resolve) => {
+    const out: ArrivalFrame[] = []
+    const start = performance.now()
+    const host = [...document.querySelectorAll('.app-main *')].find((el) => (el as unknown as { __rows?: unknown }).__rows !== undefined) as unknown as {
+      __rows: { visible: () => Array<{ key: string }> }
+    }
+    const tick = () => {
+      const values = [...document.querySelectorAll<HTMLElement>('.app-main .settings-row')]
+        .find((r) => r.querySelector('.settings-row-label')?.textContent === 'Values')!
+      const own = values.nextElementSibling?.classList.contains('settings-row-children') === true ? values.nextElementSibling as HTMLElement : null
+      let next = values.nextElementSibling
+      while (next !== null && !next.classList.contains('settings-row')) next = next.nextElementSibling
+      const row = document.querySelector<HTMLElement>(`.app-main .outline-item-row[data-row-block-id="${below}"]`)!
+      const drawn = [...document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-row-key]')]
+        .filter((el) => el.closest('.search-setup-panel, .property-table-key') === null && el.getBoundingClientRect().height > 0)
+        .map((el) => el.dataset['rowKey']!)
+      const model = host.__rows.visible().map((r) => r.key)
+      const r2 = (n: number) => Math.round(n * 100) / 100
+      out.push({
+        t: r2(performance.now() - start),
+        space: r2(next!.getBoundingClientRect().top - values.getBoundingClientRect().bottom),
+        below: r2(row.getBoundingClientRect().top),
+        shown: own !== null,
+        opacity: own === null ? 0 : r2(parseFloat(getComputedStyle(own).opacity)),
+        model: JSON.stringify(model) === JSON.stringify(drawn),
+      })
+      if (performance.now() - start < ms) requestAnimationFrame(tick)
+      else resolve(out)
+    }
+    requestAnimationFrame(tick)
+  }), { below, ms })
+  await page.waitForTimeout(30)
+  await gesture()
+  return frames
+}
+
+/** The values a series takes in order, each once. */
+const steps = (xs: number[]) => xs.filter((x, i) => i === 0 || Math.abs(x - xs[i - 1]!) > 0.05)
+
+// The user's answer of 2026-11-26: a field's search or Options list brought
+// under Values by a choice opens its space on the row spring, pushing the
+// settings after Values and every row below down, while it fades in at
+// `base` (motion rule 4, D43); under reduced motion the space opens at once
+// and the fade runs at `quick`. Before, the rows below jumped in one frame.
+test('a field\'s search or Options brought under Values open their space on the row spring, the rows below pushed down, at once under reduced motion', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const pick = async (choice: string) => {
+    await valuesRow(page).locator('.settings-row-value').first().click()
+    await page.locator('.settings-popover').getByText(choice, { exact: true }).click()
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText([choice])
+  }
+  /** Takes the rows away, then brings them back with `choice`, recorded. */
+  const bring = async (below: string, choice: string) => {
+    await pick('Freeform')
+    await page.waitForTimeout(800)
+    await valuesRow(page).locator('.settings-row-value').first().click()
+    await expect(page.locator('.settings-popover')).toBeVisible()
+    const frames = await recordArrival(page, below, 900, () => page.locator('.settings-popover').getByText(choice, { exact: true }).click())
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText([choice])
+    await page.waitForTimeout(300)
+    const rest = (await recordArrival(page, below, 60, async () => {})).at(-1)!
+    return { frames, rest }
+  }
+  const log: string[] = []
+  try {
+    for (const surface of ['row', 'page'] as const) {
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'no-preference' })
+        for (const [field, below, choice, name] of [[STAGE, STAGE_NOTE, 'Fixed options', 'stage'], [PROJECT, PROJECT_NOTE, 'Nodes', 'project']] as const) {
+          await gotoSection(page, 'Properties')
+          // One field open at a time, so its Values row is the one on screen.
+          if (surface === 'row') await expandRow(page, field)
+          else await openPage(page, field, name)
+          await expect(rowOf(page, below)).toBeVisible()
+          const { frames, rest } = await bring(below, choice)
+          const what = `${surface}, ${scheme}, ${choice}`
+          const shown = frames.filter((f) => f.shown)
+          expect(shown.length, `${what}: the rows arrive`).toBeGreaterThan(0)
+          const spaces = shown.map((f) => f.space)
+          const final = rest.space
+          expect(final, `${what}: their space at rest`).toBeGreaterThan(10)
+          // Opening from nothing: no frame shows the rows below at their place
+          // before the spring runs.
+          expect(spaces[0]!, `${what}: the space in the rows' first frame, ${spaces.join(', ')}`).toBeLessThanOrEqual(final * 0.35)
+          // Over several frames, never back, and to its place at rest.
+          for (let i = 1; i < spaces.length; i++) expect(spaces[i]!, `${what}: ${spaces.join(', ')}`).toBeGreaterThanOrEqual(spaces[i - 1]! - 0.5)
+          expect(spaces.filter((s) => s > 1 && s < final - 1).length, `${what}: ${spaces.join(', ')}`).toBeGreaterThanOrEqual(4)
+          expect(Math.abs(spaces.at(-1)! - final), `${what}: ends at rest`).toBeLessThanOrEqual(0.5)
+          // It settles without an edge: its last change is a small one.
+          const changes = steps(spaces)
+          expect(changes.at(-1)! - changes.at(-2)!, `${what}: the last change, ${changes.join(', ')}`).toBeLessThanOrEqual(0.5)
+          // The rows fade in at base.
+          expect(shown[0]!.opacity, `${what}: the first frame's fade`).toBeLessThan(0.6)
+          expect(shown.at(-1)!.opacity).toBe(1)
+          // The model lists what is drawn on every frame of it.
+          expect(shown.every((f) => f.model), `${what}: the visible rows' model`).toBe(true)
+          // Fixed options changes no other setting: the row below the
+          // settings moves with the space, frame by frame, to its place.
+          if (choice === 'Fixed options') {
+            const tops = frames.map((f) => f.below)
+            for (let i = 1; i < tops.length; i++) expect(tops[i]!, `${what}: the row below, ${steps(tops).join(', ')}`).toBeGreaterThanOrEqual(tops[i - 1]! - 0.5)
+            expect(steps(tops).length, `${what}: the row below, ${steps(tops).join(', ')}`).toBeGreaterThanOrEqual(5)
+            expect(Math.abs(tops.at(-1)! - rest.below)).toBeLessThanOrEqual(0.5)
+          }
+          const rested = shown.findIndex((f) => Math.abs(f.space - final) <= 0.05)
+          log.push(`${what}: space ${steps(spaces).join(', ')} px, whole ${Math.round(shown[rested]!.t - shown[0]!.t)} ms after the first frame; opacity ${steps(shown.map((f) => f.opacity)).join(', ')}; row below ${steps(frames.map((f) => f.below)).join(', ')}`)
+          // The arrows walk the rows where they are drawn once at rest.
+          const drawn = await drawnKeys(page)
+          expect((await modelKeys(page)).visible).toEqual(drawn)
+          await page.keyboard.press('Escape')
+          if (surface === 'row') await expandRow(page, field)
+        }
+      }
+    }
+
+    // Reduced motion: the space opens at once, the fade stays at quick.
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+    await gotoSection(page, 'Properties')
+    await expandRow(page, STAGE)
+    const { frames, rest } = await bring(STAGE_NOTE, 'Fixed options')
+    const shown = frames.filter((f) => f.shown)
+    expect(Math.abs(shown[0]!.space - rest.space), `reduced: ${steps(shown.map((f) => f.space)).join(', ')}`).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(shown[0]!.below - rest.below), 'reduced: the row below in place in the first frame').toBeLessThanOrEqual(0.5)
+    expect(shown[0]!.opacity).toBeLessThan(1)
+    expect(shown.at(-1)!.opacity).toBe(1)
+    const faded = shown.findIndex((f) => f.opacity === 1)
+    log.push(`reduced: space ${steps(shown.map((f) => f.space)).join(', ')}; opacity ${steps(shown.map((f) => f.opacity)).join(', ')} (1 ${Math.round(shown[faded]!.t - shown[0]!.t)} ms after the first frame)`)
+  } finally {
+    console.log(log.join('\n'))
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await ws.close()
+  }
+})

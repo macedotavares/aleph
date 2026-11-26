@@ -56,7 +56,8 @@ export function definitionRows<T extends KindedRow>(
 /**
  * Whether a setting's own rows arrive now: drawn in this render, and absent
  * from the last one that had the field's settings and its rows read. A
- * choice of Values brings them (motion rule 4, they fade in at `base`);
+ * choice of Values brings them (motion rule 4: their space opens on the row
+ * spring and they fade in at `base`);
  * opening the field, or its page, puts them in place with the rest
  * (rule 2). Read once, as their list mounts.
  */

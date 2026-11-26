@@ -17,9 +17,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { recordFillFieldDefault } from '../services/history/index.js'
 import { RowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { motion } from 'motion/react'
-import { tween } from '../lib/motion.js'
-import { leaveAsSpace } from '../lib/row-leave.js'
+import { arriveAsSpace, leaveAsSpace } from '../lib/row-leave.js'
 import { usePropertyDefinitionMode } from '../contexts/PropertyDefinitionsContext.js'
 
 // A property definition's settings, as rows inside the outline.
@@ -477,13 +475,16 @@ function TagSettingRow({
 export interface SettingRows {
   keys: readonly string[]
   rows: ReactNode
-  /** A choice of Values brought them: they fade in (`useOwnRowsArrive`). */
+  /** A choice of Values brought them: their space opens and they fade in (`useOwnRowsArrive`). */
   arrives: boolean
 }
 
 /**
- * Values' own rows, a level in; in at `base` when a choice brings them, at
- * once otherwise. A choice that takes them away (`leaves`, set as the
+ * Values' own rows, a level in. A choice that brings them opens their space
+ * on the row spring, pushing the settings after Values and the rows below
+ * down, while they fade in at `base`, as a row an edit brings arrives
+ * (`arriveAsSpace`, motion rule 4); opening the field or its page puts them
+ * in place at once. A choice that takes them away (`leaves`, set as the
  * settings render without them) closes their space on the row spring while
  * their picture fades over `quick`, as a row an edit takes away leaves
  * (`leaveAsSpace`, D43); a field folded or a page left takes them at once
@@ -494,21 +495,17 @@ function OwnRows({ rows, leaves }: { rows: SettingRows; leaves: RefObject<boolea
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = ref.current
+    const stop = fades && el !== null ? arriveAsSpace(el) : null
     return () => {
       if (leaves.current === true && el !== null) leaveAsSpace(el)
+      stop?.()
     }
-  }, [leaves])
+  }, [leaves, fades])
   return (
-    <motion.div
-      ref={ref}
-      className="outline-item-children settings-row-children"
-      initial={fades ? { opacity: 0 } : false}
-      animate={{ opacity: 1 }}
-      transition={tween()}
-    >
+    <div ref={ref} className="outline-item-children settings-row-children">
       <RowList rank={[RANK.settings]} keys={rows.keys} />
       {rows.rows}
-    </motion.div>
+    </div>
   )
 }
 

@@ -18,6 +18,10 @@
 // `display: contents`, so a rule that names an ancestor still matches.
 // Inherited values (ink, type, the theme's tokens) reach it through the
 // stand-in, which sits where the row sat.
+//
+// A list an edit brings that no list's rows travel past (a field's own rows
+// under Values, D13) arrives the same way played forwards: its space opens
+// on the row spring and pushes what is below (`arriveAsSpace`).
 
 import { pageSheet } from './page-sheet.js'
 import { token, tokenMs } from './css-tokens.js'
@@ -123,6 +127,62 @@ export function leaveAsSpace(el: HTMLElement): void {
     remove()
   })
 }
+
+/**
+ * Brings a list an edit adds, the leave played forwards: `el`, just mounted
+ * at its full height, fades in over `base` while its space grows from
+ * nothing on the row spring and pushes what is below it down, clipped while
+ * it grows (design-system D13, a field's own rows under Values). Call it in
+ * a layout effect, before the first paint. The space opens to
+ * `calc-size(auto)`, so rows inside that load while it grows are in the
+ * space it ends at. Under reduced motion the space is there at once and the
+ * fade runs at `quick`, as a row's arrival does (D43). Returns what stops
+ * both, for a rehearsal's unmount.
+ */
+export function arriveAsSpace(el: HTMLElement): () => void {
+  // Nothing to play where nothing animates (jsdom).
+  if (typeof el.animate !== 'function') return noop
+  // Played here, beside the space: motion's `initial` is skipped under a
+  // body that mounted at rest, which a field's page is.
+  const fading = el.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: tokenMs('--motion-base'),
+    easing: token('--ease-out') || 'ease-out',
+  })
+  const travel = tokenMs('--motion-travel')
+  if (travel <= 0) return () => fading.cancel()
+  // `CollapsibleBody`'s clip: `clip`, never `hidden`, which would make it a
+  // scroll container that a row focused inside scrolls; and `flow-root`, so
+  // the last row's bottom margin, which collapses through the list at rest,
+  // is inside the space it grows, and the space ends where the rest begins.
+  const rest = { overflow: el.style.overflow, display: el.style.display }
+  el.style.overflow = 'clip'
+  el.style.display = 'flow-root'
+  const opening = el.animate([{ height: '0px' }, { height: 'calc-size(auto, size)' }], {
+    duration: travel,
+    easing: token('--ease-spring') || 'ease-out',
+  })
+  let done = false
+  const finish = () => {
+    if (done) return
+    done = true
+    el.style.overflow = rest.overflow
+    el.style.display = rest.display
+  }
+  void opening.finished.then(finish, finish)
+  // A window macOS reports as covered produces no frames: the space is
+  // whole by then anyway.
+  const fallback = window.setTimeout(() => {
+    if (opening.playState !== 'finished') opening.finish()
+  }, Math.max(LEAVE_FALLBACK_MS, travel + 200))
+  return () => {
+    window.clearTimeout(fallback)
+    fading.cancel()
+    opening.cancel()
+    finish()
+  }
+}
+
+function noop(): void {}
 
 /** The row's ancestors with a class, outermost first, up to <body>. */
 function ancestorsOf(el: HTMLElement): HTMLElement[] {
