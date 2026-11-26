@@ -75,7 +75,7 @@ import { attachViews, getBlockView, placeInView } from './views.js'
 import { attachRowFacts } from './row-facts.js'
 import { listRows } from './list-rows.js'
 import { noteCopyMoved } from './template-declines.js'
-import { firstLiveFieldHolder } from './node-places.js'
+import { fieldCount, fieldCountSql, firstLiveFieldHolder, inFieldSql } from './node-places.js'
 
 /**
  * The place a page opens a block through when it was reached with no "from"
@@ -433,7 +433,7 @@ export function completeRows<T extends BlockWithPlacement>(ctx: Ctx, rows: T[]):
             b.clip_place, b.clip_document, b.aliases,
             (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id),
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id),
-            (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id)
+            ${fieldCountSql('b.id')}
        FROM blocks b
       WHERE b.id IN (SELECT value FROM json_each(?))`,
     { raw: true },
@@ -784,7 +784,7 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind,
                 (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
                 p.is_reference,
@@ -1301,7 +1301,7 @@ const bareRowSql = (children: string) => `
      AND NOT EXISTS (SELECT 1 FROM block_trails WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM asset_widths WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM property_definitions WHERE id = b.id)
-     AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)
+     AND NOT ${inFieldSql('b.id')}
      AND NOT EXISTS (SELECT 1 FROM block_links WHERE target = b.id)`
 const BARE_ROW_SQL = bareRowSql('')
 // Bare but for rows under it that are in the trash: bare once they move out.
@@ -1488,12 +1488,7 @@ export function convertToClone(
     'SELECT COUNT(*) FROM placements WHERE block_id = ?',
     referencedBlockId,
   )
-  const propValueRefs = countOr(
-    ctx,
-    0,
-    'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?',
-    referencedBlockId,
-  )
+  const propValueRefs = fieldCount(ctx.db, referencedBlockId)
 
   const blockRow = requireRow(
     rawGet(
@@ -2026,7 +2021,7 @@ function entryRows(ctx: Ctx, placementIds: readonly string[]): MentionRow[] {
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
             p.id, p.block_id, p.parent_id, p.position, p.created_at,
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-            (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+            ${fieldCountSql('b.id')} AS prop_value_refs,
             b.kind
        FROM json_each(?) j CROSS JOIN placements p ON p.id = j.value
        JOIN blocks b ON b.id = p.block_id`,
@@ -2951,7 +2946,7 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind,
                 (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
          FROM placements p
