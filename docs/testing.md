@@ -39,7 +39,7 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 
 | Run | Takes |
 |---|---|
-| Desktop unit suite, whole (~1,700 tests) | ~25–40 s |
+| Desktop unit suite, whole (~3,400 tests, one worker) | ~15 min (932 s on 2026-11-26) |
 | A few touched unit files | seconds |
 | A scratch build for e2e | ~1 min |
 | One e2e spec file | 5–30 s |
