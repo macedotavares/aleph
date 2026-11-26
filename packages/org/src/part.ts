@@ -14,6 +14,13 @@
 // A heading kept with children left out is `ajar`: the reload holds each to
 // be one heading under one parent in both texts, and writes no list of
 // theirs; where that fails it reads the file whole.
+//
+// With `window` (EA15b part 4c), a list whose children differ leaves out the
+// alike children at its start and its end, but for the one nearest what
+// differs on each side: its parent is `windowed`, and the list is written
+// between those two neighbours. With `keep`, every heading of an id asked
+// for is kept by its own lines with each heading above it, and one that
+// falls in a window's left-out run widens the window to reach it.
 
 import { fileTopNode, scanHeadings, type Headings } from './cut.js'
 
@@ -29,6 +36,16 @@ export interface PartRead {
   /** How many headings each text holds, and how many its part keeps. */
   headings: { before: number; after: number }
   kept: { before: number; after: number }
+  /** The headings whose list is read by its window, by block, and whether the file's top list is: none unless `window` is asked for. */
+  windowed: string[]
+  topWindowed: boolean
+}
+
+export interface PartOptions {
+  /** Read a list that differs by its window: its alike start and end left out, but for a neighbour on each side. */
+  window?: boolean
+  /** The ids to keep: each heading of one by its own lines, with the headings above it. */
+  keep?: ReadonlySet<string>
 }
 
 interface Cut {
@@ -42,6 +59,8 @@ interface Cut {
   top: number[]
   /** Each heading's Properties outlines, by where their lines stand: its own lines, wherever they are. */
   outlines: Map<number, Array<[number, number]>>
+  /** The headings whose Properties outline holds a heading asked for: a value written in full, or a row under one. */
+  asked: number[]
 }
 
 /**
@@ -61,16 +80,21 @@ function isPropertiesNode(text: string, at: number): boolean {
  * its holder's own wherever they stand (`outlines`, by the holder's index):
  * a value is read with its holder's other values, and a part never holds
  * some of a node's values (docs/plans/fields-as-rows.md). One with no
- * heading above it stays a heading.
+ * heading above it stays a heading. A heading of an outline whose id is in
+ * `keep` is its holder's to keep (`asked`).
  */
-function headingsOf(text: string): { h: Headings; outlines: Map<number, Array<[number, number]>>; ends: number[] | null } {
+function headingsOf(
+  text: string,
+  keep: ReadonlySet<string> | null,
+): { h: Headings; outlines: Map<number, Array<[number, number]>>; ends: number[] | null; asked: number[] } {
   const h = scanHeadings(text)
   const outlines = new Map<number, Array<[number, number]>>()
+  const asked: number[] = []
   const n = h.starts.length
   const isOutline = (i: number) => h.full[i] && h.ids[i] === null && isPropertiesNode(text, h.starts[i]!)
   let i = 0
   while (i < n && !isOutline(i)) i++
-  if (i === n) return { h, outlines, ends: null }
+  if (i === n) return { h, outlines, ends: null, asked }
   // Where each heading's subtree ends among all the headings, a Properties
   // outline included: one after a child ends that child's subtree.
   const endOf = new Array<number>(n).fill(text.length)
@@ -90,7 +114,12 @@ function headingsOf(text: string): { h: Headings; outlines: Map<number, Array<[n
       if (holder >= 0 && out.levels[holder] === level - 1) {
         const from = h.starts[i]!
         i++
-        while (i < n && h.levels[i]! > level) i++
+        let named = false
+        while (i < n && h.levels[i]! > level) {
+          if (keep !== null && !named && h.ids[i] !== null && keep.has(h.ids[i]!)) named = true
+          i++
+        }
+        if (named && asked[asked.length - 1] !== holder) asked.push(holder)
         const to = i < n ? h.starts[i]! : text.length
         const list = outlines.get(holder)
         if (list === undefined) outlines.set(holder, [[from, to]])
@@ -105,11 +134,11 @@ function headingsOf(text: string): { h: Headings; outlines: Map<number, Array<[n
     out.full.push(h.full[i]!)
     i++
   }
-  return { h: out, outlines, ends }
+  return { h: out, outlines, ends, asked }
 }
 
-function cut(text: string): Cut {
-  const { h, outlines, ends: subtreeEnds } = headingsOf(text)
+function cut(text: string, keep: ReadonlySet<string> | null): Cut {
+  const { h, outlines, ends: subtreeEnds, asked } = headingsOf(text, keep)
   const n = h.starts.length
   const ends = new Array<number>(n)
   const next = new Array<number>(n)
@@ -138,7 +167,7 @@ function cut(text: string): Cut {
   // With Properties outlines left out, a subtree ends where the file's own
   // headings end it.
   if (subtreeEnds !== null) for (let j = 0; j < n; j++) ends[j] = subtreeEnds[j]!
-  return { text, h, ends, next, kids, top, outlines }
+  return { text, h, ends, next, kids, top, outlines, asked }
 }
 
 const EMPTY: number[] = []
@@ -175,31 +204,130 @@ function emit(c: Cut, mark: Uint8Array): { text: string; kept: number } {
   return { text: parts.map(p => p[1]).join(''), kept }
 }
 
+/** A list read by its window: each text's children, and how many of them both leave out at the start and at the end. */
+interface Window {
+  kb: number[]
+  ka: number[]
+  lo: number
+  hi: number
+}
+
+/** The key a heading takes in its list: its block, in full or as a link line. Null with none. */
+function key(c: Cut, i: number): string | null {
+  const id = c.h.ids[i]
+  return id === null || id === undefined ? null : (c.h.full[i] ? 'h' : 'l') + id
+}
+
+/** Where `list` holds each key: the heading's index, or -1 for a key it holds twice. */
+function count(c: Cut, list: number[]): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const i of list) {
+    const x = key(c, i)
+    if (x !== null) out.set(x, out.has(x) ? -1 : i)
+  }
+  return out
+}
+
+/** Whether every heading of `list` has a key, and no two the same one. */
+function keyedOnce(c: Cut, list: number[]): boolean {
+  const seen = new Set<string>()
+  for (const i of list) {
+    const x = key(c, i)
+    if (x === null || seen.has(x)) return false
+    seen.add(x)
+  }
+  return true
+}
+
+/**
+ * Keeps every heading of `c` whose id is in `keep`, and each heading above
+ * it, where the walk left it out: by its own lines, as the walk keeps a
+ * heading both texts hold. What the walk never keeps so stays as the walk
+ * keeps it: a link line whole, and in a list where a key repeats or a child
+ * has none, every child, since a load reads such a list by all of it.
+ * `plain` holds the lists known to key each child once, and `made` takes
+ * each heading kept by its own lines.
+ */
+function keepAsked(c: Cut, mark: Uint8Array, keep: ReadonlySet<string>, plain: Set<number[]>, made: number[]): void {
+  const n = c.h.starts.length
+  const up = new Int32Array(n).fill(-1)
+  for (let i = 0; i < n; i++) for (const k of c.kids[i]!) up[k] = i
+  const chain: number[] = []
+  const reach = (i: number): void => {
+    // The way up to a heading kept already, or to the top.
+    chain.length = 0
+    let j = i
+    while (j !== -1 && mark[j] === SKIP) {
+      chain.push(j)
+      j = up[j]!
+    }
+    // Under a heading kept whole, it is kept.
+    if (j !== -1 && mark[j] === WHOLE) return
+    for (let k = chain.length - 1; k >= 0; k--) {
+      const at = chain[k]!
+      const list = up[at] === -1 ? c.top : c.kids[up[at]!]!
+      if (plain.has(list) || keyedOnce(c, list)) {
+        plain.add(list)
+        if (c.h.full[at]) {
+          mark[at] = OWN
+          made.push(at)
+        } else mark[at] = WHOLE
+      } else {
+        const keyed = count(c, list)
+        for (const x of list) {
+          if (mark[x] !== SKIP) continue
+          const y = key(c, x)
+          if (y !== null && c.h.full[x] && keyed.get(y) === x) {
+            mark[x] = OWN
+            made.push(x)
+          } else mark[x] = WHOLE
+        }
+      }
+      if (mark[at] === WHOLE) return
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const id = c.h.ids[i]
+    if (id !== null && id !== undefined && keep.has(id)) reach(i)
+  }
+  for (const i of c.asked) reach(i)
+}
+
 /**
  * `before` and `after`, one file as Aleph last wrote it and as found, each
  * cut down to the headings that differ between them and the ones above
- * those.
+ * those. With `opts.window`, a list that differs is read by its window; with
+ * `opts.keep`, the headings of those ids are kept as well.
  */
-export function readInPart(before: string, after: string): PartRead {
-  const B = cut(before)
-  const A = cut(after)
+export function readInPart(before: string, after: string, opts: PartOptions = {}): PartRead {
+  const keep = opts.keep !== undefined && opts.keep.size > 0 ? opts.keep : null
+  const B = cut(before, keep)
+  const A = cut(after, keep)
   const markB = new Uint8Array(B.h.starts.length)
   const markA = new Uint8Array(A.h.starts.length)
   const ajar: string[] = []
   let topAjar = false
-  const key = (c: Cut, i: number): string | null => {
-    const id = c.h.ids[i]
-    return id === null || id === undefined ? null : (c.h.full[i] ? 'h' : 'l') + id
-  }
+  const windowed: string[] = []
+  let topWindowed = false
+  const windows: Window[] = []
+  /** The lists the walk found to key each child once: one read alike, or by its window. */
+  const plain = new Set<number[]>()
   const same = (b: number, a: number): boolean => {
     const length = B.ends[b]! - B.h.starts[b]!
     if (length !== A.ends[a]! - A.h.starts[a]!) return false
     return B.text.slice(B.h.starts[b], B.ends[b]) === A.text.slice(A.h.starts[a], A.ends[a])
   }
+  /** One child of each text, alike: one key, one level, the same text under it. */
+  const alikeAt = (b: number, a: number): boolean => {
+    const id = B.h.ids[b]
+    return id !== null && id !== undefined && id === A.h.ids[a] && B.h.full[b] === A.h.full[a] && B.h.levels[b] === A.h.levels[a] && same(b, a)
+  }
   // The pairs still to walk: two headings of one block, or the two tops.
   const walk: Array<[kb: number[], ka: number[], parent: string | null]> = [[B.top, A.top, null]]
   while (walk.length > 0) {
-    const [kb, ka, parent] = walk.pop()!
+    const [allB, allA, parent] = walk.pop()!
+    let kb = allB
+    let ka = allA
     // The same blocks in the same order, each keyed once: only the ones that differ stay.
     let alike = kb.length === ka.length
     if (alike) {
@@ -214,6 +342,7 @@ export function readInPart(before: string, after: string): PartRead {
       }
     }
     if (alike) {
+      if (keep !== null) plain.add(kb).add(ka)
       if (parent !== null && kb.length > 0) ajar.push(parent)
       if (parent === null && kb.length > 0) topAjar = true
       for (let k = 0; k < kb.length; k++) {
@@ -231,16 +360,30 @@ export function readInPart(before: string, after: string): PartRead {
       }
       continue
     }
+    // The window: the alike children at the start and at the end are left
+    // out, but for the nearest one on each side, the neighbours the list is
+    // written between. None where a key repeats or a child has no key, in
+    // either text: a load keeps a block's last place in a list, and a window
+    // could hold another.
+    if (opts.window === true) {
+      const most = Math.min(kb.length, ka.length)
+      let p = 0
+      while (p < most && alikeAt(kb[p]!, ka[p]!)) p++
+      let q = 0
+      while (q < most - p && alikeAt(kb[kb.length - 1 - q]!, ka[ka.length - 1 - q]!)) q++
+      const lo = Math.max(0, p - 1)
+      const hi = Math.max(0, q - 1)
+      if (lo + hi > 0 && keyedOnce(B, kb) && keyedOnce(A, ka)) {
+        windows.push({ kb, ka, lo, hi })
+        if (keep !== null) plain.add(kb).add(ka)
+        if (parent === null) topWindowed = true
+        else windowed.push(parent)
+        kb = kb.slice(lo, kb.length - hi)
+        ka = ka.slice(lo, ka.length - hi)
+      }
+    }
     // Otherwise every child stays: one both hold in full, once each, by its
     // own lines, and walked when what is under it differs; any other whole.
-    const count = (c: Cut, list: number[]): Map<string, number> => {
-      const out = new Map<string, number>()
-      for (const i of list) {
-        const x = key(c, i)
-        if (x !== null) out.set(x, out.has(x) ? -1 : i)
-      }
-      return out
-    }
     const inB = count(B, kb)
     const inA = count(A, ka)
     const paired = new Set<number>()
@@ -260,6 +403,48 @@ export function readInPart(before: string, after: string): PartRead {
     }
     for (const a of ka) if (!paired.has(a)) markA[a] = WHOLE
   }
+  if (keep !== null) {
+    const madeB: number[] = []
+    const madeA: number[] = []
+    keepAsked(B, markB, keep, plain, madeB)
+    keepAsked(A, markA, keep, plain, madeA)
+    // A heading kept in a window's left-out run widens the window to it, in
+    // both texts: the children between stay, each by its own lines, so the
+    // window is one run and its neighbours are the list's.
+    const stay = (c: Cut, mark: Uint8Array, made: number[], i: number): void => {
+      if (mark[i] !== SKIP) return
+      if (c.h.full[i]) {
+        mark[i] = OWN
+        made.push(i)
+      } else mark[i] = WHOLE
+    }
+    for (const { kb, ka, lo, hi } of windows) {
+      let k = 0
+      while (k < lo && markB[kb[k]!] === SKIP && markA[ka[k]!] === SKIP) k++
+      for (; k < lo; k++) {
+        stay(B, markB, madeB, kb[k]!)
+        stay(A, markA, madeA, ka[k]!)
+      }
+      let t = 0
+      while (t < hi && markB[kb[kb.length - 1 - t]!] === SKIP && markA[ka[ka.length - 1 - t]!] === SKIP) t++
+      for (; t < hi; t++) {
+        stay(B, markB, madeB, kb[kb.length - 1 - t]!)
+        stay(A, markA, madeA, ka[ka.length - 1 - t]!)
+      }
+    }
+    // Each heading kept so with a child left out is ajar, once. The top's
+    // own are left out only where its list read alike, which the walk said,
+    // or by its window.
+    const named = new Set(ajar)
+    for (const [c, mark, made] of [[B, markB, madeB], [A, markA, madeA]] as const) {
+      for (const i of made) {
+        const id = c.h.ids[i]!
+        if (named.has(id) || !c.kids[i]!.some(k => mark[k] === SKIP)) continue
+        named.add(id)
+        ajar.push(id)
+      }
+    }
+  }
   const b = emit(B, markB)
   const a = emit(A, markA)
   return {
@@ -270,5 +455,7 @@ export function readInPart(before: string, after: string): PartRead {
     topAjar,
     headings: { before: B.h.starts.length, after: A.h.starts.length },
     kept: { before: b.kept, after: a.kept },
+    windowed,
+    topWindowed,
   }
 }
