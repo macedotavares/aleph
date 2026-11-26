@@ -2464,6 +2464,47 @@ E30 grew 5 times and E31 4 times with the largest file; E29 6 to 7 times
 with the rows it reads; E21 15 times for 5 times the rows; and E22 29
 times, with the holders times the kept queries.
 
+## Where a node stands, measured (2026-11-26)
+
+`docs/plans/values-as-places.md`: a node's places are its rows and the fields
+that hold it, read through `services/node-places.ts`. Its shapes were timed
+before the build, with better-sqlite3 under Node on the place tables of a
+copy of showoff multiplied to 27,940, 101,364 and 964,096 blocks, the
+most-named node growing to 106,470 holders. Median of nine runs, in ms.
+
+| Read | 28k | 100k | 1M |
+|---|---|---|---|
+| A page of 200 rows, each with its count of places: two counts | 0.10 | 0.09 | 0.10 |
+| The same through one SQL view of both tables | 20.6 | 85.6 | 3,597 |
+| One walk up from a typed value, through that view | 27.5 | 117 | 8,423 |
+| One walk up from a typed value: rows, then the field it lives in | 0.008 | 0.008 | 0.008 |
+| The same for 200 search hits | 1.6 | 1.6 | 1.3 |
+| One walk up from the most-named node, rows alone | 0.019 | 0.031 | 0.219 |
+| The same with the field arm, tested on the node | 0.014 | 0.029 | 0.281 |
+| The same with the field arm tested on each value row | 0.40 | 1.65 | 16.0 |
+| The same through every field that holds it | 7.9 | 34.9 | 392 |
+| One level under 500 holders, rows alone | 0.15 | 0.15 | 0.16 |
+| The same with their values | 0.81 | 0.80 | 0.78 |
+| Down from Root through rows and every value (`liveBlocks`) | 40 | 190 | 1,813 |
+
+So no view joins the two tables (3.6 s for a page's counts at a million),
+and a walk passes through a field only to a node with no row of its own,
+tested on the node being climbed.
+
+After the build, the gestures probe ran once on each of two scratch builds,
+the commit before the stage and its last code commit, at 27,666 and 108,954
+blocks, the model set aside. Over the 84 gestures the statements run are
+the same within 0.02% (784,608 and 784,761; 2,661,561 and 2,661,530), and
+the time in SQL is 7,215 and 7,216 ms at 28k, 27,814 and 26,787 ms at 100k.
+Single runs moved by a frame or more both ways, more gestures faster than
+slower, and each one slower by 16 ms was traced to statements the stage
+left alone or to the search worker. One read changed: a node's holders,
+shared now by the Library's filing and the kept Graph, carries a `DISTINCT`
+the filing's did not have. Deleting a tag on 4,848 rows at 100k runs it
+7,537 times, 27.9 ms before and 38.0 ms after in a gesture of about 4 s.
+**To check** at 500k and above: whether the filing's read wants its own
+text again.
+
 ## How this ledger plugs into the plans
 
 The refactor plan, [`plans/efficiency-refactor.md`](./plans/efficiency-refactor.md)

@@ -52,7 +52,50 @@ written as the org file writes the block where it stood, with `:TRASHED:` and th
 it held; a rebuild loads it with the org file, and a session writes it before the org
 file. A row that hangs only under a trashed block has a trash row of its own naming that
 block (`root_id`, settled by `settleTrashHeld`), so every statement that leaves the trash
-out leaves it out too (EA4, `docs/plans/ea4-trash-from-the-index.md`).
+out leaves it out too (EA4, `docs/plans/ea4-trash-from-the-index.md`). A node that lives in a
+field of a trashed node is held as that node's rows are, with the rows under it, and comes
+back with a restore; a value a live node's field holds too, or one with a row outside the
+trash, lives on (`docs/plans/values-as-places.md`).
+
+## Where a node stands
+
+A node's places are its rows, in `placements`, and the fields that hold it, in
+`block_property_values` (`docs/plans/values-as-places.md`, 2026-11-26). The SQL that asks
+where a node is, what holds it and what is under a node is written once, in
+`services/node-places.ts`, as text a caller builds its statement from: the count of the
+fields that hold a node, the test for one, its holders, and the arms of a walk up and
+down. `services/value-parity.test.ts` holds each reader's answer for a node in a field to
+its answer for a node in a row, on one workspace where each has a twin.
+
+- **A node with no row of its own lives in its field.** Its holders are its parents: its
+  path runs through the first live holder, the one whose value was made first
+  (`firstLiveFieldHolder`), and a walk up or down passes through that field
+  (`fieldAboveArm`, `ownFieldsBelowArm`). The file writes it in full in that holder's
+  Properties outline.
+- **A node with a row is, in a field, one more place.** It counts there, for the clone
+  count, the Library's filing and References, and no walk passes through the field to it.
+  A walk up tests the node being climbed before the join: tested on each value row, a walk
+  from a node 106,470 holders name cost 16 ms at a million blocks, and 0.3 ms this way;
+  through every field that holds a node it cost 392 ms.
+- **Liveness passes through every field** (`everyFieldBelowArm`, `liveBlocks`,
+  `liveAmong`): a node whose only row is in the Trash lives on while a live node's field
+  holds it. Delete for good asks the same question, so a field outside the deleted set
+  that names a node keeps it, row or no row.
+- **The Trash holds the values that live nowhere else**, as held rows (`trash.root_id`),
+  so the statements that leave the Trash out leave them out with no rule of their own.
+  Temporary triggers on `block_property_values` mark the held rows stale on four kinds of
+  write: a value naming a node in the Trash, a value on a holder in the Trash, a value
+  naming a node with a row there, and a value taken from a node with no row that a
+  trashed node's field holds too (`services/trash-held.ts`).
+- **No SQL view joins the two tables.** SQLite reads a view over both whole whenever it
+  is joined, counted per row or walked: 3.6 s for a page's 200 counts at a million blocks,
+  where two counts take 0.1 ms.
+
+What reads a field's own values by its holder keeps its SQL: the Graph, trails, kept
+lists, filters, kept searches, `list_rows`, the semantic index, the phone's snapshot and
+the document. Search's "Descendant of" and the semantic index's pages above a row still
+walk rows alone, and History's Restore lists a node's children by its rows, so it counts
+an edit to a value under its holder and leaves the value's text as it is.
 
 ## The phone's snapshot and captures
 

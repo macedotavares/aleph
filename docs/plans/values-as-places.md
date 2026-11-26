@@ -140,7 +140,7 @@ export function ownBelow(db: Database, root: string): string[]          // root,
 
 ### What each writer does after
 
-No writer changes its tables or its SQL. A value written, cleared, moved, pasted, reloaded or merged writes `block_property_values` as today, and the 23 kept triggers on it keep the counts, the Graph, the pins, the links and the labels. One thing is added: three temporary triggers in `trash-held.ts` mark the Trash's held rows stale when a value changes on something the Trash holds (step 4).
+No writer changes its tables or its SQL. A value written, cleared, moved, pasted, reloaded or merged writes `block_property_values` as today, and the 23 kept triggers on it keep the counts, the Graph, the pins, the links and the labels. One thing is added: three temporary triggers in `trash-held.ts` mark the Trash's held rows stale when a value changes on something the Trash holds (step 4). Between them they test four conditions: the node a value names is in the Trash, its holder is, the node has a row there, or the node has no row and a trashed node's field holds it too (the fourth, `valueLeftToTrash`, added after step 4; section 7).
 
 ## 3. Ordered steps
 
@@ -201,6 +201,7 @@ Change: in `settleTrashHeld`, `childrenOf` returns the rows of the frontier's pa
 - `value_insert`: `AFTER INSERT ON main.block_property_values WHEN NEW.ref_block_id IN (SELECT block_id FROM main.trash) OR EXISTS (SELECT 1 FROM main.block_properties bp WHERE bp.id = NEW.property_id AND bp.block_id IN (SELECT block_id FROM main.trash))`
 - `value_delete`: `AFTER DELETE ON main.block_property_values WHEN OLD.ref_block_id IN (SELECT block_id FROM main.trash) OR EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = OLD.ref_block_id AND p.parent_id IN (SELECT block_id FROM main.trash))`
 - `value_update`: `AFTER UPDATE OF ref_block_id, property_id ON main.block_property_values`, with both conditions above for `OLD` and for `NEW`.
+- As built, a fourth condition joins `value_delete` and `value_update`'s `OLD` side, `valueLeftToTrash`: the node the value named has no row of its own, and a field of a trashed node holds it too. The test for a row comes first.
 Update the file's header comment and the comment over `TRIGGERS`.
 If `load-version.test.ts` fails, raise `LOAD_VERSION` to 32 and record the corpus's new value as the test's message says.
 Check: `value-parity`, `trash`, `trash-view`, `take-away`, `kept-counts`, `library-filing`, `org-sync/trash-render`, `workspace-trash`, `org-sync/org-writer`, `org-sync/kept-index`, `org-sync/load-version`, `document/document`, `document/devices`, `change-sets` tests pass, three files a run for the long walks.
@@ -324,10 +325,75 @@ A third route, one SQL view over both tables, is out: 3.6 s for a page's counts 
 
 **`docs/engine.md`**, a new section after "The trash", titled "Where a node stands": a node's places are its rows and the fields that hold it; `services/node-places.ts` holds the SQL; a node with no row lives in its field and walks pass through that field alone; liveness passes through every field; the Trash holds the values that live nowhere else; why no view (the numbers of section 0). "The trash" gains one sentence on held values.
 
-**`CLAUDE.md`**, one bullet in "The Org Files Are the Source of Truth", after "Kept searches":
+**`CLAUDE.md`**, one bullet in "The Org Files Are the Source of Truth", after "Kept searches" (held for Miguel's word: As built):
 
 > - **Where a node stands** (`services/value-parity.test.ts` holds each reader's answer for a value to its answer for a row): a node's places are its rows and the fields that hold it. A new read of where a node is, what holds it or what is under a node takes its SQL from `services/node-places.ts` and joins the test. A walk passes through a field only to a node with no row of its own.
 
 **`docs/roadmap.md`**, the paragraph "Paused after part 4b": after "a field's values read as places in the index", add the date it landed and `plans/values-as-places.md`.
 
 **`docs/spec.md`** changes only if step 3's path contradicts a sentence of §5.5; check, and edit that sentence in step 10's commit.
+
+## As built
+
+Built 2026-11-25 and 26 on the branch `claude/values-as-places`, one commit a step.
+
+| Step | Commit | What landed |
+|---|---|---|
+| 1 | `a8c6874e` | `services/node-places.ts` and its test |
+| 2 | `223f6d20` | the parity fixture, and what held before the stage |
+| 3 | `d7c8829a` | paths run through the holder |
+| 4 | `5ee99919`, `60c1d41a` | the Trash holds what lives in a trashed node's fields; the fourth trigger condition |
+| 5 | `faa7bed3` | Delete for good and Empty trash |
+| 6 | `8eb9f124` | a node's versions count what lives in its fields; Related climbs through them |
+| 7 | `53f28736` | the counts through the module in `placements.ts`, `blocks.ts`, `search.ts` |
+| 8 | `95359f99` | the same in the other services |
+| 9 | `689c4974` | the link line's cases, the corpus's shape, the walk's edit |
+| 10 | this commit | the documents and the probe |
+
+**Where the build left the plan.**
+
+- Step 2's fixture: P has no People row. A row beside the film's field made P a clone, which the Library files, so P had two rows. P's one row is its Library entry, with PR under it.
+- Step 4 gained a fourth trigger condition, and step 5 counts every field naming a node as a place outside the deleted set (both in section 7).
+- Step 6 landed the count alone. Restore's walk lists a node's children by `placements`, so a restore still leaves a value's text. `ancestorsOf` climbs from the node itself too, so what is above a value is its holder.
+- Step 7 and step 8 edited no expectation. The module's plan check takes in `FIELD_HOLDERS_SQL`. `fieldsHolding` now reads each holder once; it is asked for one holder at most, so its answer is the same.
+- Step 9 changed no load code, and `LOAD_VERSION` stays 31 (its paragraph above). The digest recorded for the corpus with its new line is `9de56459e0a5269b`.
+- `docs/spec.md` §5.5 says nothing of a value's path, so it stays as it is.
+
+**Cases that passed before their fix** (decision 11: each stays in the file).
+
+- Steps 1 to 3: `getBlockReferences(M)` already named both VR and RR. Only VR's path was short.
+- Step 4, five: the Trash's file writing the value; the same text with the held rows taken out; a load of the two files; the restore; a value written far from the Trash asking for no settle. The follow-up's one: a value taken from a node with a row asks for no settle.
+- Step 5, two: Empty trash; VR named by a live field.
+- Step 6, three: `subtreeIds` leaving out a value in the Trash; `tiedTo` already naming a page's holders; an undo of a restore writing a value's text back.
+- Step 9, both: the labelled link line as a second place; the link with no label as a row, for a value's node and a node with a row alike.
+
+So three "Today" cells of section 1 were wrong or half wrong: References already listed a mention under a value, the link line already loaded as a place, and History's row is corrected above.
+
+**For the backlog.**
+
+1. Search's "Descendant of" passes through a field to a value that lives there. Today it walks rows alone, so the row under a typed value is no descendant of the value's holder.
+2. The semantic index's pages above a row do the same: `reachOf` climbs rows alone.
+3. `placement_delete` in `trash-held.ts` has the shape of gap the value triggers had. A node's last row goes while a trashed node's field holds the node, and nothing marks the held rows stale. `deleteRendering` covers the gesture by filing the node in the Library; a raw delete by a merge or a reload has no cover.
+4. Delete for good's data loss on main before this stage, reached by a merge or by a trashed property's option, is fixed in step 5. No end-to-end test drives those two paths.
+5. Restore through fields: a restore takes back a value's text and the rows under it. Four questions for its plan: a value held by a field outside the page now, where a row comes back as a copy and a value's copy needs the restored value row bound to it; a value's node deleted since, which has to be made again before its holder's values are written (`writeOwn`'s order, since `copyOwnRows` writes no node for a value whose node is gone); `copySubtree` of a node holding a typed value, whose copy would name the original's value node; and `sameSubtree` comparing children through fields.
+6. A link with no label, `[[id:…]]`, typed alone on a heading: a row holding the link today, for every node. Whether it should read as a placement is the format's question (step 9).
+
+**For CLAUDE.md, waiting for Miguel's word.** Section 8's bullet is not in CLAUDE.md yet. As the plan has it, for "The Org Files Are the Source of Truth", after "Kept searches":
+
+> - **Where a node stands** (`services/value-parity.test.ts` holds each reader's answer for a value to its answer for a row): a node's places are its rows and the fields that hold it. A new read of where a node is, what holds it or what is under a node takes its SQL from `services/node-places.ts` and joins the test. A walk passes through a field only to a node with no row of its own.
+
+**The probe** (section 4), 2026-11-26. The gestures probe, all 84 gestures, one run each on showoff grown to 27,666 and 108,954 blocks, on scratch builds of `03bf7e7e` (the commit before step 1) and of step 9's commit, the measuring lock held, the semantic index's first build not waited for and the model set aside in both builds. Each run took 42 to 45 minutes. A screen frame is 16 ms.
+
+| | 28k before | 28k after | 100k before | 100k after |
+|---|---|---|---|---|
+| Statements, all gestures | 784,608 | 784,761 | 2,661,561 | 2,661,530 |
+| Time in SQL, all gestures, ms | 7,215 | 7,216 | 27,814 | 26,787 |
+| Time in calls, all gestures, ms | 8,609 | 8,513 | 15,042 | 14,055 |
+| The main process's longest hold, summed, ms | 5,032 | 4,905 | 5,657 | 5,341 |
+| First answer, summed over the 55 gestures with one, ms | 16,904 | 16,798 | 32,010 | 31,430 |
+| Gestures whose longest hold moved 16 ms or more: slower, faster | | 4, 8 | | 2, 5 |
+| Gestures whose time in SQL moved 16 ms or more: slower, faster | | 1, 5 | | 2, 3 |
+
+Single runs move by more than a frame both ways, and more gestures came out faster than slower. Every gesture that came out 16 ms slower on any measure was read statement by statement: redo, restore, the opens, a second computer joining, Cmd+Opt+→, leaving the Graph, a phone capture and the tag delete. In each, the statements and their counts are the same in both builds, and the time moved in statements this stage did not touch (the document's `projected` and `buckets`, `COMMIT`, a search's rows) or in the search worker's call, which ranged from 711 ms faster to 169 ms slower between runs.
+
+One statement did change. Deleting a tag on 4,848 rows at 100k reads a node's holders 7,537 times, as before: `fieldsHolding` and the kept Graph now share `FIELD_HOLDERS_SQL`, whose `DISTINCT` the Library's read did not have. Those reads took 27.9 ms before and 38.0 ms after, 10 ms more in a gesture of about 4 s (5.2 ms and 8.8 ms at 28k). A page and a day read 5 or 6 statements more, the paths' holder read. Nothing reached the stop of section 5.
