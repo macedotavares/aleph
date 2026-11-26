@@ -384,6 +384,12 @@ function rowsBetween(db: Database, parent: string, from: string | null, to: stri
   return statement(db, sql, { pluck: true }).get(parent, ...[from, to].filter((key): key is string => key !== null)) as number
 }
 
+/** The blocks the index places under `parent` after the key `from` and before the key `to`, each null for the list's own end. */
+function blocksBetween(db: Database, parent: string, from: string | null, to: string | null): string[] {
+  const sql = `SELECT block_id FROM placements WHERE parent_id = ?${from === null ? '' : ' AND position > ?'}${to === null ? '' : ' AND position < ?'}`
+  return statement(db, sql, { pluck: true }).all(parent, ...[from, to].filter((key): key is string => key !== null)) as string[]
+}
+
 /** The rows a heading owns, besides its block and its places. */
 const OWN_TABLES: ReadonlyArray<[table: string, column: string]> = [
   ['block_tags', 'block_id'],
@@ -614,6 +620,8 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
   // index holds otherwise than the text is written whole. A file a list
   // needs is asked for here, so no write is rolled back for it.
   const listWrites: Array<{ parent: string; middle: Array<{ id: string; block: string }>; at: Map<number, string> }> = []
+  /** Pages of a list that spans files, left out of a file read in part, that the index holds between a list write's two neighbours: asked by heading. */
+  const runAsks = new Map<string, Set<string>>()
   /** Blocks placed again: a list's middle, before and after. */
   const placed = new Set<string>()
   {
@@ -662,6 +670,30 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
             const to = hi?.position ?? null
             const inside = rows.every(r => (from === null || r.row!.position > from) && (to === null || r.row!.position < to))
             if (!inside || rowsBetween(db, parent, from, to) !== rows.length) between = null
+          }
+          // A list that spans files is written between its two neighbours
+          // whatever the files left out place there. A file read in part is
+          // another matter: a page of it the index holds between the two
+          // neighbours, that the texts leave out, is asked for by its
+          // heading, so the rows written are a run of that file's pages
+          // (EA15b part 4d, F15). Pages made in one minute stand in the
+          // order a load makes their blocks, which the pages left out would
+          // not say.
+          if (between !== null && reads?.parts !== undefined && reads.parts.size > 0 && spansFiles(parent, a, b)) {
+            const from = lo?.position ?? null
+            const to = hi?.position ?? null
+            const inMiddle = new Set(rows.map(r => r.block))
+            // Only where a row that stays is placed again: rows that come or go alone leave every other where it is.
+            const stays = is.slice(start, is.length - end).some(e => inMiddle.has(e.block))
+            if (stays && rowsBetween(db, parent, from, to) !== rows.length) {
+              let looked = 0
+              for (const id of blocksBetween(db, parent, from, to)) {
+                if (looked++ > 0 && looked % PIECE_IDS === 1) yield
+                if (inMiddle.has(id) || a.order.has(id) || b.order.has(id)) continue
+                const file = reads.where.headingFile(id)
+                if (file !== null && reads.parts.has(file)) askHeading(runAsks, file, id)
+              }
+            }
           }
         }
       }
@@ -745,6 +777,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
   // place under it as one in a file of 1970, which nothing needs.
   {
     const need = yield* placedNeeds()
+    for (const [file, ids] of runAsks) for (const id of ids) askHeading(need, file, id)
     // And the texts that link a heading gone, which the stub pass reads
     // once the heading's row went (`settleNamedSteps`): a text in a file
     // the read leaves out, or in one read in part, asked by its heading.

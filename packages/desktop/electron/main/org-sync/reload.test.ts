@@ -1615,6 +1615,46 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(reads.whole).toBe(0)
   }, 120_000)
 
+  // F15 (EA15b part 4d). Seven pages of January are made in one minute,
+  // and three pages of that minute are in the Trash, one of them standing
+  // after another. The first is put back outside, under Home. The entry
+  // that stood after it now goes last under the Library, so the Library's
+  // list is written from the page before them on, and the pages kept by
+  // their headings for the Trash's places stand among pages the texts
+  // leave out. Pages made in one minute stand in the order a load makes
+  // their blocks: the pages between are asked for, by their headings.
+  it('a trashed page put back outside, another entry standing after it, among pages made in one minute', () => {
+    const out: string[] = []
+    for (let page = 1; page <= 30; page++) {
+      const at = `2026-01-05 Mon 10:${String(page >= 10 && page <= 16 ? 18 : 2 * (page - 1)).padStart(2, '0')}`
+      out.push(`*** Page ${page} of month 1\n${pageDrawer(pageId(1, page, 0), at)}`)
+      for (let row = 1; row <= 2; row++) out.push(`**** Row ${row} of page ${page} of month 1\n${pageDrawer(pageId(1, page, row), at)}`)
+    }
+    const source = `${rootAndHome}** Library\n${pageDrawer(LIBRARY, '2026-01-05 Mon 10:00')}${out.join('')}${monthOfPages(2, '03 Tue')}`
+    const entry = (n: number, made: string, trashedAt: string, after: string | null) =>
+      `* A page trashed from the Library, ${n}\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-0000000000${n}\n:CREATED: [${made}]\n:TRASHED: [${trashedAt}]\n` +
+      `:TRASHED_FROM: [[id:${LIBRARY}][Library]]${after === null ? '' : ` after [[id:${after}][a page]]`}\n:END:\n`
+    const trash =
+      entry(81, '2026-01-05 Mon 10:18', '2026-02-10 Tue 10:00', pageId(1, 12, 0)) +
+      entry(82, '2026-01-05 Mon 10:18', '2026-02-11 Wed 10:00', '44444444-0000-4000-a000-000000000081') +
+      entry(83, '2026-01-05 Mon 10:18', '2026-02-12 Thu 10:00', pageId(1, 14, 0))
+    const putBackUnderHome = (before: WorkspaceTexts): WorkspaceTexts => {
+      const lines = before.text.split('\n')
+      const home = headings(lines).find(h => h.id === HOME)
+      if (home === undefined) throw new Error('no Home')
+      lines.splice(home.end, 0, ...`${'*'.repeat(home.level + 1)} A page trashed from the Library, 81\n${pageDrawer('44444444-0000-4000-a000-000000000081', '2026-01-05 Mon 10:18')}`.split('\n').slice(0, -1))
+      const entries = before.trash.split(/^(?=\* )/mu).filter(e => !e.includes(':ID: 44444444-0000-4000-a000-000000000081'))
+      if (!before.trash.includes('after [[id:44444444-0000-4000-a000-000000000081]')) throw new Error('no entry stands after the page put back')
+      return { text: lines.join('\n'), trash: entries.join('') }
+    }
+    const diff = compareByFiles(putBackUnderHome, { text: source, trash })
+    expect(diff).toBe('')
+    // January in part still, with the pages between asked for in a third try.
+    expect(reads.whole).toBe(0)
+    expect(reads.tries).toBe(3)
+    expect([...reads.parts]).toContain('library/2026-01.org')
+  }, 120_000)
+
   // EA15b part 4b, step 7b: a try's read and its comparison run in pieces
   // between its turns. A month of 6,000 pages read whole on both sides, a
   // text of about two million characters, ends its task six times or more.
