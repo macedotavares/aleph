@@ -3525,6 +3525,81 @@ For the main session to apply with Miguel, once the part is built. In the **Laun
 
 **From the planning, for the runs** (2026-11-26). Executors by step: 1 to 4 fable/high (the load path and the part reader's rules); 5 and 6 fable/medium. Three runs: step 1 alone, since it fixes main; steps 2 to 5; step 6 with the probes. Prototyped and run once: every step's code, every test named, the eight unit files (202 tests), the three walks, the typecheck, the three e2e specs (17 tests), the probe at 28k and 56k. Not measured: 100k in any form; 500k and a million; a second computer on the folder; search by meaning on; the probe on a quiet Mac; each new part test before its code; step 4's first case with step 3 alone under it (it was run with every rule off).
 
+**Part 4d, built 2026-11-26** (three runs by executors on Fable: 6faf0f4d; a75194ce, bd5cd855, c67acb10 and 1450207c; 459ae26a with this write-up). Steps 1 to 6. A Trash entry's place is read with its page's rows, a Library month's window stays as it was, and a list written across files reads the pages between its two neighbours where a row that stays is placed again. At 28k and 56k every large change from outside now takes 2 tries where it took 3, and no Library month is read whole in any case. At 56k the older month's heap peaks at 180 MB where it peaked at 293, and the page added lands in 0.21 s with a heap of 136 MB where it took 0.79 s. No stop condition was met. 100k was not run: the Mac had 3.6 to 3.7 GB free plus inactive before and after the probes, under the 4 GB the rule asks, so the goal's lines, which are set at 100k, stay predictions. Two things differ from what the plan expected at 56k, both below: the five small cases hold longer than in part 4c, past the 250 ms budget in two holds, on a busy Mac; and the page added keeps 13 headings where 12 were expected.
+
+The probe (`audit/outside-reload.spec.ts` with `PROBE_PAGE=1`, search by meaning off, the counters and the profiler on), once at each size, on showoff grown from the folder as it stood on the afternoon of 2026-11-26 (9,765 blocks, 9,189 a copy), `library/2026-10.org` at 4.6 and 10.6 MB with 22,338 and 52,122 headings. In both runs: no divergence (`apart: 0`), no try rolled back, one `a large write (outside, …)` a reload. The Mac was busy throughout, as in the planning: a video-call app held 0.6 of a core with the camera on, and the load average stood between 2 and 3.7. Tries, files, headings and heaps are firm. The times carry the load. The main process's longest hold, ms, where a row names nothing else:
+
+| | 28k (28,139 blocks) | 56k (64,895) | Expected | Part 4c, at 28k and 56k |
+|---|---|---|---|---|
+| A word changed in a row | 145 | 201, and 185 in a second run | | 108, 153 |
+| A row added, with no drawer | 125 | 178, 142 | | 89, 124 |
+| 20 rows moved to another page | 159 | 253, 235 | | 120, 176 |
+| The file replaced by the one at launch | 150 | 246, 310 | | 131, 169 |
+| A word changed with an unsaved edit in another file | 124 | 189, 136 | | 63, 139 |
+| An older month found by the watch, a tenth of its pages gone (1,251 / 2,919 headings) | 152 | 128 | 250 | 141, 96 |
+| Its reload: time, tries, files read, how many of them whole | 1.4 s, 2, 7, 2 | 4.1 s, 2, 15, 6 | 2 tries, no Library month whole | 1.1 s, 3, 7, 3; 3.0 s, 3, 15, 7 |
+| Its last try's parts: files, headings kept | 5, 234 | 9, 534 | | 4, 55; 8, 119 |
+| Its tasks before the first slice, the longest | 68 | 84 | 120 | |
+| Its slices: count, longest; its commit, its checkpoint | 25, 152; 39, 48 | 83, 115; 64, 104 | | 15, 69; 32, 28 and 49, 79; 46, 74 |
+| Its peak heap, MB | 94 | 180 | 120, 175 | 156, 293 |
+| The newer month back, found by the watch | 84 | 124 | 250 | 116, 101 |
+| Its reload: time, tries, files read, whole | 1.8 s, 2, 2, 0 | 6.1 s, 2, 2, 0 | 2 tries, no Library month whole | 1.6 s, 3, 2, 1; 4.2 s, 3, 2, 1 |
+| Its last try's parts: files, headings kept | 2, 1,118 | 2, 2,594 | | |
+| Its tasks before the first slice, the longest | 56 | 84 | 120 | |
+| Its slices: count, longest; its commit, its checkpoint | 37, 88; 41, 45 | 129, 102; 75, 102 | | 27, 80; 34, 38 and 79, 87; 54, 80 |
+| Its peak heap, MB | 83 | 144 | | 140, 221 |
+| A page added at the file's end, with its id | 81 | 154, the save after it | | 75, 134 |
+| Its reload: time, tries, files read, whole; headings kept | 0.12 s, 2, 2, 0; 13 | 0.21 s, 2, 2, 0; 13 | 2 tries, 12 headings kept | 0.36 s, 3, 2, 1; 0.79 s, 3, 2, 1 |
+| Its peak heap, MB | 61 | 136 | 90, 140 | 140, 210 |
+| The older month found by the save of an unsaved edit | 77 | 105 | 250 | 120, 92 |
+| Its reload: time, tries, files read, whole; its peak heap | 1.2 s, 2, 7, 2; 95 MB | 3.5 s, 2, 15, 6; 173 MB | 2 tries, 120 and 175 MB | 1.2 s, 3, 7, 3; 152 MB and 2.7 s, 3, 15, 7; 298 MB |
+| Its tasks before the first slice, the longest | 77 | 100 | 120 | |
+| Its slices: count, longest; its commit, its checkpoint | 22, 73; 40, 38 | 70, 108; 55, 75 | | 18, 63; 35, 34 and 44, 81; 43, 60 |
+| The newer month found the same way | 67 | 109 | 250 | 113, 88 |
+| Its reload: time, tries, files read, whole; its peak heap | 1.6 s, 2, 2, 0; 74 MB | 5.8 s, 2, 2, 0; 158 MB | 2 tries | 1.3 s, 3, 2, 1; 129 MB and 3.7 s, 3, 2, 1; 198 MB |
+| Its tasks before the first slice, the longest | 67 | 94 | 120 | |
+| Its slices: count, longest; its commit, its checkpoint | 32, 64; 38, 34 | 128, 87; 60, 82 | | 23, 54; 30, 26 and 71, 62; 42, 64 |
+| The last try's cut of the files read in part | on the main process, 15 to 30 ms | on the main process, 20 to 48 ms | | 20 to 38 ms and 26 to 66 ms, summed over the tries |
+
+How the rows were taken, as part 4c's. "Files read, whole" is the last try's count. A task before the first slice is a hold the probe's timer saw before the write's first slice, whose start is read from the write's log line. In the older month's cases the files read whole are the years' own files, which hold no heading: 2 and 6, one for each copy's year. The changed month is among the parts in every case: its headings are the ones the cut walks (17,529 and 40,901 for the older month). The pages that come back in the newer month's parts (1,118 and 2,594 headings kept) are the change itself. The session's "read in part" line gives the last try's time since step 6 (decision 11).
+
+**Against what the plan expected, at 28k and 56k.**
+
+| Expected | Measured | |
+|---|---|---|
+| `apart: 0` | 0 in both runs, and in the second run of the small cases | met |
+| Each large case in 2 tries | 2 in all five, at both sizes | met |
+| No Library month whole | none: the newer month, in both its cases, and the page read no file whole; the older month reads the years' files whole | met |
+| The page added keeps 12 headings | 13, in 2 files, at both sizes | one more; under the goal's 20 |
+| No task before the first slice past 120 ms | 77 ms at the most at 28k, 100 at 56k | met |
+| The older month's heap 120 and 175 MB or less | 94 and 95 MB; 180 MB found by the watch and 173 found by a save | 5 MB past at 56k, in one of the two cases |
+| The page's heap 90 and 140 MB or less | 61 and 136 MB | met |
+
+The goal's own lines are set at 100k and were not measured (below).
+
+**What differs from the plan's expectation, left as measured.**
+
+1. *The five small cases hold longer than in part 4c, at both sizes.* At 28k they hold 124 to 159 ms, where part 4c measured 63 to 131. At 56k they hold 178 to 253 ms in the whole run and 136 to 310 ms in a second run of those five alone (`PROBE_ONLY=word,added,moved,older,merge PROBE_PENDING=0`), where part 4c measured 124 to 176 and the planning's paired run 177 to 196 for the word changed. Two holds pass the 250 ms budget: 20 rows moved, 253 ms in the first run, and the file replaced, 310 ms in the second (246 in the first). Each of those reloads is one try that reads one file in part, with the counts part 4c had (2, 60 and 63 headings kept). By the profiles the file replaced runs the same functions as in part 4c's run at 56k. In the first run each is 1.3 to 1.5 times longer: the reload 181 ms (117 there), reading the file 36 (27), the cut 31 (21), the writes 50 (35). In the second run the reload takes 250 ms and the writes 99. A cost that grows in every function at once points to the Mac's load. That is a reading of two runs on a busy Mac, and it is open: this part's code does run in these cases (`topSpans` in the month's cut, decision 8's check, the `plan` turn), and the pair that would settle it, main before the part and after it, back to back on a quiet Mac, was not run for these four cases. The planning's paired run covered the word changed alone.
+2. *The page added keeps 13 headings, where the planning's runs kept 12.* The folder was copied later the same day (9,765 blocks, 9,693 in the planning). The extra heading was not traced.
+3. *The older month's first slice at 28k took 152 ms* found by the watch (69 in part 4c), and 73 ms found by a save. At 56k its longest slice is 115 and 108 ms. Part 4b named the shape: the plan's last piece and the first slice share a task. Under the 250 ms budget, past the 100 ms a slice aims for.
+4. *One hold of 265 ms at 28k, 30 s after the word changed had landed,* in no task of the profile. The planning saw the same kind of hold at 56k and found the garbage collector under another process's load.
+5. *The reloads' whole times are longer than part 4c's* (the older month 4.1 s in 83 slices at 56k, 3.0 s in 49 there), as the planning's paired run was (11.1 s on main that afternoon). Slices are cut by time, so a slower Mac makes more of them.
+
+**The checks.** After step 5, run again by the main session: the org package's two files pass (58 tests), step 1's eight unit files pass (202 tests), the three walks have no seed differ (the deeper walk and the walk with two entries more at 400 seeds, this part's at 600), and `pnpm typecheck` is clean. Each new case failed before its code, the one named in call 1 before step 4's. On the scratch build (`app.asar` 119.5 MB, better-sqlite3 unpacked): `e2e/live-reload.spec.ts`, `e2e/large-write.spec.ts` and `e2e/history.spec.ts` pass, 17 tests, in 2.3 minutes. The probes took 11.1 and 11.8 minutes, the second run of the small cases 4. The full unit suite was not run.
+
+**Calls beyond the plan.**
+
+1. *Step 3's second case landed with step 4* (c67acb10). 'a row added to a long page a trash entry stood under reads the page’s rows, and no file whole' needs decision 7 to pass: the entry's place under the Library asks for January whole while January's pages read alike. With step 3 alone it read one file whole. The branch's final tree is the plan's.
+2. *The 28k probe is grown with part 4b's command* (`--blocks 25000`, 2 copies, 28,139 blocks), as the Verification table says. The planning grew its 28k with `--blocks 28000` (37,046 blocks), so the heaps it expected at 28k come from a larger folder.
+3. *A second run of the five small cases at 56k,* to read the first run's holds (item 1 above).
+4. *Decision 11's line is a commit of its own* (459ae26a), ahead of this write-up.
+
+**Not measured.** 100k in any form, so every line of the goal: the 2 tries, the page's 20 headings or fewer, the older month's heap under 300 MB, the page's under 150 MB above the small cases', each task before the first slice 150 ms or less, the holds of part 4b. The small cases on a quiet Mac, paired with main before the part. 500k and a million, a second computer on the folder, search by meaning on, each try's asks (the tries and the parts are read from the session's log lines).
+
+**For CLAUDE.md, waiting for Miguel's word.** The plan's line under "For CLAUDE.md" is the main session's to apply. Nothing in `CLAUDE.md` changed in this run.
+
+Filed in the ledger: E53 and E54 with what is built and what stays, E31 with this part's numbers, E71 and E72 new. `docs/engine.md` has the plan's text. F15 is ticked in the backlog and F16 is filed there, both by the main session. The results and logs are in the run's scratchpad, `ea15-4d-run/` (`results/`, `or-28k.log`, `or-56k.log`, `or-56k-small.log`, `e2e.log`, `build.log`); the build, the grown copies and the temp folders were removed.
+
 ### Part 5b, E34: each list's rows are kept in the index, a window counts in from the list's nearer end, and a page read ahead takes its first window (planned 2026-11-22)
 
 A long list is one past 500 rows: the Library, a page someone pasted or imported thousands of rows into, a long day. Since EA10 its page reads it by window, a few hundred rows at a time, with the list's length beside them. Today that length is counted from every row of the list at each read, and so is the count a row shows of its own list. The budgets are 250 ms for a gesture or a hold of the main process and 50 ms for a background step. For scale, a frame is 16 ms and a delay feels slow from about 100 ms.
