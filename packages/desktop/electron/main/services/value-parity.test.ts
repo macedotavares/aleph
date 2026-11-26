@@ -16,8 +16,10 @@ import type { Ctx } from './context.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { addPropertyValue, getRenderingCount } from './blocks.js'
+import { subtreeIds } from '../history/restore.js'
 import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths, getBlockAncestors, getBlockBreadcrumbs, getBlockReferences } from './placements.js'
+import { ancestorsOf, tiedTo } from './related.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { settleTrashHeld, TrashHeldWatch } from './trash-held.js'
@@ -521,4 +523,49 @@ describe('Delete for good', () => {
         expect(db.prepare('SELECT COUNT(*) FROM block_links WHERE source_id = ? AND target = ?').pluck().get(row, M)).toBe(1)
       }))
   }
+})
+
+describe('History and Related', () => {
+  it('a node’s versions count the value that lives in its field and the row under it, as they count its row and the row under that', () =>
+    withDb((_ctx, db) => {
+      const under = subtreeIds(db, F)
+      // The twins first.
+      expect([R, RR].map(block => under.has(block))).toEqual([true, true])
+      expect([V, VR].map(block => under.has(block))).toEqual([true, true])
+      // A node two fields hold lives in each; a picked node has its row elsewhere.
+      expect(under.has(W)).toBe(true)
+      expect([P, PR, G, M].map(block => under.has(block))).toEqual([false, false, false, false])
+    }))
+
+  it('and leave out a value in the Trash', () =>
+    withDb((ctx, db) => {
+      trashBlock(ctx, V)
+      trashBlock(ctx, R)
+      const under = subtreeIds(db, F)
+      expect([R, RR, V, VR].map(block => under.has(block))).toEqual([false, false, false, false])
+    }))
+
+  it('what is above the row under a value is what is above its twin, the value standing for the row', () =>
+    withDb(ctx => {
+      const twin = ancestorsOf(ctx, RR)
+      expect([F, R].map(block => twin.has(block))).toEqual([true, true])
+      const above = ancestorsOf(ctx, VR)
+      expect([...above].map(block => (block === V ? R : block)).sort()).toEqual([...twin].sort())
+    }))
+
+  it('and what is above the value itself is what is above its twin', () =>
+    withDb(ctx => {
+      const twin = ancestorsOf(ctx, R)
+      expect(twin.has(F)).toBe(true)
+      expect([...ancestorsOf(ctx, V)].sort()).toEqual([...twin].sort())
+      // A picked node has its row: nothing above it through the field.
+      expect(ancestorsOf(ctx, P).has(F)).toBe(false)
+    }))
+
+  it('a page is tied to the nodes that hold it in a field', () =>
+    withDb(ctx => {
+      const tied = tiedTo(ctx, W)
+      expect([F, G].map(block => tied.has(block))).toEqual([true, true])
+      expect(tiedTo(ctx, P).has(F)).toBe(true)
+    }))
 })

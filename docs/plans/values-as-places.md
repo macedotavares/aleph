@@ -60,7 +60,7 @@ The scripts are in the planning session's scratchpad (`values-as-places/`: `buil
 | The film in the Trash | the value and its row still count as live: a mention in that row shows in References | they are in the Trash with the film and come back with a restore | none |
 | Delete for good | the value's node and its row stay in the index, unseen | they go with the film; a value another live node also holds stays | none |
 | Delete for good or Empty trash, a node whose only row is under the trashed block and that a live node's field names | deleted, and rebuilt as an empty stub from the value's label (on main before this stage) | kept with its rows and text | none |
-| History, the film's versions | an edit to the value's text isn't counted under the film, and a restore leaves the text | counted, and restored | none |
+| History, the film's versions | an edit to the value's text isn't counted under the film, and a restore leaves the text | counted; a restore still leaves the value's text (filed for its own plan) | none |
 | A link line naming the value's node, typed under a row in the file | loads as a new row holding a link | loads as a second place of the node | none |
 
 The "Today" cells for the Trash, Delete for good and History are read from the code. Each step's first test confirms its cell before any fix.
@@ -213,8 +213,9 @@ Check: `value-parity`, `trash-view`, `trash`, `template-declines`, `org-sync/kep
 
 **Step 6. History and Related.**
 Files: `history/restore.ts`, `services/related.ts`, `services/value-parity.test.ts`, `history/restore.test.ts`.
-Cases first: `subtreeIds(db, F)` holds V, VR and W, and holds neither P nor PR; `ancestorsOf(ctx, VR)` holds F. In `restore.test.ts`, by its own helpers: a version taken, V's text changed, the film's version restored, V's text back.
-Change: `subtreeIds` gains `UNION ${ownFieldsBelowArm('sub', 'v.ref_block_id NOT IN (SELECT block_id FROM trash)')}`. `ancestorsOf` gains `UNION ${fieldAboveArm('up')}`. In `tiedTo`, the holders read becomes `fieldHolders`.
+Cases first: `subtreeIds(db, F)` holds V, VR and W, and holds neither P nor PR; `ancestorsOf(ctx, VR)` holds F. In `restore.test.ts`, by its own helpers: the fixture of a film with a typed value, and an undo of a restore writing the value's text back as it was.
+Change: `subtreeIds` gains `UNION ${ownFieldsBelowArm('sub', 'v.ref_block_id NOT IN (SELECT block_id FROM trash)')}`. `ancestorsOf` gains `UNION ${fieldAboveArm('up')}`, from the node itself too, so what is above a value is its holder. In `tiedTo`, the holders read becomes `fieldHolders`.
+The step lands the count alone (the main session's call, 2026-11-26). A restore still leaves a value's text: its walk lists a node's children by `placements`, and `subtreeIds` feeds only the count and the test for a node that lives elsewhere. The restore through fields is filed for a plan of its own (section 7).
 Check: `value-parity`, `history/restore`, `history/session-history`, `related` tests pass.
 
 **Step 7. The counts through the module: `placements.ts`, `blocks.ts`, `search.ts`.**
@@ -314,6 +315,7 @@ A third route, one SQL view over both tables, is out: 3.6 s for a page's counts 
 - `org-sync/`, `document/` and the Graph keep their own SQL for values; their walks hold them.
 - Delete for good counts every field that names a node as a place outside the set, whether or not the node has a row (the main session's call, 2026-11-25; step 5 wrote "for a node with no row"). It asks whether a node is held anywhere outside the set, which is liveness, and decision 5 has liveness pass through every field; a named node is where it's named, for deletes too. Decision 4 stays for paths and the subtree. `ownedBy` reads a node's holders one at a time and stops at the first one outside the set.
 - The Trash's triggers hear one write more than step 4 lists (the main session's call, 2026-11-25): a value taken, or bound to another node, when the node it named has no row of its own and a trashed node's field holds it too. With step 4's three conditions that node counted as live until the next settle. The trigger tests for a row first, since the rest of the condition reads every value naming the node.
+- Step 6 lands the count alone; a restore walking through fields raises four questions of its own, filed.
 
 ## 8. For docs/engine.md, CLAUDE.md and the roadmap
 
