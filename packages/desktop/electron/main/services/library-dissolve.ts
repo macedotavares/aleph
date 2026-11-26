@@ -29,6 +29,7 @@ import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, unescapeOrgLabel } from '@aleph/o
 import type { DissolvedLibraryNode, LibraryNodeUsage } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { fieldCount } from './node-places.js'
 import { liveAmong, livenessOf, reconcileLibraryFiling, standIns, type Liveness } from './library-filing.js'
 import { stripOrgLinks } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
@@ -98,7 +99,7 @@ export function libraryNodeUsage(ctx: Ctx, blockId: string): LibraryNodeUsage {
   return {
     places: outsidePlaces(db, blockId, live).length + stand.length,
     mentions: mentioning(db, blockId, new Set(stand)).length,
-    values: db.prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?').pluck().get(blockId) as number,
+    values: fieldCount(db, blockId),
   }
 }
 

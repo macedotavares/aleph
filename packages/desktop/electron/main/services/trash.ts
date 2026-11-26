@@ -18,6 +18,7 @@ import { joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
 import { settleTrashHeld } from './trash-held.js'
 import { statement } from '../db/statements.js'
+import { fieldCount } from './node-places.js'
 import { runSteps, type WriteSteps } from './write-line.js'
 import { rebindKeysTo } from './adhoc-properties.js'
 import { isCopyDeclined, noteCopyBroughtBack, noteCopyTakenOut } from './template-declines.js'
@@ -77,7 +78,6 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
   const childrenOf = statement(db, 'SELECT block_id FROM placements WHERE parent_id = ?', { pluck: true })
   const copiesOf = statement(db, 'SELECT id FROM blocks WHERE template_source_id = ? AND id NOT IN (SELECT block_id FROM trash)', { pluck: true })
   const placementCountOf = statement(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', { pluck: true })
-  const valueRefsOf = statement(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', { pluck: true })
   const userChildrenOf = statement(
     db,
     'SELECT COUNT(*) FROM placements p ' +
@@ -103,7 +103,7 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
       // (clone or @-mention reify target). Don't cascade.
       if (((placementCountOf.get(copy) as number | undefined) ?? 0) > 1) continue
       // Property-value ref: the copy is the value of some property.
-      if (((valueRefsOf.get(copy) as number | undefined) ?? 0) > 0) continue
+      if (fieldCount(db, copy) > 0) continue
       // User-added child: a non-trashed direct child without a
       // `template_source_id` is something the user added after
       // templating — preserve the copy so their work isn't lost.

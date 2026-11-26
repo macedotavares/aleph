@@ -14,7 +14,7 @@ import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
 import { renderWorkspace } from './sync.js'
 import { corpusText } from './test-support.js'
-import { getBlockProperties } from '../services/blocks.js'
+import { getBlockProperties, getRenderingCount } from '../services/blocks.js'
 import { writtenLabel } from '../services/labels.js'
 
 const NOW = Date.UTC(2026, 10, 24, 12)
@@ -160,5 +160,72 @@ describe('a Properties outline at load', () => {
     const times = withIndex(text, db => db.prepare('SELECT created_at, updated_at FROM blocks WHERE id = ?').get('01a1f600-0000-7a00-a000-0000000000f1')) as { created_at: number; updated_at: number }
     const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi).getTime()
     expect(times).toEqual({ created_at: local(2026, 10, 2, 8, 15), updated_at: local(2026, 10, 3, 9, 30) })
+  })
+})
+
+describe('a line naming a value’s node, typed under a row', () => {
+  const STAMP = '[2026-11-25 Wed 09:00]'
+  const h = (lvl: number, title: string, id: string, extra = '') => `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+  const id = (n: number) => `0d000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+  const FILM = id(1)
+  /** The typed value of the film's `summary`: a node with no row of its own. */
+  const TYPED = id(2)
+  const UNDER = id(3)
+  const LIST = id(4)
+  const SUMMARY = id(5)
+  const film = (line: string) =>
+    h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+    h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+    h(3, 'A film', FILM) +
+    '**** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n' +
+    `***** [[id:${SUMMARY}][summary]]\n` +
+    h(6, 'A slow first act', TYPED) +
+    h(7, 'the kitchen scene', UNDER) +
+    h(3, 'A list', LIST) +
+    line +
+    h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+    h(3, 'summary', SUMMARY, ':TYPE: free\n')
+
+  const LIBRARY = '00000000-0000-0000-0000-000000000002'
+  const index = (db: Database) => ({
+    places: (db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(TYPED) as string[]).sort(),
+    underList: db.prepare('SELECT b.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ?').raw().all(LIST) as Array<[string, string]>,
+    values: db.prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?').pluck().get(TYPED),
+    count: getRenderingCount({ db, requestOrgSync: () => {} }, TYPED),
+    blocks: db.prepare('SELECT COUNT(*) FROM blocks').pluck().get() as number,
+    text: db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(TYPED),
+    under: db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(UNDER),
+  })
+  const loaded = (text: string) => withIndex(text, db => ({ index: index(db), rendered: renderWorkspace(db).text }))
+
+  it('a link line, the node’s label with it, loads as a second place of the node, and a render and a second load give the same index', () => {
+    const first = loaded(film(`**** [[id:${TYPED}][A slow first act]]\n`))
+    // Its place under the list, and the Library's entry: a node with a row and a field is a clone, which the Library files.
+    expect(first.index.places).toEqual([LIBRARY, LIST].sort())
+    expect(first.index.underList).toEqual([[TYPED, 'A slow first act']])
+    expect(first.index.values).toBe(1)
+    expect(first.index.count).toBe(3)
+    expect(first.index.under).toEqual([TYPED])
+    // No block made for the line.
+    expect(first.index.blocks).toBe(loaded(film('')).index.blocks)
+    // The rendered files write the anchors and what else a load makes, so the
+    // count of blocks is held against the film's own render.
+    const second = loaded(first.rendered)
+    expect({ ...second.index, blocks: 0 }).toEqual({ ...first.index, blocks: 0 })
+    expect(second.index.blocks).toBe(loaded(loaded(film('')).rendered).index.blocks)
+    expect(second.rendered).toBe(first.rendered)
+  })
+
+  it('a link with no label is a row holding the link, for a value’s node as for a node with a row', () => {
+    // The format's rule for every node (`parseSolePlacementHeading`): a placement line carries its label.
+    for (const target of [TYPED, UNDER]) {
+      const { index: built } = loaded(film(`**** [[id:${target}]]\n`))
+      expect(built.underList).toHaveLength(1)
+      const [row, text] = built.underList[0]!
+      expect(row).not.toBe(target)
+      expect(text).toBe(`[[id:${target}]]`)
+      expect(built.blocks).toBe(loaded(film('')).index.blocks + 1)
+      expect(built.places).not.toContain(LIST)
+    }
   })
 })

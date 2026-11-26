@@ -222,7 +222,8 @@ the refactor rewrites (both done 2026-11-25, `plans/ea15-the-budgets.md`,
 (`plans/one-field-type-for-writing.md`), then fields written as rows in the
 file, the drawer kept for Aleph's own data (backlog, Org file & data
 integrity), then its index stage, a field's values read as places in the
-index (the author's answer, 2026-11-24, evening). Then EA15's remaining parts
+index (the author's answer, 2026-11-24, evening; built 2026-11-26,
+`plans/values-as-places.md`). Then EA15's remaining parts
 (4c, 6, 7) and EA15c's budgets, measured on the new format. Reason: EA15
 speeds up how the files are read and written, and the refactor rewrites how
 every field value is; budgets measured before it would be measured again

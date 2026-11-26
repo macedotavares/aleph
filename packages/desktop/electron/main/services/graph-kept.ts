@@ -58,6 +58,7 @@ import {
   placeGroup,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { fieldHolders, inFieldSql } from './node-places.js'
 import { dayIso } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
 import { DATE_FIELD_SQL } from './date-values.js'
@@ -390,7 +391,7 @@ class Keep {
       this.db,
       `SELECT content, kind, EXISTS (SELECT 1 FROM trash WHERE block_id = b.id) AS trashed,
               EXISTS (SELECT 1 FROM placements WHERE block_id = b.id) AS placed,
-              EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id) AS value
+              ${inFieldSql('b.id')} AS value
          FROM blocks b WHERE id = ?`,
     ).get(id) as { content: string; kind: string | null; trashed: number; placed: number; value: number } | undefined
     f =
@@ -431,10 +432,7 @@ class Keep {
   private holdersOf(id: string): string[] {
     let held = this.holders.get(id)
     if (held === undefined) {
-      held = this.ids(
-        'SELECT DISTINCT bp.block_id FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id WHERE bpv.ref_block_id = ?',
-        id,
-      )
+      held = fieldHolders(this.db, id)
       this.holders.set(id, held)
     }
     return held

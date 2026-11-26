@@ -34,17 +34,21 @@ import {
 import type { Ctx } from '../services/context.js'
 import { readShowFields, writeViewRow } from '../services/views.js'
 import { reconcileLibraryFilingOf, reconcileSubtree, sortLibrary, valueTargets } from '../services/library-filing.js'
+import { ownFieldsBelowArm, rowsBelowArm } from '../services/node-places.js'
 import { notifyGraphChanged } from '../ipc/graph-changed.js'
 
-/** Live blocks under `rootId`, itself included, through every placement. */
+/**
+ * Live blocks under `rootId`, itself included: through every row, and
+ * through a field to a value that lives there (`node-places.ts`).
+ */
 export function subtreeIds(db: Database, rootId: string): Set<string> {
+  const live = (id: string) => `${id} NOT IN (SELECT block_id FROM trash)`
   const rows = db
     .prepare(
       `WITH RECURSIVE sub(id) AS (
          SELECT ?
-         UNION
-         SELECT p.block_id FROM placements p JOIN sub ON p.parent_id = sub.id
-         WHERE p.block_id NOT IN (SELECT block_id FROM trash)
+         UNION ${rowsBelowArm('sub', live('p.block_id'))}
+         UNION ${ownFieldsBelowArm('sub', live('v.ref_block_id'))}
        )
        SELECT id FROM sub`,
     )

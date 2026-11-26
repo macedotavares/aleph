@@ -8,10 +8,16 @@
 // the Graph, as the outline already did. A row with a place outside the
 // trash lives on, and so does everything under it.
 //
+// A value of an entry's fields is held as its rows are
+// (docs/plans/values-as-places.md): a node that lives in a field of a
+// trashed node, with the rows under it, goes with that node and comes back
+// with it. A value a live node holds too, or one with a row outside the
+// trash, lives on.
+//
 // The held rows are derived: `settleTrashHeld` brings them to what the
-// entries hold now, from the placements, after anything that can change it
-// (a trash or a restore, the session's writes that touch the trash, an open,
-// a load). A held row's time is its entry's.
+// entries hold now, from the placements and the fields' values, after
+// anything that can change it (a trash or a restore, the session's writes
+// that touch the trash, an open, a load). A held row's time is its entry's.
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
@@ -22,8 +28,9 @@ const watches = new WeakMap<Database, TrashHeldWatch>()
 
 /**
  * Bring the held rows to what the entries hold: walked down from each entry
- * through placements, a row no live block reaches, and the rows under it.
- * A row two entries hold goes with the one the walk meets first.
+ * through its rows and its fields' values, a block no live block reaches,
+ * and what is under it. A block two entries hold goes with the one the walk
+ * meets first: rows before values, and a value by its holder's id.
  */
 export function settleTrashHeld(db: Database): void {
   const entries = new Map(
@@ -32,15 +39,28 @@ export function settleTrashHeld(db: Database): void {
     ),
   )
   const held = new Map<string, string>()
-  const childrenOf = statement(
+  const rowsOf = statement(
     db,
     'SELECT parent_id AS parent, block_id AS id FROM placements WHERE parent_id IN (SELECT value FROM json_each(?)) ORDER BY parent_id, position, rowid',
   )
+  // Every value of their fields: the walk's `liveAmong` lets go of one a
+  // live node holds, or one with a row outside the trash. In an order a
+  // rebuilt index gives too.
+  const valuesOf = statement(
+    db,
+    'SELECT bp.block_id AS parent, v.ref_block_id AS id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+      'WHERE bp.block_id IN (SELECT value FROM json_each(?)) AND v.ref_block_id IS NOT NULL ORDER BY bp.block_id, v.ref_block_id',
+  )
+  /** The frontier's rows, then the values of its fields. */
+  const childrenOf = (parents: string): Array<{ parent: string; id: string }> => [
+    ...(rowsOf.all(parents) as Array<{ parent: string; id: string }>),
+    ...(valuesOf.all(parents) as Array<{ parent: string; id: string }>),
+  ]
   // Each level: the frontier's children, then which of them live on.
   let frontier = new Map([...entries.keys()].map((id) => [id, id]))
   while (frontier.size > 0) {
     const candidates = new Map<string, string>()
-    for (const { parent, id } of childrenOf.all(JSON.stringify([...frontier.keys()])) as Array<{ parent: string; id: string }>) {
+    for (const { parent, id } of childrenOf(JSON.stringify([...frontier.keys()]))) {
       if (entries.has(id) || held.has(id) || candidates.has(id)) continue
       candidates.set(id, frontier.get(parent)!)
     }
@@ -85,11 +105,34 @@ export function settleTrashHeld(db: Database): void {
 /** The function the triggers call. */
 const HEARD = 'aleph_trash_held_stale'
 
+// A value row's conditions, `row` the trigger's `OLD` or `NEW`.
+/** The node it names is in the trash. */
+const valueNamed = (row: string): string => `${row}.ref_block_id IN (SELECT block_id FROM main.trash)`
+/** Its holder is in the trash. */
+const valueHeld = (row: string): string =>
+  `EXISTS (SELECT 1 FROM main.block_properties bp WHERE bp.id = ${row}.property_id AND bp.block_id IN (SELECT block_id FROM main.trash))`
+/** The node it names has a row in the trash. */
+const valueRowed = (row: string): string =>
+  `EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = ${row}.ref_block_id AND p.parent_id IN (SELECT block_id FROM main.trash))`
+/**
+ * The node it names has no row of its own, and a field of a node in the
+ * trash holds it too: the live holder gone, it goes with that node. The
+ * test for a row comes first: the rest reads every value naming the node,
+ * and a node many fields name has a row (an option, a picked node).
+ */
+const valueLeftToTrash = (row: string): string =>
+  `(NOT EXISTS (SELECT 1 FROM main.placements o WHERE o.block_id = ${row}.ref_block_id) ` +
+  'AND EXISTS (SELECT 1 FROM main.block_property_values v JOIN main.block_properties bp ON bp.id = v.property_id ' +
+  `WHERE v.ref_block_id = ${row}.ref_block_id AND bp.block_id IN (SELECT block_id FROM main.trash)))`
+
 /**
  * The writes after which the held rows may differ: an entry in or out of
  * the trash, and a place added or taken where the trash is, a block in it or
- * a parent in it, or a block with a place in it. Temporary triggers, as the
- * org writer's (`org-sync/org-writer.ts`); they go with the connection.
+ * a parent in it, or a block with a place in it. A value is a place: one
+ * written or taken where the trash is, a node in it or a holder in it, a
+ * node with a row in it, or a node with no row that a field in it holds too.
+ * Temporary triggers, as the org writer's
+ * (`org-sync/org-writer.ts`); they go with the connection.
  */
 const TRIGGERS: ReadonlyArray<readonly [name: string, sql: string]> = [
   ['trash_insert', 'AFTER INSERT ON main.trash WHEN NEW.root_id IS NULL'],
@@ -111,6 +154,16 @@ const TRIGGERS: ReadonlyArray<readonly [name: string, sql: string]> = [
       'OLD.parent_id IN (SELECT block_id FROM main.trash) OR NEW.parent_id IN (SELECT block_id FROM main.trash) ' +
       'OR NEW.block_id IN (SELECT block_id FROM main.trash) ' +
       'OR EXISTS (SELECT 1 FROM main.placements p WHERE p.block_id = NEW.block_id AND p.parent_id IN (SELECT block_id FROM main.trash)))',
+  ],
+  ['value_insert', `AFTER INSERT ON main.block_property_values WHEN ${valueNamed('NEW')} OR ${valueHeld('NEW')}`],
+  [
+    'value_delete',
+    `AFTER DELETE ON main.block_property_values WHEN ${valueNamed('OLD')} OR ${valueRowed('OLD')} OR ${valueLeftToTrash('OLD')}`,
+  ],
+  [
+    'value_update',
+    'AFTER UPDATE OF ref_block_id, property_id ON main.block_property_values WHEN ' +
+      `${valueNamed('OLD')} OR ${valueRowed('OLD')} OR ${valueLeftToTrash('OLD')} OR ${valueNamed('NEW')} OR ${valueHeld('NEW')}`,
   ],
 ]
 

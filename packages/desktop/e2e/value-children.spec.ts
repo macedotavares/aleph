@@ -181,3 +181,22 @@ test('Cmd+↑ and Cmd+↓ with the caret in a value fold and open its rows', asy
     await ws.close()
   }
 })
+
+test('the row under a value opens under the holder, then the value', async () => {
+  // A value lives in its field: the path above its row runs through the node
+  // that holds it (docs/plans/values-as-places.md).
+  const ws = await launchWith(SOURCE)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.keyboard.press('ControlOrMeta+f')
+    await page.locator('.global-search-input').fill('religion')
+    const hit = page.locator('.global-search-item', { hasText: 'religion' }).first()
+    await expect(hit.locator('.suggestion-row-crumbs')).toHaveText('Home › Sapiens › How we got here')
+    await hit.click()
+    await expect(page.locator('.hoist-title')).toHaveText(['religion'])
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Home', 'Sapiens', 'How we got here'])
+  } finally {
+    await ws.close()
+  }
+})
