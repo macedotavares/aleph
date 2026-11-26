@@ -10,11 +10,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { dayBlockId, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
-import { DAY, DETAIL, FILM, HOME, MENTION, PERSON, PROJECT, SEARCH, SHARED, SOURCE, STEP, WRITE } from '../../../test-support/writer-workspace.js'
+import { DAY, DETAIL, DIRECTOR, FILM, HOME, MENTION, PERSON, PROJECT, SEARCH, SHARED, SOURCE, STEP, WRITE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
+import { updatePropertyDefinition } from './blocks.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { applyStepOps, GUIDE, runTool, TOOLS } from './connection-tools.js'
 import { getSearchQuery } from './search.js'
@@ -228,6 +229,13 @@ describe('a connection', () => {
     expect(read.tags.find((t) => t.name === 'task')?.properties).toEqual(['status'])
     expect(read.tags.find((t) => t.name === 'note')?.extends).toEqual(['task'])
     expect(read.properties.find((p) => p.name === 'status')).toEqual({ name: 'status', values: 'text', several: false, options: ['Todo', 'Done'] })
+    expect(read.properties.find((p) => p.name === 'director')?.values).toBe('text')
+  })
+
+  it('names a property whose values are nodes a node property, whatever its type', async () => {
+    updatePropertyDefinition(ctx(), DIRECTOR, { valuesMode: 'nodes' })
+    const { read } = await call<{ properties: Array<{ name: string; values: string }> }>('tags_and_properties', {})
+    expect(read.properties.find((p) => p.name === 'director')?.values).toBe('node')
   })
 
   it('makes a search node, lists what it finds, and its step takes it away and brings it back', async () => {

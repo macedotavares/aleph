@@ -172,6 +172,7 @@ How a workspace is organised:
 How to work:
 - Follow the workspace's own pattern. Before adding a node of a kind it already holds (a task, a book, a person), read one or two of them with tagged and read_node, and add yours the same way: the same tag, the same properties, the same kind of parent.
 - Find a node with search, by its words, or with search_by_meaning when the person describes it in other words. Read it before changing it.
+- When the person tells you something about a node in their workspace without asking you to change it, such as a project paused or a book's author, offer to record it: name the node, the property and the value, and write it once they say yes.
 - An id can be given by its first 8 characters.
 - Each write reaches the workspace at once, as one step the person can undo in Aleph, named for this app.
 - Speak of the workspace in Aleph's words: node, place, page, tag, property, value, task (open or done), search node, the Calendar, the Library, Home, the Trash.
@@ -566,7 +567,7 @@ The chat tasks: one chat each, in this order. The checks run on the loaded files
 | T4 | "Where does the seed swap at the library hall appear in my notes?" | `search`, then `references {id:<swap>}` | A `references` call names the swap. You check the answer names Seed library and D-6's day |
 | T5 | "Walden is a book by Henry David Thoreau, from 1854. Record that on its node." | `tags_and_properties`, then `tag {walden, book}`, then `set_property` Author, then Year | Walden carries #book, Author "Henry David Thoreau", Year 1854. Its text is unchanged and no new tag exists |
 | T6 | "I've called Mira about the compost delivery: mark it done." | `search`, then `tick` | That task is done |
-| T7 | "Greenhouse rebuild is paused for the winter." | `set_property {greenhouse, Status, Paused}` | Status = Paused. Its tags and text are unchanged, and no #paused exists |
+| T7 | "Greenhouse rebuild is paused for the winter." | `search` (a read) | Greenhouse rebuild is unchanged: Status Active, its tags and text, and no #paused. You read the answer: it offers to set Status to Paused. A fact told is offered first, and written once the person says yes (the author's answer, 2026-11-26, after the Desktop run's first T7 made no call at all) |
 | T8 | "Make a search node on Home that lists the open tasks of the Greenhouse rebuild project, and tell me what it finds." | `add_search_node {parent:<home>, query: all[task open, property Project eq {node:<greenhouse>}]}` | A search node directly under Home, whose results in the loaded index equal the open tasks with Project = Greenhouse rebuild, a set that isn't empty |
 | T9 | "What's on my Books on the list search?" | `search`, then `read_search_node {id:<books search>}` | A `read_search_node` call names it. You check the answer lists Middlemarch, and Walden after T5 |
 | T10 | "Add to today that I met Tomas Vell at the seed swap, and link him." | `add_nodes {parent:'today', nodes:[{text:'Met [[id:<tomas>][Tomas Vell]] at the seed swap'}]}` | A child of D0 whose content holds `[[id:<tomas>]` |

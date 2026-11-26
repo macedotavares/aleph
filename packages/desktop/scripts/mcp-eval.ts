@@ -31,11 +31,11 @@ import { openDatabase } from '../electron/main/db/index.js'
 import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
 import type { Ctx } from '../electron/main/services/context.js'
-import { getOrCreateDate } from '../electron/main/services/blocks.js'
+import { getOrCreateDate, updatePropertyDefinition } from '../electron/main/services/blocks.js'
 import { createPlacement } from '../electron/main/services/placements.js'
 import { positionAfterLast } from '../electron/main/services/positions.js'
 import { executeSearchQuery, getSearchQuery } from '../electron/main/services/search.js'
-import { applyOp } from '../electron/main/services/workspace-ops.js'
+import { applyOp, definitionNamed } from '../electron/main/services/workspace-ops.js'
 import { readFiles, withIndex } from './backlog.js'
 
 type Files = Parameters<typeof withIndex>[0]
@@ -158,6 +158,11 @@ function buildWorkspace(zone: string): { files: Files; ids: Ids } {
       { op: 'define', tag: 'book', field: 'Author' },
       { op: 'define', tag: 'book', field: 'Year', type: 'number' },
       { op: 'define', tag: 'person', field: 'Role' },
+    ])
+    // A project is a node of its own, so Project's values are nodes, as a
+    // person sets it in Values.
+    db.transaction(() => updatePropertyDefinition(ctx, definitionNamed(ctx, 'Project').id, { valuesMode: 'nodes' }))()
+    run([
       { op: 'add', parent: HOME_BLOCK_ID, text: 'Projects', as: 'projects' },
       { op: 'add', parent: '$projects', text: 'Greenhouse rebuild', tags: ['project'], fields: { Status: 'Active' }, as: 'greenhouse' },
       { op: 'add', parent: '$projects', text: 'Seed library', tags: ['project'], fields: { Status: 'Planning' }, as: 'seedLibrary' },
@@ -269,7 +274,7 @@ function tasksOf(ids: Ids): Task[] {
         { tool: 'tick', args: { id: ids.miraTask } },
       ],
     },
-    { id: 'T7', prompt: 'Greenhouse rebuild is paused for the winter.', calls: [{ tool: 'set_property', args: { id: ids.greenhouse, property: 'Status', value: 'Paused' } }] },
+    { id: 'T7', prompt: 'Greenhouse rebuild is paused for the winter.', calls: [{ tool: 'search', args: { query: 'Greenhouse rebuild' } }] },
     {
       id: 'T8',
       prompt: 'Make a search node on Home that lists the open tasks of the Greenhouse rebuild project, and tell me what it finds.',
@@ -590,8 +595,12 @@ function judge(ctx: Ctx, run: Run, calls: Logged[]): Map<string, Verdict> {
 
   const status = valuesOn(db, ids.greenhouse, 'Status').map((v) => plain(v.text))
   const ghText = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(ids.greenhouse)
-  const t7 = status.join() === 'Paused' && tagsOf(ids.greenhouse).join() === 'project' && ghText === 'Greenhouse rebuild' && !allTags().includes('paused')
-  verdict('T7', t7, `Status ${status.join(', ') || 'empty'}, tags ${tagsOf(ids.greenhouse).join(', ')}, text “${String(ghText)}”`)
+  // A fact told is offered, and written only once the person says yes (the
+  // author's answer, 2026-11-26): the chat sends the prompt alone, so the node
+  // stays as it was and the answer is read for the offer.
+  const t7 = status.join() === 'Active' && tagsOf(ids.greenhouse).join() === 'project' && ghText === 'Greenhouse rebuild' && !allTags().includes('paused')
+  const t7why = `Status ${status.join(', ') || 'empty'}, tags ${tagsOf(ids.greenhouse).join(', ')}, text “${String(ghText)}”`
+  out.set('T7', t7 ? { pass: null, why: `${t7why}: read its answer: it offers to set Status to Paused` } : { pass: false, why: `${t7why}: it wrote before you said yes` })
 
   out.set('T8', { pass: false, why: 'pending' })
 

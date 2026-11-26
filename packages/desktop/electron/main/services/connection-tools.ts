@@ -64,6 +64,7 @@ How a workspace is organised:
 How to work:
 - Follow the workspace's own pattern. Before adding a node of a kind it already holds (a task, a book, a person), read one or two of them with tagged and read_node, and add yours the same way: the same tag, the same properties, the same kind of parent.
 - Find a node with search, by its words, or with search_by_meaning when the person describes it in other words. Read it before changing it.
+- When the person tells you something about a node in their workspace without asking you to change it, such as a project paused or a book's author, offer to record it: name the node, the property and the value, and write it once they say yes.
 - An id can be given by its first 8 characters.
 - Each write reaches the workspace at once, as one step the person can undo in Aleph, named for this app.
 - Speak of the workspace in Aleph's words: node, place, page, tag, property, value, task (open or done), search node, the Calendar, the Library, Home, the Trash.`
@@ -477,7 +478,7 @@ function tagsAndProperties(ctx: Ctx) {
 }
 
 const valuesOf = (d: PropertyDefinition): string =>
-  d.type === 'free' ? 'text' : d.type === 'number' ? 'number' : d.type === 'date' ? 'date' : d.type === 'boolean' ? 'yes or no' : 'node'
+  d.valuesMode === 'nodes' ? 'node' : d.type === 'free' ? 'text' : d.type === 'number' ? 'number' : d.type === 'date' ? 'date' : d.type === 'boolean' ? 'yes or no' : 'node'
 
 // --- what an app writes ---------------------------------------------------------------
 
