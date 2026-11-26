@@ -42,7 +42,7 @@ import {
 } from './reload.js'
 import { renderFolder, renderWorkspace } from './sync.js'
 import { joinFolder, splitText } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { dayHeading, hostTimeZone, monthHeading, yearBlockId } from '@aleph/shared'
 import { corpusText, graphDiff, graphOf } from './test-support.js'
 import { renderTrash } from './trash-render.js'
 import { addPropertyValue, createBlock, syncTagTemplate, updateBlock } from '../services/blocks.js'
@@ -925,10 +925,20 @@ describe('a reload by heading builds what a full load of the new text builds', (
 
 /**
  * How much the reloads by file read, of every file the folder holds; and of
- * the last one, the files it read whole, the headings its parts kept and
- * the tries it took.
+ * the last one, the files it read whole, the headings its parts kept, the
+ * tries it took, and its last try's files read in part with each file's
+ * text as that try read it.
  */
-const reads = { read: 0, all: 0, reloads: 0, whole: 0, kept: 0, tries: 0 }
+const reads = {
+  read: 0,
+  all: 0,
+  reloads: 0,
+  whole: 0,
+  kept: 0,
+  tries: 0,
+  parts: new Set<string>() as ReadonlySet<string>,
+  after: new Map<string, string>() as ReadonlyMap<string, string>,
+}
 
 /**
  * Load the corpus, take the files a save writes, make `change` to their
@@ -991,9 +1001,11 @@ function filesCase(change: (before: WorkspaceTexts) => WorkspaceTexts, from: Wor
     const reload: FilesReload = {
       changed,
       all,
-      texts: (paths, whole) => {
-        const part = textsInPart(among(files, paths), among(afterFiles, paths), whole)
+      texts: (paths, whole, keep) => {
+        const part = textsInPart(among(files, paths), among(afterFiles, paths), whole, new Map(), keep)
         reads.kept = part.kept
+        reads.parts = part.parts
+        reads.after = part.after
         return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar, windowed: part.windowed }
       },
       trash: { before: before.trash, after: edited.trash },
@@ -1436,6 +1448,85 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     )
     expect(diff).toBe('')
     expect(reads.kept).toBe(3)
+    expect(reads.whole).toBe(0)
+  }, 120_000)
+
+  // Asks by heading (EA15b part 4c, E54): what a try needs of a file it
+  // left out it asks by the headings it can name, and the file is cut down
+  // to them and the ones above them.
+
+  const pageDrawer = (id: string, at: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [${at}]\n:END:\n`
+  const pageId = (m: number, page: number, row: number) => `99999999-0000-4000-a00${m}-${String(page * 10 + row).padStart(12, '0')}`
+  /** A Library month of 30 pages of 2 rows, each page made two minutes after the one before; the page `tagged` carries a tag. */
+  const monthOfPages = (m: number, day: string, tagged = 0): string => {
+    const out: string[] = []
+    for (let page = 1; page <= 30; page++) {
+      const at = `2026-0${m}-${day} 10:${String(2 * (page - 1)).padStart(2, '0')}`
+      out.push(`*** Page ${page} of month ${m}${page === tagged ? '  :topic:' : ''}\n${pageDrawer(pageId(m, page, 0), at)}`)
+      for (let row = 1; row <= 2; row++) out.push(`**** Row ${row} of page ${page} of month ${m}\n${pageDrawer(pageId(m, page, row), at)}`)
+    }
+    return out.join('')
+  }
+  const rootAndHome = `* Root\n${pageDrawer('00000000-0000-0000-0000-000000000001', '2026-01-05 Mon 10:00')}** Home\n${pageDrawer(HOME, '2026-01-05 Mon 10:00')}`
+  /** The ids of the headings a text holds, in its order. */
+  const idsOf = (text: string | undefined) => [...(text ?? '').matchAll(/^:ID:\s+(\S+)$/gmu)].map(m => m[1]!)
+
+  // The Trash holds a page that went from the Library after a page of
+  // February. January's last page is removed outside: the Library's list is
+  // read, the entry is grafted into it after the page its place names, and
+  // February, which nothing changed in, is read for that page alone.
+  it('a trash entry after a page of another month reads that page alone', async () => {
+    const after = pageId(2, 20, 0)
+    const source = `${rootAndHome}** Library\n${pageDrawer(LIBRARY, '2026-01-05 Mon 10:00')}${monthOfPages(1, '05 Mon')}${monthOfPages(2, '03 Tue')}`
+    const trash =
+      '* A page trashed from the Library\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-000000000021\n' +
+      ':CREATED: [2026-02-03 Tue 10:39]\n:UPDATED: [2026-02-03 Tue 10:39]\n:TRASHED: [2026-02-10 Tue 10:00]\n' +
+      `:TRASHED_FROM: [[id:${LIBRARY}][Library]] after [[id:${after}][Page 20 of month 2]]\n:END:\n`
+    const diff = await compareByFilesInSteps(
+      before => {
+        if (!before.trash.includes(`[[id:${LIBRARY}][Library]] after [[id:${after}]`)) throw new Error('the trash entry went after another page')
+        return removed(pageId(1, 30, 0))(before)
+      },
+      { text: source, trash },
+    )
+    expect(diff).toBe('')
+    expect(reads.tries).toBe(2)
+    // Both months in part: January by its window, February by the page asked for.
+    expect([...reads.parts].sort()).toEqual(['library/2026-01.org', 'library/2026-02.org'])
+    expect(idsOf(reads.after.get('library/2026-02.org'))).toEqual([after])
+    expect(reads.whole).toBe(0)
+  }, 120_000)
+
+  // A page of the Library's January, tagged, so the Library keeps it, is
+  // placed under a day of another year's October as well. The page's
+  // heading is removed outside: its other place says where it is written
+  // now, so that place is asked for, and October is cut down to the day and
+  // the page's line under it.
+  it('a block placed again reads its day’s place alone', () => {
+    const page = pageId(1, 12, 0)
+    const days: string[] = []
+    for (let day = 1; day <= 20; day++) {
+      days.push(`***** ${dayHeading(2025, 10, day)}\n`)
+      for (let row = 1; row <= 3; row++) days.push(`****** Row ${row} of day ${day}\n${pageDrawer(pageId(9, day, row), '2025-10-01 Wed 09:00')}`)
+      if (day === 7) days.push(`****** [[id:${page}][Page 12 of month 1]]\n`)
+    }
+    const calendar =
+      `** Calendar\n:PROPERTIES:\n:ID: ${CALENDAR}\n:END:\n*** 2025\n:PROPERTIES:\n:ID: ${yearBlockId(2025)}\n:END:\n` +
+      `**** ${monthHeading(2025, 10)}\n${days.join('')}`
+    const source = `${rootAndHome}** Library\n${pageDrawer(LIBRARY, '2026-01-05 Mon 10:00')}${monthOfPages(1, '05 Mon', 12)}${calendar}`
+    const october = 'calendar/2025-10.org'
+    const diff = compareByFiles(
+      before => {
+        if (!splitText(before.text, hostTimeZone(), NOW).get(october)?.includes(`[[id:${page}]`)) throw new Error('the day holds no place of the page')
+        return removed(page)(before)
+      },
+      { text: source, trash: '' },
+    )
+    expect(diff).toBe('')
+    expect(reads.tries).toBe(2)
+    expect([...reads.parts].sort()).toEqual([october, 'library/2026-01.org'])
+    // The day, and the page's line under it.
+    expect((reads.after.get(october) ?? '').split('\n').filter(line => /^\*+ /u.test(line))).toEqual([`* ${dayHeading(2025, 10, 7)}`, `** [[id:${page}][Page 12 of month 1]]`])
     expect(reads.whole).toBe(0)
   }, 120_000)
 

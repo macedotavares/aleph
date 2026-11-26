@@ -20,7 +20,9 @@
 // differs on each side: its parent is `windowed`, and the list is written
 // between those two neighbours. With `keep`, every heading of an id asked
 // for is kept by its own lines with each heading above it, and one that
-// falls in a window's left-out run widens the window to reach it.
+// falls in a window's left-out run widens the window to reach it. A file
+// that didn't change, read for the headings asked of it, is cut once: its
+// two parts are one.
 
 import { fileTopNode, scanHeadings, type Headings } from './cut.js'
 
@@ -312,10 +314,15 @@ function keepAsked(c: Cut, mark: Uint8Array, keep: ReadonlySet<string>, plain: S
  */
 export function readInPart(before: string, after: string, opts: PartOptions = {}): PartRead {
   const keep = opts.keep !== undefined && opts.keep.size > 0 ? opts.keep : null
+  // One text on both sides, an unchanged file read for the headings asked
+  // of it: cut once and marked once. The walk marks the two sides alike
+  // there, heading for heading, so one cut and one set of marks stand for
+  // both.
+  const one = before === after
   const B = cut(before, keep)
-  const A = cut(after, keep)
+  const A = one ? B : cut(after, keep)
   const markB = new Uint8Array(B.h.starts.length)
-  const markA = new Uint8Array(A.h.starts.length)
+  const markA = one ? markB : new Uint8Array(A.h.starts.length)
   const ajar: string[] = []
   let topAjar = false
   const windowed: string[] = []
@@ -324,6 +331,7 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
   /** The lists the walk found to key each child once: one read alike, or by its window. */
   const plain = new Set<number[]>()
   const same = (b: number, a: number): boolean => {
+    if (one && b === a) return true
     const length = B.ends[b]! - B.h.starts[b]!
     if (length !== A.ends[a]! - A.h.starts[a]!) return false
     return B.text.slice(B.h.starts[b], B.ends[b]) === A.text.slice(A.h.starts[a], A.ends[a])
@@ -457,7 +465,7 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
     }
   }
   const b = emit(B, markB)
-  const a = emit(A, markA)
+  const a = one ? b : emit(A, markA)
   return {
     before: b.text,
     after: a.text,

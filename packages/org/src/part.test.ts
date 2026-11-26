@@ -348,6 +348,51 @@ describe('a list read by its window, and the headings asked for (EA15b part 4c)'
     expect(readInPart(text, text, { keep: new Set(['elsewhere']) }).kept).toEqual({ before: 0, after: 0 })
   })
 
+  // One text on both sides is cut once, and marked once for both. Held to
+  // two cuts of it: the same text found with a comment line above its first
+  // heading, which changes no heading, is cut on each side. Over the
+  // corpus's files, each as written and after each of 30 one-line edits,
+  // which leave ids written twice and headings with none.
+  it('an unchanged file cut once reads as two cuts of it do', () => {
+    const corpus = resolve(import.meta.dirname, '../../desktop/electron/main/org-sync/corpus/workspace')
+    const files = (readdirSync(corpus, { recursive: true }) as string[]).filter(path => path.endsWith('.org')).sort()
+    const random = seeded(0x4c3)
+    const pick = (size: number) => Math.floor(random() * size)
+    const above = '# a line typed above\n'
+    let kept = 0
+    for (const path of files) {
+      let text = readFileSync(join(corpus, path), 'utf8')
+      for (let step = 0; step <= 30; step++) {
+        if (step > 0) {
+          const lines = text.split('\n')
+          const at = pick(Math.max(1, lines.length - 1))
+          const kind = pick(3)
+          if (kind === 0) lines.splice(at, 1)
+          else if (kind === 1) lines.splice(at, 0, lines[at]!)
+          else lines.splice(at, 0, `${'*'.repeat(1 + pick(4))} typed outside ${step}`)
+          text = lines.join('\n')
+        }
+        const ids = [...new Set(scanHeadings(text).ids.filter((id): id is string => id !== null))]
+        const keep = new Set(ids.length === 0 ? [] : [0, 1, 2].map(() => ids[pick(ids.length)]!))
+        const once = readInPart(text, text, { window: true, keep })
+        const twice = readInPart(text, above + text, { window: true, keep })
+        const label = `${path} after ${step} edits, asked for ${[...keep].join(', ')}`
+        expect(once.after, label).toBe(once.before)
+        expect(once.before, label).toBe(twice.before)
+        expect(above + once.after, label).toBe(twice.after)
+        expect({ ...once, before: '', after: '', ajar: [...once.ajar].sort() }, label).toEqual({
+          ...twice,
+          before: '',
+          after: '',
+          ajar: [...twice.ajar].sort(),
+          headings: once.headings,
+        })
+        kept += once.kept.after
+      }
+    }
+    expect(kept).toBeGreaterThan(0)
+  })
+
   it('keeps a link line of an asked heading, and the heading it is under', () => {
     const text = file(6, 2).replace(row(2, 'p4-1', 'row 1 of p4'), `** [[id:p1][Page p1]]\n${row(2, 'p4-1', 'row 1 of p4')}`)
     const part = readInPart(text, text, { keep: new Set(['p1']) })
