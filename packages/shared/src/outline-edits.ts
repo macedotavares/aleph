@@ -703,18 +703,48 @@ function keysBetween(a: string | null, b: string | null, n: number, hidden?: rea
 }
 
 /**
- * Cmd+Shift+↑/↓, at the key: the row swaps with the one above or below it,
- * in its list, in your order. Null at the list's end, in a list a view
- * orders, in the Library, which keeps its pages in the order they were made
- * (EA12), or with no key between its new neighbours.
+ * Where Cmd+Shift+↑/↓ puts a row: past the row drawn above or below it, its
+ * `target`, between `low` and `high`, its neighbours there in `list`, the
+ * parent's rows as the file holds them. `drawn` is the rows drawn beside it,
+ * in order, when some of the list's rows are drawn elsewhere or hidden (a
+ * field's search under its Values setting, `lib/definition-rows.ts`): the
+ * move steps over those, so every press moves the row one drawn place, and
+ * the row lands right before or after its target in the file. Null at the
+ * drawn list's end.
  */
-export function swapEdit(row: BlockWithPlacement, list: readonly BlockWithPlacement[], dir: 'up' | 'down', hidden?: HiddenOf): KeyEdit | null {
-  if (row.view !== undefined || row.placement.parentId === LIBRARY_BLOCK_ID) return null
-  const at = list.findIndex((r) => r.placement.id === row.placement.id)
+export function swapNeighbours(
+  row: BlockWithPlacement,
+  list: readonly BlockWithPlacement[],
+  dir: 'up' | 'down',
+  drawn: readonly BlockWithPlacement[] = list,
+): { target: BlockWithPlacement; low: BlockWithPlacement | undefined; high: BlockWithPlacement | undefined } | null {
+  const at = drawn.findIndex((r) => r.placement.id === row.placement.id)
   if (at === -1) return null
-  const [low, high] = dir === 'up' ? [list[at - 2], list[at - 1]] : [list[at + 1], list[at + 2]]
-  if ((dir === 'up' ? high : low) === undefined) return null
-  const position = keyBetween(low?.placement.position ?? null, high?.placement.position ?? null, hidden?.(listKey(row.placement.parentId)))
+  const target = drawn[dir === 'up' ? at - 1 : at + 1]
+  if (target === undefined) return null
+  const t = list.findIndex((r) => r.placement.id === target.placement.id)
+  if (t === -1) return null
+  return dir === 'up' ? { target, low: list[t - 1], high: target } : { target, low: target, high: list[t + 1] }
+}
+
+/**
+ * Cmd+Shift+↑/↓, at the key: the row swaps with the one drawn above or below
+ * it, in its list, in your order (`swapNeighbours`). Null at the list's end,
+ * in a list a view orders, in the Library, which keeps its pages in the
+ * order they were made (EA12), or with no key between its new neighbours.
+ */
+export function swapEdit(
+  row: BlockWithPlacement,
+  list: readonly BlockWithPlacement[],
+  dir: 'up' | 'down',
+  hidden?: HiddenOf,
+  drawn?: readonly BlockWithPlacement[],
+): KeyEdit | null {
+  if (row.view !== undefined || row.placement.parentId === LIBRARY_BLOCK_ID) return null
+  if (!list.some((r) => r.placement.id === row.placement.id)) return null
+  const swap = swapNeighbours(row, list, dir, drawn)
+  if (swap === null) return null
+  const position = keyBetween(swap.low?.placement.position ?? null, swap.high?.placement.position ?? null, hidden?.(listKey(row.placement.parentId)))
   return position === null ? null : { edit: { ops: [moveOp(row, { parentId: row.placement.parentId, position })] }, lists: new Map() }
 }
 

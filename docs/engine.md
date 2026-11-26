@@ -478,6 +478,14 @@ rule reaches joins it. A Duplicate of rows a plain copy leaves (tags, fields,
 dates, a view) goes as one copy op (`copyEdit`, `CopyOp`), which the main process
 runs through the paste's own code (`copyRowsAt` in `paste-rows.ts`) with the
 window's ids, positions and time (`docs/plans/every-paste-at-the-key.md`).
+A list some of whose rows are drawn elsewhere or hidden (a field's search and
+Options under its Values setting, `lib/definition-rows.ts`) gives a row its
+whole list as siblings, for positions, and the rows drawn beside it
+(`drawnSiblings`): Cmd+Shift+↑/↓ steps past the row drawn above or below,
+over the others, and lands right beside it in the file (`swapNeighbours`,
+`swapEdit`, both ways the gesture goes). A merge across the field's settings
+rings, and a drop beside one of its own rows, or of one within its field, is
+refused.
 
 ## A large write of your own
 

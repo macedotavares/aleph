@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import type { PrimitiveType } from '@aleph/shared'
+import type { PrimitiveType, PropertyDefinition, ValuesMode } from '@aleph/shared'
+import { effectiveValuesMode } from '@aleph/shared'
 import { useTopicVersion } from './DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
@@ -35,9 +36,53 @@ import { useShownCheck } from '../lib/shown-check.js'
 // something unrelated bumped globally.
 const PropertyDefinitionTypesContext = createContext<ReadonlyMap<string, PrimitiveType> | null>(null)
 
+// And each one's Values choice as it binds on its type, for the rows the
+// field draws under that setting and hides while it is another
+// (`lib/definition-rows.ts`): its search under Nodes, its Options under
+// Fixed options. From the same fetch, so the two never disagree. Read by
+// id from a store, so a change of one field's choice renders that field's
+// rows alone, where a new map in context would render every row on screen.
+interface ModesStore {
+  get: (id: string) => ValuesMode | null
+  subscribe: (listener: () => void) => () => void
+  set: (next: ReadonlyMap<string, ValuesMode>) => void
+}
+
+function modesStore(): ModesStore {
+  let modes: ReadonlyMap<string, ValuesMode> = new Map()
+  const listeners = new Set<() => void>()
+  return {
+    get: (id) => modes.get(id) ?? null,
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    set: (next) => {
+      if (next === modes) return
+      modes = next
+      for (const listener of listeners) listener()
+    },
+  }
+}
+
+const PropertyDefinitionModesContext = createContext<ModesStore | null>(null)
+
+/** Each definition's Values choice as it binds on its type. */
+function modesOf(defs: readonly PropertyDefinition[]): Map<string, ValuesMode> {
+  return new Map(defs.map(d => [d.id, effectiveValuesMode(d.type, d.valuesMode)]))
+}
+
+/** The same map again when nothing in it changed, so no row renders for it. */
+function keepSame<V>(prev: ReadonlyMap<string, V> | null, next: Map<string, V>): ReadonlyMap<string, V> {
+  return prev !== null && prev.size === next.size && [...next].every(([id, v]) => prev.get(id) === v) ? prev : next
+}
+
 export function PropertyDefinitionsProvider({ children }: { children: ReactNode }) {
   const version = useTopicVersion(PROPERTY_DEFINITIONS_TOPIC)
   const [types, setTypes] = useState<ReadonlyMap<string, PrimitiveType> | null>(null)
+  const [modes, setModes] = useState<ReadonlyMap<string, ValuesMode> | null>(null)
+  const store = useMemo(modesStore, [])
+  const lastModes = useRef<ReadonlyMap<string, ValuesMode> | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -49,26 +94,35 @@ export function PropertyDefinitionsProvider({ children }: { children: ReactNode 
         // Every row reads this context, so a new Map with the same entries
         // would re-render the whole outline for nothing — and most bumps
         // (a move, a trash) change no definition at all.
-        setTypes(prev =>
-          prev !== null && prev.size === next.size && [...next].every(([id, type]) => prev.get(id) === type) ? prev : next,
-        )
+        setTypes(prev => keepSame(prev, next))
+        const nextModes = keepSame(lastModes.current, modesOf(defs))
+        lastModes.current = nextModes
+        store.set(nextModes)
+        setModes(nextModes)
       })
       .catch(() => {
         // A failed fetch leaves the previous map in place. Clearing it would
         // strip every definition row of its affordances on a transient error.
       })
     return () => { cancelled = true }
-  }, [version])
+  }, [version, store])
 
   useShownCheck(
     types === null ? null : 'the definitions and their types',
     () => localDataService.getPropertyDefinitions().then((defs) => new Map(defs.map(d => [d.id, d.type]))),
     types,
   )
+  useShownCheck(
+    modes === null ? null : 'the definitions\' Values choices',
+    () => localDataService.getPropertyDefinitions().then(modesOf),
+    modes,
+  )
 
   return (
     <PropertyDefinitionTypesContext.Provider value={types}>
-      {children}
+      <PropertyDefinitionModesContext.Provider value={store}>
+        {children}
+      </PropertyDefinitionModesContext.Provider>
     </PropertyDefinitionTypesContext.Provider>
   )
 }
@@ -82,4 +136,17 @@ export function PropertyDefinitionsProvider({ children }: { children: ReactNode 
  */
 export function usePropertyDefinitionTypes(): ReadonlyMap<string, PrimitiveType> | null {
   return useContext(PropertyDefinitionTypesContext)
+}
+
+const NO_SUBSCRIPTION = () => () => {}
+
+/**
+ * A definition's Values choice as it binds on its type
+ * (`effectiveValuesMode`); null for a block that is no definition, outside
+ * the provider, and before the first fetch.
+ */
+export function usePropertyDefinitionMode(id: string | null): ValuesMode | null {
+  const store = useContext(PropertyDefinitionModesContext)
+  const read = useCallback(() => (store === null || id === null ? null : store.get(id)), [store, id])
+  return useSyncExternalStore(store?.subscribe ?? NO_SUBSCRIPTION, read)
 }

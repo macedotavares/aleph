@@ -1354,6 +1354,25 @@
   color: var(--ink-muted);
 }
 
+/* A setting with rows of its own under it (`.settings-row-children`, a
+   row's children list, a level in): its guide runs from under its `◦` as a
+   row's runs from under its bullet, clear of the glyph's 16px box, and on
+   down the rows' side. The setting takes no fold. */
+.settings-row:has(+ .settings-row-children) {
+  position: relative;
+}
+
+.settings-row:has(+ .settings-row-children)::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  width: 1px;
+  top: calc(2px + var(--type-body-size) * var(--type-body-leading) / 2 + 8px);
+  bottom: 0;
+  background: var(--surface-active);
+  pointer-events: none;
+}
+
 .settings-row-bullet {
   display: flex;
   align-items: center;

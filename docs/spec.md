@@ -1447,7 +1447,8 @@ Date value keeps none: its block holds the stamp, the value heading's title
 
 **Fixed options** (`:VALUES: fixed`) take their options from the definition's
 `Options` container, which holds values of the property's own type, and the
-cell keeps only a pick. Typing filters the
+cell keeps only a pick. The container shows under the Values row while
+Values is Fixed options (2026-11-26: a setting's own rows sit under it). Typing filters the
 options and Enter picks the first match; a name that is no option is offered
 last as `Add "…" to options`. Typing on a pick starts a new one, and the old
 pick comes back if the edit ends without one. In a Single field, a click on
@@ -1460,7 +1461,11 @@ typing and Backspace keep their meaning.
 the definition's search finds: its search-node children, read while Values
 is Nodes. Choosing Nodes writes an empty search under the definition with
 its panel open, where any search is built, about tags or anything else
-(2026-10-13; it used to ask for a tag and write "Nodes tagged <tag>"). A
+(2026-10-13; it used to ask for a tag and write "Nodes tagged <tag>").
+The search shows under the Values row, a level in, on the field's row and
+on its page; the Values row takes no fold (2026-11-26). Under another
+choice it stays in the file under the definition, hidden, and Nodes chosen
+again shows the same search with its query and writes no second one. A
 search with no clause, like no search at all, narrows nothing: any node is
 a value, found as you type. The cell keeps only a pick. When the search
 asks for a tag, the other nodes whose text starts with the typed name
@@ -2913,7 +2918,8 @@ One row, in order:
   definition's type and multi flag, "Orphan", "Another tag has this name"), a sorted list's
   values and the reference count.
 - **The note**, on its own line under the text.
-- **Below the row**: a definition's settings rows, a search node's setup
+- **Below the row**: a definition's settings rows, with its search or its
+  Options under the Values row (§ Nodes, Fixed options), a search node's setup
   panel, a peek into a linked node, the block's Properties, the References
   opened from its count, then its children, indented 24 px.
 

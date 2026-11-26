@@ -196,6 +196,68 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
   }
 })
 
+/** The id of the search one level under the definition. */
+const searchIdOf = (def: string) => /^\*+ *\n:PROPERTIES:\n:ID: (\S+)\n(?:.*\n)*?:KIND: search\n/m.exec(def)?.[1] ?? null
+
+// Your Inbox, 2026-11-24: the search Nodes adds "sticks when i change the
+// Value back to Freeform". Your answer of 2026-11-25: kept, hidden. It stays
+// in the file under the field, hidden while Values isn't Nodes, and comes
+// back with its query when Nodes does.
+test('Values off Nodes hides the search Nodes made, and Nodes brings the same one back with its query, on the row and on the page', async () => {
+  const ws = await launchWith(workspace('text'))
+  const { page } = ws
+  const pick = async (choice: string) => {
+    await valuesRow(page).locator('.settings-row-value').first().click()
+    await page.locator('.settings-popover').getByText(choice, { exact: true }).click()
+    await expect(valuesRow(page).locator('.settings-row-value')).toHaveText([choice])
+  }
+  try {
+    await openDefinition(page)
+    await pick('Nodes')
+    await expect(page.locator('.search-setup-actions')).toBeVisible()
+    await page.locator('.search-setup-actions button', { hasText: '+ Tag' }).click()
+    await page.locator('.search-clause-tag').last().locator('.search-clause-add-value').click()
+    await page.locator('.picker-popover .picker-item', { hasText: /^project$/ }).click()
+    await page.keyboard.press('Escape')
+    await expect.poll(() => projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
+    const searchId = searchIdOf(projectDef(ws))
+    expect(searchId).not.toBeNull()
+    const searchRow = page.locator(`.app-main .outline-item-row[data-row-block-id="${searchId}"]`)
+    await expect(searchRow).toHaveCount(1)
+
+    // Freeform: hidden, and kept in the file under the field with its query.
+    await pick('Freeform')
+    await expect(searchRow).toHaveCount(0)
+    await expect(page.locator('.search-setup-actions')).toHaveCount(0)
+    await expect.poll(() => projectDef(ws)).not.toMatch(/:VALUES: nodes\n/)
+    expect(projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
+    // Fixed options hides it too.
+    await pick('Fixed options')
+    await expect(searchRow).toHaveCount(0)
+    // Nodes again: the same search, its query kept, and no second one.
+    await pick('Nodes')
+    await expect(searchRow).toHaveCount(1)
+    await expect.poll(() => projectDef(ws)).toMatch(/:VALUES: nodes\n/)
+    expect(searchIdOf(projectDef(ws))).toBe(searchId)
+    expect(projectDef(ws).match(/:KIND: search\n/g)).toHaveLength(1)
+    expect(projectDef(ws)).toMatch(TAGGED_UNDER_DEF)
+
+    // The field's page: the same.
+    await row(page, 'project').locator('.outline-item-bullet').first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['project'])
+    await expect(searchRow).toHaveCount(1)
+    await pick('Freeform')
+    await expect(searchRow).toHaveCount(0)
+    await pick('Nodes')
+    await expect(searchRow).toHaveCount(1)
+    await expect.poll(() => projectDef(ws)).toMatch(/:VALUES: nodes\n/)
+    expect(searchIdOf(projectDef(ws))).toBe(searchId)
+    expect(projectDef(ws).match(/:KIND: search\n/g)).toHaveLength(1)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a new name becomes a node with the search\'s tag, and undo takes it back', async () => {
   const ws = await launchWith(workspace('tagged-search'))
   const { page } = ws

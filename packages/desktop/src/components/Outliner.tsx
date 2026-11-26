@@ -1,6 +1,8 @@
 import { HiddenRows, useRowList, useRowStop } from '../contexts/RowsModelContext.js'
 import { useSelectionContext } from '../contexts/SelectionContext.js'
 import { RANK } from '../lib/visible-rows.js'
+import { definitionRows, useOwnRowsArrive } from '../lib/definition-rows.js'
+import { usePropertyDefinitionMode } from '../contexts/PropertyDefinitionsContext.js'
 import React, { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
@@ -896,7 +898,7 @@ const HoistTitle = React.forwardRef(function HoistTitle({
         // so a definition hoisted into its own page showed none of the
         // settings rows it shows as a row anywhere else. Same block, same
         // affordances: the rule the program exists to enforce.
-        <PropertySettingsRows propertyId={blockId} />
+        <TitleSettingsRows blockId={blockId} ancestorIds={ancestorIds} onHoist={onHoist} />
       )}
       {isTagBlock && decoration.editors && (
         // A tag's Colour and Extends rows, under its title as under its row.
@@ -977,6 +979,54 @@ const HoistTitle = React.forwardRef(function HoistTitle({
   )
 })
 
+/**
+ * A definition's settings under its page's title, with the rows that belong
+ * to a setting drawn under it (`lib/definition-rows.ts`): its search under
+ * Values · Nodes, its Options under Values · Fixed options. The page's list
+ * leaves them out (`OutlinerInnerBody`); each is an `OutlineItem`, as it is
+ * under the field's row (rule §10).
+ */
+function TitleSettingsRows({ blockId, ancestorIds, onHoist }: {
+  blockId: string
+  ancestorIds: string[]
+  onHoist: (id: string, ancestors: string[], fullPath?: string[]) => void
+}) {
+  const mode = usePropertyDefinitionMode(blockId)
+  // The page's own list, the one its rows come from, read whatever the choice,
+  // so a choice of Values finds it read.
+  const { items, loading } = useChildren(blockId, mode !== null)
+  const own = useMemo(() => definitionRows(mode, items, true).values, [mode, items])
+  const arrives = useOwnRowsArrive(own.length > 0, mode !== null && !loading)
+  const ancestorKey = ancestorIds.join('/')
+  const valuesRows = useMemo(() => {
+    if (own.length === 0) return undefined
+    const rowAncestors = [...(ancestorKey === '' ? [] : ancestorKey.split('/')), blockId]
+    return {
+      keys: own.map((row) => row.placement.id),
+      rows: own.map((row, index) => (
+        <OutlineItem
+          key={row.block.id}
+          item={row}
+          parentBlockId={blockId}
+          parentKind={null}
+          tagContext={null}
+          grandparentBlockId={null}
+          // The list as the file holds it, as the page's rows have it; the
+          // row above is the one drawn above.
+          siblings={items}
+          selfIndex={items.indexOf(row)}
+          viewPrev={own[index - 1] ?? null}
+          drawnSiblings={own}
+          ancestorIds={rowAncestors}
+          onHoist={onHoist}
+        />
+      )),
+      arrives,
+    }
+  }, [own, items, ancestorKey, blockId, onHoist, arrives])
+  return <PropertySettingsRows propertyId={blockId} valuesRows={valuesRows} />
+}
+
 interface OutlinerProps {
   rootId: string
   initialHoistId?: string | undefined
@@ -1050,7 +1100,19 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     () => (onTagPage && !storedLoading ? withTagSlots(hoistedBlockId, storedItems) : storedItems),
     [onTagPage, storedLoading, hoistedBlockId, storedItems],
   )
-  const items = isSearchKind ? searchItems : tagItems
+  const pageItems = isSearchKind ? searchItems : tagItems
+  // A definition's page draws its own rows under its settings, under the
+  // title (`TitleSettingsRows`), and hides its search while Values isn't
+  // Nodes: the list leaves them out (`lib/definition-rows.ts`).
+  const definitionMode = usePropertyDefinitionMode(isSearchKind ? null : hoistedBlockId)
+  const ownRows = useMemo(() => definitionRows(definitionMode, pageItems, true), [definitionMode, pageItems])
+  const items = ownRows.listed
+  // The rows the list leaves out, for a long list's window, which draws by index.
+  const drawnElsewhere = useMemo(() => {
+    if (items === pageItems) return null
+    const listed = new Set(items)
+    return new Set(pageItems.filter((row) => !listed.has(row)).map((row) => row.block.id))
+  }, [items, pageItems])
   const loading = isSearchKind ? false : storedLoading
   // A long list held in part (EA10): the page's rows go through the window
   // by the list's length, and the scroll reads the rows it reaches.
@@ -1060,9 +1122,9 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // The list's last row's position: a long list's read from its end when no
   // window holds it (EA10).
   const lastPosition = useCallback(async (): Promise<string | null> => {
-    if (!partial) return items[items.length - 1]?.placement.position ?? null
+    if (!partial) return pageItems[pageItems.length - 1]?.placement.position ?? null
     return listEnd(hoistedBlockId, heldRef.current)
-  }, [partial, items, hoistedBlockId])
+  }, [partial, pageItems, hoistedBlockId])
   const heldRef = useRef(held)
   heldRef.current = held
 
@@ -1238,7 +1300,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
 
   // After every hook: a list still loading shows nothing yet.
   if (loading && items.length === 0) return null
-  const renderRow = (row: BlockWithPlacement, index: number, prev: BlockWithPlacement | null | undefined, siblings: readonly BlockWithPlacement[] = items) => {
+  const renderRow = (row: BlockWithPlacement, index: number, prev: BlockWithPlacement | null | undefined, siblings: readonly BlockWithPlacement[] = items, drawn?: BlockWithPlacement[]) => {
     const shown = (
       <OutlineItem
         item={row}
@@ -1249,6 +1311,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
         siblings={siblings as BlockWithPlacement[]}
         selfIndex={index}
         viewPrev={prev}
+        {...(drawn !== undefined ? { drawnSiblings: drawn } : {})}
         ancestorIds={[...hoistStack, hoistedBlockId]}
         onHoist={onHoist}
       />
@@ -1264,6 +1327,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     const run = runAt(held, index)
     const row = run?.rows[index - run.start]
     if (run === undefined || row === undefined) return <div className="outline-window-gap" />
+    if (drawnElsewhere?.has(row.block.id) === true) return null
     const yours = row.view === undefined ? run.rows : [...run.rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : a.placement.position > b.placement.position ? 1 : 0))
     const shownAbove = row.view === undefined || row.view.headed === true ? (row.view === undefined ? undefined : null) : (run.rows[index - run.start - 1] ?? undefined)
     return (
@@ -1292,6 +1356,13 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
     <ReadOnlyRows key={entry.item.block.id}>
       <HiddenRows>{renderRow(entry.item, entry.index, entry.prev)}</HiddenRows>
     </ReadOnlyRows>
+  ) : items !== pageItems ? (
+    // A definition's page draws some of its rows under its settings: each
+    // row keeps the whole list as its siblings, the row drawn above it
+    // its row above.
+    <Fragment key={entry.item.block.id}>
+      {renderRow(entry.item, pageItems.indexOf(entry.item), entry.prev !== undefined ? entry.prev : (items[entry.index - 1] ?? null), pageItems, items)}
+    </Fragment>
   ) : (
     <Fragment key={entry.item.block.id}>{renderRow(entry.item, entry.index, entry.prev)}</Fragment>
   )

@@ -5,10 +5,11 @@ import { useShownCheck } from '../lib/shown-check.js'
 import { linkTagsSnapshot, subscribeLinkTags, useHeldLinkTags } from '../lib/link-tags.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { RANK } from '../lib/visible-rows.js'
+import { definitionRows, useOwnRowsArrive } from '../lib/definition-rows.js'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import type { BlockKind, Placement , BoundFieldRow } from '@aleph/shared'
-import { previewSiteOf, previewsAuto, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, removeEdit, linesEdit, pastedOrigins, tickEdit, mergeEdit, listKey, configRowOf, configMoveRefused, configSplitEdit, configSplitRefused, slotEdit, type KeyEdit, type Split, type NoterPlace, type TaskState } from '@aleph/shared'
+import { previewSiteOf, previewsAuto, hasFigure, isImageFileName, isRestingView, LIST_FIRST_WINDOW, isSchemaContainerKind, ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, DAYS_BLOCK_ID, ROOT_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, CODE_KIND, QUOTE_KIND, FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, newBlockId, canonicalTagName, displayTagName, noterPage, indentEdit, outdentEdit, splitEdit, childEdit, swapEdit, swapNeighbours, removeEdit, linesEdit, pastedOrigins, tickEdit, mergeEdit, listKey, configRowOf, configMoveRefused, configSplitEdit, configSplitRefused, slotEdit, type KeyEdit, type Split, type NoterPlace, type TaskState } from '@aleph/shared'
 import { QuoteBlockTools } from './QuoteBlockTools.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import { CLONE_WARNING_HOLD_MS } from '../lib/motion.js'
@@ -93,7 +94,7 @@ import { blockTimesTitle } from '../lib/block-times.js'
 import { bulletTitle, usePlaceLine } from '../lib/place-lines.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
 import { bulletGlyphFor } from '../lib/bullet-glyph.js'
-import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
+import { usePropertyDefinitionMode, usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { RowDetails } from './RowDetails.js'
 import { EntryPath } from './Crumbs.js'
@@ -138,8 +139,20 @@ const addFieldKey = (fieldsBlockId: string): string => `stop:add:${fieldsBlockId
 // Every anchor: none is ever merged away, deleted or turned into something else.
 const PROTECTED_IDS = ANCHOR_BLOCK_IDS
 
+/**
+ * Whether two rows' editors stand on two sides of a field's settings: one
+ * among the rows drawn under its Values setting (`.settings-row-children`,
+ * `lib/definition-rows.ts`) and the other not, or under another's. A merge
+ * between them would join a field's name, or its other rows, with its own
+ * rows: it rings.
+ */
+function acrossSettings(a: Element | null, b: Element | null): boolean {
+  return (a?.closest('.settings-row-children') ?? null) !== (b?.closest('.settings-row-children') ?? null)
+}
+
 // The children of a row whose surface shows none, one array for every render.
 const NO_ROWS: never[] = []
+const NO_KEYS: readonly string[] = []
 
 /** Notified by nothing: a row its list's read brought reads no counts of its own. */
 const COUNTS_IDLE_TOPIC = 'counts-idle'
@@ -181,6 +194,13 @@ interface OutlineItemProps {
    * Undefined in a list in your order, where it is `siblings[selfIndex - 1]`.
    */
   viewPrev?: BlockWithPlacement | null | undefined
+  /**
+   * The rows drawn beside it, in order, when some of `siblings` are drawn
+   * elsewhere or hidden: a field's own rows under its Values setting
+   * (`lib/definition-rows.ts`). A move steps over the others. Undefined:
+   * `siblings`.
+   */
+  drawnSiblings?: BlockWithPlacement[] | undefined
   // ancestorIds: all block IDs from the current hoisted root down to (and including)
   // this block's parent. Passed through the tree so hoisting captures the full path.
   ancestorIds: string[]
@@ -331,6 +351,7 @@ function OutlineItemRow({
   siblings,
   selfIndex,
   viewPrev,
+  drawnSiblings,
   ancestorIds,
   onHoist,
   parentIsCalendarBlock,
@@ -779,6 +800,16 @@ function OutlineItemRow({
   const children = !decoration.belowSlots.includes('children')
     ? NO_ROWS
     : isSearchKind ? searchChildren : tagRows
+  // A field's own rows sit under the setting they belong to, drawn there
+  // and left out of the children drawn below: its search under Values ·
+  // Nodes, its Options under Values · Fixed options, its search hidden
+  // while Values is anything else (`lib/definition-rows.ts`). Everything
+  // else reads the children as the file holds them.
+  const definitionMode = usePropertyDefinitionMode(isPropertyDefinition ? item.block.id : null)
+  const ownRows = useMemo(
+    () => definitionRows(definitionMode, children, hasDefinitionRows),
+    [definitionMode, children, hasDefinitionRows],
+  )
   const addTagSlotRow = useAddTagSlotRow()
   // A tag's Fields or Template: a list that ends in its + row
   // (docs/plans/tag-page-config-only.md).
@@ -1532,6 +1563,9 @@ function OutlineItemRow({
       // The row above is a listing (the search node's last result): joining
       // it would write into a node held somewhere else.
       if (prevInfo.el.closest<HTMLElement>('.outline-item-row')?.dataset.notTreePosition === 'true') { ringBell(); return }
+      // The row above is across a field's settings: a field's own row under
+      // Values and the field's name, or its other rows, are no text to join.
+      if (acrossSettings(divRef.current, prevInfo.el)) { ringBell(); return }
       isProcessing.current = true
       try {
         // At the key, from what the window shows (P4): the row above takes
@@ -1663,6 +1697,8 @@ function OutlineItemRow({
     // and a listing (a search node's first result) is a node held elsewhere.
     const nextRow = nextInfo.el.closest<HTMLElement>('.outline-item-row')
     if (nextRow?.dataset.parentBlockId === LIBRARY_BLOCK_ID || nextRow?.dataset.notTreePosition === 'true') { ringBell(); return }
+    // Across a field's settings, as in handleMergeWithPrev.
+    if (acrossSettings(divRef.current, nextInfo.el)) { ringBell(); return }
     isProcessing.current = true
     try {
       // At the key, from what the window shows (P4): this row takes the next
@@ -1958,11 +1994,13 @@ function OutlineItemRow({
     // here, the bell (your third look, 2026-10-09).
     if (placement === null || !decoration.structural) { ringBell(); return }
     if (isProcessing.current) return
-    if (selfIndex === 0) { ringBell(); return } // first sibling — nowhere to move at this level
+    // Past the row drawn above, stepping over any drawn elsewhere or hidden.
+    const above = swapNeighbours({ ...item, placement }, siblings, 'up', drawnSiblings)
+    if (above === null) { ringBell(); return } // first row drawn here — nowhere to move at this level
     // The Library keeps its pages in the order they were made (EA12).
     if (parentBlockId === LIBRARY_BLOCK_ID) { ringBell(); return }
     // At the key, from what the window shows (P4): above the row above.
-    const up = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'up', hiddenIn) : null
+    const up = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'up', hiddenIn, drawnSiblings) : null
     if (up !== null && editAtKey({ label: 'move-up', ...up, primaryBlockId: item.block.id })) {
       ctx.forcePendingFocus(item.block.id)
       return
@@ -1971,11 +2009,9 @@ function OutlineItemRow({
     if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
     isProcessing.current = true
     try {
-      const target = siblings[selfIndex - 1]
-      const before = siblings[selfIndex - 2]
       const newPos = generateKeyBetween(
-        before?.placement.position ?? null,
-        target?.placement.position ?? null,
+        above.low?.placement.position ?? null,
+        above.high?.placement.position ?? null,
       )
       await recordMovePlacement(
         rowKey,
@@ -1991,7 +2027,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item, parentBlockId, ctx, bump, decoration.structural, atKeyRow, ringBell])
+  }, [siblings, drawnSiblings, rowKey, item, parentBlockId, ctx, bump, decoration.structural, atKeyRow, ringBell])
 
   // A4: Cmd/Ctrl+↓ — swap with next sibling. No-op at last sibling.
   const handleMoveDown = useCallback(async () => {
@@ -2002,10 +2038,12 @@ function OutlineItemRow({
     const placement = item.placement
     if (placement === null || !decoration.structural) { ringBell(); return } // see handleMoveUp
     if (isProcessing.current) return
-    if (selfIndex >= siblings.length - 1) { ringBell(); return } // last sibling — nowhere to move at this level
+    // Past the row drawn below, stepping over any drawn elsewhere or hidden.
+    const below = swapNeighbours({ ...item, placement }, siblings, 'down', drawnSiblings)
+    if (below === null) { ringBell(); return } // last row drawn here — nowhere to move at this level
     if (parentBlockId === LIBRARY_BLOCK_ID) { ringBell(); return } // see handleMoveUp
     // At the key, from what the window shows (P4): below the row below.
-    const down = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'down', hiddenIn) : null
+    const down = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'down', hiddenIn, drawnSiblings) : null
     if (down !== null && editAtKey({ label: 'move-down', ...down, primaryBlockId: item.block.id })) {
       ctx.forcePendingFocus(item.block.id)
       return
@@ -2013,11 +2051,9 @@ function OutlineItemRow({
     if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
     isProcessing.current = true
     try {
-      const target = siblings[selfIndex + 1]
-      const after = siblings[selfIndex + 2]
       const newPos = generateKeyBetween(
-        target?.placement.position ?? null,
-        after?.placement.position ?? null,
+        below.low?.placement.position ?? null,
+        below.high?.placement.position ?? null,
       )
       await recordMovePlacement(
         rowKey,
@@ -2033,7 +2069,7 @@ function OutlineItemRow({
     } finally {
       isProcessing.current = false
     }
-  }, [selfIndex, siblings, rowKey, item, parentBlockId, ctx, bump, decoration.structural, atKeyRow, ringBell])
+  }, [siblings, drawnSiblings, rowKey, item, parentBlockId, ctx, bump, decoration.structural, atKeyRow, ringBell])
 
   const { deleteRendering, confirmDialog: tagDeleteDialog } = useDeleteRendering()
   const handleDeleteBlock = useCallback(async () => {
@@ -3726,11 +3762,18 @@ function OutlineItemRow({
   // The children as the view lays them out (V1), and their keys in that
   // order for the visible-rows model (`lib/visible-rows.ts`): registered
   // from inside the row's body by `<RowList>`, so they sit under this row.
-  const entries = viewEntries(children)
+  const listedChildren = ownRows.listed
+  const entries = viewEntries(listedChildren)
   const moreKey = `stop:more:${item.block.id}`
   // A list held as its first rows and a run at its end (a Tab into it,
-  // EA10, §4): the press for the rows between stands between them.
-  const firstRun = moreChildren > 0 && childrenHeld.runs.length > 1 && childrenHeld.runs[0]![0] === 0 ? childrenHeld.runs[0]![1] : null
+  // EA10, §4): the press for the rows between stands between them. Counted
+  // among the rows drawn here, less a field's own drawn under its settings.
+  const heldFirstRun = moreChildren > 0 && childrenHeld.runs.length > 1 && childrenHeld.runs[0]![0] === 0 ? childrenHeld.runs[0]![1] : null
+  const firstRun = heldFirstRun === null || listedChildren === children
+    ? heldFirstRun
+    : children.slice(0, heldFirstRun).filter((c) => listedChildren.includes(c)).length
+  const valuesKeys = !collapsed && hasSettingsRows ? ownRows.values.map((c) => c.placement.id) : NO_KEYS
+  const valuesArrive = useOwnRowsArrive(valuesKeys.length > 0, !collapsed && hasDefinitionRows && definitionMode !== null && !childrenLoading)
   const rowKeys = entryRowKeys(entries, item.block.id)
   const childKeys =
     hasChildren && !collapsed
@@ -3880,6 +3923,74 @@ function OutlineItemRow({
       }}
     />
   )
+
+  // One child's row, under the children or under the setting it belongs
+  // to: the same `OutlineItem` either way (rule §10). Its siblings are the
+  // list as the file holds it, so what a gesture writes keeps its place
+  // among them all; the row above it is the one drawn there.
+  const drawChild = (
+    child: BlockWithPlacement,
+    index: number,
+    prev: BlockWithPlacement | null | undefined,
+    drawn?: BlockWithPlacement[],
+  ): ReactNode => {
+    // Cycle guard: a block already up the ancestor chain would
+    // otherwise recurse forever. Render it with a per-occurrence
+    // collapse key (cycle:…) that defaults to collapsed. The user
+    // can click to drill in, one level at a time.
+    const isCycle =
+      child.block.id === item.block.id ||
+      ancestorIds.includes(child.block.id)
+    const childCollapseKey = isCycle ? `cycle:${child.placement.id}` : undefined
+    // Children of a search node share placement.ids with the same
+    // blocks rendered elsewhere in the tree. Disable the morph for
+    // the result rows so motion doesn't bridge them with their
+    // canonical-position renderings (which would visually teleport
+    // those rows into the search node when it expands).
+    //
+    // The same holds under any row that is itself off motion: a
+    // value cell or a listing entry is a copy, so its subtree is too.
+    // A date value is the day, and expanding it rendered the day's
+    // rows a second time inside the properties table. Those copies
+    // mounted last, motion made them the lead of each `row:` id, and
+    // the real rows flew into the value cell and faded out, leaving
+    // their space empty on every visit to the day.
+    const childDisableMorph = !decoration.motion || isSearchKind
+    const childRow = (
+      <OutlineItem
+        key={child.block.id}
+        item={child}
+        // A result is the node, shown by the query: its place in the
+        // tree is elsewhere, so it takes no tree gesture here.
+        decorationOverrides={isSearchKind ? SEARCH_RESULT : undefined}
+        parentBlockId={item.block.id}
+        parentKind={item.block.kind}
+        tagContext={childTagContext}
+        parentPlacementId={item.placement?.id}
+        grandparentBlockId={parentBlockId}
+        siblings={children}
+        selfIndex={index}
+        viewPrev={prev}
+        drawnSiblings={drawn}
+        ancestorIds={[...ancestorIds, item.block.id]}
+        onHoist={onHoist}
+        // A day's rows in the continuous calendar (VZ2) stay the day's.
+        parentIsCalendarBlock={role.role === 'calendar'}
+        collapseKey={childCollapseKey}
+        disableMorph={childDisableMorph}
+      />
+    )
+    // A tag's Template drawn from no block reads read-only, and is
+    // no row to select: only its + row acts.
+    return isDrawnTemplate(child.block.id) ? (
+      <ReadOnlyRows key={child.block.id}>
+        <HiddenRows>{childRow}</HiddenRows>
+      </ReadOnlyRows>
+    ) : childRow
+  }
+  const valuesRows = valuesKeys.length === 0
+    ? undefined
+    : { keys: valuesKeys, rows: ownRows.values.map((child, at) => drawChild(child, children.indexOf(child), ownRows.values[at - 1] ?? null, ownRows.values)), arrives: valuesArrive }
 
   return (
     <ListFilterContext.Provider value={filterHere}>
@@ -4220,7 +4331,7 @@ function OutlineItemRow({
         <>
           {hasSettingsRows && !collapsed && (
             isPropertyDefinition
-              ? <PropertySettingsRows propertyId={item.block.id} />
+              ? <PropertySettingsRows propertyId={item.block.id} valuesRows={valuesRows} />
               : <TagSettingsRows tagId={item.block.id} />
           )}
           {portalLinkId !== null && (
@@ -4284,61 +4395,11 @@ function OutlineItemRow({
                 />
               )
             }
-            const { item: child, index, prev } = entry
-            // Cycle guard: a block already up the ancestor chain would
-            // otherwise recurse forever. Render it with a per-occurrence
-            // collapse key (cycle:…) that defaults to collapsed. The user
-            // can click to drill in, one level at a time.
-            const isCycle =
-              child.block.id === item.block.id ||
-              ancestorIds.includes(child.block.id)
-            const childCollapseKey = isCycle ? `cycle:${child.placement.id}` : undefined
-            // Children of a search node share placement.ids with the same
-            // blocks rendered elsewhere in the tree. Disable the morph for
-            // the result rows so motion doesn't bridge them with their
-            // canonical-position renderings (which would visually teleport
-            // those rows into the search node when it expands).
-            //
-            // The same holds under any row that is itself off motion: a
-            // value cell or a listing entry is a copy, so its subtree is too.
-            // A date value is the day, and expanding it rendered the day's
-            // rows a second time inside the properties table. Those copies
-            // mounted last, motion made them the lead of each `row:` id, and
-            // the real rows flew into the value cell and faded out, leaving
-            // their space empty on every visit to the day.
-            const childDisableMorph = !decoration.motion || isSearchKind
-            const childRow = (
-              <OutlineItem
-                key={child.block.id}
-                item={child}
-                // A result is the node, shown by the query: its place in the
-                // tree is elsewhere, so it takes no tree gesture here.
-                decorationOverrides={isSearchKind ? SEARCH_RESULT : undefined}
-                parentBlockId={item.block.id}
-                parentKind={item.block.kind}
-                tagContext={childTagContext}
-                parentPlacementId={item.placement?.id}
-                grandparentBlockId={parentBlockId}
-                siblings={children}
-                selfIndex={index}
-                viewPrev={prev}
-                ancestorIds={[...ancestorIds, item.block.id]}
-                onHoist={onHoist}
-                // A day's rows in the continuous calendar (VZ2) stay the day's.
-                parentIsCalendarBlock={role.role === 'calendar'}
-                collapseKey={childCollapseKey}
-                disableMorph={childDisableMorph}
-              />
-            )
-            // A tag's Template drawn from no block reads read-only, and is
-            // no row to select: only its + row acts.
-            const shown = isDrawnTemplate(child.block.id) ? (
-              <ReadOnlyRows key={child.block.id}>
-                <HiddenRows>{childRow}</HiddenRows>
-              </ReadOnlyRows>
-            ) : childRow
-            return firstRun !== null && index === firstRun - 1 ? (
-              <Fragment key={child.block.id}>
+            const shown = listedChildren === children
+              ? drawChild(entry.item, entry.index, entry.prev)
+              : drawChild(entry.item, children.indexOf(entry.item), entry.prev !== undefined ? entry.prev : (listedChildren[entry.index - 1] ?? null), listedChildren)
+            return firstRun !== null && entry.index === firstRun - 1 ? (
+              <Fragment key={entry.item.block.id}>
                 {shown}
                 {showMore}
               </Fragment>

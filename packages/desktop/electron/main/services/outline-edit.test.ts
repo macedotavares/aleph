@@ -79,6 +79,8 @@ import { applyOutlineEdit, madeUnder, previewOutlineEdit } from './outline-edit.
 import { childTagsUnder, setTagChildTag } from './tag-children.js'
 import { setTagTask } from './tag-tasks.js'
 import { wrapperFor } from '../../../src/lib/clone-wrapper.js'
+import { definitionRows } from '../../../src/lib/definition-rows.js'
+import { createSourceSearch } from './node-sources.js'
 import { createPlacement, getChildren, getChildrenOf, movePlacement } from './placements.js'
 import { duplicateRows } from './paste-rows.js'
 import { batchFieldFacts } from './row-facts.js'
@@ -1360,6 +1362,42 @@ describe('a gesture made at the key', () => {
     const copied = duplicateRows(ctx, { rows: [{ placementId: row.placement.id, blockId: ROW }] })
     const copy = getChildrenOf(ctx, [PROJECT])[0]!.find((r) => r.block.id === copied.rows[0]!.blockId)!
     expect(copy.block.task).toBe('done')
+  })
+
+  // A field draws its own rows under its Values setting, and hides its
+  // search while Values isn't Nodes (lib/definition-rows.ts): a move swapped
+  // a row with one of those, and the row stood still on screen. It steps
+  // over them, a drawn place a press, and lands right beside its target.
+  it('moves a field\'s row past the row drawn beside it, over its Options and its hidden search', () => {
+    const ctx = ctxOf()
+    const last = () => getChildren(ctx, STATUS).at(-1)?.placement.position ?? null
+    const a = createBlock(ctx, 'a', null, STATUS, generateKeyBetween(last(), null))
+    createSourceSearch(ctx, STATUS)
+    const b = createBlock(ctx, 'b', null, STATUS, generateKeyBetween(last(), null))
+    // Fixed options: the Options under Values, the search hidden, a and b below.
+    const drawn = () => definitionRows('fixed', getChildren(ctx, STATUS), true).listed
+    const rowOf = (id: string) => getChildren(ctx, STATUS).find((r) => r.block.id === id)!
+    expect(drawn().map((r) => r.block.content)).toEqual(['a', 'b'])
+    expect(getChildren(ctx, STATUS).map((r) => r.block.kind ?? r.block.content)).toEqual(['options', 'a', 'search', 'b'])
+
+    // b up: past a, over the hidden search, right before a.
+    const up = swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'up', undefined, drawn())!
+    applyOutlineEdit(ctx, up.edit)
+    expect(drawn().map((r) => r.block.content)).toEqual(['b', 'a'])
+    expect(getChildren(ctx, STATUS).map((r) => r.block.kind ?? r.block.content)).toEqual(['options', 'b', 'a', 'search'])
+    // The first row drawn goes no higher: the Options are Values' own.
+    expect(swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'up', undefined, drawn())).toBeNull()
+    // b down: past a, right after it.
+    const down = swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'down', undefined, drawn())!
+    applyOutlineEdit(ctx, down.edit)
+    expect(drawn().map((r) => r.block.content)).toEqual(['a', 'b'])
+    expect(getChildren(ctx, STATUS).map((r) => r.block.kind ?? r.block.content)).toEqual(['options', 'a', 'b', 'search'])
+    // The last row drawn goes no lower: the search after it is hidden.
+    expect(swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'down', undefined, drawn())).toBeNull()
+    // A list drawn whole moves as it always did.
+    const whole = swapEdit(rowOf(a.block.id), getChildren(ctx, STATUS), 'up')!
+    applyOutlineEdit(ctx, whole.edit)
+    expect(getChildren(ctx, STATUS).map((r) => r.block.kind ?? r.block.content)).toEqual(['a', 'options', 'b', 'search'])
   })
 
   // A row made between two rows of a list hiding its done tasks took the
