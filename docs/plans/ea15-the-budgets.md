@@ -3154,6 +3154,7 @@ Stop and report on any of these:
 - **The rare asks still read whole files:** a copied heading, a gone heading the index places elsewhere, an ajar list that changed, a field renamed.
 - **A try runs its comparison even when the Trash asks.** The work is spent to save a try, and a plan that comes out of it is set aside.
 - **A list with a trashed row under it gets no window, the Library aside** (decision 3a). Such a list is read whole when it changes at one end, so part 4c gains nothing for it. The narrower rule would keep the window for most of those lists, at the price of more code in the reload's Trash read. Decided by the main session on 2026-11-26, with Miguel asleep, so step 2 could land with no divergence.
+- **Merged with the stop met** (09a76c02). Every large case still takes 3 tries (below), and the plan said to stop and report. The branch is no worse than part 4b on any measured row but the tries, and its reloads land sooner. The main session ran the check again before the merge: the eight unit files (192 tests), the deeper walk (0 of 400 differ), the typecheck. The case left, a parent asked by heading coming back ajar, is the next piece of this part. Decided on 2026-11-26, with Miguel asleep.
 
 #### Questions for you
 
