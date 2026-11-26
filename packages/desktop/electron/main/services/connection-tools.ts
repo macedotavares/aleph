@@ -114,6 +114,17 @@ const ADD = { readOnlyHint: false, destructiveHint: false, openWorldHint: false 
 
 export const TOOLS: ToolDef[] = [
   {
+    // A client may keep the connection's instructions from the model: Claude
+    // Desktop does (the Desktop run of 2026-11-26), and shows it each tool's
+    // name and description alone. The guide is one call away there.
+    name: 'workspace_guide',
+    title: 'Workspace guide',
+    description:
+      "Read this once in a chat, before the first write: how the person's Aleph workspace is organised and how to work in it. Skip it when Aleph's guide is already in your instructions.",
+    inputSchema: object({}),
+    annotations: READ,
+  },
+  {
     name: 'search',
     title: 'Search',
     description:
@@ -608,6 +619,8 @@ function nodesAsOps(ctx: Ctx, given: unknown[], parent: string, at: 'first' | 'l
 export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Promise<ToolAnswer> {
   const db = ctx.db
   switch (name) {
+    case 'workspace_guide':
+      return { text: GUIDE }
     case 'search':
       return { text: json((await searchAll(ctx, str(x, 'query'), num(x, 'limit', 20, 100))).map((r) => rowOf(ctx, r))) }
     case 'search_by_meaning': {

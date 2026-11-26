@@ -52,7 +52,7 @@ const LEFT_OUT = /\b(blocks?|rows?|fields?|todo|entry|just|really|actually|simpl
 
 describe('a connection', () => {
   it('lists every tool with a title, what it touches, a description and a schema', () => {
-    expect(TOOLS).toHaveLength(21)
+    expect(TOOLS).toHaveLength(22)
     for (const t of TOOLS) {
       expect(t.title).not.toBe('')
       expect(t.description).not.toBe('')
@@ -60,6 +60,7 @@ describe('a connection', () => {
       expect(t.annotations.openWorldHint).toBe(false)
     }
     expect(TOOLS.filter((t) => t.annotations.readOnlyHint).map((t) => t.name)).toEqual([
+      'workspace_guide',
       'search',
       'search_by_meaning',
       'read_node',
@@ -84,6 +85,12 @@ describe('a connection', () => {
     const names = new Set(TOOLS.map((t) => t.name))
     for (const named of GUIDE.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []) expect(names, named).toContain(named)
     for (const named of ['search', 'references', 'tick', 'untick', 'tagged', 'read_node']) expect(GUIDE).toMatch(new RegExp(`\\b${named}\\b`))
+  })
+
+  it('answers the guide to a client that keeps the instructions from its model', async () => {
+    const answer = await runTool(ctx(), 'Claude', 'workspace_guide', {})
+    expect(answer.text).toBe(GUIDE)
+    expect(answer.step).toBeUndefined()
   })
 
   it('reads a node with its child nodes, and finds it by its words', async () => {

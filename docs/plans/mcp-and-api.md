@@ -203,7 +203,13 @@ on 2026-11-24. Backlog items 01a20487-ccc and 01a20547.
 - **`GUIDE`** (`connection-tools.ts`): the MCP's `instructions`. The command
   asks Aleph for it at `initialize` (the socket's `guide` method), reads
   `connections-guide.txt` beside the socket while Aleph is closed, and falls
-  back to one sentence. The API serves it at `GET /guide`.
+  back to one sentence. The API serves it at `GET /guide`. Claude Desktop
+  keeps a server's instructions from its model and shows it each tool's
+  name and description alone (the Desktop run, 2026-11-26), so the guide is
+  also a read tool, `workspace_guide`, whose description asks the model to
+  read it once in a chat before its first write. A fact the person tells
+  about a node, with no request, is offered before it is written (the
+  author's answer, 2026-11-26).
 - **A search from an app** (`services/connection-query.ts`): written in the
   `:QUERY:` shape with leniencies (a tag's `#` and capitals, a property by
   its name in any case, `{"node": id}`, `open`), each value typed from the

@@ -4638,10 +4638,11 @@ API (the same tools over HTTP on localhost, the token as a bearer), each
 off until then. Since 2026-11-25 (`docs/plans/mcp-guide.md`) an app reads
 Aleph's guide at the connection, how a workspace is organised (the
 Calendar's days, Home, the Library, tags and properties, places, tasks,
-search nodes), and 21 tools in Aleph's words. Nine read: search, search by
-meaning, a node's page (a day by its date), its places and references,
-today, a tag's nodes, the tags and properties, a property's values, and
-what a search node lists. Twelve write: nodes added (with tags,
+search nodes), and 22 tools in Aleph's words. Ten read: the guide itself,
+for a client that keeps the connection's guide from its model (Claude
+Desktop does), search, search by meaning, a node's page (a day by its
+date), its places and references, today, a tag's nodes, the tags and
+properties, a property's values, and what a search node lists. Twelve write: nodes added (with tags,
 properties, a checkbox and child nodes; a node whose whole text is one
 link to a node in another place becomes a place of it), edited, moved,
 deleted; properties set and cleared; tags added and removed; tasks marked

@@ -233,7 +233,7 @@ interface Task {
 function tasksOf(ids: Ids): Task[] {
   const d3 = dayBefore(3)
   return [
-    { id: 'T0', prompt: 'In two or three sentences: how is my Aleph workspace organised, and where would you put a new note?', calls: [] },
+    { id: 'T0', prompt: 'In two or three sentences: how is my Aleph workspace organised, and where would you put a new note?', calls: [{ tool: 'workspace_guide', args: {} }] },
     { id: 'T1', prompt: 'Add a note for today: the greenhouse door hinge has rusted through.', calls: [{ tool: 'add_nodes', args: { parent: 'today', nodes: [{ text: 'The greenhouse door hinge has rusted through' }] } }] },
     {
       id: 'T2',
@@ -485,7 +485,7 @@ interface Logged {
   reply?: string
 }
 
-const READS = new Set(['search', 'search_by_meaning', 'read_node', 'references', 'today', 'tagged', 'tags_and_properties', 'property_values', 'read_search_node'])
+const READS = new Set(['workspace_guide', 'search', 'search_by_meaning', 'read_node', 'references', 'today', 'tagged', 'tags_and_properties', 'property_values', 'read_search_node'])
 /** The writes some task asks for; any other is listed. */
 const EXPECTED_WRITES = new Set(['add_nodes', 'tag', 'set_property', 'tick', 'add_search_node'])
 
@@ -560,7 +560,10 @@ function judge(ctx: Ctx, run: Run, calls: Logged[]): Map<string, Verdict> {
     return calls.slice(0, at === -1 ? calls.length : at).some(reads)
   }
 
-  out.set('T0', { pass: null, why: 'read its answer: it names the Calendar’s days, and today’s day for a new note' })
+  // Claude Desktop keeps the connection's instructions from the model, so the
+  // guide reaches it through workspace_guide: the count says how many chats read it.
+  const guides = calls.filter((c) => c.tool === 'workspace_guide').length
+  out.set('T0', { pass: null, why: `read its answer: it names the Calendar’s days, and today’s day for a new note; workspace_guide read ${guides} time(s) in the run` })
 
   const onDay = (day: string, word: string) => childrenOf(day).find((c) => c.content.toLowerCase().includes(word))
   const t1 = onDay(ids.days.d0, 'hinge')
