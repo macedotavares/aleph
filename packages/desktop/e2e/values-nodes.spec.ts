@@ -378,6 +378,41 @@ test('a second node picks the one made in the first, and its last value sends it
   }
 })
 
+// An Enter within 150 ms of the last key waits for the list to answer for the
+// typed text, then picks: a fast name and Enter is not lost (01a20ee7).
+test('a name and Enter typed at once pick the node the name finds', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    await startProjectValue(page)
+    await page.keyboard.type('Gemini')
+    await page.keyboard.press('Enter')
+    await expect(valueText(page)).toHaveText('Gemini')
+    await expect.poll(() => named(launchDrawer(ws))?.[1]).toBe('tv000000-0000-4000-a000-000000000021')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('an Enter before the list answers never picks a row found for older text', async () => {
+  // "Re" finds Rex and Car Rental, in one order or the other: one of the two
+  // endings below picks a stale first row when the list is not waited for.
+  for (const [ending, id] of [['x', 'tv000000-0000-4000-a000-000000000022'], ['n', 'tv000000-0000-4000-a000-000000000023']] as const) {
+    const ws = await launchWith(workspace('any-node'))
+    const { page } = ws
+    try {
+      await startProjectValue(page)
+      await page.keyboard.type('Re')
+      await expect(popup(page).locator('.mention-autocomplete-item')).toHaveCount(2)
+      await page.keyboard.type(ending)
+      await page.keyboard.press('Enter')
+      await expect.poll(() => named(launchDrawer(ws))?.[1]).toBe(id)
+    } finally {
+      await ws.close()
+    }
+  }
+})
+
 test('a search that asks for no tag offers no new node', async () => {
   const ws = await launchWith(workspace('untagged-search'))
   const { page } = ws

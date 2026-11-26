@@ -7,20 +7,22 @@ export function usePropertyValueSuggestions(
   query: string,
   excludeBlockId: string | null,
   enabled: boolean,
-): Block[] {
-  const [results, setResults] = useState<Block[]>([])
+): { results: Block[]; answeredFor: string | null } {
+  // `answeredFor`: the query `results` was read for (null while off), so a
+  // caller that acts on the list can wait for the answer to the current query.
+  const [state, setState] = useState<{ results: Block[]; answeredFor: string | null }>({ results: [], answeredFor: null })
 
   useEffect(() => {
     if (!enabled || !propertyDefId) {
-      setResults([])
+      setState({ results: [], answeredFor: null })
       return
     }
     let cancelled = false
     const timer = setTimeout(() => {
       localDataService
         .getPropertyValueSuggestions(propertyDefId, query, excludeBlockId)
-        .then((rs) => { if (!cancelled) setResults(rs) })
-        .catch(() => { if (!cancelled) setResults([]) })
+        .then((rs) => { if (!cancelled) setState({ results: rs, answeredFor: query }) })
+        .catch(() => { if (!cancelled) setState({ results: [], answeredFor: query }) })
     }, 100)
     return () => {
       cancelled = true
@@ -28,5 +30,5 @@ export function usePropertyValueSuggestions(
     }
   }, [propertyDefId, query, excludeBlockId, enabled])
 
-  return results
+  return state
 }

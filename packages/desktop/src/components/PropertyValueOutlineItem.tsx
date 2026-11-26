@@ -529,12 +529,14 @@ function PropertyValueRow({
     () => (anyNode ? anyNodeResults.map(r => r.block) : resolvedOptions.map(ro => ro.block.block)),
     [anyNode, anyNodeResults, resolvedOptions],
   )
-  const ambientSuggestResults = usePropertyValueSuggestions(
+  const ambientQuery = wantSuggestions && suggestSaved ? (optionsConstrained ? typedName : currentText) : ''
+  const ambientRead = usePropertyValueSuggestions(
     propertyDefId ?? '',
-    wantSuggestions && suggestSaved ? (optionsConstrained ? typedName : currentText) : '',
+    ambientQuery,
     blockId,
     wantSuggestions && suggestSaved && propertyDefId !== null,
   )
+  const ambientSuggestResults = ambientRead.results
   const suggestResults = useMemo(() => {
     if (!optionsConstrained) return ambientSuggestResults
     // The search has matched them on what was typed already. The options by
@@ -743,6 +745,46 @@ function PropertyValueRow({
   // Enter picks the highlighted row, with no arrow key first.
   const enterPicks = optionsConstrained && typedName !== '' && !renaming()
 
+  // Every list the Enter reads has answered for the text now typed. The
+  // lists fill a beat after the last key (150 ms for a node search, 100 ms
+  // for saved values), and one still holding the answer to older text must
+  // pick nothing. An Enter in that beat waits for the answer (`enterWaits`).
+  const listsAnswered =
+    (anyNode ? anyNodeAnsweredFor === typedName : optionsAnswered) &&
+    (!(wantSuggestions && suggestSaved && propertyDefId !== null) || ambientRead.answeredFor === ambientQuery)
+  const [enterWaits, setEnterWaits] = useState(false)
+
+  // What Enter does with the list in front of it: the highlighted row (the
+  // first one unless an arrow moved), a node outside the field's own, or the
+  // new name. False when it has nothing to pick.
+  const pickWithEnter = useCallback((): boolean => {
+    const b = suggestResults[selectedSuggestIndex]
+    if (b) {
+      void applySuggestion(b)
+      return true
+    }
+    const outside = outsideResults[selectedSuggestIndex - outsideStart]
+    if (outside) {
+      void pickOutside(outside)
+      return true
+    }
+    if (newOptionName !== null && selectedSuggestIndex === -1) {
+      void addOption(newOptionName)
+      return true
+    }
+    return false
+  }, [suggestResults, selectedSuggestIndex, outsideResults, outsideStart, newOptionName, applySuggestion, pickOutside, addOption])
+
+  // The Enter that waited runs once the lists answer for the typed text, and
+  // is dropped when the caret leaves or a key changes the text after it.
+  useEffect(() => {
+    if (!enterWaits) return
+    if (!isFocused) { setEnterWaits(false); return }
+    if (!listsAnswered) return
+    setEnterWaits(false)
+    pickWithEnter()
+  }, [enterWaits, isFocused, listsAnswered, pickWithEnter])
+
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>, row: RowContext): boolean => {
       // Back along the table row to the field's name, the way → came here:
@@ -754,6 +796,16 @@ function PropertyValueRow({
           onToName()
           return true
         }
+      }
+      // An Enter before the lists have answered for the typed text waits for
+      // the answer, then picks as it would have with the list there.
+      if (
+        e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey &&
+        isFocused && enterPicks && !listsAnswered && !row.mentionActive && !row.tagActive
+      ) {
+        e.preventDefault()
+        setEnterWaits(true)
+        return true
       }
       if (!suggestOpen(row)) return false
       if (e.key === 'ArrowDown') {
@@ -767,35 +819,22 @@ function PropertyValueRow({
         return true
       }
       if (e.key === 'Enter' && (suggestNavigated || enterPicks)) {
-        const b = suggestResults[selectedSuggestIndex]
-        if (b) {
+        if (pickWithEnter()) {
           e.preventDefault()
-          void applySuggestion(b)
-          return true
-        }
-        const outside = outsideResults[selectedSuggestIndex - outsideStart]
-        if (outside) {
-          e.preventDefault()
-          void pickOutside(outside)
-          return true
-        }
-        if (newOptionName !== null && selectedSuggestIndex === -1) {
-          e.preventDefault()
-          void addOption(newOptionName)
           return true
         }
       }
       if (e.key === 'Escape') {
         e.preventDefault()
+        setEnterWaits(false)
         setIsFocused(false)
         return true
       }
       return false
     },
     [
-      suggestOpen, suggestResults, selectedSuggestIndex, suggestNavigated, firstIndex, lastIndex,
-      enterPicks, newOptionName, applySuggestion, addOption, outsideResults, outsideStart,
-      pickOutside, startIndex,
+      suggestOpen, selectedSuggestIndex, suggestNavigated, firstIndex, lastIndex,
+      enterPicks, listsAnswered, isFocused, pickWithEnter,
     ],
   )
 
@@ -866,6 +905,7 @@ function PropertyValueRow({
       focusedEditor.current = document.activeElement
       setIsFocused(true)
       setCurrentText(content)
+      setEnterWaits(false)
       edited.current = true
     },
     // A value is one cell: strip formatting AND collapse newlines so a
