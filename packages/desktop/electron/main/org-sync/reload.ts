@@ -1538,8 +1538,9 @@ type Outcome = Reloaded | NeedFiles
  * A place a reload by file may end its task and go on in the next (EA15b
  * part 4b, step 7): `try`, a try asked for more files, and the next one
  * reads them; `plan`, a try read texts of `PLAN_TURN_CHARS` or more, and
- * its comparison follows; `part`, a piece of a comparison ended (the plan
- * in pieces, step 7b).
+ * its comparison follows, or a try's Trash asked by heading alone, and the
+ * comparison run beside its asks follows (part 4d); `part`, a piece of a
+ * comparison ended (the plan in pieces, step 7b).
  */
 export interface Turn {
   turn: 'try' | 'plan' | 'part'
@@ -1636,6 +1637,8 @@ function* readTries(db: Database, reload: FilesReload, opts: Omit<ReloadOptions,
         // rows the Trash asked for can make where the next try's won't:
         // the next try finds any of them again if it still holds.
         if (kept.need === null) {
+          // A task of its own: the files' read and the Trash's were this one's (part 4d).
+          yield { turn: 'plan' }
           try {
             yield* asTurns(planReloadSteps(db, { text: texts.before, trash: trash.before }, { text: texts.after, trash: trash.after }, { ...opts, scope }))
           } catch (err) {
@@ -1744,8 +1747,9 @@ export function reloadByFiles(db: Database, reload: FilesReload, opts: Omit<Relo
  * `reloadByFiles` for a reload in turns (EA15b part 4b, step 7): the same
  * loop, gone on with from where `reloadByFiles` stopped for the same
  * `reload`, or started from the first try. At a turn it waits for `pause`,
- * which ends the task, and goes on in the next: each try is a task of its
- * own. A plan of `opts.long` headings or more is handed to `run`, which
+ * which takes the turn it stands at and ends the task, and goes on in the
+ * next: each try is a task of its own. A plan of `opts.long` headings or
+ * more is handed to `run`, which
  * runs its steps in a transaction of its own, the foreign keys off, as slow
  * as it likes (the session's write line, a slice a tick), and answers with
  * what the steps returned; a `run` that rejects with a file a step needed
@@ -1758,7 +1762,7 @@ export async function reloadByFilesLong(
   reload: FilesReload,
   opts: Omit<ReloadOptions, 'scope'> & { long: number },
   run: (plan: FilesPlan) => Promise<Reloaded>,
-  pause: () => Promise<void>,
+  pause: (turn: Turn) => Promise<void>,
 ): Promise<FilesReloaded> {
   const { long, ...rest } = opts
   const from = paused.get(reload)
@@ -1768,7 +1772,7 @@ export async function reloadByFilesLong(
   while (at.done !== true) {
     const value = at.value
     if ('turn' in value) {
-      await pause()
+      await pause(value)
       at = tries.next(undefined)
       continue
     }

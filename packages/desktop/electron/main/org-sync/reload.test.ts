@@ -36,6 +36,7 @@ import {
   textsInPart,
   type FilesReload,
   type FilesReloaded,
+  type Turn,
   type ReloadPlan,
   type Reloaded,
   type WorkspaceTexts,
@@ -485,7 +486,7 @@ const saved = (db: Database): WorkspaceTexts => {
  * both read them with a note that names a node.
  */
 /** What the reloads driven a step at a time ran: how many, their steps, and the steps of the tries that then threw for a file and rolled back. */
-const stepped = { reloads: 0, steps: 0, undone: 0, turns: 0 }
+const stepped = { reloads: 0, steps: 0, undone: 0, turns: 0, kinds: [] as string[] }
 
 /**
  * A plan's steps one at a time, in one transaction held open across them
@@ -975,8 +976,9 @@ async function compareByFilesInSteps(change: (before: WorkspaceTexts) => Workspa
   const made = filesCase(change, from)
   try {
     // Every plan through the steps, whatever its size, and a turn of the loop at each turn.
-    const turn = () => {
+    const turn = (at: Turn) => {
       stepped.turns++
+      stepped.kinds.push(at.turn)
       return new Promise<void>(resolve => setImmediate(resolve))
     }
     return made.compare(await reloadByFilesLong(made.kept, made.reload, { ...made.opts, long: 0 }, async plan => stepThrough(made.kept, plan), turn))
@@ -1662,9 +1664,14 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
   it('a trash entry under a page left out of a month, and a page added at the month’s end: the page is read with its rows', async () => {
     const parent = pageId(1, 10, 0)
     const trash = trashedFromTwo(parent, pageId(1, 10, 1), pageId(2, 20, 0))
+    stepped.kinds = []
     const diff = await compareByFilesInSteps(pageAddedToJanuary, { text: twoMonths, trash })
     expect(diff).toBe('')
     expect(reads.tries).toBe(2)
+    // The first try's task ends at its read: the comparison run beside the Trash's asks is a task of its own, in pieces.
+    expect(stepped.kinds[0]).toBe('plan')
+    expect(stepped.kinds.indexOf('part')).toBeLessThan(stepped.kinds.indexOf('try'))
+    expect(stepped.kinds.filter(kind => kind === 'try')).toHaveLength(1)
     expect([...reads.parts].sort()).toEqual(['library/2026-01.org', 'library/2026-02.org'])
     expect(reads.whole).toBe(0)
     // January: the page the entry stood under with its two rows, the last page before the new one, the new page and its row.
