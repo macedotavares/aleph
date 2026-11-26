@@ -1671,6 +1671,47 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(idsOf(reads.after.get('library/2026-01.org'))).toEqual([parent, pageId(1, 10, 1), pageId(1, 10, 2), pageId(1, 30, 0), pageId(1, 31, 0), pageId(1, 31, 1)])
   }, 120_000)
 
+  // The same Trash, and a row added outside at the end of a page of 40 rows
+  // the entry stood under: the page's list is read in full, each row by its
+  // own lines, and its month stays in part (part 4c read it whole).
+  it('a row added to a long page a trash entry stood under reads the page’s rows, and no file whole', () => {
+    const parent = pageId(1, 10, 0)
+    const long = (before: WorkspaceTexts): WorkspaceTexts => {
+      const lines = before.text.split('\n')
+      const page = headings(lines).find(h => h.id === parent)
+      if (page === undefined) throw new Error('the month holds no such page')
+      const stars = '*'.repeat(page.level + 1)
+      const rowsOf: string[] = []
+      for (let row = 3; row <= 40; row++) rowsOf.push(...`${stars} Row ${row} of page 10 of month 1\n${pageDrawer(pageId(1, 10, 100 + row), '2026-01-05 Mon 10:18')}`.split('\n').slice(0, -1))
+      lines.splice(page.end, 0, ...rowsOf)
+      return { ...before, text: lines.join('\n') }
+    }
+    const from = long({ text: twoMonths, trash: trashedFromTwo(parent, pageId(1, 10, 1), pageId(2, 20, 0)) })
+    const diff = compareByFiles(before => {
+      const lines = before.text.split('\n')
+      const page = headings(lines).find(h => h.id === parent)
+      if (page === undefined) throw new Error('the month holds no such page')
+      lines.splice(page.end, 0, ...`${'*'.repeat(page.level + 1)} A row made outside\n${pageDrawer(pageId(1, 10, 999), '2026-01-06 Tue 09:00')}`.split('\n').slice(0, -1))
+      return { ...before, text: lines.join('\n') }
+    }, from)
+    expect(diff).toBe('')
+    expect(reads.whole).toBe(0)
+    expect(reads.tries).toBeLessThanOrEqual(3)
+    expect([...reads.parts]).toContain('library/2026-01.org')
+  }, 120_000)
+
+  // And a row removed outside from that page, the month's pages the same:
+  // the Library is held with pages left out, the entry's place under it
+  // reads alike in both texts, and no file is read whole for it.
+  it('a row removed from a page a trash entry stood under, its month’s pages the same, reads no file whole', () => {
+    const parent = pageId(1, 10, 0)
+    const trash = trashedFromTwo(parent, pageId(1, 10, 1), pageId(2, 20, 0))
+    const diff = compareByFiles(removed(pageId(1, 10, 2)), { text: twoMonths, trash })
+    expect(diff).toBe('')
+    expect(reads.whole).toBe(0)
+    expect([...reads.parts]).toContain('library/2026-01.org')
+  }, 120_000)
+
   // A Library month's window does not widen (part 4d): a page asked for in
   // the run it leaves out stays alone. The hard cases write the Library's
   // list from a neighbour far from the window, and the refile places what moved.
@@ -1704,6 +1745,80 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(compareByFiles(trashedOutside, { text: twoMonths, trash: trashedAfter(far, 62) })).toBe('')
     expect(reads.whole).toBe(0)
   }, 120_000)
+
+  // A walk of its own (part 4d): Trash entries with a place under the
+  // Library and one under a page of rows, and edits outside to that page, to
+  // another page, and to the month's pages.
+  it('after random edits near pages the Trash’s entries stood under, no file whole for an entry that reads alike', async () => {
+    const seeds = Number(process.env['TRASH_SEEDS'] ?? 120)
+    const failures: string[] = []
+    const whole: string[] = []
+    for (let seed = Number(process.env['TRASH_FROM'] ?? 1); seed <= seeds; seed++) {
+      const next = rng(seed * 7919)
+      const pick = (n: number) => 1 + Math.floor(next() * n)
+      const entries: string[] = []
+      const parents: string[] = []
+      for (let e = 0; e < pick(3); e++) {
+        const parent = pageId(1, pick(30), 0)
+        parents.push(parent)
+        const afterPage = pageId(pick(2), pick(30), 0)
+        const row = next() < 0.3 ? null : parent.slice(0, -1) + String(pick(2))
+        const both = next() < 0.8
+        entries.push(
+          `* A node trashed, ${e}\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-0000000007${seed % 10}${e}\n` +
+            `:CREATED: [2026-01-05 Mon 10:${String(10 + pick(40)).padStart(2, '0')}]\n:TRASHED: [2026-02-1${e} Tue 10:00]\n` +
+            (both ? `:TRASHED_FROM: [[id:${LIBRARY}][Library]] after [[id:${afterPage}][a page]]\n:TRASHED_FROM+: ` : ':TRASHED_FROM: ') +
+            `[[id:${parent}][a page]]${row === null ? '' : ` after [[id:${row}][a row]]`}\n:END:\n`,
+        )
+      }
+      const done: string[] = []
+      const change = (before: WorkspaceTexts): WorkspaceTexts => {
+        let texts = before
+        for (let k = 0; k < pick(3); k++) {
+          const target = next() < 0.7 ? parents[pick(parents.length) - 1]! : pageId(pick(2), pick(30), 0)
+          const kind = pick(6)
+          const lines = texts.text.split('\n')
+          const page = headings(lines).find(h => h.id === target)
+          if (page === undefined) continue
+          const kids = headings(lines).filter(h => h.at > page.at && h.at < page.end && h.level === page.level + 1)
+          const stars = '*'.repeat(page.level + 1)
+          const fresh = (n: number) => `${stars} A row made outside ${seed} ${k}\n${pageDrawer(`55555555-0000-4000-a000-00000000${String(seed).padStart(3, '0')}${k}${n}`, '2026-01-06 Tue 09:00')}`.split('\n').slice(0, -1)
+          if (kind === 1 && kids.length > 0) {
+            const kid = kids[pick(kids.length) - 1]!
+            lines.splice(kid.at, kid.end - kid.at)
+            done.push(`a row removed from ${target}`)
+          } else if (kind === 2) {
+            lines.splice(page.end, 0, ...fresh(1))
+            done.push(`a row added at the end of ${target}`)
+          } else if (kind === 3 && kids.length > 0) {
+            lines.splice(kids[0]!.at, 0, ...fresh(2))
+            done.push(`a row added at the start of ${target}`)
+          } else if (kind === 4 && kids.length > 1) {
+            const moved = lines.splice(kids[0]!.at, kids[0]!.end - kids[0]!.at)
+            lines.splice(kids[1]!.end - moved.length, 0, ...moved)
+            done.push(`the first row of ${target} moved after the second`)
+          } else if (kind === 5 && kids.length > 0) {
+            lines[kids[0]!.at] = `${lines[kids[0]!.at]}, edited`
+            done.push(`a word changed in a row of ${target}`)
+          } else {
+            const last = headings(lines).find(h => h.id === pageId(1, 30, 0))
+            if (last === undefined) continue
+            const top = '*'.repeat(last.level)
+            lines.splice(last.end, 0, ...`${top} A page made outside ${seed} ${k}\n${pageDrawer(`66666666-0000-4000-a000-00000000${String(seed).padStart(3, '0')}${k}0`, '2026-01-05 Mon 11:2' + k)}`.split('\n').slice(0, -1))
+            done.push('a page added at the end of the month')
+          }
+          texts = { ...texts, text: lines.join('\n') }
+        }
+        return texts
+      }
+      const diff = seed % 5 === 0 ? await compareByFilesInSteps(change, { text: twoMonths, trash: entries.join('') }) : compareByFiles(change, { text: twoMonths, trash: entries.join('') })
+      if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
+      if (reads.whole > 0) whole.push(`seed ${seed} (${done.join('; ')})`)
+    }
+    expect(`${failures.length} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 differ\n`)
+    // No file whole in any of them: every entry reads alike in both trash files.
+    expect(whole).toEqual([])
+  }, 600_000)
 
   // F15 (EA15b part 4d). Seven pages of January are made in one minute,
   // and three pages of that minute are in the Trash, one of them standing
@@ -1743,6 +1858,30 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
     expect(reads.whole).toBe(0)
     expect(reads.tries).toBe(3)
     expect([...reads.parts]).toContain('library/2026-01.org')
+  }, 120_000)
+
+  // Two months changed in one reload (part 4d): a page added at January's
+  // end, and a word changed in a row of a page of February. February's
+  // pages read alike, and the Library's list is read as changed in January:
+  // it is written between neighbours, and February stays in part.
+  it('a page added to one month and a word changed in another read neither month whole', () => {
+    const both = (before: WorkspaceTexts): WorkspaceTexts => {
+      const added = pageAddedToJanuary(before)
+      const text = added.text.replace('* Row 1 of page 12 of month 2\n', '* Row 1 of page 12 of month 2, edited\n')
+      if (text === added.text) throw new Error('February holds no such row')
+      return { ...added, text }
+    }
+    expect(compareByFiles(both, { text: twoMonths, trash: '' })).toBe('')
+    expect(reads.whole).toBe(0)
+    expect(reads.tries).toBe(1)
+    expect([...reads.parts].sort()).toEqual(['library/2026-01.org', 'library/2026-02.org'])
+    // With an entry of the Trash under the Library, after a page of February.
+    const trash =
+      '* A page trashed from the Library\n:PROPERTIES:\n:ID: 44444444-0000-4000-a000-000000000091\n' +
+      ':CREATED: [2026-02-03 Tue 10:39]\n:UPDATED: [2026-02-03 Tue 10:39]\n:TRASHED: [2026-02-10 Tue 10:00]\n' +
+      `:TRASHED_FROM: [[id:${LIBRARY}][Library]] after [[id:${pageId(2, 20, 0)}][Page 20 of month 2]]\n:END:\n`
+    expect(compareByFiles(both, { text: twoMonths, trash })).toBe('')
+    expect(reads.whole).toBe(0)
   }, 120_000)
 
   // EA15b part 4b, step 7b: a try's read and its comparison run in pieces

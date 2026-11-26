@@ -1455,7 +1455,9 @@ export function partStands(path: string, part: PartRead): boolean {
  * by its own lines (part 4d). A Library month so cut keeps its window as it
  * was when a heading is kept in the run the window leaves out (`topSpans`):
  * the Library's list is written between two neighbours whatever lies
- * between them.
+ * between them. Once a Library month of the read reads its top list as
+ * changed, the Library leaves `ajar`, whatever the other months hold of it:
+ * its list is then written between neighbours.
  */
 export function textsInPart(
   base: ReadonlyMap<string, string>,
@@ -1480,7 +1482,10 @@ export function textsInPart(
   const windowed = new Map<string, string>()
   let headings = 0
   let kept = 0
+  /** A Library month's part reads the Library's list as changed: its pages there in full, or by their window. */
+  let libraryRead = false
   const take = (path: string, part: PartRead, top = true) => {
+    if (path.startsWith(`${LIBRARY_DIR}/`) && !part.topAjar && part.headings.before + part.headings.after > 0 && part.before !== part.after) libraryRead = true
     before.set(path, part.before)
     after.set(path, part.after)
     parts.add(path)
@@ -1502,6 +1507,10 @@ export function textsInPart(
     if (partStands(path, part)) take(path, part, !(is === was && path.startsWith(`${LIBRARY_DIR}/`)))
   }
   for (const [path, part] of made) if (!keep.has(path)) take(path, part)
+  // The Library's list read as changed in one month is written between
+  // neighbours, whatever the other months hold of it: it is not ajar for a
+  // month whose pages read alike (part 4d).
+  if (libraryRead) ajar.delete(LIBRARY_BLOCK_ID)
   return { before, after, parts, ajar, windowed, headings, kept }
 }
 
@@ -1839,7 +1848,9 @@ function trashEntries(text: string): { head: string; entries: Array<{ key: strin
  * texts leave out, one held with children left out, and one whose list is
  * read by its window. The Library, whose rows are every month's pages, and
  * a parent asked so already (`wantedRows`) and still held that way, ask for
- * that file whole (`need`).
+ * that file whole (`need`). An entry that reads alike in both trash files
+ * asks nothing for its place under the Library held with pages left out: it
+ * stands alike in both texts, and the Library's list is not written for it.
  *
  * The asks are worked out to their end (part 4c, step 4): what a pass asks
  * for by heading counts as held in the next, where an entry that touched
@@ -1920,6 +1931,10 @@ function trashRead(
           askHeading(open, out, p.parentId)
           continue
         }
+        // The Library held with pages left out, and an entry that reads
+        // alike in both trash files: it stands alike in both texts, and the
+        // Library's list is not written for it.
+        if (p.parentId === LIBRARY_BLOCK_ID && !entry.changed) continue
         const file = ajar.get(p.parentId) ?? windowed(p.parentId)
         if (file === null) continue
         // A parent held with rows left out, or by its window, is asked for
