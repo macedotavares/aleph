@@ -372,7 +372,8 @@ describe('a field whose values are nodes (docs/plans/one-field-type-for-writing.
       loadWorkspace(db, text)
       return { def: getPropertyDefinition(ctxFor(db), NOTES), text }
     })
-    expect(text).toMatch(/:TYPE: free\n:MULTI: false\n:VALUES: nodes\n/)
+    // Free is the default type, so the drawer writes no :TYPE: (leaner files).
+    expect(text).toMatch(new RegExp(`:ID: ${NOTES}\\n(?::(?:CREATED|UPDATED): [^\\n]+\\n)*:MULTI: false\\n:VALUES: nodes\\n:END:`))
     expect(text).not.toMatch(/:VALUES: tagged/)
     expect(def).toMatchObject({ type: 'free', valuesMode: 'nodes', sourceTag: 'project', hasSource: true })
   })

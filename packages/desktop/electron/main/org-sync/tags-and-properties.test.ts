@@ -222,8 +222,9 @@ describe('schema blocks are not filed in the Library', () => {
     expect(value?.value).toBe('')
     expect(value?.ref).toBe(DOING)
     expect(writtenValues(out, TASK)).toEqual([{ property: 'status', definition: STATUS, title: `[[id:${DOING}][Doing]]`, id: null }])
-    // The Library link line for the definition is gone from the file.
-    expect(out).not.toContain(`*** [[id:${STATUS}][status]]`)
+    // The Library link line for the definition is gone from the file. The
+    // task's Properties outline still names it, deeper (fields as rows).
+    expect(out).not.toMatch(new RegExp(`^\\*\\*\\* \\[\\[id:${STATUS}\\]`, 'm'))
   })
 
   it('keeps a value block filed in the Library', () => {
