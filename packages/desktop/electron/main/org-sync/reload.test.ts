@@ -1088,6 +1088,15 @@ const PAPER = '20224c57-9f74-46d3-8f1e-78b5ec99f298'
 const ENDS_IN_A_SPACE = 'fd000000-0000-4000-a000-000000000099'
 const NEW_ANA_AND_GHOST = 'e96a57e8-2ac0-4cbf-a27a-9c37456eb0a6'
 
+// In the Library's October: Screening, the first holder of Lena Varga, a
+// value typed in its crew field that Second screening holds too; the value
+// of its hora field; and Tense, a value typed in Meeting's mood field, in no
+// other place.
+const SCREENING = '01a1f600-0000-7a00-a000-000000000031'
+const LENA = '01a1f600-0000-7a00-a000-000000000032'
+const HORA_VALUE = '01a1f600-0000-7a00-a000-000000000033'
+const TENSE = '11111111-0000-4000-a000-0000000000a1'
+
 /** An edit to the text's lines, around the heading of `id`. */
 function atHeading(id: string, change: (lines: string[], h: Heading) => void): (before: WorkspaceTexts) => WorkspaceTexts {
   return before => {
@@ -1288,6 +1297,46 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
       expect(compareByFiles(before => edit(before, seed, 1 + (seed % 6)).texts)).toBe('')
     })
   }
+
+  // The deeper walk's seed 295 of 2026-11-26. A value's node with no place
+  // of its own is written in full under its first holder, and every other
+  // holder writes its link line (docs/plans/fields-as-rows.md). Its heading
+  // deleted outside Aleph, the other holder's line still names it: a load
+  // makes it again from that line's label. The other holder's label is
+  // stored empty, as one that follows its node, so the reload made the node
+  // again with no name, and the next save would have written the empty name
+  // into the file.
+  it('a value’s heading gone from under its first holder keeps its name for the holder whose line names it', () => {
+    expect(compareByFiles(removed(LENA))).toBe('')
+    // The first holder's whole outline gone, as the walk removed it.
+    expect(
+      compareByFiles(
+        atHeading(SCREENING, (lines, h) => {
+          const outline = headings(lines).find(o => o.at > h.at && o.at < h.end && o.level === h.level + 1 && o.title === 'Properties')
+          if (outline === undefined) throw new Error('the screening holds no outline')
+          lines.splice(outline.at, outline.end - outline.at)
+        }),
+      ),
+    ).toBe('')
+  })
+
+  // The deeper walk's seed 317 of 2026-11-26. Tense lives in a field of
+  // Meeting, its heading in Meeting's outline, which a read in part leaves
+  // out. A link line places it under a row further down the file, so the
+  // Library files it; a row between the two, made in the same minute, is
+  // tagged, so the Library files it too. Pages made in one minute stand in
+  // the order they were filed, the file's: the reload, which held no heading
+  // of Tense, filed it last. The file its heading is in is asked for whole.
+  it('a value’s node placed under a row files in the file’s order, its heading in the part a read leaves out', () => {
+    const placedUnder = (id: string) =>
+      atHeading(id, (lines, h) => void lines.splice(h.end, 0, `${'*'.repeat(h.level + 1)} [[id:${TENSE}][Tense, typed before ids held a time]]`))
+    const tagged = atHeading(UNDER_IT, (lines, h) => void (lines[h.at] = headingLine(h, h.title, [...h.tags, 'event'])))
+    expect(compareByFiles(before => tagged(placedUnder(HORA_VALUE)(before)))).toBe('')
+    expect(reads.whole).toBeGreaterThan(0)
+    // Placed under a row of home.org, its heading in a file the read leaves out: that file is asked for.
+    expect(compareByFiles(placedUnder(PAPER))).toBe('')
+    expect(reads.tries).toBeGreaterThan(1)
+  })
 
   // Read in part (EA15b part 4): each changed file cut down to the headings
   // that differ. After the walk too, whose count of the files read they
