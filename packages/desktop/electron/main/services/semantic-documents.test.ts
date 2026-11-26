@@ -163,7 +163,7 @@ describe('what a document says', () => {
   // leaves every stored vector made from the old text: bump
   // DOCUMENTS_VERSION, and the next launch checks them all (EA9, §2). Then
   // pin the new digest here with the version.
-  const PINNED = { version: 1, digest: 'da8cd32cff77cae0dd5e5d10137951062b913e884e11f3ed7aa15a149c8ba0e4' }
+  const PINNED = { version: 2, digest: 'da8cd32cff77cae0dd5e5d10137951062b913e884e11f3ed7aa15a149c8ba0e4' }
   it('is the version the store was made under', () => {
     const texts = [...docs().values()]
       .sort((a, b) => (a.blockId < b.blockId ? -1 : 1))

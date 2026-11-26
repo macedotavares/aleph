@@ -11,7 +11,8 @@ import { createHash } from 'node:crypto'
 import { DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx } from '../services/context.js'
-import { canonicalParentsOf } from '../services/placements.js'
+import { ownFieldsBelowArm } from '../services/node-places.js'
+import { canonicalParentsOf, pageParentsOf } from '../services/placements.js'
 import { documentText, semanticDocuments, type SemanticDocument } from '../services/semantic-documents.js'
 import { encodeVector, type VectorIndex, type VectorStore, type WholePass } from './vector-store.js'
 import type { SemanticChanges } from './worker-protocol.js'
@@ -70,7 +71,11 @@ async function embedStale(
  * home placement, and the holders of a value naming it; the rows one level
  * under a block moved, and every row under it when a move leaves or enters
  * Tags, Properties, or the Calendar's years and months, whose rules read
- * the whole chain.
+ * the whole chain. A level under a block is its rows and the nodes with no
+ * row of its own that its fields hold, as the chain above a row climbs
+ * (`pageParentsOf`): the rows under a typed value read its holder as their
+ * grandparent. A value's holders changing names the value as moved, so the
+ * rows under it are reached.
  */
 export function reachOf(ctx: Ctx, changes: SemanticChanges): Set<string> {
   const db = ctx.db
@@ -79,21 +84,32 @@ export function reachOf(ctx: Ctx, changes: SemanticChanges): Set<string> {
     for (const id of ids) reach.add(id)
   }
 
+  /** The nodes with no row of its own that the fields of `parents` hold. */
+  const valuesOf = (parents: readonly string[]): string[] => {
+    if (parents.length === 0) return []
+    return statement(db, `WITH held(id) AS (SELECT value FROM json_each(?)) ${ownFieldsBelowArm('held')}`, { pluck: true }).all(
+      JSON.stringify(parents),
+    ) as string[]
+  }
+
   /** The rows whose home placement is under one of `parents`. */
-  const under = (parents: readonly string[]): string[] => {
+  const rowsUnder = (parents: readonly string[]): string[] => {
     if (parents.length === 0) return []
     const placed = statement(db, `SELECT DISTINCT block_id FROM placements WHERE parent_id ${IN}`, { pluck: true }).all(JSON.stringify(parents)) as string[]
     const among = new Set(parents)
     return [...canonicalParentsOf(ctx, placed)].filter(([, parent]) => parent !== null && among.has(parent)).map(([id]) => id)
   }
 
-  /** The chain above a block by home placements, nearest first. */
+  /** One level under `parents`: their rows, and the values their fields hold with no row of their own. */
+  const under = (parents: readonly string[]): string[] => [...rowsUnder(parents), ...valuesOf(parents)]
+
+  /** The chain above a block by home placements, and by holders for a node with no row, nearest first. */
   const parent = new Map<string, string | null>()
   const chainOf = (id: string): string[] => {
     const chain: string[] = []
     const seen = new Set([id])
     for (let at = id; ; ) {
-      if (!parent.has(at)) parent.set(at, canonicalParentsOf(ctx, [at]).get(at) ?? null)
+      if (!parent.has(at)) parent.set(at, pageParentsOf(ctx, [at]).get(at) ?? null)
       const p = parent.get(at)!
       if (p === null || seen.has(p)) return chain
       chain.push(p)

@@ -15,16 +15,18 @@ import {
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { liveAmong, liveBlocks } from './library-filing.js'
-import { canonicalParents, canonicalParentsOf } from './placements.js'
+import { firstLiveFieldHolder, hasRowSql, inFieldSql } from './node-places.js'
+import { canonicalParents, pageParentsOf } from './placements.js'
 import { blockLabel } from './code-blocks.js'
 
 /**
  * The version of what a document says. A store made under another version
  * checks every vector (EA9, docs/plans/ea9-semantic-index-by-change.md, §2):
  * bump it with any change to what `documentText` writes for a block, which
- * `semantic-documents.test.ts` notices.
+ * `semantic-documents.test.ts` notices. 2: the pages above a row under a
+ * typed value run through the node whose field holds it.
  */
-export const DOCUMENTS_VERSION = 1
+export const DOCUMENTS_VERSION = 2
 
 /** A row's text as meaning reads it: a code block's whole code (C3), any other row's heading. */
 function textOf(row: { content: string; kind: string | null }): string {
@@ -38,8 +40,10 @@ export interface SemanticDocument {
   note: string
   /**
    * The headings above the block's canonical place, nearest first: its
-   * parent and grandparent. Anchors, calendar years and months are left
-   * out; a day reads as its name ("Friday, 25 September").
+   * parent and grandparent. A node with no row of its own is a parent
+   * through its first live holder, and its holder is the next. Anchors,
+   * calendar years and months are left out; a day reads as its name
+   * ("Friday, 25 September").
    */
   path: string[]
   tags: string[]
@@ -105,6 +109,21 @@ const DOCUMENT_ROWS = `
     FROM blocks b
    WHERE b.id NOT IN (SELECT block_id FROM trash)
      AND EXISTS(SELECT 1 FROM placements p WHERE p.block_id = b.id)`
+
+/**
+ * The row of a node that lives in a field, with no row of its own (a typed
+ * value), as a path reads it: out of the Trash, and not a document.
+ */
+function valueNodeRow(db: Ctx['db'], id: string): DocumentRow | undefined {
+  return statement(
+    db,
+    `SELECT b.id, b.content, b.note, b.kind,
+            EXISTS(SELECT 1 FROM placements c WHERE c.parent_id = b.id) AS has_children
+       FROM blocks b
+      WHERE b.id = ? AND b.id NOT IN (SELECT block_id FROM trash)
+        AND NOT ${hasRowSql('b.id')} AND ${inFieldSql('b.id')}`,
+  ).get(id) as DocumentRow | undefined
+}
 
 /** A field value's text, by its holder and its field. */
 interface ValueRow {
@@ -219,7 +238,20 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
   const byId = new Map(rows.map((r) => [r.id, r]))
 
   const parent = canonicalParents(ctx)
-  const parentOf = (id: string): string | null => parent.get(id) ?? null
+  // A node with no row of its own has its first live holder for a parent.
+  const heldBy = new Map<string, string | null>()
+  const parentOf = (id: string): string | null => {
+    if (parent.has(id)) return parent.get(id)!
+    if (!heldBy.has(id)) heldBy.set(id, firstLiveFieldHolder(ctx.db, id))
+    return heldBy.get(id)!
+  }
+  const valueRows = new Map<string, DocumentRow | undefined>()
+  const rowOf = (id: string): DocumentRow | undefined => {
+    const row = byId.get(id)
+    if (row !== undefined) return row
+    if (!valueRows.has(id)) valueRows.set(id, valueNodeRow(ctx.db, id))
+    return valueRows.get(id)
+  }
 
   const childrenOf = new Map<string, string[]>()
   if (options.rows === true) {
@@ -252,7 +284,7 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
 
   const tags = tagsBy(ctx.db.prepare('SELECT block_id, tag FROM block_tags ORDER BY tag').all() as Array<{ block_id: string; tag: string }>)
   const fields = fieldsBy(ctx.db.prepare(`${VALUES} ORDER BY bp.block_id, bp.key, v.position`).all() as ValueRow[])
-  const label = (id: string) => pathLabel(id, chainOf(id, parentOf), byId.get(id))
+  const label = (id: string) => pathLabel(id, chainOf(id, parentOf), rowOf(id))
   return rows.map((row) =>
     documentOf(row, chainOf(row.id, parentOf), label, tags.get(row.id), fields.get(row.id), options.rows === true ? rowsUnder(row.id) : []),
   )
@@ -276,7 +308,7 @@ export function semanticDocuments(ctx: Ctx, ids: Iterable<string>): SemanticDocu
   // The chains, one level of parents a statement.
   const parent = new Map<string, string | null>()
   for (let level = wanted; level.length > 0; ) {
-    const found = canonicalParentsOf(ctx, level)
+    const found = pageParentsOf(ctx, level)
     for (const id of level) parent.set(id, found.get(id) ?? null)
     level = [...new Set(found.values())].filter((p): p is string => p !== null && !parent.has(p))
   }
@@ -301,7 +333,14 @@ export function semanticDocuments(ctx: Ctx, ids: Iterable<string>): SemanticDocu
   const fields = fieldsBy(
     statement(db, `${VALUES} WHERE bp.block_id ${IN} ORDER BY bp.block_id, bp.key, v.position`).all(JSON.stringify(written)) as ValueRow[],
   )
-  const label = (id: string) => pathLabel(id, chainOf(id, parentOf), byId.get(id))
+  const valueRows = new Map<string, DocumentRow | undefined>()
+  const rowOf = (id: string): DocumentRow | undefined => {
+    const row = byId.get(id)
+    if (row !== undefined) return row
+    if (!valueRows.has(id)) valueRows.set(id, valueNodeRow(db, id))
+    return valueRows.get(id)
+  }
+  const label = (id: string) => pathLabel(id, chainOf(id, parentOf), rowOf(id))
   return written.map((id) => documentOf(byId.get(id)!, chains.get(id)!, label, tags.get(id), fields.get(id), []))
 }
 

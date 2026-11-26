@@ -107,8 +107,7 @@ its answer for a node in a row, on one workspace where each has a twin.
 
 What reads a field's own values by its holder keeps its SQL: the Graph, trails, kept
 lists, filters, kept searches, `list_rows`, the semantic index, the phone's snapshot and
-the document. Search's "Descendant of" and the semantic index's pages above a row still
-walk rows alone, and History's Restore lists a node's children by its rows, so it counts
+the document. Search's "Descendant of" still walks rows alone, and History's Restore lists a node's children by its rows, so it counts
 an edit to a value under its holder and leaves the value's text as it is.
 
 ## The phone's snapshot and captures
@@ -466,6 +465,10 @@ reaches (`semantic/indexer.ts`, `reachOf`) and names the Related lists
 and meaning clauses its vectors changed. A document that reads something
 new joins `reachOf`, and `indexer.test.ts`'s walk and rule tests, which
 hold every pass to a whole one; what it writes joins `DOCUMENTS_VERSION`.
+The pages above a row climb as a path does (`pageParentsOf`): a row under a
+typed value, a node with no row of its own, reads the value and then the
+first node whose field holds it, and `reachOf` takes a node's values as a
+level under it (`services/value-parity.test.ts`, `indexer.test.ts`).
 
 ## Search words
 

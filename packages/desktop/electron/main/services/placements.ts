@@ -1797,6 +1797,23 @@ export function canonicalParentsOf(ctx: Ctx, ids: readonly string[]): Map<string
 }
 
 /**
+ * The parents the pages above each of `ids` are read through (the semantic
+ * index's documents, docs/plans/values-as-places.md): its canonical parent,
+ * and for a node with no row of its own the first live node whose field
+ * holds it (`firstLiveFieldHolder`). A root's parent is null; a node in
+ * neither place is left out.
+ */
+export function pageParentsOf(ctx: Ctx, ids: readonly string[]): Map<string, string | null> {
+  const found = canonicalParentsOf(ctx, ids)
+  for (const id of ids) {
+    if (found.has(id)) continue
+    const holder = firstLiveFieldHolder(ctx.db, id)
+    if (holder !== null) found.set(id, holder)
+  }
+  return found
+}
+
+/**
  * Pick the canonical placement for a block, as the app shows it (the
  * breadcrumbs a clone's hoist follows). Library is canonical: any placement
  * whose `parent_id == LIBRARY_BLOCK_ID` wins. Otherwise the oldest

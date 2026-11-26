@@ -35,6 +35,7 @@ import { positionAfterLast } from '../services/positions.js'
 import { documentText, listSemanticDocuments } from '../services/semantic-documents.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
+import { removeValue } from '../services/value-removal.js'
 import { TrashHeldWatch } from '../services/trash-held.js'
 import { GatheredChanges } from './changes.js'
 import { runChanges, runWhole, wholeOwed } from './indexer.js'
@@ -302,6 +303,97 @@ describe('a pass by change', () => {
       }
     })
   }
+
+  /**
+   * A film whose `summary` holds a typed value, a node with no row of its
+   * own, with a row under it: the row's pages above it are the value and
+   * then the film (docs/plans/values-as-places.md).
+   */
+  const FILM = id(21)
+  const SUMMARY = id(22)
+  const SCENE = id(23)
+  const SUMMARY_DEF = id(24)
+  /** A second film whose `summary` holds the same value. */
+  const SECOND = id(25)
+  const VALUE_SOURCE =
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+    `** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
+    `*** A film\n${drawer(FILM)}` +
+    `**** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n` +
+    `***** [[id:${SUMMARY_DEF}][summary]]\n` +
+    `****** A slow first act\n${drawer(SUMMARY)}` +
+    `******* the kitchen scene at dawn\n${drawer(SCENE)}` +
+    `*** A second film\n${drawer(SECOND)}` +
+    `**** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n` +
+    `***** [[id:${SUMMARY_DEF}][summary]]\n` +
+    `****** [[id:${SUMMARY}][A slow first act]]\n` +
+    `** Tags\n${drawer(TAGS_W)}` +
+    `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
+    `*** summary\n:PROPERTIES:\n:ID: ${SUMMARY_DEF}\n:CREATED: ${STAMP}\n:TYPE: free\n:END:\n`
+
+  for (const [name, renamed, writes] of [
+    ['the holder renamed', FILM, 'A short film'],
+    ['the value renamed', SUMMARY, 'A quick first act'],
+  ] as const) {
+    it(`reads the row under a typed value again when ${name}`, async () => {
+      const s = await session(VALUE_SOURCE)
+      try {
+        const text = (block: string) =>
+          documentText(listSemanticDocuments(s.ctx).find((d) => d.blockId === block)!, 'full')
+        // Made: the row's document reads the value and the film above it.
+        expect(text(SCENE)).toBe('A film › A slow first act\nthe kitchen scene at dawn')
+        expect(s.differences('made')).toBe('')
+        updateBlock(s.ctx, renamed, writes, null)
+        s.drain()
+        const embedded = fakeEmbedder()
+        await s.pass(embedded.embed)
+        expect(embedded.embedded).toContain(text(SCENE))
+        expect(embedded.embedded.some((t) => t.includes(writes) && t.endsWith('the kitchen scene at dawn'))).toBe(true)
+        expect(s.differences(name)).toBe('')
+      } finally {
+        s.close()
+      }
+    })
+  }
+
+  it('reads the row under a typed value again when its first holder lets it go', async () => {
+    const s = await session(VALUE_SOURCE)
+    try {
+      const text = () => documentText(listSemanticDocuments(s.ctx).find((d) => d.blockId === SCENE)!, 'full')
+      expect(text()).toBe('A film › A slow first act\nthe kitchen scene at dawn')
+      const held = s.db
+        .prepare('SELECT v.id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id = ?')
+        .pluck()
+        .get(FILM, SUMMARY) as string
+      removeValue(s.ctx, held, false)
+      s.drain()
+      const embedded = fakeEmbedder()
+      await s.pass(embedded.embed)
+      expect(text()).toBe('A second film › A slow first act\nthe kitchen scene at dawn')
+      expect(embedded.embedded).toContain(text())
+      expect(s.differences('let go')).toBe('')
+    } finally {
+      s.close()
+    }
+  })
+
+  it('reaches the row under a typed value when its holder moves under Tags and out again', async () => {
+    const s = await session(VALUE_SOURCE)
+    try {
+      const away = movePlacement(s.ctx, placementOf(s.db, FILM, HOME_W), TAGS_W, positionAfterLast(s.db, TAGS_W))
+      s.drain()
+      expect((await s.pass()).removed).toBeGreaterThanOrEqual(1)
+      expect(s.differences('under Tags')).toBe('')
+      expect(s.store.hashesOf([SCENE]).get(SCENE)!.live).toBe(false)
+      movePlacement(s.ctx, away.id, HOME_W, positionAfterLast(s.db, HOME_W))
+      s.drain()
+      await s.pass()
+      expect(s.differences('back')).toBe('')
+      expect(s.store.hashesOf([SCENE]).get(SCENE)!.live).toBe(true)
+    } finally {
+      s.close()
+    }
+  })
 
   it('reaches every row under a block moved back out of Tags', async () => {
     const s = await session()

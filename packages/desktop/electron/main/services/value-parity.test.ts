@@ -21,6 +21,7 @@ import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths, getBlockAncestors, getBlockBreadcrumbs, getBlockReferences } from './placements.js'
 import { ancestorsOf, tiedTo } from './related.js'
 import { fieldRowId } from './tag-fields.js'
+import { documentText, listSemanticDocuments, semanticDocuments } from './semantic-documents.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { settleTrashHeld, TrashHeldWatch } from './trash-held.js'
 import { deleteForGood, emptyTrash } from './trash-view.js'
@@ -567,5 +568,27 @@ describe('History and Related', () => {
       const tied = tiedTo(ctx, W)
       expect([F, G].map(block => tied.has(block))).toEqual([true, true])
       expect(tiedTo(ctx, P).has(F)).toBe(true)
+    }))
+})
+
+describe('the semantic index pages above a row', () => {
+  const whole = (ctx: Ctx, block: string) => listSemanticDocuments(ctx).find(d => d.blockId === block)!
+
+  it('the row under a value reads the value, then the holder, as its twin reads its row, then the holder', () =>
+    withDb(ctx => {
+      expect(whole(ctx, RR).path).toEqual(['A row of notes', 'A film'])
+      expect(whole(ctx, VR).path).toEqual(['A slow first act', 'A film'])
+      expect(documentText(whole(ctx, VR), 'full')).toBe('A film › A slow first act\nthe kitchen scene with Mona Reis')
+    }))
+
+  it('a read by id says what the whole read says', () =>
+    withDb(ctx => {
+      for (const block of [VR, RR]) expect(semanticDocuments(ctx, [block])).toEqual([whole(ctx, block)])
+    }))
+
+  it('the value is no document of its own, and a node with a row reads no path through its field', () =>
+    withDb(ctx => {
+      expect(semanticDocuments(ctx, [V, W])).toEqual([])
+      expect(whole(ctx, PR).path).toEqual(['Lena Varga'])
     }))
 })
