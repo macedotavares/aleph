@@ -178,7 +178,7 @@ describe('a node’s places, read from both tables', () => {
   it('reads no large table whole, walking up or down', () =>
     withDb(db => {
       const partial = partialIndexes(db)
-      for (const sql of [up(), down(ownFieldsBelowArm('sub')), down(everyFieldBelowArm('sub'))]) {
+      for (const sql of [up(), down(ownFieldsBelowArm('sub')), down(everyFieldBelowArm('sub')), FIELD_HOLDERS_SQL]) {
         const plan = planOf(db, sql, [GARDEN])
         expect(plan.length).toBeGreaterThan(0)
         expect(wholeScans(sql, plan, partial)).toEqual([])
