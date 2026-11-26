@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { seeded } from '../../../test-support/writer-workspace.js'
 import { assembleKernels, kernelBytesSource } from '../../../scripts/assemble-kernel.js'
 import { DOT_I8, DOT_I8_RELAXED } from './kernel-bytes.js'
-import { loadKernel } from './kernel.js'
+import { loadKernel, sumsRight, type DotKernel } from './kernel.js'
 
 interface Wasm {
   validate(bytes: Uint8Array): boolean
@@ -23,8 +23,29 @@ describe('the search kernel', () => {
     expect(source).toBe(kernelBytesSource(await assembleKernels()))
   })
 
-  it('loads the relaxed build where the runtime has relaxed SIMD', () => {
-    expect(loadKernel().relaxed).toBe(wasm.validate(Buffer.from(DOT_I8_RELAXED, 'base64')))
+  it('loads the relaxed build where the runtime has relaxed SIMD and its sums come out right', () => {
+    const kernel = loadKernel()
+    expect(kernel.relaxed).toBe(wasm.validate(Buffer.from(DOT_I8_RELAXED, 'base64')) && process.arch === 'arm64')
+    expect(sumsRight(kernel)).toBe(true)
+  })
+
+  it('refuses a build whose sums come out otherwise, as relaxed SIMD sums on Intel and AMD', () => {
+    const standard = loadKernel()
+    // The dot product with the row's bytes read unsigned: x86's relaxed sum.
+    const unsigned: DotKernel = {
+      relaxed: true,
+      memory: standard.memory,
+      dots(rows, n, stride, q, out) {
+        const bytes = new Int8Array(standard.memory.buffer)
+        const products = new Int32Array(standard.memory.buffer, out, n)
+        for (let i = 0; i < n; i++) {
+          let dot = 0
+          for (let k = 0; k < stride; k++) dot += (bytes[rows + i * stride + k]! & 0xff) * bytes[q + k]!
+          products[i] = dot
+        }
+      },
+    }
+    expect(sumsRight(unsigned)).toBe(false)
   })
 
   for (const [name, base64, top] of [
@@ -34,6 +55,8 @@ describe('the search kernel', () => {
     it(`gives each row's dot product with the query: the ${name} build`, () => {
       const bytes = Buffer.from(base64, 'base64')
       if (!wasm.validate(bytes)) return
+      // Where the relaxed build sums otherwise, Aleph takes the standard one.
+      if (name === 'relaxed' && !loadKernel().relaxed) return
       const { exports } = new wasm.Instance(new wasm.Module(bytes))
       const random = seeded(name.length)
       const n = 257
