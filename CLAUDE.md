@@ -249,7 +249,10 @@ files would build. Anything the user makes must reach the files.
   its ids a chunk a step, or says why it runs whole. A new place the reload
   asks for a file asks by the headings it needs (`NeedFiles`' headings), or
   says why it needs the whole file; a list read by its window is never
-  written whole (`windowed`).
+  written whole (`windowed`). A heading whose list the reload goes on to
+  read is asked for with its rows (`open`); a list written between two
+  neighbours from files read in part holds every row the index places
+  between them where a row that stays is placed again (`runAsks`).
 - **Writing from outside** (`packages/desktop/scripts/backlog.ts`): its
   writes skip rule §11's approval only because a session the user directs is
   the user's hand. A feature that writes the workspace from outside (the API
