@@ -1528,8 +1528,9 @@ of 61 and 136 MB (140 and 210); no task before the first slice passes
 100 ms. The longest hold of a large case is 152 and 154 ms. The five small
 cases hold 124 to 159 ms at 28k and 136 to 310 ms at 56k over two runs,
 longer than part 4c's 63 to 131 and 124 to 176, and past the quarter
-second in two holds at 56k: the Mac's load by the profiles, and not
-settled until a paired run on a quiet Mac. 100k was not run (under 4 GB
+second in two holds at 56k. That is the Mac's load: run back to back at
+56k, main and the branch hold alike, and on a quieter Mac both hold 117 to
+178 ms, within 17 ms of each other in every case. 100k was not run (under 4 GB
 free), so the 100k column above stands as part 4c left it. What stays is
 filed: the cut of a file asked for by heading on the main process (E71),
 and the save after a page added (E72).
