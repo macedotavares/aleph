@@ -1093,6 +1093,7 @@ function detailLeavesTheLibrary(before: WorkspaceTexts): WorkspaceTexts {
 const MEETING = 'a117222f-87b5-41f6-8daa-9a2adccfee0d'
 const PASTED = '3d1caf21-20fc-4e93-b4d0-671bb0f8cd7c'
 const UNDER_IT = '60067f49-1941-45b6-aa13-dd8894186ea8'
+const LIBRARY_OCTOBER = 'library/2026-10.org'
 // In home.org: the file row, which holds rows, the row before a plain one,
 // that one, and the place of a Library page that a trash entry names as the
 // row it went after.
@@ -1338,13 +1339,17 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
   // Library files it; a row between the two, made in the same minute, is
   // tagged, so the Library files it too. Pages made in one minute stand in
   // the order they were filed, the file's: the reload, which held no heading
-  // of Tense, filed it last. The file its heading is in is asked for whole.
+  // of Tense, filed it last. Its heading is asked of the file it is in.
   it('a value’s node placed under a row files in the file’s order, its heading in the part a read leaves out', () => {
     const placedUnder = (id: string) =>
       atHeading(id, (lines, h) => void lines.splice(h.end, 0, `${'*'.repeat(h.level + 1)} [[id:${TENSE}][Tense, typed before ids held a time]]`))
     const tagged = atHeading(UNDER_IT, (lines, h) => void (lines[h.at] = headingLine(h, h.title, [...h.tags, 'event'])))
     expect(compareByFiles(before => tagged(placedUnder(HORA_VALUE)(before)))).toBe('')
-    expect(reads.whole).toBeGreaterThan(0)
+    // Its heading is asked of the month (EA15b part 4c, decision 8): a second try reads the month in part again, Tense's heading kept.
+    expect(reads.tries).toBeGreaterThan(1)
+    expect([...reads.parts]).toEqual([LIBRARY_OCTOBER])
+    expect(idsOf(reads.after.get(LIBRARY_OCTOBER))).toContain(TENSE)
+    expect(reads.whole).toBe(0)
     // Placed under a row of home.org, its heading in a file the read leaves out: that file is asked for.
     expect(compareByFiles(placedUnder(PAPER))).toBe('')
     expect(reads.tries).toBeGreaterThan(1)
@@ -1391,11 +1396,15 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
   // The row under Pasted task, placed under Meeting as well, before its own
   // heading in the file: Pasted task reads alike in both texts and is left
   // out, with the place the index holds there, which the order of the two
-  // is read from. Its file is asked for whole.
+  // is read from. The row is asked of that file, by its heading.
   it('a placement line added, to a row of an unchanged page of the same file', () => {
     const diff = compareByFiles(atHeading(MEETING, (lines, h) => void lines.splice(h.end, 0, `${'*'.repeat(h.level + 1)} [[id:${UNDER_IT}][under it]]`)))
     expect(diff).toBe('')
-    expect(reads.whole).toBeGreaterThan(0)
+    // A second try reads the month in part again, the row's heading under Pasted task kept.
+    expect(reads.tries).toBeGreaterThan(1)
+    expect([...reads.parts]).toEqual([LIBRARY_OCTOBER])
+    expect(idsOf(reads.after.get(LIBRARY_OCTOBER))).toContain(UNDER_IT)
+    expect(reads.whole).toBe(0)
   })
 
   // What reading in part is for: a word changed in a large file reads its

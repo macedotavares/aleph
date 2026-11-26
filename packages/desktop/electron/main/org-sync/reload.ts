@@ -696,13 +696,13 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
    * read leaves out, and its places' order says which one writes its
    * heading, unless the Library holds it, whose place does whatever their
    * order. Each such place is asked by heading (EA15b part 4c): its file is
-   * cut down to the block's line there and the headings above it. A place
-   * in the part of a file the texts leave out, and the file of its heading,
-   * when it lives in a field and the texts hold no heading of it, are asked
-   * for whole (`files`).
+   * cut down to the block's line there and the headings above it. So are
+   * a place in the part of a file the texts leave out, and the file of its
+   * heading, when it lives in a field and the texts hold no heading of it:
+   * the part is cut again with the block kept, its line or its heading.
    */
-  const placedNeeds = function* (): Generator<void, { files: Set<string>; headings: Map<string, Set<string>> }, void> {
-    const need = { files: new Set<string>(), headings: new Map<string, Set<string>>() }
+  const placedNeeds = function* (): Generator<void, Map<string, Set<string>>, void> {
+    const need = new Map<string, Set<string>>()
     if (reads === undefined) return need
     let looked = 0
     for (const id of new Set([...reorder, ...placed])) {
@@ -714,14 +714,14 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
         a.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) === true ||
         (reads.where.inLibrary(id) && b.placesOf.get(id)?.split('\n').includes(LIBRARY_BLOCK_ID) !== true)
       if (inLibraryNow) continue
-      for (const file of beyond(reads, reads.where.placeFiles(id))) askHeading(need.headings, file, id)
+      for (const file of beyond(reads, reads.where.placeFiles(id))) askHeading(need, file, id)
       // A place the index holds in the part of a file the texts leave
       // out, under a parent neither text shows it under: a heading left
       // out, or a list's window that leaves the place out (`windowed`).
       if (reads.parts !== undefined) {
         const held = new Set([...(b.placesOf.get(id)?.split('\n') ?? []), ...(a.placesOf.get(id)?.split('\n') ?? [])])
         for (const place of reads.where.placeParents(id)) {
-          if (place.file !== null && reads.parts.has(place.file) && !held.has(place.parent)) need.files.add(place.file)
+          if (place.file !== null && reads.parts.has(place.file) && !held.has(place.parent)) askHeading(need, place.file, id)
         }
       }
       // Its heading, where neither text holds it and no place of its own
@@ -732,7 +732,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       // order a load makes their blocks, which its heading's place says.
       if (!a.order.has(id) && !b.order.has(id)) {
         const file = reads.where.headingFile(id)
-        if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) need.files.add(file)
+        if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) askHeading(need, file, id)
       }
     }
     return need
@@ -757,11 +757,11 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
         for (const source of linkers.all(id) as string[]) {
           if (a.order.has(source) || went.has(source)) continue
           const file = reads.where.headingFile(source)
-          if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) askHeading(need.headings, file, source)
+          if (file !== null && (!reads.files.has(file) || reads.parts?.has(file) === true)) askHeading(need, file, source)
         }
       }
     }
-    if (need.files.size > 0 || need.headings.size > 0) throw new NeedFiles([...need.files], need.headings)
+    if (need.size > 0) throw new NeedFiles([], need)
   }
 
   const size = own.size + went.size
