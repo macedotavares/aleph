@@ -61,7 +61,7 @@ The scripts are in the planning session's scratchpad (`values-as-places/`: `buil
 | Delete for good | the value's node and its row stay in the index, unseen | they go with the film; a value another live node also holds stays | none |
 | Delete for good or Empty trash, a node whose only row is under the trashed block and that a live node's field names | deleted, and rebuilt as an empty stub from the value's label (on main before this stage) | kept with its rows and text | none |
 | History, the film's versions | an edit to the value's text isn't counted under the film, and a restore leaves the text | counted; a restore still leaves the value's text (filed for its own plan) | none |
-| A link line naming the value's node, typed under a row in the file | loads as a new row holding a link | loads as a second place of the node | none |
+| A link line naming the value's node, typed under a row in the file | with its label, it already loads as a second place of the node, which the Library then files; a link with no label loads as a row holding the link, as it does for every node | unchanged (step 9 found the cell wrong) | none |
 
 The "Today" cells for the Trash, Delete for good and History are read from the code. Each step's first test confirms its cell before any fix.
 
@@ -244,6 +244,8 @@ Case first: the film with V as in step 2, and a row "A list" (L) holding one chi
 Change: find the pass that makes the row. `writeTree` in `load.ts` writes a placement for every link step, so run the load's passes after it one at a time against the case (`settleUnheadedBlocks`, `collapseDuplicatePlacements`, `convertDayClonesToLinks`, `convertSoleLinkWrappers`, `reconcileAllLibraryFiling`, then the reload's `step.kind === 'link'` branch in `reload.ts`) and make that pass read a value's heading as a block that exists. Add the shape to the corpus, raise `LOAD_VERSION` to 32 if step 4 left it at 31, and add the edit "a link line naming a value's node, typed under a row" to `reload.test.ts`'s walk.
 Check: `org-sync/properties-outline`, `org-sync/load-version`, `org-sync/reload`, `org-sync/kept-index`, `org-sync/org-writer`, `live-reload`, `found-reload` tests pass.
 
+As built (2026-11-26): no pass was at fault and no load code changed. A link line with its label, `[[id:V][A slow first act]]`, already loaded as a second place of V; V is then a clone, a row beside a field, so the Library files it and `getRenderingCount` is 3 (the row, the Library's entry, the field). The case was written first and passed. A link with no label, `[[id:V]]`, is a row holding the link for every node, a node with a row too: `parseSolePlacementHeading` in `@aleph/org` reads a placement line only with its label. That is the format's rule and Miguel's to change (section 5); a case holds it as it is, for a value's node and for a node with a row alike. The corpus gained the labelled line, the walk the edit `placeValue`, and `LOAD_VERSION` stays 31: the digest moved with the corpus alone, checked by running `load-version.test.ts` without the new line, where the old digest held.
+
 **Step 10. The documents and the probe.**
 Files: `docs/engine.md`, `CLAUDE.md`, `docs/roadmap.md`, `docs/efficiency-audit.md`, this plan.
 Change: section 8's text. In the efficiency ledger, one entry in its own format with section 0's table and the probe's result. In this plan, an "As built" section: each step's commit, each case that passed before its fix, and two rows for the backlog ("Descendant of" in a search passes through a field to a value that lives there; the semantic index's pages above a row do the same).
@@ -315,6 +317,7 @@ A third route, one SQL view over both tables, is out: 3.6 s for a page's counts 
 - `org-sync/`, `document/` and the Graph keep their own SQL for values; their walks hold them.
 - Delete for good counts every field that names a node as a place outside the set, whether or not the node has a row (the main session's call, 2026-11-25; step 5 wrote "for a node with no row"). It asks whether a node is held anywhere outside the set, which is liveness, and decision 5 has liveness pass through every field; a named node is where it's named, for deletes too. Decision 4 stays for paths and the subtree. `ownedBy` reads a node's holders one at a time and stops at the first one outside the set.
 - The Trash's triggers hear one write more than step 4 lists (the main session's call, 2026-11-25): a value taken, or bound to another node, when the node it named has no row of its own and a trashed node's field holds it too. With step 4's three conditions that node counted as live until the next settle. The trigger tests for a row first, since the rest of the condition reads every value naming the node.
+- `LOAD_VERSION` stays 31 (step 9, overturning decision 10 and the line above): no step changed what a load builds from a given file, and a raise would rebuild every index once for nothing.
 - Step 6 lands the count alone; a restore walking through fields raises four questions of its own, filed.
 
 ## 8. For docs/engine.md, CLAUDE.md and the roadmap

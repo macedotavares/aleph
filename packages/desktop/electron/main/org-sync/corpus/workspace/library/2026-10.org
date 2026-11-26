@@ -110,6 +110,7 @@ A note on the screening.
 :ID: 01a1f600-0000-7a00-a000-000000000036
 :CREATED: [2026-10-28 Wed 10:09]
 :END:
+*** [[id:01a1f600-0000-7a00-a000-000000000034][quiet, with a row under it]]
 * Second screening, its outline after a row
 :PROPERTIES:
 :ID: 01a1f600-0000-7a00-a000-000000000037
