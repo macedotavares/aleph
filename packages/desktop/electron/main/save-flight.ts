@@ -16,6 +16,9 @@
 // One flies at a time. Anything that reads the folder, the record, Aleph's
 // copies or History's pending versions lands it first (`finish`), which does
 // what the pool hasn't yet, here. A small save lands at once the same way.
+// A flight that flew lands some turns after its caller read the folder: the
+// session asks at its landing whether a file it would write changed outside
+// Aleph meanwhile, and lands nothing of it then (LR1, `metOutside`).
 
 import { rm } from 'node:fs/promises'
 import type { EncodedText } from './org-file-state.js'

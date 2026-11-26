@@ -3,8 +3,9 @@
 // One of the two parity cases the user set on 2026-09-22
 // (`docs/plans/tag-property-outline.md` §10a): "give a property a list of
 // accepted [values] by assigning them a search query, typed under its
-// respective configuration node." Since 2026-09-29 that property is a
-// Search result, and the search sits directly under the definition; a
+// respective configuration node." Since 2026-11-24 that property's Values
+// are Nodes (a type of its own, Search result, from 2026-09-29 until then),
+// and the search sits directly under the definition; a
 // search inside a Fixed property's Options adds nothing, since Options hold
 // values (docs/plans/property-types.md).
 //
@@ -19,7 +20,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { BlockWithPlacement } from '@aleph/shared'
+import { picksNodes, type BlockWithPlacement } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import {
   createBlock,
@@ -98,23 +99,24 @@ async function withCtx<T>(fn: (ctx: Ctx, db: ReturnType<typeof openDatabase>) =>
 
 /**
  * `resolveOptions`' dispatch, against the main-process services.
- *   - search result          → the results of the definition's searches
+ *   - Values · nodes         → the results of the definition's searches
  *   - Options, search        → nothing
  *   - Options, with children → its children
  *   - Options, leaf          → itself
  */
 async function resolveOptionNames(ctx: Ctx, defId: string): Promise<string[]> {
-  const searchResult = getPropertyDefinition(ctx, defId).type === 'search-result'
-  const containerId = searchResult ? defId : getOptionsContainer(ctx, defId)
+  const def = getPropertyDefinition(ctx, defId)
+  const nodes = picksNodes(def.type, def.valuesMode)
+  const containerId = nodes ? defId : getOptionsContainer(ctx, defId)
   if (containerId === null) return []
   const out: BlockWithPlacement[] = []
   const seen = new Set<string>()
   for (const src of getChildren(ctx, containerId)) {
     let resolved: BlockWithPlacement[]
     if (src.block.kind === 'search') {
-      const q = searchResult ? getSearchQuery(ctx, src.block.id) : null
+      const q = nodes ? getSearchQuery(ctx, src.block.id) : null
       resolved = q ? await executeSearchQuery(ctx, src.block.id, q) : []
-    } else if (searchResult) {
+    } else if (nodes) {
       resolved = []
     } else {
       const kids = getChildren(ctx, src.block.id)
@@ -140,8 +142,8 @@ describe('a search query supplies a property’s values', () => {
   it('resolves the search results as the choices', async () => {
     const names = await withCtx(async (ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      // 1. The type says the values are search results.
-      updatePropertyDefinition(ctx, GENRE, { type: 'search-result' })
+      // 1. Values says the values are nodes a search finds.
+      updatePropertyDefinition(ctx, GENRE, { valuesMode: 'nodes' })
       // 2. Type a row under the definition, then "Turn into search node":
       //    exactly the two service calls the context menu makes.
       const row = createBlock(ctx, 'All genres', null, GENRE, 'a0')
@@ -158,7 +160,7 @@ describe('a search query supplies a property’s values', () => {
     // The point of a query over a list: nobody maintains the option set.
     const [before, after] = await withCtx(async (ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      updatePropertyDefinition(ctx, GENRE, { type: 'search-result' })
+      updatePropertyDefinition(ctx, GENRE, { valuesMode: 'nodes' })
       genreSearchUnder(ctx, GENRE)
       const before = (await resolveOptionNames(ctx, GENRE)).length
       const fresh = createBlock(ctx, 'Dub', null, '00000000-0000-0000-0000-000000000008', 'z0')
@@ -176,7 +178,7 @@ describe('a search query supplies a property’s values', () => {
     // file cannot hold is one the user loses on the next launch.
     const names = await withCtx(async (ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      updatePropertyDefinition(ctx, GENRE, { type: 'search-result' })
+      updatePropertyDefinition(ctx, GENRE, { valuesMode: 'nodes' })
       genreSearchUnder(ctx, GENRE)
       loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
       return await resolveOptionNames(ctx, GENRE)

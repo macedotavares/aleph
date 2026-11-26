@@ -76,7 +76,32 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // from its holders when its id holds no time, and a value written whole on its
 // line as its holder (org-sync/unheaded-time.ts): a load before it gave each
 // the load's own time. The corpus's Meeting gained a value of each kind.
-const RECORDED = { version: 27, digest: '46b7b4c795bcc2ca' }
+// Version 28 reads a field's `:VALUES: nodes`, which a load before it read as
+// freeform (docs/plans/one-field-type-for-writing.md); the corpus's `crew`.
+// Version 29 reads a node's Properties outline (docs/plans/fields-as-rows.md,
+// Part 1), which a load before it read as rows; the corpus's two screenings.
+// Version 30 reads a property heading typed with no `:PROPERTY:` by its title,
+// verbatim, where 29 made a slug of it, and a value heading's title holding
+// brackets as its label (docs/plans/fields-as-rows.md, Part 2); the first
+// screening's "Energy level" and "working title".
+// Version 31 reads a property heading written as one link to its definition,
+// and a month or a day of the Calendar written with no drawer, its id from its
+// date and found so by a trash entry's calendar chain; and it gives a year,
+// month or day its date's midnight as its times, leaving aside any its drawer
+// holds (docs/plans/leaner-files.md). The corpus gained a bare November with a
+// row on its 3rd, a trash entry naming that day, the second screening's
+// rating as a link line, and a definition, mood, with no :TYPE: or :MULTI:.
+// Its digest moved without a raise when the corpus gained a link line naming
+// a value's node under a row, the first screening's mood under its row
+// (docs/plans/values-as-places.md, step 9): a load already read it as a second
+// place of the node. Version 32: a load holds in the Trash the values that
+// live only in a trashed node's fields (docs/plans/values-as-places.md, step 4).
+// Version 33 reads a heading with no drawer whose whole text is one link with
+// no label, `[[id:X]]` as Emacs lets one be typed, as a place of its node, as
+// it reads one with its label (the user's answer of 2026-11-26): a load before
+// it made a row holding the link. The corpus's "A first step" placed again in
+// Home so.
+const RECORDED = { version: 33, digest: 'd4c3456e98e35c3e' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

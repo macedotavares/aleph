@@ -46,7 +46,7 @@ nonisolated struct Tag: Decodable, Sendable {
 
 nonisolated struct Field: Decodable, Sendable {
     let name: String
-    /// `text`, `number`, `date`, `boolean` or `search-result`.
+    /// `free`, `number`, `date` or `boolean`.
     let type: String
     let multi: Bool
 }
@@ -89,6 +89,10 @@ nonisolated struct SnapshotFilter: Decodable, Sendable, Equatable {
     let total: Int
     /// The nodes of the rows each node under the list shows, by its id.
     let shown: [String: [String]]
+    /// The filter picks the list's own rows alone, and the rows under each show whole:
+    /// the Library's (docs/plans/library-filter.md). A `var` with a default, so the
+    /// memberwise init the tests call still compiles.
+    var ownRows: Bool? = nil
 }
 
 nonisolated struct FieldValues: Decodable, Sendable {

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { valueLines } from '../test-support/org-text.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -36,19 +37,16 @@ const SOURCE =
   `***** [[ref:${NOTE}][nota]]\n` +
   h(3, 'empresa', 'fm000000-0000-4000-a000-000000000022') +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'cliente', CLIENT, ':TYPE: search-result\n:MULTI: false\n') +
+  h(3, 'cliente', CLIENT, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n') +
   h(4, 'Empresas', SOURCE_SEARCH, ':KIND: search\n:QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["empresa"]}}\n') +
   h(3, 'estado', STAGE, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n') +
   h(4, 'Options', OPTIONS, ':KIND: options\n') +
   h(5, 'activo', ACTIVE) +
-  h(3, 'contacto', ANYONE, ':TYPE: search-result\n:MULTI: true\n') +
+  h(3, 'contacto', ANYONE, ':TYPE: free\n:MULTI: true\n:VALUES: nodes\n') +
   h(3, 'nota', NOTE, ':TYPE: free\n')
 
-const drawerOf = (ws: Workspace, blockId: string) => {
-  const text = workspaceText(ws.dir)
-  const at = text.indexOf(`:ID: ${blockId}`)
-  return text.slice(at, text.indexOf(':END:', at))
-}
+/** A block's values as its Properties outline writes them, `property: title` (docs/plans/fields-as-rows.md). */
+const valuesOf = (ws: Workspace, blockId: string) => valueLines(workspaceText(ws.dir), blockId)
 
 test("a pill's menu sets the row's field to its node, and undo takes it back", async () => {
   const ws = await launchWith(SOURCE)
@@ -60,7 +58,7 @@ test("a pill's menu sets the row's field to its node, and undo takes it back", a
     const entries = page.locator('.block-context-menu-item')
     await expect(entries.filter({ hasText: /^Set as / })).toHaveText(['Set as cliente', 'Set as contacto'])
     await entries.filter({ hasText: 'Set as cliente' }).click()
-    await expect.poll(() => drawerOf(ws, ROW)).toContain(`:cliente: [[id:${LARDO}][Lardo]]`)
+    await expect.poll(() => valuesOf(ws, ROW)).toContain(`cliente: [[id:${LARDO}][Lardo]]`)
     // The pill stays.
     await expect(pill).toBeVisible()
 
@@ -71,7 +69,7 @@ test("a pill's menu sets the row's field to its node, and undo takes it back", a
 
     await page.locator('.block-editor-input', { hasText: 'Rebrand' }).first().click()
     await page.keyboard.press('ControlOrMeta+z')
-    await expect.poll(() => drawerOf(ws, ROW)).not.toContain(':cliente:')
+    await expect.poll(() => valuesOf(ws, ROW)).not.toContain('cliente:')
   } finally {
     await ws.close()
   }

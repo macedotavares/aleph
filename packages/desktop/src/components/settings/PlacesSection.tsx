@@ -6,6 +6,7 @@ import { errorWords } from '../../lib/error-words.js'
 import { useFeatures } from '../../lib/features.js'
 import { clearMapKept, getNamedPlaces, getPlaces, mapKept, namePlaceHere, openLocationSettings, setPlaceQuiet, setPlaces, type PlacesSettings } from '../../lib/ipc.js'
 import { LOCATION_SETTINGS, SYSTEM_NAME } from '../../lib/platform.js'
+import { MAP_DETAIL_WORDS } from '../../lib/map/detail-words.js'
 import { showToast } from '../../lib/toast.js'
 import { SegmentedControl } from '../buttons/SegmentedControl.js'
 import { Switch } from '../buttons/Switch.js'
@@ -38,7 +39,7 @@ function locationWords(state: LocationState): string {
   const where = LOCATION_SETTINGS === null ? 'in your system’s location settings' : `under ${LOCATION_SETTINGS}`
   switch (state.kind) {
     case 'found':
-      return `Aleph knows where you are, to within about ${Math.max(10, Math.round(state.accuracy / 10) * 10)} metres.`
+      return `Aleph knows where you are, to within about ${Math.max(10, Math.round(state.accuracy / 10) * 10).toLocaleString('en')} metres.`
     case 'denied':
       return `${SYSTEM_NAME} doesn’t let Aleph read your location. Allow Aleph ${where}.`
     case 'unavailable':
@@ -80,7 +81,7 @@ export function PlacesSection() {
         refresh()
       }
     } catch (err) {
-      showToast(errorWords(err, 'The place couldn’t be named.'))
+      showToast(errorWords(err, 'The location wasn’t named.'))
     } finally {
       setBusy(false)
     }
@@ -88,8 +89,8 @@ export function PlacesSection() {
   const blocked = location.kind === 'denied' || location.kind === 'unavailable'
   return (
     <SettingsPage>
-      <SettingsGroup note={`Only where a note was made, never where it's edited. Turned on, your location goes to OpenStreetMap to name the place, and ${SYSTEM_NAME} asks once whether Aleph may read it.`}>
-        <SettingsRow label="Record where notes are made" description="Each new row links to the place it was made in, shown on its page and in its bullet's tooltip.">
+      <SettingsGroup note={`Aleph records where a node was made. Later edits leave it as it was. While this is on, your location goes to OpenStreetMap, which names it. ${SYSTEM_NAME} asks once whether Aleph may read your location.`}>
+        <SettingsRow label="Record where notes are made" description="Each node you make links to the location where you made it, shown on its page and in its bullet’s tooltip.">
           <Switch checked={settings.on} onChange={(on) => void set({ on })} label="Record where notes are made" />
         </SettingsRow>
         {/* What's under the switch, only while it's on, growing in and out as a fold does (your Inbox of 2026-11-17, as Recent's count). */}
@@ -102,7 +103,7 @@ export function PlacesSection() {
               </Button>
             )}
           </SettingsRow>
-          <SettingsRow label="How finely" description="Neighbourhood is about a kilometre; address about fifty metres; city about ten.">
+          <SettingsRow label="How finely" description="Address is about 50 metres across, Neighbourhood about 1 kilometre, City about 10 kilometres.">
             <SegmentedControl segments={PRECISIONS} value={settings.precision} onChange={(precision) => void set({ precision })} label="How finely" />
           </SettingsRow>
         </CollapsibleBody>
@@ -110,7 +111,7 @@ export function PlacesSection() {
       <CollapsibleBody open={settings.on} className="settings-group-fold">
       <SettingsGroup
         title="Your places"
-        note="A note made inside one of your places links to it ahead of the neighbourhood, or records nothing."
+        note="A node made inside one of your locations links to it, ahead of the neighbourhood around it. Turn one off, and nodes made there record nothing."
         actions={
           naming === null ? (
             <Button disabled={!settings.on} onClick={() => setNaming('')}>
@@ -118,7 +119,7 @@ export function PlacesSection() {
             </Button>
           ) : (
             <>
-              <TextInput autoFocus aria-label="The place's name" placeholder="Home" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void name()} />
+              <TextInput autoFocus aria-label="The place's name" placeholder="Name this location…" value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void name()} />
               <Button disabled={busy} onClick={() => void name()}>
                 {busy ? 'Reading where you are…' : 'Name it'}
               </Button>
@@ -129,9 +130,9 @@ export function PlacesSection() {
           )
         }
       >
-        {named.length === 0 && <SettingsEmpty>None yet.</SettingsEmpty>}
+        {named.length === 0 && <SettingsEmpty>No locations yet. Name where you are to add one.</SettingsEmpty>}
         {named.map((p) => (
-          <SettingsRow key={p.id} label={p.name} description={p.quiet ? 'Notes made here record nothing.' : 'Notes made here link to it.'}>
+          <SettingsRow key={p.id} label={p.name} description={p.quiet ? 'Nodes made here record no location.' : 'Nodes made here link to it.'}>
             <Switch
               checked={!p.quiet}
               onChange={(on) => void setPlaceQuiet(p.id, !on).then(refresh)}
@@ -147,12 +148,13 @@ export function PlacesSection() {
   )
 }
 
-/** "1,234 pieces, 56.7 MB" */
+/** "1,234 map pieces, 56.7 MB. …" */
 function keptWords(kept: MapKept): string {
-  if (kept.pieces === 0) return 'Nothing yet. An area the map draws from the web is kept here, and draws again with no network.'
+  if (kept.pieces === 0) return 'Nothing yet. Each area the Map draws from the web is kept here, and draws again offline.'
   const mb = kept.bytes / 1_000_000
   const size = mb < 0.1 ? 'under 0.1 MB' : `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`
-  return `${kept.pieces.toLocaleString()} ${kept.pieces === 1 ? 'piece' : 'pieces'}, ${size}. An area seen once draws again with no network.`
+  const pieces = kept.pieces === 1 ? '1 map piece' : `${kept.pieces.toLocaleString('en')} map pieces`
+  return `${pieces}, ${size}. Each area you’ve seen draws again offline.`
 }
 
 function MapGroup() {
@@ -163,16 +165,16 @@ function MapGroup() {
   }, [])
   if (map === null) return null
   return (
-    <SettingsGroup title="Map" note="The world's countries, coasts and big cities are built into Aleph and draw with no network.">
-      <SettingsRow label="Draw streets and detail from the web" description="Each area you look at is asked of OpenFreeMap, which sees it and your internet address. Your notes and your places never go.">
+    <SettingsGroup title="Map" note="The world’s countries, coasts and largest cities come with Aleph, and draw offline.">
+      <SettingsRow label="Draw streets and detail from the web" description={MAP_DETAIL_WORDS}>
         <Switch checked={map.detail === 'web'} onChange={(on) => void setMap({ detail: on ? 'web' : 'offline' })} label="Draw streets and detail from the web" />
       </SettingsRow>
-      <SettingsRow label="Search places in the world" description="What you type in the map’s search goes to Photon (komoot), with the map’s area to about a kilometre; a place you add asks OpenStreetMap for the places around it.">
+      <SettingsRow label="Search places in the world" description="What you type in the Map’s search goes to Photon, a service run by komoot, with the Map’s area to within about 1 kilometre. A location you add from the results asks OpenStreetMap for the larger places it’s part of, such as its city and country.">
         <Switch checked={map.world === 'on'} onChange={(on) => void setMap({ world: on ? 'on' : 'off' })} label="Search places in the world" />
       </SettingsRow>
-      <SettingsRow label="Kept on this computer" description={kept === null ? '…' : keptWords(kept)}>
+      <SettingsRow label="Kept on this computer" description={kept === null ? 'Counting…' : keptWords(kept)}>
         {kept !== null && kept.pieces > 0 && (
-          <Button variant="ghost" iconOnly aria-label="Clear what the map keeps" title="Clear what the map keeps: it asks the web again as you look" onClick={() => void clearMapKept().then(setKept)}>
+          <Button variant="ghost" iconOnly aria-label="Clear what the map keeps" title="Clear what the Map keeps, so it fetches each area again as you look" onClick={() => void clearMapKept().then(setKept)}>
             <Icon name="delete" size={16} />
           </Button>
         )}

@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { MONTH_NAMES, dateValueLabel, dayHeading, formatDayLabel, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { propertyTexts } from '../test-support/org-text.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -46,7 +47,7 @@ test('a Date cell takes a date in words', async () => {
     await expect(page.locator('.calendar-date-picker')).toHaveCount(0)
     await expect(value.locator('.pill-widget .clone-pill')).toHaveText(label)
     const iso = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
-    await expect.poll(() => readOrg(ws)).toMatch(new RegExp(`:when: <${iso} \\w+ 15:00>`))
+    await expect.poll(() => propertyTexts(readOrg(ws), 'when').join('\n')).toMatch(new RegExp(`^<${iso} \\w+ 15:00>$`, 'mu'))
   } finally {
     await ws.close()
   }

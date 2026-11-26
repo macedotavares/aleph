@@ -42,6 +42,7 @@ import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { positionAfterLast } from './positions.js'
 import { statement } from '../db/statements.js'
+import { everyFieldBelowArm, fieldCount, FIELD_HOLDERS_SQL } from './node-places.js'
 import { notCode } from './code-blocks.js'
 import { soleFilePath } from './asset-links.js'
 
@@ -56,12 +57,11 @@ export function liveBlocks(db: Database): Set<string> {
     .prepare(
       'WITH RECURSIVE live(id) AS (' +
         'SELECT ? ' +
-        'UNION SELECT p.block_id FROM placements p JOIN live l ON p.parent_id = l.id ' +
+        'UNION SELECT p.block_id FROM placements p JOIN live ON p.parent_id = live.id ' +
         'WHERE p.block_id NOT IN (SELECT block_id FROM trash) ' +
-        // A live block's values, whose children are written under it (FD5).
-        'UNION SELECT v.ref_block_id FROM block_property_values v ' +
-        'JOIN block_properties bp ON bp.id = v.property_id JOIN live l ON bp.block_id = l.id ' +
-        'WHERE v.ref_block_id IS NOT NULL AND v.ref_block_id NOT IN (SELECT block_id FROM trash)' +
+        // A live block's values, whose children are written under it (FD5):
+        // through every field, whether or not the node has a row (`node-places.ts`).
+        `UNION ${everyFieldBelowArm('live', 'v.ref_block_id NOT IN (SELECT block_id FROM trash)')}` +
         ') SELECT id FROM live',
     )
     .pluck()
@@ -116,7 +116,8 @@ const TRASH_ENTRIES = 'SELECT block_id FROM trash WHERE root_id IS NULL'
  * at as a value is live. Walked in one query, a value step led from a node
  * many rows hold to every holder's whole path: 680 rows a hit, 50 ms for a
  * picker's query on showoff. `asking` holds the blocks a caller up the
- * stack is settling, so a cycle of values settles as dead.
+ * stack is settling, so a cycle of values settles as dead. Its two passes
+ * keep their own SQL beside `node-places.ts`, tuned for that picker.
  */
 function liveAmongAsking(db: Database, ids: readonly string[], asking: ReadonlySet<string>, trashed: string): Set<string> {
   const live = new Set<string>()
@@ -241,11 +242,7 @@ function hasReferencePlaceOutside(db: Database, blockId: string, live: Liveness)
 function fieldsHolding(db: Database, blockId: string, live: Liveness, upTo: number): number {
   let count = 0
   if (upTo <= 0) return count
-  const holders = statement(
-    db,
-    'SELECT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ?',
-    PLUCK,
-  ).iterate(blockId) as Iterable<string>
+  const holders = statement(db, FIELD_HOLDERS_SQL, PLUCK).iterate(blockId) as Iterable<string>
   for (const id of holders) {
     if (live.has(id) && ++count >= upTo) break
   }
@@ -265,7 +262,8 @@ function isOption(db: Database, blockId: string): boolean {
 
 /**
  * The nodes the values of `holderIds` name: a value made, taken away or
- * pointed elsewhere, or its holder in or out of the trash, refiles them.
+ * pointed elsewhere, or its holder in or out of the trash, refiles them. A
+ * field's own values by its holders: a read `node-places.ts` leaves here.
  */
 export function valueTargets(db: Database, holderIds: readonly string[]): string[] {
   if (holderIds.length === 0) return []
@@ -389,9 +387,7 @@ function keptByItsAddress(db: Database, blockId: string): boolean {
 function isReferenced(db: Database, blockId: string, live: Liveness): boolean {
   if (linkedFromContent(db, blockId, live)) return true
   for (const _ of clippingsOfFile(db, blockId, live)) return true
-  const values = statement(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', PLUCK).get(
-    blockId,
-  ) as number
+  const values = fieldCount(db, blockId)
   if (values > 0) return true
   const searches = statement(
     db,
@@ -771,7 +767,10 @@ export function reconcileSubtree(ctx: Ctx, rootId: string): void {
   reconcileLibraryFilingOf(ctx, [...below, ...valueTargets(db, [...below])])
 }
 
-/** The whole workspace, once, at load: a repair pass. */
+/**
+ * The whole workspace, once, at load: a repair pass. Its candidates are read
+ * in one statement over the whole tables, beside `node-places.ts`.
+ */
 export function reconcileAllLibraryFiling(db: Database): void {
   const live = liveBlocks(db)
   // Library placements are "filed under", never references.
@@ -934,8 +933,7 @@ export function deleteDecision(
   if (p.parent_id === FAVORITES_BLOCK_ID) return { blockId: p.block_id, parentId: p.parent_id, outcome: 'detach' }
   const live = livenessOf(db)
   const remaining = placesOutsideLibrary(db, p.block_id, live, placementId)
-  const values = statement(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', { pluck: true })
-    .get(p.block_id) as number
+  const values = fieldCount(db, p.block_id)
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(p.block_id) as string
   const mentioned = content.trim() !== '' && mentionedFromOutside(db, p.block_id, live)
   const keep =

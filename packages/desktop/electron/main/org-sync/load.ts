@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
+import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -22,7 +22,7 @@ import {
   parsePreamble,
   parseOrgLink,
   parsePropertyValues,
-  parseSolePlacementHeading,
+  parsePlacementLine,
   resolveDrawerKey,
   buildPropertySlugIndex,
   ANCHOR_IDS,
@@ -34,6 +34,7 @@ import {
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
   VALUE_HEADING_KIND,
+  createdOfId,
   slugifyPropertyName,
   type OrgBlock,
   type OrgTagTask,
@@ -63,7 +64,6 @@ import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
 import { positionAfterLast } from '../services/positions.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
-import { unheadedTime } from './unheaded-time.js'
 
 export interface LoadOptions {
   /**
@@ -421,9 +421,9 @@ export function writeDefinitions(db: Database, definitions: readonly DefinitionH
     const multi = block.propMulti ?? true
     // Absent :VALUES: means freeform and absent :SUGGEST: means true — the
     // pair that reproduces what every property did before the flags existed.
-    // An unrecognised :VALUES: falls back to freeform: the safe direction is
-    // the one that accepts what the user types.
-    const valuesMode = block.propValuesMode === 'fixed' ? 'fixed' : 'freeform'
+    // An unknown :VALUES: reads as freeform: the safe direction is the one
+    // that accepts what the user types.
+    const valuesMode = readValuesMode(block.propValuesMode)
     const suggestSaved = block.propSuggest ?? true
     // Its default (FD4), as the drawer holds it.
     insertDef.run(defId, ptype, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, block.propDefault, setBy, block.propInverse, block.propPartOf ? 1 : 0, block.propFromParent ? 1 : 0, createdAt, updatedAt)
@@ -490,7 +490,7 @@ export function readBindings(blocks: readonly OrgBlock[], trashed: ReadonlySet<s
     // A binding: a sole link inside the tag's Fields container. One to a
     // definition in the trash binds nothing, as the writer leaves it out.
     if (inFields && block.level === tagsLevel + 3 && currentTag !== null) {
-      const sole = parseSolePlacementHeading(block.content)
+      const sole = parsePlacementLine(block.content)
       if (sole !== null && !trashed.has(sole.uuid)) {
         read.bindings.push({ tag: currentTag, propertyId: sole.uuid, position })
         position += 1
@@ -761,7 +761,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     const hasChildren = (blocks[index + 1]?.level ?? 0) > block.level
     const wrapsChildren = hasChildren && tagsSubtreeLevel === null
     if (block.id === null && block.note === '' && block.task === null && block.planning === null && !wrapsChildren) {
-      const sole = parseSolePlacementHeading(block.content)
+      const sole = parsePlacementLine(block.content)
       if (sole !== null) {
         if (parentId !== null) {
           steps.push({ kind: 'link', target: sole.uuid, parentId, slot: nextSlot(parentId), reference: sole.isReference })
@@ -933,9 +933,11 @@ export function* writeTreeSteps(
     const own = scope.own(blockId)
     // An anchor the file dates nowhere, as the Calendar and the Library are
     // (EA12c), keeps the time it holds: the workspace's creation.
+    // A year's, a month's or a day's times are its date's (docs/plans/leaner-files.md): the files write none, and a
+    // load leaves aside any an older file wrote, so files with and without them load alike.
     const blockCreatedAt =
-      block.createdAt ?? step.ownDate ?? step.dateAbove ?? (ANCHOR_SET.has(blockId) ? (anchorCreated.get(blockId) as number | undefined) : undefined) ?? now
-    const blockUpdatedAt = block.updatedAt ?? blockCreatedAt
+      step.ownDate ?? block.createdAt ?? step.dateAbove ?? (ANCHOR_SET.has(blockId) ? (anchorCreated.get(blockId) as number | undefined) : undefined) ?? now
+    const blockUpdatedAt = step.ownDate ?? block.updatedAt ?? blockCreatedAt
 
     if (own) {
       insertBlock.run(
@@ -1070,7 +1072,7 @@ export function* writeTreeSteps(
           // and turned the cell into a pill that can't be typed into.
           actualRefId = randomUUID()
           // Its id is the load's, so its time is its holder's, which it
-          // can't be older than: the same at every read (./unheaded-time.ts).
+          // can't be older than: the same at every read.
           insertValueBlock.run(actualRefId, val, blockCreatedAt, blockCreatedAt)
           label = stripOrgLinks(val)
         }
@@ -1210,14 +1212,43 @@ export function ensureTagContainers(db: Database, now: number, among?: readonly 
  * it gave a Library entry.
  */
 /**
+ * When a block something names with no heading was made: a node an older
+ * file's drawer line names (FD5's `:key: [[id:…][label]]`), or one an edit
+ * outside Aleph links. Aleph writes every value's heading, with its times,
+ * since docs/plans/fields-as-rows.md; the load still reads the older lines
+ * (History's versions, a line typed by hand), and dates such a block the same
+ * at every read, so two loads of one file give it one time (EA13d: a join
+ * that dated them by the load rewrote every one):
+ *
+ * - the moment its id holds, a UUIDv7's, to the minute, as a heading's
+ *   `:CREATED:` holds one;
+ * - for an id that holds none (a UUIDv4 from before EA12c, an id typed in
+ *   Emacs), the earliest creation among the holders of a value naming it,
+ *   to the minute: a value is typed into a block that stands already;
+ * - null when neither says, for the load's clock.
+ *
+ * The save after the load writes its heading with that time.
+ */
+function namedTime(db: Database, id: string): number | null {
+  const fromId = createdOfId(id)
+  if (fromId !== null) return fromId
+  const holders = statement(
+    db,
+    'SELECT MIN(b.created_at) FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
+      'JOIN blocks b ON b.id = bp.block_id WHERE v.ref_block_id = ?',
+    { pluck: true },
+  ).get(id) as number | null | undefined
+  return holders === null || holders === undefined ? null : Math.floor(holders / 60_000) * 60_000
+}
+
+/**
  * A row for a block something names with no heading: its label, and a
  * Library entry when a text links it (pass 5). False when it has one.
  */
 export function makeStub(db: Database, uuid: string, label: string, withLibrary: boolean, now: number): boolean {
   // Per block: prepared once (`db/statements.ts`).
   if (statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(uuid) !== undefined) return false
-  // Its time from its id, or its holders: the same at every read (./unheaded-time.ts).
-  const made = unheadedTime(db, uuid) ?? now
+  const made = namedTime(db, uuid) ?? now
   statement(db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)').run(uuid, label, made, made)
   if (withLibrary) {
     // After every Library entry, as a valid key: `z` plus four uuid

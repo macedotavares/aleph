@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { MapDetail } from '@aleph/shared'
 import { leaveAsCopy } from '../../lib/overlay-motion.js'
+import { MAP_DETAIL_WORDS } from '../../lib/map/detail-words.js'
 import { Button } from '../buttons/Button.js'
 
 /**
@@ -24,7 +25,7 @@ export function MapAsk({ onAnswer }: { onAnswer: (detail: MapDetail) => void }) 
         Draw streets and detail from the web?
       </h2>
       <p className="map-ask-text">
-        Each area you look at is asked of OpenFreeMap, which sees it and your internet address. Your notes and your places never go. Settings › Places changes it later.
+        {MAP_DETAIL_WORDS} Settings › Places changes it later.
       </p>
       <div className="map-ask-actions">
         <Button variant="ghost" onClick={() => onAnswer('offline')}>

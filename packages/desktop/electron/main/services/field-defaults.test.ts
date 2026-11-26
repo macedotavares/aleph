@@ -17,6 +17,7 @@ import { getChildren } from './placements.js'
 import { countFieldDefaultFill, fillFieldDefault } from './field-defaults.js'
 import { trashBlock } from './trash.js'
 import { writtenLabel } from './labels.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -109,10 +110,23 @@ describe("a field's default", () => {
       expect(values['nascido']).toEqual(['2026-10-09T09:00'])
       // A field set by a variable holds no value: the block's time is read.
       expect(values['criado']).toEqual([])
-      const file = serializeWorkspace(ctx.db)
-      expect(file).toMatch(/:quando: <\d{4}-\d{2}-\d{2} \w{3}>/)
-      expect(file).not.toMatch(/:criado:/)
-      expect(file).toMatch(/:idade: (13|\[\[id:[^\]]+\]\[13\]\])\n/)
+      // Each a heading in the row's Properties outline (docs/plans/fields-as-rows.md).
+      const written = writtenValues(serializeWorkspace(ctx.db), ROW)
+      expect(written.find(v => v.property === 'quando')?.title).toMatch(/^<\d{4}-\d{2}-\d{2} \w{3}>$/)
+      expect(written.some(v => v.property === 'criado')).toBe(false)
+      expect(written.find(v => v.property === 'idade')?.title).toMatch(/^(13|\[\[id:[^\]]+\]\[13\]\])$/)
+    }))
+
+  // docs/plans/one-field-type-for-writing.md, step 12: a typed default
+  // would write text into a field that takes only nodes.
+  it('is left unapplied while Values is Nodes, and applies again once it is Freeform', () =>
+    withWorkspace((ctx) => {
+      updatePropertyDefinition(ctx, NOTE, { valuesMode: 'nodes' })
+      addTag(ctx, ROW, 'tarefa')
+      expect(valuesOf(ctx, ROW)['nota'] ?? []).toEqual([])
+      updatePropertyDefinition(ctx, NOTE, { valuesMode: 'freeform' })
+      addTag(ctx, OTHER, 'tarefa')
+      expect(valuesOf(ctx, OTHER)['nota']).toEqual(['por ver'])
     }))
 
   it("leaves a field the block already holds", () =>
@@ -214,7 +228,8 @@ describe('a default filled into the blocks already tagged', () => {
       expect(written).toHaveLength(3)
       for (const row of [ROW, OTHER, LATER]) expect(valuesOf(ctx, row)['idade']).toEqual(['13'])
       expect(countFieldDefaultFill(ctx, AGE)).toBe(0)
-      expect(serializeWorkspace(ctx.db).match(/:idade: \[\[id:[^\]]+\]\[13\]\]\n/g)).toHaveLength(3)
+      const file = serializeWorkspace(ctx.db)
+      for (const row of [ROW, OTHER, LATER]) expect(writtenValues(file, row).filter(v => v.property === 'idade').map(v => v.title)).toEqual(['13'])
       for (const v of written) removePropertyValue(ctx, v)
       expect(countFieldDefaultFill(ctx, AGE)).toBe(3)
       // An option by its link; each block's own date for Block created.

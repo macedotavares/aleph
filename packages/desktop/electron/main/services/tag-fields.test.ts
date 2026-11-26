@@ -37,6 +37,7 @@ import type { Ctx } from './context.js'
 import { fieldRowId } from './tag-fields.js'
 import { setTagExtends } from './tag-extends.js'
 import { writtenLabel } from './labels.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-10-05 Mon 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -163,7 +164,7 @@ describe('a block reads its fields from its tags', () => {
       addPropertyValue(ctx, author, 'Jane Austen', null)
       expect(field(ctx, EMMA, AUTHOR)).toMatchObject({ id: author.id, source: 'tag' })
       expect(fields(ctx, EMMA)).toEqual(['author tag = Jane Austen', 'rating tag'])
-      expect(serializeWorkspace(ctx.db)).toContain(':author: Jane Austen\n')
+      expect(writtenValues(serializeWorkspace(ctx.db), EMMA).map(v => [v.definition, v.title])).toEqual([[AUTHOR, 'Jane Austen']])
     })
   })
 
@@ -210,7 +211,9 @@ describe('× hides a tag field on one block', () => {
       expect(fields(ctx, DUNE)).toEqual(['rating tag = 5', 'author tag hidden'])
       expect(fields(ctx, EMMA)).toEqual(['author tag', 'rating tag'])
       expect(storedRows(ctx)).toEqual([{ block_id: DUNE, property_id: RATING }])
-      expect(serializeWorkspace(ctx.db)).toContain(`:ID: ${DUNE}\n:CREATED: ${STAMP}\n:HIDDEN: author\n:rating: `)
+      const written = serializeWorkspace(ctx.db)
+      expect(written).toContain(`:ID: ${DUNE}\n:CREATED: ${STAMP}\n:HIDDEN: author\n:END:\n`)
+      expect(writtenValues(written, DUNE).map(v => v.definition)).toEqual([RATING])
       showBlockField(ctx, DUNE, AUTHOR)
       expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating tag = 5'])
       expect(serializeWorkspace(ctx.db)).not.toContain(':HIDDEN:')

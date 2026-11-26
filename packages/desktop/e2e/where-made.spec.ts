@@ -54,11 +54,22 @@ test('a row made with Places on links to where it was made, shown on its page', 
     const labels = page.locator('.settings-pane .settings-item-label')
     await expect(labels).toHaveText(['Record where notes are made', ...MAP_ROWS])
     await expect(page.getByRole('button', { name: 'Name where you are…' })).toHaveCount(0)
+    // The guide's words (docs/voice-and-words.md, section 6 of the copy rewrite): what leaves the Mac in a sentence of its own.
+    await expect(page.locator('.settings-pane .settings-group-note').first()).toHaveText(
+      'Aleph records where a node was made. Later edits leave it as it was. While this is on, your location goes to OpenStreetMap, which names it. macOS asks once whether Aleph may read your location.',
+    )
+    await expect(page.locator('.settings-item', { hasText: 'Kept on this computer' }).locator('.settings-item-description')).toHaveText(
+      'Nothing yet. Each area the Map draws from the web is kept here, and draws again offline.',
+    )
     await page.getByLabel('Record where notes are made').click()
     await expect(labels).toHaveText(['Record where notes are made', 'Where you are', 'How finely', ...MAP_ROWS])
     await expect(page.getByRole('button', { name: 'Name where you are…' })).toBeVisible()
     await expect(page.getByText(/Aleph knows where you are, to within about \d+ metres/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open location settings' })).toHaveCount(0)
+    await expect(page.locator('.settings-pane .settings-empty')).toHaveText('No locations yet. Name where you are to add one.')
+    await page.getByRole('button', { name: 'Name where you are…' }).click()
+    await expect(page.getByLabel("The place's name")).toHaveAttribute('placeholder', 'Name this location…')
+    await page.getByRole('button', { name: 'Cancel' }).click()
     await page.keyboard.press('Escape')
 
     await gotoSection(page, 'Home')
@@ -217,10 +228,14 @@ test('the places keep their field, their tag and their names through your rename
     await page.keyboard.press('Enter')
     await page.keyboard.type('Written in Montijo')
     await page.keyboard.press('Escape')
-    await expect.poll(() => workspaceText(ws.dir)).toMatch(/\* Montijo  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:pertence_a: \[\[id:[^\]]+\]\[Lisbon\]\]/)
+    // Montijo's part-of value, in its Properties outline under the field's
+    // name as renamed (docs/plans/fields-as-rows.md).
+    await expect
+      .poll(() => workspaceText(ws.dir))
+      .toMatch(/^\*+ Montijo  :lugar:\n:PROPERTIES:\n(?:.*\n)*?:END:\n\*+ Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n\*+ \[\[id:[^\]]+\]\[Pertence a\]\]\n\*+ \[\[id:[^\]]+\]\[Lisbon\]\]$/m)
     const text = workspaceText(ws.dir)
     expect(text).not.toMatch(/^\* within$/m)
-    expect(text).not.toContain(':place:')
+    expect(text).not.toMatch(/^(?::place:|\*+ place$)/mu)
     expect(text).not.toMatch(/^\* Lisboa /m)
     expect(text).toMatch(/\* lugar\n:PROPERTIES:\n(?:.*\n)*?:ALEPH_ROLE: places\n:END:/)
     expect(text).toMatch(/\* Pertence a\n:PROPERTIES:\n(?:.*\n)*?:ALEPH_ROLE: place-within\n:END:/)

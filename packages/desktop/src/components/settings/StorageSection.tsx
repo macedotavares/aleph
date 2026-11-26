@@ -8,7 +8,8 @@ import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 import { setRecordActivity, useRecordActivity } from '../../lib/record-activity.js'
-import { FILE_MANAGER, REVEAL_IN_FILES, SYSTEM_NAME } from '../../lib/platform.js'
+import { REVEAL_IN_FILES, THIS_COMPUTER } from '../../lib/platform.js'
+import { cleanUpBody, cleanUpTitle, files, formatBytes, unusedLine } from '../../lib/storage-words.js'
 import { Button } from '../buttons/Button.js'
 
 // Settings › Storage (A3, docs/plans/attachments.md): what the workspace
@@ -32,18 +33,6 @@ import { Button } from '../buttons/Button.js'
 //
 // Below them, Record activity: the activity log's switch, on by default, an
 // app preference the main process keeps. Recent reads the log.
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-const files = (n: number) => (n === 1 ? '1 file' : `${n} files`)
-
-/** The files the system refused, among the unused the row counts: "them" when they are all of it. */
-const refusedWhom = (refused: number, unused: number): string =>
-  refused === unused ? (refused === 1 ? 'it' : 'them') : refused === 1 ? 'one of them' : `${refused} of them`
 
 export function StorageSection() {
   const [stats, setStats] = useState<AssetStorageStats | null>(null)
@@ -75,6 +64,8 @@ export function StorageSection() {
       try {
         setCleaned(await localDataService.trashUnusedAssets())
       } catch (err) {
+        // The call failed whole: the row says so in its own words, the reason to the log.
+        console.error('[storage] the clean-up failed:', err)
         setCleaned({ moved: 0, failed: [{ name: '', relPath: '', reason: err instanceof Error ? err.message : String(err) }] })
       } finally {
         setMoving(null)
@@ -89,42 +80,17 @@ export function StorageSection() {
   // there and still unused; a failed call names no file, only its error.
   const unusedNames = new Set(stats?.unused.map((u) => u.name) ?? [])
   const refused = cleaned?.failed.filter((f) => f.name !== '' && unusedNames.has(f.name)) ?? []
-  const callError = cleaned?.failed.find((f) => f.name === '')?.reason ?? null
   const refusedNames = new Set(refused.map((f) => f.name))
   const cleanable = stats?.unused.filter((u) => !refusedNames.has(u.name)).length ?? 0
 
-  // What the last cleanup did, in Aleph's words: the files it couldn't move
-  // right after the count that holds them, then the ones it moved.
-  const outcome =
-    cleaned === null
-      ? ''
-      : [
-          refused.length > 0
-            ? `${SYSTEM_NAME} kept Aleph from moving ${refusedWhom(refused.length, stats?.unused.length ?? 0)}; ${FILE_MANAGER} can.`
-            : '',
-          cleaned.moved > 0
-            ? refused.length > 0
-              ? `${cleaned.moved === 1 ? '1 other' : `${cleaned.moved} others`} moved to the Trash.`
-              : `${files(cleaned.moved)} moved to the Trash.`
-            : '',
-          callError ?? '',
-        ].filter((part) => part !== '').join(' ')
-
-  const unused =
-    moving !== null
-      ? `Moving ${files(moving)} to the Trash…`
-      : stats === null
-        ? 'Counting…'
-        : stats.unused.length === 0
-          ? outcome !== ''
-            ? outcome
-            : 'Every file is named by a block.'
-          : [
-              stats.unused.length === 1
-                ? `1 file (${formatBytes(unusedBytes)}) is named by no block.`
-                : `${stats.unused.length} files (${formatBytes(unusedBytes)}) are named by no block.`,
-              outcome,
-            ].filter((part) => part !== '').join(' ')
+  // What the last cleanup did, in Aleph's words (`lib/storage-words.ts`):
+  // the files it couldn't move right after the count that holds them, then
+  // the ones it moved.
+  const unused = unusedLine({
+    moving,
+    unused: stats?.unused ?? null,
+    cleaned: cleaned === null ? null : { refused: refused.length, moved: cleaned.moved, failed: cleaned.failed.some((f) => f.name === '') },
+  })
 
   return (
     <SettingsPage>
@@ -155,7 +121,7 @@ export function StorageSection() {
           <SettingsRow
             label={SETTINGS.recordActivity.label}
             setting={SETTINGS.recordActivity.id}
-            description="Aleph keeps where you go and what you do there for 14 days, on this computer only, and Recent reads it. Nothing reaches the workspace file."
+            description={`Aleph keeps a record of where you go in it and what you do there, for 14 days, on ${THIS_COMPUTER} only. Recent is built from it. None of it goes into the workspace’s files.`}
           >
             <Switch checked={recording} onChange={record} label={SETTINGS.recordActivity.label} />
           </SettingsRow>
@@ -164,16 +130,8 @@ export function StorageSection() {
 
       {confirming && stats !== null && (
         <ConfirmDialog
-          title="Clean up unused attachments"
-          body={
-            <>
-              <p>
-                Move <strong>{files(stats.unused.length)}</strong>{' '}
-                ({formatBytes(unusedBytes)}) to the Trash? No block names them, and they stay
-                recoverable there.
-              </p>
-            </>
-          }
+          title={cleanUpTitle(stats.unused.length)}
+          body={<p>{cleanUpBody(stats.unused.length, unusedBytes)}</p>}
           confirmLabel="Move to Trash"
           destructive
           onConfirm={cleanUp}

@@ -42,4 +42,15 @@ describe('settings as leaves (EA13c)', () => {
     expect(merged.previews).toEqual({ on: false, sites: { 'github.com': true, 'example.com': false, 'mas.to': true } })
     expect(merged.library.view).toEqual({ sort: 'name asc' })
   })
+
+  it("keeps the Library's filter as one leaf, its query's text whole", () => {
+    // The query's JSON is one string: two devices editing it keep the later edit whole.
+    const where = JSON.stringify({ filter: { kind: 'text', text: 'saga' } })
+    const filtered: WorkspaceSettings = {
+      ...DEFAULT_WORKSPACE_SETTINGS,
+      library: { view: { sort: 'created desc', group: null, filter: null, where, show: null } },
+    }
+    const leaves = settingsLeaves(filtered)
+    expect(leaves).toEqual([[['library', 'view', 'where'], where]])
+  })
 })

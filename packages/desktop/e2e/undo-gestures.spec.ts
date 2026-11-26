@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, openFieldFromTray, UNDO_HOME as SOURCE, UNDO_IDS, type Workspace, workspaceText } from './workspace.js'
+import { writtenValues } from '../test-support/org-text.js'
 
 const { RAFAEL } = UNDO_IDS
 
@@ -125,7 +126,8 @@ function allHeadings(roots: Heading[]): Heading[] {
 /**
  * Home as the file has it, in the same form as `screen`. A heading that is
  * only a link is a place of the node it names (a filed node is written in
- * full in the Library), so it reads as that node, children and all.
+ * full in the Library), so it reads as that node, children and all. A
+ * node's Properties outline is its values, no rows (docs/plans/fields-as-rows.md).
  */
 function fileHome(ws: Workspace): string[] {
   const roots = parseOrg(readOrg(ws))
@@ -133,24 +135,24 @@ function fileHome(ws: Workspace): string[] {
   for (const h of allHeadings(roots)) if (h.id) byId.set(h.id, h)
   const home = allHeadings(roots).find((h) => h.id === '00000000-0000-0000-0000-000000000008')
   const lines: string[] = []
+  const values = (h: Heading) => h.id === null && h.drawer.includes(':KIND: properties')
   const label = (s: string) => s.replace(/\[\[(?:id|ref):[^\]]+\]\[((?:[^\]]|\](?!\]))*)\]\]/g, '[$1]').replace(/\u200B/g, '')
   const render = (h: Heading, depth: number) => {
     const sole = /^\[\[id:([^\]]+)\]\[[^\]]*\]\]$/.exec(h.title)
     const target = sole && h.id === null ? byId.get(sole[1]!) : undefined
     const node = target ?? h
     lines.push('  '.repeat(depth) + label(node.title) + node.tags.map((t) => ` #${t}`).join(''))
-    for (const c of node.children) render(c, depth + 1)
+    for (const c of node.children) if (!values(c)) render(c, depth + 1)
   }
-  for (const c of home?.children ?? []) render(c, 0)
+  for (const c of home?.children ?? []) if (!values(c)) render(c, 0)
   return lines
 }
 
-/** The values of `key` in the drawer of the block with `id`, labels only. */
+/** The labels of the values of `key` of the block with `id`, in its Properties outline (docs/plans/fields-as-rows.md). */
 function fileValues(ws: Workspace, id: string, key: string): string[] {
-  const h = allHeadings(parseOrg(readOrg(ws))).find((x) => x.id === id)
-  return (h?.drawer ?? [])
-    .filter((l) => l.startsWith(`:${key}:`) || l.startsWith(`:${key}+:`))
-    .map((l) => l.slice(l.indexOf(':', 1) + 1).trim().replace(/^\[\[id:[^\]]+\]\[(.*)\]\]$/, '$1'))
+  return writtenValues(readOrg(ws), id)
+    .filter((v) => v.property === key)
+    .map((v) => v.title.replace(/^\[\[id:[^\]]+\]\[(.*)\]\]$/, '$1'))
 }
 
 /** The names bound in a tag's Fields, in order. */

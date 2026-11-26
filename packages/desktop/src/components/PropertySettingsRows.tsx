@@ -1,7 +1,7 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { PROPERTY_TYPE_LABELS } from '../lib/property-type-labels.js'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { PROPERTY_TYPE_LABELS, VALUES_MODE_LABELS } from '../lib/property-type-labels.js'
 import type { PrimitiveType, PropertyDefinition, PropertyDefinitionPatch, TagFieldSetting, TagFieldSettingPatch, ValuesMode } from '@aleph/shared'
-import { PART_OF_SECTION_NAME, capabilitiesFor, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId } from '@aleph/shared'
+import { PART_OF_SECTION_NAME, capabilitiesFor, effectiveValuesMode, relationsApply, suggestionsApply, inverseSectionName, defaultVariablesFor, isNearMatch, liveVariablesFor, rankByWords, type SystemVariableId } from '@aleph/shared'
 import { useResolvedOptions } from '../hooks/useResolvedOptions.js'
 import { contentToPlainText } from '../lib/render-links.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
@@ -15,6 +15,10 @@ import { TagChip } from './TagChip.js'
 import { TagName } from './TagName.js'
 import { localDataService } from '../services/local-data-service.js'
 import { recordFillFieldDefault } from '../services/history/index.js'
+import { RowList } from '../contexts/RowsModelContext.js'
+import { RANK } from '../lib/visible-rows.js'
+import { arriveAsSpace, leaveAsSpace } from '../lib/row-leave.js'
+import { usePropertyDefinitionMode } from '../contexts/PropertyDefinitionsContext.js'
 
 // A property definition's settings, as rows inside the outline.
 //
@@ -32,9 +36,11 @@ import { recordFillFieldDefault } from '../services/history/index.js'
 // cannot hold one.
 //
 // So they are drawn with their own bullet and muted text, and they are not
-// draggable, indentable or deletable. The `Options` container rendered below
-// them IS a real block and keeps the ordinary bullet — the difference
-// between chrome and content stays visible in one glance.
+// draggable, indentable or deletable. The `Options` container and the
+// field's search ARE real blocks and keep the ordinary bullet — the
+// difference between chrome and content stays visible in one glance. Each
+// sits under the setting it belongs to, Values (`lib/definition-rows.ts`),
+// drawn by the caller through `OutlineItem` and handed in as `valuesRows`.
 
 export interface Choice<T> {
   value: T
@@ -62,10 +68,10 @@ const MULTI_CHOICES: Choice<boolean>[] = [
   { value: true, label: 'Multiple' },
 ]
 
-const VALUES_CHOICES: Choice<ValuesMode>[] = [
-  { value: 'freeform', label: 'Freeform' },
-  { value: 'fixed', label: 'Fixed options' },
-]
+const VALUES_CHOICES: Choice<ValuesMode>[] = (['freeform', 'fixed', 'nodes'] as const).map((value) => ({
+  value,
+  label: VALUES_MODE_LABELS[value],
+}))
 
 const ON_OFF_CHOICES: Choice<boolean>[] = [
   { value: true, label: 'On' },
@@ -248,7 +254,7 @@ function DefaultRow({
   value: string | null
   onSet: (next: string | null) => Promise<void>
 }) {
-  const { options } = useResolvedOptions(fixed ? propertyId : null, type)
+  const { options } = useResolvedOptions(fixed ? propertyId : null, type, 'fixed')
   const [draft, setDraft] = useState(value ?? '')
   useEffect(() => setDraft(value ?? ''), [value])
   const row = (control: ReactNode) => (
@@ -461,10 +467,58 @@ function TagSettingRow({
   )
 }
 
-export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
-  const { definitions, update, setType, setTagSetting } = usePropertyDefinitions()
+/**
+ * A setting's own rows, drawn under it: the rows themselves, each an
+ * `OutlineItem` the caller draws, and their keys in order for the
+ * visible-rows model.
+ */
+export interface SettingRows {
+  keys: readonly string[]
+  rows: ReactNode
+  /** A choice of Values brought them: their space opens and they fade in (`useOwnRowsArrive`). */
+  arrives: boolean
+}
+
+/**
+ * Values' own rows, a level in. A choice that brings them opens their space
+ * on the row spring, pushing the settings after Values and the rows below
+ * down, while they fade in at `base`, as a row an edit brings arrives
+ * (`arriveAsSpace`, motion rule 4); opening the field or its page puts them
+ * in place at once. A choice that takes them away (`leaves`, set as the
+ * settings render without them) closes their space on the row spring while
+ * their picture fades over `quick`, as a row an edit takes away leaves
+ * (`leaveAsSpace`, D43); a field folded or a page left takes them at once
+ * with the rest.
+ */
+function OwnRows({ rows, leaves }: { rows: SettingRows; leaves: RefObject<boolean> }) {
+  const [fades] = useState(rows.arrives)
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const stop = fades && el !== null ? arriveAsSpace(el) : null
+    return () => {
+      if (leaves.current === true && el !== null) leaveAsSpace(el)
+      stop?.()
+    }
+  }, [leaves, fades])
+  return (
+    <div ref={ref} className="outline-item-children settings-row-children">
+      <RowList rank={[RANK.settings]} keys={rows.keys} />
+      {rows.rows}
+    </div>
+  )
+}
+
+export function PropertySettingsRows({ propertyId, valuesRows }: { propertyId: string; valuesRows?: SettingRows | undefined }) {
+  const { definitions, update, setValuesMode, setTagSetting } = usePropertyDefinitions()
   const { ensureExpanded } = useCollapseContext()
   const def = definitions.find(d => d.id === propertyId)
+  // The Values choice from where the rows under it read it, so the rows that
+  // follow from it and the rows drawn under it change in one frame.
+  const drawnMode = usePropertyDefinitionMode(propertyId)
+  // Whether Values' own rows, drawn last time, go with this render: read by
+  // them as they unmount, in this render's commit (`OwnRows`).
+  const ownRowsLeave = useRef(false)
 
   const patch = useCallback(
     async (p: PropertyDefinitionPatch): Promise<void> => {
@@ -485,12 +539,20 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
     if (count > 0) setFillOffer({ count, value: defaultValue })
   }, [patch, propertyId])
 
-  if (!def) return null
+  if (!def) {
+    ownRowsLeave.current = false
+    return null
+  }
   // `Values` and `Suggest saved` only where they bind. A boolean already
-  // defines its two values, a date comes from the calendar, and a search
-  // result's choices are its search's results — so those definitions show
-  // two rows, not four.
+  // defines its two values and a date comes from the calendar, so those
+  // definitions show neither. Nodes is a Values choice on a Free field
+  // alone; one stored on another type shows as Freeform
+  // (docs/plans/one-field-type-for-writing.md).
   const caps = capabilitiesFor(def.type)
+  const mode = drawnMode ?? effectiveValuesMode(def.type, def.valuesMode)
+  const valuesChoices = caps.nodes ? VALUES_CHOICES : VALUES_CHOICES.filter((c) => c.value !== 'nodes')
+  const ownRowsShown = caps.options && valuesRows !== undefined && valuesRows.keys.length > 0
+  ownRowsLeave.current = !ownRowsShown
 
   return (
     <div className="settings-rows">
@@ -498,14 +560,7 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
         label="Type"
         value={def.type}
         choices={TYPE_CHOICES}
-        // Search result writes its source search under the definition, the
-        // search's panel open to build it: tags or anything else
-        // (docs/plans/property-types.md).
-        onPick={async (type) => {
-          const made = await setType(propertyId, type)
-          // A new row starts folded; open it, and its panel shows.
-          if (made !== null) ensureExpanded(rowKeyFor({ placementId: made.placement.id })!)
-        }}
+        onPick={(type) => patch({ type })}
       />
       {liveVariablesFor(def.type).length > 0 && (
         <SettingRow
@@ -524,9 +579,9 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           onPick={(multi) => patch({ multi })}
         />
       )}
-      {(def.type === 'search-result' || (caps.options && def.valuesMode === 'fixed')) && (
-        // A field whose values are nodes: they can list who points at them,
-        // and its holder can be part of its value.
+      {relationsApply(def.type, mode) && (
+        // A field whose values can be nodes: they can list who points at
+        // them, and its holder can be part of its value.
         <>
           <InverseNameRow value={def.inverseName} partOf={def.partOf} onSet={(inverseName) => patch({ inverseName })} />
           <SettingRow
@@ -546,12 +601,25 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
       {caps.options && (
         <SettingRow
           label="Values"
-          value={def.valuesMode}
-          choices={VALUES_CHOICES}
-          onPick={(valuesMode) => patch({ valuesMode })}
+          value={mode}
+          choices={valuesChoices}
+          // Nodes writes its search under the definition, the search's panel
+          // open to build it: tags or anything else. Coming back to Nodes
+          // finds the search it kept, hidden, with its query.
+          onPick={async (valuesMode) => {
+            const made = await setValuesMode(propertyId, valuesMode)
+            // A new row starts folded; open it, and its panel shows.
+            if (made !== null) ensureExpanded(rowKeyFor({ placementId: made.placement.id })!)
+          }}
         />
       )}
-      {caps.suggestions && (
+      {ownRowsShown && (
+        // Values' own rows, under it a level in, as a row's children are:
+        // its search while Nodes, its Options while Fixed options. The
+        // setting takes no fold; the rows keep their bullets.
+        <OwnRows rows={valuesRows!} leaves={ownRowsLeave} />
+      )}
+      {suggestionsApply(def.type, mode) && (
         <SettingRow
           label="Suggest saved"
           value={def.suggestSaved}
@@ -563,17 +631,17 @@ export function PropertySettingsRows({ propertyId }: { propertyId: string }) {
           (docs/plans/field-from-parent.md). A field set by a variable holds none. */}
       {def.setBy === null && (
         <SettingRow
-          label="Fill from the row above"
+          label="Fill from the parent"
           value={def.fromParent}
           choices={ON_OFF_CHOICES}
           onPick={(fromParent) => patch({ fromParent })}
         />
       )}
-      {def.type !== 'search-result' && def.setBy === null && (
+      {mode !== 'nodes' && def.setBy === null && (
         <DefaultRow
           propertyId={propertyId}
           type={def.type}
-          fixed={caps.options && def.valuesMode === 'fixed'}
+          fixed={mode === 'fixed'}
           value={def.defaultValue}
           onSet={setDefault}
         />

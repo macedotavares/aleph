@@ -17,6 +17,7 @@ import { trashEntries, trashShown } from '../org-sync/trash-render.js'
 import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, type Ctx, type PlacementRow } from './context.js'
 import { statement } from '../db/statements.js'
 import { liveAmong } from './library-filing.js'
+import { FIELD_HOLDERS_SQL, ownBelow } from './node-places.js'
 import { buildAncestorPaths, completeRows } from './placements.js'
 import { settleTrashHeld } from './trash-held.js'
 import { clearTemplateMarks } from './tag-replace.js'
@@ -30,17 +31,12 @@ import { clearTemplateMarks } from './tag-replace.js'
 const ASIDE = [LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID] as const
 const PAGE_FIRST = 'ORDER BY parent_id IN (?, ?) ASC, created_at ASC'
 
-/** `rootId` and every block under it in `db`, through every placement. */
+/**
+ * `rootId` and what is under it, through every row and through the fields
+ * to the values that live there (`ownBelow`, docs/plans/values-as-places.md).
+ */
 function subtree(db: Database, rootId: string): string[] {
-  return db
-    .prepare(
-      `WITH RECURSIVE sub(id) AS (
-         SELECT ? UNION SELECT p.block_id FROM placements p JOIN sub ON p.parent_id = sub.id
-       )
-       SELECT id FROM sub`,
-    )
-    .pluck()
-    .all(rootId) as string[]
+  return ownBelow(db, rootId)
 }
 
 /**
@@ -121,19 +117,36 @@ function trashGroups(ctx: Ctx): Array<{ ids: string[]; at: number }> {
  * trashed block is not enough (2026-10-15: a trashed row held a place of
  * twelve Library nodes, read back from history with it, and Empty trash
  * took every row under those nodes).
+ *
+ * A field that names a node is one of its places, whether or not the node
+ * has a row (docs/plans/values-as-places.md): a node a field outside the
+ * set names is live through that field, as `liveAmong` reads it, and lives
+ * on with its rows. Until 2026-11-25 a node whose only row was under the
+ * trashed block went with it while a live node's field named it, and the
+ * value was left an empty stub.
  */
 function ownedBy(db: Database, roots: readonly string[]): Set<string> {
   const owned = new Set<string>()
   for (const root of roots) for (const id of subtree(db, root)) owned.add(id)
   const keep = new Set(roots)
-  const parentsOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck()
+  const rowParentsOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ?', { pluck: true })
+  const holdersOf = statement(db, FIELD_HOLDERS_SQL, { pluck: true })
+  /**
+   * Whether `id` has a place outside the set: a row under a block out of
+   * it, or a field of one. The holders are read one at a time and the first
+   * one outside ends the read: a node many fields name is settled by one.
+   */
+  const placedOutside = (id: string): boolean => {
+    for (const parent of rowParentsOf.all(id) as Array<string | null>) if (parent === null || !owned.has(parent)) return true
+    for (const holder of holdersOf.iterate(id) as Iterable<string>) if (!owned.has(holder)) return true
+    return false
+  }
   // Each pass lets go of what has a place outside; its rows' only place is
   // then outside too, and the next pass lets go of them.
   for (let changed = true; changed; ) {
     changed = false
     for (const id of owned) {
-      if (keep.has(id)) continue
-      if ((parentsOf.all(id) as Array<string | null>).every(p => p !== null && owned.has(p))) continue
+      if (keep.has(id) || !placedOutside(id)) continue
       owned.delete(id)
       changed = true
     }

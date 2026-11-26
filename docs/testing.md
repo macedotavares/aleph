@@ -39,7 +39,7 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 
 | Run | Takes |
 |---|---|
-| Desktop unit suite, whole (~1,700 tests) | ~25–40 s |
+| Desktop unit suite, whole (~3,400 tests, one worker) | ~15 min (932 s on 2026-11-26) |
 | A few touched unit files | seconds |
 | A scratch build for e2e | ~1 min |
 | One e2e spec file | 5–30 s |
@@ -50,6 +50,7 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 | The large-write probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=large-write.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~10 min each (9.5, 9.6 and 10.3 on 2026-11-22). It runs with the scratch build's model set aside (`Contents/Resources/models` moved out of the bundle), so search by meaning is off |
 | The outside-reload probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=outside-reload.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~10 to 11.5 min each (10.1, 10.6 and 11.4 on 2026-11-25), the two cases found by a save's timer among them since EA15b part 4b; `PROBE_PENDING=0` leaves them out. It runs with the scratch build's model set aside, as the large-write probe does. `PROBE_PAGE=1` adds a page made outside; alone (`PROBE_ONLY=page`) it takes ~3 min |
 | The long-lists probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=long-lists.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~3 min each (2.9 and 3.0 at the first two on 2026-11-22; 100k not run yet). It runs with the scratch build's model set aside, as the large-write probe does, on a folder grown with `pnpm grow-workspace … --long-list <rows>`, which adds the page of rows in your order the probe opens |
+| The Library filter's probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=library-filter.spec.ts pnpm efficiency`) at 28k, 56k | ~8 min each (8.2 and 8.4 on 2026-11-25, most of it the harness's waits for quiet; 100k not run yet). It runs with the scratch build's model set aside, as the large-write probe does, on a folder grown with `pnpm grow-workspace` alone |
 | Phone app's unit tests (simulator) | ~1–2 min with the build |
 | In the cloud: readying a container (`cloud-build.sh`) | ~1.5 min |
 | In the cloud: the desktop unit suite, whole (3,213 tests on 2026-11-24), one worker | ~37 min |
@@ -151,7 +152,8 @@ nine tests on timeouts alone. So:
   each process a 2 GB heap, runs two workers (one with `--full`), and
   stops the run once its own processes pass 2.5 GB (3.5 GB with `--full`).
   It counts only the processes it started, and a second guarded run waits
-  for the first, so two sessions never stack runs.
+  for the first, so two sessions never stack runs. Its lock is
+  `/tmp/aleph-vitest-<uid>.lock`, the same under any `TMPDIR`.
 - A killed vitest leaves its workers alive (`node (vitest N)`, 0.5–0.9 GB
   each); the guard kills them with it. Never `pkill` every vitest on the
   Mac: another session's run is among them.
@@ -279,6 +281,11 @@ worktree of its own, so its build never takes the other's unfinished code
   `page.mouse.click` at its `boundingBox()` centre, as a person does.
 - Marks beside text are held within 0.75 px from pixels
   (`packages/desktop/e2e/ink.ts`), in both themes.
+- A spec or a probe quits the app with `quitApp(app)`
+  (`packages/desktop/test-support/quit-app.ts`), never `app.close()`.
+  Playwright's close sends the quit through the inspector, which Node runs
+  inside whatever the main process is running: inside a statement reading
+  rows, the final save found the connection busy (2026-11-25).
 
 ## The site
 

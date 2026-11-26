@@ -734,6 +734,46 @@ body.outliner-dnd-active * {
   transition: none;
 }
 
+/* A field's own rows drawn under one of its settings (`.settings-row-children`,
+   `lib/definition-rows.ts`): its search under Values · Nodes, its Options
+   under Values · Fixed options. The thread runs as it does to any row under
+   a row: from the field's bullet down its guide, curving into the setting's
+   `◦`, and from the `◦` down the setting's own guide into the row. */
+.outline-item-children:has(> .settings-rows > .settings-row-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  width: 18px;
+  top: 0;
+  bottom: anchor(--thread center);
+  border-left: 1px solid var(--accent);
+  border-bottom: 1px solid var(--accent);
+  border-bottom-left-radius: 8px;
+  corner-shape: round;
+  pointer-events: none;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.settings-row:has(+ .settings-row-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .settings-row-bullet {
+  anchor-name: --thread;
+}
+
+.outline-item:not(.block-properties-item):has(> .outline-item-children > .settings-rows > .settings-row-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path])) > .outline-item-row::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  width: 1px;
+  top: calc(var(--row-first-line-center) + 8px);
+  bottom: -1px;
+  background: var(--accent);
+  pointer-events: none;
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+
+.settings-row:has(+ .settings-row-children > .outline-item:not(.block-properties-item):is(:focus-within, [data-on-path]))::before {
+  background: var(--accent);
+}
+
 /* Where the property table and the removed-field tray above it start, one
    value so they line up: the table's outline under the left of the
    Properties heading's chevron (2026-10-07). Under the heading's label, a
@@ -1327,9 +1367,13 @@ body.outliner-dnd-active * {
   user-select: none;
 }
 
-/* Leading-slot icon — either the tag shape (default) or the remove button
-   (on hover). Both share a fixed-width slot so the pill doesn't jiggle
-   when the swap happens. The tag is the tag bullet's own glyph (D30). */
+/* Leading-slot icon: the tag shape (default) and the remove button (on
+   hover) share one 13px slot, the cross laid over the icon's place, so the
+   pill doesn't jiggle when they change places. The tag is the tag bullet's
+   own glyph (D30). On hover the icon shrinks to nothing as it fades out and
+   the cross grows from nothing as it fades in, over `quick` (Motion, rule 6;
+   the fill's edge runs with them, primitives.css); leaving runs the reverse.
+   Under reduced motion nothing scales and the two fade (rule 7). */
 .block-tag-icon,
 .block-tag-remove {
   width: 13px;
@@ -1351,7 +1395,18 @@ body.outliner-dnd-active * {
   transform: translateY(1px);
 }
 
+.block-tag-icon {
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+
 .block-tag-remove {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--space-2);
+  margin-block: auto;
   background: none;
   border: none;
   padding: 0;
@@ -1359,15 +1414,44 @@ body.outliner-dnd-active * {
      doesn't flash red; the red says what a click there does. */
   color: var(--ink-muted);
   cursor: pointer;
-  display: none;
-}
-
-.block-tag:hover .block-tag-icon {
-  display: none;
+  /* Hidden at rest, so the keyboard doesn't land on it; the visibility
+     change waits out the fade. */
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out),
+    visibility var(--motion-quick) var(--ease-out);
 }
 
 .block-tag:hover .block-tag-remove {
-  display: inline-flex;
+  opacity: 1;
+  visibility: visible;
+}
+
+.block-tag:not(.block-tag--readonly):hover .block-tag-icon {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block-tag-remove {
+    transform: scale(0);
+  }
+
+  .block-tag:hover .block-tag-remove {
+    transform: none;
+  }
+
+  .block-tag:not(.block-tag--readonly):hover .block-tag-icon {
+    transform: translateY(1px) scale(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block-tag-icon,
+  .block-tag-remove {
+    transition: opacity var(--motion-quick) var(--ease-out), visibility var(--motion-quick) var(--ease-out);
+  }
 }
 
 .block-tag-remove:hover {
@@ -1399,11 +1483,6 @@ body.outliner-dnd-active * {
   color: inherit;
   font: inherit;
   cursor: inherit;
-}
-
-.block-tag.block-tag--readonly:hover .block-tag-icon {
-  /* No icon swap on the read-only variant — no remove button to reveal. */
-  display: inline-flex;
 }
 
 /* Wrapper around the input + autocomplete — sibling of .block-tags in the

@@ -3,6 +3,8 @@
 // delete or move to Home. A row of the Library's View… panel (2026-10-14),
 // held by the Library's outline while it is open and never written to the
 // file: the View button's dot and the chip under the title say it is on.
+// Show works with the panel's Filter (docs/plans/library-filter.md): the
+// list shows what both keep, the orphans the filter matches.
 
 import { createContext, useContext, useEffect, useState } from 'react'
 import { LIBRARY_BLOCK_ID } from '@aleph/shared'

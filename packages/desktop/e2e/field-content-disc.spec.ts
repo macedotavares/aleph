@@ -35,8 +35,8 @@ ${d('hh000000-0000-4000-a000-000000000021', ':KIND: fields\n')}***** [[ref:${EMP
 ** Properties
 ${d('00000000-0000-0000-0000-000000000005')}*** sector
 ${d(SECTOR, ':TYPE: free\n:MULTI: false\n')}*** empresa
-${d(EMPRESA, ':TYPE: search-result\n:MULTI: false\n')}*** contacto
-${d(CONTACTO, ':TYPE: search-result\n:MULTI: false\n')}`
+${d(EMPRESA, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}*** contacto
+${d(CONTACTO, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}`
 
 
 const row = (page: Page, name: string) =>

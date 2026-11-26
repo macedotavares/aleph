@@ -84,6 +84,7 @@ From page three.
 * [[id:e96a57e8-2ac0-4cbf-a27a-9c37456eb0a6][new Ana and Ghost]]
 * Typed in Emacs, no drawer
 ** and its child, no drawer either
+* [[id:fd000000-0000-4000-a000-000000000002]]
 * Emacs row with a tag  :emacstag:
 * [[id:fd000000-0000-4000-a000-000000000004][Ana]]
 ** under a wrapper of Ana

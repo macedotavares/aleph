@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { APP, gotoSection, launchWith, workspaceText, workspaceFiles } from './workspace.js'
+import { APP, gotoSection, launchWith, workspaceText, workspaceFiles, quitApp } from './workspace.js'
 
 // The git the build carries: in the Mac's bundle, `Contents/Resources` beside
 // `Contents/MacOS`; in a Linux build, `resources` beside the binary.
@@ -35,7 +35,7 @@ test('an edit, then a quit, is a version that names the block', async () => {
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(', kept')
     await page.waitForTimeout(1_500)
-    await ws.app.close()
+    await quitApp(ws.app)
 
     const workspaces = join(ws.dir, 'userdata', 'workspaces')
     const repo = join(workspaces, readdirSync(workspaces)[0]!, 'history.git')
@@ -51,7 +51,7 @@ test('an edit, then a quit, is a version that names the block', async () => {
 
     // Nothing new: the relaunch's open finds the file as HEAD holds it.
     await ws.relaunch()
-    await ws.app.close()
+    await quitApp(ws.app)
     expect(git('log', '--format=%s', 'main').trim().split('\n')).toHaveLength(subjects.length)
   } finally {
     await ws.close()
@@ -62,7 +62,7 @@ test('a relaunch with fresh app data finds every version in the folder’s copy'
   const ws = await launchWith(SOURCE)
   try {
     // The open's versions: the file as found, then what the open wrote.
-    await ws.app.close()
+    await quitApp(ws.app)
     const workspaces = join(ws.dir, 'userdata', 'workspaces')
     const repo = join(workspaces, readdirSync(workspaces)[0]!, 'history.git')
     const git = (...args: string[]) =>
@@ -80,7 +80,7 @@ test('a relaunch with fresh app data finds every version in the folder’s copy'
 
     // The index and the repo go with app data; the folder brings the versions back.
     await ws.reopen()
-    await ws.app.close()
+    await quitApp(ws.app)
     expect(git('log', '--format=%H %s', 'main')).toBe(versions)
   } finally {
     await ws.close()

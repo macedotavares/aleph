@@ -45,7 +45,7 @@ import {
   indexToKey,
   parseFragment,
   parsePropertyValues,
-  parseSolePlacementHeading,
+  parsePlacementLine,
   plainOrgBlock,
   resolveDrawerKey,
   slugifyPropertyName,
@@ -447,7 +447,7 @@ function* placeRootsSteps(
             blockId: row.blockId,
             parentId: slot.parentId,
             position: key,
-            isReference: parseSolePlacementHeading(node.block.content)?.isReference ?? false,
+            isReference: parsePlacementLine(node.block.content)?.isReference ?? false,
           })
         } else {
           receipt.created.push(row)
@@ -595,7 +595,7 @@ function insertNode(
   // doesn't have becomes a row holding the link's label.
   const sole =
     block.id === null && block.note === '' && block.task === null && block.planning === null && node.children.length === 0
-      ? parseSolePlacementHeading(block.content)
+      ? parsePlacementLine(block.content)
       : null
   if (sole !== null) {
     if (isLive(db, sole.uuid) && !ANCHORS.has(sole.uuid)) {
@@ -885,7 +885,7 @@ function placementExists(db: Database, id: string): boolean {
 
 /** Whether a paste's top-level row placed a node that was already there, for the receipt. */
 function isPlacementOfExisting(node: FragmentNode, row: { blockId: string }, db: Database): boolean {
-  const sole = node.block.id === null ? parseSolePlacementHeading(node.block.content) : null
+  const sole = node.block.id === null ? parsePlacementLine(node.block.content) : null
   return sole !== null && sole.uuid === row.blockId && blockExists(db, row.blockId)
 }
 

@@ -250,3 +250,25 @@ export function parseSolePlacementHeading(
   }
   return null
 }
+
+/** `[[id:UUID]]` or `[[ref:UUID]]` alone: a link with no label, as Emacs lets one be typed. */
+const BARE_LINK = /^\[\[(id|ref):([^[\]]+)\]\]$/u
+
+/**
+ * A heading with no drawer, read as a placement line (CLAUDE.md, rule 2):
+ * its whole text one `id:` or `ref:` link, labelled or not. Aleph writes its
+ * placement lines with their node's name as the label; one typed in Emacs
+ * with none (`[[id:X]]`) places the node as well, its label empty, and the
+ * next save writes the name in (the user's answer, 2026-11-26). The drawer
+ * alone tells a place from a row, so only a reader of a file's heading lines
+ * with no drawer calls this; a row's text goes by
+ * `parseSolePlacementHeading`, which needs the label.
+ */
+export function parsePlacementLine(
+  s: string,
+): { uuid: string; label: string; isReference: boolean } | null {
+  const labelled = parseSolePlacementHeading(s)
+  if (labelled !== null) return labelled
+  const bare = BARE_LINK.exec(s.trim())
+  return bare === null ? null : { uuid: bare[2]!, label: '', isReference: bare[1] === 'ref' }
+}

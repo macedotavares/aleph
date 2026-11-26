@@ -39,6 +39,7 @@ import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { TRASH_FILE } from './workspace-trash.js'
 import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { holderLabels } from '../../test-support/org-text.js'
 
 const env = vi.hoisted(() => {
   const was = process.env['ALEPH_SAVE_JOB_BLOCKS']
@@ -592,7 +593,8 @@ describe('a large save renders in the jobs process', () => {
     mkdirSync(folder(), { recursive: true })
     writeFolderText(folder(), named())
     const read = (path: string) => readFileSync(join(folder(), path), 'utf8')
-    const labelsIn = (text: string) => [...text.matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))].map(m => m[1]!)
+    // A holder's line: a drawer's, or a Properties outline's (docs/plans/fields-as-rows.md).
+    const labelsIn = (text: string) => holderLabels(text, 'fase', NODE)
     const holderFiles = [...MONTHS, 'home.org']
     const filesSay = () => Object.fromEntries(holderFiles.map(path => [path, [...new Set(labelsIn(read(path)))]]))
     const everywhere = (name: string) => Object.fromEntries(holderFiles.map(path => [path, [name]]))

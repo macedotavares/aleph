@@ -32,6 +32,7 @@ import type { Ctx } from './context.js'
 import { getBlockRows } from './blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { extractInlineLinkTargets, renderInlineLinks } from './graph.js'
+import { fieldAboveArm, fieldHolders, rowsAboveArm } from './node-places.js'
 import { buildAncestorPaths, completeRows, pathParentId, unlinkedAmong } from './placements.js'
 import { statement } from '../db/statements.js'
 
@@ -75,13 +76,19 @@ export function subtreeLevels(ctx: Ctx, blockId: string, depth: number = RELATED
   return levels
 }
 
-/** Every block above any place of `blockId`, the anchors included. */
+/**
+ * Every block above any place of `blockId`, the anchors included: above a
+ * row its parents, above a node that lives in a field its holders
+ * (`node-places.ts`).
+ */
 export function ancestorsOf(ctx: Ctx, blockId: string): Set<string> {
   const rows = ctx.db
     .prepare(
-      `WITH RECURSIVE up(id) AS (
-         SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL
-         UNION SELECT p.parent_id FROM placements p JOIN up ON p.block_id = up.id WHERE p.parent_id IS NOT NULL
+      `WITH RECURSIVE start(id) AS (SELECT ?), up(id) AS (
+         ${rowsAboveArm('start')}
+         UNION ${fieldAboveArm('start')}
+         UNION ${rowsAboveArm('up')}
+         UNION ${fieldAboveArm('up')}
        ) SELECT id FROM up`,
     )
     .pluck()
@@ -133,14 +140,7 @@ export function tiedTo(ctx: Ctx, blockId: string): Set<string> {
     .pluck()
     .all(blockId) as string[]
   for (const id of values) tied.add(id)
-  const holders = db
-    .prepare(
-      `SELECT bp.block_id FROM block_property_values bpv JOIN block_properties bp ON bp.id = bpv.property_id
-         WHERE bpv.ref_block_id = ?`,
-    )
-    .pluck()
-    .all(blockId) as string[]
-  for (const id of holders) tied.add(id)
+  for (const id of fieldHolders(db, blockId)) tied.add(id)
   return tied
 }
 

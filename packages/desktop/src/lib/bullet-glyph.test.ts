@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { PrimitiveType } from '@aleph/shared'
 import { bulletGlyphFor, isLineGlyph, type BulletGlyphInput } from './bullet-glyph.js'
 
 const plain: BulletGlyphInput = { isSearch: false, isTag: false, fieldType: null, isClone: false }
@@ -18,7 +19,11 @@ describe('bulletGlyphFor', () => {
   it('gives tags, fields and search nodes no clone form', () => {
     expect(bulletGlyphFor({ ...plain, isSearch: true, isClone: true })).toBe('search')
     expect(bulletGlyphFor({ ...plain, isTag: true, isClone: true })).toBe('tag')
-    expect(bulletGlyphFor({ ...plain, fieldType: 'search-result', isClone: true })).toBe('field-search-result')
+    expect(bulletGlyphFor({ ...plain, fieldType: 'free', isClone: true })).toBe('field-free')
+  })
+
+  it('draws a type this build doesn\'t know with Free\'s glyph', () => {
+    expect(bulletGlyphFor({ ...plain, fieldType: 'search-result' as PrimitiveType })).toBe('field-free')
   })
 })
 

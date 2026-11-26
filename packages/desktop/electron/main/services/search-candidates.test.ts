@@ -57,7 +57,7 @@ function source(): string {
   )
 }
 
-const node = (n: number) => ({ type: 'search-result' as const, raw: `Row ${n}`, refBlockId: id(n) })
+const node = (n: number) => ({ type: 'free' as const, raw: `Row ${n}`, refBlockId: id(n) })
 
 const clauses: Array<[string, FilterNode]> = [
   ['a tag', { kind: 'tag', op: 'has-any', tags: ['task'] }],

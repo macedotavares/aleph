@@ -246,4 +246,22 @@ describe('parseInChunks', () => {
     const text = '#+title: Inbox\nloose words\n* One\n:PROPERTIES:\n:ID: a1\n:END:\n* Two\n'
     expect(drive(text, 1).blocks).toEqual(parse(text))
   })
+
+  // An outline cut between two pieces still folds into its holder's values
+  // (docs/plans/fields-as-rows.md): a piece per heading cuts it everywhere.
+  it('folds a Properties outline that straddles pieces', () => {
+    const text = [
+      '* A film', ':PROPERTIES:', ':ID: f1', ':END:',
+      '** Properties', ':PROPERTIES:', ':KIND: properties', ':END:',
+      '*** rating', ':PROPERTIES:', ':PROPERTY: d1', ':END:',
+      '**** 4', ':PROPERTIES:', ':ID: v1', ':END:',
+      '*** director', ':PROPERTIES:', ':PROPERTY: d2', ':END:',
+      '**** [[id:p1][Lena Varga]]',
+      '** A row of notes', ':PROPERTIES:', ':ID: r1', ':END:', '',
+    ].join('\n')
+    const pieces = drive(text, 1)
+    expect(pieces.pieces).toBeGreaterThanOrEqual(6)
+    expect(pieces.blocks).toEqual(parse(text))
+    expect(pieces.blocks.map(b => b.content)).not.toContain('Properties')
+  })
 })

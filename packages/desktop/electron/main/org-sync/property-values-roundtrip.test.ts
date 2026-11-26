@@ -27,6 +27,7 @@ import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { writtenLabel } from '../services/labels.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-09-25 Fri 09:00]'
 const TRIP = 'cc000000-0000-4000-a000-000000000001'
@@ -89,9 +90,15 @@ const CITIES = [
   `:city: [[id:${SF}][San Francisco]]`,
   `:city: [[id:${LISBON}][Lisbon Portugal]]`,
 ].join('\n')
-// As Aleph writes them: a later value as `:city+:`, which Org adds to the
-// key (docs/plans/emacs-org-file.md); the plain repeat above still reads.
-const CITIES_WRITTEN = CITIES.split('\n').map((l, i) => (i === 0 ? l : l.replace(':city:', ':city+:')))
+// As Aleph writes them, in Trip's Properties outline
+// (docs/plans/fields-as-rows.md): a node with no heading of its own, which a
+// load gives no place, written in full there; one living in the Library, its
+// line. The plain repeat above still reads, as Org writes a key's values.
+const CITIES_WRITTEN = [
+  { property: 'city', definition: null, title: 'New York', id: NY },
+  { property: 'city', definition: null, title: 'San Francisco', id: SF },
+  { property: 'city', definition: null, title: `[[id:${LISBON}][Lisbon Portugal]]`, id: null },
+]
 
 async function withCtx<T>(source: string, fn: (ctx: Ctx) => T | Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-values-'))
@@ -112,8 +119,8 @@ async function withCtx<T>(source: string, fn: (ctx: Ctx) => T | Promise<T>): Pro
 const valuesOf = (ctx: Ctx, blockId: string, key: string) =>
   (getBlockProperties(ctx, blockId).find(p => p.key === key)?.values ?? []).map(v => ({ ...v, value: writtenLabel(ctx.db, v.id) ?? v.value }))
 
-const drawerLines = (text: string, key: string) =>
-  text.split('\n').filter(l => l.startsWith(`:${key}: `) || l.startsWith(`:${key}+: `))
+/** `holder`'s values of `key`, as its Properties outline writes them. */
+const written = (text: string, holder: string, key: string) => writtenValues(text, holder).filter(v => v.property === key)
 
 const parentsOf = (ctx: Ctx, blockId: string) =>
   ctx.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(blockId) as string[]
@@ -136,7 +143,7 @@ describe('values through the org file', () => {
   it('one line per value, labels with spaces, in order, byte-stable', async () => {
     await withCtx(workspace(CITIES), async ctx => {
       const first = serializeWorkspace(ctx.db)
-      expect(drawerLines(first, 'city')).toEqual(CITIES_WRITTEN)
+      expect(written(first, TRIP, 'city')).toEqual(CITIES_WRITTEN)
       loadWorkspace(ctx.db, first)
       expect(valuesOf(ctx, TRIP, 'city').map(v => v.value)).toEqual(['New York', 'San Francisco', 'Lisbon Portugal'])
       expect(serializeWorkspace(ctx.db)).toBe(first)
@@ -155,8 +162,8 @@ describe('values through the org file', () => {
         expect(valuesOf(ctx, TRIP, 'note').map(v => v.value)).toEqual(['Q1 [draft]'])
         loadWorkspace(ctx.db, serializeWorkspace(ctx.db))
       }
-      // Written the way Org writes such a label.
-      expect(drawerLines(serializeWorkspace(ctx.db), 'note')).toEqual([`:note: [[id:${DRAFT}][Q1 [draft]​]]`])
+      // Its node's heading, the label its title.
+      expect(written(serializeWorkspace(ctx.db), TRIP, 'note')).toEqual([{ property: 'note', definition: null, title: 'Q1 [draft]', id: DRAFT }])
     })
   })
 
@@ -170,11 +177,13 @@ describe('values through the org file', () => {
 })
 
 describe('a value holding text beside a pill', () => {
-  it('is written on its drawer line and reloads with its pill, unplaced', async () => {
+  it('is its node\'s heading in the outline, and reloads with its pill, unplaced', async () => {
     await withCtx(workspace(CITIES), async ctx => {
-      typeBesidePill(ctx)
+      const holder = typeBesidePill(ctx)
       const first = serializeWorkspace(ctx.db)
-      expect(drawerLines(first, 'director')).toEqual([`:director: Directed by [[id:${WKW}][Chen Ka-wing]]`])
+      expect(written(first, FILM, 'director')).toEqual([
+        { property: 'director', definition: DIRECTOR, title: `Directed by [[id:${WKW}][Chen Ka-wing]]`, id: holder },
+      ])
       loadWorkspace(ctx.db, first)
       const value = valuesOf(ctx, FILM, 'director')[0]!
       expect(value.value).toBe('Directed by Chen Ka-wing')
@@ -217,9 +226,12 @@ describe('a value holding text beside a pill', () => {
           "INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES ('shared', ?, 'x', ?, 9, 0, 0)",
         )
         .run(trip.id, holder)
-      expect(drawerLines(serializeWorkspace(ctx.db), 'director')).toEqual([
-        `:director: [[id:${holder}][Directed by Chen Ka-wing]]`,
+      // Written in full under its first holder by id, Trip; the film's its line.
+      const text = serializeWorkspace(ctx.db)
+      expect(written(text, FILM, 'director')).toEqual([
+        { property: 'director', definition: DIRECTOR, title: `[[id:${holder}][Directed by Chen Ka-wing]]`, id: null },
       ])
+      expect(written(text, TRIP, 'city').at(-1)).toEqual({ property: 'city', definition: null, title: `Directed by [[id:${WKW}][Chen Ka-wing]]`, id: holder })
     })
   })
 })
@@ -228,12 +240,12 @@ describe('a value holding text beside a pill', () => {
 // its label alone lost the address at the next load, as an attachment's
 // did.
 describe('a value holding a web link', () => {
-  it('is written on its drawer line with its address, and reloads with it', async () => {
+  it('is its node\'s heading with its address, and reloads with it', async () => {
     await withCtx(workspace(CITIES), async ctx => {
       const value = valuesOf(ctx, TRIP, 'city')[0]!
       updateBlock(ctx, value.refBlockId!, '[[https://example.com/wkw][Chen Ka-wing]]', null)
       const first = serializeWorkspace(ctx.db)
-      expect(drawerLines(first, 'city')[0]).toBe(':city: [[https://example.com/wkw][Chen Ka-wing]]')
+      expect(written(first, TRIP, 'city')[0]).toEqual({ property: 'city', definition: null, title: '[[https://example.com/wkw][Chen Ka-wing]]', id: NY })
       loadWorkspace(ctx.db, first)
       const again = valuesOf(ctx, TRIP, 'city')[0]!
       expect(getBlock(ctx, again.refBlockId!).content).toBe('[[https://example.com/wkw][Chen Ka-wing]]')

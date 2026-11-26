@@ -59,6 +59,11 @@ export interface OrgBlock {
    * takes, `place-within` on the places' part-of field. Null for none.
    */
   role: string | null
+  /**
+   * `:PROPERTY:`, on a property heading under a node's Properties outline
+   * (docs/plans/fields-as-rows.md): the definition's id. Null for none.
+   */
+  propertyOf: string | null
   /** From `:ID:`. Null when the drawer omits it, or there is no drawer. */
   id: string | null
   /**
@@ -84,7 +89,7 @@ export interface OrgBlock {
   propType: string | null
   /** `:MULTI:`. Strict equality with the literal "true". */
   propMulti: boolean | null
-  /** `:VALUES:`, property definitions only: `fixed` or `tagged`. Absent means `freeform`. */
+  /** `:VALUES:`, property definitions only: `fixed` or `nodes`. Absent means `freeform`. */
   propValuesMode: string | null
   /** `:SUGGEST:`. Strict inequality with the literal "false"; absent means true. */
   propSuggest: boolean | null
@@ -249,6 +254,9 @@ export const RESERVED_KEYS: readonly string[] = [
   'RADIUS',
   'QUIET',
   'ALEPH_ROLE',
+  // A property heading's definition, in a node's Properties outline
+  // (docs/plans/fields-as-rows.md).
+  'PROPERTY',
   'TYPE',
   'MULTI',
   'REQUIRED',
@@ -327,6 +335,9 @@ export const ORG_PROPERTY_KEYS: readonly string[] = [
  * the outline: the kind is the file's, never the index's.
  */
 export const VALUE_HEADING_KIND = 'value'
+
+/** `:KIND:` of a node's Properties outline (docs/plans/fields-as-rows.md). */
+export const PROPERTIES_KIND = 'properties'
 
 // The container kinds are defined in `@aleph/shared` (rule §3: the type is
 // the contract, and both the main process and the renderer read these).

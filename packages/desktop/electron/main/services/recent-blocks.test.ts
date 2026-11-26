@@ -102,7 +102,7 @@ const VALUES_SOURCE =
   h(4, '42', COUNT, ':KIND: value\n') +
   h(3, 'Carol Pires', CAROL) +
   h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
-  h(3, 'attendees', ATTENDEES, ':TYPE: search-result\n:INVERSE: Meetings\n') +
+  h(3, 'attendees', ATTENDEES, ':TYPE: free\n:VALUES: nodes\n:INVERSE: Meetings\n') +
   h(3, 'finding', FINDING, ':TYPE: free\n') +
   h(3, 'held', WHENDEF, ':TYPE: date\n') +
   h(3, 'count', COUNTDEF, ':TYPE: number\n')

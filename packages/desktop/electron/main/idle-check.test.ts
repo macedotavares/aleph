@@ -5,7 +5,7 @@
 // a write that forgot to ask for its save still reaches the files.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeFolderText } from './org-sync/test-support.js'
@@ -102,17 +102,25 @@ describe('the idle check by file', () => {
 })
 
 describe('the idle check through the jobs process (EA15b part 8d)', () => {
-  /** A host that runs the check job in this process, a turn later, as the real one runs it apart. */
+  /**
+   * A host that runs the check job in this process, a turn later, as the
+   * real one runs it apart. A check's answer waits while `hold()` is on,
+   * until `release()`, to stand in the time its render takes.
+   */
   function hostHere() {
     const ran: WorkspaceJob[] = []
+    const gate = { held: false, waiting: [] as Array<() => void> }
     const host: WorkspaceJobs = {
       run(job) {
         ran.push(job)
         const done = new Promise<JobResult>(resolve => {
           setImmediate(() => {
             try {
-              if (job.kind === 'check') resolve({ ok: true, check: runCheckJob(job) })
-              else if (job.kind === 'open') resolve({ ok: true, opened: runOpenJob(job, () => {}) })
+              if (job.kind === 'check') {
+                const check = runCheckJob(job)
+                if (gate.held) gate.waiting.push(() => resolve({ ok: true, check }))
+                else resolve({ ok: true, check })
+              } else if (job.kind === 'open') resolve({ ok: true, opened: runOpenJob(job, () => {}) })
               else throw new Error(`no ${job.kind} jobs in this test`)
             } catch (err) {
               resolve({ ok: false, error: err instanceof Error ? err.message : String(err) })
@@ -123,7 +131,17 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
       },
       stop() {},
     }
-    return { host, ran }
+    return {
+      host,
+      ran,
+      hold: () => {
+        gate.held = true
+      },
+      release: () => {
+        gate.held = false
+        for (const go of gate.waiting.splice(0)) go()
+      },
+    }
   }
 
   /** The job's setImmediate (faked with the timers here), its answer's microtasks, and the continuation's, flushed. */
@@ -184,5 +202,45 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
     expect(ran.length).toBeGreaterThan(0)
     expect(recorded(s, 'home.org')).toBe(onDisk('home.org'))
     expect(readFileSync(join(folder(), 'home.org'), 'utf8')).toContain('Typed again')
+  })
+
+  // LR1: the folder was read before the job started, and its answer comes
+  // some turns later. The full render that heals a record astray writes
+  // every file the record calls apart, so a file edited in another app
+  // meanwhile goes first, through the reload, and the next check heals.
+  it('a record astray, with its file edited outside Aleph while the job reads, keeps the edit: the reload takes it in before anything is rendered', async () => {
+    const jobs = hostHere()
+    const s = startOn(jobs.host)
+    await landed()
+    await vi.advanceTimersByTimeAsync(70_000)
+    const ctx = s.getCtx()!
+    updateBlock(ctx, NOTE, 'Typed again', null)
+    await vi.advanceTimersByTimeAsync(2_000)
+    astray(s, 'home.org')
+    jobs.hold()
+    await vi.advanceTimersByTimeAsync(31_000)
+    await landed()
+    expect(jobs.ran.filter(j => j.kind === 'check')).toHaveLength(1)
+    // Home's file gains a heading in another app while the job's answer is on its way.
+    const home = () => readFileSync(join(folder(), 'home.org'), 'utf8')
+    appendFileSync(join(folder(), 'home.org'), '* Added outside\n')
+    jobs.release()
+    await landed()
+    // Nothing was rendered over it.
+    expect(home()).toContain('* Added outside\n')
+    // The watch's reload takes the heading in, and its save gives it its id.
+    await vi.advanceTimersByTimeAsync(6_000)
+    await landed()
+    const added = () => ctx.db.prepare("SELECT id FROM blocks WHERE content = 'Added outside'").pluck().all() as string[]
+    expect(added()).toHaveLength(1)
+    expect(home()).toContain('* Added outside\n')
+    expect(home()).toContain(`:ID: ${added()[0]}`)
+    expect(home()).toContain('Typed again')
+    // And the next quiet stretch finds the record and the file in step.
+    await vi.advanceTimersByTimeAsync(40_000)
+    await landed()
+    expect(recorded(s, 'home.org')).toBe(onDisk('home.org'))
+    expect(added()).toHaveLength(1)
+    expect(home().match(/^\* Added outside$/gmu)).toHaveLength(1)
   })
 })

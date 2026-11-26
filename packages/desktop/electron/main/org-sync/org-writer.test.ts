@@ -23,7 +23,9 @@ import {
   MENTION,
   PERSON,
   PROJECT,
+  DAY,
   DAY_ROW,
+  MONTH,
   SCENARIOS,
   SOURCE,
   STEP,
@@ -38,7 +40,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { blobId, leftOut, readIndexZone, recordUnwritten, unwrittenBlocks, type Unwritten } from '../org-file-state.js'
-import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, updateBlock } from '../services/blocks.js'
+import { addTag, addTagProperty, getOrCreateDate, removeTagProperty, setBlockNote, updateBlock } from '../services/blocks.js'
 import { movePlacement } from '../services/placements.js'
 import { settleLabels } from '../services/labels.js'
 import { trashBlock } from '../services/trash.js'
@@ -83,8 +85,37 @@ function sameAsFull(db: Database, out: RenderedOrg): void {
   for (const [path, text] of out.files) expect(text, path).toBe(full.get(path) ?? null)
 }
 
-/** A drawer line naming a node by its label: `:key: [[id:…][label]]`. */
-const VALUE_LINE = /^(:[^\s:]+:) \[\[id:([^\]]+)\]\[.*\]\]$/u
+/**
+ * A value's line naming a node by its label: a drawer's, `:key: [[id:…][label]]`,
+ * or one in a Properties outline, `**** [[id:…][label]]` (docs/plans/fields-as-rows.md).
+ */
+const VALUE_LINE = /^(:[^\s:]+: |\*+ )\[\[id:([^\]]+)\]\[.*\]\]$/u
+
+/**
+ * The lines of `lines` that are a value's line in a Properties outline: a
+ * heading's line there places nothing. With `depth` 1, the property
+ * headings' lines instead, each one link to its definition
+ * (docs/plans/leaner-files.md).
+ */
+function outlineValueLines(lines: readonly string[], depth = 2): Set<number> {
+  const out = new Set<number>()
+  const outlines: number[] = []
+  let level = 0
+  let headed = false
+  for (let i = 0; i < lines.length; i++) {
+    const stars = /^(\*+) /u.exec(lines[i]!)
+    if (stars !== null) {
+      level = stars[1]!.length
+      headed = true
+      while (outlines.length > 0 && outlines[outlines.length - 1]! >= level) outlines.pop()
+      if (outlines.length > 0 && level === outlines[outlines.length - 1]! + depth) out.add(i)
+      continue
+    }
+    if (lines[i] === ':ID: ' || /^:ID: /u.test(lines[i]!)) headed = false
+    if (lines[i] === ':KIND: properties' && headed) outlines.push(level)
+  }
+  return out
+}
 
 /**
  * Before a rename's catch-up (EA15b part 2c): the files differ from a full
@@ -104,11 +135,21 @@ function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, str
     const a = saved.split('\n')
     const b = text.split('\n')
     if (a.length !== b.length) same(`${label}: ${path} before the catch-up differs from a full render beyond its holders' labels`, saved, text)
+    const values = outlineValueLines(b)
+    const properties = outlineValueLines(b, 1)
     for (let i = 0; i < a.length; i++) {
       if (a[i] === b[i]) continue
       const was = VALUE_LINE.exec(a[i]!)
       const now = VALUE_LINE.exec(b[i]!)
-      if (was === null || now === null || was[1] !== now[1] || was[2] !== now[2] || !behind.has(was[2]!)) {
+      const valueLine = was !== null && (was[1]!.startsWith(':') || values.has(i))
+      // A property heading's title, its definition renamed and listed: the
+      // holders' headings catch up by steps (docs/plans/fields-as-rows.md, decision 7).
+      const property = /^(\*+) /u.exec(a[i]!)?.[1]
+      const definition = b[i + 1] === ':PROPERTIES:' ? /^:PROPERTY: (\S+)$/u.exec(b[i + 2] ?? '')?.[1] : undefined
+      if (property !== undefined && b[i]!.startsWith(`${property} `) && a[i + 2] === b[i + 2] && definition !== undefined && behind.has(definition)) continue
+      // The same, its heading one link to its definition (docs/plans/leaner-files.md).
+      if (properties.has(i) && was !== null && now !== null && was[1] === now[1] && was[2] === now[2] && behind.has(now[2]!)) continue
+      if (!valueLine || now === null || was![1] !== now[1] || was![2] !== now[2] || !behind.has(was![2]!)) {
         expect.fail(`${label}: ${path} before the catch-up differs from a full render at line ${i + 1} beyond its holders' labels\n  saved: ${a[i]}\n  full:  ${b[i]}`)
       }
     }
@@ -307,7 +348,11 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
         let line: string | null = null
         // A heading whose whole text is one link is a placement line when no
         // drawer follows it (rule 2); a row whose text is a link has its own.
+        // In a Properties outline (docs/plans/fields-as-rows.md) a value's
+        // line places nothing: its node lives elsewhere.
         let placing: string | null = null
+        /** The levels of the Properties nodes the read stands in, innermost last. */
+        const outlines: number[] = []
         const placed = () => {
           if (placing !== null && !where.placeFiles(placing).includes(path)) {
             expect.fail(`${label}: the line placing ${placing} is in ${path}, and the index names ${where.placeFiles(placing).join(', ')}`)
@@ -321,7 +366,13 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
           if (stars !== null) {
             level = stars[1]!.length
             line = stars[2]!
-            placing = /^\[\[(?:id|ref):([^\]]+)\]\[[^\]]*\]\]$/u.exec(line)?.[1] ?? null
+            while (outlines.length > 0 && outlines[outlines.length - 1]! >= level) outlines.pop()
+            const inOutline = outlines.length > 0 && level <= outlines[outlines.length - 1]! + 2
+            placing = inOutline ? null : (/^\[\[(?:id|ref):([^\]]+)\]\[[^\]]*\]\]$/u.exec(line)?.[1] ?? null)
+            continue
+          }
+          if (l === ':KIND: properties' && line !== null) {
+            outlines.push(level)
             continue
           }
           const id = /^:ID: (\S+)$/u.exec(l)
@@ -373,6 +424,25 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
 
 describe('a save that reads what changed writes what a full render writes', () => {
   for (const [name, run] of SCENARIOS) it(name, () => withWorkspace(run))
+})
+
+// docs/plans/leaner-files.md: a month and a day write their `:ID:` and no
+// times, whatever a write on them sets.
+describe('a day keeps its drawer with its id alone through a note set and cleared', () => {
+  const month = (ctx: Ctx) => renderFolder(ctx.db).files.get('calendar/2026-09.org')!
+  const day = `* 2026-09-30 Wednesday\n:PROPERTIES:\n:ID: ${DAY}\n:END:\n`
+
+  it('a note on a day, set and cleared', () =>
+    withWorkspace((ctx, check) => {
+      expect(month(ctx)).toContain(`${day}** Something happened\n`)
+      setBlockNote(ctx, DAY, 'A line on the day')
+      check('a note on a day')
+      expect(month(ctx)).toContain(`${day}A line on the day\n`)
+      setBlockNote(ctx, DAY, '')
+      check('the note cleared')
+      expect(month(ctx)).toContain(`${day}** Something happened\n`)
+      expect(month(ctx).startsWith(`:PROPERTIES:\n:ID: ${MONTH}\n:END:\n#+title: 2026-09 September\n`)).toBe(true)
+    }))
 })
 
 describe('a tag change writes what it touches (P3)', () => {
@@ -1287,7 +1357,23 @@ describe('a large save, handed over (EA15b part 3)', () => {
         trashBlock(ctx, MENTION)
         updateBlock(ctx, DAY_ROW, 'Something else happened', null)
       }
-      const rendered = (out: RenderedOrg) => ({ files: [...out.files].sort(([a], [b]) => (a < b ? -1 : 1)), asked: [...(out.asked ?? [])].sort(), moved: [...out.moved].sort(), touched: out.touched })
+      // A value typed whole on a drawer line, as the fixture's film holds one,
+      // takes an id each load makes (load.ts), which the Properties outline
+      // writes (docs/plans/fields-as-rows.md): two sessions' differ, so each
+      // is read in the order it first appears.
+      const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
+      const known = new Set(SOURCE.match(UUID) ?? [])
+      const settled = (text: string | null) => {
+        if (text === null) return text
+        const made = new Map<string, string>()
+        return text.replace(UUID, id => (known.has(id) ? id : (made.get(id) ?? (made.set(id, `made-${made.size}`), `made-${made.size - 1}`))))
+      }
+      const rendered = (out: RenderedOrg) => ({
+        files: [...out.files].map(([path, text]) => [path, settled(text)] as const).sort(([a], [b]) => (a < b ? -1 : 1)),
+        asked: [...(out.asked ?? [])].sort(),
+        moved: [...out.moved].sort(),
+        touched: out.touched,
+      })
       let alone: ReturnType<typeof rendered> | null = null
       withWriter((ctx, writer) => {
         writes(ctx)

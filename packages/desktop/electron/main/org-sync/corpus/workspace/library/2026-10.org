@@ -54,3 +54,81 @@ def f():
 :ID: 01a1f600-0000-7a00-a000-000000000011
 :CREATED: [2026-10-28 Wed 09:52]
 :END:
+* Screening, its values written as an outline
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000031
+:CREATED: [2026-10-28 Wed 09:52]
+:END:
+A note on the screening.
+** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+*** crew
+:PROPERTIES:
+:PROPERTY: 5d0c6a1e-7b3f-4e52-9a61-3f0e8b7c2d14
+:END:
+**** [[id:fd000000-0000-4000-a000-000000000004][Ana]]
+**** Lena Varga
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000032
+:CREATED: [2026-10-28 Wed 10:05]
+:UPDATED: [2026-10-29 Thu 18:40]
+:END:
+*** hora
+:PROPERTIES:
+:PROPERTY: 8f3c3653-1558-4869-9cd5-85c05f07ccdc
+:END:
+**** <2026-10-30 Fri 20:00>
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000033
+:CREATED: [2026-10-28 Wed 10:06]
+:END:
+*** rating
+**** 4
+*** Energy level
+**** high
+*** working title
+**** Cut [draft]
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000039
+:CREATED: [2026-10-28 Wed 10:11]
+:END:
+*** mood
+**** quiet, with a row under it
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000034
+:CREATED: [2026-10-28 Wed 10:07]
+:END:
+***** a row under the value
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000035
+:CREATED: [2026-10-28 Wed 10:08]
+:END:
+** A row of the screening
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000036
+:CREATED: [2026-10-28 Wed 10:09]
+:END:
+*** [[id:01a1f600-0000-7a00-a000-000000000034][quiet, with a row under it]]
+* Second screening, its outline after a row
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000037
+:CREATED: [2026-10-28 Wed 09:53]
+:END:
+** A row first
+:PROPERTIES:
+:ID: 01a1f600-0000-7a00-a000-000000000038
+:CREATED: [2026-10-28 Wed 10:10]
+:END:
+** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+*** crew
+:PROPERTIES:
+:PROPERTY: 5d0c6a1e-7b3f-4e52-9a61-3f0e8b7c2d14
+:END:
+**** [[id:01a1f600-0000-7a00-a000-000000000032][Lena Varga]]
+*** [[id:ccb5f4d8-57b0-46bf-aafa-0a8304ffd6cb][rating]]
+**** 4

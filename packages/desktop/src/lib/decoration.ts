@@ -163,7 +163,7 @@ export interface Decoration {
   task: boolean
   /**
    * Whether `@` opens the mention list. Off in a value cell of a field that
-   * keeps only a pick (fixed options, a search result): the field's own
+   * keeps only a pick (fixed options, nodes): the field's own
    * list is the one picker there, and a mention offered any node, which
    * leaving the cell then dropped when it was none of the field's choices.
    */

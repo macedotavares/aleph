@@ -11,9 +11,6 @@ import type { BulletGlyph } from '../lib/bullet-glyph.js'
 // Fluent's 16px one. Free is Fluent's shapes, a circle behind a square: a
 // Free field holds anything a row holds, words, links, files, pictures
 // (your word of 2026-11-17; it drew Text's T before, which said words only).
-// Search result is Fluent's filter, a list narrowing: its values are what a
-// search lets through, and its bullet must not read as the search node's
-// magnifier, which sits right under it.
 // calendar-ltr-12-regular: a Date field's, and a system field's (FD4), whose
 // value is the block's own time.
 const DATE_GLYPH = <path transform="translate(2 2)" d="M3 5.5a.5.5 0 1 1 1 0a.5.5 0 0 1-1 0M3.5 7a.5.5 0 1 0 0 1a.5.5 0 0 0 0-1M5 5.5a.5.5 0 1 1 1 0a.5.5 0 0 1-1 0M5.5 7a.5.5 0 1 0 0 1a.5.5 0 0 0 0-1M7 5.5a.5.5 0 1 1 1 0a.5.5 0 0 1-1 0m-6-2A2.5 2.5 0 0 1 3.5 1h5A2.5 2.5 0 0 1 11 3.5v5A2.5 2.5 0 0 1 8.5 11h-5A2.5 2.5 0 0 1 1 8.5zM3.5 2a1.5 1.5 0 0 0-1.415 1h7.83A1.5 1.5 0 0 0 8.5 2zM10 4H2v4.5A1.5 1.5 0 0 0 3.5 10h5A1.5 1.5 0 0 0 10 8.5z" />
@@ -36,8 +33,6 @@ const GLYPHS: Record<BulletGlyph, ReactElement> = {
   'field-boolean': <path transform="translate(2 2)" d="M8.354 5.104a.5.5 0 1 0-.708-.708L5.5 6.543L4.354 5.396a.5.5 0 1 0-.708.708l1.5 1.5a.5.5 0 0 0 .708 0zM6 1a5 5 0 1 0 0 10A5 5 0 0 0 6 1M2 6a4 4 0 1 1 8 0a4 4 0 0 1-8 0" />,
   // after number-symbol-16-regular
   'field-number': <path fill="none" stroke="currentColor" strokeLinecap="round" d="M6.75 3.5L5 12.5M11 3.5l-1.75 9M4.25 6h8.25M3.5 10h8.25" />,
-  // filter-12-regular
-  'field-search-result': <path transform="translate(2 2.5)" d="M1 2.5c0-.28.22-.5.5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5m2 3c0-.28.22-.5.5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5M5 8a.5.5 0 0 0 0 1h2a.5.5 0 0 0 0-1z" />,
 }
 
 /**

@@ -44,7 +44,8 @@ In `field-from-parent.ts` (`fillOnMove`, `unfillOnMove`, `moveFilling`),
 ## What it does
 
 - **Switched on per field**, in the field's settings rows: "Fill from the
-  row above", a Switch (D92), off by default. On, the definition's drawer
+  parent" (named "Fill from the row above" until 2026-11-24, 0157ff44), a
+  Switch (D92), off by default. On, the definition's drawer
   writes `:FROM_PARENT: t`; off, nothing (a new key is written only when it
   differs from the default, CLAUDE.md rule 4). projecto turns it on; a Date
   like criada doesn't.

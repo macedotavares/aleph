@@ -80,6 +80,7 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     radius: null,
     quiet: false,
     role: null,
+    propertyOf: null,
     id: null,
     aliases: [],
     tags: [],

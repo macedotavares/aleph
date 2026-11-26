@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { VALUE_EDITING, gotoSection, launchWith, openFieldFromTray, workspaceText } from './workspace.js'
+import { writtenTitles } from '../test-support/org-text.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -388,12 +389,13 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
     await chip.click()
     await expect(statusRow.locator('.attachment-image')).toHaveCount(1)
 
-    // An image value stays a literal (decided 2026-10-02): the drawer line
-    // carries the file link itself, and no hidden Library block appears.
+    // An image value stays a literal (decided 2026-10-02): its heading in the
+    // holder's Properties outline carries the file link itself
+    // (docs/plans/fields-as-rows.md), and no hidden Library block appears.
     await page.keyboard.press('Escape')
     await expect
-      .poll(() => orgText(ws.dir))
-      .toMatch(/:status: \[\[file:assets\/pasted-[^\]]+\]\[pasted-[^\]]+\]\]/)
+      .poll(() => writtenTitles(orgText(ws.dir), 'status').join('\n'))
+      .toMatch(/^\[\[file:assets\/pasted-[^\]]+\]\[pasted-[^\]]+\]\]$/mu)
 
     // A drop on the cell appends beside it, the whole row the target. The
     // pasted figure stays open, as set above, and the dropped one opens as
@@ -483,7 +485,7 @@ test('an empty field takes files too: + then Backspace, the menu, and a drop on 
     await expect
       .poll(() => loaded(statusRow.locator('.attachment-image img')))
       .toBeGreaterThan(0)
-    await expect.poll(() => orgText(ws.dir)).toContain(':status: [[file:assets/foto.png][foto.png]]')
+    await expect.poll(() => writtenTitles(orgText(ws.dir), 'status')).toContain('[[file:assets/foto.png][foto.png]]')
 
     // The outline's own + row carries the same menu.
     await gotoSection(page, 'Home')
@@ -586,10 +588,13 @@ test('Settings › Storage counts the attachments, and Clean up trashes the unus
     await page.locator('.settings-pane').waitFor()
     await page.locator('.settings-pane-nav button', { hasText: 'Storage' }).click()
     const unused = page.locator('.settings-item', { hasText: 'Unused' }).locator('.settings-item-description')
-    await expect(unused).toContainText('1 file')
+    await expect(unused).toHaveText('1 file (70 B) isn’t linked from any node.')
     await page.locator('.settings-item .btn', { hasText: 'Clean up…' }).click()
+    const dialog = page.locator('.confirm-dialog')
+    await expect(dialog.locator('.confirm-title')).toHaveText('Move 1 unused file to Finder’s Trash?')
+    await expect(dialog.locator('.confirm-body')).toHaveText('No node links to this file (70 B). Undo can’t bring it back. It waits in Finder’s Trash until you empty it.')
     await page.locator('.confirm-dialog .btn--danger, .confirm-dialog .btn--primary').first().click()
-    await expect(unused).toContainText('moved to the Trash')
+    await expect(unused).toHaveText('Aleph moved 1 file to Finder’s Trash.')
     await expect.poll(() => readdirSync(join(ws.dir, 'assets')).length).toBe(0)
   } finally {
     await ws.close()
@@ -619,7 +624,7 @@ test('Clean up moves every file it can, counts again, and offers Finder for a fi
     await expect(unused).toContainText('4 files')
     await page.locator('.settings-item .btn', { hasText: 'Clean up…' }).click()
     await page.locator('.confirm-dialog .btn--danger, .confirm-dialog .btn--primary').first().click()
-    await expect(unused).toHaveText('1 file (5 B) is named by no block. macOS kept Aleph from moving it; Finder can. 3 others moved to the Trash.')
+    await expect(unused).toHaveText('1 file (5 B) isn’t linked from any node. macOS didn’t let Aleph move it. You can move it in Finder. Aleph moved the other 3 files to Finder’s Trash.')
     expect(readdirSync(assets)).toEqual(['c.txt'])
     // The file manager can move it: Show in Finder, and no Clean up, which
     // would be refused again.

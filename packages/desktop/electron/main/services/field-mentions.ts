@@ -2,7 +2,7 @@
 // row's text names a node, and the row's fields that accept that node are
 // offered on the pill's menu. Aleph guesses nothing: the menu only lists.
 
-import { OPTIONS_KIND } from '@aleph/shared'
+import { OPTIONS_KIND, effectiveValuesMode, picksNodes } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { getBlockProperties } from './blocks.js'
 import { executeSearchQuery, getSearchQuery } from './search.js'
@@ -34,7 +34,7 @@ function optionIds(ctx: Ctx, defId: string): Set<string> {
   return out
 }
 
-/** The search-node children a Search result field takes its values from. */
+/** The search-node children a field whose values are nodes takes them from. */
 function sources(ctx: Ctx, defId: string): string[] {
   return statement(
     ctx.db,
@@ -46,8 +46,8 @@ function sources(ctx: Ctx, defId: string): string[] {
 
 /**
  * The definitions of `holderId`'s fields that accept `nodeId` as a value
- * and don't hold it yet: a Search result with no source, or whose source
- * finds the node; a field with fixed options, one of them the node.
+ * and don't hold it yet: a field whose values are nodes with no source, or
+ * whose source finds the node; a field with fixed options, one of them the node.
  */
 export async function fieldsTakingNode(ctx: Ctx, holderId: string, nodeId: string): Promise<string[]> {
   const out: string[] = []
@@ -55,7 +55,7 @@ export async function fieldsTakingNode(ctx: Ctx, holderId: string, nodeId: strin
     const defId = field.propertyId
     if (defId === null || field.hidden === true) continue
     if (field.values.some((v) => v.refBlockId === nodeId)) continue
-    if (field.propertyType === 'search-result') {
+    if (picksNodes(field.propertyType, field.propertyValuesMode)) {
       const ids = sources(ctx, defId)
       if (ids.length === 0) {
         out.push(defId)
@@ -70,7 +70,7 @@ export async function fieldsTakingNode(ctx: Ctx, holderId: string, nodeId: strin
           break
         }
       }
-    } else if (field.propertyValuesMode === 'fixed' && optionIds(ctx, defId).has(nodeId)) {
+    } else if (effectiveValuesMode(field.propertyType, field.propertyValuesMode) === 'fixed' && optionIds(ctx, defId).has(nodeId)) {
       out.push(defId)
     }
   }

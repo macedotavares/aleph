@@ -14,6 +14,7 @@ import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { writtenLabel } from '../services/labels.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -60,11 +61,12 @@ describe('a field whose key is a reserved name', () => {
       expect(valueOf(ctx, STATUS)).toBe('open')
       return serializeWorkspace(ctx.db)
     })
-    // A text value is written as its value node's link.
-    expect(written).toMatch(/^:priority@a7000000: \[\[id:[^\]]+\]\[alta\]\]$/m)
-    expect(written).not.toMatch(/^:priority: /m)
-    // A key no one reserves stays plain.
-    expect(written).toMatch(/^:status: \[\[id:[^\]]+\]\[open\]\]$/m)
+    // Each property's heading names its definition by `:PROPERTY:`, its title
+    // the name, which no drawer key reads: a reserved name needs no `@id`
+    // (docs/plans/fields-as-rows.md). A text value's node is its heading.
+    const values = writtenValues(written, TASK).map(v => [v.property, v.definition, v.title, v.id !== null])
+    expect(values.sort()).toEqual([['Priority', PRIORITY, 'alta', true], ['Status', STATUS, 'open', true]])
+    expect(written).not.toMatch(/^:(priority|status)/m)
     withDb(written, ctx => {
       expect(valueOf(ctx, PRIORITY)).toBe('alta')
       expect(valueOf(ctx, STATUS)).toBe('open')

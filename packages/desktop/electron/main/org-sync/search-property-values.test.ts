@@ -21,6 +21,7 @@ import { executeSearchQuery, getPropertyValueCounts } from '../services/search.j
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { writtenTitles } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-09-25 Fri 10:00]'
 const IDADE = 'a1000000-0000-4000-a000-000000000031'
@@ -134,12 +135,14 @@ describe('a property clause', () => {
 })
 
 describe('a value typed into after it was made', () => {
-  it('takes its text as the label, so the drawer is not left empty', async () => {
-    const drawer = await withCtx((ctx) => {
+  it('takes its text as the label, so its holder\'s line is not left empty', async () => {
+    const text = await withCtx((ctx) => {
       updateBlock(ctx, v(2), '28', null)
       return serializeWorkspace(ctx.db)
     })
-    expect(drawer).toContain(`:idade: [[id:${v(2)}][28]]`)
+    // The node has a heading of its own: the holder's Properties outline
+    // writes its line (docs/plans/fields-as-rows.md).
+    expect(writtenTitles(text, 'idade')).toContain(`[[id:${v(2)}][28]]`)
   })
 })
 

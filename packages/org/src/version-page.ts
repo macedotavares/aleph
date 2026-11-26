@@ -10,7 +10,7 @@
 
 import { GHOST_PREFIX, type VersionMarks } from '@aleph/shared'
 import { FILE_ROOT, scanSections } from './sections.js'
-import { parseSolePlacementHeading } from './links.js'
+import { parsePlacementLine } from './links.js'
 
 interface Heading {
   line: number
@@ -59,7 +59,7 @@ function readHeadings(lines: string[]): Heading[] {
     while (stack.length > 0 && stack[stack.length - 1]!.level >= level) stack.pop()!.end = i
     const parent = stack.length > 0 ? stack[stack.length - 1]!.under : FILE_ROOT
     const id = drawerId(lines, i + 1)
-    const target = id === null ? (parseSolePlacementHeading(lines[i]!.slice(level).trimStart())?.uuid ?? null) : null
+    const target = id === null ? (parsePlacementLine(lines[i]!.slice(level).trimStart())?.uuid ?? null) : null
     const h: Heading = { line: i, level, id, target, under: id ?? parent, parent, end: lines.length }
     out.push(h)
     stack.push(h)

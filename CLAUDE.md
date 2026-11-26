@@ -157,7 +157,10 @@ files would build. Anything the user makes must reach the files.
   `save-job.test.ts`, with `org-writer.test.ts`'s walk through the job, holds
   it to a full render. A save rendered away from the main process asks, at
   its landing and when `settle` stops it, whether a file it would write
-  changed outside Aleph (`save-away.test.ts`).
+  changed outside Aleph (`save-away.test.ts`). A save that flew through the
+  thread pool asks the same at its landing, whoever lands it (`metOutside`,
+  `save-pool.test.ts`), and the idle check's job asks the folder again
+  before the render that heals (`idle-check.test.ts`).
 - **A rename's catch-up** (`labels-catch-up.test.ts`, `labels-steps.test.ts`,
   and `org-writer.test.ts` before and after it): what reads the folder whole
   waits for `labels_behind` to empty as it waits for a save in flight, and no
@@ -188,6 +191,12 @@ files would build. Anything the user makes must reach the files.
   reads the node a value names joins `valueReadsOf`. A re-test builds no list
   from the tables (`statement-scans.test.ts`); a count a query reads is kept
   in `services/kept-counts.ts` (`kept-counts.test.ts`).
+- **Where a node stands** (`services/value-parity.test.ts` holds each
+  reader's answer for a value to its answer for a row): a node's places are
+  its rows and the fields that hold it. A new read of where a node is, what
+  holds it or what is under a node takes its SQL from
+  `services/node-places.ts` and joins the test. A walk passes through a field
+  only to a node with no row of its own.
 - **The Graph** (`graph-kept.test.ts` holds the kept graph to a whole
   projection, and a window's copy to it): a new kind of edge, or a write that
   changes what one reads, joins both rules (`settleGraph`, `projectGraph`)
@@ -237,7 +246,10 @@ files would build. Anything the user makes must reach the files.
   `planReload`, before its first write; a step asks only for what its own
   writes reveal (`long-reload.test.ts`). A pass of the reload over the
   blocks it touched yields between chunks (`settleSteps`): a new pass takes
-  its ids a chunk a step, or says why it runs whole.
+  its ids a chunk a step, or says why it runs whole. A new place the reload
+  asks for a file asks by the headings it needs (`NeedFiles`' headings), or
+  says why it needs the whole file; a list read by its window is never
+  written whole (`windowed`).
 - **Writing from outside** (`packages/desktop/scripts/backlog.ts`): its
   writes skip rule §11's approval only because a session the user directs is
   the user's hand. A feature that writes the workspace from outside (the API
@@ -268,14 +280,17 @@ format contract.
    writes them, in the workspace's home zone wherever the Mac is (since
    2026-11-04, `docs/plans/home-time-zone.md`): `timeZone` in
    `.aleph/settings.json`, the Mac's zone at an open that finds none. The
-   clipboard is the Mac's, in its zone. Since 2026-09-29
+   Calendar's years, months and days write no times (since 2026-11-25,
+   `docs/plans/leaner-files.md`): their date is their time, and a load
+   gives them their date's midnight. Their drawer holds their `:ID:`, as
+   every block's does. The clipboard is the Mac's, in its zone. Since 2026-09-29
    (`docs/plans/row-ids-and-times.md`) every block has a stable identity and
    keeps its times across launches: plain rows, tag blocks, calendar years,
    months and days, containers, definitions and anchors alike. Since EA12c
    (2026-11-04, `docs/plans/ea12-the-folder-of-org-files.md`) a new block's
    id is a UUIDv7 holding when it was made, from `@aleph/shared`'s
    `newBlockId`, the one maker every caller uses. `:CREATED:` is written on
-   every heading, whatever the id holds, so plain Emacs and any other Org
+   every heading but the Calendar's, whatever the id holds, so plain Emacs and any other Org
    tool show when a row was made: since 2026-11-21, at the user's answer of
    2026-11-20, which reversed EA12c's trim (written then only when the id
    held no time or another minute). `:UPDATED:` is written only when its
@@ -284,29 +299,41 @@ format contract.
    nothing: a block's fields are read from its tags. A note (body text under
    the heading) follows the drawer. The trash file alone closes a drawer with
    `:TRASHED:` and its `:TRASHED_FROM:` lines (EA4); the org file never
-   writes them, and a load ignores them there.
+   writes them, and a load ignores them there. A node's values are its
+   Properties outline (since 2026-11-24, `docs/plans/fields-as-rows.md`):
+   its Properties heading (`:KIND: properties`), whose drawer holds that
+   marker alone, no `:ID:` and no times, and under it a heading per
+   property, one line linking its definition, `[[id:<definition id>][name]]`,
+   with no drawer (since 2026-11-25, `docs/plans/leaner-files.md`). Neither
+   is a block.
 
 2. **Placement lines stay bare.** A heading with no drawer whose whole text
    is one link is how the file marks a placement: a node's own placement
    elsewhere (`[[id:…]]`), a reference placement or a `Fields` binding
-   (`[[ref:…]]`), a pin. Never give one a drawer: it would load back as a
+   (`[[ref:…]]`), a pin, a value whose node is written elsewhere, under its
+   property heading. Never give one a drawer: it would load back as a
    block of its own holding the link, and the placement would be lost.
+   Inside a Properties outline a heading that is one link is no placement:
+   a property heading links its definition, as a `Fields` binding links its
+   field, and a value's line names its node.
 
 3. **One heading per `:ID:`, across the folder.** Aleph writes each block
    once, in full, at its home placement, in the file that holds it, and link
    lines everywhere else. A second heading with an `:ID:` already loaded,
    which only an edit outside Aleph makes, loads as a copy with a fresh ID,
-   in the file read second (the files are read in the layout's order). A property value that keeps children has no place
-   of its own: its heading, `:KIND: value`, is written under its first
-   holder (`docs/plans/fields.md`, FD5). A value holding a web link with a
-   label writes its own line, as one holding a file link does, since its
-   label alone would lose the address.
+   in the file read second (the files are read in the layout's order). A
+   value whose node has no place of its own is written in full, its
+   heading with its id, times, note and rows, in its first holder's
+   Properties outline, by id; every other holder writes its link line. A
+   value holding a web link with a label writes its own line, as one
+   holding a file link does, since its label alone would lose the address.
 
 4. **The file outlives the app.** Read the file in plain Emacs with Aleph
    gone. A feature that leaves it unreadable or unnavigable there, or loses
    what the user made, needs a written reason in its plan. `ref:` links,
-   which need a small elisp companion, are the standing example. New drawer
-   keys are written only when they differ from the default.
+   which need a small elisp companion, are the standing example. A drawer
+   key is written only when it differs from the default, a definition's
+   `:TYPE:` and `:MULTI:` among them (since 2026-11-25).
 
 ---
 

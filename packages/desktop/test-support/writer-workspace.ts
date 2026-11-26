@@ -32,6 +32,8 @@ import type { Ctx } from '../electron/main/services/context.js'
 import { setCodeHeader } from '../electron/main/services/code-blocks.js'
 import { clipPassage } from '../electron/main/services/clippings.js'
 import { deleteRendering, removeEmptyRow } from '../electron/main/services/delete-rendering.js'
+import { createSourceSearch } from '../electron/main/services/node-sources.js'
+import { removeValue } from '../electron/main/services/value-removal.js'
 import { convertToClone, createPlacement, movePlacement, pinBlock, removePlacement, restoreRemovedRow, unpinBlock } from '../electron/main/services/placements.js'
 import { duplicateRows, pasteRows, redoPasteRows, undoPasteRows } from '../electron/main/services/paste-rows.js'
 import { copyRows } from '../electron/main/services/rows-clipboard.js'
@@ -396,6 +398,28 @@ export const SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, ch
       check('its child edited')
       deleteRendering(ctx, placementOf(ctx.db, child.block.id, director))
       check('a child deleted')
+    },
+  ],
+  [
+    'after a field takes nodes: its search written, a node made in its cell, picked by a second holder, renamed, and both values removed (2026-11-24)',
+    (ctx, check) => {
+      updatePropertyDefinition(ctx, DIRECTOR, { valuesMode: 'nodes' })
+      check('Values turned to nodes')
+      createSourceSearch(ctx, DIRECTOR)
+      check('its empty search written under it')
+      const made = createBlock(ctx, 'Wong', null, null, 'a0').block.id
+      const first = addPropertyValue(ctx, { id: 'n1', blockId: STEP, propertyId: DIRECTOR }, 'Wong', made)
+      check('a node made in the cell, living in its field')
+      const second = addPropertyValue(ctx, { id: 'n2', blockId: PROJECT, propertyId: DIRECTOR }, 'Wong', made)
+      check('picked by a second holder')
+      updateBlock(ctx, made, 'Chen Ka-wing', null)
+      check('renamed in its cell')
+      removeValue(ctx, first.id, true)
+      check('one value removed')
+      removeValue(ctx, second.id, true)
+      check('its last value removed, the node in the Trash')
+      updatePropertyDefinition(ctx, DIRECTOR, { valuesMode: 'freeform' })
+      check('Values back to freeform, the search kept')
     },
   ],
   [

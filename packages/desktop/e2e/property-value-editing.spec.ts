@@ -14,6 +14,7 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, workspaceText } from './workspace.js'
 import type { Page, ElectronApplication } from 'playwright'
+import { propertyTexts } from '../test-support/org-text.js'
 
 /**
  * Open `Draft`'s properties pane, where both bound properties are empty, and
@@ -143,7 +144,7 @@ test('a value deleted from its field goes to the Trash, and undo brings it back'
     await page.keyboard.press('ControlOrMeta+z')
     await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(0)
     // The value is back in Draft's field, in the file.
-    await expect.poll(() => workspaceText(ws.dir)).toMatch(/:status: \[\[id:[^\]]+\]\[Joaquim\]\]/)
+    await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'status').join('\n')).toMatch(/^(Joaquim|\[\[id:[^\]]+\]\[Joaquim\]\])$/mu)
   } finally {
     await ws.close()
   }
@@ -182,7 +183,7 @@ test('a field opened from its chip takes an image pasted at once, as its value',
       dt.items.add(new File([bytes], 'face.png', { type: 'image/png' }))
       document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
     }, PNG_BASE64)
-    await expect.poll(() => workspaceText(ws.dir)).toMatch(/:status: \[\[file:assets\/[^\]]*face[^\]]*\.png\]/)
+    await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'status').join('\n')).toMatch(/^\[\[file:assets\/[^\]]*face[^\]]*\.png\]/mu)
   } finally {
     await ws.close()
   }
@@ -284,7 +285,7 @@ test.describe('a saved value picked', () => {
       await pickAddress(page)
       await page.keyboard.press('ControlOrMeta+z')
       await expect(valuesOf(page, 'status').first()).toHaveText('arquivo')
-      await expect.poll(() => workspaceText(ws.dir)).toMatch(/\*\*\* Draft {2}:task:\n:PROPERTIES:\n(?:(?!:END:).*\n)*?:status: \[\[id:[^\]]+\]\[arquivo\]\]\n/)
+      await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'status').join('\n')).toMatch(/^(arquivo|\[\[id:[^\]]+\]\[arquivo\]\])$/mu)
     } finally {
       await ws.close()
     }
@@ -301,7 +302,7 @@ test.describe('a saved value picked', () => {
       await openFieldFromTray(page, 'Status')
       await page.keyboard.type('Joaquim')
       await page.locator('.hoist-title, .section-title').first().click()
-      await expect.poll(() => workspaceText(ws.dir)).toMatch(/:status: \[\[id:[^\]]+\]\[Joaquim\]\]/)
+      await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'status').join('\n')).toMatch(/^(Joaquim|\[\[id:[^\]]+\]\[Joaquim\]\])$/mu)
       const cell = valuesOf(page, 'status').first().locator('.block-editor-input')
       await cell.click()
       await page.keyboard.press('End')
@@ -411,7 +412,7 @@ test.describe('a value cell is a row', () => {
       await page.waitForTimeout(600)
       // Their words: in a value's narrow cell the part-of line wraps.
       expect((await page.locator('.settings-row-label').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()))
-        .toEqual(['Type', 'Multi', 'Listed on the value as', 'A task is part of its stage', 'Values', 'Suggest saved', 'Fill from the row above', 'Default'])
+        .toEqual(['Type', 'Multi', 'Listed on the value as', 'A task is part of its stage', 'Values', 'Suggest saved', 'Fill from the parent', 'Default'])
     })
   })
 })

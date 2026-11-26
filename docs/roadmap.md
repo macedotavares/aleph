@@ -222,7 +222,8 @@ the refactor rewrites (both done 2026-11-25, `plans/ea15-the-budgets.md`,
 (`plans/one-field-type-for-writing.md`), then fields written as rows in the
 file, the drawer kept for Aleph's own data (backlog, Org file & data
 integrity), then its index stage, a field's values read as places in the
-index (the author's answer, 2026-11-24, evening). Then EA15's remaining parts
+index (the author's answer, 2026-11-24, evening; built 2026-11-26,
+`plans/values-as-places.md`). Then EA15's remaining parts
 (4c, 6, 7) and EA15c's budgets, measured on the new format. Reason: EA15
 speeds up how the files are read and written, and the refactor rewrites how
 every field value is; budgets measured before it would be measured again
@@ -1247,8 +1248,10 @@ From the decision round of 2026-10-08 and 09 (each entry's answers are in
 - **The duplicates clean-up** and **ad-hoc keys**, which import needs: a
   Tana or Workflowy import brings duplicates in bulk, and an Obsidian
   note's frontmatter is a set of ad-hoc keys.
-- **Block styles** (headings, quotes, dividers, callouts), **icons** on
-  nodes and tags, and **UI translation** (Portuguese and French first).
+- **Block styles** (headings, quotes, dividers, callouts) and **UI
+  translation** (Portuguese and French first). Icons on nodes and tags
+  moved to phase 1 on 2026-11-25 at the author's word, planned once with
+  page banners.
 - **A copy that remembers its source**, designed once with F1's pinned
   embeds and F3's forks (Open decisions, below).
 
@@ -1536,7 +1539,8 @@ its answer, and no gap carries `[ASK FIRST]` any more.
   above (DT1 to VZ2).
 - **Phase 2**: live reload, with the capture watcher.
 - **Phase 3**, the first release, as the switchers' day-one set: import and
-  export, block styles, icons and UI translation. Rows on the clipboard,
+  export, block styles and UI translation (icons moved to phase 1 with page
+  banners, 2026-11-25). Rows on the clipboard,
   once Claude's third pick here, shipped 2026-10-07.
 - **Phase 4**: sync between the author's devices.
 - **Parked**, each with what brings it back: tables, math, diagrams,
@@ -1607,7 +1611,7 @@ Settled questions, kept here so they aren't relitigated:
   remote embeds, in phase 3, and locally to a copy that remembers its
   source, as template copies do. See
   [Beyond the other tools](#beyond-the-other-tools-2026-10-05). *(2026-10-05)*
-- **Typed links are fields** → a relation is a field of type Search result,
+- **Typed links are fields** → a relation is a field whose values are nodes,
   and `[[id:…]]` gains no relation slot. *(2026-10-05)*
 - **History is git, in app data** → one repo per workspace at
   `workspaces/<key>/history.git`, the workspace folder its work tree, never

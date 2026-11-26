@@ -160,6 +160,41 @@ describe('Restore', () => {
   })
 })
 
+/** A film whose `summary` holds a typed value, a node that lives in that field, with a row under it. */
+const FILM = 'r0000000-0000-4000-a000-000000000011'
+const SUMMARY = 'r0000000-0000-4000-a000-000000000012'
+const TYPED = 'r0000000-0000-4000-a000-000000000013'
+const SCENE = 'r0000000-0000-4000-a000-000000000014'
+const FILMED = `${ROOT}${HOME}*** A film
+${drawer(FILM)}**** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+***** [[id:${SUMMARY}][summary]]
+****** A slow first act
+${drawer(TYPED)}******* the kitchen scene
+${drawer(SCENE)}** Properties
+${drawer('00000000-0000-0000-0000-000000000005')}*** summary
+${drawer(SUMMARY, ':TYPE: free\n')}`
+
+describe('Restore, a value that lives in the page’s field', () => {
+  it('is what the fixture says: a node with no row, held by the film’s field', () => {
+    const live = index(FILMED)
+    expect(live.db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(TYPED)).toBe(0)
+    expect(live.db.prepare('SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?').pluck().get(TYPED)).toBe(1)
+    expect(live.db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(SCENE)).toEqual([TYPED])
+  })
+
+  it('undo writes the value’s text back as it was', () => {
+    const version = index(FILMED)
+    const live = index(FILMED.replace('A slow first act\n', 'A slow first act, cut\n'))
+    const was = serializeWorkspace(live.db)
+    const receipt = restoreVersion(live, version.db, FILM)
+    applyRestoreReceipt(live, receipt, 'before')
+    expect(serializeWorkspace(live.db)).toBe(was)
+  })
+})
+
 describe('a node’s versions', () => {
   it('is empty without a history', async () => {
     expect(await nodeVersions(index(VERSION), PAGE)).toEqual([])

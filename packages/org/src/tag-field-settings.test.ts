@@ -30,7 +30,8 @@ describe('a field’s settings per tag', () => {
 ** projecto
 :PROPERTIES:
 :ID: 11111111-0000-4000-a000-000000000001
-:TYPE: search-result
+:TYPE: free
+:VALUES: nodes
 :INVERSE: Iniciativas
 :PART_OF: t
 :INVERSE_FOR: #reunião "Reuniões"

@@ -37,10 +37,13 @@ import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { runSaveJob } from './save-job.js'
 import { updateBlock } from './services/blocks.js'
+import { trashBlock } from './services/trash.js'
 import { lastWrittenDir, orgWriteStaging } from './workspace-folder.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { TRASH_FILE } from './workspace-trash.js'
+import { holderLabels } from '../../test-support/org-text.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -570,7 +573,8 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     /** How many of Home's tasks the file writes with each name of the node. */
     const filesSay = () => {
       const says: Record<string, number> = {}
-      for (const m of home().matchAll(new RegExp(`^:fase: \\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]$`, 'gmu'))) says[m[1]!] = (says[m[1]!] ?? 0) + 1
+      // Each holder's line (docs/plans/fields-as-rows.md); Phase 1's own placement line in Home is none.
+      for (const label of holderLabels(home(), 'fase', NODE)) says[label] = (says[label] ?? 0) + 1
       return says
     }
     const behind = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
@@ -606,6 +610,55 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     expect(filesSay()).toEqual({ 'Phase 1 — Local': TASKS })
     expect(readFileSync(month, 'utf8')).toContain('* A page, edited in Emacs\n')
     expect(readOrgFileState(ctxOf(s).db)?.dirty).toBe(false)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+    expect(stagedLeft()).toEqual([])
+    expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+  })
+
+  // EA15b part 4c, decision 6. The Library's October holds eight pages of
+  // two rows, and the Trash a page that stood after its third. A page typed
+  // at the month's end outside: the job cuts the month down to that page
+  // and the one before it. The trash entry's place names the third page,
+  // which that part leaves out, so the reload asks for it by its heading,
+  // and the month is cut again in this process with that page kept: the
+  // pages from it to the month's end by their own lines, and no file whole.
+  it('a part the job cut is cut again here when a try asks a heading of it', async () => {
+    const page = (n: number) => `aa000000-0000-4000-a001-${String(n).padStart(12, '0')}`
+    const row = (n: number, r: number) => `aa000000-0000-4000-a002-${String(n * 10 + r).padStart(12, '0')}`
+    let text = `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}*** A note worth keeping\n${drawer(NOTE)}** Library\n${drawer(LIBRARY_BLOCK_ID)}`
+    for (let n = 1; n <= 8; n++) {
+      const made = `[2026-10-05 Mon 09:0${n}]`
+      text += `*** Page ${n} of October\n${drawer(page(n), '', made)}`
+      for (let r = 1; r <= 2; r++) text += `**** Row ${r} of page ${n}\n${drawer(row(n, r), '', made)}`
+    }
+    rmSync(folder, { recursive: true, force: true })
+    mkdirSync(folder, { recursive: true })
+    writeFolderText(folder, text)
+    const jobs = hostHere()
+    const s = await started(jobs.host)
+    const trashPath = join(folder, '.aleph', TRASH_FILE)
+    // The fourth page goes to the Trash in Aleph, and its save lands: the entry names the third as the page it stood after.
+    trashBlock(ctxOf(s), page(4))
+    await until(() => existsSync(trashPath) && readFileSync(trashPath, 'utf8').includes(`:ID: ${page(4)}`) && !readFileSync(month, 'utf8').includes(page(4)))
+    expect(readFileSync(trashPath, 'utf8')).toContain(`after [[id:${page(3)}]`)
+    await until(() => readOrgFileState(ctxOf(s).db)?.dirty === false)
+    await sleep(300)
+    expect(heard).toHaveLength(0)
+    const log = vi.spyOn(console, 'log')
+    const error = vi.spyOn(console, 'error')
+    appendFileSync(month, `* A page typed in Emacs\n${drawer('aa000000-0000-4000-a001-000000000099', '', '[2026-10-06 Tue 09:00]')}`)
+    await until(() => heard.length > 0)
+    expect(contentsOf(s)).toContain('A page typed in Emacs')
+    // The job cut the month, and the second try cut it again with the third page kept: no file read whole.
+    expect(jobs.founds()).toHaveLength(1)
+    expect(jobs.answers[0]).toMatchObject([{ path: MONTH, state: 'found', part: { topWindowed: true, kept: { after: 2 } } }])
+    expect(reloads(log)).toHaveLength(1)
+    // A reload that asks for more goes in turns, each try a task of its own.
+    expect(reloads(log)[0]).toMatch(/, read in the jobs process in \d+ ms, in slices\)$/u)
+    expect(reloads(log)[0]).toMatch(/ 0 whole, in 2 tries, /u)
+    // The third page, the four after it and the page typed, of the month's 22 headings.
+    expect(lines(log).filter(line => /^\[org\] read 1 changed file in part in \d+ ms: 6 of 22 headings$/u.test(line))).toHaveLength(1)
+    await until(() => readOrgFileState(ctxOf(s).db)?.dirty === false)
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
     expect(stagedLeft()).toEqual([])
     expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])

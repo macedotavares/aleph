@@ -30,7 +30,9 @@ import {
   setBlockNote,
   setTaskState,
   updateBlock,
+  updatePropertyDefinition,
 } from '../services/blocks.js'
+import { createSourceSearch } from '../services/node-sources.js'
 import { removeValue, restoreRemovedValue } from '../services/value-removal.js'
 import type { Ctx } from '../services/context.js'
 import { setCodeHeader } from '../services/code-blocks.js'
@@ -59,6 +61,7 @@ import { renderTrash } from './trash-render.js'
 import { loadFiles } from './load-files.js'
 import { openDatabase } from '../db/index.js'
 import { graphDiff, graphOf, type Graph } from './test-support.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -233,7 +236,11 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.file).toContain(':hora: <2026-09-24 Thu 14:00-15:30>\n:hora+: <2026-10-01 Thu>--<2026-10-03 Sat>\n')
+    // Each Date value is its node's heading in the meeting's Properties
+    // outline, the stamp its title (docs/plans/fields-as-rows.md, decision 9).
+    const dates = writtenValues(kept.file, MEETING)
+    expect(dates.map(v => v.title)).toEqual(['<2026-09-24 Thu 14:00-15:30>', '<2026-10-01 Thu>--<2026-10-03 Sat>'])
+    expect(dates.every(v => v.id !== null)).toBe(true)
   })
 
   it('after edits: text, a new row, a tag, a value, a task ticked', () => {
@@ -247,6 +254,22 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     })
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
+  })
+
+  it('after a field takes nodes and a node made in its cell is picked twice', () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      const crew = createPropertyDefinition(ctx, 'crew', 'free', true)
+      updatePropertyDefinition(ctx, crew.id, { valuesMode: 'nodes' })
+      createSourceSearch(ctx, crew.id)
+      // A node with no row: its places are the two values.
+      const made = createBlock(ctx, 'Mercury', null, null, 'a0').block.id
+      addPropertyValue(ctx, { id: 'n1', blockId: STEP, propertyId: crew.id }, 'Mercury', made)
+      addPropertyValue(ctx, { id: 'n2', blockId: PROJECT, propertyId: crew.id }, 'Mercury', made)
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    // Free and multi are the defaults, left out (docs/plans/leaner-files.md).
+    expect(kept.file).toMatch(/:ID: [^\n]+\n:CREATED: [^\n]+\n(:UPDATED: [^\n]+\n)?:VALUES: nodes\n/u)
   })
 
   it('after a row saved with its text ending in a space, the caret still in it (2026-11-14)', () => {
@@ -291,7 +314,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.file).toContain('[Joana]]')
+    // The node made in its field has no place of its own: the project's
+    // outline writes it in full (docs/plans/fields-as-rows.md, decision 2).
+    expect(writtenValues(kept.file, PROJECT).some(v => v.title === 'Joana' && v.id !== null)).toBe(true)
   })
 
   it('after a block with rows under it goes to the trash', () => {
@@ -746,7 +771,8 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     )
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
-    expect(kept.trashFile).toContain(':TYPE: free')
+    // A single Free field writes :MULTI: false alone (docs/plans/leaner-files.md).
+    expect(kept.trashFile).toContain(':MULTI: false\n:VALUES: fixed\n')
     expect(kept.trashFile).toContain(`:ID: ${TODO}`)
   })
 

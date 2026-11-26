@@ -35,7 +35,8 @@
 //   { "op": "note", "id": ref, "note": "…" }                 ("" clears it)
 //   { "op": "query", "id": ref, "query": { "filter": … } }    a search node's query, replaced whole
 //   { "op": "tag" | "untag", "id": ref, "tag": "…" }
-//   { "op": "field", "id": ref, "field": "Commit", "value": "…" }   adds a value; a single field's replaces it
+//   { "op": "field", "id": ref, "field": "Commit", "value": "…" }   adds a value; a single field's replaces it;
+//                                                                     refused by a field whose values are nodes, which takes a `ref`
 //   { "op": "field", "id": ref, "field": "iniciativa", "ref": ref }  a value that is a node, by its ref
 //   { "op": "unfield", "id": ref, "field": "Waits for" }      every value of the field goes
 //   { "op": "tick", "id": ref, "on"?: when } | { "op": "untick", "id": ref }

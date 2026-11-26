@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { CLONE_ROW, gotoSection, launchWith, VALUE_PILLS, type Workspace, workspaceText } from './workspace.js'
+import { propertyTexts } from '../test-support/org-text.js'
 
 async function openDraft(page: Page) {
   await gotoSection(page, 'Library')
@@ -82,7 +83,7 @@ test.describe('removing a pill value', () => {
       // The single-value field falls back to its + row.
       await expect(fieldOf(page, 'stage').locator('.outline-item-add-row')).toBeVisible()
       // The value went; the option it pointed at did not.
-      await expect.poll(() => orgFile(ws)).not.toContain(':stage:')
+      await expect.poll(() => propertyTexts(orgFile(ws), 'stage')).toEqual([])
       expect(orgFile(ws)).toMatch(/\*+ Todo\n/)
     })
   })
@@ -262,11 +263,13 @@ test.describe('other keys beside a pill value', () => {
         await expect(row.locator('.block-editor-input .inline-link')).toHaveText('Anchor target')
         await expect(valuesOf(page, 'status')).toHaveCount(3)
         await page.locator('.hoist-title, .section-title').first().click()
-        // The text and the pill are the value's own content, on its drawer
-        // line: the field's second value, so `:status+:`.
-        await expect.poll(() => orgFile(ws)).toMatch(/^:status\+: \[\[id:[^\]]+\]\[Anchor target\]\] zzz$/m)
-        // No wrapper heading in Library, and the shared block keeps its text.
-        expect(orgFile(ws)).not.toMatch(/^\*+ \[\[id:[^\]]+\]\[Anchor target\]\]/m)
+        // The text and the pill are the value's own content: its node's
+        // heading in the holder's Properties outline, the field's second
+        // value (docs/plans/fields-as-rows.md).
+        await expect.poll(() => propertyTexts(orgFile(ws), 'status').some(t => /^\[\[id:[^\]]+\]\[Anchor target\]\] zzz$/u.test(t))).toBe(true)
+        // Written once, there: no wrapper heading in the Library. The shared
+        // block keeps its text.
+        expect(orgFile(ws).match(/^\*+ \[\[id:[^\]]+\]\[Anchor target\]\] zzz\n/gmu)).toHaveLength(1)
         expect(orgFile(ws)).toMatch(/^\*+ Anchor target$/m)
       })
     })

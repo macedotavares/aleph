@@ -15,13 +15,14 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { addTag, createBlock, getBlockProperties, getPropertyDefinition, hideBlockField, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTag, createBlock, getBlockProperties, getPropertyDefinition, hideBlockField, removePropertyValue, updatePropertyDefinition } from './blocks.js'
 import { applyOutlineEdit } from './outline-edit.js'
 import { fillValueId, moveFilling } from './field-from-parent.js'
 import { copyRows } from './rows-clipboard.js'
 import { pasteRows, redoPasteRows, undoPasteRows } from './paste-rows.js'
 import { deleteRendering } from './delete-rendering.js'
 import { writtenLabel } from './labels.js'
+import { fieldRowId } from './tag-fields.js'
 
 const STAMP = '[2026-11-14 Sat 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -166,6 +167,27 @@ describe('a row a gesture puts under a new parent', () => {
     expect(valuesOf(t, PROJECTO)).toEqual([])
     applyOutlineEdit(ctx(), { ops: [move(t, HOME, MEETING, { fill: 'tab-1' })] })
     expect(valueIds(t, PROJECTO)).toEqual(filled)
+  })
+
+  // docs/plans/one-field-type-for-writing.md, step 11: in a field whose
+  // values are nodes, the row names the parent's node itself.
+  it('shares the parent’s node in a Nodes field: the undo’s move back leaves it, and the redo names it again', () => {
+    updatePropertyDefinition(ctx(), PROJECTO, { valuesMode: 'nodes' })
+    const parent = createBlock(ctx(), 'Quarterly review', null, HOME, 'y5').block.id
+    addTag(ctx(), parent, 'reuniao')
+    // A node made in the parent's cell: its one place is the value.
+    const made = createBlock(ctx(), 'Orion', null, null, 'a0').block.id
+    expect(db.prepare('SELECT COUNT(*) FROM placements WHERE block_id = ?').pluck().get(made)).toBe(0)
+    addPropertyValue(ctx(), { id: fieldRowId(parent, PROJECTO), blockId: parent, propertyId: PROJECTO }, 'Orion', made)
+    const t = task()
+    applyOutlineEdit(ctx(), { ops: [move(t, HOME, parent, { fill: 'tab-n' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([['Orion', made]])
+    applyOutlineEdit(ctx(), { ops: [move(t, parent, HOME, { unfill: 'tab-n' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([])
+    expect(valuesOf(parent, PROJECTO)).toEqual([['Orion', made]])
+    expect(db.prepare('SELECT COUNT(*) FROM trash WHERE block_id = ?').pluck().get(made)).toBe(0)
+    applyOutlineEdit(ctx(), { ops: [move(t, HOME, parent, { fill: 'tab-n' })] })
+    expect(valuesOf(t, PROJECTO)).toEqual([['Orion', made]])
   })
 
   it('takes the page it goes onto when the page is a value the field takes, the main process’s way (Shift+Tab, Move to…)', () => {

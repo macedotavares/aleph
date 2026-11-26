@@ -23,6 +23,8 @@ test('on hover the cross sits outside the fill, and the chip keeps its width', a
     await chip.hover()
     const cross = chip.locator('.block-tag-remove')
     await expect(cross).toBeVisible()
+    // The hover animates (e2e/tag-chip-hover-motion.spec.ts): read it settled.
+    await expect.poll(() => chip.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0)
     const hovered = { chip: (await chip.boundingBox())!, name: (await name.boundingBox())! }
     expect(hovered.chip.width).toBeCloseTo(atRest.chip.width, 0)
     expect(hovered.name.x).toBeCloseTo(atRest.name.x, 0)
@@ -73,6 +75,35 @@ test('a click anywhere on the fill opens the tag', async () => {
     // The right padding, beside the name and outside it.
     await chip.click({ position: { x: b.width - 2, y: b.height / 2 } })
     await expect(page.locator('.hoist-title')).toHaveText(['task'])
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Tab skips the cross at rest, and reaches it while the chip is hovered', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Library')
+    const chip = host(page).locator('.block-tag', { hasText: 'task' })
+    const name = chip.locator('.block-tag-name')
+    const onCross = () => page.evaluate(() => document.activeElement?.classList.contains('block-tag-remove') ?? false)
+
+    // The cross comes before the name in the chip. Shift+Tab from the name
+    // steps back past it when it can't be focused (visibility: hidden at rest).
+    await page.mouse.move(0, 0)
+    await name.focus()
+    await expect(name).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    expect(await onCross()).toBe(false)
+    expect(await name.evaluate((el) => el === document.activeElement)).toBe(false)
+
+    // Hovered, the cross is reached as it was before the fade (display: none at rest, shown on hover).
+    await chip.hover()
+    await expect(chip.locator('.block-tag-remove')).toBeVisible()
+    await name.focus()
+    await page.keyboard.press('Shift+Tab')
+    expect(await onCross()).toBe(true)
   } finally {
     await ws.close()
   }

@@ -416,15 +416,17 @@ ${drawer(PROPERTIES)}*** autor
 :PROPERTIES:
 :ID: ${AUTHOR}
 :CREATED: ${STAMP}
-:TYPE: search-result
+:TYPE: free
 :MULTI: t
+:VALUES: nodes
 :END:
 *** leitor
 :PROPERTIES:
 :ID: ${READER}
 :CREATED: ${STAMP}
-:TYPE: search-result
+:TYPE: free
 :MULTI: false
+:VALUES: nodes
 :END:
 `
 

@@ -62,7 +62,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, linkSpans, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, linkSpans, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatOrgLink, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { copyTrailQuestion } from './trail-question.js'
@@ -115,7 +115,8 @@ import {
   undoTagTaskSteps,
   writeBox,
 } from './tag-tasks.js'
-import { sourceOf } from './search-result-sources.js'
+import { sourceOf } from './node-sources.js'
+import { fieldCount, fieldCountSql, firstLiveFieldHolder, inFieldSql } from './node-places.js'
 import { readIndexZone } from '../org-file-state.js'
 import { asRelabel } from '../db/relabel.js'
 
@@ -1024,7 +1025,7 @@ const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updat
                 COALESCE(p.position, '') AS p_position,
                 COALESCE(p.created_at, b.created_at) AS p_created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind, b.task_state, b.note, b.code_header, b.template_tag, b.clip_place, b.clip_document
          FROM blocks b
          LEFT JOIN placements p ON p.id = (
@@ -1398,7 +1399,7 @@ function inOutline(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlacement[] 
  * chosen placement, null for a block with none.
  */
 const VALUE_NODE_SQL = (alias: string, placed: string) =>
-  `(${placed}.id IS NULL AND EXISTS (SELECT 1 FROM block_property_values nv WHERE nv.ref_block_id = ${alias}.id))`
+  `(${placed}.id IS NULL AND ${inFieldSql(`${alias}.id`)})`
 
 /**
  * The blocks edited most recently, for a node picker with nothing typed yet:
@@ -1570,10 +1571,7 @@ export function getRenderingCount(ctx: Ctx, id: string): number {
   const { db } = ctx
   const placements =
     scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
-  const propRefs =
-    scalar<number>(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', [
-      id,
-    ]) ?? 0
+  const propRefs = fieldCount(db, id)
   return placements + propRefs
 }
 
@@ -1611,10 +1609,7 @@ export function getReferenceCount(ctx: Ctx, id: string): number {
   const { db } = ctx
   const placements =
     scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
-  const propRefs =
-    scalar<number>(db, 'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?', [
-      id,
-    ]) ?? 0
+  const propRefs = fieldCount(db, id)
   const mentions = countBlockMentions(ctx, id)
   // What References lists: its Library entry and its pin never are
   // (`batchUnlistedPlacements`), and a tag's carriers are
@@ -1625,22 +1620,12 @@ export function getReferenceCount(ctx: Ctx, id: string): number {
 }
 
 /**
- * For a block that has no placement (e.g. an orphan property-value block),
- * return the id of the block that owns the property field referencing it,
- * so the UI can navigate "to where this block is visible". Returns null if
- * no such reference exists.
+ * For a node with no row of its own, which lives in a field: the node whose
+ * field holds it, the first of them out of the Trash, so the UI can go to
+ * where it shows. Null when no live node's field holds it.
  */
 export function findPropertyOwner(ctx: Ctx, blockId: string): string | null {
-  const owner = scalar<string>(
-    ctx.db,
-    `SELECT bp.block_id
-             FROM block_property_values bpv
-             JOIN block_properties bp ON bp.id = bpv.property_id
-             WHERE bpv.ref_block_id = ?
-             LIMIT 1`,
-    [blockId],
-  )
-  return owner ?? null
+  return firstLiveFieldHolder(ctx.db, blockId)
 }
 
 /**
@@ -2359,7 +2344,7 @@ function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number, carrie
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind
          FROM (
              SELECT b.id, b.updated_at AS at, b.rowid AS r
@@ -2837,7 +2822,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       propertyMulti: (row[8] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      ...valueRowSource(ctx, propertyId, type),
+      ...valueRowSource(ctx, propertyId, type, declaration.valuesMode),
       isRequired: propertyId !== null && required.has(propertyId),
       source,
       fromTag: propertyId === null ? null : (fieldTags.get(propertyId) ?? null),
@@ -2859,7 +2844,7 @@ export function getBlockProperties(ctx: Ctx, blockId: string): BlockProperty[] {
       propertyMulti: (def[3] as number) !== 0,
       propertyValuesMode: declaration.valuesMode,
       propertySuggestSaved: declaration.suggestSaved,
-      ...valueRowSource(ctx, propertyId, type),
+      ...valueRowSource(ctx, propertyId, type, declaration.valuesMode),
       isRequired: required.has(propertyId),
       source: 'tag',
       fromTag: fieldTags.get(propertyId) ?? null,
@@ -3017,12 +3002,7 @@ export function rebindPropertyValueRef(
       scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [oldRef]) ?? 0
     const children =
       scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', [oldRef]) ?? 0
-    const otherRefs =
-      scalar<number>(
-        db,
-        'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?',
-        [oldRef],
-      ) ?? 0
+    const otherRefs = fieldCount(db, oldRef)
     if (placements === 0 && children === 0 && otherRefs === 0) {
       db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(
         oldRef,
@@ -3296,24 +3276,24 @@ function readDeclaration(
   row: unknown[],
   at: number,
 ): Pick<PropertyDefinition, 'valuesMode' | 'suggestSaved'> {
-  const mode = row[at] as string
   return {
-    valuesMode: mode === 'fixed' ? 'fixed' : 'freeform',
+    valuesMode: readValuesMode(row[at] as string),
     suggestSaved: (row[at + 1] as number) !== 0,
   }
 }
 
 /**
- * A value row's copy of its definition's source (`search-result` only) and
+ * A value row's copy of its definition's source (Values · nodes only) and
  * of the system variable it shows live.
  */
 function valueRowSource(
   ctx: Ctx,
   defId: string | null,
   type: PrimitiveType,
+  mode: ValuesMode,
 ): Pick<BlockProperty, 'propertySourceTag' | 'propertyHasSource' | 'propertySetBy'> {
   if (defId === null) return { propertySourceTag: null, propertyHasSource: false, propertySetBy: null }
-  const { hasSource, sourceTag } = sourceOf(ctx, defId, type)
+  const { hasSource, sourceTag } = sourceOf(ctx, defId, type, mode)
   const setBy = statement(ctx.db, 'SELECT set_by FROM property_definitions WHERE id = ?', { pluck: true }).get(defId)
   return { propertySourceTag: sourceTag, propertyHasSource: hasSource, propertySetBy: liveVariable(setBy, type) }
 }
@@ -3426,9 +3406,8 @@ export function updatePropertyDefinition(
   ).run(propType, multi ? 1 : 0, valuesMode, suggestSaved ? 1 : 0, defaultValue === '' ? null : defaultValue, setBy, inverseName, partOf ? 1 : 0, fromParent ? 1 : 0, now, id)
   // Declaring a property fixed is what brings its Options container into
   // being — but only on a type where a user-authored value list means
-  // anything. `boolean` already defines its two values, a `date` is picked
-  // from the calendar, and a search result's values are what its search
-  // finds.
+  // anything. `boolean` already defines its two values, and a `date` is
+  // picked from the calendar.
   //
   // Going back to freeform, or retyping to one of those, leaves the container
   // alone: it holds real user blocks, so it stays and simply stops being
@@ -3463,7 +3442,7 @@ export function updatePropertyDefinition(
     fromParent,
     onTags: before.onTags,
     tagSettings: before.tagSettings,
-    ...sourceOf(ctx, id, propType as PrimitiveType),
+    ...sourceOf(ctx, id, propType as PrimitiveType, valuesMode),
     createdAt: before.createdAt,
     updatedAt: now,
   }
@@ -3873,7 +3852,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       type: row[2] as PrimitiveType,
       multi: (row[3] as number) !== 0,
       ...declaration,
-      ...sourceOf(ctx, row[0] as string, row[2] as PrimitiveType),
+      ...sourceOf(ctx, row[0] as string, row[2] as PrimitiveType, declaration.valuesMode),
       defaultValue: (row[8] as string | null) ?? null,
       setBy: liveVariable(row[9], row[2] as PrimitiveType),
       inverseName: (row[10] as string | null) ?? null,
@@ -3908,7 +3887,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
     type: row[2] as PrimitiveType,
     multi: (row[3] as number) !== 0,
     ...declaration,
-    ...sourceOf(ctx, id, row[2] as PrimitiveType),
+    ...sourceOf(ctx, id, row[2] as PrimitiveType, declaration.valuesMode),
     defaultValue: (row[8] as string | null) ?? null,
     setBy: liveVariable(row[9], row[2] as PrimitiveType),
     inverseName: (row[10] as string | null) ?? null,
@@ -4030,9 +4009,10 @@ function findOrCreateCalendarChild(
   // One with its date's id kept elsewhere (a day moved out of its month, or
   // renamed in Emacs) leaves the id to it.
   const blockId = dated !== null && !blockExists(db, dated.id) ? dated.id : newBlockId(now)
-  // Its times say nothing: a load gives it its first moment, in the home
-  // zone, which its id holds (EA12c, EA13).
-  const at = blockId === dated?.id ? zonedInstant(dated.y, dated.m, dated.d, 0, 0, readIndexZone(db)) : now
+  // Its times are its date's first moment, in the home zone, as a load gives
+  // them (docs/plans/leaner-files.md): the files write none. So is one whose
+  // date's id another block holds, which takes a fresh id.
+  const at = dated !== null ? zonedInstant(dated.y, dated.m, dated.d, 0, 0, readIndexZone(db)) : now
   db.prepare(
     'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
   ).run(blockId, heading, at, at)

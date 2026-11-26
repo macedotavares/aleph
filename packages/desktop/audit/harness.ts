@@ -19,6 +19,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type CDPSession, type ElectronApplication, type Page } from 'playwright'
 import type { AuditMain, AuditRenderer } from '@aleph/shared'
+import { quitApp } from '../test-support/quit-app.js'
 
 /**
  * The packaged app: `AUDIT_APP`, or the one `pnpm package` builds. A build
@@ -475,7 +476,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
       return m
     },
     async relaunch() {
-      await running.app.close()
+      await quitApp(running.app)
       const relaunched = Date.now()
       const next = await launch(userData, run.log)
       running.app = next.app
@@ -518,7 +519,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
           return peerMeter.record(gesture, { acted: 0, busy, timedOut, cpuBefore })
         },
         async close() {
-          await peer.app.close().catch(() => {})
+          await quitApp(peer.app)
         },
       }
       peers.push(handle)
@@ -526,7 +527,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
     },
     async close() {
       for (const peer of peers) await peer.close()
-      await running.app.close().catch(() => {})
+      await quitApp(running.app)
       rmSync(root, { recursive: true, force: true })
     },
   }

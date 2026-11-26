@@ -2,7 +2,7 @@
 // a subtree the last save wrote goes in whole, its blocks unread, and a
 // dropped heading renders again around the subtrees under it.
 
-import { CODE_KIND, hostTimeZone, yearBlockId } from '@aleph/shared'
+import { CODE_KIND, dayBlockId, hostTimeZone, monthBlockId, yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { CutTrace, HeadingCut, restar } from './cut.js'
 import { serializeFiles, serializeFolder, type FileRequest } from './serialize.js'
@@ -20,6 +20,9 @@ import {
 const ZONE = hostTimeZone()
 const at = (y: number, m: number, d: number, h = 9) => new Date(y, m - 1, d, h, 0).getTime()
 const Y2026 = yearBlockId(2026)
+const NOV = monthBlockId(2026, 11)
+const NOV3 = dayBlockId(2026, 11, 3)
+const NOV4 = dayBlockId(2026, 11, 4)
 
 /** Every shape a file's headings take: notes and code with stars, clones, a value's heading, tags, definitions, a task. */
 function workspace(): SerializeData {
@@ -52,7 +55,12 @@ function workspace(): SerializeData {
   place('h2', 'h3')
   data.notes.set('h1', '* not a heading\n** nor this\nsecond line')
   data.notes.set('h3', '*bold* starts a line')
-  data.blockProps.set('hv', [['role', '[[id:val][A value]]']])
+  data.propertyValues.set('hv', [
+    { property: null, name: 'role', values: [['[[id:val][A value]]', 'val']] },
+    // A definition's heading, a value living elsewhere (a line keyed by its
+    // link, as a scan keys it) and a text.
+    { property: 'df000000-0000-4000-a000-000000000001', name: 'Met with', values: [['[[id:p1][Mike]]', 'p1'], ['by phone', null]] },
+  ])
   data.valueHeadings.set('hv', ['val'])
   place('val', 'vc')
 
@@ -69,11 +77,26 @@ function workspace(): SerializeData {
   block('d', '2026-10-28 Wednesday')
   block('d1', 'met [[id:p1][Mike]]')
   place(DAYS_BLOCK_ID, Y2026)
-  place(Y2026, 'm')
+  place(Y2026, 'm', NOV)
   place('m', 'd')
   place('d', 'd1', 'p2')
   data.clonedCanonical.set('p2', LIBRARY_BLOCK_ID)
   data.linkedIds.add('p1')
+  // A month and its days with their date ids, which write no times
+  // (docs/plans/leaner-files.md): the 3rd with a row, the 4th with a note,
+  // and a 5th with a random id.
+  block(NOV, '2026-11 November', at(2026, 11, 1, 0))
+  block(NOV3, '2026-11-03 Tuesday', at(2026, 11, 3, 0))
+  block(NOV4, '2026-11-04 Wednesday', at(2026, 11, 4, 0))
+  block('n5', '2026-11-05 Thursday', at(2026, 11, 5, 0))
+  block('n3r', 'a row on the 3rd', at(2026, 11, 3))
+  block('n3s', 'under it', at(2026, 11, 3))
+  block('n5r', 'a row on the 5th', at(2026, 11, 5))
+  place(NOV, NOV3, NOV4, 'n5')
+  place(NOV3, 'n3r')
+  place('n3r', 'n3s')
+  place('n5', 'n5r')
+  data.notes.set(NOV4, 'a line on the 4th')
 
   block('t', 'pessoa')
   block('tf', 'Fields')
@@ -100,6 +123,7 @@ const FILES: ReadonlyArray<{ request: FileRequest; node: string }> = [
   { request: { path: 'favorites.org', kind: 'anchor', nodeId: FAVORITES_BLOCK_ID }, node: FAVORITES_BLOCK_ID },
   { request: { path: 'library/2026-10.org', kind: 'library', pages: ['p2', 'p3'] }, node: LIBRARY_BLOCK_ID },
   { request: { path: 'calendar/2026-10.org', kind: 'month', nodeId: 'm', yearId: Y2026 }, node: 'm' },
+  { request: { path: 'calendar/2026-11.org', kind: 'month', nodeId: NOV, yearId: Y2026 }, node: NOV },
 ]
 
 /** `data` with only the rows of `ids` and the lists of `lists`: what a save by heading reads. */
@@ -108,7 +132,7 @@ function only(data: SerializeData, ids: readonly string[], lists: readonly strin
   for (const id of ids) {
     const row = data.blocks.get(id)
     if (row !== undefined) out.blocks.set(id, row)
-    for (const key of ['tags', 'blockProps', 'notes', 'blockKinds', 'taskStates', 'closedAt', 'valueHeadings', 'clonedCanonical'] as const) {
+    for (const key of ['tags', 'propertyValues', 'notes', 'blockKinds', 'taskStates', 'closedAt', 'valueHeadings', 'clonedCanonical'] as const) {
       const value = (data[key] as Map<string, unknown>).get(id)
       if (value !== undefined) (out[key] as Map<string, unknown>).set(id, value)
     }
@@ -164,8 +188,9 @@ describe('a file cut by heading', () => {
     expect(text).toContain(',* not a heading\n,** nor this\n')
     expect(text).toContain(',* starred code\n')
     expect(text).toContain('\n*bold* starts a line\n')
-    // h1, h2, h3, c1, hv, val, vc, h4.
-    expect(new HeadingCut(text, HOME_BLOCK_ID).headings).toBe(8)
+    // h1, h2, h3, c1, hv, hv's Properties node, its two properties and
+    // three values, vc, h4.
+    expect(new HeadingCut(text, HOME_BLOCK_ID).headings).toBe(13)
   })
 
   it('renders a dropped heading again, taking what lies under it whole', () => {
@@ -208,7 +233,7 @@ describe('a file cut by heading', () => {
     expect(render(only(data, [HOME_BLOCK_ID, 'h4', 'h2'], [ROOT_BLOCK_ID, HOME_BLOCK_ID, 'h4', 'h2']), request, cut2)).toBe(again)
   })
 
-  it("keys a placement line by its link, and a value's heading by its holder", () => {
+  it("keys a placement line by its link, and a value's rows by the value", () => {
     const data = workspace()
     const files = serializeFolder(data)
     const month = new HeadingCut(files.get('calendar/2026-10.org')!, 'm')
@@ -216,8 +241,15 @@ describe('a file cut by heading', () => {
     expect(month.carries('p2')).toBe(false)
     expect(month.carries('d1')).toBe(true)
     const home = new HeadingCut(files.get('home.org')!, HOME_BLOCK_ID)
-    expect(home.holds('val', 'hv')).toBe(true)
+    // A value's heading sits under its property's, which keys no block
+    // (docs/plans/fields-as-rows.md): it renders with its holder, every time,
+    // and the rows under it stand.
+    expect(home.holds('val', 'hv')).toBe(false)
+    expect(home.carries('val')).toBe(true)
     expect(home.holds('vc', 'val')).toBe(true)
+    // A value's line keys nothing: keyed, a write to the node it names would
+    // drop every holder's line, and every holder with it.
+    expect(home.has('p1')).toBe(false)
     const favorites = new HeadingCut(files.get('favorites.org')!, FAVORITES_BLOCK_ID)
     expect(favorites.holds('p1', FAVORITES_BLOCK_ID)).toBe(true)
     // The node whose drawer the top holds is carried too, as its `:ID:` line says.
@@ -245,6 +277,38 @@ describe('a file cut by heading', () => {
     const text = serializeFolder(workspace()).get('home.org')!
     expect(text).toContain('* DONE Done task\nCLOSED: ')
     expect(new HeadingCut(text, HOME_BLOCK_ID).holds('h4', HOME_BLOCK_ID)).toBe(true)
+  })
+})
+
+describe('a month and its days (docs/plans/leaner-files.md)', () => {
+  it('keys a month and its days written bare by their dates', () => {
+    const row = '019a49c1-1a40-7000-8000-000000000001'
+    const text = `#+title: 2026-11 November\n* 2026-11-03 Tuesday\n** A row\n:PROPERTIES:\n:ID: ${row}\n:END:\n* 2026-11-04 Wednesday\n`
+    const cut = new HeadingCut(text, null)
+    expect(cut.carries(monthBlockId(2026, 11))).toBe(true)
+    expect(cut.holds(dayBlockId(2026, 11, 3), monthBlockId(2026, 11))).toBe(true)
+    expect(cut.holds(dayBlockId(2026, 11, 4), monthBlockId(2026, 11))).toBe(true)
+    expect(cut.get(row, dayBlockId(2026, 11, 3), 2)).toBe(`** A row\n:PROPERTIES:\n:ID: ${row}\n:END:\n`)
+  })
+
+  it("renders a row under a day again, taking the month's other days whole", () => {
+    const data = workspace()
+    const request = FILES.find(f => f.request.path === 'calendar/2026-11.org')!.request
+    const text = serializeFolder(data).get(request.path)!
+    expect(text).toContain(`#+title: 2026-11 November\n* 2026-11-03 Tuesday\n:PROPERTIES:\n:ID: ${NOV3}\n:END:\n** a row on the 3rd\n`)
+    const cut = new HeadingCut(text, NOV)
+    data.blocks.set('n3r', ['a row on the 3rd, edited', at(2026, 11, 3), at(2026, 11, 6)])
+    cut.drop('n3r')
+    const after = serializeFolder(data).get(request.path)!
+    // The month, the 3rd and its row render again; the 4th, the 5th and the row under the edited one are the text's.
+    expect(render(only(data, [NOV, NOV3, 'n3r'], [NOV, NOV3, 'n3r']), request, cut)).toBe(after)
+    expect(cut.holds(NOV4, NOV)).toBe(true)
+    expect(cut.holds('n3s', 'n3r')).toBe(true)
+  })
+
+  it('keys no heading with no drawer whose text reads as no date', () => {
+    const cut = new HeadingCut('* Notes on 2026-11-03\n** Under it\n', 'n')
+    expect(cut.topLevel()).toBeNull()
   })
 })
 

@@ -138,13 +138,14 @@ export function renderTrash(db: Database, mainWritten: Carried): RenderedTrash {
   const zone = readIndexZone(db)
 
   const childrenOf = db.prepare('SELECT block_id, is_reference FROM placements WHERE parent_id = ? ORDER BY position ASC, rowid ASC')
-  // The values a block holds that keep children and have no place (FD5):
-  // each a heading under it, before its rows.
+  // The values a block holds that have no place of their own: each its
+  // heading in the block's Properties outline, with its rows under it
+  // (docs/plans/fields-as-rows.md), where the block writes it in full.
   const valueHeadingsOf = db
     .prepare(
       `SELECT DISTINCT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
-        WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL
-          AND EXISTS (SELECT 1 FROM placements c WHERE c.parent_id = v.ref_block_id)
+        WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL AND v.ref_block_id != bp.block_id
+          AND EXISTS (SELECT 1 FROM blocks b WHERE b.id = v.ref_block_id)
           AND NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id)
         ORDER BY v.ref_block_id`,
     )

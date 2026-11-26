@@ -150,6 +150,53 @@ These change the file broadly or touch fragile code:
                        (member (expand-file-name buffer-file-name)
                                (mapcar #'expand-file-name aleph-workspace-files)))
               (setq-local org-use-tag-inheritance nil))))
+
+;; A node's values are its Properties outline (docs/plans/fields-as-rows.md):
+;; a child heading with :KIND: properties, a heading per property under it,
+;; each value a heading under its property. These answer `org-entry-get' for
+;; the node, so property matches, column view and sparse trees read them, a
+;; link as its label and several values joined by a comma.
+(require 'org)
+(defun aleph--label (s)
+  (if (string-match "\\`\\[\\[[^]]+\\]\\[\\(.*\\)\\]\\]\\'" s) (match-string 1 s) s))
+(defun aleph-fields-here ()
+  "The fields of the heading at point, as (NAME . VALUES joined by a comma)."
+  (save-excursion
+    (when (ignore-errors (org-back-to-heading t) t)
+      (let ((level (org-current-level)) (end (save-excursion (org-end-of-subtree t t))) out)
+        (outline-next-heading)
+        (while (and (< (point) end) (> (org-current-level) level))
+          (if (and (= (org-current-level) (1+ level))
+                   (equal (org-entry-get nil "KIND") "properties"))
+              (let ((pend (save-excursion (org-end-of-subtree t t))))
+                (outline-next-heading)
+                (while (< (point) pend)
+                  (let ((name (aleph--label (org-get-heading t t t t))) (flevel (org-current-level))
+                        (fend (save-excursion (org-end-of-subtree t t))) vals)
+                    (outline-next-heading)
+                    (while (< (point) fend)
+                      (when (= (org-current-level) (1+ flevel)) (push (aleph--label (org-get-heading t t t t)) vals))
+                      (outline-next-heading))
+                    (push (cons name (string-join (nreverse vals) ", ")) out)))
+                (goto-char end))
+            (outline-next-heading)))
+        (nreverse out)))))
+(defun aleph--get (orig pom prop &rest args)
+  (or (apply orig pom prop args)
+      (and (stringp prop) (not (member prop org-special-properties)) (not (equal prop "KIND"))
+           (org-with-point-at pom (cdr (assoc-string prop (aleph-fields-here) t))))))
+(advice-add 'org-entry-get :around #'aleph--get)
+(advice-add 'org-cached-entry-get :around #'aleph--get)
 ```
+
+The last part is the helper of `docs/plans/fields-as-rows.md`, section 2.2, the
+probe left out, and `org-cached-entry-get` advised as `org-entry-get` is: the
+appendix's closure there called itself in a file loaded without
+`lexical-binding`, as an `init.el` usually is. With it, `#+COLUMNS:
+%25ITEM %director %rating` and Org's own `columnview` block list a node's
+properties, and `rating>3` matches in the agenda and sparse trees. Without it
+the file reads as plain Org: the Properties heading and its property headings
+fold under the node, a value is a heading or a link line, and the agenda lists
+a Date value from its stamp.
 
 The `setq` replaces org-id's default, a pointer to `org-agenda-text-search-extra-files` **(Org)**. Once the preamble survives, a `#+TODO: TODO | DONE` line can pin Aleph's two keywords.

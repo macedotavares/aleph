@@ -20,6 +20,7 @@ import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { writtenValues } from '../../../test-support/org-text.js'
 
 const STATUS = 'a1000000-0000-4000-a000-000000000021'
 const TASK = 'aa000000-0000-4000-a000-000100000001'
@@ -157,7 +158,9 @@ describe('the Tags and Properties anchors', () => {
     })
     expect(out).toContain(`\n** Tags\n:PROPERTIES:\n:ID: ${TAGS_BLOCK_ID}\n`)
     expect(out).toContain(`\n** Properties\n:PROPERTIES:\n:ID: ${PROPERTIES_BLOCK_ID}\n`)
-    expect(out).not.toContain('*** Properties')
+    // No Properties anchor below the top: a holder's Properties outline
+    // (docs/plans/fields-as-rows.md) has no id.
+    expect(out).not.toMatch(/^\*{3,} Properties\n:PROPERTIES:\n:ID: /mu)
     expect(out).not.toMatch(/schema/i)
   })
 
@@ -218,9 +221,10 @@ describe('schema blocks are not filed in the Library', () => {
     // Its label follows Doing, stored empty (EA15b part 2); the file writes the name.
     expect(value?.value).toBe('')
     expect(value?.ref).toBe(DOING)
-    expect(out).toContain(`:status: [[id:${DOING}][Doing]]`)
-    // The Library link line for the definition is gone from the file.
-    expect(out).not.toContain(`*** [[id:${STATUS}][status]]`)
+    expect(writtenValues(out, TASK)).toEqual([{ property: 'status', definition: STATUS, title: `[[id:${DOING}][Doing]]`, id: null }])
+    // The Library link line for the definition is gone from the file. The
+    // task's Properties outline still names it, deeper (fields as rows).
+    expect(out).not.toMatch(new RegExp(`^\\*\\*\\* \\[\\[id:${STATUS}\\]`, 'm'))
   })
 
   it('keeps a value block filed in the Library', () => {

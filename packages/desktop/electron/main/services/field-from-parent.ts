@@ -15,7 +15,7 @@
 // again. An undo's move back fills nothing.
 
 import { createHash } from 'node:crypto'
-import { newBlockId, type MoveFill, type Placement } from '@aleph/shared'
+import { newBlockId, picksNodes, readValuesMode, type MoveFill, type Placement, type PrimitiveType } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, OPTIONS_KIND } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { nowMs } from './context.js'
@@ -160,7 +160,14 @@ type FillIds = (i: number, kind: 'value' | 'node') => string
 function fillFrom(ctx: Ctx, blockId: string, propertyId: string, parentId: string, ids?: FillIds): string[] {
   const { db } = ctx
   const field = { id: fieldRowId(blockId, propertyId), blockId, propertyId }
-  const multi = (statement(db, 'SELECT multi FROM property_definitions WHERE id = ?', PLUCK).get(propertyId) as number) !== 0
+  const def = statement(db, 'SELECT type, multi, values_mode FROM property_definitions WHERE id = ?').get(propertyId) as {
+    type: string
+    multi: number
+    values_mode: string | null
+  }
+  const multi = def.multi !== 0
+  // A field whose values are nodes names the parent's node itself.
+  const shares = picksNodes(def.type as PrimitiveType, readValuesMode(def.values_mode))
   const values = statement(
     db,
     `SELECT v.value AS value, v.ref_block_id AS ref FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id
@@ -169,7 +176,7 @@ function fillFrom(ctx: Ctx, blockId: string, propertyId: string, parentId: strin
   if (values.length > 0) {
     const now = nowMs()
     return (multi ? values : values.slice(0, 1)).map(
-      (v, i) => addPropertyValue(ctx, field, v.value, ownRef(ctx, v.ref, now, ids?.(i, 'node')), ids?.(i, 'value')).id,
+      (v, i) => addPropertyValue(ctx, field, v.value, ownRef(ctx, v.ref, now, shares, ids?.(i, 'node')), ids?.(i, 'value')).id,
     )
   }
   if (!takes(ctx, propertyId, parentId)) return []
@@ -181,14 +188,16 @@ function fillFrom(ctx: Ctx, blockId: string, propertyId: string, parentId: strin
  * The node a copied value names: the parent's own when it stands somewhere
  * (an option, a page, a day), so both name one node; a value made in the
  * parent's field, which lives there alone, copied into a block of the
- * row's own, as every value the app makes has. `id`: a move's copy, which a
- * redo makes again where its undo left it.
+ * row's own, as every value the app makes has. In a field whose values are
+ * nodes the row names the parent's node itself (`shares`): a copy would make
+ * a second node of the same name. `id`: a move's copy, which a redo makes
+ * again where its undo left it.
  */
-function ownRef(ctx: Ctx, ref: string | null, now: number, id?: string): string | null {
+function ownRef(ctx: Ctx, ref: string | null, now: number, shares: boolean, id?: string): string | null {
   if (ref === null) return null
   const { db } = ctx
   const placed = statement(db, 'SELECT 1 FROM placements WHERE block_id = ? LIMIT 1', PLUCK).get(ref) !== undefined
-  if (placed) return ref
+  if (placed || shares) return ref
   const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', PLUCK).get(ref) as string | undefined
   if (content === undefined) return null
   const made = id ?? newBlockId(now)

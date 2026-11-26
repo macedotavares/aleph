@@ -10,6 +10,8 @@
 // and each month of the Calendar. A file named for a node holds the node's
 // own lines at its top, as Org's file-level property drawer with the
 // heading's text as `#+title:`, and the node's children as level-1 headings.
+// A month's and a day's drawer holds its `:ID:` and no times: its date is
+// its time (docs/plans/leaner-files.md).
 // The Calendar's, the Library's and a year's file is written only while it
 // says something a load wouldn't make anyway (EA12c, `quietTop`): their ids
 // are fixed or their date's, and their times say nothing, so a folder holds
@@ -110,7 +112,9 @@ export function namedByLayout(path: string): boolean {
 /**
  * Whether a node's times say nothing (EA12c): the Calendar and the Library,
  * whose ids are fixed, and a year, whose id is its date's. The writer
- * writes them no times, and a load dates them itself.
+ * writes them no times, and a load dates them itself. A month and a day
+ * write none either, the writer telling them by where they stand or by
+ * their date ids (docs/plans/leaner-files.md, `renderBlock`).
  */
 export function isQuietNode(id: string): boolean {
   return id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID || yearOfId(id) !== null
@@ -119,7 +123,8 @@ export function isQuietNode(id: string): boolean {
 /**
  * The top a quiet node's file would hold if it said nothing: the drawer with
  * its id, and its title. A file that holds this alone isn't written, and the
- * join makes it where the file is missing. Null for any other node.
+ * join makes it where the file is missing. Null for any other node. A
+ * month's file is never quiet: written, it holds its days.
  */
 export function quietTop(id: string): string | null {
   const year = yearOfId(id)

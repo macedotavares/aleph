@@ -20,7 +20,7 @@
 // two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
-import { CODE_KIND, QUOTE_KIND, codeTitle, formatOrgLink, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
+import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -35,11 +35,19 @@ import {
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
+  PROPERTIES_KIND,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
-  VALUE_HEADING_KIND,
 } from './types.js'
-import { placementKey, type PropertyDef, type SerializeData, type SubtreeCache, type TrashNode, type WriteTrace } from './serialize-types.js'
+import {
+  placementKey,
+  type PropertyDef,
+  type PropertyValues,
+  type SerializeData,
+  type SubtreeCache,
+  type TrashNode,
+  type WriteTrace,
+} from './serialize-types.js'
 
 const ANCHORS = new Set(ANCHOR_IDS)
 
@@ -63,7 +71,7 @@ function isEmptyCalendarSubtree(
   if (data.notes.has(blockId)) return false
   if (data.clonedCanonical.has(blockId)) return false
   if ((data.tags.get(blockId)?.length ?? 0) > 0) return false
-  if ((data.blockProps.get(blockId)?.length ?? 0) > 0) return false
+  if (holdsValues(data, blockId)) return false
   if (data.hiddenFields.has(blockId)) return false
   if (data.templateDeleted.has(blockId)) return false
   if (data.views.has(blockId)) return false
@@ -122,13 +130,7 @@ function timeLines(createdAt: number, updatedAt: number, zone: string): string {
  * clipboard's plain flavour asks for it with no drawer
  * (docs/plans/rows-on-the-clipboard.md); the file always has one.
  */
-function renderBlock(
-  blockId: string,
-  data: SerializeData,
-  drawer = true,
-  kindOverride?: string,
-  marks: readonly string[] = [],
-): string {
+function renderBlock(blockId: string, data: SerializeData, drawer = true, marks: readonly string[] = [], dated = false): string {
   const out: string[] = []
   // A missing block degrades to empty content and epoch 0 rather than
   // throwing. The Rust does the same, and a save that fails outright is worse
@@ -147,7 +149,7 @@ function renderBlock(
   // A code block's heading has no text (C3): its code is the source block
   // after the drawer. Any other heading is one line, whatever reached it: a
   // line break there would end the heading and start a note.
-  const kind = kindOverride ?? data.blockKinds.get(blockId)
+  const kind = data.blockKinds.get(blockId)
   const isCode = kind === CODE_KIND
   // A quote block's heading has no text either (MD2): its passage is the
   // quote block after the drawer.
@@ -167,7 +169,6 @@ function renderBlock(
 
   const templateTag = data.templateTags.get(blockId)
   const templateSource = data.templateSources.get(blockId)
-  const props = data.blockProps.get(blockId)
   const note = data.notes.get(blockId) ?? ''
 
   if (!drawer) {
@@ -185,8 +186,10 @@ function renderBlock(
   // byte comparison on every drawer in the file.
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${blockId}\n`)
-  // The Calendar's, the Library's and a year's times say nothing (EA12c).
-  if (!isQuietNode(blockId)) out.push(timeLines(createdAt, updatedAt, data.zone))
+  // The Calendar's, the Library's and a year's times say nothing (EA12c), and
+  // nor do a month's and a day's: their date is their time
+  // (docs/plans/leaner-files.md). So is a block whose id is a date's, wherever it stands.
+  if (!isQuietNode(blockId) && dateOfId(blockId) === null && !dated) out.push(timeLines(createdAt, updatedAt, data.zone))
   // Its other names, after its times (docs/plans/other-names.md).
   const aliases = data.aliases.get(blockId)
   if (aliases !== undefined && aliases.length > 0) out.push(`:ALIASES: ${formatAliases(aliases)}\n`)
@@ -265,14 +268,8 @@ function renderBlock(
   // (docs/plans/template-rows-you-delete.md).
   const deleted = data.templateDeleted.get(blockId)
   if (deleted !== undefined && deleted.length > 0) out.push(`:TEMPLATE_DELETED: ${deleted.join(' ')}\n`)
-  // One line per VALUE: joining them onto one line is lossy for free text
-  // containing whitespace. A later value of a key is `:key+:`, as Org adds to
-  // a property; Emacs reads only the last of a repeated plain key.
-  const written = new Set<string>()
-  for (const [key, value] of props ?? []) {
-    out.push(`:${key}${written.has(key) ? '+' : ''}: ${value}\n`)
-    written.add(key)
-  }
+  // Its values are no drawer lines: its Properties outline writes them, first
+  // under its heading (`writeOutline`, docs/plans/fields-as-rows.md).
   // Last, where Emacs appends it (DT3).
   const lastRepeat = data.lastRepeat.get(blockId)
   if (lastRepeat !== undefined) out.push(`:LAST_REPEAT: ${formatOrgTimestamp(lastRepeat, data.zone)}\n`)
@@ -298,16 +295,18 @@ function renderDefinition(def: PropertyDef, data: SerializeData, marks: readonly
   out.push(':PROPERTIES:\n')
   out.push(`:ID: ${def.id}\n`)
   out.push(timeLines(def.createdAt, def.updatedAt ?? def.createdAt, data.zone))
-  out.push(`:TYPE: ${def.type}\n`)
-  out.push(`:MULTI: ${def.multi ? 'true' : 'false'}\n`)
+  // Written only when they differ from the default the reader applies, a
+  // Free field that holds many (docs/plans/leaner-files.md).
+  if (def.type !== 'free') out.push(`:TYPE: ${def.type}\n`)
+  if (!def.multi) out.push(':MULTI: false\n')
   // The system variable it shows live (docs/plans/system-variables.md).
   if (def.setBy != null && def.setBy !== '') out.push(`:SET_BY: ${def.setBy}\n`)
-  // Unlike :TYPE: and :MULTI:, these two are written only when they
-  // differ from the default the reader applies. Writing them always
-  // would add two lines to every definition in the file for no gain,
-  // and CLAUDE.md's serialization rules are explicit that the org file
-  // stays free of drawer noise nobody needs.
+  // These, like :TYPE: and :MULTI:, are written only when they differ
+  // from the default the reader applies: writing them always would add
+  // lines to every definition in the file for no gain, and CLAUDE.md's
+  // serialization rules keep the org file free of drawer noise.
   if (def.valuesMode === 'fixed') out.push(`:VALUES: fixed\n`)
+  else if (def.valuesMode === 'nodes') out.push(':VALUES: nodes\n')
   if (!def.suggestSaved) out.push(':SUGGEST: false\n')
   if (def.defaultValue != null && def.defaultValue !== '') out.push(`:DEFAULT: ${def.defaultValue}\n`)
   // Inverse relations (docs/plans/part-of-and-inverse.md): last in the drawer.
@@ -372,6 +371,99 @@ function renderTag(tagBlockId: string, data: SerializeData, marks: readonly stri
   return out.join('')
 }
 
+// --- a holder's Properties outline (docs/plans/fields-as-rows.md) ---------------
+//
+//   ** Properties              :KIND: properties, no id: no block
+//   *** [[id:…][due]]          one link to its definition, no drawer: no block
+//   **** <2026-11-26 Thu>      a value its holder writes in full: its node
+//   *** director               a key no definition names, its title
+//   **** [[id:…][Lena Varga]]  a value's line: its node lives elsewhere
+
+/** The Properties node's title: Aleph's word, whatever a hand wrote (decision 6). */
+const PROPERTIES_TITLE = 'Properties'
+
+/** Whether `holderId` holds a value, so writes a Properties outline. */
+function holdsValues(data: SerializeData, holderId: string): boolean {
+  return data.propertyValues.get(holderId)?.some(p => p.values.length > 0) === true
+}
+
+/** The Properties node's own lines: its marker alone, no id (decision 3). */
+function renderPropertiesNode(): string {
+  return `${headingLine(PROPERTIES_TITLE, null, undefined)}\n:PROPERTIES:\n:KIND: ${PROPERTIES_KIND}\n:END:\n`
+}
+
+/**
+ * A property heading's own line: one link to its definition, labelled with
+ * its name, with no drawer (docs/plans/leaner-files.md); a key no definition
+ * names, its title verbatim. A name that flattens to nothing keeps the older
+ * shape, its title and a `:PROPERTY:` drawer, since a link with an empty
+ * label reads back as nothing.
+ */
+function renderPropertyHeading(p: PropertyValues): string {
+  const name = p.name.replaceAll('\n', ' ')
+  const label = p.property === null ? '' : flattenOrgLabel(name)
+  if (p.property === null || label === '') {
+    const title = `${headingLine(name, null, undefined)}\n`
+    return p.property === null ? title : `${title}:PROPERTIES:\n:PROPERTY: ${p.property}\n:END:\n`
+  }
+  return `${headingLine(formatOrgLink(p.property, label), null, undefined)}\n`
+}
+
+/** Whether a property heading writes a drawer: one naming a definition whose name flattens to nothing (`renderPropertyHeading`). */
+function propertyDrawer(p: PropertyValues): boolean {
+  return p.property !== null && flattenOrgLabel(p.name.replaceAll('\n', ' ')) === ''
+}
+
+/** A value's line, its text as a heading's. */
+function renderValueLine(line: string): string {
+  return `${headingLine(line.replaceAll('\n', ' '), null, undefined)}\n`
+}
+
+/**
+ * `holderId`'s Properties outline, first under its heading at `level`: the
+ * Properties node, a heading per property that holds values, and under each
+ * its values in order. A value the holder writes in full (`valueHeadings`)
+ * is its node's heading, with the node's own outline and rows under it, the
+ * first time it comes; every other is its line. The node, the property
+ * headings and a value's line are no blocks and key none, as a scan reads
+ * them (`scanHeadings`): the trace hears each so.
+ */
+function writeOutline(holderId: string, level: number, out: string[], w: Walk): void {
+  if (!holdsValues(w.data, holderId)) return
+  pushHeading(out, w, null, level + 1, true, renderPropertiesNode())
+  const homes = w.data.valueHeadings.get(holderId)
+  const done = new Set<string>()
+  for (const p of w.data.propertyValues.get(holderId)!) {
+    if (p.values.length === 0) continue
+    pushHeading(out, w, null, level + 2, propertyDrawer(p), renderPropertyHeading(p))
+    for (const [line, ref] of p.values) {
+      if (ref !== null && ref !== holderId && homes?.includes(ref) === true && !done.has(ref)) {
+        done.add(ref)
+        pushHeading(out, w, ref, level + 3, true, renderBlock(ref, w.data))
+        w.written.add(ref)
+        writeChildren(ref, level + 3, out, null, w)
+      } else {
+        pushHeading(out, w, null, level + 3, false, renderValueLine(line))
+      }
+    }
+  }
+}
+
+/**
+ * A holder's Properties outline with every value as its line: what a copy
+ * writes (`serializeSubtree`), where a value's node is no row of the copy.
+ */
+function outlineAsLines(data: SerializeData, holderId: string, level: number): string {
+  if (!holdsValues(data, holderId)) return ''
+  const out = [starsFor(level + 1), renderPropertiesNode()]
+  for (const p of data.propertyValues.get(holderId)!) {
+    if (p.values.length === 0) continue
+    out.push(starsFor(level + 2), renderPropertyHeading(p))
+    for (const [line] of p.values) out.push(starsFor(level + 3), renderValueLine(line))
+  }
+  return out.join('')
+}
+
 /**
  * Where the walk writes when it cuts the tree into the folder's files (EA12,
  * ./folder.ts): each file's parts, by its path.
@@ -395,10 +487,28 @@ interface Walk {
   trace: WriteTrace | undefined
   /** The parts of the file the trace follows. */
   traced: string[] | null
+  /** The years, months and days written so far that read as their dates under the Calendar (`isDated`). */
+  dated: Set<string>
 }
 
-/** A heading's stars and own lines into `out`, told to the trace when it follows `out`. */
-function pushHeading(out: string[], w: Walk, blockId: string, level: number, full: boolean, own: string): void {
+/** Whether `blockId`, at `depth` under the Calendar, reads as its date there, as the load's `calendarDateOf` reads it; marks it. */
+function isDated(blockId: string, parentId: string, depth: number, w: Walk): boolean {
+  const content = w.data.blocks.get(blockId)?.[0] ?? ''
+  const reads =
+    depth === 1 ? parentId === DAYS_BLOCK_ID && readYearHeading(content) !== null
+    : depth === 2 ? w.dated.has(parentId) && readMonthHeading(content) !== null
+    : depth === 3 ? w.dated.has(parentId) && readDayHeading(content) !== null
+    : false
+  if (reads) w.dated.add(blockId)
+  return reads
+}
+
+/**
+ * A heading's stars and own lines into `out`, told to the trace when it
+ * follows `out`. `blockId` is the block a scan of the heading reads: null for
+ * one that is no block and no link line (`scanHeadings`).
+ */
+function pushHeading(out: string[], w: Walk, blockId: string | null, level: number, full: boolean, own: string): void {
   if (out === w.traced) w.trace!.heading(out.length, blockId, level, full)
   out.push(starsFor(level))
   out.push(own)
@@ -435,30 +545,18 @@ function writeBlock(blockId: string, level: number, out: string[], parentId: str
     return
   }
 
-  pushHeading(out, w, blockId, level, true, renderBlock(blockId, data))
+  const dated = calendarDepth !== null && calendarDepth >= 1 && calendarDepth <= 3 && isDated(blockId, parentId, calendarDepth, w)
+  pushHeading(out, w, blockId, level, true, renderBlock(blockId, data, true, [], dated))
   w.written.add(blockId)
   writeChildren(blockId, level, out, calendarDepth, w)
 }
 
-/** What goes under a block's heading: its values' headings, then its children, a level down. */
+/** What goes under a block's heading: its Properties outline, then its children, a level down. */
 function writeChildren(blockId: string, level: number, out: string[], calendarDepth: number | null, w: Walk): void {
   const { data, written, subtrees } = w
   const kids = data.children.get(blockId)
 
-  // The values it holds that keep children (FD5): each a heading of its
-  // own before the block's children, the value's children under it.
-  for (const valueId of data.valueHeadings.get(blockId) ?? []) {
-    const held = subtrees?.get(valueId, blockId, level + 1)
-    if (held !== undefined) {
-      pushHeld(out, w, valueId, blockId, level + 1, held)
-      continue
-    }
-    pushHeading(out, w, valueId, level + 1, true, renderBlock(valueId, data, true, VALUE_HEADING_KIND))
-    written.add(valueId)
-    for (const child of data.children.get(valueId) ?? []) {
-      writeBlock(child, level + 2, out, valueId, null, w)
-    }
-  }
+  writeOutline(blockId, level, out, w)
 
   if (blockId === PROPERTIES_BLOCK_ID) {
     // A definition's heading and drawer are synthesised from
@@ -573,9 +671,10 @@ function folderFile(folder: FolderSink, path: string): string[] {
  * A node that starts a file of its own: its own lines at the file's top
  * (`ownLinesAsTop`), its children at level 1. `folder` is the walk's.
  */
-function writeNodeFile(nodeId: string, path: string, calendarDepth: number | null, w: Walk, folder: FolderSink): void {
+function writeNodeFile(nodeId: string, parentId: string, path: string, calendarDepth: number | null, w: Walk, folder: FolderSink): void {
   const parts = folderFile(folder, path)
-  parts.push(ownLinesAsTop(renderBlock(nodeId, w.data)))
+  const dated = calendarDepth !== null && isDated(nodeId, parentId, calendarDepth, w)
+  parts.push(ownLinesAsTop(renderBlock(nodeId, w.data, true, [], dated)))
   w.written.add(nodeId)
   writeChildren(nodeId, 0, parts, calendarDepth, w)
   // A quiet node's file that says nothing isn't written (EA12c), and the
@@ -609,7 +708,7 @@ function writeCalendarFile(blockId: string, parentId: string, depth: 1 | 2, w: W
   if (path === null || folder.files.has(path)) return false
   if (isEmptyCalendarSubtree(blockId, depth, data, w.subtrees)) return true
   if (year !== null) folder.years.set(blockId, year)
-  writeNodeFile(blockId, path, depth, w, folder)
+  writeNodeFile(blockId, parentId, path, depth, w, folder)
   return true
 }
 
@@ -627,7 +726,7 @@ function writeCalendarFile(blockId: string, parentId: string, depth: 1 | 2, w: W
 export function serialize(data: SerializeData, written: Set<string> = new Set()): string {
   const out: string[] = []
   if (data.preamble !== '') out.push(data.preamble)
-  writeBlock(ROOT_BLOCK_ID, 1, out, '', null, { data, written, subtrees: undefined, folder: null, trace: undefined, traced: null })
+  writeBlock(ROOT_BLOCK_ID, 1, out, '', null, { data, written, subtrees: undefined, folder: null, trace: undefined, traced: null, dated: new Set() })
   return out.join('')
 }
 
@@ -643,13 +742,13 @@ export function serialize(data: SerializeData, written: Set<string> = new Set())
  */
 export function serializeFolder(data: SerializeData, written: Set<string> = new Set()): Map<string, string> {
   const folder: FolderSink = { files: new Map(), years: new Map() }
-  const w: Walk = { data, written, subtrees: undefined, folder, trace: undefined, traced: null }
+  const w: Walk = { data, written, subtrees: undefined, folder, trace: undefined, traced: null, dated: new Set() }
   written.add(ROOT_BLOCK_ID)
   const strays: string[] = []
   for (const child of data.children.get(ROOT_BLOCK_ID) ?? []) {
     const path = ANCHOR_FILE.get(child)
     if (path === undefined || folder.files.has(path)) strays.push(child)
-    else writeNodeFile(child, path, null, w, folder)
+    else writeNodeFile(child, ROOT_BLOCK_ID, path, null, w, folder)
   }
   const home = folderFile(folder, HOME_FILE)
   if (data.preamble !== '') home.unshift(data.preamble)
@@ -693,7 +792,7 @@ export function serializeFiles(
     const folder: FolderSink = { files: new Map(), years: new Map() }
     const parts = folderFile(folder, request.path)
     const trace = traces?.get(request.path)
-    const w: Walk = { data, written, subtrees: subtrees?.get(request.path), folder, trace, traced: trace === undefined ? null : parts }
+    const w: Walk = { data, written, subtrees: subtrees?.get(request.path), folder, trace, traced: trace === undefined ? null : parts, dated: new Set() }
     if (request.kind === 'library') {
       if (request.pages.length === 0) {
         out.set(request.path, null)
@@ -703,7 +802,7 @@ export function serializeFiles(
     } else if (request.kind === 'anchor') {
       // The preamble first, as `serializeFolder` places it: before Home's own lines.
       if (request.nodeId === HOME_BLOCK_ID && data.preamble !== '') parts.push(data.preamble)
-      writeNodeFile(request.nodeId, request.path, null, w, folder)
+      writeNodeFile(request.nodeId, ROOT_BLOCK_ID, request.path, null, w, folder)
       if (request.nodeId === HOME_BLOCK_ID) {
         // What Root holds beside its anchors, as `serializeFolder` places them.
         const anchors = new Set<string>()
@@ -719,13 +818,15 @@ export function serializeFiles(
         continue
       }
       folder.years.set(request.nodeId, request.year)
-      writeNodeFile(request.nodeId, request.path, 1, w, folder)
+      writeNodeFile(request.nodeId, DAYS_BLOCK_ID, request.path, 1, w, folder)
     } else {
       if (isEmptyCalendarSubtree(request.nodeId, 2, data, w.subtrees)) {
         out.set(request.path, null)
         continue
       }
-      writeNodeFile(request.nodeId, request.path, 2, w, folder)
+      // A month's file stands only under a year read as one (`writeCalendarFile`).
+      w.dated.add(request.yearId)
+      writeNodeFile(request.nodeId, request.yearId, request.path, 2, w, folder)
     }
     const file = folder.files.get(request.path)
     out.set(request.path, file?.join('') ?? null)
@@ -771,6 +872,9 @@ export function serializeSubtree(data: SerializeData, roots: SubtreeRoot[], opti
       return
     }
     out.push(renderBlock(blockId, data, options.drawers))
+    // Its values as Aleph reads them back; the plain flavour, for other
+    // apps, writes none, as it writes no drawer.
+    if (options.drawers) out.push(outlineAsLines(data, blockId, level))
     path.add(blockId)
     for (const child of data.children.get(blockId) ?? []) {
       // A child that is one of its own ancestors can only be a link: in full
@@ -798,8 +902,25 @@ export function serializeTrash(data: SerializeData, entries: readonly TrashNode[
     }
     if (node.as === 'tag') out.push(renderTag(node.blockId, data, node.marks))
     else if (node.as === 'definition' && node.definition !== undefined) out.push(renderDefinition(node.definition, data, node.marks))
-    else out.push(renderBlock(node.blockId, data, true, node.as === 'value' ? VALUE_HEADING_KIND : undefined, node.marks))
-    for (const child of node.children) walk(child, level + 1)
+    else out.push(renderBlock(node.blockId, data, true, node.marks))
+    // Its Properties outline, as the org file writes it: a value it writes in
+    // full (a child `as: 'value'`) is that value's node in place of its line.
+    const values = new Map(node.children.filter(c => c.as === 'value' && !c.asLink).map(c => [c.blockId, c]))
+    if (holdsValues(data, node.blockId)) {
+      out.push(starsFor(level + 1), renderPropertiesNode())
+      for (const p of data.propertyValues.get(node.blockId)!) {
+        if (p.values.length === 0) continue
+        out.push(starsFor(level + 2), renderPropertyHeading(p))
+        for (const [line, ref] of p.values) {
+          const value = ref === null ? undefined : values.get(ref)
+          if (value !== undefined) {
+            values.delete(ref!)
+            walk(value, level + 3)
+          } else out.push(starsFor(level + 3), renderValueLine(line))
+        }
+      }
+    }
+    for (const child of node.children) if (child.as !== 'value' || child.asLink) walk(child, level + 1)
   }
   for (const entry of entries) walk(entry, 1)
   return out.join('')

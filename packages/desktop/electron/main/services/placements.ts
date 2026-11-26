@@ -75,6 +75,7 @@ import { attachViews, getBlockView, placeInView } from './views.js'
 import { attachRowFacts } from './row-facts.js'
 import { listRows } from './list-rows.js'
 import { noteCopyMoved } from './template-declines.js'
+import { fieldCount, fieldCountSql, firstLiveFieldHolder, inFieldSql } from './node-places.js'
 
 /**
  * The place a page opens a block through when it was reached with no "from"
@@ -221,6 +222,16 @@ export function countBlockMentions(ctx: Ctx, blockId: string): number {
     blockId,
   )
 }
+
+/**
+ * A placement of a property definition under a tag's Fields container: the
+ * tag lists it under "Used by tags" (`tag_properties`), so "Cloned in" leaves
+ * it out. The row's count keeps it, since References lists it there (the
+ * user's decision of 2026-09-30, kept 2026-11-25). Written for `placements`
+ * with no alias.
+ */
+const IN_FIELDS_SQL = `(block_id IN (SELECT id FROM property_definitions)
+  AND parent_id IN (SELECT id FROM blocks WHERE kind = '${FIELDS_KIND}'))`
 
 /**
  * How many of each block's placements References never lists: its Library
@@ -422,7 +433,7 @@ export function completeRows<T extends BlockWithPlacement>(ctx: Ctx, rows: T[]):
             b.clip_place, b.clip_document, b.aliases,
             (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id),
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id),
-            (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id)
+            ${fieldCountSql('b.id')}
        FROM blocks b
       WHERE b.id IN (SELECT value FROM json_each(?))`,
     { raw: true },
@@ -773,7 +784,7 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind,
                 (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv,
                 p.is_reference,
@@ -1290,7 +1301,7 @@ const bareRowSql = (children: string) => `
      AND NOT EXISTS (SELECT 1 FROM block_trails WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM asset_widths WHERE block_id = b.id)
      AND NOT EXISTS (SELECT 1 FROM property_definitions WHERE id = b.id)
-     AND NOT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id)
+     AND NOT ${inFieldSql('b.id')}
      AND NOT EXISTS (SELECT 1 FROM block_links WHERE target = b.id)`
 const BARE_ROW_SQL = bareRowSql('')
 // Bare but for rows under it that are in the trash: bare once they move out.
@@ -1477,12 +1488,7 @@ export function convertToClone(
     'SELECT COUNT(*) FROM placements WHERE block_id = ?',
     referencedBlockId,
   )
-  const propValueRefs = countOr(
-    ctx,
-    0,
-    'SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = ?',
-    referencedBlockId,
-  )
+  const propValueRefs = fieldCount(ctx.db, referencedBlockId)
 
   const blockRow = requireRow(
     rawGet(
@@ -1860,7 +1866,8 @@ export function buildAncestorPaths(
   // outside the Library when it has one (LOCATION_ORDER). A trashed parent is
   // no place. Looked up as the walk climbs, one indexed query per ancestor:
   // loading every placement to draw twenty breadcrumbs took 100 ms at 100,000
-  // blocks (S3, docs/plans/s3-search-box.md).
+  // blocks (S3, docs/plans/s3-search-box.md). A node with no such parent
+  // that lives in a field is under its first live holder (`node-places.ts`).
   const parentStmt = ctx.db
     .prepare(
       `SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL
@@ -1871,7 +1878,7 @@ export function buildAncestorPaths(
   const parentOf = (id: string): string | undefined => {
     if (!parentMap.has(id)) {
       try {
-        parentMap.set(id, (parentStmt.get(id) as string | undefined) ?? undefined)
+        parentMap.set(id, (parentStmt.get(id) as string | undefined) ?? firstLiveFieldHolder(ctx.db, id) ?? undefined)
       } catch {
         // Callers degrade to a shorter breadcrumb.
         parentMap.set(id, undefined)
@@ -1960,7 +1967,7 @@ function holderRefs(ctx: Ctx, blockId: string): HolderRef[] {
   return (
     rawAll(
       ctx,
-      `SELECT bp.key, bp.property_id, b.id, p.id
+      `SELECT bp.key, bp.property_id, b.id, p.id, bpv.ref_block_id = ?
          FROM (SELECT id FROM block_property_values WHERE ref_block_id = ?
                UNION SELECT id FROM block_property_values WHERE ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
                ${days}) held
@@ -1978,10 +1985,11 @@ function holderRefs(ctx: Ctx, blockId: string): HolderRef[] {
       blockId,
       blockId,
       blockId,
+      blockId,
       ...(dayDate === null ? [] : [dayDate, dayDate, dayDate]),
       LIBRARY_BLOCK_ID,
-    ) as Array<[string, string, string, string]>
-  ).map(([key, propertyId, holder, placement]) => ({ key, propertyId, blockId: holder, placementId: placement }))
+    ) as Array<[string, string, string, string, number | null]>
+  ).map(([key, propertyId, holder, placement, direct]) => ({ key, propertyId, blockId: holder, placementId: placement, direct: direct === 1 }))
 }
 
 /** A holder of a field naming a block, as `holderRefs` lists it. */
@@ -1990,6 +1998,14 @@ interface HolderRef {
   propertyId: string
   blockId: string
   placementId: string
+  /** The value names the block itself; false for a value that mentions it beside other words, and for a Date value covering a day. */
+  direct: boolean
+}
+
+/** The section each holder is listed under: its field's, when its value names the block itself. A value that mentions the block beside other words stays in References (docs/plans/one-field-type-for-writing.md). */
+function sectionsOf(ctx: Ctx, refs: readonly HolderRef[]): Array<string | null> {
+  const names = holderSections(ctx.db, refs)
+  return refs.map((r, i) => (r.direct ? (names[i] ?? null) : null))
 }
 
 /**
@@ -2005,7 +2021,7 @@ function entryRows(ctx: Ctx, placementIds: readonly string[]): MentionRow[] {
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
             p.id, p.block_id, p.parent_id, p.position, p.created_at,
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-            (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+            ${fieldCountSql('b.id')} AS prop_value_refs,
             b.kind
        FROM json_each(?) j CROSS JOIN placements p ON p.id = j.value
        JOIN blocks b ON b.id = p.block_id`,
@@ -2062,7 +2078,7 @@ function placesWindows(ctx: Ctx, places: readonly string[], windows: readonly Wi
 /** "Appears as" a field named `name`: its holders' places, one per holder and value, those its setting lists in no section. */
 function fieldPlaces(ctx: Ctx, blockId: string, name: string): string[] {
   const refs = holderRefs(ctx, blockId)
-  const sections = holderSections(ctx.db, refs)
+  const sections = sectionsOf(ctx, refs)
   return refs.filter((r, i) => r.key === name && sections[i] === null).map((r) => r.placementId)
 }
 
@@ -2075,7 +2091,7 @@ function fieldPlaces(ctx: Ctx, blockId: string, name: string): string[] {
  */
 function namedSections(ctx: Ctx, blockId: string): Array<{ name: string; propertyIds: string[]; places: string[] }> {
   const refs = holderRefs(ctx, blockId)
-  const names = holderSections(ctx.db, refs)
+  const names = sectionsOf(ctx, refs)
   const sections: Array<{ name: string; propertyIds: string[]; places: string[]; holders: Set<string> }> = []
   refs.forEach((r, i) => {
     const name = names[i]
@@ -2171,6 +2187,13 @@ export function getBlockReferences(
   // carries, and surfacing them produces phantom "Cloned in" entries.
   const blockTrashed = countOr(ctx, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', blockId)
 
+  const fieldsParents = new Set(
+    pluckAll<string>(
+      ctx,
+      `SELECT parent_id FROM placements WHERE block_id = ? AND ${IN_FIELDS_SQL}`,
+      blockId,
+    ),
+  )
   const cloneParentIds: (string | null)[] =
     blockTrashed > 0
       ? []
@@ -2190,6 +2213,8 @@ export function getBlockReferences(
           // Nor the Library entry, which filing makes
           // (docs/plans/library-home-clones.md, D3).
           .filter((pid) => pid !== LIBRARY_BLOCK_ID)
+          // Nor a tag's Fields, for a property: "Used by tags" lists it.
+          .filter((pid) => pid === null || !fieldsParents.has(pid))
 
   // Dedup parent ids while preserving order.
   const seenParents = new Set<string>()
@@ -2261,7 +2286,7 @@ export function getBlockReferences(
   // The holders of a field with an inverse name are listed in its section
   // under the block's Properties (`getInverseRelations`), not here.
   const refs = holderRefs(ctx, blockId)
-  const sections = holderSections(ctx.db, refs)
+  const sections = sectionsOf(ctx, refs)
   const allProps = refs.filter((_, i) => sections[i] === null)
 
   // Group by property name, each group's page built for it alone.
@@ -2707,7 +2732,8 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
   for (let i = 0; i < 15; i += 1) {
     // Prefer the Library placement when the block has more than one,
     // so hoisting from a non-canonical context (e.g. a property field)
-    // still yields the same breadcrumb trail as hoisting from Library.
+    // still yields the same breadcrumb trail as hoisting from Library. A
+    // node with no row lives in its field, under its first live holder.
     const parentId =
       pluckGet<string | null>(
         ctx,
@@ -2717,7 +2743,7 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
                  LIMIT 1`,
         currentId,
         LIBRARY_BLOCK_ID,
-      ) ?? null
+      ) ?? firstLiveFieldHolder(ctx.db, currentId)
 
     if (parentId !== null) {
       path.push(parentId)
@@ -2777,6 +2803,11 @@ function solePlaceOf(ctx: Ctx, blockId: string, depth = 0): { stack: string[]; f
   return through === null ? null : { stack: [...through.stack, parent], from: through.from }
 }
 
+/**
+ * The path above `startId`, Root left out: each node's row parent, its
+ * Library entry first, or, for a node with no row, the first live holder
+ * of the field it lives in (`firstLiveFieldHolder`).
+ */
 function walkAncestors(ctx: Ctx, startId: string): string[] {
   const path: string[] = []
   let current = startId
@@ -2790,7 +2821,7 @@ function walkAncestors(ctx: Ctx, startId: string): string[] {
                      LIMIT 1`,
         current,
         LIBRARY_BLOCK_ID,
-      ) ?? null
+      ) ?? firstLiveFieldHolder(ctx.db, current)
     if (parent !== null) {
       path.push(parent)
       current = parent
@@ -2825,34 +2856,6 @@ export function getBlockBreadcrumbs(ctx: Ctx, blockId: string): BlockBreadcrumbs
       ancestors,
       ancestorEntries: fetchAncestorEntries(ctx, ancestors),
       ...(sole !== null ? { solePlace: sole.stack, ...(sole.from > 0 ? { solePathFrom: sole.from } : {}) } : {}),
-    }
-  }
-
-  // Orphan block — fall back to the owner of the property field
-  // referencing it. This is the case the user sees when hoisting a value
-  // that was created inline in a property field (no Library placement).
-  const ownerRow = rawGet(
-    ctx,
-    `SELECT bp.block_id
-             FROM block_property_values bpv
-             JOIN block_properties bp ON bp.id = bpv.property_id
-             WHERE bpv.ref_block_id = ?
-             LIMIT 1`,
-    blockId,
-  ) as [string] | undefined
-
-  if (ownerRow !== undefined) {
-    const ownerId = ownerRow[0]
-    const ownerTrashed =
-      (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', ownerId) ??
-        0) !== 0
-    if (!ownerTrashed) {
-      const breadcrumbs = walkAncestors(ctx, ownerId)
-      breadcrumbs.push(ownerId)
-      return {
-        ancestors: breadcrumbs,
-        ancestorEntries: fetchAncestorEntries(ctx, breadcrumbs),
-      }
     }
   }
 
@@ -2943,7 +2946,7 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = b.id) AS prop_value_refs,
+                ${fieldCountSql('b.id')} AS prop_value_refs,
                 b.kind,
                 (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
          FROM placements p

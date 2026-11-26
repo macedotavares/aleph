@@ -24,6 +24,7 @@ import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, type RestoredBlock } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { inField, inFieldSql, ownBelow } from './node-places.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { noteCopyBroughtBack } from './template-declines.js'
 import { reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
@@ -150,16 +151,7 @@ export function isHeld(db: Database, blockId: string): boolean {
  * value, and the reload drops it so too).
  */
 function subtree(db: Database, root: string): string[] {
-  return statement(
-    db,
-    `WITH RECURSIVE sub(id) AS (
-       SELECT ?
-       UNION SELECT p.block_id FROM placements p JOIN sub ON p.parent_id = sub.id
-       UNION SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id JOIN sub ON bp.block_id = sub.id
-              WHERE v.ref_block_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM placements WHERE block_id = v.ref_block_id)
-     ) SELECT id FROM sub`,
-    { pluck: true },
-  ).all(root) as string[]
+  return ownBelow(db, root)
 }
 
 /**
@@ -185,7 +177,7 @@ function seededCopies(db: Database, own: readonly string[]): string[] | null {
     `SELECT 1 FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND (
        b.id IN (SELECT block_id FROM trash)
        OR (SELECT COUNT(*) FROM placements WHERE block_id = b.id) > 1
-       OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = b.id))`,
+       OR ${inFieldSql('b.id')})`,
   ).get(JSON.stringify(copies))
   return edited === undefined ? copies : null
 }
@@ -256,7 +248,7 @@ function freshTag(db: Database, root: string, ids: readonly string[]): boolean {
   if (any('SELECT 1 FROM tag_properties WHERE tag = ?', name) || any('SELECT 1 FROM tag_field_settings WHERE tag = ?', name)) return false
   if (any('SELECT 1 FROM tag_children WHERE tag_id = ? OR child_id = ?', root, root)) return false
   if (any('SELECT 1 FROM tag_tasks WHERE tag_id = ?', root) || any('SELECT 1 FROM tag_clippings WHERE tag_id = ?', root)) return false
-  if (any('SELECT 1 FROM block_property_values WHERE ref_block_id = ?', root)) return false
+  if (inField(db, root)) return false
   if (any("SELECT 1 FROM block_links WHERE target = ? AND NOT (source_kind = 'block' AND source_id = ?)", root, root)) return false
   // Its containers alone under it, each empty.
   const under = ids.filter((id) => id !== root)

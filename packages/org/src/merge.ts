@@ -29,7 +29,7 @@
 // Stars are written from the merged tree's depth, so a moved block takes
 // its new level.
 
-import { parseSolePlacementHeading } from './links.js'
+import { parsePlacementLine } from './links.js'
 
 const ROOT = '<file>'
 const DRAWER_ID = /^\s*:ID:\s+(\S+)\s*$/iu
@@ -108,7 +108,7 @@ function parseTree(text: string): Tree {
     let key: string
     if (id !== null) key = id
     else {
-      const link = parseSolePlacementHeading(rest)
+      const link = parsePlacementLine(rest)
       key = link !== null
         ? `place:${parentKey}:${link.isReference ? 'ref' : 'id'}:${link.uuid}`
         : `text:${parentKey}:${rest.trim()}`

@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { writtenValues } from '../test-support/org-text.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -453,6 +454,93 @@ test('a file the layout doesn’t name is left out, and the toast names it', asy
     writeFileSync(join(ws.dir, 'library', 'by hand.org'), '* Put here by hand\n')
     const next = await ws.relaunch()
     await expect(next.locator('.toast')).toHaveText('Left out of the workspace: home 2.org, library/by hand.org')
+  } finally {
+    await ws.close()
+  }
+})
+
+// A value typed into the file by hand, as a heading in a Properties outline
+// (docs/plans/fields-as-rows.md, Part 2, Verification 2): the open window
+// shows it as the row's value, and no row called Properties appears.
+test('a value heading typed into a Properties outline by hand is read as the row\'s value', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  const org = join(ws.dir, 'home.org')
+  try {
+    await gotoSection(page, 'Home')
+    await expect(editorOf(page, FIRST)).toHaveText('First row')
+    const outline = '** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n*** mood\n**** calm, typed in Emacs\n'
+    writeFileSync(org, readFileSync(org, 'utf8').replace(`:ID: ${FIRST}\n:CREATED: ${STAMP}\n:END:\n`, `:ID: ${FIRST}\n:CREATED: ${STAMP}\n:END:\n${outline}`))
+    await expect(page.locator('.toast .toast-text')).toContainText('Updated from the file')
+    await expect(page.locator('.block-editor-input', { hasText: /^Properties$/ })).toHaveCount(0)
+    await expect(page.locator('.block-editor-input', { hasText: /^calm, typed in Emacs$/ })).toHaveCount(0)
+
+    // On the row's page, its value.
+    await page.locator('.outline-item-row').filter({ has: editorOf(page, FIRST) }).first().locator('.outline-item-bullet').first().click()
+    const values = page.locator('.property-table')
+    await expect(values).toContainText(/mood/i)
+    await expect(values).toContainText('calm, typed in Emacs')
+
+    // The row's next save writes the value back with its own id and times,
+    // under the property as typed.
+    await gotoSection(page, 'Home')
+    await editorOf(page, FIRST).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(', edited')
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(() => writtenValues(readFileSync(org, 'utf8'), FIRST).map(v => [v.property, v.title, v.id !== null]))
+      .toEqual([['mood', 'calm, typed in Emacs', true]])
+  } finally {
+    await ws.close()
+  }
+})
+
+// A link with no label typed alone on a heading in Emacs (the user's answer
+// of 2026-11-26): the window shows its node there, the node itself with its
+// clone mark and its rows, and the save that follows writes the node's name in.
+test('a link with no label written into the file shows its node there, and the save writes the name in', async () => {
+  const CHILD = 'lr000000-0000-4000-a000-000000000003'
+  const HOME = '00000000-0000-0000-0000-000000000008'
+  const ws = await launchWith(`* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer(HOME)}*** First row
+${drawer(FIRST)}**** A row under the first
+${drawer(CHILD)}*** Second row
+${drawer(SECOND)}`)
+  const { page } = ws
+  const org = join(ws.dir, 'home.org')
+  /** The rows under `parent` showing `text`, as an editor or, a clone's, as a pill. */
+  const rowsOf = (parent: string, text: string) =>
+    page.locator(`.app-main .outline-item-row[data-parent-block-id="${parent}"]`, {
+      has: page.locator('.block-editor-input, .pill-widget', { hasText: new RegExp(`^${text}​?$`, 'u') }),
+    })
+  /** Opens a row whose bullet says it hides rows. */
+  const open = async (row: ReturnType<typeof rowsOf>) => {
+    const bullet = row.locator('.outline-item-bullet').first()
+    if ((await bullet.getAttribute('data-collapsed')) !== null) await bullet.click()
+  }
+  try {
+    await gotoSection(page, 'Home')
+    await expect(rowsOf(HOME, 'First row')).toHaveCount(1)
+    // Emacs places the first row under the second, with no label.
+    writeFileSync(org, `${readFileSync(org, 'utf8')}** [[id:${FIRST}]]\n`)
+    await expect(page.locator('.toast .toast-text')).toContainText('Updated from the file')
+    await open(rowsOf(HOME, 'Second row'))
+    // The node in both places, each with the clone mark; no row holds the link's text.
+    const places = [rowsOf(HOME, 'First row'), rowsOf(SECOND, 'First row')]
+    for (const place of places) {
+      await expect(place).toHaveCount(1)
+      await expect(place.locator('.outline-item-bullet[data-glyph="diamond"]')).toHaveCount(1)
+    }
+    await expect(page.locator('.app-main .outline-item-row', { hasText: /\[\[id:/u })).toHaveCount(0)
+    // Its row under it in the new place, once open: the node's own.
+    await open(places[1]!)
+    await expect(page.locator(`.app-main .block-editor-input[data-block-id="${CHILD}"]`)).toHaveCount(1)
+    await expect(rowsOf(FIRST, 'A row under the first')).toHaveCount(1)
+    // The save after the reload writes the name in as the line's label.
+    await expect.poll(() => readFileSync(org, 'utf8')).toContain(`** [[id:${FIRST}][First row]]\n`)
+    expect(readFileSync(org, 'utf8')).not.toContain(`[[id:${FIRST}]]\n`)
   } finally {
     await ws.close()
   }

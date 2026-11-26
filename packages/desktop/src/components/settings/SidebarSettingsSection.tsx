@@ -38,7 +38,7 @@ export function SidebarSettingsSection() {
             </SettingsRow>
             {s.id === 'recent' && (
               <CollapsibleBody open={s.shown} className="settings-item-fold">
-                <SettingsRow label={SETTINGS.recentCount.label} setting={SETTINGS.recentCount.id} description="How many of the nodes you opened last Recent lists, the page in view included.">
+                <SettingsRow label={SETTINGS.recentCount.label} setting={SETTINGS.recentCount.id} description="How many nodes Recent lists: the ones you opened last, the page in view among them.">
                   <SegmentedControl
                     segments={counts}
                     value={String(settings.recentCount)}

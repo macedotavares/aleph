@@ -11,13 +11,20 @@
 // does a row new to the list, until the row you're in changes: Enter makes
 // a row the filter may not match, and it holds while you write it.
 //
+// The Library's filter is kept apart (`library-filter.ts`, `library`): it
+// tests the Library's own nodes alone, and is read through it.
+//
 // `list-filter.test.ts` holds the shown rows to a whole run of the query
 // over the list's rows, after each write of a walk.
 
-import { formatViewWhere, parseViewWhere, type ChangeSet, type SearchQuery, type SnapshotFilter } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type ChangeSet, type SearchQuery, type SnapshotFilter } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { LibraryFilter } from './library-filter.js'
+import { libraryOrphans } from './library-filing.js'
+import { countChildRows } from './placements.js'
 import { compileQuery, retestBlocks, type CompiledQuery } from './search.js'
+import type { WholeRuns } from './search-kept.js'
 import { getBlockView } from './views.js'
 
 /** A row under a filtered list. */
@@ -103,8 +110,20 @@ function shownOf(rows: Map<string, Row>, matched: ReadonlySet<string>, held: Rea
 }
 
 export class ListFilters {
-  /** `notify` tells the windows of lists whose shown rows changed with no write. */
-  constructor(private readonly notify: (lists: ReadonlyArray<string | null>) => void = () => {}) {}
+  /**
+   * `notify` tells the windows of lists whose shown rows changed with no
+   * write. `runs`: where the Library's whole run goes, the search thread;
+   * without it, here.
+   */
+  constructor(
+    private readonly notify: (lists: ReadonlyArray<string | null>) => void = () => {},
+    { runs = null }: { runs?: WholeRuns | null } = {},
+  ) {
+    this.library = new LibraryFilter(runs, notify)
+  }
+
+  /** The Library's filter: its own nodes alone (`library-filter.ts`). */
+  readonly library: LibraryFilter
 
   private readonly kept = new Map<string, KeptFilter>()
   private readonly building = new Map<string, Promise<KeptFilter | null>>()
@@ -128,6 +147,11 @@ export class ListFilters {
 
   /** The list's filter, built when it isn't kept or its query changed: null for a list with none. */
   async ready(ctx: Ctx, list: string): Promise<KeptFilter | null> {
+    // The Library's filter is read through `library`.
+    if (list === LIBRARY_BLOCK_ID) {
+      await this.library.ready(ctx)
+      return null
+    }
     const query = formatViewWhere(getBlockView(ctx.db, list)?.where)
     if (query === null) {
       this.kept.delete(list)
@@ -166,7 +190,8 @@ export class ListFilters {
    * Hold `row` shown under `list` while it's typed in, or let the held row
    * go (`row` null): the lists whose shown rows that changes.
    */
-  hold(list: string, row: string | null): Array<string | null> {
+  hold(ctx: Ctx, list: string, row: string | null): Array<string | null> {
+    if (list === LIBRARY_BLOCK_ID) return this.library.hold(ctx, row)
     const before = this.holds.get(list) ?? null
     if (before === row) return []
     if (row === null) this.holds.delete(list)
@@ -194,6 +219,14 @@ export class ListFilters {
    * `lists`, which every window reads again.
    */
   take(ctx: Ctx, body: Omit<ChangeSet, 'seq' | 'from'>): void {
+    const named = new Set<string | null>(body.lists)
+    const names = (id: string | null) => {
+      if (!named.has(id)) {
+        named.add(id)
+        body.lists.push(id)
+      }
+    }
+    this.library.take(ctx, body, names)
     if (this.kept.size === 0) return
     if (body.all === true) {
       this.kept.clear()
@@ -202,13 +235,6 @@ export class ListFilters {
     // A clause reads tags' lineage, definitions and meaning: those changed,
     // every filter is built again at its next read.
     const unsure = body.globals.some((g) => g === 'definitions' || g === 'tag-settings' || g === 'meaning')
-    const named = new Set<string | null>(body.lists)
-    const names = (id: string | null) => {
-      if (!named.has(id)) {
-        named.add(id)
-        body.lists.push(id)
-      }
-    }
     for (const kept of [...this.kept.values()]) {
       const query = formatViewWhere(getBlockView(ctx.db, kept.list)?.where)
       if (unsure || query !== kept.query) {
@@ -252,6 +278,16 @@ export class ListFilters {
     this.kept.clear()
     this.holds.clear()
     this.fresh.clear()
+    this.library.clear()
+  }
+
+  /** While a large write runs, the Library's whole runs wait (`LibraryFilter.holdRuns`). */
+  holdRuns(): void {
+    this.library.holdRuns()
+  }
+
+  unholdRuns(): void {
+    this.library.unholdRuns()
   }
 }
 
@@ -277,11 +313,28 @@ function changedLists(kept: KeptFilter, before: ReadonlySet<string>, beforeRows:
 
 /** Hold the row you're typing in shown under its filtered list, or let it go (`row` null). */
 export function holdFilterRow(ctx: Ctx, list: string, row: string | null): void {
-  ctx.filters?.hold(list, row)
+  ctx.filters?.hold(ctx, list, row)
 }
 
-/** A filtered list's count of the rows its filter matches, of all its rows: "3 of 12". */
-export async function listFilterCounts(ctx: Ctx, list: string): Promise<{ matched: number; total: number } | null> {
+/**
+ * A filtered list's count of the rows its filter matches, of all its rows:
+ * "3 of 12". The Library's counts its own nodes, or its orphans alone when
+ * `orphansOnly`: "2 of 12".
+ */
+export async function listFilterCounts(ctx: Ctx, list: string, orphansOnly = false): Promise<{ matched: number; total: number } | null> {
+  if (list === LIBRARY_BLOCK_ID) {
+    const filters = ctx.filters ?? new ListFilters()
+    await filters.ready(ctx, LIBRARY_BLOCK_ID)
+    const kept = filters.library.get()
+    if (kept === null) return null
+    if (!orphansOnly) return { matched: kept.matched.size, total: countChildRows(ctx, LIBRARY_BLOCK_ID, {}) }
+    const orphans = ctx.lists?.orphans(ctx) ?? libraryOrphans(ctx.db)
+    // The smaller set walked, the larger asked.
+    const [few, many] = orphans.size <= kept.matched.size ? [orphans, kept.matched] : [kept.matched, orphans]
+    let matched = 0
+    for (const id of few) if (many.has(id)) matched += 1
+    return { matched, total: orphans.size }
+  }
   const kept = (await ctx.filters?.ready(ctx, list)) ?? null
   return kept === null ? null : { matched: kept.matchedRows, total: kept.rows.size }
 }
@@ -293,7 +346,16 @@ export async function listFilterCounts(ctx: Ctx, list: string): Promise<{ matche
  * Null for a list with no filter.
  */
 export async function listFilterShown(ctx: Ctx, list: string): Promise<SnapshotFilter | null> {
-  const kept = await (ctx.filters ?? new ListFilters()).ready(ctx, list)
+  const filters = ctx.filters ?? new ListFilters()
+  if (list === LIBRARY_BLOCK_ID) {
+    // The Library's own nodes alone; the rows under each show whole (D9).
+    await filters.ready(ctx, LIBRARY_BLOCK_ID)
+    const library = filters.library.get()
+    if (library === null) return null
+    const matched = [...library.matched]
+    return { matched: matched.length, total: countChildRows(ctx, LIBRARY_BLOCK_ID, {}), shown: { [LIBRARY_BLOCK_ID]: matched }, ownRows: true }
+  }
+  const kept = await filters.ready(ctx, list)
   if (kept === null) return null
   const shown: Record<string, string[]> = {}
   for (const [parent, rows] of kept.shownIn) shown[parent] = [...new Set(rows.map((id) => kept.rows.get(id)!.block))]

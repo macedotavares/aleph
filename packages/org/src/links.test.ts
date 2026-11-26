@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatOrgLink } from '@aleph/shared'
-import { flattenOrgLabel, parseOrgLink, parseSolePlacementHeading } from './links.js'
+import { flattenOrgLabel, parseOrgLink, parsePlacementLine, parseSolePlacementHeading } from './links.js'
 
 // docs/plans/link-label-escaping.md: a label holding `]` is written the way
 // Org writes one, and every reader here gives back the label whole.
@@ -82,5 +82,34 @@ describe('web links', () => {
     expect(flattenOrgLabel('see [[https://x.com/a]] now')).toBe('see https://x.com/a now')
     expect(flattenOrgLabel(`[[https://x.com/?a\\[0\\]=1][Q1 [draft]​]] and *[[https://y.org][Ação]]*`)).toBe('Q1 [draft] and Ação')
     expect(flattenOrgLabel('[[https://x.com][open')).toBe('[[https://x.com][open')
+  })
+})
+
+// A link with no label, typed alone on a heading in Emacs (2026-11-26): a
+// heading with no drawer reads it as a placement line, as it reads one with
+// its label (CLAUDE.md, rule 2). A row's text still needs the label.
+describe('a placement line with no label', () => {
+  const X = '0d000000-0000-4000-a000-0000000000aa'
+
+  it('places its node, its label empty', () => {
+    expect(parsePlacementLine(`[[id:${X}]]`)).toEqual({ uuid: X, label: '', isReference: false })
+    expect(parsePlacementLine(`  [[ref:${X}]]  `)).toEqual({ uuid: X, label: '', isReference: true })
+  })
+
+  it('reads a labelled line as parseSolePlacementHeading does', () => {
+    expect(parsePlacementLine(`[[id:${X}][A name]]`)).toEqual({ uuid: X, label: 'A name', isReference: false })
+    expect(parsePlacementLine(`[[ref:${X}][A name]]`)).toEqual({ uuid: X, label: 'A name', isReference: true })
+  })
+
+  it('is no line with words beside it, nor a file link', () => {
+    expect(parsePlacementLine(`[[id:${X}]] and more`)).toBeNull()
+    expect(parsePlacementLine(`See [[id:${X}]]`)).toBeNull()
+    expect(parsePlacementLine(`[[id:${X}]][[id:${X}]]`)).toBeNull()
+    expect(parsePlacementLine('[[file:assets/shot.png]]')).toBeNull()
+    expect(parsePlacementLine('[[id:]]')).toBeNull()
+  })
+
+  it('leaves a row’s text alone: parseSolePlacementHeading still needs the label', () => {
+    expect(parseSolePlacementHeading(`[[id:${X}]]`)).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ConnectionsState } from '@aleph/shared'
 import { getConnections, newConnectionToken, setConnections } from '../../lib/ipc.js'
 import { showToast } from '../../lib/toast.js'
+import { THIS_COMPUTER } from '../../lib/platform.js'
 import { Switch } from '../buttons/Switch.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { Button } from '../buttons/Button.js'
@@ -27,32 +28,32 @@ export function ConnectionsSection() {
   if (state === null) return null
   const set = async (patch: { mcp?: boolean; api?: boolean }) => setState(await setConnections(patch))
   return (
-    <SettingsPage lead="Apps and scripts you allow read this workspace and change it directly. Each change is a step you can undo, and History keeps every version.">
+    <SettingsPage lead="Apps and scripts you allow here read this workspace and change it without asking first. Undo takes back each change they make, and History keeps every earlier version.">
       <SettingsGroup title="AI apps (MCP)" note="An app writes as itself. A node it makes names the app in its bullet’s tooltip, and a search by Origin finds every node an app wrote.">
-        <SettingsRow label="Let AI apps connect" description="Claude and other apps that speak MCP, set up with the lines below.">
+        <SettingsRow label="Let AI apps connect" description="Lets Claude and other apps that support MCP read and change this workspace. An app may send what it reads to its maker: Claude sends it to Anthropic.">
           <Switch checked={state.mcp} onChange={(on) => void set({ mcp: on })} label="Let AI apps connect" />
         </SettingsRow>
         {state.mcp && (
-          <SettingsRow label="Set up an app" description="Paste these lines into the app's MCP settings (in Claude: Settings › Developer › Edit Config), then restart it." stacked>
+          <SettingsRow label="Set up an app" description="Paste these lines into the app’s MCP settings, then restart the app. In Claude, they go in Settings › Developer › Edit Config." stacked>
             <div className="settings-connection-config">
               <pre className="settings-code">{state.mcpConfig}</pre>
-              <Button onClick={() => copy(state.mcpConfig, 'The lines')}>
+              <Button onClick={() => copy(state.mcpConfig, 'Lines')}>
                 Copy
               </Button>
             </div>
           </SettingsRow>
         )}
       </SettingsGroup>
-      <SettingsGroup title="Scripts (local API)" note="Only this Mac reaches it.">
+      <SettingsGroup title="Scripts (local API)" note={`Only apps and scripts on ${THIS_COMPUTER} can reach it.`}>
         <SettingsRow
           label="Let scripts connect"
-          description={state.apiBlocked ? `Another app on this Mac is using port ${new URL(state.apiUrl).port}. Quit it or turn its API off, then turn this on again.` : 'Over HTTP on localhost, with the token as a bearer.'}
+          description={state.apiBlocked ? `Another app on ${THIS_COMPUTER} is using port ${new URL(state.apiUrl).port}, so scripts can’t connect. Quit that app or turn its API off, then turn this switch on again.` : 'Lets scripts call Aleph over HTTP, sending the token below as a bearer token.'}
         >
           <Switch checked={state.api && !state.apiBlocked} onChange={(on) => void set({ api: on })} label="Let scripts connect" />
         </SettingsRow>
         {state.api && !state.apiBlocked && (
-          <SettingsRow label="Address" description={`GET ${state.apiUrl}/tools lists what it does; POST ${state.apiUrl}/tools/<name> does it.`}>
-            <Button onClick={() => copy(state.apiUrl, 'The address')}>
+          <SettingsRow label="Address" description={`GET ${state.apiUrl}/tools lists the tools. POST ${state.apiUrl}/tools/<name> runs one.`}>
+            <Button onClick={() => copy(state.apiUrl, 'Address')}>
               Copy
             </Button>
           </SettingsRow>
@@ -60,8 +61,8 @@ export function ConnectionsSection() {
       </SettingsGroup>
       {(state.mcp || state.api) && (
         <SettingsGroup title="Token">
-          <SettingsRow label="Token" description="Every app and script shows it to be let in. A new one shuts out every app set up with this one.">
-            <Button onClick={() => copy(state.token, 'The token')}>
+          <SettingsRow label="Token" description="Every app and script sends this token to connect. A new token shuts out every app and script that uses this one, until you give them the new one.">
+            <Button onClick={() => copy(state.token, 'Token')}>
               Copy
             </Button>
             <Button variant="ghost" onClick={() => void newConnectionToken().then(setState)}>

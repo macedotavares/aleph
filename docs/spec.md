@@ -639,11 +639,11 @@ and leaves the bytes; nothing deletes from `assets/` but Settings ›
 Storage's "Clean up…", which lists what no block names — a trashed
 block's files still count, since a restore must bring a working image
 back — and moves it to the OS trash after a confirm. Each file is tried
-on its own; the row says "Moving 26 files to the Trash…" while it runs,
+on its own; the row says "Moving 26 files to Finder’s Trash…" while it runs,
 then counts the folder again and says how many went (since 2026-11-16: a
 refused file stopped the run, and the row kept its old number). A file the
-system kept Aleph from moving is named in Aleph's words ("macOS kept Aleph
-from moving them; Finder can."), with Show in Finder, which opens them
+system kept Aleph from moving is named in Aleph's words ("macOS didn’t let
+Aleph move them. You can move them in Finder."), with Show in Finder, which opens them
 selected for one Cmd+Backspace: macOS lists on each file in iCloud Drive,
 Desktop or Documents the apps it lets change it, and an ad-hoc signed build
 can come to be another app to it. Until R1 signs Aleph (roadmap, R1). Copying a selection
@@ -798,10 +798,11 @@ that holds pills or chips puts their canonical syntax on the clipboard
   switch; and Edit link…. Keep page's panel opens under the row. A field's
   value (a kept page's Address) keeps its address: the page's title labels
   rows of the outline alone; a value holding a labelled web link writes it
-  on its drawer line whole. A link just pasted or typed, a row's whole
-  text, takes its page's title as its label once its card has it,
-  `[[url][title]]`, one undo step that stays undone; an address written
-  before and a label of yours keep theirs (since 2026-11-17).
+  whole as its line in its holder's Properties outline. A link just pasted
+  or typed, a row's whole text, takes its page's title as its label once
+  its card has it, `[[url][title]]`, one undo step that stays undone; an
+  address written before and a label of yours keep theirs (since
+  2026-11-17).
 - **Getting a file in**: Cmd+V with a file or image on the clipboard (text
   beside it wins and pastes as text), "Attach file…" in the row's menu, or
   a drag from the OS — onto a row's middle (highlighted; the chips land at
@@ -817,9 +818,9 @@ that holds pills or chips puts their canonical syntax on the clipboard
   is taken the same way, where the caret blinks after the + (a field just
   opened from its chip included): files as a drop's, a line of text as
   the start of the entry, as typing it would (2026-11-14). A value whose links are file-only stays a literal: its
-  drawer line carries the content verbatim
-  (`:captura: [[file:assets/x.png][x.png]]`), legible in Emacs and
-  rebuilt whole at the next load. Deleting a sole-image value's figure
+  line in its holder's Properties outline carries the content verbatim
+  (`**** [[file:assets/x.png][x.png]]` under `*** captura`), legible in
+  Emacs and rebuilt whole at the next load. Deleting a sole-image value's figure
   removes the value.
 
 ### 4.3 Cross-Device Sync (Private Graph)
@@ -966,7 +967,9 @@ The workspace is a tree, and a graph, of blocks. A block has:
   lands in another minute. A drawer with no `:CREATED:`, which a build
   between those dates wrote, reads it back from the ID. A row typed in Emacs with no
   `:CREATED:` takes the date of the calendar day above it, or the time Aleph
-  first loads it.
+  first loads it. A year, month or day of the Calendar has no times of its
+  own: its date is its time, and the file writes none; its drawer holds its
+  `:ID:` (since 2026-11-25, `docs/plans/leaner-files.md`).
 
 Private blocks have no author: the workspace is single-user by definition.
 Published blocks carry `author_pubkey` and `signature` (phase 3, §9.3).
@@ -1108,19 +1111,20 @@ shows them:
 
 | Type | Entry | Check | Fixed options and saved values |
 |---|---|---|---|
-| Free | the row editor: anything a row holds, words, @-mentions, links, files and pictures | none | yes |
+| Free | the row editor: anything a row holds, words, @-mentions, links, files and pictures | none | yes; Values can also be Nodes (§5.5) |
 | Number | the row editor | "Not a number"; search compares numerically | yes |
 | Date | a calendar picker ("Pick a date"): a day, a time of day beside it (digits, the colon placed as you type), and "+ End" a range; or a date in words typed above its month; the value is an Org timestamp, reached from its days by date | none | no |
 | Boolean | a checkbox, stored `true` or `false` | "Not true or false" | no |
-| Search result | a pick from what the definition's search finds, or from any node (nothing typed lists the nodes edited last, 2026-11-24) | none | no; the search is the value set |
 
 A type earns its place when it changes how a value is entered, compared,
 sorted or added up; how a value looks is the renderer's
 (`docs/plans/property-types.md`, 2026-09-29). Free was named Text until
 2026-11-17 (your word: a field called Text left you to guess it holds
 pictures too); its bullet is Fluent's shapes, a circle behind a square,
-where Text's was a T, and the file writes `:TYPE: free`. A type Aleph
-doesn't know is kept as written and treated as Free, its bullet Free's. A URL in any text is a link, and a
+where Text's was a T, and the file writes no `:TYPE:` for it. A type Aleph
+doesn't know is kept as written and treated as Free, its bullet Free's.
+Search result was a type from 2026-09-29 to 2026-11-24, when it became
+Free's Values choice Nodes (`docs/plans/one-field-type-for-writing.md`). A URL in any text is a link, and a
 file attached to a block is content — an attachment (§4.2a). A setting that
 doesn't apply to a type is kept and not enforced. A Date has no setting of
 its own: every Date value's picker offers a time beside the day, and holds
@@ -1239,8 +1243,8 @@ The setting is the tag's own: a tag that extends it doesn't take it on.
 under its Colour row, and kept on the tag block as `:EXTENDS: task`, by name,
 several space-separated. A child tag has its parents' fields and templates,
 through any number of levels. Its blocks count as the parents' wherever a tag
-stands for a set of blocks: a search's tag clause (and so a Search result
-property scoped to the parent), "Tagged with this", the Tags outline's count
+stands for a set of blocks: a search's tag clause (and so a Nodes field
+scoped to the parent), "Tagged with this", the Tags outline's count
 and the field picker's "on N #tag blocks". A block's chips and bullet show
 only the tags it carries.
 
@@ -1321,11 +1325,14 @@ than the accent, so a page of tagged rows stays readable
 
 **Inverse relations** (since 2026-10-19,
 `docs/plans/part-of-and-inverse.md`): a field whose values are nodes
-(search result, or fixed options) can be "Listed on the value as" a name,
+(any Free field, or fixed options) can be "Listed on the value as" a name,
 set on its definition's rows and kept as `:INVERSE: People` last in its
 drawer. The node its values point at lists the holders under that name, in
 a section of its own, each a row, two fields of one name in one section;
-the holders leave References' "Appears as". On a page the sections sit
+the holders leave References' "Appears as". A holder is listed under the
+field's name when its value names the node itself: a pick, an option, or a
+value that is one mention. A value with words beside a mention stays under
+Appears as (2026-11-24). On a page the sections sit
 below the content, above References, under the heading Relations (since
 2026-11-17); under an open row, under its Properties.
 
@@ -1365,7 +1372,7 @@ its settings, rows with a hollow `◦` bullet:
 
 - **Type**: one of the types in §5.3 (default Free).
 - **Multi**: Single or Multiple (default Multiple).
-- **Values**: Freeform or Fixed options (default Freeform).
+- **Values**: Freeform, Fixed options or, on a Free field, Nodes (default Freeform).
 - **Suggest saved**: On or Off (default On).
 - **Default** (FD4): what a block takes when a tag binding the field is
   added and it has no value: None or a system variable for a Date (Block
@@ -1379,9 +1386,11 @@ its settings, rows with a hollow `◦` bullet:
   nodes, idade is empty. Each takes 13, the new default."): Fill writes it into the empty fields of the blocks already tagged (a tag
   extending the field's tag included, a field × took off left alone), one
   undo step. Today and Now ask nothing; Block created fills each block's
-  own date.
-- **Fill from the row above** (`docs/plans/field-from-parent.md`, built
-  2026-11-14 and 2026-11-16): On or Off (default Off), a Switch. On, an
+  own date. A Default is left unapplied while Values is Nodes, and kept
+  (2026-11-24).
+- **Fill from the parent** (`docs/plans/field-from-parent.md`, built
+  2026-11-14 and 2026-11-16; named Fill from the row above until
+  2026-11-24, `docs/voice-and-words.md`'s word): On or Off (default Off), a Switch. On, an
   empty field takes the value of the row it stands under, or that row
   itself when it is a value the field takes (an option, or a node another
   block's value of the field names: a task on Command Center's page takes
@@ -1392,24 +1401,34 @@ its settings, rows with a hollow `◦` bullet:
   never written over, a field × took off takes nothing, and the gesture's
   undo takes the fill with it. The row moves in the first frame and its
   disc follows when the write answers. Kept as `:FROM_PARENT: t` on the
-  definition, written only when on.
+  definition, written only when on. In a field whose Values are Nodes the
+  row names the parent's node itself, a node made in the parent's cell
+  included (2026-11-24).
 
-Values and Suggest saved show for Text and Number only; Set by for a Date;
-Multi and Default not for a field set by a variable, and Default not for a
-Search result. A row
+Values shows for Free and Number, Suggest saved for both while Values isn't
+Nodes; Set by for a Date; Multi and Default not for a field set by a
+variable, and Default not while Values is Nodes. Listed on the value as and
+the part-of switch show for every Free field and for fixed options. A row
 under Properties is always a definition and can't be moved out; a duplicate
 name says "Another property has this name", and the row left on it goes back to the name it
 had (since 2026-11-13); a definition left empty is trashed. Its
 References show "Used by tags" and "Appears as <name>".
 
 **Values are nodes.** Every value is a block with no placement of its own,
-written on the drawer line of the block that holds it as a link:
-`:idade: [[id:…][13]]`. Text beside a pill is written whole on its line
-(`:director: Directed by [[id:…][Chen Ka-wing]]`), and the pill counts as a
-reference to its target. A hand-typed `:mood: happy` becomes a link line at
-the next save. A value can point at any node, a search node or a day. Value
-cells render through the same row as any block: Enter adds a value
-(Multiple only), Backspace removes one, and moving a row reorders values.
+written in its holder's Properties outline (since 2026-11-24,
+`docs/plans/fields-as-rows.md`): the holder's first child, a heading titled
+`Properties` with `:KIND: properties`, holds a heading per field, titled
+as one line linking its definition, and under each its
+values in order. A value is written as a row is: its node's heading, with
+its `:ID:`, its times, its note and its rows, or, where the node stands
+elsewhere (a picked node, an option), a bare link line, `[[id:…][Lena Varga]]`.
+Text beside a pill is the value heading's title
+(`Directed by [[id:…][Chen Ka-wing]]`), and the pill counts as a reference
+to its target. A hand-typed drawer line, `:mood: happy`, or a heading typed
+under a property becomes a value, written into the outline at the next save.
+A value can point at any node, a search node or a day. Value cells render
+through the same row as any block: Enter adds a value (Multiple only),
+Backspace removes one, and moving a row reorders values.
 
 **A value opens onto its node's fields** (2026-10-13), as the node does
 anywhere, and a filled one gives its folded bullet the disc. A node already
@@ -1418,18 +1437,18 @@ nest for ever.
 
 **A value keeps children** (FD5, 2026-10-09, `docs/plans/fields.md`):
 Shift+Enter on a value makes its first child, its bullet opens them, and
-they are rows like any other. In the file, a value that keeps children is
-written as a heading under the block holding it, before that block's own
-children, with `:KIND: value` and the value's children under it; the
-value stays on the holder's drawer line. A value several blocks share is
-written so under its first holder, by id, and its children show wherever
-it does. The load reads the heading as the value's block, with no place
-in the outline. A Date value keeps none: its block holds the stamp, and
-its bullet opens the day.
+they are rows like any other. In the file they are rows under the value's
+heading, which a value several blocks share has under its first holder, by
+id, the others writing its link line; its children show wherever it does.
+The load reads the heading as the value's block, with no place in the
+outline, and still reads FD5's `:KIND: value` heading of older files. A
+Date value keeps none: its block holds the stamp, the value heading's title
+(`<2026-11-26 Thu>`), which the agenda lists, and its bullet opens the day.
 
 **Fixed options** (`:VALUES: fixed`) take their options from the definition's
 `Options` container, which holds values of the property's own type, and the
-cell keeps only a pick. Typing filters the
+cell keeps only a pick. The container shows under the Values row while
+Values is Fixed options (2026-11-26: a setting's own rows sit under it). Typing filters the
 options and Enter picks the first match; a name that is no option is offered
 last as `Add "…" to options`. Typing on a pick starts a new one, and the old
 pick comes back if the edit ends without one. In a Single field, a click on
@@ -1438,11 +1457,15 @@ the pick opens the list of the other options under it (since 2026-11-18):
 Escape or a second click closes it. The pill stays selected meanwhile, so
 typing and Backspace keep their meaning.
 
-**Search result** (`:TYPE: search-result`) makes each value a node that the
-definition's search finds: its search-node children, read only under this
-type. Choosing the type writes an empty search under the definition with
+**Nodes** (`:VALUES: nodes`, on a Free field) makes each value a node that
+the definition's search finds: its search-node children, read while Values
+is Nodes. Choosing Nodes writes an empty search under the definition with
 its panel open, where any search is built, about tags or anything else
-(2026-10-13; it used to ask for a tag and write "Nodes tagged <tag>"). A
+(2026-10-13; it used to ask for a tag and write "Nodes tagged <tag>").
+The search shows under the Values row, a level in, on the field's row and
+on its page; the Values row takes no fold (2026-11-26). Under another
+choice it stays in the file under the definition, hidden, and Nodes chosen
+again shows the same search with its query and writes no second one. A
 search with no clause, like no search at all, narrows nothing: any node is
 a value, found as you type. The cell keeps only a pick. When the search
 asks for a tag, the other nodes whose text starts with the typed name
@@ -1455,10 +1478,13 @@ field is not offered. A name that matches no node is offered first, as the
 starts on the field's own first match, or on it when there is none
 (since 2026-11-13; it came last):
 `New #project "Mercury"` when the search asks for a tag, which creates the
-node with it; `New "Mercury"` with no search, a plain node filed in the
-Library as a link target; nothing when the search asks for no tag.
+node with it; `New "Mercury"` with an empty search, a plain node that
+lives in its field: nothing is filed in the Library, a second pick makes it
+a clone, and removing its last value sends it to the Trash (2026-11-24);
+nothing when the search asks for no tag. A value that is its node's only
+place is edited as in a Freeform cell: typing renames the node.
 
-In a cell that keeps only a pick (Fixed options, Search result) the field's
+In a cell that keeps only a pick (Fixed options, Nodes) the field's
 list is the one picker: `@` opens no mention list, and a leading `@` is no
 part of the typed name.
 
@@ -1474,11 +1500,11 @@ removed value does, and Restore brings it back to the Library; the
 letters typed to find the pick, and a cell entered empty, make no entry.
 
 **The `Options` container** (`:KIND: options`) appears with Fixed options,
-and stays, unenforced, when the setting changes back. Each of its children
+and stays in the file, unenforced, when the setting changes back. It hides while Values is Freeform or Nodes, as the Nodes search hides off Nodes, and comes back under Values with its options as it was (2026-11-26). Enter on its row, or on the search's, drawn under Values, rings the bell and makes no row; an option's Enter makes the next option. Each of its children
 is a source: a leaf gives itself and a child with children gives its
 children. A search node there gives nothing, since its results would make
-the values nodes, which is Search result's job; a search result's own
-searches give up to 200 results each.
+the values nodes, which is Nodes' job; a Nodes field's own searches give
+up to 200 results each.
 
 **Required fields.** The flag belongs to the binding: the word "required" or
 "optional" on the field's row in a tag's `Fields`, where a click flips it.
@@ -1666,6 +1692,15 @@ the View button carries its dot, the chip under the title reads "Orphans",
 and Clear lists all of it again. The choice lasts while you stay in the
 Library and is not written to the file. An empty list says "No orphans.
 Every node in the Library appears outside it, or something links to it."
+The panel has the Filter every other list has (since 2026-11-25,
+`docs/plans/library-filter.md`): it tests the Library's own nodes alone,
+and a node opened in place shows all of its rows. It works with Show: with
+Orphans on, the list shows the orphans the filter matches, and the chip
+reads "Orphans · Filtered: 2 of 12"; with the filter alone, "Filtered: 40 of
+1,805", of the Library's nodes. With both on and none matching, the list
+says "No orphans match the filter. Clear it to see them all." The filter's
+query is kept in the workspace's settings (`library.view.where`), and
+reaches the phone, which shows the matching nodes, each one's rows whole.
 The Library rests on its own view, Created, newest first: there its View
 button shows no dot and no chip names it, and Clear brings it back from any
 other (since 2026-11-13).
@@ -1822,7 +1857,7 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
 
 - **Tag**: is one of, is all of, is none of, has a tag, has no tag. A tag
   matches the blocks of every tag that extends it (§5.4).
-- **Property**: by the field's type. Free and Search result take is, is
+- **Property**: by the field's type. Free takes is, is
   not, is one of, is all of, is set, is empty (a node compares by id); Number adds <, ≤,
   >, ≥; Date takes is, is not, <, ≤, >, ≥, is set, is empty, against a day,
   a moment (a day and a time), the live Today or the live Now: "is" matches
@@ -1854,7 +1889,7 @@ reorder), "No filters yet. Add one below." when empty, and "+ Tag",
   The picker offers "This node" and "This node's parent" first (FD2,
   2026-10-09, `docs/plans/fields.md`): the block the search node sits
   under (its first place's parent), and that block's parent, read where it
-  runs. A Search result field's value can be "this node" too ("company is
+  runs. A Free field's value can be "this node" too ("company is
   this node"). In the `:QUERY:` JSON they are `"this"` and
   `"this-parent"` where an id would be; with no such block the clause
   matches nothing.
@@ -2871,8 +2906,8 @@ One row, in order:
   handle.
 - **Bullet**: a glyph that says what the block is: a dot; a diamond for a
   clone, a row of a node with two or more places, its rows and the fields that hold it (§7.4); a magnifier for a search node; a tag outline for a
-  tag; for a field, its type's icon (Free, Number, Date, Boolean, and a
-  filter's narrowing lines for Search result). Tags, fields and search nodes show no clone form.
+  tag; for a field, its type's icon (Free, Number, Date, Boolean; a field whose
+  values are Nodes draws Free's, 2026-11-24). Tags, fields and search nodes show no clone form.
   A faint disc behind the glyph when collapsed with hidden content; a hollow
   `◦` for a definition's settings rows. It takes the accent tint on a tagged
   row, and a second tint on a row copied from a template.
@@ -2883,7 +2918,8 @@ One row, in order:
   definition's type and multi flag, "Orphan", "Another tag has this name"), a sorted list's
   values and the reference count.
 - **The note**, on its own line under the text.
-- **Below the row**: a definition's settings rows, a search node's setup
+- **Below the row**: a definition's settings rows, with its search or its
+  Options under the Values row (§ Nodes, Fixed options), a search node's setup
   panel, a peek into a linked node, the block's Properties, the References
   opened from its count, then its children, indented 24 px.
 
@@ -3581,8 +3617,8 @@ never appears.
 
 On a pill, the menu opens with Edit label and, after it, "Set as <field>"
 for each of the row's fields that accept the pill's node (FD1, 2026-10-09,
-`docs/plans/fields.md`): a Search result whose source finds the node, or
-that has none; a field with fixed options, one of them the node. A field
+`docs/plans/fields.md`): a field whose values are Nodes, whose search
+finds the node or that has none; a field with fixed options, one of them the node. A field
 already holding the node isn't offered. Picking one sets the value (a
 single-valued field's value is replaced), one undo step; the pill stays in
 the text. Aleph guesses nothing: the menu only lists.
@@ -3601,7 +3637,8 @@ Groups, each a disclosure with a count, in order:
 2. **Mentioned in**: blocks whose text links to the node, newest edit first.
 3. **Cloned in**: each other place, drawn as its parent's row, under a
    breadcrumb to the grandparent. It leaves out the place you came from, the
-   Library, Favorites and trashed parents.
+   Library, Favorites, trashed parents, and a field's places in tags'
+   `Fields`, which Used by tags lists (2026-11-24).
 4. **Appears as <property>**, one group per field: the blocks whose value is
    the node, or holds a pill of it. A field with an inverse name has its
    holders listed under the node's Properties (§5.5's inverse relations);
@@ -3758,7 +3795,9 @@ a view, set on a parent or a search node and kept in the file on it
   editor. The list's line says "Filtered: 3 of 12". A row you type in that
   stops matching stays until you leave it, and so does a row new to the
   list. Kept in the drawer as `:FILTER_QUERY:`. A search node lists by its query
-  and has no filter; the Library filters by its orphans. The phone shows
+  and has no filter. The Library's filter picks its own nodes alone, works
+  with its Orphans, and keeps its query in the workspace's settings (§6.3,
+  since 2026-11-25). The phone shows
   the list as filtered, with its line under the page's title or the open
   row (since 2026-11-19): the Mac runs each list's filter beside its search
   nodes' queries, and the snapshot carries the rows it shows under each
@@ -4729,9 +4768,14 @@ so its drawer holds the ID alone.
 :ID: 5b0c…
 :CREATED: [2026-09-20 Sun 16:40]
 :UPDATED: [2026-09-27 Sun 11:05]
-:estado: [[id:9e1a…][activo]]
 :END:
 A launch planned for the spring.
+** Properties
+:PROPERTIES:
+:KIND: properties
+:END:
+*** [[id:4d2e…][estado]]
+**** [[id:9e1a…][activo]]
 ** TODO Draft the brief
 :PROPERTIES: …
 ```
@@ -4749,9 +4793,10 @@ A launch planned for the spring.
 
 `tags.org` holds each tag with its `Fields` (`*** [[ref:3f2d…][estado]]`
 under `** Fields`, whose drawer says `:KIND: fields`) and `properties.org`
-each definition (`* estado`, its drawer with `:TYPE: free`, `:MULTI: false`,
+each definition (`* estado`, its drawer with `:MULTI: false`,
 `:VALUES: fixed`, then its `** Options`). `:PROPERTIES: …` stands for a
-drawer like the one under Projects. The headings with no drawer,
+drawer like the one under Projects; a month's and a day's hold `:ID:` alone,
+with no times. The headings with no drawer,
 `** [[id:5b0c…][Mercury]]` under Projects and the `Fields` binding, are
 placement lines (§7.1).
 
@@ -4827,7 +4872,7 @@ Dow HH:MM]` in the home zone on a done task, then any `SCHEDULED: <…>` and
 ```
 
 A property definition's drawer holds `:ID:`, `:CREATED:`, `:UPDATED:`,
-`:TYPE:`, `:MULTI:`, and `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`
+and `:TYPE:`, `:MULTI:`, `:SET_BY:`, `:VALUES: fixed`, `:SUGGEST: false`
 and `:DEFAULT:` only when they differ from the defaults. The
 reserved keys are `ID CREATED UPDATED ALIASES ORIGIN CHANGED_BY MADE_AT GEO RADIUS QUIET TYPE MULTI
 REQUIRED HIDDEN VALUES SUGGEST DEFAULT SET_BY LAST_REPEAT KIND
@@ -4873,7 +4918,9 @@ otherwise (§5.2).
   is a placement of the linked node: `[[id:…]]` for the node's own,
   `[[ref:…]]` for a reference placement (§7.1). It loads as a placement only
   when it has no note, task keyword, planning line or children; otherwise it
-  is a block of its own holding the link.
+  is a block of its own holding the link. Aleph writes the node's name as its
+  label. One typed with no label, `[[id:…]]` alone, loads the same, and the
+  next save writes the name in (2026-11-26).
 - **Dates**: `[[id:<day-uuid>][Friday, 25 September]]` in text. A date
   property's value is an active Org timestamp, which Emacs's agenda reads:
   `:hora: <2026-09-25 Fri>`, `<2026-10-08 Thu 14:00-15:30>`, and a range
@@ -5053,7 +5100,7 @@ FTS5 table with its three triggers.
 | Licence | GPL-3.0-or-later |
 | History (versioning) | Git, one repo per workspace in app data, never shown to the user (2026-10-05) |
 | Embed modes and clones | A clone stays the node; pinned and watched apply to remote embeds and to copies that remember their source (2026-10-05) |
-| Typed links | Fields of type Search result (2026-10-05) |
+| Typed links | Fields of type Search result (2026-10-05); since 2026-11-24, Free fields whose Values are Nodes |
 
 **Open:**
 

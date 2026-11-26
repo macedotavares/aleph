@@ -1,4 +1,5 @@
 export { parse, parseInChunks, parsePreamble } from './parse.js'
+export { foldPropertiesOutlines } from './properties-outline.js'
 export { headingAsLoaded } from './heading-line.js'
 export { formatAliases, parseAliases } from './aliases.js'
 export { formatInverseFor, formatPartOfFor, parseInverseFor, parsePartOfFor, type TagInverse, type TagPartOf } from './tag-field-settings.js'
@@ -18,14 +19,15 @@ export {
   yearFile,
   type JoinedFolder,
 } from './folder.js'
-export { CutTrace, HeadingCut, restar, scanHeadings, type Headings } from './cut.js'
-export { readInPart, type PartRead } from './part.js'
+export { CutTrace, HeadingCut, fileTopNode, restar, scanHeadings, type Headings } from './cut.js'
+export { readInPart, type PartOptions, type PartRead } from './part.js'
 export { formatTrashPlace, graftTrash, parseTrashPlace, type GraftedTrash, type TrashPlace } from './trash.js'
 export { parseFragment, plainOrgBlock, type Fragment, type FragmentNode } from './fragment.js'
 export {
   emptySerializeData,
   placementKey,
   type PropertyDef,
+  type PropertyValues,
   type SerializeData,
   type SubtreeCache,
   type TrashNode,
@@ -42,6 +44,7 @@ export {
   PROPERTIES_BLOCK_ID,
   RESERVED_KEYS,
   VALUE_HEADING_KIND,
+  PROPERTIES_KIND,
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
   TEMPLATE_KIND,
@@ -66,6 +69,7 @@ export {
   escapeOrgLabel,
   flattenOrgLabel,
   parseOrgLink,
+  parsePlacementLine,
   parseSolePlacementHeading,
   unescapeOrgLabel,
   walkLink,

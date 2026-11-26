@@ -6,6 +6,7 @@
 import { newBlockId } from '@aleph/shared'
 import { formatDateValue, formatOrgDate, parseDateValue, parseOrgDate, repeaterOf, setRepeater } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { fieldCountSql } from './node-places.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 
 /**
@@ -25,7 +26,7 @@ export function setDatePropertyValue(ctx: Ctx, valueId: string, value: string, r
     `SELECT bpv.ref_block_id AS ref, vb.content AS content,
             (SELECT COUNT(*) FROM placements WHERE block_id = bpv.ref_block_id) AS placed,
             (SELECT COUNT(*) FROM placements WHERE parent_id = bpv.ref_block_id) AS children,
-            (SELECT COUNT(*) FROM block_property_values o WHERE o.ref_block_id = bpv.ref_block_id) AS users
+            ${fieldCountSql('bpv.ref_block_id')} AS users
        FROM block_property_values bpv
        LEFT JOIN blocks vb ON vb.id = bpv.ref_block_id
       WHERE bpv.id = ?`,

@@ -114,6 +114,11 @@ export interface DnDOverlayState {
   target: DropTarget | null
 }
 
+/** A field's own row, drawn under its Values setting (`PropertySettingsRows`, `lib/definition-rows.ts`). */
+function isOwnRow(item: HTMLElement | null): boolean {
+  return item?.parentElement?.classList.contains('settings-row-children') === true
+}
+
 export function useOutlinerDnD({
   containerRef,
   hoistedBlockId,
@@ -377,7 +382,10 @@ export function useOutlinerDnD({
       }
 
       const draggedSet = new Set(stateRef.current?.draggedBlockIds ?? [])
-      const invalid = draggedSet.has(newParentId)
+      // Beside a field's own row under its Values setting: the field draws
+      // any other row below its settings, never where the line stands.
+      const besideOwnRow = desiredDepth <= anchorDepth && isOwnRow(itemOf(ancestors[anchorDepth - desiredDepth]!))
+      const invalid = draggedSet.has(newParentId) || besideOwnRow
       return {
         kind: 'placement',
         newParentId,
@@ -388,6 +396,20 @@ export function useOutlinerDnD({
         indicatorWidth: Math.max(80, indicatorWidth),
         invalid,
       }
+    }
+
+    /**
+     * A field's own rows sit under its Values setting, drawn there whatever
+     * their place in the file (`lib/definition-rows.ts`). One of them moved
+     * among the field's other rows would stay drawn under Values: a drop
+     * that looks like nothing, which the line says. (A row dropped among
+     * them is refused where the target is made, `placementTargetFromAnchor`.)
+     */
+    function movesOwnRowInItsField(state: DragState, target: { newParentId: string }): boolean {
+      return state.placementIds.some((p) => {
+        const row = container!.querySelector<HTMLElement>(`.outline-item-row[data-placement-id="${CSS.escape(p)}"]`)
+        return isOwnRow(row?.closest<HTMLElement>('.outline-item') ?? null) && row?.dataset.parentBlockId === target.newParentId
+      })
     }
 
     /**
@@ -414,6 +436,7 @@ export function useOutlinerDnD({
       const state = stateRef.current
       if (!target || !state || target.kind !== 'placement' || target.invalid) return target
       if (intoCalendarLevel(target)) return { ...target, invalid: true }
+      if (movesOwnRowInItsField(state, target)) return { ...target, invalid: true }
       if (target.newParentId === LIBRARY_BLOCK_ID) return null
       return target
     }

@@ -128,6 +128,8 @@ tags change while any field sets one per tag. Held by
 
 ## On the definition
 
+*2026-11-24:* unchanged; the table shows wherever "Listed on the value as" does, now every Free field and fixed options ([one-field-type-for-writing.md](./one-field-type-for-writing.md)).
+
 In the field's settings, under "Listed on the value as" and the switch, a
 small table, a row per tag whose `Fields` hold the field: the tag's chip,
 its heading (typed in place, its placeholder the field's own), and its

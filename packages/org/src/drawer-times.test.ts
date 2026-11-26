@@ -44,7 +44,7 @@ describe("a drawer's times (EA12c)", () => {
     )
   })
 
-  it('writes :CREATED: on a month and a day, whose ids hold their dates, and no times on the Calendar or a year', () => {
+  it('writes no times on the Calendar, a year, or a month and a day whose ids hold their dates (docs/plans/leaner-files.md)', () => {
     const year = yearBlockId(2026)
     const month = monthBlockId(2026, 11)
     const day = dayBlockId(2026, 11, 4)
@@ -70,8 +70,9 @@ describe("a drawer's times (EA12c)", () => {
     }
     expect(drawerHolding(DAYS_BLOCK_ID)).toBe(`:ID: ${DAYS_BLOCK_ID}\n`)
     expect(drawerHolding(year)).toBe(`:ID: ${year}\n`)
-    expect(drawerHolding(month)).toBe(`:ID: ${month}\n:CREATED: [2026-11-01 Sun 00:00]\n`)
-    expect(drawerHolding(day)).toBe(`:ID: ${day}\n:CREATED: [2026-11-04 Wed 00:00]\n`)
+    // A month titled as no date keeps its drawer, and so its day; neither writes times.
+    expect(drawerHolding(month)).toBe(`:ID: ${month}\n`)
+    expect(drawerHolding(day)).toBe(`:ID: ${day}\n`)
   })
 
   it('reads back the times it writes, as a drawer with no :CREATED: read them from the id', () => {

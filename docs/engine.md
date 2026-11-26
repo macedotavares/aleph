@@ -26,10 +26,25 @@ The Calendar's, the Library's and a year's file is written only while it holds
 something beyond its id and title: their ids are fixed or their date's
 (`yearBlockId`), their times say nothing, and the join makes them where no file
 holds them (EA12c).
-The Library's pages are written in a file per month of their making, and the Library
+A node's values are its Properties outline, the first of its children (Times, ids and
+the drawer). The Library's pages are written in a file per month of their making, and the Library
 keeps them in the order they were made; rows go in a day, never straight under the
 Calendar, a year or a month. The folder is Root, which no file holds: a load makes it
 from Home's creation. Files the layout doesn't name are left out of the load.
+
+A heading with no drawer whose whole text is one link is a placement line
+(`CLAUDE.md`, rule 2): `[[id:…]]` places its node, `[[ref:…]]` places it as
+a reference, and a tag's `Fields` binding is one. Aleph writes each with its
+node's name as the label. A link with no label typed alone on a heading
+(`[[id:X]]`, as Emacs lets one be typed) reads the same, its label empty, and
+the next save writes the name in (the user's answer of 2026-11-26,
+`@aleph/org`'s `parsePlacementLine`, `LOAD_VERSION` 33). So do a property
+heading linking its definition and a value's line naming its node, in a
+Properties outline. Every reader of a file's heading lines goes by it: the
+load, the reload's cut, History's sections and pages, the merge, the trash's
+places and a paste. The drawer alone tells a place from a row: a heading with
+a drawer whose text is one link is a row holding the link. A row's text, once
+in the index, reads as one link only with its label (`parseSolePlacementHeading`).
 
 ## Copies in `.aleph/`
 
@@ -51,7 +66,50 @@ written as the org file writes the block where it stood, with `:TRASHED:` and th
 it held; a rebuild loads it with the org file, and a session writes it before the org
 file. A row that hangs only under a trashed block has a trash row of its own naming that
 block (`root_id`, settled by `settleTrashHeld`), so every statement that leaves the trash
-out leaves it out too (EA4, `docs/plans/ea4-trash-from-the-index.md`).
+out leaves it out too (EA4, `docs/plans/ea4-trash-from-the-index.md`). A node that lives in a
+field of a trashed node is held as that node's rows are, with the rows under it, and comes
+back with a restore; a value a live node's field holds too, or one with a row outside the
+trash, lives on (`docs/plans/values-as-places.md`).
+
+## Where a node stands
+
+A node's places are its rows, in `placements`, and the fields that hold it, in
+`block_property_values` (`docs/plans/values-as-places.md`, 2026-11-26). The SQL that asks
+where a node is, what holds it and what is under a node is written once, in
+`services/node-places.ts`, as text a caller builds its statement from: the count of the
+fields that hold a node, the test for one, its holders, and the arms of a walk up and
+down. `services/value-parity.test.ts` holds each reader's answer for a node in a field to
+its answer for a node in a row, on one workspace where each has a twin.
+
+- **A node with no row of its own lives in its field.** Its holders are its parents: its
+  path runs through the first live holder, the one whose value was made first
+  (`firstLiveFieldHolder`), and a walk up or down passes through that field
+  (`fieldAboveArm`, `ownFieldsBelowArm`). The file writes it in full in that holder's
+  Properties outline.
+- **A node with a row is, in a field, one more place.** It counts there, for the clone
+  count, the Library's filing and References, and no walk passes through the field to it.
+  A walk up tests the node being climbed before the join: tested on each value row, a walk
+  from a node 106,470 holders name cost 16 ms at a million blocks, and 0.3 ms this way;
+  through every field that holds a node it cost 392 ms.
+- **Liveness passes through every field** (`everyFieldBelowArm`, `liveBlocks`,
+  `liveAmong`): a node whose only row is in the Trash lives on while a live node's field
+  holds it. Delete for good asks the same question, so a field outside the deleted set
+  that names a node keeps it, row or no row.
+- **The Trash holds the values that live nowhere else**, as held rows (`trash.root_id`),
+  so the statements that leave the Trash out leave them out with no rule of their own.
+  Temporary triggers on `block_property_values` mark the held rows stale on four kinds of
+  write: a value naming a node in the Trash, a value on a holder in the Trash, a value
+  naming a node with a row there, and a value taken from a node with no row that a
+  trashed node's field holds too (`services/trash-held.ts`).
+- **No SQL view joins the two tables.** SQLite reads a view over both whole whenever it
+  is joined, counted per row or walked: 3.6 s for a page's 200 counts at a million blocks,
+  where two counts take 0.1 ms.
+
+What reads a field's own values by its holder keeps its SQL: the Graph, trails, kept
+lists, filters, kept searches, `list_rows`, the semantic index, the phone's snapshot and
+the document. Search's "Descendant of" and the semantic index's pages above a row still
+walk rows alone, and History's Restore lists a node's children by its rows, so it counts
+an edit to a value under its holder and leaves the value's text as it is.
 
 ## The phone's snapshot and captures
 
@@ -68,7 +126,8 @@ scroll, window) stays out of it. The Library's view is the exception (EA12c): th
 hold its pages in the order they were made, whatever it shows, and its view lives in
 the settings (its `library` section, in the drawer's words), which every open and every
 take of another device's settings bring into its view row (`applyLibraryView`); a load
-gives it Created, newest first.
+gives it Created, newest first. The section holds its filter's query too (`where`, the
+`:FILTER_QUERY:` text as one string, since 2026-11-25, `docs/plans/library-filter.md`).
 
 ## Times, ids and the drawer
 
@@ -79,22 +138,53 @@ load dates a calendar day at its midnight there. A load reads a missing `:CREATE
 wrote, from the id, to the minute, and a missing `:UPDATED:` as the
 creation.
 
-A field's value typed in a holder's drawer, `[[id:…][label]]` with no
-heading of its own, has no times in the files. Every read of its file (a
-load, a reload, a take from another device) dates it the same way
-(`org-sync/unheaded-time.ts`): from its id, to the minute, as a heading
-with no `:CREATED:` is dated. An id that holds no time (a UUIDv4 from
-before EA12c) takes its earliest holder's creation, to the minute: a value
-is typed into a block that stands already. A value written whole on its
-line, whose block each load makes again with a fresh id, takes its
-holder's. A value with rows under it has its `:KIND: value` heading, and
-the times that heading carries. A node a text links with no heading of its
-own is dated by the same rule. An edit to a value's text moves its time in
-the session, and the next read of its file takes it back to this (the
-user's answer of 2026-11-24): an exact edit time would write a time per
-value into the file. The document keeps no times for such a block (the
-reader's `headless`): the applier gives a new one this rule's time and
-leaves an existing one's as it is.
+A node's values are written as its Properties outline (since 2026-11-24,
+`docs/plans/fields-as-rows.md`): the first of its children, after its drawer
+and note, is a heading titled `Properties` with `:KIND: properties` and no
+`:ID:` in its drawer; under it, a heading per property that holds values, in
+the table's order, one line linking its definition, `[[id:<definition
+id>][name]]`, with no drawer (since 2026-11-25, `docs/plans/leaner-files.md`;
+a key no live definition names is its title alone, verbatim; a name that
+flattens to nothing keeps its `:PROPERTY:` drawer); under each, its values in
+order. Neither the Properties node nor a property heading is a block. A
+value whose node has no place of its own (a typed value, a node made in a
+Nodes cell) is written in full as any row, its heading carrying the node's
+`:ID:`, its times, its note and its rows, under its first holder by id
+(`setValueHeadings`); every other holder, and every holder of a node that
+stands elsewhere (a picked node, an option, a page), writes a bare link
+line, `[[id:…][label]]`, the placement line a clone writes (rule 2; one
+typed with no label reads as its node's, The folder and its files). A
+value the line says whole (a Date's stamp, a web link with its label, text
+holding pills) is a bare heading holding the line, which each load makes a
+block of again with a fresh id and its holder's times. The trash file
+writes an entry's outline as the org file does; rows copied to the
+clipboard write every value as its line (`serializeSubtree`).
+
+`@aleph/org`'s `parse` folds the outline into the holder's values
+(`foldPropertiesOutlines`), so the load reads them as it read drawer lines
+and FD5's `:KIND: value` headings, which it still reads (History's older
+versions, a line typed by hand) and the next save writes as an outline. A
+property heading is named by its `:PROPERTY:`, which older files and
+History's versions hold, else by a title that is one `id:` link, else by its
+title verbatim. A reload's cut (`readInPart`) reads an outline as its holder's
+own lines, wherever it stands among the holder's children, so a part holds
+all of a node's values or none. The save's cut (`scanHeadings`) keys
+nothing in an outline but a value written in full: the Properties node, a
+property heading and a value's link line are no blocks and no placements,
+so a node's edit never drops the holders' lines that name it, and a value
+written in full keys its node, its rows rows. A save of a value renders its
+first holder's file
+(`touchedFiles`, `FileScope.valueHeading`). A property heading's title is a
+label that a definition's rename catches up by steps (A rename's
+catch-up).
+
+Every value's times are its heading's. A node a value or a text names with
+no heading of its own (an older file's drawer line, an edit outside Aleph)
+is dated the same at every read (`namedTime` in `org-sync/load.ts`): by its
+id, to the minute; when its id holds no time, by the earliest holder of a
+value naming it, which it can't be older than; else by the load. The save
+after the load writes its heading with that time. Two loads of one older
+file so make one document (EA13d).
 
 A year of the
 Calendar takes its id from its date (`yearBlockId`), and since EA13 a
@@ -102,7 +192,16 @@ month and a day theirs (`monthBlockId`, `dayBlockId`), so two devices
 that make a day apart make one; their id holds their date's midnight in
 the home zone, as a UUIDv7 holds its time. The Calendar, the Library and
 a year write no times (`isQuietNode`), so their files stay unwritten
-while they hold only their id and title.
+while they hold only their id and title. The Calendar, the Library and
+every year, month and day write no times, their drawer holding `:ID:` and
+their other keys (since 2026-11-25, `docs/plans/leaner-files.md`). A
+calendar heading's times are its date's midnight in the home zone, and a
+load leaves aside any it finds written. A month or a day typed by hand with
+no drawer reads as its date: a load gives it its id (`datedId`), the
+writer's cut and the read in part key it by its heading (`scanHeadings`,
+`fileTopNode`), and the trash's calendar chain finds it by its heading. The
+index holds a calendar block's `updated_at` at its `created_at`
+(`calendar_times_hold`, migration v45).
 
 After its times, the drawer carries whatever else the block has, in a
 fixed key order: `:ALIASES:` (its other names, in org-roam's quoting,
@@ -120,15 +219,16 @@ marks, `:REQUIRED:`,
 `:HIDDEN:` (the tag fields × took off this block, by their drawer keys,
 `docs/plans/p3-tag-changes-without-a-row-per-block.md`),
 `:TEMPLATE_DELETED:` (the rows of its tags' Templates whose copies you
-took out of it, as links, `docs/plans/template-rows-you-delete.md`), and
-one line per property value. A tag block's drawer carries its own
+took out of it, as links, `docs/plans/template-rows-you-delete.md`). Its
+values are its Properties outline, above. A tag block's drawer carries its own
 keys after the times: `:COLOR:`, `:EXTENDS:` (the tags it extends, by
 name, `docs/plans/t7-tag-inheritance.md`), `:CHILDREN:` (the tag a row
 made under one of its blocks takes, by name), and its task setting,
 `:TASK:`, `:TASK_FIELD:`, `:TASK_DONE:`, `:TASK_TODO:`
 (`docs/plans/t9-tag-driven-tasks.md`), then `:CLIPPINGS: on` on the
 one tag every new clipping takes (Settings › PDFs), then `:ALEPH_ROLE:`
-on a tag Aleph relies on (rule 12); a field's drawer ends with its own.
+on a tag Aleph relies on (rule 12); a field's drawer ends with its own
+(`:TYPE:` only when it isn't Free, `:MULTI:` only when single).
 
 ## History
 
@@ -161,7 +261,7 @@ EA12a). Its texts' blob ids are hashed and their files staged through the thread
 and the save lands in one tick, the renames with their record (`save-flight.ts`,
 EA15b): anything that reads the folder, its record, Aleph's copies or History's
 pending versions lands a save in flight first (`settle` in `workspace-session.ts`),
-and a large file is written in one request (`writeWhole`). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
+and a large file is written in one request (`writeWhole`). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). A save whose bytes flew through the thread pool asks the same at its landing, whoever lands it (the pool, or `settle`), of the files it would write (`metOutside`): its caller read the folder before the render, and the flight lands some turns later. With one changed nothing of it lands, its edits are the next save's, whole, as after a write that failed, and the save armed there reads the folder first, so the file loads through the reload in place, merged with what Aleph holds; a caller that asked for the landing (a quit, History opening) takes the merge itself (`save-pool.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
 equal to a full render, and joined into the text the index renders whole: extend it,
 and the triggers and `touchedFiles` in `org-writer.ts`, when a heading's text reads a
 new table or another block's fact; `touchedFiles` reaches a tag whose task setting
@@ -171,7 +271,11 @@ saves wrote since it last ran, each alone from the index (`org-sync/file-scope.t
 `renderFiles`: a file's blocks found from its node down, with what their text reads
 from other files read exactly), and `org-writer.test.ts` holds every file rendered
 alone to the full render: a fact a heading's text reads from another block joins
-`SerializeModel.loadFiles`.
+`SerializeModel.loadFiles`. The check reads the folder before it starts, and waits
+while a file changed outside Aleph; its render runs in the jobs process, so a check
+that finds a file apart reads the folder again before the full render that heals it,
+and with a file changed outside meanwhile it writes nothing: the watch loads the
+file, and the reload's landing asks for the check again (`idle-check.test.ts`).
 
 ## A rename's catch-up
 
@@ -187,7 +291,9 @@ leaves the list with the landing of the save that wrote its last holder (`landed
 the rows rendered and not yet written live in the writer alone (`unsaved`,
 `ahead()`), so a crash loses no more than a second of rendering, and everything that
 waits for the list waits for them too (`labelsBehind`). A quit, which writes as far
-as half its hold allows, or a crash resumes at the next launch. While a node is
+as half its hold allows, or a crash resumes at the next launch, or on a computer
+that doesn't write the files then, once it takes them, with or without a writer
+before it (`took`, `writer-role.test.ts`). While a node is
 listed, the names its holders' files may still hold are kept in
 `labels_behind_names` (migration v42: the name from before by the trigger, each name
 a render writes by the writer), and written out as `.aleph/labels-behind.json` by
@@ -207,6 +313,19 @@ before the catch-up to a full render but for those holders' labels, and after it
 the render; `labels-catch-up.test.ts` holds the session's steps, quit, waits and
 relaunch, and `labels-steps.test.ts` the landings, a write and an edit from outside
 between steps, and the quit.
+
+A field's holders write its name as the title of their property heading
+(`docs/plans/fields-as-rows.md`, decision 7), so a definition's rename catches up
+the same way: the save writes the definition, migration v44's trigger lists it, and
+the steps render its holders, those of its values first and then the property rows
+naming it (`gatherHolders`, `Catching.fields`). The rename moves every holder's
+`block_properties.key` in the index at once, which the writer's triggers don't
+count as a change to the holder's file while the definition is live
+(`whenChanged`): a live definition's heading reads its name from the definition.
+A definition into or out of the trash changes its holders' headings at once
+(`touchedFiles`): one the file leaves out is named by its key alone. The heading's
+`:PROPERTY:` names the definition by its id throughout, so a read of a holder still
+behind takes no old name, and the label note keeps nothing a load needs for it.
 
 ## Change sets and what windows show
 
@@ -287,6 +406,21 @@ changed in its `lists`; a window under it reads with `within`.
 `list-filter.test.ts` holds the kept rows to a fresh build after each
 write of a walk.
 
+The Library's filter (`services/library-filter.ts`, `ListFilters.library`,
+docs/plans/library-filter.md) tests the Library's own nodes alone, and keeps
+a set of the ids it matches. Its first build runs on the search thread,
+the query joined with "a child of the Library", and the writes made while
+it ran are re-tested once it is back; a large write holds its whole runs
+back, as the kept searches' and orders' are held. After that each change
+set re-tests the ids it names (its blocks, tags, fields, references,
+places, and the nodes whose lists changed), and names the Library when the
+nodes it shows or their count changed. A window under it is cut from the
+Library's kept order (`ListKeeper.kept` with `shows`), the nodes it doesn't
+show skipped, with no second sort; with no kept order, the read takes the
+shown ids as `only`. A read under the Library at any other depth reads
+whole. `list-filter.test.ts` holds the set to a fresh build after each
+write of a walk, and `list-kept.test.ts` the cut to a whole sort.
+
 ## Kept searches
 
 A search node's results are kept in the main process (EA8,
@@ -359,6 +493,14 @@ rule reaches joins it. A Duplicate of rows a plain copy leaves (tags, fields,
 dates, a view) goes as one copy op (`copyEdit`, `CopyOp`), which the main process
 runs through the paste's own code (`copyRowsAt` in `paste-rows.ts`) with the
 window's ids, positions and time (`docs/plans/every-paste-at-the-key.md`).
+A list some of whose rows are drawn elsewhere or hidden (a field's search and
+Options under its Values setting, `lib/definition-rows.ts`) gives a row its
+whole list as siblings, for positions, and the rows drawn beside it
+(`drawnSiblings`): Cmd+Shift+↑/↓ steps past the row drawn above or below,
+over the others, and lands right beside it in the file (`swapNeighbours`,
+`swapEdit`, both ways the gesture goes). A merge across the field's settings
+rings, and a drop beside one of its own rows, or of one within its field, is
+refused.
 
 ## A large write of your own
 
@@ -389,7 +531,10 @@ the upkeep a merge needs (`document/merge-upkeep.ts`). One computer writes
 the files and does the chores, the one in use (`document/role.ts`, each
 computer's part in its `device.json`). Another saves into its log alone,
 holds back the files its render reads otherwise (`org_files_ahead`), and
-takes a file a writer named as written. Anything that writes the folder's
+takes a file a writer named as written. A writer giving the role up writes
+what it holds first (`roleHooks.flush`), after a look at the folder: a save
+that would write a file changed outside Aleph is left unwritten, the next
+writer reads that file, and the edit held goes by this computer's log (LR1). Anything that writes the folder's
 shared files asks `role.writing` first: the base, History's versions and
 bundles, and the `.aleph/` copies too (EA13c). A computer new to a workspace
 another has seeded joins its document from the base and the logs, never
@@ -431,7 +576,7 @@ the files of the nodes above them (`reloadByFiles`, EA12a); what the others hold
 the index's (`IndexFiles`), and where the comparison needs another file it writes
 nothing and asks for it (`NeedFiles`): a new place the reload reads another file's
 blocks joins those asks, and `reload.test.ts`'s walk by file, held to a full load of
-the folder. A changed file is read in part (EA15b part 4, `docs/plans/ea15-the-budgets.md`): its text and the text Aleph last wrote to it are cut by heading and walked together (`@aleph/org`'s `readInPart`), and the reload reads the headings that differ and the ones above them; under a heading whose children changed, every child by its own lines. A heading kept with children left out is `ajar`: the reload holds it to be one heading under one parent in both texts and writes no list of it. Where the comparison needs what a part leaves out (a heading the index holds there, a place of a block placed again, a text linking a stub, a row a Trash entry names) it asks for the file whole, as it asks for a file the read leaves out. `tags.org` and `properties.org` are always read whole. `reload.test.ts`'s walk by file reads every changed file in part and holds the result to a full load. An unsaved edit that reaches none of the files read leaves them read in part (`OrgWriter.reaching`). Changed files of 16 MiB or more are read in the jobs process (`found-job.ts`): it hashes each, cuts it against Aleph's copy, stages the copy of the file as found and stores its text in History's repository, and the session lands the parts in its turn (`reading`), saves waiting meanwhile. Before the copy moves to the file as found, the writer holds the file from the text its last save wrote (`prime`), so the save after a reload renders the headings the reload wrote; a file whose render is the text found has its copy marked the writer's again. A reload that writes 100 headings or more runs through the write line in slices (`planReload`, kind `outside`). What a reload needs of the files it left out it asks before its first write (EA15b part 4b): the lists it writes are planned from the index's places, and the places of a block placed again and the texts linking a heading gone are asked for, before any step runs; a step asks only for what the writes alone can tell (a field renamed, a link a heading read anew gained), and then its try rolls back. A reload goes in turns once a try asks for more files, reads a text past a million characters, or writes 100 headings or more: the write line is held from the first turn to the landing (`WriteLine.reserve`, `slicing`), each try is a task of its own, and a large text is parsed and compared in pieces (`parseInChunks`, `planReloadSteps`). The window shows the line from the first turn, with no count until the comparison has one. The passes after the writes run a chunk a step: the Library's refile reads the pages that stay into a table once and finds each moving page's neighbours there (`refileInLibrarySteps`), the filing, the stubs, the sources and a list's places go 50 to 200 a step, and the day clones are read from the blocks touched. The save after a reload in turns is the debounced one: it follows the document's translator and reads the folder first. The reload a debounced save makes runs the same way, its large files read in the jobs process. It merges by heading with an edit Aleph holds
+the folder. A changed file is read in part (EA15b part 4, `docs/plans/ea15-the-budgets.md`): its text and the text Aleph last wrote to it are cut by heading and walked together (`@aleph/org`'s `readInPart`), and the reload reads the headings that differ and the ones above them; under a heading whose children changed, the children that differ and one alike neighbour on each side (part 4c, below). A heading kept with children left out is `ajar`: the reload holds it to be one heading under one parent in both texts and writes no list of it. Where the comparison needs what a part leaves out (a heading the index holds there, a place of a block placed again, the heading of a value's node placed again, a text linking a stub, a row a Trash entry names) it asks for that file again, by the headings it can name (part 4c, below) and whole where it can name none. A value's node lives in its field, its heading under its first holder: a link line that places it makes it a page the Library may file, and pages made in one minute stand in the order a load makes their blocks, which that heading's place says. `tags.org` and `properties.org` are always read whole. `reload.test.ts`'s walk by file reads every changed file in part and holds the result to a full load. A heading gone that a value still names (a value's node deleted from under its first holder, another holder's line naming it) is made again as a load makes it, with the name the holders' lines hold (`writtenName`): their labels are stored empty, so the reload keeps the name as it drops the heading. An unsaved edit that reaches none of the files read leaves them read in part (`OrgWriter.reaching`). Changed files of 16 MiB or more are read in the jobs process (`found-job.ts`): it hashes each, cuts it against Aleph's copy, stages the copy of the file as found and stores its text in History's repository, and the session lands the parts in its turn (`reading`), saves waiting meanwhile. Before the copy moves to the file as found, the writer holds the file from the text its last save wrote (`prime`), so the save after a reload renders the headings the reload wrote; a file whose render is the text found has its copy marked the writer's again. A reload that writes 100 headings or more runs through the write line in slices (`planReload`, kind `outside`). What a reload needs of the files it left out it asks before its first write (EA15b part 4b): the lists it writes are planned from the index's places, and the places of a block placed again and the texts linking a heading gone are asked for, before any step runs; a step asks only for what the writes alone can tell (a field renamed, a link a heading read anew gained), and then its try rolls back. A reload goes in turns once a try asks for more files, reads a text past a million characters, or writes 100 headings or more: the write line is held from the first turn to the landing (`WriteLine.reserve`, `slicing`), each try is a task of its own, and a large text is parsed and compared in pieces (`parseInChunks`, `planReloadSteps`). The window shows the line from the first turn, with no count until the comparison has one. The writer's role waits for the landing: between two turns no tick passes it to another computer, which would read the same change again (`writer-role.test.ts`). The passes after the writes run a chunk a step: the Library's refile reads the pages that stay into a table once and finds each moving page's neighbours there (`refileInLibrarySteps`), the filing, the stubs, the sources and a list's places go 50 to 200 a step, and the day clones are read from the blocks touched. The save after a reload in turns is the debounced one: it follows the document's translator and reads the folder first. The reload a debounced save makes runs the same way, its large files read in the jobs process. A list whose children changed at one end is read by its window (EA15b part 4c): the alike children at its start and its end are left out, but for one neighbour on each side, and the list is written between the neighbours' keys; a windowed list is never written whole, its file read whole instead. Three guards keep a window equal to the whole list: a list that holds a block twice, as a heading and as a link line, takes no window (`placedOnce`); a Trash entry with a place under a windowed parent asks for that parent's file whole, the Library aside, whose pages a load sorts by creation (`trashRead`); and a windowed list that spans no files is written only when the index's rows between the two neighbours are the text's middle and no others (`rowsBetween`), its file read whole otherwise. What a reload needs of a file it left out it asks by heading where it can name them (`NeedFiles`' headings): the Trash's ids and places, the places of a block placed again, the texts linking a heading gone. Such a file is cut to those headings and the ones above them, changed or not, and a heading kept in a window's left-out run widens the window to it. A file asked again for headings its part was already cut to keep is read whole. A heading asked for comes back `ajar` when rows of it are left out, and a Trash entry with a place under it then asks for its file whole. The Library is not ajar in a month read for a few of its pages: its list spans files, and the refile places what moved. A try asks for everything the index can name at once: the Trash's asks are followed to their end, and the comparison runs beside them, on the Trash's entries that ask for nothing, its asks by heading joining theirs. It merges by heading with an edit Aleph holds
 unsaved, a heading changed on both sides keeping Aleph's text with the file's beside
 it as a copy; a launch loads it, and History keeps every version. A state the session keeps that a load would not rebuild (a trashed
 block's rows, a field's `trashed` source, a field row whose last value went) is settled at the next open, and
@@ -457,7 +602,8 @@ unchanged, and writes the trash file, then each org file it changed, by a rename
 several behind a list. It refuses files
 that changed while it ran, or ones a full render would rewrite elsewhere. A running Aleph reloads the
 result (LR1), and History keeps the version before. Its ops take any block;
-only its named refs are the backlog's. It is the base of an API. Its limits:
+only its named refs are the backlog's. A field whose values are nodes takes a
+value by its ref; text is refused. It is the base of an API. Its limits:
 nothing in the app answers a caller, it runs from the repo, the app's undo
 never reaches its changes, and a heading the user holds unsaved keeps their
 text with the script's beside it as a copy. Its writes skip rule §11's approval

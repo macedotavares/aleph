@@ -19,6 +19,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { inField } from './node-places.js'
 import { deferredLabelsFrom } from './labels.js'
 import { labelIsName, nodeValueLabel } from './value-labels.js'
 
@@ -60,7 +61,7 @@ export function clearBehind(db: Database, id: string): void {
  * as the trigger does for an update. Nothing when no value names it.
  */
 export function listBehind(db: Database, id: string, was: string | null): void {
-  if (statement(db, 'SELECT EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = ?)', { pluck: true }).get(id) !== 1) return
+  if (!inField(db, id)) return
   // The name from before, once, as the node enters the list.
   if (was !== null && statement(db, 'SELECT 1 FROM labels_behind WHERE id = ?', { pluck: true }).get(id) === undefined) {
     statement(db, 'INSERT OR IGNORE INTO labels_behind_names (id, name) VALUES (?, ?)').run(id, was)

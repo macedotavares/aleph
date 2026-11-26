@@ -123,13 +123,14 @@ test('a property clause picks from the options and the values in use, with count
 
     await clause.locator('.search-clause-add-value').click()
     const items = page.locator('.picker-item')
-    // Options in their order, each with the blocks carrying it.
-    await expect(items).toHaveText(['Backlog0', 'Todo2', 'Doing1'])
+    // "This node" and its parent first, as on every Free field, then the
+    // options in their order, each with the blocks carrying it.
+    await expect(items).toHaveText(['This node', 'This node’s parent', 'Backlog0', 'Todo2', 'Doing1'])
     // Nobody uses Backlog yet.
-    await expect(items.nth(0)).toHaveClass(/is-muted/)
-    await expect(items.nth(1)).not.toHaveClass(/is-muted/)
+    await expect(items.nth(2)).toHaveClass(/is-muted/)
+    await expect(items.nth(3)).not.toHaveClass(/is-muted/)
 
-    await items.nth(1).click()
+    await items.nth(3).click()
     await page.keyboard.press('Escape')
     expect(await results(page)).toEqual(['About the sea', 'Dune'])
   } finally {

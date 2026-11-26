@@ -11,6 +11,8 @@ five, each its own commit, smallest first.
 
 ## FD1 — A mention into a field value
 
+*2026-11-24:* a field whose values are nodes is a Free field with Values · Nodes, where this section says Search result ([one-field-type-for-writing.md](./one-field-type-for-writing.md)).
+
 Your answer (2026-10-08): Aleph guesses nothing. Right-click a pill, and
 the menu lists the fields of the row's tags that accept its node (the row
 "Rebrand para a [[Lardo]]", tagged #projeto, offers Cliente, a Search

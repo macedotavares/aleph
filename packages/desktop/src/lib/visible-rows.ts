@@ -16,6 +16,12 @@ import type { TaskState } from '@aleph/shared'
 export const RANK = {
   /** The hoisted title, above the first row. */
   title: -10,
+  /**
+   * A field's own rows, drawn under the setting they belong to: its search
+   * under Values · Nodes, its Options under Values · Fixed options
+   * (`lib/definition-rows.ts`). The settings come first under the field.
+   */
+  settings: 1,
   /** A search node's setup: its clauses' node rows. */
   search: 5,
   /** A portal opened on a link. */

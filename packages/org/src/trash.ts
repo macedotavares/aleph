@@ -9,9 +9,9 @@
 // that the org file still has, after its row, and every other place as a
 // placement line, so the load builds the whole outline in one pass.
 
-import { CODE_KIND, DAYS_BLOCK_ID, codeTitle, dateOfId, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, readDayHeading, readMonthHeading, readYearHeading, yearBlockId } from '@aleph/shared'
+import { CODE_KIND, DAYS_BLOCK_ID, codeTitle, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, readDayHeading, readMonthHeading, readYearHeading, yearBlockId } from '@aleph/shared'
 import { plainOrgBlock } from './fragment.js'
-import { flattenOrgLabel, parseSolePlacementHeading } from './links.js'
+import { flattenOrgLabel, parsePlacementLine } from './links.js'
 import { LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
 
 /** A place a trashed block held. */
@@ -174,7 +174,10 @@ function withCalendarPlaces(main: readonly OrgBlock[], trash: readonly OrgBlock[
       let lastDated = -1
       let found = -1
       for (let j = parent + 1; j < end[parent]!; j = end[j]!) {
-        if (out[j]!.id === own) found = j
+        // By its id, or by its heading's date: a month or a day written bare
+        // has no id in the text (docs/plans/leaner-files.md), and a month
+        // made before ids held their dates has a random one.
+        if (out[j]!.id === own || datedIdOfHeading(out[j]!.content) === own) found = j
         const at = dateOrder(depth + 1, out[j]!.content)
         if (at === null) continue
         if (at > order && before === -1) before = j
@@ -184,6 +187,10 @@ function withCalendarPlaces(main: readonly OrgBlock[], trash: readonly OrgBlock[
         const at = before !== -1 ? before : lastDated !== -1 ? end[lastDated]! : end[parent]!
         out.splice(at, 0, { ...plainOrgBlock(title, out[parent]!.level + 1), id: own })
         found = at
+      } else if (out[found]!.id === null) {
+        // Written bare: the id its date gives it, as the load gives it
+        // (`datedId`), so the entry finds its place under it.
+        out[found] = { ...out[found]!, id: own }
       }
       parent = found
     }
@@ -249,7 +256,7 @@ function subtreeEnds(blocks: readonly OrgBlock[]): number[] {
 
 /** The id a child heading places: its own, or the block its placement line names. */
 function placedId(b: OrgBlock): string | null {
-  return b.id ?? parseSolePlacementHeading(b.content)?.uuid ?? null
+  return b.id ?? parsePlacementLine(b.content)?.uuid ?? null
 }
 
 /**
