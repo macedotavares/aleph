@@ -1,7 +1,8 @@
 // The files changed outside Aleph, read in the jobs process (EA15b part 4,
 // docs/plans/ea15-the-budgets.md): each file whose size or time moved is read
 // as bytes and hashed as it lies; one only touched answers with its record;
-// one changed is cut against the text Aleph last wrote to it (`readInPart`),
+// one changed is cut against the text Aleph last wrote to it (`readInPart`,
+// a list that changed at one end by its window, part 4c),
 // its bytes staged as Aleph's next copy of it, and stored in History's
 // repository, so the session reloads from the parts and holds neither text.
 // A reload's cost on the main process is then what changed, whatever the
@@ -97,7 +98,7 @@ export function runFoundJob(job: FoundJob): FoundFile[] {
         base = null
       }
     }
-    const part = base === null ? null : readInPart(base, text)
+    const part = base === null ? null : readInPart(base, text, { window: true })
     let copy: string | null = null
     let stored = false
     if (job.here !== true) {

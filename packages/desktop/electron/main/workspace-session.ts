@@ -2392,18 +2392,20 @@ export function createWorkspaceSession(
       const reload: FilesReload = {
         changed,
         all: new Set([...records.keys(), ...changed.keys()]),
-        texts: (paths, whole) => {
+        texts: (paths, whole, keep) => {
           if (!live()) throw new Abandoned()
           merged = mine(paths)
           // The parts the jobs process cut stand for both texts of their
           // files, which stay unread. One the read asks for whole is
           // read, and so is every one when an unsaved edit reaches the
-          // files read.
+          // files read. One a try asks headings of is read too, and cut
+          // again here with those headings kept (EA15b part 4c, decision
+          // 6): the jobs process cut it without them, and is not asked again.
           const made = new Map<string, PartRead>()
           if (!merged) {
             for (const path of paths) {
               const part = changed.get(path)?.part ?? null
-              if (part !== null && !whole.has(path)) made.set(path, part)
+              if (part !== null && !whole.has(path) && !keep.has(path)) made.set(path, part)
             }
           }
           const base = last.readAll([...paths].filter(path => records.has(path) && !made.has(path)))
@@ -2411,12 +2413,12 @@ export function createWorkspaceSession(
           const theirs = withChanges(base, textsOf(new Map([...changed].filter(([path]) => paths.has(path) && !made.has(path)))))
           if (!merged) {
             const at = performance.now()
-            const part = textsInPart(base, theirs, whole, made)
+            const part = textsInPart(base, theirs, whole, made, keep)
             inPart.files = part.parts.size
             inPart.headings = part.headings
             inPart.kept = part.kept
             inPart.ms += performance.now() - at
-            return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar }
+            return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar, windowed: part.windowed }
           }
           const held = joinFolder(ours(paths)).text
           const both = mergeOrg(joinFolder(base).text, held, joinFolder(theirs).text, {
