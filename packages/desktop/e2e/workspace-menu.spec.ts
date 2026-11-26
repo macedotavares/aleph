@@ -5,6 +5,8 @@
 import { expect, test } from '@playwright/test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { FLUENT_ICONS } from '../src/assets/icons/fluent-icons.js'
+import { elementInk } from './ink.js'
 import { launchWith, writeWorkspaceText } from './workspace.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
@@ -49,6 +51,24 @@ test('the tick lines up with the remove button, and Show in Finder reveals the f
     await rows.nth(1).hover()
     const reveal = rows.nth(1).locator('.recent-workspace-reveal')
     await expect(reveal).toHaveCSS('opacity', '1')
+    // It draws the looking glass (the folder is Open…'s), its ink centred on
+    // the remove button's, in both themes.
+    expect(await reveal.locator('path').getAttribute('d')).toBe(FLUENT_ICONS.search[16].regular[0])
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.locator('.workspace-menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+      const glass = await elementInk(page, reveal.locator('.icon'), 0)
+      const dismiss = await elementInk(page, rows.nth(1).locator('.recent-workspace-forget .icon'), 0)
+      // The buttons stand side by side: each mark's ink sits at the centre of
+      // its own button across, and the two share a centre down.
+      const gb = (await reveal.boundingBox())!
+      const db = (await rows.nth(1).locator('.recent-workspace-forget').boundingBox())!
+      const mid = (i: { left: number; right: number }) => (i.left + i.right) / 2
+      const midY = (i: { top: number; bottom: number }) => (i.top + i.bottom) / 2
+      expect(Math.abs(mid(glass) - (gb.x + gb.width / 2))).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(mid(dismiss) - (db.x + db.width / 2))).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(midY(glass) - midY(dismiss))).toBeLessThanOrEqual(0.75)
+    }
     await reveal.click()
     await expect.poll(() => app.evaluate(() => (globalThis as { revealed?: string }).revealed)).toBe(other)
     await expect(page.locator('.workspace-menu')).toHaveCount(0)

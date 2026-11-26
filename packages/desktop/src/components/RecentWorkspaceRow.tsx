@@ -86,7 +86,7 @@ export function RecentWorkspaceRow({
           title={REVEAL}
           onClick={() => onReveal(path)}
         >
-          <Icon name="folder_open" size={16} />
+          <Icon name="search" size={16} />
         </Button>
       )}
       {forgettable && (
