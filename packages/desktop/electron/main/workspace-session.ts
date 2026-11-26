@@ -2392,7 +2392,7 @@ export function createWorkspaceSession(
       const reload: FilesReload = {
         changed,
         all: new Set([...records.keys(), ...changed.keys()]),
-        texts: (paths, whole, keep) => {
+        texts: (paths, whole, keep, open) => {
           if (!live()) throw new Abandoned()
           merged = mine(paths)
           // The parts the jobs process cut stand for both texts of their
@@ -2413,11 +2413,11 @@ export function createWorkspaceSession(
           const theirs = withChanges(base, textsOf(new Map([...changed].filter(([path]) => paths.has(path) && !made.has(path)))))
           if (!merged) {
             const at = performance.now()
-            const part = textsInPart(base, theirs, whole, made, keep)
+            const part = textsInPart(base, theirs, whole, made, keep, open)
             inPart.files = part.parts.size
             inPart.headings = part.headings
             inPart.kept = part.kept
-            inPart.ms += performance.now() - at
+            inPart.ms = performance.now() - at
             return { before: joinFolder(part.before).text, after: joinFolder(part.after).text, conflicts: 0, parts: part.parts, ajar: part.ajar, windowed: part.windowed }
           }
           const held = joinFolder(ours(paths)).text

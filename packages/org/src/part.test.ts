@@ -176,7 +176,7 @@ describe('a changed file read in part (EA15b part 4)', () => {
         const ids = [...new Set([...scanHeadings(before).ids, ...scanHeadings(after).ids].filter((id): id is string => id !== null))]
         keep = new Set(ids.length === 0 ? [] : [0, 1, 2].map(() => ids[Math.floor(asks() * ids.length)]!))
       }
-      const part = keep === null ? readInPart(before, after) : readInPart(before, after, { window: true, keep })
+      const part = keep === null ? readInPart(before, after) : readInPart(before, after, { window: true, keep, open: new Set([...keep].slice(0, 1)), topSpans: true })
       heldAmong(`${label}, as written`, before, part.before)
       heldAmong(`${label}, as found`, after, part.after)
       if (keep !== null) {
@@ -441,6 +441,67 @@ describe('a list read by its window, and the headings asked for (EA15b part 4c)'
     const part = readInPart(before, after, { window: true })
     // The page added is whole, its neighbour and the row that changed by their own lines.
     expect(readInPart(before, after, { window: true, keep: new Set(['new-0', 'p59', 'p9-1', 'p9']) })).toEqual(part)
+  })
+
+  it('a heading asked for with its rows keeps every row of it, each by its own lines', () => {
+    const before = file(40, 3)
+    const open = readInPart(before, before, { window: true, open: new Set(['p10']) })
+    expect(idsOf(open.before)).toEqual(['p10', 'p10-0', 'p10-1', 'p10-2'])
+    expect(open.after).toBe(open.before)
+    // The page holds its whole list: it is not ajar. Each row has a row under it left out.
+    expect([...open.ajar].sort()).toEqual(['p10-0', 'p10-1', 'p10-2'])
+    expect(open.topAjar).toBe(true)
+    held(before, open.before)
+    // Asked for by its heading alone, the page comes back with its rows left out.
+    const closed = readInPart(before, before, { window: true, keep: new Set(['p10']) })
+    expect(idsOf(closed.before)).toEqual(['p10'])
+    expect(closed.ajar).toEqual(['p10'])
+    // A page on the way to a word changed in one of its rows, asked for with its rows.
+    const after = before.replace('row 1 of p10', 'row one of p10')
+    const walked = readInPart(before, after, { window: true, open: new Set(['p10']) })
+    expect(idsOf(walked.after)).toEqual(['p10', 'p10-0', 'p10-1', 'p10-2'])
+    expect(walked.ajar).not.toContain('p10')
+    expect(readInPart(before, after, { window: true }).ajar).toContain('p10')
+  })
+
+  it('a list read by its window, asked for with its rows, is read in full', () => {
+    const rows = file(4, 30)
+    const typed = row(2, 'typed', 'typed outside')
+    const after = rows.replace(row(2, 'p2-15', 'row 15 of p2'), typed + row(2, 'p2-15', 'row 15 of p2'))
+    expect(readInPart(rows, after, { window: true }).windowed).toEqual(['p2'])
+    const part = readInPart(rows, after, { window: true, open: new Set(['p2']) })
+    expect(part.windowed).toEqual([])
+    expect(part.ajar).not.toContain('p2')
+    expect(idsOf(part.before, 2)).toEqual(Array.from({ length: 30 }, (_, i) => `p2-${i}`))
+    expect(idsOf(part.after, 2)).toEqual([...Array.from({ length: 15 }, (_, i) => `p2-${i}`), 'typed', ...Array.from({ length: 15 }, (_, i) => `p2-${i + 15}`)])
+    held(rows, part.before)
+    held(after, part.after)
+  })
+
+  it('the node a file’s top names, asked for with its rows, opens the file’s top list', () => {
+    const top = ':PROPERTIES:\n:ID: month\n:END:\n#+title: 2026-10 October\n'
+    const before = top + file(6, 2)
+    const after = before.replace('row 1 of p2', 'row one of p2')
+    expect(readInPart(before, after, { window: true }).topAjar).toBe(true)
+    const part = readInPart(before, after, { window: true, open: new Set(['month']) })
+    expect(part.topAjar).toBe(false)
+    expect(idsOf(part.after, 1)).toEqual(pages(0, 5))
+    held(after, part.after)
+  })
+
+  it('a heading kept in the left-out run of a top list that spans files stays alone', () => {
+    const before = file(40, 2)
+    const part = readInPart(before, before + added, { window: true, keep: new Set(['p10-1']), topSpans: true })
+    expect(idsOf(part.before, 1)).toEqual(['p10', 'p39'])
+    expect(idsOf(part.after, 1)).toEqual(['p10', 'p39', 'new'])
+    expect(idsOf(part.before)).toEqual(['p10', 'p10-1', 'p39'])
+    expect(part.topWindowed).toBe(true)
+    held(before + added, part.after)
+    // Under a page, the window widens as before: only the top's list spans files.
+    const rows = file(4, 30)
+    const typed = row(2, 'typed', 'typed outside')
+    const under = readInPart(rows, rows.replace(row(2, 'p2-15', 'row 15 of p2'), typed + row(2, 'p2-15', 'row 15 of p2')), { window: true, keep: new Set(['p2-3']), topSpans: true })
+    expect(idsOf(under.before, 2)).toEqual(Array.from({ length: 13 }, (_, i) => `p2-${i + 3}`))
   })
 
   it('a kept heading in a window’s left-out run widens the window to it', () => {

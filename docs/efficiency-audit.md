@@ -107,7 +107,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E28 | A million blocks can't be opened: the main process and its worker threads share one heap of about 4 GB (found 2026-11-14, EA15a) | opens | opens | not measured | opens; at 500k a worker thread ran out a minute after a tag deleted from 22,825 rows, and Aleph quit; at a million the first open ran out after 5¾ minutes | the first open of a large workspace, and any large write after it |
 | E29 | The first open and a second computer's join hold the main process from start to end (found 2026-11-14, EA15a) | the open 4.8 s, the join 4.4 s | 5.7 s, 9.6 s | not measured | 21 s, 36 s; at 500k 133 s and 257 s | every first open, every rebuild, every computer's first join |
 | E30 | A save renders its whole file (found 2026-11-14, EA15a) | a Tab 63 ms | 157 ms | not measured | 397 ms, its file 4.9 MB; at 500k 2.0 s, and 1.8 s again at the idle check, its file 24 MB | every save of a row in a large file: a pause in typing, Tab, a tick, a tag, an undo |
-| E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a; ✅ fixed 2026-11-22 for a change of few headings, EA15b part 4, and 2026-11-25 for a change of thousands, part 4b; what a try reads cut down 2026-11-26, part 4c, the changed month still read whole in a third try) | 0.12 s | 0.27 s; since, at 28k with a 5.5 MB file, 92 to 150 ms | not measured; since, at 56k with a 10.9 MB file, 118 to 169 ms | 0.71 s; with a 19 MB file 1.7 to 2.9 s, 91 to 145 ms since; a change of 4,758 headings 1.6 to 12.2 s a hold, 132 to 204 ms since part 4b, landed in 5.3 to 8.7 s with a heap of 316 to 438 MB since part 4c; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
+| E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a; ✅ fixed 2026-11-22 for a change of few headings, EA15b part 4, and 2026-11-25 for a change of thousands, part 4b; what a try reads cut down 2026-11-26, part 4c; two tries and no Library month read whole since part 4d the same day, measured at 28k and 56k) | 0.12 s | 0.27 s; since, at 28k with a 5.5 MB file, 92 to 150 ms | not measured; since, at 56k with a 10.9 MB file, 118 to 169 ms | 0.71 s; with a 19 MB file 1.7 to 2.9 s, 91 to 145 ms since; a change of 4,758 headings 1.6 to 12.2 s a hold, 132 to 204 ms since part 4b, landed in 5.3 to 8.7 s with a heap of 316 to 438 MB since part 4c; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
 | E32 | A relaunch on the kept index settles whole tables (found 2026-11-14, EA15a) | 0.22 s, 5 whole reads | 0.23 s, 3 | not measured | 0.55 s, 3, and 12,614 rows rewritten at a quiet launch | every launch |
 | E33 | A large write of your own holds the main process for its whole length (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 3) | a paste of 1,000 rows 0.72 s; a tag deleted from 275 rows 0.28 s | 0.83 s; 1,375 rows 1.0 s; since, at 28k, the longest hold 91 ms for the paste and 121 ms for 1,480 rows | not measured; since, at 56k, 97 ms and 119 ms for 2,960 rows | 1.2 s, then 2.4 s for its later work; 4,675 rows 5.0 s; at 500k the paste 2.6 s then 16.8 s, and 22,825 rows past the probe's 30 s; since, at 100k, 98 ms for the paste and 190 ms for 5,180 rows, each save 6 to 27 ms on the main process; 500k not run since | every large paste, a tag deleted from many rows, an undo of either |
 | E34 | A long list counts its whole length at every open (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 5b) | the Library 22 ms | 17 ms; since, at 28k, no count: the Library's first open 1,579 statements in 25 ms | not measured; since, at 56k, no count: 1,621 statements in 19 ms | 25 ms; at 500k 276 ms, its count 273 ms; 100k not run since | every open of a list past 500 rows |
@@ -1517,6 +1517,24 @@ grown to 27,714, 63,906 and 100,098 blocks: the older month lands in 1.1,
 at 100k. Every large case still takes three tries and reads the changed
 month whole in the last (E54, what stays).
 
+**Two tries, and no Library month whole, 2026-11-26** (EA15b part 4d,
+Part 4d, built). A Trash entry's place is read with its page's rows, and a
+Library month's window stays as it was (E54, E53). The same probe, on
+showoff grown to 28,139 and 64,895 blocks, on a busy Mac: every large case
+takes two tries and reads no Library month whole; the older month lands in
+1.4 and 4.1 s with a heap of 94 and 180 MB (156 and 293 in part 4c), the
+newer one in 1.8 and 6.1 s, the page added in 0.12 and 0.21 s with a heap
+of 61 and 136 MB (140 and 210); no task before the first slice passes
+100 ms. The longest hold of a large case is 152 and 154 ms. The five small
+cases hold 124 to 159 ms at 28k and 136 to 310 ms at 56k over two runs,
+longer than part 4c's 63 to 131 and 124 to 176, and past the quarter
+second in two holds at 56k. That is the Mac's load: run back to back at
+56k, main and the branch hold alike, and on a quieter Mac both hold 117 to
+178 ms, within 17 ms of each other in every case. 100k was not run (under 4 GB
+free), so the 100k column above stands as part 4c left it. What stays is
+filed: the cut of a file asked for by heading on the main process (E71),
+and the save after a page added (E72).
+
 ### E32 — A relaunch on the kept index settles whole tables *(high, every launch)*
 
 Found 2026-11-14 by EA15a's measure. A folder whose files are as recorded
@@ -1833,7 +1851,7 @@ only where it reaches (`OrgWriter.reaching`). Measured 2026-11-22: 145 ms at
 100k. An unsaved edit in the same file that changed outside is still merged
 whole. `live-reload.test.ts` holds it.
 
-### E53 — Under a heading whose children changed, every child is read by its own lines *(medium at scale; the window built 2026-11-26, a page added still reads its month whole when the Trash names a page of it)*
+### E53 — Under a heading whose children changed, every child is read by its own lines *(medium at scale; the window built 2026-11-26, and a page added reads 13 headings since part 4d; a long list with a trashed row under it is still read in full)*
 
 Found by the same planning: a page added to a month of 8,960 pages reads
 8,960 headings. Left by part 4. **Fix** direction: the children that both
@@ -1859,7 +1877,30 @@ asked for whole (E54). The reload lands in 0.36, 0.79 and 1.1 s at 28k, 56k
 and 100k (1.5 s at 100k in part 4b), its longest hold 75, 134 and 133 ms,
 its heap 298 MB at 100k (410).
 
-### E54 — A part that needs more reads its file whole *(medium at scale; asks by heading built 2026-11-26, a parent asked by heading still brings its file whole)*
+**The page added reads its page, built 2026-11-26** (EA15b part 4d,
+Part 4d, built: a75194ce, bd5cd855, c67acb10). What stayed above is closed
+at 28k and 56k: the Trash's page is asked for with its rows (E54), and a
+Library month's window does not widen to a heading asked for
+(`readInPart`'s `topSpans`), since the Library's list is written between
+two neighbours whatever lies between them. In the probe the page added
+takes 2 tries, reads no file whole and keeps 13 headings in 2 files; it
+lands in 0.12 and 0.21 s at 28k and 56k (28,139 and 64,895 blocks), its
+heap 61 and 136 MB. Its longest hold at 56k, 154 ms, is the save after it
+(E72). Where a write between two neighbours places again a row that
+stays, the pages the index holds between them are asked for by their
+headings first (`runAsks`, 6faf0f4d): two Library pages made in one minute
+could swap places after a Trash row was put back outside Aleph, on main
+from part 4c until that commit. `part.test.ts` and `reload.test.ts` hold
+both. Not measured at 100k.
+**What stays.** A long list with a trashed row under it, the Library
+aside, takes no window: its parent is read with every row, each by its own
+lines, so a page of 5,000 rows with one deleted row is read as 5,000
+headings when a reload touches its entry. **Fix** direction: the window
+kept, the parent read with the one row the entry stood after. **Test**: a
+row added to a page of 5,000 rows that holds a Trash entry's place reads a
+bounded number of its headings.
+
+### E54 — A part that needs more reads its file whole *(medium at scale; asks by heading built 2026-11-26, and a parent asked with its rows since part 4d; a few rare asks still bring a file whole)*
 
 Found by the same planning. Where the comparison needs what a part of a
 file leaves out, it asks for the whole file. A page added to a month does:
@@ -1924,6 +1965,44 @@ place. Kept by its heading, the page comes back with its rows left out
 whole. **Fix** direction: ask for such a parent with its rows, so it comes
 back whole. **Test**: a Trash entry under a page of an unchanged part of a
 large month, and a page added at the month's end: two tries, no file whole.
+
+**A Trash entry's place asked with its parent's rows, built 2026-11-26**
+(EA15b part 4d, Part 4d, built: a75194ce, bd5cd855, c67acb10, 1450207c).
+The parent of a Trash entry's place is asked for by its heading with every
+row of it, each by its own lines (`readInPart`'s `open`), where the texts
+leave it out, hold it with rows left out, or hold its list by a window.
+An entry that reads alike in both trash files asks nothing for its place
+under the Library held with pages left out, and the Library is not ajar
+once a month of the read reads its list as changed, so a page added to one
+month with a word changed in another reads neither month whole. The
+comparison run beside the Trash's asks is a task of its own.
+`reload.test.ts` holds it with the test named above (3 tries before, 2
+now, no file whole) and three walks: the deeper walk, the same walk with
+two entries more in the Trash, and a walk of 600 seeds of entries near
+edited pages, in which no reload reads a file whole.
+Measured the same day, the probe at 28k and 56k (28,139 and 64,895 blocks,
+the month 4.6 and 10.6 MB), on a busy Mac; 100k was not run:
+
+| | 28k | 56k | Part 4c, at 28k and 56k |
+|---|---|---|---|
+| The older month: tries, files read, of them whole | 2, 7, 2 | 2, 15, 6 | 3, 7, 3; 3, 15, 7 |
+| Its last try's parts: files, headings kept | 5, 234 | 9, 534 | 4, 55; 8, 119 |
+| Its reload, its peak heap | 1.4 s, 94 MB | 4.1 s, 180 MB | 1.1 s, 156 MB; 3.0 s, 293 MB |
+| Its tasks before the first slice, the longest | 68 ms | 84 ms | |
+| The newer month back: tries, files read, whole | 2, 2, 0 | 2, 2, 0 | 3, 2, 1 |
+| Its reload, its peak heap | 1.8 s, 83 MB | 6.1 s, 144 MB | 1.6 s, 140 MB; 4.2 s, 221 MB |
+| The page added: tries, files read, whole, headings kept | 2, 2, 0, 13 | 2, 2, 0, 13 | 3, 2, 1 |
+
+The files the older month reads whole are the years' own files, which hold
+no heading. No Library month is read whole in any case. The whole times
+carry the Mac's load; the tries, the files and the heaps are firm.
+**What stays.** Still by file: a Trash entry changed outside whose place
+is under the Library held with pages left out; a parent asked with its
+rows already and still held with rows left out; and part 4c's rare asks
+(an ajar heading that changed, an ajar list read anew, a heading copied, a
+heading gone the index places elsewhere, a field renamed). Every parent of
+a Trash place is read with all its rows (E53, what stays). A file asked
+for by heading is still read as text and cut on the main process (E71).
 
 ### E55 — The Library's refile places each page by a query that grows with the change *(high at scale, ✅ fixed 2026-11-23)*
 
@@ -2170,6 +2249,42 @@ direction: the cause first, the statement and its triggers timed on the
 grown index with the cache at 2 MB and at 64 MB. **Test**: a reload of
 5,000 headings at 100k, found by a save with a day's page open, has no
 slice past 100 ms.
+
+### E71 — A file asked for by heading is read and cut on the main process *(medium at scale)*
+
+Found 2026-11-26 in the planning of EA15b part 4d. A changed file of
+16 MiB or more is read, hashed and cut in the jobs process (E31). A file a
+later try asks for by heading, and any changed file under that size, is
+read as text and cut on the main process. At 56k, with a month of 10.6 MB,
+the two tries' reads take 144 ms of the main process for the older month
+(cutting 83, reading 73), in tasks of 101 ms or less; a small change reads,
+hashes and cuts the month in 35 to 51 ms, inside its one task. Measured
+again the same day by part 4d's probe, on a busy Mac: the tasks before the
+first slice run 77 ms at the most at 28k and 100 ms at 56k, and the last
+try's cut takes 15 to 30 and 20 to 48 ms. The cost follows the file's
+size: about 110 ms a task at 100k by part 4c's measure, and past a second
+at a million. By the planning's reading it is also why the small cases
+hold longer at 56k than at 100k. **Fix** direction: the second cut in the
+jobs process, the reload's turn carrying its asks to the session; it needs
+the turns to wait for a job, and a prototype of its own. **Test**: at 100k
+each try's read and its plan are tasks of 100 ms or less, the goal part 4c
+set and missed by one task.
+
+### E72 — The save after a page added renders its month's list on the main process *(medium at scale)*
+
+Found by parts 4b and 4c's measures and filed 2026-11-26 with part 4d's
+plan. After a page made outside lands in a large Library month, the save
+renders that month's list on the main process, reading the place and the
+values of every page of the month. It took 128 to 201 ms at 56k in the
+planning's runs, 92 ms in part 4c's, and 135 ms at 100k there. In part
+4d's probe it is the page case's longest hold: 73 ms of the main process
+at 28k and 154 ms at 56k, where the reload itself takes 124 and 214 ms in
+tasks of 100 ms or less. The save's line names 2 blocks and 2 lists and
+renders 2 files, on the main process; the saves after the large reloads
+render in the jobs process and take 7 to 16 ms of the main one. **Fix**
+direction: to plan, from a profile of that save. **Test**: the save after
+a page added from outside to a month of 10,000 pages takes 50 ms or less
+of the main process, what part 4b expected of a save's landing.
 
 ### E37 — A portal opened every row under its node *(critical)*
 
