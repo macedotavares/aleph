@@ -389,7 +389,8 @@ export function settleCopies(db: Database, folder: string, found: FoundCopies, n
       }
       const text = copy.render(copy.rows(db))
       if (f.kind === 'read' && f.text === text) {
-        recordFile(db, copy.name, f.sha256, now)
+        // A file already recorded at this text is left recorded as it is: the open writes nothing for it.
+        if (records.get(copy.name)?.sha256 !== f.sha256) recordFile(db, copy.name, f.sha256, now)
       } else if (f.kind === 'missing' && text === EMPTY) {
         // An empty copy with no file makes none.
         forgetFile(db, copy.name)

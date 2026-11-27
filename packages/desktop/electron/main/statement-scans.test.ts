@@ -43,7 +43,17 @@ import { setTagChildTag } from './services/tag-children.js'
 import { restoreBlock } from './services/trash.js'
 import { readTrashWindows } from './services/trash-view.js'
 import { setBlockView } from './services/views.js'
-import { LIBRARY_RESTING_VIEW, type BlockView, type FilterNode } from '@aleph/shared'
+import { LIBRARY_RESTING_VIEW, hostTimeZone, type BlockView, type FilterNode } from '@aleph/shared'
+import { PlacesCopy, placesHere } from './graph-places.js'
+import { openWorkspaceIndex, writeWorkspaceFiles } from './open-workspace.js'
+import { markIndexDirty, readOrgFileRecords } from './org-file-state.js'
+import { writeFolderText } from './org-sync/test-support.js'
+import { setAssetWidth } from './services/asset-widths.js'
+import { addPropertyValue, addTagProperty } from './services/blocks.js'
+import { setTagExtends } from './services/tag-extends.js'
+import { fieldRowId } from './services/tag-fields.js'
+import { saveGraphPlaces, settleGraph, takeGraphDelta } from './services/graph-kept.js'
+import { WorkspaceCopies } from './workspace-files.js'
 
 const STAMP = '[2026-10-23 Fri 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -99,7 +109,11 @@ const ran = new Map<string, { db: Database; args: unknown[] }>()
 let runs = 0
 let recording = false
 
+let recorded = false
+
 function record(): void {
+  if (recorded) return
+  recorded = true
   const probeDir = mkdtempSync(join(tmpdir(), 'aleph-scans-probe-'))
   const probe = openDatabase(probeDir)
   const proto = Object.getPrototypeOf(probe.prepare('SELECT 1')) as Record<string, (...args: unknown[]) => unknown>
@@ -640,5 +654,168 @@ describe("the statements a gesture's services run", () => {
       }
     })
     expect(counts[1]).toEqual(counts[0])
+  })
+})
+
+// The open on a kept index (EA15b part 6, E32, docs/plans/ea15-the-budgets.md):
+// what it settles of the fields' rows is what the last session's writes
+// logged (`fields_owed`, migration v46), so a launch after a session that
+// wrote none of them settles nothing: no row written, no large table read
+// whole. A tag given or taken, a value, a binding and a tag's Extends settle
+// their blocks' rows; an index made before the log settles every row, once.
+// Until the log, each open read `block_properties` whole three times, and
+// recorded the folder's copies again.
+describe('an open on the kept index', () => {
+  let root: string
+  let folder: string
+  const opts = {
+    load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }),
+    loadVersion: 'scans',
+    zone: hostTimeZone(),
+  }
+  const indexDir = () => join(root, 'index')
+
+  /** A session: the index opened, `act` run on it, the files and the folder's copies written as a save and a close write them. */
+  const session = (act: (ctx: Ctx) => void): void => {
+    const opened = openWorkspaceIndex(indexDir(), folder, opts)
+    if (!opened.ok) throw opened.error
+    const db = opened.db
+    const copies = new WorkspaceCopies(db, folder, undefined, (heard) => new PlacesCopy(db, folder, placesHere(() => db), heard))
+    copies.install()
+    act({ db, requestOrgSync: () => markIndexDirty(db) })
+    writeWorkspaceFiles(db, folder, indexDir(), 'scans', Date.now(), readOrgFileRecords(db), false)
+    copies.close()
+    db.close()
+  }
+
+  /** An open, recorded: its path, the rows it wrote, the large tables it read whole, and what `read` reads of the index it leaves. */
+  const open = <T,>(read: (db: Database) => T): { path: string; written: number; whole: string[]; owed: number; read: T } => {
+    ran.clear()
+    recording = true
+    let opened: ReturnType<typeof openWorkspaceIndex>
+    try {
+      opened = openWorkspaceIndex(indexDir(), folder, opts)
+    } finally {
+      recording = false
+    }
+    if (!opened.ok) throw opened.error
+    const db = opened.db
+    try {
+      const partial = partialIndexes(db)
+      return {
+        path: opened.path,
+        // Every row the connection wrote since it opened, its triggers' among them.
+        written: db.prepare('SELECT total_changes()').pluck().get() as number,
+        whole: [...ran].flatMap(([sql, { args }]) => wholeScans(sql, db, args, partial).map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 160)}`)),
+        owed: db.prepare('SELECT COUNT(*) FROM fields_owed').pluck().get() as number,
+        read: read(db),
+      }
+    } finally {
+      db.close()
+    }
+  }
+
+  const sourceOf = (db: Database, blockId: string, propertyId: string) =>
+    db.prepare('SELECT source FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(blockId, propertyId) as string | undefined
+
+  beforeAll(() => {
+    record()
+    root = mkdtempSync(join(tmpdir(), 'aleph-scans-open-'))
+    folder = join(root, 'w')
+    writeFolderText(folder, source())
+    // A first session: the index built, and the folder's copies made, the
+    // Graph's places and an image's width among them.
+    session((ctx) => {
+      settleGraph(ctx.db)
+      takeGraphDelta(ctx.db)
+      const nodes = ctx.db.prepare('SELECT slot FROM graph_nodes ORDER BY slot').pluck().all() as number[]
+      saveGraphPlaces(ctx, { seq: 0, slots: nodes, x: nodes.map((n) => n * 10), y: nodes.map((n) => -n), whole: true }, 0)
+      setAssetWidth(ctx, id(1), 'assets/a.png', 320)
+    })
+    // And a launch after it, which records what that session left.
+    open(() => null)
+  })
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('with nothing written since the last one writes no row and reads no large table whole', () => {
+    const opened = open(() => null)
+    expect(opened.path).toBe('kept')
+    expect(opened.whole).toEqual([])
+    expect(opened.written).toBe(0)
+  })
+
+  it('after a tag comes off a block settles that block’s fields, reading no large table whole', () => {
+    // Row 4 carries #task and holds its status.
+    expect(open((db) => sourceOf(db, id(4), STATUS)).read).toBe('tag')
+    session((ctx) => removeTag(ctx, id(4), 'task'))
+    const opened = open((db) => [sourceOf(db, id(4), STATUS), sourceOf(db, id(8), STATUS)])
+    expect(opened.path).toBe('kept')
+    // As a load reads its line with no tag binding it; row 8 keeps its tag.
+    expect(opened.read).toEqual(['adhoc', 'tag'])
+    expect(opened.whole).toEqual([])
+    expect(opened.owed).toBe(0)
+    const again = open(() => null)
+    expect(again.whole).toEqual([])
+    expect(again.written).toBe(0)
+  })
+
+  it('after a field is bound to a tag settles the fields of the blocks carrying it, reading no large table whole', () => {
+    // Row 3 holds a partner, typed by hand; it takes #task, which binds no partner yet.
+    session((ctx) => addTag(ctx, id(3), 'task'))
+    const tagged = open((db) => sourceOf(db, id(3), PARTNER))
+    expect(tagged.read).toBe('adhoc')
+    expect(tagged.whole).toEqual([])
+    session((ctx) => addTagProperty(ctx, 'task', PARTNER))
+    const bound = open((db) => [sourceOf(db, id(3), PARTNER), sourceOf(db, id(13), PARTNER)])
+    expect(bound.path).toBe('kept')
+    // Row 13 holds a partner and carries no #task.
+    expect(bound.read).toEqual(['tag', 'adhoc'])
+    expect(bound.whole).toEqual([])
+    expect(bound.owed).toBe(0)
+    const again = open(() => null)
+    expect(again.whole).toEqual([])
+    expect(again.written).toBe(0)
+  })
+
+  it('after a tag’s Extends changes settles the fields of the blocks carrying it, reading no large table whole', () => {
+    const chore = (db: Database) =>
+      db.prepare("SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id WHERE p.parent_id = '00000000-0000-0000-0000-000000000004' AND b.content = 'chore'").pluck().get() as string
+    // Row 9 takes #chore, which extends #task, and holds a status through it.
+    session((ctx) => {
+      addTag(ctx, id(9), 'chore')
+      setTagExtends(ctx, chore(ctx.db), ['task'])
+      addPropertyValue(ctx, { id: fieldRowId(id(9), STATUS), blockId: id(9), propertyId: STATUS }, 'open', null)
+    })
+    expect(open((db) => sourceOf(db, id(9), STATUS)).read).toBe('tag')
+    session((ctx) => setTagExtends(ctx, chore(ctx.db), []))
+    const cut = open((db) => [sourceOf(db, id(9), STATUS), sourceOf(db, id(8), STATUS)])
+    expect(cut.path).toBe('kept')
+    // Row 8 carries #task itself.
+    expect(cut.read).toEqual(['adhoc', 'tag'])
+    expect(cut.whole).toEqual([])
+    expect(cut.owed).toBe(0)
+    const again = open(() => null)
+    expect(again.whole).toEqual([])
+    expect(again.written).toBe(0)
+  })
+
+  it('on an index made before the log settles every row once, and none at the open after', () => {
+    // As migration v46 leaves an index: every row to settle, one of them left as no load builds it.
+    session((ctx) => {
+      ctx.db.prepare("UPDATE block_properties SET source = 'adhoc' WHERE block_id = ? AND property_id = ?").run(id(8), STATUS)
+      ctx.db.prepare('DELETE FROM fields_owed').run()
+      ctx.db.prepare("INSERT INTO fields_owed (kind, id) VALUES ('all', '')").run()
+    })
+    const first = open((db) => sourceOf(db, id(8), STATUS))
+    expect(first.path).toBe('kept')
+    expect(first.read).toBe('tag')
+    // The one open that reads the fields whole.
+    expect(first.whole.length).toBeGreaterThan(0)
+    expect(first.owed).toBe(0)
+    const again = open(() => null)
+    expect(again.whole).toEqual([])
+    expect(again.written).toBe(0)
   })
 })

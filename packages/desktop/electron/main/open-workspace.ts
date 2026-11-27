@@ -48,6 +48,7 @@ import { labelsBehind } from './org-sync/org-writer.js'
 import { readLabelsNote } from './labels-note.js'
 import type { BehindEntry } from './services/labels-behind.js'
 import { renderTrash, trashShown } from './org-sync/trash-render.js'
+import { settleOwedFields } from './services/tag-fields.js'
 import { settleTrashHeld } from './services/trash-held.js'
 import { isCalendarBlock, keepCalendarBlocks, readCalendarBlocks, type KeptCalendarBlock } from './services/calendar-blocks.js'
 import { keepLayout, layoutById } from './services/graph-kept.js'
@@ -422,6 +423,9 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
             } else if (unwritten.length > 0) {
               kept.prepare('DELETE FROM org_unwritten').run()
             }
+            // The compaction's deletes logged the blocks it dropped: the log
+            // ends the open empty (EA15b part 6).
+            if (unwritten.length > 0) settleOwedFields(kept)
             // What the trash holds, settled however the session ended (EA4).
             settleTrashHeld(kept)
             // A trash file gone from the folder, or unreadable, is written

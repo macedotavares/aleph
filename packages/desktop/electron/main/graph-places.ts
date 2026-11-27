@@ -132,6 +132,8 @@ export function takePlaces(
   now: number,
 ): number[] {
   const taken: number[] = []
+  /** What `db` itself records of them. */
+  const held = readRecords(db)
   for (const [g, f] of found) {
     const name = placesFile(g)
     const last = records.get(name) ?? null
@@ -146,7 +148,9 @@ export function takePlaces(
         continue
       }
       if (f.sha256 === last?.sha256) {
-        recordFile(db, name, f.sha256, last.writtenAt)
+        // Recorded into an index that lacks the record, a rebuilt one: one that holds it writes nothing.
+        const own = held.get(name)
+        if (own?.sha256 !== last.sha256 || own.writtenAt !== last.writtenAt) recordFile(db, name, f.sha256, last.writtenAt)
         continue
       }
       if (taking(name, f.sha256, rules) === 'leave') continue

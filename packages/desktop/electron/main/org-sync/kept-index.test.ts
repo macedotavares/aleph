@@ -18,6 +18,7 @@ import {
   addPropertyValue,
   addTag,
   addTagProperty,
+  removeTagProperty,
   createBlock,
   createPropertyDefinition,
   deletePropertyDefinition,
@@ -45,6 +46,8 @@ import { copyRows } from '../services/rows-clipboard.js'
 import { CODE_KIND, QUOTE_KIND, type PasteReceipt, hostTimeZone } from '@aleph/shared'
 import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
+import { setTagExtends } from '../services/tag-extends.js'
+import { fieldRowId } from '../services/tag-fields.js'
 import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { writeGraphPositions } from '../services/graph.js'
@@ -149,6 +152,8 @@ function sessionOf(source: string, ...acts: Array<(ctx: Ctx) => void>): {
     const kept = graphOf(again.db)
     // Each list's kept counts are what a count of the kept index's tables gives (EA15b part 5b).
     expect(listRowsApart(again.db, 'the kept index')).toBe('')
+    // And the log of field rows to settle ends the open empty (EA15b part 6).
+    expect(again.db.prepare('SELECT COUNT(*) FROM fields_owed').pluck().get()).toBe(0)
     again.db.close()
     const fresh = open(join(root, 'rebuilt')).db
     const rebuilt = graphOf(fresh)
@@ -520,6 +525,56 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       expect(serializeWorkspace(ctx.db)).not.toMatch(/:TASK_(FIELD|DONE|TODO):/)
     })
     expectSame(kept, rebuilt)
+  })
+
+  // The open settles the rows the last session's writes logged (EA15b part 6,
+  // migration v46): a field unbound, bound again, and a tag's Extends
+  // changed each log every block.
+  it('after a field holding a node is unbound from its tag, and bound again in a later session', () => {
+    let rating = ''
+    const unbound = session(
+      ctx => {
+        rating = createPropertyDefinition(ctx, 'rating', 'free', false).id
+        addTagProperty(ctx, 'task', rating)
+        addPropertyValue(ctx, { id: fieldRowId(WRITE, rating), blockId: WRITE, propertyId: rating }, 'Ana', PERSON)
+      },
+      ctx => {
+        removeTagProperty(ctx, 'task', rating)
+      },
+    )
+    expect(unbound.path).toBe('kept')
+    expectSame(unbound.kept, unbound.rebuilt)
+    expect(unbound.kept.properties).toContain(`${WRITE} rating ${rating} adhoc`)
+    const bound = session(
+      ctx => {
+        rating = createPropertyDefinition(ctx, 'rating', 'free', false).id
+        addPropertyValue(ctx, { id: fieldRowId(WRITE, rating), blockId: WRITE, propertyId: rating }, 'Ana', PERSON)
+      },
+      ctx => {
+        addTagProperty(ctx, 'task', rating)
+      },
+    )
+    expect(bound.path).toBe('kept')
+    expectSame(bound.kept, bound.rebuilt)
+    expect(bound.kept.properties).toContain(`${WRITE} rating ${rating} tag`)
+  })
+
+  it('after a tag stops extending the tag that gave its block a field', () => {
+    const choreId = (ctx: Ctx) =>
+      ctx.db.prepare("SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id WHERE p.parent_id = '00000000-0000-0000-0000-000000000004' AND b.content = 'chore'").pluck().get() as string
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        addTag(ctx, STEP, 'chore')
+        setTagExtends(ctx, choreId(ctx), ['task'])
+        addPropertyValue(ctx, { id: fieldRowId(STEP, STATUS), blockId: STEP, propertyId: STATUS }, 'Todo', TODO)
+      },
+      ctx => {
+        setTagExtends(ctx, choreId(ctx), [])
+      },
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.properties).toContain(`${STEP} status ${STATUS} adhoc`)
   })
 
   it('after a tag is deleted, kept, the fields it bound left where they are', () => {
