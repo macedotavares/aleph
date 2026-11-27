@@ -138,6 +138,11 @@ files would build. Anything the user makes must reach the files.
   at every open. A state the session keeps that a load would not rebuild is
   settled at the next open (`org-sync/kept-index.test.ts`, which holds the
   kept index equal to a rebuild): extend it when adding such a state.
+  A field's row is settled from `fields_owed` (migration v46): a write
+  that can leave one as no load builds it joins the log's triggers and
+  `services/fields-owed.test.ts`. A new settle at the open reads a log its
+  triggers keep: an open with nothing logged reads no large table whole
+  and writes no row (`statement-scans.test.ts`).
 - **Views.** A view the user configures (a search node's query, a sort,
   filter or group, a trail) is something they make: it is a block in the
   file. Transient view state (collapse, scroll, window) stays out of it. The
