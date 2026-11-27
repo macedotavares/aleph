@@ -288,6 +288,43 @@ describe('the first open through the jobs process', () => {
     }
   })
 
+  // The gate is some 55 rows of log (EA15b part 7): a change of a hundred
+  // rows held the main process a tenth of a second or more in one pass.
+  it("another device's change of a hundred rows goes through the job, with no switch set", async () => {
+    const a = sessionOn(hostHere().host, [])
+    session = a
+    a.open(status())
+    await ready(a)
+    a.flush()
+    const docFolder = new DocumentFolder(folder, 'probe')
+    await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+    a.close()
+    session = null
+    const sC = sessionOn(hostHere().host, [], [], join(root, 'app-c'))
+    session = sC
+    sC.open(status())
+    await ready(sC)
+    const cCtx = sC.getCtx()!
+    cCtx.db.transaction(() => {
+      for (let i = 0; i < 100; i++) createBlock(cCtx, `Row ${i} written on the second computer`, null, HOME, positionAfterLast(cCtx.db, HOME))
+    })()
+    sC.flush()
+    sC.close()
+    session = null
+    const back = hostHere()
+    const again = sessionOn(back.host, [])
+    session = again
+    again.open(status())
+    await ready(again)
+    const db = again.getCtx()!.db
+    await vi.waitFor(() => {
+      expect(db.prepare("SELECT count(*) FROM blocks WHERE content LIKE 'Row % written on the second computer'").pluck().get()).toBe(100)
+    }, { timeout: 20_000 })
+    expect(back.ran.some(j => j.kind === 'take')).toBe(true)
+    again.flush()
+    expect(readFileSync(join(folder, 'home.org'), 'utf8')).toContain('Row 99 written on the second computer')
+  })
+
   it('an index landed whose document never joined is joined at the next open: the crash seam repaired', async () => {
     // Computer A leaves a base; computer C opens whole, then loses its
     // document (a stop between the index landing and the join leaves this).
