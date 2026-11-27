@@ -10,7 +10,7 @@ export interface Targets {
   tag: { id: string; name: string; rows: number }
   /** A word in the page's title, for Cmd+F and the pickers. */
   word: string
-  /** The node the most field values name, and how many name it (E22, EA15). */
+  /** The node the most holders' Properties outlines name as a value, and how many (E22, EA15). */
   named: { id: string; title: string; values: number }
 }
 
@@ -67,10 +67,24 @@ export function findTargets(org: string): Targets {
   const counted = tags.map(t => ({ t, rows: headingLines.filter(l => l.includes(`:${t.text}:`)).length }))
   const tag = counted.reduce((a, b) => (b.rows > a.rows ? b : a))
 
-  // Each field value that names a node is a link on its drawer line: `:iniciativa: [[id:…][Phase 1]]`.
+  // A node's values are its Properties outline: a heading `:KIND: properties`, a heading
+  // per property under it (its title links the definition, which is no value), and under
+  // that the values, each a link line `[[id:…][label]]` or, for a node with no place of
+  // its own, a heading carrying the node's `:ID:` under its first holder. A holder counts
+  // once for a node.
   const valuesOf = new Map<string, number>()
-  for (const m of org.matchAll(/^:[^:\s]+: (.*\[\[id:.*)$/gm)) {
-    for (const link of m[1]!.matchAll(/\[\[id:([^\]]+)\]/g)) valuesOf.set(link[1]!, (valuesOf.get(link[1]!) ?? 0) + 1)
+  for (const [i, outline] of all.entries()) {
+    if (outline.kind !== 'properties') continue
+    const holds = new Set<string>()
+    for (let j = i + 1; j < all.length; j++) {
+      const v = all[j]!
+      if (v.level <= outline.level) break
+      if (v.level !== outline.level + 2) continue
+      const link = /^\[\[id:([^\]]+)\](?:\[[^\]]*\])?\]$/.exec(v.text)
+      const id = link !== null ? link[1]! : v.id
+      if (id !== null) holds.add(id)
+    }
+    for (const id of holds) valuesOf.set(id, (valuesOf.get(id) ?? 0) + 1)
   }
   const [namedId, values] = [...valuesOf].reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0])
   const namedHeading = all.find(h => h.id === namedId)

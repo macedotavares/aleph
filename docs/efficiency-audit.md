@@ -1083,6 +1083,8 @@ numbers.
 
 ### E22 — A rename of a node many values name rewrites each value's label *(high at scale)*
 
+E22's numbers taken with the default node between 2026-11-25 (fields as rows) and 2026-11-27 measured another node: the probes' finder (`audit/targets.ts`) read drawer lines, where only `:MADE_AT:`, `:TRASHED_FROM:` and `:TEMPLATE_DELETED:` still name a node. It now reads the Properties outlines.
+
 Found 2026-11-09 by EA14b's measure
 ([`plans/ea14-the-graph-at-a-million.md`](./plans/ea14-the-graph-at-a-million.md),
 EA14b, as built). A value that names a node keeps the node's text as its
