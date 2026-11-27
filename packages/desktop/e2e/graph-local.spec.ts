@@ -185,3 +185,49 @@ test("the card's new rows: the switch and the depth's control stand on their wor
     await ws.close()
   }
 })
+
+// E81: once a local graph rests, the Graph paints nothing more. Focused on a
+// row whose one link is a busy hub, the local graph is the row and the hub,
+// framed at zoom 2. The hub's 400 links draw it at radius 62, and a label
+// can reach about 222 world units around it, where half of the window's 800
+// px is 200 at that zoom: the label placement never covered the reach, and
+// every frame placed again and asked for the next, for as long as the Graph
+// stayed open.
+test('a local graph around a busy hub goes quiet once it rests', async () => {
+  const LEAF = id(2001)
+  const BIG = id(2002)
+  let many = ''
+  for (let k = 0; k < 400; k++) many += `*** Spoke ${k + 1} of [[id:${BIG}][Big hub]]\n${drawer(id(3000 + k))}`
+  const org = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** Leaf near [[id:${BIG}][Big hub]]
+${drawer(LEAF)}*** Big hub
+${drawer(BIG)}${many}`
+  const ws = await launchWith(org)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await waitForRest(page)
+    await row(page, 'Local graph').click()
+    await clickNode(page, LEAF)
+    await expect.poll(() => ids(page)).toEqual(new Set([LEAF, BIG]))
+    await waitForRest(page)
+    expect((await graphScene(page)).camera.k).toBeCloseTo(2, 2)
+    await page.waitForTimeout(1500)
+    const frames = await page.evaluate(async () => {
+      let asked = 0
+      const raf = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (cb: FrameRequestCallback) => {
+        asked++
+        return raf(cb)
+      }
+      await new Promise(done => setTimeout(done, 2000))
+      window.requestAnimationFrame = raf
+      return asked
+    })
+    expect(frames, 'frames asked for in 2 s at rest').toBe(0)
+  } finally {
+    await ws.close()
+  }
+})
