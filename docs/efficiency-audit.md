@@ -2511,7 +2511,7 @@ the paste and after the trash) and once at 100k: 10 of a run's 16 minutes.
 leaves out, as its other ticks. **Test**: the take probe runs in about 6
 minutes a size.
 
-### E81 — The local graph keeps drawing after a node is clicked *(high, a regression)*
+### E81 — The local graph keeps drawing after a node is clicked *(high, a regression)* *(✅ fixed 2026-11-27)*
 
 Found 2026-11-27 in the planning of EA15c, in all four catalogue runs at
 10k and 28k: after a node is clicked with the local graph at depth 2, the
@@ -2522,6 +2522,23 @@ then are its colours, node sizes and curved lines; the cause is not found.
 It costs battery while a local graph is open, and the budgets suite fails
 the gesture until it is fixed. **Test**: the catalogue's local-graph click
 goes quiet within 3 s.
+
+**Fixed 2026-11-27.** Reproduced on a copy of showoff: the catalogue's node
+has one link, to a hub, so its local graph is the two of them, framed at
+zoom 2; once the settle ended (2 s) the Graph still asked for 60 frames a
+second, with the layout, the camera, the fades and the far view's links all
+at rest. A larger window stopped it. The cause is the label placement:
+`covered()` (`GraphView.tsx`) asks the placed region to hold the screen and
+a label's reach around it, and `cameraRegion()` placed the screen and half
+a screen around it. The reach in world units is fixed (`labelReach`, at the
+fade floor) and grows with the largest node: 155 for a radius of 28, the
+cap before node sizes followed links on a log curve (2026-11-15), and 234
+for showoff's largest hub at 68. Half of an 800 px screen at zoom 2 is 200,
+so no placement covered, and each frame placed the labels again and asked
+for the next. The region now takes the larger of half a screen and the
+reach on each side, so the placement that runs covers. **Test**:
+`e2e/graph-local.spec.ts`, a local graph around a hub of 400 links (radius
+62) asks for no frame in 2 s once it rests: 120 before the fix, 0 after.
 
 ### E82 — A tag's carriers read `blocks` whole *(medium at scale)*
 

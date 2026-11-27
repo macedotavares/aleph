@@ -1800,11 +1800,17 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       names.touch(nodes.map(i => shape.slots[i]!))
       return { nodes, sites, targets, read, box }
     }
-    // The screen and half a screen around it.
+    // The screen and half a screen around it, or a label's reach where that
+    // is wider: `covered()` asks the region to hold the screen and the reach
+    // around it. Zoomed in on a hub (a local graph framed at zoom 2, a hub of
+    // radius 68), the reach passed half the screen's height, no placement
+    // ever covered, and each frame placed again and asked for the next, for
+    // as long as the Graph stayed open (E81).
     function cameraRegion(): Region {
       const s = screenBox()
-      const mx = (s.x1 - s.x0) / 2
-      const my = (s.y1 - s.y0) / 2
+      const reach = reachNow()
+      const mx = Math.max((s.x1 - s.x0) / 2, reach.x)
+      const my = Math.max((s.y1 - s.y0) / 2, reach.y)
       return labelRegion({ x0: s.x0 - mx, y0: s.y0 - my, x1: s.x1 + mx, y1: s.y1 + my })
     }
     const wantsPlacing = () => camera.k * LABEL_LOOKAHEAD >= scene.fadeZoom
