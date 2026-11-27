@@ -1235,10 +1235,11 @@ async function applyCommand(
       if (dir === 'undo') {
         await svc.removePropertyValue(cmd.valueId)
       } else {
-        // Fresh add — id minted server-side; we can't restore the original id.
-        // Best-effort: re-add and update the captured id so subsequent undo
-        // targets the new id.
-        const created = await svc.addPropertyValue(cmd.field, cmd.value, cmd.refBlockId)
+        // The value comes back under its first id, as a redone row does
+        // (createBlock): the commands after it in the step, a reorder
+        // among them, name that id. An undo took the row away whole, so
+        // the id is free.
+        const created = await svc.addPropertyValue(cmd.field, cmd.value, cmd.refBlockId, cmd.valueId)
         cmd.valueId = created.id
       }
       return

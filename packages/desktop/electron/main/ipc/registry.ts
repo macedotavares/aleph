@@ -185,7 +185,7 @@ export const HANDLERS: Record<string, Handler> = {
   get_trail: (c, x) => trailKeep.getTrail(c, a(x, 'id')),
   get_kept_trails: (c, x) => trailKeep.getKeptTrails(c, a(x, 'from'), a(x, 'to')),
   add_property_value: (c, x) =>
-    blocks.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId')),
+    blocks.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a<string | undefined>(x, 'id')),
   set_date_property_value: (c, x) =>
     dateValues.setDatePropertyValue(c, a(x, 'valueId'), a(x, 'value'), a<string | undefined>(x, 'repeat')),
   // Whether a tick can happen on a block, so its Date values offer a repeat (DT4).

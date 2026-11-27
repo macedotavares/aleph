@@ -1599,8 +1599,9 @@ export async function addPropertyValue(
   field: FieldAddress,
   value: string,
   refBlockId: string | null,
+  id?: string,
 ): Promise<PropertyValue> {
-  return invoke<PropertyValue>('add_property_value', { field, value, refBlockId })
+  return invoke<PropertyValue>('add_property_value', id === undefined ? { field, value, refBlockId } : { field, value, refBlockId, id })
 }
 
 /** A Date value, as its value string, or '' for none (docs/plans/datetime.md). */
