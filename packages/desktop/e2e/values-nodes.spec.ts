@@ -383,6 +383,42 @@ test('undoing a first pick, then clicking on no row before the caret returns, le
   }
 })
 
+// 01a2170f-8288: the same undo, with the cell unmounting inside the 250 ms the
+// cell waits before it removes the value (the page changes), so its timer
+// never runs.
+test('undoing a first pick, then opening another page within 250 ms, leaves no empty value', async () => {
+  const ws = await launchWith(workspace('any-node'))
+  const { page } = ws
+  try {
+    await newMercury(ws)
+    // The Library sits in the sidebar's fold: open it before the undo.
+    const item = page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Library' })
+    if ((await item.count()) === 0) await page.locator('.sidebar-fold-toggle').click()
+    await expect(item.first()).toBeVisible()
+    await page.evaluate(async () => {
+      const mac = navigator.platform.includes('Mac')
+      const active = document.activeElement as HTMLElement | null
+      active?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }))
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      active?.blur()
+      // The undo lands and the cell mounts on the empty value; the page then
+      // changes well inside the cell's 250 ms.
+      await new Promise(r => setTimeout(r, 120))
+      const lib = [...document.querySelectorAll<HTMLElement>('.sidebar-folded .sidebar-item-label')].find(e => e.textContent?.includes('Library'))
+      if (!lib) throw new Error('no Library item')
+      lib.click()
+    })
+    await page.waitForTimeout(1500)
+    await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
+    expect(org(ws)).not.toContain('Mercury')
+    const text = org(ws)
+    const launch = text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0]!
+    expect(launch).not.toMatch(/^\*+ $/m)
+  } finally {
+    await ws.close()
+  }
+})
+
 // Step 10: a value that is its node's only place is the node, renamed in its cell.
 test('a node made in a cell is renamed in place and kept', async () => {
   const ws = await launchWith(workspace('any-node'))

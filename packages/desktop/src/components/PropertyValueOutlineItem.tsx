@@ -421,6 +421,7 @@ function PropertyValueRow({
   const leaveRef = useRef({ remove: onRemoveValue, propertyId, bump })
   leaveRef.current = { remove: onRemoveValue, propertyId, bump }
   const valueId = value.id
+  const leavePending = useRef<(() => void) | null>(null)
   const emptyOnMount = optionsConstrained && block.content === '' && isMadeEmpty(blockId)
   useEffect(() => {
     if (!emptyOnMount) return
@@ -437,9 +438,31 @@ function PropertyValueRow({
       leave()
       return
     }
-    const timer = window.setTimeout(leave, LEAVE_AFTER_MS)
-    return () => window.clearTimeout(timer)
+    leavePending.current = leave
+    // The caret coming back hands the cell to its blur, which removes the value.
+    const came = () => { if (inCell()) leavePending.current = null }
+    document.addEventListener('focusin', came)
+    const timer = window.setTimeout(() => {
+      leavePending.current = null
+      leave()
+    }, LEAVE_AFTER_MS)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('focusin', came)
+    }
   }, [emptyOnMount, valueId])
+  // A cell that goes (the page changes) inside that window never reaches its
+  // timer: the empty value would stay and be written (01a2170f-8288). Its
+  // unmount runs the leave, unless the caret came into the cell or the value
+  // is no longer empty, which clear it.
+  useEffect(() => {
+    if (!emptyOnMount) leavePending.current = null
+  }, [emptyOnMount])
+  useEffect(() => () => {
+    const pending = leavePending.current
+    leavePending.current = null
+    pending?.()
+  }, [])
 
   // Typing against a pill. The tree reifies by retargeting the placement onto
   // a new wrapper block; a field rebinds the VALUE at one. The wrapper is an
