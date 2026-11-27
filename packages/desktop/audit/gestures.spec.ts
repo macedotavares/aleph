@@ -20,6 +20,14 @@ import { findTargets } from './targets.js'
 const label = process.env['AUDIT_LABEL'] ?? 'run'
 
 /**
+ * Whether a second computer joins the folder: `AUDIT_PEER=0` leaves it out,
+ * as the budgets do until part 7 and E80's fix land (EA15c,
+ * docs/plans/ea15-the-budgets.md). Without it the tag is deleted and brought
+ * back all the same.
+ */
+const PEER = process.env['AUDIT_PEER'] !== '0'
+
+/**
  * The caret at the end of a row in the main outline: the `index`th of the
  * plain rows on screen (-1 the last), plain so the click lands on text, never
  * on a link or a chip that would open something.
@@ -250,8 +258,8 @@ test('the gestures', async () => {
       const folder = join(s.dir, 'captures')
       mkdirSync(folder, { recursive: true })
       const id = randomUUID()
-      const d = new Date()
-      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      // Filed on the busiest day, so what it writes is the same whatever day the run is (EA15c).
+      const day = t.day.title.slice(0, 10)
       const capture = { version: 1, day, draft: { id, content: 'Captured on the phone', note: '', tags: [], task: null, createdAt: Date.now() } }
       writeFileSync(join(folder, `.${id}.json.tmp`), JSON.stringify(capture))
       renameSync(join(folder, `.${id}.json.tmp`), join(folder, `${id}.json`))
@@ -266,18 +274,22 @@ test('the gestures', async () => {
     // the document, then it takes what this one writes, a large change among
     // them (E21), whose log step here is E25's.
     try {
-      const peer = await s.joinPeer()
-      await step('type a word, a second computer open', () => s.page.keyboard.type(' shared', { delay: 60 }), {
-        prepare: async () => {
-          await onDay()
-          await peer.watch()
-        },
-      })
-      await peer.took('taken: a word')
+      const peer = PEER ? await s.joinPeer() : null
+      if (peer !== null) {
+        await step('type a word, a second computer open', () => s.page.keyboard.type(' shared', { delay: 60 }), {
+          prepare: async () => {
+            await onDay()
+            await peer.watch()
+          },
+        })
+        await peer.took('taken: a word')
+      }
       const tagRow = s.page
         .locator('.outline-item-row', { has: s.page.locator('.block-editor-input', { hasText: new RegExp(`^${t.tag.name}$`) }) })
         .first()
-      await step(`delete #${t.tag.name}, on ${t.tag.rows} rows`, async () => {
+      // The tag's name is the workspace's, so the gesture's name, a key of
+      // `budgets.json`, names no tag; the run's first line names it (EA15c).
+      await step('delete the tag on the most rows', async () => {
         await s.page.locator('.confirm-dialog').getByRole('button', { name: 'Delete tag' }).click()
       }, {
         prepare: async () => {
@@ -287,15 +299,15 @@ test('the gestures', async () => {
           await pause(s.page, 400)
           await s.page.locator('.block-context-menu').getByText('Delete', { exact: false }).first().click()
           await s.page.locator('.confirm-dialog').waitFor({ timeout: 60_000 })
-          await peer.watch()
+          await peer?.watch()
         },
         max: 600_000,
       })
-      await peer.took('taken: a tag deleted')
-      await peer.watch()
+      await peer?.took('taken: a tag deleted')
+      await peer?.watch()
       await step('undo the tag deleted', () => s.page.keyboard.press('Meta+z'), { max: 600_000 })
-      await peer.took('taken: its undo')
-      await peer.close()
+      await peer?.took('taken: its undo')
+      await peer?.close()
     } catch (err) {
       failed.push('a second computer')
       console.log(`a second computer: FAILED ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`)
