@@ -339,6 +339,8 @@ describe("a tag's delete undone and redone in one call each", () => {
    * Every table of the index, each row as JSON, in a stable order, with what
    * a session settles settled. `pin_changes` is left out: a log of the blocks
    * the map's pins read again, which only grows until its reader takes it.
+   * And `fields_owed`: the log of the blocks whose field rows the next open
+   * settles (EA15b part 6), which grows until that open.
    */
   function tables(of: Database): Record<string, string[]> {
     settleDayRows(of)
@@ -349,7 +351,7 @@ describe("a tag's delete undone and redone in one call each", () => {
     const out: Record<string, string[]> = {}
     for (const { name } of all) {
       // A full-text index keeps its rows in tables of its own, whose layout follows the order of its writes.
-      if (virtual.some((v) => name === v || name.startsWith(`${v}_`)) || name === 'pin_changes') continue
+      if (virtual.some((v) => name === v || name.startsWith(`${v}_`)) || name === 'pin_changes' || name === 'fields_owed') continue
       out[name] = (of.prepare(`SELECT * FROM "${name}"`).all() as object[]).map((r) => JSON.stringify(r)).sort()
     }
     for (const name of virtual) out[name] = (of.prepare(`SELECT rowid, * FROM "${name}"`).all() as object[]).map((r) => JSON.stringify(r)).sort()

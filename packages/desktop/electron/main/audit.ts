@@ -2,6 +2,7 @@
 // (docs/plans/efficiency-audit.md, EA1).
 //
 //   ALEPH_AUDIT=1
+//   ALEPH_AUDIT_PROFILE=1   with it, the main process's CPU profile from its start
 //
 // With the switch on, every IPC call and round trip, every SQL statement
 // run, every file written, renamed, removed or read, every git command
@@ -14,6 +15,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks'
 import fs from 'node:fs'
+import { Session } from 'node:inspector'
 import { syncBuiltinESMExports } from 'node:module'
 import { basename } from 'node:path'
 import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks'
@@ -41,6 +43,37 @@ const scopes = AUDIT ? new AsyncLocalStorage<string>() : null
  * counters.
  */
 const held: IntervalHistogram | null = AUDIT ? monitorEventLoopDelay({ resolution: 10 }) : null
+
+/**
+ * The main process's CPU profile from the moment the counters go in, for a
+ * probe of the launch (EA15b part 6): a probe attaches after the workspace
+ * has opened, so only a profile started here holds the open.
+ */
+let launch: Session | null = null
+
+function startLaunchProfile(): void {
+  if (process.env['ALEPH_AUDIT_PROFILE'] !== '1') return
+  const session = new Session()
+  session.connect()
+  session.post('Profiler.enable')
+  session.post('Profiler.setSamplingInterval', { interval: 500 })
+  session.post('Profiler.start')
+  launch = session
+}
+
+/** Stop the launch's profile and write it to `path`; false with none running. */
+function writeLaunchProfile(path: string): Promise<boolean> {
+  const session = launch
+  if (session === null) return Promise.resolve(false)
+  launch = null
+  return new Promise(resolve => {
+    session.post('Profiler.stop', (err, got) => {
+      if (err === null) fs.writeFileSync(path, JSON.stringify(got.profile))
+      session.disconnect()
+      resolve(err === null)
+    })
+  })
+}
 
 const OUTSIDE = '(none)'
 
@@ -429,6 +462,7 @@ function take(): AuditMain {
  */
 export function installAudit(electron: { app: App; ipcMain: IpcMain }): void {
   if (!AUDIT) return
+  startLaunchProfile()
   patchSql()
   patchFiles()
   patchIpc(electron.app, electron.ipcMain)
@@ -441,6 +475,8 @@ export function installAudit(electron: { app: App; ipcMain: IpcMain }): void {
     },
     /** How long nothing but the ticks has run, in ms. */
     quietFor: () => performance.now() - lastBusy,
+    /** The launch's CPU profile, written to `path` (`ALEPH_AUDIT_PROFILE=1`). */
+    launchProfile: writeLaunchProfile,
   }
   console.log('[audit] counting (ALEPH_AUDIT=1)')
 }

@@ -14,7 +14,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { createHash } from 'node:crypto'
-import type { FieldAddress } from '@aleph/shared'
+import { TAGS_BLOCK_ID, type FieldAddress } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { AppError } from './context.js'
 import { effectiveFieldIds } from './tag-lineage.js'
@@ -120,16 +120,42 @@ const BOUND_ROWS_SQL =
   '      UNION SELECT tag, property_id FROM tag_properties) e ' +
   '  ON e.tag = bt.tag AND e.property_id = bp.property_id'
 
+/** The blocks the log names, its tags' carriers among them once `settleOwedFields` has read them in. */
+const OWED_BLOCKS = "SELECT id FROM fields_owed WHERE kind = 'b'"
+
+/**
+ * The stored rows of the blocks the log names that a tag of their block
+ * binds. The join starts from the log, so its reads are the logged blocks'
+ * rows, however many rows the index holds.
+ */
+const BOUND_OWED_SQL =
+  "SELECT bp.id FROM fields_owed o " +
+  "CROSS JOIN block_properties bp ON bp.block_id = o.id " +
+  "CROSS JOIN block_tags bt ON bt.block_id = bp.block_id " +
+  "JOIN (SELECT tag, property_id FROM effective_tag_properties " +
+  "      UNION SELECT tag, property_id FROM tag_properties) e " +
+  "  ON e.tag = bt.tag AND e.property_id = bp.property_id " +
+  "WHERE o.kind = 'b'"
+
+/** The blocks the log names (`settleOwedFields`): a scope of `settleStoredSources`. */
+export const OWED = 'owed'
+
 /**
  * Each stored row's source as a load of the file gives it: `tag` when a tag
  * of the block binds its field, `adhoc` otherwise. The read decides a
  * field's source while the session runs, and keeps a row a tag stopped
  * binding as "No tag gives this field any more" (`trashed`) by its stored `tag`; this
  * settles that at the load, after the tags' Extends are in, and at the open
- * that skips the load (`settleFieldSources`). Rows already right are left
+ * that skips the load (`settleOwedFields`). Rows already right are left
  * alone, so the writer's triggers see nothing.
  */
-export function settleStoredSources(db: Database, among?: readonly string[]): void {
+export function settleStoredSources(db: Database, among?: readonly string[] | typeof OWED): void {
+  if (among === OWED) {
+    const only = ` AND block_id IN (${OWED_BLOCKS})`
+    db.prepare(`UPDATE block_properties SET source = 'tag' WHERE source != 'tag'${only} AND id IN (${BOUND_OWED_SQL})`).run()
+    db.prepare(`UPDATE block_properties SET source = 'adhoc' WHERE source != 'adhoc'${only} AND id NOT IN (${BOUND_OWED_SQL})`).run()
+    return
+  }
   // A reload's (EA11): the rows of the blocks it touched.
   const only = among === undefined ? '' : ' AND block_id IN (SELECT value FROM json_each(@among))'
   const params = among === undefined ? {} : { among: JSON.stringify(among) }
@@ -138,4 +164,94 @@ export function settleStoredSources(db: Database, among?: readonly string[]): vo
   db.prepare(
     `UPDATE block_properties SET source = 'adhoc' WHERE source != 'adhoc'${only} AND id NOT IN (${bound})`,
   ).run(params)
+}
+
+/** A field's row with no value: the file holds no line for it, so a load builds none. */
+const NO_VALUE = 'NOT EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = block_properties.id)'
+
+/**
+ * Every field's row as a load of the files gives it, whatever the log
+ * holds: a row with no value goes, and each row's source is settled. What
+ * `settleOwedFields` runs on an index made before the log, and what
+ * `fields-owed.test.ts` holds the log's settle to.
+ */
+export function settleEveryField(db: Database): void {
+  db.prepare(`DELETE FROM block_properties WHERE ${NO_VALUE}`).run()
+  settleStoredSources(db)
+}
+
+/**
+ * The blocks a logged tag stands for, read into the log: a tag whose
+ * bindings changed, by name (`t`), and a tag's block whose Extends, place
+ * under Tags, name or trash changed (`x`). From the logged blocks and the
+ * tag blocks the logged names name, down the Extends edges as they stand,
+ * live or not: every tag whose inherited fields can have changed is among
+ * them, since a tag whose way up changed has a changed edge or a changed
+ * tag on it, each logged with the tag below it. Then each block carrying
+ * one of those tags' names, or a logged name.
+ */
+function readInTagCarriers(db: Database): void {
+  if (db.prepare("SELECT EXISTS (SELECT 1 FROM fields_owed WHERE kind IN ('t', 'x'))").pluck().get() !== 1) return
+  const names = db
+    .prepare(
+      `WITH RECURSIVE below(id) AS (
+         SELECT id FROM fields_owed WHERE kind = 'x'
+         UNION
+         SELECT p.block_id FROM placements p JOIN blocks b ON b.id = p.block_id
+          WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content IN (SELECT id FROM fields_owed WHERE kind = 't')
+         UNION
+         SELECT e.tag_id FROM below JOIN tag_extends e ON e.parent_id = below.id
+       )
+       SELECT content FROM blocks WHERE id IN (SELECT id FROM below)
+       UNION SELECT id FROM fields_owed WHERE kind = 't'`,
+    )
+    .pluck()
+    .all() as string[]
+  db.prepare(
+    "INSERT OR IGNORE INTO fields_owed (kind, id) SELECT DISTINCT 'b', block_id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?))",
+  ).run(JSON.stringify(names))
+}
+
+/**
+ * The field rows the last session left as a load of the files would not
+ * build them, settled (EA15b part 6, docs/plans/ea15-the-budgets.md, E32):
+ * a row with no value goes, and each row's source is `tag` when a tag of
+ * its block binds it and `adhoc` otherwise. Migration v46's triggers log
+ * what a write can leave with such a row, on every connection that writes:
+ * a block, a tag whose bindings changed, a tag's block whose place among
+ * the tags changed. This settles the rows of the logged blocks, and of the
+ * blocks carrying a logged tag or a tag that extends it, and no others:
+ * with nothing logged it runs one read. An index made before the log
+ * settles every row once (`all`), as each open did until then.
+ */
+export function settleOwedFields(db: Database): void {
+  if (db.prepare('SELECT EXISTS (SELECT 1 FROM fields_owed)').pluck().get() !== 1) return
+  const settle = () => {
+    if (db.prepare("SELECT EXISTS (SELECT 1 FROM fields_owed WHERE kind = 'all')").pluck().get() === 1) settleEveryField(db)
+    else {
+      readInTagCarriers(db)
+      db.prepare(`DELETE FROM block_properties WHERE block_id IN (${OWED_BLOCKS}) AND ${NO_VALUE}`).run()
+      settleStoredSources(db, OWED)
+    }
+    // Last: the rows it wrote were logged again as it wrote them.
+    db.prepare('DELETE FROM fields_owed').run()
+  }
+  if (db.inTransaction) settle()
+  else db.transaction(settle)()
+}
+
+/**
+ * The log's triggers taken off for a load; the function puts them back, the
+ * log empty: a load settles every row itself, and is what the log's settle
+ * is held to.
+ */
+export function restFieldsOwedTriggers(db: Database): () => void {
+  const triggers = db
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'fields_owed_*'")
+    .all() as Array<{ name: string; sql: string }>
+  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
+  return () => {
+    db.prepare('DELETE FROM fields_owed').run()
+    for (const t of triggers) db.exec(t.sql)
+  }
 }

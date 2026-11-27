@@ -32,7 +32,7 @@ import type { Database } from 'better-sqlite3'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
 import { TRAIL_KIND, withShowSettled } from '@aleph/shared'
 import { reconcileLibraryFiling } from '../services/library-filing.js'
-import { settleStoredSources } from '../services/tag-fields.js'
+import { settleOwedFields } from '../services/tag-fields.js'
 import { readShowFields } from '../services/views.js'
 import { settleUnheadedBlocks } from './load.js'
 
@@ -131,14 +131,11 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
  * Each field's row as a load of the file would give it: a row with no value
  * is not in the file, so it goes; a row's source is `tag` when a tag of its
  * block binds it and `adhoc` otherwise; a hidden mark on a definition the
- * file leaves out goes.
+ * file leaves out goes. The rows are the ones the last session's writes
+ * logged (`settleOwedFields`, EA15b part 6).
  */
 export function settleFieldSources(db: Database): void {
-  db.prepare(
-    'DELETE FROM block_properties ' +
-      'WHERE NOT EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = block_properties.id)',
-  ).run()
-  settleStoredSources(db)
+  settleOwedFields(db)
   db.prepare(
     'DELETE FROM block_hidden_fields WHERE property_id IN (SELECT block_id FROM trash) ' +
       'OR property_id NOT IN (SELECT id FROM property_definitions)',

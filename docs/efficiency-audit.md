@@ -108,7 +108,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E29 | The first open and a second computer's join hold the main process from start to end (found 2026-11-14, EA15a) | the open 4.8 s, the join 4.4 s | 5.7 s, 9.6 s | not measured | 21 s, 36 s; at 500k 133 s and 257 s | every first open, every rebuild, every computer's first join |
 | E30 | A save renders its whole file (found 2026-11-14, EA15a) | a Tab 63 ms | 157 ms | not measured | 397 ms, its file 4.9 MB; at 500k 2.0 s, and 1.8 s again at the idle check, its file 24 MB | every save of a row in a large file: a pause in typing, Tab, a tick, a tag, an undo |
 | E31 | A live reload reads its whole file, twice (found 2026-11-14, EA15a; ✅ fixed 2026-11-22 for a change of few headings, EA15b part 4, and 2026-11-25 for a change of thousands, part 4b; what a try reads cut down 2026-11-26, part 4c; two tries and no Library month read whole since part 4d the same day, measured at 28k and 56k) | 0.12 s | 0.27 s; since, at 28k with a 5.5 MB file, 92 to 150 ms | not measured; since, at 56k with a 10.9 MB file, 118 to 169 ms | 0.71 s; with a 19 MB file 1.7 to 2.9 s, 91 to 145 ms since; a change of 4,758 headings 1.6 to 12.2 s a hold, 132 to 204 ms since part 4b, landed in 5.3 to 8.7 s with a heap of 316 to 438 MB since part 4c; at 500k 3.1 s and a 742 MB heap | every edit of a large file outside Aleph |
-| E32 | A relaunch on the kept index settles whole tables (found 2026-11-14, EA15a) | 0.22 s, 5 whole reads | 0.23 s, 3 | not measured | 0.55 s, 3, and 12,614 rows rewritten at a quiet launch | every launch |
+| E32 | A relaunch on the kept index settles whole tables (found 2026-11-14, EA15a; ✅ fixed 2026-11-27, EA15b part 6) | 0.22 s, 5 whole reads | 0.23 s, 3; since, at 28k, a hold of 171 to 190 ms with no whole read and no row written | not measured; since, at 56k, 165 to 186 ms, none and none | 0.55 s, 3, and 12,614 rows rewritten at a launch that followed a tag's delete; since, 177 to 179 ms, none and none | every launch |
 | E33 | A large write of your own holds the main process for its whole length (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 3) | a paste of 1,000 rows 0.72 s; a tag deleted from 275 rows 0.28 s | 0.83 s; 1,375 rows 1.0 s; since, at 28k, the longest hold 91 ms for the paste and 121 ms for 1,480 rows | not measured; since, at 56k, 97 ms and 119 ms for 2,960 rows | 1.2 s, then 2.4 s for its later work; 4,675 rows 5.0 s; at 500k the paste 2.6 s then 16.8 s, and 22,825 rows past the probe's 30 s; since, at 100k, 98 ms for the paste and 190 ms for 5,180 rows, each save 6 to 27 ms on the main process; 500k not run since | every large paste, a tag deleted from many rows, an undo of either |
 | E34 | A long list counts its whole length at every open (found 2026-11-14, EA15a; ✅ fixed 2026-11-22, EA15b part 5b) | the Library 22 ms | 17 ms; since, at 28k, no count: the Library's first open 1,579 statements in 25 ms | not measured; since, at 56k, no count: 1,621 statements in 19 ms | 25 ms; at 500k 276 ms, its count 273 ms; 100k not run since | every open of a list past 500 rows |
 | E35 | The first calendar picker after a load counts every day (found 2026-11-13 with v27, measured 2026-11-14, EA15a) | 15 ms | 46 ms | not measured | 110 ms; at 500k 541 ms, 60,518 statements | once after each load or rebuild |
@@ -1535,7 +1535,7 @@ free), so the 100k column above stands as part 4c left it. What stays is
 filed: the cut of a file asked for by heading on the main process (E71),
 and the save after a page added (E72).
 
-### E32 — A relaunch on the kept index settles whole tables *(high, every launch)*
+### E32 — A relaunch on the kept index settles whole tables *(high, every launch, ✅ fixed 2026-11-27)*
 
 Found 2026-11-14 by EA15a's measure. A folder whose files are as recorded
 opens the kept index with no load (P1), then runs the settle passes over
@@ -1550,6 +1550,48 @@ rebuild. **Fix** direction: settle what the last session logged as it
 wrote, by trigger, as `graph_pending` does. **Test**: a relaunch on a
 kept index writes no row and reads no table whole (`statement-scans.test.ts`
 extended to the open's path).
+**Corrected** (2026-11-26, part 6's planning): the 12,614 rows were not
+rewritten at a quiet launch. That launch followed the catalogue's delete of
+a tag from the rows carrying it. The fields those rows held keep their
+tag's mark for the session, so an undo finds them, and the next open turns
+them into loose fields, as a read of the files gives them: 742 field rows
+in each of 17 copies. A load and the settle agree, and that work stays. On
+main before the fix a launch with nothing in between rewrote no field row
+at any size measured; it wrote 66 rows, the records of the folder's copies
+(the Graph's 64 places files, the image widths, the settings), each
+recorded again with what it already held.
+**Fixed** (ab55c30a, f258b6a6; EA15b part 6,
+[`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md)): triggers log
+into `fields_owed` (migration v46) what a write can leave with a field row
+no load builds: the block, the tag's name, or the tag's block. The open
+settles the rows of the blocks logged, and of the blocks carrying a logged
+tag or a tag that extends it, and empties the log; with nothing logged it
+reads one row of the log. The folder's copies are recorded only when they
+change. Measured 2026-11-27 at 28k, 56k and 100k (28,226, 65,098 and
+101,970 blocks) by `audit/relaunch.spec.ts`, three launches a size (quiet,
+quiet again, after a note on a row): the open's own statements read no
+large table whole and write no row, where they read 3 and wrote 66; the
+main process's longest hold is 171 to 190, 165 to 186 and 177 to 179 ms,
+where it was 205 to 230, 271 to 276 and 325 to 337 ms on main the night
+before; `open` in the profile takes 61 to 72 ms at every size, where it
+took 113 to 223. The three statements cost 1.5 ms per thousand nodes, so
+about 1.5 s at a million, and the hold no longer grows with the workspace.
+The launch after the largest tag is deleted from 1,254, 2,926 and 4,598
+rows reads no large table whole and rewrites 3,934, 9,178 and 14,422 field
+rows in 37, 96 and 148 ms, holding 218, 275 and 327 ms once (228, 294 and
+356 before); the launch after it holds 170 to 174 ms. What the log adds to
+a write, on SQLite alone: about 1.7 µs a row for a tag taken from its
+blocks, about 8 µs a field row made. `statement-scans.test.ts` holds that
+an open on the kept index with nothing logged writes no row and reads no
+large table whole, and that an open after a tag taken, a field bound or an
+Extends changed settles by the log; `services/fields-owed.test.ts` holds
+the log's settle to the settle of every row over random writes, and each
+of the 20 triggers by its own write; `kept-index.test.ts` holds the log
+empty after every open. Left: the first launch after the update settles
+every row once; the rows a settle rewrites after a large tag delete stay
+in the hold before the window, about 10 µs a row; the Graph's places files
+(E73), the two fixed costs in `open` (E74), and the Trash's settle at the
+open (E42).
 
 ### E33 — A large write of your own holds the main process for its whole length *(high at scale)*
 
@@ -2285,6 +2327,34 @@ render in the jobs process and take 7 to 16 ms of the main one. **Fix**
 direction: to plan, from a profile of that save. **Test**: the save after
 a page added from outside to a month of 10,000 pages takes 50 ms or less
 of the main process, what part 4b expected of a save's landing.
+
+### E73 — The Graph's places files are read and hashed whole at every open *(low today, grows with the graph)*
+
+Found 2026-11-26 in the planning of EA15b part 6, from the launch's
+profiles. Every open reads the 64 files of `.aleph/graph-places` whole and
+hashes each, to learn whether one changed outside this index. At showoff's
+2,500 places that takes 3 to 11 ms of the hold before the window (4 to 8
+ms in part 6's own probe, the same at 28k, 56k and 100k, whose grown
+folders share showoff's places). The files grow with the nodes a run of
+the whole graph has placed: about 53 MB at a million nodes, estimated,
+read and hashed before the window at every launch. Since part 6 their
+records are written only when they change; the read stays. **Fix**
+direction: each file's size and time in its record, the file read only
+when one of them moved. **Test**: an open on the kept index with the
+places files as recorded reads none of them.
+
+### E74 — Two fixed costs in the hold before the window: the computer's name asked twice, and History's git call *(low, every launch)*
+
+Found 2026-11-26 in the planning of EA15b part 6, from the launch's
+profiles, and named in its non-goals. Neither grows with the workspace.
+The computer's name is asked of the system twice at each open, once by
+`deviceIdentity` and once by `WorkspaceDocument`, 5 to 7 ms each. History's
+open runs git and waits for it, 15 to 28 ms. In part 6's probe the
+processes `open` starts and waits for take 23 to 32 ms of a quiet hold of
+165 to 190 ms, at every size. **Fix** direction: the name asked once a
+session and handed to both; History's open without the wait, its answer
+taken when it comes. **Test**: the relaunch probe's profile shows `open`
+waiting for no process at a quiet launch.
 
 ### E37 — A portal opened every row under its node *(critical)*
 
