@@ -4297,6 +4297,258 @@ At 100k the settle's 148 ms is the rows themselves, as the plan measured: 76 ms 
 
 Filed in the ledger: E32 fixed with these numbers and the correction about its 12,614 rows, E73 and E74 new. `docs/engine.md` has the plan's text, and `docs/testing.md` the probe's row. The results, profiles and logs are in the run's scratchpad, `ea15b-6-s4/` (`results/`, `logs/`); the build, the copy of showoff, the grown folders and the temp folders were removed.
 
+### Part 7, E21: another computer's change lands a few rows at a time, and what you write meanwhile is merged with it (planned 2026-11-27)
+
+When another of your computers changes many rows at once (a tag deleted from the rows that carry it, a paste of a thousand rows, a day's work arriving as you open the laptop), this computer reads the change from that computer's log and writes it into its own index. While it writes, Aleph answers no key. Part 8c (2026-11-15) sent a change of 512 KiB of log or more through the jobs process and wrote it 200 rows a step. This part measures what is left and plans it.
+
+What changes for you: when a change past about 55 rows arrives from another computer, Aleph keeps answering. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the budgets are 250 ms for a hold of the main process and 100 ms for a slice. Today, in showoff (9,794 nodes), a tag taken off 419 rows on the other Mac holds this one 0.38 s. At 28k the same tag is on 1,255 rows and holds 1.1 s; a paste of 1,000 rows holds 0.9 s. Both are under the 512 KiB gate, so they are written in one go. Past the gate (the tag's 4,599 rows at 100k), each step holds 169 to 208 ms, 22 times, and the last one 761 ms; in the app, 212 to 278 ms and 669. After this part the same changes land in steps of about 30 ms, the longest 37 to 82 ms, at every size measured, and the last steps are as short; in the app at 100k the tag's delete holds 80 ms at most. A change of fewer than about 55 rows is written in one go, as today: 10 ms for a typed word, about 100 ms at the most at 100k.
+
+Two holds are left after it, each measured and filed for a part of its own. A page that gains a thousand rows at once is written in one step: 170 to 200 ms in the app. And a computer that reads the files (the one you are not typing on) renders whole files a second after a change of 60 to 500 rows lands, to see which it holds back: 0.4 s at 28k and 1.5 s at 100k for a tag off 100 rows. Past 500 rows that render already runs in the jobs process.
+
+Three faults were found in the landing part 8c built. The first two have tests that fail on main; the third is read from the code and measured:
+- **What you write while a large change arrives can undo it, or be undone by it.** A row you type in while the jobs process imports a change that also touches that row takes the other computer's change back, on both computers. A row you type in once the landing has begun, before its turn, loses your typing. A row you add to a list the change also adds to loses the other computer's row in the first case and yours in the second: the row is left with no place.
+- **A change that makes a node and names it in a field of another row can fail to land.** When the row's step comes before the node's, the index refuses the value (a foreign key). The take throws, is tried again every 5 seconds, and fails alike each time. Nothing from the other computer arrives after that.
+- **A keystroke made while a large change lands pays for every row landed so far.** The change set is drained inside that key's call: 0.42 s at 100k for 4,599 rows.
+
+The first and the third are rare today: a change must pass 512 KiB, and you must write within the seconds it takes. The second needs a change past 200 ids whose row and node fall in different steps. Lowering the gate to 16 KiB sends every change past 55 rows through the same landing, so this part fixes them first.
+
+No migration, no change to the files, `LOAD_VERSION` as it is. No new string on screen, no new state, no motion. Desktop only.
+
+No question blocks the build. Every step is prototyped and its tests have run: the prototype is one patch on main, `ea15-7/part-7-prototype.patch` in the planning session's scratchpad (10 files, 1,250 lines added and 241 removed; it applies on main at 8834c1c8).
+
+Planned on Fable at high effort.
+
+#### Read and measured
+
+**What ran (2026-11-27, 00:51 to 03:55, under the measuring lock).** Two scratch worktrees, removed after: main at 6f61bfd4 and the prototype on it. Main moved to 8834c1c8 meanwhile (part 6 and three fixes to the outliner and the fields), none of it in the take. Showoff was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,230, 65,102 and 101,993 blocks.
+
+- **Headless, two devices over one folder** (`bench/take.mts` in the scratchpad): each opens its own index of the folder and seeds its document, one writes a change and logs it, the other takes it, every phase timed. In one pass (`take()`), and through the record as the jobs process and the session run it (`runTakeImport`, `beginTakeApply`, `takeStep`). The changes: a word typed; the largest tag taken off 100 and 400 rows; the largest tag deleted; 1,000 rows made under one page; 1,000 rows' texts edited; 1,000 rows trashed. The taker writing the files, and reading them.
+- **A new probe, `audit/take.spec.ts`:** the packaged app, a second session joined on the folder, the first writing six changes through its window's calls, the second measured as it takes each: its holds one by one, its scopes, what it logged, a CPU profile. Scratch builds, hidden, the model set aside.
+- **Unit tests on the prototype:** 14 files, 388 tests pass in 4.9 minutes; the landing's tests at six seeds, 29 tests, three runs in a row and once more on its last state; `pnpm typecheck` clean.
+- **The new tests on main:** eight fail (below), six pass.
+
+Times: main's bench ran 00:57 to 01:24, the prototype's 02:24 to 02:33, load average 1.6 to 2.4, 4.6 to 5.5 GB free plus inactive, each run noting any other busy process at its start and its end (none). The probes ran 02:33 to 03:54. Other workers built and ran e2e specs without the lock at times between 01:45 and 02:38. Of the timings here, the first three takes of main's first probe at 28k (02:35 to 02:37) fall inside that; the two tag takes and the paste were taken again at 03:26 to 03:30 and read the same within 15 ms, and the note is marked. The prototype's bench began as the last of those windows ended; its runs at 28k read as its runs at 56k and 100k after them. No count depends on any of it.
+
+**Today, headless: what a take holds the main process, ms.** One pass is the path under 512 KiB of log; the steps are the path past it.
+
+| The change, and its log | showoff, 9,794 | 28k | 56k | 100k |
+|---|---|---|---|---|
+| A word typed | | 10 | 9 | 12 |
+| A tag off 100 rows, 28 KB: one pass, then its change set | | 111, 15 | 117, 30 | 145, 33 |
+| A tag off 400 rows, 110 KB | | 377, 36 | 451, 52 | 490, 58 |
+| The largest tag deleted: rows, log | 419, 116 KB | 1,255, 330 KB | 2,927, 688 KB | 4,599, 1.0 MB |
+| in one pass | 380 | 1,075 | 2,789 | 4,901 |
+| in steps of 200: each | 125 | 135–145 | 160–176 | 169–208 |
+| the last step, with the tail | 64 | 186 | 450 | 761 |
+| its change set, drained whole | 39 | 104 | 278 | 419 |
+| 1,000 rows made under one page, 310 KB: one pass | | 905 | 1,066 | 1,353 |
+| 1,000 rows' texts, 206 KB: each step; the last | | 145–183; 191 | 200–216; 203 | 231–240; 269 |
+| 1,000 rows trashed, 142 KB: each step; the last | | 36–51; 341 | 46–60; 286 | 54–66; 351 |
+
+A row is 150 to 320 bytes of log, so 512 KiB is 1,700 to 3,500 rows. In the app today, every line above runs in one pass but the largest tag at 56k and 100k.
+
+**The prototype, headless: the same changes through the record.**
+
+| | 28k | 56k | 100k |
+|---|---|---|---|
+| The largest tag deleted: steps while its rows land; the median; the longest | 27; 29; 37 | 68; 31; 50 | 120; 28; 53 |
+| the tail, the taker writing the files: steps; the longest | 8; 30 | 20; 49 | 32; 76 |
+| the whole landing; main's | 1.02 s; 0.99 | 2.74 s; 2.69 | 4.68 s; 4.57 |
+| 1,000 rows made: the longest step (the part that writes the page's list) | 63 | 109 | 81 |
+| 1,000 rows' texts: the longest step | 42 | 58 | 66 |
+| 1,000 rows trashed: the longest step; the tail's longest | 55; 79 | 82; 28 | 68; 31 |
+| The merges owed, settled as the taker takes the role | 34 | 94 | 163 |
+| A tag off 100 rows, 28 KB, in one pass (under the 16 KiB gate: about 58 rows of it) | 110 | 115 | 129 |
+
+**The app, at 28k: the second session, reading the files.** The take as it logged it, and the longest hold of its main process while it took. The prototype ran twice: as first built, and with the applier keeping its row statements (decision 21).
+
+| The change | Main: the take; the hold | Prototype: the landing; the hold | With the statements kept |
+|---|---|---|---|
+| A note on a day | 26 ms; 45 (taken once, while another worker's e2e ran) | 32 ms; 50 | |
+| A tag off 100 rows, 27.5 KB | 155 ms in one pass; 194 | 129 ms in 4 steps; 62 | 118 ms in 4 steps; 44 |
+| A tag off 400 rows, 110 KB | 437 ms; 540 | 469 ms in 13 steps; 42 | 375 ms in 10 steps; 64 |
+| A paste of 1,000 rows, 308 KB | 1,161 ms; 1,239 | 1,043 ms in 29 steps; 169 | 581 ms in 13 steps; 196 |
+| Those rows trashed, 142 KB | 356 ms; 414 | 287 ms in 10 steps; 77 | |
+| The tag deleted from its 755 rows left, 204 KB | 953 ms; 1,097 | 1,055 ms in 28 steps; 49 | 909 ms in 23 steps; 66 |
+
+The paste's 169 and 196 ms are one part: the pasted page's list, 1,000 rows in one transaction, with the session's triggers on every row (53 to 109 ms headless, which has fewer). The jobs process's import took 0.2 to 0.3 s each time, the window answering. Main's tag and paste lines were taken twice, the first time while another worker ran e2e specs: 147, 452 and 1,169 ms then.
+
+**The app, at 100k**, three of the takes, the prototype with the statements kept.
+
+| The change | Main: the take; the hold | Prototype: the landing; the hold |
+|---|---|---|
+| A tag off 100 rows, 27.5 KB | 191 ms in one pass; 254 | 141 ms in 4 steps; 57 |
+| A paste of 1,000 rows, 310 KB | 1,463 ms in one pass; 1,645 | 739 ms in ticks; 204 (the page's list) |
+| The tag deleted from its 4,499 rows left, 1.0 to 1.2 MB | 5,863 ms in steps of 200: 22 holds of 212 to 278 ms, then 669 | 5,721 ms in 151 steps; 80 |
+
+After the tag came off 100 rows, the second session's save held 1,472 ms more on the prototype's run and 510 ms on main's (what the numbers say, below).
+
+The second session takes as a computer that reads the files. A second run wrote a note in its window before each change, to make it the writer: the first session's own write passed the role back 2 s before each take, so its takes were the same kind. The taker that writes the files is the headless bench's.
+
+**What the numbers say.**
+- **The gate is too high.** Under 512 KiB a take costs 0.9 ms a row at showoff's size and 1.1 to 1.5 ms at 100k, in one hold: 0.38 s for 419 rows today, up to 1.6 s at 28k and 2.5 s at 100k.
+- **A step of 200 ids is 125 to 240 ms, at every size.** The cost follows the row: its fields rewritten, its triggers. It grows little with the workspace.
+- **The tail is the size of the change:** the take's own writes read by the translator (0.09 ms an id), then the merge's follow-ups.
+- **The change set of everything landed so far is drained by the next call from the window,** inside that call, when one comes before the landing ends.
+- **Each part's two settles cost as much for 10 ids as for 1,000.** `settleStoredSources` is 5.5 ms a call. Settled a part at a time the landing of 4,599 rows at 100k took 6.6 s; settled once the parts are in, 3.7 s.
+- **Half of a new row's cost in the applier was preparing its statement** (228 of 325 ms for 1,000 rows, the probe's profile). Kept by its text, the paste's landing went from 1,043 to 581 ms. The headless tables above were taken before this.
+- **A computer that reads the files renders whole files after a take of 100 rows** to learn which it holds back: 393 and 420 ms on the main process at 28k (5 files, 14,276 rows read) and 1,472 ms at 100k (52,444 rows). The writer's own save of the same rows read 300 rows in 105 ms. Past 500 blocks or 8 files the render runs in the jobs process: 3 to 11 ms on the main process. This is the save's, and the longest hold left when a change arrives (found by the planning, below).
+
+**Found by the planning, outside this part** (for the main session to file; the report's section 4 has a paragraph each): a trashed row's value line reads otherwise in the index than in the document, and can stop a take; `devices.test.ts`'s one-pass walk fails at seed 4 on main; a computer that reads the files renders whole files after a take; a list that gains many rows is written in one transaction; the first save of a file after a computer takes the role renders it whole; the merges owed are settled in one pass at the role's taking; part 8's ledger line and its two tests never written; a crossed text typed in again while its take lands; a list left waiting for a block, edited meanwhile; `lostTexts` reads every record twice; the probe's harness finds no quiet with two sessions open; the measuring lock is not held by every worker.
+
+#### Goal and non-goals
+
+**Goal.** On `audit/take.spec.ts`, at 28k, 56k and 100k, on the second session:
+- a take of 16 KiB of log or more holds the main process 100 ms at most at a time from its first step to its landing (125 to 240 ms a step today, 0.4 to 4.9 s in one pass under 512 KiB, 64 to 761 ms in the tail), the save after it left out; one part may pass it, the one that writes a list gaining hundreds of rows;
+- a take under 16 KiB runs in one pass and holds 150 ms at most at 100k, its change set with it;
+- a call of the window made while a take lands drains a change set of that call's rows alone.
+
+**At every size**, held by `devices.test.ts`:
+- a row typed in, and a row made in a list, while another computer's change is imported or lands, keep what you wrote and what the other computer wrote;
+- a value naming a node the same change makes lands whatever the order of its parts;
+- a landing in units ends as a one-pass take of the same change ends: both devices read alike once each has taken the other's, each document as its own index;
+- no unit of a landing runs more than 1,000 statements for a change of 600 rows, and the landing is 60 units or more (4 steps today, the tail whole in the last).
+
+**Non-goals.**
+- A list that gains hundreds of rows in one change is written in one part: 53 to 109 ms headless for 1,000 rows, 169 to 204 ms in the app, where the session's triggers run on every row. Writing one list across several transactions is a part of its own (found by the planning, above).
+- The merges a computer owes from takes made while another wrote the files, settled in one pass when it takes the role: 34 / 94 / 163 ms at 28k / 56k / 100k after a tag off 1,255 / 2,927 / 4,599 rows, with at most 5,000 ids a kind owed.
+- A tag whose Template gained a row, or whose Extends changed, in the change taken: its Template is carried to every carrier in one unit (`syncTagTemplate`), as your own gesture does.
+- The save after a take. On a computer that reads the files it renders whole files on the main process for a change of fewer than 500 blocks: 0.4 s at 28k, 1.5 s at 100k for 100 rows (found by the planning, above). It is the save's code, and wants a part of its own.
+- The import in the jobs process, and the window's read of everything at the landing's end.
+- How long a landing takes from first step to last. It takes about as long as today's: 4.7 s headless for 4,599 rows at 100k (4.6 s today), 5.7 s in the app for 4,499.
+- A row in the trash holding a value written as its own line, which reads otherwise in the index than in the document (found by the planning, above). The walk with writes between a landing's steps leaves the trash out until it is fixed.
+- A designed state for a change landing (EA15d). 500k and a million. The phone.
+
+#### Decisions already made
+
+1. **A take of 16 KiB of unheard log or more goes through the jobs process and lands in steps; under it, one pass, as today.** `TAKE_JOB_BYTES` goes from 512 KiB to 16 KiB. Reason: a row is 150 to 320 bytes of log and costs a one-pass take 0.9 to 1.5 ms, so 512 KiB held up to 1.6 s at 28k and 2.5 s at 100k; 16 KiB is some 55 rows, about 100 ms at 100k.
+2. **A landing is one generator of units (`WorkspaceDocument.landing`), driven by `takeStep(part = 10, ms = 25)`:** units run one after another until 25 ms have passed. Reason: a step of 200 ids cost 125 to 240 ms; the translator's tick is boxed the same way (`TICK_MS`).
+3. **A part is 10 ids in one transaction.** Reason: 10 to 15 ms a part at 100k, so a step ends within 25 ms plus one part.
+4. **A part leaves the fields' sources and the trash's held rows to settle once every part is in** (`Applier.apply(names, now, later)`, `Applied.sources`, `Applied.trashHeld`), 200 blocks a unit, then the held rows in one unit. Reason: each settle costs the same for 10 ids as for 1,000 (5.5 ms a call for the sources); settled a part at a time they nearly doubled the parts' time (6.6 s against 3.7 s for 4,599 rows at 100k), and the held rows were walked whole at every part that named a list or a trashed row.
+5. **The tail runs in units, in the order a one-pass take runs it:** the repairs 50 lists or 50 blocks a unit (`repairSteps`), the lost texts 20 a unit (`keepLostSteps`), the take's own writes read by the translator 10 ids a unit, the merge's follow-ups 200 ids a step, each step a transaction (`settleMergeSteps`). Reason: the tail held 64 to 761 ms in the last step.
+6. **One pass keeps its order and its transactions for the follow-ups:** `settleMerge` drives `settleMergeSteps` to its end inside one transaction, and `repair` and `keepLost` drive their steps to the end in one task. Reason: one source for each rule, and a one-pass take is atomic already.
+7. **While a take lands, the triggers' names are this device's own writes alone.** Each write of the take into the index goes through `applyLanding`, which drains what it named into `Landing.echo`; the echo joins the translator's queue at the upkeep, and at the landing's end. Reason: the landing must tell your writes from its own to read yours first.
+8. **Before every unit, what a call of yours wrote since the last unit is read into the document (`readLocal`), in the same task as the unit.** A record, list or settings row the take has still to write into the index is read against its bucket as it stood before the import (`Beside`: `forkAt` the frontiers the import recorded, `TakingRecord.based`), written there, and merged into the bucket as another device's update is. Reason: the index holds no part of the import for that id yet, so read against the bucket as it stands the write says this device took the import back; read after the id lands, your write is gone from the index. Merged, both stand, as when the write came before a one-pass take.
+9. **A copy of a bucket from before the import is kept to the landing's end only when it took an edit;** one that took none is freed after the translate that made it. Reason: a copy made again at the recorded frontiers would lack the edits an earlier one took.
+10. **`beginTakeApply` no longer flushes.** What this device wrote before the landing is read by its first units, 10 ids a unit. Reason: the flush read everything named in one task, after the import, against the buckets as they stood.
+11. **A value's node the take has still to make joins its holder's part, and what that node's own values name with it** (`applyPart`). Reason: in a later part, the value's row failed its foreign key and the take never landed (test on main).
+12. **A value naming a block the index holds no row of is left out of the index** (`Applier.writeFields`), and the record, which then reads otherwise, is the translator's to write back (`unheld`). Reason: the walk met a row kept by one device's edit as the other took it away for good with its value's node (seed 4, 4 runs in 8); the insert failed its foreign key in a one-pass take too.
+13. **While a take's record waits with no landing running (a step that threw), the translator reads nothing** (`stalled`: `tick` and `flush` return). The poll starts the landing again within 5 s. Reason: read against the buckets as they stand, this device's writes would take the import back.
+14. **`close()` mid-landing reads this device's writes beside the import, drops the echo, and leaves the record.** The next open lands the take again from its start. Reason: as part 8c; the echo is named again by the landing that follows.
+15. **The session drains the change set after every step and hands it to the semantic index** (`applyTake`'s tick). The windows still hear one whole change at the landing's end. Reason: a call of yours made mid-landing drained every row landed so far inside your keystroke's call (419 ms for 4,599 rows at 100k).
+16. **A one-pass take waits for the translator when more than 20 ids wait to be read** (`document.whenCaughtUp(takeFromDevices)`), as a save does. Reason: `take()` flushes everything named in its own task; after a large write of your own that was the whole write.
+17. **No migration, no change to the files, `LOAD_VERSION` as it is.** `TakingRecord.based` is an optional key of the JSON kept in `document.db`'s `meta`; a record an earlier build left lands with no copies from before.
+18. **`walkOps` gains `trash: false`**, which the new walk uses. Reason: a trashed row's value line reads otherwise in the index than in the document on main (found by the planning, above), and the walk would fail on it.
+19. **The store is left as it is.** A loaded bucket folded over the job's updates was checked and cannot happen: the job folds any bucket of eight updates or more itself as it closes, with the same threshold (`'keeps another device's change to a row this device has typed in many times'` passes on main).
+20. **No new e2e spec.** No spec runs two sessions; the probe does, and the user sees no new state.
+21. **`Applier.writeRow` keeps its two statements by their text** (`statement()`, as the rest of the applier). Reason: preparing them anew was half a new row's cost.
+
+#### Ordered steps
+
+Work in a worktree of your own: `git worktree add .claude/worktrees/ea15b-7 main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Merge main before each step's check. Paths are under `packages/desktop/electron/main/` unless they say otherwise. `$PATCH` is the prototype patch, `ea15-7/part-7-prototype.patch` in the planning session's scratchpad (10 files, made on main at 6f61bfd4; it applies on main at 8834c1c8). Each step applies its files from it with `git apply --include='packages/desktop/<path>' … $PATCH`, the tests first. If the scratchpad is gone, the text below and "Decisions already made" are enough. Hold the measuring lock for every test run, typecheck, build and probe, each in a command of its own.
+
+1. **The probe.** Executor: fable/medium.
+   - `packages/desktop/audit/take.spec.ts` (new): one session opens the workspace, a second joins the folder (`s.joinPeer()`), and the first writes six changes through `window.aleph.invoke`: a note on the busiest day (`set_block_note`), the largest tag taken off 100 rows and off the next 400 (`remove_tag_from_blocks`, the carriers read from the files' headings), a paste of 1,000 rows at the end of the largest page (`paste_rows`), those rows trashed (`trash_blocks`, the ids from the paste's receipt), and the tag deleted (`delete_tag`). For each, on the second session: `peer.watch()` before the write, `peer.took()` after it; its holds one by one (a 5 ms timer in its main process, every gap past 20 ms with its time), its scopes' and statements' counts and times, the window's long tasks, the `[document]` and `[role]` lines it printed, and a CPU profile of its main process (`process.getBuiltinModule('node:inspector')`, as `large-write.spec.ts`). It prints one `[probe] taken: …` line a take and writes `<label>-takes.json`. `PROBE_ONLY=note,tag-100,tag-400,paste,trash,tag-delete` picks takes, and `PROBE_PROFILE=0` leaves the profiler off. The second session takes as a computer that reads the files: a write in the first session's window passes that one the role before its log lands (tried with a note written in the second session's window before each change; its `[role]` lines show it give the files up 2 s before the take). The taker that writes the files is held by `devices.test.ts` and timed headless.
+   - **Check.** `pnpm typecheck` clean. Nothing in the app changes.
+   - **Commit:** `chore(audit): a probe of another computer's changes taken, the second session's holds one by one`.
+
+2. **A take lands in units, and what this device writes meanwhile is read beside its import.** *The document.* Executor: fable/high.
+   - **Tests first:** apply `document/devices.test.ts` and `packages/desktop/test-support/writer-workspace.ts`, and run `pnpm test:guarded electron/main/document/devices.test.ts -t "part 7"`. Seven fail, six pass:
+     - fail, `'a row typed in while the import runs keeps its typing and the other device’s change'`: the other device's note is gone on both;
+     - fail, `'a row typed in while the take lands keeps its typing and the other device’s change'`: the typing is gone;
+     - fail, `'a row made in a list while the import runs stands beside the row the other device made there'`: the other device's row has no place;
+     - fail, `'a row made in a list while the take lands stands beside the row the other device made there'`: this device's row has no place;
+     - fail, `'a value naming a block the same take makes lands with it, whatever the order of its parts'`: `FOREIGN KEY constraint failed`;
+     - fail twice, `'a tag deleted from 600 rows lands a few rows a unit, its tail in units too, as one pass lands it'` (the taker writing the files, and reading them): 4 steps where 60 or more are expected;
+     - pass: `'keeps another device’s change to a row this device has typed in many times'`, `'a row edited on one device as the other deletes it for good is taken without the value whose node went'`, and the walk `'a walk on both, one writing while its takes land, ends alike on both'` at seeds 0 and 4, each taker. The walk holds what the step must keep: on main its writes between steps are few, and it finds nothing.
+     - The three older tests of part 8c call `takeStep(limit, 0)`: a part of `limit` ids, one unit a call.
+   - **`test-support/writer-workspace.ts`:** `walkOps`' options gain `trash?: boolean`. With `false` the steps `deleteRendering` and `restoreBlock` are left out and the clipboard step never cuts. The default walk is unchanged, step for step.
+   - **`document/take-import.ts`:** `TakingRecord.based?: Array<[bucket, Array<[peer, counter]>]>`. In `runTakeImport`, each bucket whose frontiers the import moved records the frontiers it had before.
+   - **`document/translator.ts`:** `export interface Beside { pending(what: 'record' | 'list' | 'settings', id, table?): boolean; before(b): LoroDoc | null; wrote(b): void }`. `translate(changes, beside?)`: each record, list and settings row it writes takes its bucket through `slotFor(id, what, table)`: the bucket's copy from before the import when `beside.pending(…)` says the take has still to write that id and `beside.before(b)` gives one, else the bucket itself. The commit loop runs the buckets' own slots first, then the copies': a copy's update is exported, imported into its bucket (`this.store.doc(b).import(update)`), kept (`store.keep`), and `beside.wrote(b)` is told. A text set through a copy records the copy's own peer (`doc.peerIdStr`) as its editor.
+   - **`document/merge-upkeep.ts`:** `settleMergeSteps(ctx, now, touched)`, a generator that runs `settleMerge`'s passes in their order and yields between them: the ids that exist 500 a step, the tag blocks among them 500 a step, the join and the bindings, the Templates one tag a step, the trashed Template rows 200 a step, the stray copies 500, the task boxes 200, the hidden fields 500, the held rows, the Library's filing 50, the subtrees 50. `settleMerge` runs it to its end inside one transaction.
+   - **`document/applier.ts`:** `apply(names, now, later = false)`; with `later` the write skips `settleStoredSources` and `settleTrashHeld` and returns `sources` and `trashHeld` in `Applied`. In `writeFields`, a value whose block the index holds no row of is left out, and a field left with no value writes no row. In `writeRow`, the insert and the update go through `statement()`.
+   - **`document/document.ts`:**
+     - `TICK_IDS` goes; `TAKE_PART = 10`, `TAKE_TICK_MS = 25`, `REPAIR_PART = 50`, `LOST_PART = 20`, `SOURCES_PART = 200`.
+     - `takeApply` becomes a `Landing`: the record, the imported spans, `records` and `lists` as sets and `settings` as a map of sets (in the record's order reversed, the order steps took them), `based`, `before`, `wrote`, `echo`, `sources`, `trashHeld`, `agg`, `lost`, `part`, `steps`.
+     - `beginTakeApply()` drops the bucket cache, builds the `Landing` and its generator, and flushes nothing.
+     - `takeStep(part = TAKE_PART, ms = TAKE_TICK_MS)` runs units until `ms` have passed on `this.clock()`, one at least. A unit that throws ends the landing (`endLanding`) and rethrows; the record stays.
+     - `landing(t)`: `readLocal`; then parts (`applyPart`) until none is left, `readLocal` after each; then the sources 200 blocks a unit and the held rows; then `repairSteps`, `keepLostSteps`, `upkeepSteps`; then the waiting lists, the record taken away, the cache trimmed.
+     - `applyPart(t)`: up to `t.part` records, then lists once no record is left, then settings rows; the nodes its values name that the take has still to make join it; `lostTexts`, then `applyLanding(names, t, true)`.
+     - `applyLanding(names, t, later)`: `applier.apply`, then the triggers drained into `t.echo`, `unheld` with them.
+     - `readLocal()`: `translateStep(TICK_PART)` a unit while the triggers or the queue hold a name. Its last look and the unit after it run in one task.
+     - `translateStep` passes `this.beside()` to the translator and frees the copies that took no edit. `beside()` answers from the `Landing`'s sets; `before(b)` is `this.store.doc(b).forkAt(based)`, null for a bucket the import left alone and when the fork throws.
+     - `repairSteps(names, applied, t)`, `keepLostSteps(lost, applied)`, `upkeepSteps(touched, t)`; `repair` and `keepLost` run theirs to the end; `upkeep` is as it was.
+     - `stalled()`; `tick` and `flush` return while it holds. `reopened` and `close` end a landing (`endLanding`), `close` after dropping its echo.
+   - **Check.** `pnpm test:guarded electron/main/document/devices.test.ts` passes. `DEVICES_SEEDS=6 pnpm test:guarded electron/main/document/devices.test.ts -t "part 7|part 8c"` passes, 29 tests, three times running. `pnpm test:guarded electron/main/document/document.test.ts electron/main/document/role.test.ts electron/main/document/store.test.ts electron/main/open-offload.test.ts electron/main/writer-role.test.ts` passes. `pnpm typecheck` clean.
+   - **Commit:** `fix(document): a take lands in units of 25 ms, and what this device writes meanwhile is read beside its import`.
+
+3. **The gate, each step's change set, and the wait for the translator.** *The session.* Executor: fable/high.
+   - **Test first:** apply `open-offload.test.ts` and run it. `'another device’s change of a hundred rows goes through the job, with no switch set'` fails: no `take` job ran.
+   - **`workspace-session.ts`:** `TAKE_JOB_BYTES = 16 * 1024`, its comment with the numbers of decision 1. In `takeFromDevices`, after the job's gate and before the one-pass take: `if (document.backlog() > DOCUMENT_BACKLOG) return document.whenCaughtUp(takeFromDevices)`. In `applyTake`'s tick, after `takeStep()`: `const body = changes.drain(); if (body !== null) semantic?.changed(body)`, before the look at `step.done`.
+   - **Check.** `pnpm test:guarded electron/main/open-offload.test.ts electron/main/writer-role.test.ts electron/main/long-write.test.ts electron/main/found-reload.test.ts electron/main/workspace-jobs.test.ts electron/main/change-sets.test.ts` passes. Then the unit list of Verification. `pnpm typecheck` clean.
+   - **Commit:** `perf(document): another computer's change of 16 KiB or more lands in steps, each step's rows told as it lands`.
+
+4. **Measure, then write it down.** Executor: fable/medium.
+   - Run Verification's build and probes.
+   - `docs/plans/ea15-the-budgets.md`: "Part 7, built", with the probe's table and what differs from this plan. `docs/efficiency-audit.md`: E21's row and section (the landing in units, the gate, the three faults and their tests, the numbers), with the correction that the 500k catalogue of 2026-11-15 stopped before the take, so part 8c's landing was first measured here; the findings above. `docs/engine.md`: the text below. `docs/testing.md`: the probe's row in the table. The main session files the findings and applies the `CLAUDE.md` line.
+   - **Commit:** `docs(ea15): part 7 built and probed`. No version raise, no tag.
+
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes |
+|---|---|---|---|
+| The new tests, before the code | step 2's and step 3's "tests first" | seven fail in `devices.test.ts`, one in `open-offload.test.ts`, as the steps say | 20 s |
+| Unit, the list | `pnpm test:guarded` with: `document/devices`, `document/document`, `document/role`, `document/store`, `open-offload`, `writer-role`, `long-write`, `workspace-jobs`, `found-reload`, `change-sets`, `org-sync/org-writer`, `org-sync/reload`, `services/write-line`, `services/outline-edit` (each `electron/main/<name>.test.ts`) | 14 files, 388 tests pass | 4.9 min |
+| The landing at six seeds | `DEVICES_SEEDS=6 pnpm test:guarded electron/main/document/devices.test.ts -t "part 7\|part 8c"`, three times | 29 pass each time | 1 min each |
+| Types | `pnpm typecheck` | clean | 1 min |
+| Scratch build | as part 4b's table, output to `$SCRATCH/release`, the model moved out | `app.asar` about 119.5 MB, better-sqlite3 unpacked | 2.5 min |
+| Probe at 28k, 56k | `AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=take.spec.ts AUDIT_APP=… AUDIT_WORKSPACE=<grown> AUDIT_LABEL=tk-28k pnpm efficiency`, with `env -u ELECTRON_RUN_AS_NODE` | every take of 16 KiB or more logs `took another device's large change in ticks`; its longest hold 100 ms or less, the paste's about 170 ms (the page's list); the note in one pass | 15 min a size |
+| Probe at 100k | the same, only with 4 GB free plus inactive | the same lines | 20 min |
+
+Hold the measuring lock for every build, test and probe, each in a command of its own. Read counts and the log's lines first; a hold taken while another worker ran is taken again. The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+Stop and report on any of these:
+- **The walk `'a walk on both, one writing while its takes land, ends alike on both'` fails at any seed,** or `'lands a walk of writes as a one-pass take lands them'` does. Report the round and the difference it prints. Do not change `Beside`, `readLocal` or the order of the landing's units to pass it.
+- **A `FOREIGN KEY constraint failed` from `Applier.write`, in any test.** Report the holder, the field and the block named. Do not widen decision 12's rule.
+- **`document.test.ts`, `role.test.ts`, `writer-role.test.ts`, `open-offload.test.ts`, `long-write.test.ts` or `change-sets.test.ts` fails.** Change no existing assertion. The one change to existing tests is `takeStep(limit, 0)` at three calls of `devices.test.ts`.
+- **`'takes another device’s writes from its log'` at seed 4** (`DEVICES_SEEDS=5` or more) fails on main too, at step 110 (found by the planning, above). It is outside this part: run six seeds with `-t "part 7|part 8c"`, as the checks say.
+- **The counting test passes before step 2's code,** or a unit passes 1,000 statements after it. Report the units' counts, which the failure prints.
+- **`forkAt` throws in a test or in the probe's log** (`[document] a bucket could not be read as it stood before the import`). The landing reads that bucket as it stands and goes on; report the line.
+- **The probe shows a hold past 100 ms between a take's `imported another device's change` line and its `took … in ticks` line,** on a Mac with nothing else running. The part that writes the pasted page's list is the one exception (170 to 200 ms for 1,000 rows). A hold after the `took` line with a `held back` or `saved` line beside it is the save's, outside this part. Report the take, the hold's time and the profile's stretch.
+- **The probe's second session never takes a change** (`taken: …` records no `take-apply` scope for a change past 16 KiB, or no `[document] took` line). The devices' watch or the job failed: report the `[document]` lines.
+- **A take in the probe logs `could not be applied; the next open takes it up`.** Report the error under it.
+- **Main moved `document/document.ts`, `translator.ts`, `applier.ts`, `merge-upkeep.ts`, `take-import.ts` or the take's part of `workspace-session.ts` under you.** The parked branch `join-fk` changes `applier.ts` (`writeSettings`) and adds tests at the end of `devices.test.ts`: if it has landed, apply this step's hunks by hand around it, and run the step's check again.
+- **Memory, the user's Aleph, the working tree.** Part 4b's rules hold: 100k only with 4 GB free plus inactive, builds in your scratchpad, apps stopped by pid.
+
+#### Claude's calls, to overturn
+
+- **Typing stays instant while a change lands, and the document merges what you write with it.** The other way holds the window's calls until the landing ends, as a large write of your own does: simpler, and Aleph would take no input for the landing's length (1.0 s for 1,255 rows at 28k, 4.7 s for 4,599 at 100k). Your answer of 2026-11-15 was typing instant throughout; this keeps it.
+- **The gate at 16 KiB.** A change of about 55 rows or more from another computer now lands in steps, and ends with the windows reading everything again. Today such a change, up to 512 KiB, is written in one go with a change set naming its rows. A change under the gate is still written in one go, up to about 100 ms at 100k.
+- **The same field changed on both computers while a change lands is settled by the merge's rule** (one of the two stands on both; a text edited on both keeps the later and puts the other beside it as a copy), as for two computers that were apart.
+- **A value whose node is gone is left out of the row** when one computer took the node away for good as another edited the row. The row stays, the field loses that value on every computer.
+- **A list that gains a thousand rows is one part,** 170 to 200 ms in the app. Left for a part of its own.
+- **The merges owed at the role's taking stay in one pass:** 163 ms at 100k after a change of 4,599 rows.
+- **The walk with writes between a landing's steps leaves the trash out,** until a trashed row's value line reads alike in the index and the document.
+- **A landing takes as long as before from its first step to its last.** The steps are a fifth as long and five times as many.
+
+#### Questions for you
+
+None that blocks the build. The calls above keep your answer of 2026-11-15 (in place, in small steps, typing instant throughout, the end lands everything). The one you would notice is the gate's size: from about 55 rows a change lands in steps and ends with the pages reading themselves again. Its brief went with the planning's report.
+
+#### For docs/engine.md
+
+In "Devices in step", after the sentence ending "the upkeep a merge needs (`document/merge-upkeep.ts`).":
+
+> A take of 16 KiB of unheard log or more, some 55 rows, is imported in the jobs process and lands in steps (EA15b parts 8c and 7): the job writes the buckets, the heard offsets and a record of what to apply in one transaction of `document.db`, each bucket's frontiers before the import among it (`TakingRecord.based`), and the session lands the record on its own connection (`WorkspaceDocument.landing`, driven by `takeStep`, 25 ms a step). A landing is units of work: the ids ten a part, each part a transaction, records first, then lists, then settings rows, a value's node the take has still to make joining its holder's part; then what the parts left to settle, the fields' sources 200 blocks a unit and the trash's held rows; then the tail a one-pass take ends with, the repairs 50 lists or blocks a unit, the lost texts 20, the take's own writes read by the translator, and the merge's follow-ups a step a transaction (`settleMergeSteps`, which `settleMerge` runs whole for one pass). The session parks the saves, the translator's ticks, the role and the watch until the landing ends (`taking`), drains the change set after every step for the semantic index, and at the end clears the kept searches and lists and sends every window one whole change. A call of yours made meanwhile runs at once. What it wrote is read into the document before the next unit, in that unit's task (`readLocal`): a record, list or settings row the take has still to write into the index is read against its bucket as it stood before the import (`Beside`, `forkAt` the recorded frontiers), written there, and merged into the bucket as another device's update is, so the index then takes the merge of both. The take's own writes into the index are named apart (`applyLanding`, `Landing.echo`) and read once the index holds the take. A value naming a block the index holds no row of is left out of the index, and the translator writes it out of the record. A stop mid-landing leaves the record, and the next open lands the take again from its start; while a record waits with no landing running, the translator reads nothing (`stalled`). `devices.test.ts` holds a row typed in and a row made in a list during the import and during the landing, a value's node made by the same take, a walk on both devices with writes between a landing's steps, and the count of a unit's statements.
+
+#### For CLAUDE.md
+
+For the main session to apply with Miguel, once the part is built. In **Devices in step**, after "joins the merge's upkeep (`merge-upkeep.ts`).": "A take past 16 KiB lands in units (`WorkspaceDocument.landing`): a new write of the take into the index goes through `applyLanding`, a new unit reads this device's writes first (`readLocal`), and a new follow-up joins `settleMergeSteps` at its place in the order; `devices.test.ts` holds a walk with writes between a landing's steps and the count of a unit's statements."
+
+**From the planning, for the runs** (2026-11-27). Executors by step: 1 and 4 fable/medium, 2 and 3 fable/high. Two runs: steps 1 to 3, then step 4 with the build and the probes. Prototyped and run once: every step's code and every test named; the 14 unit files (388 tests) before the applier kept its statements, and after it step 2's and step 3's own files (131 tests) with the landing's 29 tests at six seeds; the typecheck; the eight failures on main; the bench on main and on the prototype at 28k, 56k and 100k; the probe on main and on the prototype at 28k, twice each, and at 100k for three of its takes. Not run: steps 2 and 3 as commits of their own (the tests ran on the whole patch); a take by the computer that writes the files, in the app; a call from the window while a take lands, in the app (decision 15 is read from the code and the scopes' counts); a step that throws mid-landing and its retry at the next poll; a quit mid-landing, in the app; a record left by the build before this part, which holds no frontiers; the 14 unit files after the applier kept its statements; a second computer in earnest (two sessions on one Mac stand for two); search by meaning on; 500k and a million; the full unit suite; the e2e suite.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from
