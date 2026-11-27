@@ -638,7 +638,7 @@
         "statements": 1169
       },
       "grows": {
-        "statements": "The grown copy has three times the values naming the node, and the files holding them catch up once the writes pause, a chunk a step (EA15b part 2)."
+        "statements": "E39: the node's References read every row that names it when their window is read again, and the grown copy has three times those rows; on some runs that read lands inside the gesture (about 615 statements at 28k, in two of three runs), while the save runs 222 statements at both sizes. Comes out with its fix."
       }
     },
     "type a word in a node many values name, after": {
