@@ -3023,6 +3023,10 @@ export function createWorkspaceSession(
       // quit mid-landing): applied now, in ticks.
       if (document.pendingTake()) return applyTake()
       if (jobs !== undefined && document.takeBytesWaiting() >= takeJobBytes) return startTakeJob()
+      // A one-pass take first reads into the document everything this device
+      // wrote and the translator has yet to read, in its own task: behind
+      // many records it follows the translator's ticks, as a save does (part 7).
+      if (document.backlog() > DOCUMENT_BACKLOG) return document.whenCaughtUp(takeFromDevices)
       const start = performance.now()
       let applied: ReturnType<WorkspaceDocument['take']>
       try {
@@ -3106,6 +3110,11 @@ export function createWorkspaceSession(
             afterTaking()
             return
           }
+          // What the step wrote, told to the semantic index now: the change
+          // set of a call of yours made while the take lands then names that
+          // call's rows alone, and the landing's own names one step's (part 7).
+          const body = changes.drain()
+          if (body !== null) semantic?.changed(body)
           if (!step.done) return void setImmediate(tick)
           landTake(step.applied, started)
         })
