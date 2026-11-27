@@ -4244,6 +4244,59 @@ For the main session to apply with Miguel, once the part is built. In **What a l
 
 **From the planning, for the runs** (2026-11-27). Executors by step: 1 and 4 fable/medium, 2 and 3 fable/high. Two runs: steps 1 to 3, then step 4 with the build, the e2e and the probes. Prototyped and run once: every step's code and every test named, the 29 unit files (725 tests), the walk at 300 seeds, each of the 20 triggers taken out, the typecheck, the nine e2e specs, the probe on main and on the prototype at 28k, 56k and 100k, 100k twice. Not run: the state between steps 2 and 3 (the counting test was run on main, which has no log, with its read of the log stubbed: every case fails on the three statements); the index of a workspace in use taken through the migration by the app (the `all` path is held by two unit cases); a second computer on the folder; search by meaning on; 500k and a million; the full unit suite; the full e2e suite. The prototype's 28k and 56k timings were taken while another worker's build may have run.
 
+#### Part 6, built (2026-11-27)
+
+Built on the branch `ea15b-6` in three commits, as the plan's steps: the probe (1d2aa320), the log, its triggers and its settle (ab55c30a, migration v46), and the open that settles by the log and records the folder's copies only when they change (f258b6a6). Measured the same night on a scratch build of f258b6a6, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Showoff was copied again without its history, devices, document, snapshot, assets or captures (9,794 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,226, 65,098 and 101,970 blocks as the probe counts them, #bug on 1,254, 2,926 and 4,598 rows.
+
+For scale: a frame is 16 ms, a delay feels slow from about 100 ms, the budget for a hold of the main process is 250 ms, and this part's goal is 200 ms at a quiet launch.
+
+**The probe, `audit/relaunch.spec.ts`, once a size** (00:52 to 01:10; load average 1.0 to 2.7 at each run's start and 1.1 to 1.3 at its end; 5.2 to 5.6 GB free plus inactive; no process past 40% of a core at any stamp). The plan's column is its prototype's.
+
+| | 28k | 56k | 100k | The plan, 28k to 100k | Main before, 28k / 56k / 100k |
+|---|---|---|---|---|---|
+| Quiet, quiet again, after a note: the longest hold | 185, 190, 171 ms | 186, 165, 178 ms | 178, 177, 179 ms | 168–182 ms | 205–230 / 271–276 / 325–337 ms |
+| Those launches: `open`, from the profile | 70, 70, 61 ms | 72, 62, 64 ms | 66, 64, 67 ms | 62–68 ms | 113–115 / 159–161 / 214–223 ms |
+| Those launches: large tables read whole; rows written | 0; 0 | 0; 0 | 0; 0 | 0; 0 | 3; 66 |
+| Those launches: the open's own statements | 628 in 11–12 ms | 628 in 11–12 ms | 628 in 11–12 ms | | |
+| After #bug is deleted: the settle; the hold; read whole | 37 ms; 218 ms; 0 | 96 ms; 275 ms; 0 | 148 ms; 327 ms; 0 | 37; 216, then 95; 272, then 148; 328 | 42; 228, then 115; 294, then 179; 356 |
+| After #bug is deleted: field rows rewritten | 3,934 | 9,178 | 14,422 | 3,886 / 9,066 / 14,246 | the same as the prototype |
+| The launch after that one: the hold | 170 ms | 174 ms | 171 ms | 168 / 175 / 179 ms | 215 / 250 / 304 ms |
+
+Each line of the goal, at 100k:
+
+| The goal | Measured | |
+|---|---|---|
+| A quiet launch and one after a note read no large table whole and write no row | 0 and 0 at the three launches, and at the launch after the settle | met |
+| The longest hold at those launches 200 ms or less | 177 to 179 ms | met |
+| `open` in the profile 80 ms or less | 64 to 67 ms | met |
+| 28k and 56k hold within 15 ms of 100k's | 171 to 190 and 165 to 186 ms against 177 to 179 | met: 11 ms above at the most, 12 below |
+| The launch after the tag's delete reads no large table whole | 0 | met |
+| It rewrites the rows main rewrites | 14,422 on this copy; main was not run on it (below) | by the plan's own pair, and by the ratio |
+
+At 100k the settle's 148 ms is the rows themselves, as the plan measured: 76 ms rewriting 14,422 rows, 41 ms in the commits, 18 and 11 ms in the two statements that change nothing.
+
+**Where the rest of a quiet hold goes** (the profiles, alike at every size): the window's creation 56 to 68 ms; inside `open`, the processes it starts and waits for (History's git, the computer's name) 23 to 32 ms, and the Graph's places files read and hashed 4 to 8 ms. These are the non-goals, filed as E73 and E74.
+
+**The checks.**
+- Steps 1 to 3, by the session that built them: the plan's 29 unit files pass, 725 tests; the walk passes at 300 seeds; `pnpm typecheck` is clean.
+- E2E on the scratch build, the nine specs of the Verification table: 34 pass in 3.2 minutes, and `derived-fields.spec.ts:152` ("the fields follow a reorder of the tag's Fields") fails, as it does on main. It has its own item.
+- The probes took 5.1, 5.3 and 5.6 minutes.
+
+**What differs from the plan.**
+
+1. *The rows a tag's delete leaves to settle are a few more than the plan's:* 3,934, 9,178 and 14,422, where the planning counted 3,886, 9,066 and 14,246. The folder was copied again some hours later, and #bug sits on 1,254 rows of the 28k folder where it sat on 1,242. Rows rewritten for each row the tag came off: 3.14 here, 3.13 in the planning. Main was not built or probed in this run, so "the rows main rewrites" rests on the planning's pair of builds and on `kept-index.test.ts`.
+2. *The probe's "rows written" for that launch reads 5,191, 12,107 and 19,023.* It is `total_changes()`, which counts the triggers' rows: the rows rewritten, plus the log's own rows written and emptied in the settle. The field rows rewritten are the first statement's changes, the numbers in item 1.
+3. *One quiet hold at 28k is 190 ms,* 8 ms past the prototype's range and inside the goal. Its profile shows the same stretch as the others with the window's creation at 68 ms (56 to 65 elsewhere).
+4. *Each size was probed once.* The counts are the same at every launch of every size, and the holds stand within 25 ms of each other across the nine quiet launches, on a Mac whose load average stayed under 2.8. No hold was taken again.
+5. *Main moved during the run* (47522f05, a fix to the Enter key's wait in the window's code and its tests) and was merged after the probes. The scratch build predates the merge. Nothing an open runs changed, and none of the nine specs covers that fix.
+6. *The ledger gains two findings:* E73, the Graph's places files, and E74, the two fixed costs the plan's non-goals name (the computer's name asked twice, History's git call). The plan asked for "the new findings" without numbering them.
+
+**Not measured.** Main on this night's folders. The first launch after the update on a workspace in use, through the migration by the app (the `all` path is held by two unit cases). A second computer on the folder. Search by meaning on. 500k and a million. The full unit suite and the full e2e suite.
+
+**For CLAUDE.md, waiting for Miguel's word.** The plan's line under "For CLAUDE.md" is the main session's to apply. Nothing in `CLAUDE.md` changed in this run.
+
+Filed in the ledger: E32 fixed with these numbers and the correction about its 12,614 rows, E73 and E74 new. `docs/engine.md` has the plan's text, and `docs/testing.md` the probe's row. The results, profiles and logs are in the run's scratchpad, `ea15b-6-s4/` (`results/`, `logs/`); the build, the copy of showoff, the grown folders and the temp folders were removed.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from
