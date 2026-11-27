@@ -42,7 +42,13 @@ export interface AuditSql extends AuditTally {
 }
 
 export interface AuditFile {
-  op: 'write' | 'append' | 'rename' | 'copy' | 'remove' | 'read' | 'stat' | 'list'
+  /**
+   * `land` is a rename counted at its destination, with the size the file
+   * has there (EA15c): a save writes beside the index and renames into the
+   * folder, so its file is counted where it lands. `rename` is the same
+   * rename at its source, with 0 bytes.
+   */
+  op: 'write' | 'append' | 'rename' | 'land' | 'copy' | 'remove' | 'read' | 'stat' | 'list'
   /** The path, with the workspace folder and the app's data folder named as `<workspace>` and `<appdata>`. */
   path: string
   count: number
@@ -121,5 +127,13 @@ export interface AuditRenderer {
    * then shows in the first commit alone.
    */
   input: number | null
+  /**
+   * The gesture's answer, in ms from the take's start (EA15c): the first
+   * change the page showed after the gesture's first key or press, or the
+   * first since the take's start when it had none; null with no change. A
+   * letter typed changes the page with no React commit, so the first commit
+   * can come long after the answer. Runs from before EA15c lack it.
+   */
+  firstChange?: number | null
   span: number
 }
