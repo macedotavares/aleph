@@ -3946,6 +3946,304 @@ Against the goals: met at 28k and 56k, the two sizes run. The Library's two firs
 
 The calls above stand as written. Filed in the ledger: E34 fixed; E60 fixed for pages, the calendar's day preload left; E61 to E66 new; E46 measured again. Not measured: 500k and a million in the app, a window at the middle of a long list in the app (E64), Random node and the gestures that read a list whole (E65, E66), and the probe at 100k. Not run in step 5: the unit files and the e2e specs, which steps 1 to 4 ran; this step added the probe, the script's flag and docs. The "For CLAUDE.md" line is the main session's to apply. The results are in the run's scratchpad, `ea15b-5b-run3/results/`.
 
+### Part 6, E32: an open on the kept index settles the fields the last session logged, and writes nothing when it logged none (planned 2026-11-26)
+
+Each time Aleph starts on a workspace it already knows, and each time you switch workspace, it checks the fields of every node before the window appears. Three things can be left by a session that a fresh read of the files would give otherwise: a field's row whose last value went, a field its tag stopped giving, and a field typed by hand that a tag now gives. Aleph keeps them through the session so an undo finds them, and settles them at the next open. Today that open reads every field row of the workspace three times to find them.
+
+What changes for you: nothing you see at your size. Showoff holds 9,794 nodes and 4,048 field rows, and the three reads take 15 ms. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the budgets are 250 ms for a hold of the main process and 100 ms for a slice. At 100k (101,761 nodes) the three reads take 152 ms of a 330 ms hold before the window appears, at every launch. They cost 1.5 ms per thousand nodes at 28k, 56k and 100k alike, so about 1.5 s at a million. After this part a launch reads the fields of the nodes the last session touched: a node tagged or untagged, a value written or removed, a tag whose fields or Extends changed. A launch after a session that touched none of them reads one row of a log and writes nothing. The hold before the window is then 168 to 182 ms at 28k, 56k and 100k alike: the window's own creation (63 ms) and the open's fixed work.
+
+EA15a's "12,614 rows rewritten at a quiet launch" was checked first. That launch came after its catalogue deleted a tag from the rows carrying it. The fields those rows held keep their tag's mark for the session, and the next open turns them into loose fields, as a read of the files gives them: 742 field rows in each of 17 copies. That is work to keep. On main today a launch with nothing in between rewrites no field row at any size measured.
+
+One migration of the index (v46), which marks every row to settle once: the first launch after the update runs today's three reads one last time. `LOAD_VERSION` stays 33. Nothing changes in the folder's files. No new string on screen, no new state, no motion. Desktop only.
+
+No question blocks the build. Every step is prototyped and its tests have run: the prototype is one patch on main, `ea15-6/part-6-prototype.patch` in the planning session's scratchpad (16 files; it applies on main at 9ffcfacf).
+
+Planned on Fable at high effort.
+
+#### Read and measured
+
+**What ran (2026-11-26, 22:48, to 2026-11-27, 00:33, under the measuring lock).** Two scratch worktrees, removed after: main at 967f3dec and the prototype at 503aacb5. The commits between them, and 9ffcfacf after, touch search by meaning and the connection tools, nothing an open runs. Showoff was copied without its history, devices, document, snapshot, assets or captures (9,794 blocks, 4,048 field rows, 13 of its tags extending another) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,192, 64,965 and 101,761 blocks, 12,134 and 44,478 field rows at the first and the last.
+
+- **Headless:** `openWorkspaceIndex` on a copy, a first open then three on the kept index, each statement counted (`bench/kept.mts`), at 9,794 and 28,192 blocks.
+- **A new probe, `audit/relaunch.spec.ts`:** the workspace opened once, then quit and launched five times: twice with nothing between, once after a note written on a row, once after the largest tag (#bug) is deleted from its rows, and once more. For each launch: the main process's longest hold, the statements the open ran outside any call from the window, the rows they wrote, the large tables they read whole, and a CPU profile of the main process from its start. A probe attaches after the workspace has opened, so `audit.ts` gains `ALEPH_AUDIT_PROFILE=1`, which starts the profile with the counters. Scratch builds, the model set aside, search by meaning off.
+- **A bench of the log's own cost** (`bench/owed.mts`): the plans of its statements, what its triggers add to a write, and its settle beside the settle of every row.
+- **Unit tests on the prototype's last state:** 29 files, 725 tests pass in 3.4 minutes. `pnpm typecheck` is clean.
+- **The walk with each trigger taken out in turn**, 20 runs of two tests.
+- **E2E on the prototype's build:** nine specs, 34 tests pass and one fails, which fails alike on main's build (below).
+
+Times: main's probes ran 22:53 to 23:11, load average 1.4 to 2.2, 4.6 to 6.1 GB free plus inactive. The prototype's ran 00:01 to 00:17, while another worker's build and a unit run may have run; 100k was taken again on both builds, 00:26 to 00:32, load average 0.95 to 1.8, and reads the same.
+
+**A launch with nothing written since the last one.** Three launches a size on each build (quiet, quiet again, after a note). 100k includes the re-take.
+
+| | showoff, 9,794 (headless) | 28k | 56k | 100k |
+|---|---|---|---|---|
+| Main: the longest hold | | 205–230 ms | 271–276 ms | 325–337 ms |
+| Main: the session's `open`, from the profile | 24 ms (the index's open alone) | 113–115 ms | 159–161 ms | 214–223 ms |
+| Main: the three statements | 15 ms | 42 ms | 96 ms | 149–156 ms |
+| Main: large tables read whole; rows written | 3; 66 | 3; 66 | 3; 66 | 3; 66 |
+| Prototype: the longest hold | | 175–180 ms | 169–177 ms | 176–182 ms |
+| Prototype: `open` | | 62–68 ms | 63–65 ms | 64–66 ms |
+| Prototype: the log read | | one statement | one | one |
+| Prototype: read whole; rows written | | 0; 0 | 0; 0 | 0; 0 |
+
+The 66 rows main writes are the records of the folder's copies: the Graph's 64 places files, the image widths and the settings, each recorded again with what it already held.
+
+**The launch after #bug is deleted from 1,242 / 2,898 / 4,554 rows.** Both builds rewrite the same 3,886 / 9,066 / 14,246 field rows.
+
+| | 28k | 56k | 100k |
+|---|---|---|---|
+| Main: the settle; the hold; read whole | 42 ms; 228 ms; 3 | 115 ms; 294 ms; 3 | 179 ms; 356 ms; 3 |
+| Prototype: the settle; the hold; read whole | 37 ms; 216 ms; 0 | 95 ms; 272 ms; 0 | 148 ms; 328 ms; 0 |
+| The launch after that one, main; prototype | 215; 168 ms | 250; 175 ms | 304; 179 ms |
+
+At 100k the prototype's 148 ms is the rows themselves: 76 ms rewriting 14,246 rows, 42 ms the commit, 18 and 11 ms the two statements that change nothing. About 10 µs a row rewritten.
+
+**Where the rest of the hold goes (profiles, the same at every size).** The window's creation 56–69 ms. In `open`: History's open running git and waiting for it 15–28 ms, the computer's name asked of the system twice 10–12 ms, the Graph's places files read and hashed 3–11 ms, the session's triggers installed about 9 ms.
+
+**What the log adds to a write (the bench).** Every tag taken from its blocks in one statement: 28 ms with the triggers, 19 without, at 5,580 rows, and 109 against 73 at 20,444. About 1.7 µs a row. 5,000 field rows made: 318–324 ms against 281–283, about 8 µs a row. The plans of the settle's three statements seek `block_properties` by its block index from the log, and read nothing whole.
+
+**The walk, and each trigger taken out.** `fields-owed.test.ts` walks random writes, through the services and straight to the tables, settles by the log every one to five steps, then asks the settle of every row what it would still change. Nothing, in 300 seeds of 60 steps. With one trigger dropped, the case-by-case test fails for each of the 20, and the walk at 150 seeds fails for 18 (it does not reach a tag's block put back under Tags, nor one deleted outright).
+
+**What the numbers say.**
+- **The cost is the reads.** The three statements find nothing at a quiet launch and take 1.5 ms per thousand nodes.
+- **A log by block is not enough.** A first prototype logged every block whenever a tag's fields or Extends changed. A tag's delete removes its bindings and trashes its block, and 13 of showoff's tags extend another, so the launch after it read everything again. The log now names the tag (by name, for a binding) and the tag's block (for its Extends, its place under Tags, its name, its trash), and the settle reads them as the blocks carrying that tag or a tag that extends it.
+- **After a large tag is deleted, the launch still pays for the rows it rewrites:** 148 ms at 100k for 14,246 rows, once. That is the designed settle. It stays in the hold before the window (non-goals).
+- **The counting test fails on main:** each case reports the three statements (four plan lines).
+
+**Found by the planning, outside this part** (for the main session to file; the report's section 4 has a paragraph each): a value with no node is kept as text and rebuilt as a node; `e2e/derived-fields.spec.ts:152` fails on main; the Graph's places files are read whole at every open; the probes' "node the most values name" finds another node since fields are rows.
+
+#### Goal and non-goals
+
+**Goal.** At 100k, on `audit/relaunch.spec.ts`:
+- a launch with nothing written since the last, and one after a note on a row: the open's own statements read no large table whole (3 today) and write no row (66 today);
+- the main process's longest hold at those launches is 200 ms or less (176–182 in the prototype, 325–337 today), and `open` in the profile 80 ms or less (64–66; 214–223 today);
+- the same launches at 28k and 56k hold within 15 ms of 100k's;
+- the launch after a tag is deleted from 4,554 rows reads no large table whole, and rewrites the 14,246 rows main rewrites.
+
+**At every size:** the kept index after any open is what a rebuild makes (`kept-index.test.ts`), the log is empty after every open, and the log's settle leaves nothing the settle of every row would change (`fields-owed.test.ts`).
+
+**Non-goals.**
+- The rows a settle rewrites after a large tag delete or a tag's fields changed stay in the hold before the window: about 10 µs a row. Moving that write behind the window, in slices, is a part of its own.
+- The first launch after the update settles every row, as each launch does today.
+- The Graph's places files read and hashed at every open, History's git call and the computer's name asked twice, the window's creation.
+- `settleTrashHeld` at the open, which walks the Trash's entries (E42).
+- 500k and a million. The phone.
+
+#### Decisions already made
+
+1. **A log kept by triggers, `fields_owed`, as `graph_pending` and `count_changes` are.** Reason: the ledger's direction; triggers hear every connection that writes, the backlog's script and another device's take among them.
+2. **One table, `fields_owed (kind, id)`, primary key both, without rowid. Four kinds.** `b`: a block. `t`: a tag's name. `x`: a tag's block. `all` with an empty id: every row. Reason: a block alone made a tag's delete settle everything (measured).
+3. **What logs a block (`b`):** a field row inserted; its `block_id`, `property_id` or `source` updated; a value deleted, or moved to another row (the row's block); a `block_tags` row inserted, deleted, or its block or tag updated. Reason: a row's state reads only the row, its values, its block's tags and what those tags bind.
+4. **What logs a tag's name (`t`):** a `tag_properties` row inserted or deleted, or its `tag` or `property_id` updated (old and new name).
+5. **What logs a tag's block (`x`):** a `tag_extends` row inserted, deleted, or its ends updated (the child's id). And with its name as `t`: a placement under Tags inserted, deleted or moved; a tag block's `content` changed (old and new name); a `trash` row for a tag block inserted or deleted; a tag block deleted (`BEFORE DELETE ON blocks`, while its placement still says it is a tag). Reason: these are everything `tag_lineage` reads.
+6. **The settle reads `t` and `x` as blocks.** From the logged tag blocks and the tag blocks under Tags that a logged name names, down the `tag_extends` edges as they stand, live or not; then every block carrying one of those tags' names or a logged name joins the log as `b`. Reason: a tag whose way up changed has a changed edge or a changed tag on that way, each logged, so it is the logged tag or below it by edges that still stand or whose removal was logged in turn. Held by the walk.
+7. **`all` is written by the migration alone.** With `all` present nothing more is logged, and the settle runs today's three statements. Reason: an index made before the log has no record of what its last session left.
+8. **The settle is one transaction that empties the log last.** Its own updates fire the triggers, which find their block already logged.
+9. **A load rests the log's triggers and leaves the log empty** (`restFieldsOwedTriggers`, beside the other five in `load.ts`). Reason: a load settles every row itself and is what the kept index is held to.
+10. **`settleFieldSources` keeps its name and its other three statements** (hidden marks, Template declines, views). They read small tables by their own rows.
+11. **The open calls the settle a second time after `compactUnwritten`, when it had blocks to drop.** Reason: the compaction's deletes log the blocks it drops, and the log ends every open empty. The order of the open's passes stays as it is.
+12. **The copies' records are written only when they change.** `takePlaces` records a places file still as recorded only into an index that lacks that record; `settleCopies` records a copy whose text is the index's only when the record holds another hash. `recordFile` itself is not changed. Reason: the trash file's record reads its time (`workspace-trash.ts`), so a rule inside `recordFile` would reach it.
+13. **`LOAD_VERSION` stays 33 and `load-version.test.ts` records the new digest**, as migrations v42 and v43 did: an empty table a load leaves empty.
+14. **`fields_owed` joins `KEPT_FROM` in `take-away.ts`, and `tag-deletion.test.ts`'s table helper leaves it out beside `pin_changes`.** Both are logs that grow until their reader takes them.
+15. **The counting test is a new `describe` in `statement-scans.test.ts`**, as the ledger asked. Rows written are read from `total_changes()` on the open's connection, which counts triggers' rows too.
+16. **No new e2e spec.** Nothing a person sees changes. The specs that relaunch or change tags and fields run on the build.
+17. **No threshold past which the settle reads everything.** Its statements seek by the log, so their cost follows the blocks logged.
+
+#### Ordered steps
+
+Work in a worktree of your own: `git worktree add .claude/worktrees/ea15b-6 main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Merge main before each step's check. Paths are under `packages/desktop/electron/main/` unless they say otherwise. `$PATCH` is the prototype patch. Each step applies its files from it with `git apply --include='packages/desktop/<path>' … $PATCH`, the tests first. If the scratchpad is gone, the text below is enough. If main has gained a `v46`, take the next number, and rename the file, the function and every mention.
+
+1. **The probe.** Executor: fable/medium.
+   - `audit.ts`: `import { Session } from 'node:inspector'`. `startLaunchProfile()`, called first in `installAudit` when `ALEPH_AUDIT_PROFILE=1`: a `Session`, connected, `Profiler.enable`, `Profiler.setSamplingInterval` at 500, `Profiler.start`. `__alephAudit.launchProfile(path)` stops it, writes the profile to `path`, and answers whether one ran. The header gains the switch's line.
+   - `packages/desktop/audit/relaunch.spec.ts` (new): the five launches of "Read and measured", through `openSession` and `s.relaunch()`. The note is `set_block_note` on the busiest day, the delete `delete_tag` on the largest tag, both through `window.aleph.invoke`, each measured with `settle: true`. After each relaunch it renames that launch's record `open, index kept: <name>`, writes `<label>-<name>.cpuprofile`, and prints one `[probe]` line: path, hold, and for the statements on `index.db` whose scopes hold `(none)`: count, time, rows written, how many read a large table whole, and the twelve longest. It writes `<label>-launches.json`. `PROBE_ONLY=quiet` stops after two launches.
+   - **Check.** `pnpm typecheck` clean. Without the switch nothing in the app changes.
+   - **Commit:** `chore(audit): a probe of the relaunch on the kept index, the main process profiled from its start`.
+
+2. **The log, its triggers and its settle.** *The index's schema and the load.* Executor: fable/high.
+   - **Test first:** apply `services/fields-owed.test.ts` (new, six tests) and run it. It fails: `tag-fields.ts` has no `settleOwedFields`.
+     - `'a load leaves nothing logged, and nothing to settle'`.
+     - `'a value written and a tag taken log their block, a field bound its tag, and a tag’s Extends its block'`: the log reads `b <block>`, then `t plain`, then holds `x <the tag's block>`; after each settle the log is empty, the row's source is what a load gives, and the settle of every row changes nothing.
+     - `'an index made before the log settles every row once, and logs nothing more till then'`.
+     - `'a text typed and a row moved log nothing'`.
+     - `'each write the triggers watch logs its block, its tag or its tag’s block'`: one statement straight to the table for each trigger, with the exact log expected, the two tag blocks (one that another extends, one alone) through placement, name, trash and delete.
+     - `'after random writes, the rows the log names are the rows there are to settle'`: 40 seeds of 60 steps (`FIELDS_SEEDS`, `FIELDS_STEPS`), 24 rows, four tags, four fields. Seven steps in ten go through the services (`addTag`, `removeTag`, `addPropertyValue`, `removePropertyValue`, `addTagProperty`, `removeTagProperty`, `setTagExtends`, `renameTag`, `trashBlock` and `restoreBlock` on a tag, `deleteTag`), three in ten straight to the tables (a row's source turned, a row made with no value, a row given another definition, a value moved, a tag or a binding given another name, an Extends edge pointed elsewhere, a tag's block taken from Tags or put back, blanked, trashed, and rarely a tag's block or a row deleted). Every one to five steps: `settleOwedFields`, the log empty, and `settleEveryField` changing no row by `total_changes()`. It also expects that some settles held a `t`, some an `x`, and none `all`.
+   - **`db/migrations/v46.ts`** (new), listed last in `db/migrations/index.ts`:
+     ```ts
+     const TAGS = '00000000-0000-0000-0000-000000000004'
+     const NOT_ALL = "NOT EXISTS (SELECT 1 FROM fields_owed a WHERE a.kind = 'all')"
+     const one = (kind: string, id: string) => `
+       INSERT INTO fields_owed (kind, id)
+         SELECT '${kind}', logged.id FROM (SELECT ${id} AS id) logged
+          WHERE logged.id IS NOT NULL AND ${NOT_ALL}
+            AND NOT EXISTS (SELECT 1 FROM fields_owed f WHERE f.kind = '${kind}' AND f.id = logged.id);`
+     const block = (id: string) => one('b', id)
+     const tag = (name: string) => one('t', name)
+     const holder = (row: string) => one('b', `(SELECT bp.block_id FROM block_properties bp WHERE bp.id = ${row}.property_id)`)
+     const tagBlock = (id: string) => one('x', id) + tag(`(SELECT b.content FROM blocks b WHERE b.id = ${id})`)
+     const underTags = (id: string) => `EXISTS (SELECT 1 FROM placements p WHERE p.block_id = ${id} AND p.parent_id = '${TAGS}')`
+     ```
+     The insert never uses `OR IGNORE`: a trigger's conflict clause gives way to the outer statement's (v24's note). Then, in one `db.exec`:
+     ```sql
+     CREATE TABLE fields_owed (kind TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID;
+     CREATE TRIGGER fields_owed_row_insert AFTER INSERT ON block_properties BEGIN ${block('NEW.block_id')} END;
+     CREATE TRIGGER fields_owed_row_update AFTER UPDATE OF block_id, property_id, source ON block_properties
+       WHEN OLD.block_id IS NOT NEW.block_id OR OLD.property_id IS NOT NEW.property_id OR OLD.source IS NOT NEW.source
+       BEGIN ${block('OLD.block_id')} ${block('NEW.block_id')} END;
+     CREATE TRIGGER fields_owed_value_delete AFTER DELETE ON block_property_values BEGIN ${holder('OLD')} END;
+     CREATE TRIGGER fields_owed_value_update AFTER UPDATE OF property_id ON block_property_values
+       WHEN OLD.property_id IS NOT NEW.property_id BEGIN ${holder('OLD')} END;
+     CREATE TRIGGER fields_owed_tag_insert AFTER INSERT ON block_tags BEGIN ${block('NEW.block_id')} END;
+     CREATE TRIGGER fields_owed_tag_delete AFTER DELETE ON block_tags BEGIN ${block('OLD.block_id')} END;
+     CREATE TRIGGER fields_owed_tag_update AFTER UPDATE ON block_tags
+       WHEN OLD.block_id IS NOT NEW.block_id OR OLD.tag IS NOT NEW.tag BEGIN ${block('OLD.block_id')} ${block('NEW.block_id')} END;
+     CREATE TRIGGER fields_owed_binding_insert AFTER INSERT ON tag_properties BEGIN ${tag('NEW.tag')} END;
+     CREATE TRIGGER fields_owed_binding_delete AFTER DELETE ON tag_properties BEGIN ${tag('OLD.tag')} END;
+     CREATE TRIGGER fields_owed_binding_update AFTER UPDATE OF tag, property_id ON tag_properties
+       WHEN OLD.tag IS NOT NEW.tag OR OLD.property_id IS NOT NEW.property_id BEGIN ${tag('OLD.tag')} ${tag('NEW.tag')} END;
+     CREATE TRIGGER fields_owed_extends_insert AFTER INSERT ON tag_extends BEGIN ${one('x', 'NEW.tag_id')} END;
+     CREATE TRIGGER fields_owed_extends_delete AFTER DELETE ON tag_extends BEGIN ${one('x', 'OLD.tag_id')} END;
+     CREATE TRIGGER fields_owed_extends_update AFTER UPDATE OF tag_id, parent_id ON tag_extends
+       WHEN OLD.tag_id IS NOT NEW.tag_id OR OLD.parent_id IS NOT NEW.parent_id BEGIN ${one('x', 'OLD.tag_id')} ${one('x', 'NEW.tag_id')} END;
+     CREATE TRIGGER fields_owed_tag_place_insert AFTER INSERT ON placements WHEN NEW.parent_id = '${TAGS}' BEGIN ${tagBlock('NEW.block_id')} END;
+     CREATE TRIGGER fields_owed_tag_place_delete AFTER DELETE ON placements WHEN OLD.parent_id = '${TAGS}' BEGIN ${tagBlock('OLD.block_id')} END;
+     CREATE TRIGGER fields_owed_tag_place_update AFTER UPDATE OF block_id, parent_id ON placements
+       WHEN (OLD.block_id IS NOT NEW.block_id OR OLD.parent_id IS NOT NEW.parent_id) AND (OLD.parent_id = '${TAGS}' OR NEW.parent_id = '${TAGS}')
+       BEGIN ${tagBlock('OLD.block_id')} ${tagBlock('NEW.block_id')} END;
+     CREATE TRIGGER fields_owed_tag_name AFTER UPDATE OF content ON blocks
+       WHEN OLD.content IS NOT NEW.content AND ${underTags('NEW.id')} BEGIN ${one('x', 'NEW.id')} ${tag('OLD.content')} ${tag('NEW.content')} END;
+     CREATE TRIGGER fields_owed_tag_gone BEFORE DELETE ON blocks WHEN ${underTags('OLD.id')} BEGIN ${one('x', 'OLD.id')} ${tag('OLD.content')} END;
+     CREATE TRIGGER fields_owed_tag_trash_insert AFTER INSERT ON trash WHEN ${underTags('NEW.block_id')} BEGIN ${tagBlock('NEW.block_id')} END;
+     CREATE TRIGGER fields_owed_tag_trash_delete AFTER DELETE ON trash WHEN ${underTags('OLD.block_id')} BEGIN ${tagBlock('OLD.block_id')} END;
+     INSERT INTO fields_owed (kind, id) VALUES ('all', '');
+     ```
+     The file's header says what decides a row's state and what each write logs (decisions 3 to 7).
+   - **`services/tag-fields.ts`:** import `TAGS_BLOCK_ID` from `@aleph/shared`. Add:
+     ```ts
+     const OWED_BLOCKS = "SELECT id FROM fields_owed WHERE kind = 'b'"
+     const BOUND_OWED_SQL =
+       "SELECT bp.id FROM fields_owed o CROSS JOIN block_properties bp ON bp.block_id = o.id " +
+       "CROSS JOIN block_tags bt ON bt.block_id = bp.block_id " +
+       "JOIN (SELECT tag, property_id FROM effective_tag_properties UNION SELECT tag, property_id FROM tag_properties) e " +
+       "  ON e.tag = bt.tag AND e.property_id = bp.property_id WHERE o.kind = 'b'"
+     export const OWED = 'owed'
+     const NO_VALUE = 'NOT EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = block_properties.id)'
+     ```
+     `settleStoredSources(db, among?: readonly string[] | typeof OWED)`: with `OWED`, the same two updates with `AND block_id IN (${OWED_BLOCKS})` and `id IN` / `id NOT IN (${BOUND_OWED_SQL})`, then return. The two other forms stay as they are.
+     ```ts
+     export function settleEveryField(db: Database): void {
+       db.prepare(`DELETE FROM block_properties WHERE ${NO_VALUE}`).run()
+       settleStoredSources(db)
+     }
+     function readInTagCarriers(db: Database): void {
+       if (db.prepare("SELECT EXISTS (SELECT 1 FROM fields_owed WHERE kind IN ('t', 'x'))").pluck().get() !== 1) return
+       const names = db.prepare(
+         `WITH RECURSIVE below(id) AS (
+            SELECT id FROM fields_owed WHERE kind = 'x'
+            UNION
+            SELECT p.block_id FROM placements p JOIN blocks b ON b.id = p.block_id
+             WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content IN (SELECT id FROM fields_owed WHERE kind = 't')
+            UNION
+            SELECT e.tag_id FROM below JOIN tag_extends e ON e.parent_id = below.id
+          )
+          SELECT content FROM blocks WHERE id IN (SELECT id FROM below)
+          UNION SELECT id FROM fields_owed WHERE kind = 't'`,
+       ).pluck().all() as string[]
+       db.prepare(
+         "INSERT OR IGNORE INTO fields_owed (kind, id) SELECT DISTINCT 'b', block_id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?))",
+       ).run(JSON.stringify(names))
+     }
+     export function settleOwedFields(db: Database): void {
+       if (db.prepare('SELECT EXISTS (SELECT 1 FROM fields_owed)').pluck().get() !== 1) return
+       const settle = () => {
+         if (db.prepare("SELECT EXISTS (SELECT 1 FROM fields_owed WHERE kind = 'all')").pluck().get() === 1) settleEveryField(db)
+         else {
+           readInTagCarriers(db)
+           db.prepare(`DELETE FROM block_properties WHERE block_id IN (${OWED_BLOCKS}) AND ${NO_VALUE}`).run()
+           settleStoredSources(db, OWED)
+         }
+         db.prepare('DELETE FROM fields_owed').run()
+       }
+       if (db.inTransaction) settle()
+       else db.transaction(settle)()
+     }
+     ```
+     And `restFieldsOwedTriggers(db)`: as `restListRowsTriggers`, by `GLOB 'fields_owed_*'`; its return empties the log, then creates the triggers again. Each function carries a comment saying what it holds and why, as the patch's do.
+   - **`org-sync/load.ts`:** `const fieldsOwedTable = tableExists(db, 'fields_owed')` beside the others; `const fieldsOwedBack = fieldsOwedTable ? restFieldsOwedTriggers(db) : null` after `listRowsBack`'s line; `fieldsOwedBack?.()` after `listRowsBack?.()`.
+   - **`services/take-away.ts`:** `'fields_owed'` joins `KEPT_FROM`.
+   - **`services/tag-deletion.test.ts`:** its `tables()` skips `fields_owed` beside `pin_changes`, the comment saying why. The one change to an existing test's helper.
+   - **`org-sync/load-version.test.ts`:** run it, then record the digest it prints with `version: 33`, and the comment "Its digest moved without a raise with migration v46 (EA15b part 6): an empty table, `fields_owed`…". At 503aacb5 the digest is `19ce45699e4aee9d`.
+   - **Check.** `pnpm test:guarded electron/main/services/fields-owed.test.ts electron/main/org-sync/load-version.test.ts electron/main/services/tag-deletion.test.ts electron/main/services/take-away.test.ts electron/main/services/write-line.test.ts electron/main/db/index.test.ts electron/main/org-sync/kept-index.test.ts` passes. `FIELDS_SEEDS=300 pnpm test:guarded electron/main/services/fields-owed.test.ts` passes, 25 s. `pnpm typecheck` clean.
+   - **Commit:** `feat(index): a log of the field rows an open settles, kept by triggers (migration v46)`. The open still reads everything until step 3, and the log only grows until then.
+
+3. **The open settles by the log, and records the copies only when they change.** *The launch.* Executor: fable/high.
+   - **Tests first:** apply `statement-scans.test.ts` and `org-sync/kept-index.test.ts` and run both. They fail: each case of `'an open on the kept index'` reports `block_properties` read whole, and `kept-index.test.ts` finds the log not empty.
+     - `statement-scans.test.ts`: `record()` installs once (a `recorded` flag). A new `describe('an open on the kept index')` on a folder of the file's own `source()`, with the copies a session writes (a run of the graph's places saved, an image's width). Five cases: `'with nothing written since the last one writes no row and reads no large table whole'`; `'after a tag comes off a block settles that block’s fields, reading no large table whole'`; `'after a field is bound to a tag settles the fields of the blocks carrying it, reading no large table whole'`; `'after a tag’s Extends changes settles the fields of the blocks carrying it, reading no large table whole'`; `'on an index made before the log settles every row once, and none at the open after'` (the one case whose open reads the fields whole). Each also expects the log empty after the open, and the open after it to write no row.
+     - `kept-index.test.ts`: after the kept open, `SELECT COUNT(*) FROM fields_owed` is 0, in every case. Two cases more: `'after a field holding a node is unbound from its tag, and bound again in a later session'` and `'after a tag stops extending the tag that gave its block a field'`. Their values name a node: a value with no node is the fault filed apart.
+   - **`org-sync/compact.ts`:** `settleFieldSources` calls `settleOwedFields(db)` where it ran the delete of rows with no value and `settleStoredSources(db)`. The import follows. Its comment says the rows are the ones the last session's writes logged.
+   - **`open-workspace.ts`:** import `settleOwedFields`. After the `if (compactUnwritten(…).length > 0) { … } else if (unwritten.length > 0) { … }` block: `if (unwritten.length > 0) settleOwedFields(kept)`, with the comment that the compaction's deletes logged the blocks it dropped.
+   - **`graph-places.ts`, `takePlaces`:** `const held = readRecords(db)` before the loop. In the branch `f.sha256 === last?.sha256`: `const own = held.get(name)`, and `recordFile(db, name, f.sha256, last.writtenAt)` only when `own?.sha256 !== last.sha256 || own.writtenAt !== last.writtenAt`.
+   - **`workspace-files.ts`, `settleCopies`:** in the branch `f.kind === 'read' && f.text === text`: `recordFile` only when `records.get(copy.name)?.sha256 !== f.sha256`.
+   - **Check.** The two files pass. Then the whole unit list of Verification. `pnpm typecheck` clean.
+   - **Commit:** `perf(open): an open on the kept index settles the fields the last session logged, and records the folder's copies only when they change`.
+
+4. **Measure, then write it down.** Executor: fable/medium.
+   - Run Verification's build, e2e and probes.
+   - `docs/plans/ea15-the-budgets.md`: "Part 6, built", with the table and what differs from this plan. `docs/efficiency-audit.md`: E32's row and section, fixed, with the numbers, and the correction that its 12,614 rows followed a tag's delete; the new findings below. `docs/engine.md`: the text below. `docs/testing.md`: the probe's row in the table (about 5.5 minutes a size). The main session files the findings and applies the `CLAUDE.md` line.
+   - **Commit:** `docs(ea15): part 6 built and probed`. No version raise, no tag.
+
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes |
+|---|---|---|---|
+| Unit, the list | `pnpm test:guarded` with: `open-workspace`, `open-offload`, `rebuild-behind`, `workspace-jobs`, `workspace-files`, `graph-places`, `statement-scans`, `change-sets`, `long-write`, `live-reload`, `found-reload`, `save-job`, `idle-check` (each `electron/main/<name>.test.ts`); `org-sync/kept-index`, `org-sync/load-version`, `org-sync/reload`, `org-sync/org-writer`; `services/write-line`, `services/take-away`, `services/tag-deletion`, `services/trash-view`, `services/library-filing`, `services/kept-counts`, `services/fields-owed`, `services/tag-inheritance`, `services/paste-rows`; `document/document`, `document/devices`; `db/index` | 29 files, 725 tests pass | 3.4 min |
+| The walk, longer | `FIELDS_SEEDS=300 pnpm test:guarded electron/main/services/fields-owed.test.ts` | 6 pass | 25 s |
+| Types | `pnpm typecheck` | clean | 1 min |
+| Scratch build | as part 4b's table, output to `$SCRATCH/release`, the model moved out. Check `Contents/Resources/models` is gone: a second build into the same folder left it in during planning | `app.asar` about 119.5 MB, better-sqlite3 unpacked | 2 min |
+| E2E | `env -u ELECTRON_RUN_AS_NODE E2E_APP=… node_modules/.bin/playwright test e2e/index-outlives-launch.spec.ts e2e/tag-deletion.spec.ts e2e/tag-removal.spec.ts e2e/tag-extends.spec.ts e2e/adhoc-properties.spec.ts e2e/workspace-settings.spec.ts e2e/large-write.spec.ts e2e/value-children.spec.ts e2e/derived-fields.spec.ts --workers=1` | 34 pass. `derived-fields.spec.ts:152` fails as it does on main, until its own item is fixed | 3.1 min |
+| Probe at 28k, 56k | `AUDIT_INDEX_MINUTES=0 ALEPH_AUDIT_PROFILE=1 AUDIT_SPEC=relaunch.spec.ts AUDIT_APP=… AUDIT_WORKSPACE=<grown> AUDIT_LABEL=rl-28k pnpm efficiency` | the quiet launches and the one after a note: 0 rows written, 0 read whole, hold 200 ms or less; after the tag's delete: 0 read whole, 3,886 and 9,066 rows rewritten | 5.1 and 5.3 min |
+| Probe at 100k | the same, only with 4 GB free plus inactive | the goal's lines | 5.6 min |
+
+Hold the measuring lock for every build, test and probe, each in a command of its own. Read counts first; a hold taken while another worker ran is taken again. The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+Stop and report on any of these:
+- **A seed of the walk leaves a row to settle**, at any seed count. Report the line it prints (seed, step, the log, the last eight writes). Do not add a trigger or widen one to pass it.
+- **`kept-index.test.ts`, `org-writer.test.ts`, `document.test.ts`, `devices.test.ts`, `reload.test.ts` or `write-line.test.ts` fails.** Change no existing assertion. The one helper this plan changes is `tag-deletion.test.ts`'s `tables()`.
+- **Another test that compares every table fails on `fields_owed` alone.** Leave the log out of that helper as `tag-deletion.test.ts` does, and say so. Anything else in its difference: stop.
+- **`load-version.test.ts` fails before step 2.** Main moved what a load builds; report. After step 2 it must fail by its digest alone.
+- **Step 3's counting cases pass before its code,** or a case of `'an open on the kept index'` reports a large table read whole after it. Report the statement.
+- **A quiet launch in the probe writes a row or reads a large table whole.** Report the statement from the `[probe]` line.
+- **A hold past 200 ms at a quiet launch, on a Mac with nothing else running.** Report the profile's stretch (`open`, `createWindow`).
+- **The first open of the probe keeps the window working for minutes.** The model is still in the build: move it out and run again.
+- **Main moved `open-workspace.ts`, `compact.ts`, `tag-fields.ts`, `load.ts` or the migrations list under you.** Merge, and run the step's check again.
+- **Memory, the user's Aleph, the working tree.** Part 4b's rules hold.
+
+#### Claude's calls, to overturn
+
+- **The log names tags, and the settle works out which blocks carry them.** The simpler log, a block or everything, read the whole table after any change to a tag's fields or Extends, and after a tag's delete. Showoff has 13 tags that extend another.
+- **The rows a settle rewrites stay in the hold before the window.** After a tag on 4,554 rows is deleted at 100k that is 148 ms, once. Moving it behind the window means a row can show "No tag gives this field any more" for a moment after a launch.
+- **The first launch after the update reads everything once.**
+- **A tag renamed logs its name twice and its block,** so the launch after it settles its carriers' rows, which a rename leaves right. Kept: the triggers cannot tell a rename from a binding moved to another tag.
+- **The settle runs in one transaction** where the three statements each committed alone.
+- **The Trash's own settle at the open is left to E42.**
+
+#### Questions for you
+
+None. No option here changes what you see, and none trades one cost you would notice for another.
+
+#### For docs/engine.md
+
+In "Launch, reload and the kept index", after the sentence ending "extend it when adding such a state.":
+
+> The fields' rows are settled from a log (EA15b part 6, migration v46): triggers write into `fields_owed` what a write can leave with a row no load builds. A field's row made, or given another block, definition or source, a value deleted or moved, and a tag given, taken or renamed on a block log the block (`b`). A binding made, taken or changed logs the tag's name (`t`). A tag's Extends changed logs the tag's block (`x`), and a tag's block placed under Tags or taken from it, renamed, trashed, restored or deleted logs its block and its name. `settleOwedFields` reads each logged name and tag block as the blocks carrying that tag or a tag that extends it, down the Extends edges as they stand, settles those blocks' rows with the logged blocks', and empties the log. A load rests the triggers and leaves the log empty. An index made before the log holds `all` and settles every row once. An open with nothing logged reads no large table whole and writes no row (`statement-scans.test.ts`), the folder's copies recorded only when their text changed. `services/fields-owed.test.ts` holds the log's settle to the settle of every row over random writes, through the services and straight to the tables, and holds each trigger by its own write.
+
+#### For CLAUDE.md
+
+For the main session to apply with Miguel, once the part is built. In **What a load can't rebuild**, after "extend it when adding such a state.": "A field's row is settled from `fields_owed` (migration v46): a write that can leave one as no load builds it joins the log's triggers and `services/fields-owed.test.ts`. A new settle at the open reads a log its triggers keep: an open with nothing logged reads no large table whole and writes no row (`statement-scans.test.ts`)."
+
+**From the planning, for the runs** (2026-11-27). Executors by step: 1 and 4 fable/medium, 2 and 3 fable/high. Two runs: steps 1 to 3, then step 4 with the build, the e2e and the probes. Prototyped and run once: every step's code and every test named, the 29 unit files (725 tests), the walk at 300 seeds, each of the 20 triggers taken out, the typecheck, the nine e2e specs, the probe on main and on the prototype at 28k, 56k and 100k, 100k twice. Not run: the state between steps 2 and 3 (the counting test was run on main, which has no log, with its read of the log stubbed: every case fails on the three statements); the index of a workspace in use taken through the migration by the app (the `all` path is held by two unit cases); a second computer on the folder; search by meaning on; 500k and a million; the full unit suite; the full e2e suite. The prototype's 28k and 56k timings were taken while another worker's build may have run.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from
