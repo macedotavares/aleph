@@ -73,7 +73,7 @@ test('backticks make code, saved as ~code~, and the file reads back the same', a
     await gotoSection(page, 'Home')
     await row(page, 'first').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
-    await page.keyboard.type(' run `npm install` now')
+    await page.keyboard.type(' run `npm install`now')
     const typed = await state(page)
     expect(typed.html).toBe(`first run ${code('npm install')} now`)
     // The row typed before C2 with `=…=` from Emacs reads as code too.
@@ -86,6 +86,77 @@ test('backticks make code, saved as ~code~, and the file reads back the same', a
     expect(await row(page, '`verbatim`').innerHTML()).toBe(
       '<code class="inline-code" data-mark="="><span class="code-mark">`</span>verbatim<span class="code-mark">`</span></code> by Emacs',
     )
+  } finally {
+    await ws.close()
+  }
+})
+
+test('the closing backtick adds a space after the code, and the next word starts after it', async () => {
+  const ws = await launchWith(TREE)
+  const page = ws.page
+  try {
+    await gotoSection(page, 'Home')
+    await row(page, 'first').click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.type(' a `code`')
+    // The space is there in the frame the backtick lands, the caret after it.
+    const closed = await state(page)
+    expect(closed.html).toBe(`first a ${code('code')} `)
+    expect(closed.caret).toBe('first a `code` '.length)
+    await page.keyboard.type('word')
+    const typed = await state(page)
+    expect(typed.html).toBe(`first a ${code('code')} word`)
+    expect(typed.caret).toBe('first a `code` word'.length)
+    await expect.poll(() => headings(ws.dir)).toContain('*** first a ~code~ word')
+
+    // Backspace takes the space and keeps the code closed.
+    await caretTo(page, 'first a `code` '.length)
+    await page.keyboard.press('Backspace')
+    const back = await state(page)
+    expect(back.html).toBe(`first a ${code('code')}word`)
+    expect(back.caret).toBe('first a `code`'.length)
+    await expect.poll(() => headings(ws.dir)).toContain(`*** first a ~code~${'\u200B'}word`)
+
+    // A space already after the caret is the only one: no second is added.
+    await row(page, 'run npm now').click()
+    await caretTo(page, 4)
+    await page.keyboard.type('`')
+    await caretTo(page, 8)
+    await page.keyboard.type('`')
+    const spaced = await state(page)
+    expect(spaced.html).toBe(`run ${code('npm')} now`)
+    expect(spaced.caret).toBe('run `npm`'.length)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a space typed right after the closing backtick is the one the code already has', async () => {
+  const ws = await launchWith(TREE)
+  const page = ws.page
+  try {
+    await gotoSection(page, 'Home')
+    await row(page, 'first').click()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await page.keyboard.type(' a `code`')
+    await page.keyboard.type(' ')
+    const spaced = await state(page)
+    expect(spaced.html).toBe(`first a ${code('code')} `)
+    expect(spaced.caret).toBe('first a `code` '.length)
+    await page.keyboard.type('word')
+    const typed = await state(page)
+    expect(typed.html).toBe(`first a ${code('code')} word`)
+    await expect.poll(() => headings(ws.dir)).toContain('*** first a ~code~ word')
+
+    // A letter between ends the window: the space after it is typed as is.
+    await page.keyboard.type(' `x`')
+    await page.keyboard.type('y')
+    await page.keyboard.type(' ')
+    expect((await state(page)).text).toBe('first a `code` word `x` y ')
+    // So does a second space.
+    await page.keyboard.type('`z`')
+    await page.keyboard.type('  ')
+    expect((await state(page)).text).toBe('first a `code` word `x` y `z`  ')
   } finally {
     await ws.close()
   }

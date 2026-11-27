@@ -192,6 +192,113 @@ describe('repairing after an input', () => {
   })
 })
 
+describe('typing the closing backtick', () => {
+  const typed = (data: string | null, inputType = 'insertText') => ({ event: new InputEvent('input', { inputType, data }) })
+  /** A row whose text is `text`, the caret at `caret`, as the browser leaves it after the key. */
+  function afterKey(text: string, caret: number): HTMLDivElement {
+    const el = editor('')
+    el.textContent = text
+    caretAt(el.firstChild!, caret)
+    return el
+  }
+
+  it('adds a space after the code, and the caret goes after it', () => {
+    const el = afterKey('run `npm`', 9)
+    expect(repairInlineCode(el, typed('`'))).toBe(true)
+    expect(code(el).textContent).toBe('`npm`')
+    expect(el.textContent).toBe('run `npm` ')
+    expect(getCursorOffset(el)).toBe(10)
+    expect(caretInInlineCode(el, getCursorOffset(el))).toBe(false)
+    expect(serializeEditorDOM(el)).toBe('run ~npm~ ')
+  })
+
+  it('adds no second space when one already follows the caret', () => {
+    const el = afterKey('run `npm` now', 9)
+    expect(repairInlineCode(el, typed('`'))).toBe(true)
+    expect(el.textContent).toBe('run `npm` now')
+    expect(getCursorOffset(el)).toBe(9)
+    expect(serializeEditorDOM(el)).toBe('run ~npm~ now')
+  })
+
+  it('adds a space before a word that follows, so the code does not touch it', () => {
+    const el = afterKey('run `npm`now', 9)
+    repairInlineCode(el, typed('`'))
+    expect(el.textContent).toBe('run `npm` now')
+    expect(getCursorOffset(el)).toBe(10)
+  })
+
+  it('adds nothing for a paste, a composition or an input that is no backtick', () => {
+    for (const opts of [typed('`', 'insertFromPaste'), typed('x'), typed(null, 'deleteContentBackward')]) {
+      const el = afterKey('run `npm`', 9)
+      repairInlineCode(el, opts)
+      expect(el.textContent, String(opts.event.inputType)).toBe('run `npm`')
+      expect(getCursorOffset(el)).toBe(9)
+    }
+  })
+
+  /** What the browser leaves after the key `data` is typed at the caret. */
+  function typeKey(el: HTMLElement, data: string): { event: InputEvent } {
+    const sel = getSelection()!
+    const node = sel.focusNode as Text
+    const at = sel.focusOffset
+    node.data = node.data.slice(0, at) + data + node.data.slice(at)
+    caretAt(node, at + data.length)
+    return typed(data)
+  }
+
+  it('swallows a space typed right after the auto-space: one space stays, the caret after it', () => {
+    const el = afterKey('run `npm`', 9)
+    repairInlineCode(el, typed('`'))
+    expect(repairInlineCode(el, typeKey(el, ' '))).toBe(true)
+    expect(el.textContent).toBe('run `npm` ')
+    expect(getCursorOffset(el)).toBe(10)
+    expect(serializeEditorDOM(el)).toBe('run ~npm~ ')
+    // Then the word, and a space after it lands as typed.
+    repairInlineCode(el, typeKey(el, 'a'))
+    repairInlineCode(el, typeKey(el, ' '))
+    expect(el.textContent).toBe('run `npm` a ')
+  })
+
+  it('lets the space land when a letter came first, and a second one after a swallow', () => {
+    const el = afterKey('run `npm`', 9)
+    repairInlineCode(el, typed('`'))
+    repairInlineCode(el, typeKey(el, 'a'))
+    repairInlineCode(el, typeKey(el, ' '))
+    expect(el.textContent).toBe('run `npm` a ')
+
+    const two = afterKey('run `npm`', 9)
+    repairInlineCode(two, typed('`'))
+    repairInlineCode(two, typeKey(two, ' '))
+    repairInlineCode(two, typeKey(two, ' '))
+    expect(two.textContent).toBe('run `npm`  ')
+    expect(getCursorOffset(two)).toBe(11)
+  })
+
+  it('lets the space land when the caret moved away and back', async () => {
+    const el = afterKey('run `npm`', 9)
+    repairInlineCode(el, typed('`'))
+    setCursorAt(el, 3)
+    await new Promise((r) => setTimeout(r, 0))
+    setCursorAt(el, 10)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(repairInlineCode(el, typeKey(el, ' '))).toBe(false)
+    expect(el.textContent).toBe('run `npm`  ')
+  })
+
+  it('keeps the code closed when Backspace takes the space', () => {
+    const el = afterKey('run `npm`', 9)
+    repairInlineCode(el, typed('`'))
+    // The browser's Backspace takes the space the caret follows.
+    const tail = code(el).nextSibling as Text
+    tail.data = ''
+    caretAt(tail, 0)
+    repairInlineCode(el, typed(null, 'deleteContentBackward'))
+    expect(code(el).textContent).toBe('`npm`')
+    expect(el.textContent).toBe('run `npm`')
+    expect(serializeEditorDOM(el)).toBe('run ~npm~')
+  })
+})
+
 describe('Enter inside code', () => {
   it('leaves each half of the code in its row', () => {
     const el = editor('a ~npm~ b')

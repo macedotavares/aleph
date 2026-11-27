@@ -31,6 +31,7 @@ import {
   emphasisClosedAt,
   emphasisKey,
   emphasisMark,
+  findBacktickSpans,
   formatOrgFileLink,
   formatOrgLink,
   formatOrgWebLink,
@@ -1190,12 +1191,100 @@ export function repairInlineCode(el: HTMLElement, opts: { event?: Event } = {}):
   if ((opts.event as InputEvent | undefined)?.isComposing) return false
   const points = selectionPoints(el)
   const read = readEditor(el, points)
+  // Whatever this input is, the window of the auto-space ends with it; a
+  // space typed first is the one the auto-space stands in for.
+  const kept = autoSpace
+  autoSpace = null
+  if (kept !== null && swallowTypedSpace(el, read, opts.event, kept)) return true
   if (closeTypedEmphasis(el, read, opts.event)) return true
+  if (closeTypedCode(el, read, opts.event)) return true
   if (read.canonical) return false
   rebuildEditor(el, read.pieces)
   const [start, end] = read.offsets
   if (start !== undefined && start >= 0) selectOffsets(el, start, end !== undefined && end >= 0 ? end : start)
   return true
+}
+
+/**
+ * The closing backtick just typed: when it closes code at the caret, the
+ * code is made and a space follows it, the caret after the space, so the
+ * next word doesn't touch the code. No second space when whitespace
+ * already follows the caret. Only a typed backtick (`insertText`), so
+ * pasted text and text read from the file stay as they are. The space
+ * lands in the same input as the backtick, so it is part of the same edit.
+ * False when nothing was done here: the caller's repair then makes the code.
+ */
+function closeTypedCode(el: HTMLElement, read: EditorRead, event: Event | undefined): boolean {
+  const input = event as InputEvent | undefined
+  if (input?.inputType !== 'insertText' || input.data !== '`') return false
+  const [start, end] = read.offsets
+  if (start === undefined || start < 0 || start !== end) return false
+  let base = 0
+  for (let k = 0; k < read.pieces.length; k++) {
+    const p = read.pieces[k]!
+    const len = visibleLength(p)
+    if (p.kind === 'text' && start > base && start <= base + len) {
+      const at = start - base
+      if (!findBacktickSpans(p.text).some((span) => span.end === at)) return false
+      const next = at < p.text.length ? p.text[at] : read.pieces[k + 1]?.kind === 'text' ? (read.pieces[k + 1] as { text: string }).text[0] : undefined
+      if (next !== undefined && /\s/.test(next)) return false
+      const pieces = read.pieces.slice()
+      pieces[k] = { ...p, text: `${p.text.slice(0, at)} ${p.text.slice(at)}` }
+      rebuildEditor(el, pieces)
+      selectOffsets(el, start + 1, start + 1)
+      keepAutoSpace(el, start + 1)
+      return true
+    }
+    base += len
+  }
+  return false
+}
+
+/**
+ * The space `closeTypedCode` added, while the very next input could still
+ * be a typed space that it stands in for: the caret's offset just after it.
+ * Any other input, and any move of the caret, ends the window.
+ */
+let autoSpace: { el: HTMLElement; at: number } | null = null
+let watchingAutoSpace = false
+
+function keepAutoSpace(el: HTMLElement, at: number): void {
+  autoSpace = { el, at }
+  if (watchingAutoSpace) return
+  watchingAutoSpace = true
+  document.addEventListener('selectionchange', () => {
+    if (autoSpace === null) return
+    const sel = selectionOffsets(autoSpace.el)
+    if (sel === null || sel[0] !== autoSpace.at || sel[1] !== autoSpace.at) autoSpace = null
+  })
+}
+
+/**
+ * A single space typed with the caret right after the auto-space: the row
+ * keeps the one space, the caret stays after it. The window closes with it,
+ * so a second space typed after lands as typed.
+ */
+function swallowTypedSpace(el: HTMLElement, read: EditorRead, event: Event | undefined, kept: { el: HTMLElement; at: number }): boolean {
+  const input = event as InputEvent | undefined
+  if (kept.el !== el || input?.inputType !== 'insertText' || input.data !== ' ') return false
+  const [start, end] = read.offsets
+  if (start !== kept.at + 1 || end !== start) return false
+  let base = 0
+  for (let k = 0; k < read.pieces.length; k++) {
+    const p = read.pieces[k]!
+    const len = visibleLength(p)
+    if (p.kind === 'text' && kept.at - 1 >= base && start <= base + len) {
+      const from = kept.at - 1 - base
+      if (p.text.slice(from, from + 2) !== '  ') return false
+      const pieces = read.pieces.slice()
+      pieces[k] = { ...p, text: p.text.slice(0, from) + p.text.slice(from + 1) }
+      rebuildEditor(el, pieces)
+      selectOffsets(el, kept.at, kept.at)
+      return true
+    }
+    base += len
+  }
+  return false
 }
 
 /** A piece's length in the editor's visible text. */
