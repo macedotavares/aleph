@@ -122,6 +122,7 @@ export function MapSearch({
       <TextInput
         ref={input}
         search
+        clearable
         size="large"
         floating
         boxClassName="map-search-field"

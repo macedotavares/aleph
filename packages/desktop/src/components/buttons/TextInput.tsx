@@ -1,5 +1,6 @@
-import { forwardRef, type ComponentPropsWithoutRef } from 'react'
+import { forwardRef, useCallback, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { Icon } from '../Icon.js'
+import { Button } from './Button.js'
 
 // The one text field (design-system D136, revised from D4 on 2026-11-21):
 // every form field and search field in the app is this component, so one
@@ -21,23 +22,77 @@ export interface TextInputProps extends Omit<ComponentPropsWithoutRef<'input'>, 
   floating?: boolean
   /** Layout for the box a search field draws (position, margin, width). */
   boxClassName?: string
+  /**
+   * A clear inside the field's end, shown only while the field holds text (a
+   * controlled field: `value` is read). It empties the field through the
+   * field's own `onChange`, as typing the text away would, and leaves the
+   * caret in it. It takes no Tab stop and no mousedown focus, so a picker's
+   * keyboard use and a field's blur are as they were. A boxed field that is
+   * no search field is drawn as the box, with no magnifier.
+   */
+  clearable?: boolean
 }
 
 const join = (...parts: ReadonlyArray<string | false | undefined>) => parts.filter(Boolean).join(' ')
 
+/** Empty an input the way typing would: React's `onChange` runs with `''`, then the caret returns. */
+function clearInput(input: HTMLInputElement) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '')
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  input.focus()
+}
+
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
-  { look = 'field', size = 'regular', dense = false, search = false, floating = false, boxClassName, className, type, ...rest },
+  { look = 'field', size = 'regular', dense = false, search = false, floating = false, clearable = false, boxClassName, className, type, ...rest },
   ref,
 ) {
-  if (look === 'bare') return <input ref={ref} type={type} className={join('input--bare', className)} {...rest} />
-  if (look === 'inline') return <input ref={ref} type={type} className={join('input--inline', className)} {...rest} />
-  if (look === 'word') return <input ref={ref} type={type} className={join('input--word', className)} {...rest} />
+  const inner = useRef<HTMLInputElement | null>(null)
+  const setRef = useCallback(
+    (el: HTMLInputElement | null) => {
+      inner.current = el
+      if (typeof ref === 'function') ref(el)
+      else if (ref) ref.current = el
+    },
+    [ref],
+  )
+  const held = rest.value !== undefined && String(rest.value) !== ''
+  const clear: ReactNode =
+    clearable && held && (look === 'field' || look === 'bare') ? (
+      <Button
+        variant="ghost"
+        size="small"
+        iconOnly
+        round
+        className="input-clear"
+        title="Clear"
+        aria-label="Clear"
+        tabIndex={-1}
+        disabled={rest.disabled}
+        // The press never takes focus off the field, so its blur runs nothing and the caret stays.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => inner.current && clearInput(inner.current)}
+      >
+        <Icon name="dismiss" size={16} />
+      </Button>
+    ) : null
+  const field = (cls: string, kind = type) => <input ref={setRef} type={kind} className={cls} {...rest} />
+  if (look === 'bare') {
+    return (
+      <>
+        {field(join('input--bare', className))}
+        {clear}
+      </>
+    )
+  }
+  if (look === 'inline') return field(join('input--inline', className))
+  if (look === 'word') return field(join('input--word', className))
   const modifiers = [size === 'large' && 'input--large', dense && 'input--dense', floating && 'input--floating'] as const
-  if (!search) return <input ref={ref} type={type} className={join('input', ...modifiers, className)} {...rest} />
+  if (!search && !clearable) return field(join('input', ...modifiers, className))
   return (
     <span className={join('input-box', ...modifiers, boxClassName)}>
-      <Icon name="search" size={16} className="input-box-icon" />
-      <input ref={ref} type={type ?? 'search'} className={join('input-box-control', className)} {...rest} />
+      {search && <Icon name="search" size={16} className="input-box-icon" />}
+      {field(join('input-box-control', className), search ? (type ?? 'search') : type)}
+      {clear}
     </span>
   )
 })

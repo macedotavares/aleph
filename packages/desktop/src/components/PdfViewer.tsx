@@ -571,6 +571,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
             <TextInput
               ref={findInputRef}
               search
+              clearable
               boxClassName="pdf-viewer-find-box"
               className="pdf-viewer-find-input"
               type="text"

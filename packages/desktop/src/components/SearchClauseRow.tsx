@@ -581,6 +581,7 @@ function TextClauseEditor({
         <option value="not-exact">does not contain exactly</option>
       </Select>
       <TextInput
+        clearable
         dense
         type="text"
         className="search-clause-input"
@@ -610,6 +611,7 @@ function MeaningClauseEditor({
       <span className="search-clause-subject">Meaning</span>
       <span className="search-clause-subject">about</span>
       <TextInput
+        clearable
         dense
         type="text"
         className="search-clause-input"
@@ -1181,6 +1183,7 @@ function SingleValueEditor({
   // text, url, image, location, file — plain text input.
   return (
     <TextInput
+      clearable
       dense
       type="text"
       className="search-clause-input"

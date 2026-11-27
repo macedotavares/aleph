@@ -123,6 +123,7 @@ export function PickerPopover({
         <TextInput
           ref={inputRef}
           search
+          clearable
           type="text"
           boxClassName="picker-search-box"
           className="picker-search"

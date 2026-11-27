@@ -6,7 +6,8 @@
 
 import { createRef } from 'react'
 import { describe, expect, it } from 'vitest'
-import { render } from '@testing-library/react'
+import { useState } from 'react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { TextInput } from './TextInput.js'
 
 describe('TextInput', () => {
@@ -73,5 +74,89 @@ describe('TextInput', () => {
     const { container } = render(<TextInput search boxClassName="the-box" className="the-input" />)
     expect(container.querySelector('.the-box > input.the-input')).not.toBeNull()
     expect(container.querySelector('input.the-box')).toBeNull()
+  })
+
+  describe('clearable', () => {
+    function Held({ initial, look, search, onChange }: { initial: string; look?: 'bare'; search?: boolean; onChange?: (v: string) => void }) {
+      const [value, setValue] = useState(initial)
+      return (
+        <div data-testid="row">
+          <TextInput
+            clearable
+            look={look ?? 'field'}
+            search={search ?? false}
+            aria-label="Find"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value)
+              onChange?.(e.target.value)
+            }}
+          />
+        </div>
+      )
+    }
+
+    it('draws no clear while the field is empty, one while it holds text', () => {
+      render(<Held initial="" search />)
+      expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
+      fireEvent.change(screen.getByLabelText('Find'), { target: { value: 'ab' } })
+      expect(screen.getByRole('button', { name: 'Clear' })).not.toBeNull()
+      fireEvent.change(screen.getByLabelText('Find'), { target: { value: '' } })
+      expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
+    })
+
+    it('clicking it runs the field\'s own change with an empty string and leaves the caret in the field', () => {
+      const seen: string[] = []
+      render(<Held initial="porto" search onChange={(v) => seen.push(v)} />)
+      const input = screen.getByLabelText('Find') as HTMLInputElement
+      expect(document.activeElement).not.toBe(input)
+      fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+      expect(seen).toEqual([''])
+      expect(input.value).toBe('')
+      expect(document.activeElement).toBe(input)
+      expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
+    })
+
+    it('takes no Tab stop and keeps the field\'s focus on mousedown', () => {
+      render(<Held initial="porto" search />)
+      const button = screen.getByRole('button', { name: 'Clear' })
+      expect(button.getAttribute('tabindex')).toBe('-1')
+      // mousedown's default (moving focus to the button) is prevented
+      expect(fireEvent.mouseDown(button)).toBe(false)
+    })
+
+    it('sits in the box after the input, as a round small ghost button', () => {
+      const { container } = render(<Held initial="porto" search />)
+      const box = container.querySelector('.input-box')!
+      expect([...box.children].map((el) => el.tagName.toLowerCase())).toEqual(['svg', 'input', 'button'])
+      const button = box.querySelector('button')!
+      expect(button.className).toContain('btn--ghost')
+      expect(button.className).toContain('btn--small')
+      expect(button.className).toContain('btn--round')
+      expect(button.className).toContain('input-clear')
+    })
+
+    it('a bare field puts the clear beside the input in its container', () => {
+      const { getByTestId } = render(<Held initial="porto" look="bare" />)
+      expect([...getByTestId('row').children].map((el) => el.tagName.toLowerCase())).toEqual(['input', 'button'])
+    })
+
+    it('a boxed field that is no search field is drawn as the box with no magnifier', () => {
+      const { container } = render(<Held initial="porto" />)
+      const box = container.querySelector('.input-box')!
+      expect([...box.children].map((el) => el.tagName.toLowerCase())).toEqual(['input', 'button'])
+      expect(box.querySelector('input')!.className).toBe('input-box-control')
+    })
+
+    it('keeps the ref on the input', () => {
+      const ref = createRef<HTMLInputElement>()
+      const { container } = render(<TextInput ref={ref} clearable search value="x" onChange={() => {}} />)
+      expect(ref.current).toBe(container.querySelector('input'))
+    })
+
+    it('a field without the prop never draws one', () => {
+      render(<TextInput search value="porto" onChange={() => {}} aria-label="Find" />)
+      expect(screen.queryByRole('button')).toBeNull()
+    })
   })
 })

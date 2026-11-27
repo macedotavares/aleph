@@ -3188,6 +3188,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
               <span className="graph-control-label">Search</span>
               <TextInput
                 search
+                clearable
                 boxClassName="graph-search-box"
                 className="graph-search-input"
                 placeholder="Find a node…"

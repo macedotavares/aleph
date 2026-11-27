@@ -252,6 +252,20 @@
   display: none;
 }
 
+/* A field's clear (`clearable`): a small round ghost Button at the end of the
+   field, there only while the field holds text. No motion of its own: it
+   comes and goes in the frame of the keystroke that fills or empties the
+   field (motion rule 1, typing is still); the Button's hover and press
+   washes are its own. Inside a box it sits 4px closer to the edge than the
+   text's padding, so its gap to the edge reads as its gap above and below. */
+.input-clear {
+  flex: none;
+}
+
+.input-box > .input-clear {
+  margin-right: calc(var(--space-2) * -1);
+}
+
 .input::placeholder,
 .input-box-control::placeholder {
   color: var(--ink-faint);

@@ -334,6 +334,7 @@ export function SelectionMentionAutocomplete({
         <TextInput
           ref={inputRef}
           search
+          clearable
           boxClassName="mention-autocomplete-search-box"
           className="mention-autocomplete-search"
           type="text"

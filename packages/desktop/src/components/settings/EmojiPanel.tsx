@@ -178,6 +178,7 @@ export function EmojiPanel({
         <TextInput
           ref={inputRef}
           search
+          clearable
           type="text"
           boxClassName="emoji-panel-search-box"
           className="emoji-panel-search"

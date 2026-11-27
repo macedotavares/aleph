@@ -69,6 +69,7 @@ export function CommandPalette({
           <TextInput
             ref={inputRef}
             look="bare"
+          clearable
             className="global-search-input"
             type="text"
             placeholder="Type an action"
