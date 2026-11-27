@@ -108,6 +108,58 @@ test.describe('Enter and Backspace', () => {
     })
   })
 
+  // Enter on a selection takes the selected text out and splits the value
+  // there, as in a plain row (backlog 01a21a27-f986).
+  async function selectInValue(page: Page, from: number, to: number) {
+    await page.evaluate(([from, to]) => {
+      const el = document.activeElement as HTMLElement
+      const range = document.createRange()
+      range.setStart(el.firstChild!, from!)
+      range.setEnd(el.firstChild!, to!)
+      const sel = window.getSelection()!
+      sel.removeAllRanges()
+      sel.addRange(range)
+    }, [from, to])
+  }
+  async function textsOf(page: Page, key: string) {
+    return valuesOf(page, key).locator('.block-editor-input').allInnerTexts()
+  }
+
+  test('Enter on a selection from the start of a value leaves an empty value above and keeps what followed', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('one two three')
+      await selectInValue(page, 0, 4)
+      await page.keyboard.press('Enter')
+      await expect.poll(() => textsOf(page, 'status')).toEqual(['', 'two three'])
+      await page.waitForTimeout(600)
+      await expect.poll(() => textsOf(page, 'status')).toEqual(['', 'two three'])
+      // One undo brings back the text with its selection and takes the empty value away. (Redo of the add mints a new value id, so the reorder after it names a stale id: a gap in the history store, not covered here.)
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(() => textsOf(page, 'status')).toEqual(['one two three'])
+    })
+  })
+
+  test('Enter on a selection in the middle of a value removes it and splits the value there', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('one two three')
+      await selectInValue(page, 3, 7)
+      await page.keyboard.press('Enter')
+      await expect.poll(() => textsOf(page, 'status')).toEqual(['one', ' three'.trimStart()])
+    })
+  })
+
+  test('Enter on a selection that reaches the end of a value leaves an empty value after', async () => {
+    await withDraft(async (page) => {
+      await addValueTo(page, 'status')
+      await page.keyboard.type('one two three')
+      await selectInValue(page, 3, 13)
+      await page.keyboard.press('Enter')
+      await expect.poll(() => textsOf(page, 'status')).toEqual(['one', ''])
+    })
+  })
+
   test('Backspace on an empty value removes it, and the block survives', async () => {
     await withDraft(async (page) => {
       await addValueTo(page, 'status')

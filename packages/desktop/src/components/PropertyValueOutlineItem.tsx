@@ -246,7 +246,8 @@ function PropertyValueRow({
   }, [siblingValues, selfIndex, value.id, propertyId, onRemoveValue, onLastValueRemoved, bump])
 
   // Enter, read against the property instead of the tree.
-  //  • caret at start        → empty sibling value above (multi only)
+  //  • caret at start        → empty sibling value above (multi only); a
+  //    selection from the start is cut out, the value keeps what followed it
   //  • visible children      → save head; tail becomes the first child
   //  • no visible children   → sibling value after (multi), else nothing
   const handleEnter = useCallback(
@@ -256,17 +257,23 @@ function PropertyValueRow({
       try {
         if (head === '') {
           if (!propertyMulti) return
-          // Orphan block — see PropertyField for the rationale.
-          const newBlock = await localDataService.createBlock(
-            '',
-            null,
-            null,
-            generateKeyBetween(null, null),
-          )
-          const newVal = await onAddValue(propertyId, '', newBlock.block.id)
-          const newOrder = [...siblingValues.map(v => v.id)]
-          newOrder.splice(selfIndex, 0, newVal.id)
-          onReorderValues(propertyId, newOrder)
+          // One undo step: the empty value above and the value's own text.
+          await historyStore.batch('enter-split', async () => {
+            // Orphan block — see PropertyField for the rationale.
+            const newBlock = await localDataService.createBlock(
+              '',
+              null,
+              null,
+              generateKeyBetween(null, null),
+            )
+            const newVal = await onAddValue(propertyId, '', newBlock.block.id)
+            const newOrder = [...siblingValues.map(v => v.id)]
+            newOrder.splice(selfIndex, 0, newVal.id)
+            await onReorderValues(propertyId, newOrder)
+            // A selection from the start was cut out, as in a plain row: the
+            // value keeps what followed it (`cutsStart` in OutlineItem).
+            if (tail !== row.content) await localDataService.updateBlock(blockId, tail, null)
+          }, value.id)
           bump()
           // Cursor stays in the current value; don't refocus.
           return
