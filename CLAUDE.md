@@ -543,6 +543,11 @@ user has open. Its hard rules:
   (since 2026-11-24). What goes where: `docs/testing.md`, In the cloud. The
   cloud's results reach the Mac by git, a row a run in `docs/cloud-runs.md`,
   each holding for its commit.
+- A gesture added to Aleph joins the efficiency catalogue
+  (`packages/desktop/audit/gestures.spec.ts`) and gets its budget in
+  `audit/budgets.json` in the same commit (`pnpm test:budgets --set`,
+  `docs/testing.md`, The budgets); a commit that raises a ceiling says why
+  in its message.
 - The user's own Aleph is rebuilt and relaunched at the end of the work by
   the session that did it, never by a subagent; their iPhone likewise.
 
