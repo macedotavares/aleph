@@ -1,7 +1,8 @@
 // Enter's hold (`enter-hold.ts`): the text typed between Enter and the
 // caret's arrival in the new row goes into the new row, typed on the row
 // being left or on the page once focus has fallen there (the row being left
-// mounted again, 2026-11-24), and back into the row being left when the Enter
+// mounted again, 2026-11-24) or in that row's editor mounted again, where the
+// focus keeper put the caret, and back into the row being left when the Enter
 // is refused.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -124,6 +125,59 @@ describe('holdEnterTyping', () => {
     expect(press('k')).toBe(true)
     hold.release()
     expect(into).toEqual([{ text: 'ok', at: again }])
+  })
+
+  it('holds letters typed once the focus keeper put the caret in the row being left mounted again', async () => {
+    const insert = vi.fn()
+    document.execCommand = insert
+    const left = editor('left')
+    left.focus()
+    const hold = holdEnterTyping(left)
+    expect(typeIn(left, 'm')).toBe(true)
+    // The row being left is mounted again, and the keeper's restore puts the
+    // caret in its new editor before the new row takes it.
+    left.remove()
+    left.blur()
+    const again = editor('left')
+    again.focus()
+    expect(typeIn(again, 'a')).toBe(true)
+    expect(typeIn(again, 'p')).toBe(true)
+    const made = editor('made')
+    hold.landIn('made')
+    made.focus()
+    await tick()
+    expect(insert).toHaveBeenCalledWith('insertText', false, 'map')
+    // The hold is over: typing in the row is its own again.
+    expect(typeIn(again, 'x')).toBe(false)
+  })
+
+  it('puts them back into the editor the keeper restored when the Enter is refused', () => {
+    const into: Array<{ text: string; at: Element | null }> = []
+    document.execCommand = ((_: string, __: boolean, text: string) => {
+      into.push({ text, at: document.activeElement })
+      return true
+    }) as typeof document.execCommand
+    const left = editor('left')
+    left.focus()
+    const hold = holdEnterTyping(left)
+    left.remove()
+    left.blur()
+    const again = editor('left')
+    again.focus()
+    expect(typeIn(again, 'o')).toBe(true)
+    expect(typeIn(again, 'k')).toBe(true)
+    hold.release()
+    expect(into).toEqual([{ text: 'ok', at: again }])
+  })
+
+  it('leaves typing in another row with an editor of its own to that row', () => {
+    const left = editor('left')
+    const other = editor('other')
+    left.focus()
+    const hold = holdEnterTyping(left)
+    other.focus()
+    expect(typeIn(other, 'q')).toBe(false)
+    hold.release()
   })
 
   it('leaves a key pressed in another editor to that editor', () => {

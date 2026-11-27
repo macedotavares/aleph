@@ -6,6 +6,12 @@
 // splitting the phrase. Nothing on main mounts the row again in that wait,
 // so the case is built: the row being left loses focus right after Enter,
 // and the new row's caret waits until part of the phrase has been typed.
+//
+// The focus keeper can bring the caret back before the new row takes it: 60
+// ms after focus fell, it puts it at the end of the row being left's editor
+// mounted again (`useFocusKeeper`). The second case builds that too: the
+// row being left's editor is swapped for a copy right after Enter, as a mount
+// of it again would, and the keeper puts the caret in the copy.
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 
@@ -25,8 +31,8 @@ const rows = (page: Page) => main(page).locator('.outline-item-row[data-placemen
  * only once `__releaseFocus()` runs; Enter takes focus from the row being
  * left, so it falls to the page.
  */
-async function holdNewRowsFocus(page: Page, leftId: string) {
-  await page.evaluate((left) => {
+async function holdNewRowsFocus(page: Page, leftId: string, away: 'blur' | 'remount' = 'blur') {
+  await page.evaluate(({ left, away }) => {
     const queue: Array<() => void> = []
     const held = new Set<Element>()
     const holds = (el: Element) => {
@@ -54,7 +60,8 @@ async function holdNewRowsFocus(page: Page, leftId: string) {
       }
       addRange.call(this, range)
     }
-    const w = window as unknown as { __releaseFocus: () => void }
+    const w = window as unknown as { __releaseFocus: () => void; __mountedAgain: HTMLElement | null; __putBack: () => void }
+    w.__mountedAgain = null
     w.__releaseFocus = () => {
       HTMLElement.prototype.focus = focus
       Selection.prototype.addRange = addRange
@@ -65,10 +72,19 @@ async function holdNewRowsFocus(page: Page, leftId: string) {
       window.removeEventListener('keydown', onEnter)
       // After Enter's own handler: the row being left drops focus, as a
       // mount of it again would.
-      queueMicrotask(() => (document.activeElement as HTMLElement | null)?.blur())
+      queueMicrotask(() => {
+        const el = document.activeElement as HTMLElement | null
+        if (el === null || away === 'blur') return void el?.blur()
+        // Its editor swapped for a copy: the editor the row would mount
+        // again. React keeps the first, put back before the new row's caret.
+        const copy = el.cloneNode(true) as HTMLElement
+        el.replaceWith(copy)
+        w.__mountedAgain = copy
+        w.__putBack = () => copy.replaceWith(el)
+      })
     }
     window.addEventListener('keydown', onEnter)
-  }, leftId)
+  }, { left: leftId, away })
 }
 
 test('Enter and a phrase typed while focus is on the page make one row holding the phrase, with the caret in it', async () => {
@@ -89,6 +105,45 @@ test('Enter and a phrase typed while focus is on the page make one row holding t
     // part was typed.
     expect(await page.evaluate(() => document.activeElement?.textContent ?? null)).not.toBe('made at')
     await page.evaluate(() => (window as unknown as { __releaseFocus: () => void }).__releaseFocus())
+    await page.keyboard.type(' the end')
+
+    await expect(rows(page)).toHaveText(['Row 1', 'made at the end', 'Row 2', 'Row 3'])
+    await expect(main(page).locator('.block-editor-input:focus')).toHaveText('made at the end')
+  } finally {
+    await ws.close()
+  }
+})
+
+test('Enter and a phrase typed partly after the focus keeper put the caret in the row being left mounted again make one row holding the phrase', async () => {
+  const ws = await launchWith(ORG)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Home')
+    await expect(rows(page)).toHaveText(['Row 1', 'Row 2', 'Row 3'])
+    const row1 = rows(page).first()
+    const box = (await row1.boundingBox())!
+    await row1.click({ position: { x: box.width - 2, y: box.height / 2 } })
+    await expect(row1).toBeFocused()
+    await holdNewRowsFocus(page, rowId(1), 'remount')
+
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('made')
+    // The keeper's restore, 60 ms after focus fell: the caret is in the row
+    // being left's editor mounted again.
+    await expect
+      .poll(() => page.evaluate(() => {
+        const w = window as unknown as { __mountedAgain: HTMLElement | null }
+        return w.__mountedAgain !== null && document.activeElement === w.__mountedAgain
+      }))
+      .toBe(true)
+    await page.keyboard.type(' at')
+    // Nothing typed reached the row being left.
+    expect(await page.evaluate(() => (window as unknown as { __mountedAgain: HTMLElement }).__mountedAgain.textContent)).toBe('Row 1')
+    await page.evaluate(() => {
+      const w = window as unknown as { __putBack: () => void; __releaseFocus: () => void }
+      w.__putBack()
+      w.__releaseFocus()
+    })
     await page.keyboard.type(' the end')
 
     await expect(rows(page)).toHaveText(['Row 1', 'made at the end', 'Row 2', 'Row 3'])

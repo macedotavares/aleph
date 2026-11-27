@@ -16,6 +16,11 @@
 // refused or its write fails, that text goes back into the row being left
 // with the rest, at the caret the key left there: its editor mounted again
 // when the first one is gone.
+//
+// The focus keeper can also bring focus back itself: 60 ms after it fell, it
+// puts the caret in the row being left's editor mounted again
+// (`useFocusKeeper`). Typing there is held as it is in the first editor, so
+// letters typed from then on still reach the new row.
 
 import { getCursorOffsetWithin, setCursorAt } from './editor-dom.js'
 import { typesCharacter } from './keys.js'
@@ -35,14 +40,33 @@ function focusOnPage(): boolean {
   return a === null || a === document.body || a === document.documentElement
 }
 
+/** Whether `node` is the row being left's editor mounted again in place of `el`. */
+function mountedAgain(el: HTMLElement, node: Element): node is HTMLElement {
+  return (
+    !el.isConnected &&
+    node instanceof HTMLElement &&
+    node.isContentEditable &&
+    el.dataset.blockId !== undefined &&
+    node.dataset.blockId === el.dataset.blockId &&
+    (node.dataset.titleRow !== undefined) === (el.dataset.titleRow !== undefined)
+  )
+}
+
+/** Whether `target` is in `el`, or in the editor mounted again in its place. */
+function inRowBeingLeft(el: HTMLElement, target: EventTarget | null): boolean {
+  if (!(target instanceof Node)) return false
+  if (el.contains(target)) return true
+  for (let n: Element | null = target instanceof Element ? target : target.parentElement; n !== null; n = n.parentElement) {
+    if (mountedAgain(el, n)) return true
+  }
+  return false
+}
+
 /** The row being left's editor now: `el`, or the one mounted in its place. */
 function editorNow(el: HTMLElement): HTMLElement | null {
   if (el.isConnected) return el
-  const id = el.dataset.blockId
-  if (id === undefined) return null
-  const title = el.dataset.titleRow !== undefined
   for (const node of document.querySelectorAll<HTMLElement>('[data-block-id]')) {
-    if (node.dataset.blockId === id && node.isContentEditable && (node.dataset.titleRow !== undefined) === title) return node
+    if (mountedAgain(el, node)) return node
   }
   return null
 }
@@ -54,7 +78,10 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
   let target: string | null = null
   let done = false
 
+  // On the document, ahead of the editor's own listeners: the input may come
+  // from the editor mounted in `el`'s place, where the keeper put the caret.
   const hold = (e: InputEvent) => {
+    if (!inRowBeingLeft(el, e.target)) return
     e.preventDefault()
     if (e.inputType === 'insertText' && e.data) typed += e.data
   }
@@ -68,12 +95,19 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
     typed += e.key
   }
 
-  /** Text going back into the row being left: focus fell to the page, so the caret goes back to it first. */
+  /**
+   * Text going back into the row being left. When focus fell to the page, or
+   * the keeper put it in the editor mounted again (at its end), the caret goes
+   * back to where the key left it first.
+   */
   const backInto = (): HTMLElement | null => {
-    if (typed === '' || !focusOnPage()) return el
-    const editor = editorNow(el)
+    if (typed === '') return el
+    const active = document.activeElement
+    const restored = active !== null && mountedAgain(el, active)
+    if (!restored && !focusOnPage()) return el
+    const editor = restored ? active : editorNow(el)
     if (editor === null) return el
-    editor.focus()
+    if (!restored) editor.focus()
     const length = editor.textContent?.length ?? 0
     setCursorAt(editor, Math.min(at ?? length, length))
     return editor
@@ -82,7 +116,7 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
   const finish = (into: HTMLElement | null) => {
     if (done) return
     done = true
-    el.removeEventListener('beforeinput', hold)
+    document.removeEventListener('beforeinput', hold, true)
     window.removeEventListener('keydown', holdOnPage, true)
     document.removeEventListener('focusin', onFocusIn)
     window.clearTimeout(timer)
@@ -102,7 +136,7 @@ export function holdEnterTyping(el: HTMLElement): EnterHold {
     if (isTarget(t)) queueMicrotask(() => finish(t))
   }
 
-  el.addEventListener('beforeinput', hold)
+  document.addEventListener('beforeinput', hold, true)
   window.addEventListener('keydown', holdOnPage, true)
   document.addEventListener('focusin', onFocusIn)
   const timer = window.setTimeout(() => finish(backInto()), HOLD_LIMIT_MS)
