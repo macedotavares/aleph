@@ -380,8 +380,11 @@ export interface LocalDataService {
    * else (docs/plans/exact-clones.md).
    */
   linkRowCloneOf(blockId: string, target: string): Promise<string | null>
-  /** Add a value to a field; the first value of an empty tag field creates its row. */
-  addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null): Promise<PropertyValue>
+  /**
+   * Add a value to a field; the first value of an empty tag field creates its row.
+   * `id` is the value's own id, where the caller has one to keep: a redo of the add.
+   */
+  addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null, id?: string): Promise<PropertyValue>
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean, text?: RebindText): Promise<ReboundValue>
   /** A Date value as its value string, `before` what it held, or '' for none. One undo step. */
   /**
@@ -683,8 +686,8 @@ class ElectronLocalDataService implements LocalDataService {
   isClonePlacement(placementId: string) { return ipc.isClonePlacement(placementId) }
   linkRowCloneOf(blockId: string, target: string) { return ipc.linkRowCloneOf(blockId, target) }
   getReferenceCount(blockId: string) { return ipc.getReferenceCount(blockId) }
-  addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null) {
-    return ipc.addPropertyValue(field, value, refBlockId)
+  addPropertyValue(field: FieldAddress, value: string, refBlockId: string | null, id?: string) {
+    return ipc.addPropertyValue(field, value, refBlockId, id)
   }
   rebindPropertyValueRef(valueId: string, newRefBlockId: string, label: string, fromTrash?: boolean, text?: RebindText) {
     return ipc.rebindPropertyValueRef(valueId, newRefBlockId, label, fromTrash, text)

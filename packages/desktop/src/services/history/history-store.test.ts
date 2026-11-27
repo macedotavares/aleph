@@ -113,6 +113,69 @@ describe('historyStore', () => {
     })
   })
 
+  // Redo of a value added in a step that then reorders it (Enter at the start
+  // of a field's value): the reorder names the value's id, so the value must
+  // come back under it (backlog 01a21ab3-3c2b).
+  describe('a value added and reordered in one step', () => {
+    const FIELD = { id: 'row', blockId: 'owner', propertyId: 'prop' }
+
+    /** A field's values in order, as the main process keeps them: a reorder naming an id the field lacks leaves it out. */
+    function fieldService(base: LocalDataService, ids: string[]) {
+      let minted = 0
+      const service = new Proxy({} as LocalDataService, {
+        get(_, prop) {
+          const method = String(prop)
+          if (method === 'addPropertyValue') {
+            return (_field: unknown, _value: string, _ref: string | null, id?: string) => {
+              const made = id ?? `minted-${++minted}`
+              ids.push(made)
+              return Promise.resolve({ id: made })
+            }
+          }
+          if (method === 'removePropertyValue') {
+            return (valueId: string) => {
+              ids.splice(ids.indexOf(valueId), 1)
+              return Promise.resolve({ trashed: null })
+            }
+          }
+          if (method === 'reorderPropertyValues') {
+            return (_property: string, order: string[]) => {
+              const present = order.filter((id) => ids.includes(id))
+              ids.splice(0, ids.length, ...present, ...ids.filter((id) => !order.includes(id)))
+              return Promise.resolve()
+            }
+          }
+          return (base as unknown as Record<string, unknown>)[method]
+        },
+      })
+      return service
+    }
+
+    it('undo takes the value away, and redo puts it back under its first id, in its place', async () => {
+      const ids = ['existing']
+      historyStore.setRawService(fieldService(recorder.service, ids))
+      await historyStore.batch('enter-split', async () => {
+        ids.push('added')
+        historyStore.run({ kind: 'addPropertyValue', valueId: 'added', field: FIELD, value: '', refBlockId: null })
+        ids.splice(0, ids.length, 'added', 'existing')
+        historyStore.run({ kind: 'reorderPropertyValues', propertyId: 'prop', before: ['existing', 'added'], after: ['added', 'existing'] })
+      })
+      expect(ids).toEqual(['added', 'existing'])
+
+      await historyStore.undo()
+      expect(ids).toEqual(['existing'])
+
+      await historyStore.redo()
+      expect(ids).toEqual(['added', 'existing'])
+
+      // The cycle holds: the next undo takes away the value the redo made.
+      await historyStore.undo()
+      expect(ids).toEqual(['existing'])
+      await historyStore.redo()
+      expect(ids).toEqual(['added', 'existing'])
+    })
+  })
+
   // LR1 (docs/plans/live-reload.md): an undo never reverts an edit made
   // outside Aleph. A step naming a block a reload changed is dropped when
   // reached; the others keep working.

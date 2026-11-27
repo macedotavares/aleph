@@ -134,9 +134,14 @@ test.describe('Enter and Backspace', () => {
       await expect.poll(() => textsOf(page, 'status')).toEqual(['', 'two three'])
       await page.waitForTimeout(600)
       await expect.poll(() => textsOf(page, 'status')).toEqual(['', 'two three'])
-      // One undo brings back the text with its selection and takes the empty value away. (Redo of the add mints a new value id, so the reorder after it names a stale id: a gap in the history store, not covered here.)
+      // One undo brings back the text with its selection and takes the empty value away.
       await page.keyboard.press('ControlOrMeta+z')
       await expect.poll(() => textsOf(page, 'status')).toEqual(['one two three'])
+      // Redo makes the same values in the same order: the empty value stays above the row.
+      await page.keyboard.press('ControlOrMeta+Shift+z')
+      await expect.poll(() => textsOf(page, 'status')).toEqual(['', 'two three'])
+      await page.waitForTimeout(600)
+      await expect.poll(() => textsOf(page, 'status')).toEqual(['', 'two three'])
     })
   })
 
