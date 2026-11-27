@@ -26,6 +26,7 @@
     "test:e2e": "playwright test",
     "efficiency": "playwright test --config audit/playwright.config.ts",
     "efficiency:report": "tsx audit/report.ts",
+    "test:budgets": "tsx audit/budgets.ts",
     "crdt-measure": "tsx audit/crdt/measure.ts",
     "backlog": "tsx scripts/backlog.ts",
     "grow-workspace": "tsx scripts/grow-workspace.ts",
