@@ -10,6 +10,14 @@ import type { Database } from 'better-sqlite3'
 /** The tables no gesture may read whole. */
 export const LARGE_TABLES: ReadonlySet<string> = new Set(['blocks', 'placements', 'block_properties', 'block_property_values'])
 
+/**
+ * A walk of blocks in the order they changed, by `idx_blocks_updated_at`:
+ * the one whole read the rule passes, since the walk stops when its page
+ * fills (the pickers' `recent_blocks` read 48 rows). `statement-scans.test.ts`
+ * and the budgets (`audit/budget-check.ts`, EA15c) pass it alike.
+ */
+export const WALK_BY_CHANGE = /^blocks: SCAN \w+ USING INDEX idx_blocks_updated_at$/
+
 /** The database's partial indexes, by name. */
 export function partialIndexes(db: Database): Set<string> {
   return new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql LIKE '%WHERE%'").pluck().all() as string[])

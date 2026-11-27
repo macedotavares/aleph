@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database, Statement } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
-import { partialIndexes, planOf, wholeScans as wholeOf } from './db/whole-scans.js'
+import { partialIndexes, planOf, WALK_BY_CHANGE, wholeScans as wholeOf } from './db/whole-scans.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { loadBroadcast } from './org-sync/load-files.js'
 import { OrgWriter } from './org-sync/org-writer.js'
@@ -282,7 +282,6 @@ describe("the statements a gesture's services run", () => {
     ['search: made after a day', search({ kind: 'time', field: 'created', op: 'after', date: '2026-10-24' })],
   ]
 
-  const WALK = /^blocks: SCAN \w+ USING INDEX idx_blocks_updated_at$/
   for (const [name, gesture, how] of gestures) {
     it(`${name} reads no table whole${how?.walks === true ? ' but blocks in the order they changed' : ''}`, async () => {
       ran.clear()
@@ -296,7 +295,7 @@ describe("the statements a gesture's services run", () => {
       expect(ran.size).toBeGreaterThan(0)
       const scans = [...ran].flatMap(([sql, { db, args }]) =>
         wholeScans(sql, db, args, partial)
-          .filter((scan) => how?.walks !== true || !WALK.test(scan))
+          .filter((scan) => how?.walks !== true || !WALK_BY_CHANGE.test(scan))
           .map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`),
       )
       expect(scans).toEqual([])

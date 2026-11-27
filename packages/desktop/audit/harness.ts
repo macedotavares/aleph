@@ -48,6 +48,13 @@ export interface Memory {
   resident: Record<string, number>
   /** The JS heap in use: the main process's and the window's. */
   heap: { main: number; window: number }
+  /**
+   * The JS heap held alive, read after a full collection: the main
+   * process's and the window's (EA15c). The heap read without one moves by
+   * a factor of three between gestures with the collector's timing. Left
+   * out when the collection failed, and in runs from before EA15c.
+   */
+  live?: { main: number; window: number }
 }
 
 /** A function the window ran, by its own time over the gesture (`profile`). */
@@ -209,6 +216,25 @@ async function memoryNow(app: ElectronApplication, cdp: CDPSession): Promise<Mem
   }
 }
 
+/**
+ * Each process's heap held alive, MB, after a full collection (EA15c). The
+ * main process turns on `gc` through `node:v8` and takes it from a new
+ * context of `node:vm`; the window collects through CDP. Read once a
+ * gesture's counters are taken, so the collection lands in no gesture.
+ */
+async function liveNow(app: ElectronApplication, cdp: CDPSession): Promise<{ main: number; window: number }> {
+  const main = await app.evaluate(() => {
+    const builtin = (name: string) => (process as unknown as { getBuiltinModule: (n: string) => any }).getBuiltinModule(name)
+    builtin('node:v8').setFlagsFromString('--expose-gc')
+    const gc = builtin('node:vm').runInNewContext('gc') as () => void
+    gc()
+    return process.memoryUsage().heapUsed
+  })
+  await cdp.send('HeapProfiler.collectGarbage')
+  const win = await cdp.send('Runtime.getHeapUsage')
+  return { main: mb(main / 1_048_576), window: mb(win.usedSize / 1_048_576) }
+}
+
 /** What `topSelf` reads of a CPU profile (CDP's `Profiler.Profile`). */
 interface CpuProfile {
   nodes: Array<{ id: number; callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number } }>
@@ -338,6 +364,11 @@ function meters(now: () => Running, run: Run) {
   const record = async (gesture: string, extra: { acted: number; busy: number; timedOut: boolean; cpuBefore: Cpu; path?: string | undefined }): Promise<Measured> => {
     const { app, page, cdp } = now()
     const [main, win, cpu, memory] = await Promise.all([mainAudit(app).take(), windowAudit(page).take(), cpuNow(app), memoryNow(app, cdp)])
+    try {
+      memory.live = await liveNow(app, cdp)
+    } catch (error) {
+      console.log(`[probe] no live heaps: ${error instanceof Error ? error.message : String(error)}`)
+    }
     const m: Measured = {
       gesture,
       acted: extra.acted,

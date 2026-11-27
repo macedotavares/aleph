@@ -5116,6 +5116,91 @@ For the main session to apply with Miguel, once step 4 has landed. In **Running 
 
 **From the planning, for the runs** (2026-11-27). Executors by step: all fable/medium. Two runs: steps 1 to 3 (code and unit tests, about half an hour), then steps 4 and 5 (the workspaces, a build, two runs of the suite and the write-up, about three hours, most of it waiting on the catalogue). Step 4 waits for the local graph's fix. Prototyped and run once: every file of steps 1 to 3; the catalogue twice at each size with the probe's new counts (`land`, `firstChange`, the live heaps) on the second pair; the runner's `--read` and `--set` on those runs; the unit tests of the rules and the scans test; the typecheck. Not run: `pnpm test:budgets` launching the catalogue itself end to end (the planning's runs went through `pnpm efficiency` with the same variables), `--workspaces` (the planning grew its workspaces with the same command by hand), the main process's collection with `held` paused (the harness collected through `app.evaluate`; see decision 11's measure), the second computer's gestures, a run on another date.
 
+### EA15c, built (2026-11-27)
+
+Steps 1 to 3 landed as 455d81d5, d2d654eb and f844a0ae, and step 4 as b1807d44: `audit/budgets.json`, the first ceilings, with the reasons of "The first file's reasons" written in word for word. Built on Opus at the main session's word, Fable's allowance being used up until 2 December.
+
+**What ran.** Main merged in first (E81's fix, c06e8269). `pnpm test:budgets --workspaces --from ~/Documents/showoff` made `~/.aleph-budgets/small` at 9,847 blocks and `~/.aleph-budgets/grown` at 28,397. A scratch build of the branch, its model set aside (`app.asar` 119.6 MB, `better-sqlite3` unpacked). Then two runs of the suite under the measuring lock, with the second computer out (`AUDIT_PEER=0`):
+
+| Run | Started | Took | Load at each workspace's start | Free plus inactive | Exit |
+|---|---|---|---|---|---|
+| `--set` | 15:14 | 51 min (25.6 and 25.7 a workspace) | 2.1; 1.6 | 3.3 GB; 4.4 GB | 1, on the table's rows alone: 32 failures, each an empty reason, a named read or a named wait |
+| without `--set` | 16:06 | 51 min (25.6 and 25.7) | 1.4; 1.3 | 4.3 GB; 4.6 GB | 0 |
+
+Between them, the reasons written in and `pnpm test:budgets --read` exiting 0. Your Aleph ran throughout, untouched.
+
+**Every gesture at both sizes** (small; grown), the first run, then after the slash the second where it differs. Answer, hold and felt in ms, `!` past 250; KB written into the folder.
+
+| Gesture | calls | statements | files, KB | renders | answer, hold, felt |
+|---|---|---|---|---|---|
+| open, index built | 69; 69 | 139,277; 371,818 / 139,285; 371,809 | 67, 8,193; 67, 21,017 / 67, 8,193; 67, 20,985 | 965; 950 / 963; 950 | 58, 237, 1,821; 45, 114, 4,616 / 47, 107, 1,748; 43, 115, 4,528 |
+| Home | 60; 60 | 508; 512 / 507; 512 | 0; 0 | 1,363; 1,389 / 1,363; 1,376 | 31, 19, 378; 38, 59, 385 / 22, 15, 369; 33, 29, 379 |
+| the continuous calendar | 23; 23 | 95; 95 | 0; 0 | 486; 486 | 18, 12, 351; 27, 13, 359 / 19, 13, 350; 19, 13, 351 |
+| a page | 107; 107 | 505; 520 | 0; 0 | 2,547; 2,547 | 47, 26, 315; 45, 50, 315 / 41, 20, 308; 45, 41, 317 |
+| a day | 58; 60 | 288; 314 | 0; 0 | 959; 1,037 / 945; 1,039 | 20, 12, 138; 21, 14, 140 / 18, 13, 151; 21, 13, 148 |
+| Tags | 124; 124 | 1,262; 1,262 | 0; 0 | 2,730; 2,743 / 2,729; 2,729 | 33, 14, 647; 35, 13, 648 / 27, 15, 624; 34, 17, 648 |
+| a tag | 64; 64 | 1,745; 1,865 | 0; 0 | 2,970; 2,928 / 2,970; 2,942 | 21, 23, 272; 19, 30, 272 / 18, 24, 269; 21, 32, 274 |
+| Properties | 53; 53 | 318; 318 | 0; 0 | 1,701; 1,701 | 30, 13, 362; 29, 13, 361 / 27, 13, 359; 25, 20, 357 |
+| the Library | 32; 31 | 1,486; 1,462 | 0; 0 | 1,480; 1,616 | 17, 27, 382; 21, 22, 404 / 25, 18, 390; 18, 27, 400 |
+| the Trash | 17; 17 | 215; 215 | 0; 0 | 1,471; 1,471 | 28, 11, 361; 32, 13, 364 / 23, 13, 354; 18, 14, 350 |
+| Settings | 0; 0 | 0; 0 | 0; 0 | 227; 227 | 9, 12, 181; 10, 13, 211 / 10, 12, 187; 10, 13, 209 |
+| the calendar picker | 1; 1 | 3; 3 | 0; 0 | 20; 20 | 23, 11, 208; 21, 13, 223 / 21, 13, 222; 22, 12, 222 |
+| arrows down, 20 fast | 21; 21 | 71; 71 | 0; 0 | 156; 156 | 27, 12, 536; 24, 13, 529 / 24, 12, 542; 24, 13, 543 |
+| arrows up, 20 fast | 19; 19 | 21; 21 | 0; 0 | 156; 156 | 3, 13, 514; 2, 14, 517 / 2, 13, 513; 2, 14, 514 |
+| open a row | 4; 5 | 33; 38 | 0; 0 | 154; 155 | 3, 14, 197; 3, 12, 197 / 3, 12, 198; 3, 12, 186 |
+| close a row | 0; 0 | 0; 0 | 0; 0 | 22; 22 | 3, 12, 203; 3, 13, 205 / 3, 12, 200; 3, 12, 202 |
+| Cmd+Opt+→ | 1,066; 1,066 | 6,578; 6,578 | 0; 0 | 37,729; 37,729 / 37,729; 37,728 | 23, 36, 3,186; 23, 45, 3,587 / 23, 43, 2,983; 25, 37, 2,057 |
+| Cmd+Opt+← | 0; 0 | 0; 0 | 0; 0 | 1,682; 1,682 | 21, 13, 434; 20, 16, 416 / 20, 17, 360; 22, 15, 413 |
+| Collapse all | 5; 5 | 8; 8 | 0; 0 | 451; 451 | 27, 11, 867; 27, 13, 876 / 22, 13, 863; 20, 14, 865 |
+| Enter, a new row | 26; 26 | 1,289; 1,332 / 1,285; 1,332 | 2, 20; 2, 20 | 893; 929 | 19, 55, 1,178; 19, 53, 1,180 / 18, 47, 1,177; 20, 58, 1,186 |
+| type a word | 8; 8 | 477; 483 / 469; 483 | 2, 20; 2, 20 | 324; 336 | 2, 29, 616; 2, 32, 618 / 2, 26, 618; 2, 34, 622 |
+| Tab | 44; 44 | 1,195; 1,229 / 1,187; 1,229 | 3, 351; 3, 1,012 | 1,472; 1,521 / 1,444; 1,521 | 7, 44, 576; 9, 46, 580 / 7, 35, 580; 7, 51, 591 |
+| Shift+Tab | 27; 27 | 1,079; 1,113 / 1,071; 1,113 | 3, 351; 3, 1,012 | 1,489; 1,549 | 20, 31, 486; 9, 31, 466 / 9, 36, 464; 9, 45, 469 |
+| three Tabs, fast | 27; 27 | 1,090; 1,124 / 1,082; 1,124 | 3, 351; 3, 1,012 | 1,423; 1,471 / 1,411; 1,471 | 7, 34, 472; 7, 35, 473 / 7, 38, 463; 7, 27, 471 |
+| three Shift+Tabs, fast | 27; 27 | 1,073; 1,107 / 1,065; 1,107 | 3, 351; 3, 1,012 | 1,518; 1,549 / 1,489; 1,549 | 8, 29, 466; 9, 34, 467 / 8, 24, 460; 10, 38, 475 |
+| the tick | 22; 22 | 705; 727 / 697; 727 | 2, 20; 2, 20 | 835; 888 / 852; 888 | 4, 28, 132; 4, 33, 136 / 4, 19, 130; 4, 31, 131 |
+| a picker, typing | 10; 10 | 930; 995 / 922; 995 | 2, 20; 2, 20 | 599; 623 | 6, 37, 744; 2, 42, 732 / 2, 24, 739; 2, 44, 738 |
+| tag a row | 27; 27 | 1,962; 1,990 / 1,952; 1,990 | 3, 1,121; 3, 3,322 | 1,791; 1,827 / 1,745; 1,759 | 2, 69, 1,860; 2, 107, 1,882 / 2, 69, 1,881; 2, 108, 1,885 |
+| undo | 32; 32 | 1,850; 1,905 | 3, 1,120; 3, 3,321 | 1,012; 1,036 / 1,012; 1,065 | 18, 57, 622; 20, 80, 640 / 20, 61, 640; 20, 95, 628 |
+| redo | 31; 31 | 1,838; 1,892 | 3, 1,121; 3, 3,322 | 965; 1,013 / 1,013; 1,001 | 16, 64, 1,224; 23, 97, 1,246 / 15, 65, 1,213; 11, 88, 1,211 |
+| paste three rows | 35; 35 | 1,340; 1,396 | 2, 21; 2, 21 | 1,472; 1,504 / 1,472; 1,520 | 11, 34, 1,178; 9, 20, 1,166 / 8, 27, 1,170; 8, 30, 1,175 |
+| a merge | 34; 34 | 1,613; 1,677 | 3, 32; 3, 32 | 1,349; 1,397 / 1,366; 1,397 | 14, 46, 446; 14, 46, 450 / 16, 37, 423; 12, 35, 447 |
+| drag a row | 21; 21 | 1,300; 1,345 | 3, 32; 3, 32 | 1,080; 1,133 / 1,068; 1,133 | 33, 41, 760; 40, 40, 764 / 32, 32, 761; 33, 38, 759 |
+| delete a row | 28; 26 | 1,384; 1,447 | 3, 32; 3, 32 | 869; 880 | 18, 39, 430; 31, 31, 446 / 20, 32, 433; 36, 41, 464 |
+| restore it | 8; 8 | 1,184; 1,226 | 3, 32; 3, 32 | 1,652; 1,652 / 1,638; 1,652 | 62, 41, 1,210; 63, 34, 1,209 / 55, 20, 1,186; 51, 35, 1,200 |
+| type a word in a node many values name | 16; 16 / 16; 15 | 554; 1,169 / 554; 554 | 4, 31; 4, 31 | 1,262; 1,259 / 1,262; 1,257 | 6, 28, 1,666; 4, 48, 1,674 / 6, 33, 1,669; 6, 43, 1,672 |
+| paste a thousand rows | 94; 94 | 58,799; 58,887 / 58,804; 58,905 | 3, 465; 3, 466 | 2,367; 2,415 / 2,338; 2,415 | 18, 99, 1,529; 18, 106, 1,587 / 18, 101, 1,525; 18, 100, 1,572 |
+| Cmd+F, typing | 4; 4 | 121; 137 | 0; 0 | 120; 124 | 28, 46, 662; 24, 39, 664 / 27, 39, 667; 24, 35, 663 |
+| Move to…, typing | 5; 5 | 382; 421 | 0; 0 | 111; 117 | 56, 20, 685; 55, 43, 710 / 55, 24, 693; 56, 33, 691 |
+| a live reload | 95; 95 | 679; 679 / 681; 679 | 0; 0 | 268; 268 | 63, 76, 2,949; 62, 98, 1,824 / 63, 72, 2,424; 64, 103, 3,346 |
+| a phone capture filed | 4; 4 | 1,034; 1,065 | 2, 146; 2, 146 | 622; 621 / 622; 622 | –, 58, 0; –, 56, 0 / –, 56, 0; –, 57, 0 |
+| delete the tag on the most rows | 31; 31 | 39,724; 117,282 / 39,753; 117,319 | 9, 3,295; 9, 9,532 / 9, 3,296; 9, 9,532 | 3,526; 3,609 | 28, 108, 1,358; 33, 118, 1,871 / 31, 104, 1,365; 28, 129, 1,865 |
+| undo the tag deleted | 40; 39 | 72,105; 207,276 / 72,646; 207,210 | 9, 3,384; 9, 9,799 | 3,280; 3,565 / 3,280; 3,621 | 558 !, 89, 1,151; 400 !, 96, 1,924 / 584 !, 89, 1,183; 401 !, 97, 1,916 |
+| the Map | 6; 5 | 109; 108 | 0; 0 | 473; 473 | 29, 20, 561; 29, 14, 578 / 41, 22, 555; 24, 13, 522 |
+| a note beside the Map | 6; 6 | 407; 407 | 2, 59; 2, 59 | 175; 175 | 9, 29, 1,163; 10, 22, 1,155 / 9, 32, 1,154; 11, 34, 1,170 |
+| the Graph | 5; 5 | 798; 6,780 / 801; 6,780 | 37, 80; 64, 358 / 37, 81; 64, 358 | 490; 3,080 / 490; 3,052 | 17, 42, 2,549; 23, 58, 5,245 / 24, 49, 2,538; 26, 60, 5,115 |
+| drag a node in the Graph | 4; 4 | 14,095; 24,743 / 14,070; 24,719 | 65, 305; 65, 677 | 16; 16 | 36, 66, 1,966; 27, 89, 2,373 / 32, 68, 1,947; 31, 84, 2,396 |
+| the local graph, depth 2 | 3; 3 | 5; 5 | 0; 0 | 63; 45 | 11, 13, 2,636; 12, 16, 2,036 / 9, 13, 2,703; 10, 13, 2,041 |
+| leaving the Graph | 48; 48 | 598; 623 | 0; 0 | 1,490; 1,542 / 1,503; 1,529 | 8, 29, 356; 7, 40, 341 / 7, 21, 341; 9, 39, 342 |
+| open, index kept | 73; 73 | 1,237; 1,262 | 0; 0 | 1,063; 1,092 / 1,091; 1,091 | 44, 262 !, 335; 43, 368 !, 335 / 44, 262 !, 333; 43, 218, 334 |
+
+Each saving gesture's after-line counts 0 to 4 statements and writes nothing, at both sizes and in both runs, and the idle minute and the profiled ten seconds count nothing.
+
+**The memory line**, each run:
+- first: the main process 26.1 MB at 9,847 blocks (a phone capture filed) and 43 MB at 28,397 (after the relaunch), carried to a million 928 MB of 1,024; the window 184.3 and 186.9 MB (Cmd+Opt+→), carried 323 MB.
+- second: the main process 26 and 43 MB, carried 933 MB; the window 184.3 and 186.9 MB, carried 323 MB.
+
+**The second run's notes.** `open, index built` answers and holds within 250 ms at both sizes, so its wait can go; `type a word in a node many values name` ran 554 statements at 28k, under its ceiling of 1,169, and no longer grows with the workspace.
+
+**What differs from this plan.**
+- The workspaces hold 9,847 and 28,397 blocks, against the planning's 9,817 and 28,307: showoff grew between the two copies.
+- A run takes 51 minutes, about 25.6 a workspace, with the local graph quiet 2.0 to 2.7 s after its click at both sizes.
+- **A word typed in a node many values name grows for a reason the file doesn't give.** At 28k the first run ran 1,169 statements and the second 554, the small workspace's count. The 615 between them are one window read, `read_entries_windows`, which only the first run's grown copy made during the gesture; the save (`org-save`) ran 222 statements in both runs at 28k. The planning's 596 and 1,213 differ by the same amount. The reason written in, word for word, names the files catching up; the measured difference is that read. The ceiling at 28k stays at 1,169 until the next `--set`, which a regression of up to 615 statements there would pass. The main session's answer, the same day: the read is E39, the node's References reading every row that names it (open since EA15b part 2d), and the reason now names it; the ceiling at 28k holds the runs with the read, until E39's fix.
+- `open, index built`'s wait stays as the table writes it, though both runs answered within 63 ms and held 237 ms at most.
+- The relaunch held the main process 262 ms at 10k in both runs, and 368 then 218 ms at 28k. It is a wait (decision 20); the 10k figure is past the line too.
+- E83's measure: the undo's first change came 558 and 584 ms after the key at 10k, 400 and 401 ms at 28k. The file's reason keeps the planning's 572 and 401, word for word.
+- The build went to `$SCRATCH/ea15c-release`, a name of its own beside other sessions' builds.
+
 ## EA15d, waits no fix can cut
 
 Your answer of 2026-10-24 gave a designed loading state to any gesture the

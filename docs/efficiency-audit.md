@@ -2556,7 +2556,10 @@ to their index.
 Found 2026-11-27 in the planning of EA15c: Cmd+Z after a tag was deleted
 from 424 rows showed its first change 572 ms after the key at 10k, and
 401 ms at 28k (1,272 rows). The main process is held only 89 to 96 ms; the
-window waits for the undo's last slice before it shows anything. **Fix**
+window waits for the undo's last slice before it shows anything. The
+budgets' two runs of 2026-11-27 (EA15c, step 4) read 558 and 584 ms at
+9,847 blocks and 400 and 401 ms at 28,397, the main process held 89 to
+97 ms; the suite names the gesture as a wait until the fix. **Fix**
 direction: the window shows each slice's rows as they land, or EA15d's
 state for a wait. **Test**: the catalogue's undo shows its first change
 within 100 ms.
@@ -2568,14 +2571,19 @@ and wrote 304 KB at 10k, and 24,558 statements and 675 KB at 28k: 1,979
 places saved, each also written into the document's log. **Fix** direction:
 a drag saves the places that moved past a threshold, or the dragged node
 and its pinned neighbours alone. **Test**: the catalogue's drag writes a
-number of places that doesn't grow with the graph.
+number of places that doesn't grow with the graph. The budgets' two runs
+of 2026-11-27 read 14,070 and 14,095 statements and 305 KB at 9,847
+blocks, 24,719 and 24,743 statements and 677 KB at 28,397, into 65 files
+at both sizes.
 
 ### E85 — After a relaunch the main process holds about 1 KB a block *(low today, watch at a million)*
 
 Found 2026-11-27 in the planning of EA15c, read after a full collection:
 24 MB at 10k and 43 MB at 28k after a relaunch, where every other gesture
 leaves 16 to 33 MB. In a straight line to a million that is about 931 MB,
-inside the 1,024 MB ceiling the budgets set by 93 MB. Also found: the heap
+inside the 1,024 MB ceiling the budgets set by 93 MB. The budgets' two
+runs of 2026-11-27 read the same 24 and 43 MB (at 9,847 and 28,397
+blocks), and carried the main process to 928 and 933 MB. Also found: the heap
 columns this ledger carries since EA15a were read with no collection, so
 they move by a factor of three with the collector's timing; read after a
 full collection they move by about 2 MB. **Test**: the budgets suite's
@@ -2999,5 +3007,23 @@ with a counting test:
 | EA13 — Devices in sync | the CRDT between your devices, a second Mac included |
 | EA14 — The Graph at a million | E3's other half |
 | EA15 — The budgets | `pnpm test:budgets`, and a run at 1,000,000 blocks; EA15b the misses it found, E21, E22, E25 and E28 to E35 |
+
+Since EA15c (2026-11-27) the budgets hold what this ledger found fixed.
+`pnpm test:budgets` in `packages/desktop` runs the catalogue
+(`audit/gestures.spec.ts`) on two workspaces, showoff copied and grown
+(`~/.aleph-budgets`, 9,847 and 28,397 blocks), and fails a gesture that
+calls, round-trips, runs statements, writes into the folder or renders
+past its ceiling and its slack; a statement that reads a large table
+whole; a count that grows with the workspace for no reason the file
+names; an answer or a hold of the main process past 250 ms; a live heap
+carried past 1,024 MB at a million blocks. The ceilings live in
+`audit/budgets.json`, each with the reads, waits and growth the code has
+today, each named with its finding (E82, E83, E84) until its fix lands.
+A commit moves a ceiling by running `pnpm test:budgets --set`, which
+writes every ceiling from the two runs and keeps every reason, and says in
+its message which ceiling rose and why; a count that fell is printed as a
+note and falls at the next `--set`. A fix that removes a named read or
+wait takes its entry out in the same commit. How to run it is in
+`docs/testing.md`, The budgets.
 
 The decisions it raises go to the user before code, in its Decide first.

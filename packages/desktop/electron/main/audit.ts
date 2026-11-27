@@ -346,6 +346,17 @@ function bytesOf(data: unknown): number {
 
 function patchFiles(): void {
   const f = fs as unknown as Record<string, (...a: unknown[]) => unknown>
+  // Taken before the patch, so asking a landed file's size counts nothing.
+  const statOf = fs.statSync
+  /** The size of the file at `to` now: 0 for no file, or one gone (EA15c). */
+  const landed = (to: unknown): number => {
+    try {
+      const st = statOf(to as fs.PathLike, { throwIfNoEntry: false })
+      return st?.isFile() === true ? st.size : 0
+    } catch {
+      return 0
+    }
+  }
   const sync = (name: string, op: FileOp, bytes: (args: unknown[], out: unknown) => number = () => 0) => {
     const inner = f[name]!
     f[name] = function (...args: unknown[]) {
@@ -358,7 +369,18 @@ function patchFiles(): void {
   sync('writeFileSync', 'write', a => bytesOf(a[1]))
   sync('appendFileSync', 'append', a => bytesOf(a[1]))
   sync('writeSync', 'write', a => bytesOf(a[1]))
-  sync('renameSync', 'rename')
+  // A rename counts at its source, as every op does, and lands at its
+  // destination with the file's size there: a save renames its file into
+  // the folder, and would otherwise count no byte of it (EA15c).
+  const renameSync = f['renameSync']!
+  f['renameSync'] = function (...args: unknown[]) {
+    const start = performance.now()
+    const out = renameSync.apply(fs, args)
+    const ms = performance.now() - start
+    countFile('rename', args[0], 0, ms)
+    countFile('land', args[1], landed(args[1]), 0)
+    return out
+  }
   sync('copyFileSync', 'copy')
   sync('rmSync', 'remove')
   sync('unlinkSync', 'remove')
@@ -379,7 +401,15 @@ function patchFiles(): void {
     }
   }
   later('writeFile', 'write', a => bytesOf(a[1]))
-  later('rename', 'rename')
+  const rename = p['rename']!
+  p['rename'] = function (...args: unknown[]) {
+    const start = performance.now()
+    return rename.apply(fs.promises, args).then(out => {
+      countFile('rename', args[0], 0, performance.now() - start)
+      countFile('land', args[1], landed(args[1]), 0)
+      return out
+    })
+  }
   later('rm', 'remove')
   later('readFile', 'read', (_a, out) => bytesOf(out))
   later('stat', 'stat')

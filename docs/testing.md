@@ -52,6 +52,7 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 | The long-lists probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=long-lists.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~3 min each (2.9 and 3.0 at the first two on 2026-11-22; 100k not run yet). It runs with the scratch build's model set aside, as the large-write probe does, on a folder grown with `pnpm grow-workspace … --long-list <rows>`, which adds the page of rows in your order the probe opens |
 | The Library filter's probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=library-filter.spec.ts pnpm efficiency`) at 28k, 56k | ~8 min each (8.2 and 8.4 on 2026-11-25, most of it the harness's waits for quiet; 100k not run yet). It runs with the scratch build's model set aside, as the large-write probe does, on a folder grown with `pnpm grow-workspace` alone |
 | The relaunch probe (`AUDIT_INDEX_MINUTES=0 ALEPH_AUDIT_PROFILE=1 AUDIT_SPEC=relaunch.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~5.5 min each (5.1, 5.3 and 5.6 on 2026-11-27): a first open, then five launches on the kept index, the main process profiled from its start. It runs with the scratch build's model set aside, as the large-write probe does, on a folder grown with `pnpm grow-workspace` alone. `PROBE_ONLY=quiet` stops after the two quiet launches |
+| The budgets (`AUDIT_APP=… pnpm test:budgets`), on the two workspaces | ~55 min (about 26 a workspace on 2026-11-27, once the local graph goes quiet; 31 while it waits five minutes), with a scratch build whose model is set aside; `--read` checks the last two runs again in seconds, with no app |
 | The take probe (`AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=take.spec.ts pnpm efficiency`) at 28k, 56k, 100k | ~16, 16 and 14 min (16.0, 16.2 and 13.7 on 2026-11-27), 10 of them the harness's waits for quiet, which two sessions on one folder never give it (E80): a second session joins the folder and takes six changes the first writes. It runs with the scratch build's model set aside, as the large-write probe does, on a folder grown with `pnpm grow-workspace` alone. `PROBE_ONLY=note,tag-100,tag-400,paste,trash,tag-delete` picks takes (one alone at 100k takes ~3 min), and `PROBE_PROFILE=0` leaves the profiler off |
 | Phone app's unit tests (simulator) | ~1–2 min with the build |
 | In the cloud: readying a container (`cloud-build.sh`) | ~1.5 min |
@@ -221,6 +222,17 @@ The user runs the packaged app, `packages/desktop/release/mac-arm64/Aleph.app`.
 - **To tell whether a failure is older than a change**, run the same tests
   on the last commit: `git worktree add $SCRATCH/wt HEAD`, each package's
   `node_modules` symlinked in; remove the worktree after.
+
+## The budgets
+
+`pnpm test:budgets` (EA15c, `docs/plans/ea15-the-budgets.md`) runs the efficiency catalogue (`audit/gestures.spec.ts`) on two workspaces and holds every gesture to its ceilings in `audit/budgets.json`: its IPC calls and round trips, its statements, the files and bytes it writes into the folder, its renders; no statement reading a large table whole; no count growing with the workspace without a reason the file names; its answer and the main process's longest hold under 250 ms; each process's heap, carried to a million blocks, under the ceiling the file names. Run it by hand before a release, on the Mac, under the measuring lock while EA15 runs. Nothing in the build or a deploy runs it.
+
+- **The workspaces**, once on a Mac: `pnpm test:budgets --workspaces` copies showoff (`--from <folder>` names another) without its History, devices, document, snapshot, assets and captures into `~/.aleph-budgets/small`, and grows it to about 28,000 blocks in `~/.aleph-budgets/grown`. They stay as made. They hold your notes: never in the repository, never in iCloud. Made again (`--again`), every ceiling is set again with them.
+- **The build**: as for e2e, in your scratchpad, with `Contents/Resources/models` moved out of the bundle so search by meaning is off. The runner refuses a build in `release/`, and one holding the model.
+- **A run**: `env -u ELECTRON_RUN_AS_NODE AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph pnpm test:budgets`. Exit 0: every gesture inside its budget. Exit 1: the list of what passed a ceiling, each with its rule. Exit 2: a run could not be made. `--read` checks the last two runs again (`audit/results/budget-small.json` and `budget-grown.json`).
+- **A gesture added to Aleph** joins the catalogue and gets its budget in the same commit: run the budgets with `--set`, write the reason of any count that differs between the sizes, and say in the commit why each ceiling that moved did. The suite fails a gesture with no budget.
+- **A ceiling that moved** after a change: `--set` writes every ceiling from the two runs and keeps every reason; the commit's message names each ceiling that rose and why. A count under its ceiling is printed as a note; lowering the ceiling is the next `--set`'s.
+- **A time or a heap past its line** on a Mac doing something else: run that workspace again before calling it a regression. Counts don't depend on the load.
 
 ## Working in a worktree
 

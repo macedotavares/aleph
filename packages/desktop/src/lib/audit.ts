@@ -47,6 +47,10 @@ interface State {
   lastCommit: number | null
   /** When the first key or press since `since` came, by its event's stamp. */
   input: number | null
+  /** When the page first changed since `since`, if it did (EA15c). */
+  firstChange: number | null
+  /** When the page first changed after the first key or press, if it did: the answer (EA15c). */
+  answered: number | null
 }
 
 function fresh(): State {
@@ -55,6 +59,8 @@ function fresh(): State {
     firstCommit: null,
     lastCommit: null,
     input: null,
+    firstChange: null,
+    answered: null,
     commits: { count: 0, rendered: 0, mounted: 0, unmounted: 0, byComponent: {} },
     bumps: {},
     notified: {},
@@ -69,10 +75,21 @@ let lastBusy = performance.now()
 /** When the page last changed what it shows. */
 let lastChange = 0
 
+/**
+ * What the page shows changed: stamps the last change, the first since the
+ * take, and the first after the gesture's key or press (EA15c).
+ */
+function changed(): void {
+  lastChange = performance.now()
+  state.firstChange ??= lastChange
+  if (state.input !== null) state.answered ??= lastChange
+}
+
 /** A frame of the Graph's canvas, which no element's change shows. */
 export function auditFrame(): void {
   if (!AUDIT) return
-  lastBusy = lastChange = performance.now()
+  changed()
+  lastBusy = lastChange
 }
 
 function nameOf(fiber: Fiber): string {
@@ -141,6 +158,12 @@ export function auditNotify(topic: string, listeners: number): void {
   state.notified[k] = (state.notified[k] ?? 0) + listeners
 }
 
+/** The answer, in ms from the take's start: the first change after the key or press, or the first at all with none. */
+function answerOf(s: State): number | null {
+  const at = s.input !== null ? s.answered : s.firstChange
+  return at === null ? null : at - s.since
+}
+
 function take(): AuditRenderer {
   const out: AuditRenderer = {
     commits: state.commits,
@@ -152,6 +175,7 @@ function take(): AuditRenderer {
     firstCommit: state.firstCommit === null ? null : state.firstCommit - state.since,
     lastCommit: state.lastCommit === null ? null : state.lastCommit - state.since,
     input: state.input === null ? null : state.input - state.since,
+    firstChange: answerOf(state),
     span: performance.now() - state.since,
   }
   state = fresh()
@@ -207,10 +231,7 @@ function install(): void {
   }
   // What the page shows changed: an element, the end of an animation that
   // ends (one that repeats for ever, the caret's, never does), and a web
-  // animation's, which fires no event of its own.
-  const changed = () => {
-    lastChange = performance.now()
-  }
+  // animation's, which fires no event of its own (`changed`).
   // A gesture's first key or press, heard before anything handles it.
   const pressed = (e: Event) => {
     state.input ??= e.timeStamp

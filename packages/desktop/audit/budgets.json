@@ -1,0 +1,936 @@
+{
+  "measured": {
+    "small": {
+      "blocks": 9847,
+      "started": "2026-11-27T15:14:27.752Z"
+    },
+    "grown": {
+      "blocks": 28397,
+      "started": "2026-11-27T15:40:05.186Z"
+    }
+  },
+  "memory": {
+    "million": 1024,
+    "why": "A quarter of the 4 GB cage each process's heaps share (E28): what a gesture holds alive at its end leaves the rest to the gesture's own peak and to the threads. Set by EA15c, until a run at a million sets its own."
+  },
+  "gestures": {
+    "open, index built": {
+      "ceiling": {
+        "calls": 69,
+        "trips": 70,
+        "statements": 139277,
+        "files": 67,
+        "bytes": 8389427,
+        "renders": 965
+      },
+      "grown": {
+        "statements": 371818,
+        "bytes": 21521663
+      },
+      "grows": {
+        "statements": "A first open builds the index from every file and seeds the document from every block, once a workspace on a computer.",
+        "bytes": "A first open builds the index from every file and seeds the document from every block, once a workspace on a computer."
+      },
+      "reads": {
+        "SELECT id FROM blocks ORDER BY id": "The document's first seed reads every block and every list, once a workspace on a computer (EA13; E29).",
+        "SELECT DISTINCT ifnull(parent_id, '') AS p FROM placements": "The document's first seed reads every block and every list, once a workspace on a computer (EA13; E29)."
+      },
+      "waits": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+    },
+    "open, index built, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "Home": {
+      "ceiling": {
+        "calls": 60,
+        "trips": 54,
+        "statements": 508,
+        "files": 0,
+        "bytes": 0,
+        "renders": 1363
+      }
+    },
+    "the continuous calendar": {
+      "ceiling": {
+        "calls": 23,
+        "trips": 11,
+        "statements": 95,
+        "files": 0,
+        "bytes": 0,
+        "renders": 486
+      }
+    },
+    "a page": {
+      "ceiling": {
+        "calls": 107,
+        "trips": 97,
+        "statements": 505,
+        "files": 0,
+        "bytes": 0,
+        "renders": 2547
+      }
+    },
+    "a day": {
+      "ceiling": {
+        "calls": 58,
+        "trips": 40,
+        "statements": 288,
+        "files": 0,
+        "bytes": 0,
+        "renders": 959
+      },
+      "grown": {
+        "renders": 1037
+      }
+    },
+    "Tags": {
+      "ceiling": {
+        "calls": 124,
+        "trips": 120,
+        "statements": 1262,
+        "files": 0,
+        "bytes": 0,
+        "renders": 2730
+      }
+    },
+    "a tag": {
+      "ceiling": {
+        "calls": 64,
+        "trips": 50,
+        "statements": 1745,
+        "files": 0,
+        "bytes": 0,
+        "renders": 2970
+      },
+      "grown": {
+        "statements": 1865
+      }
+    },
+    "Properties": {
+      "ceiling": {
+        "calls": 53,
+        "trips": 49,
+        "statements": 318,
+        "files": 0,
+        "bytes": 0,
+        "renders": 1701
+      }
+    },
+    "the Library": {
+      "ceiling": {
+        "calls": 32,
+        "trips": 26,
+        "statements": 1486,
+        "files": 0,
+        "bytes": 0,
+        "renders": 1480
+      },
+      "grown": {
+        "renders": 1616
+      }
+    },
+    "the Trash": {
+      "ceiling": {
+        "calls": 17,
+        "trips": 17,
+        "statements": 215,
+        "files": 0,
+        "bytes": 0,
+        "renders": 1471
+      }
+    },
+    "Settings": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 2,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 227
+      }
+    },
+    "the calendar picker": {
+      "ceiling": {
+        "calls": 1,
+        "trips": 1,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 20
+      }
+    },
+    "arrows down, 20 fast": {
+      "ceiling": {
+        "calls": 21,
+        "trips": 20,
+        "statements": 71,
+        "files": 0,
+        "bytes": 0,
+        "renders": 156
+      }
+    },
+    "arrows up, 20 fast": {
+      "ceiling": {
+        "calls": 19,
+        "trips": 19,
+        "statements": 21,
+        "files": 0,
+        "bytes": 0,
+        "renders": 156
+      }
+    },
+    "open a row": {
+      "ceiling": {
+        "calls": 4,
+        "trips": 3,
+        "statements": 33,
+        "files": 0,
+        "bytes": 0,
+        "renders": 154
+      }
+    },
+    "close a row": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 22
+      }
+    },
+    "Cmd+Opt+→": {
+      "ceiling": {
+        "calls": 1066,
+        "trips": 911,
+        "statements": 6578,
+        "files": 0,
+        "bytes": 0,
+        "renders": 37729
+      }
+    },
+    "Cmd+Opt+←": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 1682
+      }
+    },
+    "Collapse all": {
+      "ceiling": {
+        "calls": 5,
+        "trips": 5,
+        "statements": 8,
+        "files": 0,
+        "bytes": 0,
+        "renders": 451
+      }
+    },
+    "Enter, a new row": {
+      "ceiling": {
+        "calls": 26,
+        "trips": 22,
+        "statements": 1289,
+        "files": 2,
+        "bytes": 20516,
+        "renders": 893
+      },
+      "grown": {
+        "statements": 1332
+      }
+    },
+    "Enter, a new row, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "type a word": {
+      "ceiling": {
+        "calls": 8,
+        "trips": 8,
+        "statements": 477,
+        "files": 2,
+        "bytes": 20280,
+        "renders": 324
+      }
+    },
+    "type a word, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "Tab": {
+      "ceiling": {
+        "calls": 44,
+        "trips": 27,
+        "statements": 1195,
+        "files": 3,
+        "bytes": 359153,
+        "renders": 1472
+      },
+      "grown": {
+        "statements": 1229,
+        "bytes": 1036245
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages."
+      }
+    },
+    "Tab, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 4,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "Shift+Tab": {
+      "ceiling": {
+        "calls": 27,
+        "trips": 21,
+        "statements": 1079,
+        "files": 3,
+        "bytes": 359125,
+        "renders": 1489
+      },
+      "grown": {
+        "statements": 1113,
+        "bytes": 1036217
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages."
+      }
+    },
+    "Shift+Tab, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "three Tabs, fast": {
+      "ceiling": {
+        "calls": 27,
+        "trips": 21,
+        "statements": 1090,
+        "files": 3,
+        "bytes": 359084,
+        "renders": 1423
+      },
+      "grown": {
+        "statements": 1124,
+        "bytes": 1036176
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages."
+      }
+    },
+    "three Tabs, fast, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "three Shift+Tabs, fast": {
+      "ceiling": {
+        "calls": 27,
+        "trips": 21,
+        "statements": 1073,
+        "files": 3,
+        "bytes": 359125,
+        "renders": 1518
+      },
+      "grown": {
+        "statements": 1107,
+        "bytes": 1036217
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages."
+      }
+    },
+    "three Shift+Tabs, fast, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "the tick": {
+      "ceiling": {
+        "calls": 22,
+        "trips": 18,
+        "statements": 705,
+        "files": 2,
+        "bytes": 20284,
+        "renders": 835
+      }
+    },
+    "the tick, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "a picker, typing": {
+      "ceiling": {
+        "calls": 10,
+        "trips": 10,
+        "statements": 930,
+        "files": 2,
+        "bytes": 20297,
+        "renders": 599
+      },
+      "grown": {
+        "statements": 995
+      }
+    },
+    "a picker, typing, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "tag a row": {
+      "ceiling": {
+        "calls": 27,
+        "trips": 26,
+        "statements": 1962,
+        "files": 3,
+        "bytes": 1147739,
+        "renders": 1791
+      },
+      "grown": {
+        "bytes": 3401449
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages."
+      }
+    },
+    "tag a row, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "undo": {
+      "ceiling": {
+        "calls": 32,
+        "trips": 26,
+        "statements": 1850,
+        "files": 3,
+        "bytes": 1147320,
+        "renders": 1012
+      },
+      "grown": {
+        "statements": 1905,
+        "bytes": 3401012
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages."
+      }
+    },
+    "undo, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "redo": {
+      "ceiling": {
+        "calls": 31,
+        "trips": 25,
+        "statements": 1838,
+        "files": 3,
+        "bytes": 1147537,
+        "renders": 965
+      },
+      "grown": {
+        "statements": 1892,
+        "bytes": 3401247
+      },
+      "grows": {
+        "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages."
+      }
+    },
+    "redo, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "paste three rows": {
+      "ceiling": {
+        "calls": 35,
+        "trips": 29,
+        "statements": 1340,
+        "files": 2,
+        "bytes": 21780,
+        "renders": 1472
+      },
+      "grown": {
+        "statements": 1396
+      }
+    },
+    "paste three rows, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "a merge": {
+      "ceiling": {
+        "calls": 34,
+        "trips": 29,
+        "statements": 1613,
+        "files": 3,
+        "bytes": 32620,
+        "renders": 1349
+      },
+      "grown": {
+        "statements": 1677
+      }
+    },
+    "a merge, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "drag a row": {
+      "ceiling": {
+        "calls": 21,
+        "trips": 17,
+        "statements": 1300,
+        "files": 3,
+        "bytes": 32394,
+        "renders": 1080
+      },
+      "grown": {
+        "statements": 1345
+      }
+    },
+    "drag a row, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "delete a row": {
+      "ceiling": {
+        "calls": 28,
+        "trips": 23,
+        "statements": 1384,
+        "files": 3,
+        "bytes": 32575,
+        "renders": 869
+      },
+      "grown": {
+        "statements": 1447
+      }
+    },
+    "delete a row, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "restore it": {
+      "ceiling": {
+        "calls": 8,
+        "trips": 8,
+        "statements": 1184,
+        "files": 3,
+        "bytes": 32381,
+        "renders": 1652
+      },
+      "grown": {
+        "statements": 1226
+      }
+    },
+    "restore it, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "type a word in a node many values name": {
+      "ceiling": {
+        "calls": 16,
+        "trips": 12,
+        "statements": 554,
+        "files": 4,
+        "bytes": 31321,
+        "renders": 1262
+      },
+      "grown": {
+        "statements": 1169
+      },
+      "grows": {
+        "statements": "E39: the node's References read every row that names it when their window is read again, and the grown copy has three times those rows; on some runs that read lands inside the gesture (about 615 statements at 28k, in two of three runs), while the save runs 222 statements at both sizes. Comes out with its fix."
+      }
+    },
+    "type a word in a node many values name, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "paste a thousand rows": {
+      "ceiling": {
+        "calls": 94,
+        "trips": 46,
+        "statements": 58799,
+        "files": 3,
+        "bytes": 476392,
+        "renders": 2367
+      }
+    },
+    "paste a thousand rows, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "Cmd+F, typing": {
+      "ceiling": {
+        "calls": 4,
+        "trips": 5,
+        "statements": 121,
+        "files": 0,
+        "bytes": 0,
+        "renders": 120
+      }
+    },
+    "Move to…, typing": {
+      "ceiling": {
+        "calls": 5,
+        "trips": 5,
+        "statements": 382,
+        "files": 0,
+        "bytes": 0,
+        "renders": 111
+      },
+      "grown": {
+        "statements": 421
+      }
+    },
+    "a live reload": {
+      "ceiling": {
+        "calls": 95,
+        "trips": 11,
+        "statements": 679,
+        "files": 0,
+        "bytes": 0,
+        "renders": 268
+      }
+    },
+    "a live reload, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "a phone capture filed": {
+      "ceiling": {
+        "calls": 4,
+        "trips": 4,
+        "statements": 1034,
+        "files": 2,
+        "bytes": 149043,
+        "renders": 622
+      },
+      "grown": {
+        "statements": 1065
+      }
+    },
+    "a phone capture filed, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 1,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "a minute idle": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "ten seconds idle, profiled": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "delete the tag on the most rows": {
+      "ceiling": {
+        "calls": 31,
+        "trips": 27,
+        "statements": 39724,
+        "files": 9,
+        "bytes": 3374549,
+        "renders": 3526
+      },
+      "grown": {
+        "statements": 117282,
+        "bytes": 9760536
+      },
+      "grows": {
+        "statements": "The tag on the most rows is on three times the rows in the grown copy (424 and 1,272).",
+        "bytes": "The tag on the most rows is on three times the rows in the grown copy (424 and 1,272)."
+      },
+      "reads": {
+        "SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag": "E82: no index on a Template's tag, so the translator reads blocks whole to find a tag's carriers, 2 ms at 10k and 7 ms at 28k. Comes out with its fix."
+      }
+    },
+    "delete the tag on the most rows, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "undo the tag deleted": {
+      "ceiling": {
+        "calls": 40,
+        "trips": 35,
+        "statements": 72105,
+        "files": 9,
+        "bytes": 3465598,
+        "renders": 3280
+      },
+      "grown": {
+        "statements": 207276,
+        "bytes": 10034457,
+        "renders": 3565
+      },
+      "grows": {
+        "statements": "The tag on the most rows is on three times the rows in the grown copy (424 and 1,272).",
+        "bytes": "The tag on the most rows is on three times the rows in the grown copy (424 and 1,272)."
+      },
+      "reads": {
+        "SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag": "E82: no index on a Template's tag, so the translator reads blocks whole to find a tag's carriers, 2 ms at 10k and 7 ms at 28k. Comes out with its fix."
+      },
+      "waits": "E83: the undo of a tag deleted from many rows shows nothing until its slices land, 572 ms at 10k and 401 ms at 28k. Comes out with its fix, or with EA15d's state for it."
+    },
+    "undo the tag deleted, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "the Map": {
+      "ceiling": {
+        "calls": 6,
+        "trips": 8,
+        "statements": 109,
+        "files": 0,
+        "bytes": 0,
+        "renders": 473
+      }
+    },
+    "a note beside the Map": {
+      "ceiling": {
+        "calls": 6,
+        "trips": 6,
+        "statements": 407,
+        "files": 2,
+        "bytes": 60753,
+        "renders": 175
+      }
+    },
+    "a note beside the Map, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 3,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    },
+    "the Graph": {
+      "ceiling": {
+        "calls": 5,
+        "trips": 5,
+        "statements": 798,
+        "files": 37,
+        "bytes": 82411,
+        "renders": 490
+      },
+      "grown": {
+        "statements": 6780,
+        "files": 64,
+        "bytes": 366199,
+        "renders": 3080
+      },
+      "grows": {
+        "statements": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14).",
+        "files": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14).",
+        "bytes": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14).",
+        "renders": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14)."
+      }
+    },
+    "drag a node in the Graph": {
+      "ceiling": {
+        "calls": 4,
+        "trips": 4,
+        "statements": 14095,
+        "files": 65,
+        "bytes": 312365,
+        "renders": 16
+      },
+      "grown": {
+        "statements": 24743,
+        "bytes": 693170
+      },
+      "grows": {
+        "statements": "E84: a drag's release lets the layout move the nodes around it and saves each one's place, into the document's log too; more nodes move in the grown copy.",
+        "bytes": "E84: a drag's release lets the layout move the nodes around it and saves each one's place, into the document's log too; more nodes move in the grown copy."
+      }
+    },
+    "the local graph, depth 2": {
+      "ceiling": {
+        "calls": 3,
+        "trips": 3,
+        "statements": 5,
+        "files": 0,
+        "bytes": 0,
+        "renders": 63
+      }
+    },
+    "leaving the Graph": {
+      "ceiling": {
+        "calls": 48,
+        "trips": 40,
+        "statements": 598,
+        "files": 0,
+        "bytes": 0,
+        "renders": 1490
+      }
+    },
+    "open, index kept": {
+      "ceiling": {
+        "calls": 73,
+        "trips": 74,
+        "statements": 1237,
+        "files": 0,
+        "bytes": 0,
+        "renders": 1063
+      },
+      "waits": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
+    },
+    "open, index kept, after": {
+      "ceiling": {
+        "calls": 0,
+        "trips": 0,
+        "statements": 0,
+        "files": 0,
+        "bytes": 0,
+        "renders": 0
+      }
+    }
+  }
+}
