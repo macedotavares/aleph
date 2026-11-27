@@ -4549,6 +4549,79 @@ For the main session to apply with Miguel, once the part is built. In **Devices 
 
 **From the planning, for the runs** (2026-11-27). Executors by step: 1 and 4 fable/medium, 2 and 3 fable/high. Two runs: steps 1 to 3, then step 4 with the build and the probes. Prototyped and run once: every step's code and every test named; the 14 unit files (388 tests) before the applier kept its statements, and after it step 2's and step 3's own files (131 tests) with the landing's 29 tests at six seeds; the typecheck; the eight failures on main; the bench on main and on the prototype at 28k, 56k and 100k; the probe on main and on the prototype at 28k, twice each, and at 100k for three of its takes. Not run: steps 2 and 3 as commits of their own (the tests ran on the whole patch); a take by the computer that writes the files, in the app; a call from the window while a take lands, in the app (decision 15 is read from the code and the scopes' counts); a step that throws mid-landing and its retry at the next poll; a quit mid-landing, in the app; a record left by the build before this part, which holds no frontiers; the 14 unit files after the applier kept its statements; a second computer in earnest (two sessions on one Mac stand for two); search by meaning on; 500k and a million; the full unit suite; the e2e suite.
 
+#### Part 7, built (2026-11-27)
+
+Built on the branch `ea15b-7`: the probe (dd8c6f43), the landing in units (8086b8cf), a merge of main (421e19b0, bringing 87ca9081), then step 3 in two commits: each step's change set and the wait for the translator (a29e3f60), and the gate at 16 KiB alone (6f44003e). Measured the same night on a scratch build of 6f44003e, the gate on, the model set aside (`app.asar` 119.6 MB, better-sqlite3 unpacked), under the measuring lock. Showoff was copied again without its history, devices, document, snapshot, assets or captures (9,821 blocks) and grown with `pnpm grow-workspace --blocks 25000`, `56000` and `100000`: 28,307, 56,042 and 102,267 blocks as the probe counts them, the largest tag on 1,272, 2,544 and 4,664 rows.
+
+For scale: a frame is 16 ms, a delay feels slow from about 100 ms, the budget is 250 ms for a hold of the main process and 100 ms for a slice, and this part's goal is 100 ms at most at a time while a change lands.
+
+**The probe, `audit/take.spec.ts`, once a size, the second session reading the files** (04:22 to 05:09; load average 1.0 to 1.5 at each run's start and 0.9 to 1.1 at its end; 4.5 to 5.4 GB free plus inactive at each start; of other processes past 25% of a core, launchd at 60% at the 56k run's first stamp and Spotlight's indexer at 60% at the 100k run's last). Each cell: the landing from the job's import to its last step, the steps, and the longest hold of the main process inside it.
+
+| The change, and its log | 28k | 56k | 100k | The plan's prototype, 28k; 100k |
+|---|---|---|---|---|
+| A note on a day, in one pass | 32 ms; hold 41 | 21 ms; under 30 | 33 ms; hold 40 | 32 ms; 50 |
+| A tag off 100 rows, 27.5 KB | 115 ms, 4 steps; 40 | 126 ms, 4; 42 | 135 ms, 4; 49 | 118 ms, 4; 44. 141 ms, 4; 57 |
+| A tag off 400 rows, 110 KB | 378 ms, 11 steps; 38 | 457 ms, 12; 48 | 577 ms, 16; 58 | 375 ms, 10; 64 |
+| A paste of 1,000 rows, 308 KB | 591 ms, 14 steps; 194, then 37 | 682 ms, 15; 200, then 89 | 780 ms, 18; 237, then 57 | 581 ms, 13; 196. 739 ms; 204 |
+| Those rows trashed, 142 KB | 277 ms, 10 steps; 34 | 311 ms, 10; 38 | 379 ms, 13; 43 | 287 ms, 10; 77 |
+| The tag deleted from the rows left: records, log | 774, 209 KB | 2,043, 553 KB | 4,164, 1.1 MB | 755, 204 KB; 4,499, 1.0 to 1.2 MB |
+| its landing | 935 ms, 24 steps; 44 | 2,672 ms, 65; 78 | 6,755 ms, 158; 81 | 909 ms, 23; 66. 5,721 ms, 151; 80 |
+| The job's import before each landing, the window answering | 0.14 to 0.28 s | 0.14 to 0.54 s | 0.14 to 1.35 s | 0.2 to 0.3 s |
+| The window's reads after the landing: the longest hold | 44 to 73 ms | 49 to 75 ms | 31 to 82 ms | |
+| The save after the tag came off 100 rows, on the main process | 397 ms, 14,294 rows read | 763 ms, 28,625 | 1,438 ms, 52,510 | 393 and 420 ms; 1,472 ms |
+| The save after every larger change, on the main process | 2 to 5 ms | 2 to 8 ms | 5 to 12 ms | 3 to 11 ms |
+
+Every take of 16 KiB or more logged `the jobs process imported another device's change` and `took another device's large change in ticks`. The note logged `took another device's writes`, in one pass. No log holds `a bucket could not be read as it stood before the import` or `could not be applied`. The window showed no long task during any take.
+
+**Two takes at 100k, taken a second time, each alone in a fresh session** (05:09 to 05:16; load average 1.2 to 1.4 at each start; 5.5 to 5.7 GB):
+
+| | The first | The second |
+|---|---|---|
+| The paste of 1,000 rows: the landing; the hold of the page's list | 780 ms; 237 | 796 ms in 18 steps; 232 |
+| The tag deleted | 4,164 records, 6,755 ms in 158 steps; 81. 1.62 ms a row | 4,662 records (no rows taken off first), 6,189 ms in 159 steps; 75. 1.33 ms a row |
+
+Each line of the goal:
+
+| The goal | Measured | |
+|---|---|---|
+| A take of 16 KiB or more holds 100 ms at most at a time from its first step to its landing, the part that writes a list gaining hundreds of rows aside | 34 to 58 ms for the two tag takes and the trash; 44, 78 and 81 ms for the tag's delete (75 the second time); 89 ms at the most in the paste outside its list | met |
+| The part that writes the pasted page's list: about 170 to 200 ms | 194, 200 and 237 ms (232 the second time) | past the plan's range at 100k by 32 to 37 ms, inside the 250 ms budget (below) |
+| A take under 16 KiB runs in one pass and holds 150 ms at most at 100k | the note: 33 ms, a hold of 40 | met for a note; no change between 1 and 55 rows was probed |
+| A call of the window made while a take lands drains that call's rows alone | the probe makes no call mid-landing | not measured in the app; `devices.test.ts` and the scopes hold it |
+
+**What the profiles say.** At every size the pasted page's hold is `writeList` in one transaction: 125, 132 and 157 ms of it in the profiles, with the session's triggers on each of the 1,000 rows. The holds of 31 to 89 ms in the first 0.6 s after a landing are the window reading its pages again (`execute_search_query`, 8 calls, 0.28 to 0.60 s in all), the plan's non-goal. The save's hold after the tag came off 100 rows is the reader computer's whole-file render (E75).
+
+**The checks.** Steps 1 to 3, by the session that built them: the plan's 14 unit files pass, 388 tests, the gate on; the landing's tests pass at six seeds, three times; `pnpm typecheck` is clean. The probes took 16.0, 16.2 and 13.7 minutes, and 3.1 minutes each for the two second takes.
+
+**What differs from the plan.**
+
+1. *Step 3 is two commits.* The gate (`TAKE_JOB_BYTES` at 16 KiB, with its test) sits alone in 6f44003e, so it can be taken or left by itself. The plan had one commit.
+2. *The pasted page's list holds 232 to 237 ms at 100k,* where the planning measured 204 and the plan's exception reads "170 to 200 ms". Taken twice, the same within 5 ms. It is the same part, inside the 250 ms budget and past the 100 ms slice. At 0.24 ms a row, a page gaining about 1,050 rows at once passes the budget at 100k, where the plan counted about 1,300 (E76).
+3. *The tag's delete at 100k took 6.8 s from first step to last in the full run,* 1.62 ms a row, where the planning measured 5.7 s, 1.27 ms a row. Taken again alone it took 6.2 s for 4,662 rows, 1.33 ms a row. In the full run its steps held 41 to 46 ms each, and 32 to 35 ms the second time; the full run's delete follows five other takes in the same two sessions, 1,000 rows in the Trash among them. How long a landing takes is a non-goal; the holds are the goal's, and they read alike.
+4. *The folders are a few rows larger, and the middle one smaller:* 28,307, 56,042 and 102,267 blocks, where the planning's were 28,230, 65,102 and 101,993. The copy was made again some hours later, and `pnpm grow-workspace --blocks 56000` made 5 copies here.
+5. *Main with the gate off was not probed tonight.* The one-pass numbers beside the gate's question are the planning's, on main at 6f61bfd4.
+6. *One statement in the tag's delete reads a large table whole,* once a take at every size (the probe's count, `whole: 1`). It is not among the take's 12 longest statements, so the probe's record does not name it. To find.
+7. *The ledger gains six findings,* E75 to E80, from the planning's report. The plan asked for "the findings above" without numbering them.
+
+**The gate at 16 KiB waits for your answer.** It is its own commit, 6f44003e, on top of the landing in units. What the numbers say for each choice, on the computer taking the change:
+
+| A change from another computer | The gate at 16 KiB (measured tonight) | The gate left at 512 KiB (one pass, the planning's measure on main) |
+|---|---|---|
+| A tag off 100 rows | 3 holds of 28 to 49 ms | one hold of 194 ms at 28k, 254 ms at 100k |
+| A tag off 400 rows | holds of 38 to 58 ms | one hold of 540 ms at 28k |
+| A paste of 1,000 rows | one hold of 194 to 237 ms, the rest 89 ms or less | one hold of 1.2 s at 28k, 1.6 s at 100k |
+| A tag deleted from 774 rows | holds of 44 ms or less | one hold of 1.1 s |
+| How the window learns of it | every page reads itself again once the landing ends: holds of 31 to 89 ms in the 0.6 s after | a change naming its rows; the pages showing them read again |
+| From the change's arrival to its rows in the index, 100 rows | 0.26 to 0.28 s (the job's import, then 4 steps) | 0.15 to 0.19 s |
+
+With the gate at 16 KiB every change past about 55 rows goes through the jobs process and the landing in units. With it at 512 KiB the landing in units, and the three faults it fixes, serve only a change past 1,700 to 3,500 rows, and a change under that still holds this computer for its whole length. A change of fewer than about 55 rows is one pass under either.
+
+**Not measured.** A take by the computer that writes the files, in the app (`devices.test.ts` holds it, and the planning timed it headless). A call from the window while a take lands, in the app. A change between 2 and 55 rows. A step that throws mid-landing and its retry; a quit mid-landing; a record left by the build before this part. Main, and this branch with the gate off, on tonight's folders. A second computer in earnest: two sessions on one Mac stand for two. Search by meaning on. 500k and a million. The full unit suite and the e2e suite.
+
+**For CLAUDE.md, waiting for Miguel's word.** The plan's line under "For CLAUDE.md" is the main session's to apply. Nothing in `CLAUDE.md` changed in this run.
+
+Filed in the ledger: E21 built with these numbers, with the correction that the 500k catalogue of 2026-11-15 stopped before the take, and E75 to E80 new. `docs/engine.md` has the plan's text, and `docs/testing.md` the probe's row. The results, profiles and logs are in the run's scratchpad, `ea15b-7-s4/` (`results/`, `logs/`); the build, the copy of showoff, the grown folders and the temp folders were removed.
+
 ### Part 8, E28 and E29 with E21: the workspace's large jobs in a process of their own (planned 2026-11-15)
 
 **What stands in the way today.** Three jobs run on the main process from

@@ -97,7 +97,7 @@ pnpm efficiency:report --gesture "the Trash" # one gesture: calls, statements, f
 | E18 | A list past 32,764 rows can't be read (✅ fixed 2026-10-27) | the Library's 1,447 rows | | | the Library's 27,423 rows; about 125,000 blocks reach the limit; read 500 rows at a time since | every open of such a list, every delete of a tag on that many rows |
 | E19 | A short search lists every match before keeping 40 (✅ fixed 2026-10-27) | a picker's "p" 6.9 ms; 3.4 ms since | 70 ms; 8.8 ms since | 90 ms; 9.2 ms since | 203 ms; 10.5 ms since | every keystroke in a picker or Cmd+F, a short query most |
 | E20 | History's copy in the folder is written whole, and grows with every version (✅ fixed 2026-11-04 ba42491a) | 5.5 MB, showoff's 1,354 versions; 45.3 MB in 0.75 s for its 1,569 on 2026-11-04, a month's 1.6 MB in 0.3 s since | not measured | not measured | not measured | each bundle write: every History timer with a new version, and every close |
-| E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d) | 0.46 s, a Reset layout of 2,503 nodes; a tag deleted from 275 rows taken in 0.42 s (EA15a) | 2.3 s, 10,032 nodes; 1,375 rows 1.7 s | 3.2 s, 17,575 nodes | 5.5 s, 34,543 nodes; 4,675 rows 9.0 s; at 500k, 22,825 rows 139 s | every take of another device's Reset layout, and of any write that touches as many rows |
+| E21 | Another device's large change is taken in one pass on the main process (found 2026-11-08, EA13d; a change past 512 KiB lands in steps since 2026-11-15, EA15b part 8c; built 2026-11-27 on the branch `ea15b-7`, EA15b part 7: a change of 16 KiB or more lands in units of 25 ms, the gate's size waiting for an answer) | 0.46 s, a Reset layout of 2,503 nodes; a tag deleted from 275 rows taken in 0.42 s (EA15a) | 2.3 s, 10,032 nodes; 1,375 rows 1.7 s; since, at 28k, a tag deleted from 774 rows lands in 24 steps, the longest hold 44 ms | 3.2 s, 17,575 nodes; since, at 56k, 2,043 rows in 65 steps, 78 ms | 5.5 s, 34,543 nodes; 4,675 rows 9.0 s; at 500k, 22,825 rows 139 s; since, 4,164 rows in 158 steps, 81 ms, and a page gaining 1,000 rows one hold of 232 to 237 ms (E76) | every take of another device's Reset layout, and of any write that touches as many rows |
 | E22 | A rename of a node many values name rewrites each value's label, at every save of its text (found 2026-11-09, EA14b) | 0.21 s, a node 762 values name (EA15a) | 1.8 s | not measured | 1.4 s, a node 12,906 values name; 18.5 s with the kept searches' re-tests counted (EA15a); at 500k 529 s, the gesture 17.5 minutes whole | every save of such a node's text: a word typed in it |
 | E23 | A page that gives way to another lays the page out once for each row that leaves, and once for each note that comes; a search node's page reads its rows after it opens (✅ fixed 2026-11-11) | a pinned page of 30–50 rows whole 75–500 ms after the click, the window frozen 0.13–0.35 s; whole in 18–92 ms since, its longest frame 20–81 ms | the same: it grows with the page's rows alone | the same | the same | every page change, a list arriving, a long list's window scrolled |
 | E24 | A run of the whole graph's places saved one row at a time, into the shared document and its log (✅ fixed 2026-11-12, EA14d part 5) | not measured | not measured | not measured | 0.7 s in one task, then 1.7–6.9 s for the document and 5.3 MB of log; 0.09–0.10 s since, in pieces of 25 ms at most, nothing in the document | every whole layout: a first layout, Reset layout, a flipped switch, a force slider |
@@ -1078,8 +1078,83 @@ work waiting for the landing, which clears the kept searches and lists
 and sends every window one whole change. A stop leaves nothing or the
 record, which the next open applies; this also closed the window a
 one-pass take had between keeping an update and applying it. A take under
-the threshold runs in one pass, as before. The 500k probe confirms the
-numbers.
+the threshold runs in one pass, as before.
+**Corrected** (2026-11-27, part 7's planning): this entry ended "The 500k
+probe confirms the numbers". The 500k catalogue run again on 2026-11-15
+stopped at the paste of a thousand rows, before the take (E28), so no
+probe had measured part 8c's landing. It was first measured by part 7's
+planning, at 28k, 56k and 100k. Two tests part 8's plan named were never
+written: a walk where a large take runs through the job while the session
+writes, and a count of the statements the main process runs while the job
+applies. Part 7 writes the walk and a count of a landing's units.
+
+**Measured 2026-11-27, before part 7** (its planning, main at 6f61bfd4,
+[`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), Part 7). Under
+512 KiB of log a take ran in one pass at 0.9 to 1.5 ms a row: in the app at
+28k a tag off 100 rows held the taking computer 194 ms, off 400 rows 540 ms,
+a paste of 1,000 rows 1.2 s, a tag deleted from 755 rows 1.1 s; at 100k the
+paste held 1.6 s. Past 512 KiB each step of 200 ids held 125 to 240 ms
+headless and 212 to 278 ms in the app at 100k, and the last step, with the
+whole tail, 64 to 761 ms. Three faults in part 8c's landing: what you write
+while a large change is imported or lands could undo it or be undone by it
+(a row typed in, a row made in a list the change also adds to); a change
+that makes a node and names it in a field of another row failed its foreign
+key when the row's step came first, and nothing arrived from that computer
+after; and a call made while a change landed drained every row landed so far
+inside that call, 0.42 s at 100k for 4,599 rows.
+
+**Built 2026-11-27** (EA15b part 7, on the branch `ea15b-7`: 8086b8cf,
+a29e3f60, and the gate in 6f44003e, which waits for an answer). A landing is
+one generator of units (`WorkspaceDocument.landing`), run by `takeStep`
+until 25 ms have passed: the ids ten a part, each part a transaction, a
+value's node the take has still to make joining its holder's part; then the
+fields' sources 200 blocks a unit and the trash's held rows; then the tail
+in units, the repairs, the lost texts, the take's own writes read by the
+translator, and the merge's follow-ups (`settleMergeSteps`). Before every
+unit, what this computer wrote since the last one is read into the document
+beside the import (`readLocal`, `Beside`): a row the take has still to write
+is read against its bucket as it stood before the import and merged, so both
+writes stand. The session drains the change set after every step. A one-pass
+take waits for the translator when more than 20 ids wait. The gate,
+`TAKE_JOB_BYTES`, goes from 512 KiB to 16 KiB, about 55 rows.
+
+Measured the same night by `audit/take.spec.ts` at 28k, 56k and 100k
+(28,307, 56,042 and 102,267 blocks), the second session reading the files,
+the gate on. A tag off 100 rows lands in 4 steps, the longest hold of the
+main process 40, 42 and 49 ms; off 400 rows in 11 to 16 steps, 38, 48 and 58
+ms; 1,000 rows trashed in 10 to 13 steps, 34, 38 and 43 ms; the tag deleted
+from the 774, 2,043 and 4,164 rows left in 24, 65 and 158 steps over 0.9,
+2.7 and 6.8 s, 44, 78 and 81 ms. A paste of 1,000 rows lands in 14 to 18
+steps with one hold of 194, 200 and 237 ms, the part that writes the pasted
+page's list (E76), and 89 ms at the most outside it. A note runs in one
+pass, 21 to 33 ms. The job's import before a landing takes 0.14 to 1.35 s,
+the window answering. No take logged a bucket it could not read as it stood,
+or a change it could not apply. The plan's "Part 7, built" has the table,
+each line of the goal and what the numbers say for each size of the gate.
+
+`devices.test.ts` holds the three faults, each test failing on main: a row
+typed in and a row made in a list, during the import and during the landing,
+keep both computers' writes; a value naming a block the same take makes
+lands whatever the order of its parts; a tag deleted from 600 rows lands in
+60 units or more, none past 1,000 statements, and ends as one pass ends. A
+walk on both devices with writes between a landing's steps ends alike on
+both, at six seeds. `open-offload.test.ts` holds that a change of a hundred
+rows goes through the job.
+
+Left, each with its own entry: the reader computer's save after a take of 60
+to 500 rows (E75), a list gaining many rows written in one transaction
+(E76), the first save after a computer takes the role (E77), the merges owed
+settled in one pass and the role given up (E78), `lostTexts` reading each
+record twice (E79), and the probe's wait for quiet with two sessions open
+(E80). The window still reads every page again when a landing ends: holds of
+31 to 89 ms in the 0.6 s after. The planning also found four faults outside
+the take's cost, filed in the backlog: a trashed row's value line that reads
+otherwise in the index than in the document and can stop a take;
+`devices.test.ts`'s one-pass walk failing at seed 4 on main; a crossed text
+typed in again while its take lands; and a list left waiting for a block,
+edited meanwhile. Not measured: a take by the computer that writes the
+files, in the app; a call from the window mid-landing, in the app; 500k and
+a million.
 
 ### E22 — A rename of a node many values name rewrites each value's label *(high at scale)*
 
@@ -2357,6 +2432,84 @@ processes `open` starts and waits for take 23 to 32 ms of a quiet hold of
 session and handed to both; History's open without the wait, its answer
 taken when it comes. **Test**: the relaunch probe's profile shows `open`
 waiting for no process at a quiet launch.
+
+### E75 — A computer that reads the files renders whole files after a take *(high at scale, every change of 60 to 500 rows from another computer)*
+
+Found 2026-11-27 in the planning of EA15b part 7 and measured again by its
+probe. After another computer's change lands, the computer that reads the
+files runs its save to learn which files it holds back for the writer ("0
+files held back for the computer that writes them"). For a change of fewer
+than 500 blocks and 8 files that render runs on the main process and reads
+whole files: after a tag came off 100 rows it held 397, 763 and 1,438 ms at
+28k, 56k and 100k, 5 files rendered, 14,294, 28,625 and 52,510 rows read.
+The writer's own save of the same 100 rows read 300 rows in 120 ms. Past 500
+blocks the render runs in the jobs process and holds the main process 2 to
+12 ms. Nobody types on the computer that reads the files, and you may well
+be reading on it: since part 7 this is the longest hold left when a change
+of 60 to 500 rows arrives. E30's render by heading does not reach this path.
+**Fix** direction: the held-back render by heading, as the writer's, or in
+the jobs process from fewer blocks. **Test**: the take probe's save after a
+tag off 100 rows holds the main process under 100 ms at every size, and
+reads rows by the hundred.
+
+### E76 — A list that gains many rows in one change is written in one transaction *(medium at scale, a large paste from another computer)*
+
+Found 2026-11-27 in the planning of EA15b part 7, and its non-goal. A
+landing writes a whole list in one part: 1,000 rows pasted under one page
+held the main process 194, 200 and 237 ms at 28k, 56k and 100k in part 7's
+probe (232 ms when taken again at 100k), 125 to 157 ms of it `writeList`
+with the session's triggers on every row, and 53 to 109 ms headless, which
+has fewer triggers. It is the longest hold left inside a landing: inside the
+250 ms budget up to about 1,050 rows at 100k by these numbers, and past the
+100 ms slice. **Fix** direction: the applier writes a list a window of new
+entries a part. **Test**: `devices.test.ts`'s count of a unit's statements,
+for a take that adds 1,000 rows to one list; the probe's paste holds 100 ms
+or less.
+
+### E77 — The first save of a file after a computer takes the role renders it whole *(medium at scale, once a file after each change of role)*
+
+Found 2026-11-27 in the planning of EA15b part 7. The writer keeps no text
+of a file it has not written yet, so a computer that has just taken the role
+renders the file whole at its first save: a note on the largest page read
+10,834 rows in 284 ms at 28k and 39,310 rows in 1,004 ms at 100k, on the
+main process, for one block named. The same note saved by a settled writer
+read 11 to 22 rows. Measured in the planning's second run of the probe; part
+7's own probe does not make this save. **Fix** direction: to plan with
+the saves, beside E30. **Test**: a save of one block just after the role is taken
+reads rows by the ten.
+
+### E78 — The merges a computer owes are settled in one pass when it takes the role, and the one giving it up holds too *(medium at scale, each change of role after a large take)*
+
+Found 2026-11-27 in the planning of EA15b part 7, and its non-goal.
+`WorkspaceDocument.settleOwed` runs the follow-ups of every take made while
+another computer wrote the files in one task: 34, 94 and 163 ms at 28k, 56k
+and 100k, headless, after a change of 1,255, 2,927 and 4,599 rows, with at
+most 5,000 ids a kind owed. The computer giving the role up held 178 to 196
+ms at 28k in the planning's probe, 0.2 s after the other's first write.
+**Fix** direction: `settleOwed` through part 7's `settleMergeSteps`, in
+units; the giving-up to profile first. **Test**: a role taken after a take
+of 5,000 rows settles in units of 25 ms.
+
+### E79 — `lostTexts` reads every record of a take a second time *(low, a sixth of every landing)*
+
+Found 2026-11-27 in the planning of EA15b part 7. Before a part is applied,
+`lostTexts` reads each of its records with its bucket to find a text both
+computers edited: 0.17 to 0.19 ms a row, 17 to 20% of a take. The applier
+reads the same record and the same index row just after. **Fix** direction:
+one read shared by both, which would cut a landing by about a sixth.
+**Test**: the count of a unit's statements in `devices.test.ts` falls by the
+reads shared.
+
+### E80 — The probe never finds its quiet with two sessions open after a large change *(the probe's own, 5 minutes twice a run)*
+
+Found 2026-11-27 in the planning of EA15b part 7. With a second session on
+the folder, each device's beat wakes the other's `devices` scope every 15 s,
+so the first session's "after" measure never finds 25 s of quiet and gives
+up at 300 s. In part 7's probe it gave up twice a run at 28k and 56k (after
+the paste and after the trash) and once at 100k: 10 of a run's 16 minutes.
+**Fix** direction: the `devices` scope joins the scopes the audit's quiet
+leaves out, as its other ticks. **Test**: the take probe runs in about 6
+minutes a size.
 
 ### E37 — A portal opened every row under its node *(critical)*
 
