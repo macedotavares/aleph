@@ -160,9 +160,11 @@ test('the fields follow a reorder of the tag\'s Fields', async () => {
     await page.waitForTimeout(700)
     await row(page, 'where').locator('.clone-pill').first().click()
     await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
+    // The binding lines under Fields are the `ref:` links; a node's own
+    // Properties outline also writes a `[status]` line, with an `id:` link.
     await expect.poll(() => {
-      const text = org(ws)
-      return text.indexOf(`[[ref:${WHERE}]`) < text.indexOf('[status]]')
+      const bindings = [...org(ws).matchAll(/^\*+ \[\[ref:([^\]]+)\]/gm)].map((m) => m[1])
+      return bindings.indexOf(WHERE) === 0 && bindings.length === 2
     }).toBe(true)
 
     await openTask(page)
