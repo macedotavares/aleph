@@ -60,7 +60,7 @@ import { ensureTagColors } from '../services/tag-colors.js'
 import { loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
-import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
+import { fieldRowId, restFieldsOwedTriggers, settleStoredSources } from '../services/tag-fields.js'
 import { positionAfterLast } from '../services/positions.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
@@ -154,6 +154,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
   const pinsTable = tableExists(db, 'pin_changes')
   const dayRowsTable = tableExists(db, 'day_rows_pending')
   const listRowsTable = tableExists(db, 'list_rows')
+  const fieldsOwedTable = tableExists(db, 'fields_owed')
   const run = db.transaction(() => {
     // The full-text indexes are filled once, after the load (V31, S5): their
     // triggers rest until then. Inside the transaction, so a failed load
@@ -177,6 +178,9 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     // Each list's rows are counted once the passes are done, their triggers
     // gone till then (EA15b part 5b).
     const listRowsBack = listRowsTable ? restListRowsTriggers(db) : null
+    // The passes settle every field's row, so the log of rows to settle at
+    // an open ends empty, its triggers gone till then (EA15b part 6).
+    const fieldsOwedBack = fieldsOwedTable ? restFieldsOwedTriggers(db) : null
 
     // The trash is the trash file's, seeded first, so every pass below sees
     // its blocks trashed. Oldest first: two that went in the same minute,
@@ -308,6 +312,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
     }
     dayRowsBack?.(opts.days !== false)
     listRowsBack?.()
+    fieldsOwedBack?.()
     if (searchIndex) db.prepare('DELETE FROM search_fts_paused').run()
   })
 

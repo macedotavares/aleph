@@ -101,7 +101,11 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // it reads one with its label (the user's answer of 2026-11-26): a load before
 // it made a row holding the link. The corpus's "A first step" placed again in
 // Home so.
-const RECORDED = { version: 33, digest: 'd4c3456e98e35c3e' }
+// Its digest moved without a raise with migration v46 (EA15b part 6): an
+// empty table, `fields_owed`, the log of field rows an open settles. A load
+// settles every row itself and leaves it empty, so a kept index holds what
+// a load builds.
+const RECORDED = { version: 33, digest: '19ce45699e4aee9d' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
