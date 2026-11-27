@@ -71,120 +71,191 @@ export interface MergeTouched {
 /** How far up a parent chain the walks go: past it, a list placed inside itself. */
 const DEPTH = 64
 
+/** The ids a step of the follow-ups settles at most, and those it looks up, a statement each. */
+const STEP_IDS = 200
+const READ_IDS = 500
+
+function* inParts<T>(all: readonly T[], size = STEP_IDS): Generator<T[], void, void> {
+  for (let i = 0; i < all.length; i += size) yield all.slice(i, i + size)
+}
+
 /** The follow-ups over what a take wrote, in one transaction. */
 export function settleMerge(ctx: Ctx, now: number, touched: MergeTouched): void {
+  ctx.db.transaction(() => {
+    const steps = settleMergeSteps(ctx, now, touched)
+    while (steps.next().done !== true) {
+      // Each step, in this transaction.
+    }
+  })()
+}
+
+/**
+ * The follow-ups as steps (EA15b part 7, docs/plans/ea15-the-budgets.md):
+ * each `yield` is a place they may pause, about `STEP_IDS` ids on, in the
+ * order they always ran. `settleMerge` drives them to their end in one
+ * transaction; a take landing in slices drives a step a transaction, and a
+ * stop between two leaves the take to apply again, whose follow-ups find
+ * done what these did. A step yields with no statement's iterator open.
+ */
+export function* settleMergeSteps(ctx: Ctx, now: number, touched: MergeTouched): Generator<void, void, void> {
   const { db } = ctx
   const exists = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
-  const live = (ids: Iterable<string>) => [...new Set(ids)].filter(id => exists.get(id) !== undefined)
-  const blocks = live(touched.blocks)
-  const made = live(touched.made)
-  const tagged = live(touched.tagged)
-  const filled = live(touched.filled)
-  const placed = live(touched.placed)
-  const extended = live(touched.extended)
-  const trashed = live(touched.trashed)
+  // Each list's ids the index holds, read as the follow-ups begin.
+  const kept: Record<'blocks' | 'made' | 'tagged' | 'filled' | 'placed' | 'extended' | 'trashed', string[]> = {
+    blocks: [],
+    made: [],
+    tagged: [],
+    filled: [],
+    placed: [],
+    extended: [],
+    trashed: [],
+  }
+  for (const key of Object.keys(kept) as Array<keyof typeof kept>) {
+    for (const part of inParts([...new Set(touched[key])], READ_IDS)) {
+      for (const id of part) if (exists.get(id) !== undefined) kept[key].push(id)
+      yield
+    }
+  }
+  const { blocks, made, tagged, filled, placed, extended, trashed } = kept
   const bound = [...new Set(touched.bound)]
   if (blocks.length + made.length + tagged.length + filled.length + placed.length + extended.length + trashed.length + bound.length === 0) return
-  db.transaction(() => {
-    const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1', { pluck: true })
-    const kindOf = statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true })
-    const nameOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
-    const inTrash = statement(db, 'SELECT 1 FROM trash WHERE block_id = ?', { pluck: true })
 
-    // Two tags of one name, joined first: what follows reads one tag. A tag
-    // block new to this computer, or one the take renamed: one restored from
-    // the trash beside a tag made since is two tags of your own, which a
-    // merge didn't make, and its restore joins them (`tag-join.ts`).
-    const newTags = [...new Set([...made, ...blocks])].filter(id => parentOf.get(id) === TAGS_BLOCK_ID)
-    const kept = joinTagsOfOneName(ctx, now, newTags)
-    // A row the other held of its own goes into the kept tag's Template, as a load files one.
-    if (kept.length > 0) ensureTagContainers(db, now, kept)
-
-    // A binding the take wrote, or kept, for a tag no live tag block names
-    // binds nothing, as a load reads the trash (EA4).
-    const tagNames = new Set<string>()
-    for (const owner of bound) {
-      const name = owner.startsWith('name:') ? owner.slice(5) : (nameOf.get(owner) as string | undefined)
-      if (name !== undefined) tagNames.add(name)
+  const parentOf = statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? ORDER BY rowid LIMIT 1', { pluck: true })
+  const kindOf = statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true })
+  const nameOf = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true })
+  const inTrash = statement(db, 'SELECT 1 FROM trash WHERE block_id = ?', { pluck: true })
+  /** The tag whose Template holds `id`, by name; null for a block under none. */
+  const templateTagOf = (id: string): string | null => {
+    let x: string | null = id
+    let child: string | null = null
+    for (let depth = 0; x !== null && depth < DEPTH; depth++) {
+      const parent: string | null = (parentOf.get(x) as string | null | undefined) ?? null
+      if (parent === TAGS_BLOCK_ID) return child !== null && kindOf.get(child) === TEMPLATE_KIND ? ((nameOf.get(x) as string | undefined) ?? null) : null
+      child = x
+      x = parent
     }
-    for (const id of trashed) {
+    return null
+  }
+
+  // Two tags of one name, joined first: what follows reads one tag. A tag
+  // block new to this computer, or one the take renamed: one restored from
+  // the trash beside a tag made since is two tags of your own, which a
+  // merge didn't make, and its restore joins them (`tag-join.ts`).
+  const newTags: string[] = []
+  for (const part of inParts([...new Set([...made, ...blocks])], READ_IDS)) {
+    for (const id of part) if (parentOf.get(id) === TAGS_BLOCK_ID) newTags.push(id)
+    yield
+  }
+  const joined = joinTagsOfOneName(ctx, now, newTags)
+  // A row the other held of its own goes into the kept tag's Template, as a load files one.
+  if (joined.length > 0) ensureTagContainers(db, now, joined)
+
+  // A binding the take wrote, or kept, for a tag no live tag block names
+  // binds nothing, as a load reads the trash (EA4).
+  const tagNames = new Set<string>()
+  for (const owner of bound) {
+    const name = owner.startsWith('name:') ? owner.slice(5) : (nameOf.get(owner) as string | undefined)
+    if (name !== undefined) tagNames.add(name)
+  }
+  for (const part of inParts(trashed, READ_IDS)) {
+    for (const id of part) {
       if (parentOf.get(id) !== TAGS_BLOCK_ID) continue
       const name = nameOf.get(id) as string | undefined
       if (name !== undefined) tagNames.add(name)
     }
-    const liveTag = statement(
-      db,
-      `SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id
-        WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content = ? AND b.id NOT IN (SELECT block_id FROM trash) LIMIT 1`,
-      { pluck: true },
-    )
-    const unbind = statement(db, 'DELETE FROM tag_properties WHERE tag = ?')
-    for (const name of [...tagNames].sort()) if (liveTag.get(name) === undefined) unbind.run(name)
+    yield
+  }
+  const liveTag = statement(
+    db,
+    `SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id
+      WHERE p.parent_id = '${TAGS_BLOCK_ID}' AND b.content = ? AND b.id NOT IN (SELECT block_id FROM trash) LIMIT 1`,
+    { pluck: true },
+  )
+  const unbind = statement(db, 'DELETE FROM tag_properties WHERE tag = ?')
+  for (const name of [...tagNames].sort()) if (liveTag.get(name) === undefined) unbind.run(name)
+  yield
 
-    // The Templates. A tag whose Template gained a row with text, whose
-    // lineage changed, or that a join gave the other's rows, reaches every
-    // block at or below it; a block given a tag takes that tag's.
-    const everywhere = new Set<string>()
-    for (const id of [...new Set([...made, ...filled])]) {
+  // The Templates. A tag whose Template gained a row with text, whose
+  // lineage changed, or that a join gave the other's rows, reaches every
+  // block at or below it; a block given a tag takes that tag's.
+  const everywhere = new Set<string>()
+  for (const part of inParts([...new Set([...made, ...filled])])) {
+    for (const id of part) {
       const tag = templateTagOf(id)
       if (tag !== null) everywhere.add(tag)
     }
-    for (const id of [...extended, ...kept]) {
-      const name = nameOf.get(id) as string | undefined
-      if (name !== undefined) everywhere.add(name)
-    }
-    for (const tag of [...everywhere].sort()) if (blocksAtOrBelow(db, tag).length > 0) syncTagTemplate(ctx, tag, now)
-    const given = new Set(tagged)
-    const carried = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true })
-    const reached = new Set<string>()
-    for (const id of given) for (const tag of carried.all(id) as string[]) for (const l of lineageOf(db, tag)) reached.add(l.tag)
-    for (const tag of [...reached].sort()) {
-      if (everywhere.has(tag)) continue
-      const targets = blocksAtOrBelow(db, tag).filter(id => given.has(id))
-      if (targets.length > 0) syncTagTemplate(ctx, tag, now, targets)
-    }
+    yield
+  }
+  for (const id of [...extended, ...joined]) {
+    const name = nameOf.get(id) as string | undefined
+    if (name !== undefined) everywhere.add(name)
+  }
+  for (const tag of [...everywhere].sort()) {
+    if (blocksAtOrBelow(db, tag).length > 0) syncTagTemplate(ctx, tag, now)
+    yield
+  }
+  const given = new Set(tagged)
+  const carried = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ?', { pluck: true })
+  const reached = new Set<string>()
+  for (const part of inParts(tagged)) {
+    for (const id of part) for (const tag of carried.all(id) as string[]) for (const l of lineageOf(db, tag)) reached.add(l.tag)
+    yield
+  }
+  for (const tag of [...reached].sort()) {
+    if (everywhere.has(tag)) continue
+    const targets = blocksAtOrBelow(db, tag).filter(id => given.has(id))
+    if (targets.length > 0) syncTagTemplate(ctx, tag, now, targets)
+    yield
+  }
 
-    // A Template row the take put in the trash takes its copies with it; a
-    // copy new here of a row in the trash goes, unless it holds something of yours.
-    let trashes = 0
-    for (const id of trashed) {
+  // A Template row the take put in the trash takes its copies with it; a
+  // copy new here of a row in the trash goes, unless it holds something of yours.
+  let trashes = 0
+  for (const part of inParts(trashed)) {
+    for (const id of part) {
       if (inTrash.get(id) === undefined || templateTagOf(id) === null) continue
       cascadeTrashTemplateCopies(ctx, id, now)
       trashes++
     }
-    trashes += strayCopies(db, now, made)
+    yield
+  }
+  for (const part of inParts(made, READ_IDS)) {
+    trashes += strayCopies(db, now, part)
+    yield
+  }
 
-    // Each task box and the field it maps.
-    reconcileTaskFieldsAtLoad(db, now, blocks)
+  // Each task box and the field it maps.
+  for (const part of inParts(blocks)) {
+    reconcileTaskFieldsAtLoad(db, now, part)
+    yield
+  }
 
-    // A field hidden here and given a value there shows its value.
-    const shown = statement(
-      db,
-      `DELETE FROM block_hidden_fields WHERE block_id = @id AND property_id IN (
-         SELECT bp.property_id FROM block_properties bp WHERE bp.block_id = @id
-            AND EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = bp.id))`,
-    )
-    for (const id of blocks) shown.run({ id })
-    if (trashes > 0) settleTrashHeld(db)
+  // A field hidden here and given a value there shows its value.
+  const shown = statement(
+    db,
+    `DELETE FROM block_hidden_fields WHERE block_id = @id AND property_id IN (
+       SELECT bp.property_id FROM block_properties bp WHERE bp.block_id = @id
+          AND EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = bp.id))`,
+  )
+  for (const part of inParts(blocks, READ_IDS)) {
+    for (const id of part) shown.run({ id })
+    yield
+  }
+  if (trashes > 0) {
+    settleTrashHeld(db)
+    yield
+  }
 
-    // The Library's filing, over the rows whose tags or places the take
-    // changed, and what stands under a row in or out of the trash.
-    reconcileLibraryFilingOf(ctx, [...new Set([...blocks, ...made, ...placed])])
-    for (const id of trashed) reconcileSubtree(ctx, id)
-
-    /** The tag whose Template holds `id`, by name; null for a block under none. */
-    function templateTagOf(id: string): string | null {
-      let x: string | null = id
-      let child: string | null = null
-      for (let depth = 0; x !== null && depth < DEPTH; depth++) {
-        const parent: string | null = (parentOf.get(x) as string | null | undefined) ?? null
-        if (parent === TAGS_BLOCK_ID) return child !== null && kindOf.get(child) === TEMPLATE_KIND ? ((nameOf.get(x) as string | undefined) ?? null) : null
-        child = x
-        x = parent
-      }
-      return null
-    }
-  })()
+  // The Library's filing, over the rows whose tags or places the take
+  // changed, and what stands under a row in or out of the trash.
+  for (const part of inParts([...new Set([...blocks, ...made, ...placed])], STEP_IDS / 4)) {
+    reconcileLibraryFilingOf(ctx, part)
+    yield
+  }
+  for (const part of inParts(trashed, STEP_IDS / 4)) {
+    for (const id of part) reconcileSubtree(ctx, id)
+    yield
+  }
 }
 
 /**
