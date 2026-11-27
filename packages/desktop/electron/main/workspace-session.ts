@@ -151,12 +151,16 @@ const SAVE_POOL_BYTES = 1 << 20
 
 /**
  * From how many bytes of unheard log another device's change is imported in
- * the jobs process and applied in ticks (EA15b part 8c,
+ * the jobs process and lands in steps (EA15b part 8c,
  * docs/plans/ea15-the-budgets.md; your answer of 2026-11-15: in place, in
- * small steps). Below it a take runs in one pass, as it always has.
+ * small steps). Below it a take runs in one pass, as it always has. A row
+ * is 150 to 320 bytes of log and costs a one-pass take 0.9 ms at 10,000
+ * blocks and 1.5 ms at 100,000, with its change set a third more: 16 KiB is
+ * some 55 rows, about 100 ms at 100,000 blocks, where the 512 KiB it was
+ * held 1.1 s at 28,000 for a tag off 1,255 rows (part 7).
  * `ALEPH_TAKE_JOB_BYTES` sets another: 0 sends every take through the job.
  */
-const TAKE_JOB_BYTES = 512 * 1024
+const TAKE_JOB_BYTES = 16 * 1024
 
 /**
  * From how many blocks and lists named a save renders in the jobs process
@@ -3023,6 +3027,10 @@ export function createWorkspaceSession(
       // quit mid-landing): applied now, in ticks.
       if (document.pendingTake()) return applyTake()
       if (jobs !== undefined && document.takeBytesWaiting() >= takeJobBytes) return startTakeJob()
+      // A one-pass take first reads into the document everything this device
+      // wrote and the translator has yet to read, in its own task: behind
+      // many records it follows the translator's ticks, as a save does (part 7).
+      if (document.backlog() > DOCUMENT_BACKLOG) return document.whenCaughtUp(takeFromDevices)
       const start = performance.now()
       let applied: ReturnType<WorkspaceDocument['take']>
       try {
@@ -3106,6 +3114,11 @@ export function createWorkspaceSession(
             afterTaking()
             return
           }
+          // What the step wrote, told to the semantic index now: the change
+          // set of a call of yours made while the take lands then names that
+          // call's rows alone, and the landing's own names one step's (part 7).
+          const body = changes.drain()
+          if (body !== null) semantic?.changed(body)
           if (!step.done) return void setImmediate(tick)
           landTake(step.applied, started)
         })

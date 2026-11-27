@@ -31,26 +31,41 @@ import { bucketOf, type DocumentEntry } from '@aleph/shared'
 import { auditScope } from '../audit.js'
 import { namesTrashedSchema } from '../org-sync/compact.js'
 import { updateBlock } from '../services/blocks.js'
+import { settleStoredSources } from '../services/tag-fields.js'
 import { copyNote, keepTextCopy } from '../services/text-copy.js'
+import { settleTrashHeld } from '../services/trash-held.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, DocumentSide, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
 import { DocumentFolder, PACK_BUCKETS, type BaseManifest, type DocumentRecord, type LogFile } from './folder.js'
 import { loro, type Loro } from './loro.js'
-import { settleMerge, type MergeTouched } from './merge-upkeep.js'
+import { settleMerge, settleMergeSteps, type MergeTouched } from './merge-upkeep.js'
 import { DocumentReader } from './reader.js'
 import { Repairs } from './repairs.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
 import { TAKING_META, importedSpans, type TakingRecord } from './take-import.js'
-import { seedBuckets, seedPlan, Translator, type SeedPlan } from './translator.js'
+import { seedBuckets, seedPlan, Translator, type Beside, type SeedPlan } from './translator.js'
 import { DocumentTriggers, type DocumentChanges } from './triggers.js'
 import type { Held } from './role.js'
 
 /**
- * The ids a step of a take's apply writes at most (`takeStep`): a frame or
- * so each (a record reads in about 0.1 ms).
+ * The ids a part of a landing take writes into the index, in one transaction
+ * (`takeStep`), and how long a step of it works before it yields, ms (EA15b
+ * part 7, docs/plans/ea15-the-budgets.md). A step took 200 ids whatever they
+ * cost: an id costs 0.6 to 1 ms from 10,000 blocks on, and its steps held
+ * the main process 125 to 183 ms, where a slice has 100.
  */
-const TICK_IDS = 200
+const TAKE_PART = 10
+const TAKE_TICK_MS = 25
+
+/** The lists, or the blocks, a step of the merge's repairs reads at most. */
+const REPAIR_PART = 50
+
+/** The lost texts a step keeps beside their rows at most. */
+const LOST_PART = 20
+
+/** The blocks whose fields' sources a step of a landing settles at most. */
+const SOURCES_PART = 200
 
 /**
  * A tick of the translator reads `TICK_PART` ids at a time for `TICK_MS`
@@ -201,16 +216,8 @@ export class WorkspaceDocument {
   joined: 'past the base' | 'whole' | null = null
   /** A large take's import runs in the jobs process (EA15b part 8c): nothing here writes the store until it lands. */
   private parked = false
-  /** A take the jobs process imported, being applied into the index in ticks. */
-  private takeApply: {
-    record: TakingRecord
-    imported: Map<number, Map<Loro.PeerID, Loro.CounterSpan>>
-    records: string[]
-    lists: string[]
-    settings: Array<[table: string, owner: string]>
-    agg: Applied
-    lost: LostText[]
-  } | null = null
+  /** A take the jobs process imported, landing in the index in steps. */
+  private takeApply: Landing | null = null
 
   constructor(
     private db: Database,
@@ -389,7 +396,7 @@ export class WorkspaceDocument {
     // A park or a take mid-apply ends with the old index; a pending take's
     // record stays for the next open (part 8c).
     this.parked = false
-    this.takeApply = null
+    this.endLanding()
     this.reader = new DocumentReader(db)
     this.translator = new Translator(db, this.store, this.reader, this.identity.id, this.now)
     this.applier = new Applier(db, this.reader, new DocumentSide(this.store))
@@ -607,7 +614,7 @@ export class WorkspaceDocument {
 
   /** One tick of the document's work: the seed's next buckets, else the translator's next ids, else the base's next packs. */
   private tick(): void {
-    if (this.closed || this.parked || !this.db.open) return
+    if (this.closed || this.parked || !this.db.open || this.stalled()) return
     try {
       if (this.seeding !== null) {
         this.seedStep()
@@ -646,13 +653,13 @@ export class WorkspaceDocument {
     if (this.writes()) this.startBase()
   }
 
-  /** Up to `limit` of what the triggers named, written into the buckets. */
+  /**
+   * Up to `limit` of what the triggers named, written into the buckets.
+   * While a take lands, what it has still to write into the index is
+   * written beside its import (`beside`).
+   */
   private translateStep(limit: number): void {
-    for (const [kind, ids] of this.triggers.drain()) {
-      let into = this.queue.get(kind)
-      if (into === undefined) this.queue.set(kind, (into = new Set()))
-      for (const id of ids) into.add(id)
-    }
+    name(this.queue, this.triggers.drain())
     if (this.queue.size === 0) return
     const take: DocumentChanges = new Map()
     let n = 0
@@ -668,12 +675,62 @@ export class WorkspaceDocument {
       if (ids.size === 0) this.queue.delete(kind)
       take.set(kind, taken)
     }
-    this.translator.translate(take)
+    const t = this.takeApply
+    try {
+      this.translator.translate(take, this.beside())
+    } finally {
+      // A copy from before the import that took no edit is made again as it was: only one that did is kept.
+      if (t !== null) {
+        for (const [b, doc] of t.before) {
+          if (t.wrote.has(b)) continue
+          doc.free()
+          t.before.delete(b)
+        }
+      }
+    }
+  }
+
+  /**
+   * While a take lands: what it has still to write into the index, and its
+   * buckets as they stood before the import (`Beside`). Undefined once the
+   * index holds all of it, and with no take landing.
+   */
+  private beside(): Beside | undefined {
+    const t = this.takeApply
+    if (t === null || (t.records.size === 0 && t.lists.size === 0 && t.settings.size === 0)) return undefined
+    return {
+      pending: (what, id, table) =>
+        what === 'record' ? t.records.has(id) : what === 'list' ? t.lists.has(id) : (t.settings.get(table ?? '')?.has(id) ?? false),
+      before: b => {
+        const kept = t.before.get(b)
+        if (kept !== undefined) return kept
+        const from = t.based.get(b)
+        if (from === undefined) return null
+        try {
+          const doc = this.store.doc(b).forkAt(from)
+          t.before.set(b, doc)
+          return doc
+        } catch (err) {
+          // Read against the bucket as it stands, as before part 7.
+          console.error('[document] a bucket could not be read as it stood before the import:', err)
+          return null
+        }
+      },
+      wrote: b => void t.wrote.add(b),
+    }
+  }
+
+  /** Whether a take's record waits with no landing running: one that failed, until the next poll takes it up. */
+  private stalled(): boolean {
+    return this.takeApply === null && this.store.meta(TAKING_META) !== null
   }
 
   /** Everything the triggers named, written now: before a save's log, and at the close. */
   flush(): void {
     if (this.seeding !== null || !this.db.open) return
+    // A take's record waits with no landing running: what this device wrote
+    // since is read beside it once it lands (`beginTakeApply`).
+    if (this.stalled()) return
     try {
       while (this.triggers.pending() || this.queue.size > 0) this.translateStep(Number.MAX_SAFE_INTEGER)
     } catch (err) {
@@ -824,10 +881,9 @@ export class WorkspaceDocument {
   }
 
   /**
-   * Begin applying the take the jobs process imported: the bucket cache
-   * goes (the job changed them under this process), what this device holds
-   * goes in first, and the record is cut into slices for `takeStep`. False
-   * with nothing to apply.
+   * Begin landing the take the jobs process imported: the bucket cache goes
+   * (the job changed the buckets under this process), and the landing's
+   * steps are laid out for `takeStep`. False with nothing to land.
    */
   beginTakeApply(): boolean {
     if (this.closed || !this.db.open || this.seeding !== null || this.takeApply !== null) return false
@@ -836,90 +892,220 @@ export class WorkspaceDocument {
     this.store.drop()
     const record = JSON.parse(raw) as TakingRecord
     for (const [peer, device] of record.peers) this.peers.set(peer as Loro.PeerID, device)
-    // What this device holds goes in first: the index takes the merge.
-    this.flush()
-    this.takeApply = {
+    const t: Landing = {
       record,
       imported: importedSpans(record),
-      records: [...record.records],
-      lists: [...record.lists],
-      settings: record.settings.flatMap(([table, owners]) => owners.map(owner => [table, owner] as [string, string])),
+      // In the order a step takes them: from the record's end.
+      records: new Set([...record.records].reverse()),
+      lists: new Set([...record.lists].reverse()),
+      settings: new Map([...record.settings].reverse().map(([table, owners]) => [table, new Set([...owners].reverse())] as [string, Set<string>])),
+      based: new Map((record.based ?? []).map(([bucket, frontiers]) => [bucket, frontiers.map(([peer, counter]) => ({ peer: peer as Loro.PeerID, counter }))])),
+      before: new Map(),
+      wrote: new Set(),
+      echo: new Map(),
+      sources: new Set(),
+      trashHeld: false,
       agg: { blocks: [], lists: 0, settings: 0, waiting: [], made: [], tagged: [], filled: [], placed: [], tables: [], unheld: [] },
       lost: [],
+      part: TAKE_PART,
+      steps: null,
     }
+    for (const [table, owners] of t.settings) if (owners.size === 0) t.settings.delete(table)
+    t.steps = this.landing(t)
+    this.takeApply = t
     return true
   }
 
   /**
-   * One slice of the pending take, applied into the index: the records
-   * first, then the lists (whose blocks have all landed by then), then the
-   * settings rows, about `limit` of them a tick, each slice's lost texts
-   * read before it as the one-pass take reads them. The last slice runs the
-   * tail a one-pass take ends with — the repairs, the texts kept beside
-   * their rows, the merge's upkeep, the waiting lists — and takes the
-   * record away; a stop before that leaves it for the next open.
+   * One step of the take landing: its units of work, one after another, for
+   * `ms` (one at least; with 0, one). A unit reads into the document a few
+   * of the ids this device wrote meanwhile, applies a part of `part` ids
+   * into the index, or runs a step of the tail a one-pass take ends with
+   * (`landing`). The last takes the record away; a stop before that leaves
+   * it for the next open, which lands the take again from its start.
    */
-  takeStep(limit = TICK_IDS): { done: boolean; applied: Applied | null } {
+  takeStep(part = TAKE_PART, ms = TAKE_TICK_MS): { done: boolean; applied: Applied | null } {
     const t = this.takeApply
     if (t === null || this.closed || !this.db.open) return { done: true, applied: null }
-    const names = noNames()
-    let n = 0
-    while (n < limit && t.records.length > 0) {
-      names.records.add(t.records.pop()!)
-      n++
+    t.part = part
+    const start = this.clock()
+    try {
+      do {
+        if (t.steps!.next().done === true) {
+          this.endLanding()
+          return { done: true, applied: t.agg }
+        }
+      } while (this.clock() - start < ms)
+    } catch (err) {
+      // The record stays: the next poll, or the next open, lands the take again.
+      this.endLanding()
+      throw err
     }
-    while (n < limit && t.records.length === 0 && t.lists.length > 0) {
-      names.lists.add(t.lists.pop()!)
-      n++
+    return { done: false, applied: null }
+  }
+
+  /** The landing over, or given up: its copies of the buckets from before the import go. */
+  private endLanding(): void {
+    const t = this.takeApply
+    if (t === null) return
+    this.takeApply = null
+    for (const doc of t.before.values()) doc.free()
+    t.before.clear()
+    // What its own writes named is the translator's to read, as after a one-pass take.
+    name(this.queue, t.echo)
+    if (this.queue.size > 0) this.schedule()
+  }
+
+  /**
+   * A take's landing, a unit a `yield` (EA15b part 7): what this device
+   * wrote and the document has yet to read, a few ids a unit; then the
+   * records, the lists (whose blocks have all landed by then) and the
+   * settings rows, a part a unit, each part's lost texts read before it as
+   * a one-pass take reads them; then what the parts left to settle (the
+   * sources of the fields written, `SOURCES_PART` blocks a unit, and the
+   * rows the trash holds); then the tail a one-pass take ends with, in
+   * units: the repairs, the texts kept beside their rows, the merge's
+   * upkeep. Before every unit, what a call of yours wrote since the last is
+   * read into the document, beside the import where the index has yet to
+   * take it (`beside`): the index then takes the merge of both, as it does
+   * when the write came before a one-pass take.
+   */
+  private *landing(t: Landing): Generator<void, void, void> {
+    yield* this.readLocal()
+    while (t.records.size > 0 || t.lists.size > 0 || t.settings.size > 0) {
+      this.applyPart(t)
+      yield
+      yield* this.readLocal()
     }
-    while (n < limit && t.records.length === 0 && t.lists.length === 0 && t.settings.length > 0) {
-      const [table, owner] = t.settings.pop()!
-      let owners = names.settings.get(table)
-      if (owners === undefined) names.settings.set(table, (owners = new Set()))
-      owners.add(owner)
-      n++
+    // What each part left to settle, as one pass settles it at its end: the
+    // sources of the fields written, then the rows the trash holds.
+    const sources = [...t.sources]
+    for (let i = 0; i < sources.length; i += SOURCES_PART) {
+      yield* this.readLocal()
+      settleStoredSources(this.db, sources.slice(i, i + SOURCES_PART))
+      name(t.echo, this.triggers.drain())
+      yield
     }
-    if (n > 0) {
-      // The rows another device's edit wrote over unseen, read before the
-      // index takes this slice of the merge.
-      t.lost.push(...this.lostTexts(names, t.imported))
-      const applied = this.applier.apply(names, this.now())
-      this.unheld(applied.unheld)
-      t.agg.blocks.push(...applied.blocks)
-      t.agg.lists += applied.lists
-      t.agg.settings += applied.settings
-      t.agg.waiting.push(...applied.waiting)
-      t.agg.made.push(...applied.made)
-      t.agg.tagged.push(...applied.tagged)
-      t.agg.filled.push(...applied.filled)
-      t.agg.placed.push(...applied.placed)
-      for (const table of applied.tables) if (!t.agg.tables.includes(table)) t.agg.tables.push(table)
-      this.store.trim()
+    if (t.trashHeld) {
+      yield* this.readLocal()
+      settleTrashHeld(this.db)
+      name(t.echo, this.triggers.drain())
+      yield
     }
-    if (t.records.length > 0 || t.lists.length > 0 || t.settings.length > 0) return { done: false, applied: null }
     // The tail, as a one-pass take ends.
     const whole = noNames()
     for (const id of t.record.records) whole.records.add(id)
     for (const id of t.record.lists) whole.lists.add(id)
     for (const [table, owners] of t.record.settings) whole.settings.set(table, new Set(owners))
     for (const id of t.record.inserted) whole.inserted.add(id)
-    this.repair(whole, t.agg)
-    this.keepLost(t.lost, t.agg)
-    this.upkeep({
-      blocks: t.agg.blocks,
-      made: t.agg.made,
-      tagged: t.agg.tagged,
-      filled: t.agg.filled,
-      placed: t.agg.placed,
-      extended: [...(whole.settings.get('tag_extends') ?? [])],
-      trashed: [...(whole.settings.get('trash') ?? [])],
-      bound: [...(whole.settings.get('tag_properties') ?? [])],
-    })
+    yield* this.repairSteps(whole, t.agg, t)
+    yield* this.keepLostSteps(t.lost, t.agg)
+    yield* this.upkeepSteps(
+      {
+        blocks: t.agg.blocks,
+        made: t.agg.made,
+        tagged: t.agg.tagged,
+        filled: t.agg.filled,
+        placed: t.agg.placed,
+        extended: [...(whole.settings.get('tag_extends') ?? [])],
+        trashed: [...(whole.settings.get('trash') ?? [])],
+        bound: [...(whole.settings.get('tag_properties') ?? [])],
+      },
+      t,
+    )
     this.waiting = new Set(t.agg.waiting)
     this.store.setMeta(TAKING_META, null)
     this.store.trim()
-    this.takeApply = null
-    return { done: true, applied: t.agg }
+  }
+
+  /** What this device wrote and the document has yet to read, `TICK_PART` ids a unit. */
+  private *readLocal(): Generator<void, void, void> {
+    while (this.triggers.pending() || this.queue.size > 0) {
+      this.translateStep(TICK_PART)
+      yield
+    }
+  }
+
+  /** The next `t.part` ids of the take applied into the index: one transaction. */
+  private applyPart(t: Landing): void {
+    const names = noNames()
+    let n = 0
+    for (const id of t.records) {
+      if (n >= t.part) break
+      names.records.add(id)
+      n++
+    }
+    if (names.records.size === t.records.size) {
+      for (const id of t.lists) {
+        if (n >= t.part) break
+        names.lists.add(id)
+        n++
+      }
+      if (names.lists.size === t.lists.size) {
+        for (const [table, owners] of t.settings) {
+          for (const owner of owners) {
+            if (n >= t.part) break
+            let into = names.settings.get(table)
+            if (into === undefined) names.settings.set(table, (into = new Set()))
+            into.add(owner)
+            n++
+          }
+          if (n >= t.part) break
+        }
+      }
+    }
+    if (n === 0) return
+    // A value names a block: one the take has still to make joins its
+    // holder's part, and what its own values name with it, so the value
+    // finds its row. In a part of its own after its holder's, the value's
+    // row failed its foreign key and the take never landed.
+    const side = new DocumentSide(this.store)
+    const holders = [...names.records]
+    for (let id = holders.pop(); id !== undefined; id = holders.pop()) {
+      for (const { v } of side.record(id)?.fields.values() ?? []) {
+        for (const value of v) {
+          if (typeof value === 'string' || !t.records.has(value.ref) || names.records.has(value.ref)) continue
+          names.records.add(value.ref)
+          holders.push(value.ref)
+        }
+      }
+    }
+    // The rows another device's edit wrote over unseen, read before the
+    // index takes this part of the merge.
+    t.lost.push(...this.lostTexts(names, t.imported))
+    const applied = this.applyLanding(names, t, true)
+    for (const id of applied.sources ?? []) t.sources.add(id)
+    if (applied.trashHeld === true) t.trashHeld = true
+    t.agg.lists += applied.lists
+    t.agg.settings += applied.settings
+    t.agg.waiting.push(...applied.waiting)
+    for (const table of applied.tables) if (!t.agg.tables.includes(table)) t.agg.tables.push(table)
+    for (const id of names.records) t.records.delete(id)
+    for (const id of names.lists) t.lists.delete(id)
+    for (const [table, owners] of names.settings) {
+      const left = t.settings.get(table)!
+      for (const owner of owners) left.delete(owner)
+      if (left.size === 0) t.settings.delete(table)
+    }
+    this.store.trim()
+  }
+
+  /**
+   * `names` written into the index while a take lands, what it wrote joined
+   * to the landing's sum. Its own writes are the document's already: what
+   * they named waits for the landing's end (`echo`), so the triggers hold
+   * only what a call of yours writes between two units.
+   */
+  private applyLanding(names: DocumentNames, t: Landing, later = false): Applied {
+    const applied = this.applier.apply(names, this.now(), later)
+    name(t.echo, this.triggers.drain())
+    if (applied.unheld.length > 0) name(t.echo, new Map([['block', new Set(applied.unheld)]]))
+    t.agg.blocks.push(...applied.blocks)
+    t.agg.made.push(...applied.made)
+    t.agg.tagged.push(...applied.tagged)
+    t.agg.filled.push(...applied.filled)
+    t.agg.placed.push(...applied.placed)
+    return applied
   }
 
   /** Records the index reads otherwise than the document once it took it (`Applied.unheld`): the translator writes them. */
@@ -956,6 +1142,36 @@ export class WorkspaceDocument {
       trashed: [...touched.trashed, ...owed.trashed],
       bound: [...touched.bound, ...owed.bound],
     })
+    if (Object.values(owed).some(ids => ids.length > 0)) this.store.setMeta('owed', null)
+  }
+
+  /**
+   * `upkeep` for a take landing in steps (EA15b part 7): the take's own
+   * writes read by the translator a few ids a unit, then the follow-ups a
+   * step a transaction (`settleMergeSteps`).
+   */
+  private *upkeepSteps(touched: MergeTouched, t: Landing): Generator<void, void, void> {
+    if (this.opts.writes?.() === false) {
+      this.owe(touched)
+      return
+    }
+    const owed = this.owed()
+    // The take's own writes first, which the document holds already: a
+    // block the take brought and the upkeep removes is then known to it.
+    name(this.queue, t.echo)
+    t.echo = new Map()
+    yield* this.readLocal()
+    const steps = settleMergeSteps({ db: this.db, requestOrgSync: () => {} }, this.now(), {
+      blocks: [...touched.blocks, ...owed.blocks],
+      made: [...touched.made, ...owed.made],
+      tagged: [...touched.tagged, ...owed.tagged],
+      filled: [...touched.filled, ...owed.filled],
+      placed: [...touched.placed, ...owed.placed],
+      extended: [...touched.extended, ...owed.extended],
+      trashed: [...touched.trashed, ...owed.trashed],
+      bound: [...touched.bound, ...owed.bound],
+    })
+    while (this.db.transaction(() => steps.next().done !== true)()) yield
     if (Object.values(owed).some(ids => ids.length > 0)) this.store.setMeta('owed', null)
   }
 
@@ -999,8 +1215,28 @@ export class WorkspaceDocument {
    * `applied`, and their updates join this device's log.
    */
   private repair(names: DocumentNames, applied: Applied): void {
+    const steps = this.repairSteps(names, applied, null)
+    while (steps.next().done !== true) {
+      // Each unit, in this task.
+    }
+  }
+
+  /**
+   * `repair` in units (EA15b part 7): the doubles of `REPAIR_PART` lists,
+   * the two-way moves of as many blocks, or as many blocks looked at for a
+   * loop, in the order a one-pass take makes them. With `t`, a take lands:
+   * before each unit, what a call of yours wrote since the last is read
+   * into the document, so a repair's write into the index finds it there.
+   */
+  private *repairSteps(names: DocumentNames, applied: Applied, t: Landing | null): Generator<void, void, void> {
     const take = (more: DocumentNames): boolean => {
       if (more.lists.size === 0) return false
+      if (t !== null) {
+        const a = this.applyLanding(more, t)
+        applied.lists += a.lists
+        applied.settings += a.settings
+        return true
+      }
       const a = this.applier.apply(more, this.now())
       applied.blocks.push(...a.blocks)
       applied.made.push(...a.made)
@@ -1012,11 +1248,32 @@ export class WorkspaceDocument {
       this.unheld(a.unheld)
       return true
     }
-    take(this.repairs.places(names.lists, names.inserted))
-    for (let i = 0; i < LOOPS_A_TAKE; i++) {
-      const broken = this.repairs.loops(names.inserted)
-      if (!take(broken)) break
-      take(this.repairs.places(broken.lists, broken.inserted))
+    const none: ReadonlySet<string> = new Set()
+    const lists = [...names.lists]
+    for (let i = 0; i < lists.length; i += REPAIR_PART) {
+      if (t !== null) yield* this.readLocal()
+      take(this.repairs.places(new Set(lists.slice(i, i + REPAIR_PART)), none))
+      yield
+    }
+    const inserted = [...names.inserted]
+    for (let i = 0; i < inserted.length; i += REPAIR_PART) {
+      if (t !== null) yield* this.readLocal()
+      take(this.repairs.places(none, new Set(inserted.slice(i, i + REPAIR_PART))))
+      yield
+    }
+    // One loop a pass: the first block, in the import's order, that stands under itself.
+    for (let pass = 0; pass < LOOPS_A_TAKE; pass++) {
+      let found = false
+      for (let i = 0; i < inserted.length && !found; i += REPAIR_PART) {
+        if (t !== null) yield* this.readLocal()
+        const broken = this.repairs.loops(new Set(inserted.slice(i, i + REPAIR_PART)))
+        if (take(broken)) {
+          found = true
+          take(this.repairs.places(broken.lists, broken.inserted))
+        }
+        yield
+      }
+      if (!found) break
     }
   }
 
@@ -1145,24 +1402,35 @@ export class WorkspaceDocument {
    * the copy: the other found nothing written over.
    */
   private keepLost(lost: readonly LostText[], applied: Applied): void {
+    const steps = this.keepLostSteps(lost, applied)
+    while (steps.next().done !== true) {
+      // Each unit, in this task.
+    }
+  }
+
+  /** `keepLost`, `LOST_PART` rows a unit, each unit a transaction (EA15b part 7). */
+  private *keepLostSteps(lost: readonly LostText[], applied: Applied): Generator<void, void, void> {
     if (lost.length === 0) return
     const ctx = { db: this.db, requestOrgSync: () => {} }
     const content = this.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
-    this.db.transaction(() => {
-      for (const t of lost) {
-        let copy: string | null
-        if (t.mineAt > t.theirsAt) {
-          const theirs = content.get(t.id) as string
-          updateBlock(ctx, t.id, t.mine, null)
-          copy = keepTextCopy(ctx, t.id, theirs, copyNote(t.by, t.theirsAt, this.identity.name))
-          applied.blocks.push(t.id)
-        } else {
-          copy = keepTextCopy(ctx, t.id, t.mine, copyNote(this.identity.name, t.mineAt, t.by))
+    for (let i = 0; i < lost.length; i += LOST_PART) {
+      this.db.transaction(() => {
+        for (const t of lost.slice(i, i + LOST_PART)) {
+          let copy: string | null
+          if (t.mineAt > t.theirsAt) {
+            const theirs = content.get(t.id) as string
+            updateBlock(ctx, t.id, t.mine, null)
+            copy = keepTextCopy(ctx, t.id, theirs, copyNote(t.by, t.theirsAt, this.identity.name))
+            applied.blocks.push(t.id)
+          } else {
+            copy = keepTextCopy(ctx, t.id, t.mine, copyNote(this.identity.name, t.mineAt, t.by))
+          }
+          if (copy !== null) applied.blocks.push(copy)
+          this.store.forgetOwnText(t.id)
         }
-        if (copy !== null) applied.blocks.push(copy)
-        this.store.forgetOwnText(t.id)
-      }
-    })()
+      })()
+      yield
+    }
   }
 
   // --- a day's log, folded --------------------------------------------------------
@@ -1298,12 +1566,51 @@ export class WorkspaceDocument {
   close(): void {
     if (this.closed) return
     this.flush()
+    // A take cut short mid-landing: its record stays, and the next open
+    // lands it again from its start, naming again what its writes named.
+    if (this.takeApply !== null) this.takeApply.echo = new Map()
+    this.endLanding()
     this.writeLog()
     if (this.seeding === null && this.db.open && this.queue.size === 0) this.store.setMeta('files', filesSignature(this.db))
     this.closed = true
     this.triggers.uninstall()
     this.store.close()
   }
+}
+
+/** `more` joined to `into`, kind by kind. */
+function name(into: DocumentChanges, more: DocumentChanges): void {
+  for (const [kind, ids] of more) {
+    let had = into.get(kind)
+    if (had === undefined) into.set(kind, (had = new Set()))
+    for (const id of ids) had.add(id)
+  }
+}
+
+/** A take the jobs process imported, landing in the index in steps (`WorkspaceDocument.landing`). */
+interface Landing {
+  record: TakingRecord
+  imported: Map<number, Map<Loro.PeerID, Loro.CounterSpan>>
+  /** What it has still to write into the index, in the order its parts take them. */
+  records: Set<string>
+  lists: Set<string>
+  /** By table, the owners whose rows it has still to write; a table with none left is gone. */
+  settings: Map<string, Set<string>>
+  /** Each bucket the import changed, as it stood before: its frontiers. */
+  based: Map<number, Loro.OpId[]>
+  /** Those buckets' copies from before the import that took an edit of this device's (`Beside`), kept to the landing's end. */
+  before: Map<number, Loro.LoroDoc>
+  wrote: Set<number>
+  /** What the take's own writes into the index named: the translator reads it once the index holds the take. */
+  echo: DocumentChanges
+  /** What its parts left to settle once they are in: the blocks whose fields' sources they wrote, and whether the trash's held rows may have changed. */
+  sources: Set<string>
+  trashHeld: boolean
+  agg: Applied
+  lost: LostText[]
+  /** The ids a part applies. */
+  part: number
+  steps: Generator<void, void, void> | null
 }
 
 /** What a computer's takes wrote while another wrote the files (`MergeTouched`), kept in `document.db`. */

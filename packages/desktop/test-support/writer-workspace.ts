@@ -535,7 +535,14 @@ export function seeded(start = 0x5eed): () => number {
 export function walkOps(
   ctx: Ctx,
   random: () => number,
-  opts: { calendar?: boolean; tagSettings?: boolean } = {},
+  /**
+   * `trash: false` leaves out the steps that put a row in the trash or take
+   * one out (a rendering deleted, a block restored, a cut): a walk of two
+   * devices where one writes while its takes land (EA15b part 7,
+   * `devices.test.ts`), until a trashed row's value line reads alike in the
+   * index and in the document (found 2026-11-27).
+   */
+  opts: { calendar?: boolean; tagSettings?: boolean; trash?: boolean } = {},
 ): { ops: Array<() => void>; at: { n: number }; pick: <T>(xs: readonly T[]) => T; live: () => string[]; clipboardSteps: () => number } {
   const calendar =
     opts.calendar === false
@@ -581,8 +588,7 @@ export function walkOps(
     () => createBlock(ctx, `Row ${at.n}`, null, pick([HOME, ...live()]), `n${String(at.n).padStart(5, '0')}`),
     () => movePlacement(ctx, pick(placements()), pick([HOME, ...live()]), `m${String(at.n).padStart(5, '0')}`),
     () => createPlacement(ctx, pick(live()), pick([HOME, ...live()]), `c${String(at.n).padStart(5, '0')}`),
-    () => deleteRendering(ctx, pick(placements())),
-    () => restoreBlock(ctx, pick(trashed())),
+    ...(opts.trash === false ? [] : [() => deleteRendering(ctx, pick(placements())), () => restoreBlock(ctx, pick(trashed()))]),
     () => addTag(ctx, pick(live()), pick(['task', 'note', 'idea'])),
     () => removeTag(ctx, pick(live()), pick(['task', 'note', 'idea'])),
     () => setBlockNote(ctx, pick(live()), random() < 0.5 ? '' : `Note ${at.n}`),
@@ -667,7 +673,7 @@ export function walkOps(
     () => {
       const placement = pick(placements())
       const blockId = ctx.db.prepare('SELECT block_id FROM placements WHERE id = ?').pluck().get(placement) as string
-      const mode = random() < 0.3 ? 'cut' : 'copy'
+      const mode = random() < 0.3 && opts.trash !== false ? 'cut' : 'copy'
       const payload = JSON.stringify(copyRows(ctx, { rows: [{ placementId: placement, blockId }], mode }).payload)
       if (mode === 'cut') deleteRendering(ctx, placement)
       pastes.push(

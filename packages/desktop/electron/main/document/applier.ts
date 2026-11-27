@@ -115,6 +115,14 @@ export interface Applied {
    * took it: the translator writes them back (`project`).
    */
   unheld: string[]
+  /**
+   * With `later`: the blocks whose fields' sources it left to settle
+   * (`settleStoredSources`), and whether it left the trash's held rows to
+   * settle (`settleTrashHeld`). A take landing in parts settles both once
+   * its parts are in: each costs the same for ten ids as for a thousand.
+   */
+  sources?: string[]
+  trashHeld?: boolean
 }
 
 const LINK = /\[\[id:([^\][]+)\]\]/gu
@@ -214,12 +222,16 @@ export class Applier {
     private readonly side: DocumentSide,
   ) {}
 
-  /** What `names` names, written into the index where it reads differently: one transaction. */
-  apply(names: DocumentNames, now: number): Applied {
-    return this.db.transaction(() => this.write(names, now))()
+  /**
+   * What `names` names, written into the index where it reads differently:
+   * one transaction. With `later`, the fields' sources and the trash's held
+   * rows are left for the caller to settle (`Applied.sources`, `trashHeld`).
+   */
+  apply(names: DocumentNames, now: number, later = false): Applied {
+    return this.db.transaction(() => this.write(names, now, later))()
   }
 
-  private write(names: DocumentNames, now: number): Applied {
+  private write(names: DocumentNames, now: number, later: boolean): Applied {
     const db = this.db
     const reader = this.reader
     const side = this.side
@@ -340,9 +352,14 @@ export class Applier {
     for (const id of gone) this.drop(id)
 
     const touched = [...written.keys(), ...gone]
-    if (touched.length > 0) settleStoredSources(db, [...new Set([...fieldsWritten, ...written.keys()])])
-    if ((names.settings.get('trash')?.size ?? 0) > 0 || names.lists.size > 0) settleTrashHeld(db)
+    const sources = touched.length > 0 ? [...new Set([...fieldsWritten, ...written.keys()])] : []
+    const trashHeld = (names.settings.get('trash')?.size ?? 0) > 0 || names.lists.size > 0
+    if (!later) {
+      if (sources.length > 0) settleStoredSources(db, sources)
+      if (trashHeld) settleTrashHeld(db)
+    }
     return {
+      ...(later ? { sources, trashHeld } : {}),
       blocks: touched,
       lists,
       settings,
@@ -468,10 +485,11 @@ export class Applier {
     if (had !== undefined && Object.entries(row).every(([c, v]) => had[c] === v)) return
     const cols = Object.keys(row)
     if (had === undefined) {
-      db.prepare(`INSERT INTO blocks (id, ${cols.join(', ')}) VALUES (@id, ${cols.map(c => `@${c}`).join(', ')})`).run({ id, ...row })
+      // Kept by its text (`statement`): a row's columns are the same few sets, and preparing it anew was half a new row's cost (EA15b part 7).
+      statement(db, `INSERT INTO blocks (id, ${cols.join(', ')}) VALUES (@id, ${cols.map(c => `@${c}`).join(', ')})`).run({ id, ...row })
     } else {
       const changed = cols.filter(c => had[c] !== row[c])
-      db.prepare(`UPDATE blocks SET ${changed.map(c => `${c} = @${c}`).join(', ')} WHERE id = @id`).run({ id, ...Object.fromEntries(changed.map(c => [c, row[c]])) })
+      statement(db, `UPDATE blocks SET ${changed.map(c => `${c} = @${c}`).join(', ')} WHERE id = @id`).run({ id, ...Object.fromEntries(changed.map(c => [c, row[c]])) })
     }
   }
 
@@ -549,10 +567,19 @@ export class Applier {
     const fields = [...rec.fields].sort(([, a], [, b]) => a.o - b.o)
     // A value written as its own line is dated as its holder, as a load dates it.
     const holderMade = minute((statement(db, 'SELECT created_at FROM blocks WHERE id = ?', { pluck: true }).get(id) as number | undefined) ?? now)
+    const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     for (const [field, { v }] of fields) {
       const propertyId = field.startsWith('key:') ? null : field
       const key = propertyId === null ? field.slice(4) : ((defName.get(propertyId) as string | undefined) ?? propertyId)
-      const values = v.map(value => this.indexValue(value, contentOf, holderMade))
+      // A value naming a block the index holds no row of is left out, as a
+      // delete of that block leaves its holder: one device took the node
+      // away for good as another edited the row holding it, and the merge
+      // kept the row with the value and no node (EA15b part 7). Its insert
+      // failed the foreign key, and no take landed after it. The record
+      // then reads otherwise than the index, and the translator writes the
+      // value out of it (`unheld`).
+      const values = v.map(value => this.indexValue(value, contentOf, holderMade)).filter(x => held.get(x.ref) !== undefined)
+      if (values.length === 0) continue
       const source = propertyId !== null && tags.some(t => bound.get(t, propertyId) !== undefined) ? 'tag' : 'adhoc'
       const rowId = propertyId !== null ? fieldRowId(id, propertyId) : randomUUID()
       statement(

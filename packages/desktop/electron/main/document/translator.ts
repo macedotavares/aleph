@@ -222,6 +222,26 @@ export interface Translated {
   loaded: number
 }
 
+/**
+ * A take landing in slices (EA15b part 7, docs/plans/ea15-the-budgets.md):
+ * the import is in the buckets, and the index has yet to take part of it.
+ * A record, list or settings row the index has yet to take reads there as
+ * it stood before the import, so what this device wrote to it meanwhile is
+ * read against the bucket as it stood before the import too, and written
+ * there as an edit made beside the import, which the bucket then merges as
+ * it merges another device's. Read against the bucket as it stands, the
+ * same write would say this device took back everything the import brought
+ * to that record or list.
+ */
+export interface Beside {
+  /** Whether the take has still to write this record, list or settings row (`table`'s, by its owner) into the index. */
+  pending(what: 'record' | 'list' | 'settings', id: string, table?: string): boolean
+  /** `b` as it stood before the import; null for a bucket the import left as it was. */
+  before(b: number): Loro.LoroDoc | null
+  /** `b`'s copy from before the import took edits. */
+  wrote(b: number): void
+}
+
 export class Translator {
   /** The rows whose text holds a mention of a block with a given label. */
   private readonly mentioning: Statement
@@ -271,8 +291,13 @@ export class Translator {
       .pluck()
   }
 
-  /** The changes, read from the index and written into their buckets, each bucket committed once. */
-  translate(changes: DocumentChanges): Translated {
+  /**
+   * The changes, read from the index and written into their buckets, each
+   * bucket committed once. With `beside`, a take is landing: what it has
+   * still to write into the index is written into the bucket as it stood
+   * before the import, and merged from there.
+   */
+  translate(changes: DocumentChanges, beside?: Beside): Translated {
     const reader = this.reader
     reader.begin()
     const get = (kind: string): ReadonlySet<string> => changes.get(kind) ?? new Set()
@@ -406,43 +431,54 @@ export class Translator {
 
     // The writes.
     const loadsBefore = this.store.loads
-    const touched = new Map<number, { doc: Loro.LoroDoc; from: Loro.VersionVector; frontiers: Loro.OpId[] }>()
-    const docFor = (id: string) => {
+    // By bucket; a bucket as it stood before a take's import under `-(b + 1)`.
+    const touched = new Map<number, { doc: Loro.LoroDoc; from: Loro.VersionVector; frontiers: Loro.OpId[]; b: number; before: boolean }>()
+    const slotFor = (id: string, what: 'record' | 'list' | 'settings', table?: string): number => {
       const b = bucketOf(id, this.store.n)
-      let t = touched.get(b)
-      if (t === undefined) {
-        const doc = this.store.doc(b)
-        touched.set(b, (t = { doc, from: doc.oplogVersion(), frontiers: doc.oplogFrontiers() }))
+      const before = beside !== undefined && beside.pending(what, id, table) ? beside.before(b) : null
+      const slot = before === null ? b : -(b + 1)
+      if (!touched.has(slot)) {
+        const doc = before ?? this.store.doc(b)
+        touched.set(slot, { doc, from: doc.oplogVersion(), frontiers: doc.oplogFrontiers(), b, before: before !== null })
       }
-      return t.doc
+      return slot
     }
+    const docFor = (id: string, what: 'record' | 'list' | 'settings', table?: string) => touched.get(slotFor(id, what, table))!.doc
     // A text this device sets is its own until another device is known to have seen it (§5).
     const texted = new Map<number, string[]>()
     for (const [id, rec] of records) {
-      if (!writeRecord(docFor(id), id, rec) || rec === null) continue
-      const b = bucketOf(id, this.store.n)
-      const ids = texted.get(b)
-      if (ids === undefined) texted.set(b, [id])
+      const slot = slotFor(id, 'record')
+      if (!writeRecord(touched.get(slot)!.doc, id, rec) || rec === null) continue
+      const ids = texted.get(slot)
+      if (ids === undefined) texted.set(slot, [id])
       else ids.push(id)
     }
-    this.writeLists(lists, docFor)
-    for (const [table, owner, rows] of settings) writeSettings(docFor(owner), table, owner, rows)
+    this.writeLists(lists, parent => docFor(parent, 'list'))
+    for (const [table, owner, rows] of settings) writeSettings(docFor(owner, 'settings', table.table), table, owner, rows)
 
     // The commits, and what each bucket keeps.
     const changed: number[] = []
-    const peer = this.store.peer.toString() as `${number}`
     const at = this.now()
     this.store.transaction(() => {
       for (const [id, p] of projections) this.store.project(id, p)
-      for (const [b, t] of touched) {
+      // A bucket's own edits first: its update then holds none of those merged from its copy.
+      for (const [slot, t] of [...touched].sort(([, x], [, y]) => Number(x.before) - Number(y.before))) {
         t.doc.commit()
         if (t.doc.cmpFrontiers(t.frontiers, t.doc.oplogFrontiers()) !== 0) {
-          this.store.keep(b, t.doc.export({ mode: 'update', from: t.from }))
-          changed.push(b)
-          const ids = texted.get(b)
+          const update = t.doc.export({ mode: 'update', from: t.from })
+          if (t.before) {
+            // Written beside a take's import: the bucket merges it, as it merges another device's.
+            this.store.doc(t.b).import(update)
+            beside!.wrote(t.b)
+          }
+          this.store.keep(t.b, update)
+          if (!changed.includes(t.b)) changed.push(t.b)
+          const ids = texted.get(slot)
           if (ids !== undefined) {
+            // The copy from before an import writes as a peer of its own.
+            const peer = t.doc.peerIdStr
             const version = t.doc.oplogVersion()
-            const counter = (version.get(this.store.peer) ?? 0) - 1
+            const counter = (version.get(peer) ?? 0) - 1
             version.free()
             for (const id of ids) this.store.setOwnText(id, { peer, counter, at })
           }

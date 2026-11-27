@@ -25,6 +25,8 @@ import { addPropertyValue, addTag, addTagProperty, createBlock, deleteTag, ensur
 import type { Ctx } from '../services/context.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { deleteRendering } from '../services/delete-rendering.js'
+import { trashBlock } from '../services/trash.js'
+import { deleteForGood } from '../services/trash-view.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { setTagTask } from '../services/tag-tasks.js'
 import { keepOtherDeviceText } from '../services/text-copy.js'
@@ -971,7 +973,7 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
     expect(b.doc.pendingTake()).toBe(true)
     expect(b.doc.beginTakeApply()).toBe(true)
     let steps = 1
-    while (!b.doc.takeStep(limit).done) steps++
+    while (!b.doc.takeStep(limit, 0).done) steps++
     expect(b.doc.pendingTake()).toBe(false)
     settled(b)
     return { steps }
@@ -1041,7 +1043,7 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
       expect(doc.pendingTake()).toBe(true)
       expect(doc.take()).toBeNull()
       expect(doc.beginTakeApply()).toBe(true)
-      while (!doc.takeStep(5).done) {
+      while (!doc.takeStep(5, 0).done) {
         // In slices, as the session ticks them.
       }
       const c: Device = { ctx: b.ctx, doc, clock: b.clock, role: b.role, dir: b.dir! }
@@ -1056,4 +1058,314 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
       }
     })
   }, 300_000)
+})
+
+describe('a take through the record while this device writes (EA15b part 7)', () => {
+  /** b's import of what waits, apart, as the jobs process runs it. */
+  const importFor = (b: Device) => {
+    const ask = b.doc.takeImportAsk()
+    expect(runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported).toBe(true)
+  }
+  /** The record applied to its end, a few ids a step. */
+  const land = (b: Device) => {
+    while (!b.doc.takeStep(3, 0).done) {
+      // In slices, as the session ticks them.
+    }
+    settled(b)
+  }
+  const noteOf = (d: Device, id: string) => d.ctx.db.prepare('SELECT note FROM blocks WHERE id = ?').pluck().get(id)
+  const textOf = (d: Device, id: string) => d.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+  const under = (d: Device, parent: string) =>
+    d.ctx.db.prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position').pluck().all(parent) as string[]
+
+  // Held before part 7 too: the import folds a bucket of eight updates or
+  // more itself, so this device never folds its own loaded copy over them.
+  it("keeps another device's change to a row this device has typed in many times", async () => {
+    await withDevices(async (a, b) => {
+      // Nine saves of one row on b: its bucket holds nine updates past its snapshot, and stays loaded.
+      for (let i = 1; i <= 9; i++) {
+        b.clock.now += 60_000
+        updateBlock(b.ctx, PERSON, `Ana, edit ${i}`, null)
+        settled(b)
+      }
+      exchange([a, b])
+      setBlockNote(a.ctx, PERSON, 'A note written on a')
+      settled(a)
+      importFor(b)
+      expect(b.doc.beginTakeApply()).toBe(true)
+      land(b)
+      expect(noteOf(b, PERSON)).toBe('A note written on a')
+      exchange([a, b])
+      same(a, b, 'after the take')
+      for (const d of [a, b]) expect(noteOf(d, PERSON)).toBe('A note written on a')
+    })
+  }, 300_000)
+
+  it("a row typed in while the import runs keeps its typing and the other device's change", async () => {
+    await withDevices(async (a, b) => {
+      setBlockNote(a.ctx, PERSON, 'A note written on a')
+      settled(a)
+      // Typed on b, and not yet read into its document, as the job starts.
+      updateBlock(b.ctx, PERSON, 'Ana, typed during the import', null)
+      b.doc.changed()
+      importFor(b)
+      expect(b.doc.beginTakeApply()).toBe(true)
+      land(b)
+      exchange([a, b])
+      same(a, b, 'after the take')
+      for (const d of [a, b]) {
+        expect(textOf(d, PERSON)).toBe('Ana, typed during the import')
+        expect(noteOf(d, PERSON)).toBe('A note written on a')
+      }
+    })
+  }, 300_000)
+
+  it("a row typed in while the take lands keeps its typing and the other device's change", async () => {
+    await withDevices(async (a, b) => {
+      setBlockNote(a.ctx, PERSON, 'A note written on a')
+      settled(a)
+      importFor(b)
+      expect(b.doc.beginTakeApply()).toBe(true)
+      updateBlock(b.ctx, PERSON, 'Ana, typed during the landing', null)
+      b.doc.changed()
+      land(b)
+      exchange([a, b])
+      same(a, b, 'after the take')
+      for (const d of [a, b]) {
+        expect(textOf(d, PERSON)).toBe('Ana, typed during the landing')
+        expect(noteOf(d, PERSON)).toBe('A note written on a')
+      }
+    })
+  }, 300_000)
+
+  it('a row made in a list while the import runs stands beside the row the other device made there', async () => {
+    await withDevices(async (a, b) => {
+      createBlock(a.ctx, 'Made on a', null, PROJECT, positionAfterLast(a.ctx.db, PROJECT))
+      settled(a)
+      createBlock(b.ctx, 'Made on b during the import', null, PROJECT, positionAfterLast(b.ctx.db, PROJECT))
+      b.doc.changed()
+      importFor(b)
+      expect(b.doc.beginTakeApply()).toBe(true)
+      land(b)
+      exchange([a, b])
+      same(a, b, 'after the take')
+      for (const d of [a, b]) {
+        expect(under(d, PROJECT)).toContain('Made on a')
+        expect(under(d, PROJECT)).toContain('Made on b during the import')
+      }
+    })
+  }, 300_000)
+
+  // One device edits a row as the other deletes it for good with the node
+  // its field holds. Held before part 7 too; the walk below met the same
+  // crossing through a paste undone while a take landed, where the merge
+  // kept the row with its value and no node (seed 4), and the applier now
+  // leaves such a value out.
+  it('a row edited on one device as the other deletes it for good is taken without the value whose node went', async () => {
+    await withDevices(async (a, b) => {
+      const row = createBlock(a.ctx, 'A row with a value', null, PROJECT, positionAfterLast(a.ctx.db, PROJECT)).block.id
+      addPropertyValue(a.ctx, { id: 'held', blockId: row, propertyId: DIRECTOR }, 'A node that lives in the field', null)
+      settled(a)
+      exchange([a, b])
+      same(a, b, 'before')
+      updateBlock(a.ctx, row, 'A row with a value, edited on a', null)
+      settled(a)
+      trashBlock(b.ctx, row)
+      deleteForGood(b.ctx, [row])
+      settled(b)
+      exchange([a, b])
+      same(a, b, 'after')
+      for (const d of [a, b]) {
+        expect(d.ctx.db.prepare('SELECT count(*) FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?').pluck().get(row)).toBe(0)
+      }
+    })
+  }, 300_000)
+
+  it('a value naming a block the same take makes lands with it, whatever the order of its parts', async () => {
+    await withDevices(async (a, b) => {
+      // Six rows, each given a value naming a node made with it: holders made before their nodes, and after.
+      const pairs: Array<[holder: string, node: string]> = []
+      for (let i = 0; i < 6; i++) {
+        const make = (text: string) => createBlock(a.ctx, text, null, PROJECT, positionAfterLast(a.ctx.db, PROJECT)).block.id
+        const first = make(i % 2 === 0 ? `Holder ${i}` : `Node ${i}`)
+        const second = make(i % 2 === 0 ? `Node ${i}` : `Holder ${i}`)
+        const [holder, node] = i % 2 === 0 ? [first, second] : [second, first]
+        addPropertyValue(a.ctx, { id: `pair-${i}`, blockId: holder, propertyId: DIRECTOR }, `Node ${i}`, node)
+        pairs.push([holder, node])
+      }
+      settled(a)
+      importFor(b)
+      expect(b.doc.beginTakeApply()).toBe(true)
+      // One id a part: a holder's part comes before its node's for some of the six.
+      while (!b.doc.takeStep(1, 0).done) {
+        // In slices, as the session ticks them.
+      }
+      settled(b)
+      for (const [holder, node] of pairs) {
+        expect(b.ctx.db.prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?').pluck().all(holder)).toEqual([node])
+      }
+      exchange([a, b])
+      same(a, b, 'after the take')
+    })
+  }, 300_000)
+
+  // Both write, and one of them between the steps of its landings and as
+  // their imports start: once each has taken the other's, they read alike,
+  // each document as its own index. The walk leaves the trash out
+  // (`walkOps`' `trash`).
+  // Seed 4 with every run: it meets a row edited on one device as the other
+  // takes it away for good with its value's node.
+  const walked = [...new Set([...Array.from({ length: SEEDS }, (_, seed) => seed), 4])].flatMap(seed => [
+    { seed, taker: 'reads the files', writes: [true, false] as const },
+    { seed, taker: 'writes the files', writes: [false, true] as const },
+  ])
+  it.each(walked)('a walk on both, one writing while its takes land, ends alike on both (seed $seed, the taker $taker)', async ({ seed, writes }) => {
+    await withDevices(async (a, b) => {
+      const walks = [walkOps(a.ctx, seeded(0x7a7 + seed), { calendar: false, trash: false }), walkOps(b.ctx, seeded(0x7b7 + seed), { calendar: false, trash: false })]
+      const write = (d: Device) => {
+        const { ops, at, pick } = walks[d === a ? 0 : 1]!
+        try {
+          pick(ops)()
+        } catch {
+          // Refused.
+        }
+        at.n++
+        d.doc.changed()
+      }
+      const both = [a, b]
+      let landed = 0
+      let beside = 0
+      for (let round = 0; round * APART < STEPS; round++) {
+        await new Promise(resolve => setImmediate(resolve))
+        for (let k = 0; k < APART; k++) {
+          write(a)
+          a.doc.settle()
+        }
+        a.doc.saved()
+        // b writes as the import starts, its document yet to read it, and between the landing's steps.
+        write(b)
+        const ask = b.doc.takeImportAsk()
+        if (runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported) {
+          expect(b.doc.beginTakeApply()).toBe(true)
+          for (let n = 0; !b.doc.takeStep(2, 0).done; n++) {
+            if (n % 3 !== 1) continue
+            write(b)
+            beside++
+          }
+          landed++
+        }
+        b.doc.settle()
+        b.doc.saved()
+        // Then each takes the other's, and what that writes back, until neither writes.
+        for (let pass = 0; pass < 4; pass++) {
+          let wrote = false
+          for (const d of both) {
+            d.doc.take()
+            d.doc.settle()
+            d.doc.saved()
+          }
+          for (const d of both) if (d.doc.take() !== null) wrote = true
+          for (const d of both) d.doc.settle()
+          if (!wrote) break
+        }
+        const label = `round ${round}`
+        for (const d of both) expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `${label}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
+        expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
+        expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
+        expect(cycles(a.ctx.db), label).toEqual([])
+        for (const d of both) expect(listRowsApart(d.ctx.db, label)).toBe('')
+      }
+      // The walk landed takes, and wrote between their steps.
+      expect(landed).toBeGreaterThan(STEPS / APART / 2)
+      expect(beside).toBeGreaterThan(landed / 2)
+    }, writes)
+  }, 600_000)
+
+  it('a row made in a list while the take lands stands beside the row the other device made there', async () => {
+    await withDevices(async (a, b) => {
+      createBlock(a.ctx, 'Made on a', null, PROJECT, positionAfterLast(a.ctx.db, PROJECT))
+      settled(a)
+      importFor(b)
+      expect(b.doc.beginTakeApply()).toBe(true)
+      createBlock(b.ctx, 'Made on b during the landing', null, PROJECT, positionAfterLast(b.ctx.db, PROJECT))
+      b.doc.changed()
+      land(b)
+      exchange([a, b])
+      same(a, b, 'after the take')
+      for (const d of [a, b]) {
+        expect(under(d, PROJECT)).toContain('Made on a')
+        expect(under(d, PROJECT)).toContain('Made on b during the landing')
+      }
+    })
+  }, 300_000)
+})
+
+describe('a take landing in steps (EA15b part 7, E21)', () => {
+  /** Every statement run while `fn` runs, on the index and on the document's store, counted. */
+  function counted<T>(db: Ctx['db'], fn: () => T): { result: T; runs: number } {
+    const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as Record<string, (...args: unknown[]) => unknown>
+    const originals = new Map<string, (...args: unknown[]) => unknown>()
+    let runs = 0
+    for (const method of ['run', 'get', 'all', 'iterate']) {
+      const original = proto[method]!
+      originals.set(method, original)
+      proto[method] = function (this: unknown, ...args: unknown[]) {
+        runs++
+        return original.apply(this, args)
+      }
+    }
+    try {
+      return { result: fn(), runs }
+    } finally {
+      for (const [method, original] of originals) proto[method] = original
+    }
+  }
+
+  /** The rows the take changes. */
+  const ROWS = 600
+  /**
+   * The statements a unit of the landing runs at most: a part of ten ids, a
+   * few ids read into the document, a step of the repairs or of the upkeep.
+   * One pass over the 600 rows runs some 50 times as many.
+   */
+  const UNIT_STATEMENTS = Number(process.env['TAKE_UNIT_STATEMENTS'] ?? 1000)
+
+  it.each([
+    { taker: 'writes the files', writes: [false, true] as const },
+    { taker: 'reads the files', writes: [true, false] as const },
+  ])('a tag deleted from 600 rows lands a few rows a unit, its tail in units too, as one pass lands it (the taker $taker)', async ({ writes }) => {
+    await withDevices(async (a, b) => {
+      // 600 rows carrying a tag, on both.
+      a.ctx.db.transaction(() => {
+        for (let i = 0; i < ROWS; i++) {
+          const row = createBlock(a.ctx, `Carrier ${i}`, null, PROJECT, positionAfterLast(a.ctx.db, PROJECT)).block.id
+          addTag(a.ctx, row, 'bulk')
+        }
+      })()
+      settled(a)
+      exchange([a, b])
+      same(a, b, 'before the delete')
+      expect(b.ctx.db.prepare('SELECT count(*) FROM block_tags WHERE tag = ?').pluck().get('bulk')).toBe(ROWS)
+      // The tag deleted on a: b lands it through the record.
+      deleteTag(a.ctx, 'bulk')
+      settled(a)
+      const ask = b.doc.takeImportAsk()
+      expect(runTakeImport({ kind: 'take', dir: b.dir!, folder: b.doc.folder.folder, deviceId: ask.deviceId, waiting: ask.waiting }, () => {}).imported).toBe(true)
+      expect(b.doc.beginTakeApply()).toBe(true)
+      const units: number[] = []
+      for (;;) {
+        // One unit a call: the part's own size, and no time to run a second.
+        const { result, runs } = counted(b.ctx.db, () => b.doc.takeStep(undefined, 0))
+        units.push(runs)
+        if (result.done) break
+      }
+      settled(b)
+      expect(b.ctx.db.prepare('SELECT count(*) FROM block_tags WHERE tag = ?').pluck().get('bulk')).toBe(0)
+      // Ten ids a part at most, and no unit past its count: the 600 rows take 60 parts or more.
+      expect(units.length).toBeGreaterThanOrEqual(ROWS / 10)
+      expect(Math.max(...units), `the units ran ${units.join(' ')}`).toBeLessThanOrEqual(UNIT_STATEMENTS)
+      exchange([a, b])
+      same(a, b, 'after the landing')
+    }, writes)
+  }, 600_000)
 })

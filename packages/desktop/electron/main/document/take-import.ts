@@ -35,6 +35,13 @@ export interface TakingRecord {
   inserted: string[]
   /** The spans each bucket imported, for the lost texts: by bucket, each peer's counter range. */
   imported: Array<[bucket: number, spans: Array<[peer: string, start: number, end: number]>]>
+  /**
+   * Each bucket the import changed, as it stood before: its frontiers
+   * (EA15b part 7). What this device writes while the take lands is read
+   * against the bucket as it stood then (`translator.ts`, `Beside`). Absent
+   * in a record an earlier build wrote.
+   */
+  based?: Array<[bucket: number, frontiers: Array<[peer: string, counter: number]>]>
   /** The device whose log brought each peer's operations. */
   peers: Array<[peer: string, device: string]>
 }
@@ -109,13 +116,17 @@ export function runTakeImport(job: TakeImportJob, progress: (p: OpeningProgress)
     // together, or none of them do.
     const names = noNames()
     const imported: TakingRecord['imported'] = []
+    const based: NonNullable<TakingRecord['based']> = []
     store.transaction(() => {
       for (const [b, updates] of byBucket) {
         const doc = store.doc(b)
         const before = doc.frontiers()
         const status = doc.importBatch(updates)
         const after = doc.frontiers()
-        if (doc.cmpFrontiers(before, after) !== 0) nameChanges(doc, before, after, names)
+        if (doc.cmpFrontiers(before, after) !== 0) {
+          nameChanges(doc, before, after, names)
+          based.push([b, before.map(f => [f.peer, f.counter] as [string, number])])
+        }
         if (status.success.size > 0 || (status.pending?.size ?? 0) > 0) store.keepTaken(b, updates)
         const spans: Array<[string, number, number]> = []
         for (const [peer, span] of status.success) spans.push([peer, span.start, span.end])
@@ -129,6 +140,7 @@ export function runTakeImport(job: TakeImportJob, progress: (p: OpeningProgress)
         settings: [...names.settings].map(([table, owners]) => [table, [...owners]] as [string, string[]]),
         inserted: [...names.inserted],
         imported,
+        based,
         peers: [...peers],
       }
       store.setMeta(TAKING_META, JSON.stringify(record))
