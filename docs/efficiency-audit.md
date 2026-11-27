@@ -2511,6 +2511,59 @@ the paste and after the trash) and once at 100k: 10 of a run's 16 minutes.
 leaves out, as its other ticks. **Test**: the take probe runs in about 6
 minutes a size.
 
+### E81 — The local graph keeps drawing after a node is clicked *(high, a regression)*
+
+Found 2026-11-27 in the planning of EA15c, in all four catalogue runs at
+10k and 28k: after a node is clicked with the local graph at depth 2, the
+window never went quiet within the probe's five minutes, the GPU process
+spending 75 s of CPU and the window 25 s over them. EA15a's runs of the same
+click (2026-11-14) went quiet in 0.3 and 2.1 s. The Graph's commits since
+then are its colours, node sizes and curved lines; the cause is not found.
+It costs battery while a local graph is open, and the budgets suite fails
+the gesture until it is fixed. **Test**: the catalogue's local-graph click
+goes quiet within 3 s.
+
+### E82 — A tag's carriers read `blocks` whole *(medium at scale)*
+
+Found 2026-11-27 in the planning of EA15c: the translator's `carriers`
+query (`document/translator.ts`) includes `SELECT id FROM blocks WHERE
+template_tag = ?`, and no index covers that column. 2 ms at 10k, 7 ms at
+28k, about 250 ms at a million, on every tag delete or rename and its undo.
+`services/tag-replace.ts` and the rename's `UPDATE … WHERE template_tag`
+read the same way. **Fix** direction: an index on `template_tag` (a
+migration). **Test**: `statement-scans.test.ts` holds the three statements
+to their index.
+
+### E83 — The undo of a large tag delete shows nothing for 0.4 to 0.6 s *(medium)*
+
+Found 2026-11-27 in the planning of EA15c: Cmd+Z after a tag was deleted
+from 424 rows showed its first change 572 ms after the key at 10k, and
+401 ms at 28k (1,272 rows). The main process is held only 89 to 96 ms; the
+window waits for the undo's last slice before it shows anything. **Fix**
+direction: the window shows each slice's rows as they land, or EA15d's
+state for a wait. **Test**: the catalogue's undo shows its first change
+within 100 ms.
+
+### E84 — A node dragged in the Graph saves every node the release moved *(medium, grows with the graph)*
+
+Found 2026-11-27 in the planning of EA15c: one drag ran 14,055 statements
+and wrote 304 KB at 10k, and 24,558 statements and 675 KB at 28k: 1,979
+places saved, each also written into the document's log. **Fix** direction:
+a drag saves the places that moved past a threshold, or the dragged node
+and its pinned neighbours alone. **Test**: the catalogue's drag writes a
+number of places that doesn't grow with the graph.
+
+### E85 — After a relaunch the main process holds about 1 KB a block *(low today, watch at a million)*
+
+Found 2026-11-27 in the planning of EA15c, read after a full collection:
+24 MB at 10k and 43 MB at 28k after a relaunch, where every other gesture
+leaves 16 to 33 MB. In a straight line to a million that is about 931 MB,
+inside the 1,024 MB ceiling the budgets set by 93 MB. Also found: the heap
+columns this ledger carries since EA15a were read with no collection, so
+they move by a factor of three with the collector's timing; read after a
+full collection they move by about 2 MB. **Test**: the budgets suite's
+memory line.
+
 ### E37 — A portal opened every row under its node *(critical)*
 
 Found 2026-11-19 by Miguel: Alt+click on "Aleph" on 19 November held the

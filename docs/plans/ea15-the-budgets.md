@@ -4537,6 +4537,8 @@ Stop and report on any of these:
 
 None that blocks the build. The calls above keep your answer of 2026-11-15 (in place, in small steps, typing instant throughout, the end lands everything). The one you would notice is the gate's size: from about 55 rows a change lands in steps and ends with the pages reading themselves again. Its brief went with the planning's report.
 
+**Your answer, 2026-11-27:** the gate at 16 KiB, as recommended (the brief in "Part 7, built" below).
+
 #### For docs/engine.md
 
 In "Devices in step", after the sentence ending "the upkeep a merge needs (`document/merge-upkeep.ts`).":
@@ -4603,7 +4605,7 @@ Each line of the goal:
 6. *One statement in the tag's delete reads a large table whole,* once a take at every size (the probe's count, `whole: 1`). It is not among the take's 12 longest statements, so the probe's record does not name it. To find.
 7. *The ledger gains six findings,* E75 to E80, from the planning's report. The plan asked for "the findings above" without numbering them.
 
-**The gate at 16 KiB waits for your answer.** It is its own commit, 6f44003e, on top of the landing in units. What the numbers say for each choice, on the computer taking the change:
+**The gate at 16 KiB, your answer of 2026-11-27: 16 KiB, as recommended.** Merged with the part the same day. It is its own commit, 6f44003e, on top of the landing in units. What the numbers say for each choice, on the computer taking the change:
 
 | A change from another computer | The gate at 16 KiB (measured tonight) | The gate left at 512 KiB (one pass, the planning's measure on main) |
 |---|---|---|
@@ -4852,6 +4854,267 @@ by hand before a release, out of the build. Per gesture, it fails when:
 
 A gesture added to Aleph later joins the catalogue and takes a budget in the
 commit that adds it.
+
+### EA15c, how it is built: the budgets suite (planned 2026-11-27)
+
+The fixes of EA15b hold only as long as nothing undoes them. This part builds the check that says when something does: one command, run by hand before a release, that measures every gesture of the efficiency catalogue on a copy of showoff and on a copy grown to about 28,000 blocks, and fails when a gesture reads, writes or renders more than it did, reads a large table whole, costs more on the grown copy for no named reason, makes you wait past a quarter second, or holds memory that would not fit at a million blocks.
+
+What changes for you: nothing in Aleph. A release gets a check that takes about an hour on the Mac and says, gesture by gesture, what moved. For scale: a frame is 16 ms, a delay feels slow from about 100 ms, and the line the budgets hold is 250 ms. Today every gesture but two answers within 63 ms at both sizes, and holds the main process 159 ms at most outside a launch. The two that don't are found by this planning: a local graph that keeps drawing for as long as anyone waits, and an undo of a tag deleted from 400 rows or more, which shows nothing for 0.4 to 0.6 s.
+
+No question blocks the build. Three are yours (Questions for you): the time the suite fails on, the slack its counts are given, and part 7's gate, which decides when the second computer's gestures can join. The prototype is one patch on main, `ea15c/ea15c-prototype.patch` in the planning session's scratchpad (12 files, 795 lines added and 29 removed; it applies on main at 87ca9081), with the first ceilings file as the planning wrote it beside it, `ea15c/budgets.planning.json`.
+
+Planned on Opus at high effort, from a planner on another model that stopped on a usage limit at 06:00; its runs and its prototype were carried on.
+
+#### Read and measured
+
+**What ran (2026-11-27, 05:24 to 07:45, under the measuring lock).** A copy of main at 87ca9081 in the scratchpad, with the prototype on it; two scratch builds of it, hidden, the model set aside. Showoff copied without its History, devices, document, snapshot, assets and captures (9,817 blocks), and grown with `pnpm grow-workspace --blocks 25000` (28,307 blocks; the grown copy's Library months hold three times the pages, its calendar two earlier years). The catalogue (`pnpm efficiency`, `AUDIT_INDEX_MINUTES=0`, `AUDIT_PEER=0`) four times: on each size at 05:26 and 05:57 with the probe as main has it, and at 06:28 and 06:59 with the probe's new counts (`land`, `firstChange`, the live heaps) and the capture on the busiest day. 31 minutes a run at either size, five of them the local graph's wait. The runner's `--read --set` and `--read` on the second pair, the reasons below written in; the 15 unit tests of the rules with the scans test and the targets test (86 tests, 3 files, pass); `pnpm typecheck` clean; `--list` of the catalogue. Load average 1.3 to 2.0, 4.9 to 5.1 GB free plus inactive, nothing else busy at any run's start or end. Your Aleph ran throughout, untouched.
+
+**The second pair, at both sizes** (small; grown). Answer, hold and felt in ms; KB written into the folder.
+
+| Gesture | calls | statements | files, KB | renders | answer, hold, felt |
+|---|---|---|---|---|---|
+| Home | 60; 60 | 506; 508 | 0; 0 | 1,365; 1,391 | 2, 14, 378; 2, 38, 367 |
+| a page | 107; 107 | 505; 520 | 0; 0 | 2,623; 2,640 | 42, 19, 314; 38, 47, 321 |
+| a day | 58; 60 | 288; 314 | 0; 0 | 960; 1,037 | 19, 14, 153; 22, 14, 149 |
+| Tags | 124; 124 | 1,262; 1,262 | 0; 0 | 2,729; 2,715 | 3, 14, 649; 2, 14, 635 |
+| the Library | 32; 26 | 1,498; 1,465 | 0; 0 | 1,421; 1,444 | 1, 27, 387; 1, 19, 401 |
+| arrows down, 20 fast | 21; 21 | 92; 92 | 0; 0 | 156; 156 | 15, 13, 532; 19, 12, 529 |
+| Cmd+Opt+→ (every row opened) | 1,066; 1,066 | 6,581; 6,581 | 0; 0 | 37,727; 37,729 | 22, 43, 1,550; 22, 40, 3,163 |
+| Enter, a new row | 26; 26 | 908; 941 | 2, 20; 2, 20 | 893; 913 | 16, 27, 1,159; 15, 28, 1,156 |
+| type a word | 8; 8 | 485; 475 | 2, 20; 2, 20 | 324; 336 | 1, 24, 629; 1, 33, 619 |
+| Tab | 44; 44 | 1,203; 1,221 | 3, 351; 3, 1,012 | 1,473; 1,521 | 6, 43, 587; 6, 42, 589 |
+| tag a row | 27; 27 | 1,895; 1,893 | 3, 1,115; 3, 3,303 | 1,791; 1,781 | 1, 68, 1,876; 1, 103, 1,870 |
+| undo | 32; 32 | 1,796; 1,828 | 3, 1,114; 3, 3,302 | 1,029; 1,036 | 16, 57, 642; 18, 88, 637 |
+| type a word in a node many values name | 16; 16 | 596; 1,213 | 4, 31; 4, 31 | 1,263; 1,265 | 1, 32, 1,661; 1, 43, 1,676 |
+| paste a thousand rows | 94; 94 | 58,791; 58,812 | 3, 464; 3, 465 | 2,338; 2,398 | 7, 103, 1,534; 7, 105, 1,570 |
+| Cmd+F, typing | 4; 4 | 121; 137 | 0; 0 | 120; 122 | 18, 37, 662; 18, 40, 660 |
+| a live reload | 95; 95 | 726; 729 | 0; 0 | 267; 268 | 63, 70, 2,635; 60, 82, 3,255 |
+| delete the tag on the most rows (424; 1,272 rows) | 31; 31 | 39,634; 117,177 | 9, 3,288; 9, 9,510 | 3,582; 3,593 | 5, 108, 1,367; 3, 139, 1,874 |
+| undo the tag deleted | 40; 39 | 72,212; 206,027 | 9, 3,376; 9, 9,777 | 3,280; 3,581 | 572, 89, 1,181; 401, 96, 1,995 |
+| the Graph | 5; 5 | 718; 6,762 | 33, 70; 64, 357 | 490; 3,080 | 1, 36, 2,538; 1, 62, 5,297 |
+| drag a node in the Graph | 4; 4 | 14,055; 24,558 | 65, 304; 65, 675 | 16; 16 | 25, 68, 1,888; 16, 88, 2,579 |
+| open, index kept (a relaunch) | 69; 69 | 1,204; 1,236 | 0; 0 | 1,022; 1,022 | 42, 193, 330; 43, 326, 335 |
+
+Each saving gesture's after-line (the snapshot, History's version and the idle check, up to 30 s later) counts 0 to 3 statements and writes nothing once the snapshot is left out, at both sizes. The idle minute and the profiled ten seconds count nothing.
+
+**Run to run, the same build and workspace** (the first pair against the second; files and bytes compared only where the first pair counted them).
+- Files never moved. Statements held exactly in all but 11 of the run's 76 lines at 10k and 16 at 28k, two of them the capture and the note after it, which the second pair changed on purpose. The rest moved by 1 to 25 (twenty arrows down a page, 117 then 92 at 28k), by 0.4 to 0.7% on the tag's delete and its undo, and by 14 on a launch on the kept index.
+- Calls and trips moved by 1 or 2 in five gestures (the Map, a row deleted, the relaunch).
+- Renders moved in 23 gestures: by 1 to 3% in most, 6.7% for the tag's undo at 10k, 7.6% for leaving the Graph at 28k.
+- The answer held within a few ms; the holds moved more (a Tab 19 then 43 ms, the relaunch 184 to 326 ms at 28k).
+
+**Memory.** The main process held 16 to 26 MB alive at a gesture's end at 10k, and 22 to 43 MB at 28k, its most after the relaunch (24 MB at 10k, 43 at 28k). Carried in a line to a million: 931 MB. The window held 184 and 187 MB at its most, after every row was opened; carried, 324 MB. The heaps read without a collection, as the probe has read them until now, moved by up to a factor of three between gestures (the main process 43 MB at 10k and 104 at 28k): carried to a million, that read past 3 GB.
+
+**What the numbers say.**
+- **Without `land` the budgets would count no save.** Every org file and History's bundles reach the folder by a rename from app data; the first pair counted a Tab as 492 bytes, its document log. With it a Tab writes 3 files, 351 KB at 10k and 1.0 MB at 28k: the day's file, a Library month whole (your answer of 2026-11-14), and the log.
+- **The answer has to be the first change shown.** By the first commit a word typed read 581 ms at both sizes; its first letter shows in 1 ms. Every gesture but the tag's undo answers within 63 ms at both sizes.
+- **Few counts grow with the workspace,** once the snapshot is out and run to run is allowed for: a first open, the whole files a save writes, the tag's delete and its undo (on three times the rows), a word typed in the node the most values name (three times the values), the Graph and a node's drag. Each has its reason below. Every other difference between the sizes is 2 to 9%: the grown copy's day shows its date in two earlier years, the Library and a tag list other rows first.
+- **Four reads of a large table whole are left,** once the newest-first walk the scans test already allows is allowed: the document's first seed reads every block and every list at a first open (twice, once a computer), and a tag's delete and its undo read `blocks` whole to find a Template's tag, 2 ms at 10k and 7 ms at 28k.
+- **The memory line holds, with a finding inside it.** The main process after a relaunch holds about 1 KB a block alive; at a million that is 931 MB of the 1,024.
+
+**Found by the planning.**
+
+For the main session to file, under the next free numbers after part 7's E80 (here E81 to E85):
+- **E81, the local graph keeps drawing.** After a node is clicked with the local graph on (depth 2), the window never went quiet in five minutes, at both sizes and in all four runs: 75 s of the GPU process's CPU and 25 s of the window's in those five minutes. EA15a's runs went quiet 0.3 and 2.1 s after the same click. Part of the budgets: the suite fails it until it is fixed (Risks).
+- **E82, a tag's carriers read `blocks` whole.** The translator's `carriers` (`document/translator.ts`) asks `… UNION SELECT id FROM blocks WHERE template_tag = ?`, and no index covers `template_tag`: 2 ms at 10k and 7 ms at 28k, about 250 ms at a million, at every delete or rename of a tag and its undo. `services/tag-replace.ts` and the renames' `UPDATE blocks SET template_tag` read the same way.
+- **E83, the undo of a large tag delete shows nothing for 0.4 to 0.6 s.** Cmd+Z after a tag was deleted from 424 rows: the window's first change 572 ms after the key at 10k, and 506 ms by the first commit in the first pair; 401 ms at 28k (1,272 rows), where the first pair's first commit came at 162 ms. The main process is held 89 to 96 ms at most: the write runs in slices and the window waits for the last. The delete itself answers in 3 to 5 ms.
+- **E84, a node's drag in the Graph saves every node the release moved.** 14,055 statements and 304 KB at 10k, 24,558 and 675 KB at 28k: 1,979 places saved at 28k, each written into the document's log too. It grows with the graph.
+- **E85, the main process after a relaunch holds about 1 KB a block alive.** 24 MB at 10k, 43 MB at 28k, after a full collection; every other gesture leaves 16 to 33 MB. Carried to a million: 931 MB, inside the budgets' 1,024 by 93.
+- **The counts don't all repeat run to run** (Read and measured). The design said they would; the slack (decision 7) is the plan's answer.
+- **The relaunch's hold read 184 to 326 ms at 28k** over four runs, on a quiet Mac. Part 6's probe read 171 to 190. Worth a look from its own probe (`relaunch.spec.ts`) before EA15d.
+- **The probe's heap read was the collector's timing.** Read with no collection, the main process's heap at a gesture's end moved by a factor of three between gestures; read after one, by 2 MB. The ledger's "heaps" columns since EA15a are the first kind.
+
+#### Goal and non-goals
+
+**Goal.** On main, with a scratch build and the two workspaces:
+- `pnpm test:budgets` runs the catalogue on both, about an hour, and exits 0, every gesture inside its budget;
+- a change that makes any gesture call, round-trip, run statements, write into the folder or render past its ceiling and its slack fails it, naming the gesture, the count, the size and the ceiling; so do a large table read whole, a count newly different between the sizes, an answer or a hold past 250 ms, a heap carried past 1,024 MB at a million, and a gesture with no budget;
+- `pnpm test:budgets --read` checks the last two runs again in seconds, and `--set` writes the ceilings from them and keeps every reason;
+- `test-support/audit-budgets.test.ts` holds each rule on runs made up for it.
+
+**Non-goals.**
+- The second computer's five gestures, until part 7 and E80's fix (below).
+- 100k, 500k and a million. The budgets run at two sizes; the ledger's probe runs the larger ones by hand (`pnpm efficiency`).
+- The jobs process's own memory, and each process's peak inside a gesture: the probe reads heaps at a gesture's end, from the main process and the window. The million's run is where a job's peak shows.
+- The phone's snapshot (M6's): its statements and its file are left out of the counts.
+- Fixing what the first run finds. Each finding is filed with its numbers; a read the code makes today is named in the file with its finding until its fix lands.
+- Anything in Aleph: no gesture, string, state or motion changes. The probe's counters run only with `ALEPH_AUDIT=1`.
+
+#### Decisions already made
+
+1. **One command, `pnpm test:budgets` in `packages/desktop`, runs `tsx audit/budgets.ts`, and nothing else calls it.** No turbo task, no hook, no workflow, no step of `pnpm package`. Reason: your rule, tests are a tool run on demand; the suite takes about an hour.
+2. **It runs the catalogue twice, on two workspaces made once and kept as made: `~/.aleph-budgets/small` and `~/.aleph-budgets/grown`** (`BUDGET_WORKSPACES` names another folder). `pnpm test:budgets --workspaces [--from <folder>]` makes them and refuses to replace them without `--again`. Reason: a count that moves must be the code's; a workspace that changed between two runs would move every count. They stay on this Mac, outside the repository and outside iCloud: they hold your notes.
+3. **The small workspace is showoff copied without its History, devices, document, snapshot, assets and captures; the grown one is that copy grown with `pnpm grow-workspace --blocks 25000`.** 9,817 and 28,307 blocks on 2026-11-27. Reason: as part 7 measured; what is left out is per-computer state a copy can't share, and History grown adds hours the budgets don't hold. The design's "6k" and "25k" are these two, named for showoff's size in October.
+4. **A gesture's counts are six:** its IPC calls and round trips; its statements, those the ticking jobs ran left out (`watch-poll`, `captures-poll`, `activity-sample`, whose number follows the clock); the files and the bytes it wrote into the folder; its renders. Reason: the design's list.
+5. **A file written into the folder is counted where it lands.** A save writes beside the index and renames into the folder (`writeOrgFiles`), the jobs process stages its renders the same way, and History builds its bundle aside, so today's counters never see an org file reach the folder. The probe counts a rename at its destination, with the size the file has there (`land`). A path's bytes are what landed there plus the most one layer of `node:fs` wrote at it directly (an append is counted by the append and by the write under it). A path renamed away was a temporary name and is left out. Reason: without it the budgets would hold the document's log and the Graph's places and miss every save; with it a Tab counts the 351 KB it writes at 10k and the 1.0 MB at 28k.
+6. **The phone's snapshot is left out: its job's statements (the `snapshot` scope) and its file, `.aleph/snapshot.json`.** Reason: your call of 2026-11-13, the snapshot is M6's, measured and ledgered, out of the budgets. Its job was every difference between the sizes in the after-lines (120 statements at 10k, 181 at 28k).
+7. **A ceiling is the count the setting run measured at each size, and a count fails only past it by more than its slack** (`SLACK` in `budget-check.ts`, the larger of a floor and a share of the ceiling): calls and trips 2 or 5%; statements 30 or 1%; files none; bytes 512 or 1%; renders 20 or 8%. A count under its ceiling by more than its slack is printed as a note. Reason: the counts did not all repeat run to run (Read and measured). Files never moved and statements and calls mostly held; renders moved up to 7.6%, statements up to 25 on twenty arrows down a page and 0.7% on a large write. The slack is what the runs moved, with a little room, and far below what a cost that grows with the workspace moves between the two sizes (188% for one in a straight line with the blocks). This replaces the design's "no margin" (Questions for you, 2).
+8. **A statement that reads `blocks`, `placements`, `block_properties` or `block_property_values` whole fails, by the rule `statement-scans.test.ts` holds (`db/whole-scans.ts`).** A walk of blocks in the order they changed (`idx_blocks_updated_at`) passes, as that test passes it, through one shared `WALK_BY_CHANGE`: it stops when its page fills (the pickers' `recent_blocks` read 48 rows). A read the file names under the gesture's `reads`, by the start of its text, with a reason, passes. Reason: the design's rule; the walk is the one exception the code has, and each named read carries its finding until a fix removes it.
+9. **A count that differs between the two sizes by more than its slack has a ceiling of its own at the grown size (`grown`). One that differs by more than a quarter of the smaller as well grows with the workspace, and fails until the file names its reason under the gesture's `grows`.** An exception that no longer holds is printed as a note. Reason: the design's rule, read through the runs. The grown copy has 2.9 times the blocks: a cost in a straight line with them moves 188%, one that follows their logarithm 11%, and a view that shows a few rows more on the grown copy (a day's other years, the design's own example) moved 2 to 9%. A quarter tells the first from the others. The first file's reasons are in the table below.
+10. **The time that fails is the answer and the hold, each past 250 ms.** The answer runs from the gesture's first key or press to the first change the window shows (the probe's new `firstChange`; a letter typed changes the page with no React commit, so the first commit read 581 ms for a word typed whose letter showed in 1 ms). The hold is the main process's longest at once. The felt time, to the last change shown, is printed every run and never fails. A gesture the file names under `waits`, with its reason, is not timed. Reason: the felt time holds a view's motion and a row's arrival; 43 of the catalogue's 52 gestures pass 250 ms on it at both sizes, Tags at 649 ms with its first change 3 ms after the click. The answer and the hold are what EA15b's parts held, and what a key waits for (Questions for you, 1).
+11. **Memory: each process's highest live heap over a run, carried in a line through the two sizes to a million blocks, fails past 1,024 MB.** A live heap is read after a full collection at each gesture's end (`memory.live`), the main process's and the window's. The harness collects through `app.evaluate` and CDP once the gesture's counters are taken: the after-lines' holds read 14 to 24 ms with it and 13 to 21 ms without, so the collection lands in no gesture. The ceiling stays in the file (`memory.million`, with where it comes from) until a million opens; that run sets its own. Reason: a million does not open on this Mac today, so its run sets no ceiling yet. E28 gives the bound: each process's heaps share one cage of about 4 GB, the main process's with its worker threads, and the 500k run's main process ran out holding 1.9 GB. A quarter of the cage held alive at a gesture's end leaves the rest to the gesture's own peak and to the threads.
+12. **`--set` writes `budgets.json` from the two runs:** every ceiling as measured, a count apart between the sizes kept under `grown`, an empty reason for a count that grows, and every reason, wait and read a person wrote kept. It prints the whole table. Reason: a ceiling raised by hand is a ceiling nobody measured; the commit that moves one says why.
+13. **A gesture the run measured with no budget fails, and so does a budget whose gesture either run did not measure, and a gesture that never went quiet.** Reason: a gesture added later joins the catalogue with its budget in the same commit (the design), and a step that failed would otherwise pass for nothing.
+14. **`AUDIT_APP` must name a build outside `packages/desktop/release/`, its model moved out of the bundle.** The runner refuses either. Reason: your Aleph runs from `release/`; search by meaning on would add its build to every gesture.
+15. **Exit codes:** 0 inside every budget, 1 over one or more, 2 when the runs could not be made or read. Reason: a script that calls it tells the three apart.
+16. **The runner prints every gesture at both sizes:** its six counts, its answer, hold and felt time, and its live heaps; then the memory line; then the notes; then what failed, each with its rule. A time past 250 ms is marked `!`. Reason: the design, times printed every run.
+17. **The second computer stays out of the budgets' run (`AUDIT_PEER=0`) until part 7 lands with E80's fix.** Reason: below, "The second computer's gestures".
+18. **The phone's capture is filed on the busiest day.** Reason: filed on the day of the run, it makes that day, and its month's file when the copy has none, so its counts would follow the calendar.
+19. **The gesture `delete #<tag>, on <n> rows` becomes `delete the tag on the most rows`.** Reason: the name is a key of `budgets.json`, in the repository, and the tag's name is your notes'.
+20. **The two launches are waits** (`open, index built` and `open, index kept`): the suite holds their counts and leaves their times to EA15d. Reason: the window comes once the open is done, and what shows meanwhile is EA15d's to design; the relaunch's hold read 184 to 326 ms at 28k over four runs, and its own probe (`relaunch.spec.ts`, part 6) is where it is measured with a profile.
+21. **The budgets run on the Mac only.** Reason: the times are judged on the Mac (docs/testing.md, In the cloud), and the workspaces are your notes, which stay on it.
+22. **No e2e spec.** The user sees nothing new. The rules are held by `test-support/audit-budgets.test.ts` (15 tests) on runs made up for it.
+23. **No migration, no change to the files, `LOAD_VERSION` as it is, no version raise.** EA15 ends with EA15d.
+
+#### Ordered steps
+
+Work in a worktree of your own: `git worktree add .claude/worktrees/ea15c main`, then `bash packages/desktop/scripts/worktree-deps.sh` from inside it. Merge main before each step's check. Paths are under `packages/desktop/` unless they say otherwise. `$PATCH` is the prototype, `ea15c/ea15c-prototype.patch` in the planning session's scratchpad (it applies on main at 87ca9081). Each step applies its files from it with `git apply --include='<path>' … $PATCH`, the tests first. If the scratchpad is gone, the text below and "Decisions already made" are enough. Hold the measuring lock for every test run, typecheck, build and run of the catalogue, each in a command of its own, and check it right before each command: other workers have run tests without it.
+
+1. **The probe counts what lands in the folder, a gesture's first change on screen, and what each process holds alive.** Executor: fable/medium.
+   - `packages/shared/src/types/audit.ts`: `AuditFile.op` gains `'land'`, with its comment (a rename counted at its destination, with the size the file has there). `AuditRenderer` gains `firstChange?: number | null`, with its comment.
+   - `electron/main/audit.ts`, in `patchFiles`: `renameSync` and `fs.promises.rename` are patched by hand. Each counts `rename` at its source with 0 bytes, as today, and then `land` at its destination with the file's size, read through the `statSync` taken before the patch (`landed`), so the asking counts nothing. A destination that is no file, or gone, counts 0.
+   - `src/lib/audit.ts`: `State` gains `firstChange` and `answered`; `changed()` becomes a module function that stamps `lastChange`, `firstChange` (the first since the take) and `answered` (the first after the first key or press). `auditFrame()` calls it. `take()` returns `firstChange`: `answered` when the take had a key or press, else `firstChange`, each in ms from the take's start.
+   - `audit/harness.ts`: `Memory.live?: { main; window }`, and `liveNow(app, cdp)`: in the main process, `--expose-gc` set through `node:v8`, `gc()` from `node:vm`'s new context, then `heapUsed`; in the window, CDP's `HeapProfiler.collectGarbage` then `Runtime.getHeapUsage`. `record` reads it after the counters, the CPU and `memoryNow`, and sets `memory.live`. A failure prints `[probe] no live heaps: …` and leaves `live` out.
+   - **Check.** `pnpm typecheck` clean. The run itself is checked in step 4: every saving gesture has `land` lines under `<workspace>`, every gesture a `memory.live`.
+   - **Commit:** `chore(audit): the probe counts what lands in the folder, a gesture's first change and the heaps held alive`.
+
+2. **The catalogue: no second computer for the budgets, the capture on the busiest day, no tag's name in a gesture's.** Executor: fable/medium.
+   - `audit/gestures.spec.ts`: `const PEER = process.env['AUDIT_PEER'] !== '0'`, with its comment. With `AUDIT_PEER=0` the second computer never joins: `type a word, a second computer open` and the three `taken: …` lines are left out, and the tag is deleted and brought back all the same (`peer?.watch()`, `peer?.took(…)`, `peer?.close()`). The step `delete #${t.tag.name}, on ${t.tag.rows} rows` is renamed `delete the tag on the most rows` (the tag's name and count still print in the run's first line). The phone's capture is filed on the busiest day, `const day = t.day.title.slice(0, 10)`, with the comment `// Filed on the busiest day, so what it writes is the same whatever day the run is (EA15c).`
+   - **Check.** `AUDIT_SPEC=gestures.spec.ts node_modules/.bin/playwright test --config audit/playwright.config.ts --list` lists `the gestures` and nothing fails to compile. Nothing in the app changes.
+   - **Commit:** `chore(audit): the catalogue runs with no second computer, files its capture on the busiest day, and names no tag`.
+
+3. **The rules and the runner.** Executor: fable/medium.
+   - **Tests first:** apply `test-support/audit-budgets.test.ts` and run `pnpm test:guarded test-support/audit-budgets.test.ts`. It fails to load: `../audit/budget-check.js` is not there.
+   - `electron/main/db/whole-scans.ts`: `export const WALK_BY_CHANGE = /^blocks: SCAN \w+ USING INDEX idx_blocks_updated_at$/`, with its comment. `electron/main/statement-scans.test.ts` imports it and drops its own `WALK`.
+   - `audit/budget-check.ts` (new): the rules, pure, as decisions 4 to 13 say: `COUNTS`, `SLACK` and `slack`, `GROWS_SHARE`, `TARGET_MS`, `TICKS`, `SNAPSHOT`, `inFolder`, `countsOf`, `wholeReadsOf`, `timesOf`, `SIZES`, `Budget`, `Budgets`, `HEAPS`, `MILLION`, `highestLive`, `projected`, `check`, `MILLION_CEILING`, `budgetsFrom`.
+   - `audit/budgets.ts` (new): the runner, as decisions 1 to 3, 12 and 14 to 16 say: `--workspaces [--from <folder>] [--again]`, a run of both sizes (`AUDIT_LABEL` `budget-small` and `budget-grown`, `AUDIT_INDEX_MINUTES=0`, `AUDIT_PEER=0`, `ELECTRON_RUN_AS_NODE` taken out of the child's environment), `--read`, `--set`.
+   - `tsconfig.node.json`: `include` gains `audit/budget-check.ts` and `audit/budgets.ts`, so `pnpm typecheck` reads them.
+   - `package.json`: `"test:budgets": "tsx audit/budgets.ts"`, after `efficiency:report`.
+   - **Check.** `pnpm test:guarded test-support/audit-budgets.test.ts electron/main/statement-scans.test.ts test-support/audit-targets.test.ts` passes. `pnpm typecheck` clean. `pnpm test:budgets --read` with no runs in `audit/results/` stops with `no run at …` and exit 2.
+   - **Commit:** `feat(audit): pnpm test:budgets, the catalogue held to a ceiling a gesture, by hand before a release`.
+
+4. **The workspaces, the first ceilings, and a second run that passes.** Executor: fable/medium. About 2½ hours, most of it the two runs. It starts once E81's fix (the local graph that keeps drawing) is on main, and the main session has given the numbers of E82 to E84.
+   - `pnpm test:budgets --workspaces --from ~/Documents/showoff`. It copies the folder without what decision 3 leaves out and grows the copy; check the line it prints (`made …/small and …/grown`) and that `pnpm grow-workspace` printed about 28,000 blocks.
+   - A scratch build, as docs/testing.md says, output to `$SCRATCH/release`, its `Contents/Resources/models` moved out of the bundle; `app.asar` about 119.5 MB with `app.asar.unpacked/node_modules/better-sqlite3`.
+   - `AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph pnpm test:budgets --set`, under the lock, with `env -u ELECTRON_RUN_AS_NODE`. It writes `audit/budgets.json` and fails on the counts that differ between the sizes, whose reasons are empty.
+   - Write the reasons into `audit/budgets.json` from the table "The first file's reasons", word for word: each `grows` entry, each `reads` entry, each `waits` entry, with the finding numbers the main session gave. Then `pnpm test:budgets --read` (no app, no lock) exits 0, its notes listed.
+   - The second run: `AUDIT_APP=… pnpm test:budgets` (no `--set`), under the lock. It passes.
+   - **Commit:** `feat(audit): the first budgets, every gesture of the catalogue at <small> and <grown> blocks`, the two numbers from `budgets.json`'s `measured.blocks`. The message lists the gestures named as waits and the reads allowed, each with its finding.
+
+5. **Write it down.** Executor: fable/medium.
+   - `docs/testing.md`: the table's row and the section "The budgets", from "For docs/testing.md" below.
+   - `docs/plans/ea15-the-budgets.md`: "EA15c, built" after this section, with the two runs' table (every gesture at both sizes: its counts, answer, hold, felt), the memory line each run printed, and what differs from this plan.
+   - `docs/efficiency-audit.md`: in "How this ledger plugs into the plans", a paragraph on the budgets (what fails, where the ceilings live, how a commit moves one), and the findings of "Found by the planning" above with the numbers step 4 measured, each under the number the main session gives it.
+   - **Commit:** `docs(ea15): EA15c built, the budgets and how a commit moves one`. No version raise, no tag: EA15 ends with EA15d.
+
+#### The first file's reasons
+
+Step 4 writes these into `audit/budgets.json` word for word, each string at every place its row names. `E81` to `E85` are the findings below, under the numbers the main session gives them when it files them (the next free after part 7's E80; if main numbers otherwise, use main's). The planning's own file, with these written in, is `ea15c/budgets.planning.json`: compare step 4's with it.
+
+| Gesture | Where | The string |
+|---|---|---|
+| `open, index built`, `open, index kept` | `waits` | A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6). |
+| `open, index built` | `grows.statements`, `grows.bytes` | A first open builds the index from every file and seeds the document from every block, once a workspace on a computer. |
+| `open, index built` | `reads`, under `SELECT id FROM blocks ORDER BY id` and under `SELECT DISTINCT ifnull(parent_id, '') AS p FROM placements` | The document's first seed reads every block and every list, once a workspace on a computer (EA13; E29). |
+| `Tab`, `Shift+Tab`, `three Tabs, fast`, `three Shift+Tabs, fast`, `tag a row`, `undo`, `redo` | `grows.bytes` | A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages. |
+| `type a word in a node many values name` | `grows.statements` | The grown copy has three times the values naming the node, and the files holding them catch up once the writes pause, a chunk a step (EA15b part 2). |
+| `delete the tag on the most rows`, `undo the tag deleted` | `grows.statements`, `grows.bytes` | The tag on the most rows is on three times the rows in the grown copy (424 and 1,272). |
+| `delete the tag on the most rows`, `undo the tag deleted` | `reads`, under `SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag` | E82: no index on a Template's tag, so the translator reads blocks whole to find a tag's carriers, 2 ms at 10k and 7 ms at 28k. Comes out with its fix. |
+| `undo the tag deleted` | `waits` | E83: the undo of a tag deleted from many rows shows nothing until its slices land, 572 ms at 10k and 401 ms at 28k. Comes out with its fix, or with EA15d's state for it. |
+| `the Graph` | `grows.statements`, `grows.files`, `grows.bytes`, `grows.renders` | The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14). |
+| `drag a node in the Graph` | `grows.statements`, `grows.bytes` | E84: a drag's release lets the layout move the nodes around it and saves each one's place, into the document's log too; more nodes move in the grown copy. |
+
+`the local graph, depth 2` gets no reason: it waits for E81's fix (Risks). E85 is the memory line's, and needs no entry. Nothing else differs past a quarter between the sizes, and nothing else reads a large table whole, in the planning's runs.
+
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes |
+|---|---|---|---|
+| The rules' tests, before the code | `pnpm test:guarded test-support/audit-budgets.test.ts` | fails to load: `../audit/budget-check.js` is not there | seconds |
+| Unit, the list | `pnpm test:guarded test-support/audit-budgets.test.ts electron/main/statement-scans.test.ts test-support/audit-targets.test.ts` | 3 files, 86 tests pass (15 of them the rules') | 3 s |
+| Types | `pnpm typecheck` | clean | 1 min |
+| The catalogue compiles | `AUDIT_SPEC=gestures.spec.ts node_modules/.bin/playwright test --config audit/playwright.config.ts --list` | `gestures.spec.ts:… › the gestures`, 1 test | seconds |
+| The runner refuses | `AUDIT_APP=/nowhere pnpm test:budgets`, and with `BUDGET_WORKSPACES` naming an empty folder | `AUDIT_APP names no build…`, then `no workspace at …`; exit 2 each | seconds |
+| The workspaces | `pnpm test:budgets --workspaces` | `made …/small and …/grown`; about 9,800 and 28,300 blocks | 1 min |
+| Scratch build | as docs/testing.md, output to `$SCRATCH/release`, the model moved out | `app.asar` about 119.5 MB, `better-sqlite3` unpacked | 1 to 3 min |
+| The first run | `env -u ELECTRON_RUN_AS_NODE AUDIT_APP=… pnpm test:budgets --set` | exit 1, failing only on the empty reasons of the table's rows; the memory line under 1,024 MB for both | ~55 min (the local graph fixed) |
+| The reasons in | `pnpm test:budgets --read` | exit 0; notes allowed | seconds |
+| The second run | `env -u ELECTRON_RUN_AS_NODE AUDIT_APP=… pnpm test:budgets` | exit 0 | ~55 min |
+
+Hold the measuring lock for every test run, typecheck, build and run of the suite, each in a command of its own. `--read` and `--list` launch nothing and need no lock. The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+Stop and report on any of these:
+- **"the local graph, depth 2" never goes quiet** (`gave up waiting for quiet`, the gesture's `felt` at 300,000 ms). It did at both sizes in the planning's runs (found by the planning, below). The suite fails it under `catalogue`, rightly: its counts are cut at five minutes. Do not name it as a wait and do not take it out of the catalogue. Step 4 starts once its fix has landed on main; if it has not, report, with steps 1 to 3 committed.
+- **Any count of the second run passes its ceiling and its slack** (decision 7) with nothing changed between the runs. Report the gesture, the count, the two runs' numbers and `pnpm efficiency:report budget-small --gesture "<name>"`'s statements for both. Do not widen the slack.
+- **The counts that differ between the sizes are not the ones the table names** (a gesture or a count missing from it, or one in it that came out equal). Report the list `--set` printed. Write no reason the table does not give.
+- **A whole read the table does not name.** Report the statement, its plan line and its scope. Do not name it in `reads`.
+- **A time past 250 ms that the table does not expect, at either size, twice running** on a Mac with nothing else busy (each run's first line prints the load). Report the gesture, its answer, hold and felt time at both sizes.
+- **The memory line carries either heap past 1,024 MB at a million,** or a run reads no live heap (`[probe] no live heaps`). Report the line and the two runs' highest gestures.
+- **A run stops** (`the catalogue stopped on the … workspace`), or the app exits mid-run (`[probe] the app exited`). Report the log's last 40 lines. Do not run it again more than once.
+- **`statement-scans.test.ts` fails** after the walk rule moves to `db/whole-scans.ts`. Change no assertion.
+- **Main moved `audit/gestures.spec.ts`, `audit/harness.ts`, `electron/main/audit.ts` or `src/lib/audit.ts` under you.** Apply the hunks by hand around it and run the step's check again.
+- **Memory, your Aleph, the working tree.** The 28k workspace needs about 1.6 GB for the app's processes; run with 3 GB free plus inactive at least. Builds in the scratchpad only, apps stopped by pid, never by bundle id. `~/.aleph-budgets` is the one folder the work leaves outside the scratchpad and the repository, by design.
+
+#### Claude's calls, to overturn
+
+- **The workspaces live in `~/.aleph-budgets`,** a folder of its own in your home, outside the repository and iCloud. They hold your notes, so they can't be in the repository, and the scratchpad is cleared between sessions.
+- **The small workspace is showoff as it is today, about 9,800 blocks.** The design's "6k" was showoff's size in October. A copy made later is larger, and every ceiling is set again with it.
+- **The felt time is printed and never fails.** It holds a view's motion; the answer and the hold are what a key waits for (Questions for you, 1).
+- **Memory is held at a million by a straight line through the two sizes,** at 1,024 MB a process, until a million opens and sets its own ceiling.
+- **The phone's snapshot is left out of the counts,** its statements and its file, as your call of 2026-11-13 left it out of the budgets.
+- **A read or a wait the code has today is named in the file with its finding,** so the suite passes on the day it lands, and fails the day anything new appears. Each name comes out with its fix.
+- **The calendar's two views read what today shows.** On the copy, the days after the day it was made are empty, so as the weeks pass their counts can only fall, which the suite prints as a note under the ceiling. The phone's capture, which wrote into today's day, is filed on the busiest day.
+- **`--set` sets every ceiling again, the lower ones too.** A count that fell is a ceiling that falls with it at the next commit that sets them.
+- **The second computer joins the budgets with part 7 and E80's fix,** for either value of the gate.
+
+#### The second computer's gestures
+
+Five gestures of the catalogue run only with a second session on the folder: `a second computer joins` (with its after-line), `type a word, a second computer open`, and the second session's `taken: a word`, `taken: a tag deleted` and `taken: its undo`. The budgets run without them (`AUDIT_PEER=0`, decision 17). They join in the commit that lands two things on main: part 7, and E80's fix (the `devices` scope joins the ticks the probe's quiet leaves out). That commit runs `pnpm test:budgets --set` with the second session on (the runner's `AUDIT_PEER` taken out) and writes their budgets. Two reasons for the wait:
+- Without E80's fix, with two sessions open, each device's beat wakes the other every 15 s, so the after-lines never find their 25 s of quiet: five minutes each, twice a run, and the `catalogue` rule fails them.
+- Part 7 changes every take's counts. Budgets set before it would all be set again.
+
+**For either value of part 7's gate.** The ceilings are whatever that commit's run measures, so the gate changes their numbers. This plan holds for either. What it changes is whether they pass the time rule. In the catalogue the second session takes the tag's delete: 424 rows and 116 KB of log on the small workspace, 1,255 rows and 330 KB on the grown one.
+- At 16 KiB both land in steps. Part 7's probe held the main process 44 to 66 ms at 28k for the tag's takes (a frame is 16 ms; the line is 250 ms).
+- At 512 KiB both are taken in one pass: 0.38 s at showoff's size and 1.1 s at 28k by part 7's measure, past the line. The suite would fail them, and this plan names no hold of the main process as a wait.
+
+So with 512 KiB they would join only after another fix of the take. Either way, the second session reads the files, and E75 may hold it past the line after the tag's take on the small workspace (424 rows, under E75's 500): the first run with the second session says, and if it does, they join once E75 is fixed.
+
+#### Questions for you
+
+None blocks the build: each has a default in the plan, and changing it later is a constant in `budget-check.ts` or a line of `budgets.json`.
+
+1. **Which time fails a gesture.** The design says the felt time: from your key to the last change on screen. Measured, it holds the motion of a view and of rows arriving: 43 of the 52 gestures pass a quarter second on it at both sizes, and none of them makes you wait. Opening Tags shows its first change 3 ms after the click and finishes moving at 649 ms. The plan fails on the answer (your key to the first change on screen) and on the main process's longest hold (what your next key would wait for), and prints the felt time every run. Recommended: the answer and the hold, since they are what you notice as a wait and what EA15b's parts held. From scratch it would be built the same way.
+2. **The slack the counts get.** The design says no margin, since counts repeat run to run. Measured, most do; the window's renders moved up to 7.6% between two runs of the same build, and statements up to 25 on a short gesture. With no margin the suite would fail on its own second run. The plan gives each count a slack sized from those runs (renders 8%, statements 1% or 30, calls 2, files none) and reads a count as growing with the workspace only past a quarter between the sizes. What it costs: a change that adds 5% to a gesture's renders passes unseen. A file more, or a cost that grows with the workspace, still fails. Recommended: the slack. From scratch, renders would be counted by what they change on screen. Today's count moves with how React batches a frame's updates, and no counter here sees past that.
+3. **Part 7's gate, for the second computer's gestures.** Its ceilings are set whenever it joins, so either value works for this plan. At 16 KiB the second computer's take of the tag's delete lands in steps of about 50 ms and passes the quarter second; at 512 KiB it lands in one pass of 0.4 s at showoff's size and 1.1 s at 28k, which the suite fails, and they would join only after another fix. Recommended: 16 KiB. The brief for the gate itself went with part 7's report.
+
+**Your answers, 2026-11-27, each as recommended:** 1, the answer and the hold fail a gesture past 250 ms, the felt time printed and never failing (decision 10); 2, the slack of decision 7; 3, the gate at 16 KiB, part 7 merged the same day.
+
+#### For docs/testing.md
+
+The table gains a row, after the relaunch probe's:
+
+> | The budgets (`AUDIT_APP=… pnpm test:budgets`), on the two workspaces | ~55 min (about 26 a workspace on 2026-11-27, once the local graph goes quiet; 31 while it waits five minutes), with a scratch build whose model is set aside; `--read` checks the last two runs again in seconds, with no app |
+
+And a section after "The user's Aleph":
+
+> ## The budgets
+>
+> `pnpm test:budgets` (EA15c, `docs/plans/ea15-the-budgets.md`) runs the efficiency catalogue (`audit/gestures.spec.ts`) on two workspaces and holds every gesture to its ceilings in `audit/budgets.json`: its IPC calls and round trips, its statements, the files and bytes it writes into the folder, its renders; no statement reading a large table whole; no count growing with the workspace without a reason the file names; its answer and the main process's longest hold under 250 ms; each process's heap, carried to a million blocks, under the ceiling the file names. Run it by hand before a release, on the Mac, under the measuring lock while EA15 runs. Nothing in the build or a deploy runs it.
+>
+> - **The workspaces**, once on a Mac: `pnpm test:budgets --workspaces` copies showoff (`--from <folder>` names another) without its History, devices, document, snapshot, assets and captures into `~/.aleph-budgets/small`, and grows it to about 28,000 blocks in `~/.aleph-budgets/grown`. They stay as made. They hold your notes: never in the repository, never in iCloud. Made again (`--again`), every ceiling is set again with them.
+> - **The build**: as for e2e, in your scratchpad, with `Contents/Resources/models` moved out of the bundle so search by meaning is off. The runner refuses a build in `release/`, and one holding the model.
+> - **A run**: `env -u ELECTRON_RUN_AS_NODE AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph pnpm test:budgets`. Exit 0: every gesture inside its budget. Exit 1: the list of what passed a ceiling, each with its rule. Exit 2: a run could not be made. `--read` checks the last two runs again (`audit/results/budget-small.json` and `budget-grown.json`).
+> - **A gesture added to Aleph** joins the catalogue and gets its budget in the same commit: run the budgets with `--set`, write the reason of any count that differs between the sizes, and say in the commit why each ceiling that moved did. The suite fails a gesture with no budget.
+> - **A ceiling that moved** after a change: `--set` writes every ceiling from the two runs and keeps every reason; the commit's message names each ceiling that rose and why. A count under its ceiling is printed as a note; lowering the ceiling is the next `--set`'s.
+> - **A time or a heap past its line** on a Mac doing something else: run that workspace again before calling it a regression. Counts don't depend on the load.
+
+#### For CLAUDE.md
+
+For the main session to apply with Miguel, once step 4 has landed. In **Running Tests and Builds**, after the line on the cloud: "A gesture added to Aleph joins the efficiency catalogue (`packages/desktop/audit/gestures.spec.ts`) and gets its budget in `audit/budgets.json` in the same commit (`pnpm test:budgets --set`, docs/testing.md, The budgets); a commit that raises a ceiling says why in its message."
+
+**From the planning, for the runs** (2026-11-27). Executors by step: all fable/medium. Two runs: steps 1 to 3 (code and unit tests, about half an hour), then steps 4 and 5 (the workspaces, a build, two runs of the suite and the write-up, about three hours, most of it waiting on the catalogue). Step 4 waits for the local graph's fix. Prototyped and run once: every file of steps 1 to 3; the catalogue twice at each size with the probe's new counts (`land`, `firstChange`, the live heaps) on the second pair; the runner's `--read` and `--set` on those runs; the unit tests of the rules and the scans test; the typecheck. Not run: `pnpm test:budgets` launching the catalogue itself end to end (the planning's runs went through `pnpm efficiency` with the same variables), `--workspaces` (the planning grew its workspaces with the same command by hand), the main process's collection with `held` paused (the harness collected through `app.evaluate`; see decision 11's measure), the second computer's gestures, a run on another date.
 
 ## EA15d, waits no fix can cut
 
