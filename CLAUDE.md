@@ -231,7 +231,12 @@ files would build. Anything the user makes must reach the files.
   document must keep joins the reader, and the write that changes it the
   triggers. A state the index keeps and the files can't joins the reader's
   projection, or `namesTrashed`. A state a merge leaves that no gesture makes
-  joins the merge's upkeep (`merge-upkeep.ts`). Anything that writes the
+  joins the merge's upkeep (`merge-upkeep.ts`). A take past 16 KiB lands in
+  units (`WorkspaceDocument.landing`): a new write of the take into the
+  index goes through `applyLanding`, a new unit reads this device's writes
+  first (`readLocal`), and a new follow-up joins `settleMergeSteps` at its
+  place in the order; `devices.test.ts` holds a walk with writes between a
+  landing's steps and the count of a unit's statements. Anything that writes the
   folder's shared files asks `role.writing` first: the base, History's
   versions and bundles, and the `.aleph/` copies too (EA13c). A computer new
   to a workspace joins its document from the base and the logs, never seeding
