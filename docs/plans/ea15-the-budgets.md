@@ -5413,6 +5413,59 @@ None.
 - **A version of a 120 MB month** (`pnpm test:perf`): its two texts read alone, 420 blocks named, 4.6 s, 2.4 GB resident for the whole test process. Two texts of 128 MB would have stayed under the old cap; the night's failure took the month with the 14 other files of its call.
 - **Not run**: a million (with E86's limit, on a night you leave).
 
+### Part 13, E86: past 400,000 blocks the desktop stops writing the phone's snapshot, and the phone says so (planned 2026-11-28)
+
+At a million blocks the phone's snapshot ran the main process out of memory 18 s after the first open (E86). Your answer of 2026-11-28 (backlog 01a22200-07dd, Desktop and Phone): past a size measured to fit, with room, the desktop stops writing the snapshot, the phone keeps its last one and says the workspace has grown past what it reads, until M6 retires the snapshot. Planned and built by the main session, at your word of 2026-11-28.
+
+**What changes for you.** In showoff nothing (9,853 blocks). Past 400,000 blocks the Mac stops updating what the phone reads. The phone shows the workspace as it was, and its list says, under its last date:
+
+> The workspace has grown past 400,000 nodes, more than the phone reads until a later version of Aleph. It shows the workspace as it was then. Captures still reach the Mac.
+
+A phone that never read the workspace shows, in place of the list:
+
+> **Workspace too large for the phone**
+> It holds 1,000,000 nodes, more than the 400,000 the phone reads until a later version of Aleph. Captures still reach the Mac.
+
+Both appear in place, with no motion, as the list's footer and the empty screen do today. Back under the limit, the Mac writes the snapshot again and the line goes.
+
+#### Read and measured
+
+The snapshot built and written headless on the grown 500k (501,556 blocks, this session's scratchpad `e86/snap.mts`), as its thread builds it:
+
+| At 500k | |
+|---|---|
+| the build (`SnapshotBuilder.build`) | 15.9 s |
+| the heap it holds once built | 944 MB |
+| the text written | 249 MB, 0.50 MB a thousand blocks |
+| the process's resident memory at its most | 3.3 GB, SQLite's pages included |
+| the blocks counted (`SELECT COUNT(*) FROM blocks`) | 0.2 ms |
+
+- **The thread shares one heap of about 4 GB with the main process** (E28), which holds about 1 KB a block after a relaunch (E85). At 500k the snapshot's peak is about 1.2 GB (the built snapshot and its text); at a million about 2.4 GB beside a main process near 1 GB, past what is left: the night's crash.
+- **`flush`** builds the snapshot on the main process itself, at a switch and at quit.
+
+#### Decisions already made
+
+1. **The limit is 400,000 blocks, counted in the index** (`SNAPSHOT_MAX_BLOCKS` in `@aleph/shared`). Reason: the peak there is about 1 GB, a quarter of the heap the process shares; 500k fits today and is the measured edge, and the room is the step down to 400k. The heaviest workspaces known hold 100,000 to 300,000 items.
+2. **The count is checked before every build**: on the snapshot's thread (`SnapshotBuilder.build`) and in `flush`. Past the limit nothing is built; the write writes `.aleph/snapshot-stopped.json` (`{ version, writtenAt, blocks, limit }`) and leaves `snapshot.json` as it was. Under it, the write removes the marker after the snapshot. Reason: the phone keeps its last snapshot, and the marker is the one thing it needs to say why it stopped moving; the writer's role gate already covers the write (`ctx()` is null on a computer that doesn't write the folder).
+3. **The phone reads the marker beside the snapshot at each read** (its folder watch already covers `.aleph/`). With a snapshot: the line under the list's date. Without one: the empty screen above, with Choose Folder. Reason: the two states a person can meet.
+4. **Words**: as above, by `docs/voice-and-words.md`: "nodes", no "snapshot", the count with its separators, what still works.
+5. **The check, the marker and the phone's line go with the snapshot when M6 retires it.** Noted in the roadmap's M6.
+6. **No version raise, no tag.** The backlog item is ticked once built.
+
+#### Ordered steps
+
+1. Desktop: the constant, the marker's type and name in `@aleph/shared`; `snapshotStopped(db)` and its use in `SnapshotBuilder` and `flush`; tests (`snapshot.test.ts` or the builder's): past a lowered limit the build builds nothing, the marker is written and the snapshot left as it was; back under it the snapshot is written and the marker removed; `flush` likewise.
+2. Phone: the marker read with the snapshot; the footer's line and the empty screen; a test of the marker's decoding against a fixture the desktop's test writes; the simulator's build and tests; screenshots of both states on the simulator, in both themes.
+3. The ledger's E86, this section's "built", the roadmap's M6 note; the backlog item ticked.
+
+#### Claude's calls, to overturn
+
+- **400,000.** 500,000 fits by the night's run; 400,000 leaves room by the measure. A workspace between them keeps the phone today and loses it with this part.
+
+#### Questions for you
+
+None.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
