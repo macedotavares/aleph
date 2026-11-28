@@ -5562,6 +5562,16 @@ Found by the million's catalogue (2026-11-28, `1m-ea15b`): every write under a d
 
 **Checked.** `land-changes.test.ts` (a write under a day doesn't name the days; the day's row, its places or its trash do); the typecheck; the calendar's e2e specs on a build, whose shown-check holds the days the window shows to a fresh read after each landing.
 
+### Part 20: the document's calendar reads the search nodes' queries once a pass (planned and built 2026-11-28)
+
+Found by the million's catalogue: paste three rows ran one statement 760 times in the document's ticks, 520 ms; a phone capture 380 times, 157 ms; a second computer's join 374 times, 334 ms. It is `DocumentReader.emptyCalendar` (`document/reader.ts`), which asks of each calendar block it walks whether anything holds it: one clause, `instr(query_json, @id)`, read every search node's query (4,452 at a million) at each block.
+
+**What changes for you.** Nothing you see.
+
+**Decision.** The ids the search nodes' queries name are read once a pass into a set (`namedByQuery`), by the shape every id has; the reader's `begin` lets it go as it lets the calendar's depths go.
+
+**Checked.** `document.test.ts` (a new case: an empty day is left out, kept while a search node's query names it, read afresh at the next pass) and `devices.test.ts`, 93 and 43 tests; the typecheck.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,

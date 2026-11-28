@@ -149,12 +149,22 @@ export interface SettingsRow {
   value: Record<string, string | number>
 }
 
+
+/** An id in a query's text: the shape every block id has. */
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
+
 /** Reads the index in the document's form. Names are read afresh at each `begin`. */
 export class DocumentReader {
   private readonly tagIds = new Map<string, string>()
   private readonly columns = new Map<string, string[]>()
   /** Each block's depth in the calendar, as asked, kept for a read. */
   private calendar: Map<string, number | null> | null = null
+  /**
+   * The ids the search nodes' queries name, read once for a read: asked of
+   * every query's text a calendar block at a time, the 760 blocks a paste of
+   * three rows asked of at a million blocks cost 520 ms (EA15b part 20).
+   */
+  private queried: Set<string> | null = null
 
   constructor(private readonly db: Database) {}
 
@@ -162,6 +172,19 @@ export class DocumentReader {
   begin(): void {
     this.tagIds.clear()
     this.calendar = null
+    this.queried = null
+  }
+
+  /** Whether a search node's query names `id`, its text holding it, as `instr` read each query: ids are UUIDs. */
+  private namedByQuery(id: string): boolean {
+    if (this.queried === null) {
+      const ids = new Set<string>()
+      for (const text of statement(this.db, 'SELECT query_json FROM block_search_queries', { pluck: true }).all() as string[]) {
+        for (const m of text.matchAll(UUID)) ids.add(m[0])
+      }
+      this.queried = ids
+    }
+    return this.queried.has(id)
   }
 
   // --- blocks -----------------------------------------------------------------------
@@ -441,7 +464,6 @@ export class DocumentReader {
       `SELECT EXISTS (SELECT 1 FROM block_links l JOIN blocks s ON s.id = l.source_id
                        WHERE l.target = @id AND l.source_kind = 'block' AND l.kind = 'id'
                          AND (s.kind IS NULL OR s.kind != '${CODE_KIND}') AND s.id NOT IN (SELECT block_id FROM trash))
-           OR EXISTS (SELECT 1 FROM block_search_queries WHERE instr(query_json, @id) > 0)
            OR EXISTS (SELECT 1 FROM block_trails WHERE from_id = @id OR to_id = @id)
            OR EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = @id)
            OR EXISTS (SELECT 1 FROM blocks WHERE id = @id AND note != '')
@@ -453,7 +475,7 @@ export class DocumentReader {
            OR EXISTS (SELECT 1 FROM block_views WHERE block_id = @id)`,
       { pluck: true },
     ).get({ id }) as number
-    if (held === 1) return false
+    if (held === 1 || this.namedByQuery(id)) return false
     const kids = statement(this.db, 'SELECT block_id FROM placements WHERE parent_id = ? AND block_id NOT IN (SELECT block_id FROM trash)', {
       pluck: true,
     }).all(id) as string[]

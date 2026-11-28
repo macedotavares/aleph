@@ -515,3 +515,36 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
     })
   })
 })
+
+describe("the reader's calendar", () => {
+  it('leaves an empty day out, and keeps it while a search node’s query names it (EA15b part 20)', async () => {
+    const { createBlock, getOrCreateDate } = await import('../services/blocks.js')
+    const { setBlockKind, setSearchQuery } = await import('../services/search.js')
+    const { positionAfterLast } = await import('../services/positions.js')
+    const { DocumentReader } = await import('./reader.js')
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-reader-calendar-'))
+    const db = openDatabase(dir)
+    try {
+      loadWorkspace(db, SOURCE)
+      const ctx: Ctx = { db, requestOrgSync: () => {} }
+      const { dayId } = getOrCreateDate(ctx, 2026, 10, 3)
+      const reader = new DocumentReader(db)
+      reader.begin()
+      expect(reader.emptyCalendar(dayId, 3)).toBe(true)
+      const HOME = '00000000-0000-0000-0000-000000000008'
+      const node = createBlock(ctx, 'Under that day', null, HOME, positionAfterLast(db, HOME)).block.id
+      setBlockKind(ctx, node, 'search')
+      setSearchQuery(ctx, node, { filter: { kind: 'relation', relation: 'child-of', target: dayId } })
+      // Read afresh at the next read.
+      expect(reader.emptyCalendar(dayId, 3)).toBe(true)
+      reader.begin()
+      expect(reader.emptyCalendar(dayId, 3)).toBe(false)
+      setSearchQuery(ctx, node, { filter: { kind: 'text', text: 'nothing' } })
+      reader.begin()
+      expect(reader.emptyCalendar(dayId, 3)).toBe(true)
+    } finally {
+      db.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
