@@ -21,7 +21,7 @@ import { renderWorkspace } from './org-sync/sync.js'
 import { renderTrash } from './org-sync/trash-render.js'
 import { listFileNodes } from './services/asset-links.js'
 import { planning } from './services/candidates.js'
-import { addTag, getReferenceCount, readTaggedWindow, removeTag, searchBlocks, updateBlock } from './services/blocks.js'
+import { addTag, getReferenceCount, readTaggedWindow, removeTag, renameTag, searchBlocks, updateBlock } from './services/blocks.js'
 import { listClippingIds } from './services/clippings.js'
 import type { Ctx } from './services/context.js'
 import { deleteRendering } from './services/delete-rendering.js'
@@ -305,6 +305,36 @@ describe("the statements a gesture's services run", () => {
   // A rename's catch-up (EA15b part 2d): a step reads the node's holders by
   // the values' index on the node they name, a chunk at a time, and each
   // holder's file by its id.
+  // A tag's template copies, read by the tag (EA15b part 14, E82): its
+  // carriers in the document, its rename, its replace, and the document's
+  // rename of it.
+  it('what reads a tag’s template copies reads no table whole', () => {
+    const statements: Array<[string, unknown[]]> = [
+      ['SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag = ?', ['task', 'task']],
+      ['UPDATE blocks SET template_tag = ? WHERE template_tag = ?', ['chore', 'task']],
+      ["SELECT id, content, template_source_id AS source FROM blocks WHERE template_tag = ? AND id NOT IN (SELECT block_id FROM trash)", ['task']],
+    ]
+    expect(statements.flatMap(([sql, args]) => wholeScans(sql, ctx.db, args, partial).map((scan) => `${scan}\n    ${sql}`))).toEqual([])
+  })
+
+  for (const [name, gesture] of [
+    ['a tag renamed', () => renameTag(ctx, 'task', 'chore')],
+    ['a tag renamed back', () => renameTag(ctx, 'chore', 'task')],
+  ] as const) {
+    it(`${name} reads no table whole`, () => {
+      ran.clear()
+      recording = true
+      try {
+        gesture()
+      } finally {
+        recording = false
+      }
+      expect(ran.size).toBeGreaterThan(0)
+      const scans = [...ran].flatMap(([sql, { db, args }]) => wholeScans(sql, db, args, partial).map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 220)}`))
+      expect(scans).toEqual([])
+    })
+  }
+
   it("a step of a rename's catch-up reads no table whole", () => {
     // Row 1, which the partner values name.
     updateBlock(ctx, id(1), 'Row 1, renamed', null)
