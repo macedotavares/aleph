@@ -5207,6 +5207,101 @@ The probe (`audit/rename.spec.ts`), on showoff grown with no History, the build'
 
 No question for you. The two `CLAUDE.md` lines below ("For CLAUDE.md") wait for your word.
 
+### Part 10, E88: a page's Unlinked mentions read once off the main process, kept as the writes come (planned 2026-11-28)
+
+The night run (2026-11-27/28) found opening a page holding the main process 1.15 s at 500k and 2.0 s at a million, nearly all `get_unlinked_mentions`. This part measured where that time goes and plans it away. Planned and built by the main session, at your word of 2026-11-28 ("be autonomous and try to complete as much of EA15 as possible").
+
+**What changes for you.** In showoff nothing you see changes. At 500k and a million a page opens with the main process held well under 250 ms. A page whose name thousands of rows say shows its References at once; its "Unlinked mentions" header can come a moment after, at a million about a third of a second, in place below the rest, as a late list's rows land (D45, rule 2): no motion. For scale: a frame is 16 ms, a wait feels slow from about 100 ms, and EA15's budget is 250 ms for a hold of the main process.
+
+No migration, no change to the files, `LOAD_VERSION` as it is. No new string. Desktop only.
+
+#### Read and measured
+
+Showoff grown to 501,534 blocks (`pnpm grow-workspace --blocks 500000`), its index built headless (105 s), a bench with `tsx` on it (this session's scratchpad, `e88/bench.mts`, `e88/fast.mts`), under the measuring lock. The page: the catalogue's, the node with the most rows of its own, one word, 32,617 rows matching it in the full-text index.
+
+| Read, at 500k | ms |
+|---|---|
+| `getUnlinkedMentions(20, 0)`, as the page asks | 650 |
+| the same on a read-only connection, as the search thread holds one | 651 |
+| its SQL alone: the places and texts of every match, sorted | 118 |
+| the same, places, blocks and times alone | 80 |
+| the full-text index's count of the matches | 0.6 |
+| the test of each row's text (`namesOutsideLinks`), all 33,264 rows | about 530 |
+| of which `searchText` alone | 416 |
+| rows holding a link or an address, the only ones the test can refuse | 270 of 33,264 |
+| the test asked only of those | 12 |
+| a re-test of 60 rows, the index asked by row (`rowid =` inside `EXISTS`) | 1.4 |
+| the same, the index's whole list of matches as a set | 23 |
+| a node whose name 757 rows say (the named node), whole | 13 |
+
+**What the numbers say.**
+- **Four fifths of the read is a test that can't fail.** The test strikes the spans of a row's text that hold a link or an address, and asks whether a name's words are still there in order. A row with no `[[` and no address has no span to strike, and its words are the index's words for it (`docs/engine.md`, Search words: the index holds each row's words as the rule cuts them), which the index has just matched. 99% of the matches are such rows.
+- **What is left grows with the matches**: 118 ms at 500k, so about 250 at a million, on the main process, at every read.
+- **And the read runs again at every pause in the writes** while the page is open. The hook reads Unlinked mentions again at each pause when the list is longer than what it shows (`useBlockReferences`, "A list paged past what it shows reads again at every pause"): a page with 32,562 unlinked mentions held the main process 650 ms after each pause in your typing, anywhere, at 500k. The catalogue never typed with such a page open, so the night didn't see it.
+- **A scroll through the list** (the section open, past its first 20) reads the whole list at each window call, as Appears as did before part 9.
+- **A re-test from the rows a write names costs about a millisecond.** Started from the index's whole list, 23.
+
+#### Goal and non-goals
+
+**Goal**, on the grown workspace at 500k:
+- opening the catalogue's page holds the main process 100 ms or less, its Unlinked mentions read off it;
+- a pause in the writes with that page open reads nothing of the list's matches;
+- a window of its Unlinked mentions costs what a window of a short list costs.
+
+**At every size**, held by unit tests:
+- the kept list of a page's unlinked mentions equals a whole read after each write of the writer's walk, its read answered at once and late;
+- Unlinked mentions of a name 20,000 rows say read through the kept list run the statements they run at 1,000, in at most four times the time plus 3 ms;
+- the whole read with the shortcut equals the read without it.
+
+**Non-goals.** Home's search nodes (E89). The rule of what an unlinked mention is. The section's look. Related, which asks the rule of its own rows (`unlinkedAmong`).
+
+#### Decisions already made
+
+1. **The test is asked only of rows holding a link or an address** (`[[`, `http://`, `https://`, `www.`, any case: what `linkSpans` reads). A row with none takes the index's match. Reason: 530 ms against 12 at 500k; exact while the index and the rule cut words alike, which every search already relies on.
+2. **A page's unlinked mentions are kept in the main process by `UnlinkedKeeper` (`services/unlinked-kept.ts`) once the index lists more than 500 rows for its names (`LIST_FIRST_WINDOW`), read whole on the search thread, each change set moving the rows it names.** A lighter page is read whole at each read, about 13 ms at 757 matches. Reason: the project's answer for a long list no index orders (`list-kept.ts`, `holders-kept.ts`); the whole read is 118 ms at 500k on any thread.
+3. **What a kept entry holds**: its place, its block and the block's last edit, in the list's order (the newest edit first, then the place's id). The keeper also keeps the full-text query its names made.
+4. **A change set moves the rows it names in `blocks` and `places`**: their entries leave, and they are read again by the list's own SQL restricted to them, the index asked by row. A trashed or restored row is in `blocks` (`change-sets.ts`). Reason: a row's text, kind, place and trash are what the rule reads of it.
+5. **The list is let go when** the change set reads `all`, says `definitions` (a row that becomes a field's definition leaves), names more than 2,000 ids, or names the page itself with its names changed (a rename: its query changes). The page named with its names as they were moves nothing. Reason: those change the list's rule, or touch more than a re-test is worth.
+6. **At most 4 pages and 500,000 entries kept**, the least recently asked let go first: one entry is about 100 bytes. Reason: `holders-kept.ts`'s bounds.
+7. **`get_unlinked_mentions` and an unlinked window wait for the keeper** (`getUnlinkedMentionsKept`, and `readEntriesWindowsKept`'s unlinked lists); the sync reads read the kept list when there is one and read whole otherwise. A large write of your own holds the thread's reads (`hold`/`unhold`), as the other keepers.
+8. **The page's References don't wait for its Unlinked mentions past 100 ms.** The hook asks both at once, as today; when the Unlinked mentions haven't come 100 ms after References, References show, and Unlinked mentions show when they come. Reason: at showoff's size both come together and nothing changes; at scale References come at once. 100 ms is where a wait starts to feel slow.
+9. **No version raise, no tag, no backlog change.** Reason: EA15 has not shipped.
+
+#### Ordered steps
+
+On main, by the main session. Each step its commit, its tests through `pnpm test:guarded <files>`, the typecheck, under the measuring lock.
+
+1. **The shortcut** (`placements.ts`): `unlinkedPlaces` tests only the rows holding a link or an address; `unlinkedAmong` keeps its test (it reads rows no index matched). Test: `unlinked-mentions.test.ts` gains rows with an address, a link and neither, and the list equals the test asked of every row.
+2. **The keeper** (`services/unlinked-kept.ts`, `UnlinkedKeeper`): `ready`, `keptOf`, `take`, `clear`, `hold`/`unhold`, the search thread's `unlinked` request (`search-runs.ts`, `search-worker.ts`), `ctx.unlinked`, the session's wiring beside `holders`. `getUnlinkedMentionsKept`, and `readEntriesWindowsKept` waits for an unlinked list's keeper. Tests: `unlinked-kept.test.ts`, the walk (two seeds, at once and late) holding each kept list to a whole read, with writes that type a page's name into rows, link it, put it in an address, trash and restore, rename the page and file a row in the Library; each kind of write on its own; and the scale test (`flatBetween`, 1,000 against 20,000 rows saying the name).
+3. **The hook** (`useBlockReferences.ts`): References after 100 ms without Unlinked mentions; these land when they come, and a read for a block left drops its answer. Test: `useBlockReferences.test.tsx`, Unlinked mentions held back.
+4. **Measure**: the bench at 500k on the built code, and the catalogue's page at 500k through a scratch probe on a build kept apart (main process's longest hold, opening the page and a pause after a typed word with it open). The budgets suite once with E89, since neither changes what 9,847 and 28,397 blocks read beyond the shortcut. The ledger's E88, this section's "built", `docs/engine.md`.
+
+#### Verification
+
+The unit tests above; the typecheck; `e2e/unlinked-mentions.spec.ts` and `e2e/related-blocks.spec.ts` on a scratch build; the measures of step 4.
+
+#### Risks and stop conditions
+
+- **A write that changes a row's place in the list without naming the row** in `blocks` or `places` (a placement's parent going to or from the Library, the Favorites). The walk test is where such a write shows; stop and add it to `take` before going on.
+- **The shortcut and the index cutting words apart.** Held by step 1's test on the cases the rule names (accents, unspaced scripts, digits); a difference found is a bug of the index's rule, beyond this part.
+
+#### Claude's calls, to overturn
+
+- **The 100 ms the References wait for their Unlinked mentions.** Longer hides the header's late arrival on more pages at scale, and holds References that long. Shorter shows the late header more often.
+- **Keeping from 500 matches**, `LIST_FIRST_WINDOW`, as the other keepers.
+
+#### Questions for you
+
+None. The one change you could notice is at 500k and above: a page whose name thousands of rows say can show "Unlinked mentions" a moment after its other References.
+
+#### For docs/engine.md
+
+In "Long lists", after the paragraph on `services/holders-kept.ts`: a paragraph on `services/unlinked-kept.ts`, written as built.
+
+#### For CLAUDE.md
+
+For the main session to apply with Miguel, once built. In **Long lists**, after the holders' sentence: "A page's Unlinked mentions are kept in `services/unlinked-kept.ts`: a write that changes a row's text, kind, place or trash without naming the row in `blocks` or `places` joins its `take`, which `unlinked-kept.test.ts` holds to a whole read."
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
