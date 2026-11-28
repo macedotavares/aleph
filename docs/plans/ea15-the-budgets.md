@@ -5321,6 +5321,48 @@ For the main session to apply with Miguel, once built. In **Long lists**, after 
 
 No question for you. The `CLAUDE.md` line above ("For CLAUDE.md") waits for your word.
 
+### Part 11, E89: a window's search nodes read one at a time, the main process let go between two (planned 2026-11-28)
+
+The night run (2026-11-27/28) found Home holding the main process 822 ms at 500k and 675 ms at a million as it opened, its 11 search nodes read together, and a relaunch 1,584 ms at 500k. Planned and built by the main session, at your word of 2026-11-28.
+
+**What changes for you.** Nothing you see: Home's search nodes still come in one answer. The main process is let go between two of them, so a key you press while Home opens is answered between two nodes. For scale: a frame is 16 ms, a wait feels slow from about 100 ms, EA15's budget is 250 ms.
+
+#### Read and measured
+
+On today's main (f8527e74), the grown 500k (501,530 blocks), a build kept apart with no model, this session's scratch probe (`probe/home.spec.ts`), one run:
+
+| At 500k, main process's longest hold, ms | the night (2362b297) | today |
+|---|---|---|
+| Home, right after the first open | 822 | 118 |
+| Home again, after a page | not measured | 68 |
+| a relaunch, the index kept | 1,584 | 188 |
+
+- **Parts 9 and 10 took most of it.** What is left of Home is its 11 `execute_search_query` calls, 109 ms in all, each one 1 to 25 ms: their rows built back to back in one stretch. Headless, warm, the same 11 reads add up to 137 ms (`e89/home.mts`): about 15 ms a node of 200 rows, the rows' own read 31 ms in all, their fields 15, their paths 8.
+- **Why back to back.** The window sends Home's reads in one round trip (`aleph:invoke_many`), which starts every call at once. Each read waits for its kept results (`SearchKeeper.ids`); when they are kept already, every read goes on in the same task, and a timer, or a call from the window, waits for all of them. A turn taken by each read at once doesn't help: the turns queued together run together. Each read has to wait for the one before it, then take its turn.
+- **At a million** the night's queries ran 210 ms each on the search thread, and their rows twice what they cost at 500k: the 11 back to back would hold the main process about 250 ms.
+- **Found by the planning:** a read made after an `await` runs outside the write line's turn. `readEntriesWindowsKept`, `readBlockReferencesKept`, `readInverseRelationsKept` (part 9) and `readUnlinkedMentionsKept` (part 10) wait for their keeper, which can answer while a large write of your own is in its slices; their read then sees the write half made. Rare: it needs a keeper's first read out on the thread when the large write begins.
+
+#### Goal and non-goals
+
+**Goal.** At 500k, Home and a relaunch hold the main process no longer than their longest search node's read, about 30 ms of it theirs. At every size, held by a unit test: two search reads asked together let the main process go between them.
+
+**Non-goals.** What a search node's read costs alone (about 15 ms for 200 rows at 500k). A second computer's join, whose 415 ms at 500k the night measured in its search runs: measured again with this part's build only if the probe reaches it. E92 (a relaunch reading a node's inverse relations a statement a row).
+
+#### Decisions already made
+
+1. **The window's search reads go one at a time, each in a turn of its own** (`readSearchResults` in `services/search.ts`, the IPC's `execute_search_query`): a read waits for the one asked before it, then for a turn of the event loop, then reads. The snapshot, the connections and the fields' mentions keep calling `executeSearchQuery` as today. Reason: a turn alone lets nothing in when the reads are asked together; the other callers read in loops of their own, or on another thread.
+2. **A read after an `await` takes its turn in the write line** (`inLine`): the search read, and the four kept reads of parts 9 and 10. Reason: the line's rule, no answer holds half a write.
+3. **No version raise, no tag, no backlog change.**
+
+#### Ordered steps
+
+1. `readSearchResults` and the IPC's route; `inLine` in the four kept reads. Tests: two search reads asked together, a turn of the event loop between them (`search-runs.test.ts`); the guarded tests of the files touched; the typecheck.
+2. Measure: the probe on a build of the part, Home, Home again, a relaunch, at 500k. The budgets suite once, for parts 10 and 11. The ledger's E89, this section's "built", `docs/engine.md`.
+
+#### Questions for you
+
+None.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
