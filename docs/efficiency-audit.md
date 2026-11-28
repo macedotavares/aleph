@@ -2615,9 +2615,15 @@ a build with the snapshot turned off (a probe patch, never committed) opened
 the same million, built its semantic index and ran 55 gestures before E87.
 The snapshot's own after-lines at 500k: 10 s to build, 1 s to write, and
 22 s of statements after a large tag delete. M6 retires the snapshot (the
-CRDT document on the phone). **Decision** for you (your answer of
-2026-11-14: a miss at a million comes back to you). **Test**: a million
-opens and runs the catalogue with the phone's snapshot on.
+CRDT document on the phone). **Your answer, 2026-11-28:** a size limit
+now. Past a size measured to fit, with room, the desktop stops writing the
+snapshot, the phone keeps its last one and says the workspace has grown
+past what it reads until M6, and the check goes with the snapshot when M6
+retires it. (Left aside: waiting for M6, under which a million quits at
+every open until then; and building the snapshot in the jobs process, work
+M6 throws away for a file of about 530 MB no phone can use.) **Test**: a
+million opens and runs the catalogue with the phone's snapshot on, the
+limit passed.
 
 ### E87 — At a million, History's scan of a large version overflows git's output in the jobs process and falls back to the main process, which quits *(critical at a million)*
 
