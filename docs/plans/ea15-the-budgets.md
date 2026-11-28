@@ -5302,6 +5302,25 @@ In "Long lists", after the paragraph on `services/holders-kept.ts`: a paragraph 
 
 For the main session to apply with Miguel, once built. In **Long lists**, after the holders' sentence: "A page's Unlinked mentions are kept in `services/unlinked-kept.ts`: a write that changes a row's text, kind, place or trash without naming the row in `blocks` or `places` joins its `take`, which `unlinked-kept.test.ts` holds to a whole read."
 
+**Part 10, built 2026-11-28** (by the main session, at your word of the day: 9fd538df the plan, 53a6edd7, fb6f8ebf, f8527e74, and this write-up). Steps 1 to 4 as planned, with what the build found:
+
+- **Step 1.** On the grown 500k, 41 pages (the catalogue's and 40 of one short word each): no row the read lists is one the old test refuses, and the catalogue's page lists the same 32,562 places. The whole read: 650 ms to 140.
+- **Step 2.** The keeper as planned. The re-test reads the touched rows by the list's own query, the index asked by row inside an `EXISTS`; the index's whole list of matches as a set cost 23 ms for 60 rows, where by row costs 1.4. Two mutations checked that the walk can fail: a keeper that re-tests `blocks` alone, leaving out `places`, failed it on two of the four walks; one that keeps a renamed page's list, on all four and four of the cases one at a time. `kept-during-write.test.ts` holds the keeper through a large write with the page renamed in its middle, and `search-runs.test.ts` the thread's read.
+- **Step 3.** As planned. The hook's test holds both cases: Unlinked mentions late, the other lists showing at once; and within the wait, no frame showing the other lists without them.
+- **Step 4.** A scratch probe (this session's scratchpad, `probe/unlinked.spec.ts`) on builds kept apart of 29bbd213 (before the part) and f8527e74, the model taken out of each, on the grown 500k, one run each.
+
+| At 500k, main process's longest hold, ms | before | since |
+|---|---|---|
+| the catalogue's page opened | 1,013 (Unlinked mentions 1,007) | 36 |
+| a word typed in one of its rows, and the pause after | 681 (679) | 320 (the file's first save, E100; Unlinked mentions 2) |
+| another word, and the pause after | 746 (651) | 107 (10) |
+
+- **What the plan said and the probe found otherwise.** Unlinked mentions came from the search thread 958 ms after the page's open, where the plan reckoned about a third of a second at a million: the thread's first read of the list, on a connection that had read little yet, and a thread other work shares (a search node's run on the same page took 1.2 s there). The main process waits for none of it. At a million it will be about twice as long; the header comes then, in place.
+- **Found by the probe, outside the part:** the first save of the page's file after the open held the main process 283 and 319 ms, on both builds (E100).
+- **Run besides:** `e2e/unlinked-mentions.spec.ts` and `e2e/related-blocks.spec.ts` on the build of f8527e74, 4 of 4. **Not run:** a million; the budgets suite, with E89's part, since neither changes what 9,847 and 28,397 blocks read beyond the shortcut.
+
+No question for you. The `CLAUDE.md` line above ("For CLAUDE.md") waits for your word.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,

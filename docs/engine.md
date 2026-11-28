@@ -415,6 +415,21 @@ whole. A call for several windows of a node's holders reads them one at a time, 
 process let go between two (a scroll through the list asks several at once). `holders-kept.test.ts` holds each kept list to a whole read after each write of
 the walk, with the sort answered at once and late.
 
+A page's Unlinked mentions are kept too once the index matches its names in more
+than 500 rows (`services/unlinked-kept.ts`, EA15b part 10): read once on the search
+thread, light (each mention's place, block and last edit), and each change set reads
+again the rows it names in `blocks` and `places` by the list's own query, the index
+asked of each row by its rowid (`readUnlinked`, about 1 ms for 60 rows at 500k). A row's
+text, kind, places, last edit and trash are its own, so a write that changes one names
+the row. The page's names changed, a change to the definitions, or a change past 2,000
+ids lets the list go. `get_unlinked_mentions` and an unlinked window wait for it; a page
+of the list and a pause in the writes read the kept list. The whole read tests a row's
+text only when it may hold a link or an address: a row with none says what the index
+holds for it (Search words). The page's other lists wait for its Unlinked mentions
+100 ms at most, then show, and Unlinked mentions land when they come. `unlinked-kept.test.ts`
+holds each kept list to a whole read after each write of the walk, with the read answered
+at once and late.
+
 ## Filters
 
 A list's filter (`:FILTER_QUERY:`, docs/plans/view-filter.md) is kept in the

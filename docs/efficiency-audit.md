@@ -2647,7 +2647,7 @@ git's output as a stream (or with a buffer sized to the version), and a
 scan that fails in the jobs process is retried there, never on the main
 process. **Test**: a version of a 120 MB file scanned in the jobs process.
 
-### E88 — Opening a page reads every match of its name for Unlinked mentions *(high, every page at scale)*
+### E88 — Opening a page reads every match of its name for Unlinked mentions *(fixed 2026-11-28, EA15b part 10)*
 
 Found 2026-11-27 by the night run: opening a page held the main process
 1.15 s at 500k and 2.0 s at a million, nearly all `get_unlinked_mentions`:
@@ -2658,6 +2658,18 @@ match (`services/newest-walk.ts`). **Fix** direction: Unlinked mentions take
 the newest-first walk and stop when their page fills, the count kept apart
 or read lazily. **Test**: opening a page whose name 100,000 rows contain
 within 250 ms.
+
+**Measured again 2026-11-28** (EA15b part 10's planning, headless at 500k):
+the read cost 650 ms, of which 118 ms of SQL and about 530 ms of a test of
+each row's text that only a row holding a link or an address can fail (270
+of the 33,264 rows the index matched). And it ran again at every pause in
+the writes while such a page was open: the hook reads Unlinked mentions
+again at a pause when the list is longer than what it shows. The probe on
+the build before the part: a word typed in a row of the catalogue's page,
+and the pause after, held the main process 681 and 746 ms, the read 679
+and 651 of it.
+
+**Fixed 2026-11-28 by EA15b part 10** ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), "Part 10, built"). The whole read tests only the rows that may hold a link or an address, the others passing as the index matched them: 650 ms to 140 at 500k, the same 32,562 places. A page whose names the index matches in more than 500 rows keeps its list (`services/unlinked-kept.ts`): read once on the search thread, and each change set reads again the rows it names. The page's other lists wait for it 100 ms at most. The probe at 500k, main process's longest hold: the page 1,013 ms before, 36 since; a word typed in one of its rows and the pause after, 681 and 746 before, 320 and 107 since, none of it Unlinked mentions (2 and 10 ms): the 320 is the file's first save after the open (E100). Unlinked mentions came from the search thread 958 ms after the page's open, its first read on a thread other work shares.
 
 ### E89 — Home, a relaunch and a joining computer run their search nodes at once *(high at scale)*
 
@@ -2759,6 +2771,10 @@ References window mounts with one read.
 ### E99 — End on the page of a node many values name holds 129 ms at 500k *(medium at scale)*
 
 Found 2026-11-28 by EA15b part 9's probe. End on the Mac scrolls the page through every row of the node's References; the sweep asks a window of rows at each place it passes (29 windows of 100 rows at 500k), and since part 9 the main process is let go between two windows. Each window's statements add up to about 9 ms at 500k: most of it the rows' paths, read a statement a level above each row (11,778 statements for 2,884 rows, `buildAncestorPaths`), and their facts. The longest hold is still 129 ms at 500k and 163 at a million, inside EA15's 250 and past the plan's 100: what fills it beyond a window's SQL is to find (a profile of the main process over End). Your word on the line (2026-11-28): "0.1 s of wait to go to the bottom of a page seems acceptable". **Fix** directions: a row's path read for a window in one statement; the stretch's cause. **Test**: End on that page at 500k with no hold past 100 ms.
+
+### E100 — The first save of a large file after an open holds the main process 0.3 s at 500k *(medium at scale, once a file after each open)*
+
+Found 2026-11-28 by EA15b part 10's probe: a word typed in a row of the catalogue's page at 500k, the first save of its file since the open: `[org] saved 1 file in 573 ms, 319 ms of it on the main process (1 blocks and 0 child lists named, 1 file rendered, 12 rows read)`, and 283 ms on the build before the part. The next save of the same file held it 83 to 89 ms. A save renders by heading since EA15b part 1, starting a file it doesn't hold from Aleph's copy of it: what in the first save holds the main process (the copy read, its cut, the hash) is to find, from a profile of that save. **Test**: the first save of a row in the page's file at 500k holds the main process 100 ms or less.
 
 ### E37 — A portal opened every row under its node *(critical)*
 
@@ -3149,7 +3165,7 @@ Past 250 ms of hold, ms (a frame is 16 ms; a wait feels slow from about
 | Gesture | 500k | 1m | Where it goes |
 |---|---|---|---|
 | type a word in a node many values name | 5,759 | 13,455 | the References' window read (E39). Since part 9: the word 83 and 95, the page 87 and 139, End 129 and 163 |
-| a page | 1,151 | 2,043 | Unlinked mentions read every match (E88) |
+| a page | 1,151 | 2,043 | Unlinked mentions read every match (E88). Since part 10: 36 at 500k |
 | Home | 822 | 675 | its 11 search nodes at once (E89) |
 | paste a thousand rows | 409 | 1,013 | a slice of the write (E91) |
 | paste three rows | under 250 | 361 | to find |
