@@ -1075,6 +1075,9 @@ showed the setup works: `iCloud Drive/showoff`, with a link at
    phone runs a search node and its clauses by meaning. Its keyword search
    takes S5's rule, held by `packages/shared/fixtures/search-words.json`
    (2026-10-27, [`plans/s5-one-search.md`](./plans/s5-one-search.md)).
+   The snapshot's limit goes with it (`SNAPSHOT_MAX_BLOCKS`, 400,000
+   blocks, EA15b part 13, 2026-11-28): the check, the marker
+   `.aleph/snapshot-stopped.json` and the phone's line about it.
 8. **M7 — Editing on the phone** (L, added 2026-10-22). The SwiftUI outline
    edits, and the phone's operations go into its own file in the folder;
    new rows take UUIDv7 ids. Rule §10's exception for the SwiftUI outline

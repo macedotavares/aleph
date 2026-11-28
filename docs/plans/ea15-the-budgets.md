@@ -5466,6 +5466,12 @@ The snapshot built and written headless on the grown 500k (501,556 blocks, this 
 
 None.
 
+**Part 13, built 2026-11-28** (by the main session: 2607964f the plan, 4c980c39 the desktop, 376b5d1f the phone, and this write-up). Steps 1 to 3 as planned, with two changes:
+
+- **The marker is written when it is missing or names another limit**: a workspace past the limit would otherwise rewrite a file the folder syncs after every save. So the phone's words name the limit, not the workspace's count: "The workspace has grown past 400,000 nodes, the most the phone reads until a later version of Aleph." The list's footer adds "It shows the workspace as it was then. Captures still reach the Mac." The empty screen's title is "Workspace too large for the phone", with Choose Folder (no capture is offered there, so it doesn't mention them). The two strings are #446 and #447 in `docs/copy-audit.md`.
+- **The limit can be lowered for a test** (`ALEPH_SNAPSHOT_MAX_BLOCKS`), as git's cap in part 12.
+- **Checked:** `snapshot.test.ts`, 21 tests, three new (the stop on the thread's path with the snapshot left as it was and the marker written once; back under the limit; `flush`); the desktop's typecheck; the phone's 59 tests on the iPhone 18 Pro simulator, its contract test decoding the marker the desktop's test writes (`shared/fixtures/snapshot-stopped.json`); screenshots of both states in both themes on the simulator, on the test fixture's workspace. **Not run:** a million (a night you leave the Mac), the app on your iPhone (the end of the session installs it if it's connected).
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,

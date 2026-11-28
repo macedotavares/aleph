@@ -123,6 +123,12 @@ The phone reads the graph from `.aleph/snapshot.json`, which the desktop builds 
 thread of its own and writes once its saves settle (`org-sync/snapshot-builds.ts`, EA12b),
 and sends each capture as `captures/<id>.json`, which the desktop files
 under its day and deletes once the file holds it (M2, `docs/plans/m2-snapshot-and-captures.md`).
+Past 400,000 blocks (`SNAPSHOT_MAX_BLOCKS`, EA15b part 13) nothing is built: the blocks are
+counted first, on the snapshot's thread and in `flush` at a switch or quit, and the write
+writes `.aleph/snapshot-stopped.json` when it is missing or names another limit, leaving
+`snapshot.json` as it was. The phone reads the marker beside the snapshot and says the
+workspace has grown past what it reads. A snapshot written again takes the marker away.
+Both go when M6 retires the snapshot.
 
 ## Views in the files
 

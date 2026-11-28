@@ -2611,7 +2611,7 @@ they move by a factor of three with the collector's timing; read after a
 full collection they move by about 2 MB. **Test**: the budgets suite's
 memory line.
 
-### E86 — At a million, the phone's snapshot runs the main process out of memory 18 s after the first open *(critical at a million)*
+### E86 — At a million, the phone's snapshot runs the main process out of memory 18 s after the first open *(fixed 2026-11-28, EA15b part 13; a million not run again)*
 
 Found 2026-11-27 by EA15b's night run: a million blocks opened (the first
 time since EA15a), and 18 s after the open the app quit (SIGABRT): a worker
@@ -2633,6 +2633,8 @@ every open until then; and building the snapshot in the jobs process, work
 M6 throws away for a file of about 530 MB no phone can use.) **Test**: a
 million opens and runs the catalogue with the phone's snapshot on, the
 limit passed.
+
+**Fixed 2026-11-28 by EA15b part 13** ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), "Part 13, built"). Measured at 500k: the snapshot's build holds 944 MB of the heap once built, its text 249 MB, 15.9 s on its thread; counting the blocks 0.2 ms. Past 400,000 blocks (`SNAPSHOT_MAX_BLOCKS`) nothing is built, on the thread or in `flush`; `.aleph/snapshot-stopped.json` says so, and the phone says the workspace has grown past what it reads. `snapshot.test.ts` holds the stop, the snapshot left as it was, the marker written once, and the way back under the limit. The million's catalogue run waits for a night you leave the Mac.
 
 ### E87 — At a million, History's scan of a large version overflows git's output in the jobs process and falls back to the main process, which quits *(fixed 2026-11-28, EA15b part 12; a million not run again)*
 
