@@ -1854,27 +1854,34 @@ export function buildAncestorPaths(
   // Each ancestor's parent where it lives, so the breadcrumb walks the same
   // trail whichever clone the entry points to, and names a node's place
   // outside the Library when it has one (LOCATION_ORDER). A trashed parent is
-  // no place. Looked up as the walk climbs, one indexed query per ancestor:
-  // loading every placement to draw twenty breadcrumbs took 100 ms at 100,000
-  // blocks (S3, docs/plans/s3-search-box.md). A node with no such parent
-  // that lives in a field is under its first live holder (`node-places.ts`).
-  const parentStmt = ctx.db
-    .prepare(
-      `SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL
-         AND parent_id NOT IN (SELECT block_id FROM trash) ORDER BY ${LOCATION_ORDER} LIMIT 1`,
-    )
-    .pluck()
+  // no place. Looked up as the walks climb, a level at a time for every walk
+  // at once: one indexed query per ancestor, a window's paths at 500k blocks
+  // ran 11,778 statements for 2,884 rows (E99, EA15b part 18); loading every
+  // placement to draw twenty breadcrumbs took 100 ms at 100,000 blocks (S3,
+  // docs/plans/s3-search-box.md). A node with no such parent that lives in a
+  // field is under its first live holder (`node-places.ts`).
+  const parentsOf = statement(
+    ctx.db,
+    `SELECT block_id, parent_id FROM (
+       SELECT block_id, parent_id, ROW_NUMBER() OVER (PARTITION BY block_id ORDER BY ${LOCATION_ORDER}) AS n
+         FROM placements
+        WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL
+          AND parent_id NOT IN (SELECT block_id FROM trash)
+     ) WHERE n = 1`,
+    { raw: true },
+  )
   const parentMap = new Map<string, string | undefined>()
-  const parentOf = (id: string): string | undefined => {
-    if (!parentMap.has(id)) {
-      try {
-        parentMap.set(id, (parentStmt.get(id) as string | undefined) ?? firstLiveFieldHolder(ctx.db, id) ?? undefined)
-      } catch {
-        // Callers degrade to a shorter breadcrumb.
-        parentMap.set(id, undefined)
-      }
+  /** The parents of `ids` not looked up yet, in one statement. */
+  const askParents = (ids: readonly string[]): void => {
+    const ask = [...new Set(ids.filter((id) => !parentMap.has(id)))]
+    if (ask.length === 0) return
+    try {
+      const found = new Map(parentsOf.all(JSON.stringify(ask)) as Array<[string, string]>)
+      for (const id of ask) parentMap.set(id, found.get(id) ?? firstLiveFieldHolder(ctx.db, id) ?? undefined)
+    } catch {
+      // Callers degrade to a shorter breadcrumb.
+      for (const id of ask) if (!parentMap.has(id)) parentMap.set(id, undefined)
     }
-    return parentMap.get(id)
   }
 
   // Collect all unique starting parent ids
@@ -1883,35 +1890,35 @@ export function buildAncestorPaths(
     if (p !== null) starting.add(p)
   }
 
-  // Walk chains and collect all ancestor block ids we need content for
-  const allAncestors = new Set<string>()
+  // Walk the chains together, a level a statement, and collect every
+  // ancestor block id we need content for. Hard depth cap: a cycle in the
+  // placement graph would otherwise spin forever, and no real outline is
+  // fifteen levels of breadcrumb deep.
+  const allAncestors = new Set<string>(starting)
   const pathsRaw = new Map<string, string[]>()
-
-  for (const pid of starting) {
-    const path: string[] = []
-    let current = pid
-    // Hard depth cap: a cycle in the placement graph would otherwise spin
-    // forever, and no real outline is fifteen levels of breadcrumb deep.
-    for (let i = 0; i < 15; i += 1) {
-      path.push(current)
-      allAncestors.add(current)
-      const next = parentOf(current)
-      if (next !== undefined) {
-        current = next
-      } else {
-        break
-      }
+  let walking = [...starting].map((pid) => ({ path: [pid], current: pid }))
+  for (const w of walking) pathsRaw.set(w.path[0]!, w.path)
+  for (let depth = 1; depth < 15 && walking.length > 0; depth += 1) {
+    askParents(walking.map((w) => w.current))
+    const climbing: typeof walking = []
+    for (const w of walking) {
+      const next = parentMap.get(w.current)
+      if (next === undefined) continue
+      w.path.push(next)
+      allAncestors.add(next)
+      w.current = next
+      climbing.push(w)
     }
-    path.reverse() // root → parent order
-    pathsRaw.set(pid, path)
+    walking = climbing
   }
+  for (const path of pathsRaw.values()) path.reverse() // root → parent order
 
-  // Bulk-load content for all ancestor blocks
-  const contentMap = new Map<string, string>()
-  for (const id of allAncestors) {
-    const content = pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', id)
-    if (content !== undefined) contentMap.set(id, content)
-  }
+  // Content for all ancestor blocks, in one statement
+  const contentMap = new Map<string, string>(
+    statement(ctx.db, 'SELECT id, content FROM blocks WHERE id IN (SELECT value FROM json_each(?))', { raw: true }).all(
+      JSON.stringify([...allAncestors]),
+    ) as Array<[string, string]>,
+  )
 
   // Convert to AncestorEntry lists. Drop Root, which is never exposed in
   // breadcrumbs (matches the behavior of getBlockAncestors).
