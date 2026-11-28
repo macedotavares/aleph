@@ -242,8 +242,10 @@ test('the gestures', async () => {
     await s.page.keyboard.press('Escape')
     await step('Move to…, typing', async () => {
       await s.page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
-      await s.page.locator('.picker-search').waitFor({ timeout: 60_000 })
-      await s.page.keyboard.type(t.word, { delay: 80 })
+      // Typed into the picker's field, focused first: it shows a frame before
+      // it takes the focus, and a key sent in between reached the page's row,
+      // which saved (2026-11-28, two runs in three).
+      await s.page.locator('.picker-search').pressSequentially(t.word, { delay: 80, timeout: 60_000 })
     }, {
       prepare: async () => {
         await onPage()
