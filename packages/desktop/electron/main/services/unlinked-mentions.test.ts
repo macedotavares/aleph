@@ -162,3 +162,49 @@ describe('a name inside an address is no unlinked mention (01a1fe44-a)', () => {
     })
   })
 })
+
+describe('a row with no link or address takes the index match (EA15b part 10, E88)', () => {
+  // The whole read tests only the rows that may hold a link or an address;
+  // the others pass as the full-text index matched them. Each name and
+  // each text here, every row's verdict through the read equals the test
+  // asked of the row alone, which tests every text.
+  const NAMES = ['Porto', 'São Bento', 'Rua 25', '東京', 'Ação']
+  const TEXTS = (name: string) => [
+    `went to ${name} today`,
+    `${name.toUpperCase()} again`,
+    `went to ${name.normalize('NFD')} by train`,
+    `a ${name}x word and ${name}s`,
+    `see [[id:aa000000-0000-4000-a000-000000000001][${name}]] there`,
+    `see [[id:aa000000-0000-4000-a000-000000000001]] and ${name}`,
+    `see https://example.org/${name} and nothing else`,
+    `see www.example.org and ${name}`,
+    `HTTP://example.org then ${name}`,
+    `[[https://example.org][${name} guide]]`,
+    `${name.split(' ')[0]} and then ${name.split(' ').slice(1).join(' ')}`,
+  ]
+
+  for (const name of NAMES) {
+    it(`lists the rows the test of each row lists, for "${name}"`, () => {
+      withCtx((ctx) => {
+        ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(name, PORTO)
+        const rows: string[] = []
+        TEXTS(name).forEach((text, i) => {
+          const id = `bb000000-0000-4000-a000-${String(i).padStart(12, '0')}`
+          ctx.db
+            .prepare("INSERT INTO blocks (id, content, created_at, updated_at) VALUES (?, ?, 0, ?)")
+            .run(id, text, i)
+          ctx.db
+            .prepare("INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, '00000000-0000-0000-0000-000000000002', ?, 0)")
+            .run(`pp${id.slice(2)}`, id, `z${String(i).padStart(3, '0')}`)
+          rows.push(id)
+        })
+        const listed = new Set(getUnlinkedMentions(ctx, PORTO, 1_000, 0).entries.map((e) => e.block.id))
+        const each = rows.filter((id) => mentionsUnlinked(ctx, PORTO, [id]))
+        expect([...listed].filter((id) => rows.includes(id)).sort()).toEqual(each.sort())
+        // The plain rows are among them.
+        expect(listed.has(rows[0]!)).toBe(true)
+        expect(listed.has(rows[1]!)).toBe(true)
+      })
+    })
+  }
+})

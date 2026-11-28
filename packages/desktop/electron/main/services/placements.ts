@@ -2550,8 +2550,28 @@ function unlinkedPlaces(ctx: Ctx, blockId: string): string[] {
 
   // 3. Those with no formal link to the block yet.
   // And a name outside every link and address: inside one, "Link this" has
-  // nowhere to put the link.
-  return rows.filter(([, content]) => !content.includes(linkedMarker) && namesOutsideLinks(content, match.names)).map(([place]) => place)
+  // nowhere to put the link. A row with no link or address passes as the
+  // index matched it (`MAY_HOLD_SPANS`).
+  return rows.filter(([, content]) => unlinkedText(content, linkedMarker, match.names)).map(([place]) => place)
+}
+
+/**
+ * Whether `content` may hold a span `linkSpans` reads: a link or an
+ * address. A text with none says, word for word, what the full-text index
+ * holds for it, since the index holds each row's words as the search rule
+ * cuts them: a row the index matched names the block outside every link.
+ * At 500k blocks 270 of the 33,264 rows a one-word name matched held one;
+ * testing every row cost 530 ms, testing those 12 (EA15b part 10, E88).
+ */
+const MAY_HOLD_SPANS = /\[\[|https?:\/\/|www\./i
+
+/**
+ * Of a row the index matched for `names`, whether it is an unlinked
+ * mention: no link to the block, and a name outside every link and address.
+ */
+function unlinkedText(content: string, linkedMarker: string, names: readonly string[][]): boolean {
+  if (!MAY_HOLD_SPANS.test(content)) return true
+  return !content.includes(linkedMarker) && namesOutsideLinks(content, names)
 }
 
 /**
