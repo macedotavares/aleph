@@ -29,7 +29,7 @@
 // run's results and says so (`resultsSha256`), and the next open runs them.
 
 import type { Database } from 'better-sqlite3'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { auditScope } from '../audit.js'
 import { join } from 'node:path'
@@ -41,6 +41,8 @@ import {
   LIBRARY_BLOCK_ID,
   ROOT_BLOCK_ID,
   SNAPSHOT_FILE,
+  SNAPSHOT_MAX_BLOCKS,
+  SNAPSHOT_STOPPED_FILE,
   TAGS_BLOCK_ID,
   blockTitleText,
   isTagColorValue,
@@ -53,6 +55,7 @@ import {
   type SnapshotFilter,
   type SnapshotNode,
   type SnapshotRun,
+  type SnapshotStopped,
   type TagColorValue,
 } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
@@ -545,10 +548,41 @@ export async function readSnapshotShas(folder: string): Promise<{ orgSha256: str
   }
 }
 
-/** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it. */
+/** `snapshot` as the file `.aleph/snapshot.json`, through a temporary file renamed over it; the marker of a stop goes. */
 export function writeSnapshot(folder: string, snapshot: GraphSnapshot, now: number = Date.now()): void {
   snapshot.writtenAt = now
   writeCopyText(folder, SNAPSHOT_FILE, `${JSON.stringify(snapshot)}\n`)
+  rmSync(join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE), { force: true })
+}
+
+/** The blocks past which no snapshot is built: `SNAPSHOT_MAX_BLOCKS`, or `ALEPH_SNAPSHOT_MAX_BLOCKS`, which a test lowers. */
+export function snapshotLimit(): number {
+  const given = Number(process.env['ALEPH_SNAPSHOT_MAX_BLOCKS'])
+  return Number.isFinite(given) && given > 0 ? given : SNAPSHOT_MAX_BLOCKS
+}
+
+/** The blocks `db` holds and the limit, when they pass it; null under it. 0.2 ms at 500,000 blocks. */
+export function snapshotStopped(db: Database, limit: number = snapshotLimit()): { blocks: number; limit: number } | null {
+  const blocks = db.prepare('SELECT COUNT(*) FROM blocks').pluck().get() as number
+  return blocks > limit ? { blocks, limit } : null
+}
+
+/**
+ * The marker the phone reads while no snapshot is written (EA15b part 13):
+ * written when it is missing or names another limit, so a workspace past
+ * the limit rewrites no synced file at each save. `snapshot.json` stays as
+ * it was.
+ */
+export function writeSnapshotStopped(folder: string, stopped: { blocks: number; limit: number }, now: number = Date.now()): void {
+  const path = join(folder, SETTINGS_DIR, SNAPSHOT_STOPPED_FILE)
+  try {
+    const found = JSON.parse(readFileSync(path, 'utf8')) as Partial<SnapshotStopped>
+    if (found.limit === stopped.limit) return
+  } catch {
+    // None yet, or unreadable: written.
+  }
+  const marker: SnapshotStopped = { version: 1, writtenAt: now, blocks: stopped.blocks, limit: stopped.limit }
+  writeCopyText(folder, SNAPSHOT_STOPPED_FILE, `${JSON.stringify(marker)}\n`)
 }
 
 // --- the session's writes -----------------------------------------------------------
@@ -581,6 +615,8 @@ export class SnapshotWriter {
   private last = 0
   private running = false
   private closed = false
+  /** The log said the workspace passed the limit, and it hasn't come back under. */
+  private toldStopped = false
   /** The last run's results, and the file they were run on. */
   private results: Map<string, string[]> | null = null
   /** The last run's filters, by list, run with its results. */
@@ -677,6 +713,12 @@ export class SnapshotWriter {
       const ctx = this.session.ctx()
       if (ctx === null) return
       this.first = null
+      // Past the limit, built here it would run the heap out (E86): the marker alone.
+      const stopped = snapshotStopped(ctx.db)
+      if (stopped !== null) {
+        writeSnapshotStopped(this.session.folder, stopped)
+        return
+      }
       const snapshot = buildSnapshot(ctx, loadSerializeData(ctx.db))
       if (snapshot === null) return
       this.keptResults()
@@ -774,6 +816,13 @@ export class SnapshotWriter {
       const snapshot = await builds.build()
       if (snapshot === null || this.closed) return
       const built = performance.now() - start
+      if (snapshot.stopped !== undefined) {
+        await builds.write(new Map(), snapshot.orgSha256, this.session.siteIcons(), new Map())
+        if (!this.toldStopped) console.log(`[snapshot] not written: the workspace holds ${snapshot.stopped.blocks} blocks, past ${snapshot.stopped.limit}; the phone keeps its last one`)
+        this.toldStopped = true
+        return
+      }
+      this.toldStopped = false
       const searched = performance.now()
       const { kept, putBack } = this.takeChanged()
       const stop = () => this.closed || this.session.ctx()?.db !== ctx.db

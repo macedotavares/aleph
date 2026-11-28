@@ -11,6 +11,28 @@ import type { TagColorValue } from './tag-color.js'
 /** The snapshot's name in the workspace folder's `.aleph/`. */
 export const SNAPSHOT_FILE = 'snapshot.json'
 
+/**
+ * The blocks past which the desktop stops writing the snapshot (EA15b part
+ * 13, E86, docs/plans/ea15-the-budgets.md). Built and written, the snapshot
+ * holds about 2.4 MB of the heap a thousand blocks at its peak, in the heap
+ * the main process shares with its threads: at a million blocks it ran that
+ * heap out. At 400,000 its peak is about 1 GB. The phone keeps its last
+ * snapshot and says why (`SNAPSHOT_STOPPED_FILE`). Goes with the snapshot
+ * when M6 retires it.
+ */
+export const SNAPSHOT_MAX_BLOCKS = 400_000
+
+/** The marker beside the snapshot, in `.aleph/`, while the desktop writes none. */
+export const SNAPSHOT_STOPPED_FILE = 'snapshot-stopped.json'
+
+/** What the marker holds: when it was written, the workspace's blocks then, and the limit they passed. */
+export interface SnapshotStopped {
+  version: 1
+  writtenAt: number
+  blocks: number
+  limit: number
+}
+
 export interface GraphSnapshot {
   version: 1
   /** When it was written, in ms. */

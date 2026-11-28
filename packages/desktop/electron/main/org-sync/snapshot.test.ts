@@ -497,6 +497,72 @@ describe('the snapshot’s cadence', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
+  describe('past the limit of blocks (EA15b part 13, E86)', () => {
+    const marker = () => join(root, '.aleph', 'snapshot-stopped.json')
+    const stoppedAt = () => (existsSync(marker()) ? (JSON.parse(readFileSync(marker(), 'utf8')) as { version: number; writtenAt: number; blocks: number; limit: number }) : null)
+    const blocks = () => db.prepare('SELECT COUNT(*) FROM blocks').pluck().get() as number
+    afterEach(() => {
+      delete process.env['ALEPH_SNAPSHOT_MAX_BLOCKS']
+    })
+
+    it('writes the marker in place of the snapshot, which stays as it was, and writes it once', async () => {
+      const under = snapshots()
+      edit('A first step')
+      under.saved()
+      await after(10_000)
+      const before = written()!
+      expect(stoppedAt()).toBeNull()
+      under.close()
+      // The workspace past the limit: one block under its count.
+      process.env['ALEPH_SNAPSHOT_MAX_BLOCKS'] = String(blocks() - 1)
+      const s = snapshots()
+      edit('A step past the limit')
+      s.saved()
+      await after(10_000)
+      expect(written()).toEqual(before)
+      const first = stoppedAt()!
+      expect(first).toEqual({ version: 1, writtenAt: first.writtenAt, blocks: blocks(), limit: blocks() - 1 })
+      // Another save: nothing rewritten.
+      await after(60_000)
+      edit('Another step past the limit')
+      s.saved()
+      await after(10_000)
+      expect(written()).toEqual(before)
+      expect(stoppedAt()).toEqual(first)
+      s.close()
+    })
+
+    it('writes the snapshot again back under the limit, and the marker goes', async () => {
+      process.env['ALEPH_SNAPSHOT_MAX_BLOCKS'] = '1'
+      const past = snapshots()
+      edit('A step past the limit')
+      past.saved()
+      await after(10_000)
+      expect(written()).toBeNull()
+      expect(stoppedAt()?.limit).toBe(1)
+      past.close()
+      delete process.env['ALEPH_SNAPSHOT_MAX_BLOCKS']
+      const s = snapshots()
+      edit('A step back under it')
+      s.saved()
+      await after(10_000)
+      expect(written()!.nodes[STEP]!.title).toBe('A step back under it')
+      expect(stoppedAt()).toBeNull()
+      s.close()
+    })
+
+    it('builds nothing at a switch or a quit, and writes the marker', async () => {
+      process.env['ALEPH_SNAPSHOT_MAX_BLOCKS'] = '1'
+      const s = snapshots()
+      edit('A step past the limit')
+      s.saved()
+      s.flush()
+      expect(written()).toBeNull()
+      expect(stoppedAt()?.limit).toBe(1)
+      s.close()
+    })
+  })
+
   it('is written 10 s after the last save', async () => {
     const s = snapshots()
     edit('A first step')

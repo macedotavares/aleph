@@ -15,7 +15,7 @@ import type { Database } from 'better-sqlite3'
 import type { GraphSnapshot, SnapshotFilter } from '@aleph/shared'
 import { readOrgFileState } from '../org-file-state.js'
 import { loadSerializeData } from './serialize-data.js'
-import { buildSnapshot, filteredListsOf, withResults, writeSnapshot } from './snapshot.js'
+import { buildSnapshot, filteredListsOf, snapshotLimit, snapshotStopped, withResults, writeSnapshot, writeSnapshotStopped } from './snapshot.js'
 
 /** A snapshot built: its search nodes, which the main process runs, and the file its index names. */
 export interface SnapshotBuilt {
@@ -23,6 +23,8 @@ export interface SnapshotBuilt {
   /** Its filtered lists, whose filters the main process runs too (docs/plans/view-filter.md). */
   filteredLists: string[]
   orgSha256: string
+  /** Past the limit (EA15b part 13): nothing was built, and the write writes the marker. */
+  stopped?: { blocks: number; limit: number }
 }
 
 /** What the main process asks of the thread. */
@@ -59,23 +61,39 @@ export class SnapshotBuilder {
   private built: GraphSnapshot | null = null
   /** The filtered lists of the snapshot built last: a filter run for another list is left out. */
   private filtered = new Set<string>()
+  /** The last build passed the limit: its write writes the marker. */
+  private stopped: { blocks: number; limit: number } | null = null
 
-  constructor(private readonly folder: string) {}
+  constructor(
+    private readonly folder: string,
+    private readonly limit: number = snapshotLimit(),
+  ) {}
 
   /**
    * The snapshot of what `db` holds, in one read: null when the index has
    * no record of the files, or holds a write the files don't, which the
-   * next save's snapshot takes.
+   * next save's snapshot takes. Past the limit (EA15b part 13, E86) nothing
+   * is built: the blocks are counted first.
    */
   build(db: Database): SnapshotBuilt | null {
     let filteredLists: string[] = []
+    let stopped: { blocks: number; limit: number } | null = null
+    let sha = ''
     this.built = db.transaction(() => {
-      if (readOrgFileState(db)?.dirty !== false) return null
+      const record = readOrgFileState(db)
+      if (record?.dirty !== false) return null
+      stopped = snapshotStopped(db, this.limit)
+      if (stopped !== null) {
+        sha = record.sha256
+        return null
+      }
       const built = buildSnapshot({ db, requestOrgSync: () => {} }, loadSerializeData(db))
       if (built !== null) filteredLists = filteredListsOf(db, built)
       return built
     })()
     this.filtered = new Set(filteredLists)
+    this.stopped = stopped
+    if (stopped !== null) return { searchNodes: [], filteredLists: [], orgSha256: sha, stopped }
     if (this.built === null) return null
     return {
       searchNodes: Object.entries(this.built.nodes).flatMap(([id, node]) => (node.kind === 'search' ? [id] : [])),
@@ -91,6 +109,11 @@ export class SnapshotBuilder {
     siteIcons: Readonly<Record<string, string>> = {},
     filters: ReadonlyMap<string, SnapshotFilter> = new Map(),
   ): void {
+    if (this.stopped !== null) {
+      writeSnapshotStopped(this.folder, this.stopped)
+      this.stopped = null
+      return
+    }
     const snapshot = this.built
     this.built = null
     if (snapshot === null) return
