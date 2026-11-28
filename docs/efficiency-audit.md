@@ -2562,7 +2562,7 @@ reach on each side, so the placement that runs covers. **Test**:
 `e2e/graph-local.spec.ts`, a local graph around a hub of 400 links (radius
 62) asks for no frame in 2 s once it rests: 120 before the fix, 0 after.
 
-### E82 — A tag's carriers read `blocks` whole *(medium at scale)*
+### E82 — A tag's carriers read `blocks` whole *(fixed 2026-11-28, EA15b part 14)*
 
 Found 2026-11-27 in the planning of EA15c: the translator's `carriers`
 query (`document/translator.ts`) includes `SELECT id FROM blocks WHERE
@@ -2572,6 +2572,8 @@ template_tag = ?`, and no index covers that column. 2 ms at 10k, 7 ms at
 read the same way. **Fix** direction: an index on `template_tag` (a
 migration). **Test**: `statement-scans.test.ts` holds the three statements
 to their index.
+
+**Fixed 2026-11-28 by EA15b part 14** (0393821c): migration v48's partial index `idx_blocks_template_tag`, on `template_tag` where it is set. `statement-scans.test.ts` holds the three statements to it (it fails without the index), and a tag renamed and renamed back to reading no table whole.
 
 ### E83 — The undo of a large tag delete shows nothing for 0.4 to 0.6 s *(medium)*
 
@@ -2707,13 +2709,15 @@ sets off reading counts of every value naming the pasted rows' nodes behind
 it (71 s of `labels-catch-up`, off the hold). Cause of the long slice to
 find. **Test**: the paste at a million under 250 ms of hold.
 
-### E92 — A relaunch reads a node's inverse relations a statement a row *(medium at scale)*
+### E92 — A relaunch reads a node's inverse relations a statement a row *(fixed 2026-11-28, EA15b part 15)*
 
 Found 2026-11-27 by the night run: the relaunch at 500k ran
 `get_inverse_relations` once, 1.1 s, through a statement run 22,952 times,
 once for each row carrying the largest tag. **Fix** direction: one
 statement over the set. **Test**: `statement-scans.test.ts`'s count of the
 call's statements stays flat between two sizes.
+
+**Fixed 2026-11-28 by EA15b part 15** (608c598c). Read from the night's raw run, the statement was the Map's pins: the tag deleted from 22,951 rows earlier in the catalogue logged each row in `pin_changes`, and the first read of the pins after the relaunch (the page's inverse relations, with its Made here) settled them a note at a time, two statements each and one more asking whether it was a place. They are settled 1,000 at a time, three statements a chunk (`settleNotes`, `services/place-pins.ts`). `place-pins.test.ts` settles 2,500 logged notes in at most 6 reads, the kept tables equal to a count from scratch. Not measured again in the app.
 
 ### E93 — After a relaunch at 500k the semantic index worked past the probe's two-hour wait *(to check)*
 
