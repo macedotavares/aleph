@@ -183,7 +183,10 @@ files would build. Anything the user makes must reach the files.
 - **Long lists** (`list-window.test.ts`, `list-kept.test.ts`): a list past
   500 rows is read by window, and a new kind of list reads by window. A new
   sort key, or a write that changes one without naming its row, joins the
-  re-test in `services/list-kept.ts`. A list's length and a row's count of
+  re-test in `services/list-kept.ts`. A node's holders, as References and the named
+  sections list them, are kept in `services/holders-kept.ts`: a write that
+  changes them without naming the holder or the node joins its `take`, which
+  `holders-kept.test.ts` holds to a whole read. A list's length and a row's count of
   its own list are read from `list_rows` (`list-rows.test.ts`), which
   triggers keep: a new read of how many rows a node has reads it; anything
   that rests triggers for a bulk write fills it after (`fillListRows`); a new
@@ -195,7 +198,9 @@ files would build. Anything the user makes must reach the files.
   `keptByRetest` in `@aleph/shared` and the test's queries. A clause that
   reads the node a value names joins `valueReadsOf`. A re-test builds no list
   from the tables (`statement-scans.test.ts`); a count a query reads is kept
-  in `services/kept-counts.ts` (`kept-counts.test.ts`).
+  in `services/kept-counts.ts` (`kept-counts.test.ts`). Which fields name a node is
+  read from `value_fields`, which its triggers keep; the clone rule's place
+  count reads `block_places`.
 - **Where a node stands** (`services/value-parity.test.ts` holds each
   reader's answer for a value to its answer for a row): a node's places are
   its rows and the fields that hold it. A new read of where a node is, what
