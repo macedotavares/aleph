@@ -10,6 +10,25 @@ import { keepUnchangedReferences, keepUnchangedRows, samePlaces } from '../lib/k
 // A page of each group's entries under a row (`ENTRIES_PAGE`), "Show more…" reading the next.
 const PAGE_SIZE = ENTRIES_PAGE
 
+/**
+ * How long the lists wait for Unlinked mentions once the others have come.
+ * A page whose names many rows say reads them on the search thread first
+ * (EA15b part 10, `unlinked-kept.ts`), about 0.15 s at 500k blocks: past
+ * this the other lists show, and Unlinked mentions land when they come. At
+ * a few thousand rows both come together, as one landing. 100 ms is where
+ * a wait starts to feel slow.
+ */
+const UNLINKED_GRACE_MS = 100
+
+/** `read`'s answer, or null when it hasn't come `ms` after the call. */
+function within<T>(read: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms)
+  })
+  return Promise.race([read, late]).finally(() => clearTimeout(timer))
+}
+
 interface PropertyPagination {
   offset: number
   entries: ReferenceEntry[]
@@ -173,24 +192,38 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     // the count — the previous "count first, entries on expand" split could
     // surface a header with stale total>0 from one query while the entries
     // query later returned nothing, leaving an empty section that
-    // collapsed itself on expand.
-    Promise.all([
-      localDataService.getBlockReferences(
-        blockId, limits.mentions, 0, limits.clones, 0, limits.property, 0, currentParentId,
-      ),
-      localDataService.getUnlinkedMentions(blockId, limits.unlinked, 0),
-    ])
+    // collapsed itself on expand. Entries and count still come in one
+    // answer; the other lists wait for it a moment at most
+    // (`UNLINKED_GRACE_MS`), and it lands alone when it comes later.
+    const unlinkedRead = localDataService.getUnlinkedMentions(blockId, limits.unlinked, 0)
+    // Its failure is the landing's to meet, below, or no one's.
+    unlinkedRead.catch(() => {})
+    localDataService
+      .getBlockReferences(blockId, limits.mentions, 0, limits.clones, 0, limits.property, 0, currentParentId)
+      .then(async (refs) => [refs, await within(unlinkedRead, UNLINKED_GRACE_MS)] as const)
       .then(([refs, unlinked]) => {
         if (stale) return
         primed.delete(target)
         quiet.current = false
+        if (unlinked === null) {
+          // Unlinked mentions come later: they land on what is shown then.
+          unlinkedRead.then((late) => {
+            if (stale) return
+            const was = shown.current.unlinkedMentions
+            const next = refresh || was !== null ? keepUnchangedUnlinked(was, late) : late
+            if (next === was) return
+            const show = () => setUnlinkedMentions(next)
+            if (travels && entriesMoved(rowsOf(null, was, new Map()), rowsOf(null, next, new Map()))) land(show)
+            else show()
+          }, () => {})
+        }
         // A write under the node reads its lists again (they leave out what
         // sits under it), and mostly finds them as they were: then nothing
         // renders, and no row travels. An entry as it was keeps its object,
         // so only the entries that changed render again (EA6).
         const now = shown.current
         const kept = refresh && now.references !== null ? keepUnchangedReferences(now.references, refs) : refs
-        const keptUnlinked = refresh ? keepUnchangedUnlinked(now.unlinkedMentions, unlinked) : unlinked
+        const keptUnlinked = unlinked === null ? now.unlinkedMentions : refresh ? keepUnchangedUnlinked(now.unlinkedMentions, unlinked) : unlinked
         const pages = keepPages(refresh ? now.propertyPages : new Map(), pagesOf(kept, limits.property))
         if (refresh && kept === now.references && keptUnlinked === now.unlinkedMentions && pages === now.propertyPages) return
         const update = () => {

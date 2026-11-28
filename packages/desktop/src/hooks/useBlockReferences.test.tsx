@@ -51,11 +51,11 @@ const wrapper = ({ children }: { children: ReactNode }) => <DataVersionProvider>
 
 function renderRefs(blockId = 'node-1') {
   // Every state the hook renders with, so a blank frame between two can't hide.
-  const seen: Array<{ loading: boolean; hasRefs: boolean }> = []
+  const seen: Array<{ loading: boolean; hasRefs: boolean; hasUnlinked: boolean }> = []
   const hook = renderHook(
     (props: { blockId: string }) => {
       const r = useBlockReferences(props.blockId, 'parent-1')
-      seen.push({ loading: r.loading, hasRefs: r.references !== null })
+      seen.push({ loading: r.loading, hasRefs: r.references !== null, hasUnlinked: r.unlinkedMentions !== null })
       return { r, bump: useDataVersion().bump, travel: useRowTravel() }
     },
     { wrapper, initialProps: { blockId } },
@@ -99,6 +99,35 @@ describe('useBlockReferences', () => {
     await pause({ ids: [], all: true })
     await waitFor(() => expect(getUnlinked).toHaveBeenCalledTimes(2))
     expect(mentions).not.toHaveBeenCalled()
+  })
+
+  it('shows the other lists when Unlinked mentions are late, and lands them when they come (EA15b part 10)', async () => {
+    const entry = {
+      block: { id: 'u', content: 'went to Porto', type: null, kind: null, createdAt: 1, updatedAt: 1 },
+      placement: { id: 'p-u', blockId: 'u', parentId: 'day', position: 'a0', createdAt: 1, isReference: false },
+      placementCount: 1,
+      referenceCount: 1,
+      ancestors: [],
+    }
+    let answer: (unlinked: UnlinkedMentions) => void = () => {}
+    getUnlinked.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const { result, seen } = renderRefs()
+    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1), { timeout: 2_000 })
+    expect(result.current.r.loading).toBe(false)
+    expect(result.current.r.unlinkedMentions).toBeNull()
+    act(() => answer({ entries: [entry] as UnlinkedMentions['entries'], total: 1 }))
+    await waitFor(() => expect(result.current.r.unlinkedMentions?.total).toBe(1))
+    // The lists shown stay as they were while they came.
+    expect(seen.filter((s) => s.hasRefs).every((s) => !s.loading)).toBe(true)
+  })
+
+  it('lands Unlinked mentions with the other lists when they come within the wait', async () => {
+    getUnlinked.mockReturnValue(new Promise((resolve) => setTimeout(() => resolve({ entries: [], total: 7 }), 20)))
+    const { result, seen } = renderRefs()
+    await waitFor(() => expect(result.current.r.references?.mentionedInTotal).toBe(1))
+    expect(result.current.r.unlinkedMentions?.total).toBe(7)
+    // No frame shows the other lists without them.
+    expect(seen.filter((s) => s.hasRefs).every((s) => s.hasUnlinked)).toBe(true)
   })
 
   it('keeps the panel on screen while a landing refetches it', async () => {
