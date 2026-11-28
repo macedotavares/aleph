@@ -8,14 +8,20 @@
 // as the clone rule counts them, and whether the Library files it: the clone
 // rule reads them here (`batchPlaceCounts`, through `keptPlaces`).
 //
-// Migration v17's triggers log every write that can move either into
+// `value_fields` holds, for each node a value names, how many values name
+// it in each field's definition (`''` for a key typed by hand): which
+// fields name a node, read with no read of its values (migration v47,
+// EA15b part 9).
+//
+// Migration v17's triggers log every write that can move the first two into
 // `count_changes`, on every connection that writes, so the log outlives a
 // close and holds what an open's own passes wrote. `settleCounts` applies
 // it: whatever reads a count settles first, and so does each change set
 // before it goes out (`../change-sets.ts`), so a reader on another
-// connection finds them settled. A load rests the triggers and fills both
-// after its rows (`fillCounts`). `kept-counts.test.ts` holds both to the
-// reads they keep.
+// connection finds them settled. v47's triggers keep the third as each
+// write runs. A load rests every one of them and fills the three after its
+// rows (`fillCounts`). `kept-counts.test.ts` holds the three to the reads
+// they keep.
 
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
@@ -105,13 +111,22 @@ const placesSql = (among: boolean, valuesBy: 'join' | 'count' = 'join', into = t
       LEFT JOIN stand_ins s ON s.target = named.id
       LEFT JOIN vals ON vals.target = named.id`
 
-/** Both counts made again from the index, the log emptied: after a load. */
+/** The three counts made again from the index, the log emptied: after a load. */
 export function fillCounts(db: Database): void {
   statement(db, 'DELETE FROM count_changes').run()
   fillCarriers(db)
   statement(db, 'DELETE FROM block_places').run()
   statement(db, placesSql(false)).run()
+  statement(db, 'DELETE FROM value_fields').run()
+  statement(db, FILL_VALUE_FIELDS).run()
 }
+
+/** Each node a value names, counted by the definition of the field holding the value (`''` for none). */
+const FILL_VALUE_FIELDS = `
+  INSERT INTO value_fields (node, definition, count)
+    SELECT v.ref_block_id, coalesce(bp.property_id, ''), COUNT(*) FROM block_property_values v
+      JOIN block_properties bp ON bp.id = v.property_id
+     WHERE v.ref_block_id IS NOT NULL GROUP BY 1, 2`
 
 /**
  * The connections whose log's triggers a load has taken off: their kept

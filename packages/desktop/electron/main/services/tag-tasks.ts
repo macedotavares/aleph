@@ -363,9 +363,13 @@ export function syncBoxFromField(db: Database, blockId: string, defId: string, n
  * The holders of a value block whose text changed, for the sync above: on a
  * Boolean field a tag's checkbox sets, whose value is its block's text. An
  * option's box reads which option it is, never its words, so a node many
- * values name reads none of its holders (EA15b part 2, E22).
+ * values name reads none of its holders (EA15b part 2, E22). A Boolean's
+ * box reads whether that text is `true` (`fieldIsDone`): a text that was
+ * not and is not moves no box, and its holders go unread (EA15b part 9,
+ * decision 13: 49.3 ms at 500k for a node 56,484 values name).
  */
-export function syncBoxesFromValueBlock(db: Database, valueBlockId: string, now: number): void {
+export function syncBoxesFromValueBlock(db: Database, valueBlockId: string, now: number, texts: { before: string; after: string }): void {
+  if (texts.before.trim() !== 'true' && texts.after.trim() !== 'true') return
   if (!anyTagTask(db)) return
   const holders = statement(
     db,

@@ -12,14 +12,15 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { NOTE_TAG, PROJECT, SCENARIOS, SOURCE, STEP, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { DIRECTOR, FILM, NOTE_TAG, PERSON, PROJECT, SCENARIOS, SOURCE, STATUS, STEP, TASK, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { renderWorkspace } from '../org-sync/sync.js'
-import { addPropertyValue, addTag, deleteTag, renameTag } from './blocks.js'
+import { addPropertyValue, addTag, deleteTag, hideBlockField, renameTag } from './blocks.js'
+import { promoteAdhocKey, unpromoteAdhocKey } from './adhoc-properties.js'
 import type { Ctx } from './context.js'
 import { settleCounts } from './kept-counts.js'
 import { batchPlaceCounts, linkOnlyRow } from './clone-rule.js'
@@ -143,12 +144,33 @@ function placesKept(on: Database): string[] {
     .sort()
 }
 
+/** Each node a value names, by the definition of the field holding the value, counted from the tables. */
+function valueFieldsCounted(on: Database): string[] {
+  return (
+    on
+      .prepare(
+        `SELECT v.ref_block_id AS node, coalesce(bp.property_id, '') AS definition, COUNT(*) AS count FROM block_property_values v
+           JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id IS NOT NULL GROUP BY 1, 2`,
+      )
+      .all() as Array<{ node: string; definition: string; count: number }>
+  )
+    .map(r => `${r.node} ${r.definition} ${r.count}`)
+    .sort()
+}
+
+function valueFieldsKept(on: Database): string[] {
+  return (on.prepare('SELECT node, definition, count FROM value_fields').all() as Array<{ node: string; definition: string; count: number }>)
+    .map(r => `${r.node} ${r.definition} ${r.count}`)
+    .sort()
+}
+
 /** What differs between a kept count and its recount, spelled out; empty when they agree. */
 function differences(label: string): string {
   const out: string[] = []
   for (const [what, kept, counted] of [
     ['tag carriers', carriersKept(db), carriersCounted(db)],
     ['places', placesKept(db), placesCounted(db)],
+    ['value fields', valueFieldsKept(db), valueFieldsCounted(db)],
   ] as const) {
     const onlyKept = kept.filter(x => !counted.includes(x))
     const onlyCounted = counted.filter(x => !kept.includes(x))
@@ -161,7 +183,38 @@ describe('the kept counts', () => {
   it('a load fills', () => {
     expect(carriersKept(db)).toEqual(carriersCounted(db))
     expect(placesKept(db)).toEqual(placesCounted(db))
+    expect(valueFieldsKept(db)).toEqual(valueFieldsCounted(db))
     expect(carriersKept(db).length).toBeGreaterThan(0)
+    expect(valueFieldsKept(db).length).toBeGreaterThan(0)
+  })
+
+  // v47's triggers (EA15b part 9): a field row deleted counts its values off
+  // before it goes, so those its foreign key deletes after it change
+  // nothing; a field row bound to another definition moves its values'
+  // counts with it.
+  it('a field row deleted with its values, and one bound to another definition, move value_fields as a count does', () => {
+    const ctx = session()
+    const statusRow = db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(WRITE, STATUS) as string
+    expect(db.prepare('SELECT COUNT(*) FROM block_property_values WHERE property_id = ? AND ref_block_id IS NOT NULL').pluck().get(statusRow)).toBeGreaterThan(0)
+    db.prepare('DELETE FROM block_properties WHERE id = ?').run(statusRow)
+    expect(differences('a field row deleted, its values by the foreign key')).toBe('')
+    hideBlockField(ctx, FILM, DIRECTOR)
+    expect(differences('a field hidden, its values and then its row deleted')).toBe('')
+    const now = Date.now()
+    db.prepare(
+      "INSERT INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES ('kc-mood', ?, 'mood', '', 'adhoc', NULL, ?, ?)",
+    ).run(STEP, now, now)
+    db.prepare(
+      "INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES ('kc-mood-1', 'kc-mood', '', ?, 0, ?, ?)",
+    ).run(PERSON, now, now)
+    expect(differences('a key typed by hand, naming a node')).toBe('')
+    expect(valueFieldsKept(db)).toContain(`${PERSON}  1`)
+    const receipt = promoteAdhocKey(ctx, 'mood')
+    expect(differences('the key bound to a definition')).toBe('')
+    expect(valueFieldsKept(db)).toContain(`${PERSON} ${receipt.definitionId} 1`)
+    unpromoteAdhocKey(ctx, receipt)
+    expect(differences('and let go again')).toBe('')
+    expect(valueFieldsKept(db)).toContain(`${PERSON}  1`)
   })
 
   for (const [name, run] of SCENARIOS) {
@@ -261,6 +314,7 @@ describe('the kept counts', () => {
       loadWorkspace(fresh, renderWorkspace(db).text)
       expect(carriersKept(fresh)).toEqual(carriersCounted(fresh))
       expect(placesKept(fresh)).toEqual(placesCounted(fresh))
+      expect(valueFieldsKept(fresh)).toEqual(valueFieldsCounted(fresh))
     } finally {
       fresh.close()
     }

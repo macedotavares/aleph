@@ -2087,7 +2087,7 @@ export function updateBlock(
   }
 
   // A value's text is a Boolean's value: `true` ticks a box it maps (T9).
-  syncBoxesFromValueBlock(db, id, now)
+  syncBoxesFromValueBlock(db, id, now, { before: priorContent ?? '', after: content })
 
   ctx.requestOrgSync()
 
