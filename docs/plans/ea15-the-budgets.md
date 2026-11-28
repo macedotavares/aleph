@@ -5363,6 +5363,36 @@ On today's main (f8527e74), the grown 500k (501,530 blocks), a build kept apart 
 
 None.
 
+### Part 12, E87: History's scan of a large version reads its texts in bounded calls, and never falls back to the main process (planned 2026-11-28)
+
+The snapshot-off million (2026-11-28, 02:32) quit right after the paste of 1,000 rows: History's scan of the version failed in the jobs process (`spawnSync … git ENOBUFS`), the commit scanned the files on the main process instead, whose heap held 1,044 MB, and a second later the app quit (SIGTRAP). Planned and built by the main session, at your word of 2026-11-28.
+
+**What changes for you.** Nothing you see. At a million blocks a large version is named in History as at 500k, and its scan no longer brings the app down.
+
+#### Read
+
+- **The scan** (`history/version-scan.ts`, EA15b part 2e) reads the changed files' texts from the repository, 16 files a call of `git cat-file --batch`, each call's answer one text, then cuts each file by heading. Git's answer is held whole up to 512 MB (`MAX_OUTPUT`, `history/git.ts`). At a million blocks one Library month holds 116 million characters: the version after the paste changed it, so its call held the month twice (before and after) with up to 15 more files, past 512 MB. The answer is also one text, which V8 caps at about 536 million characters.
+- **The fallback** (`WorkspaceHistory.drive`): a scan that fails in the jobs process leaves the commit to read and scan every changed file on the main process, the heap the session shares with its threads (E28).
+
+#### Decisions already made
+
+1. **The job reads each text's size first** (`cat-file --batch-check`), **then reads texts in calls of 64 MB at most, a larger text alone, as bytes**, each text made on its own; files are scanned a group at a time, so the job holds one group's texts. Reason: no call's answer passes git's 512 MB until a single month does, and no text is made of a whole answer.
+2. **A scan that fails in the jobs process runs again there once; failed twice, the version names none of its changes.** With no jobs host (tests) the commit scans its files as before. Reason: the ledger's direction, never on the main process; with decision 1 a scan fails only when the jobs process can't run.
+3. **The commits that hold the process** (at open, at a switch, at quit) **scan their files themselves, as today.** Reason: no change was found there; noted for the million's next run.
+
+#### Ordered steps
+
+1. `Git.runSyncBytes`; `runVersionScan` by size; the retry in `drive`. Tests (`version-scan.test.ts`): the scan reads the same with each text alone in its call as with all in one; a scan that fails runs twice and the version names none of its changes; on demand (`pnpm test:perf`), a version of a 120 MB file scanned by the job's code.
+2. The ledger's E87, this section's "built". A million is the night's run, with E86.
+
+#### Claude's calls, to overturn
+
+- **A version whose scan failed twice names none of its changes.** History still keeps it, its files whole; its list in History shows it with no pages named. The other way is the main process's scan, which quit the app at a million.
+
+#### Questions for you
+
+None.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
