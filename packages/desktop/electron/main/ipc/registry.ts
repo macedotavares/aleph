@@ -362,7 +362,7 @@ export const HANDLERS: Record<string, Handler> = {
   // --- the devices that share the workspace (EA13c) ---------------------------
   list_devices: (c) => devices.listDevices(c),
   execute_search_query: (c, x) =>
-    search.executeSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+    search.readSearchResults(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
 
   // --- a list's view (V1, docs/plans/views.md) --------------------------------
   get_block_view: (c, x) => views.getBlockView(c.db, a(x, 'blockId')),

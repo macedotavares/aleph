@@ -16,7 +16,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { addTag, createBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
-import { compileQuery, executeSearchQuery, matchBlocks, setBlockKind, setSearchQuery, type SearchMatch } from './search.js'
+import { compileQuery, executeSearchQuery, getSearchQuery, matchBlocks, readSearchResults, setBlockKind, setSearchQuery, type SearchMatch } from './search.js'
 import { SearchKeeper } from './search-kept.js'
 import { startSearchRuns } from './search-runs.js'
 import { unlinkedRule } from './placements.js'
@@ -136,5 +136,34 @@ describe('a run that comes back after writes landed', () => {
     const found = (await executeSearchQuery(kept, node, query)).map(r => r.block.id)
     expect(calls).toBe(2)
     expect(found).toEqual((await executeSearchQuery(ctx, node, query)).map(r => r.block.id))
+  })
+})
+
+describe("a window's search reads (EA15b part 11, E89)", () => {
+  it('go one at a time, the main process let go between two, and read what a read reads', async () => {
+    const node = createBlock(ctx, 'Tasks', null, HOME, positionAfterLast(db, HOME)).block.id
+    setBlockKind(ctx, node, 'search')
+    setSearchQuery(ctx, node, { filter: TASKS })
+    const query = getSearchQuery(ctx, node)!
+    addTag(ctx, STEP, 'task')
+    const done: string[] = []
+    // Asked together, as Home asks its search nodes in one round trip.
+    const reads = ['a', 'b', 'c'].map((name) => readSearchResults(ctx, node, query).then(() => done.push(name)))
+    // A turn of the event loop, taken again until they are done: how many were done at each.
+    const seen: number[] = []
+    await new Promise<void>((resolve) => {
+      const tick = () => {
+        seen.push(done.length)
+        if (done.length < 3) setImmediate(tick)
+        else resolve()
+      }
+      setImmediate(tick)
+    })
+    await Promise.all(reads)
+    expect(done).toEqual(['a', 'b', 'c'])
+    expect(seen).toEqual(expect.arrayContaining([1, 2]))
+    const read = await readSearchResults(ctx, node, query)
+    expect(read.map((r) => r.block.id)).toContain(STEP)
+    expect(read).toEqual(await executeSearchQuery(ctx, node, query))
   })
 })

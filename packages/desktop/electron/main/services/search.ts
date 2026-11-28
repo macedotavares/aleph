@@ -9,6 +9,7 @@ import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
+import { inLine } from './write-line.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
 import { buildAncestorPaths, completeRows, pathParentId } from './placements.js'
 import { inOrderQuery, matchQuery } from './search-match.js'
@@ -1582,6 +1583,28 @@ export function searchRows(ctx: Ctx, ids: readonly string[]): BlockWithPlacement
       ancestors: [],
     }
   })
+}
+
+/** Each open index's last search read a window asked for, which the next one waits for. */
+const lastRead = new WeakMap<Ctx['db'], Promise<unknown>>()
+
+/**
+ * `executeSearchQuery` as a window asks it (EA15b part 11, E89): one read
+ * at a time, each in a turn of the event loop of its own. Home asks its 11
+ * search nodes in one round trip, and every read went on at once once its
+ * results were kept: their rows, built back to back, held the main process
+ * 109 ms at 500k blocks, about twice that at a million. A turn each read
+ * took at once would run with the others' in one pass, so a read waits for
+ * the one asked before it, then for its turn, and reads in the write line's
+ * turn (`inLine`), a large write of your own never half made under it.
+ */
+export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery): Promise<BlockWithPlacement[]> {
+  const before = lastRead.get(ctx.db) ?? Promise.resolve()
+  const read = before
+    .then(() => new Promise<void>((resolve) => setImmediate(resolve)))
+    .then(() => inLine(ctx, () => executeSearchQuery(ctx, blockId, query)))
+  lastRead.set(ctx.db, read.catch(() => {}))
+  return read
 }
 
 /**

@@ -10,6 +10,7 @@ import { readTaggedWindow } from './blocks.js'
 import type { Ctx } from './context.js'
 import { holdersReady } from './holders-kept.js'
 import { unlinkedReady } from './unlinked-kept.js'
+import { inLine } from './write-line.js'
 import { madeHereWindows } from './place-pins.js'
 import {
   getBlockReferences,
@@ -27,7 +28,8 @@ import {
  * The reads of a node's holders a window asks for, once a node many values
  * name has its holders kept (`holders-kept.ts`, EA15b part 9): the IPC calls
  * wait for the keeper's sort, on the search thread, then read the kept
- * list. A call inside the main process reads the kept list when there is
+ * list, in the write line's turn (`inLine`, EA15b part 11): the sort can
+ * answer while a large write of your own is in its slices. A call inside the main process reads the kept list when there is
  * one, and reads whole otherwise.
  */
 export async function readEntriesWindowsKept(ctx: Ctx, reads: readonly EntriesWindowRead[]): Promise<Array<ListWindow<ReferenceEntry>>> {
@@ -37,7 +39,7 @@ export async function readEntriesWindowsKept(ctx: Ctx, reads: readonly EntriesWi
   await unlinkedReady(ctx, reads.flatMap((read) => (read.list.kind === 'unlinked' ? [read.list.blockId] : [])))
   if (reads.length <= 1) {
     await holdersReady(ctx, reads.flatMap(holdersOf))
-    return readEntriesWindows(ctx, reads)
+    return inLine(ctx, () => readEntriesWindows(ctx, reads))
   }
   // A scroll through a long list asks for several windows in one call, and
   // their rows' paths and facts cost about 10 ms per 100 rows at 500k
@@ -64,11 +66,11 @@ export async function readEntriesWindowsKept(ctx: Ctx, reads: readonly EntriesWi
       for (const i of at) {
         await turn()
         await holdersReady(ctx, [list.blockId])
-        out[i] = readEntriesWindows(ctx, [reads[i]!])[0]!
+        out[i] = (await inLine(ctx, () => readEntriesWindows(ctx, [reads[i]!])))[0]!
       }
     } else {
       await turn()
-      const read = readEntriesWindows(ctx, at.map((i) => reads[i]!))
+      const read = await inLine(ctx, () => readEntriesWindows(ctx, at.map((i) => reads[i]!)))
       at.forEach((i, w) => {
         out[i] = read[w]!
       })
@@ -90,19 +92,19 @@ export async function readBlockReferencesKept(
   currentParentId: string | null,
 ): Promise<BlockReferences> {
   await holdersReady(ctx, [blockId])
-  return getBlockReferences(ctx, blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset, propertyLimit, propertyOffset, currentParentId)
+  return inLine(ctx, () => getBlockReferences(ctx, blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset, propertyLimit, propertyOffset, currentParentId))
 }
 
 /** `getUnlinkedMentions`, the page's list kept first when the index matches its names in many rows (EA15b part 10). */
 export async function readUnlinkedMentionsKept(ctx: Ctx, blockId: string, limit: number, offset: number): Promise<UnlinkedMentions> {
   await unlinkedReady(ctx, [blockId])
-  return getUnlinkedMentions(ctx, blockId, limit, offset)
+  return inLine(ctx, () => getUnlinkedMentions(ctx, blockId, limit, offset))
 }
 
 /** `getInverseRelations`, its node's holders kept first. */
 export async function readInverseRelationsKept(ctx: Ctx, blockId: string, limit: number | undefined, withMade: boolean): Promise<InverseRelation[]> {
   await holdersReady(ctx, [blockId])
-  return getInverseRelations(ctx, blockId, limit, withMade)
+  return inLine(ctx, () => getInverseRelations(ctx, blockId, limit, withMade))
 }
 
 /**
