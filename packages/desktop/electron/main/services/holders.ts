@@ -185,17 +185,22 @@ export function namedSections(entries: readonly HolderEntry[]): Array<{ name: st
 /**
  * Each holder's canonical place (`CANONICAL_ORDER`), in the order given, a
  * holder given twice placed twice: the rows of a window, picked for it alone
- * (decision 5: 2.5 to 2.9 ms per 100 rows at any size). A holder with no
- * place left since is left out.
+ * in one statement, a lookup a holder (decision 5: 2.5 to 2.9 ms per 100
+ * rows at any size). A holder with no place left since is left out.
  */
 export function canonicalPlaces(ctx: Ctx, holderIds: readonly string[]): string[] {
-  const placeOf = statement(ctx.db, `SELECT id FROM placements WHERE block_id = ? ORDER BY ${CANONICAL_ORDER} LIMIT 1`, { pluck: true })
-  const picked = new Map<string, string | undefined>()
+  if (holderIds.length === 0) return []
+  const placed = new Map(
+    statement(
+      ctx.db,
+      `SELECT j.value, (SELECT id FROM placements WHERE block_id = j.value ORDER BY ${CANONICAL_ORDER} LIMIT 1) FROM json_each(?) j`,
+      { raw: true },
+    ).all(JSON.stringify([...new Set(holderIds)])) as Array<[string, string | null]>,
+  )
   const out: string[] = []
   for (const id of holderIds) {
-    if (!picked.has(id)) picked.set(id, placeOf.get(id) as string | undefined)
-    const place = picked.get(id)
-    if (place !== undefined) out.push(place)
+    const place = placed.get(id)
+    if (place !== undefined && place !== null) out.push(place)
   }
   return out
 }

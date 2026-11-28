@@ -25,7 +25,6 @@ import { LIST_FIRST_WINDOW, type ChangeSet } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { compareHolders, holdersAmong, readHolders, type HolderEntry } from './holders.js'
-import { fieldCount } from './node-places.js'
 
 /** Nodes kept at most: each change set tests its holders against every one. */
 const KEPT_NODES = 4
@@ -151,7 +150,7 @@ export class HolderKeeper {
         await out.done
         continue
       }
-      if (fieldCount(ctx.db, nodeId) < this.from) return false
+      if (valuesNaming(ctx, nodeId) < this.from) return false
       if (!(await this.sort(ctx, nodeId))) return false
     }
     return false
@@ -309,6 +308,11 @@ export class HolderKeeper {
       entries -= kept.entries.length
     }
   }
+}
+
+/** How many values name the node, from the kept count of its fields (`value_fields`): one row a definition, whatever the count. */
+function valuesNaming(ctx: Ctx, nodeId: string): number {
+  return statement(ctx.db, 'SELECT coalesce(sum(count), 0) FROM value_fields WHERE node = ?', { pluck: true }).get(nodeId) as number
 }
 
 /** Where `entry` goes: past every entry that comes before it. */
