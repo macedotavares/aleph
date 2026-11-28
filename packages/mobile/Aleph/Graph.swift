@@ -49,6 +49,9 @@ final class Graph {
     private(set) var footprintMB: Double?
 
     var snapshot: GraphSnapshot? { reading?.snapshot }
+    /// The desktop writes no snapshot: the workspace grew past what the phone
+    /// reads (EA15b part 13). The snapshot read last stays.
+    private(set) var stopped: SnapshotStopped?
 
     private var folder: URL?
     private var watch: ChangeWatch?
@@ -97,6 +100,7 @@ final class Graph {
 
     private func readOnce(_ folder: URL) async {
         if reading == nil { state = .reading(status: SnapshotReader.downloadStatus(in: folder)) }
+        stopped = await SnapshotReader.stopped(folder: folder)
         do {
             let next = try await SnapshotReader.read(folder: folder)
             let now = Date.now
@@ -128,6 +132,11 @@ final class Graph {
             state = .read
         } catch {
             log("read failed: \(error.localizedDescription)")
+            // No snapshot and the desktop's marker: the workspace grew past what the phone reads before it read one.
+            if stopped != nil, reading == nil, let missing = error as? SnapshotError, case .missing = missing {
+                state = .read
+                return
+            }
             state = .failed(error.localizedDescription)
         }
     }

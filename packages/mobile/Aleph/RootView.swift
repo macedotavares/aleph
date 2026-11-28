@@ -49,6 +49,11 @@ final class Navigator {
 
 /// The app: the folder, the graph's states, and the navigation stack.
 struct RootView: View {
+    /// Past the limit the desktop stops writing what the phone reads (EA15b part 13).
+    static func grownPast(_ stopped: SnapshotStopped) -> String {
+        "The workspace has grown past \(stopped.limit.formatted()) nodes, the most the phone reads until a later version of Aleph."
+    }
+
     @Environment(WorkspaceFolder.self) private var folder
     @Environment(\.scenePhase) private var phase
     @State private var graph = Graph()
@@ -90,6 +95,14 @@ struct RootView: View {
             } actions: {
                 Button("Choose Folder") { nav.choosingFolder = true }
                     .buttonStyle(.borderedProminent)
+            }
+        } else if graph.snapshot == nil, let stopped = graph.stopped {
+            ContentUnavailableView {
+                Label("Workspace too large for the phone", systemImage: "iphone.slash")
+            } description: {
+                Text(Self.grownPast(stopped))
+            } actions: {
+                Button("Choose Folder") { nav.choosingFolder = true }
             }
         } else if graph.snapshot == nil {
             switch graph.state {
@@ -185,6 +198,9 @@ struct SidebarView: View {
         if case .failed(let why) = graph.state { line += ". The last read failed: \(why)" }
         return VStack(alignment: .leading, spacing: 4) {
             Text(line)
+            if let stopped = graph.stopped {
+                Text("\(RootView.grownPast(stopped)) It shows the workspace as it was then. Captures still reach the Mac.")
+            }
             Text(Self.versionLine).textSelection(.enabled)
         }
     }

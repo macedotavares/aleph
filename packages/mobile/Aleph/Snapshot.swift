@@ -7,6 +7,19 @@ import Foundation
 /// The snapshot's place in the workspace folder.
 nonisolated let snapshotPath = ".aleph/snapshot.json"
 
+/// The marker beside it while the desktop writes no snapshot (EA15b part 13):
+/// the workspace has grown past the blocks the phone reads, until M6.
+nonisolated let snapshotStoppedPath = ".aleph/snapshot-stopped.json"
+
+/// What the marker holds: when the desktop wrote it, the workspace's blocks
+/// then, and the limit they passed. `SnapshotStopped` in the contract.
+nonisolated struct SnapshotStopped: Decodable, Sendable, Equatable {
+    let version: Int
+    let writtenAt: Double
+    let blocks: Int
+    let limit: Int
+}
+
 nonisolated struct GraphSnapshot: Decodable, Sendable {
     let version: Int
     /// When it was written, in ms.

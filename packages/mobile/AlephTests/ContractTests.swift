@@ -54,3 +54,11 @@ private func repoFile(_ path: String) throws -> Data {
     let runs = snapshot.nodes.values.flatMap { $0.runs ?? [] }
     #expect(runs.contains { if case .link = $0.kind { true } else { false } })
 }
+
+@Test func theStoppedMarkerFixtureDecodes() throws {
+    // Written by the desktop's snapshot test past a lowered limit (EA15b part 13).
+    let stopped = try JSONDecoder().decode(SnapshotStopped.self, from: try repoFile("shared/fixtures/snapshot-stopped.json"))
+    #expect(stopped.version == 1)
+    #expect(stopped.blocks > stopped.limit)
+    #expect(stopped.writtenAt > 0)
+}

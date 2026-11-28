@@ -522,6 +522,10 @@ describe('the snapshot’s cadence', () => {
       expect(written()).toEqual(before)
       const first = stoppedAt()!
       expect(first).toEqual({ version: 1, writtenAt: first.writtenAt, blocks: blocks(), limit: blocks() - 1 })
+      // The fixture the phone's tests decode (ContractTests.swift), written again with `ALEPH_WRITE_FIXTURES=1`.
+      if (process.env['ALEPH_WRITE_FIXTURES'] === '1') {
+        writeFileSync(new URL('../../../../shared/fixtures/snapshot-stopped.json', import.meta.url), readFileSync(marker(), 'utf8'))
+      }
       // Another save: nothing rewritten.
       await after(60_000)
       edit('Another step past the limit')

@@ -29,6 +29,19 @@ nonisolated enum SnapshotReader {
         folder.appending(path: snapshotPath, directoryHint: .notDirectory)
     }
 
+    /// The desktop's marker that it writes no snapshot (EA15b part 13), or
+    /// nil: none, or one that can't be read. A few bytes, read coordinated.
+    @concurrent static func stopped(folder: URL) async -> SnapshotStopped? {
+        let file = folder.appending(path: snapshotStoppedPath, directoryHint: .notDirectory)
+        var data: Data?
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &coordinationError) { url in
+            data = try? Data(contentsOf: url, options: .uncached)
+        }
+        guard coordinationError == nil, let data else { return nil }
+        return try? JSONDecoder().decode(SnapshotStopped.self, from: data)
+    }
+
     /// The snapshot's download state as iCloud reports it, or nil for a file iCloud doesn't hold.
     static func downloadStatus(in folder: URL) -> String? {
         let values = try? url(in: folder).resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
