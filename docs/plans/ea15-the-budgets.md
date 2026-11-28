@@ -5540,6 +5540,18 @@ Part 16's probe at 500k, the checkpoint on the save thread: deleting the tag on 
 
 **Checked.** `kept-counts.test.ts` (its walk at 400 and 600 steps, and the lineage cases; without the refill three of its tests fail), `tag-deletion.test.ts`, `tag-inheritance.test.ts`, `kept-index.test.ts`: 107 tests. Not yet measured in the app.
 
+### Part 18, E99: a list's paths climb a level at a time for every row (planned 2026-11-28)
+
+E99 (part 9's probe): End on the page of the node many values name held the main process 129 ms at 500k, past part 9's 100 ms line. A window's statements came to about 9 ms at 500k, most of them the rows' paths: `buildAncestorPaths` (`services/placements.ts`) read each row's parent, then its parent's, a statement a level, and each ancestor's text a statement each: 11,778 statements for 2,884 rows. Every list that shows paths reads them the same way: References, a search node with paths on, the pickers (part 11's budgets saw Move to…'s statements grow with the depth of its matches).
+
+**What changes for you.** Nothing you see.
+
+**Decisions.** 1. **The walks climb together, a level a statement**: the parents of every walk's current node read at once by `ROW_NUMBER() OVER (PARTITION BY block_id ORDER BY LOCATION_ORDER)`, the order a row's own read took (it ends with `rowid`, so the parent picked is the same); a node with no row of its own climbs to its first live holder as before. At most 15 levels. 2. **The ancestors' texts read in one statement.**
+
+**Steps.** 1. The walk; `ancestor-paths.test.ts`: 1,000 rows' paths in the statements 50 rows' take (at most 16), each path as the walk a row at a time found it; the tests of the lists that show paths. 2. End on that page at 500k on the rename probe; the ledger.
+
+**Questions for you.** None.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
