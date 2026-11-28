@@ -5472,6 +5472,18 @@ None.
 - **The limit can be lowered for a test** (`ALEPH_SNAPSHOT_MAX_BLOCKS`), as git's cap in part 12.
 - **Checked:** `snapshot.test.ts`, 21 tests, three new (the stop on the thread's path with the snapshot left as it was and the marker written once; back under the limit; `flush`); the desktop's typecheck; the phone's 59 tests on the iPhone 18 Pro simulator, its contract test decoding the marker the desktop's test writes (`shared/fixtures/snapshot-stopped.json`); screenshots of both states in both themes on the simulator, on the test fixture's workspace. **Not run:** a million (a night you leave the Mac), the app on your iPhone (the end of the session installs it if it's connected).
 
+### Part 14, E82: a tag's template copies read by an index (planned 2026-11-28)
+
+Found 2026-11-27 in EA15c's planning: four statements read `blocks` by `template_tag`, which no index covers, at every tag delete or rename and its undo: the document's carriers of a tag (`document/translator.ts`), the rename (`renameTag`), the replace (`tag-replace.ts`) and the document's rename (`document/applier.ts`). 2 ms at 10k, 7 ms at 28k, about 250 ms at a million. Planned and built by the main session, at your word of 2026-11-28.
+
+**What changes for you.** Nothing you see. At a million blocks, deleting or renaming a tag no longer reads every block for its template copies.
+
+**Decisions.** 1. **A partial index, `idx_blocks_template_tag`, on `template_tag` where it is set** (migration v48). Reason: few blocks are a template's copy; the index holds those alone, and serves `template_tag = ?` and the load's `template_tag IS NOT NULL`. 2. **No change to the files or `LOAD_VERSION`.** The index is built once, at the first open after the update.
+
+**Steps.** 1. The migration; `statement-scans.test.ts` holds the three statements to the index, and a tag renamed and renamed back to reading no table whole. 2. The ledger's E82.
+
+**Questions for you.** None.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
