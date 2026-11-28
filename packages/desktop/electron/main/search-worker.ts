@@ -4,13 +4,16 @@
 // a read-only connection of its own, and answers each run with the blocks
 // the query matches, in its order, as the main process keeps them
 // (`services/search-kept.ts`). It also sorts a long list in its view's
-// order whole, as the main process keeps it (EA10, `services/list-kept.ts`).
+// order whole, as the main process keeps it (EA10, `services/list-kept.ts`),
+// and reads a node's holders whole in References' order (EA15b part 9,
+// `services/holders-kept.ts`).
 
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import type { BlockView, FilterNode } from '@aleph/shared'
 import { registerQueryFunctions } from './db/query-functions.js'
 import { sortWhole } from './services/list-kept.js'
+import { holderColumns } from './services/holders-kept.js'
 import { compileQuery, matchBlocks, type MeaningResolution } from './services/search.js'
 import type { SearchRunReply, SearchRunsRequest } from './services/search-runs.js'
 
@@ -30,6 +33,9 @@ port.on('message', (message: SearchRunsRequest) => {
       break
     case 'order':
       order(message.id, message.parentId, message.view, message.only)
+      break
+    case 'holders':
+      holders(message.id, message.nodeId)
       break
     case 'reopen':
       db.close()
@@ -53,6 +59,14 @@ async function run(id: number, filter: FilterNode, limit: number, meaning: Meani
 function order(id: number, parentId: string, view: BlockView, only: readonly string[] | null): void {
   try {
     port.postMessage({ id, order: sortWhole({ db, requestOrgSync: () => {} }, parentId, view, only) } satisfies SearchRunReply)
+  } catch (err) {
+    port.postMessage({ id, error: err instanceof Error ? err.message : String(err) } satisfies SearchRunReply)
+  }
+}
+
+function holders(id: number, nodeId: string): void {
+  try {
+    port.postMessage({ id, holders: holderColumns({ db, requestOrgSync: () => {} }, nodeId) } satisfies SearchRunReply)
   } catch (err) {
     port.postMessage({ id, error: err instanceof Error ? err.message : String(err) } satisfies SearchRunReply)
   }

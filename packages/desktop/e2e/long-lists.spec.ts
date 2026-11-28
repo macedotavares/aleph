@@ -313,3 +313,48 @@ test('a long page opened from a link reads its first window, and a row made at i
     await ws.close()
   }
 })
+
+// EA15b part 9 (E39): a node many values name lists its holders in
+// References' "Appears as" from a kept list, sorted once on the search
+// thread and moved by each write. Every holder is there, the row edited
+// last first, and an edit moves a row to the top.
+test('a node 1,000 rows name in a field lists every one at its page’s foot, the row edited last first', async () => {
+  const N = 1_000
+  const NODE = 'ea109000-0000-4000-a000-000000000001'
+  const ESTADO = 'ea109000-0000-4000-a000-000000000002'
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const two = (n: number) => String(n).padStart(2, '0')
+  /** Row i's last edit: a minute apart, row N the newest. */
+  const edited = (i: number) => {
+    const d = new Date(Date.UTC(2026, 9, 1, 9, 0) + i * 60_000)
+    return `[${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())} ${DAYS[d.getUTCDay()]} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}]`
+  }
+  const holderDrawer = (id: string, i: number) =>
+    `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${edited(i)}\n:estado: [[id:${NODE}][done]]\n:END:\n`
+  let org = ROOT + HOME + `*** done\n${drawer(NODE)}` + `*** Tasks\n${drawer('ea109000-0000-4000-a000-000000000003')}`
+  for (let i = 1; i <= N; i++) org += `**** Task ${i}\n${holderDrawer(rowId(i), i)}`
+  org += `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** estado\n:PROPERTIES:\n:ID: ${ESTADO}\n:CREATED: ${STAMP}\n:TYPE: free\n:END:\n`
+  const ws = await launchWith(org)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Home')
+    await page.locator(`.outline-item-row[data-row-block-id="${NODE}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['done'])
+    const appears = page.locator('.references-subsection', { hasText: 'Appears as estado' })
+    await expect(appears.locator('.disclosure-toggle-count')).toHaveText(`(${N})`)
+    const entries = appears.locator('.block-editor-input')
+    await expect(entries.first()).toHaveText(`Task ${N}`)
+    // The rows around the view mount, and the scroll reaches every one.
+    expect(await entries.count()).toBeLessThan(N / 2)
+    const seen = await textsScrolledThrough(page, () => innerTexts(entries))
+    expect(seen.size).toBe(N)
+    expect(seen.has('Task 1')).toBe(true)
+    // The oldest row edited: it lists first.
+    await page.evaluate((id) => window.aleph.invoke('update_block', { id, content: 'Task 1, edited', blockType: null }), rowId(1))
+    await main(page).evaluate((el) => el.scrollTo({ top: 0 }))
+    await expect(entries.first()).toHaveText('Task 1, edited')
+    await expect(appears.locator('.disclosure-toggle-count')).toHaveText(`(${N})`)
+  } finally {
+    await ws.close()
+  }
+})

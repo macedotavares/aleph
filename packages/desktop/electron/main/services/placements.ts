@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { MADE_HERE, blankLinkSpans, newBlockId } from '@aleph/shared'
-import { holderSections } from './tag-field-settings.js'
+import { canonicalPlaces, fieldGroups, holdersOf, namedSections } from './holders.js'
 import { Buffer } from 'node:buffer'
 import {
   ANCHOR_BLOCK_IDS,
@@ -57,8 +57,7 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
   getTagContainer,
   reconcileTagFields,
 } from './blocks.js'
-import { assertNotIntoCalendar, calendarDayDate, isCalendarBlock } from './calendar-blocks.js'
-import { DATE_VALUES_COVERING_DAY_SQL } from './date-values.js'
+import { assertNotIntoCalendar, isCalendarBlock } from './calendar-blocks.js'
 import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
@@ -75,7 +74,7 @@ import { attachViews, getBlockView, placeInView } from './views.js'
 import { attachRowFacts } from './row-facts.js'
 import { listRows } from './list-rows.js'
 import { noteCopyMoved } from './template-declines.js'
-import { fieldCount, fieldCountSql, firstLiveFieldHolder, inFieldSql } from './node-places.js'
+import { CANONICAL_ORDER, VALUE_BLOCKS_MENTIONING_SQL, fieldCount, fieldCountSql, firstLiveFieldHolder, inFieldSql } from './node-places.js'
 
 /**
  * The place a page opens a block through when it was reached with no "from"
@@ -174,19 +173,6 @@ function splitTags(csv: string | null): string[] {
 }
 
 // --- mention counting ------------------------------------------------------
-
-/**
- * The value blocks that mention a block (O5): unplaced blocks a property value
- * points at, whose content holds a pill of the target. "Directed by @Wong
- * Kar-wai" on a film is one, and it mentions Chen Ka-wing on the film's
- * behalf. A placed block's mentions are counted through its placements, so it
- * is left out here. Binds two `?`: the target, twice.
- */
-export const VALUE_BLOCKS_MENTIONING_SQL =
-  'SELECT w.source_id FROM block_links w ' +
-  "WHERE w.target = ? AND w.kind = 'id' AND w.source_kind = 'block' AND w.source_id != ? " +
-  'AND w.source_id NOT IN (SELECT block_id FROM trash) ' +
-  'AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = w.source_id)'
 
 /**
  * Count placements of other (non-trashed) blocks whose content links to
@@ -1732,19 +1718,6 @@ export function stripOrgLinks(content: string): string {
 }
 
 /**
- * The order that makes a placement canonical: the Library first, then the
- * oldest, then the first inserted. One fragment, so `canonicalParents`
- * can't drift from `pickCanonicalPlacement`, nor the trash file's places
- * from either (`trash-render.ts`).
- */
-// A pin is a bookmark, never a home (as for Library filing): a node shown in
-// Favorites takes its path from where it lives. A loaded workspace stamps
-// every placement with one time, so without this the file's order decided,
-// and a pinned day read "25" in the sidebar, its path running through
-// Favorites in place of its month.
-export const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
-
-/**
  * The order a path shown beside a node walks (docs/plans/library-out-of-paths.md,
  * §3): where the user put it, the oldest such place first, then the Library,
  * and Favorites last of all. Display only: the canonical order above still
@@ -1967,65 +1940,6 @@ interface ParentRow {
 }
 
 /**
- * The blocks holding a field whose value is `blockId`, one per holder and
- * value, light: the field's name and id, the holder, and its canonical
- * placement, in References' order (the field's name, then the newest
- * edit): References' "Appears as" groups and the named sections of inverse
- * relations (docs/plans/part-of-and-inverse.md). A window builds its own
- * entries' rows (`entryRows`, EA10).
- */
-function holderRefs(ctx: Ctx, blockId: string): HolderRef[] {
-  const dayDate = calendarDayDate(ctx.db, blockId)
-  // The values first, by what they point at (EA5): the block, a value's
-  // block holding a pill of it, and on a day's page the Date values whose
-  // span covers it. In one OR the day's branch made every value a candidate,
-  // a page's or a day's alike.
-  const days = dayDate === null ? '' : `UNION ${DATE_VALUES_COVERING_DAY_SQL}`
-  return (
-    rawAll(
-      ctx,
-      `SELECT bp.key, bp.property_id, b.id, p.id, bpv.ref_block_id = ?
-         FROM (SELECT id FROM block_property_values WHERE ref_block_id = ?
-               UNION SELECT id FROM block_property_values WHERE ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})
-               ${days}) held
-         CROSS JOIN block_property_values bpv ON bpv.id = held.id
-         JOIN block_properties bp ON bp.id = bpv.property_id
-         JOIN blocks b ON b.id = bp.block_id
-         JOIN placements p ON p.id = (
-             SELECT id FROM placements
-             WHERE block_id = b.id
-             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
-             LIMIT 1
-         )
-         WHERE b.id NOT IN (SELECT block_id FROM trash)
-         ORDER BY bp.key, b.updated_at DESC, b.id, bpv.id`,
-      blockId,
-      blockId,
-      blockId,
-      blockId,
-      ...(dayDate === null ? [] : [dayDate, dayDate, dayDate]),
-      LIBRARY_BLOCK_ID,
-    ) as Array<[string, string, string, string, number | null]>
-  ).map(([key, propertyId, holder, placement, direct]) => ({ key, propertyId, blockId: holder, placementId: placement, direct: direct === 1 }))
-}
-
-/** A holder of a field naming a block, as `holderRefs` lists it. */
-interface HolderRef {
-  key: string
-  propertyId: string
-  blockId: string
-  placementId: string
-  /** The value names the block itself; false for a value that mentions it beside other words, and for a Date value covering a day. */
-  direct: boolean
-}
-
-/** The section each holder is listed under: its field's, when its value names the block itself. A value that mentions the block beside other words stays in References (docs/plans/one-field-type-for-writing.md). */
-function sectionsOf(ctx: Ctx, refs: readonly HolderRef[]): Array<string | null> {
-  const names = holderSections(ctx.db, refs)
-  return refs.map((r, i) => (r.direct ? (names[i] ?? null) : null))
-}
-
-/**
  * The rows at `placementIds`, in that order, as a References list reads its
  * entries: each block at that place, with its counts. A place gone since is
  * left out.
@@ -2092,36 +2006,13 @@ function placesWindows(ctx: Ctx, places: readonly string[], windows: readonly Wi
   })
 }
 
-/** "Appears as" a field named `name`: its holders' places, one per holder and value, those its setting lists in no section. */
-function fieldPlaces(ctx: Ctx, blockId: string, name: string): string[] {
-  const refs = holderRefs(ctx, blockId)
-  const sections = sectionsOf(ctx, refs)
-  return refs.filter((r, i) => r.key === name && sections[i] === null).map((r) => r.placementId)
-}
-
-/**
- * The named sections of `blockId`, each with its fields and its holders'
- * places, one per holder, in References' order. A holder's section is the
- * one its field's setting names, its tag's or the field's own
- * (docs/plans/inverse-by-tag.md): one field's holders can split across
- * sections, and two fields or tags with one name share one.
- */
-function namedSections(ctx: Ctx, blockId: string): Array<{ name: string; propertyIds: string[]; places: string[] }> {
-  const refs = holderRefs(ctx, blockId)
-  const names = sectionsOf(ctx, refs)
-  const sections: Array<{ name: string; propertyIds: string[]; places: string[]; holders: Set<string> }> = []
-  refs.forEach((r, i) => {
-    const name = names[i]
-    if (name === null || name === undefined) return
-    let section = sections.find((x) => x.name === name)
-    if (section === undefined) sections.push((section = { name, propertyIds: [], places: [], holders: new Set() }))
-    if (!section.propertyIds.includes(r.propertyId)) section.propertyIds.push(r.propertyId)
-    // One row per holder: a block holding two fields of one name is listed once.
-    if (section.holders.has(r.blockId)) return
-    section.holders.add(r.blockId)
-    section.places.push(r.placementId)
+/** Windows of a list held as its entries' holders, in order: each window's holders placed (`canonicalPlaces`) and their rows built for it alone. */
+function holderWindows(ctx: Ctx, holders: readonly string[], windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
+  return windows.map(([start, count]) => {
+    const from = Math.max(0, Math.min(Math.floor(start), holders.length))
+    const page = holders.slice(from, from + Math.max(0, Math.floor(count)))
+    return { length: holders.length, start: from, rows: referenceEntries(ctx, entryRows(ctx, canonicalPlaces(ctx, page))) }
   })
-  return sections.map(({ name, propertyIds, places }) => ({ name, propertyIds, places }))
 }
 
 /**
@@ -2133,11 +2024,11 @@ function namedSections(ctx: Ctx, blockId: string): Array<{ name: string; propert
  * EA10).
  */
 export function getInverseRelations(ctx: Ctx, blockId: string, limit: number = LIST_FIRST_WINDOW, withMade = false): InverseRelation[] {
-  const sections: InverseRelation[] = namedSections(ctx, blockId).map(({ name, propertyIds, places }) => ({
+  const sections: InverseRelation[] = namedSections(holdersOf(ctx, blockId)).map(({ name, propertyIds, holders }) => ({
     name,
     propertyIds,
-    entries: referenceEntries(ctx, entryRows(ctx, places.slice(0, limit))),
-    total: places.length,
+    entries: referenceEntries(ctx, entryRows(ctx, canonicalPlaces(ctx, holders.slice(0, limit)))),
+    total: holders.length,
   }))
   // On a place's own page, the notes made there come first (docs/plans/map-section.md, part 2).
   if (!withMade) return sections
@@ -2288,32 +2179,18 @@ export function getBlockReferences(
   // --- 3. Apply pagination ---
   const parentsPage = paginate(parents, clonesOffset, clonesLimit)
 
-  // --- 4. Property references. Anchor each property-holding block to
-  // its canonical placement (Library if present, else oldest) so a
-  // block with multiple clones produces one entry, not one per clone.
-  // A holder whose value holds a pill of the block beside text is listed
-  // under that property too (O5): "Directed by @Chen Ka-wing" on the film.
-  //
-  // Binding order follows the SQL text, not the original argument order:
-  // the Library id appears first (inside the canonical-placement
-  // subquery), then the target block id, once for the direct reference and
-  // twice for `VALUE_BLOCKS_MENTIONING_SQL`, then a day's date, twice: a
-  // day lists the Date values it falls in, matched by date
-  // (docs/plans/datetime.md, DT1).
-  // The holders of a field with an inverse name are listed in its section
-  // under the block's Properties (`getInverseRelations`), not here.
-  const refs = holderRefs(ctx, blockId)
-  const sections = sectionsOf(ctx, refs)
-  const allProps = refs.filter((_, i) => sections[i] === null)
-
-  // Group by property name, each group's page built for it alone.
-  const propGroups: Array<[name: string, propertyId: string, places: string[]]> = []
-  for (const row of allProps) {
-    const group = propGroups.find((g) => g[0] === row.key)
-    if (group !== undefined) group[2].push(row.placementId)
-    else propGroups.push([row.key, row.propertyId, [row.placementId]])
-  }
-  const propPages = propGroups.map(([, , places]) => entryRows(ctx, paginate(places, propertyOffset, propertyLimit)))
+  // --- 4. Property references: the holders of a field naming the block,
+  // grouped by the field's name (`holders.ts`), each holder at its
+  // canonical placement (Library if present, else oldest) so a block with
+  // multiple clones produces one entry, not one per clone, picked for the
+  // page alone. A holder whose value holds a pill of the block beside text
+  // is listed under that property too (O5): "Directed by @Chen Ka-wing" on
+  // the film; a day lists the Date values it falls in
+  // (docs/plans/datetime.md, DT1). The holders of a field with an inverse
+  // name are listed in its section under the block's Properties
+  // (`getInverseRelations`), not here.
+  const propGroups = fieldGroups(holdersOf(ctx, blockId))
+  const propPages = propGroups.map(({ holders }) => entryRows(ctx, canonicalPlaces(ctx, paginate(holders, propertyOffset, propertyLimit))))
 
   // --- 5. Build ancestor paths for all paginated results.
   // Mentions and property entries breadcrumb to their placement.parentId.
@@ -2354,8 +2231,8 @@ export function getBlockReferences(
     }
   })
 
-  const appearsAsProperty: PropertyReferenceGroup[] = propGroups.map(([name, pid, places], g) => {
-    const total = places.length
+  const appearsAsProperty: PropertyReferenceGroup[] = propGroups.map(({ name, propertyId: pid, holders }, g) => {
+    const total = holders.length
     const entries: ReferenceEntry[] = propPages[g]!.map((pr) => {
       const parentId = pathParentId(ctx, pr.block.id, pr.placement.parentId)
       const anc = (parentId !== null ? ancestorMap.get(parentId) : undefined) ?? []
@@ -2367,7 +2244,9 @@ export function getBlockReferences(
         ancestors: anc,
       }
     })
-    return { propertyName: name, propertyId: pid, entries, total }
+    // A key typed by hand has no definition: its group's id is null, as it
+    // always reached the window, whatever the type says.
+    return { propertyName: name, propertyId: pid as string, entries, total }
   })
 
   // --- 7. Tag blocks whose schema includes this block as a property ---
@@ -2717,12 +2596,12 @@ export function readMentionsWindows(ctx: Ctx, blockId: string, windows: readonly
 
 /** "Appears as" the field named `name`, by window. */
 export function readFieldWindows(ctx: Ctx, blockId: string, name: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
-  return placesWindows(ctx, fieldPlaces(ctx, blockId, name), windows)
+  return holderWindows(ctx, fieldGroups(holdersOf(ctx, blockId)).find((group) => group.name === name)?.holders ?? [], windows)
 }
 
 /** A named section of `blockId`, by window: none when it has no such section. */
 export function readNamedWindows(ctx: Ctx, blockId: string, name: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
-  return placesWindows(ctx, namedSections(ctx, blockId).find((section) => section.name === name)?.places ?? [], windows)
+  return holderWindows(ctx, namedSections(holdersOf(ctx, blockId)).find((section) => section.name === name)?.holders ?? [], windows)
 }
 
 /** "Unlinked mentions", by window. */

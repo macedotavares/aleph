@@ -10,6 +10,7 @@ import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, OP
 import { statement } from '../db/statements.js'
 import { notCode } from './code-blocks.js'
 import { calendarBlockSql } from './calendar-blocks.js'
+import { keptPlaces } from './kept-counts.js'
 
 /**
  * A stand-in, as a SQL condition on the block aliased `alias` (the source of
@@ -64,11 +65,11 @@ export interface PlaceCount {
  * (docs/plans/exact-clones.md, revised 2026-11-19). A place is one of the
  * block's placements under a live parent, one of a stand-in's (`linkOnlyRow`:
  * a row whose whole text is a link to it, with nothing under it), or a
- * field that holds it, once per value, on a holder out of the Trash
- * (`VALUE_PLACES_SQL`). A pin is a bookmark, and the Library entry the
- * node's home, so neither counts. Found through the links table and the
- * values' index, a query each, and, for the few placed twice, whether they
- * keep the older rule.
+ * field that holds it, once per value, on a holder out of the Trash. A pin
+ * is a bookmark, and the Library entry the node's home, so neither counts.
+ * Read from what the index keeps (`block_places`, settled first: EA15b part
+ * 9, decision 10), and, for the few placed twice, whether they keep the
+ * older rule.
  */
 export function batchPlaceCounts(ctx: { db: Database }, blockIds: readonly string[]): Map<string, PlaceCount> {
   const out = new Map<string, PlaceCount>()
@@ -76,46 +77,20 @@ export function batchPlaceCounts(ctx: { db: Database }, blockIds: readonly strin
   // A block listed twice (a mention with two placements) is counted once,
   // and each has a count, none at first.
   const ids = [...new Set(blockIds)]
-  for (const id of ids) out.set(id, { places: 0, filed: false, apart: false })
-  const rows = rawAll(
-    ctx.db,
-    `SELECT block_id,
-            SUM(CASE WHEN parent_id IS NOT ? AND parent_id IS NOT ?
-                      AND parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END),
-            MAX(CASE WHEN parent_id = ? THEN 1 ELSE 0 END)
-       FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
-    LIBRARY_BLOCK_ID,
-    FAVORITES_BLOCK_ID,
-    LIBRARY_BLOCK_ID,
-    JSON.stringify(ids),
-  ) as unknown[][]
-  for (const [id, places, filed] of rows) {
-    out.set(id as string, { places: Number(places ?? 0), filed: Number(filed ?? 0) === 1, apart: false })
+  const kept = keptPlaces(ctx.db, ids)
+  for (const id of ids) {
+    const k = kept.get(id)
+    out.set(id, { places: k?.places ?? 0, filed: k?.filed ?? false, apart: false })
   }
-  const entry = (id: string) => out.get(id)!
-  // A stand-in's places count as its target's (`block_links`, EA5).
-  const standIns = rawAll(
-    ctx.db,
-    `SELECT l.target,
-            SUM(CASE WHEN p.parent_id IS NOT ? AND p.parent_id IS NOT ?
-                      AND p.parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END)
-       FROM block_links l
-       JOIN blocks b ON b.id = l.source_id
-       JOIN placements p ON p.block_id = b.id
-       WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind IN ('id', 'ref')
-       AND l.source_kind = 'block' AND l.sole = 1
-       AND b.id != l.target
-       AND ${linkOnlyRow('b')}
-       GROUP BY l.target, b.id`,
-    LIBRARY_BLOCK_ID,
-    FAVORITES_BLOCK_ID,
-    JSON.stringify(ids),
-  ) as unknown[][]
-  for (const [target, places] of standIns) entry(target as string).places += Number(places ?? 0)
-  // And each field that holds it (your answer of 2026-11-19: "fields are
-  // other placements as well, like rows").
-  for (const [id, n] of rawAll(ctx.db, VALUE_PLACES_SQL, JSON.stringify(ids)) as Array<[string, number]>) {
-    entry(id).places += Number(n)
+  // `block_places` holds every block placed or named by a value. One with
+  // neither can still have places: the rows whose whole text is a link to
+  // it, read here, by the links' index (a node whose rows were all taken
+  // away while a write runs, or one a test leaves so).
+  const unkept = ids.filter(id => !kept.has(id))
+  if (unkept.length > 0) {
+    for (const [target, places] of rawAll(ctx.db, STAND_IN_PLACES_SQL, LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, JSON.stringify(unkept))) {
+      out.get(target as string)!.places += Number(places ?? 0)
+    }
   }
   // Which of those placed twice keep the older rule: the rest have none to keep.
   const twice = [...out].filter(([, c]) => c.places >= 2).map(([id]) => id)
@@ -137,13 +112,19 @@ const APART_SQL = `
     OR ${calendarBlockSql('b.id')})`
 
 /**
- * Each of the ids bound as a JSON array that a field holds: its places as
- * values, one a value, on a holder out of the Trash. A field a removed tag
- * left behind still shows its value, so it counts too.
+ * Each of the ids bound as a JSON array, after the Library's id and
+ * Favorites': the places of the rows whose whole text is a link to it, with
+ * nothing under them (`linkOnlyRow`), one a row under a live parent.
  */
-export const VALUE_PLACES_SQL = `
-  SELECT v.ref_block_id, COUNT(*) FROM block_property_values v
-    JOIN block_properties bp ON bp.id = v.property_id
-   WHERE v.ref_block_id IN (SELECT value FROM json_each(?))
-     AND bp.block_id NOT IN (SELECT block_id FROM trash)
-   GROUP BY v.ref_block_id`
+const STAND_IN_PLACES_SQL = `
+  SELECT l.target,
+         SUM(CASE WHEN p.parent_id IS NOT ? AND p.parent_id IS NOT ?
+                   AND p.parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END)
+    FROM block_links l
+    JOIN blocks b ON b.id = l.source_id
+    JOIN placements p ON p.block_id = b.id
+   WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind IN ('id', 'ref')
+     AND l.source_kind = 'block' AND l.sole = 1
+     AND b.id != l.target
+     AND ${linkOnlyRow('b')}
+   GROUP BY l.target, b.id`

@@ -204,15 +204,25 @@ test('the gestures', async () => {
     await step('restore it', async () => {
       await s.page.locator('.trash-entry').first().getByRole('button', { name: 'Restore' }).click()
     }, { prepare: () => gotoSection(s.page, 'Trash') })
-    // A word typed in the node the most values name: each value's label is
-    // its title, in the index and in the files (E22, EA15).
-    await step('type a word in a node many values name', () => s.page.keyboard.type(' audit', { delay: 60 }), {
+    // The node the most values name (E22, E39, EA15b part 9), three
+    // gestures: its page, which lists its holders in References; End, which
+    // on the Mac scrolls the page to its end, through every row of its
+    // References, even with the caret in the title (the night of 2026-11-27
+    // measured that scroll as the word's); and a word typed at the title's
+    // end, each value's label being its title, in the index and in the files.
+    await step('a node many values name', () => openUrl(s, `aleph://id/${t.named.id}`), {
       prepare: async () => {
         if (t.named.values === 0) throw new Error('no node is named by a field value')
-        await openUrl(s, `aleph://id/${t.named.id}`)
-        await pause(s.page, 1500)
+      },
+    })
+    await step('the end of a node many values name', () => s.page.keyboard.press('End'), {
+      prepare: () => s.page.locator('.hoist-title').first().click(),
+    })
+    await step('type a word in a node many values name', () => s.page.keyboard.type(' audit', { delay: 60 }), {
+      prepare: async () => {
         await s.page.locator('.hoist-title').first().click()
-        await s.page.keyboard.press('End')
+        // The line's end on the Mac: End would scroll the page.
+        await s.page.keyboard.press('Meta+ArrowRight')
       },
     })
     // A large write of your own: its saves and the document's log after it (E25).

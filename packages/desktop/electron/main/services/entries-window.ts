@@ -5,11 +5,94 @@
 // place in its order, with the list's length: a page scrolls through every
 // entry, and builds rows for those on screen alone.
 
-import type { EntriesList, EntriesWindowRead, ListWindow, ReferenceEntry } from '@aleph/shared'
+import type { BlockReferences, EntriesList, EntriesWindowRead, InverseRelation, ListWindow, ReferenceEntry } from '@aleph/shared'
 import { readTaggedWindow } from './blocks.js'
 import type { Ctx } from './context.js'
+import { holdersReady } from './holders-kept.js'
 import { madeHereWindows } from './place-pins.js'
-import { placementEntries, readFieldWindows, readMentionsWindows, readNamedWindows, readUnlinkedWindows, type WindowAsked } from './placements.js'
+import {
+  getBlockReferences,
+  getInverseRelations,
+  placementEntries,
+  readFieldWindows,
+  readMentionsWindows,
+  readNamedWindows,
+  readUnlinkedWindows,
+  type WindowAsked,
+} from './placements.js'
+
+/**
+ * The reads of a node's holders a window asks for, once a node many values
+ * name has its holders kept (`holders-kept.ts`, EA15b part 9): the IPC calls
+ * wait for the keeper's sort, on the search thread, then read the kept
+ * list. A call inside the main process reads the kept list when there is
+ * one, and reads whole otherwise.
+ */
+export async function readEntriesWindowsKept(ctx: Ctx, reads: readonly EntriesWindowRead[]): Promise<Array<ListWindow<ReferenceEntry>>> {
+  const holdersOf = (read: EntriesWindowRead) => (read.list.kind === 'field' || read.list.kind === 'named' ? [read.list.blockId] : [])
+  if (reads.length <= 1) {
+    await holdersReady(ctx, reads.flatMap(holdersOf))
+    return readEntriesWindows(ctx, reads)
+  }
+  // A scroll through a long list asks for several windows in one call, and
+  // their rows' paths and facts cost about 10 ms per 100 rows at 500k
+  // blocks: ten windows of a node's holders held the main process 157 ms
+  // (EA15b part 9, the probe). So the main process is let go between two
+  // windows of a node's holders, each read from the kept list, its node's
+  // holders asked for again (a write between two may have let them go),
+  // and between two lists. Another list's windows are read together, its
+  // list once for all of them, as `readEntriesWindows` reads them.
+  const out: Array<ListWindow<ReferenceEntry>> = new Array(reads.length)
+  const byList = new Map<string, number[]>()
+  reads.forEach((read, i) => {
+    const key = JSON.stringify(read.list)
+    byList.set(key, [...(byList.get(key) ?? []), i])
+  })
+  let first = true
+  const turn = async () => {
+    if (!first) await new Promise((resolve) => setImmediate(resolve))
+    first = false
+  }
+  for (const at of byList.values()) {
+    const list = reads[at[0]!]!.list
+    if (list.kind === 'field' || list.kind === 'named') {
+      for (const i of at) {
+        await turn()
+        await holdersReady(ctx, [list.blockId])
+        out[i] = readEntriesWindows(ctx, [reads[i]!])[0]!
+      }
+    } else {
+      await turn()
+      const read = readEntriesWindows(ctx, at.map((i) => reads[i]!))
+      at.forEach((i, w) => {
+        out[i] = read[w]!
+      })
+    }
+  }
+  return out
+}
+
+/** `getBlockReferences`, its node's holders kept first. */
+export async function readBlockReferencesKept(
+  ctx: Ctx,
+  blockId: string,
+  mentionsLimit: number,
+  mentionsOffset: number,
+  clonesLimit: number,
+  clonesOffset: number,
+  propertyLimit: number,
+  propertyOffset: number,
+  currentParentId: string | null,
+): Promise<BlockReferences> {
+  await holdersReady(ctx, [blockId])
+  return getBlockReferences(ctx, blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset, propertyLimit, propertyOffset, currentParentId)
+}
+
+/** `getInverseRelations`, its node's holders kept first. */
+export async function readInverseRelationsKept(ctx: Ctx, blockId: string, limit: number | undefined, withMade: boolean): Promise<InverseRelation[]> {
+  await holdersReady(ctx, [blockId])
+  return getInverseRelations(ctx, blockId, limit, withMade)
+}
 
 /**
  * Several lists' windows in one call, in the order asked: each list read

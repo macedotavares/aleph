@@ -2,11 +2,11 @@
   "measured": {
     "small": {
       "blocks": 9847,
-      "started": "2026-11-27T15:14:27.752Z"
+      "started": "2026-11-28T15:16:48.837Z"
     },
     "grown": {
       "blocks": 28397,
-      "started": "2026-11-27T15:40:05.186Z"
+      "started": "2026-11-28T15:42:31.163Z"
     }
   },
   "memory": {
@@ -16,16 +16,16 @@
   "gestures": {
     "open, index built": {
       "ceiling": {
-        "calls": 69,
-        "trips": 70,
-        "statements": 139277,
+        "calls": 77,
+        "trips": 74,
+        "statements": 140056,
         "files": 67,
         "bytes": 8389427,
-        "renders": 965
+        "renders": 988
       },
       "grown": {
-        "statements": 371818,
-        "bytes": 21521663
+        "statements": 372666,
+        "bytes": 21486242
       },
       "grows": {
         "statements": "A first open builds the index from every file and seeds the document from every block, once a workspace on a computer.",
@@ -51,7 +51,7 @@
       "ceiling": {
         "calls": 60,
         "trips": 54,
-        "statements": 508,
+        "statements": 463,
         "files": 0,
         "bytes": 0,
         "renders": 1363
@@ -59,91 +59,91 @@
     },
     "the continuous calendar": {
       "ceiling": {
-        "calls": 23,
-        "trips": 11,
-        "statements": 95,
+        "calls": 21,
+        "trips": 10,
+        "statements": 75,
         "files": 0,
         "bytes": 0,
-        "renders": 486
+        "renders": 417
       }
     },
     "a page": {
       "ceiling": {
         "calls": 107,
         "trips": 97,
-        "statements": 505,
+        "statements": 504,
         "files": 0,
         "bytes": 0,
-        "renders": 2547
+        "renders": 2621
       }
     },
     "a day": {
       "ceiling": {
         "calls": 58,
         "trips": 40,
-        "statements": 288,
+        "statements": 286,
         "files": 0,
         "bytes": 0,
-        "renders": 959
+        "renders": 937
       },
       "grown": {
-        "renders": 1037
+        "renders": 1035
       }
     },
     "Tags": {
       "ceiling": {
         "calls": 124,
         "trips": 120,
-        "statements": 1262,
+        "statements": 1202,
         "files": 0,
         "bytes": 0,
-        "renders": 2730
+        "renders": 2699
       }
     },
     "a tag": {
       "ceiling": {
         "calls": 64,
         "trips": 50,
-        "statements": 1745,
+        "statements": 1742,
         "files": 0,
         "bytes": 0,
-        "renders": 2970
+        "renders": 2968
       },
       "grown": {
-        "statements": 1865
+        "statements": 1862
       }
     },
     "Properties": {
       "ceiling": {
         "calls": 53,
         "trips": 49,
-        "statements": 318,
+        "statements": 316,
         "files": 0,
         "bytes": 0,
-        "renders": 1701
+        "renders": 1699
       }
     },
     "the Library": {
       "ceiling": {
-        "calls": 32,
-        "trips": 26,
-        "statements": 1486,
+        "calls": 34,
+        "trips": 28,
+        "statements": 1494,
         "files": 0,
         "bytes": 0,
-        "renders": 1480
+        "renders": 1478
       },
       "grown": {
-        "renders": 1616
+        "renders": 1614
       }
     },
     "the Trash": {
       "ceiling": {
         "calls": 17,
         "trips": 17,
-        "statements": 215,
+        "statements": 213,
         "files": 0,
         "bytes": 0,
-        "renders": 1471
+        "renders": 1469
       }
     },
     "Settings": {
@@ -160,7 +160,7 @@
       "ceiling": {
         "calls": 1,
         "trips": 1,
-        "statements": 3,
+        "statements": 10,
         "files": 0,
         "bytes": 0,
         "renders": 20
@@ -170,7 +170,7 @@
       "ceiling": {
         "calls": 21,
         "trips": 20,
-        "statements": 71,
+        "statements": 90,
         "files": 0,
         "bytes": 0,
         "renders": 156
@@ -190,7 +190,7 @@
       "ceiling": {
         "calls": 4,
         "trips": 3,
-        "statements": 33,
+        "statements": 34,
         "files": 0,
         "bytes": 0,
         "renders": 154
@@ -210,7 +210,7 @@
       "ceiling": {
         "calls": 1066,
         "trips": 911,
-        "statements": 6578,
+        "statements": 6661,
         "files": 0,
         "bytes": 0,
         "renders": 37729
@@ -240,13 +240,13 @@
       "ceiling": {
         "calls": 26,
         "trips": 22,
-        "statements": 1289,
+        "statements": 861,
         "files": 2,
         "bytes": 20516,
-        "renders": 893
+        "renders": 883
       },
       "grown": {
-        "statements": 1332
+        "statements": 907
       }
     },
     "Enter, a new row, after": {
@@ -263,7 +263,7 @@
       "ceiling": {
         "calls": 8,
         "trips": 8,
-        "statements": 477,
+        "statements": 393,
         "files": 2,
         "bytes": 20280,
         "renders": 324
@@ -283,13 +283,13 @@
       "ceiling": {
         "calls": 44,
         "trips": 27,
-        "statements": 1195,
+        "statements": 1112,
         "files": 3,
         "bytes": 359153,
-        "renders": 1472
+        "renders": 1456
       },
       "grown": {
-        "statements": 1229,
+        "statements": 1156,
         "bytes": 1036245
       },
       "grows": {
@@ -300,7 +300,7 @@
       "ceiling": {
         "calls": 0,
         "trips": 0,
-        "statements": 4,
+        "statements": 3,
         "files": 0,
         "bytes": 0,
         "renders": 0
@@ -310,13 +310,13 @@
       "ceiling": {
         "calls": 27,
         "trips": 21,
-        "statements": 1079,
+        "statements": 997,
         "files": 3,
         "bytes": 359125,
         "renders": 1489
       },
       "grown": {
-        "statements": 1113,
+        "statements": 1041,
         "bytes": 1036217
       },
       "grows": {
@@ -337,13 +337,13 @@
       "ceiling": {
         "calls": 27,
         "trips": 21,
-        "statements": 1090,
+        "statements": 1007,
         "files": 3,
         "bytes": 359084,
-        "renders": 1423
+        "renders": 1411
       },
       "grown": {
-        "statements": 1124,
+        "statements": 1051,
         "bytes": 1036176
       },
       "grows": {
@@ -364,13 +364,13 @@
       "ceiling": {
         "calls": 27,
         "trips": 21,
-        "statements": 1073,
+        "statements": 991,
         "files": 3,
         "bytes": 359125,
-        "renders": 1518
+        "renders": 1489
       },
       "grown": {
-        "statements": 1107,
+        "statements": 1035,
         "bytes": 1036217
       },
       "grows": {
@@ -391,10 +391,13 @@
       "ceiling": {
         "calls": 22,
         "trips": 18,
-        "statements": 705,
+        "statements": 623,
         "files": 2,
         "bytes": 20284,
-        "renders": 835
+        "renders": 852
+      },
+      "grown": {
+        "statements": 655
       }
     },
     "the tick, after": {
@@ -411,13 +414,13 @@
       "ceiling": {
         "calls": 10,
         "trips": 10,
-        "statements": 930,
+        "statements": 850,
         "files": 2,
         "bytes": 20297,
         "renders": 599
       },
       "grown": {
-        "statements": 995
+        "statements": 925
       }
     },
     "a picker, typing, after": {
@@ -434,12 +437,13 @@
       "ceiling": {
         "calls": 27,
         "trips": 26,
-        "statements": 1962,
+        "statements": 1825,
         "files": 3,
         "bytes": 1147739,
-        "renders": 1791
+        "renders": 1745
       },
       "grown": {
+        "statements": 1869,
         "bytes": 3401449
       },
       "grows": {
@@ -460,14 +464,14 @@
       "ceiling": {
         "calls": 32,
         "trips": 26,
-        "statements": 1850,
+        "statements": 1761,
         "files": 3,
         "bytes": 1147320,
         "renders": 1012
       },
       "grown": {
-        "statements": 1905,
-        "bytes": 3401012
+        "statements": 1828,
+        "bytes": 3401030
       },
       "grows": {
         "bytes": "A save writes its whole file (your answer of 2026-11-14), and the grown copy's Library months hold three times the pages."
@@ -487,13 +491,13 @@
       "ceiling": {
         "calls": 31,
         "trips": 25,
-        "statements": 1838,
+        "statements": 1770,
         "files": 3,
         "bytes": 1147537,
         "renders": 965
       },
       "grown": {
-        "statements": 1892,
+        "statements": 1830,
         "bytes": 3401247
       },
       "grows": {
@@ -514,13 +518,13 @@
       "ceiling": {
         "calls": 35,
         "trips": 29,
-        "statements": 1340,
+        "statements": 1324,
         "files": 2,
-        "bytes": 21780,
+        "bytes": 21791,
         "renders": 1472
       },
       "grown": {
-        "statements": 1396
+        "statements": 1382
       }
     },
     "paste three rows, after": {
@@ -537,13 +541,13 @@
       "ceiling": {
         "calls": 34,
         "trips": 29,
-        "statements": 1613,
+        "statements": 1506,
         "files": 3,
         "bytes": 32620,
-        "renders": 1349
+        "renders": 1366
       },
       "grown": {
-        "statements": 1677
+        "statements": 1576
       }
     },
     "a merge, after": {
@@ -560,13 +564,13 @@
       "ceiling": {
         "calls": 21,
         "trips": 17,
-        "statements": 1300,
+        "statements": 1228,
         "files": 3,
         "bytes": 32394,
-        "renders": 1080
+        "renders": 1068
       },
       "grown": {
-        "statements": 1345
+        "statements": 1273
       }
     },
     "drag a row, after": {
@@ -583,13 +587,13 @@
       "ceiling": {
         "calls": 28,
         "trips": 23,
-        "statements": 1384,
+        "statements": 1318,
         "files": 3,
         "bytes": 32575,
-        "renders": 869
+        "renders": 855
       },
       "grown": {
-        "statements": 1447
+        "statements": 1388
       }
     },
     "delete a row, after": {
@@ -606,13 +610,13 @@
       "ceiling": {
         "calls": 8,
         "trips": 8,
-        "statements": 1184,
+        "statements": 1152,
         "files": 3,
         "bytes": 32381,
-        "renders": 1652
+        "renders": 1638
       },
       "grown": {
-        "statements": 1226
+        "statements": 1194
       }
     },
     "restore it, after": {
@@ -625,20 +629,54 @@
         "renders": 0
       }
     },
+    "a node many values name": {
+      "ceiling": {
+        "calls": 34,
+        "trips": 22,
+        "statements": 1183,
+        "files": 0,
+        "bytes": 0,
+        "renders": 2219
+      },
+      "grown": {
+        "calls": 43,
+        "trips": 31,
+        "statements": 1357
+      },
+      "grows": {
+        "calls": "E96: References asks `is_calendar_block` of each row it mounts (`useBlockMenuActions`, kept for the session), and the grown copy's node fills the page's first screen with its holders where the small copy's lists fewer (5 then 14 calls). Bounded by the screen.",
+        "trips": "E96, as calls."
+      }
+    },
+    "the end of a node many values name": {
+      "ceiling": {
+        "calls": 64,
+        "trips": 56,
+        "statements": 2635,
+        "files": 0,
+        "bytes": 0,
+        "renders": 7840
+      },
+      "grown": {
+        "calls": 88,
+        "trips": 88,
+        "statements": 5083
+      },
+      "grows": {
+        "calls": "End scrolls the page through every row of the node's References, mounting the rows the sweep passes on the way: one `is_calendar_block` each (E96), and a window read where the sweep stops. How many rows it passes depends on the frames the scroll lands on, so the counts swing between runs as much as between sizes: two runs on 2026-11-28 counted 17 and 64 calls at 9,847 blocks, 88 and 59 at 28,397. The grown copy's node has about three times the holders, so its sweep can pass more. The ceilings are the highest of the two runs. Each window reads its own rows alone (EA15b part 9): the main process held 18 to 31 ms.",
+        "trips": "As calls.",
+        "statements": "The rows of each window the sweep reads, and their facts: as calls.",
+        "renders": "The rows the sweep mounts: as calls."
+      }
+    },
     "type a word in a node many values name": {
       "ceiling": {
         "calls": 16,
         "trips": 12,
-        "statements": 554,
+        "statements": 563,
         "files": 4,
         "bytes": 31321,
-        "renders": 1262
-      },
-      "grown": {
-        "statements": 1169
-      },
-      "grows": {
-        "statements": "E39: the node's References read every row that names it when their window is read again, and the grown copy has three times those rows; on some runs that read lands inside the gesture (about 615 statements at 28k, in two of three runs), while the save runs 222 statements at both sizes. Comes out with its fix."
+        "renders": 561
       }
     },
     "type a word in a node many values name, after": {
@@ -655,10 +693,10 @@
       "ceiling": {
         "calls": 94,
         "trips": 46,
-        "statements": 58799,
+        "statements": 58817,
         "files": 3,
-        "bytes": 476392,
-        "renders": 2367
+        "bytes": 476166,
+        "renders": 2356
       }
     },
     "paste a thousand rows, after": {
@@ -678,7 +716,7 @@
         "statements": 121,
         "files": 0,
         "bytes": 0,
-        "renders": 120
+        "renders": 118
       }
     },
     "Move to…, typing": {
@@ -698,7 +736,7 @@
       "ceiling": {
         "calls": 95,
         "trips": 11,
-        "statements": 679,
+        "statements": 728,
         "files": 0,
         "bytes": 0,
         "renders": 268
@@ -718,13 +756,13 @@
       "ceiling": {
         "calls": 4,
         "trips": 4,
-        "statements": 1034,
+        "statements": 1038,
         "files": 2,
-        "bytes": 149043,
-        "renders": 622
+        "bytes": 149000,
+        "renders": 621
       },
       "grown": {
-        "statements": 1065
+        "statements": 1069
       }
     },
     "a phone capture filed, after": {
@@ -761,14 +799,14 @@
       "ceiling": {
         "calls": 31,
         "trips": 27,
-        "statements": 39724,
+        "statements": 39749,
         "files": 9,
-        "bytes": 3374549,
+        "bytes": 3374556,
         "renders": 3526
       },
       "grown": {
-        "statements": 117282,
-        "bytes": 9760536
+        "statements": 117523,
+        "bytes": 9760443
       },
       "grows": {
         "statements": "The tag on the most rows is on three times the rows in the grown copy (424 and 1,272).",
@@ -792,15 +830,15 @@
       "ceiling": {
         "calls": 40,
         "trips": 35,
-        "statements": 72105,
+        "statements": 73139,
         "files": 9,
-        "bytes": 3465598,
+        "bytes": 3465565,
         "renders": 3280
       },
       "grown": {
-        "statements": 207276,
-        "bytes": 10034457,
-        "renders": 3565
+        "statements": 206756,
+        "bytes": 10034459,
+        "renders": 3635
       },
       "grows": {
         "statements": "The tag on the most rows is on three times the rows in the grown copy (424 and 1,272).",
@@ -825,7 +863,7 @@
       "ceiling": {
         "calls": 6,
         "trips": 8,
-        "statements": 109,
+        "statements": 107,
         "files": 0,
         "bytes": 0,
         "renders": 473
@@ -835,9 +873,9 @@
       "ceiling": {
         "calls": 6,
         "trips": 6,
-        "statements": 407,
+        "statements": 454,
         "files": 2,
-        "bytes": 60753,
+        "bytes": 60763,
         "renders": 175
       }
     },
@@ -856,12 +894,12 @@
         "calls": 5,
         "trips": 5,
         "statements": 798,
-        "files": 37,
-        "bytes": 82411,
+        "files": 36,
+        "bytes": 80213,
         "renders": 490
       },
       "grown": {
-        "statements": 6780,
+        "statements": 6779,
         "files": 64,
         "bytes": 366199,
         "renders": 3080
@@ -877,14 +915,14 @@
       "ceiling": {
         "calls": 4,
         "trips": 4,
-        "statements": 14095,
+        "statements": 14075,
         "files": 65,
-        "bytes": 312365,
+        "bytes": 312320,
         "renders": 16
       },
       "grown": {
-        "statements": 24743,
-        "bytes": 693170
+        "statements": 24730,
+        "bytes": 693065
       },
       "grows": {
         "statements": "E84: a drag's release lets the layout move the nodes around it and saves each one's place, into the document's log too; more nodes move in the grown copy.",
@@ -905,20 +943,20 @@
       "ceiling": {
         "calls": 48,
         "trips": 40,
-        "statements": 598,
+        "statements": 582,
         "files": 0,
         "bytes": 0,
-        "renders": 1490
+        "renders": 1503
       }
     },
     "open, index kept": {
       "ceiling": {
-        "calls": 73,
-        "trips": 74,
-        "statements": 1237,
+        "calls": 69,
+        "trips": 71,
+        "statements": 1197,
         "files": 0,
         "bytes": 0,
-        "renders": 1063
+        "renders": 1022
       },
       "waits": "A launch: the window shows the opening state until the open is done, and EA15d designs what it shows meanwhile. The relaunch's hold is held by its own probe (relaunch.spec.ts, EA15b part 6)."
     },

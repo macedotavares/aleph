@@ -192,17 +192,26 @@ test('a word typed in a node many values name, and the catch-up', async () => {
   s.app.process().stderr?.on('data', keep)
   const t = findTargets(s.text())
   const id = process.env['PROBE_NODE'] ?? t.named.id
-  const holders = (s.text().match(new RegExp(`^:[^:\\s]+: .*\\[\\[id:${id}\\]`, 'gm')) ?? []).length
+  // The values naming it, as the catalogue's targets count them in the
+  // Properties outlines (docs/plans/fields-as-rows.md); another node by its
+  // drawer lines, as files before that wrote them.
+  const holders = id === t.named.id ? t.named.values : (s.text().match(new RegExp(`^:[^:\\s]+: .*\\[\\[id:${id}\\]`, 'gm')) ?? []).length
   console.log(`[probe] ${s.run.blocks} blocks; node ${id}${id === t.named.id ? ` "${t.named.title}"` : ''}, named by ${holders} values`)
   const out: Record<string, unknown> = { label, blocks: s.run.blocks, node: id, holders }
   let apart: string[] = []
   try {
     if (holders === 0) throw new Error('no value names that node')
-    // As the catalogue: the node's page, its title, the caret at its end.
-    await s.app.evaluate(({ app }, u) => app.emit('open-url', { preventDefault() {} }, u), `aleph://id/${id}`)
-    await pause(s.page, 1500)
+    // As the catalogue (EA15b part 9): the node's page, End (on the Mac a
+    // scroll to the page's end, through every row of its References), and
+    // the caret at the title's end, each measured but the last.
+    const opened: Measured = await s.measure('a node many values name', () =>
+      s.app.evaluate(({ app }, u) => void app.emit('open-url', { preventDefault() {} }, u), `aleph://id/${id}`),
+    )
     await s.page.locator('.hoist-title').first().click()
-    await s.page.keyboard.press('End')
+    await pause(s.page, 500)
+    const endPressed: Measured = await s.measure('the end of a node many values name', () => s.page.keyboard.press('End'))
+    await s.page.locator('.hoist-title').first().click()
+    await s.page.keyboard.press('Meta+ArrowRight')
     await pause(s.page, 500)
 
     // A CPU profile of the main process, per phase, when asked for.
@@ -309,6 +318,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       list: steps,
     }
     const summary = {
+      opened: { held: opened.main.held ?? null, felt: Math.round(opened.window.felt) },
+      ended: { held: endPressed.main.held ?? null, felt: Math.round(endPressed.window.felt) },
       typing: {
         held: typed.main.held ?? null,
         firstCommitAfterKey: typed.window.firstCommit === null || typed.window.input === null ? null : Math.round(typed.window.firstCommit - typed.window.input),
@@ -319,6 +330,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       heapAfter: after.memory?.heap ?? null,
     }
     Object.assign(out, summary)
+    console.log(`[probe] the node's page: main held ${summary.opened.held} ms, felt ${summary.opened.felt} ms`)
+    console.log(`[probe] End on its page: main held ${summary.ended.held} ms, felt ${summary.ended.felt} ms`)
     console.log(`[probe] typing: main held ${summary.typing.held} ms, first commit ${summary.typing.firstCommitAfterKey} ms after its key`)
     console.log(`[probe] edit ended (${how}) and the catch-up: main held ${held} ms at most (${summary.editEnd.itsOwn} ms until first quiet, ${summary.editEnd.after} ms after)`)
     console.log(

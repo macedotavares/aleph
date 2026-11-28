@@ -6,7 +6,8 @@
 // that would start in the middle of the write, a run made to run again
 // among them, would read the index from before the write and miss the
 // slices already made: the keepers hold it back until the write ends
-// (`hold`, `unhold`). After the commit, what is kept equals a whole run.
+// (`hold`, `unhold`). After the commit, what is kept equals a whole run. So
+// do a node's kept holders (EA15b part 9).
 //
 // The thread here is a second, read-only connection to the same file, read
 // when a run is asked for and answered when the test lets it.
@@ -24,7 +25,11 @@ import { ChangeSets } from '../change-sets.js'
 import { DB_FILENAME, openDatabase } from '../db/index.js'
 import { registerQueryFunctions } from '../db/query-functions.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { createBlock } from './blocks.js'
+import { addPropertyValue, createBlock } from './blocks.js'
+import { readHolders } from './holders.js'
+import { HolderKeeper, holderColumns, type HolderColumns } from './holders-kept.js'
+import { fieldRowId } from './tag-fields.js'
+import { setTagFieldSetting } from './tag-field-settings.js'
 import { movePlacement } from './placements.js'
 import type { Ctx } from './context.js'
 import { ListKeeper, sortWhole, type OrderColumns } from './list-kept.js'
@@ -232,6 +237,68 @@ describe('a whole run on the search thread, through a large write', () => {
     await first
     expect(readChildrenWindows(whole, [window])[0]!.rows).toHaveLength(32)
     expect(await readListWindows(ctx, [window])).toEqual(readChildrenWindows(whole, [window]))
+  })
+})
+
+describe("a node's holders on the search thread, through a large write (EA15b part 9)", () => {
+  it('a node’s holders sorted again in the middle of the write start once it commits, and the list equals a whole read', async () => {
+    const trashHeld = new TrashHeldWatch(db)
+    trashHeld.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    const answers = gate()
+    const holders = new HolderKeeper({
+      from: 0,
+      // As `search-worker.ts` reads them, on its own connection.
+      build: (nodeId) => answers.later((): HolderColumns | null => holderColumns({ db: thread, requestOrgSync: () => {} }, nodeId)),
+    })
+    const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+    const ctx: Ctx = { ...whole, holders }
+    changes.drain()
+
+    // A window asks for Todo's holders: the sort is out on the thread, reading them as they are.
+    const first = holders.ready(ctx, TODO)
+    await turn()
+    expect(answers.asked).toEqual([{ inTransaction: false }])
+
+    // A large write: rows made with a status naming Todo, and in its middle a
+    // tag's heading for the field set, which lets the sort go: it sorts again.
+    const steps: WriteSteps<void> = {
+      kind: 'add',
+      total: 21,
+      steps: (function* (): Generator<number, void, void> {
+        for (let done = 1; done <= 21; done++) {
+          if (done === 11) setTagFieldSetting(ctx, STATUS, 'task', { inverseName: 'Tasks on it' })
+          else {
+            const row = createBlock(ctx, `task ${done}`, null, HOME, positionAfterLast(db, HOME)).block.id
+            addPropertyValue(ctx, { id: fieldRowId(row, STATUS), blockId: row, propertyId: STATUS }, 'Todo', TODO)
+          }
+          yield done
+        }
+      })(),
+    }
+    await largeWrite(
+      steps,
+      {
+        hold: () => holders.hold(),
+        unhold: () => holders.unhold(),
+        take: () => {
+          const body = changes.drain()
+          if (body !== null) holders.take(ctx, body, body.followers ?? [])
+        },
+      },
+      (slice) => {
+        if (slice === 14 || slice === 18) answers.release()
+      },
+    )
+    for (let i = 0; i < 20 && answers.asked.length < 2; i++) await turn()
+    expect(answers.asked).toEqual([{ inTransaction: false }, { inTransaction: false }])
+    answers.release()
+    expect(await first).toBe(true)
+    const fresh = readHolders(whole, TODO)
+    expect(fresh.filter((e) => e.section === 'Tasks on it').length + fresh.filter((e) => e.section === null).length).toBe(fresh.length)
+    expect(fresh.length).toBeGreaterThanOrEqual(21)
+    expect(holders.keptOf(TODO)).toEqual(fresh)
   })
 })
 

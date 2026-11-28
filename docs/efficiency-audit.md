@@ -1219,6 +1219,13 @@ most on the main process, none over 50 ms, the first 27 ms, and 6 landings
 of 15 to 34 ms. At 28k and 56k: typing 71 and 89 ms, the hold 57 and 47 ms,
 steps 39 and 35 ms at most. Left: E39.
 
+**Still open, found again by part 9's planning (2026-11-28):** the edit's
+end names every holder in one change set (`followers`), 113k ids at a
+million, which every window and keeper then reads. The night's after-lines
+held 84 and 32 ms at 500k and a million: under budget, and growing with the
+holders. The kept searches, lists and holders move none of them (part 2,
+part 9).
+
 ### E23 — A page that gives way to another lays the page out once a row *(high, every page change)*
 
 Found 2026-11-11 from your Inbox: on four of your pinned pages the title
@@ -1778,7 +1785,7 @@ counts. A past version History opens skips the count (`days: false`).
 `day-rows.test.ts` holds that a load leaves no whole count to the first
 read.
 
-### E39 — A node's save still reads its holders' rows for what a page shows *(medium, grows with values)*
+### E39 — A node's save still reads its holders' rows for what a page shows *(fixed 2026-11-28, EA15b part 9)*
 
 Found 2026-11-21 by EA15b part 2d's probe ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md),
 "Part 2d, built"). With the document's translator no longer reading every
@@ -1806,6 +1813,8 @@ rule (2026-11-27): "typing a word can never take 5.8 s, and no progress bar
 or loading state would mitigate that." The save is sent 300 ms after the
 last key, so a pause of a third of a second mid-sentence sets it off and the
 keys after it wait. E39 is first in the fix order. **Corrected by part 9's planning (2026-11-28):** most of those seconds are the catalogue's End key, which on the Mac scrolls the page through the References with the caret in the title, each window call on the way reading every holder (0.65 s a call at 500k, about 1.6 s at a million). The typed word's own reads are about 0.7 s at 500k and 1.3 s at a million, over five calls, each also reading every value naming the node. Part 9 plans both away.
+
+**Fixed 2026-11-28 by EA15b part 9** ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), "Part 9, built"). A node's holders are read light, once, and sorted in References' order; from 500 values they are kept in the main process, sorted on the search thread and moved by each change set (`holders-kept.ts`), and each window places its own rows. The word's own reads read none of the holders: the fields naming a node are counted (`value_fields`, migration v47), the task boxes' read follows a text that says `true`, the save picks the nodes first and counts their values from `value_fields`, and the document's own labels have a partial index. The catalogue measures the node's page, its End and the word as three gestures. The rename probe, main process's longest hold: the page 16, 87 and 139 ms at 100k, 500k and a million; End 36, 129 and 163 ms; the word 58, 83 and 95 ms. End stays past the plan's 100 ms at 500k and a million, inside EA15's 250 (E99).
 
 ### E40 — A catch-up writes its largest file once a step *(medium at scale, every rename)*
 
@@ -2715,6 +2724,42 @@ document's translator taking it in 1,725 steps (27.8 s); its after-line
 held 343 ms (the snapshot's 22 s and History's commit, 15 s). Cause of the
 long slice to find. **Test**: the delete at 500k with no hold past 250 ms.
 
+### E96 — A References row asks whether its block is a date as it mounts *(medium at scale, every sweep)*
+
+Found 2026-11-28 by part 9's budgets: each row a References list mounts
+asks `is_calendar_block` of its block (`useBlockMenuActions`, kept for the
+session), one call a row. End on the page of the node the most values name
+mounted 10 rows' worth of them at 9,847 blocks and 83 at 28,397, as the
+page swept through the node's holders; at 500k the sweep passes about
+twenty times as many. Each call is cheap (0.02 ms on the main process), the
+trips are the cost. CLAUDE.md's rule is that a row reads nothing as it
+mounts: the answer belongs in the row's facts (`RowFacts`,
+`completeRows`). **Test**: End on that page asks no `is_calendar_block`.
+
+### E97 — A list sorted by a field reads every holder of a node a change set names *(to check, grows with values)*
+
+Found 2026-11-28 by part 9's planning: `ListKeeper.take` reads the holders
+of every node a change set names in `places` or `refs` when a kept list
+sorts or groups by a field (`list-kept.ts`, `SELECT DISTINCT bp.block_id
+… v.ref_block_id IN … AND bp.property_id IN …`). Setting a task's field to
+the option 56,484 values name, with a board sorted by that field, reads
+those 56,484 values at 500k: the same shape timed 49 ms in `fieldsNaming`
+before part 9 kept it. To measure. **Test**: that write with a sorted
+board reads none of the option's other holders.
+
+### E98 — A References window reads its first rows twice as it mounts *(low)*
+
+Found 2026-11-28 by part 9's planning, at every open at 100k: the window's
+row virtualizer reports its first range before the list's own first read,
+so it asks for chunks 0 and 1, then its first read starts a new generation
+and asks for chunk 0 again. Each read is a window's cost since part 9
+(about 3 ms per 100 rows); the first is thrown away. **Test**: a page's
+References window mounts with one read.
+
+### E99 — End on the page of a node many values name holds 129 ms at 500k *(medium at scale)*
+
+Found 2026-11-28 by EA15b part 9's probe. End on the Mac scrolls the page through every row of the node's References; the sweep asks a window of rows at each place it passes (29 windows of 100 rows at 500k), and since part 9 the main process is let go between two windows. Each window's statements add up to about 9 ms at 500k: most of it the rows' paths, read a statement a level above each row (11,778 statements for 2,884 rows, `buildAncestorPaths`), and their facts. The longest hold is still 129 ms at 500k and 163 at a million, inside EA15's 250 and past the plan's 100: what fills it beyond a window's SQL is to find (a profile of the main process over End). Your word on the line (2026-11-28): "0.1 s of wait to go to the bottom of a page seems acceptable". **Fix** directions: a row's path read for a window in one statement; the stretch's cause. **Test**: End on that page at 500k with no hold past 100 ms.
+
 ### E37 — A portal opened every row under its node *(critical)*
 
 Found 2026-11-19 by Miguel: Alt+click on "Aleph" on 19 November held the
@@ -2734,7 +2779,7 @@ with 26 calls and no long task, Phase 1's row 56 rows and none.
 A row's own children past 500 still mount 500 at once (EA10's "Show 500
 more"), until VZ3 windows them.
 
-### E38 — A node's place count reads every value naming it *(to check, grows with values)*
+### E38 — A node's place count reads every value naming it *(fixed 2026-11-28, EA15b part 9)*
 
 Found 2026-11-19 with the clone rule's fields (docs/plans/exact-clones.md,
 revised): a field that holds a node is one of its places, so
@@ -2749,6 +2794,8 @@ would cost each of its cells about 0.1 s. **Fix** direction: read the count
 from `block_places`, which keeps it (migration v41) and which
 `kept-counts.test.ts` holds to the recount, settled before the read.
 **Test**: a value's cell of a node with 100,000 values reads in under 1 ms.
+
+**Fixed 2026-11-28 by EA15b part 9**: `batchPlaceCounts` reads `block_places`, settled first (`keptPlaces`), and the stand-ins of a block it holds no row for; while a load rests the count triggers it counts from the tables. The settle counts a node past 1,000 values from their index, less the values its trashed holders hold. At 500k, for the node 56,484 values name: the place count 0.01 ms (53.9 before), the settle after a value names it 0.93 ms (54.7 before). `kept-counts.test.ts` holds the settle at 20,000 values to its cost at 1,000.
 
 ## Measured and fine
 
@@ -3101,7 +3148,7 @@ Past 250 ms of hold, ms (a frame is 16 ms; a wait feels slow from about
 
 | Gesture | 500k | 1m | Where it goes |
 |---|---|---|---|
-| type a word in a node many values name | 5,759 | 13,455 | the References' window read (E39) |
+| type a word in a node many values name | 5,759 | 13,455 | the References' window read (E39). Since part 9: the word 83 and 95, the page 87 and 139, End 129 and 163 |
 | a page | 1,151 | 2,043 | Unlinked mentions read every match (E88) |
 | Home | 822 | 675 | its 11 search nodes at once (E89) |
 | paste a thousand rows | 409 | 1,013 | a slice of the write (E91) |

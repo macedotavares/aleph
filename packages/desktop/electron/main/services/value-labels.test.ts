@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Database, Statement } from 'better-sqlite3'
 import type { FilterNode, SearchQuery } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -24,6 +23,10 @@ import { executeSearchQuery, setBlockKind, setSearchQuery } from './search.js'
 import { SearchKeeper } from './search-kept.js'
 import { getBlockView, setBlockView } from './views.js'
 import { writtenValues } from '../../../test-support/org-text.js'
+import { counted, flatBetween } from '../../../test-support/counted.js'
+import { ESTADO, HOLDERS as NAMED_HOLDERS, HOME, NAMED, namedSource } from '../../../test-support/named-node.js'
+import { batchPlaceCounts } from './clone-rule.js'
+import { anyTagTask } from './tag-tasks.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -161,26 +164,6 @@ function phaseSource(): string {
   )
 }
 
-/** Every statement run while `fn` runs, counted. */
-function counted<T>(db: Database, fn: () => T): { result: T; runs: number } {
-  const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as Record<string, (...args: unknown[]) => unknown>
-  const originals = new Map<string, (...args: unknown[]) => unknown>()
-  let runs = 0
-  for (const method of ['run', 'get', 'all', 'iterate']) {
-    const original = proto[method]!
-    originals.set(method, original)
-    proto[method] = function (this: Statement, ...args: unknown[]) {
-      runs++
-      return original.apply(this, args)
-    }
-  }
-  try {
-    return { result: fn(), runs }
-  } finally {
-    for (const [method, original] of originals) proto[method] = original
-  }
-}
-
 describe('a word typed in a node 10,000 values name (E22)', () => {
   it('writes its row alone and re-tests no holder; the edit ends naming each holder once', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'aleph-value-labels-'))
@@ -261,6 +244,58 @@ describe('a word typed in a node 10,000 values name (E22)', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   }, 60_000)
+})
+
+// The counting test (E39, EA15b part 9): a word typed in a node many values
+// name reads none of its holders, whatever their number: the fields naming
+// it are counted (`value_fields`), the task boxes' read follows a text that
+// says `true` alone, and the clone rule reads the kept places.
+describe('a word typed in a node 20,000 values name costs what it costs at 1,000 (E39)', () => {
+  it('runs the same statements, in at most four times the time plus 3 ms', async () => {
+    const made: Array<{ db: ReturnType<typeof openDatabase>; dir: string }> = []
+    const at = async (count: number) => {
+      const dir = mkdtempSync(join(tmpdir(), 'aleph-value-labels-e39-'))
+      const db = openDatabase(dir)
+      made.push({ db, dir })
+      loadWorkspace(db, namedSource(count, { boxes: true }))
+      expect(anyTagTask(db)).toBe(true)
+      const changes = new ChangeSets(db)
+      changes.install()
+      const searches = new SearchKeeper()
+      const lists = new ListKeeper({ from: 0 })
+      const ctx: Ctx = { db, requestOrgSync: () => {}, searches, lists }
+      const search = createBlock(ctx, 'done ones', null, HOME, 'z-search').block.id
+      setBlockKind(ctx, search, 'search')
+      const query: SearchQuery = {
+        filter: { kind: 'property', key: 'estado', op: 'eq', values: [{ type: 'free', raw: 'done', refBlockId: NAMED }] },
+        limit: 50,
+      }
+      setSearchQuery(ctx, search, query)
+      setBlockView(ctx, NAMED_HOLDERS, { sort: { by: 'field', propertyId: ESTADO, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
+      changes.drain()
+      expect(await executeSearchQuery(ctx, search, query)).toHaveLength(50)
+      await readListWindows(ctx, [{ parentId: NAMED_HOLDERS, at: { index: 0 }, count: 20 }])
+      expect(lists.kept(ctx, NAMED_HOLDERS, getBlockView(db, NAMED_HOLDERS)!, false)).not.toBeNull()
+      let n = 0
+      return () => {
+        updateBlock(ctx, NAMED, `done ${n++}`, null, { labels: 'later' })
+        const body = changes.drain()!
+        lists.take(ctx, body)
+        searches.take(ctx, body)
+        batchPlaceCounts(ctx, [NAMED])
+      }
+    }
+    try {
+      const small = await at(1_000)
+      const large = await at(20_000)
+      expect(flatBetween(small, large).message).toBe('')
+    } finally {
+      for (const { db, dir } of made) {
+        db.close()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  }, 120_000)
 })
 
 // The catch-up (EA15b part 2c): the save after the word writes the node's

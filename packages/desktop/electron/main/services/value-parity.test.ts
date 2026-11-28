@@ -19,6 +19,7 @@ import { addPropertyValue, getRenderingCount } from './blocks.js'
 import { subtreeIds } from '../history/restore.js'
 import { liveAmong } from './library-filing.js'
 import { buildAncestorPaths, getBlockAncestors, getBlockBreadcrumbs, getBlockReferences } from './placements.js'
+import { readEntriesWindows } from './entries-window.js'
 import { ancestorsOf, tiedTo } from './related.js'
 import { fieldRowId } from './tag-fields.js'
 import { documentText, listSemanticDocuments, semanticDocuments } from './semantic-documents.js'
@@ -192,6 +193,41 @@ describe('paths', () => {
       const pathOf = (block: string) => mentions.find(entry => entry.block.id === block)!.ancestors.map(entry => entry.blockId)
       expect(pathOf(RR).slice(-2)).toEqual([F, R])
       expect(asRow(pathOf(VR))).toEqual(pathOf(RR))
+    }))
+
+  // EA15b part 9: References' "Appears as" lists read by window take each
+  // window's holders from one sorted read of the node's holders, and place
+  // them for the window alone. A node with no row of its own, held in two
+  // nodes' fields, lists as a node with a row does.
+  it('the References of a node held in fields list each holder once a value, by window as whole, as for a node with a row', () =>
+    withDb(ctx => {
+      const entryOf = (e: { block: { id: string }; placement: { id: string } }) => `${e.block.id} ${e.placement.id}`
+      for (const [node, holders] of [
+        [W, [F, G]],
+        [P, [F]],
+      ] as const) {
+        const groups = getBlockReferences(ctx, node, 50, 0, 50, 0, 1_000, 0, null).appearsAsProperty
+        expect(groups.length).toBeGreaterThan(0)
+        for (const group of groups) {
+          const whole = group.entries.map(entryOf)
+          expect(whole).toHaveLength(group.total)
+          // Each holder once a value: the node's holders here hold one value each.
+          expect(new Set(group.entries.map(e => e.block.id)).size).toBe(whole.length)
+          const list = { kind: 'field' as const, blockId: node, name: group.propertyName }
+          const windows = readEntriesWindows(ctx, [
+            { list, start: 0, count: group.total },
+            { list, start: 0, count: 1 },
+            { list, start: 1, count: 5 },
+            { list, start: group.total, count: 5 },
+          ])
+          expect(windows.map(w => w.length)).toEqual([group.total, group.total, group.total, group.total])
+          expect(windows[0]!.rows.map(entryOf)).toEqual(whole)
+          expect(windows[1]!.rows.map(entryOf)).toEqual(whole.slice(0, 1))
+          expect(windows[2]!.rows.map(entryOf)).toEqual(whole.slice(1, 6))
+          expect(windows[3]!.rows).toEqual([])
+        }
+        expect(groups.flatMap(g => g.entries.map(e => e.block.id)).sort()).toEqual([...holders].sort())
+      }
     }))
 })
 

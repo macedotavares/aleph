@@ -141,3 +141,45 @@ export function holderSections(db: Database, refs: ReadonlyArray<{ blockId: stri
   for (const r of rows) out[r.i] = inverseSectionName({ inverseName: r.name || null, partOf: r.part === 1 })
   return out
 }
+
+/**
+ * The section each holder's field lists it under, as `holderSections`
+ * answers for the same refs: the definitions among them read once, and a
+ * field no tag sets a heading or a switch on answering its own at once;
+ * only the rest go through `holderSections`, which reads each holder's
+ * tags (EA15b part 9, decision 6: 0.58 ms against 23.6 at 500k blocks, a
+ * node 56,484 values name). A ref with no definition stays in References.
+ */
+export function sectionsByField(db: Database, refs: ReadonlyArray<{ blockId: string; propertyId: string | null }>): Array<string | null> {
+  const out: Array<string | null> = refs.map(() => null)
+  if (refs.length === 0) return out
+  const ids = [...new Set(refs.flatMap((r) => (r.propertyId === null ? [] : [r.propertyId])))]
+  if (ids.length === 0) return out
+  const defs = new Map<string, { own: string | null; set: boolean }>()
+  for (const d of db
+    .prepare(
+      'SELECT pd.id AS id, pd.inverse_name AS inverse_name, pd.part_of AS part_of, ' +
+        'EXISTS (SELECT 1 FROM tag_field_settings s WHERE s.property_id = pd.id) AS set_by_tag ' +
+        'FROM property_definitions pd WHERE pd.id IN (SELECT value FROM json_each(?))',
+    )
+    .all(JSON.stringify(ids)) as Array<{ id: string; inverse_name: string | null; part_of: number | null; set_by_tag: number }>) {
+    defs.set(d.id, { own: inverseSectionName({ inverseName: d.inverse_name || null, partOf: d.part_of === 1 }), set: d.set_by_tag === 1 })
+  }
+  const byTag: number[] = []
+  refs.forEach((r, i) => {
+    const def = r.propertyId === null ? undefined : defs.get(r.propertyId)
+    if (def === undefined) return
+    if (def.set) byTag.push(i)
+    else out[i] = def.own
+  })
+  if (byTag.length > 0) {
+    const names = holderSections(
+      db,
+      byTag.map((i) => ({ blockId: refs[i]!.blockId, propertyId: refs[i]!.propertyId! })),
+    )
+    byTag.forEach((i, k) => {
+      out[i] = names[k] ?? null
+    })
+  }
+  return out
+}

@@ -334,11 +334,11 @@ export class SerializeModel {
     for (const id of tags.tagClippings) model.data.tagClippings.add(id)
     for (const [id, name] of tags.tagChildren) model.data.tagChildren.set(id, name)
     for (const def of readPropertyDefs(db, 'trashed in scope')) model.trashedDefinitions.set(def.id, def)
+    // How many values name each node, from their kept count (`value_fields`,
+    // migration v47): a node many values name is counted with no read of
+    // them (EA15b part 9: 5.4 ms a catch-up step at 500k, 284 steps).
     const counts = db
-      .prepare(
-        'SELECT ref_block_id AS id, COUNT(*) AS n FROM block_property_values ' +
-          'WHERE ref_block_id IN (SELECT value FROM json_each(?)) GROUP BY ref_block_id',
-      )
+      .prepare('SELECT node AS id, sum(count) AS n FROM value_fields WHERE node IN (SELECT value FROM json_each(?)) GROUP BY node')
       .all(JSON.stringify([...model.valueCount.keys()])) as Array<{ id: string; n: number }>
     for (const { id, n } of counts) model.valueCount.set(id, n)
     for (const holder of new Set([...model.propRowsOf.keys(), ...model.hiddenOf.keys(), ...model.viewOf.keys()])) {
@@ -418,7 +418,8 @@ export class SerializeModel {
     const values = new Map(
       (statement(
         db,
-        'SELECT ref_block_id AS id, COUNT(*) AS n FROM block_property_values WHERE ref_block_id IN (SELECT value FROM json_each(?)) GROUP BY ref_block_id',
+        // From the kept count (`value_fields`), as above.
+        'SELECT node AS id, sum(count) AS n FROM value_fields WHERE node IN (SELECT value FROM json_each(?)) GROUP BY node',
       ).all(ids) as Array<{ id: string; n: number }>).map(r => [r.id, r.n]),
     )
     const sources = new Set(

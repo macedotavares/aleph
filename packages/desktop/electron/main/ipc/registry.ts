@@ -160,7 +160,7 @@ export const HANDLERS: Record<string, Handler> = {
   search_blocks: (c, x) => blocks.searchBlocks(c, a(x, 'query')),
   recent_blocks: (c) => blocks.recentBlocks(c),
   find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),
-  read_entries_windows: (c, x) => entriesWindow.readEntriesWindows(c, a(x, 'reads')),
+  read_entries_windows: (c, x) => entriesWindow.readEntriesWindowsKept(c, a(x, 'reads')),
   search_tags: (c, x) => blocks.searchTags(c, a(x, 'query')),
   get_tags_with_properties: (c, x) => blocks.getTagsWithProperties(c, a(x, 'propertyIds')),
   get_tag_field_ids: (c, x) => blocks.getTagFieldIds(c, a(x, 'tag')),
@@ -176,7 +176,7 @@ export const HANDLERS: Record<string, Handler> = {
     blocks.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
   get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
   // The named sections under a block's Properties (inverse relations).
-  get_inverse_relations: (c, x) => placements.getInverseRelations(c, a(x, 'blockId'), a(x, 'limit'), (x as { withMade?: boolean }).withMade === true),
+  get_inverse_relations: (c, x) => entriesWindow.readInverseRelationsKept(c, a(x, 'blockId'), a(x, 'limit'), (x as { withMade?: boolean }).withMade === true),
   get_related: (c, x) => related.getRelated(c, a(x, 'blockId')),
   connect_trail: (c, x) => trailAnswer.getTrailAnswer(c, a(x, 'from'), a(x, 'to'), TRAIL_CONFIG.meaning, a<string[][]>(x, 'dismissed')),
   connect_candidates: (c, x) => trailCandidates.connectCandidates(c, a(x, 'from'), a(x, 'query'), a(x, 'limit')),
@@ -288,7 +288,7 @@ export const HANDLERS: Record<string, Handler> = {
   create_link_target: (c, x) => blocks.createLinkTarget(c, a(x, 'content')),
   create_source_search: (c, x) => nodeSources.createSourceSearch(c, a(x, 'defId')),
   get_block_references: (c, x) =>
-    placements.getBlockReferences(
+    entriesWindow.readBlockReferencesKept(
       c,
       a(x, 'blockId'),
       a(x, 'mentionsLimit'),

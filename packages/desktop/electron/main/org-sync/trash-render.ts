@@ -26,7 +26,7 @@ import {
   type TrashPlace,
 } from '@aleph/org'
 import { SerializeModel } from './serialize-data.js'
-import { CANONICAL_ORDER } from '../services/placements.js'
+import { CANONICAL_ORDER } from '../services/node-places.js'
 import { readIndexZone } from '../org-file-state.js'
 
 /** A trashed block the Trash shows, and when it went. */

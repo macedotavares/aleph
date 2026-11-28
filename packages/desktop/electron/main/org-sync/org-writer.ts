@@ -1259,12 +1259,16 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // is written in full, in its first holder's Properties outline, and one
   // whose places changed may have just lost or gained its last. And the
   // values with no place a changed holder holds, whose heading may move to
-  // another holder (docs/plans/fields-as-rows.md).
+  // another holder (docs/plans/fields-as-rows.md). The nodes are picked
+  // first, by what depends on them alone, so a node many values name with a
+  // place of its own reads none of its holders (EA15b part 9: 10.2 ms
+  // against 0.02 at 500k, a node 56,484 values name).
   for (const id of db
     .prepare(
-      'SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id ' +
-        'WHERE v.ref_block_id IN (SELECT value FROM json_each(@facts)) AND (v.ref_block_id IN (SELECT value FROM json_each(@moved)) ' +
-        'OR NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = v.ref_block_id AND p.parent_id IS NOT NULL))',
+      'WITH f(id) AS (SELECT j.value FROM json_each(@facts) j WHERE j.value IN (SELECT value FROM json_each(@moved)) ' +
+        'OR NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = j.value AND p.parent_id IS NOT NULL)) ' +
+        'SELECT DISTINCT bp.block_id FROM f CROSS JOIN block_property_values v ON v.ref_block_id = f.id ' +
+        'JOIN block_properties bp ON bp.id = v.property_id',
     )
     .pluck()
     .all({ facts: json([...blocks, ...linked, ...lists]), moved: json(recorded.moved) }) as string[]) {

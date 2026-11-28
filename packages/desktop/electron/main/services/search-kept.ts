@@ -414,11 +414,14 @@ export class SearchKeeper {
       else for (const f of kept.valueFields) fields.add(f)
     }
     if (fields.size === 0 && !any) return new Set()
+    // From the kept count of each node's fields (`value_fields`, migration
+    // v47), where `''` stands for a field with no definition: none of the
+    // values naming a node read (EA15b part 9, E39).
     return new Set(
       statement(
         ctx.db,
-        `SELECT DISTINCT bp.property_id FROM block_property_values v CROSS JOIN block_properties bp ON bp.id = v.property_id
-          WHERE v.ref_block_id ${IN} AND (? OR bp.property_id ${IN})`,
+        `SELECT DISTINCT definition FROM value_fields
+          WHERE node ${IN} AND (? OR definition ${IN})`,
         { pluck: true },
       ).all(JSON.stringify(ids), any ? 1 : 0, JSON.stringify([...fields])) as string[],
     )
