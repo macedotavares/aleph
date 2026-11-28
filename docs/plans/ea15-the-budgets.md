@@ -5496,6 +5496,40 @@ The night run's relaunch at 500k held the main process 1,584 ms, 863 of it one s
 
 **Questions for you.** None.
 
+### Part 16, E95 and E94 with E83: a large write's WAL checkpoint runs on the save thread (planned 2026-11-28)
+
+The night run found deleting the tag on the most rows holding the main process 0.6 s at 500k (E95), and its undo and the other computer's take of it holding 0.5 to 0.6 s (E83, E94). Planned and built by the main session, at your word of 2026-11-28.
+
+#### Read and measured
+
+A probe on today's main (ec6efcce's build, the model out, the grown 500k; this session's scratchpad `probe/bigwrites.spec.ts`), each gesture with a CPU profile of the main process, and the write line's own lines:
+
+| At 500k | main held | the write line's line |
+|---|---|---|
+| a word typed on the catalogue's page, its file's first save since the open | 330 ms | the save 318 ms on the main process (E100) |
+| a thousand rows pasted on the busiest day | 314 ms | 32 slices, the longest 55 ms, its commit 40 ms, its checkpoint 90 ms |
+| the tag on the most rows deleted (22,950 rows) | 525 ms | 774 slices over 39 s, the longest 400 ms, its commit 197 ms, **its checkpoint 491 ms** |
+| its undo | 534 ms | 4,599 slices over 208 s, the longest 84 ms, its commit 200 ms, **its checkpoint 479 ms**; its first change 765 ms after the key |
+
+- **The checkpoint is the longest hold of the delete and of its undo.** The commit of a large write turns SQLite's own checkpoint off and the line checkpoints the WAL in the next task (part 4b, E44), on the main process: every page the write wrote, copied into the database.
+- **What else holds**: the delete's longest slice (400 ms) and the commit (about 200 ms) are each a step of the main connection's own; the paste's 314 ms is in none of its slices, and the profile can't say which task held it; the first save reads Aleph's copy of its file whole (`readFileSync`, about 100 ms of it). These are the next parts'.
+- **The undo runs 5 times longer than the delete** (208 s against 39 s), its slices short. Its cause is to find.
+
+#### Decisions already made
+
+1. **The checkpoint after a large write runs on the save thread** (`save-bytes-worker.ts`), on a connection of its own opened for it, PASSIVE. Reason: SQLite lets another connection checkpoint while this one writes; the thread is the session's, started at the first large save, and a checkpoint needs no heap.
+2. **The line lets go once the write commits**; the main connection's commits checkpoint again (`wal_autocheckpoint`) only once every large write's checkpoint out has ended, counted on the line. Reason: a call's commit meanwhile would otherwise checkpoint the whole WAL on the main process, the cost moved to it.
+3. **At quit (`finish`), and with no save thread (tests), the line checkpoints on the main process as before.** A checkpoint the thread fails leaves it to the next commit.
+
+#### Steps
+
+1. The save thread's checkpoint; the line's hook and its count; the session's wiring. Tests: the save thread checkpoints a WAL with the main connection open; the line answers the call and frees itself before the checkpoint ends, no commit checkpointing until every one out has ended, two at once; the line's other tests as they were.
+2. The probe again on a build of the part; the ledger.
+
+#### Questions for you
+
+None.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
