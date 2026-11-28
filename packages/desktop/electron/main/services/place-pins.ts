@@ -25,14 +25,15 @@ import { ownFieldId } from './own-roles.js'
 const MADE = 1
 const NAMED = 2
 
-type Scope = 'all' | 'block' | 'place'
+type Scope = 'all' | 'notes' | 'place'
 
 /**
- * Every (place, note, how) pair the index holds, or one note's (`block`, the
- * id bound as `@id`), or one place's (`place`).
+ * Every (place, note, how) pair the index holds, or some notes' (`notes`,
+ * their ids bound as `@ids`, JSON), or one place's (`place`, its id bound
+ * as `@id`).
  */
 function pairsSql(scope: Scope): string {
-  const note = scope === 'block' ? ' AND b.id = @id' : ''
+  const note = scope === 'notes' ? ' AND b.id IN (SELECT value FROM json_each(@ids))' : ''
   const place = scope === 'place' ? ' AND p.id = @id' : ''
   return `
     SELECT b.made_at AS place_id, b.id AS block_id, ${MADE} AS how
@@ -92,36 +93,56 @@ export function settlePins(db: Database): Set<string> {
   db.transaction(() => {
     const logged = statement(db, 'SELECT block_id, MAX(place) FROM pin_changes GROUP BY block_id', { raw: true }).all() as Array<[string, number]>
     statement(db, 'DELETE FROM pin_changes').run()
-    const isPlace = statement(db, 'SELECT EXISTS (SELECT 1 FROM blocks WHERE id = ? AND geo IS NOT NULL)', { pluck: true })
     // A block that became a place, or stopped being one, has its notes counted again whole.
     for (const [id, place] of logged) if (place === 1) settlePlace(db, id, changed)
-    for (const [id, place] of logged) {
-      settleNote(db, id, changed)
-      if (place === 1 || isPlace.get(id) === 1) changed.add(id)
+    const ids = logged.map(([id]) => id)
+    settleNotes(db, ids, changed)
+    // A place's own row changed: its pin with it.
+    for (const [id, place] of logged) if (place === 1) changed.add(id)
+    const places = statement(db, 'SELECT id FROM blocks WHERE geo IS NOT NULL AND id IN (SELECT value FROM json_each(?))', { pluck: true })
+    for (let at = 0; at < ids.length; at += SETTLE_CHUNK) {
+      for (const id of places.all(JSON.stringify(ids.slice(at, at + SETTLE_CHUNK))) as string[]) changed.add(id)
     }
   })()
   return changed
 }
 
-/** A note's rows made again, the counts moved by the difference. */
-function settleNote(db: Database, id: string, changed: Set<string>): void {
-  const before = new Map(statement(db, 'SELECT place_id, how FROM place_notes WHERE block_id = ?', { raw: true }).all(id) as Array<[string, number]>)
-  const after = new Map(statement(db, `SELECT place_id, how FROM (${grouped('block')})`, { raw: true }).all({ id }) as Array<[string, number]>)
+/**
+ * The notes a settle reads in one statement each way, at most. One note a
+ * statement, the relaunch after a tag came off 22,952 rows at 500k blocks
+ * settled them in 863 ms on the main process (EA15b part 15, E92).
+ */
+const SETTLE_CHUNK = 1_000
+
+/** The notes' rows made again, a chunk at a time, the counts moved by the difference. */
+function settleNotes(db: Database, ids: readonly string[], changed: Set<string>): void {
   const put = statement(db, 'INSERT INTO place_notes (place_id, block_id, how) VALUES (?, ?, ?) ON CONFLICT (place_id, block_id) DO UPDATE SET how = excluded.how')
   const drop = statement(db, 'DELETE FROM place_notes WHERE place_id = ? AND block_id = ?')
-  for (const [place, how] of before) {
-    const now = after.get(place) ?? 0
-    if (now === how) continue
-    if (now === 0) drop.run(place, id)
-    else put.run(place, id, now)
-    move(db, place, how, now)
-    changed.add(place)
-  }
-  for (const [place, how] of after) {
-    if (before.has(place)) continue
-    put.run(place, id, how)
-    move(db, place, 0, how)
-    changed.add(place)
+  const key = (place: string, note: string) => `${place}\u0000${note}`
+  for (let at = 0; at < ids.length; at += SETTLE_CHUNK) {
+    const chunk = JSON.stringify(ids.slice(at, at + SETTLE_CHUNK))
+    const before = new Map<string, [string, string, number]>()
+    for (const [place, note, how] of statement(db, 'SELECT place_id, block_id, how FROM place_notes WHERE block_id IN (SELECT value FROM json_each(?))', { raw: true }).all(chunk) as Array<[string, string, number]>) {
+      before.set(key(place, note), [place, note, how])
+    }
+    const after = new Map<string, [string, string, number]>()
+    for (const [place, note, how] of statement(db, `SELECT place_id, block_id, how FROM (${grouped('notes')})`, { raw: true }).all({ ids: chunk }) as Array<[string, string, number]>) {
+      after.set(key(place, note), [place, note, how])
+    }
+    for (const [k, [place, note, how]] of before) {
+      const now = after.get(k)?.[2] ?? 0
+      if (now === how) continue
+      if (now === 0) drop.run(place, note)
+      else put.run(place, note, now)
+      move(db, place, how, now)
+      changed.add(place)
+    }
+    for (const [k, [place, note, how]] of after) {
+      if (before.has(k)) continue
+      put.run(place, note, how)
+      move(db, place, 0, how)
+      changed.add(place)
+    }
   }
 }
 

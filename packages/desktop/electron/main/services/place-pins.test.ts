@@ -22,6 +22,7 @@ import { getInverseRelations } from './placements.js'
 import { placeFor, type Lookup } from './places.js'
 import { positionAfterLast } from './positions.js'
 import { fieldRowId } from './tag-fields.js'
+import { counted } from '../../../test-support/counted.js'
 
 let dir: string
 let db: Db
@@ -201,6 +202,25 @@ describe('the Map’s pins', () => {
         return wholeScans(sql, plan.map((r) => r.detail), partial).map((scan) => `${scan}\n  in ${sql.replace(/\s+/g, ' ').slice(0, 160)}`)
       })
     expect(found).toEqual([])
+  })
+
+  it('settles a log of thousands of notes in a few statements, as a count from scratch counts them (E92)', async () => {
+    const aleixo = (await placeFor(ctx(), CASA, 'neighbourhood', lookup))!
+    // 2,500 notes, a third of them made at the place, then each logged again, as a tag taken off them logs them.
+    const notes = Array.from({ length: 2_500 }, (_, i) => note(`note ${i}`))
+    settlePins(db)
+    const made = db.prepare('UPDATE blocks SET made_at = ? WHERE id = ?')
+    notes.forEach((id, i) => {
+      if (i % 3 === 0) made.run(aleixo, id)
+    })
+    db.prepare("INSERT INTO pin_changes (block_id, place) SELECT value, 0 FROM json_each(?)").run(JSON.stringify(notes))
+    const { runs, sources } = counted(db, () => settlePins(db))
+    // Reads a chunk at a time, writes each note that came to the place.
+    const reads = sources.filter((sql) => /^\s*SELECT/.test(sql) && /place_notes|UNION ALL/.test(sql)).length
+    expect(reads).toBeLessThanOrEqual(6)
+    expect(runs).toBeLessThan(2 * 834 + 20)
+    expect(kept(db)).toEqual(fromScratch())
+    expect(db.prepare('SELECT made FROM place_pins WHERE place_id = ?').pluck().get(aleixo)).toBe(834)
   })
 
   it('keeps its counts equal to a count from scratch over a walk of writes', async () => {
