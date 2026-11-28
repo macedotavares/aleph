@@ -165,6 +165,20 @@ describe('the job reads its texts in calls of a bounded size (E87)', () => {
     expect(sorted(alone)).toEqual(sorted(whole))
     expect(whole.flatMap(s => s.blocks)).toHaveLength(4002)
   }, 60_000)
+
+  it("reads within git's answer where one call for every text overflows it", () => {
+    const { job } = versions(join(root, 'cap'), text('Phase 1'), text('Phase 1 — Local', true))
+    const whole = runVersionScan(job)
+    const ids = [...new Set(job.files.flatMap(f => [f.before, f.after]).filter((id): id is string => id !== null))]
+    process.env['ALEPH_GIT_MAX_OUTPUT'] = String(1024 * 1024)
+    try {
+      // Every text in one call, as the scan read 16 files a call: past the cap (ENOBUFS).
+      expect(() => createGit(GIT, job.repo).runSyncBytes(['cat-file', '--batch'], `${ids.join('\n')}\n`)).toThrow()
+      expect(sorted(runVersionScan(job, 256 * 1024))).toEqual(sorted(whole))
+    } finally {
+      delete process.env['ALEPH_GIT_MAX_OUTPUT']
+    }
+  }, 60_000)
 })
 
 describe.skipIf(!process.env['ALEPH_PERF'])('a version of a 120 MB file (E87, pnpm test:perf)', () => {

@@ -25,8 +25,12 @@ export interface Git {
   stopAll(): void
 }
 
-/** Big enough for a version of a large workspace read back whole. */
-const MAX_OUTPUT = 512 * 1024 * 1024
+/**
+ * Big enough for a version of a large workspace read back whole: git's
+ * answer is held whole up to it. `ALEPH_GIT_MAX_OUTPUT` sets another, which
+ * a test lowers to meet it.
+ */
+const maxOutput = (): number => Number(process.env['ALEPH_GIT_MAX_OUTPUT'] ?? 512 * 1024 * 1024)
 
 /** The first of `candidates` that exists, or null: history is off without one. */
 export function locateGit(candidates: readonly string[]): string | null {
@@ -66,7 +70,7 @@ export function createGit(binary: string, gitDir: string): Git {
         const child = execFile(
           binary,
           [...args],
-          { env: gitEnvironment(binary, gitDir, date), maxBuffer: MAX_OUTPUT, encoding: 'utf8' },
+          { env: gitEnvironment(binary, gitDir, date), maxBuffer: maxOutput(), encoding: 'utf8' },
           (err, stdout, stderr) => {
             running.delete(child)
             auditGit(args, performance.now() - start, (input?.length ?? 0) + stdout.length)
@@ -84,7 +88,7 @@ export function createGit(binary: string, gitDir: string): Git {
       const out = spawnSync(binary, [...args], {
         env: gitEnvironment(binary, gitDir, date),
         input: input ?? '',
-        maxBuffer: MAX_OUTPUT,
+        maxBuffer: maxOutput(),
         encoding: 'utf8',
       })
       auditGit(args, performance.now() - start, (input?.length ?? 0) + (out.stdout?.length ?? 0))
@@ -97,7 +101,7 @@ export function createGit(binary: string, gitDir: string): Git {
       const out = spawnSync(binary, [...args], {
         env: gitEnvironment(binary, gitDir),
         input: input ?? '',
-        maxBuffer: MAX_OUTPUT,
+        maxBuffer: maxOutput(),
       })
       auditGit(args, performance.now() - start, (input?.length ?? 0) + (out.stdout?.length ?? 0))
       if (out.error) throw out.error
