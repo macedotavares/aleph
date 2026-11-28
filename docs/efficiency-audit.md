@@ -1794,6 +1794,19 @@ count and window read by index over the holders, and the edit's end's read
 by the labels that differ alone. **Test**: a word typed in a node 100,000
 values name within 250 ms.
 
+**Measured again 2026-11-27/28, at 500k and a million** (EA15b's night run,
+below): the first letter shows in 17 and 18 ms, and the main process is then
+held 5.8 s at 500k and 13.5 s at a million. Nearly all of it is the
+References' window read (`read_entries_windows`, 10 calls crossing in one
+tick): one statement reads every row naming the node, 56,484 rows a call at
+500k and 112,968 at a million, for a window of a few dozen (6.7 s and 15.9 s
+of statements). The node's save itself (`update_block`) is 135 ms at 500k
+and 230 ms at a million, two lookups of the fields naming the node. Your
+rule (2026-11-27): "typing a word can never take 5.8 s, and no progress bar
+or loading state would mitigate that." The save is sent 300 ms after the
+last key, so a pause of a third of a second mid-sentence sets it off and the
+keys after it wait. E39 is first in the fix order.
+
 ### E40 — A catch-up writes its largest file once a step *(medium at scale, every rename)*
 
 Found 2026-11-21 by the same probe. Each catch-up step is a save of its
@@ -2589,6 +2602,113 @@ they move by a factor of three with the collector's timing; read after a
 full collection they move by about 2 MB. **Test**: the budgets suite's
 memory line.
 
+### E86 — At a million, the phone's snapshot runs the main process out of memory 18 s after the first open *(critical at a million)*
+
+Found 2026-11-27 by EA15b's night run: a million blocks opened (the first
+time since EA15a), and 18 s after the open the app quit (SIGABRT): a worker
+thread of the main process ran out of the heap the main process and its
+threads share (E28), in a file write right after a message (crash report
+`Aleph-2026-11-27-184727.ips`). The thread that writes on a message is the
+snapshot's (`snapshot-worker.ts`): it builds the phone's snapshot from the
+whole index and writes it whole, 15 MB at 100k. Confirmed the same night:
+a build with the snapshot turned off (a probe patch, never committed) opened
+the same million, built its semantic index and ran 55 gestures before E87.
+The snapshot's own after-lines at 500k: 10 s to build, 1 s to write, and
+22 s of statements after a large tag delete. M6 retires the snapshot (the
+CRDT document on the phone). **Decision** for you (your answer of
+2026-11-14: a miss at a million comes back to you). **Test**: a million
+opens and runs the catalogue with the phone's snapshot on.
+
+### E87 — At a million, History's scan of a large version overflows git's output in the jobs process and falls back to the main process, which quits *(critical at a million)*
+
+Found 2026-11-28 by the snapshot-off run: right after the paste of 1,000
+rows, `[history] the scan of a large version failed in the jobs process; the
+commit scans it: spawnSync …/git ENOBUFS`. The scan read git's output into a
+buffer too small for a version touching a Library month of 116 million
+characters, and the commit scanned it on the main process instead, whose
+heap already held 1,044 MB; a second later the app quit (SIGTRAP on the main
+thread, `Aleph-2026-11-28-023236.ips`). **Fix** direction: the scan reads
+git's output as a stream (or with a buffer sized to the version), and a
+scan that fails in the jobs process is retried there, never on the main
+process. **Test**: a version of a 120 MB file scanned in the jobs process.
+
+### E88 — Opening a page reads every match of its name for Unlinked mentions *(high, every page at scale)*
+
+Found 2026-11-27 by the night run: opening a page held the main process
+1.15 s at 500k and 2.0 s at a million, nearly all `get_unlinked_mentions`:
+one statement reads every row whose words match the page's name (32,562
+rows at 500k, 65,124 at a million) to show a few. `docs/engine.md`'s rule
+for searches says a short search reads the newest rows it lists, never every
+match (`services/newest-walk.ts`). **Fix** direction: Unlinked mentions take
+the newest-first walk and stop when their page fills, the count kept apart
+or read lazily. **Test**: opening a page whose name 100,000 rows contain
+within 250 ms.
+
+### E89 — Home, a relaunch and a joining computer run their search nodes at once *(high at scale)*
+
+Found 2026-11-27 by the night run: Home's 11 search nodes run together as
+it opens, 806 ms of queries at 500k (main held 822 ms) and 2.3 s at a
+million (held 675 ms); a relaunch at 500k runs 8 for 9.5 s, and a second
+computer's join 8 for 7.5 s. A query takes about 70 ms at 500k and
+210 ms at a million. The window's batching sends them across in one tick, so their
+holds add up. **Fix** direction: a search node's first read takes its first
+window from the kept results (P5's keeper) and a run yields between
+queries; the window asks for the ones on screen first. **Test**: Home at a
+million within 250 ms of the main process.
+
+### E90 — History's commit after a save holds the main process 0.43 to 0.46 s at a million *(medium at a million)*
+
+Found 2026-11-28 by the snapshot-off run: the after-lines of tag a row, undo
+and redo held the main process 436, 462 and 430 ms, in History's commit of
+the version (3.5 to 3.7 s of it in all) of a Library month of 116 million
+characters. Fine at 500k. **Fix** direction: the commit's work past its
+first step runs in the jobs process, as its scan does (part 2e). **Test**:
+the after-lines at a million under 250 ms.
+
+### E91 — A paste of 1,000 rows holds the main process 0.41 s at 500k and 1.0 s at a million *(medium at scale)*
+
+Found 2026-11-27 by the night run: the paste answers in 5 ms; its write
+(`apply_outline_edit`, in slices since part 3) runs 3.1 s at a million and
+holds the main process 1,013 ms at once, with the rename catch-up the copy
+sets off reading counts of every value naming the pasted rows' nodes behind
+it (71 s of `labels-catch-up`, off the hold). Cause of the long slice to
+find. **Test**: the paste at a million under 250 ms of hold.
+
+### E92 — A relaunch reads a node's inverse relations a statement a row *(medium at scale)*
+
+Found 2026-11-27 by the night run: the relaunch at 500k ran
+`get_inverse_relations` once, 1.1 s, through a statement run 22,952 times,
+once for each row carrying the largest tag. **Fix** direction: one
+statement over the set. **Test**: `statement-scans.test.ts`'s count of the
+call's statements stays flat between two sizes.
+
+### E93 — After a relaunch at 500k the semantic index worked past the probe's two-hour wait *(to check)*
+
+Found 2026-11-27 by the night run: the first build of the semantic index
+finished 64 minutes after the first open; after the relaunch, a utility
+process ran at 330% of a core for the probe's whole wait (two hours) and
+the index reported itself unfinished. It may be rebuilding what it had
+built, or embedding what the catalogue's gestures changed (the largest
+tag's 22,951 rows among them). **To check** from its status and its
+database before and after a relaunch.
+
+### E94 — Another computer's large tag delete holds this one 0.59 s at 500k *(medium at scale)*
+
+Found 2026-11-27 by the night run: the second session's take of the tag
+delete (22,951 rows) landed in 1,145 steps over 157 s, the longest hold
+592 ms, past part 7's 100 ms a step; the join itself held 415 ms. Part 7
+measured up to 100k. Cause to find from the take's scopes (`COMMIT` of
+`take-apply`, 4,520 runs, 12.7 s). **Test**: the take at 500k with no hold
+past 100 ms.
+
+### E95 — Deleting the tag on the most rows holds the main process 0.6 s at 500k *(medium at scale)*
+
+Found 2026-11-27 by the night run: `delete_tag` on 22,951 rows ran 44 s in
+its slices (part 3) and held the main process 603 ms at once, with the
+document's translator taking it in 1,725 steps (27.8 s); its after-line
+held 343 ms (the snapshot's 22 s and History's commit, 15 s). Cause of the
+long slice to find. **Test**: the delete at 500k with no hold past 250 ms.
+
 ### E37 — A portal opened every row under its node *(critical)*
 
 Found 2026-11-19 by Miguel: Alt+click on "Aleph" on 19 November held the
@@ -2944,6 +3064,56 @@ Projected to a million, each grows with what it reads. From 100k to 500k,
 E30 grew 5 times and E31 4 times with the largest file; E29 6 to 7 times
 with the rows it reads; E21 15 times for 5 times the rows; and E22 29
 times, with the holders times the kept queries.
+
+## EA15b, measured at 500k and a million (2026-11-27/28)
+
+The probe's whole catalogue on a scratch build of main at 2362b297 (EA15b's
+parts 1 to 8, E81's fix and EA15c), hidden, overnight, on folders grown from
+showoff with their last 100 versions of History, in the scratchpad, deleted
+after each run: 1,000,000 blocks (2.0 GB) and 500,000 (1.0 GB). The search
+model was in the build, so each first open built the semantic index. Your
+Aleph ran throughout, untouched. Raw runs: `audit/results/500k-ea15.json`
+and `1m-nosnap.json` (gitignored), read with `pnpm efficiency:report`.
+
+- **A million opens.** The first open ran through the jobs process in 289 s
+  (index rebuilt in 223 s, then the document seeded), the main process held
+  2.7 s at its longest, 3.1 GB resident. EA15a's million ran out of memory
+  5¾ minutes into the open. 18 s after this open the app quit: the phone's
+  snapshot (E86). A second million, on a build with the snapshot off, built
+  its semantic index and ran 55 gestures, to the paste of 1,000 rows, where
+  History's scan fell back to the main process and the app quit (E87).
+- **500k ran the whole catalogue**, the second computer's join and takes
+  included, in 4.9 h: the run of 2026-11-15 died at the paste. The first
+  open took 124 s and held the main process 1.4 s; the semantic index's
+  first build 64 minutes.
+- **Every gesture shows its first change within 60 ms of its key at both
+  sizes.** What misses is the main process's hold after it, which the next
+  key waits for.
+
+Past 250 ms of hold, ms (a frame is 16 ms; a wait feels slow from about
+100 ms):
+
+| Gesture | 500k | 1m | Where it goes |
+|---|---|---|---|
+| type a word in a node many values name | 5,759 | 13,455 | the References' window read (E39) |
+| a page | 1,151 | 2,043 | Unlinked mentions read every match (E88) |
+| Home | 822 | 675 | its 11 search nodes at once (E89) |
+| paste a thousand rows | 409 | 1,013 | a slice of the write (E91) |
+| paste three rows | under 250 | 361 | to find |
+| tag a row | under 250 | 260 | to find |
+| tag a row, undo, redo: after | under 250 | 430 to 462 | History's commit (E90) |
+| delete the tag on the most rows | 603 | not reached | a slice of the delete (E95) |
+| taken: a tag deleted (the second computer) | 592 | not reached | a step of the landing (E94) |
+| a second computer joins | 415 | not reached | its search nodes (E89) |
+| a live reload | 387 | not reached | History's commit |
+| the Graph | 446 | not reached | its places saved (E84) |
+| open, index built | 1,394 | 2,714 | the first open (EA15d's) |
+| open, index kept (a relaunch) | 1,584 | not reached | search nodes (E89), inverse relations (E92) |
+
+"Not reached": the snapshot-off million stopped at the paste. Its other 45
+gestures held 250 ms or less, Tab at 217 ms and Shift+Tab at 188 ms. Two of
+a row's own gestures pass at a million, paste three rows and tag a row: by
+your rule (2026-11-27) they rank with E39.
 
 ## Where a node stands, measured (2026-11-26)
 
