@@ -730,6 +730,9 @@
       },
       "grown": {
         "statements": 421
+      },
+      "grows": {
+        "statements": "The picker lists up to 40 nodes the word matches, each with its path, read a statement a level above it (E99): the grown copy's matches sit deeper, and its word, matched by more rows, takes the newest-first walk."
       }
     },
     "a live reload": {
@@ -894,8 +897,8 @@
         "calls": 5,
         "trips": 5,
         "statements": 798,
-        "files": 36,
-        "bytes": 80213,
+        "files": 38,
+        "bytes": 84000,
         "renders": 490
       },
       "grown": {
