@@ -102,6 +102,12 @@ export interface WriteLineHooks {
   /** A slice's steps ran: its save is asked for and its change set sent. */
   changed(): void
   progress(p: LongWriteProgress): void
+  /**
+   * The WAL checkpointed after a large write's commit, off this process
+   * (EA15b part 16, E95): the save thread's connection. Absent, as in
+   * tests, or at quit, the line checkpoints here.
+   */
+  checkpoint?(): Promise<{ log: number; copied: number }>
 }
 
 /** The large write running now. */
@@ -128,6 +134,12 @@ export class WriteLine {
   private readonly reservations = new Map<number, { endTold: boolean }>()
   private readonly sliceMs: number
   private readonly pauseMs: number
+  /**
+   * The large writes whose commit turned the WAL's checkpoint off and whose
+   * checkpoint hasn't ended: the commits checkpoint again once none is left,
+   * so no call's commit pays for a large write's checkpoint.
+   */
+  private unchecked = 0
 
   constructor(
     private readonly hooks: WriteLineHooks,
@@ -311,10 +323,12 @@ export class WriteLine {
       this.running = null
       if (!this.finishing) setImmediate(() => this.drain())
     }
-    /** The commits checkpoint the WAL again, as they do outside a large write. */
+    /** This write's checkpoint is over: the commits checkpoint the WAL again, as they do outside a large write, once no other's is out. */
     const checkpointsBack = (): void => {
+      if (--this.unchecked > 0) return
+      this.unchecked = 0
       try {
-        db.pragma(`wal_autocheckpoint = ${WAL_AUTOCHECKPOINT}`)
+        if (db.open) db.pragma(`wal_autocheckpoint = ${WAL_AUTOCHECKPOINT}`)
       } catch (err) {
         console.error("[org] the index's log could not be set to checkpoint again after a large write:", err)
       }
@@ -393,6 +407,7 @@ export class WriteLine {
         try {
           // The WAL's checkpoint leaves the commit: it is the task after this one.
           unchecked = true
+          this.unchecked++
           db.pragma('wal_autocheckpoint = 0')
           db.exec('COMMIT')
         } catch (err) {
@@ -411,6 +426,20 @@ export class WriteLine {
       }
       const checkpointing = performance.now()
       unchecked = false
+      const told = `[org] a large write (${steps.kind}, ${steps.total}) ran in ${slices} ${slices === 1 ? 'slice' : 'slices'} over ${Math.round(committed.at - begun)} ms, ` +
+        `the longest ${Math.round(longest)} ms, its commit ${Math.round(committed.ms)} ms`
+      if (hooks.checkpoint !== undefined && !rest) {
+        // Off this process (EA15b part 16): the line goes now, and the
+        // commits checkpoint again once the thread is done.
+        hooks.checkpoint().then(
+          ({ log, copied }) => console.log(`${told}, its checkpoint ${Math.round(performance.now() - checkpointing)} ms on the save thread (${copied} of ${log} pages)`),
+          (err) => console.error(`${told}; its checkpoint failed on the save thread, the next commit makes it:`, err),
+        ).finally(checkpointsBack)
+        report(true)
+        resolve(ended.value)
+        leave()
+        return
+      }
       checkpointsBack()
       let checkpoint = ''
       try {
@@ -419,10 +448,7 @@ export class WriteLine {
       } catch (err) {
         console.error("[org] the index's log could not be checkpointed after a large write:", err)
       }
-      console.log(
-        `[org] a large write (${steps.kind}, ${steps.total}) ran in ${slices} ${slices === 1 ? 'slice' : 'slices'} over ${Math.round(committed.at - begun)} ms, ` +
-          `the longest ${Math.round(longest)} ms, its commit ${Math.round(committed.ms)} ms${checkpoint}`,
-      )
+      console.log(`${told}${checkpoint}`)
       report(true)
       resolve(ended.value)
       leave()

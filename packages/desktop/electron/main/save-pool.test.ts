@@ -214,6 +214,7 @@ describe("a save's bytes through the thread pool", () => {
           asked.push(texts.map(([path]) => path))
           return thread.encode(texts)
         },
+        checkpoint: (indexPath) => thread.checkpoint(indexPath),
         stop: () => {
           stopped++
           thread.stop()

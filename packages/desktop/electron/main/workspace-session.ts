@@ -1168,6 +1168,9 @@ export function createWorkspaceSession(
         sendChangeSet()
       },
       progress: sendLongWrite,
+      // The WAL's checkpoint after a large write, on the save thread's own
+      // connection (EA15b part 16, E95).
+      ...(startSaveBytes === undefined ? {} : { checkpoint: () => (saveBytes ??= startSaveBytes()).checkpoint(join(dir, DB_FILENAME)) }),
     })
     /**
      * Files changed outside Aleph are being read in the jobs process (EA15b

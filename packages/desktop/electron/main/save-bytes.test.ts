@@ -4,6 +4,7 @@
 // same save with it and without it; and a thread that fails, can't start, or
 // answers after a settle leaves the save to the main process, landed once.
 
+import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -180,6 +181,25 @@ describe('the save thread', () => {
     await new Promise(r => setTimeout(r, 50))
     expect(g.landings).toHaveLength(1)
     expect(errors).not.toHaveBeenCalled()
+  })
+
+  it("checkpoints an index's WAL on a connection of its own, the main one open (EA15b part 16)", async () => {
+    const db = new Database(join(root, 'index.db'))
+    try {
+      db.pragma('journal_mode = WAL')
+      db.pragma('wal_autocheckpoint = 0')
+      db.exec('CREATE TABLE t (x)')
+      const insert = db.prepare('INSERT INTO t VALUES (?)')
+      db.transaction(() => {
+        for (let i = 0; i < 2_000; i++) insert.run('x'.repeat(200))
+      })()
+      const done = await start().checkpoint(join(root, 'index.db'))
+      expect(done.log).toBeGreaterThan(0)
+      expect(done.copied).toBe(done.log)
+      expect(db.prepare('SELECT COUNT(*) FROM t').pluck().get()).toBe(2_000)
+    } finally {
+      db.close()
+    }
   })
 
   it('answers that wait on a stopped thread reject', async () => {

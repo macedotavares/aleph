@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Database } from 'better-sqlite3'
+import BetterSqlite, { type Database } from 'better-sqlite3'
 import { generateNKeysBetween, newBlockId, type LongWriteProgress, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
 import { DB_FILENAME, WAL_AUTOCHECKPOINT, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -432,6 +432,41 @@ describe('a large write in slices', () => {
     expect(db.inTransaction).toBe(false)
     expect(auto()).toBe(1000)
     expect((await answer).receipts).toHaveLength(30)
+    expect(underHome(db)).toBe(61)
+  })
+
+  it('a checkpoint off this process: the call answered and the line free before it ends, no commit checkpointing until every one out has ended (EA15b part 16)', async () => {
+    const { db, ctx } = index()
+    // The save thread's connection, a second one to the same file.
+    const thread = new BetterSqlite(db.name)
+    open.push(thread)
+    const releases: Array<() => void> = []
+    const { hooks } = hooked({
+      checkpoint: () =>
+        new Promise((resolve) =>
+          releases.push(() => {
+            const [row] = thread.pragma('wal_checkpoint(PASSIVE)') as Array<{ log: number; checkpointed: number }>
+            resolve({ log: row!.log, copied: row!.checkpointed })
+          }),
+        ),
+    })
+    const line = new WriteLine(hooks, { sliceMs: 0 })
+    const auto = () => db.pragma('wal_autocheckpoint', { simple: true })
+    const first = making(30)
+    expect((await line.long(db, outlineEditSteps(ctx, first), plain)).receipts).toHaveLength(30)
+    // Answered, and the line free, with the checkpoint out.
+    expect(releases).toHaveLength(1)
+    expect(line.busy).toBe(false)
+    expect(auto()).toBe(0)
+    // A second large write meanwhile: its checkpoint out too.
+    await line.long(db, outlineEditSteps(ctx, making(30, first.rows.at(-1)!.position)), plain)
+    expect(releases).toHaveLength(2)
+    releases[0]!()
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(auto()).toBe(0)
+    releases[1]!()
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(auto()).toBe(WAL_AUTOCHECKPOINT)
     expect(underHome(db)).toBe(61)
   })
 

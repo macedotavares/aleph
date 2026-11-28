@@ -4,15 +4,24 @@
 // and hashed for its blob id; the bytes go back by transfer, with no copy.
 // Under Electron the encoding costs about 1.65 ms a MB, 35 ms for a 21.6 MB
 // file, which a rename's catch-up has no room for.
+//
+// It also checkpoints the index's WAL after a large write of your own
+// (EA15b part 16, E95), on a connection of its own opened for it: 480 ms at
+// 500,000 blocks after a tag came off 22,951 rows, on the main process
+// before.
 
 import { createHash } from 'node:crypto'
 import { parentPort } from 'node:worker_threads'
+import Database from 'better-sqlite3'
 
-export interface BytesRequest {
-  id: number
-  /** Each text by its file's path. */
-  texts: Array<[path: string, text: string]>
-}
+export type BytesRequest =
+  | {
+      id: number
+      /** Each text by its file's path. */
+      texts: Array<[path: string, text: string]>
+    }
+  /** The index at `checkpoint` checkpointed, PASSIVE: what no reader holds is copied into the database. */
+  | { id: number; checkpoint: string }
 
 export type BytesAnswer =
   | {
@@ -21,8 +30,24 @@ export type BytesAnswer =
       made: Array<[path: string, blob: string, framed: ArrayBuffer, size: number]>
     }
   | { id: number; error: string }
+  /** The checkpoint's answer: the WAL's frames, and those copied. */
+  | { id: number; checkpointed: { log: number; copied: number } }
 
 parentPort?.on('message', (req: BytesRequest) => {
+  if ('checkpoint' in req) {
+    try {
+      const db = new Database(req.checkpoint, { fileMustExist: true })
+      try {
+        const [row] = db.pragma('wal_checkpoint(PASSIVE)') as Array<{ busy: number; log: number; checkpointed: number }>
+        parentPort!.postMessage({ id: req.id, checkpointed: { log: row?.log ?? 0, copied: row?.checkpointed ?? 0 } } satisfies BytesAnswer)
+      } finally {
+        db.close()
+      }
+    } catch (err) {
+      parentPort!.postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies BytesAnswer)
+    }
+    return
+  }
   try {
     const made: Array<[string, string, ArrayBuffer, number]> = []
     for (const [path, text] of req.texts) {

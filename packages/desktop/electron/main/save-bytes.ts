@@ -16,13 +16,15 @@ export interface MadeBytes {
 export interface SaveBytes {
   /** Each text's bytes and blob id, by its file's path. Rejects when the thread fails, exits or can't start. */
   encode(texts: ReadonlyArray<readonly [path: string, text: string]>): Promise<Map<string, MadeBytes>>
+  /** The index at `indexPath`'s WAL checkpointed on the thread (EA15b part 16): its frames, and those copied. Rejects as `encode` does. */
+  checkpoint(indexPath: string): Promise<{ log: number; copied: number }>
   stop(): void
 }
 
 export function startSaveBytes(workerPath: string): SaveBytes {
   let worker: Worker | null = null
   let next = 0
-  const waiting = new Map<number, { resolve: (made: Map<string, MadeBytes>) => void; reject: (err: Error) => void }>()
+  const waiting = new Map<number, { resolve: (answer: BytesAnswer) => void; reject: (err: Error) => void }>()
   const fail = (of: Worker, err: Error) => {
     // A thread stopped or replaced since: its answers were settled then.
     if (worker !== of) return
@@ -38,7 +40,7 @@ export function startSaveBytes(workerPath: string): SaveBytes {
       if (wait === undefined) return
       waiting.delete(answer.id)
       if ('error' in answer) wait.reject(new Error(answer.error))
-      else wait.resolve(new Map(answer.made.map(([path, blob, framed, size]) => [path, { framed: Buffer.from(framed), blob, size }])))
+      else wait.resolve(answer)
     })
     made.on('error', err => fail(made, err))
     made.on('exit', code => fail(made, new Error(`the save thread exited (${code})`)))
@@ -46,15 +48,25 @@ export function startSaveBytes(workerPath: string): SaveBytes {
     worker = made
     return made
   }
+  /** `make(id)` sent, its answer resolved; a thread that can't start throws in the promise, which rejects. */
+  const ask = (make: (id: number) => BytesRequest): Promise<BytesAnswer> =>
+    new Promise((resolve, reject) => {
+      const id = next++
+      const to = start()
+      waiting.set(id, { resolve, reject })
+      to.postMessage(make(id))
+    })
   return {
-    encode: texts =>
-      new Promise((resolve, reject) => {
-        const id = next++
-        // A thread that can't start throws here, and the promise rejects.
-        const to = start()
-        waiting.set(id, { resolve, reject })
-        to.postMessage({ id, texts: texts.map(([path, text]) => [path, text]) } satisfies BytesRequest)
-      }),
+    encode: async texts => {
+      const answer = await ask(id => ({ id, texts: texts.map(([path, text]) => [path, text]) }))
+      if (!('made' in answer)) throw new Error('the save thread answered no bytes')
+      return new Map(answer.made.map(([path, blob, framed, size]) => [path, { framed: Buffer.from(framed), blob, size }]))
+    },
+    checkpoint: async indexPath => {
+      const answer = await ask(id => ({ id, checkpoint: indexPath }))
+      if (!('checkpointed' in answer)) throw new Error('the save thread answered no checkpoint')
+      return answer.checkpointed
+    },
     stop: () => {
       const was = worker
       worker = null
