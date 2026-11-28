@@ -1,8 +1,11 @@
 // A large version's scan in the jobs process (EA15b part 2e,
 // docs/plans/ea15-the-budgets.md): the commit's message reads the same
 // whether the job scanned its files or the commit did, a small version asks
-// no job, and a scan that fails or a commit that holds the process leaves
-// the scan to the commit.
+// no job, a commit that holds the process scans its files itself, and a
+// scan that fails runs again in the job, and failed twice names none of the
+// version's changes (EA15b part 12, E87). The job reads its texts in calls
+// of git of a bounded size, a larger text alone, and reads the same at any
+// bound; on demand (ALEPH_PERF=1), a version of a 120 MB file.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,7 +13,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createGit } from './git.js'
 import { HISTORY_REPO, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
-import { runVersionScan, type ScanFile } from './version-scan.js'
+import { runVersionScan, type ScanFile, type Scanned } from './version-scan.js'
 import { HOME_BLOCK_ID as HOME, LIBRARY_BLOCK_ID as LIBRARY, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
 
@@ -95,7 +98,7 @@ describe('a large version', () => {
     expect(body(dir)).toContain('Blocks: ana')
   })
 
-  it('a scan that fails leaves the commit to scan its files, and a commit that holds the process asks no job', async () => {
+  it('a scan that fails runs again in the job, failed twice names none of the changes, and a commit that holds the process asks no job', async () => {
     const run = async (dir: string, how: 'fails' | 'sync') => {
       mkdirSync(dir, { recursive: true })
       let asked = 0
@@ -122,11 +125,63 @@ describe('a large version', () => {
     }
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      expect(await run(join(root, 'fails'), 'fails')).toEqual({ asked: 1, blocks: 4002 })
-      expect(errors.mock.calls.filter(call => String(call[0]).includes('the scan of a large version failed'))).toHaveLength(1)
+      expect(await run(join(root, 'fails'), 'fails')).toEqual({ asked: 2, blocks: undefined })
+      expect(errors.mock.calls.filter(call => String(call[0]).includes('the scan of a large version failed'))).toHaveLength(2)
       expect(await run(join(root, 'sync'), 'sync')).toEqual({ asked: 0, blocks: 4002 })
     } finally {
       errors.mockRestore()
     }
   }, 60_000)
+})
+
+/** A repo holding `before` and `after` as one version each, and the scan job of the files they changed. */
+function versions(dir: string, before: string, after: string): { job: Parameters<typeof runVersionScan>[0] } {
+  mkdirSync(dir, { recursive: true })
+  const h = WorkspaceHistory.open({ gitPath: GIT, dir, build: 'b1', now: () => clock })!
+  h.recordSync(files(before), 'aleph')
+  clock += 60_000
+  h.recordSync(files(after), 'aleph')
+  h.close()
+  const git = createGit(GIT, join(dir, HISTORY_REPO))
+  const tree = (rev: string) =>
+    new Map(git.runSync(['ls-tree', '-r', rev]).trim().split('\n').map(line => {
+      const [meta, path] = line.split('\t')
+      return [path!, meta!.split(' ')[2]!] as const
+    }))
+  const was = tree('main~1')
+  const is = tree('main')
+  const paths = [...new Set([...was.keys(), ...is.keys()])].filter(p => was.get(p) !== is.get(p)).sort()
+  return { job: { kind: 'scan', gitPath: GIT, repo: join(dir, HISTORY_REPO), files: paths.map(path => ({ path, before: was.get(path) ?? null, after: is.get(path) ?? null })) } }
+}
+
+const sorted = (scanned: Scanned[]) => scanned.map(s => ({ ...s, blocks: [...s.blocks].sort(), pages: [...s.pages].sort() }))
+
+describe('the job reads its texts in calls of a bounded size (E87)', () => {
+  it('reads the same with each text alone in its call as with every text in one', () => {
+    const { job } = versions(join(root, 'bound'), text('Phase 1'), text('Phase 1 — Local', true))
+    expect(job.files.length).toBeGreaterThanOrEqual(2)
+    const whole = runVersionScan(job)
+    const alone = runVersionScan(job, 1)
+    expect(sorted(alone)).toEqual(sorted(whole))
+    expect(whole.flatMap(s => s.blocks)).toHaveLength(4002)
+  }, 60_000)
+})
+
+describe.skipIf(!process.env['ALEPH_PERF'])('a version of a 120 MB file (E87, pnpm test:perf)', () => {
+  it('is scanned in the job, its texts read alone', () => {
+    // One Library month of about 120 MB, as a million blocks hold, and the same month with every 1,000th page's field changed.
+    const month = (label: string) => {
+      const parts: string[] = [`* Root\n${drawer(ROOT)}** Home\n${drawer(HOME)}*** Ana\n${drawer('ana')}** Library\n${drawer(LIBRARY)}`]
+      for (let n = 0; n < 420_000; n++) {
+        const id = `ac000000-0000-4000-a000-${String(n).padStart(12, '0')}`
+        parts.push(`*** Page ${n} of a month grown large, ${'with a title long enough to fill a line '.repeat(4)}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-01-0${(n % 9) + 1} Thu 10:00]\n:fase: [[id:ana][${n % 1000 === 0 ? label : 'Other'}]]\n:END:\n`)
+      }
+      return parts.join('')
+    }
+    const before = month('Phase 1')
+    expect(before.length).toBeGreaterThan(120_000_000)
+    const { job } = versions(join(root, 'large'), before, month('Phase 2'))
+    const scanned = runVersionScan(job)
+    expect(scanned.flatMap(s => s.blocks)).toHaveLength(420)
+  }, 600_000)
 })

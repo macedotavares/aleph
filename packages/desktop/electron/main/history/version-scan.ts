@@ -4,7 +4,11 @@
 // commit names them in its message. The scan's cost is the files' size
 // (182 ms at 56,000 blocks for the version after a rename's catch-up), so a
 // large version's runs in the jobs process, which reads both texts from the
-// repo itself; a small one's runs where the commit does.
+// repo itself; a small one's runs where the commit does. The job reads the
+// texts in calls of git of 64 MB at most, a larger one alone, as bytes,
+// each text made on its own (EA15b part 12, E87): 16 files a call, read as
+// one text, passed git's 512 MB at a million blocks, where one Library
+// month holds 116 million characters.
 
 import { LIBRARY_BLOCK_ID, LIBRARY_DIR, changedSections, scanFile } from '@aleph/org'
 import { createGit } from './git.js'
@@ -32,12 +36,12 @@ export interface Scanned {
   pages: string[]
 }
 
-/** The files a job reads in one call of git. */
-const BATCH = 16
+/** The bytes of texts a job reads in one call of git, at most: a larger text is read alone. */
+export const SCAN_CALL_BYTES = 64 * 1024 * 1024
 
 /** `cat-file --batch`'s answer as each blob's text, by its id: each header names its size in bytes. */
-export function parseBatch(out: string): Map<string, string> {
-  const bytes = Buffer.from(out, 'utf8')
+export function parseBatch(out: string | Buffer): Map<string, string> {
+  const bytes = typeof out === 'string' ? Buffer.from(out, 'utf8') : out
   const texts = new Map<string, string>()
   let at = 0
   while (at < bytes.length) {
@@ -64,15 +68,61 @@ export function scanChanged(files: readonly ScanFile[], texts: ReadonlyMap<strin
   })
 }
 
-/** The job: a few files a call of git, so it holds a few texts at a time. */
-export function runVersionScan(job: ScanJob): Scanned[] {
-  const git = createGit(job.gitPath, job.repo)
-  const out: Scanned[] = []
-  for (let at = 0; at < job.files.length; at += BATCH) {
-    const files = job.files.slice(at, at + BATCH)
-    const ids = [...new Set(files.flatMap(f => [f.before, f.after]).filter((id): id is string => id !== null))]
-    const texts = ids.length === 0 ? new Map<string, string>() : parseBatch(git.runSync(['cat-file', '--batch'], `${ids.join('\n')}\n`))
-    out.push(...scanChanged(files, texts))
+/** `cat-file --batch-check`'s answer: each blob's size in bytes, by its id. */
+function parseSizes(out: string): Map<string, number> {
+  const sizes = new Map<string, number>()
+  for (const line of out.split('\n')) {
+    const [id, type, size] = line.split(' ')
+    if (type === 'blob' && size !== undefined) sizes.set(id!, Number(size))
   }
+  return sizes
+}
+
+/**
+ * The job: the texts' sizes read first, then the files scanned a group at a
+ * time, their texts read in calls of `callBytes` at most, a larger text
+ * alone, so the job holds one group's texts at a time.
+ */
+export function runVersionScan(job: ScanJob, callBytes = SCAN_CALL_BYTES): Scanned[] {
+  const git = createGit(job.gitPath, job.repo)
+  const blobsOf = (f: ScanFile) => [f.before, f.after].filter((id): id is string => id !== null)
+  const all = [...new Set(job.files.flatMap(blobsOf))]
+  const sizes = all.length === 0 ? new Map<string, number>() : parseSizes(git.runSync(['cat-file', '--batch-check'], `${all.join('\n')}\n`))
+  const sizeOf = (id: string) => sizes.get(id) ?? 0
+  /** The texts of `ids`, a call of git for each run of them that fits `callBytes`. */
+  const read = (ids: readonly string[]): Map<string, string> => {
+    const texts = new Map<string, string>()
+    let call: string[] = []
+    let bytes = 0
+    const flush = () => {
+      if (call.length === 0) return
+      for (const [id, text] of parseBatch(git.runSyncBytes(['cat-file', '--batch'], `${call.join('\n')}\n`))) texts.set(id, text)
+      call = []
+      bytes = 0
+    }
+    for (const id of ids) {
+      if (call.length > 0 && bytes + sizeOf(id) > callBytes) flush()
+      call.push(id)
+      bytes += sizeOf(id)
+    }
+    flush()
+    return texts
+  }
+  const out: Scanned[] = []
+  let group: ScanFile[] = []
+  let bytes = 0
+  const scan = () => {
+    if (group.length === 0) return
+    out.push(...scanChanged(group, read([...new Set(group.flatMap(blobsOf))])))
+    group = []
+    bytes = 0
+  }
+  for (const file of job.files) {
+    const size = blobsOf(file).reduce((n, id) => n + sizeOf(id), 0)
+    if (group.length > 0 && bytes + size > callBytes) scan()
+    group.push(file)
+    bytes += size
+  }
+  scan()
   return out
 }

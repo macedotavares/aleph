@@ -19,6 +19,8 @@ export interface Git {
   run(args: readonly string[], input?: string, date?: number): Promise<string>
   /** The same, holding the process until it ends: at quit and at a switch. */
   runSync(args: readonly string[], input?: string, date?: number): string
+  /** The same, its output as bytes: no text is made of it whole (EA15b part 12). */
+  runSyncBytes(args: readonly string[], input?: string): Buffer
   /** Stop a command still running (a repack at quit). */
   stopAll(): void
 }
@@ -88,6 +90,18 @@ export function createGit(binary: string, gitDir: string): Git {
       auditGit(args, performance.now() - start, (input?.length ?? 0) + (out.stdout?.length ?? 0))
       if (out.error) throw out.error
       if (out.status !== 0) throw new Error(`git ${args[0]}: ${out.stderr.trim()}`)
+      return out.stdout
+    },
+    runSyncBytes(args, input) {
+      const start = performance.now()
+      const out = spawnSync(binary, [...args], {
+        env: gitEnvironment(binary, gitDir),
+        input: input ?? '',
+        maxBuffer: MAX_OUTPUT,
+      })
+      auditGit(args, performance.now() - start, (input?.length ?? 0) + (out.stdout?.length ?? 0))
+      if (out.error) throw out.error
+      if (out.status !== 0) throw new Error(`git ${args[0]}: ${out.stderr.toString('utf8').trim()}`)
       return out.stdout
     },
     stopAll() {

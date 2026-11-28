@@ -987,15 +987,23 @@ export class WorkspaceHistory {
         continue
       }
       if ('scan' in step.value) {
+        // A large version's scan runs in the jobs process, and again there
+        // when it fails (EA15b part 12, E87): the main process holds the
+        // session's heap, and at a million blocks a scan there ran it out.
+        // Failed twice, the version names none of its changes. With no jobs
+        // host (tests) the commit scans its files itself.
         let out = ''
         if (this.opts.scan !== undefined) {
-          try {
-            out = JSON.stringify(await this.opts.scan(step.value.scan))
-          } catch (err) {
-            if (!this.closed) console.error('[history] the scan of a large version failed in the jobs process; the commit scans it:', err)
+          for (let tries = 0; tries < 2 && out === ''; tries++) {
+            try {
+              out = JSON.stringify(await this.opts.scan(step.value.scan))
+            } catch (err) {
+              if (!this.closed) console.error(`[history] the scan of a large version failed in the jobs process; ${tries === 0 ? 'it runs again there' : 'the version names none of its changes'}:`, err)
+            }
+            if (this.closed) stop()
           }
+          if (out === '') out = '[]'
         }
-        if (this.closed) stop()
         step = plan.next(out)
         continue
       }
