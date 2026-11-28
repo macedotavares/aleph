@@ -81,6 +81,13 @@ fields that hold a node, the test for one, its holders, and the arms of a walk u
 down. `services/value-parity.test.ts` holds each reader's answer for a node in a field to
 its answer for a node in a row, on one workspace where each has a twin.
 
+A node's holders as References lists them, its "Appears as" groups and its named
+sections, are read by `HOLDER_VALUES_SQL` and its two companions in `node-places.ts`
+(EA15b part 9): the field's name, its definition, the holder, the value and the holder's
+last edit, light; `services/holders.ts` sorts them by the field's name, the newest edit
+first, and picks each holder's place (`CANONICAL_ORDER`) for a window's rows alone. A
+section is read once per field when no tag sets one.
+
 - **A node with no row of its own lives in its field.** Its holders are its parents: its
   path runs through the first live holder, the one whose value was made first
   (`firstLiveFieldHolder`), and a walk up or down passes through that field
@@ -396,6 +403,18 @@ changed: a new sort key, or a write that changes one without naming its row, joi
 its re-test, which `list-kept.test.ts` holds to a sort of the whole list after each
 write of a walk.
 
+A node's holders are kept the same way once 500 values name it
+(`services/holders-kept.ts`, EA15b part 9): sorted once on the search thread, and each
+change set tests again the holders it names, starting from the holder (`holdersAmong`,
+0.02 ms a holder at any size). A change to a definition or a tag's settings, a value
+block coming to mention the node, or a change past 2,000 ids lets the node's list go,
+and its next read sorts it again; the followers the edit's end names move nothing.
+`read_entries_windows`, `get_block_references` and `get_inverse_relations` wait for the
+sort (`entries-window.ts`); a call inside the main process reads the kept list or reads
+whole. A call for several windows of a node's holders reads them one at a time, the main
+process let go between two (a scroll through the list asks several at once). `holders-kept.test.ts` holds each kept list to a whole read after each write of
+the walk, with the sort answered at once and late.
+
 ## Filters
 
 A list's filter (`:FILTER_QUERY:`, docs/plans/view-filter.md) is kept in the
@@ -434,7 +453,14 @@ links, its place) joins `valueReadsOf` there: a write to such a node runs those
 queries whole once writing pauses, and re-tests none of its holders (EA15b part 2). Its re-test reads the rows it tests and builds no list from
 the tables, which `statement-scans.test.ts` holds (P5,
 `docs/plans/p5-every-search-node-kept.md`); a count a query reads is kept in
-`services/kept-counts.ts`, held by `kept-counts.test.ts`.
+`services/kept-counts.ts`, held by `kept-counts.test.ts`. Which fields name a node is
+kept there too (`value_fields`, migration v47): a count per node and definition, kept by
+triggers that a load rests and refills. A write to a node many values name reads it, and
+none of the holders; the save counts a node's values from it too. The clone rule's count of a node's places (`batchPlaceCounts`)
+reads `block_places`, settled first, and the stand-ins of an id it holds no row for; a
+node past 1,000 values is counted again from its values' index, less the values its
+trashed holders hold. While a load rests the count triggers, the clone rule counts from
+the tables.
 
 ## The Graph
 

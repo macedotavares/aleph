@@ -5176,6 +5176,37 @@ For the main session to apply with Miguel, once the part is built.
 
 **From the planning, for the runs** (2026-11-28). Executors by step: 1, 3 and 6 opus/medium, 2 and 4 opus/high, 5 sonnet/medium. Two runs: steps 1 to 4, then 5 and 6 with the build, the budgets and the probes, the million at night. Measured before planning: every read this plan changes, today and in its new form, at 100k and 500k headless; the app at 100k on main, four probes. Not run: any step's code (the keeper was not prototyped; its pieces were timed one by one), the triggers of v47, the probes at a million, the app with the fix, the full unit suite, the e2e suite.
 
+**Part 9, built 2026-11-28** (by the main session, no executor, at your word of the day: 4c924b3f, 31972092, 632167b4, ae745030, a106c615, 85d80351, 8d79cb76, and this write-up). Steps 1 to 6 as planned, with what the build changed or added:
+
+- **Step 1.** The plan's check for a heavy node named `value` bare inside the values' subquery, which SQLite resolves to the values' own column: it scanned the table. Aliased, and bounded with `LIMIT 1 OFFSET 1000`. Two cases kept `batchPlaceCounts` exact where `block_places` alone wasn't: a block neither placed nor named by a value has no row there, yet its stand-ins count (`connection-tools.test.ts` met one); its stand-ins are read for it. And a load's repair passes ask the clone rule while the count triggers rest and the table waits for its fill (`kept-index.test.ts`): while a load rests them, `keptPlaces` counts from the tables with the fill's own SQL.
+- **Step 2.** Checked before writing v47: a trigger's upsert holds under an outer `OR IGNORE` and `OR REPLACE`, and a field row's values are deleted by its foreign key after its `BEFORE DELETE` trigger ran, an `INSERT OR REPLACE` of the row included. The triggers are the plan's.
+- **Step 3.** A window's holders are placed in one statement, a lookup a holder inside it (`canonicalPlaces`, a106c615): the budgets' first run counted 320 statements on the node's page and 400 on its End at 9,847 blocks. 0.08 ms against 0.18 for 100 rows. The two holder statements stay two: one `UNION` costs 41 ms and one `UNION ALL` 22, against 15 for the two, at 20,000 holders.
+- **Step 4.** As planned. The keeper asks whether a node is heavy enough from `value_fields` (a row a definition), where the plan counted its values.
+- **Step 5.** Three gestures, and the rename probe measures the first two. The budgets ran twice (`--set`); End's counts swing between runs as much as between sizes, so its ceilings are the higher run's. The ceilings that rose against 2026-11-27's rose on main's code too, run the same afternoon (`p9-base-small`), save Cmd+Opt+→ (+80 statements, part 9's second holder statement, once an expanded row). The commit lists each.
+- **Step 6, found by the probe at 500k and fixed** (8d79cb76): End held 157 ms. The sweep asked 31 windows in 9 calls, and a window's rows cost about 10 ms per 100 at that size, where the plan counted 3 for their places and rows alone; their paths, a statement a level above each row, are most of the rest. `readEntriesWindowsKept` now reads a node's holders a window at a time, the main process let go between two. And the catch-up after the edit counted the values naming the node in each step (`serialize-data.ts`, 5.4 ms a step at 500k, 284 steps): the save's two counts read `value_fields`.
+- **The rename probe's count of values** read the drawer lines files wrote before fields became rows, and printed 2: it reads the catalogue's targets now.
+
+The probe (`audit/rename.spec.ts`), on showoff grown with no History, the build's model set aside, the node `terminado`. 100k and 500k on the build of 8d79cb76; the million on the same build with the phone's snapshot off (an environment switch in a throwaway patch, never committed), since a million with the snapshot on runs the main process out of memory as the first open settles (E86, met again at 16:31). Main process's longest hold, ms (a frame is 16 ms, a wait feels slow from about 100 ms, EA15's budget is 250):
+
+| Gesture | 100k (11,506 values) | 500k (56,484) | 1m (112,968) | The night before, 500k / 1m |
+|---|---|---|---|---|
+| the node's page | 16 | 87 | 139 | not measured apart |
+| End on its page | 36 (60 before the windows were let go) | 129 (157 before) | 163 | the word's 5,759 / 13,455 held most of it |
+| a word typed at the title's end | 58 | 83 | 95 | (above) |
+| the edit's end, until quiet | 51 | 231 (416 before the save's count) | 520 | not measured |
+| the catch-up's steps over 50 ms | 0 of 88 | 177 of 324 | 414 of 566 | not measured |
+
+- **The word's calls** at 500k and a million: `update_block` 24 and 20 ms, `list_recent_nodes` 13 and 22 ms, each under 50 ms. `execute_search_query` (two calls, 535 and 156 ms) waits on the search thread; the main process held 83 and 95 ms at most.
+- **The page's first sort**: `get_block_references` answered in 551 and 787 ms at 500k and a million, the keeper's first sort on the search thread inside it, under the plan's 1.5 s. The main process's live heap stayed near 42 MB with the node kept.
+- **Headless, at 100k and 500k** (`part9/bench`-style, `openWorkspaceIndex` on the grown folder): the keeper's first build on a connection of its own 47 and 292 ms; its columns across threads 1.4 and 8.5 ms; kept on the main process 2.9 and 11.1 ms; a window of 100 rows from the kept list 2.7 and 4.0 ms, against 45 and 290 read whole; the settle after a value names the node 0.36 and 0.93 ms; the place count and `fieldsNaming` 0.01 ms; `value_fields`' fill 56 and 526 ms, once (the plan said 436 at 500k). A million headless was not run: the in-process load wanted more memory than the Mac had beside your Aleph.
+
+**What misses, and where it goes:**
+- **End holds 129 ms at 500k and 163 at a million**, past the plan's 100 and inside EA15's 250. Your word on the 100 ms line, 2026-11-28: "0.1 s of wait to go to the bottom of a page seems acceptable, if that's the case". It stands as built, inside the budget, unless you say otherwise. A window's SQL is about 9 ms; what else fills the stretch is still to find (E99).
+- **The edit's end and the catch-up at 500k and a million**: steps median 64 and 112 ms, the slowest 162 and 510. Most of it is E40, the catch-up writing its largest file once a step (the 82 MB Library month 15 times at 500k).
+- **History's commit after the catch-up at a million held the main process 7.65 s**: the scan of a large version failed in the jobs process and fell back (E87).
+
+No question for you. The two `CLAUDE.md` lines below ("For CLAUDE.md") wait for your word.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
