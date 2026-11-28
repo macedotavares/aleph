@@ -2575,7 +2575,7 @@ to their index.
 
 **Fixed 2026-11-28 by EA15b part 14** (0393821c): migration v48's partial index `idx_blocks_template_tag`, on `template_tag` where it is set. `statement-scans.test.ts` holds the three statements to it (it fails without the index), and a tag renamed and renamed back to reading no table whole.
 
-### E83 — The undo of a large tag delete shows nothing for 0.4 to 0.6 s *(medium)*
+### E83 — The undo of a large tag delete shows nothing for 0.4 to 0.6 s *(medium; its hold cut 2026-11-28, part 16)*
 
 Found 2026-11-27 in the planning of EA15c: Cmd+Z after a tag was deleted
 from 424 rows showed its first change 572 ms after the key at 10k, and
@@ -2587,6 +2587,8 @@ budgets' two runs of 2026-11-27 (EA15c, step 4) read 558 and 584 ms at
 direction: the window shows each slice's rows as they land, or EA15d's
 state for a wait. **Test**: the catalogue's undo shows its first change
 within 100 ms.
+
+**2026-11-28, at 500k** (EA15b part 16's probe): the undo of the tag deleted from 22,950 rows held the main process 534 ms before part 16 (its checkpoint 479 ms) and 214 ms since; its first change still comes 753 ms after the key; it takes 212 s in all (E101).
 
 ### E84 — A node dragged in the Graph saves every node the release moved *(medium, grows with the graph)*
 
@@ -2700,7 +2702,7 @@ characters. Fine at 500k. **Fix** direction: the commit's work past its
 first step runs in the jobs process, as its scan does (part 2e). **Test**:
 the after-lines at a million under 250 ms.
 
-### E91 — A paste of 1,000 rows holds the main process 0.41 s at 500k and 1.0 s at a million *(medium at scale)*
+### E91 — A paste of 1,000 rows holds the main process 0.41 s at 500k and 1.0 s at a million *(medium at scale; 96 ms at 500k since 2026-11-28)*
 
 Found 2026-11-27 by the night run: the paste answers in 5 ms; its write
 (`apply_outline_edit`, in slices since part 3) runs 3.1 s at a million and
@@ -2708,6 +2710,8 @@ holds the main process 1,013 ms at once, with the rename catch-up the copy
 sets off reading counts of every value naming the pasted rows' nodes behind
 it (71 s of `labels-catch-up`, off the hold). Cause of the long slice to
 find. **Test**: the paste at a million under 250 ms of hold.
+
+**2026-11-28, at 500k** (EA15b part 16's probe, a paste on the busiest day): 314 ms on main before part 16, 96 ms since, its slices at most 53 ms. A million not run again.
 
 ### E92 — A relaunch reads a node's inverse relations a statement a row *(fixed 2026-11-28, EA15b part 15)*
 
@@ -2738,13 +2742,15 @@ measured up to 100k. Cause to find from the take's scopes (`COMMIT` of
 `take-apply`, 4,520 runs, 12.7 s). **Test**: the take at 500k with no hold
 past 100 ms.
 
-### E95 — Deleting the tag on the most rows holds the main process 0.6 s at 500k *(medium at scale)*
+### E95 — Deleting the tag on the most rows holds the main process 0.6 s at 500k *(medium at scale; parts 16 and 17 built 2026-11-28)*
 
 Found 2026-11-27 by the night run: `delete_tag` on 22,951 rows ran 44 s in
 its slices (part 3) and held the main process 603 ms at once, with the
 document's translator taking it in 1,725 steps (27.8 s); its after-line
 held 343 ms (the snapshot's 22 s and History's commit, 15 s). Cause of the
 long slice to find. **Test**: the delete at 500k with no hold past 250 ms.
+
+**2026-11-28, EA15b parts 16 and 17.** A probe on main with a CPU profile of the main process found two holds: the WAL's checkpoint after the commit (491 ms) and one slice's change set (380 ms), the kept counts filling every tag's carriers again because the tag deleted extends another. Part 16 checkpoints on the save thread: the delete held 525 ms before, 403 ms since, the checkpoint 574 ms there. Part 17 counts again only the tags joined to it by Extends; not measured in the app yet. The commit stays on the main process, about 200 ms.
 
 ### E96 — A References row asks whether its block is a date as it mounts *(medium at scale, every sweep)*
 
@@ -2785,6 +2791,12 @@ Found 2026-11-28 by EA15b part 9's probe. End on the Mac scrolls the page throug
 ### E100 — The first save of a large file after an open holds the main process 0.3 s at 500k *(medium at scale, once a file after each open)*
 
 Found 2026-11-28 by EA15b part 10's probe: a word typed in a row of the catalogue's page at 500k, the first save of its file since the open: `[org] saved 1 file in 573 ms, 319 ms of it on the main process (1 blocks and 0 child lists named, 1 file rendered, 12 rows read)`, and 283 ms on the build before the part. The next save of the same file held it 83 to 89 ms. A save renders by heading since EA15b part 1, starting a file it doesn't hold from Aleph's copy of it: what in the first save holds the main process (the copy read, its cut, the hash) is to find, from a profile of that save. **Test**: the first save of a row in the page's file at 500k holds the main process 100 ms or less.
+
+**Profiled 2026-11-28** (EA15b part 16's probe, 313 to 330 ms held): the save's render starts the file from Aleph's copy, read whole on the main process (`readFileSync` and its UTF-8 decoding, about 100 ms of the stretch the profile saw), then cut by heading. The save renders in one go, so the read is synchronous by design. **Fix** directions: read the copy ahead of the save, off the main process, in the second the save is debounced; or render a save that starts a large file in the jobs process.
+
+### E101 — Putting a tag back on many rows reads a Library position a row, over every block made in its minute *(medium at scale, a long wait)*
+
+Found 2026-11-28 by EA15b part 16's probe and a headless bench: the undo of the tag deleted from 22,950 rows at 500k took 212 s (the delete 39 s), its slices short, 4,655 of them. Putting the tag back on a row files it in the Library, and its place there is read by `creationKey` (`services/library-filing.ts`): `MAX` and `MIN` of the Library's positions among the blocks made at its time, then the nearest time's. In the grown copy each minute holds thousands of blocks, so each row's read was 4.5 ms of its 5.3. **Fix** direction: the undo files its rows in one pass, as a reload's refile does from 64 pages (`refileInLibrarySteps`, its table of the pages that stay). **Test**: putting a tag back on 20,000 rows reads the Library's positions a constant number of times a step.
 
 ### E37 — A portal opened every row under its node *(critical)*
 
