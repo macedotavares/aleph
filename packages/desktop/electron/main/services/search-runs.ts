@@ -6,7 +6,8 @@
 // then re-test what the writes changed while it ran. It also sorts a long
 // list in its view's order whole, which the main process then keeps
 // (EA10, `list-kept.ts`), and reads a node's holders whole in References'
-// order (EA15b part 9, `holders-kept.ts`). A thread that dies starts again a few times a session; past
+// order (EA15b part 9, `holders-kept.ts`), and a page's Unlinked mentions
+// (EA15b part 10, `unlinked-kept.ts`). A thread that dies starts again a few times a session; past
 // that, a run answers null and the main process runs the query itself.
 
 import { Worker } from 'node:worker_threads'
@@ -14,6 +15,8 @@ import type { BlockView, FilterNode } from '@aleph/shared'
 import { auditSend } from '../audit.js'
 import type { OrderColumns } from './list-kept.js'
 import type { HolderColumns } from './holders-kept.js'
+import type { UnlinkedColumns } from './unlinked-kept.js'
+import type { UnlinkedRule } from './placements.js'
 import type { MeaningResolution, SearchMatch } from './search.js'
 
 /**
@@ -27,6 +30,8 @@ export type SearchRunsRequest =
   | { type: 'order'; id: number; parentId: string; view: BlockView; only: readonly string[] | null }
   /** A node's holders, as References lists them, read whole and sorted (EA15b part 9). */
   | { type: 'holders'; id: number; nodeId: string }
+  /** A page's Unlinked mentions by its rule, read whole in their order (EA15b part 10). */
+  | { type: 'unlinked'; id: number; pageId: string; rule: UnlinkedRule }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
 
@@ -36,6 +41,7 @@ export interface SearchRunReply {
   matches?: SearchMatch[]
   order?: OrderColumns
   holders?: HolderColumns
+  unlinked?: UnlinkedColumns
   error?: string
 }
 
@@ -46,6 +52,8 @@ export interface SearchRuns {
   order(parentId: string, view: BlockView, only: readonly string[] | null): Promise<OrderColumns | null>
   /** A node's holders read whole and sorted in References' order; null when the thread can't. */
   holders(nodeId: string): Promise<HolderColumns | null>
+  /** A page's Unlinked mentions read whole by `rule`, in their order; null when the thread can't. */
+  unlinked(pageId: string, rule: UnlinkedRule): Promise<UnlinkedColumns | null>
   /** The index was built again: the thread opens it again. */
   reopened(): void
   stop(): void
@@ -109,6 +117,9 @@ export function startSearchRuns(options: { workerPath: string; indexPath: string
     },
     async holders(nodeId) {
       return (await ask((id) => ({ type: 'holders', id, nodeId }), 'search:holders'))?.holders ?? null
+    },
+    async unlinked(pageId, rule) {
+      return (await ask((id) => ({ type: 'unlinked', id, pageId, rule }), 'search:unlinked'))?.unlinked ?? null
     },
     reopened() {
       worker?.postMessage({ type: 'reopen' } satisfies SearchRunsRequest)

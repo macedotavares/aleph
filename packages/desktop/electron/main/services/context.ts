@@ -8,6 +8,7 @@ import type { SemanticIndex } from './semantic-search.js'
 import type { SearchKeeper } from './search-kept.js'
 import type { ListKeeper } from './list-kept.js'
 import type { HolderKeeper } from './holders-kept.js'
+import type { UnlinkedKeeper } from './unlinked-kept.js'
 import type { ListFilters } from './list-filter.js'
 import type { ActivityLog } from './activity-log.js'
 import type { WriteLine } from './write-line.js'
@@ -56,6 +57,13 @@ export interface Ctx {
    * absent in tests and in a past version, where a read reads them whole.
    */
   holders?: HolderKeeper
+  /**
+   * The open workspace's pages whose names many rows say, their Unlinked
+   * mentions kept in their order as the writes come (EA15b part 10,
+   * `unlinked-kept.ts`); absent in tests and in a past version, where a
+   * read reads them whole.
+   */
+  unlinked?: UnlinkedKeeper
   /**
    * The open workspace's filtered lists, the rows each shows kept as the
    * writes come (`list-filter.ts`, docs/plans/view-filter.md); absent in

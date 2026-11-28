@@ -65,6 +65,7 @@ import { homeTimeZone, keepSettingsIn, settingsFromIndex, settingsTaken, workspa
 import { keptSiteIcons } from './site-icons.js'
 import { ListKeeper } from './services/list-kept.js'
 import { HolderKeeper } from './services/holders-kept.js'
+import { UnlinkedKeeper } from './services/unlinked-kept.js'
 import { ListFilters } from './services/list-filter.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
@@ -928,6 +929,9 @@ export function createWorkspaceSession(
     // And the holders of each node many values name a window lists, read
     // and sorted on the same thread (EA15b part 9).
     const holders = new HolderKeeper({ build: searchRuns === null ? null : (id) => searchRuns.holders(id) })
+    // And the Unlinked mentions of each page whose names many rows say,
+    // read on the same thread (EA15b part 10).
+    const unlinked = new UnlinkedKeeper({ build: searchRuns === null ? null : (id, rule) => searchRuns.unlinked(id, rule) })
     // And the rows each filtered list shows (docs/plans/view-filter.md):
     // a change set names the lists whose shown rows it changed. The
     // Library's is built on the same thread (docs/plans/library-filter.md).
@@ -987,6 +991,7 @@ export function createWorkspaceSession(
         filters.take(current.ctx, body)
         lists.take(current.ctx, body)
         holders.take(current.ctx, body, followers ?? [])
+        unlinked.take(current.ctx, body)
         const named = searches.take(current.ctx, followers === undefined ? body : { ...body, followers })
         body.results = named.now
         snapshots.searchesChanged([...named.now, ...named.later])
@@ -1110,6 +1115,7 @@ export function createWorkspaceSession(
         searches.hold()
         lists.hold()
         holders.hold()
+        unlinked.hold()
         filters.holdRuns()
         // The rows held for a redo, as they stand: a rollback puts them back so.
         markTaking(db)
@@ -1129,6 +1135,7 @@ export function createWorkspaceSession(
           searches.clear()
           lists.clear()
           holders.clear()
+          unlinked.clear()
           filters.clear()
           snapshots.searchesChanged('all')
           sendEverything()
@@ -1146,6 +1153,7 @@ export function createWorkspaceSession(
         searches.unhold()
         lists.unhold()
         holders.unhold()
+        unlinked.unhold()
         filters.unholdRuns()
         // A reload of many headings lands with its commit, before a save or a call that waited (`slicing`).
         try {
@@ -2766,6 +2774,7 @@ export function createWorkspaceSession(
       searches.clear()
       lists.clear()
       holders.clear()
+      unlinked.clear()
       filters.clear()
       snapshots.searchesChanged('all')
       copies = new WorkspaceCopies(db, folder, copiesRole, placesOf(db))
@@ -3146,6 +3155,7 @@ export function createWorkspaceSession(
       searches.clear()
       lists.clear()
       holders.clear()
+      unlinked.clear()
       filters.clear()
       snapshots.searchesChanged('all')
       taking = false
@@ -3680,6 +3690,7 @@ export function createWorkspaceSession(
         searches,
         lists,
         holders,
+        unlinked,
         filters,
         workspace: workspaceKey(folder),
         indexDir: dir,

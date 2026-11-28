@@ -2507,52 +2507,110 @@ export function getUnlinkedMentions(
 /**
  * "Unlinked mentions": the places of the blocks whose text names the block
  * as a whole word, with no link to it yet, newest edit first. Light (EA10):
- * the matches' ids and texts, which the total needs; a page builds its own
- * rows (`entryRows`).
+ * a page builds its own rows (`entryRows`). A page whose names the index
+ * matches in more than 500 rows keeps its list as the writes come
+ * (`unlinked-kept.ts`, EA15b part 10), read from there once kept.
  */
-function unlinkedPlaces(ctx: Ctx, blockId: string): string[] {
+function unlinkedPlaces(ctx: Ctx, blockId: string): readonly string[] {
   // A tag's or a field's name is schema, so its page lists no unlinked
   // mentions (TASKS.md, 2026-09-30): the #task page listed every row that
   // says "task", and a field's page every row that says "status". A tag
   // page has "Tagged with this" for what carries it, and a field's page
   // "Used by tags" for the tags that bind it.
   if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return []
-
-  // 1. The names to look for: the block's text with its links as their
-  // labels, and its other names (docs/plans/other-names.md).
   requireRow(pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', blockId))
-  // Each must be >= 4 bytes. Measured in UTF-8 bytes, not characters, so a
-  // two-character CJK title clears the bar exactly as it did before.
-  const match = mentionMatch(ctx, blockId)
-  if (match === null) return []
+  const kept = ctx.unlinked?.placesOf(blockId) ?? null
+  if (kept !== null) return kept
+  const rule = mentionMatch(ctx, blockId)
+  return rule === null ? [] : readUnlinked(ctx, blockId, rule).map((e) => e.place)
+}
 
-  // 2. The rows whose text holds one of them, its words whole and in order,
-  // by the one full-text index (S5): a link there reads as its label. A
-  // field's name is schema, never a mention of a node: a definition named
-  // "pessoas" came in once per place it has (under Properties, and its
-  // binding in each tag's Fields) as an unlinked mention of "Pessoas".
-  const linkedMarker = `[[id:${blockId}]`
-  const rows = rawAll(
-    ctx,
-    `SELECT p.id, b.content
-         FROM blocks b
-         JOIN placements p ON p.block_id = b.id
-         WHERE b.rowid IN (SELECT rowid FROM search_words WHERE search_words MATCH ?)
-         AND b.id != ?
+/**
+ * What a page's Unlinked mentions look for: its names' words, and the
+ * full-text query for any of them in a row's text, whole and in order.
+ */
+export interface UnlinkedRule {
+  readonly names: string[][]
+  readonly query: string
+}
+
+/** A page's unlinked mention, light: its place, its block, and the block's last edit. */
+export interface UnlinkedEntry {
+  readonly place: string
+  readonly block: string
+  readonly at: number
+}
+
+/** Unlinked mentions' order: the newest edit first, then the place's id. */
+export function compareUnlinked(a: UnlinkedEntry, b: UnlinkedEntry): number {
+  return b.at - a.at || (a.place < b.place ? -1 : a.place > b.place ? 1 : 0)
+}
+
+/**
+ * `blockId`'s rule for its Unlinked mentions; null when its page lists
+ * none: a tag's, a field's, or one with no name of 4 bytes.
+ */
+export function unlinkedRule(ctx: Ctx, blockId: string): UnlinkedRule | null {
+  if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return null
+  return mentionMatch(ctx, blockId)
+}
+
+// What a row the index matched must also be to be listed. A field's name is
+// schema, never a mention of a node: a definition named "pessoas" came in
+// once per place it has (under Properties, and its binding in each tag's
+// Fields) as an unlinked mention of "Pessoas".
+const UNLINKED_LISTED_SQL = `b.id != ?
          AND b.id NOT IN (SELECT block_id FROM trash)
          AND b.id NOT IN (SELECT id FROM property_definitions)
          AND ${notCode('b')}
-         AND ${LISTED_MENTION_SQL}
-         ORDER BY b.updated_at DESC, p.id`,
-    match.query,
-    blockId,
-  ) as Array<[string, string]>
+         AND ${LISTED_MENTION_SQL}`
 
-  // 3. Those with no formal link to the block yet.
-  // And a name outside every link and address: inside one, "Link this" has
-  // nowhere to put the link. A row with no link or address passes as the
-  // index matched it (`MAY_HOLD_SPANS`).
-  return rows.filter(([, content]) => unlinkedText(content, linkedMarker, match.names)).map(([place]) => place)
+/**
+ * `blockId`'s unlinked mentions by `rule`, light, in the list's order:
+ * every one, or those of the blocks `among` names alone, the index asked of
+ * each by its row (1.4 ms for 60 blocks at 500k, where the index's whole
+ * list of matches costs 23; EA15b part 10).
+ */
+export function readUnlinked(ctx: Ctx, blockId: string, rule: UnlinkedRule, among?: readonly string[]): UnlinkedEntry[] {
+  // The rows whose text holds one of the names, its words whole and in
+  // order, by the one full-text index (S5): a link there reads as its label.
+  const rows = (
+    among === undefined
+      ? rawAll(
+          ctx,
+          `SELECT p.id, b.id, b.updated_at, b.content
+             FROM blocks b
+             JOIN placements p ON p.block_id = b.id
+             WHERE b.rowid IN (SELECT rowid FROM search_words WHERE search_words MATCH ?)
+             AND ${UNLINKED_LISTED_SQL}
+             ORDER BY b.updated_at DESC, p.id`,
+          rule.query,
+          blockId,
+        )
+      : among.length === 0
+        ? []
+        : rawAll(
+            ctx,
+            `SELECT p.id, b.id, b.updated_at, b.content
+               FROM json_each(?) j
+               JOIN blocks b ON b.id = j.value
+               JOIN placements p ON p.block_id = b.id
+               WHERE EXISTS (SELECT 1 FROM search_words WHERE search_words MATCH ? AND rowid = b.rowid)
+               AND ${UNLINKED_LISTED_SQL}
+               ORDER BY b.updated_at DESC, p.id`,
+            JSON.stringify([...new Set(among)]),
+            rule.query,
+            blockId,
+          )
+  ) as Array<[string, string, number, string]>
+  // Those with no formal link to the block yet, and a name outside every
+  // link and address: inside one, "Link this" has nowhere to put the link.
+  // A row with no link or address passes as the index matched it
+  // (`MAY_HOLD_SPANS`).
+  const linkedMarker = `[[id:${blockId}]`
+  const out: UnlinkedEntry[] = []
+  for (const [place, block, at, content] of rows) if (unlinkedText(content, linkedMarker, rule.names)) out.push({ place, block, at })
+  return out
 }
 
 /**
@@ -2591,7 +2649,7 @@ function namesOutsideLinks(content: string, names: readonly string[][]): boolean
  * as their words, and the full-text query for any of them in a row's text,
  * whole and in order. Null when the block has none.
  */
-function mentionMatch(ctx: Ctx, blockId: string): { names: string[][]; query: string } | null {
+function mentionMatch(ctx: Ctx, blockId: string): UnlinkedRule | null {
   const names = nodeNames(ctx.db, blockId)
     .filter((n) => Buffer.byteLength(n, 'utf8') >= 4)
     .map(searchWords)

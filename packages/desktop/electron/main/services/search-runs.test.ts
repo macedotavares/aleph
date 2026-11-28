@@ -19,6 +19,8 @@ import { positionAfterLast } from './positions.js'
 import { compileQuery, executeSearchQuery, matchBlocks, setBlockKind, setSearchQuery, type SearchMatch } from './search.js'
 import { SearchKeeper } from './search-kept.js'
 import { startSearchRuns } from './search-runs.js'
+import { unlinkedRule } from './placements.js'
+import { unlinkedColumns } from './unlinked-kept.js'
 
 let dir: string
 let db: Database
@@ -69,6 +71,24 @@ describe('the search thread', () => {
       const thread = await runs.run(compiled.filter, 50, compiled.meaning)
       expect(thread).toEqual(matchBlocks(ctx, compiled, new Set(), 50, { kept: true }))
       expect(thread!.length).toBeGreaterThan((await here(TASKS, 50)).length)
+    } finally {
+      runs.stop()
+    }
+  }, 60_000)
+
+  it("reads a page's Unlinked mentions as the main process does (EA15b part 10)", async () => {
+    process.env['ALEPH_TSX_WORKER_ENTRY'] = resolve(import.meta.dirname, '../search-worker.ts')
+    const runs = startSearchRuns({
+      workerPath: resolve(import.meta.dirname, '../../../test-support/tsx-worker.mjs'),
+      indexPath: join(dir, DB_FILENAME),
+    })
+    try {
+      const page = createBlock(ctx, 'Porto', null, HOME, positionAfterLast(db, HOME)).block.id
+      for (const text of ['went to Porto', 'see https://porto.example and Porto', `[[id:${page}][Porto]] again`]) createBlock(ctx, text, null, HOME, positionAfterLast(db, HOME))
+      const rule = unlinkedRule(ctx, page)!
+      const thread = await runs.unlinked(page, rule)
+      expect(thread).toEqual(unlinkedColumns(ctx, page, rule))
+      expect(thread!.places).toHaveLength(2)
     } finally {
       runs.stop()
     }

@@ -5,14 +5,16 @@
 // place in its order, with the list's length: a page scrolls through every
 // entry, and builds rows for those on screen alone.
 
-import type { BlockReferences, EntriesList, EntriesWindowRead, InverseRelation, ListWindow, ReferenceEntry } from '@aleph/shared'
+import type { BlockReferences, EntriesList, EntriesWindowRead, InverseRelation, ListWindow, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
 import { readTaggedWindow } from './blocks.js'
 import type { Ctx } from './context.js'
 import { holdersReady } from './holders-kept.js'
+import { unlinkedReady } from './unlinked-kept.js'
 import { madeHereWindows } from './place-pins.js'
 import {
   getBlockReferences,
   getInverseRelations,
+  getUnlinkedMentions,
   placementEntries,
   readFieldWindows,
   readMentionsWindows,
@@ -30,6 +32,9 @@ import {
  */
 export async function readEntriesWindowsKept(ctx: Ctx, reads: readonly EntriesWindowRead[]): Promise<Array<ListWindow<ReferenceEntry>>> {
   const holdersOf = (read: EntriesWindowRead) => (read.list.kind === 'field' || read.list.kind === 'named' ? [read.list.blockId] : [])
+  // A page's Unlinked mentions, kept once the index matches its names in
+  // many rows (EA15b part 10): read on the search thread first.
+  await unlinkedReady(ctx, reads.flatMap((read) => (read.list.kind === 'unlinked' ? [read.list.blockId] : [])))
   if (reads.length <= 1) {
     await holdersReady(ctx, reads.flatMap(holdersOf))
     return readEntriesWindows(ctx, reads)
@@ -86,6 +91,12 @@ export async function readBlockReferencesKept(
 ): Promise<BlockReferences> {
   await holdersReady(ctx, [blockId])
   return getBlockReferences(ctx, blockId, mentionsLimit, mentionsOffset, clonesLimit, clonesOffset, propertyLimit, propertyOffset, currentParentId)
+}
+
+/** `getUnlinkedMentions`, the page's list kept first when the index matches its names in many rows (EA15b part 10). */
+export async function readUnlinkedMentionsKept(ctx: Ctx, blockId: string, limit: number, offset: number): Promise<UnlinkedMentions> {
+  await unlinkedReady(ctx, [blockId])
+  return getUnlinkedMentions(ctx, blockId, limit, offset)
 }
 
 /** `getInverseRelations`, its node's holders kept first. */

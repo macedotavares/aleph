@@ -7,7 +7,8 @@
 // among them, would read the index from before the write and miss the
 // slices already made: the keepers hold it back until the write ends
 // (`hold`, `unhold`). After the commit, what is kept equals a whole run. So
-// do a node's kept holders (EA15b part 9).
+// do a node's kept holders (EA15b part 9), and a page's kept Unlinked
+// mentions (EA15b part 10).
 //
 // The thread here is a second, read-only connection to the same file, read
 // when a run is asked for and answered when the test lets it.
@@ -25,9 +26,11 @@ import { ChangeSets } from '../change-sets.js'
 import { DB_FILENAME, openDatabase } from '../db/index.js'
 import { registerQueryFunctions } from '../db/query-functions.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { addPropertyValue, createBlock } from './blocks.js'
+import { addPropertyValue, createBlock, updateBlock } from './blocks.js'
 import { readHolders } from './holders.js'
 import { HolderKeeper, holderColumns, type HolderColumns } from './holders-kept.js'
+import { UnlinkedKeeper, unlinkedColumns, type UnlinkedColumns } from './unlinked-kept.js'
+import { readUnlinked, unlinkedRule } from './placements.js'
 import { fieldRowId } from './tag-fields.js'
 import { setTagFieldSetting } from './tag-field-settings.js'
 import { movePlacement } from './placements.js'
@@ -299,6 +302,66 @@ describe("a node's holders on the search thread, through a large write (EA15b pa
     expect(fresh.filter((e) => e.section === 'Tasks on it').length + fresh.filter((e) => e.section === null).length).toBe(fresh.length)
     expect(fresh.length).toBeGreaterThanOrEqual(21)
     expect(holders.keptOf(TODO)).toEqual(fresh)
+  })
+})
+
+describe("a page's Unlinked mentions on the search thread, through a large write (EA15b part 10)", () => {
+  it('a page renamed in the middle of the write reads its list again once it commits, and the list equals a whole read', async () => {
+    const trashHeld = new TrashHeldWatch(db)
+    trashHeld.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    const answers = gate()
+    const unlinked = new UnlinkedKeeper({
+      from: 0,
+      // As `search-worker.ts` reads them, on its own connection.
+      build: (pageId, rule) => answers.later((): UnlinkedColumns | null => unlinkedColumns({ db: thread, requestOrgSync: () => {} }, pageId, rule)),
+    })
+    const whole: Ctx = { db, requestOrgSync: () => trashHeld.settle() }
+    const ctx: Ctx = { ...whole, unlinked }
+    const page = createBlock(ctx, 'Porto', null, HOME, positionAfterLast(db, HOME)).block.id
+    createBlock(ctx, 'went to Porto', null, HOME, positionAfterLast(db, HOME))
+    changes.drain()
+
+    // A page's list is asked for: the read is out on the thread.
+    const first = unlinked.ready(ctx, page)
+    await turn()
+    expect(answers.asked).toEqual([{ inTransaction: false }])
+
+    // A large write: rows saying the page's name and another, and in its
+    // middle the page renamed, which lets the read go: it reads again.
+    const steps: WriteSteps<void> = {
+      kind: 'add',
+      total: 21,
+      steps: (function* (): Generator<number, void, void> {
+        for (let done = 1; done <= 21; done++) {
+          if (done === 11) updateBlock(ctx, page, 'Lisboa', null)
+          else createBlock(ctx, `${done % 2 === 0 ? 'Porto' : 'Lisboa'} trip ${done}`, null, HOME, positionAfterLast(db, HOME))
+          yield done
+        }
+      })(),
+    }
+    await largeWrite(
+      steps,
+      {
+        hold: () => unlinked.hold(),
+        unhold: () => unlinked.unhold(),
+        take: () => {
+          const body = changes.drain()
+          if (body !== null) unlinked.take(ctx, body)
+        },
+      },
+      (slice) => {
+        if (slice === 14 || slice === 18) answers.release()
+      },
+    )
+    for (let i = 0; i < 20 && answers.asked.length < 2; i++) await turn()
+    expect(answers.asked).toEqual([{ inTransaction: false }, { inTransaction: false }])
+    answers.release()
+    expect(await first).toBe(true)
+    const fresh = readUnlinked(whole, page, unlinkedRule(whole, page)!)
+    expect(fresh).toHaveLength(10)
+    expect(unlinked.keptOf(page)).toEqual(fresh)
   })
 })
 
