@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Database, Statement } from 'better-sqlite3'
 import type { FilterNode, SearchQuery } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -24,6 +23,7 @@ import { executeSearchQuery, setBlockKind, setSearchQuery } from './search.js'
 import { SearchKeeper } from './search-kept.js'
 import { getBlockView, setBlockView } from './views.js'
 import { writtenValues } from '../../../test-support/org-text.js'
+import { counted } from '../../../test-support/counted.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -159,26 +159,6 @@ function phaseSource(): string {
     `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
     `*** iniciativa\n${drawer(INICIATIVA, ':TYPE: free\n')}`
   )
-}
-
-/** Every statement run while `fn` runs, counted. */
-function counted<T>(db: Database, fn: () => T): { result: T; runs: number } {
-  const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as Record<string, (...args: unknown[]) => unknown>
-  const originals = new Map<string, (...args: unknown[]) => unknown>()
-  let runs = 0
-  for (const method of ['run', 'get', 'all', 'iterate']) {
-    const original = proto[method]!
-    originals.set(method, original)
-    proto[method] = function (this: Statement, ...args: unknown[]) {
-      runs++
-      return original.apply(this, args)
-    }
-  }
-  try {
-    return { result: fn(), runs }
-  } finally {
-    for (const [method, original] of originals) proto[method] = original
-  }
 }
 
 describe('a word typed in a node 10,000 values name (E22)', () => {

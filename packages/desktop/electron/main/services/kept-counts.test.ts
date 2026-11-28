@@ -1,9 +1,11 @@
 // EA8's kept counts (docs/plans/ea8-search-kept-current.md, §7): after each
 // write of the writer's cases and of its random walk, settled, `tag_carriers`
 // equals a count of each tag's live, placed carriers through its lineage,
-// and `block_places` the clone rule's count (`batchPlaceCounts`) of every
-// block placed or named by a value; and a load of the file the walk leaves fills them as the
-// walk kept them.
+// and `block_places` the clone rule's count of every block placed or named by
+// a value, made from the tables (`recountPlaces`); and a load of the file the
+// walk leaves fills them as the walk kept them. Since EA15b part 9 the clone
+// rule reads `block_places` (`batchPlaceCounts`), and a node many values name
+// is counted again from its values' index.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -17,10 +19,14 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { renderWorkspace } from '../org-sync/sync.js'
-import { addTag, deleteTag, renameTag } from './blocks.js'
+import { addPropertyValue, addTag, deleteTag, renameTag } from './blocks.js'
 import type { Ctx } from './context.js'
 import { settleCounts } from './kept-counts.js'
-import { batchPlaceCounts } from './clone-rule.js'
+import { batchPlaceCounts, linkOnlyRow } from './clone-rule.js'
+import { counted, flatBetween } from '../../../test-support/counted.js'
+import { ESTADO, HOLDERS, LOOSE, NAMED, holder, namedSource } from '../../../test-support/named-node.js'
+import { fieldRowId } from './tag-fields.js'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { setTagExtends } from './tag-extends.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
@@ -74,13 +80,60 @@ function carriersKept(on: Database): string[] {
   return (on.prepare('SELECT tag, count FROM tag_carriers').all() as Array<{ tag: string; count: number }>).map(r => `${r.tag} ${r.count}`).sort()
 }
 
-/** The places and filing of every block placed or named by a value, by the clone rule's own read. */
+/**
+ * Each id's places and whether the Library files it, counted from the tables
+ * as the clone rule counted them before it read `block_places` (EA15b part
+ * 9): its placements under a live parent, its stand-ins', and the values
+ * naming it on a holder out of the Trash.
+ */
+function recountPlaces(on: Database, ids: readonly string[]): Map<string, { places: number; filed: boolean }> {
+  const out = new Map<string, { places: number; filed: boolean }>()
+  for (const id of ids) out.set(id, { places: 0, filed: false })
+  const list = JSON.stringify([...new Set(ids)])
+  for (const [id, places, filed] of on
+    .prepare(
+      `SELECT block_id,
+              SUM(CASE WHEN parent_id IS NOT ? AND parent_id IS NOT ? AND parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END),
+              MAX(CASE WHEN parent_id = ? THEN 1 ELSE 0 END)
+         FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
+    )
+    .raw()
+    .all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, list) as Array<[string, number, number]>) {
+    out.set(id, { places: Number(places ?? 0), filed: Number(filed ?? 0) === 1 })
+  }
+  for (const [target, places] of on
+    .prepare(
+      `SELECT l.target,
+              SUM(CASE WHEN p.parent_id IS NOT ? AND p.parent_id IS NOT ? AND p.parent_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END)
+         FROM block_links l JOIN blocks b ON b.id = l.source_id JOIN placements p ON p.block_id = b.id
+        WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind IN ('id', 'ref') AND l.source_kind = 'block' AND l.sole = 1
+          AND b.id != l.target AND ${linkOnlyRow('b')}
+        GROUP BY l.target, b.id`,
+    )
+    .raw()
+    .all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, list) as Array<[string, number]>) {
+    out.get(target)!.places += Number(places ?? 0)
+  }
+  for (const [id, n] of on
+    .prepare(
+      `SELECT v.ref_block_id, COUNT(*) FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
+        WHERE v.ref_block_id IN (SELECT value FROM json_each(?)) AND bp.block_id NOT IN (SELECT block_id FROM trash)
+        GROUP BY v.ref_block_id`,
+    )
+    .raw()
+    .all(list) as Array<[string, number]>) {
+    out.get(id)!.places += Number(n)
+  }
+  return out
+}
+
+/** The places and filing of every block placed or named by a value, counted from the tables. */
 function placesCounted(on: Database): string[] {
   const ids = on
     .prepare('SELECT block_id FROM placements UNION SELECT ref_block_id FROM block_property_values WHERE ref_block_id IS NOT NULL')
     .pluck()
     .all() as string[]
-  return [...batchPlaceCounts({ db: on }, ids)].map(([id, c]) => `${id} ${c.places} ${c.filed ? 1 : 0}`).sort()
+  return [...recountPlaces(on, ids)].map(([id, c]) => `${id} ${c.places} ${c.filed ? 1 : 0}`).sort()
 }
 
 function placesKept(on: Database): string[] {
@@ -212,4 +265,88 @@ describe('the kept counts', () => {
       fresh.close()
     }
   }, 300_000)
+})
+
+// EA15b part 9 (E38): the clone rule's count of a node's places is read from
+// `block_places`, and a node many values name is counted again from its
+// values' index, its trashed holders' values taken off, where the join read
+// every holder.
+describe('the places of a node many values name', () => {
+  /** A workspace of `count` holders of the named node, its session's ctx, and a way to drop it. */
+  function named(count: number): { db: Database; ctx: Ctx; close: () => void } {
+    const at = mkdtempSync(join(tmpdir(), 'aleph-kept-counts-named-'))
+    const on = openDatabase(at)
+    loadWorkspace(on, namedSource(count))
+    const trashHeld = new TrashHeldWatch(on)
+    trashHeld.install()
+    return {
+      db: on,
+      ctx: { db: on, requestOrgSync: () => trashHeld.settle() },
+      close: () => {
+        on.close()
+        rmSync(at, { recursive: true, force: true })
+      },
+    }
+  }
+  const keptOf = (on: Database, id: string) => {
+    settleCounts(on)
+    const row = on.prepare('SELECT places, filed FROM block_places WHERE block_id = ?').get(id) as { places: number; filed: number } | undefined
+    return row === undefined ? undefined : { places: row.places, filed: row.filed === 1 }
+  }
+
+  it('a node 3,000 values name is counted again from its values’ index, its trashed holders’ values taken off', () => {
+    const { db: on, ctx, close } = named(3_000)
+    try {
+      for (let n = 0; n < 10; n++) trashBlock(ctx, holder(n * 7))
+      expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
+      expect(keptOf(on, NAMED)!.places).toBe(1 + 3_000 - 10)
+      addPropertyValue(ctx, { id: fieldRowId(LOOSE, ESTADO), blockId: LOOSE, propertyId: ESTADO }, 'done', NAMED)
+      expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
+      trashBlock(ctx, holder(100))
+      expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
+      restoreBlock(ctx, holder(100))
+      expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
+      trashBlock(ctx, HOLDERS)
+      expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
+      expect(keptOf(on, NAMED)!.places).toBe(2)
+      restoreBlock(ctx, HOLDERS)
+      expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
+      expect(keptOf(on, NAMED)!.places).toBe(1 + 3_000 - 10 + 1)
+    } finally {
+      close()
+    }
+  }, 60_000)
+
+  it('batchPlaceCounts reads the kept places', () => {
+    const { db: on, ctx, close } = named(50)
+    try {
+      settleCounts(on)
+      const read = counted(on, () => batchPlaceCounts(ctx, [NAMED, LOOSE]))
+      expect(read.result.get(NAMED)!.places).toBe(51)
+      expect(read.sources.filter(src => src.includes('block_property_values'))).toEqual([])
+    } finally {
+      close()
+    }
+  })
+
+  it('a settle after a value names a node costs at 20,000 values what it costs at 1,000', () => {
+    const small = named(1_000)
+    const large = named(20_000)
+    try {
+      const act = (on: { db: Database; ctx: Ctx }) => {
+        let n = 0
+        return () => {
+          const row = holder(n++)
+          const field = on.db.prepare('SELECT id FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(row, ESTADO) as string
+          addPropertyValue(on.ctx, { id: field, blockId: row, propertyId: ESTADO }, 'done', NAMED)
+          settleCounts(on.db)
+        }
+      }
+      const flat = flatBetween(act(small), act(large))
+      expect(flat.message).toBe('')
+    } finally {
+      small.close()
+      large.close()
+    }
+  }, 120_000)
 })

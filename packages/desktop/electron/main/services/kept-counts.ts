@@ -5,8 +5,8 @@
 // that extends it counts as its (T7), once however many tags of one lineage
 // it carries, and a tag no tag block names is its own lineage.
 // `block_places` holds the places of each block placed or named by a value,
-// as the clone rule counts them (`batchPlaceCounts`), and whether the
-// Library files it.
+// as the clone rule counts them, and whether the Library files it: the clone
+// rule reads them here (`batchPlaceCounts`, through `keptPlaces`).
 //
 // Migration v17's triggers log every write that can move either into
 // `count_changes`, on every connection that writes, so the log outlives a
@@ -55,8 +55,14 @@ const place = (p: string): string =>
  * `among`: its placements under a live parent, its stand-ins' (`linkOnlyRow`),
  * and the values naming it on a holder out of the Trash
  * (docs/plans/exact-clones.md, revised 2026-11-19).
+ *
+ * `valuesBy: 'count'` (with `among` alone) counts each id's values by their
+ * index, less the values its trashed holders hold, walked from the Trash:
+ * for a node many values name, where the join reads every holder
+ * (`HEAVY_VALUES`). Its ids are bound in the join's place. With `into`
+ * false it reads the rows it would write.
  */
-const placesSql = (among: boolean): string => `
+const placesSql = (among: boolean, valuesBy: 'join' | 'count' = 'join', into = true): string => `
   WITH stand_ins(target, n) AS (
     SELECT l.target, SUM(CASE WHEN ${place('p')} THEN 1 ELSE 0 END)
       FROM block_links l
@@ -67,11 +73,23 @@ const placesSql = (among: boolean): string => `
        ${among ? `AND l.target ${IN}` : ''}
      GROUP BY l.target
   ),
-  vals(target, n) AS (
+  vals(target, n) AS (${
+    valuesBy === 'count'
+      ? `
+    SELECT j.value,
+           (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = j.value)
+         - (SELECT COUNT(*) FROM trash t
+              CROSS JOIN block_properties bp ON bp.block_id = t.block_id
+              CROSS JOIN block_property_values v ON v.property_id = bp.id
+             WHERE v.ref_block_id = j.value)
+      FROM json_each(?) j
+     WHERE EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = j.value)`
+      : `
     SELECT v.ref_block_id, SUM(CASE WHEN bp.block_id NOT IN (SELECT block_id FROM trash) THEN 1 ELSE 0 END)
       FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
      WHERE v.ref_block_id IS NOT NULL ${among ? `AND v.ref_block_id ${IN}` : ''}
-     GROUP BY v.ref_block_id
+     GROUP BY v.ref_block_id`
+  }
   ),
   own(id, n, filed) AS (
     SELECT p.block_id, SUM(CASE WHEN ${place('p')} THEN 1 ELSE 0 END),
@@ -80,7 +98,7 @@ const placesSql = (among: boolean): string => `
      GROUP BY p.block_id
   ),
   named(id) AS (SELECT id FROM own UNION SELECT target FROM vals)
-  INSERT INTO block_places (block_id, places, filed)
+  ${into ? 'INSERT INTO block_places (block_id, places, filed)' : ''}
     SELECT named.id, COALESCE(own.n, 0) + COALESCE(s.n, 0) + COALESCE(vals.n, 0), COALESCE(own.filed, 0)
       FROM named
       LEFT JOIN own ON own.id = named.id
@@ -95,14 +113,23 @@ export function fillCounts(db: Database): void {
   statement(db, placesSql(false)).run()
 }
 
+/**
+ * The connections whose log's triggers a load has taken off: their kept
+ * counts wait for the load's fill, so a count read meanwhile (the load's
+ * clone repairs and filing ask the clone rule) is made from the tables.
+ */
+const resting = new WeakSet<Database>()
+
 /** The log's triggers taken off for a load; the function puts them back. */
 export function restCountTriggers(db: Database): () => void {
   const triggers = db
     .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'count_changes_*'")
     .all() as Array<{ name: string; sql: string }>
   for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
+  resting.add(db)
   return () => {
     for (const t of triggers) db.exec(t.sql)
+    resting.delete(db)
   }
 }
 
@@ -303,6 +330,50 @@ function settlePlaces(db: Database, changes: readonly Change[]): void {
   }
   if (dirty.size === 0) return
   const ids = list(dirty)
+  const heavy = new Set(
+    statement(
+      db,
+      // Past the first HEAVY_VALUES entries of the values' index, at most:
+      // aliased, since a bare `value` would name the values' own column.
+      `SELECT j.value FROM json_each(?) j
+        WHERE EXISTS (SELECT 1 FROM block_property_values v WHERE v.ref_block_id = j.value LIMIT 1 OFFSET ${HEAVY_VALUES})`,
+      { pluck: true },
+    ).all(ids) as string[],
+  )
   statement(db, `DELETE FROM block_places WHERE block_id ${IN}`).run(ids)
-  statement(db, placesSql(true)).run(ids, ids, ids)
+  const light = heavy.size === 0 ? ids : list([...dirty].filter(id => !heavy.has(id)))
+  if (heavy.size < dirty.size) statement(db, placesSql(true)).run(light, light, light)
+  if (heavy.size > 0) {
+    const many = list(heavy)
+    statement(db, placesSql(true, 'count')).run(many, many, many)
+  }
+}
+
+/**
+ * A node past this many values is counted again from its values' index, less
+ * the values its trashed holders hold, walked from the Trash: 0.76 ms against
+ * 52.8 for the join at 500k blocks, a node 56,484 values name (EA15b part 9,
+ * decision 11). Lighter nodes keep the join, whose cost grows with their
+ * values where the Trash's walk grows with the Trash.
+ */
+const HEAVY_VALUES = 1_000
+
+/**
+ * Each id's places and whether the Library files it, as the clone rule counts
+ * them, read from `block_places`, settled first. An id with no row (neither
+ * placed nor named by a value) is absent.
+ */
+export function keptPlaces(db: Database, ids: readonly string[]): Map<string, { places: number; filed: boolean }> {
+  const out = new Map<string, { places: number; filed: boolean }>()
+  if (ids.length === 0) return out
+  const among = list(ids)
+  // While a load rests the log's triggers, the table waits for its fill:
+  // the same count, made from the tables for these ids. A load rests them
+  // inside its transaction, so one that failed has them back.
+  if (resting.has(db) && !db.inTransaction) resting.delete(db)
+  const rows = resting.has(db)
+    ? statement(db, placesSql(true, 'join', false), { raw: true }).all(among, among, among)
+    : (settleCounts(db), statement(db, `SELECT block_id, places, filed FROM block_places WHERE block_id ${IN}`, { raw: true }).all(among))
+  for (const [id, places, filed] of rows as Array<[string, number, number]>) out.set(id, { places, filed: filed === 1 })
+  return out
 }
