@@ -7,6 +7,7 @@
 import type { SemanticIndex } from './semantic-search.js'
 import type { SearchKeeper } from './search-kept.js'
 import type { ListKeeper } from './list-kept.js'
+import type { HolderKeeper } from './holders-kept.js'
 import type { ListFilters } from './list-filter.js'
 import type { ActivityLog } from './activity-log.js'
 import type { WriteLine } from './write-line.js'
@@ -49,6 +50,12 @@ export interface Ctx {
    * past version, where a read sorts its list whole.
    */
   lists?: ListKeeper
+  /**
+   * The open workspace's nodes many values name, their holders kept in
+   * References' order as the writes come (EA15b part 9, `holders-kept.ts`);
+   * absent in tests and in a past version, where a read reads them whole.
+   */
+  holders?: HolderKeeper
   /**
    * The open workspace's filtered lists, the rows each shows kept as the
    * writes come (`list-filter.ts`, docs/plans/view-filter.md); absent in

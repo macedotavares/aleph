@@ -200,7 +200,7 @@ export function canonicalPlaces(ctx: Ctx, holderIds: readonly string[]): string[
   return out
 }
 
-/** A node's holders: read whole. */
-export function holdersOf(ctx: Ctx, nodeId: string): HolderEntry[] {
-  return readHolders(ctx, nodeId)
+/** A node's holders: kept, for a node many values name a window has asked for (`holders-kept.ts`), or read whole. */
+export function holdersOf(ctx: Ctx, nodeId: string): readonly HolderEntry[] {
+  return ctx.holders?.keptOf(nodeId) ?? readHolders(ctx, nodeId)
 }

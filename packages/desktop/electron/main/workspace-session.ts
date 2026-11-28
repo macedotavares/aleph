@@ -64,6 +64,7 @@ import { applyLibraryView } from './services/views.js'
 import { homeTimeZone, keepSettingsIn, settingsFromIndex, settingsTaken, workspaceSettings, writeSettingsToIndex } from './workspace-settings.js'
 import { keptSiteIcons } from './site-icons.js'
 import { ListKeeper } from './services/list-kept.js'
+import { HolderKeeper } from './services/holders-kept.js'
 import { ListFilters } from './services/list-filter.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
@@ -924,6 +925,9 @@ export function createWorkspaceSession(
     // the same thread, and in the Library's orphans (EA10,
     // docs/plans/ea10-long-lists-by-window.md, §2).
     const lists = new ListKeeper({ orders: searchRuns === null ? null : (parentId, view, only) => searchRuns.order(parentId, view, only) })
+    // And the holders of each node many values name a window lists, read
+    // and sorted on the same thread (EA15b part 9).
+    const holders = new HolderKeeper({ build: searchRuns === null ? null : (id) => searchRuns.holders(id) })
     // And the rows each filtered list shows (docs/plans/view-filter.md):
     // a change set names the lists whose shown rows it changed. The
     // Library's is built on the same thread (docs/plans/library-filter.md).
@@ -982,6 +986,7 @@ export function createWorkspaceSession(
         }
         filters.take(current.ctx, body)
         lists.take(current.ctx, body)
+        holders.take(current.ctx, body, followers ?? [])
         const named = searches.take(current.ctx, followers === undefined ? body : { ...body, followers })
         body.results = named.now
         snapshots.searchesChanged([...named.now, ...named.later])
@@ -1104,6 +1109,7 @@ export function createWorkspaceSession(
         // reads committed rows alone, and would miss the slices made so far.
         searches.hold()
         lists.hold()
+        holders.hold()
         filters.holdRuns()
         // The rows held for a redo, as they stand: a rollback puts them back so.
         markTaking(db)
@@ -1122,6 +1128,7 @@ export function createWorkspaceSession(
           changes.drain()
           searches.clear()
           lists.clear()
+          holders.clear()
           filters.clear()
           snapshots.searchesChanged('all')
           sendEverything()
@@ -1138,6 +1145,7 @@ export function createWorkspaceSession(
         // The runs that waited start now, on the write committed or rolled back.
         searches.unhold()
         lists.unhold()
+        holders.unhold()
         filters.unholdRuns()
         // A reload of many headings lands with its commit, before a save or a call that waited (`slicing`).
         try {
@@ -2757,6 +2765,7 @@ export function createWorkspaceSession(
       setChangeSource(keeping(changes))
       searches.clear()
       lists.clear()
+      holders.clear()
       filters.clear()
       snapshots.searchesChanged('all')
       copies = new WorkspaceCopies(db, folder, copiesRole, placesOf(db))
@@ -3136,6 +3145,7 @@ export function createWorkspaceSession(
       if (body !== null) semantic?.changed(body)
       searches.clear()
       lists.clear()
+      holders.clear()
       filters.clear()
       snapshots.searchesChanged('all')
       taking = false
@@ -3669,6 +3679,7 @@ export function createWorkspaceSession(
         ...(semantic === null ? {} : { semantic }),
         searches,
         lists,
+        holders,
         filters,
         workspace: workspaceKey(folder),
         indexDir: dir,

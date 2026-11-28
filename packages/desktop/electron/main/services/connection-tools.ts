@@ -30,6 +30,7 @@ import { AppError } from './context.js'
 import { getBlock, getBlockProperties, getBlockTags, getOrCreateDate, getPropertyDefinitions, getTagFieldIds, readTaggedWindow } from './blocks.js'
 import { findCalendarChild } from './calendar-blocks.js'
 import { batchPlaceCounts } from './clone-rule.js'
+import { holdersReady } from './holders-kept.js'
 import { idFromApp, noProperty, optionsOf, propertyNamed, queryForApp, queryFromApp, tagFromApp } from './connection-query.js'
 import { searchAll } from './global-search.js'
 import { tagCarrierCounts } from './kept-counts.js'
@@ -671,6 +672,8 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
     }
     case 'references': {
       const id = idRefOrDay(ctx, str(x, 'id'))
+      // A node many values name has its holders kept first (EA15b part 9).
+      await holdersReady(ctx, [id])
       const refs = getBlockReferences(ctx, id, 50, 0, 50, 0, 50, 0, null)
       return {
         text: json({

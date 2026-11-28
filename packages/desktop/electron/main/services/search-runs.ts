@@ -5,13 +5,15 @@
 // query as the main process keeps it (`search-kept.ts`); the kept results
 // then re-test what the writes changed while it ran. It also sorts a long
 // list in its view's order whole, which the main process then keeps
-// (EA10, `list-kept.ts`). A thread that dies starts again a few times a session; past
+// (EA10, `list-kept.ts`), and reads a node's holders whole in References'
+// order (EA15b part 9, `holders-kept.ts`). A thread that dies starts again a few times a session; past
 // that, a run answers null and the main process runs the query itself.
 
 import { Worker } from 'node:worker_threads'
 import type { BlockView, FilterNode } from '@aleph/shared'
 import { auditSend } from '../audit.js'
 import type { OrderColumns } from './list-kept.js'
+import type { HolderColumns } from './holders-kept.js'
 import type { MeaningResolution, SearchMatch } from './search.js'
 
 /**
@@ -23,6 +25,8 @@ export type SearchRunsRequest =
   | { type: 'run'; id: number; filter: FilterNode; limit: number; meaning: MeaningResolution | null }
   /** A list's rows in its view's order: its parent's, the Library's orphans alone when `only` names them. */
   | { type: 'order'; id: number; parentId: string; view: BlockView; only: readonly string[] | null }
+  /** A node's holders, as References lists them, read whole and sorted (EA15b part 9). */
+  | { type: 'holders'; id: number; nodeId: string }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
 
@@ -31,6 +35,7 @@ export interface SearchRunReply {
   id: number
   matches?: SearchMatch[]
   order?: OrderColumns
+  holders?: HolderColumns
   error?: string
 }
 
@@ -39,6 +44,8 @@ export interface SearchRuns {
   run(filter: FilterNode, limit: number, meaning: MeaningResolution | null): Promise<SearchMatch[] | null>
   /** The list's rows sorted whole in `view`'s order; null when the thread can't. */
   order(parentId: string, view: BlockView, only: readonly string[] | null): Promise<OrderColumns | null>
+  /** A node's holders read whole and sorted in References' order; null when the thread can't. */
+  holders(nodeId: string): Promise<HolderColumns | null>
   /** The index was built again: the thread opens it again. */
   reopened(): void
   stop(): void
@@ -99,6 +106,9 @@ export function startSearchRuns(options: { workerPath: string; indexPath: string
     },
     async order(parentId, view, only) {
       return (await ask((id) => ({ type: 'order', id, parentId, view, only }), 'search:order'))?.order ?? null
+    },
+    async holders(nodeId) {
+      return (await ask((id) => ({ type: 'holders', id, nodeId }), 'search:holders'))?.holders ?? null
     },
     reopened() {
       worker?.postMessage({ type: 'reopen' } satisfies SearchRunsRequest)
