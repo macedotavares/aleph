@@ -5363,6 +5363,20 @@ On today's main (f8527e74), the grown 500k (501,530 blocks), a build kept apart 
 
 None.
 
+**Part 11, built 2026-11-28** (by the main session: fb3d1ad0 the plan, 7f47c8a5, and this write-up). Steps 1 and 2 as planned.
+
+- **Step 1.** `readSearchResults` keeps each open index's last read and chains the next to it, then a turn (`setImmediate`), then the read in the line's turn. Its test asks three reads together and takes a turn of the event loop again until they are done: it sees one done, then two. Read straight through `executeSearchQuery` the three finish in one turn (it saw 3 alone), so the test holds the turn. The four kept reads of parts 9 and 10 read in the line's turn after their keeper.
+- **Step 2.** The probe (`probe/home.spec.ts` in this session's scratchpad) on builds kept apart of f8527e74 and 7f47c8a5, the model taken out, on the grown 500k, one run each:
+
+| At 500k, main process's longest hold, ms | before | since |
+|---|---|---|
+| Home, right after the first open | 118 | 59 |
+| Home again, after a page | 68 | 22 |
+| a relaunch on the kept index, Home on screen | 188 | 200 |
+
+- **Felt times as they were**: Home 397 and 394 ms, Home again 377 and 374. The relaunch's hold is the launch's own (part 6 measured 177 to 179 ms at 100k); its 8 search nodes run on the search thread, 2.6 and 3.5 s of runs, which the window shows as they come.
+- **Budgets**, once, on 7f47c8a5's build: every gesture inside its ceilings but two, neither from parts 10 and 11. "Move to…, typing" counted 13 calls and two files written at both sizes: a race in the catalogue, whose word reached the page's row before the picker's field took the focus; the build from before part 10 met it too, and a probe stopping after it, on 7f47c8a5's build, did not (c4f610b5 types into the field, focused first). The Graph wrote 37 to 38 files at 9,847 blocks against a ceiling of 36 with no slack, 35 on the build before part 10: its places saved vary as the layout settles (E84). The suite runs again after part 13.
+
 ### Part 12, E87: History's scan of a large version reads its texts in bounded calls, and never falls back to the main process (planned 2026-11-28)
 
 The snapshot-off million (2026-11-28, 02:32) quit right after the paste of 1,000 rows: History's scan of the version failed in the jobs process (`spawnSync … git ENOBUFS`), the commit scanned the files on the main process instead, whose heap held 1,044 MB, and a second later the app quit (SIGTRAP). Planned and built by the main session, at your word of 2026-11-28.
@@ -5392,6 +5406,12 @@ The snapshot-off million (2026-11-28, 02:32) quit right after the paste of 1,000
 #### Questions for you
 
 None.
+
+**Part 12, built 2026-11-28** (by the main session: 56cc54f1 the plan, b4cb5973, 23057321, and this write-up). Steps 1 and 2 as planned; the code was written before the plan's commit, in the same hour.
+
+- **The test that fails before the fix**: git's output cap is read at each call (`ALEPH_GIT_MAX_OUTPUT`). Under a cap of 1 MB, one call of `cat-file --batch` for every text of the test's version throws, as the night's did at 512 MB; the bounded calls read the same scan.
+- **A version of a 120 MB month** (`pnpm test:perf`): its two texts read alone, 420 blocks named, 4.6 s, 2.4 GB resident for the whole test process. Two texts of 128 MB would have stayed under the old cap; the night's failure took the month with the 14 other files of its call.
+- **Not run**: a million (with E86's limit, on a night you leave).
 
 ## EA15c, the budgets
 

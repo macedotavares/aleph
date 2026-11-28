@@ -477,6 +477,15 @@ node past 1,000 values is counted again from its values' index, less the values 
 trashed holders hold. While a load rests the count triggers, the clone rule counts from
 the tables.
 
+A window's search reads go one at a time (`readSearchResults`, EA15b part 11): each
+waits for the one asked before it, then for a turn of the event loop, and reads in the
+write line's turn. Home asks its search nodes in one round trip, and read together
+their rows held the main process for all of them at once. The snapshot, the
+connections and the fields' mentions call `executeSearchQuery` as they did. A read that
+waits for a keeper (a node's holders, a page's Unlinked mentions) reads in the write
+line's turn too (`inLine`): the keeper can answer while a large write of your own is in
+its slices.
+
 ## The Graph
 
 The Graph is kept in the index (EA14b, `docs/plans/ea14-the-graph-at-a-million.md`):

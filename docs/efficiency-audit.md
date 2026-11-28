@@ -2634,7 +2634,7 @@ M6 throws away for a file of about 530 MB no phone can use.) **Test**: a
 million opens and runs the catalogue with the phone's snapshot on, the
 limit passed.
 
-### E87 — At a million, History's scan of a large version overflows git's output in the jobs process and falls back to the main process, which quits *(critical at a million)*
+### E87 — At a million, History's scan of a large version overflows git's output in the jobs process and falls back to the main process, which quits *(fixed 2026-11-28, EA15b part 12; a million not run again)*
 
 Found 2026-11-28 by the snapshot-off run: right after the paste of 1,000
 rows, `[history] the scan of a large version failed in the jobs process; the
@@ -2646,6 +2646,8 @@ thread, `Aleph-2026-11-28-023236.ips`). **Fix** direction: the scan reads
 git's output as a stream (or with a buffer sized to the version), and a
 scan that fails in the jobs process is retried there, never on the main
 process. **Test**: a version of a 120 MB file scanned in the jobs process.
+
+**Fixed 2026-11-28 by EA15b part 12** ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), "Part 12, built"). The scan read 16 files a call of `git cat-file --batch`, its answer one text: the month twice with 14 more files passed git's 512 MB. It reads each text's size first, then texts as bytes in calls of 64 MB at most, a larger one alone, each made a text on its own, a group of files at a time. A scan that fails runs again in the jobs process; failed twice, the version names none of its changes, and the main process never scans it. `version-scan.test.ts` holds the scan to the same answer at any call size, and to reading within git's cap where one call for every text overflows it; `pnpm test:perf` scans a version of a 120 MB month in 4.6 s, 2.4 GB resident. A million was not run again (E86 first).
 
 ### E88 — Opening a page reads every match of its name for Unlinked mentions *(fixed 2026-11-28, EA15b part 10)*
 
@@ -2671,7 +2673,7 @@ and 651 of it.
 
 **Fixed 2026-11-28 by EA15b part 10** ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), "Part 10, built"). The whole read tests only the rows that may hold a link or an address, the others passing as the index matched them: 650 ms to 140 at 500k, the same 32,562 places. A page whose names the index matches in more than 500 rows keeps its list (`services/unlinked-kept.ts`): read once on the search thread, and each change set reads again the rows it names. The page's other lists wait for it 100 ms at most. The probe at 500k, main process's longest hold: the page 1,013 ms before, 36 since; a word typed in one of its rows and the pause after, 681 and 746 before, 320 and 107 since, none of it Unlinked mentions (2 and 10 ms): the 320 is the file's first save after the open (E100). Unlinked mentions came from the search thread 958 ms after the page's open, its first read on a thread other work shares.
 
-### E89 — Home, a relaunch and a joining computer run their search nodes at once *(high at scale)*
+### E89 — Home, a relaunch and a joining computer run their search nodes at once *(fixed 2026-11-28, EA15b part 11)*
 
 Found 2026-11-27 by the night run: Home's 11 search nodes run together as
 it opens, 806 ms of queries at 500k (main held 822 ms) and 2.3 s at a
@@ -2682,6 +2684,8 @@ holds add up. **Fix** direction: a search node's first read takes its first
 window from the kept results (P5's keeper) and a run yields between
 queries; the window asks for the ones on screen first. **Test**: Home at a
 million within 250 ms of the main process.
+
+**Fixed 2026-11-28 by EA15b part 11** ([`plans/ea15-the-budgets.md`](./plans/ea15-the-budgets.md), "Part 11, built"). Measured again on main before it (f8527e74, the grown 500k): Home held the main process 118 ms, Home again 68, a relaunch 188, parts 9 and 10 having taken most of the night's. What was left of Home was its 11 search nodes' rows, built back to back in one task once their results were kept. A window's search reads now go one at a time, each in a turn of the event loop of its own (`readSearchResults`): Home 59 ms, Home again 22, the felt times as they were (394 and 374 ms). The relaunch's 200 ms is the launch's own floor (E32); its search nodes run on the search thread, 3.5 s of runs in all, the window showing them as they come. A second computer's join was not measured again.
 
 ### E90 — History's commit after a save holds the main process 0.43 to 0.46 s at a million *(medium at a million)*
 
@@ -3166,7 +3170,7 @@ Past 250 ms of hold, ms (a frame is 16 ms; a wait feels slow from about
 |---|---|---|---|
 | type a word in a node many values name | 5,759 | 13,455 | the References' window read (E39). Since part 9: the word 83 and 95, the page 87 and 139, End 129 and 163 |
 | a page | 1,151 | 2,043 | Unlinked mentions read every match (E88). Since part 10: 36 at 500k |
-| Home | 822 | 675 | its 11 search nodes at once (E89) |
+| Home | 822 | 675 | its 11 search nodes at once (E89). Since part 11: 59 at 500k |
 | paste a thousand rows | 409 | 1,013 | a slice of the write (E91) |
 | paste three rows | under 250 | 361 | to find |
 | tag a row | under 250 | 260 | to find |
@@ -3177,7 +3181,7 @@ Past 250 ms of hold, ms (a frame is 16 ms; a wait feels slow from about
 | a live reload | 387 | not reached | History's commit |
 | the Graph | 446 | not reached | its places saved (E84) |
 | open, index built | 1,394 | 2,714 | the first open (EA15d's) |
-| open, index kept (a relaunch) | 1,584 | not reached | search nodes (E89), inverse relations (E92) |
+| open, index kept (a relaunch) | 1,584 | not reached | search nodes (E89), inverse relations (E92). Since part 11, on Home: 200 at 500k, the launch's floor; E92's page not measured again |
 
 "Not reached": the snapshot-off million stopped at the paste. Its other 45
 gestures held 250 ms or less, Tab at 217 ms and Shift+Tab at 188 ms. Two of
