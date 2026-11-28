@@ -4834,6 +4834,348 @@ easy upgrade if the wait reads badly.
   snapshot's build joins the job process as one more kind, until M6
   retires it.
 
+### Part 9, E39 with E38: a node many values name opens, scrolls and takes a word with its holders read by window, and a word typed in it reads none of them (planned 2026-11-28)
+
+The night run (2026-11-27/28) found a word typed in `terminado`, the node 56,484 values name at 500k, holding the main process 5.8 s, and 13.5 s at a million. This part measured where that time goes, and plans it away.
+
+**What the night run measured, in fact.** The catalogue gets ready to type by clicking the page's title and pressing End. On the Mac, End scrolls the page to its end, even with the caret in the title. The page ends with References, whose "Appears as estado" list holds every holder: 56,484 rows at 500k. The scroll sweeps the References' window through the whole list in about 200 ms, and the window asks for the rows around each place it passes: 8 calls at 100k. Then the first typed key scrolls back to the title, and the window asks for the first rows again. Each of those calls reads every holder of the node to cut a window of a few hundred (`holderRefs`, `services/placements.ts`): 0.1 s a call at 100k, 0.65 s at 500k, about 1.6 s at a million. Ten such calls are the 7.2 s and 16.9 s the night counted. The word itself is a smaller cost: its save names the node alone in its change set (measured), and its own reads add up to about 0.7 s at 500k and 1.3 s at a million, spread over five calls. Each of those reads also reads every value naming the node.
+
+What changes for you: in showoff (about 10,000 nodes) nothing you see changes. For scale: a frame is 16 ms, a wait feels slow from about 100 ms, and EA15's budget is 250 ms for a hold of the main process. At 500k and a million, a word typed in a node many values name holds the main process a few tens of ms per call at most. Opening that node's page holds it under 250 ms. Scrolling through its References asks a window of rows a call, about 3 ms per 100 rows at every size. A node's References lists stay in the same order, with the same counts.
+
+One migration (a kept count and an index), no change to the files, `LOAD_VERSION` as it is. No new string on screen, no new state, no motion. Desktop only. No question blocks the build.
+
+Planned on Opus.
+
+#### Read and measured
+
+**What ran (2026-11-28, 10:30 to 12:45, under the measuring lock, each run in a command of its own).** Main at 8e4c894b. Showoff grown with `pnpm grow-workspace --blocks 100000` and `500000`, no History: 102,634 and 501,556 blocks, `terminado` named by 11,506 and 56,484 values. Indexes built headless (`openWorkspaceIndex`, 15.8 s and 100.4 s). Benches with `tsx` on those indexes (`part9/bench/*.mts` in the planning session's scratchpad). A scratch build of main (app.asar 119.6 MB, the model set aside) and four probes of the app at 100k (`part9/probe/probe*.spec.ts`), logging each `read_entries_windows` call in the main process with its windows, and sampling the References window's virtualizer every 40 ms. The night's raw runs read with `pnpm efficiency:report`. Unit tests on main: 24 files, 521 tests pass (2.7 min). The grown folders, indexes and the build were deleted after. Your Aleph ran throughout, untouched.
+
+**Headless, ms (median of 7 unless said; the node named by 11,506 and 56,484 values).**
+
+| Read | 100k | 500k |
+|---|---|---|
+| The page's References, first pages (`getBlockReferences`) | 103 | 625 |
+| Its named sections (`getInverseRelations`) | 99 | 635 |
+| One window of 100 rows (`readFieldWindows`) | 102 | 644 |
+| Three windows in one call | 111 | 657 |
+| A word typed: `updateBlock`, labels later (no kept searches) | 9 to 11 | 53 to 58 |
+| Its change set | the node in `blocks`, nothing else | the same |
+| The node's place count (`batchPlaceCounts`, `VALUE_PLACES_SQL`) | 8.2 | 53.9 |
+| The same read from `block_places`, settled | 0.01 | 0.02 |
+| The settle after a value names the node (its count made again) | 8.3 | 54.7 |
+| Its values counted by their index | 0.15 | 0.71 |
+| Those on trashed holders, walked from the Trash (22 rows) | 0.01 | 0.01 |
+| The task boxes' lookup in `updateBlock` (`syncBoxesFromValueBlock`) | 7.5 | 49.3 |
+| The kept searches' fields lookup (`fieldsNaming`) | 7.7 | 49.6 |
+| The same from a kept count per node and field | 0.01 | 0.01 |
+| That count filled whole (13,394 and 65,682 rows) | 41 | 436 |
+| The save's holders of a value whose facts changed (`org-writer.ts`) | 1.94 | 10.2 |
+| The same, the nodes picked first | 0.02 | 0.02 |
+| The document's own labels naming it (`translator.ts`, `ownLabelled`) | 1.35 | 13.1 |
+| The same with a partial index on own labels | 0.01 | 0.01 |
+| Every holder, light (field, definition, holder, value, edited), unsorted | 31 | 239 |
+| The same sorted in SQL, with the mentions' arm | 58 | 393 |
+| Sorted in JS | 2.2 | 15.2 |
+| Sections, every holder (`holderSections`) | 5.2 | 23.6 |
+| Sections by field, when no tag sets one | 0.13 | 0.58 |
+| A window of 100 built from a kept list: places and rows | 2.5 | 2.9 |
+| One holder tested again, holder first | 0.02 | 0.02 |
+| 100 holders tested again, holder first | 0.18 | 0.20 |
+| The kept list's columns across threads (a structured clone) | 1.2 | 9.9 |
+| One field's list cut from the kept entries in JS | 0.08 | 0.34 |
+
+**The app at 100k.**
+- Opening the node's page, until quiet: the main process held 251 ms; `get_block_references` 113 ms, `get_inverse_relations` 115 ms, `read_entries_windows` 2 calls, 219 ms. The window's first two calls are one wasted ask: its row window's first report reads chunks 0 and 1, then its own first read starts a new generation and reads chunk 0 again.
+- The title clicked, the caret in it, End pressed: the page's scroll went from 0 to 278,569 px in about 190 ms. The References window asked 8 times in the next 0.85 s, 25 chunks of 100 rows from the list's start to its end (chunks 4 to 6, 16 to 18, 34 to 36, 55 to 58, 77 to 79, 95 to 97, 107 to 109, 113 to 115). It held 20 chunks spread along the list afterwards.
+- The first typed key scrolled the page back to the title: one more call, chunks 0 and 1, 7 to 16 ms after the key.
+- A word typed once the page was quiet: `update_block` 43 to 55 ms, `execute_search_query` 126 to 144 ms, `list_recent_nodes` 23 to 28 ms; the main process held 62 to 128 ms. In the first run the prepare's End was 0.5 s before the measure, and 7 of the sweep's window calls (796 ms) fell inside it.
+- The window's component kept its instance throughout: nothing remounted.
+
+**The night's line read again.** At 500k the typing gesture counted 10 window calls building 32 windows: the sweep's calls and the call back to the top. At a million the same 10. The typing's own calls at a million, two saves: `update_block` 460 ms (the task boxes' lookup 305, `fieldsNaming` 149), `list_recent_nodes` 316, `get_child_under` 314, `execute_search_query` 321, most of each three a count of the places of every row shown, `terminado`'s among them (`VALUE_PLACES_SQL`, 757 ms over 37 runs). The save's holders lookup 64 ms and the document's 60 ms.
+
+**What the numbers say.**
+- **A window read costs the whole list.** `holderRefs` reads every holder with its canonical place (a sorted subquery per holder) and its section (a lookup per holder), then cuts. The same holders read light cost 38% of it, and a window built from them costs 3 ms at both sizes.
+- **No index gives the list's order.** References lists a field's holders by the holder's newest edit, which lives in `blocks`. That is the case `services/list-kept.ts` answers for a view's sorted lists: sorted once on the search thread, moved by each change set.
+- **Every read the typed word makes of the holders has a small exact form**: the place count is kept in `block_places` already; the settle can count a node's values by their index; which fields name a node fits a kept count per node and field (65,682 rows at 500k); the save can pick the nodes before their values; the document's own labels fit a partial index.
+- **Re-testing a holder costs 0.02 ms when the read starts from the holder.** Started from the node, the same read costs 50 ms at 500k.
+
+**The two row gestures past 250 ms at a million** (from `1m-nosnap.json`), left for the next part:
+- **Tag a row, 260 ms.** The hold is `add_tag`, 251 ms, of which 190 ms is one settle of the kept places for two blocks (`placesSql`), 21 ms at 500k. Headless at 500k the same gesture on the busiest day's last row logs one change and settles nothing (9.2 ms). The #bug tag carries no field. Which two blocks it settles in the app, and why the settle grows ninefold from 500k to a million, is the next part's first measurement. Its cause is outside E39's.
+- **Paste three rows, 361 ms.** The hold is `list_calendar_days`, 344 ms, one statement reading all 27,757 days, after the change set named `days`. Undo and redo do the same (208 and 90 ms). Beside it the document's tick ran `reader.ts`'s check that a node is named anywhere 760 times, 393 ms over two ticks: its `instr(query_json, @id)` reads every search node's query once a row (`block_search_queries`, a scan per run). Two causes, neither E39's.
+
+**Found by the planning, outside this part** (for the main session to file):
+- `ListKeeper.take` reads every holder of a node a change set names in `places` or `refs` when a kept list sorts or groups by a field (`list-kept.ts`, its `SELECT DISTINCT bp.block_id … v.ref_block_id IN … AND bp.property_id IN …`). Setting a task's field to `terminado` with a board sorted by it reads 56,484 values at 500k: the shape timed 49 ms in `fieldsNaming`. To measure.
+- A References window's row window reports its first range before the list's own first read, so each window mounts with two reads, the first dropped (seen at every open at 100k).
+- The edit's end names every holder in one change set (E22's open note): 113k ids at a million. The night's after-lines held 84 and 32 ms.
+
+#### Goal and non-goals
+
+**Goal**, on the rename probe (`audit/rename.spec.ts`) at 100k, 500k and a million, the node the most values name:
+- a word typed holds the main process 100 ms at most at a time; each call it sets off (`update_block`, `list_recent_nodes`, `get_child_under`, `execute_search_query`, `read_entries_windows`) runs 50 ms or less on the main process;
+- opening the node's page holds the main process 250 ms or less; its References' first sort runs on the search thread, 1.5 s or less at a million;
+- End on its page (the scroll through its References) holds the main process 100 ms or less; no window call runs past 30 ms on the main process.
+
+**At every size**, held by unit tests:
+- a word typed in a node 20,000 values name runs the statements it runs at 1,000, in at most four times the time plus 3 ms;
+- a window of a node's References, its first pages and its named sections read at 20,000 holders as at 1,000, by the same rule;
+- every kept list of a node's holders equals a whole read after each write of the writer's walk, with its sort answered at once and answered late;
+- `value_fields` equals a count of the tables after each write of the kept counts' walk, and after a load;
+- `block_places` still equals the clone rule's count made from the tables.
+
+**Non-goals.**
+- Unlinked mentions read every match of the page's name at its open (E88).
+- Home's search nodes run together (E89).
+- Tag a row and paste three rows at a million: the next part, with the causes above.
+- The edit's end naming every holder in one change set, and the catch-up's steps (E22, E40).
+- `ListKeeper.take`'s read of a named node's holders (above).
+- The window's double read at mount (above).
+- The whole catalogue at a million. The phone.
+
+#### Decisions already made
+
+1. **E39 is the References' window reading every holder at each call, with the page's open and a scroll through the list as its gestures.** Reason: the typed word's change set names the node alone (headless), no topic of References was notified during the night's typing, and the probe shows the End sweep's 8 calls and the scroll back's 1.
+2. **A node's holders, as References and the named sections list them, are kept in the main process by `HolderKeeper` (`services/holders-kept.ts`), sorted once on the search thread, each change set moving the holders it names.** Reason: no index gives the order; `ListKeeper` is the project's answer for such a list; the light read costs 239 ms at 500k on the thread, where today each call costs 625 to 657 ms on the main process.
+3. **A node is kept from 500 direct values (`LIST_FIRST_WINDOW`).** Below, each read reads its holders whole on the main process, about 2 ms at 500 holders. Reason: the same threshold `ListKeeper` keeps from.
+4. **The order stays: the field's name in byte order, the holder's newest edit first, the holder's id, the value's id.** Reason: what you see stays the same. The kept sort compares names by code point, which is SQLite's byte order for UTF-8.
+5. **A window picks its holders' places for its own rows** (`CANONICAL_ORDER`, which adds `rowid ASC` to the old subquery's tie): 2.5 to 2.9 ms per 100 rows. Reason: the old read picked a place for every holder.
+6. **A section is read once per field when no tag sets one for it; `holderSections` runs for the fields a tag setting names.** Reason: 0.58 ms against 23.6 at 500k.
+7. **The keeper lets a node's list go when** a change set says `definitions` or `tag-settings`, or names the node in `refs` with a block that has no place among its `blocks` (a value block's mention of the node), or touches more than 2,000 ids. Otherwise it tests the touched holders again, holder first. The holders the edit's end names as followers touch it only where they are also in `blocks`, `tags` or `places`. Reason: those are the writes that move a holder's section or an indirect entry without naming the holder; a holder's re-test costs 0.02 ms.
+8. **At most 4 nodes and 500,000 entries kept**, the least recently asked let go first. Reason: one entry is about 150 bytes, so 75 MB at most, within EA15c's heap line.
+9. **Three async wrappers in `services/entries-window.ts`** make the IPC reads wait for the keeper: `readEntriesWindowsKept`, `readBlockReferencesKept`, `readInverseRelationsKept`. The sync functions read the kept list when there is one and read whole otherwise. Reason: `readListWindows` and `readChildrenWindows` split the same way, and some 30 tests call the sync functions.
+10. **`batchPlaceCounts` reads `block_places`, settled first** (`keptPlaces` in `kept-counts.ts`). Reason: the table keeps exactly this count, held by `kept-counts.test.ts`; 53.9 ms against 0.02 at 500k.
+11. **The settle counts a node past 1,000 values by its values' index, less the values its trashed holders hold, walked from the Trash.** Lighter nodes keep today's join. Reason: 0.76 ms against 52.8 at 500k; the Trash walk grows with the Trash, so it runs only where the join would cost more.
+12. **`value_fields` (migration v47): a count of the values naming each node, per definition, kept by five triggers named `count_changes_value_fields_*`, filled at a load by `fillCounts`.** `fieldsNaming` reads it. Reason: 49.6 ms against 0.01 at 500k, exact; named so, the load's `restCountTriggers` rests them.
+13. **The task boxes' read runs only when the value block's text, before or after the write, is `true` once trimmed.** Reason: a Boolean box reads exactly that (`fieldIsDone`).
+14. **The save's holders lookup picks the nodes first, then their holders.** Reason: the predicate depends on the node alone; 10.2 ms against 0.02 at 500k.
+15. **A partial index on own labels, `idx_bpv_own_label`, in v47.** Reason: the document's `ownLabelled` and every `v.value != ''` read of a node's holders, 13.1 ms against 0.01 at 500k.
+16. **No change to the window's code.** Reason: it asks for what the view passes, and with a window read costing 3 ms per 100 rows a sweep costs about 10 ms a call.
+17. **The catalogue measures the node's page, its End and the word as three gestures; the word's prepare puts the caret at the title's end with Meta+ArrowRight.** The rename probe does the same. Reason: End on the Mac scrolls the page; the night's typing line measured that scroll.
+18. **The SQL that reads a node's holders lives in `services/node-places.ts`**, with `VALUE_BLOCKS_MENTIONING_SQL` and `CANONICAL_ORDER` moved there; the day's arm is passed in as text. Reason: CLAUDE.md's rule for what holds a node, and `date-values.ts` imports `node-places.ts`, so the day's SQL can't be imported back.
+19. **No version raise, no tag, no backlog change.** Reason: EA15 has not shipped.
+
+#### Ordered steps
+
+Work in a worktree of your own: `git worktree add .claude/worktrees/ea15b-9 main`, then `bash packages/desktop/scripts/worktree-deps.sh`. Merge main before each step's check. Paths are under `packages/desktop/electron/main/` unless they say otherwise. Hold the measuring lock (`/private/tmp/claude-501/aleph-ea15-measuring.lock`, taken with `( set -o noclobber; echo "ea15b-9 $$" > <lock> )`, removed by a trap) for every test run, typecheck, build and probe, each in a command of its own. Unit tests only through `pnpm test:guarded <files>` in `packages/desktop`.
+
+A statement counter, used by several tests below: wrap `run`, `get`, `all` and `iterate` on the prototype of a prepared statement, as `services/value-labels.test.ts`'s `counted` does, and record each run's `this.source` as well as the count. Put it in `packages/desktop/test-support/counted.ts` (`counted(db, fn): { result, runs, sources: string[] }`) and make `value-labels.test.ts` use it.
+
+A growth check, used by several tests below: run the act once to warm, then five times, and take the minimum time at each size; pass when the statement runs are equal at both sizes and the minimum at the larger size is at most four times the smaller's plus 3 ms. Put it beside the counter: `flatBetween(small: () => void, large: () => void)` in `test-support/counted.ts`, returning both counts and times for the failure message.
+
+1. **A node's place count read from what is kept, and a heavy node counted again from its values' index.** Executor: opus/medium.
+   - **Tests first**, in `services/kept-counts.test.ts`:
+     - Move the three reads of today's `batchPlaceCounts` (placements, stand-ins, `VALUE_PLACES_SQL`, summed as it sums them) into the test file as `recountPlaces(db, ids)`, and compare `block_places` against it wherever the file compared it against `batchPlaceCounts` (its helper near line 83).
+     - `'a node 3,000 values name is counted again from its values’ index, its trashed holders’ values taken off'`: a workspace whose node is named by 3,000 holders, 10 of them trashed. Add a value naming the node on another holder, then trash a holder, then restore it; after each, `settleCounts` and compare `block_places` for the node with `recountPlaces`.
+     - `'batchPlaceCounts reads the kept places'`: after a settle, `counted(db, () => batchPlaceCounts(ctx, [node]))` runs no statement whose source mentions `block_property_values`. Fails on main.
+     - `'a settle after a value names a node costs at 20,000 values what it costs at 1,000'`: two workspaces, the node named by 1,000 and by 20,000 holders; the act adds a value naming it and settles; `flatBetween`. Fails on main (about 0.7 against 14 ms).
+   - **`services/kept-counts.ts`:**
+     - `export function keptPlaces(db, ids): Map<string, { places: number; filed: boolean }>`: `settleCounts(db)`, then `SELECT block_id, places, filed FROM block_places WHERE block_id IN (SELECT value FROM json_each(?))`. An id with no row is absent.
+     - `placesSql(among: boolean, valuesBy: 'join' | 'count' = 'join')`. With `'count'` (only with `among`) the `vals` arm is
+       `SELECT j.value, (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = j.value) - (SELECT COUNT(*) FROM trash t CROSS JOIN block_properties bp ON bp.block_id = t.block_id CROSS JOIN block_property_values v ON v.property_id = bp.id WHERE v.ref_block_id = j.value) FROM json_each(?) j WHERE EXISTS (SELECT 1 FROM block_property_values WHERE ref_block_id = j.value)`.
+       It binds the ids in the same place as the join's arm, so `.run(ids, ids, ids)` stands.
+     - `settlePlaces`: once `dirty` is built, `heavy` = `SELECT value FROM json_each(?) WHERE (SELECT COUNT(*) FROM block_property_values WHERE ref_block_id = value) > 1000`. Delete `block_places` for every dirty id as today, then insert the light ids with `placesSql(true)` and the heavy ones with `placesSql(true, 'count')`, each only when its list is not empty. `HEAVY_VALUES = 1_000`, with the numbers of decision 11 in its comment.
+   - **`services/clone-rule.ts`:** `batchPlaceCounts` takes `places` and `filed` from `keptPlaces(ctx.db, ids)` and drops its three reads; `apart` stays as it is. Remove `VALUE_PLACES_SQL` (it has no other user; check with grep).
+   - **Check.** `pnpm test:guarded electron/main/services/kept-counts.test.ts electron/main/services/row-facts.test.ts electron/main/services/connection-tools.test.ts electron/main/services/library-filing.test.ts electron/main/services/property-cloned-in.test.ts electron/main/statement-scans.test.ts electron/main/org-sync/kept-index.test.ts` passes. `pnpm typecheck` clean.
+   - **Commit:** `perf(counts): a node's places read from what is kept, and a node many values name counted again from its values' index (E38)`.
+
+2. **The word's own reads: a kept count of the fields naming a node, the task boxes, the save's holders, the document's own labels.** Executor: opus/high.
+   - **Tests first:**
+     - `services/value-labels.test.ts`, a new describe `'a word typed in a node 20,000 values name costs what it costs at 1,000 (E39)'`: a source like `phaseSource`, at 1,000 and 20,000 holders, with: the node with a row of its own, each holder carrying a value naming it in one field; a tag with a task on, mapped to a Boolean field, so `anyTagTask` holds; a kept search with a clause on the field (as the E22 test's `node` query) run once through `executeSearchQuery`; the holders' list sorted by the field, read once through `readListWindows`. The act: `updateBlock(ctx, node, text + i, null, { labels: 'later' })`, `changes.drain()`, `lists.take`, `searches.take`, `batchPlaceCounts(ctx, [node])`. `flatBetween`. Fails on main and after step 1 alone.
+     - `services/kept-counts.test.ts`: `value_fields` held to `SELECT v.ref_block_id, coalesce(bp.property_id, ''), COUNT(*) FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id IS NOT NULL GROUP BY 1, 2` in `'a load fills'`, after each write of the random walk, and in a new case `'a field row deleted with its values, and one bound to another definition, move value_fields as a count does'` (a field row removed with `removeTag` on a tag that binds it; a key typed by hand bound with `promoteAdhocKey`, then `unpromoteAdhocKey`). Fails on main.
+     - `services/take-away.test.ts` fails until `value_fields` joins `KEPT_FROM`.
+   - **`db/migrations/v47.ts`** (new) and its line at the end of `MIGRATIONS` in `db/migrations/index.ts`. Its SQL is written out in the file, imported from nowhere:
+     ```sql
+     CREATE TABLE value_fields (node TEXT NOT NULL, definition TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (node, definition)) WITHOUT ROWID;
+     CREATE INDEX idx_bpv_own_label ON block_property_values(ref_block_id) WHERE value != '';
+     CREATE TRIGGER count_changes_value_fields_insert AFTER INSERT ON block_property_values WHEN NEW.ref_block_id IS NOT NULL BEGIN
+       INSERT INTO value_fields (node, definition, count)
+         SELECT NEW.ref_block_id, coalesce(bp.property_id, ''), 1 FROM block_properties bp WHERE bp.id = NEW.property_id
+         ON CONFLICT (node, definition) DO UPDATE SET count = count + 1;
+     END;
+     CREATE TRIGGER count_changes_value_fields_delete AFTER DELETE ON block_property_values WHEN OLD.ref_block_id IS NOT NULL BEGIN
+       UPDATE value_fields SET count = count - 1
+        WHERE node = OLD.ref_block_id AND definition = (SELECT coalesce(property_id, '') FROM block_properties WHERE id = OLD.property_id);
+       DELETE FROM value_fields WHERE node = OLD.ref_block_id AND count <= 0;
+     END;
+     CREATE TRIGGER count_changes_value_fields_update AFTER UPDATE OF ref_block_id, property_id ON block_property_values
+       WHEN OLD.ref_block_id IS NOT NEW.ref_block_id OR OLD.property_id IS NOT NEW.property_id BEGIN
+       UPDATE value_fields SET count = count - 1
+        WHERE OLD.ref_block_id IS NOT NULL AND node = OLD.ref_block_id
+          AND definition = (SELECT coalesce(property_id, '') FROM block_properties WHERE id = OLD.property_id);
+       DELETE FROM value_fields WHERE node = OLD.ref_block_id AND count <= 0;
+       INSERT INTO value_fields (node, definition, count)
+         SELECT NEW.ref_block_id, coalesce(bp.property_id, ''), 1 FROM block_properties bp
+          WHERE bp.id = NEW.property_id AND NEW.ref_block_id IS NOT NULL
+         ON CONFLICT (node, definition) DO UPDATE SET count = count + 1;
+     END;
+     CREATE TRIGGER count_changes_value_fields_rebind AFTER UPDATE OF property_id ON block_properties
+       WHEN OLD.property_id IS NOT NEW.property_id BEGIN
+       UPDATE value_fields SET count = count - (SELECT COUNT(*) FROM block_property_values v WHERE v.property_id = NEW.id AND v.ref_block_id = value_fields.node)
+        WHERE definition = coalesce(OLD.property_id, '')
+          AND node IN (SELECT ref_block_id FROM block_property_values WHERE property_id = NEW.id AND ref_block_id IS NOT NULL);
+       DELETE FROM value_fields WHERE definition = coalesce(OLD.property_id, '') AND count <= 0
+          AND node IN (SELECT ref_block_id FROM block_property_values WHERE property_id = NEW.id AND ref_block_id IS NOT NULL);
+       INSERT INTO value_fields (node, definition, count)
+         SELECT ref_block_id, coalesce(NEW.property_id, ''), COUNT(*) FROM block_property_values
+          WHERE property_id = NEW.id AND ref_block_id IS NOT NULL GROUP BY ref_block_id
+         ON CONFLICT (node, definition) DO UPDATE SET count = count + excluded.count;
+     END;
+     CREATE TRIGGER count_changes_value_fields_field_delete BEFORE DELETE ON block_properties BEGIN
+       UPDATE value_fields SET count = count - (SELECT COUNT(*) FROM block_property_values v WHERE v.property_id = OLD.id AND v.ref_block_id = value_fields.node)
+        WHERE definition = coalesce(OLD.property_id, '')
+          AND node IN (SELECT ref_block_id FROM block_property_values WHERE property_id = OLD.id AND ref_block_id IS NOT NULL);
+       DELETE FROM value_fields WHERE definition = coalesce(OLD.property_id, '') AND count <= 0
+          AND node IN (SELECT ref_block_id FROM block_property_values WHERE property_id = OLD.id AND ref_block_id IS NOT NULL);
+     END;
+     INSERT INTO value_fields (node, definition, count)
+       SELECT v.ref_block_id, coalesce(bp.property_id, ''), COUNT(*) FROM block_property_values v
+         JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id IS NOT NULL GROUP BY 1, 2;
+     ```
+     Its header comment: what the table counts, that `''` stands for a field with no definition, that a field row's values going with it by the foreign key are counted off by the field row's trigger (the cascade's value deletes find no field row and change nothing), and the fill's cost (436 ms at 500k, once).
+   - **`services/kept-counts.ts`:** `fillCounts` empties and fills `value_fields` with the same statement as the migration's last one. The header comment names the third table.
+   - **`services/take-away.ts`:** `'value_fields'` joins `KEPT_FROM`.
+   - **`services/search-kept.ts`, `fieldsNaming`:** `SELECT DISTINCT definition FROM value_fields WHERE node IN (SELECT value FROM json_each(?)) AND (? OR definition IN (SELECT value FROM json_each(?)))`, same binds. `''` stands where the old read gave `null`; `readsAny` treats both alike.
+   - **`services/tag-tasks.ts`:** `syncBoxesFromValueBlock(db, valueBlockId, now, texts: { before: string; after: string })` returns at once unless `texts.before.trim() === 'true' || texts.after.trim() === 'true'`; its comment says why (decision 13). **`services/blocks.ts`** `updateBlock` passes `{ before: priorContent ?? '', after: content }`.
+   - **`org-sync/org-writer.ts`** (the statement under "The holders of a value whose facts changed"): `WITH f(id) AS (SELECT value FROM json_each(@facts) j WHERE j.value IN (SELECT value FROM json_each(@moved)) OR NOT EXISTS (SELECT 1 FROM placements p WHERE p.block_id = j.value AND p.parent_id IS NOT NULL)) SELECT DISTINCT bp.block_id FROM f CROSS JOIN block_property_values v ON v.ref_block_id = f.id JOIN block_properties bp ON bp.id = v.property_id`, same binds.
+   - **Check.** `pnpm test:guarded` with `services/value-labels`, `services/kept-counts`, `services/take-away`, `services/tag-tasks`, `services/search-kept`, `services/list-kept`, `db/index`, `org-sync/org-writer`, `org-sync/kept-index`, `document/document`, `labels-catch-up`, `statement-scans`, `change-sets` (each `electron/main/<name>.test.ts`) passes. `pnpm typecheck` clean.
+   - **Commit:** `perf(values): a word typed in a node many values name reads none of its holders: a kept count of each node's fields, the boxes, the save, own labels (E39)`.
+
+3. **A node's holders read once, light, and a window's places picked for its rows.** Executor: opus/medium.
+   - **Test first**, `services/value-parity.test.ts`, in its "paths" describe: `'the References of a node held in fields list each holder once a value, by window as whole, as for a node with a row'`: for `W` (no row, held by the film's and the play's `motto`) and the director node, `readEntriesWindows` windows of each `field` list equal the slices of `getBlockReferences(…, all, …)`'s entries, and each holder shows once a value. It passes on main; it holds the step.
+   - **`services/node-places.ts`:** move `VALUE_BLOCKS_MENTIONING_SQL` (from `placements.ts`) and `CANONICAL_ORDER` (from `placements.ts`) here; `placements.ts`, `search.ts` and `org-sync/trash-render.ts` import them from here. Add:
+     - `HOLDER_VALUES_SQL`: `SELECT bp.key, bp.property_id, b.id, v.id, b.updated_at FROM block_property_values v CROSS JOIN block_properties bp ON bp.id = v.property_id CROSS JOIN blocks b ON b.id = bp.block_id WHERE v.ref_block_id = ? AND b.id NOT IN (SELECT block_id FROM trash) AND EXISTS (SELECT 1 FROM placements WHERE block_id = b.id)`. Binds the node.
+     - `holderOtherValuesSql(day: string | null)`: the same five columns, from `(SELECT id FROM block_property_values WHERE ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})${day === null ? '' : ` UNION ${day}`}) held CROSS JOIN block_property_values v ON v.id = held.id`, then the same joins and conditions. Binds the node twice, then the day's date three times when `day` is given.
+     - `holderValuesAmongSql(day: string | null)`: `SELECT bp.key, bp.property_id, b.id, v.id, b.updated_at, v.ref_block_id = ? FROM json_each(?) j CROSS JOIN blocks b ON b.id = j.value CROSS JOIN block_properties bp ON bp.block_id = b.id CROSS JOIN block_property_values v ON v.property_id = bp.id WHERE (v.ref_block_id = ? OR v.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})${day === null ? '' : ` OR v.id IN (${day})`}) AND b.id NOT IN (SELECT block_id FROM trash) AND EXISTS (SELECT 1 FROM placements WHERE block_id = b.id)`. Binds: the node, the holders as JSON, the node three times, then the day's date three times when given.
+   - **`services/tag-field-settings.ts`:** `sectionsByField(db, refs)`, answering as `holderSections` answers for the same refs: the definitions among the refs read once (`SELECT pd.id, pd.inverse_name, pd.part_of, EXISTS (SELECT 1 FROM tag_field_settings s WHERE s.property_id = pd.id) FROM property_definitions pd WHERE pd.id IN (SELECT value FROM json_each(?))`); a ref whose definition no tag setting names takes `inverseSectionName({ inverseName: inverse_name || null, partOf: part_of === 1 })`; the rest go through `holderSections`; a ref with no definition gets `null`.
+   - **`services/holders.ts`** (new; it imports neither `placements.ts` nor anything that imports it):
+     - `export interface HolderEntry { key: string; propertyId: string | null; holder: string; value: string; at: number; direct: boolean; section: string | null }`.
+     - `compareHolders(a, b)`: the key by code point, then `at` descending, then holder, then value.
+     - `readHolders(ctx, nodeId)`: `HOLDER_VALUES_SQL` (direct) and `holderOtherValuesSql(day)` (not direct), the day being `DATE_VALUES_COVERING_DAY_SQL` when `calendarDayDate(db, nodeId)` is not null; values kept once by id; each direct entry's section from `sectionsByField`, `null` for the rest; sorted by `compareHolders`.
+     - `holdersAmong(ctx, nodeId, holderIds)`: `holderValuesAmongSql(day)`, the same entries for those holders alone, unsorted.
+     - `fieldGroups(entries)`: the entries with no section, grouped by key in their order, each group `{ name, propertyId: its first entry's, holders }`, one holder a value.
+     - `namedSections(entries)`: the entries with a section, grouped by it in their order, each `{ name, propertyIds, holders }`, a holder once per section.
+     - `canonicalPlaces(ctx, holderIds)`: each holder's first placement by `CANONICAL_ORDER`, through `statement(db, 'SELECT id FROM placements WHERE block_id = ? ORDER BY ' + CANONICAL_ORDER + ' LIMIT 1', { pluck: true })`, built inside the function; a holder with none is left out.
+     - `holdersOf(ctx, nodeId)`: `readHolders(ctx, nodeId)` in this step; step 4 gives it the keeper.
+   - **`services/placements.ts`:** remove `holderRefs`, `HolderRef`, `sectionsOf`, `fieldPlaces` and the old `namedSections`. `getBlockReferences`' step 4 takes its groups from `fieldGroups(holdersOf(ctx, blockId))`, each page `paginate(holders, propertyOffset, propertyLimit)`, then `entryRows(ctx, canonicalPlaces(ctx, page))`; its comment on the binding order goes. `getInverseRelations` takes `namedSections(holdersOf(…))`, its first `limit` holders through `canonicalPlaces`. `readFieldWindows` and `readNamedWindows` cut windows from the group's or section's holders (`holderWindows(ctx, holders, windows)`, built like `placesWindows`, which `readUnlinkedWindows` keeps using).
+   - **Check.** `pnpm test:guarded` with `services/value-parity`, `services/list-window`, `services/inverse-by-tag`, `services/inverse-relations`, `services/part-of`, `services/property-references`, `services/row-facts`, `services/place-pins`, `services/code-blocks`, `services/library-home`, `services/clippings`, `services/property-cloned-in`, `services/tag-inheritance`, `services/trash-view`, `services/search-kept`, `org-sync/datetime`, `org-sync/property-values-roundtrip`, `org-sync/trash-render` (if it has a test; else `org-sync/kept-index`), `change-sets`, `statement-scans` passes, no assertion changed. `pnpm typecheck` clean.
+   - **Commit:** `perf(references): a node's holders read once, light, and each window's places picked for its own rows (E39)`.
+
+4. **A node's holders kept, sorted on the search thread, moved by each change set.** Executor: opus/high.
+   - **Tests first:**
+     - `services/holders-kept.test.ts` (new), on `test-support/writer-workspace.ts`'s `SOURCE` and `walkOps`, modelled on `list-kept.test.ts`'s `session(late)`: a `HolderKeeper` with `from: 0`; with `late`, a build reads `holderColumns(whole, node)` when asked and answers after `setImmediate`. Every node a value names at the start is made ready. After each step of the walk (drain, then `holders.take(ctx, body, body.followers ?? [])`), for every kept node: its kept entries equal `readHolders(whole, node)`, and windows picked at random from each `field` and `named` list read through `readEntriesWindows(ctx, …)` equal those read through `whole`. At two seeds, both `late` values. Then one case each, the lists compared after it:
+       1. `'a holder edited comes first in its list'`;
+       2. `'a holder trashed leaves its list, and comes back restored'`;
+       3. `'a value naming the node added, removed, and bound to another node'` (`addPropertyValue`, `removePropertyValue`, `rebindPropertyValueRef`);
+       4. `'a field typed by hand bound to a definition, and let go again'` (`promoteAdhocKey`, `unpromoteAdhocKey`);
+       5. `'a tag given to a holder moves it to the section its tag names, and a tag’s setting changed lets the list go'` (`addTag`, `setTagFieldSetting`), the next read equal after a sort;
+       6. `'a value block that comes to mention the node lets its list go'`;
+       7. `'a write past 2,000 holders lets the list go'`;
+       8. `'the edit’s end, naming every holder, keeps the list'` (a word typed with `labels: 'later'`, then `settleLabels`).
+       It fails on main: no keeper.
+     - In the same file, `'a window of the References of a node 20,000 values name costs what it costs at 1,000 (E39)'`: workspaces at 1,000 and 20,000 holders in one field, the node made ready; the act reads `readEntriesWindows` for the field's list at start 500, count 100, then `getBlockReferences(ctx, node, 20, 0, 20, 0, 20, 0, null)` and `getInverseRelations(ctx, node)`; `flatBetween`. Fails on main and after step 3.
+     - `services/kept-during-write.test.ts`: `'a node’s holders sorted again in the middle of the write start once it commits, and the list equals a whole read'`, with the keeper beside the `ListKeeper` there, held and let go as it is.
+     - `packages/desktop/e2e/long-lists.spec.ts`: `'a node 1,000 rows name in a field lists every one at its page’s foot, the row edited last first'`. A fixture of 1,000 rows, each with a value naming one node in one field, written as `e2e/inverse-relations.spec.ts` writes its holders, each row with its own `:UPDATED:` minute. Open the node's page: "Appears as" shows `(1000)`; scrolling through it (`textsScrolledThrough`) sees all 1,000; the first entry is the newest row. Edit the oldest row's text through `window.aleph.invoke('update_block', …)`; it shows first. It passes on main; it holds the keeper in the app.
+   - **`services/holders-kept.ts`** (new):
+     - `export interface HolderColumns { keys: string[]; propertyIds: Array<string | null>; holders: string[]; values: string[]; at: number[]; direct: number[]; sections: Array<string | null> }` and `holderColumns(ctx, nodeId)`, `readHolders` as columns.
+     - `export class HolderKeeper`, constructor `{ build = null, from = LIST_FIRST_WINDOW }: { build?: ((nodeId: string) => Promise<HolderColumns | null>) | null; from?: number }`. Constants `KEPT_NODES = 4`, `KEPT_ENTRIES = 500_000`, `MOVED_HOLDERS = 2_000`, `SPLICED = 16`, each with its reason.
+     - Kept per node: its entries sorted by `compareHolders`, a count of entries per holder, its day's date or null, a clock of its last ask. `kept(nodeId)` returns the entries and moves the clock.
+     - `ready(ctx, nodeId): Promise<boolean>`: up to three tries. True when kept. A build out for it: await it, then try again. `fieldCount(db, nodeId) < from`: false. Else build: while a large write holds the keeper and a `build` is given, wait for it; clear the build's `since` and `again`; take `build(nodeId)`'s columns, or `readHolders` when there is no `build` or it answers null; drop the answer if `clear` ran since (a generation, as `ListKeeper`'s) or `again` was set (try again); keep the entries, then move the holders in `since` (below); let go of the least recently asked past `KEPT_NODES` or `KEPT_ENTRIES`; true.
+     - `take(ctx, changes, followers = [])`, `changes` being `Pick<ChangeSet, 'blocks' | 'tags' | 'fields' | 'places' | 'refs' | 'globals' | 'all'>`: `all` clears. `definitions` or `tag-settings` lets every kept node go, and sets `again` on every build out. Touched: `blocks`, `fields`, `tags`, `places`, less the followers that are in none of `blocks`, `tags`, `places`. For each kept node: if `refs` names it and some id of `blocks` has no placement (one statement for the take, asked only then), let it go; else if more than `MOVED_HOLDERS` ids are touched, let it go; else move. For each build out: add the touched ids to its `since`, and set `again` on the two let-go cases.
+     - Move: the entries of touched holders leave (spliced one by one up to `SPLICED`, filtered past it); `holdersAmong(ctx, nodeId, touched)` read with their sections (`sectionsByField`) come in, each placed by a binary search with `compareHolders` (spliced up to `SPLICED`, merged past it); past `MOVED_HOLDERS` leaving and coming together, the node is let go.
+     - `hold()`, `unhold()`, `clear()` as `ListKeeper`'s.
+     - `export async function holdersReady(ctx, nodeIds)`: nothing without `ctx.holders`; else `await ctx.holders.ready(ctx, id)` for each id once.
+   - **`services/holders.ts`:** `holdersOf(ctx, nodeId)` returns `ctx.holders?.kept(nodeId) ?? readHolders(ctx, nodeId)`.
+   - **`services/context.ts`:** `holders?: HolderKeeper`, its comment beside `lists`'.
+   - **`services/search-runs.ts`:** a request `{ type: 'holders'; id: number; nodeId: string }`, `SearchRunReply.holders?: HolderColumns`, `SearchRuns.holders(nodeId): Promise<HolderColumns | null>` asked on the channel `'search:holders'`. **`search-worker.ts`:** answers it with `holderColumns({ db, requestOrgSync: () => {} }, nodeId)`, or the error.
+   - **`workspace-session.ts`:** `const holders = new HolderKeeper({ build: searchRuns === null ? null : (id) => searchRuns.holders(id) })` beside `lists`; in the change sets' drain, after `lists.take(current.ctx, body)`, `holders.take(current.ctx, body, followers ?? [])`; `holders.hold()`, `holders.unhold()` and `holders.clear()` beside every `lists.hold()`, `lists.unhold()` and `lists.clear()`; `holders` in the session's `ctx` after `lists`.
+   - **`services/entries-window.ts`:** `readEntriesWindowsKept(ctx, reads)` awaits `holdersReady` for the nodes of its `field` and `named` lists, then returns `readEntriesWindows(ctx, reads)`. `readBlockReferencesKept(ctx, blockId, …the eight others)` and `readInverseRelationsKept(ctx, blockId, limit, withMade)` await `holdersReady(ctx, [blockId])`, then call the sync function.
+   - **`ipc/registry.ts`:** `read_entries_windows`, `get_block_references` and `get_inverse_relations` call those three.
+   - **`services/connection-tools.ts`:** in `runTool`, `await holdersReady(ctx, [id])` before its `getBlockReferences`.
+   - **Check.** `pnpm test:guarded electron/main/services/holders-kept.test.ts` passes at both seeds, three times running. Then step 3's list, with `services/holders-kept`, `services/kept-during-write`, `services/list-kept`, `services/connection-tools`. `pnpm typecheck` clean. The e2e test above and `e2e/inverse-relations.spec.ts`, `e2e/link-portal.spec.ts`, `e2e/unlinked-mentions.spec.ts`, `e2e/tag-page.spec.ts`, against a scratch build in your scratchpad, `env -u ELECTRON_RUN_AS_NODE`, `--workers=1`.
+   - **Commit:** `perf(references): a node's holders kept in the main process, sorted on the search thread, moved by each change set (E39)`.
+
+5. **The probe: the node's page, its End and the word, each a gesture; their budgets.** Executor: sonnet/medium.
+   - **`audit/gestures.spec.ts`:** the step `'type a word in a node many values name'` becomes three steps, its comment naming E22 and E39:
+     - `'a node many values name'`: `openUrl(s, aleph://id/<named>)`; its prepare throws when no value names a node, as today;
+     - `'the end of a node many values name'`: `s.page.keyboard.press('End')`, prepared by a click on `.hoist-title`; its comment: on the Mac, End scrolls the page to its end, through every row of its References;
+     - `'type a word in a node many values name'`: the word as today, prepared by a click on `.hoist-title` and `Meta+ArrowRight` (the line's end on the Mac).
+   - **`audit/rename.spec.ts`:** the open is `s.measure('a node many values name', open)`, then a click on `.hoist-title` and `s.measure('the end of a node many values name', () => s.page.keyboard.press('End'))`, then a click on `.hoist-title`, `Meta+ArrowRight` and 500 ms, then the word as today. The two new measures go into its JSON (`opened`, `ended`) and its `[probe]` lines (`summary`).
+   - **The budgets:** a scratch build as `docs/testing.md` says, `Contents/Resources/models` moved out; `env -u ELECTRON_RUN_AS_NODE AUDIT_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph pnpm test:budgets --set`; in `audit/budgets.json`, the reason of each count of the two new gestures that differs between the two sizes. If `~/.aleph-budgets` is missing, `pnpm test:budgets --workspaces` first.
+   - **Check.** `pnpm typecheck` clean. `pnpm test:budgets --read` exits 0.
+   - **Commit:** `chore(audit): a node many values name opened, scrolled to its end and typed in, three gestures with their budgets`. Its message names each ceiling that moved and why.
+
+6. **Measure, then write it down.** Executor: opus/medium.
+   - The build of step 5 (or one again from the branch's head). Showoff grown to 100k, 500k and, with 6 GB free plus inactive or more, a million (`pnpm grow-workspace --from ~/Documents/showoff --blocks <n> --out $SCRATCH/ws-<n>`), each deleted after its run. The rename probe on each (Verification). Headless at 500k and a million: the keeper's first build on a worker thread, a window of 100 rows from it, the settle after a value names the node, `fieldsNaming`, and `value_fields`' fill, each against this plan's tables.
+   - `docs/plans/ea15-the-budgets.md`: "Part 9, built", the probe's table and what differs from this plan. `docs/efficiency-audit.md`: E39 measured again and fixed (the End sweep, the window reads, the word's reads, the numbers), E38 fixed, the EA15b table's E39 row, and the findings of this plan's planning and of the run, for the main session to file. `docs/engine.md`: the text below. `docs/testing.md`: the rename probe's row with its times at 500k and a million, and the budgets' time if it moved. The main session applies the `CLAUDE.md` lines.
+   - **Commit:** `docs(ea15): part 9 built and probed`. No version raise, no tag.
+
+#### Verification
+
+| Run | Command (in the worktree's `packages/desktop`) | Expect | Takes |
+|---|---|---|---|
+| The new tests, before each step's code | each step's "Tests first" | as each step says: step 1's three new cases fail; step 2's describe and `value_fields` cases fail, `take-away` fails; step 4's file and its counting case fail | 1 min |
+| Unit, the list | `pnpm test:guarded` with the files of steps 1 to 4's checks | all pass; 24 of them passed on main (521 tests, 2.7 min) before this part | 5 min |
+| The keeper's walk | `pnpm test:guarded electron/main/services/holders-kept.test.ts`, three times | passes each time | 1 min each |
+| Types | `pnpm typecheck` | clean | 1 min |
+| E2E | the five specs of step 4's check, a scratch build, `env -u ELECTRON_RUN_AS_NODE`, `--workers=1` | pass | 3 min, and 2.5 for the build |
+| The budgets | step 5's commands | `--set` writes the two new gestures' ceilings; `--read` exits 0 | 55 to 60 min |
+| Probe at 100k | `env -u ELECTRON_RUN_AS_NODE AUDIT_INDEX_MINUTES=0 AUDIT_SPEC=rename.spec.ts AUDIT_APP=… AUDIT_WORKSPACE=$SCRATCH/ws-100k AUDIT_LABEL=p9-100k pnpm efficiency` | the open held 250 ms or less; End held 100 ms or less, no `read_entries_windows` past 30 ms; the word held 100 ms or less, each of its calls 50 ms or less; the edit's end and the catch-up within part 2e's numbers | 20 min |
+| Probe at 500k | the same, `ws-500k`, `p9-500k`, with 4 GB free plus inactive | the same lines | 40 min with the grow |
+| Probe at a million | the same, `ws-1m`, `p9-1m`, with 6 GB free plus inactive, `AUDIT_OPEN_MINUTES=30` | the same lines; the keeper's first sort 1.5 s or less on the search thread; the main heap within the budgets' line | 75 min with the grow |
+
+Hold the measuring lock for every build, test and probe, each in a command of its own. A hold taken while another worker ran is taken again. The full unit suite waits for EA15's end, after asking.
+
+#### Risks and stop conditions
+
+Stop and report on any of these:
+- **`holders-kept.test.ts`' walk finds a kept list apart from a whole read.** Report the write and the difference. When the write's change set names neither the holder nor the node, it is a change set's gap: report it, and leave `take`'s rules as decision 7 says.
+- **`value_fields` differs from its count after a field row is deleted.** That means the foreign key's cascade runs its value deletes while the field row is still there, and each value is counted off twice. Report the count before and after; change no trigger.
+- **The step 2 counting test still grows after the step,** or step 4's. Report `flatBetween`'s counts and times, and the sources of the statements that differ in count.
+- **Any existing assertion has to change** in steps 1 to 4, the one move of step 1's reference read aside. Report it.
+- **The migration's fill runs past 2 s at a million** in the headless run. Report its time; the open shows nothing for it.
+- **The probe shows a hold past this plan's lines** on a Mac with nothing else running. Report the gesture, the call, its scopes and its statements.
+- **The keeper's first sort passes 1.5 s at a million,** or the columns' arrival passes 50 ms on the main process. Report both; this is where the from-scratch design (Claude's call 1) comes in.
+- **The main process's live heap grows past 100 MB with one node kept** at a million. Report it.
+- **Main moved `services/placements.ts`, `kept-counts.ts`, `list-kept.ts`, `search-kept.ts`, `entries-window.ts`, `ipc/registry.ts`, `search-worker.ts` or the change sets' drain in `workspace-session.ts` under you.** Merge, apply by hand, run the step's check again.
+- **Memory, your Aleph, the working tree.** Part 4b's rules hold: 500k only with 4 GB free plus inactive and a million with 6, builds in your scratchpad, apps stopped by pid, never `release/`.
+
+#### Claude's calls, to overturn
+
+- **The holders kept in memory, sorted on the search thread after each launch.** From scratch, a node's holders would sit in a table of the index, ordered by their newest edit and kept by triggers: no sort after a launch, at the cost of a migration, 40 to 75 MB of index at a million, and a trigger at every save of a block that holds a value. The practical way follows the project's sorted lists (`ListKeeper`), and leads to that design if the first sort at a million proves too slow: the probe will say.
+- **A heavy node's References show a beat after its page the first time a session asks**: about 0.25 s at 500k and an estimated 0.6 s at a million, while Aleph answers every key. Today they show after the main process has read every holder twice: 1.3 s at 500k, frozen. In showoff, the first read is instant.
+- **The order of every list stays as it is.**
+- **A definition or a tag's setting changed, a value block coming to mention the node, or a change past 2,000 ids lets a kept node's list go,** and its next read sorts it again on the search thread.
+- **The fields naming each node are counted in the index** (`value_fields`, five triggers). Its fill at the first open after this part costs 436 ms at 500k, about 40 ms at 100k, a few ms in showoff, once.
+- **The task boxes' read follows only a value block whose text says "true"** before or after the write.
+- **The catalogue gains two gestures:** the node's page and its End.
+- **Tag a row and paste three rows at a million are the next part's,** with the causes in "Read and measured".
+- **A node with fewer than 500 values naming it is read whole at each read**, about 2 ms. A node with few direct values and many values naming its mentions would be read whole too; showoff holds no value block with a mention.
+
+#### Questions for you
+
+None. The one change you could notice is at a million: a heavy node's References appear about half a second after its page the first time, where today the window freezes for about three seconds. In showoff nothing you see changes.
+
+#### For docs/engine.md
+
+In "Where a node stands", after its first paragraph:
+
+> A node's holders as References lists them, its "Appears as" groups and its named sections, are read by `HOLDER_VALUES_SQL` and its two companions in `node-places.ts` (EA15b part 9): the field's name, its definition, the holder, the value and the holder's last edit, light; `services/holders.ts` sorts them by the field's name, the newest edit first, and picks each holder's place (`CANONICAL_ORDER`) for a window's rows alone. A section is read once per field when no tag sets one.
+
+In "Long lists", after the paragraph on `services/list-kept.ts`:
+
+> A node's holders are kept the same way once 500 values name it (`services/holders-kept.ts`, EA15b part 9): sorted once on the search thread, and each change set tests again the holders it names, starting from the holder (`holdersAmong`, 0.02 ms a holder at any size). A change to a definition or a tag's settings, a value block coming to mention the node, or a change past 2,000 ids lets the node's list go, and its next read sorts it again; the followers the edit's end names move nothing. `read_entries_windows`, `get_block_references` and `get_inverse_relations` wait for the sort (`entries-window.ts`); a call inside the main process reads the kept list or reads whole. `holders-kept.test.ts` holds each kept list to a whole read after each write of the walk, with the sort answered at once and late.
+
+In "Kept searches", after "a count a query reads is kept in `services/kept-counts.ts`, held by `kept-counts.test.ts`.":
+
+> Which fields name a node is kept there too (`value_fields`, migration v47): a count per node and definition, kept by triggers that a load rests and refills. A write to a node many values name reads it, and none of the holders. The clone rule's count of a node's places (`batchPlaceCounts`) reads `block_places`, settled first; a node past 1,000 values is counted again from its values' index, less the values its trashed holders hold.
+
+#### For CLAUDE.md
+
+For the main session to apply with Miguel, once the part is built.
+- In **Long lists**, after "joins the re-test in `services/list-kept.ts`.": "A node's holders, as References and the named sections list them, are kept in `services/holders-kept.ts`: a write that changes them without naming the holder or the node joins its `take`, which `holders-kept.test.ts` holds to a whole read."
+- In **Kept searches**, after "(`kept-counts.test.ts`).": "Which fields name a node is read from `value_fields`, which its triggers keep; the clone rule's place count reads `block_places`."
+
+**From the planning, for the runs** (2026-11-28). Executors by step: 1, 3 and 6 opus/medium, 2 and 4 opus/high, 5 sonnet/medium. Two runs: steps 1 to 4, then 5 and 6 with the build, the budgets and the probes, the million at night. Measured before planning: every read this plan changes, today and in its new form, at 100k and 500k headless; the app at 100k on main, four probes. Not run: any step's code (the keeper was not prototyped; its pieces were timed one by one), the triggers of v47, the probes at a million, the app with the fix, the full unit suite, the e2e suite.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,

@@ -1805,7 +1805,7 @@ and 230 ms at a million, two lookups of the fields naming the node. Your
 rule (2026-11-27): "typing a word can never take 5.8 s, and no progress bar
 or loading state would mitigate that." The save is sent 300 ms after the
 last key, so a pause of a third of a second mid-sentence sets it off and the
-keys after it wait. E39 is first in the fix order.
+keys after it wait. E39 is first in the fix order. **Corrected by part 9's planning (2026-11-28):** most of those seconds are the catalogue's End key, which on the Mac scrolls the page through the References with the caret in the title, each window call on the way reading every holder (0.65 s a call at 500k, about 1.6 s at a million). The typed word's own reads are about 0.7 s at 500k and 1.3 s at a million, over five calls, each also reading every value naming the node. Part 9 plans both away.
 
 ### E40 — A catch-up writes its largest file once a step *(medium at scale, every rename)*
 
