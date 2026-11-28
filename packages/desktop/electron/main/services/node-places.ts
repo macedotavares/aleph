@@ -18,6 +18,7 @@
 // is a further condition. `id` is a SQL expression.
 
 import type { Database } from 'better-sqlite3'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 
 const and = (extra: string): string => (extra === '' ? '' : ` AND ${extra}`)
@@ -111,4 +112,83 @@ export function ownBelow(db: Database, root: string): string[] {
      ) SELECT id FROM sub`,
     { pluck: true },
   ).all(root) as string[]
+}
+
+/**
+ * The order that makes a placement canonical: the Library first, then the
+ * oldest, then the first inserted. One fragment, so `canonicalParents`
+ * can't drift from `pickCanonicalPlacement`, nor the trash file's places
+ * from either (`trash-render.ts`), nor a References row's place from them
+ * (`holders.ts`).
+ */
+// A pin is a bookmark, never a home (as for Library filing): a node shown in
+// Favorites takes its path from where it lives. A loaded workspace stamps
+// every placement with one time, so without this the file's order decided,
+// and a pinned day read "25" in the sidebar, its path running through
+// Favorites in place of its month.
+export const CANONICAL_ORDER = `(parent_id = '${LIBRARY_BLOCK_ID}') DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC, rowid ASC`
+
+/**
+ * The value blocks that mention a block (O5): unplaced blocks a property value
+ * points at, whose content holds a pill of the target. "Directed by @Wong
+ * Kar-wai" on a film is one, and it mentions Chen Ka-wing on the film's
+ * behalf. A placed block's mentions are counted through its placements, so it
+ * is left out here. Binds two `?`: the target, twice.
+ */
+export const VALUE_BLOCKS_MENTIONING_SQL =
+  'SELECT w.source_id FROM block_links w ' +
+  "WHERE w.target = ? AND w.kind = 'id' AND w.source_kind = 'block' AND w.source_id != ? " +
+  'AND w.source_id NOT IN (SELECT block_id FROM trash) ' +
+  'AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = w.source_id)'
+
+/** A holder References lists: out of the Trash, with a row somewhere. `b` is the holder's block. */
+const LISTED_HOLDER = 'b.id NOT IN (SELECT block_id FROM trash) AND EXISTS (SELECT 1 FROM placements WHERE block_id = b.id)'
+
+/**
+ * The values naming the node bound, each with its field's name and
+ * definition, its holder and the holder's last edit: the light read of a
+ * node's holders that References sorts and windows (EA15b part 9). The
+ * holder is listed (`LISTED_HOLDER`). Binds the node.
+ */
+export const HOLDER_VALUES_SQL = `
+  SELECT bp.key, bp.property_id, b.id, v.id, b.updated_at
+    FROM block_property_values v
+    CROSS JOIN block_properties bp ON bp.id = v.property_id
+    CROSS JOIN blocks b ON b.id = bp.block_id
+   WHERE v.ref_block_id = ? AND ${LISTED_HOLDER}`
+
+/**
+ * The values that hold the node bound without naming it, in the same five
+ * columns: a value block mentioning it beside other words, and on a day's
+ * page, given `day` (the Date values covering it, as SQL binding the date
+ * three times), the Date values whose span covers it. Binds the node twice,
+ * then the date three times when `day` is given.
+ */
+export function holderOtherValuesSql(day: string | null): string {
+  return `
+  SELECT bp.key, bp.property_id, b.id, v.id, b.updated_at
+    FROM (SELECT id FROM block_property_values WHERE ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})${day === null ? '' : ` UNION ${day}`}) held
+    CROSS JOIN block_property_values v ON v.id = held.id
+    CROSS JOIN block_properties bp ON bp.id = v.property_id
+    CROSS JOIN blocks b ON b.id = bp.block_id
+   WHERE ${LISTED_HOLDER}`
+}
+
+/**
+ * The values of the holders bound as a JSON array that hold the node, by
+ * any of the three ways above, in the same five columns and a sixth, whether
+ * the value names the node itself: what a kept list of a node's holders
+ * reads again for the holders a write touched, starting from each holder.
+ * Binds the node, the holders, the node three times, then the day's date
+ * three times when `day` is given.
+ */
+export function holderValuesAmongSql(day: string | null): string {
+  return `
+  SELECT bp.key, bp.property_id, b.id, v.id, b.updated_at, v.ref_block_id = ?
+    FROM json_each(?) j
+    CROSS JOIN blocks b ON b.id = j.value
+    CROSS JOIN block_properties bp ON bp.block_id = b.id
+    CROSS JOIN block_property_values v ON v.property_id = bp.id
+   WHERE (v.ref_block_id = ? OR v.ref_block_id IN (${VALUE_BLOCKS_MENTIONING_SQL})${day === null ? '' : ` OR v.id IN (${day})`})
+     AND ${LISTED_HOLDER}`
 }

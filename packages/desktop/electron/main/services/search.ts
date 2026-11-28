@@ -10,7 +10,7 @@ import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { VALUE_IS_FILLED_SQL } from './filled-values.js'
-import { VALUE_BLOCKS_MENTIONING_SQL, buildAncestorPaths, completeRows, pathParentId } from './placements.js'
+import { buildAncestorPaths, completeRows, pathParentId } from './placements.js'
 import { inOrderQuery, matchQuery } from './search-match.js'
 import { notCode } from './code-blocks.js'
 import { DATE_END_MOMENT_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_START_MOMENT_SQL } from './date-values.js'
@@ -19,7 +19,7 @@ import { CALENDAR_BLOCK_IDS_SQL, calendarBlockSql, isCalendarBlock } from './cal
 import { countUpTo, planning } from './candidates.js'
 import { settleCounts, tagCarrierCounts } from './kept-counts.js'
 import { liveAmong } from './library-filing.js'
-import { fieldCountSql } from './node-places.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, fieldCountSql } from './node-places.js'
 import { statement } from '../db/statements.js'
 
 // ---------------------------------------------------------------------------
