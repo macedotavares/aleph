@@ -3206,6 +3206,50 @@ gestures held 250 ms or less, Tab at 217 ms and Shift+Tab at 188 ms. Two of
 a row's own gestures pass at a million, paste three rows and tag a row: by
 your rule (2026-11-27) they rank with E39.
 
+## EA15b, measured at a million again (2026-11-28, night)
+
+The whole catalogue at 1,002,812 blocks, grown from showoff with its last 100 History versions, on a scratch build of main at bc9cbb6a (EA15b parts 10 to 18; the search model out, so no semantic index), a second computer included: every gesture ran, in 58 minutes, where the night before the million quit twice (E86, E87). Raw run: `audit/results/1m-ea15b.json` (gitignored). Every gesture of a page, a list, a search, typing and a row's own keys held the main process 250 ms or less but these, ms (a frame is 16 ms, a wait feels slow from about 100 ms):
+
+| Gesture | held | Where it goes |
+|---|---|---|
+| a live reload, after | 13,447 | the idle check found `library/2026-10.org` apart from its render and rendered everything on the main process (E102) |
+| taken: a word (the second computer) | 8,397 | not in its statements (241 ms); a 1.8 GB History bundle landed in the gesture, its role changing (E103) |
+| open, index built | 2,798 | the first open (EA15d's) |
+| open, index kept (a relaunch) | 2,579 | the fields the last session owed, settled in two statements (1.5 s), and the Map's pins in one call (706 ms) (E104) |
+| delete the tag on the most rows, after | 1,372 | History's commit |
+| taken: a tag deleted | 1,316 | a step of the landing (E94) |
+| a second computer joins | 1,225 | the Calendar's days (741 ms, part 19 since), `list_file_nodes` (541 ms, E106) |
+| a live reload | 1,104 | History's commit, the reload |
+| paste a thousand rows | 964 | a slice (E91) |
+| delete the tag on the most rows | 950 | a slice (E95; part 17 since) |
+| the Graph | 869 | `open_graph` answers with 122 MB (E105) |
+| paste three rows | 787 | the Calendar's days (837 ms over two reads, part 19 since) and the document's calendar check (520 ms, part 20 since) |
+| tag a row, undo, redo: after | 436 to 439 | History's commit (E90) |
+| taken: its undo | 304 | |
+| a phone capture filed | 267 | the document's calendar check (157 ms, part 20 since) |
+
+Parts 19 and 20 (built after this run) take the Calendar's days and the calendar check out of every write under a day; a million was not run again after them.
+
+### E102 — After a live reload at a million the idle check finds a file apart and renders everything on the main process *(high at a million, a correctness question)*
+
+Found 2026-11-28 by the million's catalogue: the live reload (the catalogue page's heading a word longer, outside Aleph) read the file in the jobs process (the file is past `FOUND_JOB_BYTES`), and the idle check 40 s later said `the idle check found the index and the files apart (library/2026-10.org differs from its render); everything is rendered`: `checkFull` rendered the whole folder on the main process, 13.4 s. The same gesture at 9,847 and 28,397 blocks (four runs today) found nothing apart; `found-reload.test.ts` holds a reload read in the jobs process to a full render equal to the files. At a million the reload came after the catalogue's large writes and the rename catch-up of the node many values name, whose holders fill the Library's months. **To find**: what differed, from the file and a render of the index at that point. **Fix** directions, apart from the cause: the job names every file apart, and the heal renders those files alone, in the jobs process, as a large save does.
+
+### E103 — The second computer taking a typed word held its main process 8.4 s at a million *(high at a million, two computers)*
+
+Found 2026-11-28 by the million's catalogue: `taken: a word` held 8,397 ms while its statements took 241 ms; a History bundle of 1.8 GB landed (`.aleph/history/2026-11.bundle`) under the role's scope as the writer changed between the two computers. **To find** from a profile of the second computer's main process over the gesture.
+
+### E104 — A relaunch after large writes settles their fields owed in two statements, and the Map's pins in one call *(high at a million)*
+
+Found 2026-11-28 by the million's catalogue: the relaunch held 2,579 ms: part 6's settle of the fields the last session logged (`fields_owed`), after the tag deleted from 45,901 rows, ran `UPDATE block_properties SET source = 'adhoc' … fields_owed` 1,014 ms and its `DELETE` 537 ms; and the first page's inverse relations settled the Map's pins, 45,901 logged notes in 46 chunks (part 15), 706 ms in that one call. **Fix** directions: the owed fields settled a chunk a turn, or during the session after a large write; the pins' settle a chunk a turn.
+
+### E105 — The Graph at a million sends 122 MB to the window as it opens *(medium at a million)*
+
+Found 2026-11-28: `open_graph` answers with 122 MB at a million (its call 19 ms), and the Graph held the main process 869 ms, `save_graph_places` 12 calls 913 ms beside it. **To find**: which of the two holds; the answer's size by EA14's design is to read again.
+
+### E106 — `list_file_nodes` reads every file link, 541 ms at a million *(medium at a million)*
+
+Found 2026-11-28: a second computer's join ran `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.kind = 'file' …` once, 541 ms (68 ms at the relaunch, the pages warm). **To find** its plan at a million.
+
 ## Where a node stands, measured (2026-11-26)
 
 `docs/plans/values-as-places.md`: a node's places are its rows and the fields
