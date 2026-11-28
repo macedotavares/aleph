@@ -124,6 +124,17 @@ describe('the landing of a change set', () => {
     expect(land({ tags: [B(9)] }, on).topics).not.toContain('options:def')
   })
 
+  it('notifies blocks shown by their own row when their row or places change, and not for a write under them (EA15b part 19)', () => {
+    const on = screen({
+      entries: new Map([['days', { blocks: new Set<string>(), lists: new Set<string>(), links: new Set<string>(), own: new Set([B(3)]) }]]),
+    })
+    // A row written, added or moved under the day: its list of children, not the day.
+    expect(land({ lists: [B(3)], blocks: [B(4)], places: [B(4)] }, on).topics).not.toContain('days')
+    // The day's own row, its places, or the day trashed (named in blocks).
+    expect(land({ blocks: [B(3)] }, on).topics).toContain('days')
+    expect(land({ places: [B(3)] }, on).topics).toContain('days')
+  })
+
   it('reads a named row alone in a list no view orders, and the list whole where it is named or its links are', () => {
     const on = screen({ byRow: new Set(['home', B(1)]) })
     const typed = land({ blocks: [B(2)] }, on)

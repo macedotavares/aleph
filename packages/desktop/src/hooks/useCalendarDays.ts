@@ -45,10 +45,12 @@ export function useCalendarDays(): { days: readonly CalendarDay[] | null; refres
 
 /**
  * What a read of the days shows, for a change set to land on it (EA6): a day
- * changed or gone. A day, a month or a year made comes by its own global.
+ * changed or gone, by its own row and places. A write under a day leaves the
+ * list as it was (EA15b part 19). A day, a month or a year made comes by its
+ * own global.
  */
 export function useShowDays(days: readonly CalendarDay[] | null): void {
-  useShowBlocks(days === null ? null : DAYS_TOPIC, (days ?? []).map((d) => d.blockId))
+  useShowBlocks(days === null ? null : DAYS_TOPIC, [], [], [], (days ?? []).map((d) => d.blockId))
 }
 
 function sameDays(a: readonly CalendarDay[], b: readonly CalendarDay[]): boolean {

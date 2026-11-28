@@ -183,7 +183,7 @@ interface DataVersionContextValue {
    * Trash): a landing that names one notifies `topic`. Returns the
    * unsubscribe.
    */
-  showBlocks: (topic: string, blocks: Iterable<string>, lists?: Iterable<string>, links?: Iterable<string>) => () => void
+  showBlocks: (topic: string, blocks: Iterable<string>, lists?: Iterable<string>, links?: Iterable<string>, own?: Iterable<string>) => () => void
   /**
    * Whether a row comes or goes with the edit React is committing
    * (`lib/row-presence.ts`): read by a row as it mounts, to fade in, and as
@@ -899,12 +899,14 @@ export function DataVersionProvider({
       const blocks = new Set<string>()
       const lists = new Set<string>()
       const links = new Set<string>()
+      const own = new Set<string>()
       for (const r of regs) {
         for (const id of r.blocks) blocks.add(id)
         for (const id of r.lists) lists.add(id)
         for (const id of r.links) links.add(id)
+        for (const id of r.own ?? []) own.add(id)
       }
-      merged.set(topic, { blocks, lists, links })
+      merged.set(topic, { blocks, lists, links, own })
     }
     const lists = new Map<string, ReadonlySet<string>>()
     for (const [key, blocks] of shownBlocks.current) if (mountedLists.current.has(key)) lists.set(key, blocks)
@@ -1173,8 +1175,8 @@ export function DataVersionProvider({
     } else byRowLists.current.delete(parentKey)
   }, [])
 
-  const showBlocks = useCallback((topic: string, blocks: Iterable<string>, lists: Iterable<string> = [], links: Iterable<string> = []) => {
-    const reg: ShownEntries = { blocks: new Set(blocks), lists: new Set(lists), links: new Set(links) }
+  const showBlocks = useCallback((topic: string, blocks: Iterable<string>, lists: Iterable<string> = [], links: Iterable<string> = [], own: Iterable<string> = []) => {
+    const reg: ShownEntries = { blocks: new Set(blocks), lists: new Set(lists), links: new Set(links), own: new Set(own) }
     let regs = entries.current.get(topic)
     if (regs === undefined) entries.current.set(topic, (regs = new Set()))
     regs.add(reg)
@@ -1689,14 +1691,14 @@ export function useTopicVersions(topics: readonly string[]): number {
  * landing that names one notifies it (EA6). Read again whenever what it
  * shows changes.
  */
-export function useShowBlocks(topic: string | null, blocks: readonly string[], lists: readonly string[] = [], links: readonly string[] = []): void {
+export function useShowBlocks(topic: string | null, blocks: readonly string[], lists: readonly string[] = [], links: readonly string[] = [], own: readonly string[] = []): void {
   const { showBlocks } = useContext(DataVersionContext)
-  const key = `${blocks.join(',')}|${lists.join(',')}|${links.join(',')}`
+  const key = `${blocks.join(',')}|${lists.join(',')}|${links.join(',')}|${own.join(',')}`
   useEffect(() => {
     if (topic === null) return
-    const [b, l, k] = key.split('|') as [string, string, string]
+    const [b, l, k, o] = key.split('|') as [string, string, string, string]
     const ids = (s: string) => (s === '' ? [] : s.split(','))
-    return showBlocks(topic, ids(b), ids(l), ids(k))
+    return showBlocks(topic, ids(b), ids(l), ids(k), ids(o))
   }, [topic, key, showBlocks])
 }
 

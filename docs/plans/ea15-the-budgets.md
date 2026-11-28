@@ -5552,6 +5552,16 @@ E99 (part 9's probe): End on the page of the node many values name held the main
 
 **Questions for you.** None.
 
+### Part 19: a write under a day leaves the Calendar's days list as it was (planned and built 2026-11-28)
+
+Found by the million's catalogue (2026-11-28, `1m-ea15b`): every write under a day read the Calendar's whole list of days again (`list_calendar_days`, 27,000 days at a million): 65 to 100 ms on the main process each time, and 400 ms a call when its pages were cold (paste three rows, 787 ms held; a second computer's join, 741 ms over two). The continuous calendar registers every day it shows (`useShowDays`), and a landing counts a block whose list of children changed as a changed block (`land-changes.ts`): any row written, added or moved under a day named it.
+
+**What changes for you.** Nothing you see; the list of days stays the same objects.
+
+**Decision.** A list on screen can register blocks it shows by their own row and places alone (`ShownEntries.own`): a change set naming one in `blocks` or `places` reads the list again, its list of children aside. The days register so. A day trashed is named in `blocks`; a day, a month or a year made comes by the `days` global as before.
+
+**Checked.** `land-changes.test.ts` (a write under a day doesn't name the days; the day's row, its places or its trash do); the typecheck; the calendar's e2e specs on a build, whose shown-check holds the days the window shows to a fresh read after each landing.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,

@@ -103,6 +103,13 @@ export interface ShownEntries {
   blocks: ReadonlySet<string>
   lists: ReadonlySet<string>
   links: ReadonlySet<string>
+  /**
+   * Blocks shown by their own row and places alone, whose lists of children
+   * the read doesn't show: the continuous calendar's days. Every write under
+   * a day read the 27,000 days of a million-block workspace again, 85 to
+   * 400 ms on the main process (EA15b part 19).
+   */
+  own?: ReadonlySet<string>
 }
 
 /** What the window shows, as a landing reads it. */
@@ -238,8 +245,10 @@ export function landingFor(c: Changes, screen: OnScreen): Landing {
     }
   }
 
+  // A block's own row and places, its list of children aside.
+  const own = new Set<string>([...c.blocks, ...c.places])
   for (const [topic, shown] of screen.entries) {
-    if (anyIn(shown.blocks, rows) || anyIn(shown.lists, c.lists) || anyIn(shown.links, relinked)) topics.add(topic)
+    if (anyIn(shown.blocks, rows) || anyIn(shown.lists, c.lists) || anyIn(shown.links, relinked) || (shown.own !== undefined && anyIn(shown.own, own))) topics.add(topic)
   }
 
   if (c.globals.has('trash')) topics.add('trash')
