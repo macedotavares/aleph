@@ -5530,6 +5530,16 @@ A probe on today's main (ec6efcce's build, the model out, the grown 500k; this s
 
 None.
 
+### Part 17, E95: a tag deleted in a lineage counts that lineage's tags again, the others by their rows (planned and built 2026-11-28)
+
+Part 16's probe at 500k, the checkpoint on the save thread: deleting the tag on the most rows held the main process 403 ms, all of it one slice's change set (slice 695 of 770, its change set 380 ms). The profile's run under that change set: `settleCounts` → `settleCarriers` → `fillCarriers`, the kept count of every tag's carriers made again from the tables. The tag deleted extends another, and a tag in a lineage trashed, restored, renamed or moved under Tags made the settle count every tag.
+
+**What changes for you.** Nothing you see.
+
+**Decisions.** 1. **A tag in a lineage, its links kept** (trashed, restored, renamed, moved under or out of Tags): the tags joined to it by Extends, either way and at any depth, are counted again (`lineageNames`, `refillCarriers`); every other tag is settled by its rows' own changes, as when no lineage moves. Reason: `tag_extends` keeps a trashed tag's links, so the tags whose counts can move are known; the rest are what the per-row settle handles. 2. **An Extends made or taken away keeps the whole fill**: a removed link's log row names no parent. Rare, and a write of a tag's settings. 3. **A rename's old name** leaves by its rows' own changes, as before.
+
+**Checked.** `kept-counts.test.ts` (its walk at 400 and 600 steps, and the lineage cases; without the refill three of its tests fail), `tag-deletion.test.ts`, `tag-inheritance.test.ts`, `kept-index.test.ts`: 107 tests. Not yet measured in the app.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,

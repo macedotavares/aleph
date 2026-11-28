@@ -185,6 +185,51 @@ function fillCarriers(db: Database): void {
 }
 
 /**
+ * The names of the tags joined to `tagBlocks` by Extends, either way and at
+ * any depth, themselves included, trashed or live: `tag_extends` keeps the
+ * links of a tag in the Trash. Only their counts can move when their
+ * lineage does.
+ */
+function lineageNames(db: Database, tagBlocks: ReadonlySet<string>): Set<string> {
+  return new Set(
+    statement(
+      db,
+      `WITH RECURSIVE joined(id) AS (
+         SELECT value FROM json_each(?)
+         UNION
+         SELECT e.parent_id FROM tag_extends e JOIN joined j ON e.tag_id = j.id
+         UNION
+         SELECT e.tag_id FROM tag_extends e JOIN joined j ON e.parent_id = j.id
+       )
+       SELECT b.content FROM joined j JOIN blocks b ON b.id = j.id WHERE b.content != ''`,
+      { pluck: true },
+    ).all(list(tagBlocks)) as string[],
+  )
+}
+
+/**
+ * The counts of the tags `names` made again from the tables (EA15b part
+ * 17). The whole fill counted every tag: 380 ms at 500k blocks when a tag
+ * deleted from 22,951 rows extended another. A rename's old name leaves by
+ * its rows' own changes (`count_changes_tag_update`).
+ */
+function refillCarriers(db: Database, names: ReadonlySet<string>): void {
+  const of = list(names)
+  statement(db, `DELETE FROM tag_carriers WHERE tag ${IN}`).run(of)
+  statement(
+    db,
+    `INSERT INTO tag_carriers (tag, count)
+       SELECT c.tag, COUNT(DISTINCT c.block_id) FROM (
+         SELECT l.ancestor AS tag, bt.block_id AS block_id FROM tag_lineage l JOIN block_tags bt ON bt.tag = l.tag WHERE l.ancestor ${IN}
+         UNION ALL
+         SELECT bt.tag, bt.block_id FROM block_tags bt WHERE bt.tag ${IN} AND bt.tag NOT IN (SELECT tag FROM tag_lineage)
+       ) c
+       WHERE c.block_id NOT IN (SELECT block_id FROM trash) AND EXISTS (SELECT 1 FROM placements p WHERE p.block_id = c.block_id)
+       GROUP BY c.tag`,
+  ).run(of, of)
+}
+
+/**
  * A tag whose Extends changed, or one with Extends that was renamed, made,
  * trashed or restored, moves counts no row of the log names: every count is
  * made again. Otherwise the lineage stood, and each block's tags and
@@ -193,9 +238,14 @@ function fillCarriers(db: Database): void {
 function settleCarriers(db: Database, changes: readonly Change[]): void {
   const tagBlocks = new Set<string>()
   for (const c of changes) {
+    // An Extends made or taken away: the link a removal took names no parent here, so every count is made again (a rare write).
     if (c.kind === 'lineage' && c.other === 'extends') return fillCarriers(db)
     if (c.kind === 'lineage' || c.kind === 'trash' || (c.kind === 'place' && c.other === TAGS_BLOCK_ID)) tagBlocks.add(c.id)
   }
+  // A tag in a lineage renamed, made, trashed or restored, its links kept:
+  // the tags joined to it counted again, and every other tag settled by the
+  // blocks' own changes below (EA15b part 17).
+  let refilled: Set<string> | null = null
   if (
     tagBlocks.size > 0 &&
     statement(db, `SELECT EXISTS (SELECT 1 FROM tag_extends WHERE tag_id ${IN} OR parent_id ${IN})`, { pluck: true }).get(
@@ -203,7 +253,8 @@ function settleCarriers(db: Database, changes: readonly Change[]): void {
       list(tagBlocks),
     ) === 1
   ) {
-    return fillCarriers(db)
+    refilled = lineageNames(db, tagBlocks)
+    refillCarriers(db, refilled)
   }
 
   // What each block's writes did, net: the tags it took (+) and lost (-),
@@ -270,7 +321,7 @@ function settleCarriers(db: Database, changes: readonly Change[]): void {
   const add = statement(db, 'INSERT INTO tag_carriers (tag, count) VALUES (?, ?) ON CONFLICT (tag) DO UPDATE SET count = count + excluded.count')
   const drop = statement(db, 'DELETE FROM tag_carriers WHERE tag = ? AND count <= 0')
   for (const [tag, d] of deltas) {
-    if (d === 0) continue
+    if (d === 0 || refilled?.has(tag) === true) continue
     add.run(tag, d)
     if (d < 0) drop.run(tag)
   }
