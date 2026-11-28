@@ -120,7 +120,7 @@ interface Written {
 const IN_PART = /\[org\] read (\d+) changed files? in part in (\d+) ms: (\d+) of (\d+) headings/u
 const RELOADED =
   /\[org\] reloaded (\d+) files? by heading in (\d+) ms \((\d+) of (\d+) files read, (\d+) whole, in (\d+) (?:try|tries), (\d+) headings and (\d+) lists written, (\d+) headings changed outside(.*)\)$/u
-const WRITTEN = /\[org\] a large write \((\w+), (\d+)\) ran in (\d+) slices? over (\d+) ms, the longest (\d+) ms, its commit (\d+) ms(?:, its checkpoint (\d+) ms)?/u
+const WRITTEN = /\[org\] a large write \((\w+), (\d+)\) ran in (\d+) slices? over (\d+) ms, the longest (\d+) ms(?: \(slice \d+, its change set \d+ ms\))?, its commit (\d+) ms(?:, its checkpoint (\d+) ms)?/u
 const SAVED = /\[org\] (?:saved \d+ files?|nothing to write|\d+ files? held back for the computer that writes them) in \d+ ms/u
 
 /** What the reload, the write line and the saves said in `lines`. */

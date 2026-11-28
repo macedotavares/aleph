@@ -86,7 +86,7 @@ interface Saved {
   job: { named: number; rendered: number; reach: number; render: number; stage: number; trash: number; heapMB: number } | null
 }
 
-const WRITTEN = /\[org\] a large write \((\w+), (\d+)\) ran in (\d+) slices? over (\d+) ms, the longest (\d+) ms, its commit (\d+) ms/u
+const WRITTEN = /\[org\] a large write \((\w+), (\d+)\) ran in (\d+) slices? over (\d+) ms, the longest (\d+) ms(?: \(slice \d+, its change set \d+ ms\))?, its commit (\d+) ms/u
 const SAVED = /\[org\] (?:saved (\d+) files?|nothing to write|\d+ files? held back for the computer that writes them) in (\d+) ms, (\d+) ms of it on the main process \((.*)\)$/u
 const IN_JOB = /^in the jobs process: (\d+) blocks and lists named, (\d+) files? rendered, [\d.]+ M characters; the job reached (\d+) ms, rendered (\d+) ms, staged (\d+) ms, trash (\d+) ms, heap (\d+) MB/u
 

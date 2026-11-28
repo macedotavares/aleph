@@ -302,6 +302,8 @@ export class WriteLine {
     const begun = performance.now()
     let slices = 0
     let longest = 0
+    /** The longest slice: its number, and of its time its change set's. */
+    let longestAt = { slice: 0, changed: 0 }
     let lastChanged = 0
     let done = 0
     let told = begun
@@ -392,7 +394,11 @@ export class WriteLine {
           return fail(err)
         }
         slices++
-        longest = Math.max(longest, performance.now() - start)
+        const took = performance.now() - start
+        if (took > longest) {
+          longest = took
+          longestAt = { slice: slices, changed: lastChanged }
+        }
         if (r.done !== true) {
           report(false)
           if (rest) return
@@ -427,7 +433,7 @@ export class WriteLine {
       const checkpointing = performance.now()
       unchecked = false
       const told = `[org] a large write (${steps.kind}, ${steps.total}) ran in ${slices} ${slices === 1 ? 'slice' : 'slices'} over ${Math.round(committed.at - begun)} ms, ` +
-        `the longest ${Math.round(longest)} ms, its commit ${Math.round(committed.ms)} ms`
+        `the longest ${Math.round(longest)} ms (slice ${longestAt.slice}, its change set ${Math.round(longestAt.changed)} ms), its commit ${Math.round(committed.ms)} ms`
       if (hooks.checkpoint !== undefined && !rest) {
         // Off this process (EA15b part 16): the line goes now, and the
         // commits checkpoint again once the thread is done.
