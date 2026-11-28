@@ -192,7 +192,10 @@ test('a word typed in a node many values name, and the catch-up', async () => {
   s.app.process().stderr?.on('data', keep)
   const t = findTargets(s.text())
   const id = process.env['PROBE_NODE'] ?? t.named.id
-  const holders = (s.text().match(new RegExp(`^:[^:\\s]+: .*\\[\\[id:${id}\\]`, 'gm')) ?? []).length
+  // The values naming it, as the catalogue's targets count them in the
+  // Properties outlines (docs/plans/fields-as-rows.md); another node by its
+  // drawer lines, as files before that wrote them.
+  const holders = id === t.named.id ? t.named.values : (s.text().match(new RegExp(`^:[^:\\s]+: .*\\[\\[id:${id}\\]`, 'gm')) ?? []).length
   console.log(`[probe] ${s.run.blocks} blocks; node ${id}${id === t.named.id ? ` "${t.named.title}"` : ''}, named by ${holders} values`)
   const out: Record<string, unknown> = { label, blocks: s.run.blocks, node: id, holders }
   let apart: string[] = []

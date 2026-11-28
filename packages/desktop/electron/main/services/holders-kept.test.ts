@@ -24,7 +24,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { addPropertyValue, addTag, createBlock, rebindPropertyValueRef, removePropertyValue, updateBlock } from './blocks.js'
 import { promoteAdhocKey, unpromoteAdhocKey } from './adhoc-properties.js'
 import type { Ctx } from './context.js'
-import { readEntriesWindows } from './entries-window.js'
+import { readEntriesWindows, readEntriesWindowsKept } from './entries-window.js'
 import { fieldGroups, namedSections, readHolders } from './holders.js'
 import { HolderKeeper, holderColumns, type HolderColumns } from './holders-kept.js'
 import { settleLabels } from './labels.js'
@@ -320,6 +320,27 @@ describe('a kept list follows', () => {
       expect(r.holders.keptOf(TODO)).toEqual(readHolders(r.whole, TODO))
     })
   }
+})
+
+describe('a call for several windows of a node’s holders', () => {
+  it('answers as the windows read whole, and lets the main process go between two', async () => {
+    const { ctx, whole, holders, step } = session()
+    step()
+    expect(await holders.ready(ctx, TODO)).toBe(true)
+    const name = fieldGroups(readHolders(whole, TODO))[0]!.name
+    const field = { kind: 'field' as const, blockId: TODO, name }
+    const reads: EntriesWindowRead[] = [
+      { list: field, start: 0, count: 1 },
+      { list: { kind: 'mentions', blockId: PERSON }, start: 0, count: 5 },
+      { list: field, start: 1, count: 2 },
+      { list: field, start: 0, count: 50 },
+    ]
+    let between = false
+    setImmediate(() => (between = true))
+    const got = await readEntriesWindowsKept(ctx, reads)
+    expect(between).toBe(true)
+    expect(got).toEqual(readEntriesWindows(whole, reads))
+  })
 })
 
 describe('a window of the References of a node 20,000 values name costs what it costs at 1,000 (E39)', () => {

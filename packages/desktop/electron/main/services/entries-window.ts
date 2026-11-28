@@ -29,11 +29,47 @@ import {
  * one, and reads whole otherwise.
  */
 export async function readEntriesWindowsKept(ctx: Ctx, reads: readonly EntriesWindowRead[]): Promise<Array<ListWindow<ReferenceEntry>>> {
-  await holdersReady(
-    ctx,
-    reads.flatMap((r) => (r.list.kind === 'field' || r.list.kind === 'named' ? [r.list.blockId] : [])),
-  )
-  return readEntriesWindows(ctx, reads)
+  const holdersOf = (read: EntriesWindowRead) => (read.list.kind === 'field' || read.list.kind === 'named' ? [read.list.blockId] : [])
+  if (reads.length <= 1) {
+    await holdersReady(ctx, reads.flatMap(holdersOf))
+    return readEntriesWindows(ctx, reads)
+  }
+  // A scroll through a long list asks for several windows in one call, and
+  // their rows' paths and facts cost about 10 ms per 100 rows at 500k
+  // blocks: ten windows of a node's holders held the main process 157 ms
+  // (EA15b part 9, the probe). So the main process is let go between two
+  // windows of a node's holders, each read from the kept list, its node's
+  // holders asked for again (a write between two may have let them go),
+  // and between two lists. Another list's windows are read together, its
+  // list once for all of them, as `readEntriesWindows` reads them.
+  const out: Array<ListWindow<ReferenceEntry>> = new Array(reads.length)
+  const byList = new Map<string, number[]>()
+  reads.forEach((read, i) => {
+    const key = JSON.stringify(read.list)
+    byList.set(key, [...(byList.get(key) ?? []), i])
+  })
+  let first = true
+  const turn = async () => {
+    if (!first) await new Promise((resolve) => setImmediate(resolve))
+    first = false
+  }
+  for (const at of byList.values()) {
+    const list = reads[at[0]!]!.list
+    if (list.kind === 'field' || list.kind === 'named') {
+      for (const i of at) {
+        await turn()
+        await holdersReady(ctx, [list.blockId])
+        out[i] = readEntriesWindows(ctx, [reads[i]!])[0]!
+      }
+    } else {
+      await turn()
+      const read = readEntriesWindows(ctx, at.map((i) => reads[i]!))
+      at.forEach((i, w) => {
+        out[i] = read[w]!
+      })
+    }
+  }
+  return out
 }
 
 /** `getBlockReferences`, its node's holders kept first. */
