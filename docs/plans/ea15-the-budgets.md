@@ -5484,6 +5484,18 @@ Found 2026-11-27 in EA15c's planning: four statements read `blocks` by `template
 
 **Questions for you.** None.
 
+### Part 15, E92: the Map's pins settle a log of notes a chunk at a time (planned 2026-11-28)
+
+The night run's relaunch at 500k held the main process 1,584 ms, 863 of it one statement run 22,952 times inside `get_inverse_relations`. Read from the night's raw run: it is the Map's pins (`services/place-pins.ts`, `settlePins`). The tag deleted from 22,951 rows earlier in the catalogue logged each row in `pin_changes`, and the settle reads each logged note's pairs with places, and asks whether it is a place, a statement each. Every read of the pins settles the log first, a page's inverse relations with its Made here among them. Planned and built by the main session, at your word of 2026-11-28.
+
+**What changes for you.** Nothing you see. After a large change to many rows (a tag taken off them, a paste), the first page or map that reads the pins settles them in a few statements.
+
+**Decisions.** 1. **The logged notes are settled 1,000 at a time**: their kept rows read in one statement, their pairs with places in another (`b.id IN` the chunk), the differences written as before; which of them are places, one statement a chunk. Reason: the same rows, read by their ids; a statement a note cost 0.04 ms, 863 ms for the log. 2. **A place logged as one** (`place` 1) is counted again whole as before (`settlePlace`).
+
+**Steps.** 1. The settle; `place-pins.test.ts`: 2,500 logged notes settle in at most 6 reads, the kept tables equal to a count from scratch, and its walk and scans tests as they were. 2. The ledger's E92.
+
+**Questions for you.** None.
+
 ## EA15c, the budgets
 
 `pnpm test:budgets` runs the catalogue on the 25k workspace and on the 6k one,
