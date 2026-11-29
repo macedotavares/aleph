@@ -186,7 +186,11 @@ files would build. Anything the user makes must reach the files.
   re-test in `services/list-kept.ts`. A node's holders, as References and the named
   sections list them, are kept in `services/holders-kept.ts`: a write that
   changes them without naming the holder or the node joins its `take`, which
-  `holders-kept.test.ts` holds to a whole read. A list's length and a row's count of
+  `holders-kept.test.ts` holds to a whole read. A page's Unlinked mentions
+  are kept in `services/unlinked-kept.ts`: a write that changes a row's
+  text, kind, place or trash without naming the row in `blocks` or
+  `places` joins its `take`, which `unlinked-kept.test.ts` holds to a
+  whole read. A list's length and a row's count of
   its own list are read from `list_rows` (`list-rows.test.ts`), which
   triggers keep: a new read of how many rows a node has reads it; anything
   that rests triggers for a bulk write fills it after (`fillListRows`); a new
