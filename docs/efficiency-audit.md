@@ -3254,6 +3254,8 @@ Found 2026-11-28: `open_graph` answers with 122 MB at a million (its call 19 ms)
 
 Found 2026-11-28: a second computer's join ran `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.kind = 'file' …` once, 541 ms (68 ms at the relaunch, the pages warm). **To find** its plan at a million.
 
+**Its plan, 2026-11-29**: the best it can be. `idx_block_links_kind` (v14) finds the sole file links, covering; each row's block is then read by its id, and the trash by its own index. The index has no `sqlite_stat1`, so the plan is the same at every size; asked on showoff's index (9,890 blocks, 74 file nodes). The cost is the count: the grow multiplies the 74 file nodes to about 7,500 at a million, each a block read by id from pages not yet in memory, and their `content` read whole for the label. The window reads the list at its start and again after each change to file links, clippings or link nodes (`FileNodesContext`, after `REFRESH_MS`): 68 ms warm each time at a million. **Fix** directions: the list kept in the main process as the change sets come (as `holders-kept.ts` keeps holders), or read in the read thread; the first read at a join is then off the main process.
+
 ## Where a node stands, measured (2026-11-26)
 
 `docs/plans/values-as-places.md`: a node's places are its rows and the fields
