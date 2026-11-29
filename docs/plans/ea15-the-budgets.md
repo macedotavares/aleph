@@ -5552,6 +5552,8 @@ E99 (part 9's probe): End on the page of the node many values name held the main
 
 **Questions for you.** None.
 
+**Part 18, built 2026-11-28** (bc9cbb6a): as planned; 231 tests of the lists that show paths pass, `ancestor-paths.test.ts` among them. The catalogue at 500k the same night (`500k-ea15b-found`): End on the page of the node many values name held the main process 93 ms (part 9's probe: 129), under the plan's 100.
+
 ### Part 19: a write under a day leaves the Calendar's days list as it was (planned and built 2026-11-28)
 
 Found by the million's catalogue (2026-11-28, `1m-ea15b`): every write under a day read the Calendar's whole list of days again (`list_calendar_days`, 27,000 days at a million): 65 to 100 ms on the main process each time, and 400 ms a call when its pages were cold (paste three rows, 787 ms held; a second computer's join, 741 ms over two). The continuous calendar registers every day it shows (`useShowDays`), and a landing counts a block whose list of children changed as a changed block (`land-changes.ts`): any row written, added or moved under a day named it.
