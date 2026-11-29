@@ -2784,9 +2784,11 @@ and asks for chunk 0 again. Each read is a window's cost since part 9
 (about 3 ms per 100 rows); the first is thrown away. **Test**: a page's
 References window mounts with one read.
 
-### E99 — End on the page of a node many values name holds 129 ms at 500k *(medium at scale)*
+### E99 — End on the page of a node many values name holds 129 ms at 500k *(fixed 2026-11-28, EA15b part 18: 93 ms)*
 
 Found 2026-11-28 by EA15b part 9's probe. End on the Mac scrolls the page through every row of the node's References; the sweep asks a window of rows at each place it passes (29 windows of 100 rows at 500k), and since part 9 the main process is let go between two windows. Each window's statements add up to about 9 ms at 500k: most of it the rows' paths, read a statement a level above each row (11,778 statements for 2,884 rows, `buildAncestorPaths`), and their facts. The longest hold is still 129 ms at 500k and 163 at a million, inside EA15's 250 and past the plan's 100: what fills it beyond a window's SQL is to find (a profile of the main process over End). Your word on the line (2026-11-28): "0.1 s of wait to go to the bottom of a page seems acceptable". **Fix** directions: a row's path read for a window in one statement; the stretch's cause. **Test**: End on that page at 500k with no hold past 100 ms.
+
+**Fixed 2026-11-28 by EA15b part 18** (bc9cbb6a): a list's paths climb a level at a time for every row, one statement a level and one for the ancestors' texts (`buildAncestorPaths`). The catalogue at 500k the same night: End held 93 ms.
 
 ### E100 — The first save of a large file after an open holds the main process 0.3 s at 500k *(medium at scale, once a file after each open)*
 
