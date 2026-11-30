@@ -3277,6 +3277,24 @@ Found 2026-11-28: a second computer's join ran `SELECT b.id, b.content FROM bloc
 
 Found 2026-11-30 by the million's catalogue (`1m-ea15b-e102b`, main at c347a395): 28 minutes in, during the catch-up of the rename of the node many values name, the app quit with SIGABRT; the crash report's faulting thread is a `WorkerThread` of the main process, in `node::OOMErrorHandler`. The main thread and its worker threads share one V8 heap cage of 4,192 MB (EA15a). The catch-up's last line: `rendered 108 of its holders in 173 ms (2 files ahead, 280.8 M characters)`, the rendered text held in the writer until its landing (`unsaved`). Landings came steadily, one every 1.4 s. The run before it on the same grown folder (`1m-ea15b-e102`) reached the same 280.8 M characters ahead and lived, as did the night of 2026-11-28's: one run in three, at the edge. **To find**: what the main process holds at that point (the files ahead as strings, the copies a landing stages, the save thread's share), from a heap snapshot or `process.memoryUsage()` at each step. **Fix** directions: the steps stop rendering ahead past a size in characters, landing first; a file ahead held as its parts once; the landing's render staged in the jobs process, as a large save is.
 
+**Measured, 2026-11-30** (`1m-e107mem`, main at ab316f58, a scratch build
+logging `process.memoryUsage()` at each of the catch-up's 529 steps, never
+committed): this run lived. The catch-up took 2 min 8 s (17:16:31 to
+17:18:39). The main thread's heap rose from 91 MB to a peak of 2,976 MB of
+3,046 MB allocated, 71% of the 4,192 MB cage the worker threads share, and
+swung between about 1.4 and 3.0 GB from step to step; rss peaked at 3,372 MB.
+Through the whole climb one file was ahead, of 118 to 163 M characters (one
+Library month at a million), so the text held ahead is at most about 330 MB
+even as two-byte strings: some 2.5 GB at the peak is what a step allocates
+around it, and it scales with that one file's size. External memory and
+array buffers stayed under 175 MB. Lead: each step renders the whole month
+again for the 60 or so holders it changes. To confirm in the plan. **Fix**
+direction, the design from scratch: a step renders only the headings whose
+holders it changes, the file ahead held cut by heading (part 1b's
+`HeldFile`), so a step's memory follows its holders and stays flat whatever
+the month's size. The other two directions above hold memory down without
+removing the whole-file render, and are dropped.
+
 ### E108 — With E102's fix, the main process sends a graph change every 6 s after gestures at a million *(closed 2026-11-30: the run's build kept the search model; the harness now refuses one)*
 
 Found 2026-11-30 by the first million run with E102's fix (`1m-ea15b-e102fix`, 03e23ea3): 20 of the 27 `<gesture>, after` steps ran to the harness's 300 s cap (none in the three runs before), and the run took 2.5 h where they took 57 min. In each, the main process sent `aleph:graph-changed` about once per watch poll (52 sends of about 200 bytes in `Enter, a new row, after`; none in `1m-ea15b-e102c`), and the window answered each with a `made_under` read (400 calls in the run; 12 to 14 in each run before). The only code between the two builds is E102's fix, which holds the check job's read open for its whole render; one run, so not yet proof. Ruled out: a checkpoint that blocks writers (both are PASSIVE); `made_under` failing (it follows the sends). **To find**: what each send names and which write makes it, at a million (or at 28k, if it shows there); then whether a long reader elsewhere (the read thread, the semantic index) makes it too.
