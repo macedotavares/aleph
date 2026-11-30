@@ -7,12 +7,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { writeFolderText } from './org-sync/test-support.js'
 import { blobId, readOrgFileRecords } from './org-file-state.js'
 import { updateBlock } from './services/blocks.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { runCheckJob } from './check-job.js'
+import { renderFiles } from './org-sync/file-scope.js'
 import { runOpenJob } from './open-job.js'
 import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 
@@ -242,5 +243,32 @@ describe('the idle check through the jobs process (EA15b part 8d)', () => {
     expect(recorded(s, 'home.org')).toBe(onDisk('home.org'))
     expect(added()).toHaveLength(1)
     expect(home().match(/^\* Added outside$/gmu)).toHaveLength(1)
+  })
+})
+
+describe('the check job reads the index at one moment (E102)', () => {
+  // At a million the job's render takes tens of seconds. A reload or a save
+  // landing in that time moved the index and the file's record after the
+  // render had read the index and before the job read the records: the
+  // render from before, the record from after, a file apart that wasn't,
+  // and the whole folder rendered on the main process (13.4 s).
+  it('a write landing between its render and its records leaves it clean', async () => {
+    const s = start()
+    await vi.advanceTimersByTimeAsync(70_000)
+    const ctx = s.getCtx()!
+    updateBlock(ctx, NOTE, 'Typed in Aleph', null)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(recorded(s, 'home.org')).toBe(onDisk('home.org'))
+    const job = { kind: 'check' as const, dir: dirname(ctx.db.name), paths: ['home.org'] }
+    expect(runCheckJob(job)).toEqual({ clean: true })
+    // A reload lands while the render runs: the index and the file's record move together.
+    const landing = () => {
+      updateBlock(ctx, NOTE, 'Edited in another app', null)
+      const text = renderFiles(ctx.db, ['home.org'])!.get('home.org')!
+      ctx.db.prepare('UPDATE org_files SET blob = ? WHERE path = ?').run(blobId(text), 'home.org')
+    }
+    expect(runCheckJob(job, landing)).toEqual({ clean: true })
+    // The next check reads the moment after it, whole.
+    expect(runCheckJob(job)).toEqual({ clean: true })
   })
 })

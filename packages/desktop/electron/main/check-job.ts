@@ -33,29 +33,19 @@ export interface Checked {
   reason?: string
 }
 
-export function runCheckJob(job: CheckJob): Checked {
+/** `rendered` runs between the render and the records' read: a test lands a write there. */
+export function runCheckJob(job: CheckJob, rendered: () => void = () => {}): Checked {
   const db = new Sqlite(join(job.dir, DB_FILENAME), { readonly: true, fileMustExist: true })
   try {
     // The serializer's reads may call the index's registered functions.
     registerIndexFunctions(db)
     registerQueryFunctions(db)
-    const alone = job.paths.length === 0 ? new Map<string, string | null>() : renderFiles(db, job.paths)
-    if (alone === null) return { clean: false, reason: 'a render alone cannot scope the files' }
-    const records = readOrgFileRecords(db)
-    for (const path of job.paths) {
-      const text = alone.get(path) ?? null
-      const record = records.get(path)
-      if (text === null ? record !== undefined : record?.blob !== blobId(text)) {
-        return { clean: false, reason: `${path} differs from its render` }
-      }
-    }
-    // The trash file's render, against the file as this Mac last wrote it.
-    const trash = renderTrash(db, new FilesCarry(db, alone))
-    const record = trashRecord(db)
-    if (hashText(trash.text) !== record?.sha256 && !(trash.text === '' && record === null)) {
-      return { clean: false, reason: 'the trash file differs from its render' }
-    }
-    return { clean: true }
+    // One read for the render and the records (E102): the render takes tens
+    // of seconds at a million, and a reload or a save landing in that time
+    // moves the index and a file's record together. Read apart, the render
+    // came from before it and the record from after: a file apart that
+    // wasn't, and the whole folder rendered on the main process.
+    return db.transaction(() => check(db, job, rendered))()
   } finally {
     try {
       db.close()
@@ -63,4 +53,25 @@ export function runCheckJob(job: CheckJob): Checked {
       // Read-only, about to go either way.
     }
   }
+}
+
+function check(db: Sqlite.Database, job: CheckJob, rendered: () => void): Checked {
+  const alone = job.paths.length === 0 ? new Map<string, string | null>() : renderFiles(db, job.paths)
+  if (alone === null) return { clean: false, reason: 'a render alone cannot scope the files' }
+  rendered()
+  const records = readOrgFileRecords(db)
+  for (const path of job.paths) {
+    const text = alone.get(path) ?? null
+    const record = records.get(path)
+    if (text === null ? record !== undefined : record?.blob !== blobId(text)) {
+      return { clean: false, reason: `${path} differs from its render` }
+    }
+  }
+  // The trash file's render, against the file as this Mac last wrote it.
+  const trash = renderTrash(db, new FilesCarry(db, alone))
+  const record = trashRecord(db)
+  if (hashText(trash.text) !== record?.sha256 && !(trash.text === '' && record === null)) {
+    return { clean: false, reason: 'the trash file differs from its render' }
+  }
+  return { clean: true }
 }

@@ -287,7 +287,10 @@ alone to the full render: a fact a heading's text reads from another block joins
 while a file changed outside Aleph; its render runs in the jobs process, so a check
 that finds a file apart reads the folder again before the full render that heals it,
 and with a file changed outside meanwhile it writes nothing: the watch loads the
-file, and the reload's landing asks for the check again (`idle-check.test.ts`).
+file, and the reload's landing asks for the check again (`idle-check.test.ts`). The
+job reads its render and the files' records in one read transaction, one moment of
+the index: a reload or a save landing during a render of tens of seconds would
+otherwise leave the render from before it and a record from after (E102).
 
 ## A rename's catch-up
 
