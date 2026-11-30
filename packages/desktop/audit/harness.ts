@@ -20,6 +20,7 @@ import { join, resolve } from 'node:path'
 import { _electron as electron, type CDPSession, type ElectronApplication, type Page } from 'playwright'
 import type { AuditMain, AuditRenderer } from '@aleph/shared'
 import { quitApp } from '../test-support/quit-app.js'
+import { modelIn } from './model.js'
 
 /**
  * The packaged app: `AUDIT_APP`, or the one `pnpm package` builds. A build
@@ -156,6 +157,9 @@ const INDEX_MS = Number(process.env['AUDIT_INDEX_MINUTES'] ?? 30) * 60_000
 
 /** `tag` names a second session's lines, and `env` adds to its environment (EA15). */
 async function launch(userData: string, log: string[], tag = '', env: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
+  // A run that doesn't wait for the semantic index measures a build without its model (E108, `./model.ts`).
+  const models = INDEX_MS === 0 && existsSync(APP) ? modelIn(APP) : null
+  if (models !== null) throw new Error(`AUDIT_INDEX_MINUTES=0, and the build holds the model (${models}): move it out of the bundle, so search by meaning stays off`)
   const app = await electron.launch({
     executablePath: APP,
     args: [`--user-data-dir=${userData}`],

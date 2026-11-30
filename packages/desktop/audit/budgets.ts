@@ -21,9 +21,10 @@
 import { spawnSync } from 'node:child_process'
 import { constants, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { freemem, homedir, loadavg } from 'node:os'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { HOME_FILE, namedByLayout } from '@aleph/org'
 import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
+import { modelIn } from './model.js'
 import {
   budgetsFrom,
   check,
@@ -120,9 +121,8 @@ function appToRun(): string {
   const real = realpathSync(app)
   const release = existsSync(RELEASE) ? realpathSync(RELEASE) : RELEASE
   if (real === release || real.startsWith(`${release}${sep}`)) stop(`AUDIT_APP names a build in ${RELEASE}, where your Aleph runs from: build into your scratchpad`)
-  const bundle = /^(.*?\.app)\//.exec(real)?.[1]
-  const models = bundle === undefined ? join(dirname(real), 'resources', 'models') : join(bundle, 'Contents', 'Resources', 'models')
-  if (existsSync(models)) stop(`AUDIT_APP's build holds the model (${models}): move it out of the bundle, so search by meaning stays off`)
+  const models = modelIn(app)
+  if (models !== null) stop(`AUDIT_APP's build holds the model (${models}): move it out of the bundle, so search by meaning stays off`)
   return app
 }
 
