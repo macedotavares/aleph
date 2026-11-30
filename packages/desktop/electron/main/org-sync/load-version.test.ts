@@ -105,7 +105,11 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // empty table, `fields_owed`, the log of field rows an open settles. A load
 // settles every row itself and leaves it empty, so a kept index holds what
 // a load builds.
-const RECORDED = { version: 33, digest: '19ce45699e4aee9d' }
+// Its digest moved without a raise with migration v47 (EA15b part 9, E39):
+// `value_fields`, which fields name each node, filled by the migration at the
+// upgrade and kept by its triggers, so a kept index holds what a load builds
+// (the user's answer of 2026-11-30).
+const RECORDED = { version: 33, digest: '4284698f2af1c000' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
