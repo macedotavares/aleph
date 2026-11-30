@@ -11,7 +11,7 @@ of them. A rule here comes from a crash or a lost hour, named beside it.
 
 1. **A change lands with the tests that hold it.** A bug with a test that
    fails before the fix. A write path or a gesture joins the walk tests
-   CLAUDE.md names for it (the writer, the change sets, the kept lists and
+   `docs/engine.md` names for it (the writer, the change sets, the kept lists and
    searches, the document, the reload). Behaviour the user sees gets an e2e
    spec in `packages/desktop/e2e/`; the phone's logic a test in
    `packages/mobile/AlephTests/`.

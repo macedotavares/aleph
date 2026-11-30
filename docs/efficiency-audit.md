@@ -2773,7 +2773,7 @@ session), one call a row. End on the page of the node the most values name
 mounted 10 rows' worth of them at 9,847 blocks and 83 at 28,397, as the
 page swept through the node's holders; at 500k the sweep passes about
 twenty times as many. Each call is cheap (0.02 ms on the main process), the
-trips are the cost. CLAUDE.md's rule is that a row reads nothing as it
+trips are the cost. the rule in `docs/engine.md` (Change sets) is that a row reads nothing as it
 mounts: the answer belongs in the row's facts (`RowFacts`,
 `completeRows`). **Test**: End on that page asks no `is_calendar_block`.
 

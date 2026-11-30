@@ -1,8 +1,10 @@
 # The engine
 
 How Aleph's engine works, area by area: the folder's files, the index, and what keeps
-them in step. Read an area's section before changing it; `CLAUDE.md` holds the rules
-each area keeps and the tests that hold them.
+them in step. Read an area's section before changing it. Each section ends with the rules its
+area keeps and the tests that hold them (moved here from `CLAUDE.md`, 2026-11-30):
+an area's new rule goes into its section. `CLAUDE.md` gains a line only for a rule
+every session needs.
 
 ## The folder and its files
 
@@ -58,6 +60,18 @@ layout, which only its files carry (`graph_layout`, by slot), and the computer t
 files writes their copies, naming each version in its `device.json`: an open or a write
 takes a named version as read, and a change nobody named as an edit by hand
 (`workspace-files.ts`, `CopyRules`).
+
+The rules this area keeps, and the tests that hold them:
+
+- **Tests for what a load can't rebuild.**
+  A state the session keeps that a load would not rebuild is
+  settled at the next open (`org-sync/kept-index.test.ts`, which holds the
+  kept index equal to a rebuild): extend it when adding such a state.
+  A field's row is settled from `fields_owed` (migration v46): a write
+  that can leave one as no load builds it joins the log's triggers and
+  `services/fields-owed.test.ts`. A new settle at the open reads a log its
+  triggers keep: an open with nothing logged reads no large table whole
+  and writes no row (`statement-scans.test.ts`).
 
 ## The trash
 
@@ -126,6 +140,15 @@ What reads a field's own values by its holder keeps its SQL: the Graph, trails, 
 lists, filters, kept searches, `list_rows`, the semantic index, the phone's snapshot and
 the document. Search's "Descendant of" still walks rows alone, and History's Restore lists a node's children by its rows, so it counts
 an edit to a value under its holder and leaves the value's text as it is.
+
+The rules this area keeps, and the tests that hold them:
+
+- **Where a node stands** (`services/value-parity.test.ts` holds each
+  reader's answer for a value to its answer for a row): a node's places are
+  its rows and the fields that hold it. A new read of where a node is, what
+  holds it or what is under a node takes its SQL from
+  `services/node-places.ts` and joins the test. A walk passes through a field
+  only to a node with no row of its own.
 
 ## The phone's snapshot and captures
 
@@ -302,6 +325,25 @@ job reads its render and the files' records in one read transaction, one moment 
 the index: a reload or a save landing during a render of tens of seconds would
 otherwise leave the render from before it and a record from after (E102).
 
+The rules this area keeps, and the tests that hold them:
+
+- **Saves** (`org-sync/org-writer.test.ts` holds every file of the folder,
+  after each save, equal to a full render, joined into the text the index
+  renders whole, and every file rendered alone to the full render): when a
+  heading's text reads a new table or another block's fact, extend it, and
+  the triggers and `touchedFiles` in `org-writer.ts`; a fact a heading's text
+  reads from another block joins `SerializeModel.loadFiles`. Anything that
+  reads the folder, its record, Aleph's copies or History's pending versions
+  lands a save in flight first (`settle` in `workspace-session.ts`). A large
+  save reads `touchedFiles` and `renderFiles` in the jobs process, and
+  `save-job.test.ts`, with `org-writer.test.ts`'s walk through the job, holds
+  it to a full render. A save rendered away from the main process asks, at
+  its landing and when `settle` stops it, whether a file it would write
+  changed outside Aleph (`save-away.test.ts`). A save that flew through the
+  thread pool asks the same at its landing, whoever lands it (`metOutside`,
+  `save-pool.test.ts`), and the idle check's job asks the folder again
+  before the render that heals (`idle-check.test.ts`).
+
 ## A rename's catch-up
 
 A value whose label follows its node writes the node's name, so a rename writes the
@@ -352,6 +394,13 @@ A definition into or out of the trash changes its holders' headings at once
 `:PROPERTY:` names the definition by its id throughout, so a read of a holder still
 behind takes no old name, and the label note keeps nothing a load needs for it.
 
+The rules this area keeps, and the tests that hold them:
+
+- **A rename's catch-up** (`labels-catch-up.test.ts`, `labels-steps.test.ts`,
+  and `org-writer.test.ts` before and after it): what reads the folder whole
+  waits for `labels_behind` to empty as it waits for a save in flight, and no
+  History version holds a file half caught up (`versionWaits`).
+
 ## Change sets and what windows show
 
 Each call's writes reach every window as one change set, what they changed by kind
@@ -382,6 +431,19 @@ composition, a menu open, a row held), keeping another device's text as a copy; 
 skips its own last save's stored form (a link's trailing space); otherwise it takes
 the text, a focused editor keeping its caret at its offset. The per-path mirrors
 (`mirrorBlockTexts`, `setBlockDomContent`) stay under it.
+
+The rules this area keeps, and the tests that hold them:
+
+- **Change sets** (`change-sets.test.ts` holds each change set to what a
+  window shows): a table a window shows joins `WATCHED` in `change-sets.ts`
+  and `TABLES` in `change-set-check.ts`. A hook that shows something new
+  subscribes to the topics `src/lib/land-changes.ts` notifies, says what it
+  shows (`useShowBlocks`) and registers with `useShownCheck`. A row reads
+  nothing as it mounts (`row-facts.test.ts`): a new read that lists blocks
+  gives its rows their `RowFacts` (`completeRows`). An editor not being typed
+  in takes its block's text from each change set that names it, once the
+  writes pause (`showTextInEditors`, `useOutsideText`; `e2e/open-editors.spec.ts`):
+  a write path that changes a row's text needs no mirror of its own.
 
 ## Long lists
 
@@ -449,6 +511,24 @@ holds for it (Search words). The page's other lists wait for its Unlinked mentio
 holds each kept list to a whole read after each write of the walk, with the read answered
 at once and late.
 
+The rules this area keeps, and the tests that hold them:
+
+- **Long lists** (`list-window.test.ts`, `list-kept.test.ts`): a list past
+  500 rows is read by window, and a new kind of list reads by window. A new
+  sort key, or a write that changes one without naming its row, joins the
+  re-test in `services/list-kept.ts`. A node's holders, as References and the named
+  sections list them, are kept in `services/holders-kept.ts`: a write that
+  changes them without naming the holder or the node joins its `take`, which
+  `holders-kept.test.ts` holds to a whole read. A page's Unlinked mentions
+  are kept in `services/unlinked-kept.ts`: a write that changes a row's
+  text, kind, place or trash without naming the row in `blocks` or
+  `places` joins its `take`, which `unlinked-kept.test.ts` holds to a
+  whole read. A list's length and a row's count of
+  its own list are read from `list_rows` (`list-rows.test.ts`), which
+  triggers keep: a new read of how many rows a node has reads it; anything
+  that rests triggers for a bulk write fills it after (`fillListRows`); a new
+  walk of a write path holds it with `listRowsApart`.
+
 ## Filters
 
 A list's filter (`:FILTER_QUERY:`, docs/plans/view-filter.md) is kept in the
@@ -472,6 +552,12 @@ show skipped, with no second sort; with no kept order, the read takes the
 shown ids as `only`. A read under the Library at any other depth reads
 whole. `list-filter.test.ts` holds the set to a fresh build after each
 write of a walk, and `list-kept.test.ts` the cut to a whole sort.
+
+The rules this area keeps, and the tests that hold them:
+
+- **Filters** (`list-filter.test.ts` holds the kept rows to a fresh build
+  after each write of a walk): a filtered list is kept in
+  `services/list-filter.ts`.
 
 ## Kept searches
 
@@ -505,6 +591,16 @@ waits for a keeper (a node's holders, a page's Unlinked mentions) reads in the w
 line's turn too (`inLine`): the keeper can answer while a large write of your own is in
 its slices.
 
+The rules this area keeps, and the tests that hold them:
+
+- **Kept searches** (`search-kept.test.ts`): a new clause kind joins
+  `keptByRetest` in `@aleph/shared` and the test's queries. A clause that
+  reads the node a value names joins `valueReadsOf`. A re-test builds no list
+  from the tables (`statement-scans.test.ts`); a count a query reads is kept
+  in `services/kept-counts.ts` (`kept-counts.test.ts`). Which fields name a node is
+  read from `value_fields`, which its triggers keep; the clone rule's place
+  count reads `block_places`.
+
 ## The Graph
 
 The Graph is kept in the index (EA14b, `docs/plans/ea14-the-graph-at-a-million.md`):
@@ -525,6 +621,13 @@ kind of edge, or a write that changes what one reads, joins both rules and
 the triggers, and `graph-kept.test.ts`, which holds the kept graph to a
 whole projection, and a window's copy to it, after each write of a walk.
 
+The rules this area keeps, and the tests that hold them:
+
+- **The Graph** (`graph-kept.test.ts` holds the kept graph to a whole
+  projection, and a window's copy to it): a new kind of edge, or a write that
+  changes what one reads, joins both rules (`settleGraph`, `projectGraph`)
+  and the triggers. A new write by slot names the change set its copy held.
+
 ## The semantic index
 
 The semantic index takes what each change set names (EA9,
@@ -539,6 +642,11 @@ typed value, a node with no row of its own, reads the value and then the
 first node whose field holds it, and `reachOf` takes a node's values as a
 level under it (`services/value-parity.test.ts`, `indexer.test.ts`).
 
+The rules this area keeps, and the tests that hold them:
+
+- **The semantic index** (`indexer.test.ts`): a document that reads something
+  new joins `reachOf`; what it writes joins `DOCUMENTS_VERSION`.
+
 ## Search words
 
 Every place a search is typed matches by one rule, `@aleph/shared`'s
@@ -550,6 +658,15 @@ memory ranks by `rankByWords`. `db/search-words.test.ts` holds the index to
 the rule after each write of a walk; a change to how a row's text is cut
 goes through `db/search-words.ts`, and a short search reads the newest rows
 it lists (`services/newest-walk.ts`), never every match.
+
+The rules this area keeps, and the tests that hold them:
+
+- **Search words** (`db/search-words.test.ts`): every place a search is typed
+  matches by `@aleph/shared`'s `search-words.ts` and reads `search_words`. A
+  new search calls the rule and the queries of `services/search-match.ts`; a
+  list held in memory ranks by `rankByWords`; a change to how a row's text is
+  cut goes through `db/search-words.ts`. A short search reads the newest rows
+  it lists (`services/newest-walk.ts`), never every match.
 
 ## Row gestures at the key
 
@@ -574,9 +691,27 @@ over the others, and lands right beside it in the file (`swapNeighbours`,
 rings, and a drop beside one of its own rows, or of one within its field, is
 refused.
 
+The rules this area keeps, and the tests that hold them:
+
+- **Row gestures** (`outline-edit.test.ts`): a gesture lands at its key first
+  through the rules in `@aleph/shared`'s `outline-edits.ts`. A rule returns
+  null for anything it can't make exactly; a gesture or a write path a rule
+  reaches joins the test.
+
 ## A large write of your own
 
 A write whose size a selection or a tag's use sets (a paste of rows, a selection's Delete, a tag deleted from its rows, the undo and redo of each) runs in slices once it reaches 100 rows (EA15b part 3, `docs/plans/ea15-the-budgets.md`). Its service is written as steps (`WriteSteps`, a generator), and the write line (`services/write-line.ts`, one a session, `ctx.line`) runs them inside one transaction held open across ticks: 40 ms a slice, its steps and its change set together, the event loop turning between. Every other call waits its turn behind it, in the order made (`turn`: the window's calls, a connection's, a capture's filing), so no answer holds half a write. The session parks what would write the index or read it whole (`writing`, beside `taking`): the save, a rename's catch-up, the document, a take, the watch's reload, the role, the folder's copies, the idle check, the snapshot, a swap. It ends in one commit; the commit is a task of its own after the last slice, and the WAL's checkpoint another after it (`wal_autocheckpoint` off for that commit), the line still held: together they cost what the commit did, in two tasks; a step that throws rolls everything back and every window reads everything again; a quit finishes it first (`finish`); a crash leaves nothing. A write waits for a save in flight and for a take applying. The rows an undo takes away are kept by step (`beginTaking`, `services/take-away.ts`), so a redo finds them all. The undo and the redo of a tag's delete are one call each (`put_tag_back_on_blocks`, `remove_tag_from_blocks`). The line reports each write's count to the windows (`aleph:long-write`), which show it once it has run 300 ms with as long to go, and take no input until it ends (`useLongWrite`, `LongWriteGate`; `e2e/large-write.spec.ts`). `services/write-line.test.ts` holds each service's steps to its call in one go, and `long-write.test.ts` what the session parks.
+
+The rules this area keeps, and the tests that hold them:
+
+- **A large write** (`services/write-line.test.ts`, `long-write.test.ts`): a
+  write whose size a selection or a tag's use sets is written as steps and
+  joins `LONG` in `ipc/index.ts`, and `write-line.test.ts` holds each one's
+  steps to its call in one go. A step never yields with a statement's
+  iterator open, and reads nothing through another connection. Anything in
+  the session that writes the index on a timer or an event waits while
+  `writing`. Anything that makes the window inert holds the caret's row
+  first (`lib/row-hold.ts`), so the row's blur runs nothing.
 
 ## Devices in step
 
@@ -626,6 +761,24 @@ gesture makes, which a load of the files would build otherwise, joins the
 merge's upkeep (`merge-upkeep.ts`): the Library's filing, a hidden field
 given a value.
 
+The rules this area keeps, and the tests that hold them:
+
+- **Devices in step** (`document/document.test.ts`, `devices.test.ts`,
+  `writer-role.test.ts`): a table, column or rule the files gain that the
+  document must keep joins the reader, and the write that changes it the
+  triggers. A state the index keeps and the files can't joins the reader's
+  projection, or `namesTrashed`. A state a merge leaves that no gesture makes
+  joins the merge's upkeep (`merge-upkeep.ts`). A take past 16 KiB lands in
+  units (`WorkspaceDocument.landing`): a new write of the take into the
+  index goes through `applyLanding`, a new unit reads this device's writes
+  first (`readLocal`), and a new follow-up joins `settleMergeSteps` at its
+  place in the order; `devices.test.ts` holds a walk with writes between a
+  landing's steps and the count of a unit's statements. Anything that writes the
+  folder's shared files asks `role.writing` first: the base, History's
+  versions and bundles, and the `.aleph/` copies too (EA13c). A computer new
+  to a workspace joins its document from the base and the logs, never seeding
+  its own (`WorkspaceDocument.join`).
+
 ## Launch, reload and the kept index
 
 At launch (`docs/plans/p1-index-outlives-launch.md`), a folder whose every file has its
@@ -657,6 +810,31 @@ adding such a state. The fields' rows are settled from a log (EA15b part 6, migr
 index's own: kept through every open, and made again with its id by a rebuild
 (`keepCalendarBlocks`), as a placement's id is, so a page, Recent or an undo step on it
 finds it after a reload.
+
+The rules this area keeps, and the tests that hold them:
+
+- **Launch and reload** (`load-version.test.ts`, `reload.test.ts`): a commit
+  that changes what a load builds from a given file raises `LOAD_VERSION`; a
+  heading shape a load gains joins the corpus (`org-sync/corpus/`) and the
+  reload's edits. A file changed outside Aleph is never written over (LR1,
+  `docs/plans/live-reload.md`): a watch reloads it in place. A new place the
+  reload reads another file's blocks, or what a part of a file leaves out,
+  asks for the file (`NeedFiles`); `reload.test.ts`'s walk by file reads every
+  changed file in part, and a heading shape or pass the load gains joins its
+  edits. Anything in the session that writes the folder or reads it whole
+  waits while a changed file is being read (`reading`), as it waits for
+  `taking` (`found-reload.test.ts`), and while a reload runs in turns
+  (`reloading()`). A file the reload's comparison needs is asked for in
+  `planReload`, before its first write; a step asks only for what its own
+  writes reveal (`long-reload.test.ts`). A pass of the reload over the
+  blocks it touched yields between chunks (`settleSteps`): a new pass takes
+  its ids a chunk a step, or says why it runs whole. A new place the reload
+  asks for a file asks by the headings it needs (`NeedFiles`' headings), or
+  says why it needs the whole file; a list read by its window is never
+  written whole (`windowed`). A heading whose list the reload goes on to
+  read is asked for with its rows (`open`); a list written between two
+  neighbours from files read in part holds every row the index places
+  between them where a row that stays is placed again (`runAsks`).
 
 ## Writing the workspace from outside
 
