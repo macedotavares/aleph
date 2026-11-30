@@ -205,7 +205,7 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → (phase 3's N1 to N3, then phase 4's shared node) → (phase 2's M6, M7 and M8) → VZ3
 
 CH0 → CH1 → CH2 (beside EA15, in a worktree; after the held critical item)
-→ CH3 (a standing burn-down, where it does not touch what EA15 changes) → CH4
+→ the test audit (with CH4's mutation testing) → CH3, the codebase's cleanup
 ```
 
 **EA15 never pauses** (the author's word, 2026-11-21: "at least one worker on
@@ -306,10 +306,11 @@ Rationale:
   since CH0 to CH2 add tools and change no behaviour; its checks wait for the
   measuring lock like a build. Reason for the place: the repo has no lint, no
   hook and no gate (310,000 lines, five files over 3,000 lines), and every
-  stage built after it is cheaper and safer under the gates. CH3's splits and
-  autofixes wait where they touch what EA15 changes (the writer, saves,
+  stage built after it is cheaper and safer under the gates. CH3, the cleanup, waits for
+  the test audit, and its passes wait where they touch what EA15 changes (the writer, saves,
   loads, reloads, the trash file, migrations, the document between devices).
-  [CH](#ch--code-health).
+  The two audit items filed 2026-11-22 (the test suite's, the codebase's
+  cleanup) are CH4 and CH3, where the user queued them. [CH](#ch--code-health).
 - **P4 between EA7 and EA8** (✅ shipped 2026-10-26; its rationale is archived).
 - **P5 between EA9 and EA10** (✅ shipped 2026-10-26; its rationale is archived).
 - **S5 between EA10 and EA11** (✅ shipped 2026-10-27; its rationale is archived).
@@ -616,10 +617,10 @@ Actions and the outside scanners wait for the public release.
 | CH0 | The security audit and the baseline: twelve measures per package and folder, the hotspot order, the count of files to split | M | planned 2026-11-30 |
 | CH1 | The gates: ESLint 10 with typescript-eslint strict-type-checked and Aleph's own rules, knip, dependency-cruiser, jscpd, the ratchet script, lefthook, Claude Code hooks, the packaged-app Electron check | L | planned 2026-11-30 |
 | CH2 | Tools for the next session: a repo map, `find-similar`, a README in each folder, the scoreboard at session start | S–M | planned 2026-11-30 |
-| CH3 | The burn-down, as backlog items: security findings, correctness findings, dead code, the large files, and a rule that a touched file's debt may not rise | standing | after CH0's count |
-| CH4 | Mutation testing on the critical paths | S–M | planned 2026-11-30 |
+| CH3 | The burn-down: the codebase's cleanup (backlog 01a2053f-d96d-7c), its findings from CH0's baseline; security findings go as items of their own | L | queued 2026-11-22, after the test audit |
+| CH4 | Mutation testing, inside the test suite's audit (backlog 01a2053f-d965), as scoped 2026-11-22 | M | queued 2026-11-22 |
 
-CH0 to CH2 ship as one stage (the version, the tag and the archive move at
+CH0 to CH2 are filed in the backlog (Tests & tooling, 2026-11-30) and ship as one stage (the version, the tag and the archive move at
 CH2's commit). **Decided 2026-11-30** (the plan's decisions): the gates block
 a commit and a session's stop; local first; ESLint 10 and Prettier, Biome not
 adopted; the Electron settings checked by a packaged-app test.

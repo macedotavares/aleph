@@ -19,6 +19,23 @@ in [`code-health-research.md`](./code-health-research.md) (a research pass of
 2026-11-30, with sources and a list of what it could not verify). This plan
 holds the decisions and the build.
 
+## What the backlog already held
+
+Found after the first draft: two items filed on 2026-11-22 from the user's
+chats cover the same ground, and the roadmap never named them. The test
+suite's audit (01a2053f-d965) and the codebase's cleanup (01a2053f-d96d-7c,
+duplicated helpers, fixes at a symptom, dead code, the Electron boundary,
+convention drift, dependency sprawl). Both are Ask first, planned on Fable,
+queued after EA15 and the four items placed after it, and the cleanup waits
+for the test audit so its passes lean on a suite known to hold. The cleanup's
+accepted changes also name a fourth ledger, `docs/code-health-audit.md`.
+
+This plan keeps every decision of those items and adds what they lack: the
+tools that find (so the audit is numbers a command reproduces), the security
+audit, and the gates and navigation tools that stop the debt growing while the
+cleanup waits. The cleanup item is CH3. The mutation testing folds into the
+test audit (CH4 below). Nothing in them is reopened.
+
 ## What is there today (read 2026-11-30)
 
 - ESLint 9 and Prettier are root devDependencies and `pnpm lint` is wired
@@ -184,12 +201,14 @@ queue:
   the measuring lock, and a type-aware lint of 310,000 lines is a heavy
   process that would disturb the timings, so it takes the same wait as a build
   or a test run.
-- **CH3 (burn-down) waits where it overlaps.** EA15 changes the writer, saves,
-  loads, reloads, the trash file, migrations and the document between devices.
-  A split or an autofix in those files waits until EA15b's parts there are
-  done. Dead code and splits elsewhere (the renderer, the Graph, search) run
-  at once.
-- **CH4 (mutation testing) last,** nightly, after the gates settle.
+- **CH3 (burn-down) is the cleanup item, where the user put it.** It waits
+  for the test audit, and its passes over engine code wait for EA15's end
+  (the user's decisions of 2026-11-22 and 2026-11-21). Two things do not
+  wait: a security finding of data loss or code execution is filed critical
+  as its own item, and the ratchet from CH1 freezes today's violations so the
+  debt stops growing while CH3 waits.
+- **CH4 is the test audit's mutation testing,** as the user scoped it on
+  2026-11-22, so it is no part of its own.
 
 ## Parts
 
@@ -216,7 +235,7 @@ the repo, so a live dev tab sees no reload.
    code execution is filed critical.
 2. **The baseline script**, `scripts/quality/baseline.ts`, writes the twelve
    measures to `docs/quality/baseline.json` and a readable report to
-   `docs/quality/baseline.md`, including the time each tool takes (the
+   `docs/code-health-audit.md`, the fourth ledger the user accepted on 2026-11-22, including the time each tool takes (the
    type-aware lint is slow on this size; CH1's hook design reads this number).
 3. **The sizing**: the number of files over 2,000 lines and their hotspot
    order. It turns CH3 from a guess into a list, and this plan's CH3 estimate
@@ -295,29 +314,33 @@ Checks: `find-similar` finds a seeded renamed duplicate that jscpd misses; the
 repo map regenerates identically on an unchanged tree; the README check fails
 on a folder with none.
 
-### CH3: the burn-down (standing, filed as backlog items)
+### CH3: the burn-down (the codebase's cleanup item, 01a2053f-d96d-7c)
 
-Ordered by the baseline's consequence classes, each a commit with its checks:
+Ordered by the baseline's consequence classes, each pass reviewable and
+revertable alone, at the user's approval (the item is Ask first), after the
+test audit:
 
-1. Fix the security findings, critical first.
-2. Correctness findings from the type-aware rules (`no-floating-promises`,
+1. Correctness findings from the type-aware rules (`no-floating-promises`,
    `no-misused-promises`, swallowed catches in save and load).
-3. Dead code, one package a session. knip's `--fix` runs in its own commit and
+2. Dead code, one package a session. knip's `--fix` runs in its own commit and
    the package's guarded tests run after it.
+3. Duplicated helpers merged, the canonical ones written into
+   `docs/engine.md` by area.
 4. The large files, one a session, from the hotspot list, each with its
    characterisation tests first where the critical-path list says so. The
    ceiling in `file-size-ceilings.json` drops when the file does.
-5. A standing rule for feature work: a commit that touches a file may not
-   raise that file's suppression count, checked by the ratchet, so the debt
-   falls as the code is worked.
+5. A standing rule for feature work, in force from CH1: a commit that touches
+   a file may not raise that file's suppression count, so the debt falls as
+   the code is worked.
 
-### CH4: mutation testing on the critical paths (1 session)
+Security fixes are not in this list. Each is an item of its own from CH0.
 
-Stryker on the modules CLAUDE.md names (block promotion and demotion, version
-creation and pruning, org file to index sync, orphan detachment, signing),
-scoped per module, incremental, with a score floor per module in the baseline.
-It runs by hand or nightly on the Mac, since a run takes long, and a floor
-that falls fails the ratchet.
+### CH4: mutation testing (inside the test audit, 01a2053f-d965)
+
+Scoped as the user accepted on 2026-11-22: `@aleph/org` and `@aleph/shared`'s
+rules, and on the desktop a rule switched off on purpose and the test seen to
+fail. The gates add coverage floors per package and the lint rules for weak
+tests, which the audit can use.
 
 ## What can break, and what catches it
 
@@ -357,5 +380,18 @@ and CodeQL on a private repository, for the public release.
 - CH0 baseline script and CH1: sonnet/high (configs and scripts with checks
   that decide).
 - CH2: sonnet/high.
-- CH3 items: each by its own routing line, large-file splits opus/medium.
-- CH4: sonnet/medium.
+- CH3 and CH4: the existing items' own routing lines (fable/high planners,
+  opus/medium executors).
+
+## Backlog
+
+Filed 2026-11-30 in Tests & tooling: CH0, CH1 (Ask first) and CH2, each with
+its routing line, and a row in Next up after the EA row. CH3 and CH4 are the
+two existing items above, each with a note of this reconciliation.
+
+CH1's last step is the pointer in `CLAUDE.md`, in the commit that ships it: a
+line each for `docs/code-health-audit.md` and `docs/quality/baseline.json`
+beside the other ledgers, and the one new rule, that a commit raising a
+baseline number starts with `ratchet:`. CH2 adds the line for
+`pnpm find-similar`. The CH1 item holds this as "DO NOT FORGET" and is not
+ticked until `CLAUDE.md` names them.
