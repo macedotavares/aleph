@@ -2604,6 +2604,17 @@ of 2026-11-27 read 14,070 and 14,095 statements and 305 KB at 9,847
 blocks, 24,719 and 24,743 statements and 677 KB at 28,397, into 65 files
 at both sizes.
 
+**His answer, 2026-11-30: A.** A drop saves into the shared record the node
+dragged, the nodes it pushed out from under it, and the neighbours that
+already hold a place of their own (placed by hand before). The other
+neighbours its settle moved keep their new places on this computer only, as
+layout places (`saveLayout`, by chunk). Accepted: on a second computer the
+looser neighbours stay where they were until its layout runs again. Chosen
+because a drag then writes a few places at any size; it is also the design
+from scratch (the record holds what a person placed, each computer's layout
+the rest). **Test** as above, and a drop that survives a relaunch with no
+neighbour's place lost.
+
 ### E85 — After a relaunch the main process holds about 1 KB a block *(low today, watch at a million)*
 
 Found 2026-11-27 in the planning of EA15c, read after a full collection:
