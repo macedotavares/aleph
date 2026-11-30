@@ -214,8 +214,13 @@ const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
 /** The record keys the blocks row writes, beside `text` and `templateTag`. */
 const COLUMNS = new Map(OWN.map(([column, key]) => [key, column]))
 const TIME_KEYS = new Set(['created', 'updated', 'closed', 'repeat'])
+const TRASH = SETTINGS.filter(t => t.table === 'trash')
+const DEFINITIONS = SETTINGS.filter(t => t.table === 'property_definitions')
 
 export class Applier {
+  /** `property_definitions`' columns (`definitionColumns`). */
+  private definitionCols: Array<{ name: string; notNull: boolean }> | undefined
+
   constructor(
     private readonly db: Database,
     private readonly reader: DocumentReader,
@@ -302,6 +307,9 @@ export class Applier {
       relabelRename(db, id, was.content, fill(id), typeof rec.own['kind'] === 'string' ? rec.own['kind'] : null, now)
     }
     for (const [id, rec] of written) this.writeRow(id, rec, fill(id), tagName)
+    // A row's field and hidden mark name their definition by a foreign key:
+    // the definition goes first (2026-11-30).
+    let settings = this.writeSettingsOf(DEFINITIONS, names, contentOf, now)
     const fieldsWritten: string[] = []
     const tagged: string[] = []
     // The nodes the values written named, before and after: a field holding
@@ -319,8 +327,7 @@ export class Applier {
     // of one name is live; then the lists, the Library's marks and each
     // block's places in order; then the other settings, which name tags by
     // their place under Tags.
-    const TRASH = SETTINGS.filter(t => t.table === 'trash')
-    let settings = this.writeSettingsOf(TRASH, names, contentOf, now)
+    settings += this.writeSettingsOf(TRASH, names, contentOf, now)
     const waiting: string[] = []
     const placed = new Set<string>()
     const stays = new Set<string>()
@@ -335,7 +342,7 @@ export class Applier {
       this.writeLibrary(id, rec.own['lib'] === 1)
       this.writePlaces(id, rec.own['places'] as string[] | undefined)
     }
-    settings += this.writeSettingsOf(SETTINGS.filter(t => t.table !== 'trash'), names, contentOf, now)
+    settings += this.writeSettingsOf(SETTINGS.filter(t => t.table !== 'trash' && t.table !== 'property_definitions'), names, contentOf, now)
     // The Library's view row follows its setting (EA13c).
     if ([...(names.settings.get('workspace_settings') ?? [])].some(key => key.startsWith('["library"'))) {
       applyLibraryView(db, settingsFromIndex(db).library, now)
@@ -625,6 +632,10 @@ export class Applier {
     now: number,
   ): void {
     const db = this.db
+    if (table.table === 'property_definitions') {
+      this.writeDefinition(owner, rows[0], now)
+      return
+    }
     const where = table.where === undefined ? '' : ` AND ${table.where}`
     // A binding names its tag by name.
     const by = table.table === 'tag_properties' ? (owner.startsWith('name:') ? owner.slice(5) : (contentOf(owner)?.content ?? null)) : owner
@@ -657,6 +668,49 @@ export class Applier {
       const cols = Object.keys(out).filter(c => columns.has(c))
       statement(db, `INSERT OR REPLACE INTO ${table.table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => out[c]))
     }
+  }
+
+  /**
+   * A field's definition written as the document holds it, in place: a
+   * delete of its row cascades to the tags that bind the field, its per-tag
+   * settings and the rows hiding it, and is refused while rows hold its
+   * value (2026-11-30). Every column but its id and its making time takes
+   * the record's value; a nullable one the record leaves out is null, and a
+   * NOT NULL one it leaves out stays as it stands.
+   */
+  private writeDefinition(id: string, row: SettingsRow | undefined, now: number): void {
+    const db = this.db
+    if (row === undefined) {
+      statement(db, 'DELETE FROM property_definitions WHERE id = ?').run(id)
+      return
+    }
+    const out: Record<string, string | number | null> = { id, ...row.value }
+    const held = statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?', { pluck: true }).get(id) !== undefined
+    if (!held) {
+      out['created_at'] = now
+      out['updated_at'] = now
+      const cols = Object.keys(out).filter(c => this.definitionColumns().some(d => d.name === c))
+      statement(db, `INSERT INTO property_definitions (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => out[c]))
+      return
+    }
+    const set: string[] = []
+    const values: Array<string | number | null> = []
+    for (const { name, notNull } of this.definitionColumns()) {
+      if (name === 'id' || name === 'created_at') continue
+      const v = name === 'updated_at' ? now : out[name]
+      if (v === undefined && notNull) continue
+      set.push(`${name} = ?`)
+      values.push(v ?? null)
+    }
+    statement(db, `UPDATE property_definitions SET ${set.join(', ')} WHERE id = ?`).run(...values, id)
+  }
+
+  /** `property_definitions`' columns, read once. */
+  private definitionColumns(): ReadonlyArray<{ name: string; notNull: boolean }> {
+    this.definitionCols ??= (statement(this.db, `SELECT name, "notnull" AS required FROM pragma_table_info('property_definitions')`).all() as Array<{ name: string; required: number }>).map(
+      c => ({ name: c.name, notNull: c.required === 1 }),
+    )
+    return this.definitionCols
   }
 
   /**

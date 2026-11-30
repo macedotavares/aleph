@@ -21,7 +21,7 @@ import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { throughFolder } from '../org-sync/test-support.js'
 import { TEMPLATE_KIND } from '@aleph/org'
-import { addPropertyValue, addTag, addTagProperty, createBlock, deleteTag, ensureTagContainer, getBlockProperties, getOrCreateDate, hideBlockField, renameTag, setBlockNote, setTaskState, updateBlock } from '../services/blocks.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, ensureTagContainer, getBlockProperties, getOrCreateDate, hideBlockField, renameTag, setBlockNote, setTaskState, updateBlock, updatePropertyDefinition } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
 import { deleteRendering } from '../services/delete-rendering.js'
@@ -39,6 +39,7 @@ import {
   MENTION,
   PERSON,
   PROJECT,
+  SHARED,
   SOURCE,
   STATUS,
   STEP,
@@ -813,6 +814,59 @@ describe('another device (EA13b)', () => {
       expect(times(typed)).toEqual({ created_at: minute(made), updated_at: minute(edited) })
     })
   })
+
+  // A field's definition was written as a delete and an insert of its row:
+  // the delete cascaded to the tags binding it, and was refused while a row
+  // held its value. A field made with a value had its holder's field written
+  // before its definition (2026-11-30).
+  const bindings = (d: Device, id: string) => d.ctx.db.prepare('SELECT tag FROM tag_properties WHERE property_id = ?').pluck().all(id)
+  it("a field's settings changed on one computer keep the tags that bind it, on both", async () => {
+    await withDevices(async (a, b) => {
+      const id = createPropertyDefinition(b.ctx, 'rating', 'free', false).id
+      addTagProperty(b.ctx, 'note', id)
+      settled(b)
+      exchange([a, b])
+      for (const d of [a, b]) expect(bindings(d, id)).toEqual(['note'])
+      b.clock.now += 60_000
+      updatePropertyDefinition(b.ctx, id, { multi: true })
+      settled(b)
+      exchange([a, b])
+      for (const d of [a, b]) expect(bindings(d, id)).toEqual(['note'])
+      expect(a.ctx.db.prepare('SELECT multi FROM property_definitions WHERE id = ?').pluck().get(id)).toBe(1)
+      same(a, b, 'after the change')
+    })
+  })
+
+  it("a field's settings changed on one computer reach the other while a row holds its value", async () => {
+    await withDevices(async (a, b) => {
+      const statusOf = (d: Device) =>
+        d.ctx.db
+          .prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.property_id = ?')
+          .pluck()
+          .all(WRITE, STATUS)
+      for (const d of [a, b]) expect(statusOf(d)).toEqual([TODO])
+      b.clock.now += 60_000
+      updatePropertyDefinition(b.ctx, STATUS, { multi: true })
+      settled(b)
+      exchange([a, b])
+      expect(a.ctx.db.prepare('SELECT multi FROM property_definitions WHERE id = ?').pluck().get(STATUS)).toBe(1)
+      for (const d of [a, b]) expect(statusOf(d)).toEqual([TODO])
+      same(a, b, 'after the change')
+    })
+  })
+
+  it("a field made on one computer with a row's value in it reaches the other in one take", async () => {
+    await withDevices(async (a, b) => {
+      const id = createPropertyDefinition(b.ctx, 'rating', 'free', false).id
+      addPropertyValue(b.ctx, { id: 'held', blockId: PERSON, propertyId: id }, 'A shared node', SHARED)
+      settled(b)
+      exchange([a, b])
+      expect(
+        a.ctx.db.prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.key = ?').pluck().all(PERSON, 'rating'),
+      ).toEqual([SHARED])
+      same(a, b, 'after the take')
+    })
+  })
 })
 
 describe("the folder's shared files (EA13c)", () => {
@@ -1056,6 +1110,20 @@ describe('a large take, imported in the jobs process and applied in ticks (EA15b
         doc.close()
         // withDevices closes b.doc again, which bears it.
       }
+    })
+  }, 300_000)
+
+  it("a field made on one computer with a row's value lands whatever the order of its parts", async () => {
+    await withDevices(async (a, b) => {
+      const id = createPropertyDefinition(a.ctx, 'rating', 'free', false).id
+      addPropertyValue(a.ctx, { id: 'held', blockId: PERSON, propertyId: id }, 'A shared node', SHARED)
+      settled(a)
+      takeThroughRecord(b, 1)
+      expect(
+        b.ctx.db.prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND bp.key = ?').pluck().all(PERSON, 'rating'),
+      ).toEqual([SHARED])
+      exchange([a, b])
+      same(a, b, 'after the take')
     })
   }, 300_000)
 })

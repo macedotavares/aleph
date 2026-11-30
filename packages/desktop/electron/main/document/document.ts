@@ -1070,6 +1070,22 @@ export class WorkspaceDocument {
         }
       }
     }
+    // The value-node rule's twin: a field's definition the take has still
+    // to write joins its holder's part, its block and its settings row, so
+    // the holder's field and hidden mark find it (2026-11-30).
+    for (const id of [...names.records]) {
+      const rec = side.record(id)
+      if (rec === null) continue
+      const hidden = Array.isArray(rec.own['hidden']) ? (rec.own['hidden'] as string[]) : []
+      for (const k of [...[...rec.fields.keys()].filter(f => !f.startsWith('key:')), ...hidden]) {
+        if (t.records.has(k) && !names.records.has(k)) names.records.add(k)
+        if (t.settings.get('property_definitions')?.has(k)) {
+          let into = names.settings.get('property_definitions')
+          if (into === undefined) names.settings.set('property_definitions', (into = new Set()))
+          into.add(k)
+        }
+      }
+    }
     // The rows another device's edit wrote over unseen, read before the
     // index takes this part of the merge.
     t.lost.push(...this.lostTexts(names, t.imported))
