@@ -328,7 +328,14 @@ test audit:
    `docs/engine.md` by area.
 4. The large files, one a session, from the hotspot list, each with its
    characterisation tests first where the critical-path list says so. The
-   ceiling in `file-size-ceilings.json` drops when the file does.
+   ceiling in `file-size-ceilings.json` drops when the file does. CH0's
+   baseline (`docs/code-health-audit.md`, The sizing) counts **7 files over
+   2,000 lines**, 6 of them source and 1 a test, so the step is 6 sessions,
+   in the hotspot order the ledger gives: `OutlineItem.tsx`,
+   `workspace-session.ts`, `Outliner.tsx`, `services/blocks.ts`,
+   `GraphView.tsx`, `services/placements.ts`. The test file
+   (`org-sync/reload.test.ts`) is split with the source it tests. The 27 files
+   between 1,000 and 2,000 lines are the next tier, once the first six are done.
 5. A standing rule for feature work, in force from CH1: a commit that touches
    a file may not raise that file's suppression count, so the debt falls as
    the code is worked.
