@@ -166,6 +166,17 @@ export function settleStoredSources(db: Database, among?: readonly string[] | ty
   ).run(params)
 }
 
+/**
+ * The fields that held a definition now gone, as a load of the files reads
+ * them: each a field of its own on its row, by the name it had (the key a
+ * rename keeps), with its values. The files write it as a heading with that
+ * name and no link (docs/plans/blocks-gone-for-good.md, 2026-11-30).
+ */
+export function fieldsOfGoneDefinitions(db: Database, ids: readonly string[]): void {
+  if (ids.length === 0) return
+  statement(db, "UPDATE block_properties SET property_id = NULL, source = 'adhoc' WHERE property_id IN (SELECT value FROM json_each(?))").run(JSON.stringify(ids))
+}
+
 /** A field's row with no value: the file holds no line for it, so a load builds none. */
 const NO_VALUE = 'NOT EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = block_properties.id)'
 

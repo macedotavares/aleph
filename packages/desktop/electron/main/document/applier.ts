@@ -40,7 +40,7 @@ import { blockLabel } from '../services/code-blocks.js'
 import { relabelRename } from '../services/labels.js'
 import { libraryPosition, valueTargets } from '../services/library-filing.js'
 import { stripOrgLinks } from '../services/placements.js'
-import { fieldRowId, settleStoredSources } from '../services/tag-fields.js'
+import { fieldRowId, fieldsOfGoneDefinitions, settleStoredSources } from '../services/tag-fields.js'
 import { settleTrashHeld } from '../services/trash-held.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
@@ -211,6 +211,25 @@ function sameEntries(a: readonly DocumentEntry[], b: readonly DocumentEntry[]): 
 
 const minute = (ms: number) => Math.floor(ms / 60_000) * 60_000
 
+/** A settings table's foreign key: the column, the row it names, and whether a delete of that row sets it null. */
+interface ForeignKey {
+  column: string
+  parent: string
+  parentColumn: string
+  setNull: boolean
+}
+
+/** A table's foreign keys, as the schema declares them. */
+function foreignKeys(db: Database, table: string): ForeignKey[] {
+  const keys = statement(db, `SELECT "from" AS col, "table" AS parent, "to" AS parentCol, on_delete AS onDelete FROM pragma_foreign_key_list(?)`).all(table) as Array<{
+    col: string
+    parent: string
+    parentCol: string
+    onDelete: string
+  }>
+  return keys.map(k => ({ column: k.col, parent: k.parent, parentColumn: k.parentCol, setNull: k.onDelete === 'SET NULL' }))
+}
+
 /** The record keys the blocks row writes, beside `text` and `templateTag`. */
 const COLUMNS = new Map(OWN.map(([column, key]) => [key, column]))
 const TIME_KEYS = new Set(['created', 'updated', 'closed', 'repeat'])
@@ -220,6 +239,10 @@ const DEFINITIONS = SETTINGS.filter(t => t.table === 'property_definitions')
 export class Applier {
   /** `property_definitions`' columns (`definitionColumns`). */
   private definitionCols: Array<{ name: string; notNull: boolean }> | undefined
+  /** Each settings table's foreign keys, read once (`keysOf`). */
+  private readonly keys = new Map<string, ForeignKey[]>()
+  /** What a `write` left out of the index, named in its one log line. */
+  private left: string[] = []
 
   constructor(
     private readonly db: Database,
@@ -241,6 +264,7 @@ export class Applier {
     const reader = this.reader
     const side = this.side
     reader.begin()
+    this.left = []
 
     // The records that read differently, and those the document no longer keeps.
     const written = new Map<string, BlockRecord>()
@@ -364,6 +388,9 @@ export class Applier {
     if (!later) {
       if (sources.length > 0) settleStoredSources(db, sources)
       if (trashHeld) settleTrashHeld(db)
+    }
+    if (this.left.length > 0) {
+      console.warn(`[document] ${this.left.length} rows name a block or a field the index doesn't hold, left out of it (${this.left.slice(0, 5).join(', ')})`)
     }
     return {
       ...(later ? { sources, trashHeld } : {}),
@@ -528,8 +555,15 @@ export class Applier {
     for (const s of sources) insert.run(id, s, now, s)
   }
 
-  private writeHidden(id: string, fields: readonly string[], now: number): void {
+  /** The fields the block hides, written again where they read differently: a mark naming a definition the index doesn't hold is left out. */
+  private writeHidden(id: string, all: readonly string[], now: number): void {
     const db = this.db
+    const defined = statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?', { pluck: true })
+    const fields = all.filter(f => {
+      if (defined.get(f) !== undefined) return true
+      this.left.push(`hidden ${id} ${f}`)
+      return false
+    })
     const had = statement(db, 'SELECT property_id FROM block_hidden_fields WHERE block_id = ? ORDER BY created_at, rowid', { pluck: true }).all(id) as string[]
     if (same(had, fields)) return
     statement(db, 'DELETE FROM block_hidden_fields WHERE block_id = ?').run(id)
@@ -552,17 +586,38 @@ export class Applier {
     const db = this.db
     const idx = this.reader.block(id)
     if (idx !== null && same(Object.fromEntries(idx.fields), Object.fromEntries(rec.fields))) return false
+    // A field whose definition went for good reads as the index holds it: a
+    // load of the files made it a field of its own, which stays with its
+    // values, and the record follows when the holder is next written
+    // (2026-11-30).
+    const defined = statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?', { pluck: true })
+    const gone = new Set([...rec.fields.keys()].filter(f => !f.startsWith('key:') && defined.get(f) === undefined))
+    const keep =
+      gone.size === 0
+        ? []
+        : (
+            statement(db, `SELECT id, key FROM block_properties WHERE block_id = ? AND property_id IS NULL AND source != 'trashed'`).all(id) as Array<{
+              id: string
+              key: string
+            }>
+          )
+            .filter(r => !rec.fields.has(`key:${r.key}`))
+            .map(r => r.id)
+    const kept = JSON.stringify(keep)
     for (const ref of valueTargets(db, [id])) named.add(ref)
     // What the block's values were: a value's line is the load's own block, made again with it.
     const refs = statement(
       db,
       `SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id
-        WHERE bp.block_id = ? AND bp.source != 'trashed' AND v.ref_block_id IS NOT NULL`,
+        WHERE bp.block_id = ? AND bp.source != 'trashed' AND v.ref_block_id IS NOT NULL AND bp.id NOT IN (SELECT value FROM json_each(?))`,
       { pluck: true },
-    ).all(id) as string[]
+    ).all(id, kept) as string[]
     const lines = refs.filter(ref => this.reader.ownLine(ref) !== null)
-    statement(db, `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id = ? AND source != 'trashed')`).run(id)
-    statement(db, `DELETE FROM block_properties WHERE block_id = ? AND source != 'trashed'`).run(id)
+    statement(
+      db,
+      `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id = ? AND source != 'trashed') AND property_id NOT IN (SELECT value FROM json_each(?))`,
+    ).run(id, kept)
+    statement(db, `DELETE FROM block_properties WHERE block_id = ? AND source != 'trashed' AND id NOT IN (SELECT value FROM json_each(?))`).run(id, kept)
     for (const ref of lines) {
       if (statement(db, 'SELECT 1 FROM block_property_values WHERE ref_block_id = ?', { pluck: true }).get(ref) === undefined) {
         statement(db, 'DELETE FROM blocks WHERE id = ?').run(ref)
@@ -576,6 +631,10 @@ export class Applier {
     const holderMade = minute((statement(db, 'SELECT created_at FROM blocks WHERE id = ?', { pluck: true }).get(id) as number | undefined) ?? now)
     const held = statement(db, 'SELECT 1 FROM blocks WHERE id = ?', { pluck: true })
     for (const [field, { v }] of fields) {
+      if (gone.has(field)) {
+        this.left.push(`field ${id} ${field}`)
+        continue
+      }
       const propertyId = field.startsWith('key:') ? null : field
       const key = propertyId === null ? field.slice(4) : ((defName.get(propertyId) as string | undefined) ?? propertyId)
       // A value naming a block the index holds no row of is left out, as a
@@ -623,7 +682,11 @@ export class Applier {
     return { label, ref: value.ref }
   }
 
-  /** The rows of `table` that belong to `owner`, written as the document holds them. */
+  /**
+   * The rows of `table` that belong to `owner`, written as the document
+   * holds them, but for a row naming a block or a field the index doesn't
+   * hold (`holdsTargets`).
+   */
   private writeSettings(
     table: SettingsTable,
     owner: string,
@@ -664,6 +727,7 @@ export class Applier {
           }
         }
       }
+      if (!this.holdsTargets(table.table, row.key, out)) continue
       for (const c of NOT_KEPT) if (columns.has(c) && c !== 'root_id') out[c] = now
       const cols = Object.keys(out).filter(c => columns.has(c))
       statement(db, `INSERT OR REPLACE INTO ${table.table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => out[c]))
@@ -681,10 +745,14 @@ export class Applier {
   private writeDefinition(id: string, row: SettingsRow | undefined, now: number): void {
     const db = this.db
     if (row === undefined) {
+      // Its holders' fields first: a load of the files reads them as fields
+      // of their own, and the delete is no longer refused.
+      fieldsOfGoneDefinitions(db, [id])
       statement(db, 'DELETE FROM property_definitions WHERE id = ?').run(id)
       return
     }
     const out: Record<string, string | number | null> = { id, ...row.value }
+    if (!this.holdsTargets('property_definitions', row.key, out)) return
     const held = statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?', { pluck: true }).get(id) !== undefined
     if (!held) {
       out['created_at'] = now
@@ -703,6 +771,29 @@ export class Applier {
       values.push(v ?? null)
     }
     statement(db, `UPDATE property_definitions SET ${set.join(', ')} WHERE id = ?`).run(...values, id)
+  }
+
+  /**
+   * Whether the index holds every block or field a settings row names: a
+   * key that sets null on delete is set null in `out`, and a row naming
+   * anything else the index lacks is named in `left`, to be left out, as the
+   * key's cascade would leave it. The record keeps such a row: it keeps no
+   * record of a year, month or day the files leave out, so a row naming a
+   * block the index lacks is no proof the block is gone (2026-11-30).
+   */
+  private holdsTargets(table: string, key: string, out: Record<string, string | number | null>): boolean {
+    let keys = this.keys.get(table)
+    if (keys === undefined) this.keys.set(table, (keys = foreignKeys(this.db, table)))
+    for (const k of keys) {
+      const target = out[k.column]
+      if (target === undefined || target === null || statement(this.db, `SELECT 1 FROM ${k.parent} WHERE ${k.parentColumn} = ?`).get(target) !== undefined) continue
+      if (k.setNull) out[k.column] = null
+      else {
+        this.left.push(`${table} ${key}`)
+        return false
+      }
+    }
+    return true
   }
 
   /** `property_definitions`' columns, read once. */
@@ -875,6 +966,8 @@ export class Applier {
   /** A block gone for good, with its own rows and places. */
   private drop(id: string): void {
     const db = this.db
+    // A definition's holders' fields first, as a load of the files reads them: the delete is no longer refused.
+    if (statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?', { pluck: true }).get(id) !== undefined) fieldsOfGoneDefinitions(db, [id])
     const refs = statement(
       db,
       'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL',

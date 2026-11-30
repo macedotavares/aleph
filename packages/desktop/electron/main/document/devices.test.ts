@@ -28,6 +28,7 @@ import { deleteRendering } from '../services/delete-rendering.js'
 import { trashBlock } from '../services/trash.js'
 import { deleteForGood } from '../services/trash-view.js'
 import { setTagChildTag } from '../services/tag-children.js'
+import { setTagColor } from '../services/tag-colors.js'
 import { setTagTask } from '../services/tag-tasks.js'
 import { keepOtherDeviceText } from '../services/text-copy.js'
 import { positionAfterLast } from '../services/positions.js'
@@ -37,6 +38,7 @@ import {
   DONE,
   FILM,
   MENTION,
+  NOTE_TAG,
   PERSON,
   PROJECT,
   SHARED,
@@ -53,7 +55,7 @@ import {
 } from '../../../test-support/writer-workspace.js'
 import { WorkspaceDocument } from './document.js'
 import { runTakeImport } from './take-import.js'
-import { differences, documentState, indexState, layoutOps } from './test-support.js'
+import { differences, documentState, indexState, layoutOps, type State } from './test-support.js'
 
 interface Device {
   ctx: Ctx
@@ -396,6 +398,41 @@ describe('the crossings (EA13b, §5)', () => {
       )
     })
   }
+
+  // The take dropped the definition while the other computer's row held its
+  // value, and stopped at the foreign key (2026-11-30). A load of the files
+  // reads such a value as a field of its own, by the name it had.
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+  ] as const)('a value given on one computer as the other deletes its field for good: both keep it, as a field of its own (writer roles %s, %s)', async (wa, wb) => {
+    await withDevices(
+      (a, b) => {
+        const rating = createPropertyDefinition(b.ctx, 'rating', 'free', false).id
+        settled(b)
+        exchange([a, b])
+        a.clock.now += 60_000
+        addPropertyValue(a.ctx, { id: 'held', blockId: PERSON, propertyId: rating }, 'A shared node', SHARED)
+        settled(a)
+        trashBlock(b.ctx, rating)
+        settled(b)
+        deleteForGood(b.ctx, [rating])
+        settled(b)
+        exchange([a, b])
+        same(a, b, 'after')
+        for (const d of [a, b]) {
+          const label = d === a ? 'a' : 'b'
+          const rows = d.ctx.db.prepare("SELECT id, property_id FROM block_properties WHERE block_id = ? AND key = 'rating'").all(PERSON) as Array<{ id: string; property_id: string | null }>
+          expect(rows.map(r => r.property_id), label).toEqual([null])
+          expect(d.ctx.db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().all(rows[0]!.id), label).toEqual([SHARED])
+          expect(d.ctx.db.pragma('foreign_key_check'), label).toEqual([])
+          expect(documentState(d.doc.store).settings['property_definitions']?.[rating], label).toBeUndefined()
+        }
+      },
+      [wa, wb],
+    )
+  }, 300_000)
 })
 
 /** Whether `name` is a live tag block under Tags: each one. */
@@ -1016,6 +1053,135 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
       }
     }, [true, false])
   }, 300_000)
+
+  /**
+   * What a Delete for good left before 2026-11-30, put back on `d` with the
+   * foreign keys off: a field's or a tag's own rows after its block, in the
+   * index and so in the document. Each test then still holds once Delete for
+   * good leaves none.
+   */
+  function asBeforeTheFix(d: Device, sql: ReadonlyArray<readonly [string, ...unknown[]]>): void {
+    d.ctx.db.pragma('foreign_keys = OFF')
+    for (const [text, ...args] of sql) d.ctx.db.prepare(text).run(...args)
+    d.ctx.db.pragma('foreign_keys = ON')
+    settled(d)
+  }
+
+  /** A computer new to the workspace, `c`: an index from the files `a` saves, and no document; then `fn`. */
+  function joining(a: Device, fn: (c: Device) => void): void {
+    const saved = renderWorkspace(a.ctx.db)
+    const trash = renderTrash(a.ctx.db, saved.written).text
+    const dir = join(a.doc.folder.folder, '..', 'c')
+    const db = openDatabase(dir)
+    const zone = hostTimeZone()
+    loadWorkspace(db, saved.text, { zone, trash })
+    const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => a.clock.now, writes: () => false })
+    try {
+      doc.open()
+      doc.settle()
+      fn({ ctx: { db, requestOrgSync: () => {} }, doc, clock: a.clock, role: { writes: false } })
+    } finally {
+      doc.close()
+      db.close()
+    }
+  }
+
+  // A field and a tag deleted for good left their own rows behind, in the
+  // index and so in the document: the delete runs with the foreign keys off.
+  // A later rebuild took them out of the writer's index alone. A computer
+  // joining wrote each row into an index holding no such block, stopped at
+  // the foreign key, and opened no window (2026-11-25).
+  it('joins a document that keeps the rows of a field and a tag deleted for good, and leaves them out of its index', async () => {
+    await withDevices(async a => {
+      const rating = createPropertyDefinition(a.ctx, 'rating', 'free', false).id
+      setTagColor(a.ctx, NOTE_TAG, 'red')
+      settled(a)
+      a.clock.now += 60_000
+      trashBlock(a.ctx, rating)
+      trashBlock(a.ctx, NOTE_TAG)
+      settled(a)
+      a.clock.now += 60_000
+      deleteForGood(a.ctx, [rating, NOTE_TAG])
+      settled(a)
+      asBeforeTheFix(a, [
+        ["INSERT OR IGNORE INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'free', 0, ?, ?)", rating, a.clock.now, a.clock.now],
+        ["INSERT OR IGNORE INTO tag_colors (tag_id, color) VALUES (?, 'red')", NOTE_TAG],
+        ['INSERT OR IGNORE INTO tag_extends (tag_id, parent_id, position) VALUES (?, ?, 0)', NOTE_TAG, TASK],
+      ])
+      const gone = [rating, NOTE_TAG]
+      const kept = documentState(a.doc.store)
+      expect(kept.blocks[rating]).toBeUndefined()
+      expect(kept.blocks[NOTE_TAG]).toBeUndefined()
+      expect(kept.settings['property_definitions']?.[rating], "the field's row, with no record of its block").toBeDefined()
+      expect(kept.settings['tag_colors']?.[NOTE_TAG], "the tag's colour, with no record of its block").toBeDefined()
+      const warn = vi.spyOn(console, 'warn')
+      try {
+        joining(a, c => {
+          const db = c.ctx.db
+          expect(c.doc.joined).toBe('whole')
+          expect(db.pragma('foreign_key_check')).toEqual([])
+          const rows = (sql: string, id: string) => db.prepare(sql).pluck().get(id)
+          expect(rows('SELECT COUNT(*) FROM property_definitions WHERE id = ?', rating)).toBe(0)
+          expect(rows('SELECT COUNT(*) FROM tag_colors WHERE tag_id = ?', NOTE_TAG)).toBe(0)
+          expect(rows('SELECT COUNT(*) FROM tag_extends WHERE tag_id = ?', NOTE_TAG)).toBe(0)
+          // It reads as the writer, but for the rows the writer's index kept of the blocks gone.
+          const aside = (s: State): State => {
+            const settings: State['settings'] = {}
+            for (const [table, byKey] of Object.entries(s.settings)) {
+              const left = Object.entries(byKey).filter(([key]) => !gone.some(id => key.startsWith(id)))
+              if (left.length > 0) settings[table] = Object.fromEntries(left)
+            }
+            return { ...s, settings }
+          }
+          expect(differences(aside(indexState(db)), aside(indexState(a.ctx.db)))).toEqual([])
+          // The record stays as it was: the rows are left out of the index alone.
+          expect(differences(documentState(c.doc.store), documentState(a.doc.store))).toEqual([])
+        })
+        const said = warn.mock.calls.map(args => String(args[0])).filter(s => s.includes('left out'))
+        expect(said).toHaveLength(1)
+        expect(said[0]).toContain('property_definitions')
+        expect(said[0]).toContain('tag_colors')
+      } finally {
+        warn.mockRestore()
+      }
+    }, [true, false])
+  })
+
+  it('joins a document whose rows still hold a value and a hidden mark of a field deleted for good, as a load of the files reads them', async () => {
+    await withDevices(async a => {
+      const rating = createPropertyDefinition(a.ctx, 'rating', 'free', false).id
+      addTagProperty(a.ctx, 'task', rating)
+      addPropertyValue(a.ctx, { id: 'held', blockId: WRITE, propertyId: rating }, 'A shared node', SHARED)
+      addPropertyValue(a.ctx, { id: 'own', blockId: PERSON, propertyId: rating }, 'A shared node', SHARED)
+      addTag(a.ctx, PROJECT, 'task')
+      hideBlockField(a.ctx, PROJECT, rating)
+      settled(a)
+      a.clock.now += 60_000
+      trashBlock(a.ctx, rating)
+      settled(a)
+      a.clock.now += 60_000
+      deleteForGood(a.ctx, [rating])
+      settled(a)
+      asBeforeTheFix(a, [
+        ["INSERT OR IGNORE INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'free', 0, ?, ?)", rating, a.clock.now, a.clock.now],
+        ["UPDATE block_properties SET property_id = ?, source = 'tag' WHERE block_id = ? AND key = 'rating'", rating, WRITE],
+        ["UPDATE block_properties SET property_id = ?, source = 'adhoc' WHERE block_id = ? AND key = 'rating'", rating, PERSON],
+        ['INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)', PROJECT, rating, a.clock.now],
+      ])
+      joining(a, c => {
+        const db = c.ctx.db
+        expect(c.doc.joined).toBe('whole')
+        expect(db.pragma('foreign_key_check')).toEqual([])
+        for (const holder of [WRITE, PERSON]) {
+          const rows = db.prepare("SELECT id, property_id, source FROM block_properties WHERE block_id = ? AND key = 'rating'").all(holder) as Array<{ id: string; property_id: string | null; source: string }>
+          expect(rows.map(r => ({ property_id: r.property_id, source: r.source })), holder).toEqual([{ property_id: null, source: 'adhoc' }])
+          expect(db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().all(rows[0]!.id), holder).toEqual([SHARED])
+        }
+        expect(db.prepare('SELECT COUNT(*) FROM block_hidden_fields WHERE block_id = ?').pluck().get(PROJECT)).toBe(0)
+        expect(db.prepare('SELECT COUNT(*) FROM property_definitions WHERE id = ?').pluck().get(rating)).toBe(0)
+      })
+    }, [true, false])
+  })
 })
 
 describe('a large take, imported in the jobs process and applied in ticks (EA15b part 8c)', () => {
