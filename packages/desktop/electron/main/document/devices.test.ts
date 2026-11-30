@@ -904,6 +904,43 @@ describe('another device (EA13b)', () => {
       same(a, b, 'after the take')
     })
   })
+
+  // Delete for good left a field's or a tag's own rows after its block, in
+  // the index and so in the shared record (2026-11-30).
+  it('a field and a tag deleted for good on one computer leave no row of either on either', async () => {
+    await withDevices(async (a, b) => {
+      const rating = createPropertyDefinition(b.ctx, 'rating', 'free', false).id
+      addTagProperty(b.ctx, 'task', rating)
+      addPropertyValue(b.ctx, { id: 'held', blockId: WRITE, propertyId: rating }, 'A shared node', SHARED)
+      setTagColor(b.ctx, NOTE_TAG, 'red')
+      settled(b)
+      exchange([a, b])
+      b.clock.now += 60_000
+      trashBlock(b.ctx, rating)
+      trashBlock(b.ctx, NOTE_TAG)
+      settled(b)
+      deleteForGood(b.ctx, [rating, NOTE_TAG])
+      settled(b)
+      // b itself, before the other takes anything: a take on a cascades the
+      // rows away and writes that back, which would hide a leftover here.
+      expect(b.ctx.db.pragma('foreign_key_check'), 'b, before the exchange').toEqual([])
+      const own = documentState(b.doc.store)
+      expect(own.settings['property_definitions']?.[rating], 'b, before the exchange').toBeUndefined()
+      expect(own.settings['tag_colors']?.[NOTE_TAG], 'b, before the exchange').toBeUndefined()
+      exchange([a, b])
+      same(a, b, 'after')
+      for (const d of [a, b]) {
+        const label = d === a ? 'a' : 'b'
+        expect(d.ctx.db.pragma('foreign_key_check'), label).toEqual([])
+        const kept = documentState(d.doc.store)
+        expect(kept.settings['property_definitions']?.[rating], label).toBeUndefined()
+        expect(kept.settings['tag_colors']?.[NOTE_TAG], label).toBeUndefined()
+        const rows = d.ctx.db.prepare("SELECT id, property_id, source FROM block_properties WHERE block_id = ? AND key = 'rating'").all(WRITE) as Array<{ id: string; property_id: string | null; source: string }>
+        expect(rows.map(r => [r.property_id, r.source]), label).toEqual([[null, 'adhoc']])
+        expect(d.ctx.db.prepare('SELECT ref_block_id FROM block_property_values WHERE property_id = ?').pluck().all(rows[0]!.id), label).toEqual([SHARED])
+      }
+    })
+  })
 })
 
 describe("the folder's shared files (EA13c)", () => {

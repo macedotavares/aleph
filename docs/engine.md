@@ -71,6 +71,16 @@ field of a trashed node is held as that node's rows are, with the rows under it,
 back with a restore; a value a live node's field holds too, or one with a row outside the
 trash, lives on (`docs/plans/values-as-places.md`).
 
+Delete for good (`compactUnwritten`) leaves what a load of the files
+builds: what a field, a tag or an option gone held goes with it (its
+definition's row, its bindings, per-tag settings and hidden marks; a tag's
+colour, Extends, task, clippings and child tag), a view's sort or group on a
+field gone goes, a tag's checkbox mapped onto a field gone keeps no field,
+done or todo, and a row's value of a field gone stays as a field of its own
+by the same name. Its writes reach the record through the triggers, as any
+write's. Every foreign key to a block or a field is in `GONE_KEYS` or
+`KEPT_FOR_STUBS` (`trash-view.test.ts`): a new one joins them (2026-11-30).
+
 ## Where a node stands
 
 A node's places are its rows, in `placements`, and the fields that hold it, in
