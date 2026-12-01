@@ -3273,7 +3273,7 @@ Found 2026-11-28: a second computer's join ran `SELECT b.id, b.content FROM bloc
 
 **Its plan, 2026-11-29**: the best it can be. `idx_block_links_kind` (v14) finds the sole file links, covering; each row's block is then read by its id, and the trash by its own index. The index has no `sqlite_stat1`, so the plan is the same at every size; asked on showoff's index (9,890 blocks, 74 file nodes). The cost is the count: the grow multiplies the 74 file nodes to about 7,500 at a million, each a block read by id from pages not yet in memory, and their `content` read whole for the label. The window reads the list at its start and again after each change to file links, clippings or link nodes (`FileNodesContext`, after `REFRESH_MS`): 68 ms warm each time at a million. **Fix** directions: the list kept in the main process as the change sets come (as `holders-kept.ts` keeps holders), or read in the read thread; the first read at a join is then off the main process. The grown million holds 7,236 file nodes (counted in its files, 2026-11-29).
 
-### E107 — A rename's catch-up at a million can run the main process out of memory *(high at a million: Aleph quits)*
+### E107 — A rename's catch-up at a million can run the main process out of memory *(improved 2026-12-01, no longer quits at a million; heap peak still 2.7 GB, landings remain)*
 
 Found 2026-11-30 by the million's catalogue (`1m-ea15b-e102b`, main at c347a395): 28 minutes in, during the catch-up of the rename of the node many values name, the app quit with SIGABRT; the crash report's faulting thread is a `WorkerThread` of the main process, in `node::OOMErrorHandler`. The main thread and its worker threads share one V8 heap cage of 4,192 MB (EA15a). The catch-up's last line: `rendered 108 of its holders in 173 ms (2 files ahead, 280.8 M characters)`, the rendered text held in the writer until its landing (`unsaved`). Landings came steadily, one every 1.4 s. The run before it on the same grown folder (`1m-ea15b-e102`) reached the same 280.8 M characters ahead and lived, as did the night of 2026-11-28's: one run in three, at the edge. **To find**: what the main process holds at that point (the files ahead as strings, the copies a landing stages, the save thread's share), from a heap snapshot or `process.memoryUsage()` at each step. **Fix** directions: the steps stop rendering ahead past a size in characters, landing first; a file ahead held as its parts once; the landing's render staged in the jobs process, as a large save is.
 
@@ -3294,6 +3294,16 @@ holders it changes, the file ahead held cut by heading (part 1b's
 `HeldFile`), so a step's memory follows its holders and stays flat whatever
 the month's size. The other two directions above hold memory down without
 removing the whole-file render, and are dropped.
+
+**Improved 2026-12-01** (`docs/plans/e107-catch-up-memory.md`, merged as dc731875: a step renders the pages its holders sit in, a month is joined once at its landing, one large month is held at a time, and a step stops before its pages pass 4 M characters). Measured with the rename probe's heap sampler (MiB, peak used):
+
+| Blocks | Before | After | Gate |
+|---|---|---|---|
+| 100k | 596 | 318 | rise 269 or less (restated) |
+| 500k | not measured | 1,561 | 1,180 or less |
+| 1M | 2,818, app quit | 2,685, no quit, catch-up done in 56.5 s | 1,500 or less |
+
+What the plan got wrong: the ids copy it expected to free the text's memory did nothing in the app (V8 already copies a Map's keys), and the cause is held months and page-sized steps as well as per-step whole-month renders. What remains: a month of 164 M characters lands about once a second (the cadence chosen 2026-11-20), and each landing joins the whole month, copies it to the save thread and builds a new cut; 23 landings of October keep the heap near 2.7 GB. Directions that touch that cadence (a month's text held as its parts once, or its file written from its parts, or fewer landings of a large month) wait for his word. The heap ceilings should also count every large month a catch-up holds, the save thread's copy and each landing's join.
 
 ### E108 — With E102's fix, the main process sends a graph change every 6 s after gestures at a million *(closed 2026-11-30: the run's build kept the search model; the harness now refuses one)*
 

@@ -480,3 +480,11 @@ Hard rules from `docs/testing.md`:
 ## 6. Open questions
 
 None. Nothing the user sees changes, so there is no state or motion to list (`docs/design-system.md`, Motion). The landing cadence the user chose on 2026-11-20 stays as it is.
+
+## Built (2026-12-01)
+
+Merged as dc731875 (commits eacb8907, 27c88c91, ca737352, f78e9f36, 84721eb6, 837377dd, cb9adaa6). Step 2 (the ids copy) was dropped: measured on Node 26 and Electron 44, a cut's block index copies its ids already, so `own()` freed nothing (held after dropping the text: 4.7 MB against 4.0 MB with it). Two gaps the executor found were closed (a `CutSet` answering from the cut that holds a subtree, and `byPages` only for a month held with a cut). A second round added month-at-a-time ordering, holders sorted by page, a step bounded by 4 M characters (`stepChars`) and a size landing at 32 M characters (`landChars`).
+
+Result at a million: no quit, 56.5 s from first step to last landing (target 60 s), heap peak 2,685 MiB against the 1,500 MiB gate, so the gate is not met. At 500k the peak is 1,561 MiB against 1,180; at 100k 318 MiB, median step 21 ms (target 25), slowest 28 ms. The peak comes from the landings of a 164 M-character month (23 in a run), each joining the month, copying it to the save thread and building a new cut. Fixing that touches the landing cadence the user chose on 2026-11-20 and waits for his word.
+
+Findings: (1) a landing's join and copy dominate memory at a million; (2) heap ceilings should count every large month held, the save thread's copy and each join; (3) a holder deep in a large page is bounded now (4 M characters a step); (4) two sessions sharing one scratchpad overwrote a script, so each run keeps its own subfolder.
