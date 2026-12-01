@@ -22,7 +22,8 @@ import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
 import { writeGraphPositions } from './services/graph.js'
 import { placesFile } from './graph-places.js'
-import { hashText } from './org-file-state.js'
+import { blobId, hashText, readOrgFileRecords } from './org-file-state.js'
+import { LastWritten } from './workspace-folder.js'
 import { getBlockView } from './services/views.js'
 import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
 import { LIBRARY_BLOCK_ID, placeGroup, type WorkspaceSettings } from '@aleph/shared'
@@ -348,6 +349,29 @@ function files(dir: string, under = ''): Map<string, Buffer> {
   }
   return out
 }
+
+describe('the computer taking the role (E103)', () => {
+  it('the computer taking the role reads no file it took as written already', async () => {
+    const PAGE = 'aa000000-0000-4000-a000-000000000006'
+    writeFolderText(folder, `${ORG}** Library\n${drawer(LIBRARY_BLOCK_ID)}*** A page of October\n${drawer(PAGE)}`)
+    const month = join(folder, 'library', '2026-10.org')
+    expect(existsSync(month)).toBe(true)
+    const [a, b] = await two()
+    updateBlock(ctxOf(a), PAGE, 'A page of October, edited on the first', null)
+    await until(() => readFileSync(month, 'utf8').includes('edited on the first'))
+    // The other takes the month as the writer named it.
+    await until(() => readOrgFileRecords(ctxOf(b).db).get('library/2026-10.org')?.blob === blobId(readFileSync(month, 'utf8')))
+    const copied = vi.spyOn(LastWritten.prototype, 'write')
+    try {
+      typeOn(b, NOTE, 'Typed on the second')
+      await until(() => b.writesFiles() && !a.writesFiles())
+      await sleep(500)
+      expect(copied.mock.calls.flatMap(([texts]) => [...texts.keys()]).filter(path => path.startsWith('library/'))).toEqual([])
+    } finally {
+      copied.mockRestore()
+    }
+  }, 60_000)
+})
 
 describe('two computers cut off from each other', () => {
   let sync: Sync | null = null

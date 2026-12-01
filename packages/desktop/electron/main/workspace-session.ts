@@ -102,7 +102,6 @@ import {
   listedByFolder,
   orgWriteStaging,
   readOrgTexts,
-  recordOf,
   stamped,
   stageTextsSync,
   stampsOf,
@@ -715,7 +714,9 @@ export function createWorkspaceSession(
         const records = readOrgFileRecords(db)
         for (const [path, blob] of Object.entries(tenure.files)) {
           if (blob === null ? !records.has(path) : records.get(path)?.blob === blob) continue
-          if (blobInFolder(path) !== blob) return false
+          // A file the index records otherwise: the watch takes it as named, with no read here (E103).
+          watchSoon(0)
+          return false
         }
         if (tenure.trash !== null) {
           const found = readTrashFile(folder)
@@ -734,14 +735,9 @@ export function createWorkspaceSession(
         if (from?.history !== undefined) history?.follow(from.history)
         // The merges this computer took while another wrote the files, settled now (EA13b, §5).
         if (document?.settleOwed() === true) requestOrgSync()
-        if (from !== null) {
-          const found = new Map<string, Found | null>()
-          for (const path of Object.keys(from.files)) {
-            const text = readFolderFile(path)
-            found.set(path, text === null ? null : inHand(text, recordOf(folder, path, text)))
-          }
-          takeNamed(found, (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
-        }
+        // Every file it named is recorded already, with its blob and its copy:
+        // `ready` waited for that, so none is read again (E103). The trash file is taken as named.
+        if (from !== null) takeNamed(new Map(), () => false, hash => hash === from.trash)
         // The folder's copies checked against the index (EA13c).
         copies.taken()
         // And the note of a rename's catch-up, which the last writer may
@@ -2124,19 +2120,6 @@ export function createWorkspaceSession(
         if (record !== undefined) records.set(path, record)
       }
       return changedFiles(folder, records, namedByLayout, stampsOf(folder, paths), (path, r) => recordFound(db, new Map([[path, r]]), [])).size
-    }
-
-    /** A file of the folder's text, null when it holds none. */
-    const readFolderFile = (path: string): string | null => {
-      try {
-        return readFileSync(join(folder, path), 'utf8')
-      } catch {
-        return null
-      }
-    }
-    const blobInFolder = (path: string): string | null => {
-      const text = readFolderFile(path)
-      return text === null ? null : blobId(text)
     }
 
     /**
