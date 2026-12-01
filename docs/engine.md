@@ -393,7 +393,13 @@ month's text or another page rendered since (`CutSet`). A step whose writes chan
 the month's list of pages, the definitions or what reaches a block, named a page new
 to the month, or a page heading two of its level-1 headings, renders the month
 whole, as every other file's step does, and so does a month with no copy to start
-from; `planStep` charges a held month no render per MB.
+from; `planStep` charges a held month no render per MB. A large month, one too large
+to read, cut and render in one step, is caught up one at a time: the steps first find
+the file of each of a node's holders (`resolveChunk` a step), render the small files,
+then each large month's holders by page, the pages a step renders bounded by
+`stepChars` (one page at least), and the month lands, and is let go, before another
+large month is read (`landOwed`, a `'landing'` step); its pages kept ahead land early
+past `landChars`. So the writer holds one large month ahead at a time.
 
 A field's holders write its name as the title of their property heading
 (`docs/plans/fields-as-rows.md`, decision 7), so a definition's rename catches up
