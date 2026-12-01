@@ -3,7 +3,7 @@ import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, typ
 import type { OriginChange } from '@aleph/shared'
 import type { LongWriteProgress } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
-import type { ChangeSet, ChildPlace, ChildrenWindowRead, MadeUnder, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
+import type { ChangeSet, ChildPlace, ChildrenWindowRead, MadeUnder, ConvertedToClone, EntriesWindowRead, ListWindow, ClearedTemplateMark, RemovedValue, RemovedRow, ReboundValue, RebindText, MoveFill, OutlineEdit, OutlineEditAnswer, Clipping, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, DayRows } from '@aleph/shared'
 import type {
   BlockView,
   CaptureKeyStatus,
@@ -1105,11 +1105,6 @@ export async function restoreBlocks(blockIds: string[]): Promise<void> {
 
 export async function deleteRendering(placementId: string): Promise<DeletedRendering> {
   return invoke<DeletedRendering>('delete_rendering', { placementId })
-}
-
-/** An empty row the caret left: gone for good when it holds nothing, otherwise as a Delete takes it. */
-export async function removeEmptyRow(placementId: string): Promise<RemovedEmptyRow> {
-  return invoke<RemovedEmptyRow>('remove_empty_row', { placementId })
 }
 
 /** A row taken away for good, made again as it was: an undo's. */

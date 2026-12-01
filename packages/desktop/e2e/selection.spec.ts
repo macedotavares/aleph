@@ -253,6 +253,46 @@ test('the menu moves and deletes the whole selection', async () => {
   }
 })
 
+const BLANK = '00000000-0000-4000-a000-0000000000b1'
+
+/** The Trash's file, '' when none is written. */
+const trashText = (dir: string) => {
+  try {
+    return readFileSync(join(dir, '.aleph', 'trash.org'), 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+test('Delete on a selection takes its empty rows away for good, and one Cmd+Z brings every row back', async () => {
+  const ws = await launchWith(`${HEAD}*** Charlie\n*** \n${drawer(BLANK)}*** Delta\n*** Echo\n`)
+  const { page } = ws
+  try {
+    await gotoSection(page, 'Notebook')
+    await text(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
+    await text(page, 'Delta').click({ modifiers: ['Shift'] })
+    await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(3)
+
+    await row(page, 'Delta').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Delete 3 blocks' }).click()
+    await expect.poll(() => org(ws.dir)).not.toContain('*** Charlie')
+    // The row with text goes to the Trash; the blank one goes for good (your answer of 2026-12-01).
+    await expect.poll(() => trashText(ws.dir)).toContain('Delta')
+    expect(trashText(ws.dir)).not.toContain(BLANK)
+
+    await page.mouse.click(1200, 900)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => org(ws.dir)).toContain('*** Charlie\n*** \n*** Delta')
+    expect(workspaceText(ws.dir)).toContain(`:ID: ${BLANK}`)
+
+    await page.keyboard.press('ControlOrMeta+Shift+z')
+    await expect.poll(() => org(ws.dir)).not.toContain('*** Charlie')
+    expect(trashText(ws.dir)).not.toContain(BLANK)
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a marquee dragged to the bottom edge scrolls and keeps selecting', async () => {
   const many = Array.from({ length: 60 }, (_, i) => `*** Row ${String(i + 1).padStart(2, '0')}\n`).join('')
   const ws = await launchWith(HEAD + many)

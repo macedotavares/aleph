@@ -115,6 +115,16 @@ function parseOrg(text: string): Heading[] {
 }
 
 const readOrg = (ws: Workspace) => workspaceText(ws.dir)
+/** The Trash's file, '' when none is written. */
+const trashText = (ws: Workspace) => {
+  try {
+    return readFileSync(join(ws.dir, '.aleph', 'trash.org'), 'utf8')
+  } catch {
+    return ''
+  }
+}
+/** Whether the file holds an empty heading, as its row's text emptied is written. */
+const hasEmptyHeading = (ws: Workspace) => /^\*\*\*\* $/m.test(workspaceText(ws.dir))
 
 function allHeadings(roots: Heading[]): Heading[] {
   const out: Heading[] = []
@@ -805,9 +815,15 @@ test.describe('rows', () => {
       await caretIn(page, 'eggs', 'end')
       for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace')
       await expectScreen(page, replace(HOME, '  eggs', '  '))
+      // The emptied row is saved before it goes.
+      await expect.poll(() => hasEmptyHeading(ws)).toBe(true)
       await page.keyboard.press('Backspace')
       const gone = HOME.filter((l) => l !== '  eggs')
       await expectScreen(page, gone)
+      // An empty row goes for good: out of the file, and nothing in the Trash
+      // (your answer of 2026-12-01).
+      await expect.poll(() => hasEmptyHeading(ws)).toBe(false)
+      expect(trashText(ws)).not.toContain(':TRASHED:')
 
       await undo(page)
       await expectScreen(page, replace(HOME, '  eggs', '  '))
@@ -816,6 +832,8 @@ test.describe('rows', () => {
       await redo(page)
       await redo(page)
       await expectScreen(page, gone)
+      await expect.poll(() => hasEmptyHeading(ws)).toBe(false)
+      expect(trashText(ws)).not.toContain(':TRASHED:')
       await undo(page)
       await undo(page)
       await expectScreen(page, HOME)
@@ -1098,14 +1116,7 @@ test.describe('tags', () => {
       await expectScreen(await afterReload(ws), HOME)
       // The rows the tag made went for good: nothing of them in the Trash
       // (your answer of 2026-11-13, take-away.ts).
-      const trash = (() => {
-        try {
-          return readFileSync(join(ws.dir, '.aleph', 'trash.org'), 'utf8')
-        } catch {
-          return ''
-        }
-      })()
-      expect(trash).not.toMatch(/Goals|Risks/)
+      expect(trashText(ws)).not.toMatch(/Goals|Risks/)
     }, withTemplate)
   })
 

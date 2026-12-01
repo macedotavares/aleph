@@ -780,7 +780,8 @@ export interface SetTagExtendsResult {
 /**
  * What deleting one rendering did. A detach that left the node with no place
  * outside the Library took its pin too (`unpinned`, the pin's placement, for
- * the undo to put back).
+ * the undo to put back). `'trashed'` covers an empty row removed for good,
+ * which `restoreBlock` brings back the same way (`takeAwayEmpty`).
  */
 export type DeletedRendering =
   | {
@@ -798,8 +799,7 @@ export type DeletedRendering =
 
 /**
  * A row Aleph took away for good as it tidied the outline: one swapped for
- * the node its one link names (`convertToClone`), or an empty row the caret
- * left. Such a row holds its text and its one place, and nothing else, so it
+ * the node its one link names (`convertToClone`). Such a row holds its text and its one place, and nothing else, so it
  * leaves nothing for the Trash to keep; this is all an undo needs to make it
  * again as it was (your answer of 2026-10-28: the Trash lists what you
  * deleted).
@@ -821,9 +821,6 @@ export interface RemovedRow {
 export interface ConvertedToClone extends BlockWithPlacement {
   removed: RemovedRow | null
 }
-
-/** What taking an empty row away did: the row gone for good, or a delete as `DeletedRendering` says. */
-export type RemovedEmptyRow = { kind: 'removed'; row: RemovedRow } | DeletedRendering
 
 /** What deleting a Library row would touch: the counts its warning gives. */
 export interface LibraryNodeUsage {

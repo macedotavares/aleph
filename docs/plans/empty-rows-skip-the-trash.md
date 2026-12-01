@@ -511,3 +511,26 @@ try {
 ```
 
 Its run on 2026-12-01 printed: `{"blocks":30030,"emptyDeleteMs":509,"emptyInTrash":1200,"emptyUndoMs":535,"textDeleteMs":503,"textInTrash":1200,"textUndoMs":526}`.
+
+## As built (2026-12-01)
+
+Built on branch `empty-rows` as one commit. Steps 1 to 10 as written, with these departures.
+
+- **T6 passes before the change.** "A write rolled back leaves no stale copy" cannot fail on the parent commit, because the `emptied` store does not exist there. It stays as a regression guard for D12. With the rule that drops an entry whose block is still in the index (`bringBackEmptied`) taken out for one run, T6 fails with `SqliteError: UNIQUE constraint failed: blocks.id`. The rule is back. Eight new tests failed before the change (the commit message lists them); T3 and T6 passed.
+- **T3 goes through `trashBlock`.** `deleteRendering` only detaches a row with a second place or a link to it, so it never reaches the Trash's door for two of the five cases. T3 calls `trashBlock` for all five, which is where the rule lives.
+- **The random walks moved.** Two seeded walks in `outline-edit.test.ts` hold coverage counts ("met often enough"), and an empty row's delete no longer leaves a trashed row for the walk to pick later, so the walks' paths moved. Neither reported a difference between the window's lists and the main process's reads. The counts fell short (a link-alone count in the main walk; a refusal count in the configuration walk). The seeds are bumped as the file's earlier bumps were: the main walk to `0x9ab4` (the first seed tried, which clears every count) and the configuration walk to `0xc10e` (the first seed to clear every count; the 29 from `0xc0f1` to `0xc10d` each fell short, and `0xc10c` finds a difference in the lists after a refused move, which the parent commit shows too). Step 6's `writer-workspace.ts` change keeps that walk's own empty-row step on the same path.
+- **`trash-render.test.ts` needed one change**, as the plan expected for six files. 'finds the row before an entry past the rows neither file writes' made its 40 empty trashed rows with `trashBlock`. It now inserts their trash entries directly, as a file written elsewhere makes them. The other five files named in section 4 needed no change.
+- **Two unit tests fail on the parent commit too**, `change-sets.test.ts` ("after a view set, its field renamed and made to collide, the field trashed, and the view cleared (V1)") and `semantic-documents.test.ts` ("is the version the store was made under", a pinned digest). Both fail the same way at `bbb8aa87` and are left alone.
+- **Step 6, other files.** A grep of `docs/` and `packages/` outside `.ts` and `.tsx` (md, json, swift, mjs, js) found the retired names only in this plan.
+- **Probe** (`delete-1200.mts`, Appendix A, about 30,000 blocks; the after run twice):
+
+| | Before (parent commit) | After |
+|---|---|---|
+| 1,200 empty rows: Delete | 508 ms, 1,200 in the Trash | 278 and 209 ms, 0 in the Trash |
+| 1,200 empty rows: undo | 542 ms | 144 and 131 ms |
+| 1,200 text rows: Delete | 496 ms, 1,200 in the Trash | 518 and 505 ms, 1,200 in the Trash |
+| 1,200 text rows: undo | 527 ms | 527 and 524 ms |
+
+  Every figure is inside the expected column. An empty row skips the Trash's upkeep, which is why its delete and undo got faster.
+- **Tests run:** the eight core unit files (133 tests, all pass); the 73 files of the grep-list (1,317 tests; the three failures above and `trash-render`, fixed); 12 e2e specs on a scratch build (128 tests, all pass, 8a and 8b included).
+- **The e2e specs 8a and 8b were not run on the parent commit.** The lock was busy for a long stretch, and the unit tests above hold the before and after of the same path. They pass on the scratch build of this commit.

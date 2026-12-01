@@ -3,9 +3,11 @@
 //
 // Trashing is a row in `trash`, never a DELETE — restore has to be able to put
 // the block back exactly where it was, and the org writer decides what to emit
-// by joining against this table. The trashed block is an entry; the rows that
-// hang only under it are held with it, each a row naming it
-// (`settleTrashHeld`, EA4), and come back with it.
+// by joining against this table. The trash keeps what you deleted that holds
+// something: an empty row goes for good (`take-away.ts`, `takeAwayEmpty`).
+// The trashed block is an entry; the rows that hang only under it are held
+// with it, each a row naming it (`settleTrashHeld`, EA4), and come back with
+// it.
 
 import { FIELDS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
 import type { RestoredBlock } from '@aleph/shared'
@@ -17,6 +19,7 @@ import { isTagContainerOnTag } from './tag-containers.js'
 import { joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
 import { settleTrashHeld } from './trash-held.js'
+import { bringBackEmptied, takeAwayEmpty } from './take-away.js'
 import { statement } from '../db/statements.js'
 import { fieldCount } from './node-places.js'
 import { runSteps, type WriteSteps } from './write-line.js'
@@ -27,6 +30,9 @@ export function trashBlock(ctx: Ctx, blockId: string): void {
   // A block gone for good has nothing to trash: a redo reaching a tag a
   // restore joined into another (`joinRestoredTag`).
   if (statement(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) === undefined) return
+  // An empty row never reaches the Trash: gone for good, and its undo makes
+  // it again (your rule of 2026-12-01).
+  if (takeAwayEmpty(ctx, blockId)) return
   // A tag holds its Fields from the start, and they go with it.
   if (isTagContainerOnTag(ctx, blockId, [FIELDS_KIND])) throw AppError.invalidInput('A tag’s Fields go with the tag.')
   const now = nowMs()
@@ -114,6 +120,8 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
 }
 
 export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
+  // An empty row a delete took away for good comes back first: it is in no trash.
+  if (bringBackEmptied(ctx, blockId)) return { joinedInto: null }
   const trashedAt = statement(ctx.db, 'SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL', { pluck: true })
     .get(blockId) as number | undefined
   if (trashedAt === undefined) throw AppError.notFound(blockId)

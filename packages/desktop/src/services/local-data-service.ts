@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedEmptyRow, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -287,8 +287,6 @@ export interface LocalDataService {
   deleteRenderings(placementIds: string[]): Promise<Array<DeletedRendering | null>>
   trashBlocks(blockIds: string[]): Promise<void>
   restoreBlocks(blockIds: string[]): Promise<void>
-  /** An empty row the caret left: gone for good when it holds nothing, otherwise as a Delete takes it. */
-  removeEmptyRow(placementId: string): Promise<RemovedEmptyRow>
   /** A row taken away for good, made again as it was: an undo's. */
   restoreRemovedRow(row: RemovedRow): Promise<void>
   /** Delete a top-level Library row, leaving plain text where it was used. */
@@ -628,7 +626,6 @@ class ElectronLocalDataService implements LocalDataService {
   deleteRenderings(placementIds: string[]) { return ipc.deleteRenderings(placementIds) }
   trashBlocks(blockIds: string[]) { return ipc.trashBlocks(blockIds) }
   restoreBlocks(blockIds: string[]) { return ipc.restoreBlocks(blockIds) }
-  removeEmptyRow(placementId: string) { return ipc.removeEmptyRow(placementId) }
   restoreRemovedRow(row: RemovedRow) { return ipc.restoreRemovedRow(row) }
   dissolveLibraryNode(blockId: string, everywhere?: boolean) { return ipc.dissolveLibraryNode(blockId, everywhere) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return ipc.undissolveLibraryNode(receipt) }

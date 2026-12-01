@@ -13,33 +13,16 @@
 // §5): a node kept in the Library alone is no longer pinned, and one the pin
 // alone placed is filed in the Library.
 
-import type { DeletedRendering, RemovedEmptyRow } from '@aleph/shared'
+import type { DeletedRendering } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { deleteDecision, fileIfUnplaced, placesOutsideLibrary } from './library-filing.js'
-import { bareRow, removeForGood, removePlacement } from './placements.js'
+import { removePlacement } from './placements.js'
 import { trashBlock } from './trash.js'
 import { statement } from '../db/statements.js'
 import { runSteps, type WriteSteps } from './write-line.js'
 import { libraryNodeUsage } from './library-dissolve.js'
 import { noteCopyTakenOut } from './template-declines.js'
-
-/**
- * An empty row the caret left, taken away: for good when its text is empty
- * and it holds nothing else (`bareRow`), so the Trash keeps no blank row
- * (your answer of 2026-10-28); otherwise as a Delete takes it.
- */
-export function removeEmptyRow(ctx: Ctx, placementId: string): RemovedEmptyRow {
-  const row = bareRow(ctx, placementId)
-  if (row !== null && row.block.content === '') {
-    // An empty copy of a Template row stays out of its node too
-    // (docs/plans/template-rows-you-delete.md).
-    noteCopyTakenOut(ctx, row.block.id)
-    removeForGood(ctx, row)
-    return { kind: 'removed', row }
-  }
-  return deleteRendering(ctx, placementId)
-}
 
 export function deleteRendering(ctx: Ctx, placementId: string): DeletedRendering {
   const decision = deleteDecision(ctx.db, placementId)

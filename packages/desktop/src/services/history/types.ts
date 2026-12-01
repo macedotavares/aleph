@@ -56,7 +56,6 @@ export type Command =
   | { kind: 'trashBlock'; blockId: string }
   // An empty row the caret left, gone for good (it held nothing for the
   // Trash to keep): undo makes it again as it was; redo takes it again.
-  | { kind: 'removeEmptyRow'; removed: RemovedRow }
   // A block brought back from the Trash view (TV1): undo puts it back in the trash.
   | { kind: 'restoreFromTrash'; blockId: string }
   | {

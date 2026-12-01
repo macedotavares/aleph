@@ -95,6 +95,8 @@ by the same name. Its writes reach the record through the triggers, as any
 write's. Every foreign key to a block or a field is in `GONE_KEYS` or
 `KEPT_FOR_STUBS` (`trash-view.test.ts`): a new one joins them (2026-11-30).
 
+An empty row never enters the trash (2026-12-01, `docs/plans/empty-rows-skip-the-trash.md`). An empty row's text passes `emptyRowText`, and nothing is on it or under it but rows already in the trash (`bareRow`). `trashBlock` removes such a row for good (`takeAwayEmpty` in `take-away.ts`), moving those trashed rows out to where it stood. The session holds its rows by block id, with no cap, and `restoreBlock` makes it again first (`bringBackEmptied`), so every undo and redo path works unchanged. A large write that rolls back puts the store back as it was (`markTaking`, `refusedTaking`). `removed-rows.test.ts` holds it.
+
 ## Where a node stands
 
 A node's places are its rows, in `placements`, and the fields that hold it, in

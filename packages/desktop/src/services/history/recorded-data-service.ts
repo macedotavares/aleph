@@ -282,7 +282,6 @@ export class RecordedLocalDataService implements LocalDataService {
   deleteRenderings(placementIds: string[]) { return this.raw.deleteRenderings(placementIds) }
   trashBlocks(blockIds: string[]) { return this.raw.trashBlocks(blockIds) }
   restoreBlocks(blockIds: string[]) { return this.raw.restoreBlocks(blockIds) }
-  removeEmptyRow(placementId: string) { return this.raw.removeEmptyRow(placementId) }
   restoreRemovedRow(row: RemovedRow) { return this.raw.restoreRemovedRow(row) }
   dissolveLibraryNode(blockId: string, everywhere?: boolean) { return this.raw.dissolveLibraryNode(blockId, everywhere) }
   undissolveLibraryNode(receipt: DissolvedLibraryNode) { return this.raw.undissolveLibraryNode(receipt) }

@@ -292,7 +292,6 @@ export const CHANNELS: Record<string, ChannelUse> = {
   delete_rendering: placed('placementId'),
   // A selection's Delete, every row in one call: the rows go in the detail.
   delete_renderings: about(x => ({ placements: x['placementIds'] })),
-  remove_empty_row: placed('placementId'),
   dissolve_library_node: on('blockId'),
   undissolve_library_node: RECEIPT,
   paste_rows: { target: (_x, r) => madeRows(r) },

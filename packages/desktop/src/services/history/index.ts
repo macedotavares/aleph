@@ -19,7 +19,6 @@ export {
   recordMovePlacement,
   recordDeleteRendering,
   recordDeleteRenderings,
-  recordRemoveEmptyRow,
   recordDissolveLibraryNode,
   recordDeleteTag,
   recordReplaceTag,

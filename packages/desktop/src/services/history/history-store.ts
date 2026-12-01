@@ -865,8 +865,6 @@ function primaryBlockIdForCommand(cmd: Command): string | null {
       return cmd.receipt.created[0]?.blockId ?? cmd.receipt.placed[0]?.blockId ?? cmd.receipt.restored[0]?.blockId ?? null
     case 'convertToClone':
       return cmd.containerBlockId
-    case 'removeEmptyRow':
-      return cmd.removed.block.id
     case 'reifyPlacementToWrapper':
       return cmd.wrapperBlockId
   }
@@ -1291,15 +1289,6 @@ async function applyCommand(
         const result = await svc.convertToClone(cmd.containerPlacementId, cmd.referencedBlockId)
         cmd.newPlacementId = result.placement.id
         cmd.removed = result.removed
-      }
-      return
-    }
-    case 'removeEmptyRow': {
-      if (dir === 'undo') {
-        await svc.restoreRemovedRow(cmd.removed)
-      } else {
-        // Taken again; should it hold more by now, it goes as a Delete does.
-        await svc.removeEmptyRow(cmd.removed.placement.id)
       }
       return
     }

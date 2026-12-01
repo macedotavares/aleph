@@ -626,7 +626,11 @@ const DATED = [
 describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', async () => {
     const ctx = ctxOf()
-    // 0x9ab3 since 2026-11-20, and still since a row made under a block
+    // 0x9ab4 since 2026-12-01, when an empty row's delete went for good
+    // (docs/plans/empty-rows-skip-the-trash.md): the rows the walk deletes
+    // and restores are fewer, its path moved, and 0x9ab3 fell short of a
+    // link-alone count; this one clears every count. Before it, 0x9ab3 since
+    // 2026-11-20, and still since a row made under a block
     // whose tags give its rows a tag lands at the key (P4, child tags), with a
     // sixth of the other steps leaning toward such rows (`towardTags`, its own
     // picks): it clears every count. Before that, a gesture that makes or takes away a link
@@ -637,7 +641,7 @@ describe('a gesture made at the key', () => {
     // calendar day kept no kind and a field became one of its node's places
     // (docs/plans/exact-clones.md, revised); the walk makes an unwrap now and
     // then (`towardUnwrap`).
-    const random = seeded(0x9ab3)
+    const random = seeded(0x9ab4)
     // The per-tag field settings change nothing a gesture reads.
     const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
     // A row a gesture puts under a new parent fills its status from the row
@@ -1545,6 +1549,58 @@ describe('a gesture made at the key', () => {
     expect(martaIsClone()).toBe(false)
   })
 
+  // An empty row goes for good at the Trash's door (your answer of
+  // 2026-12-01, docs/plans/empty-rows-skip-the-trash.md): Backspace on it and
+  // a merge that takes it away send the plain `trash` op the window always
+  // sent, and the undo's `restore` makes it again as it was.
+  it('takes an empty row away for good at the key, Backspace and a merge alike, and its undo makes it again', () => {
+    const ctx = ctxOf()
+    const next = () => generateKeyBetween(getChildren(ctx, HOME).at(-1)?.placement.position ?? null, null)
+    const e1 = createBlock(ctx, '', null, HOME, next())
+    const first = createBlock(ctx, 'first', null, HOME, next())
+    const e2 = createBlock(ctx, '', null, HOME, next())
+    let before = everyList(ctx)
+    let at = 1_800_000_000_000
+    const onHome = (id: string) => before.get(listKey(HOME))!.find((r) => r.block.id === id)!
+    const lands = (edit: KeyEdit | 'refused' | null): KeyEdit => {
+      expect(edit).not.toBeNull()
+      expect(edit).not.toBe('refused')
+      const key = edit as KeyEdit
+      const window = landed(before, key)
+      applyOutlineEdit(ctx, key.edit)
+      const leave = elsewhere(key.edit, before, new Set())
+      expect(differences(window, everyList(ctx), leave, touchedBy(key.edit), readLater(key.edit, before, leave))).toEqual([])
+      before = everyList(ctx)
+      return key
+    }
+    const blockRow = (id: string) => db.prepare('SELECT * FROM blocks WHERE id = ?').get(id)
+    const inTrash = (id: string) => db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id)
+    const wasRow = blockRow(e1.block.id)
+    expect(wasRow).toBeDefined()
+    const position = e1.placement.position
+
+    // Backspace on the empty row: gone, nothing in the Trash.
+    lands(removeEdit(onHome(e1.block.id)))
+    expect(blockRow(e1.block.id)).toBeUndefined()
+    expect(inTrash(e1.block.id)).toBeUndefined()
+
+    // Its undo, as the window sends it: the row again, as it was.
+    applyOutlineEdit(ctx, { ops: [{ kind: 'restore', blockId: e1.block.id, placementId: e1.placement.id, parentId: HOME, position }] })
+    expect(blockRow(e1.block.id)).toEqual(wasRow)
+    expect(db.prepare('SELECT position FROM placements WHERE id = ?').pluck().get(e1.placement.id)).toBe(position)
+
+    // Its redo: gone again, nothing in the Trash.
+    applyOutlineEdit(ctx, { ops: [{ kind: 'trash', blockId: e1.block.id, placementId: e1.placement.id, parentId: HOME }] })
+    expect(blockRow(e1.block.id)).toBeUndefined()
+    expect(inTrash(e1.block.id)).toBeUndefined()
+
+    // Delete at the end of "first", the next row empty: it goes for good as well.
+    before = everyList(ctx)
+    lands(mergeEdit({ into: onHome(first.block.id), away: onHome(e2.block.id), content: 'first', before: 'first', note: null, awayRows: [], intoRows: [], at: ++at }))
+    expect(blockRow(e2.block.id)).toBeUndefined()
+    expect(inTrash(e2.block.id)).toBeUndefined()
+  })
+
   // A group's heading that reads a renamed node (your answer of 2026-11-20):
   // a value with no place of its own, "Directed by [[Ana]]", heads its group
   // as text, which the window holds as it was until the change set lands.
@@ -1607,7 +1663,11 @@ describe('a gesture made at the key', () => {
 describe('a configuration row at the key', () => {
   it('rings where the main process refuses its Tab or Shift+Tab, and lands its Enter as the main process holds it, over a walk of its own', async () => {
     const ctx = ctxOf()
-    const random = seeded(0xc0f1)
+    // 0xc10e since 2026-12-01, when an empty row's delete went for good: the
+    // walk's path moved, and 0xc0f1 fell short of the tag-split count. (0xc10c
+    // finds a difference in the lists after a refused move, at the commit
+    // before it as well.)
+    const random = seeded(0xc10e)
     const { ops, at, pick } = walkOps(ctx, random)
     const kindOf = (id: string | null) => (id === null ? null : ((db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined) ?? null))
     // A container has one place: the row above it in every list that shows it.

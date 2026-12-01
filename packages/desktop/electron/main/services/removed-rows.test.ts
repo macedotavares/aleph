@@ -1,23 +1,25 @@
-// Rows Aleph takes away by itself as it tidies the outline leave nothing in
-// the Trash (your answer of 2026-10-28, from "Anwar Sheikh" in the Trash): a
-// row of one link swapped for its node, and an empty row the caret left. A
-// row of one link that carries more stays a row; one something links to goes
-// to the trash as before. An undo makes the row again as it was.
+// Rows Aleph takes away by itself as it tidies the outline, and an empty row
+// you delete, leave nothing in the Trash (your answers of 2026-10-28, from
+// "Anwar Sheikh" in the Trash, and 2026-12-01): a row of one link swapped for
+// its node, and an empty row however it is deleted. A row that carries more
+// stays a row; one something links to goes to the trash as before. An undo
+// makes the row again as it was.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import { emptyRowText, generateKeyBetween } from '@aleph/shared'
 import { HOME, PERSON, PROJECT, SOURCE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { addTag, createBlock, setBlockNote } from './blocks.js'
 import type { Ctx } from './context.js'
-import { removeEmptyRow } from './delete-rendering.js'
-import { convertToClone, removePlacement, restoreRemovedRow } from './placements.js'
-import { isBlockTrashed } from './trash.js'
+import { deleteRendering, deleteRenderings } from './delete-rendering.js'
+import { convertToClone, createPlacement, getChildren, removePlacement, restoreRemovedRow } from './placements.js'
+import { isBlockTrashed, restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
 
 let dir: string
 let db: Database
@@ -92,38 +94,108 @@ describe('a row of one link, swapped for its node', () => {
   })
 })
 
-describe('an empty row the caret left', () => {
+describe('an empty row you delete', () => {
   it('goes for good, and its undo makes it again as it was', () => {
     const row = createBlock(ctx, '', null, HOME, 'zz')
+    // Every column comes back, the ones a receipt of five would drop too.
+    db.prepare("UPDATE blocks SET origin = 'pasted', made_at = 'somewhere' WHERE id = ?").run(row.block.id)
     const before = rowOf(row.block.id)
     const file = renderWorkspace(db).text
     expect(headingOf(file, row.block.id)).not.toBeNull()
 
-    const gone = removeEmptyRow(ctx, row.placement.id)
-    expect(gone.kind).toBe('removed')
+    expect(deleteRendering(ctx, row.placement.id).kind).toBe('trashed')
     expect(rowOf(row.block.id)).toEqual({ block: undefined, placements: [] })
     expect(inTrash(row.block.id)).toBe(0)
 
-    if (gone.kind === 'removed') restoreRemovedRow(ctx, gone.row)
+    restoreBlock(ctx, row.block.id)
     expect(rowOf(row.block.id)).toEqual(before)
     expect(renderWorkspace(db).text).toBe(file)
   })
 
-  it('goes as a Delete takes it when it holds a note, or its saved text is not empty yet', () => {
-    const noted = createBlock(ctx, '', null, HOME, 'zz')
+  it('counts as empty exactly what emptyRowText counts', () => {
+    // The window's test and the main process's are one function.
+    for (const text of ['', ' ', '\t', '​', '﻿', ' ​ ', 'a', ' a ', '​a']) {
+      const row = createBlock(ctx, 'x', null, HOME, 'zz')
+      db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(text, row.block.id)
+      deleteRendering(ctx, row.placement.id)
+      const goneForGood = rowOf(row.block.id).block === undefined && inTrash(row.block.id) === 0
+      expect(goneForGood, JSON.stringify(text)).toBe(emptyRowText(text))
+    }
+  })
+
+  it('goes to the Trash when it holds anything', () => {
+    const noted = createBlock(ctx, '', null, HOME, 'a1')
     setBlockNote(ctx, noted.block.id, 'a note')
-    const typed = createBlock(ctx, 'typed, its emptying not saved yet', null, HOME, 'zzz')
-    for (const row of [noted, typed]) {
-      expect(removeEmptyRow(ctx, row.placement.id).kind).toBe('trashed')
+    const tagged = createBlock(ctx, '', null, HOME, 'a2')
+    addTag(ctx, tagged.block.id, 'task')
+    const parent = createBlock(ctx, '', null, HOME, 'a3')
+    createBlock(ctx, 'a step', null, parent.block.id, 'zz')
+    const placed = createBlock(ctx, '', null, HOME, 'a4')
+    createPlacement(ctx, placed.block.id, PROJECT, 'zz', true)
+    const linked = createBlock(ctx, '', null, HOME, 'a5')
+    createBlock(ctx, `see [[id:${linked.block.id}][x]]`, null, HOME, 'a6')
+    // Through the Trash's door itself: a Delete would only detach a row with a second place or a link to it.
+    for (const row of [noted, tagged, parent, placed, linked]) {
+      trashBlock(ctx, row.block.id)
       expect(inTrash(row.block.id)).toBe(1)
     }
   })
 
-  it('is made again only where it is gone', () => {
+  it('takes the trashed rows under it out to where it stood, and its undo puts them back', () => {
+    // A real order key, as the rows' own: the moved-out rows are placed between it and the next.
+    const last = getChildren(ctx, HOME).at(-1)?.placement.position ?? null
+    const parent = createBlock(ctx, '', null, HOME, generateKeyBetween(last, null))
+    const child = createBlock(ctx, 'a step', null, parent.block.id, 'a0')
+    deleteRendering(ctx, child.placement.id)
+    expect(inTrash(child.block.id)).toBe(1)
+    const placement = (id: string) => db.prepare('SELECT parent_id, position FROM placements WHERE block_id = ?').get(id) as { parent_id: string; position: string }
+
+    deleteRendering(ctx, parent.placement.id)
+    expect(rowOf(parent.block.id)).toEqual({ block: undefined, placements: [] })
+    expect(inTrash(parent.block.id)).toBe(0)
+    const out = placement(child.block.id)
+    expect(out.parent_id).toBe(HOME)
+    expect(out.position > parent.placement.position).toBe(true)
+    expect(inTrash(child.block.id)).toBe(1)
+
+    restoreBlock(ctx, parent.block.id)
+    expect(placement(child.block.id)).toEqual({ parent_id: parent.block.id, position: 'a0' })
+    expect(inTrash(child.block.id)).toBe(1)
+  })
+
+  it('in a selection mixing empty rows and rows with text, only the text goes to the Trash', () => {
+    const rows = [createBlock(ctx, '', null, HOME, 'zz1'), createBlock(ctx, 'kept text', null, HOME, 'zz2'), createBlock(ctx, '', null, HOME, 'zz3')]
+    const ids = rows.map((r) => r.block.id)
+    const before = rows.map((r) => rowOf(r.block.id))
+    expect(deleteRenderings(ctx, rows.map((r) => r.placement.id)).map((a) => a?.kind)).toEqual(['trashed', 'trashed', 'trashed'])
+    expect(db.prepare('SELECT block_id FROM trash WHERE root_id IS NULL').pluck().all()).toEqual([ids[1]])
+
+    restoreBlocks(ctx, ids)
+    expect(rows.map((r) => rowOf(r.block.id))).toEqual(before)
+    expect(db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+
+    trashBlocks(ctx, ids)
+    expect(db.prepare('SELECT block_id FROM trash WHERE root_id IS NULL').pluck().all()).toEqual([ids[1]])
+    expect(rowOf(ids[0]!).block).toBeUndefined()
+    expect(rowOf(ids[2]!).block).toBeUndefined()
+  })
+
+  it('leaves no stale copy when the write that took it is rolled back', () => {
     const row = createBlock(ctx, '', null, HOME, 'zz')
-    const gone = removeEmptyRow(ctx, row.placement.id)
-    if (gone.kind !== 'removed') throw new Error('kept')
-    restoreRemovedRow(ctx, gone.row)
-    expect(() => restoreRemovedRow(ctx, gone.row)).toThrow(/here already/)
+    expect(() =>
+      db.transaction(() => {
+        trashBlock(ctx, row.block.id)
+        throw new Error('refused')
+      })(),
+    ).toThrow('refused')
+    expect(rowOf(row.block.id).block).toBeDefined()
+
+    // It holds text by now: it goes to the Trash, and a restore finds that entry.
+    db.prepare("UPDATE blocks SET content = 'now written' WHERE id = ?").run(row.block.id)
+    trashBlock(ctx, row.block.id)
+    expect(inTrash(row.block.id)).toBe(1)
+    restoreBlock(ctx, row.block.id)
+    expect((rowOf(row.block.id).block as { content: string }).content).toBe('now written')
+    expect(inTrash(row.block.id)).toBe(0)
   })
 })

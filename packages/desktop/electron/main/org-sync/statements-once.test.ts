@@ -102,10 +102,10 @@ const OPERATIONS: Array<[string, (ctx: Ctx) => void]> = [
 const HOME = '00000000-0000-0000-0000-000000000008'
 
 /** `n` rows made under Home in one outline edit, as a paste at the key makes them. */
-function make(ctx: Ctx, n: number): Array<{ blockId: string; placementId: string; position: string }> {
+function make(ctx: Ctx, n: number, content = (i: number) => `row ${i}`): Array<{ blockId: string; placementId: string; position: string }> {
   const at = Date.now()
   const rows = generateNKeysBetween('a5', null, n).map((position, i) => ({ blockId: newBlockId(at + i), placementId: randomUUID(), position }))
-  const ops: OutlineOp[] = rows.map((r, i) => ({ kind: 'create', ...r, parentId: HOME, content: `row ${i}`, at, task: null }))
+  const ops: OutlineOp[] = rows.map((r, i) => ({ kind: 'create', ...r, parentId: HOME, content: content(i), at, task: null }))
   applyOutlineEdit(ctx, { ops })
   return rows
 }
@@ -134,6 +134,20 @@ const LARGE_WRITES: Array<[string, (ctx: Ctx, n: number) => void]> = [
       expect(answers.every((a) => a?.kind === 'trashed')).toBe(true)
       restoreBlocks(ctx, rows.map((r) => r.blockId))
       expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+    },
+  ],
+  [
+    'a selection of n empty rows deleted, then brought back',
+    (ctx, n) => {
+      const rows = make(ctx, n, () => '')
+      const under = () => ctx.db.prepare('SELECT COUNT(*) FROM placements WHERE parent_id = ?').pluck().get(HOME) as number
+      const live = under()
+      const answers = deleteRenderings(ctx, rows.map((r) => r.placementId))
+      expect(answers.every((a) => a?.kind === 'trashed')).toBe(true)
+      expect(ctx.db.prepare('SELECT COUNT(*) FROM trash').pluck().get()).toBe(0)
+      expect(under()).toBe(live - n)
+      restoreBlocks(ctx, rows.map((r) => r.blockId))
+      expect(under()).toBe(live)
     },
   ],
   [

@@ -75,7 +75,7 @@ import { hideLeavingRow } from '../lib/leaving-row.js'
 import { holdEnterTyping } from '../lib/enter-hold.js'
 import { useRequiredFieldPrompt } from '../hooks/useRequiredFieldPrompt.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { historyStore, recordMovePlacement, recordDeleteRendering, recordRemoveEmptyRow, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
+import { historyStore, recordMovePlacement, recordDeleteRendering, recordDissolveLibraryNode, recordSetTaskState, recordConvertToClone, recordSetBlockNote, recordReifyPlacementToWrapper, recordPromoteAdhocKey, flushTextEdit, attachToTextEdit } from '../services/history/index.js'
 import { ensureTrailingTextNode, getCursorOffsetWithin, isWebPill, measureSoleLinkRoom, removeAtomFromEditor, removeFileChipFromEditor, selectAllContents, setCursorAt, setCursorAtEnd, setCursorBesideChip, serializeEditorDOM, setEditorContent, renderEditorHtml } from '../lib/editor-dom.js'
 import { isRowHeld, SETTLE_BLUR_EVENT } from '../lib/row-hold.js'
 import { historyInView } from '../contexts/HistoryContext.js'
@@ -1497,17 +1497,16 @@ function OutlineItemRow({
   // An empty row going away, on Backspace or blur: the delete the main
   // process decides, then the wrapper it may leave empty. A top-level
   // Library row goes only when it is an orphan (O7): anything else there is
-  // used somewhere, and removing it is a decision with a warning.
-  // `left`: the caret left the row empty, and Aleph takes it away; the Trash
-  // keeps no blank row (your answer of 2026-10-28). Backspace is a delete of
-  // yours, and goes as one.
-  const deleteEmptyRow = useCallback(async (position: string, left = false) => {
+  // used somewhere, and removing it is a decision with a warning. An empty
+  // row goes for good whether Backspace or the caret leaving takes it, and
+  // anything more goes as a Delete takes it (your answers of 2026-10-28 and
+  // 2026-12-01).
+  const deleteEmptyRow = useCallback(async (position: string) => {
     if (isLibraryEntry) {
       if (item.orphan === true) await recordDissolveLibraryNode(item.block.id, true)
       return
     }
-    if (left) await recordRemoveEmptyRow(rowKey, item.block.id, parentBlockId, position)
-    else await recordDeleteRendering(rowKey, item.block.id, parentBlockId, position)
+    await recordDeleteRendering(rowKey, item.block.id, parentBlockId, position)
     await maybeCollapseWrapper(parentBlockId, parentPlacementId, grandparentBlockId, bump)
   }, [rowKey, item.block.id, item.orphan, isLibraryEntry, parentBlockId, parentPlacementId, grandparentBlockId, bump])
 
@@ -3375,7 +3374,7 @@ function OutlineItemRow({
       if (!editedSinceFocusRef.current && liveBlockContent !== '') return
       // A blank a step made (Enter, a field picked) and nobody used goes
       // with that step, so undo doesn't bring back an empty row.
-      if (await historyStore.cleanUpCreation(item.block.id, rowKey, () => deleteEmptyRow(placement.position, true))) {
+      if (await historyStore.cleanUpCreation(item.block.id, rowKey, () => deleteEmptyRow(placement.position))) {
         bump()
         return
       }
@@ -3384,7 +3383,7 @@ function OutlineItemRow({
       // was the last one inside a sole-link wrapper. Without the collapse
       // here, the wrapper sits as a stale wrapper-with-no-children until the
       // next blur on the wrapper itself happens to re-fire convert_to_clone.
-      await historyStore.batch('blur-auto-trash', () => deleteEmptyRow(placement.position, true), item.block.id)
+      await historyStore.batch('blur-auto-trash', () => deleteEmptyRow(placement.position), item.block.id)
       bump()
       return
     }
