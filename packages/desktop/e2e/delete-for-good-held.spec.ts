@@ -117,10 +117,12 @@ test('Delete for good of a trashed property leaves its option that a live field 
     expect(org(ws)).not.toContain(`:ID: ${OPTIONS}`)
     await filmShows(page, 'Doing')
 
-    // A relaunch on the kept index shows the same. (Not a reopen from the
-    // files alone: that fails on a deleted property's setting, a FOREIGN KEY
-    // error in the document's read, on main with or without step 5.)
+    // A relaunch on the kept index shows the same, and so does a reopen from
+    // the files with the shared record kept.
     page = await ws.relaunch()
+    await filmShows(page, 'Doing')
+    expect(org(ws)).toContain(`:ID: ${DOING}`)
+    page = await ws.reopen()
     await filmShows(page, 'Doing')
     expect(org(ws)).toContain(`:ID: ${DOING}`)
   } finally {

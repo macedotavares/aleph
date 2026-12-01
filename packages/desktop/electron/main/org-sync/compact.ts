@@ -27,14 +27,44 @@
 // left one out is rebuilt (`needsRebuild`), and so is one whose rows still
 // name a definition or a tag in the trash, which a load never keeps
 // (`namesTrashedSchema`).
+//
+// Delete for good (`compactUnwritten`) settles what a cascade would, since
+// the foreign keys are off for the stubs: what a field, a tag or an option
+// gone held goes with it, and a definition's holders read as a load reads
+// them, fields of their own. Every key to a block or a field is in
+// `GONE_KEYS` or `KEPT_FOR_STUBS`, which `trash-view.test.ts` holds
+// (docs/plans/blocks-gone-for-good.md, 2026-11-30).
 
 import type { Database } from 'better-sqlite3'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
 import { TRAIL_KIND, withShowSettled } from '@aleph/shared'
 import { reconcileLibraryFiling } from '../services/library-filing.js'
-import { settleOwedFields } from '../services/tag-fields.js'
+import { fieldsOfGoneDefinitions, settleOwedFields } from '../services/tag-fields.js'
 import { readShowFields } from '../services/views.js'
 import { settleUnheadedBlocks } from './load.js'
+
+/** Every foreign key to a block or a field that Delete for good settles. */
+export const GONE_KEYS = [
+  'block_hidden_fields.block_id', 'block_hidden_fields.property_id',
+  'block_properties.block_id', 'block_properties.property_id',
+  'block_search_queries.block_id',
+  'block_tags.block_id',
+  'block_template_declines.block_id', 'block_template_declines.source_id',
+  'block_trails.block_id',
+  'block_views.block_id', 'block_views.group_property_id', 'block_views.sort_property_id',
+  'placements.block_id', 'placements.parent_id',
+  'property_definitions.id',
+  'tag_children.child_id', 'tag_children.tag_id',
+  'tag_clippings.tag_id',
+  'tag_colors.tag_id',
+  'tag_extends.parent_id', 'tag_extends.tag_id',
+  'tag_field_settings.property_id',
+  'tag_properties.property_id',
+  'tag_tasks.tag_id',
+] as const
+
+/** A value keeps the id of the block it names while the block goes: pass 5 makes it a stub again. */
+export const KEPT_FOR_STUBS = ['block_property_values.ref_block_id'] as const
 
 /** Whether dropping `ids` needs the load's other passes, so a rebuild. */
 export function needsRebuild(db: Database, ids: readonly string[]): boolean {
@@ -102,20 +132,39 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
       // below read it.
       db.prepare(`DELETE FROM trash WHERE block_id ${IN}`).run()
       const trashedSet = new Set(db.prepare('SELECT block_id FROM trash').pluck().all() as string[])
+      // A definition's holders first, as a load of the files reads them: fields of their own.
+      const definitions = db.prepare(`SELECT id FROM property_definitions WHERE id ${IN}`).pluck().all() as string[]
+      fieldsOfGoneDefinitions(db, definitions)
       for (const sql of [
         `DELETE FROM block_property_values WHERE property_id IN (SELECT id FROM block_properties WHERE block_id ${IN})`,
         `DELETE FROM block_properties WHERE block_id ${IN}`,
-        `DELETE FROM block_hidden_fields WHERE block_id ${IN}`,
+        `DELETE FROM block_hidden_fields WHERE block_id ${IN} OR property_id ${IN}`,
         `DELETE FROM block_template_declines WHERE block_id ${IN} OR source_id ${IN}`,
         `DELETE FROM block_views WHERE block_id ${IN}`,
         `DELETE FROM block_tags WHERE block_id ${IN}`,
         `DELETE FROM block_search_queries WHERE block_id ${IN}`,
         `DELETE FROM block_trails WHERE block_id ${IN}`,
         `DELETE FROM placements WHERE block_id ${IN} OR parent_id ${IN}`,
+        // What a cascade would settle, the foreign keys being off.
+        `DELETE FROM tag_properties WHERE property_id ${IN}`,
+        `DELETE FROM tag_field_settings WHERE property_id ${IN}`,
+        `UPDATE block_views SET sort_property_id = NULL WHERE sort_property_id ${IN}`,
+        `UPDATE block_views SET group_property_id = NULL WHERE group_property_id ${IN}`,
+        `UPDATE tag_tasks SET field_id = NULL, done_id = NULL, todo_id = NULL WHERE field_id ${IN}`,
+        `UPDATE tag_tasks SET done_id = NULL WHERE done_id ${IN}`,
+        `UPDATE tag_tasks SET todo_id = NULL WHERE todo_id ${IN}`,
+        `DELETE FROM tag_colors WHERE tag_id ${IN}`,
+        `DELETE FROM tag_extends WHERE tag_id ${IN} OR parent_id ${IN}`,
+        `DELETE FROM tag_tasks WHERE tag_id ${IN}`,
+        `DELETE FROM tag_clippings WHERE tag_id ${IN}`,
+        `DELETE FROM tag_children WHERE tag_id ${IN} OR child_id ${IN}`,
+        `DELETE FROM property_definitions WHERE id ${IN}`,
         `DELETE FROM blocks WHERE id ${IN}`,
       ]) {
         db.prepare(sql).run()
       }
+      // A view's sort or group on a field gone goes, in this session, so the record hears it.
+      if (definitions.length > 0) settleViews(db)
       db.exec('DELETE FROM compact_ids')
 
       const filed = settleUnheadedBlocks(db, now, trashedSet)

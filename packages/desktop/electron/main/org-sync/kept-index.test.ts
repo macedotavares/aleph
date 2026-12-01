@@ -527,6 +527,65 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expectSame(kept, rebuilt)
   })
 
+  // Delete for good runs with the foreign keys off, and left what a field or
+  // a tag held after its block: what a load of the files never builds
+  // (2026-11-30). The trash and the Delete for good are one session: a trash
+  // alone ends with a rebuild at the next open, which hides the difference.
+  it('after a field a tag binds, a row holds, another hides and a view sorts and groups by, deleted for good', () => {
+    let rating = ''
+    const { path, kept, rebuilt } = session(
+      ctx => {
+        rating = createPropertyDefinition(ctx, 'rating', 'free', false).id
+        addTagProperty(ctx, 'task', rating)
+        addPropertyValue(ctx, { id: 'held', blockId: WRITE, propertyId: rating }, 'Ana', PERSON)
+        addTag(ctx, PROJECT, 'task')
+        hideBlockField(ctx, PROJECT, rating)
+        setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: rating, hideDone: false, showFields: null, showPath: false })
+      },
+      ctx => {
+        trashBlock(ctx, rating)
+        deleteForGood(ctx, [rating])
+      },
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.properties).toContain(`${WRITE} rating - adhoc`)
+  })
+
+  it('after a tag with a colour that extends another, deleted for good', () => {
+    const IDEA = 'fa000000-0000-4000-a000-000000000009'
+    const PROPS_ID = '00000000-0000-0000-0000-000000000005'
+    const { path, kept, rebuilt } = sessionOf(
+      SOURCE.replace(h(2, 'Properties', PROPS_ID), h(3, 'idea', IDEA, ':COLOR: red\n:EXTENDS: task\n') + h(2, 'Properties', PROPS_ID)),
+      ctx => {
+        trashBlock(ctx, IDEA)
+        deleteForGood(ctx, [IDEA])
+      },
+    )
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
+  it("after the field a tag's checkbox maps onto, deleted for good", () => {
+    const { path, kept, rebuilt } = session(ctx => {
+      trashBlock(ctx, STATUS)
+      deleteForGood(ctx, [STATUS])
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+    expect(kept.settings).toContainEqual(expect.objectContaining({ tag_id: TASK, field_id: null, done_id: null, todo_id: null }))
+  })
+
+  it("after a field's Options deleted for good, the option a row names staying", () => {
+    const OPTIONS = 'fe000000-0000-4000-a000-000000000002'
+    const { path, kept, rebuilt } = session(ctx => {
+      trashBlock(ctx, OPTIONS)
+      deleteForGood(ctx, [OPTIONS])
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
+  })
+
   // The open settles the rows the last session's writes logged (EA15b part 6,
   // migration v46): a field unbound, bound again, and a tag's Extends
   // changed each log every block.

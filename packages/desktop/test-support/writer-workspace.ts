@@ -47,6 +47,8 @@ import { makeMainName, setOtherNames } from '../electron/main/services/other-nam
 import { setTagExtends } from '../electron/main/services/tag-extends.js'
 import { setTagFieldSetting } from '../electron/main/services/tag-field-settings.js'
 import { restoreBlock, trashBlock } from '../electron/main/services/trash.js'
+import { deleteForGood } from '../electron/main/services/trash-view.js'
+import { setTagTask } from '../electron/main/services/tag-tasks.js'
 import { setBlockView } from '../electron/main/services/views.js'
 import { keepTrail, replaceTrailPath } from '../electron/main/services/trail-keep.js'
 
@@ -379,8 +381,24 @@ export const SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, ch
       check('a shown field renamed')
       trashBlock(ctx, DIRECTOR)
       check('its group field trashed, a field shown')
+      deleteForGood(ctx, [DIRECTOR])
+      check('its group field deleted for good')
       setBlockView(ctx, HOME, null)
       check('cleared')
+    },
+  ],
+  [
+    'after a tag with a colour, and the field its checkbox maps onto, deleted for good',
+    (ctx, check) => {
+      setTagTask(ctx, TASK, { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
+      check('mapped')
+      setTagColor(ctx, NOTE_TAG, 'red')
+      trashBlock(ctx, NOTE_TAG)
+      deleteForGood(ctx, [NOTE_TAG])
+      check('the tag deleted for good')
+      trashBlock(ctx, STATUS)
+      deleteForGood(ctx, [STATUS])
+      check('its checkbox field deleted for good')
     },
   ],
   [

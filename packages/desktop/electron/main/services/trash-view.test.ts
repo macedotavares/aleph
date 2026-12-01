@@ -10,7 +10,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFolderText, writeFolderText } from '../org-sync/test-support.js'
-import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, findOrCreateTagBlock, getBlockProperties } from './blocks.js'
+import { GONE_KEYS, KEPT_FOR_STUBS } from '../org-sync/compact.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, findOrCreateTagBlock, getBlockProperties, hideBlockField } from './blocks.js'
+import { setTagColor } from './tag-colors.js'
+import { setTagExtends } from './tag-extends.js'
+import { setBlockView } from './views.js'
 import { countBlockMentions, createPlacement, getBlockReferences, getChildren } from './placements.js'
 import { LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { dissolveLibraryNode } from './library-dissolve.js'
@@ -359,6 +363,44 @@ describe('the Trash view', () => {
     expect(listed()).toEqual([])
     restoreBlock(ctx, NOTE)
     expect(countBlockMentions(ctx, OTHER)).toBe(1)
+  })
+
+  // Delete for good runs with the foreign keys off, and left a field's or a
+  // tag's own rows after its block, in the index and so in the shared record
+  // (2026-11-30).
+  it('Delete for good of a field and a tag leaves no row naming either', () => {
+    const s = start()
+    const ctx = s.getCtx()!
+    const field = createPropertyDefinition(ctx, 'rating', 'free', false).id
+    const kept = findOrCreateTagBlock(ctx, 'kept', Date.now())
+    addTagProperty(ctx, 'kept', field)
+    addTag(ctx, NOTE, 'kept')
+    addPropertyValue(ctx, { id: 'held', blockId: NOTE, propertyId: field }, 'Another', OTHER)
+    addTag(ctx, CHILD, 'kept')
+    hideBlockField(ctx, CHILD, field)
+    setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: field, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
+    const gone = findOrCreateTagBlock(ctx, 'gone', Date.now())
+    setTagColor(ctx, gone, 'red')
+    setTagExtends(ctx, gone, ['kept'])
+    expect(kept).not.toBe(gone)
+    trashBlock(ctx, field)
+    trashBlock(ctx, gone)
+    deleteForGood(ctx, [field, gone])
+    expect(ctx.db.pragma('foreign_key_check')).toEqual([])
+  })
+
+  // This item happened because a table's key was left out silently.
+  it('every foreign key to a block or a field is one Delete for good settles', () => {
+    const s = start()
+    const db = s.getCtx()!.db
+    const keys = db
+      .prepare(
+        `SELECT m.name || '.' || k."from" FROM sqlite_master m, pragma_foreign_key_list(m.name) k
+          WHERE m.type = 'table' AND k."table" IN ('blocks', 'property_definitions')`,
+      )
+      .pluck()
+      .all() as string[]
+    expect(keys.sort()).toEqual([...GONE_KEYS, ...KEPT_FOR_STUBS].sort())
   })
 })
 

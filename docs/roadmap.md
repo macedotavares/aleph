@@ -203,6 +203,9 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → TQ0 ✅ → TQ1 ✅ → TQ2 ✅ → TQ3 ✅ → TQ4 ✅ → TQ5 ✅
 → EA1 ✅ → EA2 ✅ → EA3 ✅ → EA4 ✅ → EA5 ✅ → EA6 ✅ → EA7 ✅ → P4 ✅ → EA8 ✅ → EA9 ✅ → P5 ✅ → EA10 ✅ → S5 ✅ → EA11 ✅ → EA12 ✅ → EA13 ✅ → EA14 ✅ → EA15
 → (phase 3's N1 to N3, then phase 4's shared node) → (phase 2's M6, M7 and M8) → VZ3
+
+CH0 → CH1 → CH2 (beside EA15, in a worktree; after the held critical item)
+→ the test audit (with CH4's mutation testing) → CH3, the codebase's cleanup
 ```
 
 **EA15 never pauses** (the author's word, 2026-11-21: "at least one worker on
@@ -296,6 +299,18 @@ Rationale:
   of 2026-10-22, and VZ3 waits for them, as it waited for M1 to M4
   (Claude's reading of those answers, 2026-10-22); EA10 reworks the
   visible-rows model VZ3 stands on.
+- **CH, code health, beside EA15** (added 2026-11-30, at the author's ask:
+  "every guardrail possible to deterministically avoid" the shortcomings of
+  AI-written code). It follows the held critical item
+  (`plans/blocks-gone-for-good.md`) and runs beside EA15 in its own worktree,
+  since CH0 to CH2 add tools and change no behaviour; its checks wait for the
+  measuring lock like a build. Reason for the place: the repo has no lint, no
+  hook and no gate (310,000 lines, five files over 3,000 lines), and every
+  stage built after it is cheaper and safer under the gates. CH3, the cleanup, waits for
+  the test audit, and its passes wait where they touch what EA15 changes (the writer, saves,
+  loads, reloads, the trash file, migrations, the document between devices).
+  The two audit items filed 2026-11-22 (the test suite's, the codebase's
+  cleanup) are CH4 and CH3, where the user queued them. [CH](#ch--code-health).
 - **P4 between EA7 and EA8** (✅ shipped 2026-10-26; its rationale is archived).
 - **P5 between EA9 and EA10** (✅ shipped 2026-10-26; its rationale is archived).
 - **S5 between EA10 and EA11** (✅ shipped 2026-10-27; its rationale is archived).
@@ -583,6 +598,32 @@ node at a million, 31 ms at depth 3 around the busiest. Found on the way:
 the finish's collision rebuilt a quadtree at every pass and the colours
 were strings on every node, both fixed; at a million a run's read-back
 waits behind the GPU (E27), left open. EA14 shipped 2026-11-13.
+
+### CH — Code health
+
+Planned 2026-11-30 in [`plans/code-health.md`](./plans/code-health.md), from a
+research pass whose sources are in
+[`plans/code-health-research.md`](./plans/code-health-research.md). The
+author's ask: name the known pitfalls of AI-written code, assess Aleph against
+them, place the work in the roadmap, and put in every guardrail that passes or
+fails with no one judging. The method is a ratchet: every measure gets a
+committed number, old violations are frozen, a new one fails, and a number
+that rises needs a commit marked `ratchet:`. The gates run on the Mac and in
+cloud sessions (git hooks and Claude Code hooks, both committed); GitHub
+Actions and the outside scanners wait for the public release.
+
+| Stage | What | Size | Status |
+|---|---|---|---|
+| CH0 | The security audit and the baseline: twelve measures per package and folder, the hotspot order, the count of files to split | M | planned 2026-11-30 |
+| CH1 | The gates: ESLint 10 with typescript-eslint strict-type-checked and Aleph's own rules, knip, dependency-cruiser, jscpd, the ratchet script, lefthook, Claude Code hooks, the packaged-app Electron check | L | planned 2026-11-30 |
+| CH2 | Tools for the next session: a repo map, `find-similar`, a README in each folder, the scoreboard at session start | S–M | planned 2026-11-30 |
+| CH3 | The burn-down: the codebase's cleanup (backlog 01a2053f-d96d-7c), its findings from CH0's baseline; security findings go as items of their own | L | queued 2026-11-22, after the test audit |
+| CH4 | Mutation testing, inside the test suite's audit (backlog 01a2053f-d965), as scoped 2026-11-22 | M | queued 2026-11-22 |
+
+CH0 to CH2 are filed in the backlog (Tests & tooling, 2026-11-30) and ship as one stage (the version, the tag and the archive move at
+CH2's commit). **Decided 2026-11-30** (the plan's decisions): the gates block
+a commit and a session's stop; local first; ESLint 10 and Prettier, Biome not
+adopted; the Electron settings checked by a packaged-app test.
 
 ### Verification template (T and X stages)
 

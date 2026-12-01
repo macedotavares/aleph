@@ -1,0 +1,121 @@
+{
+  "nonDeterministic": true,
+  "about": "How long each tool took. These change on every run and are left out of any comparison of two runs. The ledger shows the same numbers between its timings markers.",
+  "machine": "10 cores, 16 GB, darwin arm64",
+  "measuredAt": "2026-11-30T19:09:07.764Z",
+  "totalSeconds": 82.4,
+  "tools": [
+    {
+      "name": "syntax scan (TypeScript API, every file)",
+      "seconds": 1.3
+    },
+    {
+      "name": "git history (commits per file)",
+      "seconds": 0.1
+    },
+    {
+      "name": "eslint: function length and complexity",
+      "seconds": 6.5
+    },
+    {
+      "name": "eslint strict-type-checked: api",
+      "seconds": 0.9
+    },
+    {
+      "name": "eslint strict-type-checked: desktop-main",
+      "seconds": 10.9
+    },
+    {
+      "name": "eslint strict-type-checked: desktop-renderer",
+      "seconds": 11.4
+    },
+    {
+      "name": "eslint strict-type-checked: embeddings",
+      "seconds": 0.7
+    },
+    {
+      "name": "eslint strict-type-checked: org",
+      "seconds": 1.8
+    },
+    {
+      "name": "eslint strict-type-checked: shared",
+      "seconds": 1.8
+    },
+    {
+      "name": "eslint strict-type-checked: site",
+      "seconds": 2
+    },
+    {
+      "name": "type-coverage: api",
+      "seconds": 0.6
+    },
+    {
+      "name": "type-coverage: desktop-main",
+      "seconds": 3.9
+    },
+    {
+      "name": "type-coverage: desktop-renderer",
+      "seconds": 5.4
+    },
+    {
+      "name": "type-coverage: embeddings",
+      "seconds": 0.4
+    },
+    {
+      "name": "type-coverage: org",
+      "seconds": 0.8
+    },
+    {
+      "name": "type-coverage: shared",
+      "seconds": 0.9
+    },
+    {
+      "name": "type-coverage: site",
+      "seconds": 1.3
+    },
+    {
+      "name": "jscpd: source",
+      "seconds": 0.2
+    },
+    {
+      "name": "jscpd: source, names and literals ignored",
+      "seconds": 0.2
+    },
+    {
+      "name": "jscpd: all files",
+      "seconds": 0.3
+    },
+    {
+      "name": "knip",
+      "seconds": 1.7
+    },
+    {
+      "name": "dependency-cruiser",
+      "seconds": 1.6
+    },
+    {
+      "name": "semgrep (4 rule packs)",
+      "seconds": 15.3
+    },
+    {
+      "name": "gitleaks (whole history)",
+      "seconds": 1.4
+    },
+    {
+      "name": "pnpm audit",
+      "seconds": 3.4
+    },
+    {
+      "name": "pnpm audit --prod",
+      "seconds": 1.1
+    },
+    {
+      "name": "install scripts (installed packages)",
+      "seconds": 0.1
+    },
+    {
+      "name": "npm registry (publish dates of direct dependencies)",
+      "seconds": 4.6
+    }
+  ]
+}
