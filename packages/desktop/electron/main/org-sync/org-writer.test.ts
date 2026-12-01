@@ -1058,7 +1058,8 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
         const kinds: Array<LabelStep | null> = []
         for (let n = 0; n < 30 && kinds[kinds.length - 1] !== null; n++) kinds.push(writer.stepLabels())
         const rendered = (n: number) => Array.from({ length: n }, () => 'rendered')
-        expect(kinds).toEqual([...rendered(ahead), 'read', 'primed', ...rendered(6 - ahead), null])
+        // The small months first, then the large one, read and cut with them ahead (E107).
+        expect(kinds).toEqual([...rendered(5), 'read', 'primed', 'rendered', null])
         // Every holder is rendered, and none written.
         expect(writer.aheadOf.files).toBe(6)
         for (const path of MONTHS6) expect(named(path)).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
@@ -1100,7 +1101,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       }
       const step = () => {
         const kind = writer.stepLabels()
-        return { kind, files: kind === 'rendered' ? land(writer.render()) : [] }
+        return { kind, files: kind === 'rendered' || kind === 'landing' ? land(writer.render()) : [] }
       }
       try {
         return fn({ db, ctx, folder, writer, step, land })
@@ -1124,9 +1125,11 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
         steps.push(taken)
         if (taken.kind === null) break
       }
-      // Once held, March costs no render per MB (E107): the step that renders it takes the months after it too.
-      expect(steps.map(s => s.kind)).toEqual(['gathered', 'gathered', 'rendered', 'read', 'primed', 'rendered', null])
-      expect(steps.filter(s => s.kind === 'rendered').map(s => s.files)).toEqual([months.slice(0, 2), months.slice(2)])
+      // The holders' files found in a step of their own, the small months
+      // rendered first, four files a step, then March, the large one, alone
+      // (E107).
+      expect(steps.map(s => s.kind)).toEqual(['gathered', 'gathered', 'gathered', 'rendered', 'rendered', 'read', 'primed', 'rendered', null])
+      expect(steps.filter(s => s.kind === 'rendered').map(s => s.files)).toEqual([[months[0], months[1], months[3], months[4]], [months[5]], [MARCH]])
       for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
       expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
     })
@@ -1169,9 +1172,8 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       updateBlock(ctx, page(3, 1), 'Page 3.1, typed between', null)
       expect(land(writer.render())).toContain(MARCH)
       expect(folder.get(MARCH)).toContain('Page 3.1, typed between')
-      // That save rendered March from its copy and holds it: the step marks it with no read of its own,
-      // and, March costing no render per MB once held (E107), the months after it.
-      expect(step()).toEqual({ kind: 'rendered', files: [MARCH, 'library/2026-04.org', 'library/2026-05.org', 'library/2026-06.org'] })
+      // That save rendered March from its copy and holds it: the step marks it with no read of its own.
+      expect(step()).toEqual({ kind: 'rendered', files: [MARCH] })
       // A write before the next step is heard by the file now held.
       updateBlock(ctx, page(3, 2), 'Page 3.2, typed after the cut', null)
       for (guard = 0; step().kind !== null && guard < 20; guard++);
@@ -1202,7 +1204,11 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       updateBlock(ctx, NODE, 'Phase 1 — Local', null)
       land(writer.render())
       expect(listed()).toEqual([OTHER, NODE])
-      expect([step().kind, step().kind, step().kind]).toEqual(['gathered', 'gathered', 'rendered'])
+      expect([step().kind, step().kind, step().kind]).toEqual(['gathered', 'gathered', 'gathered'])
+      // The small months first (E107), March, the large one, after them.
+      const months = [1, 2, 4, 5, 6].map(m => `library/2026-0${m}.org`)
+      expect(step()).toEqual({ kind: 'rendered', files: months.slice(0, 4) })
+      expect(step()).toEqual({ kind: 'rendered', files: months.slice(4) })
       // Other's edit ends: it is due, before Phase 1, and none of its holders is in a file.
       settleLabels(ctx, OTHER)
       land(writer.render())
@@ -1211,8 +1217,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(listed()).toEqual([OTHER, NODE])
       expect(step().kind).toBe('primed')
       expect(listed()).toEqual([OTHER, NODE])
-      // March held costs no render per MB (E107): the step takes the months after it too, and ends the catch-up.
-      expect(step()).toEqual({ kind: 'rendered', files: [MARCH, 'library/2026-04.org', 'library/2026-05.org', 'library/2026-06.org'] })
+      expect(step()).toEqual({ kind: 'rendered', files: [MARCH] })
       expect(listed()).toEqual([])
       expect(step().kind).toBe(null)
       expect(listed()).toEqual([])

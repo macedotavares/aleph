@@ -183,6 +183,15 @@ export interface StepCosts {
    * twice as many: their reads are cold (EA15b part 2e).
    */
   firstHolders: number
+  /** The holders whose heading's file a step finds, at most (E107). */
+  resolveChunk: number
+  /**
+   * The characters a step renders in a Library month at most, counted as the
+   * pages its holders are in, and always one page at least (E107).
+   */
+  stepChars: number
+  /** The characters of a month's pages kept ahead past which they land, whatever the cadence (E107). */
+  landChars: number
 }
 
 /**
@@ -212,15 +221,30 @@ export const STEP_COSTS: StepCosts = {
   gatherRows: 4000,
   gatherInline: 2000,
   firstHolders: 60,
+  // E107 (docs/plans/e107-catch-up-memory.md): the file of each of a node's
+  // holders is found before any of them is rendered, so a Library month's
+  // holders are rendered together, by page. 2,000 a step, as many as a read
+  // of the list takes.
+  resolveChunk: 2000,
+  // A step renders the pages its holders are in. At 100k the largest steps
+  // rendered 3.7 to 4.0 M characters, in 25 to 39 ms; at a million, with no
+  // bound, 30 M in 121 ms, and the month's pages kept ahead ran the main
+  // process out of memory. The time each holder costs (`holderMs`) leaves
+  // these characters out: at the bound a step renders for about 30 ms.
+  stepChars: 4 * 1_048_576,
+  // The pages kept ahead land at 32 M characters, before the second's
+  // cadence: about 64 MB as two-byte text, with their cuts beside them.
+  landChars: 32 * 1_048_576,
 }
 
 /**
  * What a step of the catch-up did: read a part of a node's holders, read
  * the copy of a large file, cut it by heading, or rendered holders into the
  * files the writer keeps (EA15b part 2e): only a step that rendered leaves
- * anything to save.
+ * anything to save. `'landing'`: it did nothing, since what the steps
+ * rendered of a large month lands before another month starts (E107).
  */
-export type LabelStep = 'gathered' | 'read' | 'primed' | 'rendered'
+export type LabelStep = 'gathered' | 'read' | 'primed' | 'rendered' | 'landing'
 
 /** A step's plan: a large file to read and cut before any step renders it, or the holders to mark by their heading's file. */
 export type StepPlan = { kind: 'prime'; path: string } | { kind: 'mark'; byFile: Map<string, string[]>; taken: number }
@@ -250,10 +274,9 @@ export function planStep(
     }
     if (!byFile.has(file)) {
       const f = fileOf(file)
-      const cost =
-        costs.fileMs + (f.held && f.byPages === true ? 0 : costs.renderMsPerMb * f.mb) + (f.held ? 0 : (costs.readMsPerMb + costs.cutMsPerMb) * f.mb)
+      const cost = fileCost(f, costs)
       if (byFile.size === 0) {
-        if (!f.held && costs.fixedMs + cost + costs.minHolders * costs.holderMs > costs.targetMs) return { kind: 'prime', path: file }
+        if (primesFirst(f, costs)) return { kind: 'prime', path: file }
         // A file whose render alone passes the target: the step takes what it would of a small one.
         over = costs.fixedMs + cost + costs.minHolders * costs.holderMs > costs.targetMs
       } else if (byFile.size >= costs.maxFiles || ms + cost + costs.holderMs > costs.targetMs) break
@@ -268,6 +291,16 @@ export function planStep(
     taken++
   }
   return { kind: 'mark', byFile, taken }
+}
+
+/** What a step's file costs it: its render, and its read and cut when the writer doesn't hold it (`planStep`). */
+function fileCost(f: { mb: number; held: boolean; byPages?: boolean }, costs: StepCosts): number {
+  return costs.fileMs + (f.held && f.byPages === true ? 0 : costs.renderMsPerMb * f.mb) + (f.held ? 0 : (costs.readMsPerMb + costs.cutMsPerMb) * f.mb)
+}
+
+/** Whether a step reads and cuts the file first, in steps of their own: one the writer doesn't hold, too large to read, cut and render in one step. */
+function primesFirst(f: { mb: number; held: boolean; byPages?: boolean }, costs: StepCosts): boolean {
+  return !f.held && costs.fixedMs + fileCost(f, costs) + costs.minHolders * costs.holderMs > costs.targetMs
 }
 
 /** A node's catch-up: its holders in the order the steps take them, as far as the steps got, for one name. */
@@ -285,8 +318,15 @@ export interface Catching {
    * property heading writes its name (docs/plans/fields-as-rows.md, decision 7).
    */
   fields: boolean
-  /** The next holder a step marks. */
-  at: number
+  /** The holders whose heading's file the steps have found so far, in `holders`' order (E107). */
+  resolved: number
+  /**
+   * The holders still to render, by the file their heading is in (E107): a
+   * Library month's in the order of their pages once it is held (`sorted`).
+   */
+  queues: Map<string, string[]>
+  /** The Library months whose queue is in the order of their pages. */
+  sorted: Set<string>
   /** The steps that rendered holders of it so far: the first two take fewer (`firstHolders`). */
   steps: number
 }
@@ -425,6 +465,14 @@ export class OrgWriter {
   private lastRead: { rows: number; path: string | null; bytes: number; chars: number } = { rows: 0, path: null, bytes: 0, chars: 0 }
   /** The files the catch-up's steps rendered by their pages, and whole (E107): the tests read them. */
   readonly stepsBy = { pages: 0, whole: 0 }
+  /**
+   * The Library month the catch-up works on (E107): its holders are all
+   * rendered, and it lands, before another month's are, and its landing
+   * lets it go. So the writer holds one large month ahead at a time.
+   */
+  private month: string | null = null
+  /** Whether the month's holders are all rendered: its landing is owed. */
+  private monthDone = false
 
   /**
    * `whole` renders the folder whole at the first save: after a rebuild,
@@ -578,6 +626,7 @@ export class OrgWriter {
     let marked = false
     let holdersRendered = 0
     let charsRendered = 0
+    let landing = false
     const waiting = new Map(this.stepped.map(s => [s.id, s.entry]))
     for (const id of due) {
       const name = writtenName(db, id)
@@ -585,7 +634,7 @@ export class OrgWriter {
       // Its last holder is rendered: it waits for the save that lands them.
       if (entry !== undefined && entry.name === name && waiting.get(id) === entry) continue
       if (entry === undefined || entry.name !== name) {
-        entry = { name, holders: null, gathered: [], after: 0, fields: false, at: 0, steps: 0 }
+        entry = { name, holders: null, gathered: [], after: 0, fields: false, resolved: 0, queues: new Map(), sorted: new Set(), steps: 0 }
         this.catching.set(id, entry)
         this.named.add(id)
         // The name this catch-up renders is one a holder's file may hold,
@@ -602,10 +651,38 @@ export class OrgWriter {
         }
       }
       const holders: string[] = entry.holders
-      const from = entry.at
-      const next = function* () {
-        for (let i = from; i < holders.length; i++) yield { holder: holders[i]!, file: where.headingFile(holders[i]!) }
+      // The file each holder's heading is in, found a chunk a step before
+      // any is rendered (E107): a month's holders are then rendered together.
+      if (entry.resolved < holders.length) {
+        if (marked || finished.length > 0) break
+        const chunk = holders.slice(entry.resolved, entry.resolved + costs.resolveChunk)
+        const files = where.headingFiles(chunk)
+        for (let i = 0; i < chunk.length; i++) {
+          // A holder no file writes (one in the trash) has nothing to catch up.
+          const file = files[i]
+          if (file === null || file === undefined) continue
+          const queue = entry.queues.get(file)
+          if (queue === undefined) entry.queues.set(file, [chunk[i]!])
+          else queue.push(chunk[i]!)
+        }
+        entry.resolved += chunk.length
+        if (entry.resolved < holders.length || chunk.length > costs.gatherInline) {
+          this.lastRead = { rows: chunk.length, path: null, bytes: 0, chars: 0 }
+          return 'gathered'
+        }
       }
+      // A large month: a Library month too large to read, cut and render in one step.
+      const large = (path: string) => rendersByPages(path) && primesFirst({ mb: sizeOf(path) / 1_048_576, held: false }, costs)
+      const unit = this.nextUnit(entry, large)
+      // The month in progress, none of whose holders are this node's left: it lands first.
+      if (unit === 'land') {
+        landing = true
+        break
+      }
+      // A node's first rendering steps read cold: they take fewer holders (EA15b part 2e).
+      const now = entry.steps >= 2 ? costs : { ...costs, maxHolders: Math.min(costs.maxHolders, costs.firstHolders << entry.steps) }
+      const take = unit === null ? [] : this.takeOf(entry, unit, now)
+      const next = () => take.values()
       // A file with no copy to start from renders whole, as if held.
       const whole = new Set<string>()
       // A Library month held with its text renders its holders' pages alone
@@ -615,8 +692,6 @@ export class OrgWriter {
         held: this.held.has(path) || whole.has(path),
         byPages: rendersByPages(path) && this.held.get(path)?.empty === false,
       })
-      // A node's first rendering steps read cold: they take fewer holders (EA15b part 2e).
-      const now = entry.steps >= 2 ? costs : { ...costs, maxHolders: Math.min(costs.maxHolders, costs.firstHolders << entry.steps) }
       let plan = planStep(next(), fileOf, now)
       while (plan.kind === 'prime') {
         const path = plan.path
@@ -636,7 +711,14 @@ export class OrgWriter {
         whole.add(path)
         plan = planStep(next(), fileOf, now)
       }
-      entry.at += plan.taken
+      // The holders taken leave their queues, in the order they were offered.
+      let left = plan.taken
+      for (const path of unit === null ? [] : unit.paths) {
+        const queue = entry.queues.get(path)!
+        const n = Math.min(left, queue.length)
+        queue.splice(0, n)
+        left -= n
+      }
       let holdersMarked = 0
       let drawn = 0
       const rendering: HeldFile[] = []
@@ -665,7 +747,12 @@ export class OrgWriter {
           this.keep(rendering)
         }
       }
-      if (entry.at >= holders.length) finished.push({ id, name, entry })
+      if (entry.resolved >= holders.length && [...entry.queues.values()].every(queue => queue.length === 0)) finished.push({ id, name, entry })
+      // A month whose holders are all rendered lands, and is let go, before another's start.
+      if (unit !== null && unit.month !== null && holdersMarked > 0) {
+        this.month = unit.month
+        this.monthDone = (entry.queues.get(unit.month)?.length ?? 0) === 0
+      }
       // A step renders one node's holders.
       if (holdersMarked > 0) {
         marked = true
@@ -676,9 +763,87 @@ export class OrgWriter {
       }
     }
     this.stepped = [...this.stepped, ...finished]
-    if (!marked && finished.length === 0) return null
+    if (!marked && finished.length === 0) return landing ? 'landing' : null
     this.lastRead = { rows: holdersRendered, path: null, bytes: 0, chars: charsRendered }
     return 'rendered'
+  }
+
+  /**
+   * The files a step takes `entry`'s holders from next (E107): the large
+   * month in progress while it has any; else the small files, several a
+   * step as the plan takes them; else the next large month. 'land' while
+   * the month in progress has none of them and waits for its landing; null
+   * with no holder left.
+   */
+  private nextUnit(entry: Catching, large: (path: string) => boolean): { paths: string[]; month: string | null } | 'land' | null {
+    if (this.month !== null) {
+      if ((entry.queues.get(this.month)?.length ?? 0) > 0) return { paths: [this.month], month: this.month }
+      if (this.unsaved.has(this.month)) return 'land'
+      this.month = null
+      this.monthDone = false
+    }
+    const small = [...entry.queues].filter(([path, queue]) => queue.length > 0 && !large(path)).map(([path]) => path)
+    if (small.length > 0) return { paths: small, month: null }
+    for (const [path, queue] of entry.queues) if (queue.length > 0) return { paths: [path], month: path }
+    return null
+  }
+
+  /**
+   * The holders a step offers the plan from `unit` (E107). A Library month
+   * held with its text offers them by page, the pages first ordered by
+   * their place in the month: one page's holders share a step, and the
+   * pages offered stop before their characters pass `stepChars`, one page
+   * at least.
+   */
+  private takeOf(entry: Catching, unit: { paths: string[]; month: string | null }, costs: StepCosts): Array<{ holder: string; file: string }> {
+    const take: Array<{ holder: string; file: string }> = []
+    const month = unit.month
+    const file = month === null ? undefined : (this.unsaved.get(month) ?? this.held.get(month))
+    if (month === null || file === undefined || file.empty || !file.byPages) {
+      for (const path of unit.paths) {
+        for (const holder of entry.queues.get(path)!) {
+          if (take.length >= costs.maxHolders) return take
+          take.push({ holder, file: path })
+        }
+      }
+      return take
+    }
+    const queue = entry.queues.get(month)!
+    if (!entry.sorted.has(month)) {
+      const order = new Map(queue.map(holder => [holder, Math.min(...file.pagesOf(holder).map(p => p.at), Infinity)]))
+      queue.sort((a, b) => order.get(a)! - order.get(b)!)
+      entry.sorted.add(month)
+    }
+    const pages = new Set<number>()
+    let chars = 0
+    for (const holder of queue) {
+      if (take.length >= costs.maxHolders) break
+      const fresh = file.pagesOf(holder).filter(p => !pages.has(p.at))
+      const more = fresh.reduce((n, p) => n + p.chars, 0)
+      if (pages.size > 0 && fresh.length > 0 && chars + more > costs.stepChars) break
+      for (const p of fresh) pages.add(p.at)
+      chars += more
+      take.push({ holder, file: month })
+    }
+    return take
+  }
+
+  /**
+   * Whether what the steps rendered lands now, whatever the cadence (E107):
+   * the month in progress has all its holders rendered, or the pages kept
+   * ahead pass `landChars`.
+   */
+  landOwed(): boolean {
+    if (this.month === null || !this.unsaved.has(this.month)) return false
+    if (this.monthDone) return true
+    let chars = 0
+    for (const file of this.unsaved.values()) chars += file.pagesAhead
+    return chars > (this.steps.costs ?? STEP_COSTS).landChars
+  }
+
+  /** The files the writer holds now, the ones the steps rendered among them: the tests read them. */
+  get holding(): string[] {
+    return [...this.held.keys()]
   }
 
   /** What the last step read or rendered: holders' rows, or a file and its bytes; a rendering step's characters rendered. */
@@ -751,6 +916,8 @@ export class OrgWriter {
   reset(reason: string): void {
     this.coldReason = reason
     this.readAhead = null
+    this.month = null
+    this.monthDone = false
     // What the steps rendered is rendered again with everything else.
     this.unsaved.clear()
   }
@@ -850,6 +1017,13 @@ export class OrgWriter {
         this.keep(rendering)
         const cuts = new Map<string, HeadingCut>()
         for (const file of rendering) if (file.headings !== null) cuts.set(file.path, file.headings)
+        // The month whose holders are all rendered has landed: it is let go,
+        // and the next month starts (E107).
+        if (this.month !== null && this.monthDone && unsaved.has(this.month)) {
+          this.held.delete(this.month)
+          this.month = null
+          this.monthDone = false
+        }
         return {
           files,
           whole: false,
@@ -870,6 +1044,8 @@ export class OrgWriter {
     this.coldReason = null
     this.held.clear()
     this.unsaved.clear()
+    this.month = null
+    this.monthDone = false
     this.keys = definitionKeys(db)
     // Every holder is written: each node no typing defers is caught up.
     this.catching.clear()
@@ -975,6 +1151,8 @@ export class OrgWriter {
     const forced = this.forced
     this.forced = null
     this.readAhead = null
+    this.month = null
+    this.monthDone = false
     this.unsaved.clear()
     this.relabel = new Map()
     this.stepped = []

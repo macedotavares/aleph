@@ -1838,6 +1838,8 @@ export function createWorkspaceSession(
           const step = writer.stepLabels()
           // No holder is left to render: what the steps rendered lands.
           if (step === null) return writer.ahead() ? landSteps(at) : caughtUp(false)
+          // A large month's steps are done: it lands before another month starts (E107).
+          if (step === 'landing') return landSteps(at)
           logStep(step, at)
           if (step === 'rendered' && landDue(at)) return landSteps(performance.now())
           // A step writes nothing: the next follows.
@@ -1890,6 +1892,10 @@ export function createWorkspaceSession(
           if (writer.ahead()) land(at)
           break
         }
+        if (step === 'landing') {
+          land(at)
+          continue
+        }
         logStep(step, at)
         if (step !== 'rendered') continue
         rendered = true
@@ -1909,7 +1915,8 @@ export function createWorkspaceSession(
      */
     const landDue = (at: number): boolean => {
       aheadSince ??= at
-      return performance.now() - aheadSince >= CATCH_UP_LAND_MS || writer.aheadOf.files >= CATCH_UP_LAND_FILES
+      // Or sooner, when the month in progress is done or its pages ahead grew large (E107).
+      return performance.now() - aheadSince >= CATCH_UP_LAND_MS || writer.aheadOf.files >= CATCH_UP_LAND_FILES || writer.landOwed()
     }
 
     /**

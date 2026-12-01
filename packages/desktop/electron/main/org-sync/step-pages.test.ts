@@ -75,6 +75,34 @@ function source(twice = false): string {
   return text + `** Properties\n${drawer('00000000-0000-0000-0000-000000000005', at)}*** stage\n${drawer(FIELD, at, ':TYPE: free\n')}`
 }
 
+const APRIL = 'library/2026-04.org'
+const pageId = (n: number) => `ee000000-0000-4000-a000-${String(n).padStart(12, '0')}`
+const rowId = (n: number, r: number) => `ee000000-0000-4000-c000-${String(n * 1000 + r).padStart(12, '0')}`
+
+/**
+ * A source of Library pages, each a heading with rows under it, some rows
+ * holding Draft. `pages` gives each page's month, its row count and which
+ * of its rows hold Draft; a holder row's making time is `heldAt(page, row)`,
+ * which orders the steps' holders.
+ */
+function pagesSource(
+  pages: ReadonlyArray<{ month: number; rows: number; holders: readonly number[] }>,
+  heldAt: (page: number, row: number) => number,
+): string {
+  let text = `* Root\n${drawer(ROOT_BLOCK_ID, at)}** Home\n${drawer(HOME_BLOCK_ID, at)}`
+  text += `*** Draft\n${drawer(NODE, stamp(new Date(2025, 11, 1, 9, 0).getTime()))}`
+  text += `** Library\n${drawer('00000000-0000-0000-0000-000000000002', at)}`
+  pages.forEach((p, n) => {
+    text += `*** Page ${n}\n${drawer(pageId(n), stamp(new Date(2026, p.month - 1, 1, 8, 0).getTime() + n * 60_000))}`
+    for (let r = 0; r < p.rows; r++) {
+      const held = p.holders.includes(r)
+      const made = held ? heldAt(n, r) : new Date(2026, p.month - 1, 2, 8, 0).getTime()
+      text += `**** Row ${n}.${r}, a few words long\n${drawer(rowId(n, r), stamp(made), held ? holds : '')}`
+    }
+  })
+  return text + `** Properties\n${drawer('00000000-0000-0000-0000-000000000005', at)}*** stage\n${drawer(FIELD, at, ':TYPE: free\n')}`
+}
+
 interface Run {
   db: Database
   ctx: Ctx
@@ -162,6 +190,8 @@ function catchUp(run: Run, between: (n: number) => void = () => {}): { rendered:
     between(n)
     const kind = writer.stepLabels()
     if (kind === null) break
+    // A large month's steps done: it lands before another starts, as the session lands it.
+    if (kind === 'landing') land(writer.render())
     if (kind !== 'rendered') continue
     holders.push(writer.stepRead.rows)
     if (++rendered % 3 === 0) land(writer.render())
@@ -206,6 +236,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
         if (n > 200) expect.fail("the catch-up doesn't end")
         const kind = writer.stepLabels()
         if (kind === null) break
+        if (kind === 'landing') land(writer.render())
         if (kind !== 'rendered') continue
         done += writer.stepRead.rows
         if (++rendered % 3 !== 0) continue
@@ -372,6 +403,116 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
       },
       source(),
       { costs: { ...STEP_COSTS, firstHolders: 250 }, sizeOf: path => (path === MARCH ? 25 * 1_048_576 : 0), noCopy: MARCH },
+    )
+  }, 60_000)
+
+  // E107's second round: a catch-up holds one large month at a time. Two
+  // months of 300 pages, every tenth page's row 1 holding Draft, the rows
+  // made in turn, a March one then an April one: in order of making the
+  // steps would go back and forth.
+  it('steps go month by month: the first month lands, and is let go, before a step reads the second', () => {
+    const pages = [
+      ...Array.from({ length: 300 }, (_, n) => ({ month: 3, rows: 2, holders: n % 10 === 0 ? [1] : [] })),
+      ...Array.from({ length: 300 }, (_, n) => ({ month: 4, rows: 2, holders: n % 10 === 0 ? [1] : [] })),
+    ]
+    const heldAt = (n: number) => new Date(2026, 4, 1, 8, 0).getTime() + ((n % 300) * 2 + (n >= 300 ? 1 : 0)) * 60_000
+    workspace(
+      run => {
+        const { db, folder, writer, land } = run
+        rename(run)
+        const kinds: Array<{ kind: string; path: string | null; holding: string[]; ahead: number }> = []
+        for (let n = 0; ; n++) {
+          if (n > 200) expect.fail("the catch-up doesn't end")
+          const kind = writer.stepLabels()
+          if (kind === null) break
+          if (kind === 'landing') {
+            land(writer.render())
+            continue
+          }
+          kinds.push({ kind, path: writer.stepRead.path, holding: writer.holding.filter(p => p === MARCH || p === APRIL), ahead: writer.aheadOf.files })
+          if (kind === 'rendered' && writer.landOwed()) land(writer.render())
+        }
+        if (writer.ahead()) land(writer.render())
+        // Never both months held at once.
+        for (const k of kinds) expect(k.holding.length, JSON.stringify(k)).toBeLessThan(2)
+        // April is read with nothing ahead: March landed and was let go.
+        const aprilRead = kinds.findIndex(k => k.kind === 'read' && k.path === APRIL)
+        expect(aprilRead).toBeGreaterThan(0)
+        expect(kinds[aprilRead]).toMatchObject({ ahead: 0, holding: [] })
+        expect(kinds.filter(k => k.kind === 'read').map(k => k.path)).toEqual([MARCH, APRIL])
+        expect(behind(db)).toBe(0)
+        sameAsFull('caught up', db, folder)
+      },
+      pagesSource(pages, heldAt),
+      { costs: { ...STEP_COSTS, firstHolders: 250 }, sizeOf: path => (path === MARCH || path === APRIL ? 30 * 1_048_576 : 0) },
+    )
+  }, 60_000)
+
+  // One page of 400 rows, 40 of them holding Draft, and 200 small pages
+  // with one holder each, the rows made in turn: the 312,248-character page
+  // of the grown folders in miniature.
+  it("one page's holders share a step, and a step renders no more than its bound but one page", () => {
+    const pages = [{ month: 3, rows: 400, holders: Array.from({ length: 40 }, (_, k) => k * 10) }, ...Array.from({ length: 200 }, () => ({ month: 3, rows: 2, holders: [1] }))]
+    const heldAt = (n: number, r: number) => new Date(2026, 4, 1, 8, 0).getTime() + (n === 0 ? (r / 10) * 5 : n) * 60_000
+    const bound = 20_000
+    workspace(
+      run => {
+        const { db, folder, writer, land } = run
+        rename(run)
+        const big = (() => {
+          const text = folder.get(MARCH)!
+          const start = text.indexOf('* Page 0\n')
+          return text.indexOf('\n* Page 1\n') + 1 - start
+        })()
+        expect(big).toBeGreaterThan(bound)
+        const drawn: number[] = []
+        for (let n = 0; ; n++) {
+          if (n > 400) expect.fail("the catch-up doesn't end")
+          const kind = writer.stepLabels()
+          if (kind === null) break
+          if (kind === 'rendered') drawn.push(writer.stepRead.chars)
+          if (writer.landOwed()) land(writer.render())
+        }
+        if (writer.ahead()) land(writer.render())
+        // The large page in one step, alone; every other step under the
+        // bound, counted from the pages before the render: the new name adds
+        // ten characters a holder, 50 holders a step at most.
+        expect(drawn.filter(chars => chars >= big)).toHaveLength(1)
+        for (const chars of drawn.filter(chars => chars < big)) expect(chars).toBeLessThanOrEqual(bound + 50 * ', reviewed'.length)
+        expect(behind(db)).toBe(0)
+        sameAsFull('caught up', db, folder)
+      },
+      pagesSource(pages, heldAt),
+      { costs: { ...STEP_COSTS, firstHolders: 250, maxHolders: 50, stepChars: bound }, sizeOf: path => (path === MARCH ? 30 * 1_048_576 : 0) },
+    )
+  }, 60_000)
+
+  it("the pages kept ahead land once they pass their bound, before the month's end", () => {
+    const pages = Array.from({ length: 300 }, (_, n) => ({ month: 3, rows: 2, holders: [1] }))
+    const heldAt = (n: number) => new Date(2026, 4, 1, 8, 0).getTime() + n * 60_000
+    workspace(
+      run => {
+        const { db, folder, writer, land } = run
+        rename(run)
+        // The landings owed while the month still had holders to render: by size.
+        let bySize = 0
+        for (let n = 0; ; n++) {
+          if (n > 400) expect.fail("the catch-up doesn't end")
+          const kind = writer.stepLabels()
+          if (kind === null) break
+          if (kind === 'rendered' && writer.landOwed()) {
+            if (writer.labelsBehind() && behind(db) > 0 && run.writer.stepRead.rows > 0) bySize++
+            land(writer.render())
+          }
+        }
+        if (writer.ahead()) land(writer.render())
+        // Landed by size several times before the month's end landed it.
+        expect(bySize).toBeGreaterThan(2)
+        expect(behind(db)).toBe(0)
+        sameAsFull('caught up', db, folder)
+      },
+      pagesSource(pages, heldAt),
+      { costs: { ...STEP_COSTS, firstHolders: 250, maxHolders: 20, stepChars: 4_000, landChars: 10_000 }, sizeOf: path => (path === MARCH ? 30 * 1_048_576 : 0) },
     )
   }, 60_000)
 

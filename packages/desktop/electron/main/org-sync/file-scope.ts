@@ -235,6 +235,12 @@ class IndexWalk {
 export class IndexFiles extends IndexWalk {
   private readonly headings = new Map<string, string | null>()
 
+  /** The file each of `ids`' headings is in, their places read in one statement (E107). */
+  headingFiles(ids: readonly string[]): Array<string | null> {
+    this.readPlaces(ids)
+    return ids.map(id => this.headingFile(id))
+  }
+
   /** The file `id`'s heading is in. */
   headingFile(id: string, depth = 0): string | null {
     const known = this.headings.get(id)
@@ -408,6 +414,29 @@ export class HeldFile {
       length += page.text.length - (end - start)
     }
     return length
+  }
+
+  /** The characters of the pages rendered since its text, kept beside it (E107). */
+  get pagesAhead(): number {
+    let chars = 0
+    for (const page of this.pages.values()) chars += page.text.length
+    return chars
+  }
+
+  /**
+   * The pages of a Library month held with its text that hold a heading of
+   * `id`, each with its text's length now (E107): what a step that renders
+   * `id` renders. None for any other file.
+   */
+  pagesOf(id: string): Array<{ at: number; chars: number }> {
+    const cut = this.cut
+    if (!this.byPages || cut === null) return []
+    return this.topsOf(id).map(at => {
+      const page = this.pages.get(at)
+      if (page !== undefined) return { at, chars: page.text.length }
+      const [start, end] = cut.range(at)
+      return { at, chars: end - start }
+    })
   }
 
   /** Whether it holds no text: a file the folder doesn't hold, or one never rendered. */
