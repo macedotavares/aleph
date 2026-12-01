@@ -50,6 +50,8 @@ import { workspaceIndexDir } from './workspace-index.js'
 import { listenForUrls, openUrl, registerUrlScheme, urlInArgv, type UrlSchemeHost } from './url-scheme.js'
 import { SNAPSHOT_QUIT_WAIT_MS } from './org-sync/snapshot.js'
 import { installAudit } from './audit.js'
+import { setAppPage } from './app-page.js'
+import { guardWindows } from './window-guard.js'
 
 // The efficiency audit's counters, before anything they count runs
 // (`ALEPH_AUDIT=1`, ./audit.ts); nothing without the switch.
@@ -72,6 +74,11 @@ if (typeof __ALEPH_VERSION__ !== 'undefined') {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const RENDERER_DEV_URL = process.env['ELECTRON_RENDERER_URL']
+const RENDERER_FILE = path.join(__dirname, '../renderer/index.html')
+
+// Every window stays on Aleph's page, and every channel answers it alone (S1, ./app-page.ts).
+setAppPage(RENDERER_DEV_URL ?? pathToFileURL(RENDERER_FILE).href)
+guardWindows()
 
 // The renderer shows a workspace's attachments over `aleph-asset:` URLs
 // (A1, docs/plans/attachments.md): the dev build loads over HTTP, so
@@ -246,11 +253,6 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
     })
   }
 
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http://') || url.startsWith('https://')) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
-
   loadRenderer(win)
 
   return win
@@ -268,7 +270,7 @@ const WEB_PREFERENCES = {
 /** The renderer, at `hash` when given: `capture` is the quick-capture window (W2). */
 function loadRenderer(win: BrowserWindow, hash?: string): void {
   if (RENDERER_DEV_URL) void win.loadURL(hash === undefined ? RENDERER_DEV_URL : `${RENDERER_DEV_URL}#${hash}`)
-  else void win.loadFile(path.join(__dirname, '../renderer/index.html'), hash === undefined ? {} : { hash })
+  else void win.loadFile(RENDERER_FILE, hash === undefined ? {} : { hash })
 }
 
 /**

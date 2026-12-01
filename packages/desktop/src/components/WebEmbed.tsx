@@ -136,6 +136,10 @@ export function LinkCard({ url, blockId, bare = false, onRemove }: { url: string
           className="web-embed-player"
           src={player}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          // The player runs its own page and opens its links in the browser
+          // (a new window goes there, ../../electron/main/window-guard.ts);
+          // it never leads Aleph's window anywhere (S1).
+          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
           aria-label={url}

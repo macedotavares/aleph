@@ -836,6 +836,43 @@ The rules this area keeps, and the tests that hold them:
   neighbours from files read in part holds every row the index places
   between them where a row that stays is placed again (`runAsks`).
 
+## The window's own page
+
+Every Aleph window shows Aleph's page and nothing else (S1 of CH0's security audit,
+2026-12-01). The preload runs in whatever page a window holds, so a web page that
+reached one would hold the whole bridge: every note, the local API's switch, a file
+written into `assets/` and opened. Aleph's page is the dev server's origin in
+development and the built `index.html` at any hash in the packaged app
+(`electron/main/app-page.ts`, set once at start). Three layers keep it alone:
+
+- **The main process refuses the way in** (`window-guard.ts`). One `web-contents-created`
+  handler gives every web contents in the default session a `will-navigate` handler
+  (a web address goes to the browser, anything else nowhere), a `will-redirect` handler
+  that refuses a main-frame redirect away, and a window-open handler that sends a web
+  address to the browser and opens no window. Keep page's windows load the web by
+  design, each in its own session with no preload, and are left out by their session.
+  Electron's windows load no dropped link or file (`navigateOnDragDrop` off by default),
+  and no window turns it on.
+- **Every channel answers Aleph's page alone** (`ipc/guard.ts`). Channels are registered
+  through `handleFromApp` and `onFromApp`, which check the sender's frame
+  (`event.senderFrame`) is a top frame showing Aleph's page; a call from any other page
+  or a frame inside it is refused before its handler runs, a synchronous one answered
+  with `null`. `ipc/guard.test.ts` fails when a file in the main process calls
+  `ipcMain.handle` or `ipcMain.on` past them (the audit's counters aside).
+- **The renderer cancels a drop where nothing takes it** (`src/lib/drop-guard.ts`, both
+  windows): a drag over such a place shows the no-drop cursor. A place that takes a drop
+  cancels the event itself and is left alone, as is an editor, where dropped text lands
+  as typing does. The video players' frames (`WebEmbed.tsx`) are sandboxed: their own
+  scripts, storage, fullscreen and new windows (which go to the browser), and no way to
+  lead Aleph's window anywhere.
+
+`e2e/foreign-pages.spec.ts` holds it: a web link dropped on the sidebar, the title bar
+and the quick-capture window leaves each on Aleph's page; a drop that Chromium loads
+(a window with `navigateOnDragDrop` on) is refused by the main process; a link the page
+follows goes to the browser and a `file:` address nowhere; and a web page loaded into a
+window by the main process itself can call no channel. `app-page.test.ts` holds what
+counts as Aleph's page.
+
 ## Writing the workspace from outside
 
 Since 2026-10-19 (`docs/plans/backlog-in-aleph.md`), a script can change the workspace through

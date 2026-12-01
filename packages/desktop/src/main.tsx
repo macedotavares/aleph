@@ -14,6 +14,7 @@ import { followWorkspaceSettings, loadWorkspaceSettings } from './lib/workspace-
 import { listenForGraphChanges } from './services/local-data-service.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { installCssGlyphs } from './lib/css-glyphs.js'
+import { guardDrops } from './lib/drop-guard.js'
 // The faces, bundled (design-system D46; Geist since 2026-11-14): Geist for
 // the window, Geist Mono for code, each variable and with its italic, in
 // subsets the browser loads only for the characters a page uses.
@@ -47,6 +48,9 @@ followTextSettingsAcrossWindows()
 
 // A search node on screen runs again after any write (docs/plans/live-search-results.md).
 listenForGraphChanges()
+
+// A drag let go where nothing takes it does nothing, in both windows (lib/drop-guard.ts).
+guardDrops(window)
 
 // The icons CSS draws, as a web link's globe (lib/css-glyphs.ts).
 installCssGlyphs()
