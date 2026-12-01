@@ -671,7 +671,7 @@ type on top would compete with them. Where the type matters, in a
 formula's slot, the rows that fit are brightened while you point. Field
 definitions already have a bullet per type.
 
-### A name, a value, or both (a lean, to decide)
+### A name, a value, or both (decided in the seventh round)
 
 - **A formula row at rest** shows its name and its value (`Total  965`),
   or the value alone when it has no name. With the caret in it:
@@ -723,12 +723,9 @@ No reason against it, but four requirements:
 
 ## Open questions
 
-1. *(Lean above.)* A name, a value or both: are those the rules?
-2. Bullets by data type, beyond the formula's? Claude is against for plain
-   rows.
-3. The script runtime: decided after formulas ship, with a case that needs
+1. The script runtime: decided after formulas ship, with a case that needs
    it?
-4. **For later, with real examples** (your word, 2026-12-01): a field set
+2. **For later, with real examples** (your word, 2026-12-01): a field set
    by a formula on the definition, for every tag that binds it, as `Set
    by` is today, or on one tag's binding, as a calculated column belongs to
    one Table?
@@ -768,5 +765,11 @@ No reason against it, but four requirements:
   - a bullet of its own for formula rows;
   - formulas inside a sentence, once name and value are settled;
   - one command registry (noted in `docs/plans/mcp-and-api.md`).
+- **2026-12-01, seventh round**: decided, by your answers:
+  - a name, a value or both, as the sixth round's lean has it: a formula
+    row shows its name and value, a link shows the name, an inline formula
+    shows the value, and inside a formula each link's value shows faint
+    while the caret is in it;
+  - no bullets by data type; the formula's bullet alone.
 
 The answers land here, dated, and a stage is planned from them.
