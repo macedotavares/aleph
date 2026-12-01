@@ -1,0 +1,72 @@
+// A world held in memory, for the formula tests and the oracle's: nodes by
+// id, each a value, a formula evaluated on demand (a cycle answering
+// `#REF!`), rows, the rows above it, fields, or gone.
+
+import type { FormulaOptions, FormulaValue, FormulaWorld } from '../types/formula.js'
+import { evaluateText } from './evaluate.js'
+import { EMPTY, ERRORS, num, text } from './values.js'
+
+export interface TestNode {
+  readonly value?: FormulaValue | number | string
+  readonly formula?: string
+  readonly rows?: readonly string[]
+  readonly above?: readonly string[]
+  readonly fields?: Readonly<Record<string, FormulaValue | number | string>>
+  readonly gone?: true
+}
+
+export interface TestWorldSpec {
+  readonly self?: string
+  readonly nodes?: Readonly<Record<string, TestNode>>
+  readonly today?: string
+}
+
+/** Counts of what the evaluator asked the world, for tests that count rather than time. */
+export interface WorldCounts {
+  value: number
+  rows: number
+}
+
+function asValue(v: FormulaValue | number | string | undefined): FormulaValue {
+  if (v === undefined) return EMPTY
+  if (typeof v === 'number') return num(v)
+  if (typeof v === 'string') return text(v)
+  return v
+}
+
+export const DOT: FormulaOptions = { decimalMark: '.', separator: ',' }
+
+export function testWorld(
+  spec: TestWorldSpec,
+  options: FormulaOptions = DOT,
+  counts: WorldCounts = { value: 0, rows: 0 },
+  visiting: ReadonlySet<string> = new Set(),
+): FormulaWorld {
+  const nodes = spec.nodes ?? {}
+  const self = spec.self ?? 'self'
+  const world: FormulaWorld = {
+    self,
+    today: spec.today ?? '2026-12-01',
+    value(id) {
+      counts.value++
+      const node = nodes[id]
+      if (node === undefined || node.gone === true) return ERRORS.trashed
+      if (node.formula !== undefined) {
+        if (visiting.has(id)) return ERRORS.cycle
+        const inner = testWorld({ ...spec, self: id }, options, counts, new Set([...visiting, id]))
+        return evaluateText(node.formula, inner, options)?.value ?? ERRORS.parse
+      }
+      return asValue(node.value)
+    },
+    isFormula: (id) => nodes[id]?.formula !== undefined,
+    rows(id) {
+      counts.rows++
+      const node = nodes[id]
+      if (node === undefined || node.gone === true) return null
+      return node.rows ?? []
+    },
+    above: (id) => nodes[id]?.above ?? [],
+    field: (id, field) => asValue(nodes[id]?.fields?.[field]),
+  }
+  return world
+}

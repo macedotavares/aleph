@@ -5,9 +5,9 @@ Planned 2026-12-01, from the decisions in
 the language alone: types, a parser, an evaluator, the essentials' sixteen
 functions, the errors, and numbers read by a decimal mark, all in
 `@aleph/shared`, held by tests against LibreOffice. It touches nothing
-EA15 changes, so it runs beside EA15 in its own worktree. **Five questions
-wait for you (section 9). The steps are written for the leans given there.**
-Examples are invented.
+EA15 changes, so it runs beside EA15 in its own worktree. **Section 9's
+five questions were answered 2026-12-01: every lean, at your word ("do
+it").** Examples are invented.
 
 ## 0. What FX1 is, and isn't
 
@@ -244,6 +244,8 @@ roadmap's conventions).
 
 ## 9. Decide first
 
+Answered 2026-12-01: each lean below, at your word.
+
 1. **A cycle's token.** The lean: Google Sheets' `#REF!`, its words in
    place saying the formula reads itself. Or LibreOffice's `Err:522`, or a
    new `#CYCLE!`.
@@ -258,3 +260,42 @@ roadmap's conventions).
    lists must be of one length. The lean: yes, both.
 5. **Grouped numbers in rows** (`1.234,50`): read as numbers. The lean:
    yes.
+
+## 10. As built (2026-12-01)
+
+Shipped the same day, in the cloud, version 0.1.66.
+
+- **Files.** `src/types/formula.ts`; `src/formula/`: `lex.ts`, `parse.ts`,
+  `values.ts` (errors, dates, text, comparison), `numbers.ts`,
+  `criteria.ts`, `call.ts` (what a function sees of its call),
+  `functions.ts`, `evaluate.ts`, `canonical.ts`, `test-world.ts` (a world
+  in memory for the tests), and `oracle/` (`corpus.ts`, `oracle.json`,
+  `oracle.test.ts`); the builder, `scripts/formula-oracle.ts`, run by
+  `pnpm oracle` (`tsx`, the desktop's version, joined the package's
+  devDependencies). `src/formula/index.ts` is what `@aleph/shared` exports.
+- **The oracle.** 213 formulas, computed by LibreOffice 24.2.7 headless in
+  the cloud's container. The evaluator agrees with all but twelve, each a
+  date LibreOffice shows as a serial number, where the corpus holds Aleph's
+  own answer and says why. The run's errors map one way: LibreOffice's
+  `Err:504` (an argument of the wrong kind) is `#VALUE!`.
+- **What the oracle changed.** LibreOffice reads a boolean as 1 or 0
+  wherever it compares, counts, matches or joins one, so the evaluator does
+  too, by question 2's answer: `TRUE>1` is FALSE, `TRUE=1` is TRUE,
+  `TRUE&""` is "1", a TRUE row counts in `SUM`, `COUNT`, `MIN` and `MAX`,
+  and `COUNTIF(…;1)` matches it. A boolean still shows as TRUE or FALSE
+  when it is the result. `0^-1` is `#NUM!`, as there, and `#NUM!` joined
+  the error codes for a result no number holds. Text compares without
+  regard to case and with regard to accents (`"é"="e"` is FALSE).
+- **Beyond the plan.** `FormulaWorld.isFormula`, since a formula whose
+  result is text still stands for its value where either is taken; and
+  `FormulaReads.fieldsAcross`, the fields read on every row of a list. A
+  node's rows read (`reads.rows`) cover their values, so a read set stays
+  small for a long list: `SUM` over 100,000 rows asks `rows` once and
+  `value` once a row, and records one node.
+- **A field read where either is taken** follows the link's rule: a node
+  that is plain text stands for its rows (`[[Orders]][Price]` is the prices
+  across them), any other for its own field. FX4 holds it to real
+  examples.
+- **Tests.** 261 in `src/formula` (the parser, numbers, the text, the
+  evaluator and the oracle's 213), the package's 543 in all, and the
+  typecheck of shared, desktop, org and api, all passing.

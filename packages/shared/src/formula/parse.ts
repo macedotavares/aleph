@@ -1,0 +1,201 @@
+// A formula row's text, parsed (FX1, docs/plans/fx1-the-formula-language.md §3).
+//
+// The text is `Name =body`, or `=body` with no name: the first `=` outside a
+// link starts the formula, as a cell's does, so `Over =[[a]]>[[b]]` names a
+// test and `=[[a]]=[[b]]` compares. Precedence, lowest first, as LibreOffice
+// parses it: comparison; `&`; `+ -`; `* /`; `^`; `%` after a value; `- +`
+// before one (so `-2^2` is 4). Every operator groups to the left.
+
+import { linkSpans } from '../link-spans.js'
+import type {
+  FormulaBinaryOp,
+  FormulaLinkNode,
+  FormulaNode,
+  FormulaOptions,
+  FormulaWord,
+  FormulaWordNode,
+  ParsedFormula,
+} from '../types/formula.js'
+import { FormulaSyntaxError, lexFormula, readFormulaLink, type Token } from './lex.js'
+
+const BINARY: Readonly<Record<string, number>> = {
+  '=': 10,
+  '<>': 10,
+  '<': 10,
+  '>': 10,
+  '<=': 10,
+  '>=': 10,
+  '&': 20,
+  '+': 30,
+  '-': 30,
+  '*': 40,
+  '/': 40,
+  '^': 50,
+}
+const PERCENT = 60
+const PREFIX = 70
+
+export const FORMULA_WORDS: ReadonlySet<FormulaWord> = new Set(['THIS', 'CHILDREN', 'ABOVE'])
+
+/** Where the formula starts in a row's text: its name and the offset after its `=`; null when the text holds none. */
+export function splitFormula(text: string): { readonly name: string | null; readonly bodyFrom: number } | null {
+  const spans = linkSpans(text)
+  let s = 0
+  for (let i = 0; i < text.length; i++) {
+    while (s < spans.length && spans[s]![1] <= i) s++
+    const span = spans[s]
+    if (span !== undefined && span[0] <= i && i < span[1]) {
+      i = span[1] - 1
+      continue
+    }
+    if (text[i] === '=') {
+      const name = text.slice(0, i).trim()
+      return { name: name === '' ? null : name, bodyFrom: i + 1 }
+    }
+  }
+  return null
+}
+
+/** The ids of the block links in `text` from `from`, once each, in order; read even when the formula doesn't parse. */
+function linksIn(text: string, from: number): string[] {
+  const ids: string[] = []
+  let i = text.indexOf('[[', from)
+  while (i >= 0) {
+    const read = readFormulaLink(text, i)
+    if (read === null) {
+      i = text.indexOf('[[', i + 1)
+      continue
+    }
+    if (read.link !== null && !ids.includes(read.link.id)) ids.push(read.link.id)
+    i = text.indexOf('[[', read.end)
+  }
+  return ids
+}
+
+class Parser {
+  private pos = 0
+
+  constructor(private readonly tokens: readonly Token[]) {}
+
+  peek(): Token {
+    return this.tokens[this.pos]!
+  }
+
+  private next(): Token {
+    const token = this.tokens[this.pos]!
+    if (token.t !== 'end') this.pos++
+    return token
+  }
+
+  expr(min: number): FormulaNode {
+    let left = this.prefix()
+    for (;;) {
+      const token = this.peek()
+      if (token.t !== 'op') break
+      if (token.op === '%') {
+        if (PERCENT < min) break
+        this.next()
+        left = { kind: 'percent', arg: left, from: left.from, to: token.to }
+        continue
+      }
+      const power = BINARY[token.op]
+      if (power === undefined || power < min) break
+      this.next()
+      const right = this.expr(power + 1)
+      left = { kind: 'binary', op: token.op as FormulaBinaryOp, left, right, from: left.from, to: right.to }
+    }
+    return left
+  }
+
+  private prefix(): FormulaNode {
+    const token = this.next()
+    const { from, to } = token
+    switch (token.t) {
+      case 'op': {
+        if (token.op !== '-' && token.op !== '+') throw new FormulaSyntaxError(from)
+        const arg = this.expr(PREFIX)
+        return { kind: 'unary', op: token.op, arg, from, to: arg.to }
+      }
+      case 'num':
+        return { kind: 'number', value: token.value, from, to }
+      case 'str':
+        return { kind: 'text', value: token.value, from, to }
+      case 'link':
+        return this.fieldAfter({ kind: 'link', link: token.link, from, to })
+      case 'other-link':
+        return { kind: 'other-link', from, to }
+      case '[@': {
+        const link = this.next()
+        if (link.t !== 'link') throw new FormulaSyntaxError(link.from)
+        const close = this.next()
+        if (close.t !== ']') throw new FormulaSyntaxError(close.from)
+        const of: FormulaWordNode = { kind: 'word', word: 'THIS', from, to: from }
+        return { kind: 'field', of, field: link.link, from, to: close.to }
+      }
+      case 'ident': {
+        if (this.peek().t === '(') return this.call(token.name, from)
+        const upper = token.name.toUpperCase()
+        if (upper === 'TRUE' || upper === 'FALSE') return { kind: 'boolean', value: upper === 'TRUE', from, to }
+        if (FORMULA_WORDS.has(upper as FormulaWord)) {
+          return this.fieldAfter({ kind: 'word', word: upper as FormulaWord, from, to })
+        }
+        return { kind: 'name', name: token.name, from, to }
+      }
+      case '(': {
+        const inner = this.expr(0)
+        const close = this.next()
+        if (close.t !== ')') throw new FormulaSyntaxError(close.from)
+        return inner
+      }
+      default:
+        throw new FormulaSyntaxError(from)
+    }
+  }
+
+  /** `of[field link]`, when a `[` follows. */
+  private fieldAfter(of: FormulaLinkNode | FormulaWordNode): FormulaNode {
+    if (this.peek().t !== '[') return of
+    this.next()
+    const link = this.next()
+    if (link.t !== 'link') throw new FormulaSyntaxError(link.from)
+    const close = this.next()
+    if (close.t !== ']') throw new FormulaSyntaxError(close.from)
+    return { kind: 'field', of, field: link.link, from: of.from, to: close.to }
+  }
+
+  private call(name: string, from: number): FormulaNode {
+    this.next() // (
+    const args: FormulaNode[] = []
+    if (this.peek().t === ')') {
+      const close = this.next()
+      return { kind: 'call', name, args, from, to: close.to }
+    }
+    for (;;) {
+      const at = this.peek()
+      args.push(at.t === 'sep' || at.t === ')' ? { kind: 'missing', from: at.from, to: at.from } : this.expr(0))
+      const after = this.next()
+      if (after.t === ')') return { kind: 'call', name, args, from, to: after.to }
+      if (after.t !== 'sep') throw new FormulaSyntaxError(after.from)
+    }
+  }
+}
+
+/** A formula row's text parsed; null when it holds no `=`. */
+export function parseFormula(text: string, options: FormulaOptions): ParsedFormula | null {
+  const split = splitFormula(text)
+  if (split === null) return null
+  const links = linksIn(text, split.bodyFrom)
+  const base = { name: split.name, bodyFrom: split.bodyFrom, links }
+  try {
+    const tokens = lexFormula(text, split.bodyFrom, options)
+    const parser = new Parser(tokens)
+    if (parser.peek().t === 'end') return { ...base, body: null, error: { at: text.length } }
+    const body = parser.expr(0)
+    const rest = parser.peek()
+    if (rest.t !== 'end') return { ...base, body: null, error: { at: rest.from } }
+    return { ...base, body, error: null }
+  } catch (e) {
+    if (e instanceof FormulaSyntaxError) return { ...base, body: null, error: { at: e.at } }
+    throw e
+  }
+}

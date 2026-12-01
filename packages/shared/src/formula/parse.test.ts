@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest'
+import { formatOrgLink } from '../org-label.js'
+import type { FormulaNode, FormulaOptions } from '../types/formula.js'
+import { parseFormula, splitFormula } from './parse.js'
+
+const DOT: FormulaOptions = { decimalMark: '.', separator: ',' }
+const COMMA: FormulaOptions = { decimalMark: ',', separator: ';' }
+
+/** The tree written back as Lisp, to read precedence at a glance. */
+function lisp(n: FormulaNode): string {
+  switch (n.kind) {
+    case 'number':
+      return String(n.value)
+    case 'text':
+      return JSON.stringify(n.value)
+    case 'boolean':
+      return n.value ? 'TRUE' : 'FALSE'
+    case 'link':
+      return `[${n.link.label}]`
+    case 'other-link':
+      return '<other>'
+    case 'word':
+      return n.word
+    case 'field':
+      return `(field ${lisp(n.of)} ${n.field.label})`
+    case 'call':
+      return `(${n.name} ${n.args.map(lisp).join(' ')})`.replace(' )', ')')
+    case 'missing':
+      return '_'
+    case 'name':
+      return `?${n.name}`
+    case 'unary':
+      return `(${n.op} ${lisp(n.arg)})`
+    case 'percent':
+      return `(% ${lisp(n.arg)})`
+    case 'binary':
+      return `(${n.op} ${lisp(n.left)} ${lisp(n.right)})`
+  }
+}
+
+function tree(text: string, options = DOT): string {
+  const parsed = parseFormula(text, options)
+  if (parsed === null) return 'no formula'
+  if (parsed.body === null) return `error at ${parsed.error?.at}`
+  return lisp(parsed.body)
+}
+
+const rent = formatOrgLink('r1', 'Rent')
+const amount = formatOrgLink('f1', 'Amount')
+
+describe('splitFormula', () => {
+  it('names a formula by the text before its first =', () => {
+    expect(splitFormula('Total =SUM(ABOVE)')).toEqual({ name: 'Total', bodyFrom: 7 })
+    expect(splitFormula('=1+2')).toEqual({ name: null, bodyFrom: 1 })
+    expect(splitFormula('   = 3')).toEqual({ name: null, bodyFrom: 4 })
+    expect(splitFormula('no formula here')).toBeNull()
+  })
+
+  it('starts the formula at the first =, so a second one compares', () => {
+    expect(tree('Over =1=2')).toBe('(= 1 2)')
+    expect(splitFormula('Over =1=2')?.name).toBe('Over')
+  })
+
+  it('skips an = inside a link label', () => {
+    const text = `${formatOrgLink('a', 'x = y')} =1`
+    expect(splitFormula(text)).toEqual({ name: formatOrgLink('a', 'x = y'), bodyFrom: text.length - 1 })
+  })
+})
+
+describe('parseFormula: precedence', () => {
+  it('follows the spreadsheets', () => {
+    expect(tree('=1+2*3')).toBe('(+ 1 (* 2 3))')
+    expect(tree('=(1+2)*3')).toBe('(* (+ 1 2) 3)')
+    expect(tree('=2^3^2')).toBe('(^ (^ 2 3) 2)')
+    expect(tree('=-2^2')).toBe('(^ (- 2) 2)')
+    expect(tree('=2^-2')).toBe('(^ 2 (- 2))')
+    expect(tree('=1-2-3')).toBe('(- (- 1 2) 3)')
+    expect(tree('="a"&1+2')).toBe('(& "a" (+ 1 2))')
+    expect(tree('=1+2=3&""')).toBe('(= (+ 1 2) (& 3 ""))')
+    expect(tree('=50%*2')).toBe('(* (% 50) 2)')
+    expect(tree('=-5%')).toBe('(% (- 5))')
+    expect(tree('=1<=2')).toBe('(<= 1 2)')
+    expect(tree('=1<>2')).toBe('(<> 1 2)')
+  })
+})
+
+describe('parseFormula: values and names', () => {
+  it('reads numbers, text and booleans', () => {
+    expect(tree('=1.5E3')).toBe('1500')
+    expect(tree('=.5')).toBe('0.5')
+    expect(tree('="say ""hi"""')).toBe('"say \\"hi\\""')
+    expect(tree('=true')).toBe('TRUE')
+    expect(tree('=False')).toBe('FALSE')
+  })
+
+  it('reads names in any case, and a word that is none as a name', () => {
+    expect(tree('=sum(1,2)')).toBe('(sum 1 2)')
+    expect(tree('=Children')).toBe('CHILDREN')
+    expect(tree('=Renda')).toBe('?Renda')
+    expect(tree('=NOPE(1)')).toBe('(NOPE 1)')
+  })
+
+  it('keeps empty arguments', () => {
+    expect(tree('=ROUND(2.5,)')).toBe('(ROUND 2.5 _)')
+    expect(tree('=IF(,1,2)')).toBe('(IF _ 1 2)')
+    expect(tree('=TODAY()')).toBe('(TODAY)')
+  })
+
+  it('reads the decimal mark and the separator by the options', () => {
+    expect(tree('=ROUND(1.5,0)')).toBe('(ROUND 1.5 0)')
+    expect(tree('=ROUND(1.5;0)')).toBe('(ROUND 1.5 0)')
+    expect(tree('=ROUND(1,5;0)', COMMA)).toBe('(ROUND 1.5 0)')
+    expect(tree('=ROUND(1.5;0)', COMMA)).toBe('error at 8')
+    expect(tree('=SUM(1,2)', COMMA)).toBe('(SUM 1.2)')
+  })
+})
+
+describe('parseFormula: references', () => {
+  it('reads a link, and a field read after it or after a word', () => {
+    expect(tree(`=${rent}*12`)).toBe('(* [Rent] 12)')
+    expect(tree(`=SUM(${rent}[${amount}])`)).toBe('(SUM (field [Rent] Amount))')
+    expect(tree(`=SUM(CHILDREN[${amount}])`)).toBe('(SUM (field CHILDREN Amount))')
+    expect(tree(`=[@${amount}]*2`)).toBe('(* (field THIS Amount) 2)')
+  })
+
+  it('reads a label holding brackets, as org-label escapes it', () => {
+    const odd = formatOrgLink('q1', 'Q1 [draft]')
+    const parsed = parseFormula(`=${odd}+1`, DOT)
+    expect(parsed?.body?.kind).toBe('binary')
+    expect(tree(`=${odd}+1`)).toBe('(+ [Q1 [draft]] 1)')
+  })
+
+  it('reads a web link as one that names no block', () => {
+    expect(tree('=[[https://example.com][site]]')).toBe('<other>')
+  })
+
+  it('lists the blocks it links, even when it does not parse', () => {
+    expect(parseFormula(`=${rent}+${rent}*${amount}`, DOT)?.links).toEqual(['r1', 'f1'])
+    expect(parseFormula(`=${rent}+(`, DOT)?.links).toEqual(['r1'])
+  })
+
+  it('keeps each node where it sits in the text', () => {
+    const text = `Total = ${rent} * 12`
+    const body = parseFormula(text, DOT)?.body
+    expect(body?.kind).toBe('binary')
+    if (body?.kind !== 'binary') return
+    expect(text.slice(body.left.from, body.left.to)).toBe(rent)
+    expect(text.slice(body.right.from, body.right.to)).toBe('12')
+  })
+})
+
+describe('parseFormula: what does not parse', () => {
+  it('says where it stops', () => {
+    expect(tree('=')).toBe('error at 1')
+    expect(tree('Name =')).toBe('error at 6')
+    expect(tree('=1+')).toBe('error at 3')
+    expect(tree('=(1')).toBe('error at 3')
+    expect(tree('=1 2')).toBe('error at 3')
+    expect(tree('="open')).toBe('error at 1')
+    expect(tree('=SUM(1;2')).toBe('error at 8')
+    expect(tree('=1#')).toBe('error at 2')
+    expect(tree(`=${rent}[2]`)).toBe(`error at ${rent.length + 2}`)
+  })
+})

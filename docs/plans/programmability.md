@@ -782,4 +782,17 @@ No reason against it, but four requirements:
   shared node, whose planning pass gains what a formula reading outside a
   shared node shows.
 
+- **2026-12-01, FX1 planned and its questions answered**
+  (`docs/plans/fx1-the-formula-language.md`, section 9), every lean at your
+  word: a cycle is `#REF!`; where the spreadsheets disagree, LibreOffice's
+  default rules; `%` after a value is in; dates never show as serials
+  (`MIN` and `MAX` give dates, `SUM` skips them, a date multiplied is
+  `#VALUE!`) and `SUMIF`'s two lists are of one length; grouped numbers in
+  rows (`1.234,50`) read as numbers.
+
+- **2026-12-01, FX1 shipped**, the language in `@aleph/shared`, held to
+  LibreOffice. One thing the oracle showed, by the rule that LibreOffice's
+  default decides: a boolean is 1 or 0 wherever it is compared, counted,
+  matched or joined, so `TRUE&""` is "1" and a TRUE row counts in `SUM`.
+
 The answers land here, dated, and each stage is planned from them.

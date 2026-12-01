@@ -1,0 +1,170 @@
+// Values and how they meet (FX1, docs/plans/fx1-the-formula-language.md §4):
+// errors, dates without serial numbers, text, and the comparison the
+// spreadsheets use (numbers before text before booleans, text without
+// regard to case).
+
+import type { FormulaErrorCode, FormulaValue, FormulaWhy } from '../types/formula.js'
+import { compareNumbers, formatNumber } from './numbers.js'
+
+export type ErrorValue = Extract<FormulaValue, { kind: 'error' }>
+export type DateValue = Extract<FormulaValue, { kind: 'date' }>
+
+export const EMPTY: FormulaValue = { kind: 'empty' }
+
+export function num(value: number): FormulaValue {
+  if (!Number.isFinite(value)) return fail('#NUM!', 'out-of-range')
+  return { kind: 'number', value: Object.is(value, -0) ? 0 : value }
+}
+
+export function text(value: string): FormulaValue {
+  return { kind: 'text', value }
+}
+
+export function bool(value: boolean): FormulaValue {
+  return { kind: 'boolean', value }
+}
+
+export function fail(code: FormulaErrorCode, why: FormulaWhy): ErrorValue {
+  return { kind: 'error', code, why }
+}
+
+export const ERRORS = {
+  parse: fail('#ERROR!', 'parse'),
+  arguments: fail('#ERROR!', 'arguments'),
+  name: fail('#NAME?', 'unknown-name'),
+  notNumber: fail('#VALUE!', 'not-a-number'),
+  listAsValue: fail('#VALUE!', 'list-as-value'),
+  wrongType: fail('#VALUE!', 'wrong-type'),
+  notBlock: fail('#VALUE!', 'not-a-block'),
+  divZero: fail('#DIV/0!', 'division-by-zero'),
+  listsDiffer: fail('#VALUE!', 'lists-differ'),
+  trashed: fail('#REF!', 'trashed'),
+  cycle: fail('#REF!', 'cycle'),
+} as const
+
+// Days, counted from 1970-01-01 (Howard Hinnant's `days_from_civil`), so a
+// date's arithmetic never shows a serial number.
+
+function daysFromCivil(y: number, m: number, d: number): number {
+  const yy = m <= 2 ? y - 1 : y
+  const era = Math.floor(yy / 400)
+  const yoe = yy - era * 400
+  const doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy
+  return era * 146097 + doe - 719468
+}
+
+function civilFromDays(z: number): [number, number, number] {
+  const zz = z + 719468
+  const era = Math.floor(zz / 146097)
+  const doe = zz - era * 146097
+  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365)
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100))
+  const mp = Math.floor((5 * doy + 2) / 153)
+  const d = doy - Math.floor((153 * mp + 2) / 5) + 1
+  const m = mp + (mp < 10 ? 3 : -9)
+  return [yoe + era * 400 + (m <= 2 ? 1 : 0), m, d]
+}
+
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** A date value for a day (`YYYY-MM-DD`) and, when it has one, its time in minutes. */
+export function date(day: string, minutes?: number): DateValue {
+  return minutes === undefined ? { kind: 'date', day } : { kind: 'date', day, minutes }
+}
+
+/** The date's place on the line of days: its day's number, its time a fraction. */
+export function dayNumber(d: DateValue): number {
+  const m = DAY.exec(d.day)
+  if (m === null) return NaN
+  return daysFromCivil(Number(m[1]), Number(m[2]), Number(m[3])) + (d.minutes ?? 0) / 1440
+}
+
+/** The date `n` days from the line's start; it keeps a time when it had one or `n` holds a fraction. */
+export function fromDayNumber(n: number, withTime: boolean): FormulaValue {
+  if (!Number.isFinite(n)) return fail('#NUM!', 'out-of-range')
+  let whole = Math.floor(n)
+  let minutes = Math.round((n - whole) * 1440)
+  if (minutes === 1440) {
+    whole++
+    minutes = 0
+  }
+  const [y, mo, d] = civilFromDays(whole)
+  const day = `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  return withTime || minutes !== 0 ? date(day, minutes) : date(day)
+}
+
+/** A date written as text: its day, and its time when it has one. */
+export function dateText(d: DateValue): string {
+  if (d.minutes === undefined) return d.day
+  const h = Math.floor(d.minutes / 60)
+  const m = d.minutes % 60
+  return `${d.day} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+/** A day written as text (`2026-12-01`) read back as a date; null when it isn't one. */
+export function readDay(t: string): DateValue | null {
+  const s = t.trim()
+  if (!DAY.test(s)) return null
+  const d = date(s)
+  const back = fromDayNumber(dayNumber(d), false)
+  return back.kind === 'date' && back.day === s ? d : null
+}
+
+/** A value joined into text (`&`): numbers with 15 significant digits, booleans as 1 and 0, as LibreOffice joins them. */
+export function toText(v: FormulaValue, mark: '.' | ','): string {
+  switch (v.kind) {
+    case 'number':
+      return formatNumber(v.value, mark)
+    case 'text':
+      return v.value
+    case 'boolean':
+      return v.value ? '1' : '0'
+    case 'date':
+      return dateText(v)
+    case 'empty':
+      return ''
+    case 'error':
+      return v.code
+  }
+}
+
+const COLLATOR = new Intl.Collator('en', { sensitivity: 'accent' })
+
+/** Text compared as the spreadsheets compare it: without regard to case. */
+export function compareText(a: string, b: string): -1 | 0 | 1 {
+  const c = COLLATOR.compare(a, b)
+  return c < 0 ? -1 : c > 0 ? 1 : 0
+}
+
+/** A boolean as LibreOffice reads it wherever it is compared, counted or matched: the number 1 or 0. */
+export function asNumberIfBoolean(v: FormulaValue): FormulaValue {
+  return v.kind === 'boolean' ? num(v.value ? 1 : 0) : v
+}
+
+/**
+ * Two values compared, -1, 0 or 1; an error when either is one, or when a
+ * date meets anything but a date or an empty value. Numbers (booleans among
+ * them, as 1 and 0) come before text; an empty value takes the other side's
+ * kind, 0 or "".
+ */
+export function compareValues(x: FormulaValue, y: FormulaValue): -1 | 0 | 1 | ErrorValue {
+  const a = asNumberIfBoolean(x)
+  const b = asNumberIfBoolean(y)
+  if (a.kind === 'error') return a
+  if (b.kind === 'error') return b
+  if (a.kind === 'empty' && b.kind === 'empty') return 0
+  if (a.kind === 'empty') return b.kind === 'date' ? -1 : compareValues(zeroOf(b), b)
+  if (b.kind === 'empty') return a.kind === 'date' ? 1 : compareValues(a, zeroOf(a))
+  if (a.kind === 'date' || b.kind === 'date') {
+    if (a.kind !== 'date' || b.kind !== 'date') return ERRORS.wrongType
+    return compareNumbers(dayNumber(a), dayNumber(b))
+  }
+  if (a.kind === 'number' && b.kind === 'number') return compareNumbers(a.value, b.value)
+  if (a.kind === 'text' && b.kind === 'text') return compareText(a.value, b.value)
+  return a.kind === 'number' ? -1 : 1
+}
+
+function zeroOf(v: FormulaValue): FormulaValue {
+  return v.kind === 'text' ? text('') : num(0)
+}

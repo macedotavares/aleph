@@ -16,6 +16,23 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-01, FX1, the formula language
+
+Branch `claude/brave-wright-d12wop`, the tree of the commit that ships FX1
+(it adds this entry), on main's 47effd7. The machine: the cloud's container,
+Node 24, LibreOffice 24.2.7.
+
+**For the Mac's session, in short:** FX1 touches `packages/shared` alone and
+passes everything run here. Nothing to run on the Mac but its own checks
+after the merge; the oracle needs no LibreOffice there.
+
+| What | Time | Result |
+|---|---|---|
+| `pnpm oracle` in `packages/shared`: 213 formulas through LibreOffice headless | ~20 s | written to `src/formula/oracle/oracle.json` |
+| `vitest run src/formula` in `packages/shared` | 1 s | 261 passed |
+| `vitest run` in `packages/shared`, the package's whole suite | 4 s | 543 passed |
+| `pnpm typecheck` in shared, desktop, org and api | ~1 min | passed |
+
 ## 2026-11-24, fields-as-rows Part 2
 
 Branch `claude/properties-outline`, main merged at 67084d8, then Part 2's

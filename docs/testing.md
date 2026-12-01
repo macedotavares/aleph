@@ -76,7 +76,7 @@ run (measured 2026-11-24). A quarter second is judged on the Mac.
 | `pnpm typecheck`, and the other packages' tests | The e2e specs Linux can't check (below) |
 | The deeper walks | The user's Aleph, packaged and relaunched |
 | E2E specs, on a Linux build | The phone and the simulator |
-| | The backlog: `pnpm backlog` reads the workspace in iCloud |
+| The formula oracle, `pnpm oracle` in `packages/shared`: LibreOffice is installed there | The backlog: `pnpm backlog` reads the workspace in iCloud |
 
 The rules above hold there too, the guard and the routine's steps among them,
 but the Memory section and the measuring lock are the Mac's: a cloud run
