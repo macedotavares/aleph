@@ -33,10 +33,21 @@ Every rendered step made a new whole-month text. At 139 M characters (1.28 M hea
 
 So today a step at a million costs about 230 ms and some 400 to 600 MB of new memory, which matches E107's 529 steps in 128 s.
 
-**Found on the way: a cut keeps a copy of the text it was cut from.** `scanHeadings` takes each `:ID:` as a slice of the text. V8 stores a slice of 13 characters or more as a pointer into its source string, so the source stays alive. `CutTrace` then carries those ids into every later cut. The writer therefore keeps the month's copy, the one it primed from, alive beside every later text of the month: one month more held for the whole session. Measured on a 71.6 M character text with 100,000 ids, after dropping the text and forcing a collection:
+**Found on the way, and corrected in the build: a cut keeps no copy of the text it was cut from.** `scanHeadings` takes each `:ID:` as a slice of the text, and V8 stores a slice of 13 characters or more as a pointer into its source string. The ids that `scanHeadings` returns alone do keep the text alive. Measured on a 71.6 M character text with 100,000 ids, after dropping the text and forcing a collection:
 
 - 150 MB stays held when the ids are slices;
 - 13 MB stays held once each id is copied with `(' ' + id).slice(1)`.
+
+A cut is another matter. Every id goes into its block index, a `Map`, and V8 copies a `Map`'s string keys into strings of their own, so the slice no longer points into the text. Measured by the executor (2026-12-01) on 40,000 pages, 30.8 MB of two-byte text, the ids kept, the text dropped and collected, the cut made in a function of its own:
+
+| What keeps the ids | Ids as slices | Each id copied |
+|---|---|---|
+| A cut, Node 26 | 4.7 MB held | 4.0 MB held |
+| A cut, Electron 44 | 2.5 MB held | 2.3 MB held |
+| `scanHeadings` alone, Node 26 | 32.6 MB held | 5.6 MB held |
+| `scanHeadings` alone, Electron 44 | 31.9 MB held | 4.7 MB held |
+
+So the copy was unnecessary, and decision 7 was dropped. A test that kept the cut in a local of its own function held the text through that function's frame, before and after the copy alike: a memory test builds the object in a function of its own.
 
 **Sizes of the grown folder** (the 28k copy in `~/.aleph-budgets/grown`):
 
@@ -92,8 +103,7 @@ The planner's bench scripts were in its session scratchpad and are not kept. Not
    - names a page whose id heads two level-1 headings.
 
    Reason: each of these changes what lies between pages. During a catch-up none of them happens unless a write lands between steps.
-7. **A cut's ids are strings of their own.** `scanHeadings` and `fileTopNode` copy each id they slice from the text (`own(id)`, `(' ' + id).slice(1)`).
-   Reason: measured above. Today the copy a month was primed from stays alive beside every later text of it.
+7. ~~**A cut's ids are strings of their own.**~~ Dropped in the build (2026-12-01): a cut's block index already copies each id, so no copy of the text stays alive (measured above). Step 2 was not built.
 8. **`planStep` counts no render cost per MB for a Library month the writer holds.** That file costs `fileMs` (5 ms) and its holders. A month it doesn't hold is read and cut first, as today.
    Reason: a step's render no longer follows the file's size. Left as it is, the model would charge 190 ms per step at a million and take the most holders for the wrong reason.
 9. **The step's log line says how many characters the step rendered**, and the probe reads it.
