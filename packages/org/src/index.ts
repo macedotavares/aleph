@@ -19,7 +19,7 @@ export {
   yearFile,
   type JoinedFolder,
 } from './folder.js'
-export { CutTrace, HeadingCut, fileTopNode, restar, scanHeadings, type Headings } from './cut.js'
+export { CutSet, CutTrace, HeadingCut, fileTopNode, restar, scanHeadings, type CutSource, type Headings } from './cut.js'
 export { readInPart, type PartOptions, type PartRead } from './part.js'
 export { formatTrashPlace, graftTrash, parseTrashPlace, type GraftedTrash, type TrashPlace } from './trash.js'
 export { parseFragment, plainOrgBlock, type Fragment, type FragmentNode } from './fragment.js'

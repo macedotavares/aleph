@@ -383,6 +383,26 @@ the render; `labels-catch-up.test.ts` holds the session's steps, quit, waits and
 relaunch, and `labels-steps.test.ts` the landings, a write and an edit from outside
 between steps, and the quit.
 
+A step in a Library month renders only the pages its holders are in (E107,
+`docs/plans/e107-catch-up-memory.md`): the writer keeps the month as the text it
+holds, cut by heading, with each page rendered again since beside it
+(`HeldFile.pages`), and the save that takes the month joins them once (`fold`),
+keeping the cut's block index when every page kept its headings
+(`HeadingCut.spliced`). A page's text is the same alone or in its month, since a
+month writes its pages one after another under the Library with nothing between
+them. A page's render takes each subtree from the cut the walk found it in, the
+month's text or another page rendered since (`CutSet`). A step whose writes changed
+the month's list of pages, the definitions or what reaches a block, named a page new
+to the month, or a page heading two of its level-1 headings, renders the month
+whole, as every other file's step does, and so does a month with no copy to start
+from; `planStep` charges a held month no render per MB. A large month, one too large
+to read, cut and render in one step, is caught up one at a time: the steps first find
+the file of each of a node's holders (`resolveChunk` a step), render the small files,
+then each large month's holders by page, the pages a step renders bounded by
+`stepChars` (one page at least), and the month lands, and is let go, before another
+large month is read (`landOwed`, a `'landing'` step); its pages kept ahead land early
+past `landChars`. So the writer holds one large month ahead at a time.
+
 A field's holders write its name as the title of their property heading
 (`docs/plans/fields-as-rows.md`, decision 7), so a definition's rename catches up
 the same way: the save writes the definition, migration v44's trigger lists it, and
@@ -398,8 +418,8 @@ behind takes no old name, and the label note keeps nothing a load needs for it.
 
 The rules this area keeps, and the tests that hold them:
 
-- **A rename's catch-up** (`labels-catch-up.test.ts`, `labels-steps.test.ts`,
-  and `org-writer.test.ts` before and after it): what reads the folder whole
+- **A rename's catch-up** (`labels-catch-up.test.ts`, `labels-steps.test.ts`
+  beside `org-sync/step-pages.test.ts`, and `org-writer.test.ts` before and after it): what reads the folder whole
   waits for `labels_behind` to empty as it waits for a save in flight, and no
   History version holds a file half caught up (`versionWaits`).
 

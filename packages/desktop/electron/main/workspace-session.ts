@@ -1838,6 +1838,8 @@ export function createWorkspaceSession(
           const step = writer.stepLabels()
           // No holder is left to render: what the steps rendered lands.
           if (step === null) return writer.ahead() ? landSteps(at) : caughtUp(false)
+          // A large month's steps are done: it lands before another month starts (E107).
+          if (step === 'landing') return landSteps(at)
           logStep(step, at)
           if (step === 'rendered' && landDue(at)) return landSteps(performance.now())
           // A step writes nothing: the next follows.
@@ -1890,6 +1892,10 @@ export function createWorkspaceSession(
           if (writer.ahead()) land(at)
           break
         }
+        if (step === 'landing') {
+          land(at)
+          continue
+        }
         logStep(step, at)
         if (step !== 'rendered') continue
         rendered = true
@@ -1909,7 +1915,8 @@ export function createWorkspaceSession(
      */
     const landDue = (at: number): boolean => {
       aheadSince ??= at
-      return performance.now() - aheadSince >= CATCH_UP_LAND_MS || writer.aheadOf.files >= CATCH_UP_LAND_FILES
+      // Or sooner, when the month in progress is done or its pages ahead grew large (E107).
+      return performance.now() - aheadSince >= CATCH_UP_LAND_MS || writer.aheadOf.files >= CATCH_UP_LAND_FILES || writer.landOwed()
     }
 
     /**
@@ -1936,11 +1943,13 @@ export function createWorkspaceSession(
     /** A step of the catch-up, as the log says it: none writes anything. */
     const logStep = (step: LabelStep, at: number) => {
       const ms = Math.round(performance.now() - at)
-      const { rows, path, bytes } = writer.stepRead
+      const { rows, path, bytes, chars: drawn } = writer.stepRead
       if (step === 'rendered') {
         const { files, chars } = writer.aheadOf
+        // The characters the step rendered: its holders' pages in a Library month (E107).
         console.log(
-          `[org] a step of a rename's catch-up rendered ${rows} of its holders in ${ms} ms (${files} ${files === 1 ? 'file' : 'files'} ahead, ${(chars / 1_048_576).toFixed(1)} M characters)`,
+          `[org] a step of a rename's catch-up rendered ${rows} of its holders in ${ms} ms (${files} ${files === 1 ? 'file' : 'files'} ahead, ` +
+            `${(chars / 1_048_576).toFixed(1)} M characters; ${(drawn / 1_048_576).toFixed(1)} M characters rendered)`,
         )
       } else if (step === 'gathered') console.log(`[org] a step of a rename's catch-up read ${rows} of its holders in ${ms} ms`)
       else console.log(`[org] a step of a rename's catch-up read ${path}${step === 'primed' ? ' (cut)' : ''} (${(bytes / 1_048_576).toFixed(1)} MB) in ${ms} ms`)

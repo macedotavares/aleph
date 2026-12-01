@@ -163,6 +163,12 @@ function nextHeading(text: string, from: number): number {
   }
 }
 
+/** Where a render took its subtrees from, for the cut of its text: one cut, or several (`CutSet`). */
+export interface CutSource {
+  /** `HeadingCut.copyInto`: false when the subtree of `blockId` under `parentId` doesn't stand. */
+  copyInto(into: Headings, blockId: string, parentId: string, start: number, level: number): boolean
+}
+
 /**
  * What a render wrote into one file, heading by heading (`WriteTrace`): the
  * next cut is made from it and the cut the render took subtrees from.
@@ -199,7 +205,7 @@ export class CutTrace implements WriteTrace {
    * and `last`, the cut it took subtrees from; null when they don't add up
    * to it, for a scan to cut it.
    */
-  headings(text: string, last: HeadingCut | null): Headings | null {
+  headings(text: string, last: CutSource | null): Headings | null {
     const parts = this.written
     if (parts === null) return null
     const offsets = new Array<number>(parts.length)
@@ -230,7 +236,7 @@ export class CutTrace implements WriteTrace {
   }
 }
 
-export class HeadingCut implements SubtreeCache {
+export class HeadingCut implements SubtreeCache, CutSource {
   /** Each heading's first character, in the text's order. */
   private readonly starts: number[]
   /** Where each heading's subtree ends: the next heading at its level or above, or the text's end. */
@@ -243,7 +249,7 @@ export class HeadingCut implements SubtreeCache {
   /** Whether each heading writes its block in full: a drawer, where a placement line has none. */
   private readonly full: boolean[]
   /** The headings of each block. */
-  private readonly byBlock = new Map<string, number | number[]>()
+  private readonly byBlock: Map<string, number | number[]>
   /** The headings whose subtrees a write changed. */
   private readonly dropped: Uint8Array
   /** The node the file's top names, before its first heading (`fileTopNode`); null with none. */
@@ -255,20 +261,68 @@ export class HeadingCut implements SubtreeCache {
    * The text a render wrote, cut from what it wrote (`trace`) and `last`,
    * the cut it took subtrees from; scanned when they don't add up to it.
    */
-  static after(text: string, node: string | null, last: HeadingCut | null, trace: CutTrace): HeadingCut {
+  static after(text: string, node: string | null, last: CutSource | null, trace: CutTrace): HeadingCut {
     return new HeadingCut(text, node, trace.headings(text, last) ?? undefined)
+  }
+
+  /**
+   * `text`, which is `base`'s text with some of its level-1 headings' subtrees
+   * rendered again (E107, docs/plans/e107-catch-up-memory.md): each of
+   * `pages`, ordered by `at`, a level-1 heading of `base` whose subtree is
+   * now the text `cut` was cut from. Every other heading is `base`'s, moved
+   * by what the pages before it gained. When every page keeps its headings
+   * (as many, each with the same block, level and fullness), each heading
+   * keeps its place in the lists, and the new cut takes `base`'s block index
+   * as it is: at 1.28 M headings, building it takes 194 ms, and moving the
+   * starts 5.
+   */
+  static spliced(base: HeadingCut, text: string, pages: ReadonlyArray<{ at: number; cut: HeadingCut }>): HeadingCut {
+    const out: Headings = { starts: [], levels: [], ids: [], full: [] }
+    const count = base.starts.length
+    let delta = 0
+    let same = true
+    let p = 0
+    for (let i = 0; i < count; ) {
+      const page = pages[p]
+      if (page === undefined || page.at !== i) {
+        out.starts.push(base.starts[i]! + delta)
+        out.levels.push(base.levels[i]!)
+        out.ids.push(base.ids[i]!)
+        out.full.push(base.full[i]!)
+        i++
+        continue
+      }
+      const [start, end] = base.range(i)
+      const size = base.subtreeSize(i)
+      const cut = page.cut
+      const n = cut.starts.length
+      if (n !== size) same = false
+      for (let k = 0; k < n; k++) {
+        out.starts.push(start + delta + cut.starts[k]!)
+        out.levels.push(cut.levels[k]!)
+        out.ids.push(cut.ids[k]!)
+        out.full.push(cut.full[k]!)
+        if (same && (cut.ids[k] !== base.ids[i + k] || cut.levels[k] !== base.levels[i + k] || cut.full[k] !== base.full[i + k])) same = false
+      }
+      i += size
+      delta += cut.text.length - (end - start)
+      p++
+    }
+    return new HeadingCut(text, base.node, out, same ? base.byBlock : undefined)
   }
 
   /**
    * `text` as the writer wrote it, its level-1 headings under `node`: the
    * Library for a Library month, which has no top; for any other file, the
    * node whose drawer its top holds, unless named. `headings`, when given,
-   * are the text's, and it isn't scanned.
+   * are the text's, and it isn't scanned. `byBlock`, when given, is the
+   * block index of those headings, and isn't built (`spliced`).
    */
   constructor(
     readonly text: string,
     node: string | null = null,
     headings: Headings = scanHeadings(text),
+    byBlock?: Map<string, number | number[]>,
   ) {
     const { starts, levels, ids, full } = headings
     this.starts = starts
@@ -278,11 +332,14 @@ export class HeadingCut implements SubtreeCache {
     const count = starts.length
     this.ends = new Array<number>(count)
     this.ups = new Array<number>(count)
+    const index = byBlock === undefined
+    this.byBlock = byBlock ?? new Map()
     const open: number[] = []
     for (let i = 0; i < count; i++) {
       while (open.length > 0 && levels[open[open.length - 1]!]! >= levels[i]!) this.ends[open.pop()!] = starts[i]!
       this.ups[i] = open.length === 0 ? -1 : open[open.length - 1]!
       open.push(i)
+      if (!index) continue
       const id = ids[i]
       if (id === null || id === undefined) continue
       const known = this.byBlock.get(id)
@@ -316,6 +373,60 @@ export class HeadingCut implements SubtreeCache {
   /** Whether a heading of the text is `id`'s, in full or as a placement line. */
   has(id: string): boolean {
     return this.byBlock.has(id)
+  }
+
+  /** The blocks the text's headings key. */
+  blocks(): IterableIterator<string> {
+    return this.byBlock.keys()
+  }
+
+  /** Heading `i`'s block; null for one the cut can't key. */
+  idAt(i: number): string | null {
+    return this.ids[i] ?? null
+  }
+
+  /** Where heading `i`'s subtree starts and ends in the text. */
+  range(i: number): readonly [start: number, end: number] {
+    return [this.starts[i]!, this.ends[i]!]
+  }
+
+  /** The headings of `i`'s subtree, itself included. */
+  subtreeSize(i: number): number {
+    const end = this.ends[i]!
+    let k = i + 1
+    while (k < this.starts.length && this.starts[k]! < end) k++
+    return k - i
+  }
+
+  /** The level-1 headings whose subtrees hold a heading of `id`, each once, in the text's order; none when the text holds no heading of it. */
+  topsOf(id: string): number[] {
+    const at = this.byBlock.get(id)
+    if (at === undefined) return []
+    const tops = new Set<number>()
+    for (const start of typeof at === 'number' ? [at] : at) {
+      let i = start
+      while (this.ups[i] !== -1) i = this.ups[i]!
+      tops.add(i)
+    }
+    return [...tops].sort((a, b) => a - b)
+  }
+
+  /** The one level-1 heading of `id`; -1 with none, or with two or more. */
+  topIndex(id: string): number {
+    const at = this.byBlock.get(id)
+    if (at === undefined) return -1
+    let found = -1
+    for (const i of typeof at === 'number' ? [at] : at) {
+      if (this.ups[i] !== -1) continue
+      if (found !== -1) return -1
+      found = i
+    }
+    return found
+  }
+
+  /** Drop heading `i` and every heading of its subtree: none of them stands. */
+  dropSubtree(i: number): void {
+    this.dropped.fill(1, i, i + this.subtreeSize(i))
   }
 
   /**
@@ -395,5 +506,28 @@ export class HeadingCut implements SubtreeCache {
   private parentOf(i: number): string | null {
     const up = this.ups[i]!
     return up === -1 ? this.node : this.ids[up]!
+  }
+}
+
+/**
+ * Several cuts a render takes subtrees from, as one (E107,
+ * docs/plans/e107-catch-up-memory.md): a Library month's text and the pages
+ * rendered since beside it. `of` names the cut that holds the subtree of a
+ * block under a parent, or null; the walk asks the same, so a render takes
+ * a subtree from the cut the walk found it in, whichever page it lies in.
+ */
+export class CutSet implements SubtreeCache, CutSource {
+  constructor(private readonly of: (blockId: string, parentId: string) => HeadingCut | null) {}
+
+  holds(blockId: string, parentId: string): boolean {
+    return this.of(blockId, parentId) !== null
+  }
+
+  get(blockId: string, parentId: string, level: number): string | undefined {
+    return this.of(blockId, parentId)?.get(blockId, parentId, level)
+  }
+
+  copyInto(into: Headings, blockId: string, parentId: string, start: number, level: number): boolean {
+    return this.of(blockId, parentId)?.copyInto(into, blockId, parentId, start, level) ?? false
   }
 }

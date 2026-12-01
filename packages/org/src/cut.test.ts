@@ -312,6 +312,151 @@ describe('a month and its days (docs/plans/leaner-files.md)', () => {
   })
 })
 
+describe('a month spliced from pages rendered again (E107, docs/plans/e107-catch-up-memory.md)', () => {
+  const MONTH = 'library/2026-03.org'
+  const made = at(2026, 3, 2)
+
+  /** A seeded random number in [0, 1). */
+  function seeded(seed: number): () => number {
+    let a = seed >>> 0
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0
+      let t = a
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+
+  /**
+   * A month of 200 pages, each with 0 to 4 rows nested up to three deep;
+   * about one page in five holds a value written in full (with a row of its
+   * own) and a value naming another page, which is its line.
+   */
+  function month(random: () => number): { data: SerializeData; pages: string[]; rowsOf: Map<string, string[]> } {
+    const data = emptySerializeData(ZONE)
+    data.blocks.set(LIBRARY_BLOCK_ID, ['Library', made, made])
+    const pages: string[] = []
+    const rowsOf = new Map<string, string[]>()
+    for (let n = 0; n < 200; n++) {
+      const page = `page-${n}`
+      pages.push(page)
+      data.blocks.set(page, [`Page ${n}`, made, made])
+      const rows: string[] = []
+      const depth = new Map([[page, 0]])
+      const count = Math.floor(random() * 5)
+      for (let r = 0; r < count; r++) {
+        const under = [page, ...rows].filter(id => depth.get(id)! < 3)
+        const parent = under[Math.floor(random() * under.length)]!
+        const row = `${page}-row-${r}`
+        data.blocks.set(row, [`Row ${n}.${r}`, made, made])
+        data.children.set(parent, [...(data.children.get(parent) ?? []), row])
+        depth.set(row, depth.get(parent)! + 1)
+        rows.push(row)
+      }
+      if (random() < 0.2) {
+        const value = `${page}-value`
+        data.blocks.set(value, [`Value ${n}`, made, made])
+        data.blocks.set(`${value}-row`, [`A row of value ${n}`, made, made])
+        data.children.set(value, [`${value}-row`])
+        const other = `page-${(n + 7) % 200}`
+        data.propertyValues.set(page, [{ property: null, name: 'stage', values: [[`[[id:${value}][Value ${n}]]`, value], [`[[id:${other}][Page ${(n + 7) % 200}]]`, other]] }])
+        data.valueHeadings.set(page, [value])
+        rows.push(value, `${value}-row`)
+      }
+      rowsOf.set(page, rows)
+    }
+    data.children.set(LIBRARY_BLOCK_ID, pages)
+    return { data, pages, rowsOf }
+  }
+
+  const renderPages = (data: SerializeData, pages: readonly string[]): string =>
+    serializeFiles(data, [{ path: MONTH, kind: 'library', pages }]).get(MONTH)!
+
+  /** A cut's private lists, read for the comparison alone. */
+  const lists = (cut: HeadingCut) => cut as unknown as { ups: number[]; levels: number[]; byBlock: Map<string, number | number[]> }
+
+  function check(seed: number, keepShape: boolean): { spliced: HeadingCut; base: HeadingCut } {
+    const random = seeded(seed)
+    const { data, pages, rowsOf } = month(random)
+    const text = renderPages(data, pages)
+    const base = new HeadingCut(text, LIBRARY_BLOCK_ID)
+    const chosen = pages.filter(() => random() < 0.15)
+    if (chosen.length === 0) chosen.push(pages[Math.floor(random() * pages.length)]!)
+    const later = new Date(2026, 3, 9).getTime()
+    for (const page of chosen) {
+      const rows = rowsOf.get(page)!
+      if (keepShape || random() < 0.5) {
+        // A label changed: the same headings.
+        const id = [page, ...rows][Math.floor(random() * (rows.length + 1))]!
+        const [content] = data.blocks.get(id)!
+        data.blocks.set(id, [`${content}, reviewed`, made, later])
+      } else if (rows.length > 0 && random() < 0.5) {
+        // A row removed, with what lies under it.
+        const row = rows[Math.floor(random() * rows.length)]!
+        for (const [parent, kids] of data.children) if (kids.includes(row)) data.children.set(parent, kids.filter(k => k !== row))
+        if (row.endsWith('-value')) {
+          // The value written in full: the page's Properties outline goes with it.
+          data.propertyValues.delete(page)
+          data.valueHeadings.delete(page)
+        }
+      } else {
+        // A row added under the page.
+        const row = `${page}-added`
+        data.blocks.set(row, ['A row added', later, later])
+        data.children.set(page, [...(data.children.get(page) ?? []), row])
+      }
+    }
+    // Each page rendered again alone, cut alone, and the month joined from them and the base's other pages.
+    const ordered = chosen.map(page => ({ page, at: base.topIndex(page) })).sort((a, b) => a.at - b.at)
+    const parts: string[] = []
+    let from = 0
+    const spliceIn: Array<{ at: number; cut: HeadingCut }> = []
+    for (const { page, at: top } of ordered) {
+      expect(top, page).not.toBe(-1)
+      const [start, end] = base.range(top)
+      const pageText = renderPages(data, [page])
+      parts.push(text.slice(from, start), pageText)
+      from = end
+      spliceIn.push({ at: top, cut: new HeadingCut(pageText, LIBRARY_BLOCK_ID) })
+    }
+    parts.push(text.slice(from))
+    const joined = parts.join('')
+    expect(joined, `seed ${seed}: the pages joined are the month rendered whole`).toBe(renderPages(data, pages))
+
+    const spliced = HeadingCut.spliced(base, joined, spliceIn)
+    const scanned = new HeadingCut(joined, LIBRARY_BLOCK_ID)
+    const say = `seed ${seed}`
+    expect(spliced.headings, say).toBe(scanned.headings)
+    expect(spliced.topLevel(), say).toEqual(scanned.topLevel())
+    const ids = new Set([...data.blocks.keys(), ...scanned.blocks(), ...spliced.blocks()])
+    for (const id of ids) {
+      expect(spliced.has(id), `${say}: has ${id}`).toBe(scanned.has(id))
+      expect(spliced.carries(id), `${say}: carries ${id}`).toBe(scanned.carries(id))
+      expect(spliced.topsOf(id), `${say}: topsOf ${id}`).toEqual(scanned.topsOf(id))
+    }
+    const { ups, levels } = lists(scanned)
+    for (let i = 0; i < scanned.headings; i++) {
+      const id = scanned.idAt(i)
+      expect(spliced.idAt(i), `${say}: heading ${i}`).toBe(id)
+      if (ups[i] === -1) expect(spliced.range(i), `${say}: range ${i}`).toEqual(scanned.range(i))
+      if (id === null) continue
+      const parent = ups[i] === -1 ? LIBRARY_BLOCK_ID : scanned.idAt(ups[i]!)
+      if (parent === null) continue
+      expect(spliced.holds(id, parent), `${say}: holds ${id}`).toBe(scanned.holds(id, parent))
+      expect(spliced.get(id, parent, levels[i]!), `${say}: get ${id}`).toBe(scanned.get(id, parent, levels[i]!))
+    }
+    return { spliced, base }
+  }
+
+  it('a text spliced from pages rendered again is cut as a scan cuts it', () => {
+    for (let seed = 1; seed <= 50; seed++) check(seed, false)
+    // Every page keeps its shape: the block index is the base's, unbuilt.
+    const { spliced, base } = check(51, true)
+    expect(Object.is(lists(spliced).byBlock, lists(base).byBlock)).toBe(true)
+  })
+})
+
 describe('restar', () => {
   it("moves every heading's stars, and no other line's", () => {
     const text = '** A\nnote\n*bold* word\n,* escaped\n*** B\n'

@@ -63,6 +63,8 @@ interface Step {
   holders?: number
   /** After a step that rendered: the files the steps hold ahead of the folder. */
   ahead?: number
+  /** A step that rendered: the characters it rendered, M (E107). */
+  drawn?: number
   path?: string
   mb?: number
   how: string
@@ -71,7 +73,7 @@ interface Step {
 /**
  * The session's lines from `from` on, in their four shapes:
  *   [org] saved N files in X ms, Y ms of it on the main process (how)       (and "nothing to write")
- *   [org] a step of a rename's catch-up rendered N of its holders in X ms (F files ahead, C M characters)
+ *   [org] a step of a rename's catch-up rendered N of its holders in X ms (F files ahead, C M characters; D M characters rendered)
  *   [org] a step of a rename's catch-up read N of its holders in X ms
  *   [org] a step of a rename's catch-up read <path>[ (cut)] (S MB) in X ms
  */
@@ -94,10 +96,22 @@ function stepsIn(s: Session, from: number): Step[] {
       })
       continue
     }
-    const rendered = /^(\S+) \[org\] a step of a rename's catch-up rendered (\d+) of its holders in (\d+) ms \((\d+) files? ahead, [\d.]+ M characters\)$/.exec(line)
+    const rendered = /^(\S+) \[org\] a step of a rename's catch-up rendered (\d+) of its holders in (\d+) ms \((\d+) files? ahead, [\d.]+ M characters(?:; ([\d.]+) M characters rendered)?\)$/.exec(line)
     if (rendered !== null) {
       const ms = Number(rendered[3])
-      out.push({ at: rendered[1]!, kind: 'rendered', files: 0, took: ms, main: ms, rendered: null, rows: null, holders: Number(rendered[2]), ahead: Number(rendered[4]), how: 'holders rendered' })
+      out.push({
+        at: rendered[1]!,
+        kind: 'rendered',
+        files: 0,
+        took: ms,
+        main: ms,
+        rendered: null,
+        rows: null,
+        holders: Number(rendered[2]),
+        ahead: Number(rendered[4]),
+        ...(rendered[5] === undefined ? {} : { drawn: Number(rendered[5]) }),
+        how: 'holders rendered',
+      })
       continue
     }
     const gathered = /^(\S+) \[org\] a step of a rename's catch-up read (\d+) of its holders in (\d+) ms$/.exec(line)
@@ -267,6 +281,28 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     const resultsFrom = s.run.results.length
     const endedAt = stampNow()
     const writes = watchWrites(s.dir)
+    // The main process's heap through the catch-up, sampled from here every
+    // 200 ms (E107): the inspector runs each read inside a long task too, so
+    // a sample can land in the middle of a step.
+    const heap = { start: 0, peakUsed: 0, peakTotal: 0, samples: 0 }
+    // Kept with the results as it goes, so a run the app quits still says its peak.
+    out['heapSampled'] = heap
+    let sampling = true
+    const sampler = (async () => {
+      while (sampling) {
+        const [used, total] = await s.app.evaluate(() => {
+          const m = process.memoryUsage()
+          return [m.heapUsed, m.heapTotal] as const
+        })
+        if (heap.samples === 0) heap.start = used
+        heap.peakUsed = Math.max(heap.peakUsed, used)
+        heap.peakTotal = Math.max(heap.peakTotal, total)
+        heap.samples++
+        await new Promise(r => setTimeout(r, 200))
+      }
+    })().catch(() => {
+      // The app is gone: the samples so far stand.
+    })
     let how = 'Escape'
     const ended: Measured = await s.measure(
       'the edit ended',
@@ -285,6 +321,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       { max: 600_000, settle: true },
     )
     const written = writes.stop()
+    sampling = false
+    await sampler
     await profStop('edit-end-and-catch-up')
 
     // `measure` waited out the saves the end set off (`, after`); the steps are in the log.
@@ -296,6 +334,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     const first = steps[0]
     const last = steps.at(-1)
     const held = most(measures.map(m => m.main.held ?? 0))
+    const drawn = steps.filter(x => x.kind === 'rendered' && x.drawn !== undefined).map(x => x.drawn!)
+    const mb = (bytes: number) => Math.round(bytes / 1_048_576)
     const catchUp = {
       ended: how,
       saves: all.length,
@@ -315,6 +355,10 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       written,
       totalMs: first === undefined || last === undefined ? null : msOfDay(last.at) - (msOfDay(first.at) - first.took),
       fromEditEndMs: last === undefined ? null : msOfDay(last.at) - msOfDay(endedAt),
+      /** The main process's JS heap from the edit's end through the catch-up, MB (E107). */
+      heap: { startMB: mb(heap.start), peakUsedMB: mb(heap.peakUsed), peakTotalMB: mb(heap.peakTotal), samples: heap.samples },
+      /** The characters each rendered step rendered, M (E107). */
+      drawn: { median: median(drawn), most: most(drawn) },
       list: steps,
     }
     const summary = {
@@ -350,11 +394,15 @@ test('a word typed in a node many values name, and the catch-up', async () => {
         `at most ${catchUp.filesRendered.most} files rendered and ${catchUp.rowsRead.most} rows read a landing; ` +
         `${catchUp.totalMs} ms from the first step to the last landing, ${catchUp.fromEditEndMs} ms from the edit's end`,
     )
+    console.log(
+      `[probe] the catch-up's heap: from ${catchUp.heap.startMB} MB to a peak of ${catchUp.heap.peakUsedMB} MB used, ${catchUp.heap.peakTotalMB} MB allocated (${catchUp.heap.samples} samples)`,
+    )
+    console.log(`[probe] a step rendered ${catchUp.drawn.median} M characters, ${catchUp.drawn.most} at most`)
     console.log(`[probe] heap after: main ${summary.heapAfter?.main} MB, window ${summary.heapAfter?.window} MB`)
     for (const x of steps) {
       const what =
         x.kind === 'rendered'
-          ? `${x.holders} holders rendered, ${x.ahead} files ahead`
+          ? `${x.holders} holders rendered, ${x.ahead} files ahead${x.drawn === undefined ? '' : `, ${x.drawn} M characters rendered`}`
           : x.kind === 'landed'
             ? `${x.files} files written, ${x.rendered} rendered, ${x.rows} rows read`
             : x.kind === 'gathered'
