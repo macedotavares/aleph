@@ -904,7 +904,7 @@ field is linked by its definition's id.
 
 | Stage | What | Size | Status |
 |---|---|---|---|
-| FX1 | The language: a parser and an evaluator in `@aleph/shared`, the essentials' sixteen functions, the operators, the errors, numbers read by a decimal mark; held by tests against LibreOffice headless. No UI, no file, no index | M | |
+| FX1 | The language: a parser and an evaluator in `@aleph/shared`, the essentials' sixteen functions, the operators, the errors, numbers read by a decimal mark; held by tests against LibreOffice headless. No UI, no file, no index ([`plans/fx1-the-formula-language.md`](./plans/fx1-the-formula-language.md), planned 2026-12-01) | M | |
 | FX2 | Formula rows: `=` alone on an empty row, `:KIND: formula`, the formula bullet, the name and value at rest and the formula while editing, links (made with the @ menu) and `THIS`, `CHILDREN`, `ABOVE`, recalculation by change set, errors in place, the decimal mark and separator in Settings, the phone evaluating under JavaScriptCore | L | |
 | FX3 | Picking and pointing: a word in a formula opens a picker filtered by the slot under the caret, candidates that don't fit hidden, each shown with its value; the function's signature above the caret; a click on a row links it | M | |
 | FX4 | Formulas in fields: a value that is a formula, a field set by a formula for every block with it, `[@Field]` and `list[Field]` | L | |
