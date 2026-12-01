@@ -1763,7 +1763,7 @@ tags, values, or a link to it.
   and takes its place among them. Next day from the week's last day grows
   the list by that day. Every way to a day shows it in the list:
   a link or a mention, a Date value, a crumb, a day on a month's page, a
-  pin, the graph, the sidebar's Calendar and Cmd+Shift+2 (today), and Back and
+  pin, the graph, the sidebar's Calendar and Cmd+Shift+1 (today), and Back and
   Forward into a day's view; one list serves them, so a way to another day
   only scrolls it. Each day is its row, open, in a heading's dress: its name
   (a click brings it under the trail), its fields, its rows, a + row and

@@ -37,7 +37,7 @@ test('Cmd+1, 2, 3 open the sidebar sections, even from a row being edited', asyn
   }
 })
 
-test('Cmd+Shift+2 opens Today, where Cmd+1 returns to the day left', async () => {
+test('Cmd+Shift+1 opens Today, where Cmd+1 returns to the day left', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     const { page } = ws
@@ -58,7 +58,7 @@ test('Cmd+Shift+2 opens Today, where Cmd+1 returns to the day left', async () =>
 
     await page.keyboard.press('ControlOrMeta+2')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Notebook')
-    await page.keyboard.press('ControlOrMeta+Shift+Digit2')
+    await page.keyboard.press('ControlOrMeta+Shift+Digit1')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
     await expect(marker).toBeVisible()
     // On today, the sidebar's "Go to Today" goes, though today's day was

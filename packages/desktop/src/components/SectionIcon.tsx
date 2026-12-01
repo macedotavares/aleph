@@ -2,7 +2,7 @@ import type { Section } from '../contexts/NavigationContext.js'
 import { Icon } from './Icon.js'
 
 const SECTION_ICONS = {
-  home: 'home',
+  home: 'notebook',
   calendar: 'calendar_ltr',
   library: 'library',
   tags: 'tag',
@@ -14,7 +14,7 @@ const SECTION_ICONS = {
 
 /**
  * Where each icon's outline starts in its box, as a share of the box: its
- * left side bearing on Fluent's 16 grid, read from the outline (Home's
+ * left side bearing on Fluent's 16 grid, read from the outline (the Notebook's
  * starts at x = 2, the Library's at x = 1). A listed entry's path lines its
  * first icon's ink up with its row's first letter by it (`--icon-bearing`,
  * outliner.css): the Library's icon drew 1px left of the letter on the

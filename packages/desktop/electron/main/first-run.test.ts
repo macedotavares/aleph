@@ -74,6 +74,7 @@ describe('firstRunOrg', () => {
     const text = firstRunOrg(TODAY)
     expect(text).toContain('The tips are in the Notebook: press ~⌘2~, or click Notebook in the sidebar.')
     expect(text).toContain('Every day has a page in the Calendar (~⌘1~)')
+    expect(text).toContain('~⌘⇧1~ opens today’s')
   })
 
   it('loads the tips under Home and a day under Calendar, with every link resolved', () => {

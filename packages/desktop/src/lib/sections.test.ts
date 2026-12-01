@@ -17,6 +17,10 @@ describe('the sidebar sections', () => {
     expect(sectionKeys('home', ALL_ON)).toBe('Mod+2')
   })
 
+  it('give Today Cmd+Shift+1, beside the Calendar\'s Cmd+1', () => {
+    expect(ACTION_CATALOG.find((a) => a.id === 'go.today')?.keys).toBe('Mod+Shift+1')
+  })
+
   it('keep the action catalogue in step with the digit keys', () => {
     for (const s of DIGIT_SECTIONS) {
       const entry = ACTION_CATALOG.find((a) => a.id === `go.${s}`)

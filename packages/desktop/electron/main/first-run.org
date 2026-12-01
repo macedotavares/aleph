@@ -38,7 +38,7 @@ the defaults in src/lib/action-catalog.ts.
 :END:
 *** ~⌥Enter~ adds a note under a node, for detail that belongs to it. A note has no bullet of its own.
 Like this note. ⌥Enter or Esc goes back to the line.
-*** Every day has a page in the Calendar (~⌘1~), and ~⌘⇧2~ opens today’s.
+*** Every day has a page in the Calendar (~⌘1~), and ~⌘⇧1~ opens today’s.
 *** Quick capture: ~⌃⌥Space~, from any app, opens a one-line box. ~Enter~ files the line on today’s page.
 *** ~⌘F~ searches every node, and ~⌘K~ runs any action by name. Type ~/~ in a line, or right-click it, for its actions.
 *** Right-click a node and choose ~Pin to sidebar~ to keep it one click away.

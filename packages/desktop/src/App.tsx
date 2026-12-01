@@ -671,7 +671,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     return () => window.removeEventListener(NEW_TAB_EVENT, open)
   }, [])
 
-  // Today, from Cmd+Shift+2 and the palette. In the continuous mode (VZ2)
+  // Today, from Cmd+Shift+1 and the palette. In the continuous mode (VZ2)
   // it is today's heading in the Calendar's list: opened there, or scrolled
   // to when the list shows.
   const goToday = useCallback(() => {
@@ -713,9 +713,9 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
 
   // Cmd/Ctrl+1 to 4 open the sidebar's sections in its order: Calendar,
   // Notebook, Graph, Map. Like a click on the row, from anywhere, the caret in a
-  // row included. Cmd+Shift+2 opens Today, as the Calendar row's Today
+  // row included. Cmd+Shift+1 opens Today, as the Calendar row's Today
   // button does, wherever Calendar was left. The key is read by its place,
-  // since Shift+2 types a different character on each layout.
+  // since Shift+1 types a different character on each layout.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (!isModKey(e) || e.altKey) return
@@ -727,7 +727,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
           goRandom()
           return
         }
-        if (e.code !== 'Digit2') return
+        if (e.code !== 'Digit1') return
         e.preventDefault()
         goToday()
         return
@@ -749,7 +749,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     ...(['calendar', 'home', 'graph', 'map', 'library', 'tags', 'properties', 'trash'] as const)
       .filter((s) => sectionOn(s, features))
       .map((s) => ({ id: `go.${s}`, name: SECTION_LABELS[s], group: 'Go to' as const, keys: sectionKeys(s, features), run: () => navigateToSection(s) })),
-    { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+2', run: goToday },
+    { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+1', run: goToday },
     { id: 'go.random', name: 'Random node', group: 'Go to', keys: 'Mod+Shift+L', run: goRandom },
     { id: 'go.back', name: 'Back', group: 'Go to', keys: 'Mod+[', run: navigateBack },
     { id: 'go.forward', name: 'Forward', group: 'Go to', keys: 'Mod+]', run: navigateForward },

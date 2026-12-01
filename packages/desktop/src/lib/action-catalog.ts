@@ -66,7 +66,7 @@ export const ACTION_CATALOG: readonly CatalogAction[] = [
   { id: 'go.calendar', name: 'Calendar', group: 'Go to', keys: 'Mod+1' },
   { id: 'go.home', name: 'Notebook', group: 'Go to', keys: 'Mod+2' },
   { id: 'go.graph', name: 'Graph', group: 'Go to', keys: 'Mod+3' },
-  { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+2' },
+  { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+1' },
   { id: 'go.map', name: 'Map', group: 'Go to', keys: 'Mod+4' },
   { id: 'go.library', name: 'Library', group: 'Go to', keys: 'Mod+5' },
   { id: 'go.tags', name: 'Tags', group: 'Go to', keys: 'Mod+6' },

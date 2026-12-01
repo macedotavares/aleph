@@ -69,7 +69,7 @@ const DAY_KEEP_PX = 2000
  */
 const DAY_READ_AHEAD = 4
 
-/** Today (Cmd+Shift+2, the palette) asked while the list shows. */
+/** Today (Cmd+Shift+1, the palette) asked while the list shows. */
 export const CALENDAR_TODAY_EVENT = 'aleph:calendar-today'
 
 /** What the day controls ask of the list. */

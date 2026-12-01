@@ -9,7 +9,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
-import { centreBelow, elementInk, inkIn, pixelsDiffer } from './ink.js'
+import { centreBelow, elementInk, inkIn, pixelsDiffer, textInk } from './ink.js'
 
 const STAMP = '[2026-10-16 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -258,6 +258,25 @@ ${drawer('00000000-0000-0000-0000-000000000006')}${ids.map((id, i) => `*** [[id:
     await page.addStyleTag({ content: '.sidebar-lists .sidebar-section-body { mask-image: none !important; }' })
     await page.waitForTimeout(200)
     expect(await pixelsDiffer(page, atRest, await page.screenshot({ clip })), 'the first row at rest, against no mask').toBeLessThanOrEqual(4)
+  } finally {
+    await ws.close()
+  }
+})
+
+// The Notebook's icon is a notebook, and its ink centres on its label's
+// capital N within 0.75 px, in both themes (global rule, measure alignment from pixels).
+test('the Notebook row draws a notebook icon centred on its label', async () => {
+  const ws = await launchWith(SOURCE)
+  const { page } = ws
+  try {
+    const row = page.locator('.sidebar-item', { has: page.locator('.sidebar-item-label', { hasText: 'Notebook' }) })
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
+      await page.waitForTimeout(150)
+      const icon = await elementInk(page, row.locator('.sidebar-item-icon'), 1)
+      const letter = await textInk(page, row.locator('.sidebar-item-label'), 'N')
+      expect(Math.abs(centreBelow(icon, letter)), `the icon's centre against the N's, ${theme}`).toBeLessThanOrEqual(0.75)
+    }
   } finally {
     await ws.close()
   }

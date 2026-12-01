@@ -20,8 +20,8 @@ describe('a press read against keys (K2)', () => {
   })
 
   it('matches a digit by its place, whatever Shift types', () => {
-    expect(eventMatches('Mod+Shift+2', press({ key: '@', code: 'Digit2', shiftKey: true, ...MOD }))).toBe(true)
-    expect(eventMatches('Mod+Shift+2', press({ key: '"', code: 'Digit2', shiftKey: true, ...MOD }))).toBe(true)
+    expect(eventMatches('Mod+Shift+1', press({ key: '!', code: 'Digit1', shiftKey: true, ...MOD }))).toBe(true)
+    expect(eventMatches('Mod+Shift+1', press({ key: '"', code: 'Digit1', shiftKey: true, ...MOD }))).toBe(true)
   })
 
   it('matches a symbol by the character, Option or not: a Portuguese layout types [ with Option', () => {
