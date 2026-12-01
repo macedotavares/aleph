@@ -13,7 +13,7 @@
 // receipt is what undo and redo need.
 
 import { randomUUID } from 'node:crypto'
-import { hostTimeZone, newBlockId } from '@aleph/shared'
+import { emptyRowText, hostTimeZone, newBlockId } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -66,7 +66,7 @@ import { calendarDepth, duplicateText } from './rows-clipboard.js'
 import { routeUnderTag } from './tag-containers.js'
 import { fieldRowId } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
-import { beginTaking, bringBack as bringBackTaken, isHeld, takeAwayMade } from './take-away.js'
+import { beginTaking, bringBack as bringBackTaken, isEmptied, isHeld, takeAwayMade } from './take-away.js'
 import { applyChildTags } from './tag-children.js'
 import { fillOnMove, unfillOnMove } from './field-from-parent.js'
 import { setTrailQuestionFromOrg } from './trail-question.js'
@@ -837,8 +837,7 @@ function isEmptyRow(db: Database, blockId: string): boolean {
     )
     .get(blockId) as { content: string; kind: string | null; kids: number; places: number; tags: number } | undefined
   if (row === undefined) return false
-  const text = row.content.replace(/[​﻿]/gu, '').trim()
-  return text === '' && row.kind === null && row.kids === 0 && row.places === 1 && row.tags === 0
+  return emptyRowText(row.content) && row.kind === null && row.kids === 0 && row.places === 1 && row.tags === 0
 }
 
 // --- small reads ---------------------------------------------------------------
@@ -871,8 +870,9 @@ function blockExists(db: Database, id: string): boolean {
   return statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
 }
 
+/** In the trash, or an empty row a delete took away for good: gone from the outline, and a restore brings it back. */
 function isTrashed(db: Database, id: string): boolean {
-  return statement(db, 'SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+  return statement(db, 'SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined || isEmptied(db, id)
 }
 
 function isLive(db: Database, id: string): boolean {

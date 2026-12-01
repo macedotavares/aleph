@@ -31,7 +31,7 @@ import {
 import type { Ctx } from '../electron/main/services/context.js'
 import { setCodeHeader } from '../electron/main/services/code-blocks.js'
 import { clipPassage } from '../electron/main/services/clippings.js'
-import { deleteRendering, removeEmptyRow } from '../electron/main/services/delete-rendering.js'
+import { deleteRendering } from '../electron/main/services/delete-rendering.js'
 import { createSourceSearch } from '../electron/main/services/node-sources.js'
 import { removeValue } from '../electron/main/services/value-removal.js'
 import { convertToClone, createPlacement, movePlacement, pinBlock, removePlacement, restoreRemovedRow, unpinBlock } from '../electron/main/services/placements.js'
@@ -246,9 +246,9 @@ export const SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, ch
       check('the swap undone')
       const blank = createBlock(ctx, '', null, HOME, 'zz')
       check('an empty row')
-      const gone = removeEmptyRow(ctx, blank.placement.id)
+      deleteRendering(ctx, blank.placement.id)
       check('the empty row gone for good')
-      if (gone.kind === 'removed') restoreRemovedRow(ctx, gone.row)
+      restoreBlock(ctx, blank.block.id)
       check('the empty row made again')
     },
   ],

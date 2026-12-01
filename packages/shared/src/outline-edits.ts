@@ -414,7 +414,11 @@ export interface PastedLines {
   under?: MadeUnder | null
 }
 
-/** Empty as a row's editor shows it: nothing but spaces and the editor's zero-width marks. */
+/**
+ * Empty as a row's editor shows it: nothing but spaces and the editor's
+ * zero-width marks. The one test of an empty row's text, the window's and the
+ * main process's (`takeAwayEmpty`).
+ */
 export function emptyRowText(text: string): boolean {
   return text.replace(/[\u200b\ufeff]/gu, '').trim() === ''
 }
@@ -755,7 +759,8 @@ export function swapEdit(
 
 /**
  * Backspace on an empty row, at the key: the row goes to the trash, as the
- * main process's delete trashes a node with nothing else holding it. Null
+ * main process's delete trashes a node with nothing else holding it, and for
+ * good when it is empty (`takeAwayEmpty`). Null
  * when something else does (another place, a tag, a value, a mention): the
  * delete keeps the node then, and files it. Null too when the row's view
  * hides its done tasks: the window can't see whether it holds any.
@@ -795,8 +800,8 @@ export interface Merge {
 
 /**
  * A merge, at the key: the staying row takes the leaving row's text, note
- * and rows, which go last under it, and the leaving row goes to the trash.
- * `'refused'` when a row the leaving row holds is placed under the staying
+ * and rows, which go last under it, and the leaving row goes to the trash,
+ * for good when it is empty. `'refused'` when a row the leaving row holds is placed under the staying
  * row already: a node holds one place under each parent, and the merge
  * rings, changing nothing.
  * Null when the leaving row is held elsewhere (another place, a reference, a

@@ -15,7 +15,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { updatePropertyDefinition } from './blocks.js'
+import { createBlock, updatePropertyDefinition } from './blocks.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { applyStepOps, GUIDE, runTool, TOOLS } from './connection-tools.js'
 import { getSearchQuery } from './search.js'
@@ -315,6 +315,15 @@ describe('a connection', () => {
     expect(live(STEP)).toBe(false)
     applyStepOps(ctx(), trash.step!.undo, null)
     expect(live(STEP)).toBe(true)
+  })
+
+  it('deletes an empty node for good, and its undo makes it again', async () => {
+    const { block } = createBlock(ctx(), '', null, HOME, 'zz')
+    const { answer } = await call('delete_node', { id: block.id })
+    expect(live(block.id)).toBe(false)
+    expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(block.id)).toBeUndefined()
+    applyStepOps(ctx(), answer.step!.undo, null)
+    expect(live(block.id)).toBe(true)
   })
 
   it('moves a node in two places from the place named', async () => {

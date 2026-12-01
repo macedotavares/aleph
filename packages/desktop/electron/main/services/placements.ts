@@ -1266,6 +1266,9 @@ export function cloneTarget(
  * no row under it and no other place, and nothing links to it or names it
  * in a field. Such a row leaves nothing for the Trash to keep when Aleph
  * takes it away as it tidies the outline; anything more goes to the trash.
+ * It is the "nothing on it or under it" half of an empty row: the other
+ * half is its text (`emptyRowText`), and `take-away.ts`'s `takeAwayEmpty`
+ * reads both when a delete reaches the Trash's door.
  */
 const bareRowSql = (children: string) => `
   SELECT b.id, b.content, b.type, b.created_at, b.updated_at, p.parent_id, p.position, p.created_at, p.is_reference
@@ -1302,6 +1305,11 @@ export function bareRow(ctx: Ctx, placementId: string, sql = BARE_ROW_SQL): Remo
     block: { id: row[0], content: row[1], type: row[2], createdAt: row[3], updatedAt: row[4] },
     placement: { id: placementId, parentId: row[5], position: row[6], createdAt: row[7], isReference: row[8] !== 0 },
   }
+}
+
+/** `bareRow`, counting rows under it that are in the trash as no row: bare once they move out (`moveTrashedRowsOut`). */
+export function bareRowButTrashed(ctx: Ctx, placementId: string): RemovedRow | null {
+  return bareRow(ctx, placementId, BARE_BUT_TRASHED_SQL)
 }
 
 /** A row `bareRow` read, gone for good: its place, then the row. */
@@ -1367,7 +1375,7 @@ export function keepingOwnWrappers<T>(ctx: Ctx, fn: () => T): T {
  * entries for a node you never deleted (your Inbox, 2026-11-15). Restored,
  * a row comes back beside the pill. Returns what its undo puts back.
  */
-function moveTrashedRowsOut(ctx: Ctx, blockId: string, parentId: string, position: string): Array<{ placementId: string; position: string }> {
+export function moveTrashedRowsOut(ctx: Ctx, blockId: string, parentId: string, position: string): Array<{ placementId: string; position: string }> {
   const rows = statement(
     ctx.db,
     'SELECT id, position FROM placements WHERE parent_id = ? AND block_id IN (SELECT block_id FROM trash) ORDER BY position, rowid',
@@ -1445,7 +1453,7 @@ export function convertToClone(
   // this place, so the Trash lists only what you deleted (your answer of
   // 2026-10-28); to the trash otherwise, where an undo finds it.
   let removed = bareRow(ctx, containerPlacementId)
-  if (removed === null && parentId !== null && bareRow(ctx, containerPlacementId, BARE_BUT_TRASHED_SQL) !== null) {
+  if (removed === null && parentId !== null && bareRowButTrashed(ctx, containerPlacementId) !== null) {
     const held = moveTrashedRowsOut(ctx, containerBlockId, parentId, position)
     removed = bareRow(ctx, containerPlacementId)
     if (removed !== null) removed.held = held

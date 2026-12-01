@@ -54,7 +54,7 @@ import * as calendarBlocks from '../services/calendar-blocks.js'
 import * as dateValues from '../services/date-values.js'
 import * as taskRepeat from '../services/task-repeat.js'
 import * as libraryDissolve from '../services/library-dissolve.js'
-import { deleteRendering, deleteRenderings, removeEmptyRow } from '../services/delete-rendering.js'
+import { deleteRendering, deleteRenderings } from '../services/delete-rendering.js'
 import * as semantic from '../services/semantic-search.js'
 import * as globalSearch from '../services/global-search.js'
 import * as codeBlocks from '../services/code-blocks.js'
@@ -275,7 +275,6 @@ export const HANDLERS: Record<string, Handler> = {
   // The Library files itself (O7): deletes and link targets go through it.
   delete_rendering: (c, x) => deleteRendering(c, a(x, 'placementId')),
   delete_renderings: (c, x) => deleteRenderings(c, a(x, 'placementIds')),
-  remove_empty_row: (c, x) => removeEmptyRow(c, a(x, 'placementId')),
   dissolve_library_node: (c, x) => libraryDissolve.dissolveLibraryNode(c, a(x, 'blockId'), a<boolean | undefined>(x, 'everywhere') === true),
   undissolve_library_node: (c, x) => libraryDissolve.undissolveLibraryNode(c, a(x, 'receipt')),
   // Rows on the clipboard (docs/plans/rows-on-the-clipboard.md). The copy is

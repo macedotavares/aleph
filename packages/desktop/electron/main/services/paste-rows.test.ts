@@ -306,8 +306,13 @@ describe('undo and redo', () => {
   it('give a replaced empty row back', () => {
     withCtx(ctx => {
       const pasted = paste(ctx, null, { kind: 'replace', placementId: placementUnder(ctx, EMPTY, HOME)! }, 'a\n  b')
+      // The row it replaced is gone for good: nothing in the Trash (your answer of 2026-12-01).
+      expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(EMPTY)).toBeUndefined()
       undoPasteRows(ctx, pasted.receipt)
       expect(rowsUnder(ctx, HOME).map(r => r[0])).toContain(EMPTY)
+      redoPasteRows(ctx, pasted.receipt)
+      expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(EMPTY)).toBeUndefined()
+      expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(EMPTY)).toBeUndefined()
     })
   })
 })

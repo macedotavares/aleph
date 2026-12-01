@@ -2441,11 +2441,12 @@ clone reaches its other places.
 
 A deleted block goes to the trash, a table in the index, and leaves the org
 file at the next write for the trash file, `.aleph/trash.org`. Recovery is
-undo, and the Trash. The Trash holds what you deleted: a row Aleph takes
-away by itself as it tidies the outline (a lone mention swapped for its
-clone, an empty row the caret leaves, an emptied wrapper folded back) goes
-for good when it holds nothing more, and its undo makes it again (§7.2,
-§8.2; your answer of 2026-10-28). A row an undo takes away goes for good
+undo, and the Trash. The Trash holds what you deleted that holds something.
+An empty row, with no text and nothing on it or under it, goes for good
+however it is deleted, and so does a row Aleph takes away by itself as it
+tidies the outline (a lone mention swapped for its clone, an emptied wrapper
+folded back) when it holds nothing more; an undo makes either again (§7.2,
+§8.2; your answers of 2026-10-28 and 2026-12-01). A row an undo takes away goes for good
 too: the undo of a row you made, or of the rows a paste or a Duplicate
 made, leaves nothing in the Trash, and Redo makes it again with its id, its
 place, its text, tags, fields and rows (`take-away.ts`; your answer of
@@ -2559,8 +2560,8 @@ on elsewhere only loses that placement. Rows with children, tags or a note
 stay, and so do search nodes and anchors; a top-level Library row goes only
 when it is an orphan. An empty row that holds nothing else and has one place
 goes for good, and leaves nothing in the Trash; an undo makes it again
-(2026-10-28). Backspace on an empty row removes it as a delete does, to the
-trash, and puts the caret at the end of the row above. A property value left empty
+(2026-10-28). Backspace on an empty row removes it as a delete does, for good
+when nothing is on it or under it, and puts the caret at the end of the row above. A property value left empty
 removes the value. A value you delete whose node lived only in its field (a
 name typed there, an image pasted there) takes the node to the Trash with it
 when it holds anything, filed in the Library, so the Trash lists it and

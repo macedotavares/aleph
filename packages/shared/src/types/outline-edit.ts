@@ -170,7 +170,8 @@ export interface TextOp {
 /**
  * A row taken away: Backspace on an empty row, a merge's row. The main
  * process's delete (`deleteRendering`) trashes a node with no place, tag,
- * value or mention left, and the edit holds only when it does.
+ * value or mention left, and the edit holds only when it does. The row goes
+ * to the trash, or for good when it is empty (`trashBlock`).
  */
 export interface TrashOp {
   kind: 'trash'

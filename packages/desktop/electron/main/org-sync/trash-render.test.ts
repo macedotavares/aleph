@@ -201,10 +201,13 @@ describe('the trash file', () => {
 
   it('finds the row before an entry past the rows neither file writes', () => {
     withIndex((ctx, again) => {
-      // Empty rows the trash keeps and never shows, more than one read back takes.
+      // Empty rows the trash keeps and never shows, more than one read back
+      // takes. A delete no longer puts one there (2026-12-01): these are rows
+      // a file written elsewhere trashed, so the entries are made as it makes them.
       const empty = Array.from({ length: 40 }, (_, i) => createBlock(ctx, '', null, HOME, `zy${String(i).padStart(2, '0')}`).block.id)
       const last = createBlock(ctx, 'Last', null, HOME, 'zz').block.id
-      for (const id of empty) trashBlock(ctx, id)
+      const entry = ctx.db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, ?)')
+      for (const id of empty) entry.run(id, Date.now())
       trashBlock(ctx, last)
       const kept = 'SELECT COUNT(*) FROM placements p JOIN trash t ON t.block_id = p.block_id WHERE p.parent_id = ?'
       expect(ctx.db.prepare(kept).pluck().get(HOME)).toBe(41)

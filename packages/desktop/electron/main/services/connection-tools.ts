@@ -219,7 +219,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'delete_node',
     title: 'Delete a node',
-    description: 'Deletes a node: it leaves every place it appears in and goes to the Trash, with the child nodes only it holds. Undo in Aleph brings it back.',
+    description: 'Deletes a node: it leaves every place it appears in and goes to the Trash, with the child nodes only it holds. An empty node, with no text and nothing on it or under it, skips the Trash and is gone for good. Undo in Aleph brings either back.',
     inputSchema: object({ id: ID }, ['id']),
     annotations: WRITE,
   },
