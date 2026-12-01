@@ -16,6 +16,76 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-01, the window's chrome off the Mac (D143)
+
+Branch `claude/wonderful-pascal-of8xsq`: 420674700 (D143) and this commit,
+on main at 47effd7 with the overlay's c3350558e before them. The machine:
+as the first run's, Node 24 for the unit tests; the builds packaged by
+`cloud-build.sh`'s steps, c3350558e's in a worktree, to compare.
+
+**For the Mac's session, in short:**
+
+- Merge: `git fetch origin claude/wonderful-pascal-of8xsq && git merge
+  FETCH_HEAD`. Four commits: the Ports workflow's screenshots, the overlay,
+  D143, and this row with two spec fixes.
+- Run on the Mac before anything else: `e2e/window-controls.spec.ts` (its
+  Mac side: no overlay, the lights' strip and 96px gap kept, the settings
+  window's lights at the rail's top left, Back's tooltip ⌘[),
+  `serif-titles.spec.ts` (its Geist twin now on `--color-bg`, below),
+  and the settings and sidebar specs this run lists, whose Mac side the
+  cloud can't see: `settings-appearance`, `settings-resize-corner`,
+  `settings-across-windows`, `workspace-settings`, `workspace-menu`,
+  `corners`, `overlay-surface`, `tooltip`.
+- Windows: run Actions › Ports on the branch with screenshots: the
+  whole screen light and dark, and Settings with Windows' captions.
+- Then rebuild and relaunch your Aleph, and file and tick the backlog's
+  items: the window's controls on Windows and Linux (c3350558e) and the
+  chrome off the Mac (420674700). Neither was in the backlog.
+- One finding on any machine, not this work's: `connections.spec.ts` ›
+  "an AI app reads the guide…" counts 21 tools; there are 22 since
+  b0c94c17d (`workspace_guide`). It fails on c3350558e too.
+
+**Unit tests**, after the change: `actions.test.ts`,
+`WindowControls.test.tsx`, `chrome-metrics.test.ts`,
+`building-blocks.test.ts`, `surface-ratchet.test.ts`, `corners.test.ts`,
+`tokens.test.ts`, `fluent-icons.test.ts`, `platform.test.ts`: 62 pass.
+`pnpm typecheck` clean.
+
+**E2E**, the 38 specs that touch the chrome (182 tests), 17.6 min: 149
+passed, 33 failed. 21 are this file's already, the cloud's. The other 12:
+
+- **Fixed here** (they failed after D143 and pass now, on both builds):
+  - `window-controls.spec.ts` › the settings window's controls: measured
+    while the window grew open (`aleph-pop`); it waits for it now. Linux's
+    close then stood 11px from the window's outer edge, made 10.
+  - `serif-titles.spec.ts` › titles and day headings…: the spec set its
+    Geist twin at the window's top left on the body's ground, which is
+    transparent; off the Mac the sidebar's switcher stands there now and
+    its ink was counted. The twin takes the page's ground, the title's own.
+- **A flake**: `image-viewer.spec.ts` › an image zooms and pans…: passed
+  on both builds when run again.
+- **The cloud's** (each fails the same on c3350558e):
+  - words that name the Mac, Linux's own by design (`lib/platform.ts`):
+    `attachments.spec.ts` › Settings › Storage counts the attachments…
+    ("the system's trash"); `connections.spec.ts` › the API on while
+    another app holds its port… ("this computer"); `where-made.spec.ts` ›
+    a row made with Places on links… ("The system asks");
+    `workspace-settings.spec.ts` › Settings › Workspace names the zone…
+    ("your computer").
+  - drawing measured in pixels: `map.spec.ts` › every place is a pin with
+    its notes…; `text-fields.spec.ts` › fields of one size cut the same
+    corner… (the same numbers on both builds); `workspace-menu.spec.ts` ›
+    the tick lines up with the remove button… (the looking glass's ink).
+  - timings: `settings-appearance.spec.ts` › the first opening after
+    launch paints at once….
+- **Any machine**: `connections.spec.ts` › an AI app reads the guide…,
+  above.
+
+Seen on Linux in screen captures, light and dark: the switcher, the
+titlebar's buttons and the window's controls on one line, 26px down; the
+settings window's round controls at its top right, its rail's first row
+on the title's line.
+
 ## 2026-12-01, the window's controls on Windows and Linux
 
 Branch `claude/wonderful-pascal-of8xsq`, on main at 47effd7: the Ports

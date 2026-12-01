@@ -122,6 +122,8 @@ test('the settings window’s controls take the look and the place the system gi
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const pane = page.locator('.settings-pane')
     await expect(pane).toBeVisible()
+    // The window grows as it opens (`aleph-pop`): measured once it rests.
+    await pane.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)))
     const nav = pane.locator('.settings-pane-nav .window-controls')
     const toolbar = pane.locator('.settings-pane-toolbar .window-controls')
     if (LOOK === 'lights') {
@@ -139,10 +141,11 @@ test('the settings window’s controls take the look and the place the system gi
       const row = await boxOf(pane.locator('.settings-pane-nav-list .sidebar-item').first())
       expect(Math.abs(close.middle - title.middle)).toBeLessThanOrEqual(0.5)
       expect(Math.abs(row.middle - title.middle)).toBeLessThanOrEqual(0.5)
-      // Windows' flush with the window's corner, inside its edge; Linux's 10px in.
+      // Windows' flush with the window's corner, inside its 1px edge;
+      // Linux's 10px from its outer edge, as on the main window.
       const inset = frame.right - close.right
       if (LOOK === 'captions') expect(inset).toBeLessThanOrEqual(1)
-      else expect(Math.abs(inset - 10)).toBeLessThanOrEqual(1)
+      else expect(Math.abs(inset - 10)).toBeLessThanOrEqual(0.5)
     }
     await pane.getByRole('button', { name: 'Close settings' }).click()
     await expect(pane).toHaveCount(0)

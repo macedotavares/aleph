@@ -1855,8 +1855,9 @@
 }
 
 /* The controls off the Mac, at the end of the page's line: Windows'
-   flush with the window's corner, Linux's 10px in from its edge, as each
-   stands on the main window. */
+   flush with the window's corner, inside its 1px edge; Linux's 10px from
+   the window's outer edge, 9px inside it; as each stands on the main
+   window. */
 .settings-pane-toolbar > .window-controls {
   margin-left: auto;
 }
@@ -1866,7 +1867,7 @@
 }
 
 .settings-pane-toolbar:has(> .window-controls[data-look='rounds']) {
-  padding-right: 10px;
+  padding-right: 9px;
 }
 
 /* The rows, which scroll in a window too short for them. Room for the bar
