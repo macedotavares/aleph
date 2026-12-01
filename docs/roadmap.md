@@ -1437,7 +1437,9 @@ In the spec, in no phase yet (2026-09-29):
   since 2026-10-05 ([below](#versioning-and-history)), joined phase 1 as
   H1–H3 on 2026-10-08, with time travel (F7).
 - Functions (§6.8), designed in full in Draft 18. Formulas and rollups,
-  its first face, were parked on 2026-10-08 (`TASKS.md`).
+  its first face, were parked on 2026-10-08 (`TASKS.md`). Reopened as a
+  discussion on 2026-12-01, nothing decided yet:
+  [`plans/programmability.md`](./plans/programmability.md).
 - Archival export (§15.3).
 - **AI (§16): undecided, parked 2026-09-29.** No phase plans generative
   features. Whether Part 4's "no generative models" holds for all of Aleph

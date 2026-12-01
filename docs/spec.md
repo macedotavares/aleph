@@ -1981,6 +1981,10 @@ before any code:
   `filter(children(this), #task)` becomes the Task criterion, or a
   tag that makes tasks (§5.6).
 
+A discussion of 2026-12-01 questions the one-row-per-operator layout and the
+no-runtime rule below, and sketches expressions in a row's text; nothing is
+decided (`docs/plans/programmability.md`).
+
 #### Design philosophy
 
 Aleph does not define a custom programming language and does not embed a general-purpose runtime. The function system rests on two decisions:
