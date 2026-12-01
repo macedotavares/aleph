@@ -641,7 +641,7 @@ export function createWorkspaceSession(
           historyOwed = true
         } else history?.commitPending()
         // The versions so far reach the folder's copy, for the next writer to hold (EA13c).
-        history?.handOver()
+        history?.handOverNow()
         if (over && dirty) armSave(ORG_FLUSH_DEBOUNCE_MS)
       },
       ready: tenure => {

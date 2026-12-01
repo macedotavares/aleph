@@ -46,9 +46,12 @@
 // versions and writes the bundles, naming the version its last bundle holds;
 // the others commit nothing and read its bundles in as they land, so History
 // on each shows the same versions. A computer takes the role once it holds
-// the version the last writer named, so the versions keep one line.
+// the version the last writer named, so the versions keep one line. The
+// computer giving the role up writes its bundle in a child process, and the
+// one taking it reads the folder's copy in a child process while the role
+// waits (E103, docs/plans/e103-role-handover.md): neither holds the process.
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, promises as fsp, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { auditScope } from '../audit.js'
 import { dirname, join } from 'node:path'
 import {
@@ -73,8 +76,15 @@ const KEPT = 'refs/kept/'
 /**
  * Where a bundle is built in app data. Close builds under a name of its
  * own: a background write it stops may still hold its lock for a moment.
+ * So does the role's hand-over in the background, which a quit's hand-over
+ * stops (E103).
  */
-const BUILD = { background: 'history-background.bundle', close: 'history-close.bundle', handOver: 'history-handover.bundle' }
+const BUILD = {
+  background: 'history-background.bundle',
+  close: 'history-close.bundle',
+  handOver: 'history-handover.bundle',
+  handOverBackground: 'history-handover-background.bundle',
+}
 /**
  * Where a commit's texts wait for `hash-object`, in app data, one folder a
  * driver as the bundle's builds: a background commit still running when
@@ -138,6 +148,8 @@ export interface HistoryOptions {
   writes?: () => boolean
   /** A bundle written or found current: the version it holds, which the writer names (EA13c). */
   bundled?: (head: string) => void
+  /** A read of the folder's bundles a version's check waits on ended (`checkVersion`, E103): the role can ask again. */
+  readIn?: () => void
   /**
    * The scan of a large version's changed files, in the jobs process
    * (EA15b part 2e, `./version-scan.ts`); without it, or when it fails, the
@@ -180,7 +192,16 @@ interface TextsCall {
   texts: ReadonlyArray<readonly [file: string, text: string]>
 }
 
-type PlanStep = GitCall | TextsCall | ScanCall
+/**
+ * Or a file moved into place: a bundle built in app data renamed into the
+ * folder, through the thread pool in the background (E103: replacing a
+ * month's bundle of 1.9 GB took 285 ms on the main process).
+ */
+interface MoveCall {
+  move: { from: string; to: string }
+}
+
+type PlanStep = GitCall | TextsCall | ScanCall | MoveCall
 
 /** The scan of a version's changed files, asked of the jobs process: answered as JSON, or '' for the commit to scan them. */
 interface ScanCall {
@@ -290,8 +311,20 @@ export class WorkspaceHistory {
   /** The folder's bundles as last read in or written, by name; null until they are read in. */
   private bundled: Map<string, Bundled> | null = null
   private bundleTimer: NodeJS.Timeout | null = null
-  /** A read of the folder's bundles running in the background (EA13c). */
-  private taking = false
+  /**
+   * A read of the folder's bundles running in the background (EA13c): the
+   * versions the writer made since, or the version a computer taking the
+   * role checks for (E103). One at a time.
+   */
+  private reading: Promise<void> | null = null
+  /** A version's check found a read running that was no check of its own: the next read's end tells the role. */
+  private checkWaits = false
+  /** The versions a check found the repo holds. */
+  private readonly held = new Set<string>()
+  /** Each version's check's last answer, while a newer read runs. */
+  private readonly lastAnswer = new Map<string, boolean>()
+  /** A quit's hand-over, holding the process, took over from the one in the background: its failure is no loss. */
+  private superseded = false
   /**
    * The open moved the branch to a bundle's in the folder (a new Mac, a moved
    * folder, another Mac's versions): the last version was written
@@ -510,12 +543,35 @@ export class WorkspaceHistory {
   }
 
   /**
-   * The role given up (EA13c): what waits committed and the month's bundle
-   * written now, holding the process, so the next writer's versions follow
-   * this one's.
+   * The role given up (EA13c, E103): the month's bundle written in a child
+   * process, after the commits asked for so far, and moved into the folder
+   * only while `land` says this computer's tenure still holds, so a bundle
+   * late past the role's wait never lands over the next writer's. The
+   * version it holds is named (`bundled`) once it lands. Settles when the
+   * hand-over ends, rejected when it failed.
    */
-  handOver(): void {
+  handOver(land: () => boolean): Promise<void> {
+    const dir = this.opts.bundles
+    if (this.closed || dir === undefined) return Promise.resolve()
+    this.superseded = false
+    const step = this.chain.then(() =>
+      auditScope('history-handover', () => this.drive(this.writeBundle(dir, join(this.opts.dir, BUILD.handOverBackground), land), this.upkeepGit)),
+    )
+    this.chain = step.catch(err => {
+      if (!this.closed && !this.superseded) console.error('[history] the folder’s copy of the history was not written at the handover:', err)
+    })
+    return step
+  }
+
+  /**
+   * The role given up at a close: what waits committed and the month's
+   * bundle written now, holding the process, so the next writer's versions
+   * follow this one's. A hand-over in the background is stopped first.
+   */
+  handOverNow(): void {
     if (this.closed || this.opts.bundles === undefined || !this.commits()) return
+    this.superseded = true
+    this.upkeepGit.stopAll()
     this.flushSync()
     try {
       this.driveSync(this.writeBundle(this.opts.bundles, join(this.opts.dir, BUILD.handOver)))
@@ -530,42 +586,101 @@ export class WorkspaceHistory {
    */
   takeBundles(): void {
     const dir = this.opts.bundles
-    if (this.closed || dir === undefined || this.commits() || this.taking) return
-    this.taking = true
-    this.drive(this.readBundles(dir), this.upkeepGit)
+    if (this.closed || dir === undefined || this.commits() || this.reading !== null) return
+    this.reading = this.drive(this.readBundles(dir), this.upkeepGit)
+      .then(() => {})
       .catch(err => {
         if (!this.closed) console.error('[history] the folder’s copy of the history could not be read in:', err)
       })
       .finally(() => {
-        this.taking = false
+        this.reading = null
+        if (this.checkWaits && !this.closed) {
+          this.checkWaits = false
+          this.opts.readIn?.()
+        }
       })
+  }
+
+  /**
+   * Whether the repo holds `commit`, the version the last writer named,
+   * answered at once (E103): `'reading'` while the folder's bundles are read
+   * in, in a child process, the first time it is asked; after that the
+   * last answer while a new read runs. The read's end calls `readIn`.
+   */
+  checkVersion(commit: string): boolean | 'reading' {
+    if (this.closed) return false
+    if (this.held.has(commit)) return true
+    if (this.reading === null) {
+      this.reading = auditScope('history-read', () => this.drive(this.versionPlan(commit), this.upkeepGit))
+        .catch(() => false)
+        .then(holds => {
+          this.lastAnswer.set(commit, holds)
+          if (holds) this.held.add(commit)
+        })
+        .finally(() => {
+          this.reading = null
+          this.checkWaits = false
+          if (!this.closed) this.opts.readIn?.()
+        })
+    } else this.checkWaits = true
+    return this.lastAnswer.has(commit) ? false : 'reading'
   }
 
   /** Whether the repo holds `commit`, the folder's bundles read in first when it doesn't: the role's handover (EA13c). */
   holdsVersion(commit: string): boolean {
     if (this.closed) return false
     try {
-      if (this.driveSync(this.reaches([commit]))) return true
-      if (this.opts.bundles !== undefined) this.driveSync(this.readBundles(this.opts.bundles))
-      return this.driveSync(this.reaches([commit]))
+      return this.driveSync(this.versionPlan(commit))
     } catch {
       return false
     }
+  }
+
+  /** Whether the repo reaches `commit`, the folder's bundles read in first when it doesn't. */
+  private *versionPlan(commit: string): Generator<GitCall, boolean, string> {
+    if (yield* this.reaches([commit])) return true
+    if (this.opts.bundles !== undefined) yield* this.readBundles(this.opts.bundles)
+    return yield* this.reaches([commit])
   }
 
   /**
    * The role taken (EA13c): the branch follows the version the last writer
    * named. A line this computer made apart from it (two computers that met
    * for the first time, each keeping its open's version) is kept beside, as
-   * a diverged line from a bundle is.
+   * a diverged line from a bundle is. It waits its turn behind the commits
+   * asked before it, and the commits asked after it follow it; a close runs
+   * it still waiting, in its turn (E103).
    */
   follow(commit: string): void {
     if (this.closed) return
-    try {
-      this.driveSync(this.followPlan(commit))
-    } catch (err) {
-      console.error('[history] the versions could not follow the last writer’s:', err)
+    const item: Waiting = {
+      asked: { changes: new Map() },
+      writer: 'aleph',
+      at: this.now(),
+      done: false,
+      taken: false,
+      plan: () => this.followThen(commit),
     }
+    this.waiting.push(item)
+    this.chain = this.chain
+      .then(() => auditScope('history-read', async () => {
+        if (this.closed || item.done) return
+        try {
+          await this.drive(item.plan!(''))
+        } finally {
+          item.done = true
+          this.waiting = this.waiting.filter(w => w !== item)
+        }
+      }))
+      .catch(err => {
+        if (!this.closed && !item.taken) console.error('[history] the versions could not follow the last writer’s:', err)
+      })
+  }
+
+  /** `followPlan`, as a waiting item's plan: it commits nothing. */
+  private *followThen(commit: string): Generator<PlanStep, Committed | null, string> {
+    yield* this.followPlan(commit)
+    return null
   }
 
   private *followPlan(commit: string): Generator<GitCall, void, string> {
@@ -689,9 +804,9 @@ export class WorkspaceHistory {
     return out.trim().split(' ')[1] ?? null
   }
 
-  /** Wait for the commits asked for so far: tests, and H2's reads. */
+  /** Wait for the commits asked for so far, and a read of the folder's bundles running: tests, and H2's reads. */
   settled(): Promise<void> {
-    return this.chain
+    return Promise.all([this.chain, this.reading ?? undefined]).then(() => {})
   }
 
   private takePending(): { changes: FolderChanges; blobs: ReadonlyMap<string, string> } | null {
@@ -920,9 +1035,10 @@ export class WorkspaceHistory {
    * it don't reach, with the commits since their heads, built at `build`, in
    * app data, then renamed in. A bundle another Mac wrote since is read in
    * first; the write is skipped when its refs are the month's bundle's
-   * already, or when there are none.
+   * already, or when there are none. It lands only when `land` says so as
+   * it is built (the role's hand-over, E103), and names its version then.
    */
-  private *writeBundle(dir: string, build: string): Generator<GitCall, void, string> {
+  private *writeBundle(dir: string, build: string, land: () => boolean = () => true): Generator<GitCall | MoveCall, void, string> {
     yield* this.readBundles(dir)
     const bundled = this.bundled!
     const name = monthBundle(this.now(), this.opts.zone ?? hostTimeZone())
@@ -945,12 +1061,19 @@ export class WorkspaceHistory {
     // Left by a write that was stopped before it could let it go.
     rmSync(`${build}.lock`, { force: true })
     yield { args: ['bundle', 'create', '--quiet', build, '--all', ...[...before].map(c => `^${c}`)] }
+    let moved = false
     try {
-      // A background write close overtook leaves close's in place.
-      if (!this.closed) moveInto(build, path)
+      // A background write close overtook leaves close's in place (`drive`
+      // stops at the move), and a hand-over whose tenure ended leaves the
+      // next writer's.
+      if (land()) {
+        yield { move: { from: build, to: path } }
+        moved = true
+      }
     } finally {
       rmSync(build, { force: true })
     }
+    if (!moved) return
     const stamp = stampOf(path)
     if (stamp !== null) bundled.set(name, { refs, stamp, read: true })
     yield* this.nameBundled()
@@ -1007,6 +1130,13 @@ export class WorkspaceHistory {
         step = plan.next(out)
         continue
       }
+      if ('move' in step.value) {
+        // A background write close overtook leaves close's in place.
+        if (this.closed) stop()
+        await moveIntoAsync(step.value.move.from, step.value.move.to)
+        step = plan.next('')
+        continue
+      }
       const { args, input, date } = step.value
       let out: string
       try {
@@ -1033,6 +1163,11 @@ export class WorkspaceHistory {
       }
       // Holding the process already: the commit scans its files itself.
       if ('scan' in step.value) {
+        step = plan.next('')
+        continue
+      }
+      if ('move' in step.value) {
+        moveInto(step.value.move.from, step.value.move.to)
         step = plan.next('')
         continue
       }
@@ -1104,6 +1239,23 @@ function moveInto(from: string, to: string): void {
       renameSync(copy, to)
     } finally {
       rmSync(copy, { force: true })
+    }
+  }
+}
+
+/** `moveInto` through the thread pool: the main process holds no rename or copy of a large bundle (E103). */
+async function moveIntoAsync(from: string, to: string): Promise<void> {
+  for (const dir of [dirname(dirname(to)), dirname(to)]) if (!existsSync(dir)) await fsp.mkdir(dir)
+  try {
+    await fsp.rename(from, to)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err
+    const copy = `${to}.tmp`
+    try {
+      await fsp.copyFile(from, copy)
+      await fsp.rename(copy, to)
+    } finally {
+      await fsp.rm(copy, { force: true })
     }
   }
 }
