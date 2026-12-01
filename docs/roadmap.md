@@ -96,7 +96,7 @@ Decided with the plan (2026-09-29):
 
 | Phase | State |
 |---|---|
-| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. TQ0 removed them on 2026-10-19, keeping the log as the activity log, before the new trail (TQ), and TQ1, its explicit paths and Connect…, shipped the same day, and TQ2, its meaning hops, on 2026-10-20, and TQ3, the trail node and Keep, the same day. TQ4, Y found by meaning in Connect…'s picker, shipped the same day; the blocks between X and Y are parked. TQ5, the answer in a helper pane as the trail's own rows, joined and shipped the same day at the author's word, and ended TQ. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. VZ2, the continuous calendar, the last of it, shipped 2026-10-16, which ends the queue again; the exit is the author's call on feel. LR1, live reload, shipped 2026-10-19, first of the stages that joined after, and RB1, related blocks, the same day, ahead of VZ3, whose attempt stopped on a finding for the author. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. The efficiency audit, EA1 and EA2, measured every gesture up to 100,000 blocks on 2026-10-21; its refactor, EA3 to EA15, planned 2026-10-22, goes ahead of everything else, and EA3, nothing for nothing, shipped the same day, EA4, the Trash from the index, on 2026-10-23, and EA5, statements that read what they need, the same day, and EA6, every write says what it changed, on 2026-10-24, and EA7, the CRDT measured, on 2026-10-25: Loro in buckets, at the author's word. P4, every row gesture painted at its key, shipped 2026-10-26, between EA7 and EA8, and EA8, search kept current, the same day, and EA9, the semantic index by change, the same day. P5, search nodes kept by change, joined the queue at the author's word between EA9 and EA10, and shipped the same day. EA10, long lists by window, shipped 2026-10-27. S5, one search, joined the queue at the author's word between EA10 and EA11, and shipped the same day. EA11, a reload that takes what changed, shipped 2026-10-28, a new build keeping the index by a load version, and the rebuild it calls for behind the window, at the author's word. EA12, the folder of org files, shipped in four parts from 2026-10-29 to 2026-11-04, by month at the author's word. EA13, devices in sync through the CRDT, shipped in four parts from 2026-11-05 to 2026-11-08, through the iCloud folder at the author's word. EA14, the Graph at a million, shipped in four parts from 2026-11-09 to 2026-11-13, the local graph last. EA15a measured every gesture at up to 502,574 blocks on 2026-11-14: every row gesture answers in its first commit, and the main process's hold after it misses a quarter second in eight findings (E28 to E35, with E21 and E22); a million blocks didn't open, the main process and its threads sharing one heap of about 4 GB (E28). EA15b fixes them first, at the author's word; parts 1a to 1c, the save by heading with its bytes off the main process, landed 2026-11-14. Part 8 — the first open, a second computer's join and a large take in a utility process (E28, E29, E21) — moved ahead of parts 1d to 7 on 2026-11-15, at the author's word, for two reasons: every other fix is confirmed at a million blocks, which can't open until part 8 lands, and part 8's process takes the idle check, so part 1d is built once, there. Part 8 was built the same day, the idle check (1d) with it: the jobs process builds, joins, imports large takes and renders the check, the window answers throughout behind a new opening state, and at 100k a join's hold of the main process fell from 36 s to 152 ms against the 129 ms the app's own start holds. |
+| **1 — Local single player** | Under way. The outliner (former Part 3) is complete. Interaction polish: U2's quick wins and U3a's one-commit structural edits shipped 2026-09-29 (with the breathing caret, the visual bell and the hoist morph before them). T7, tag inheritance, T9, tag-driven tasks, and P1, the index kept between launches, shipped 2026-09-30, and semantic search (S1–S4) 2026-09-30 to 2026-10-04. P2, saves that write what changed, and P3, tag changes without a row per block, shipped 2026-10-05, and U3b, rows that arrive and leave, undo that marks what it changed, views that cross-fade and collapse at once, the same day, C1, typography as one set of role tokens with IBM Plex Mono for code, after it, U3c, the drawn caret, after that, and C2, inline code, last that day. C3, code blocks, shipped 2026-10-06. Trails (TR1–TR3) joined the queue 2026-10-07, before the exit, which is a judgement of feel, and TR1, the trail node, TR2, recording walks, and TR3, Came by and Keep, shipped the same day. TQ0 removed them on 2026-10-19, keeping the log as the activity log, before the new trail (TQ), and TQ1, its explicit paths and Connect…, shipped the same day, and TQ2, its meaning hops, on 2026-10-20, and TQ3, the trail node and Keep, the same day. TQ4, Y found by meaning in Connect…'s picker, shipped the same day; the blocks between X and Y are parked. TQ5, the answer in a helper pane as the trail's own rows, joined and shipped the same day at the author's word, and ended TQ. History (H1, H2) joined the queue 2026-10-08, picked by the author: versioning from Unscheduled; F7's time travel (H3) was parked the same night. H1, the history store, and H2, a node's history, shipped the same day, which ends the queue again. A decision round on 2026-10-08 and 09 settled every `[ASK FIRST]` and `[QUESTION]` item in `TASKS.md`, and a new queue followed, Datetime first: DT1 to VZ2. VZ2, the continuous calendar, the last of it, shipped 2026-10-16, which ends the queue again; the exit is the author's call on feel. LR1, live reload, shipped 2026-10-19, first of the stages that joined after, and RB1, related blocks, the same day, ahead of VZ3, whose attempt stopped on a finding for the author. X1, export, waits for phase 3 with import, and T8, the table view, stays parked. The efficiency audit, EA1 and EA2, measured every gesture up to 100,000 blocks on 2026-10-21; its refactor, EA3 to EA15, planned 2026-10-22, goes ahead of everything else, and EA3, nothing for nothing, shipped the same day, EA4, the Trash from the index, on 2026-10-23, and EA5, statements that read what they need, the same day, and EA6, every write says what it changed, on 2026-10-24, and EA7, the CRDT measured, on 2026-10-25: Loro in buckets, at the author's word. P4, every row gesture painted at its key, shipped 2026-10-26, between EA7 and EA8, and EA8, search kept current, the same day, and EA9, the semantic index by change, the same day. P5, search nodes kept by change, joined the queue at the author's word between EA9 and EA10, and shipped the same day. EA10, long lists by window, shipped 2026-10-27. S5, one search, joined the queue at the author's word between EA10 and EA11, and shipped the same day. EA11, a reload that takes what changed, shipped 2026-10-28, a new build keeping the index by a load version, and the rebuild it calls for behind the window, at the author's word. EA12, the folder of org files, shipped in four parts from 2026-10-29 to 2026-11-04, by month at the author's word. EA13, devices in sync through the CRDT, shipped in four parts from 2026-11-05 to 2026-11-08, through the iCloud folder at the author's word. EA14, the Graph at a million, shipped in four parts from 2026-11-09 to 2026-11-13, the local graph last. EA15a measured every gesture at up to 502,574 blocks on 2026-11-14: every row gesture answers in its first commit, and the main process's hold after it misses a quarter second in eight findings (E28 to E35, with E21 and E22); a million blocks didn't open, the main process and its threads sharing one heap of about 4 GB (E28). EA15b fixes them first, at the author's word; parts 1a to 1c, the save by heading with its bytes off the main process, landed 2026-11-14. Part 8 — the first open, a second computer's join and a large take in a utility process (E28, E29, E21) — moved ahead of parts 1d to 7 on 2026-11-15, at the author's word, for two reasons: every other fix is confirmed at a million blocks, which can't open until part 8 lands, and part 8's process takes the idle check, so part 1d is built once, there. Part 8 was built the same day, the idle check (1d) with it: the jobs process builds, joins, imports large takes and renders the check, the window answers throughout behind a new opening state, and at 100k a join's hold of the main process fell from 36 s to 152 ms against the 129 ms the app's own start holds. Formulas (FX1 to FX5) joined on 2026-12-01 at the author's word, from the programmability discussion: after EA15, FX1 beside it, ahead of phase 3's N1 to N3 and phase 4's shared node. |
 | **2 — Mobile companion** | Started 2026-10-20 at the author's word, ahead of VZ3 and phase 1's exit. Every Decide first question answered (the last on 2026-10-14). V2, the self-contained workspace, its first stage, shipped the same day, and M2, the desktop half, on 2026-10-21, ahead of M1's phone half. M1, the spike, M3, read, and M4, capture, shipped together on 2026-10-21 at the author's word (read and capture in five hours), and showoff moved into iCloud Drive the same evening, which ended V2. M5, search, was next; on 2026-10-22 it folded into M6, the phone a peer of the CRDT, which with M7, editing on the phone, follows the efficiency refactor. On 2026-11-19, at the author's word, the phone's keyword search and its day stepping go ahead of EA15b part 2, built over the snapshot; M6 moves the search onto its store. |
 | **3 — Publishing and release** | Not started. Skeleton from the former Part 2. |
 | **4 — Multiplayer** | Not planned. Decide-first list; its CRDT (Loro, in buckets of block ids since EA7's measure of 2026-10-25) and sync between your own devices answered 2026-10-22, built in phase 1's EA13. |
@@ -190,8 +190,9 @@ it. Related blocks (RB1) joined after them on 2026-10-16.
 - The open backlog. Its bugs and improvements belong to this
   phase. A `[FEATURE]` there joins when the author picks it.
 
-Tabs and the command palette joined on 2026-10-08 (W1, K1). Functions
-(formulas and rollups) stay parked, in [Unscheduled](#unscheduled).
+Tabs and the command palette joined on 2026-10-08 (W1, K1). Formulas
+joined on 2026-12-01, from the programmability discussion: FX1 to FX5
+([below](#fx--formulas)), after EA15, FX1 beside it.
 
 ### Queue
 
@@ -201,7 +202,8 @@ U2 ✅ → U3a ✅ → T7 ✅ → T9 ✅ → P1 ✅ → S1 ✅ → S2 ✅ → S3
 → W1 ✅ → W2 ✅ → W3 ✅ → E2 ✅ → VZ1 ✅ → VZ2 ✅
 → LR1 ✅ → RB1 ✅ (→ RB2, only if RB1's evaluation asks for it)
 → TQ0 ✅ → TQ1 ✅ → TQ2 ✅ → TQ3 ✅ → TQ4 ✅ → TQ5 ✅
-→ EA1 ✅ → EA2 ✅ → EA3 ✅ → EA4 ✅ → EA5 ✅ → EA6 ✅ → EA7 ✅ → P4 ✅ → EA8 ✅ → EA9 ✅ → P5 ✅ → EA10 ✅ → S5 ✅ → EA11 ✅ → EA12 ✅ → EA13 ✅ → EA14 ✅ → EA15
+→ EA1 ✅ → EA2 ✅ → EA3 ✅ → EA4 ✅ → EA5 ✅ → EA6 ✅ → EA7 ✅ → P4 ✅ → EA8 ✅ → EA9 ✅ → P5 ✅ → EA10 ✅ → S5 ✅ → EA11 ✅ → EA12 ✅ → EA13 ✅ → EA14 ✅ → EA15 (FX1 beside it)
+→ FX2 → FX3 → FX4 → FX5
 → (phase 3's N1 to N3, then phase 4's shared node) → (phase 2's M6, M7 and M8) → VZ3
 ```
 
@@ -299,6 +301,13 @@ Rationale:
 - **P4 between EA7 and EA8** (✅ shipped 2026-10-26; its rationale is archived).
 - **P5 between EA9 and EA10** (✅ shipped 2026-10-26; its rationale is archived).
 - **S5 between EA10 and EA11** (✅ shipped 2026-10-27; its rationale is archived).
+- **FX after EA15, FX1 beside it, ahead of N1 to N3** (added 2026-12-01,
+  at the author's word): formulas are local, single-player work, wanted
+  before the server, sharing and collaboration. FX1 is pure and touches
+  nothing EA15 changes; FX2 to FX5 write to the file, the index and the
+  document between devices, which wait for EA15. Phase 4's shared node
+  then meets formulas already built, and its planning pass answers what a
+  formula reading outside a shared node shows.
 
 **Alongside, at any point:** the ledgers, A8, and the backlog. Two orders
 hold there. R4 (pinned nodes through `OutlineItem`) comes before dragging
@@ -882,6 +891,41 @@ layer the brief proposed is parked.
 | TQ4 | Y found by meaning in Connect…'s picker, the blocks between X and Y parked (✅ shipped 2026-10-20; its write-up is archived) | M | ✅ |
 | TQ5 | The answer in a helper pane, a new primitive, its paths as the rows Keep writes (added 2026-10-20 at the author's word, after using Connect…; ✅ shipped 2026-10-20; its write-up is archived) | M | ✅ |
 
+### FX — Formulas
+
+From the programmability discussion of 2026-12-01
+([`plans/programmability.md`](./plans/programmability.md)), which answered
+every question the first stages need; joined the same day at the author's
+word, right after EA15, FX1 beside it, ahead of phase 3's N1 to N3 and
+phase 4's shared node. Spreadsheet formulas and syntax, in a row's text,
+the same on a row, in a field and on a field for every block with it. The
+file holds a formula, never its result; function names are English; a
+field is linked by its definition's id.
+
+| Stage | What | Size | Status |
+|---|---|---|---|
+| FX1 | The language: a parser and an evaluator in `@aleph/shared`, the essentials' sixteen functions, the operators, the errors, numbers read by a decimal mark; held by tests against LibreOffice headless. No UI, no file, no index | M | |
+| FX2 | Formula rows: `=` alone on an empty row, `:KIND: formula`, the formula bullet, the name and value at rest and the formula while editing, links (made with the @ menu) and `THIS`, `CHILDREN`, `ABOVE`, recalculation by change set, errors in place, the decimal mark and separator in Settings, the phone evaluating under JavaScriptCore | L | |
+| FX3 | Picking and pointing: a word in a formula opens a picker filtered by the slot under the caret, candidates that don't fit hidden, each shown with its value; the function's signature above the caret; a click on a row links it | M | |
+| FX4 | Formulas in fields: a value that is a formula, a field set by a formula for every block with it, `[@Field]` and `list[Field]` | L | |
+| FX5 | Formulas inside a sentence, `{=…}`, showing their value | M | |
+
+**Beside EA15.** FX1 adds files to `@aleph/shared` and changes nothing
+EA15's parts change (the writer and saves, loads and reloads, the trash
+file, migrations and `LOAD_VERSION`, the document between devices), so it
+runs in its own worktree while EA15 builds. FX2 onward touch all of those
+and wait for EA15 to ship. Each FX stage adds its gestures to the
+efficiency catalogue, with budgets.
+
+**Decide first** (FX4): a field set by a formula on its definition, for
+every tag that binds it, or on one tag's binding, as a calculated column
+belongs to one Table. The author answers it with real examples.
+
+**Later, not in FX**: `LET` and `LAMBDA`, `FILTER`, `SORT`, `UNIQUE`,
+`XLOOKUP`, the text and date functions, `PARENT` and `SIBLINGS`, keeping a
+formula's value as a plain row, a sandboxed JavaScript function called
+from formulas, and scripts, whose runtime is decided once formulas ship.
+
 ### Parked in phase 1
 
 - **The blocks between X and Y** (TQ4's second variant), parked
@@ -1334,7 +1378,8 @@ what's built.
 mechanism, a CRDT (Yjs or Automerge), and nothing more is planned.
 
 **Moved ahead, 2026-11-19, at the author's word.** The first slice starts
-once EA15 ships, ahead of phase 2's M6 to M8 and VZ3: someone signed in to
+once EA15 ships (and, since 2026-12-01, phase 1's FX), ahead of phase 2's
+M6 to M8 and VZ3: someone signed in to
 an Aleph instance shares a node's link with someone who has an account
 there, and both edit it live, the same node in both apps. Its bar is the
 author's: top-tier from the start, Google Docs level, with Workflowy the
@@ -1352,7 +1397,8 @@ is a Loro document of its own, since the workspace's buckets mix it with
 private blocks; and text merged by character stays inside shared nodes,
 since EA7 measured its cost per block. The questions below, with the ones
 the scenario raises (what the other person sees of a tag, a field value or
-a mention that points outside the shared node; where the node lands in
+a mention that points outside the shared node, and what a formula reading
+a block outside it shows; where the node lands in
 their files; edit and view grants; whether the server can read the
 content; where the instance runs; rule §11's amendment), are the planning
 pass's.
@@ -1438,8 +1484,10 @@ In the spec, in no phase yet (2026-09-29):
   H1–H3 on 2026-10-08, with time travel (F7).
 - Functions (§6.8), designed in full in Draft 18. Formulas and rollups,
   its first face, were parked on 2026-10-08 (`TASKS.md`). Reopened as a
-  discussion on 2026-12-01, nothing decided yet:
-  [`plans/programmability.md`](./plans/programmability.md).
+  discussion on 2026-12-01
+  ([`plans/programmability.md`](./plans/programmability.md)); formulas
+  joined phase 1 the same day as [FX](#fx--formulas). Scripts and buttons
+  stay here.
 - Archival export (§15.3).
 - **AI (§16): undecided, parked 2026-09-29.** No phase plans generative
   features. Whether Part 4's "no generative models" holds for all of Aleph
@@ -1549,7 +1597,7 @@ its answer, and no gap carries `[ASK FIRST]` any more.
   once Claude's third pick here, shipped 2026-10-07.
 - **Phase 4**: sync between the author's devices.
 - **Parked**, each with what brings it back: tables, math, diagrams,
-  formulas and rollups, find and replace, the local graph and its filters
+  formulas and rollups (back on 2026-12-01, as FX), find and replace, the local graph and its filters
   (the local graph back on 2026-10-22, in EA14), reminders, the web clipper, plugins, the API's reading and writing part,
   vim mode, themes and custom CSS, cover images, links in notes, T5, T8's
   views, and generative AI.

@@ -1,9 +1,11 @@
 # Programmability
 
-A discussion, opened 2026-12-01. No stage yet, and nothing decided: Functions
-stay in the roadmap's Unscheduled, and spec §6.8's Draft 18 design stands
-until the questions below are answered. This file logs the discussion, its
-context, its open questions and its outcomes as they come.
+A discussion, opened 2026-12-01. It logs the discussion, its context, its
+open questions and its outcomes as they come, round by round; a round's
+leans are read with the Outcomes at the end, which say what was decided.
+Formulas joined phase 1 the same day as FX1 to FX5 (`docs/roadmap.md`, FX),
+each stage planned in a file of its own from this one; scripts and buttons
+stay in the roadmap's Unscheduled.
 
 ## Context
 
@@ -771,5 +773,13 @@ No reason against it, but four requirements:
     shows the value, and inside a formula each link's value shows faint
     while the caret is in it;
   - no bullets by data type; the formula's bullet alone.
+- **2026-12-01, scheduled**, at your word: formulas right after EA15, or
+  beside it, ahead of the server, sharing and collaboration. In the
+  roadmap as FX, five stages: FX1 the language (beside EA15, since it
+  touches nothing EA15 changes), FX2 formula rows, FX3 picking and
+  pointing, FX4 formulas in fields (its Decide first, question 2 above),
+  FX5 formulas inside a sentence; then phase 3's N1 to N3 and phase 4's
+  shared node, whose planning pass gains what a formula reading outside a
+  shared node shows.
 
-The answers land here, dated, and a stage is planned from them.
+The answers land here, dated, and each stage is planned from them.
