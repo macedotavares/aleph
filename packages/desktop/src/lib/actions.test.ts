@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatKeys, matchActions, type PaletteAction } from './actions.js'
+import { formatKeys, matchActions, nameWithKeys, type PaletteAction } from './actions.js'
 import { IS_MAC } from './keys.js'
 
 const A = (name: string): PaletteAction => ({ id: name, name, group: 'Row', run: () => {} })
@@ -30,5 +30,12 @@ describe('the palette’s matching (K1)', () => {
     expect(formatKeys('Mod')).toBe(IS_MAC ? '⌘' : 'Ctrl')
     expect(formatKeys('Alt+Enter')).toBe(IS_MAC ? '⌥↩' : 'Alt+Enter')
     expect(formatKeys('Mod+B')).toBe(IS_MAC ? '⌘B' : 'Ctrl+B')
+  })
+
+  it('names a control’s keys in its tooltip as the platform writes them, or none for an action with no key', () => {
+    // The titlebar's Back wrote ⌘[ on every system until 2026-12-01.
+    expect(nameWithKeys('Back', 'Mod+[')).toBe(IS_MAC ? 'Back (⌘[)' : 'Back (Ctrl+[)')
+    expect(nameWithKeys('Settings', 'Mod+,')).toBe(IS_MAC ? 'Settings (⌘,)' : 'Settings (Ctrl+,)')
+    expect(nameWithKeys('Back', undefined)).toBe('Back')
   })
 })

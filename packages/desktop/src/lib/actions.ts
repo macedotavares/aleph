@@ -45,6 +45,15 @@ export function formatKeys(keys: string): string {
 }
 
 /**
+ * A control's tooltip naming its key as this system writes it (the voice
+ * guide's Keys): `Back (⌘[)` on the Mac, `Back (Ctrl+[)` elsewhere; the name
+ * alone for an action left with no key.
+ */
+export function nameWithKeys(name: string, keys: string | undefined): string {
+  return keys === undefined ? name : `${name} (${formatKeys(keys)})`
+}
+
+/**
  * `actions` that answer `query` by the search rule (S5,
  * docs/plans/s5-one-search.md): named exactly, named from it, the words in
  * order, every word, the list's order kept between equals. With `room`, a

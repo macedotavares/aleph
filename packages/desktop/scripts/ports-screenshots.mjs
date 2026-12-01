@@ -1,8 +1,8 @@
 // Screenshots of an unpacked build on the platform the Ports workflow runs it
 // on (.github/workflows/ports.yml, its `screenshots` input): the Welcome
-// screen, a new workspace's today and Home (its tips, no one's notes), and on
-// Windows the whole screen with the window maximized, its controls and all,
-// light and dark.
+// screen, a new workspace's today and Home (its tips, no one's notes) and
+// Settings, and on Windows the whole screen with the window maximized, its
+// controls and all, light and dark.
 //
 //   node scripts/ports-screenshots.mjs <the app's executable> <out folder>
 
@@ -64,6 +64,14 @@ try {
   await page.locator('.sidebar-item-label', { hasText: /^Home$/ }).first().click()
   await page.waitForTimeout(2000)
   await page.screenshot({ path: shot('home') })
+
+  // Settings: its window's controls in the system's look (design-system D143).
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.waitForSelector('.settings-pane', { timeout: 10_000 })
+  await page.waitForTimeout(1000)
+  await page.screenshot({ path: shot('settings') })
+  await page.getByRole('button', { name: 'Close settings' }).click()
+  await page.waitForTimeout(500)
 
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0]

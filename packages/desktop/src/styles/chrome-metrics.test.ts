@@ -17,6 +17,8 @@ import { resolve } from 'node:path'
 
 const CSS = readFileSync(resolve(import.meta.dirname, 'outliner.css'), 'utf8')
 const GRAPH = readFileSync(resolve(import.meta.dirname, 'graph.css'), 'utf8')
+const PRIMITIVES = readFileSync(resolve(import.meta.dirname, 'primitives.css'), 'utf8')
+const PDF = readFileSync(resolve(import.meta.dirname, 'pdf-viewer.css'), 'utf8')
 
 /** The body of the first rule whose selector line starts with `selector`. */
 function rule(source: string, selector: string): string {
@@ -108,5 +110,28 @@ describe('window chrome metrics', () => {
     // .graph-controls is sealed inside .graph-view's stacking context, so
     // physical clearance is the only thing keeping it out from under the bar.
     expect(rule(GRAPH, '.graph-controls')).toMatch(/top:\s*calc\(var\(--chrome-band\) \+ 12px\)/)
+  })
+
+  // Off the Mac the window's controls stand at its top right, as tall as the
+  // band (design-system D143, `windowControls`): what stands in that corner
+  // keeps clear of them, by the measures the overlay gives the page, which
+  // are 0 on the Mac.
+  it('keeps the top right clear of the window’s controls off the Mac', () => {
+    const root = rule(CSS, ':root')
+    expect(root).toMatch(/--window-controls-width:\s*calc\(100vw - env\(titlebar-area-x, 0px\) - env\(titlebar-area-width, 100vw\)\)/)
+    expect(root).toMatch(/--window-controls-height:\s*env\(titlebar-area-height, 0px\)/)
+    expect(rule(CSS, '.main-titlebar')).toMatch(/right:\s*calc\(12px \+ var\(--window-controls-width\)\)/)
+    expect(rule(CSS, '.side-pane-bar')).toMatch(/padding:[^;]*var\(--window-controls-width\)/)
+    expect(rule(CSS, '.attachment-lightbox-close')).toMatch(/right:\s*calc\(12px \+ var\(--window-controls-width\)\)/)
+    expect(rule(PDF, '.pdf-viewer')).toMatch(/height:\s*calc\(100vh - 48px - 2 \* var\(--window-controls-height\)\)/)
+  })
+
+  it('makes room for traffic lights on the Mac alone', () => {
+    // The sidebar's strip and a hidden sidebar's gap are the lights'; off
+    // the Mac the strip only centres the 32px switcher on the band's line.
+    const offMac = ":root[data-window-controls]:not([data-window-controls='lights'])"
+    expect(rule(CSS, `${offMac} .sidebar-titlebar`)).toMatch(/height:\s*calc\(\(var\(--chrome-band\) - 32px\) \/ 2\)/)
+    expect(rule(CSS, `${offMac} .app-layout--sidebar-hidden .main-traffic-gap`)).toMatch(/width:\s*0;/)
+    expect(rule(PRIMITIVES, `${offMac} .settings-pane-nav > .settings-pane-titlebar`)).toMatch(/height:\s*calc\(\(var\(--chrome-band\) - 2px - 32px\) \/ 2\)/)
   })
 })

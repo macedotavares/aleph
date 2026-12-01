@@ -101,7 +101,7 @@ const BUTTON_ROLES = new Set<string>([
   'settings-row-value', 'binding-required-word', 'inherited-field-source', 'hoist-title-also', 'page-made-in-place', 'view-group-head',
   'day-heading-label', 'sidebar-row-name', 'titlebar-tab-title', 'crumb-more', 'crumb', 'map-credit-link', 'date-value-picker-end',
   // Controls with a look of their own.
-  'task-checkbox', 'window-light', 'sidebar-item', 'sidebar-section-head', 'sidebar-workspace-trigger', 'disclosure-toggle',
+  'task-checkbox', 'window-control', 'sidebar-item', 'sidebar-section-head', 'sidebar-workspace-trigger', 'disclosure-toggle',
   'pdf-viewer-thumb', 'web-embed-card', 'overlay-surface', 'workspace-setup-btn', 'calendar-date-picker-cell',
   'code-block-language', // the code block's language picker
   'graph-controls-header', // a disclosure header (a shared one if a second appears)

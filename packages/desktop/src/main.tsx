@@ -14,6 +14,7 @@ import { followWorkspaceSettings, loadWorkspaceSettings } from './lib/workspace-
 import { listenForGraphChanges } from './services/local-data-service.js'
 import { IN_CAPTURE_WINDOW, installCaptureDraft } from './services/capture-draft.js'
 import { installCssGlyphs } from './lib/css-glyphs.js'
+import { WINDOW_CONTROLS } from './lib/platform.js'
 // The faces, bundled (design-system D46; Geist since 2026-11-14): Geist for
 // the window, Geist Mono for code, each variable and with its italic, in
 // subsets the browser loads only for the characters a page uses.
@@ -27,6 +28,10 @@ import '@fontsource-variable/source-serif-4/opsz.css'
 import '@fontsource-variable/source-serif-4/opsz-italic.css'
 import './styles/tokens.css'
 import './styles/global.css'
+
+// The system's window controls, before the first paint: the chrome makes
+// room for the Mac's traffic lights, and only for them (lib/platform.ts).
+document.documentElement.dataset['windowControls'] = WINDOW_CONTROLS
 
 // Before the first paint, or the window flashes light for a frame and then
 // flips — which on a dark desktop is a white flash in the face every launch.

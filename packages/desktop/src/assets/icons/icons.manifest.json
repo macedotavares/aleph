@@ -156,7 +156,8 @@
         "regular"
       ],
       "16": [
-        "regular"
+        "regular",
+        "filled"
       ]
     },
     "document": {
@@ -304,6 +305,12 @@
         "filled"
       ]
     },
+    "maximize": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
     "molecule": {
       "16": [
         "regular",
@@ -387,6 +394,12 @@
       ]
     },
     "sport": {
+      "16": [
+        "regular",
+        "filled"
+      ]
+    },
+    "subtract": {
       "16": [
         "regular",
         "filled"

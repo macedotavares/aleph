@@ -5,6 +5,8 @@ import { useViewTitle } from '../hooks/useViewTitle.js'
 import { Icon } from './Icon.js'
 import { Button } from './buttons/Button.js'
 import { requestNewTab } from '../lib/new-tab.js'
+import { nameWithKeys } from '../lib/actions.js'
+import { effectiveKeys } from '../lib/keymap.js'
 import { MOTION, SPRING, tween } from '../lib/motion.js'
 
 // The tab bar (W1, docs/plans/tabs-and-windows.md): in the titlebar, after
@@ -172,7 +174,7 @@ export function TabBar() {
         className="titlebar-btn titlebar-tab-new"
         onClick={requestNewTab}
         aria-label="New tab"
-        title="New tab (⌘T)"
+        title={nameWithKeys('New tab', effectiveKeys('app.new-tab'))}
       >
         <Icon name="add" size={16} />
       </MotionButton>

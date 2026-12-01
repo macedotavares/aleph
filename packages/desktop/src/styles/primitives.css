@@ -1845,6 +1845,30 @@
   padding-left: 19px;
 }
 
+/* Off the Mac the rail holds no controls (D143): its line keeps only the
+   room that puts its first row, 32px, on the title bar's line, beside the
+   page's name, as the sidebar's switcher sits on the main window's
+   (outliner.css). It still drags the window. */
+:root[data-window-controls]:not([data-window-controls='lights']) .settings-pane-nav > .settings-pane-titlebar {
+  height: calc((var(--chrome-band) - 2px - 32px) / 2);
+  margin-bottom: 0;
+}
+
+/* The controls off the Mac, at the end of the page's line: Windows'
+   flush with the window's corner, Linux's 10px in from its edge, as each
+   stands on the main window. */
+.settings-pane-toolbar > .window-controls {
+  margin-left: auto;
+}
+
+.settings-pane-toolbar:has(> .window-controls[data-look='captions']) {
+  padding-right: 0;
+}
+
+.settings-pane-toolbar:has(> .window-controls[data-look='rounds']) {
+  padding-right: 10px;
+}
+
 /* The rows, which scroll in a window too short for them. Room for the bar
    is kept at all times, so the rows keep their width as it shows: the
    bar's 11px on the right, 3px more than the left's 8px (your answer,
@@ -1897,47 +1921,121 @@
   scrollbar-gutter: stable;
 }
 
-/* ── Window controls (design-system D98) ──────────────────────────────────
-   macOS's traffic lights, for a window the app draws itself: 14px, 9px
-   apart, as measured on the main window's native ones (2026-10-16). Close
-   is the system's red, its × showing while the pointer is over the three or
-   it has focus; minimize and zoom wear macOS's grey for a control that
-   doesn't apply. */
-.window-lights {
+/* ── Window controls (design-system D98, D143) ────────────────────────────
+   The look the system gives the main window's controls, for a window the
+   app draws itself (`WindowControls`, the root's `data-look`). Only close
+   acts; minimize and zoom show disabled. */
+.window-controls {
   display: flex;
   align-items: center;
-  gap: 9px;
 }
 
-.window-light {
+.window-control {
   display: grid;
   place-items: center;
   flex: none;
+  padding: 0;
+  border: 0;
+  cursor: default;
+}
+
+/* The Mac: its traffic lights, 14px, 9px apart, as measured on the main
+   window's native ones (2026-10-16). Close is the system's red, its ×
+   showing while the pointer is over the three or it has focus; minimize and
+   zoom wear macOS's grey for a control that doesn't apply. */
+.window-controls[data-look='lights'] {
+  gap: 9px;
+}
+
+.window-controls[data-look='lights'] > .window-control {
   width: 14px;
   height: 14px;
-  padding: 0;
   border: 0.5px solid transparent;
   border-radius: 50%;
   corner-shape: round;
   background: var(--window-light-off);
 }
 
-.window-light--close {
+.window-controls[data-look='lights'] > .window-control--close {
   border-color: var(--window-light-close-edge);
   background: var(--window-light-close);
   color: var(--window-light-glyph);
-  cursor: default;
 }
 
-.window-light--close > .icon {
+.window-controls[data-look='lights'] > .window-control--close > .icon {
   width: 8px;
   height: 8px;
   opacity: 0;
 }
 
-.window-lights:hover > .window-light--close > .icon,
-.window-light--close:focus-visible > .icon {
+.window-controls[data-look='lights']:hover > .window-control--close > .icon,
+.window-controls[data-look='lights'] > .window-control--close:focus-visible > .icon {
   opacity: 1;
+}
+
+/* Windows: its caption buttons, as Electron draws them over the main
+   window (electron/main/platform.ts, `windowControls`): 46px wide and as
+   tall as the title bar, flush with the window's top right, with no ground
+   of their own and Fluent's 10px symbols in the ink. Close takes the
+   system's red under a white ×, its press the red at 60%; the disabled two
+   take the faint ink and no wash. */
+.window-controls[data-look='captions'] {
+  align-self: stretch;
+}
+
+.window-controls[data-look='captions'] > .window-control {
+  width: 46px;
+  height: 100%;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 16px;
+  transition: background-color var(--motion-quick) var(--ease-out), color var(--motion-quick) var(--ease-out);
+}
+
+.window-controls[data-look='captions'] > .window-control--close {
+  color: var(--ink);
+}
+
+.window-controls[data-look='captions'] > .window-control--close:is(:hover, :focus-visible) {
+  background: var(--window-caption-close);
+  color: var(--window-caption-close-glyph);
+}
+
+.window-controls[data-look='captions'] > .window-control--close:active {
+  background: color-mix(in srgb, var(--window-caption-close) 60%, transparent);
+  color: var(--window-caption-close-glyph);
+}
+
+/* Linux: the overlay's round buttons on the main window, 24px and 13px
+   apart, each a disc of the ink at 10% (measured on the overlay,
+   2026-12-01), the symbols bolder. Close washes deeper under the pointer
+   and deeper again pressed; the disabled two take the faint ink. */
+.window-controls[data-look='rounds'] {
+  gap: 13px;
+}
+
+.window-controls[data-look='rounds'] > .window-control {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink-faint);
+  font-size: 13px;
+  transition: background-color var(--motion-quick) var(--ease-out);
+}
+
+.window-controls[data-look='rounds'] > .window-control--close {
+  color: var(--ink);
+}
+
+.window-controls[data-look='rounds'] > .window-control--close:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+.window-controls[data-look='rounds'] > .window-control--close:active {
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
 /* ── Settings layout (design-system D92) ──────────────────────────────────

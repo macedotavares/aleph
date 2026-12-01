@@ -74,11 +74,11 @@ import { SectionIcon } from './components/SectionIcon.js'
 import { isModKey } from './lib/keys.js'
 import { CommandPalette } from './components/CommandPalette.js'
 import { SelectionToolbar } from './components/SelectionToolbar.js'
-import type { PaletteAction } from './lib/actions.js'
+import { nameWithKeys, type PaletteAction } from './lib/actions.js'
 import { readActions, useProvideActions } from './lib/action-registry.js'
 import { refreshGraphMembership, rowBlockOf, useGraphMembershipUpkeep } from './hooks/useGraphMembership.js'
 import { useReadAhead } from './hooks/useReadAhead.js'
-import { effectiveKeys, eventMatches, historyStep, tabStep } from './lib/keymap.js'
+import { effectiveKeys, eventMatches, historyStep, tabStep, useKeymap } from './lib/keymap.js'
 import { useCustomShortcuts, useOutlineActions } from './hooks/useCustomShortcuts.js'
 import { capturePaletteReturn, givePaletteReturn, type PaletteReturn } from './lib/palette-focus.js'
 import { RowLayoutScope, SIDE_MAP_ROW_LAYOUT_GROUP, SIDE_ROW_LAYOUT_GROUP } from './lib/row-layout-group.js'
@@ -113,6 +113,8 @@ function MainTitlebar({
   const { canGoBack, canGoForward, navigateBack, navigateForward, activeSection, closeTab, cycleTab } =
     useNavigationContext()
   const sidePane = useSidePane()
+  // Back's and Forward's tooltips name the keys they answer to now.
+  useKeymap()
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -190,7 +192,7 @@ function MainTitlebar({
           onClick={navigateBack}
           disabled={!canGoBack}
           aria-label="Back"
-          title="Back (⌘[)"
+          title={nameWithKeys('Back', effectiveKeys('go.back'))}
         >
           <Icon name="arrow_left" size={20} />
         </Button>
@@ -202,7 +204,7 @@ function MainTitlebar({
           onClick={navigateForward}
           disabled={!canGoForward}
           aria-label="Forward"
-          title="Forward (⌘])"
+          title={nameWithKeys('Forward', effectiveKeys('go.forward'))}
         >
           <Icon name="arrow_right" size={20} />
         </Button>
@@ -461,7 +463,7 @@ function SidebarFolded({
           className={settingsOpen ? 'titlebar-btn sidebar-settings is-open' : 'titlebar-btn sidebar-settings'}
           aria-label="Settings"
           aria-pressed={settingsOpen}
-          title="Settings (⌘,)"
+          title={nameWithKeys('Settings', effectiveKeys('app.settings'))}
           onClick={onToggleSettings}
           onMouseDown={(e) => e.preventDefault()}
         >
