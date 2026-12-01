@@ -77,6 +77,18 @@ its backlog item writes first.
 
 ### S1, critical: the window can be led to a web page, which then holds the bridge
 
+**Fixed 2026-12-01 in 92304e2b** (`docs/engine.md`, The window's own page). The
+reproduction found the drop route closed: Electron's `navigateOnDragDrop` is
+off by default, and a link dropped on the sidebar, the title bar and the
+quick-capture window left each on Aleph's page. Two other routes did
+reproduce: a link the page follows loaded a web page into the main window, and
+a web page loaded into a window answered the bridge's calls with the
+workspace's path. The fix closes both in the main process and checks the
+sender of every channel. The severity stands for the bridge, since a page that
+reached a window held it whole, and the reachable routes were narrower than
+this finding first read. The video players' sandbox is not yet checked
+playing in the real app.
+
 `electron/main/index.ts:249-252` handles a new window (a web address goes to
 the browser) and nothing handles a navigation of the window itself: no
 `will-navigate`, `will-redirect` or `web-contents-created` handler exists in
