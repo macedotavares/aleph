@@ -22,7 +22,8 @@ import type { MapPieces } from '../map/map-pieces.js'
 import { readMapSettings } from '../preferences.js'
 import { HAS_WINDOW_MATERIAL, IS_MAC, LOCATION_SETTINGS_URL, liveSystemScheme, revealFiles } from '../platform.js'
 import { overCapture, refreshCaptureKey } from '../capture-window.js'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, shell, systemPreferences } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, net, shell, systemPreferences } from 'electron'
+import { handleFromApp, onFromApp } from './guard.js'
 import { takeOpenUrl } from '../url-scheme.js'
 import {
   DEFAULT_WORKSPACE_SETTINGS,
@@ -229,7 +230,7 @@ export function registerIpc(deps: IpcDeps): void {
     },
   }
 
-  ipcMain.handle('aleph:invoke', (event, channel: string, given: Record<string, unknown>) =>
+  handleFromApp('aleph:invoke', (event, channel: string, given: Record<string, unknown>) =>
     inTurn(() => {
       const before = changeSeq()
       // Its writes name its window (W1): the others land them once they pause.
@@ -244,7 +245,7 @@ export function registerIpc(deps: IpcDeps): void {
   // tick, each row's reads as it mounts, crosses once. Each call runs as
   // `aleph:invoke` runs it, in order and under its window; the answers come
   // back together, each failure its call's own.
-  ipcMain.handle('aleph:invoke_many', async (event, calls: Array<[string, Record<string, unknown>]>) => {
+  handleFromApp('aleph:invoke_many', async (event, calls: Array<[string, Record<string, unknown>]>) => {
     const before = changeSeq()
     const started = calls.map(([channel, given]) => {
       try {
@@ -329,25 +330,25 @@ export function registerIpc(deps: IpcDeps): void {
 
   // Windows (W1, docs/plans/tabs-and-windows.md): a window's own id, which
   // the graph-changed message names; and closing it, when its last tab goes.
-  ipcMain.handle('aleph:window_id', event => event.sender.id)
-  ipcMain.handle('aleph:close_window', event => {
+  handleFromApp('aleph:window_id', event => event.sender.id)
+  handleFromApp('aleph:close_window', event => {
     BrowserWindow.fromWebContents(event.sender)?.close()
   })
-  ipcMain.handle('aleph:new_window', () => deps.newWindow?.())
+  handleFromApp('aleph:new_window', () => deps.newWindow?.())
   // The window's check of what it shows (EA6): a miss goes beside the change
   // sets' own, for the e2e harness.
-  ipcMain.handle('aleph:change_miss', (_e, text: string) => {
+  handleFromApp('aleph:change_miss', (_e, text: string) => {
     if (typeof text === 'string') deps.reportWindowMiss?.(text)
   })
   // The aleph:// link the app was launched with, or one that came before a
   // window could hear it (../url-scheme.ts); the window asks once on mount.
-  ipcMain.handle('aleph:take_open_url', () => takeOpenUrl())
+  handleFromApp('aleph:take_open_url', () => takeOpenUrl())
 
   // A copy of rows (docs/plans/rows-on-the-clipboard.md): synchronous, as
   // only the boot read of the settings is besides, since the copy event sets
   // its data before it returns. A failure travels back as a value; a throw
   // here would leave the renderer waiting.
-  ipcMain.on('aleph:copy-rows-sync', (event, request: CopyRowsRequest & { atVersion?: string }) => {
+  onFromApp('aleph:copy-rows-sync', (event, request: CopyRowsRequest & { atVersion?: string }) => {
     const live = deps.getCtx()
     try {
       if (live === null) throw new Error('No workspace is open; cannot copy rows')
@@ -361,26 +362,26 @@ export function registerIpc(deps: IpcDeps): void {
   })
   // The window's own paste, as the Edit menu's Paste runs it: Paste as
   // Clones marks the next paste, then asks for it.
-  ipcMain.handle('aleph:trigger-paste', event => event.sender.paste())
+  handleFromApp('aleph:trigger-paste', event => event.sender.paste())
 
-  ipcMain.handle('aleph:get_org_path', () => deps.getOrgPath())
-  ipcMain.handle('aleph:get_workspace_status', () => deps.getWorkspaceStatus())
-  ipcMain.handle('aleph:take_left_out_files', () => deps.takeLeftOut?.() ?? [])
+  handleFromApp('aleph:get_org_path', () => deps.getOrgPath())
+  handleFromApp('aleph:get_workspace_status', () => deps.getWorkspaceStatus())
+  handleFromApp('aleph:take_left_out_files', () => deps.takeLeftOut?.() ?? [])
   // A folder with no settings yet starts from the open workspace's (V2).
-  ipcMain.handle('aleph:open_workspace_dir', (_e, dir: string) =>
+  handleFromApp('aleph:open_workspace_dir', (_e, dir: string) =>
     openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir()),
   )
-  ipcMain.handle('aleph:create_workspace', (_e, dir: string) =>
+  handleFromApp('aleph:create_workspace', (_e, dir: string) =>
     createWorkspace(deps.appDataDir, dir, deps.switchWorkspace, openDir()),
   )
-  ipcMain.handle('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
+  handleFromApp('aleph:list_recent_workspaces', () => listRecentWorkspaces(deps.appDataDir))
   // The workspace's own settings, in its folder (docs/plans/workspace-settings.md,
   // docs/plans/v2-self-contained-workspace.md). A window reads them as it
   // boots, synchronously, so the colours and the text apply before its first
   // paint; the second synchronous channel, beside the copy of rows. A throw
   // would leave the window waiting, so a failure is the defaults. The setup
   // screens, with no workspace open, paint the defaults.
-  ipcMain.on('aleph:workspace-settings-sync', event => {
+  onFromApp('aleph:workspace-settings-sync', event => {
     try {
       const dir = openDir()
       event.returnValue = dir === null ? DEFAULT_WORKSPACE_SETTINGS : readWorkspaceSettings(dir)
@@ -391,7 +392,7 @@ export function registerIpc(deps: IpcDeps): void {
   })
   // Read again as a window takes focus: a change a sync brought reaches
   // every window.
-  ipcMain.handle('aleph:get_workspace_settings', () => {
+  handleFromApp('aleph:get_workspace_settings', () => {
     const dir = openDir()
     if (dir === null) return DEFAULT_WORKSPACE_SETTINGS
     const before = workspaceSettings(dir)
@@ -399,7 +400,7 @@ export function registerIpc(deps: IpcDeps): void {
     if (!settingsEqual(before, now)) tellWindows(now)
     return now
   })
-  ipcMain.handle('aleph:set_workspace_settings', (_e, patch: Partial<WorkspaceSettings>) =>
+  handleFromApp('aleph:set_workspace_settings', (_e, patch: Partial<WorkspaceSettings>) =>
     inTurn(() => {
       const dir = openDir()
       if (dir === null || patch === null || typeof patch !== 'object') return DEFAULT_WORKSPACE_SETTINGS
@@ -411,17 +412,17 @@ export function registerIpc(deps: IpcDeps): void {
       return next
     }),
   )
-  ipcMain.handle('aleph:forget_recent_workspace', (_e, path: string) =>
+  handleFromApp('aleph:forget_recent_workspace', (_e, path: string) =>
     forgetRecentWorkspace(deps.appDataDir, path),
   )
-  ipcMain.handle('aleph:reveal_workspace', (_e, path: string) =>
+  handleFromApp('aleph:reveal_workspace', (_e, path: string) =>
     revealWorkspace(deps.appDataDir, path),
   )
-  ipcMain.handle('aleph:open_url', (_e, url: string) => openUrl(url))
+  handleFromApp('aleph:open_url', (_e, url: string) => openUrl(url))
   // Attachments (A1, docs/plans/attachments.md): the bytes land in the
   // workspace folder's assets/, and the link the caller inserts is an
   // ordinary text edit, so this writes no SQLite and asks for no sync.
-  ipcMain.handle('aleph:save_asset', (_e, name: string, bytes: ArrayBuffer) => {
+  handleFromApp('aleph:save_asset', (_e, name: string, bytes: ArrayBuffer) => {
     const dir = deps.getWorkspaceDir()
     if (dir === null) throw AppError.invalidInput('No workspace is open')
     return saveAsset(dir, name, new Uint8Array(bytes))
@@ -429,7 +430,7 @@ export function registerIpc(deps: IpcDeps): void {
   // A2 (docs/plans/attachments.md): the row menu's "Attach file…" picks
   // files and copies each into assets/; open and reveal act on a link's
   // relPath, resolved through the same gate as the aleph-asset: protocol.
-  ipcMain.handle('aleph:pick_attachments', async (e) => {
+  handleFromApp('aleph:pick_attachments', async (e) => {
     const dir = deps.getWorkspaceDir()
     if (dir === null) throw AppError.invalidInput('No workspace is open')
     // From quick capture's window, which would go at the dialog's focus.
@@ -443,7 +444,7 @@ export function registerIpc(deps: IpcDeps): void {
   })
   // The Storage section (A3): what assets/ holds, and the one deleter —
   // unused files recomputed at action time and moved to the OS trash.
-  ipcMain.handle('aleph:asset_storage_stats', () =>
+  handleFromApp('aleph:asset_storage_stats', () =>
     inTurn(() => {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
@@ -451,7 +452,7 @@ export function registerIpc(deps: IpcDeps): void {
       return assetStorageStats(dir, ctx.db)
     }),
   )
-  ipcMain.handle('aleph:trash_unused_assets', () =>
+  handleFromApp('aleph:trash_unused_assets', () =>
     inTurn(async () => {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
@@ -459,7 +460,7 @@ export function registerIpc(deps: IpcDeps): void {
       return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file))
     }),
   )
-  ipcMain.handle('aleph:rename_asset', (_e, relPath: string, newName: string) =>
+  handleFromApp('aleph:rename_asset', (_e, relPath: string, newName: string) =>
     inTurn((): RenamedAsset => {
       const dir = deps.getWorkspaceDir()
       if (dir === null) throw AppError.invalidInput('No workspace is open')
@@ -470,20 +471,20 @@ export function registerIpc(deps: IpcDeps): void {
       return { ...renamed, touched }
     }),
   )
-  ipcMain.handle('aleph:open_asset', (_e, relPath: string) => {
+  handleFromApp('aleph:open_asset', (_e, relPath: string) => {
     const file = requireAsset(deps, relPath)
     return shell.openPath(file)
   })
-  ipcMain.handle('aleph:reveal_asset', (_e, relPath: string) => {
+  handleFromApp('aleph:reveal_asset', (_e, relPath: string) => {
     shell.showItemInFolder(requireAsset(deps, relPath))
   })
   // Clean up's files the system kept Aleph from moving, selected together
   // in the file manager, which can move them. Until R1 (docs/roadmap.md, R1).
-  ipcMain.handle('aleph:reveal_assets', (_e, relPaths: string[]) => {
+  handleFromApp('aleph:reveal_assets', (_e, relPaths: string[]) => {
     revealFiles(relPaths.map((relPath) => requireAsset(deps, relPath)), (file) => shell.showItemInFolder(file))
   })
-  ipcMain.handle('aleph:pick_existing_workspace', () => pickExistingWorkspace())
-  ipcMain.handle('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())
+  handleFromApp('aleph:pick_existing_workspace', () => pickExistingWorkspace())
+  handleFromApp('aleph:pick_new_workspace_folder', () => pickNewWorkspaceFolder())
 
   // Appearance. The renderer paints itself from a `data-theme` attribute, but
   // the surfaces Chromium and the system draw natively (the sidebar's
@@ -512,7 +513,7 @@ export function registerIpc(deps: IpcDeps): void {
     return liveSystemScheme(() => systemPreferences.getUserDefault('AppleInterfaceStyle', 'string')) ?? (systemDark ? 'dark' : 'light')
   }
   let announced: string = nativeTheme.themeSource
-  ipcMain.handle('aleph:begin_theme', (event, preference: string) => {
+  handleFromApp('aleph:begin_theme', (event, preference: string) => {
     if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
     if (announced !== preference) {
       announced = preference
@@ -523,7 +524,7 @@ export function registerIpc(deps: IpcDeps): void {
     }
     return { scheme: preference === 'system' ? systemScheme() : preference, material: HAS_WINDOW_MATERIAL }
   })
-  ipcMain.handle('aleph:set_theme', (_e, preference: string) => {
+  handleFromApp('aleph:set_theme', (_e, preference: string) => {
     if (!isThemePreference(preference)) throw new Error(`Unknown theme: ${preference}`)
     announced = preference
     if (nativeTheme.themeSource === preference) return
@@ -549,19 +550,19 @@ export function registerIpc(deps: IpcDeps): void {
   // Custom shortcuts (K2, docs/plans/custom-shortcuts.md): here, the global
   // actions' keys, this Mac's, in app data; the rest of the keymap is the
   // workspace's, in its settings (V2).
-  ipcMain.handle('aleph:get_keymap', () => deps.preferences?.get().keymap ?? {})
+  handleFromApp('aleph:get_keymap', () => deps.preferences?.get().keymap ?? {})
   // Keep page (docs/plans/keep-page.md): the size before you commit, then
   // each part read from the web, its progress told to the asking window,
   // and the kept page made through the services in one transaction.
-  ipcMain.handle('aleph:keep_page_estimate', (_e, url: string) => estimateKeep(url))
+  handleFromApp('aleph:keep_page_estimate', (_e, url: string) => estimateKeep(url))
   // The kept pages of a link's address, the newest first: its toolbar's Open page.
-  ipcMain.handle('aleph:kept_pages_of', (_e, url: string) =>
+  handleFromApp('aleph:kept_pages_of', (_e, url: string) =>
     inTurn((): KeptPageRef[] => {
       const ctx = deps.getCtx()
       return ctx === null ? [] : keptPagesOf(ctx, url)
     }),
   )
-  ipcMain.handle('aleph:keep_page', async (event, request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage> => {
+  handleFromApp('aleph:keep_page', async (event, request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage> => {
     const ctx = deps.getCtx()
     const dir = deps.getWorkspaceDir()
     if (ctx === null || dir === null) throw AppError.invalidInput('No workspace is open')
@@ -640,15 +641,15 @@ export function registerIpc(deps: IpcDeps): void {
     return { ...made, failed }
   })
   // Settings › Places (docs/plans/where-made.md): this Mac's, and the window's reading.
-  ipcMain.handle('aleph:get_places', () => deps.places?.settings() ?? null)
-  ipcMain.handle('aleph:set_places', (_e, patch: Partial<PlacesSettings>) => deps.places?.set(patch) ?? null)
-  ipcMain.handle('aleph:place_reading', (_e, reading: { lat: number; lon: number; accuracy: number }) => deps.places?.setReading(reading))
-  ipcMain.handle('aleph:open_location_settings', async () => {
+  handleFromApp('aleph:get_places', () => deps.places?.settings() ?? null)
+  handleFromApp('aleph:set_places', (_e, patch: Partial<PlacesSettings>) => deps.places?.set(patch) ?? null)
+  handleFromApp('aleph:place_reading', (_e, reading: { lat: number; lon: number; accuracy: number }) => deps.places?.setReading(reading))
+  handleFromApp('aleph:open_location_settings', async () => {
     if (LOCATION_SETTINGS_URL === null) return false
     await shell.openExternal(LOCATION_SETTINGS_URL)
     return true
   })
-  ipcMain.handle('aleph:name_place_here', (_e, name: string) =>
+  handleFromApp('aleph:name_place_here', (_e, name: string) =>
     inTurn(async () => {
       const ctx = deps.getCtx()
       const reading = deps.places?.current() ?? null
@@ -660,20 +661,20 @@ export function registerIpc(deps: IpcDeps): void {
   // The Map (docs/plans/map-section.md): whether it draws detail from the
   // web, this Mac's, and what it keeps of it. A change reaches every window,
   // whose map draws from the web or stops at once.
-  ipcMain.handle('aleph:get_map_settings', () => readMapSettings(deps.preferences?.get().map))
-  ipcMain.handle('aleph:set_map_settings', (_e, patch: unknown) => {
+  handleFromApp('aleph:get_map_settings', () => readMapSettings(deps.preferences?.get().map))
+  handleFromApp('aleph:set_map_settings', (_e, patch: unknown) => {
     const next = readMapSettings({ ...readMapSettings(deps.preferences?.get().map), ...(patch !== null && typeof patch === 'object' ? patch : {}) })
     deps.preferences?.set({ map: next })
     for (const win of BrowserWindow.getAllWindows()) win.webContents.send('aleph:map-settings-changed', next)
     return next
   })
-  ipcMain.handle('aleph:map_kept', () => deps.mapPieces?.()?.keptSummary() ?? { pieces: 0, bytes: 0 })
+  handleFromApp('aleph:map_kept', () => deps.mapPieces?.()?.keptSummary() ?? { pieces: 0, bytes: 0 })
   // Settings › Features (your answers of 2026-11-18): the Graph and the Map,
   // this computer's. The Graph off stops its upkeep as you write; on again,
   // it is built from the index before the answer, each node where it was. A
   // change reaches every window, which drops or brings back every way to it.
-  ipcMain.handle('aleph:get_features', () => readFeatures(deps.preferences?.get().features))
-  ipcMain.handle('aleph:set_features', (_e, patch: unknown) =>
+  handleFromApp('aleph:get_features', () => readFeatures(deps.preferences?.get().features))
+  handleFromApp('aleph:set_features', (_e, patch: unknown) =>
     inTurn(() => {
       const next = readFeatures({ ...readFeatures(deps.preferences?.get().features), ...(patch !== null && typeof patch === 'object' ? patch : {}) })
       deps.preferences?.set({ features: next })
@@ -686,7 +687,7 @@ export function registerIpc(deps: IpcDeps): void {
   // The map's search of the world (part 4): Photon, after the yes; and a
   // place it found added to yours, named above by the lookup Places uses.
   const worldOn = () => readMapSettings(deps.preferences?.get().map).world === 'on'
-  ipcMain.handle('aleph:search_world', async (_e, args: { query?: unknown; near?: unknown }) => {
+  handleFromApp('aleph:search_world', async (_e, args: { query?: unknown; near?: unknown }) => {
     if (!worldOn() || typeof args?.query !== 'string') return []
     const near = args.near as { lat?: unknown; lon?: unknown } | null | undefined
     const point = near != null && typeof near.lat === 'number' && typeof near.lon === 'number' ? { lat: near.lat, lon: near.lon } : null
@@ -696,7 +697,7 @@ export function registerIpc(deps: IpcDeps): void {
       return res.json()
     }, 'Aleph')
   })
-  ipcMain.handle('aleph:add_world_place', (_e, pick: WorldPlace) =>
+  handleFromApp('aleph:add_world_place', (_e, pick: WorldPlace) =>
     inTurn(async () => {
       const ctx = deps.getCtx()
       if (ctx === null) throw AppError.invalidInput('No workspace is open')
@@ -706,13 +707,13 @@ export function registerIpc(deps: IpcDeps): void {
       return addWorldPlace(ctx, { ...pick, name: pick.name.trim() }, lookupPlace, lookupCentre)
     }),
   )
-  ipcMain.handle('aleph:map_offline', () => deps.mapPieces?.()?.isOffline() ?? false)
-  ipcMain.handle('aleph:clear_map_kept', () => deps.mapPieces?.()?.clear() ?? { pieces: 0, bytes: 0 })
+  handleFromApp('aleph:map_offline', () => deps.mapPieces?.()?.isOffline() ?? false)
+  handleFromApp('aleph:clear_map_kept', () => deps.mapPieces?.()?.clear() ?? { pieces: 0, bytes: 0 })
   // Settings › Connections (docs/plans/mcp-and-api.md).
-  ipcMain.handle('aleph:get_connections', () => deps.connections?.state() ?? null)
-  ipcMain.handle('aleph:set_connections', (_e, patch: { mcp?: boolean; api?: boolean }) => deps.connections?.set(patch) ?? null)
-  ipcMain.handle('aleph:new_connection_token', () => deps.connections?.newToken() ?? null)
-  ipcMain.handle('aleph:set_keymap', (event, keymap: unknown) => {
+  handleFromApp('aleph:get_connections', () => deps.connections?.state() ?? null)
+  handleFromApp('aleph:set_connections', (_e, patch: { mcp?: boolean; api?: boolean }) => deps.connections?.set(patch) ?? null)
+  handleFromApp('aleph:new_connection_token', () => deps.connections?.newToken() ?? null)
+  handleFromApp('aleph:set_keymap', (event, keymap: unknown) => {
     const clean = splitKeymap(readKeymap(keymap)).global
     deps.preferences?.set({ keymap: clean })
     // Every other window keeps its own copy, read as it loaded: quick
@@ -728,7 +729,7 @@ export function registerIpc(deps: IpcDeps): void {
   // link's preview, read for a card a window shows. They are the workspace's
   // settings: a change made in one window, quick capture's included, shows
   // in all (2026-10-11).
-  ipcMain.handle('aleph:set_preview_site', (_e, site: string, answer: boolean | null) =>
+  handleFromApp('aleph:set_preview_site', (_e, site: string, answer: boolean | null) =>
     inTurn(() => {
       const dir = openDir()
       if (dir === null || typeof site !== 'string' || site === '') return null
@@ -742,12 +743,12 @@ export function registerIpc(deps: IpcDeps): void {
       return next
     }),
   )
-  ipcMain.handle('aleph:link_preview', (_e, url: string) => linkPreview(String(url)))
-  ipcMain.handle('aleph:forget_link_preview', (_e, url: string) => forgetLinkPreview(String(url)))
+  handleFromApp('aleph:link_preview', (_e, url: string) => linkPreview(String(url)))
+  handleFromApp('aleph:forget_link_preview', (_e, url: string) => forgetLinkPreview(String(url)))
   // A site's icon, before each of its links' pills, where it shows (`siteIconShows`, docs/plans/web-link-pill.md).
-  ipcMain.handle('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))
+  handleFromApp('aleph:site_icon', (_e, site: string) => siteIcon(deps.appDataDir, previews(), String(site)))
   // Settings › Previews' switch (docs/plans/web-link-pill.md): a link gets its preview automatically, from every site not switched off.
-  ipcMain.handle('aleph:set_previews_on', (_e, on: boolean) =>
+  handleFromApp('aleph:set_previews_on', (_e, on: boolean) =>
     inTurn(() => {
       const dir = openDir()
       if (dir === null) return null

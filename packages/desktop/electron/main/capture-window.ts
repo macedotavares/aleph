@@ -13,7 +13,8 @@
 // A click elsewhere puts the window away and keeps the draft: the next press
 // brings it back as it was left (Miguel's ask, 2026-10-11).
 
-import { app, BrowserWindow, globalShortcut, ipcMain, screen, type BrowserWindowConstructorOptions, type WebContents } from 'electron'
+import { app, BrowserWindow, globalShortcut, screen, type BrowserWindowConstructorOptions, type WebContents } from 'electron'
+import { handleFromApp } from './ipc/guard.js'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import {
   acceleratorOf,
@@ -263,29 +264,29 @@ export function installQuickCapture(d: QuickCaptureDeps): void {
   app.on('will-quit', () => globalShortcut.unregisterAll())
 
   // The palette's "Quick capture", in any window.
-  ipcMain.handle('aleph:open_capture', () => openCapture())
+  handleFromApp('aleph:open_capture', () => openCapture())
   // The capture window's renderer is up: whether a capture waits for it.
-  ipcMain.handle('aleph:capture_ready', event => {
+  handleFromApp('aleph:capture_ready', event => {
     if (!isCaptureWindow(BrowserWindow.fromWebContents(event.sender))) return false
     listening = true
     return capturing
   })
   // The draft, kept beside the workspace's index between captures and launches.
-  ipcMain.handle('aleph:capture_draft', event =>
+  handleFromApp('aleph:capture_draft', event =>
     isCaptureWindow(BrowserWindow.fromWebContents(event.sender)) ? readDraft() : null,
   )
-  ipcMain.handle('aleph:save_capture_draft', (event, draft: unknown) => {
+  handleFromApp('aleph:save_capture_draft', (event, draft: unknown) => {
     if (isCaptureWindow(BrowserWindow.fromWebContents(event.sender))) writeDraft(draft)
   })
-  ipcMain.handle('aleph:capture_done', event => {
+  handleFromApp('aleph:capture_done', event => {
     if (isCaptureWindow(BrowserWindow.fromWebContents(event.sender))) finish()
   })
   // The pointer over the clear part of the window: clicks go through to the
   // app below, and moves still arrive, to say when it is back over the box.
-  ipcMain.handle('aleph:capture_mouse', (event, through: boolean) => {
+  handleFromApp('aleph:capture_mouse', (event, through: boolean) => {
     const w = BrowserWindow.fromWebContents(event.sender)
     if (!isCaptureWindow(w) || w === null) return
     w.setIgnoreMouseEvents(through === true, { forward: true })
   })
-  ipcMain.handle('aleph:capture_key_status', () => status)
+  handleFromApp('aleph:capture_key_status', () => status)
 }
