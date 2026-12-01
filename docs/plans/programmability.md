@@ -514,39 +514,133 @@ formula bar shows it, and the picker filters by that argument.
 - **The evaluator lives in `@aleph/shared`**, in TypeScript, so the phone
   runs it under JavaScriptCore.
 
+## Your answers, and where it all meets (fourth round, 2026-12-01)
+
+### Your answers
+
+- **Function names are English, only.** Translation won't touch formulas.
+- **A field is referenced by its id, with its label**, as every link is:
+  `[[id:…][Amount]]`, the definition's id, its label following a rename by
+  the catch-up that already follows a definition's. In a formula's
+  brackets:
+  - `Expenses[Amount]` is `[[id:…][Expenses]][[[id:…][Amount]]]`;
+  - `[@Price]` is `[@[[id:…][Price]]]`.
+
+  Org's link syntax and Aleph's reader (`link-spans.ts`) both find the
+  link inside the extra bracket, so Emacs shows `Expenses[Amount]` and
+  `[@Price]`; a test holds it.
+- **An essentials set for the first stage**, below.
+- **A formula acts the same in a table and in a plain row**, below.
+
+### One formula, wherever it's written
+
+A formula is written in one of three places and is the same thing in each:
+one syntax, one evaluator, one picker, one set of errors. `THIS` is always
+the block the formula belongs to.
+
+1. **A formula row**: `Total =SUM(ABOVE)`. `THIS` is the row.
+2. **A field's value**: values are blocks already (fields as rows,
+   2026-11-24), so a formula in a field is a formula row in the holder's
+   Properties outline, made the same way, `=` typed alone in an empty
+   value. `THIS` is the block whose field holds it.
+3. **A field set by a formula for every block with it**, the
+   spreadsheet's calculated column: a `Set by` row on the field, as a Date
+   field is set by Block created today. Written once, evaluated for each
+   block, `THIS` that block, nothing written to the blocks.
+
+`[@Price]` is `THIS[Price]` written short, so it means the same in a row as
+in a column: any block can hold fields, and a plain row with a Price field
+reads `[@Price]` too. A list is a list wherever it comes from (a node's
+rows, a search node's results, a tag's blocks), and `list[Field]` reads the
+field across it the same way. A table view (T8, parked) would show a field
+set by a formula as a column; a formula row seen in it is the same row.
+
+A block's value doesn't depend on where it's seen: a clone has one value.
+`THIS` and `CHILDREN` are the same in every place; `ABOVE` depends on the
+place, so it reads the node's first place, and every clone shows that
+value.
+
+### The essentials
+
+Enough to prove formulas on rows and on fields, and to hold recalculation
+to the budgets; the rest follows once the essentials have been lived with.
+
+- **Values**: numbers, read by the workspace's decimal mark; `"text"`;
+  `TRUE`, `FALSE`; dates, a timestamp or a day.
+- **Operators**: `+ - * / ^`, `&`, `= <> < > <= >=`, parentheses. A date
+  minus a date is days; a date plus a number is a date.
+- **References**: a link to a row or a node; a list (a node's rows, a
+  search node's results, a tag's blocks); a field (`list[Field]`,
+  `[@Field]`).
+- **Positional words**: `THIS`, `CHILDREN`, `ABOVE`.
+- **Sixteen functions**: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`,
+  `COUNTA`; `ROUND`, `ABS`; `IF`, `AND`, `OR`, `NOT`, `IFERROR`; `SUMIF`,
+  `COUNTIF`; `TODAY`.
+- **Errors, in place**: `#DIV/0!`, `#VALUE!`, `#NAME?` (a word that is no
+  function or name), `#REF!` (a link whose node is in the Trash), and a
+  cycle.
+- **Where**: the three places above.
+- **Later**: `LET`, `LAMBDA`, `FILTER`, `SORT`, `UNIQUE`, `XLOOKUP`, the
+  text and date functions, `PARENT`, `SIBLINGS`, formulas inside a
+  sentence, scripts.
+
+### Where it all meets
+
+One graph of blocks, and two ways of computing over it.
+
+- **Reactive and pure**: the spreadsheet and the reactive notebook.
+  Formula rows, fields set by formulas, search nodes (a search is a
+  formula whose value is a list: `FILTER` and `SORT` by another name), and
+  later `LAMBDA` rows, functions that are blocks. The engine runs them
+  whenever what they read changes, in dependency order, and they never
+  write. A page of formula rows that name and read each other is an
+  Observable notebook: the cells are rows, their order the dependencies'.
+  Lisp is underneath: a formula's text parses to a tree, and a function is
+  a block you can link, clone and fork.
+- **On demand, with effects**: Jupyter, org-babel, HyperCard's scripts.
+  Code blocks you run, buttons, rules that fire ("when a #meeting is
+  ticked"). They run when asked, may write (one undo step, its origin,
+  rule §11) and may reach outside (the web, files, a runtime such as
+  unkernel).
+
+They meet in the blocks: a script's output is rows, which formulas read; a
+formula's value is a block, which a script reads. One bridge crosses from
+the second to the first: a code block defining a pure function (sandboxed
+JavaScript, no I/O), called from formulas as a `LAMBDA` is: Draft 18's
+`#native`, for when the formula language runs out.
+
+So the gap is one line, and it is deliberate: a formula can't write, and a
+script doesn't run by itself. The line keeps formulas safe to run on every
+change and on every device, and keeps the undo history about what you did.
+
 ## Open questions
 
-Questions 2, 4 and 6 have a lean from the third round, marked; they stand
-open until you confirm them.
-
 1. Is the first face formulas: computed rows, and computed fields on tags
-   (calculated columns)?
-2. *(Lean: spreadsheet syntax, infix, in a row's text, the outline for
-   structure.)* Expressions in a row's text, or Draft 18's one row per
-   operator?
-3. A formula's result: kept out of the org file (re-evaluated at load, as
+   (calculated columns)? The essentials assume so.
+2. A formula's result: kept out of the org file (re-evaluated at load, as
    §6.8 says), or written, as Org's tables and org-babel write theirs? And
    a value you choose to keep, written as an ordinary row?
-4. *(Lean: a workspace decimal mark; `;` between arguments, `,` too where
+3. *(Lean: a workspace decimal mark; `;` between arguments, `,` too where
    the mark is `.`; the file writes `;`.)* Is that the rule?
-5. A formula row is made by `=` typed alone on an empty row. Is that the
+4. A formula row is made by `=` typed alone on an empty row. Is that the
    gesture, and is `Name =formula` how a value is named?
-6. *(Lean: `SUBTOTAL`'s rule, a sum skips the formula rows that sum part
-   of its list.)* Is that the rule?
-7. Candidates that don't fit the slot: listed after the ones that do, or
+5. *(Lean, revised in the fourth round: `SUM` counts every number it
+   reads, as the spreadsheets' does, and the tree keeps totals from
+   counting twice: a subtotal is a parent that sums its rows, so a total
+   of the parents counts each once. `SUBTOTAL` later, if a flat list needs
+   it.)* Is that the rule?
+6. Candidates that don't fit the slot: listed after the ones that do, or
    hidden?
-8. Formulas inside a sentence ("we have {=SUM([[Expenses]])} left"), as
+7. Formulas inside a sentence ("we have {=SUM([[Expenses]])} left"), as
    Coda has them, now or later?
-9. Does Draft 18's "no general-purpose runtime" still hold for the script
+8. Does Draft 18's "no general-purpose runtime" still hold for the script
    step?
-10. One command registry under the palette, the URL scheme, the MCP, the
-    API and scripts, decided before `workspace-ops.ts` is built?
-11. Function names: English in the file always, translated names with the
-    UI's translation?
-12. How `[Field]` and `[@Field]` are written in the file so a field's
-    rename keeps them: a link to the definition inside the brackets, or the
-    name, rewritten by a rename's catch-up as a link's label is?
-13. Which functions come first: the core above, or fewer?
+9. One command registry under the palette, the URL scheme, the MCP, the
+   API and scripts, decided before `workspace-ops.ts` is built?
+10. A field set by a formula: on the definition, for every tag that binds
+    it, as `Set by` is today, or on one tag's binding, as a calculated
+    column belongs to one Table?
+11. The essentials above: right as they stand?
 
 ## Outcomes
 
@@ -560,5 +654,14 @@ open until you confirm them.
   tags and fields, cell addresses, `INDIRECT`, `OFFSET` and serial dates
   left out, and Aleph's own evaluator held to OpenFormula by tests against
   LibreOffice. To confirm as a decision, with questions 2, 4 and 6.
+- **2026-12-01, fourth round**: decided, by your answers:
+  - spreadsheet formulas and syntax as the base, in a row's text (your
+    answers build on it; the third round's question 2);
+  - function names in English only, never translated;
+  - a field referenced by its definition's id with its label,
+    `[[id:…][Amount]]`, inside the spreadsheet's brackets;
+  - an essentials set for the first stage (its list, question 11);
+  - a formula acts the same on a row, in a field, and on a field for every
+    block with it.
 
 The answers land here, dated, and a stage is planned from them.
