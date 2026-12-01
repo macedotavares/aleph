@@ -383,39 +383,182 @@ for emphasis today. Whether the result is written is an open question.
   iOS through JavaScriptCore, unless results are written and the phone
   only reads them.
 
+## Spreadsheet formulas as the base (third round, 2026-12-01)
+
+Your proposal: take the formulas of Excel, LibreOffice and Google Sheets,
+and their syntax, as the base for Aleph's, since it would make life easier
+for the people using it. Claude agrees. What people know carries over: the
+tutorials, the habits, what a search answers, what an AI writes when asked
+for a formula. And the spreadsheets have already solved questions this
+file had open (separators, subtotals, local names, user functions).
+
+### What carries over
+
+- **The syntax**: the `=` that starts a formula; `+ - * / ^`, `&` joining
+  text, `= <> < > <= >=`, with their precedence; `"text"` in double quotes;
+  `TRUE` and `FALSE`; function names in any case, shown in capitals; calls
+  as `IF(test; then; else)`; the error values (`#DIV/0!`, `#VALUE!`,
+  `#NAME?`, `#N/A`) and `IFERROR`.
+- **The functions, with their semantics**, a core from what the three
+  share, not all several hundred: `SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`,
+  `COUNTA`, `ROUND`, `ABS`, `MOD`, `SQRT`; `SUMIF`, `COUNTIF`,
+  `AVERAGEIF` and their `…IFS`; `IF`, `IFS`, `AND`, `OR`, `NOT`, `SWITCH`,
+  `IFERROR`; `CONCAT`, `TEXTJOIN`, `LEFT`, `RIGHT`, `MID`, `LEN`, `UPPER`,
+  `LOWER`, `TRIM`, `SUBSTITUTE`, `TEXT`; `TODAY`, `NOW`, `DATE`, `YEAR`,
+  `MONTH`, `DAY`, `WEEKDAY`, `DATEDIF`, `EDATE`, `EOMONTH`, `NETWORKDAYS`;
+  `FILTER`, `SORT`, `UNIQUE`, `XLOOKUP`.
+- **`LET` and `LAMBDA`**: names inside a formula and functions you define,
+  Draft 18's `#bind` and `#function` in the form spreadsheet users meet
+  them. They are Lisp's `let` and `lambda`; Excel's came out of Microsoft
+  Research's work on Excel as a functional language (2021). The Lisp
+  influence and the spreadsheet one meet here.
+- **A standard**: OpenFormula (ODF 1.2 part 2, ISO/IEC 26300-2) defines the
+  syntax and each function's semantics, and LibreOffice implements it.
+  LibreOffice run headless on Linux can be the oracle the evaluator's
+  tests compare against, in a cloud session.
+
+### What doesn't
+
+- **Cell addresses and ranges** (`A1`, `B2:B10`, `$A$1`, `Sheet2!A1`):
+  Aleph has no grid. Pills and the positional words take their place.
+- **`INDIRECT` and `OFFSET`**, references made from text or counts as the
+  formula runs: the engine keeps each formula's read set so a write
+  recalculates only what it changed, and these hide it.
+- **Dates as serial numbers**, with the 1900 leap-year bug: a date is an
+  Org timestamp or a day. Two dates subtracted give days, as in a
+  spreadsheet, with no serial ever shown.
+- **Volatile recalculation of everything**: `TODAY()` and `NOW()` run
+  again with the clock, as search nodes that read it do. `RAND()` would
+  differ between devices: left out, or never written.
+
+### Excel's Tables are the model, not its grid
+
+The spreadsheet feature closest to Aleph is the Table (Insert › Table):
+named columns, structured references, formulas that fill a column.
+
+- **A tag is a Table**: its blocks the rows, its fields the columns.
+- **A computed field on a tag is a calculated column**, written once and
+  true for every block with the tag: `=[@Price]*[@Qty]`, where `[@Field]`
+  is the block's own field.
+- **`Table[Column]` is a list's field**: `=SUM([[#invoice]][Amount])`,
+  `=SUM([[Expenses]][Amount])`, `=SUM([[Open invoices]][Amount])` for a
+  search node's results.
+- **A total row is a formula row**, and `SUBTOTAL`'s rule, which skips the
+  subtotals inside its range, answers question 6.
+
+### The positional words
+
+Word's table formulas already write `=SUM(ABOVE)` and `=SUM(LEFT)`.
+Aleph's, in capitals and without parentheses: `ABOVE`, `CHILDREN`,
+`SIBLINGS`, `PARENT`, `THIS`.
+
+### Naming a value
+
+The text before a formula's first `=` is its name: `Rent =800`. As in a
+cell, the first `=` starts the formula, so `Over =[[Spent]]>[[Budget]]`
+names a test and `=[[A]]=[[B]]` compares two values. The second round's
+`Name = expression` stands; only its spacing becomes the spreadsheets'.
+
+### The sketches, in spreadsheet syntax
+
+```
+- Groceries
+  - 12.40
+  - 8.15
+  - 23.00
+  - =SUM(ABOVE)                                 → 43.55
+
+- Monthly =SUM(CHILDREN)                        → 965
+  - Rent =800
+  - Food =120
+  - 45
+- Yearly =[[Monthly]]*12                        → 11 580
+- Left =[[Income]]-SUM([[Expenses]])
+- Late =COUNTIF([[#invoice]][Due]; "<"&TODAY())
+- =IF([[Left]]<0; "Over budget"; "On track")
+```
+
+On the #invoice tag's fields, a calculated column: `Total =[@Price]*[@Qty]`.
+
+### Separators, decimal marks, names in other languages
+
+- **The decimal mark** is a workspace setting, kept as `timeZone` is,
+  taken from the Mac's locale at the first open; number rows and formulas
+  are read by it.
+- **Between arguments**, `;`, which OpenFormula and every comma-decimal
+  locale use, and `,` too in a workspace whose decimal mark is `.`. The
+  file writes `;`, so a formula reads the same whichever was typed.
+- **Function names**: Excel and LibreOffice translate them (`SOMA`, `SE`,
+  `PROCV` in Portuguese). The lean: English in the file always, as
+  LibreOffice's English-names option keeps them, and translated names
+  typed and shown once the UI is translated (phase 3).
+
+### The candidates, again
+
+A function's signature is the slot's type: `SUM(number1; [number2]; …)`
+takes numbers and lists, `IF`'s first argument is a test, `LEFT(text;
+[count])` text and then a number. While a formula is typed, the signature
+shows above the caret with the argument under the caret in bold, as the
+formula bar shows it, and the picker filters by that argument.
+
+### Building it
+
+- **Aleph's own parser and evaluator**, written for its lists and for its
+  kept, incremental recalculation; the functions' semantics follow
+  OpenFormula, held by tests against LibreOffice headless. The grammar is
+  small; the work is the engine's.
+- **HyperFormula** (GPL-3.0, or a commercial licence) is compatible with
+  Aleph's GPL-3.0-or-later and implements several hundred functions, but
+  it is built around a grid and its own dependency graph held in memory.
+  Worth reading for its functions; not the engine.
+- **The evaluator lives in `@aleph/shared`**, in TypeScript, so the phone
+  runs it under JavaScriptCore.
+
 ## Open questions
 
-1. Is the first face formulas: computed rows, and computed fields on tags?
-2. Expressions in a row's text, with the outline for structure, or Draft
-   18's one row per operator? And infix (`a + b * 12`) or prefix
-   (`(+ a (* b 12))`)?
+Questions 2, 4 and 6 have a lean from the third round, marked; they stand
+open until you confirm them.
+
+1. Is the first face formulas: computed rows, and computed fields on tags
+   (calculated columns)?
+2. *(Lean: spreadsheet syntax, infix, in a row's text, the outline for
+   structure.)* Expressions in a row's text, or Draft 18's one row per
+   operator?
 3. A formula's result: kept out of the org file (re-evaluated at load, as
    §6.8 says), or written, as Org's tables and org-babel write theirs? And
    a value you choose to keep, written as an ordinary row?
-4. Decimal commas: `12,40` reads as twelve and forty cents in Portuguese
-   and as twelve hundred and forty in English, and a comma also separates
-   arguments. A workspace setting for the decimal mark, its zone kept as
-   `timeZone` is? And `;` between arguments, as Excel does in a
-   comma-decimal locale, or Lisp's spaces, which need no separator?
+4. *(Lean: a workspace decimal mark; `;` between arguments, `,` too where
+   the mark is `.`; the file writes `;`.)* Is that the rule?
 5. A formula row is made by `=` typed alone on an empty row. Is that the
-   gesture, and is "Name = expression" how a value is named?
-6. Does a sum over a list count the formula rows in it? A subtotal inside a
-   list would then be counted twice; Excel's `SUBTOTAL` skips other
-   subtotals.
+   gesture, and is `Name =formula` how a value is named?
+6. *(Lean: `SUBTOTAL`'s rule, a sum skips the formula rows that sum part
+   of its list.)* Is that the rule?
 7. Candidates that don't fit the slot: listed after the ones that do, or
    hidden?
-8. Formulas inside a sentence ("we have {= sum([[Expenses]])} left"), as
+8. Formulas inside a sentence ("we have {=SUM([[Expenses]])} left"), as
    Coda has them, now or later?
 9. Does Draft 18's "no general-purpose runtime" still hold for the script
    step?
 10. One command registry under the palette, the URL scheme, the MCP, the
     API and scripts, decided before `workspace-ops.ts` is built?
+11. Function names: English in the file always, translated names with the
+    UI's translation?
+12. How `[Field]` and `[@Field]` are written in the file so a field's
+    rename keeps them: a link to the definition inside the brackets, or the
+    name, rewritten by a rename's catch-up as a link's label is?
+13. Which functions come first: the core above, or fewer?
 
 ## Outcomes
 
-- **2026-12-01**: nothing decided. Claude's leanings, for the record:
-  formulas first (questions 1, 2: expressions in a row's text, infix, the
-  outline for structure); results out of the file, a kept value written as
-  a row (3); `=` alone on an empty row (5); unkernel not built on now, the
-  script step behind a runner interface. The answers land here, dated, and
-  a stage is planned from them.
+- **2026-12-01, first and second rounds**: nothing decided. Claude's
+  leanings, for the record: formulas first (questions 1, 2: expressions in
+  a row's text, infix, the outline for structure); results out of the
+  file, a kept value written as a row (3); `=` alone on an empty row (5);
+  unkernel not built on now, the script step behind a runner interface.
+- **2026-12-01, third round**: your proposal, spreadsheet formulas and
+  syntax as the base; Claude agrees, with Excel's Tables as the model for
+  tags and fields, cell addresses, `INDIRECT`, `OFFSET` and serial dates
+  left out, and Aleph's own evaluator held to OpenFormula by tests against
+  LibreOffice. To confirm as a decision, with questions 2, 4 and 6.
+
+The answers land here, dated, and a stage is planned from them.
