@@ -4371,7 +4371,12 @@ semibold label.
 scrolls under it: the sidebar toggle, Back (⌘[) and Forward (⌘]) on the left,
 then the tabs. It grows by a line to hold the sticky
 trail (§11.12). The traffic lights sit in the sidebar's
-top strip, and the gap they need opens and closes with the sidebar.
+top strip, and the gap they need opens and closes with the sidebar. On
+Windows and Linux, where a hidden title bar has no controls of its own, the
+system's minimize, maximize and close stand at the band's right end, as tall
+as the band, on no ground of their own and in the page's ink, taking the
+theme with it; the titlebar and the side pane's bar end before them
+(2026-12-01, `windowControls` in `electron/main/platform.ts`).
 
 **Settings** is the gear at the sidebar's foot (2026-11-09), and Cmd+,.
 A profile menu at the titlebar's right held it until then, and the Library

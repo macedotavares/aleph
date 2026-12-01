@@ -4003,6 +4003,12 @@ span.file-chip-thumb {
   /* Where content has to start to clear the band — the band plus the gap
      that keeps the first row off its edge. */
   --chrome-inset: calc(var(--chrome-band) + 8px);
+  /* The window's controls at the top right, on Windows and Linux: the
+     overlay the main process asks for (`windowControls`, platform.ts), as
+     tall as the band. What sits on the band's line at the right keeps clear
+     of it. The titlebar area is the window less the controls; with no
+     overlay, on the Mac, the fallbacks make it 0. */
+  --window-controls-width: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
   /* The sticky trail's line (ST1): the band grows by it while the trail
      holds at the top. */
   --trail-height: 28px;
@@ -4176,7 +4182,7 @@ span.file-chip-thumb {
 .main-titlebar {
   position: fixed;
   top: var(--titlebar-top);
-  right: 12px;
+  right: calc(12px + var(--window-controls-width));
   left: calc(var(--sidebar-width, 220px) + 12px);
   height: var(--titlebar-height);
   display: flex;
@@ -7148,7 +7154,7 @@ button.day-heading-label:hover {
   align-items: center;
   gap: 2px;
   height: calc(var(--titlebar-top) + var(--titlebar-height));
-  padding: var(--titlebar-top) 12px 0 8px;
+  padding: var(--titlebar-top) calc(12px + var(--window-controls-width)) 0 8px;
   -webkit-app-region: drag;
 }
 

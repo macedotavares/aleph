@@ -10,8 +10,8 @@ import { MapPieces, pieceOf, type FetchWeb } from './map/map-pieces.js'
 import { openFreeMapBase } from './map/openfreemap.js'
 import { startTileCuts } from './map/tile-cuts.js'
 import { MAP_SCHEME } from '@aleph/shared'
-import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL } from './platform.js'
-import { app, BrowserWindow, ipcMain, net, protocol, screen, session as electronSession, shell } from 'electron'
+import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, windowControls } from './platform.js'
+import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, screen, session as electronSession, shell } from 'electron'
 import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -174,12 +174,15 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
       : saved
         ? placeOnDisplays(saved, screen.getAllDisplays().map(d => d.workArea))
         : null
+  const controls = windowControls(process.platform, nativeTheme.shouldUseDarkColors)
   const win = new BrowserWindow({
     ...(bounds ?? DEFAULT_WINDOW_SIZE),
     show: false,
     // `hidden` keeps the macOS traffic lights; `frame: false` would remove
-    // them. See decision D4.
+    // them. See decision D4. On Windows and Linux it leaves no controls at
+    // all, so the overlay draws them (`windowControls`).
     titleBarStyle: 'hidden',
+    ...(controls === null ? {} : { titleBarOverlay: controls }),
     // The lights are 14px, so y: 19 centres them 26px down — the centre line
     // of the renderer's titlebar row (`--titlebar-top` in outliner.css).
     // Finder's lights and toolbar buttons share one line at that height.
@@ -187,6 +190,18 @@ function createWindow(opts: { primary: boolean } = { primary: true }): BrowserWi
     ...MATERIAL,
     webPreferences: WEB_PREFERENCES,
   })
+
+  // The controls' symbols take the theme with the rest of the window: a
+  // switch sets `themeSource` (`set_theme`), and the system's own change
+  // reaches a window that follows it, both through `updated`.
+  if (controls !== null) {
+    const paintControls = () => {
+      const next = windowControls(process.platform, nativeTheme.shouldUseDarkColors)
+      if (next !== null && !win.isDestroyed()) win.setTitleBarOverlay(next)
+    }
+    nativeTheme.on('updated', paintControls)
+    win.once('closed', () => nativeTheme.off('updated', paintControls))
+  }
 
   if (opts.primary && bounds !== null && saved?.maximized === true) win.maximize()
   // Kept as the user leaves it: after a move or a resize ends, and on close.

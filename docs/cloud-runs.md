@@ -16,6 +16,31 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-01, the window's controls on Windows and Linux
+
+Branch `claude/wonderful-pascal-of8xsq`, on main at 47effd7: the Ports
+workflow's screenshots (421397a), then `windowControls` (this commit). The
+machine: as the first run's, Node 24 for the unit tests; the Linux build
+packaged by `cloud-build.sh`.
+
+**For the Mac's session, in short:**
+
+- `e2e/window-controls.spec.ts` failed on the build before the fix (the
+  overlay not visible) and passes after it. On the Mac it asserts only that
+  there is no overlay: run it there once.
+- Ran after the fix: `electron/main/platform.test.ts` (3),
+  `src/styles/chrome-metrics.test.ts` and `surface-ratchet.test.ts` (14),
+  `pnpm typecheck`, and `side-pane-tabs.spec.ts`: 5 of 7 pass, the two
+  failures already this file's (below), the cloud's.
+- Seen on Linux in a screen capture, light and dark: the three controls at
+  the band's right end on the titlebar's line, their symbols in the theme's
+  ink, the page beneath them. Windows' own is for the Ports run with
+  screenshots, light and dark.
+
+**The cloud's:** drawing measured in pixels, as before:
+`side-pane-tabs.spec.ts` › the × and the names sit on their marks, light and
+dark.
+
 ## 2026-11-24, fields-as-rows Part 2
 
 Branch `claude/properties-outline`, main merged at 67084d8, then Part 2's

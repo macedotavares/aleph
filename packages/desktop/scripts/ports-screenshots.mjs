@@ -1,7 +1,8 @@
 // Screenshots of an unpacked build on the platform the Ports workflow runs it
 // on (.github/workflows/ports.yml, its `screenshots` input): the Welcome
 // screen, a new workspace's today and Home (its tips, no one's notes), and on
-// Windows the whole screen with the window maximized, its frame and all.
+// Windows the whole screen with the window maximized, its controls and all,
+// light and dark.
 //
 //   node scripts/ports-screenshots.mjs <the app's executable> <out folder>
 
@@ -72,6 +73,14 @@ try {
   })
   await page.waitForTimeout(2000)
   captureScreen(shot('desktop'))
+
+  // Dark: the window's controls take the theme with the page (`windowControls`).
+  await app.evaluate(({ nativeTheme }) => {
+    nativeTheme.themeSource = 'dark'
+  })
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'))
+  await page.waitForTimeout(1500)
+  captureScreen(shot('desktop-dark'))
 } catch (error) {
   writeFileSync(join(out, 'error.txt'), String(error?.stack ?? error))
   if (page) await page.screenshot({ path: shot('error') }).catch(() => {})
