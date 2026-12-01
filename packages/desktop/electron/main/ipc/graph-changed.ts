@@ -54,14 +54,24 @@ let current: number | null = null
 let taking = false
 let fromDevice = false
 
-/** Runs `fn` as a call from the window `webContentsId`: its writes name it. */
-export function asWindow<T>(webContentsId: number, fn: () => T): T {
+/** Whether the window's call running now is your gesture (`isGesture`). */
+let gesturing = true
+
+/**
+ * Runs `fn` as a call from the window `webContentsId`: its writes name it.
+ * `gesture` false: the call is a read or Aleph's own upkeep, whose writes
+ * move no role (E103).
+ */
+export function asWindow<T>(webContentsId: number, fn: () => T, gesture = true): T {
   const before = current
+  const wasGesturing = gesturing
   current = webContentsId
+  gesturing = gesture
   try {
     return fn()
   } finally {
     current = before
+    gesturing = wasGesturing
   }
 }
 
@@ -71,14 +81,16 @@ export function currentWindow(): number | null {
 }
 
 /**
- * Whether a write now is a window's own call: a gesture of yours, which
- * pulls the role of writing the files to this computer (EA13b,
+ * Whether a write now is a window's own call and your gesture, which pulls
+ * the role of writing the files to this computer (EA13b,
  * docs/plans/ea13-devices-in-sync.md, §6). A filed capture runs as no
  * window (a negative id), and a take, a reload or the flusher's own
- * outside any call.
+ * outside any call. A window's read or upkeep (today's page made to open
+ * it, labels settling, the Graph's whole layout) is no gesture (E103,
+ * `isGesture` in `../services/activity-channels.ts`).
  */
 export function inWindow(): boolean {
-  return current !== null && current >= 0 && !taking
+  return current !== null && current >= 0 && !taking && gesturing
 }
 
 /** Runs `fn` as the take of another device's writes (EA13b): the change set says so. */

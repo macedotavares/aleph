@@ -372,3 +372,21 @@ export const CHANNELS: Record<string, ChannelUse> = {
   history_undo_restore: RECEIPT,
   history_redo_restore: RECEIPT,
 }
+
+/**
+ * Whether a window's call is your gesture, which moves the role of writing
+ * the files to this computer (E103, docs/plans/e103-role-handover.md). The
+ * EA13 rule is the computer in use: every write the activity log keeps of
+ * yours, and two the Graph makes as you use it, a drag's places (a
+ * `save_graph_places` without `whole`) and Reset layout. A read, and
+ * Aleph's own upkeep, never: labels settling, a tag's block, today's page
+ * or a date's made to open it, History's reads and cuts, the log's own
+ * switch, and the Graph's layout run over the whole graph. A second
+ * computer that opens on today's page moved the role there with no edit.
+ */
+export function isGesture(channel: string, args: Record<string, unknown>): boolean {
+  if (channel === 'clear_graph_positions') return true
+  if (channel === 'save_graph_places') return field(args['places'], 'whole') !== true
+  const use = CHANNELS[channel]
+  return use !== undefined && use !== READ && use !== UPKEEP
+}

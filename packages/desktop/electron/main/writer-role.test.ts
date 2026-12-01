@@ -19,7 +19,7 @@ import { workspaceKey } from './workspace-index.js'
 import { ROLE_STALE_MS } from './document/role.js'
 import { asWindow } from './ipc/graph-changed.js'
 import { writeFolderText } from './org-sync/test-support.js'
-import { updateBlock } from './services/blocks.js'
+import { getOrCreateToday, updateBlock } from './services/blocks.js'
 import { writeGraphPositions } from './services/graph.js'
 import { placesFile } from './graph-places.js'
 import { blobId, hashText, readOrgFileRecords } from './org-file-state.js'
@@ -370,6 +370,17 @@ describe('the computer taking the role (E103)', () => {
     } finally {
       copied.mockRestore()
     }
+  }, 60_000)
+})
+
+describe('what moves the role (E103)', () => {
+  it('a computer whose window opens today’s page leaves the role where it is', async () => {
+    const [a, b] = await two()
+    // The second computer's window opens on the Calendar, which makes today's page: Aleph's upkeep, no gesture.
+    asWindow(1, () => getOrCreateToday(ctxOf(b)), false)
+    await sleep(1500)
+    expect(a.writesFiles()).toBe(true)
+    expect(b.writesFiles()).toBe(false)
   }, 60_000)
 })
 
