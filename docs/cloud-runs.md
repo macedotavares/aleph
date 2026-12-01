@@ -23,12 +23,27 @@ Branch `claude/brave-wright-d12wop`, the tree of the commit that ships FX1
 Node 24, LibreOffice 24.2.7.
 
 **For the Mac's session, in short:** FX1 touches `packages/shared` alone and
-passes everything run here. Nothing to run on the Mac but its own checks
-after the merge; the oracle needs no LibreOffice there.
+passes everything run here, from a fresh clone of the pushed branch too
+(`pnpm install --frozen-lockfile`, then the package's suite and typecheck).
+The oracle needs no LibreOffice on the Mac. What the cloud couldn't do,
+left for the merge:
+
+- **The version.** The branch raises it to 0.1.66 from main's 0.1.65. If a
+  phase-1 stage shipped on the Mac meanwhile, FX1 takes the next number,
+  and the roadmap's rule counts it.
+- **The tag** `v0.1.66` (or the number FX1 ends with) was made in the
+  container only: tag the merge on the Mac.
+- **The backlog** (`pnpm backlog`, the workspace is the Mac's): Next Up's
+  queue gains FX1 to FX5 after EA15, FX1 ticked as shipped 2026-12-01 with
+  its commit; the item "formulas and rollups", parked 2026-10-08, leaves
+  Parked for FX (`docs/roadmap.md`, FX).
+- **The user's Aleph** needs no rebuild for FX1 (nothing in the app reaches
+  the language); the next rebuild shows 0.1.66 in About.
 
 | What | Time | Result |
 |---|---|---|
 | `pnpm oracle` in `packages/shared`: 213 formulas through LibreOffice headless | ~20 s | written to `src/formula/oracle/oracle.json` |
+| A fresh clone of the pushed branch: install with the frozen lockfile, the package's suite, its typecheck | ~30 s | 543 passed |
 | `vitest run src/formula` in `packages/shared` | 1 s | 261 passed |
 | `vitest run` in `packages/shared`, the package's whole suite | 4 s | 543 passed |
 | `pnpm typecheck` in shared, desktop, org and api | ~1 min | passed |
