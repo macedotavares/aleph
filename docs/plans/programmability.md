@@ -613,34 +613,52 @@ So the gap is one line, and it is deliberate: a formula can't write, and a
 script doesn't run by itself. The line keeps formulas safe to run on every
 change and on every device, and keeps the undo history about what you did.
 
+## A formula's result and the file (fifth round, 2026-12-01)
+
+Your reply to "should a result be written to the file": didn't we say
+formulas don't write, and that it's a good thing? Two things were behind
+the one word. "A formula doesn't write" means it changes no other block: no
+effects. Writing its own result beside it would be Aleph's upkeep, as a
+link's label following a rename is, and the spreadsheets' files keep each
+cell's last value that way. But that upkeep costs what the line was drawn
+to avoid: a `TODAY()` rewriting files every day, two devices computing the
+same result and both writing it, History filling with versions nobody
+made. So the answer is the one your reply gives: **the file holds the
+formula, never its result.** §6.8 said so from the start.
+
+- **Emacs** reads the formula, and the labels of what it links show their
+  values (`[[id:…][800]]`). Nothing the user made is lost: the formula is
+  what they made (serialization rule 4's reason, written here).
+- **The phone** evaluates with the same evaluator, `@aleph/shared`'s, under
+  JavaScriptCore.
+- **A value to keep** is your own act, as the spreadsheets' Paste values
+  is: a gesture that turns a formula row into a plain row holding its
+  current result, one undo step. Later, not in the essentials.
+
 ## Open questions
 
 1. Is the first face formulas: computed rows, and computed fields on tags
    (calculated columns)? The essentials assume so.
-2. A formula's result: kept out of the org file (re-evaluated at load, as
-   §6.8 says), or written, as Org's tables and org-babel write theirs? And
-   a value you choose to keep, written as an ordinary row?
-3. *(Lean: a workspace decimal mark; `;` between arguments, `,` too where
+2. *(Lean: a workspace decimal mark; `;` between arguments, `,` too where
    the mark is `.`; the file writes `;`.)* Is that the rule?
-4. A formula row is made by `=` typed alone on an empty row. Is that the
-   gesture, and is `Name =formula` how a value is named?
-5. *(Lean, revised in the fourth round: `SUM` counts every number it
+3. *(Lean, revised in the fourth round: `SUM` counts every number it
    reads, as the spreadsheets' does, and the tree keeps totals from
    counting twice: a subtotal is a parent that sums its rows, so a total
    of the parents counts each once. `SUBTOTAL` later, if a flat list needs
    it.)* Is that the rule?
-6. Candidates that don't fit the slot: listed after the ones that do, or
+4. Candidates that don't fit the slot: listed after the ones that do, or
    hidden?
-7. Formulas inside a sentence ("we have {=SUM([[Expenses]])} left"), as
+5. Formulas inside a sentence ("we have {=SUM([[Expenses]])} left"), as
    Coda has them, now or later?
-8. Does Draft 18's "no general-purpose runtime" still hold for the script
+6. Does Draft 18's "no general-purpose runtime" still hold for the script
    step?
-9. One command registry under the palette, the URL scheme, the MCP, the
+7. One command registry under the palette, the URL scheme, the MCP, the
    API and scripts, decided before `workspace-ops.ts` is built?
-10. A field set by a formula: on the definition, for every tag that binds
-    it, as `Set by` is today, or on one tag's binding, as a calculated
-    column belongs to one Table?
-11. The essentials above: right as they stand?
+8. The essentials above: right as they stand?
+9. **For later, with real examples** (your word, 2026-12-01): a field set
+   by a formula on the definition, for every tag that binds it, as `Set
+   by` is today, or on one tag's binding, as a calculated column belongs to
+   one Table?
 
 ## Outcomes
 
@@ -663,5 +681,10 @@ change and on every device, and keeps the undo history about what you did.
   - an essentials set for the first stage (its list, question 11);
   - a formula acts the same on a row, in a field, and on a field for every
     block with it.
+- **2026-12-01, fifth round**: decided, by your answers:
+  - the file holds a formula, never its result;
+  - a formula row is made by `=` typed alone on an empty row (or an empty
+    value), and `Name =formula` names its value;
+  - a calculated column's scope waits for real examples (question 9).
 
 The answers land here, dated, and a stage is planned from them.
