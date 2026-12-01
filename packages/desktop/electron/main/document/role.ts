@@ -12,6 +12,13 @@
 // takes it anyway. A writer that finds another took the role (it slept, or
 // two opened at once) drops it. The others write nothing shared: their saves
 // go into their logs, which the writer takes.
+//
+// A writer yields in phases, a tick each at least (E103,
+// docs/plans/e103-role-handover.md): its own last writes land through the
+// saves and the catch-up it runs every day (`writing`); then its files are
+// sealed, the tenure still open so the other keeps waiting, while History's
+// versions go into the folder's copy in a child process (`versions`); then
+// the role passes. A gesture on it meanwhile calls the hand-over off.
 
 import type { WorkspaceDevice } from '@aleph/shared'
 import type { DeviceFile, DocumentFolder } from './folder.js'
@@ -124,7 +131,8 @@ export function decideRole(me: string, mine: RoleState, others: ReadonlyMap<stri
  * it runs, and nothing once it closed: then its file's time is when.
  */
 export function listDevices(role: WriterRole, folder: DocumentFolder, name: string, now: number): WorkspaceDevice[] {
-  const self: WorkspaceDevice = { id: role.id, name, kind: 'desktop', self: true, heardAt: now, open: true, writes: role.writing }
+  // Its tenure open, its files sealed while it hands over too: the others' lists say the same.
+  const self: WorkspaceDevice = { id: role.id, name, kind: 'desktop', self: true, heardAt: now, open: true, writes: role.holding }
   const others: WorkspaceDevice[] = []
   for (const id of folder.others()) {
     const f = folder.readDevice(id)
@@ -147,14 +155,29 @@ export function namedIn(tenure: Tenure, path: string, blob: string | null): bool
 /** What the session does for the role. */
 export interface RoleHooks {
   /**
-   * The saves still waiting, written now: the last files of a tenure that
-   * ends. A save that would write a file changed outside Aleph is left
-   * unwritten: the next writer reads the file, and the edit held here goes
-   * by this computer's log.
+   * At the close: the saves still waiting, written now, holding the
+   * process, the last files of a tenure that ends. A save that would write
+   * a file changed outside Aleph is left unwritten: the next writer reads
+   * the file, and the edit held here goes by this computer's log.
    */
   flush(): void
-  /** Whether the folder holds what `tenure` named, and the index has taken what it had: the role can pass. */
-  ready(tenure: Tenure): boolean
+  /**
+   * The role given up to a computer used later, asked at each tick until it
+   * answers `done` (E103). `writing`: its last writes are landing through
+   * the saves and the catch-up, and no other device's log is taken
+   * meanwhile. `versions`: nothing is left to write, and History's versions
+   * go into the folder's copy in a child process while the files are
+   * sealed. `done`: the version is named, and the role can pass.
+   */
+  handOver(): 'writing' | 'versions' | 'done'
+  /** A gesture on this computer called the hand-over off: it writes the files again. */
+  kept(): void
+  /**
+   * Whether the folder holds what `tenure` named, and the index has taken
+   * what it had: the role can pass. `reading` while the folder's History is
+   * read in, in a child process: the role waits, whatever the wait.
+   */
+  ready(tenure: Tenure): boolean | 'reading'
   /** The role taken: what `from` named recorded as written, and the files held back written. */
   took(from: Tenure | null): void
   /** The role given up or lost: nothing shared is written from now. */
@@ -179,6 +202,10 @@ export class WriterRole {
   /** A change to this computer's file that waits for the next tick: written at most once a second. */
   private owed = false
   private closed = false
+  /** Its hand-over under way: since when, and since when its versions go (E103). */
+  private handing: { since: number; versionsSince: number | null } | null = null
+  /** Its files sealed while History's versions go: the tenure is open, and it writes nothing shared. */
+  private sealed = false
 
   constructor(
     private readonly folder: DocumentFolder,
@@ -199,7 +226,17 @@ export class WriterRole {
 
   /** Whether this computer writes the files now. */
   get writing(): boolean {
+    return !this.closed && holds(this.mine) && !this.sealed
+  }
+
+  /** Whether its tenure is open: it writes the files, or hands them over. */
+  get holding(): boolean {
     return !this.closed && holds(this.mine)
+  }
+
+  /** Whether it is handing the role over (E103). */
+  get handingOver(): boolean {
+    return this.handing !== null
   }
 
   /** The other computers' states, as their files said at the last tick. */
@@ -316,19 +353,41 @@ export class WriterRole {
       case 'write':
       case 'none':
         this.waitingSince = null
+        // A gesture here called the hand-over off.
+        if (this.handing !== null) {
+          this.handing = null
+          this.sealed = false
+          this.hooks.kept()
+        }
         break
       case 'wait':
         this.waitingSince ??= now
         break
-      case 'yield':
-        this.hooks.flush()
+      case 'yield': {
+        this.handing ??= { since: now, versionsSince: null }
+        const at = this.hooks.handOver()
+        if (at !== 'writing') {
+          this.sealed = true
+          this.handing.versionsSince ??= now
+        }
+        // Its last writes landing, or History's versions going within the wait.
+        if (at !== 'done' && (at === 'writing' || now - this.handing.versionsSince! < ROLE_WAIT_MS)) break
+        this.handing = null
+        this.sealed = false
         this.mine.writes = { ...this.mine.writes!, yielded: this.now(), heard: this.hooks.heard() }
         this.hooks.left()
-        console.log(`[role] ${this.name} gives the files to another computer, used since`)
+        console.log(
+          at === 'done'
+            ? `[role] ${this.name} gives the files to another computer, used since`
+            : `[role] ${this.name} gives the files over with History’s versions named so far: its hand-over passed two minutes`,
+        )
         break
+      }
       case 'drop':
         // Its tenure ends now, its files still named: what it wrote while
         // the other wrote too is read there as its writes (§6).
+        this.handing = null
+        this.sealed = false
         this.mine.writes = { ...this.mine.writes!, yielded: now, heard: this.hooks.heard() }
         this.hooks.left()
         console.log(`[role] another computer writes the files now; ${this.name} stops`)
@@ -336,7 +395,10 @@ export class WriterRole {
       case 'take': {
         const from = step.from === null ? null : (this.others.get(step.from)?.writes ?? null)
         this.waitingSince ??= now
-        if (from !== null && !this.hooks.ready(from) && now - this.waitingSince < ROLE_WAIT_MS) break
+        const ready = from === null ? true : this.hooks.ready(from)
+        // History's copy still being read in: the wait doesn't run out on it.
+        if (ready === 'reading') break
+        if (!ready && now - this.waitingSince < ROLE_WAIT_MS) break
         this.waitingSince = null
         this.mine.writes = { since: now, yielded: null, files: {}, trash: null, copies: {}, heard: this.hooks.heard() }
         // Written before the files it holds back: a writer elsewhere that slept reads it first.
@@ -346,7 +408,9 @@ export class WriterRole {
         return
       }
     }
-    if (step.do === 'yield' || step.do === 'drop' || this.owed || now - this.lastWrite >= ROLE_BEAT_MS) this.flushFile()
+    // A hand-over under way says nothing new until it ends: its file is written at a beat, or when something is owed.
+    const yielded = step.do === 'yield' && this.handing === null
+    if (yielded || step.do === 'drop' || this.owed || now - this.lastWrite >= ROLE_BEAT_MS) this.flushFile()
     // Alone, it says it runs all the same: a computer that slept reads itself as having slept only by another's.
     else this.mine.seen = now
   }

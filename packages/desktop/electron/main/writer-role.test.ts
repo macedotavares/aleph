@@ -8,8 +8,9 @@
 // files, and once the network is back both one's edits and the other's stand.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createGit } from './history/git.js'
@@ -617,8 +618,8 @@ describe('one History (EA13c)', () => {
       return false
     }
   }
-  async function computerWithHistory(name: string): Promise<WorkspaceSession> {
-    const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1', undefined, undefined, undefined, GIT)
+  async function computerWithHistory(name: string, git = GIT): Promise<WorkspaceSession> {
+    const s = createWorkspaceSession(join(root, `app-${name}`), 'build-1', undefined, undefined, undefined, git)
     s.open({ path: org, dir: folder, status: 'ready' })
     open.push(s)
     await sleep(250)
@@ -641,6 +642,8 @@ describe('one History (EA13c)', () => {
     typeOn(b, OTHER, 'Version two, on the second')
     await until(() => b.writesFiles() && !a.writesFiles())
     const handedOver = mainOf('a')
+    // The branch follows the writer's version on History's chain (E103).
+    await ctxOf(b).history!.settled()
     expect(onLine('b', handedOver)).toBe(true)
     await until(() => file().includes('Version two, on the second'))
     await committed(b)
@@ -653,10 +656,47 @@ describe('one History (EA13c)', () => {
     // And back: the first holds the second's versions before it writes.
     typeOn(a, NOTE, 'Version three, on the first')
     await until(() => a.writesFiles() && !b.writesFiles())
+    await ctxOf(a).history!.settled()
     expect(onLine('a', mainOf('b'))).toBe(true)
     await until(() => file().includes('Version three, on the first'))
     await committed(a)
     expect(onLine('a', mainOf('b'))).toBe(true)
     expect(mainOf('a')).not.toBe(mainOf('b'))
+  }, 90_000)
+
+  // E103 (docs/plans/e103-role-handover.md): History's hand-over and the
+  // taker's read of the folder's copy run in child processes. Its git takes a
+  // second for each bundle and each fetch, as a large month's does.
+  it('the role passes both ways while git takes a second a call, and neither computer holds the process 250 ms', async () => {
+    const slow = join(root, 'slow-git')
+    writeFileSync(slow, `#!/bin/sh\ncase "$1" in bundle|fetch) sleep 1 ;; esac\nGIT_EXEC_PATH="${dirname(GIT)}" exec "${GIT}" "$@"\n`)
+    chmodSync(slow, 0o755)
+    const a = await computerWithHistory('a', slow)
+    const b = await computerWithHistory('b', slow)
+    typeOn(a, NOTE, 'Version one, on the first')
+    await until(() => a.writesFiles() && !b.writesFiles())
+    await until(() => file().includes('Version one, on the first'))
+    await committed(a)
+    // The two opens met each holding a first version of its own: the lines that meeting keeps apart, before any hand-over.
+    const kept = (name: string) => git(name, ['for-each-ref', '--format=%(refname)', 'refs/kept/']).split('\n').filter(r => r !== '')
+    const met = new Set([...kept('a'), ...kept('b')])
+    /** The longest the process was held from `act` until `done`, in ms. */
+    const heldUntil = async (act: () => void, done: () => boolean): Promise<number> => {
+      const delay = monitorEventLoopDelay({ resolution: 10 })
+      delay.enable()
+      act()
+      await until(done, 30_000)
+      delay.disable()
+      return delay.max / 1e6
+    }
+    expect(await heldUntil(() => typeOn(b, OTHER, 'Version two, on the second'), () => b.writesFiles() && !a.writesFiles())).toBeLessThan(250)
+    await until(() => file().includes('Version two, on the second'))
+    await committed(b)
+    expect(await heldUntil(() => typeOn(a, NOTE, 'Version three, on the first'), () => a.writesFiles() && !b.writesFiles())).toBeLessThan(250)
+    await ctxOf(a).history!.settled()
+    await ctxOf(b).history!.settled()
+    // One line: the first holds every version the second made, and no hand-over kept a line apart.
+    expect(onLine('a', mainOf('b'))).toBe(true)
+    expect([...kept('a'), ...kept('b')].filter(r => !met.has(r))).toEqual([])
   }, 90_000)
 })

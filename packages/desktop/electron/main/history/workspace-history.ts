@@ -626,16 +626,6 @@ export class WorkspaceHistory {
     return this.lastAnswer.has(commit) ? false : 'reading'
   }
 
-  /** Whether the repo holds `commit`, the folder's bundles read in first when it doesn't: the role's handover (EA13c). */
-  holdsVersion(commit: string): boolean {
-    if (this.closed) return false
-    try {
-      return this.driveSync(this.versionPlan(commit))
-    } catch {
-      return false
-    }
-  }
-
   /** Whether the repo reaches `commit`, the folder's bundles read in first when it doesn't. */
   private *versionPlan(commit: string): Generator<GitCall, boolean, string> {
     if (yield* this.reaches([commit])) return true
