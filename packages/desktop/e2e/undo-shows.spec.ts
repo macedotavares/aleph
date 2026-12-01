@@ -66,7 +66,7 @@ function marked(page: Page, ms: number) {
 
 async function open() {
   const ws = await launchWith(SOURCE)
-  await gotoSection(ws.page, 'Home')
+  await gotoSection(ws.page, 'Notebook')
   return ws
 }
 

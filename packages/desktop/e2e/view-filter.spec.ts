@@ -58,7 +58,7 @@ test('a filter keeps the matching rows under their parents, in the file and afte
   const ws = await launchWith(SOURCE)
   let { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     for (const row of [LIST, id(1), id(5), id(6)]) await open(page, row)
     await expect.poll(() => shownUnder(page)).toEqual(['Meeting with Ana', 'Talk about the budget', 'Book the room', 'Buy milk', 'Project', 'A step', "The budget's detail"])
     await openView(page)
@@ -88,7 +88,7 @@ test('a filter keeps the matching rows under their parents, in the file and afte
 
     // After a relaunch, as it was.
     page = await ws.relaunch()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect.poll(() => shownUnder(page)).toEqual(['Project', 'A step', "The budget's detail"])
 
     // Clear: every row back, and the drawer as it was.
@@ -129,7 +129,7 @@ test('the panel opens wide with its filter, Sort and Group on one line, Complete
   try {
     await ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 820))
     await page.waitForTimeout(400)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openView(page)
     let b = await boxes(page)
     expect(b.filter).not.toBeNull()

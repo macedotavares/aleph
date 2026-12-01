@@ -29,7 +29,7 @@ test('a setting changed in one window shows in the other at once', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const opened = app.waitForEvent('window')
     await app.evaluate(({ Menu }) => {
       const file = Menu.getApplicationMenu()?.items.find((i) => i.label === 'File')
@@ -37,7 +37,7 @@ test('a setting changed in one window shows in the other at once', async () => {
     })
     const second = await opened
     await second.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-    await gotoSection(second, 'Home')
+    await gotoSection(second, 'Notebook')
     const root = second.locator('html')
     const editor = second.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
     await expect(root).not.toHaveAttribute('data-text-size', /.*/)

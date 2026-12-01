@@ -48,7 +48,7 @@ test('filled fields give the disc, on a row and on a value; empty ones open thei
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Folded: Rishi holds a value, Lonely only empty fields.
     await expect(disc(page, 'Rishi')).toHaveAttribute('data-collapsed', '')
     await expect(disc(page, 'Lonely')).not.toHaveAttribute('data-collapsed', '')
@@ -82,7 +82,7 @@ test('a tag typed as #tag starts with its Fields, in the file too', async () => 
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Plain row').locator('.block-editor-input').click()
     await page.keyboard.press('End')
     await page.keyboard.type(' #brandnew', { delay: 30 })

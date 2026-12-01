@@ -26,7 +26,7 @@ test('the node named what was typed leads the @ menu', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const editor = page.locator(`.outline-item-row[data-row-block-id="${NOTE}"] .block-editor-input`).first()
     await editor.click()
     await page.keyboard.press('End')

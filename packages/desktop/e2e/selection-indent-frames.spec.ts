@@ -71,7 +71,7 @@ test('two rows Tab moves together keep their distance, and Shift+Tab out again t
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const teste = page.locator(`.outline-item-row[data-row-block-id="${TESTE}"]`).first()
     const under = (id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"]`).first()
       .locator('xpath=..').locator('.outline-item-children .outline-item-row')

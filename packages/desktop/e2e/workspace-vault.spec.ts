@@ -34,7 +34,7 @@ test('a file the layout doesn’t name is left out of the load, and as it was', 
   try {
     const page = await app.firstWindow()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     await expect(page.locator('.block-editor-input', { hasText: /^Kept across the move$/ })).toBeVisible()
     await expect(page.locator('.block-editor-input', { hasText: /^A conflict copy$/ })).toHaveCount(0)
     expect(readFileSync(join(dir, 'home 2.org'), 'utf8')).toBe('* A conflict copy\n')

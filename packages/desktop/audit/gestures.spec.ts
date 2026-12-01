@@ -99,7 +99,7 @@ test('the gestures', async () => {
 
   try {
     // Views.
-    await step('Home', () => gotoSection(s.page, 'Home'))
+    await step('Notebook', () => gotoSection(s.page, 'Notebook'))
     await step('the continuous calendar', () => gotoSection(s.page, 'Calendar'))
     await step('a page', () => openUrl(s, `aleph://id/${t.page.id}`))
     await step('a day', () => openUrl(s, `aleph://id/${t.day.id}`))
@@ -330,7 +330,7 @@ test('the gestures', async () => {
     // where it sits, as a person's click arrives: a locator's click first
     // waits for frames, and a tick of the layout holds one a second and a
     // half at 25,000 blocks.
-    const home = await s.page.locator('.sidebar-item-label', { hasText: 'Home' }).first().boundingBox()
+    const home = await s.page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().boundingBox()
     // The Map (docs/plans/map-section.md, part 2): every place with its kept
     // counts, and a note written beside it, which moves a pin's count.
     await step('the Map', () => gotoSection(s.page, 'Map'))

@@ -26,7 +26,7 @@ const rowText = (page: Page, text: string) =>
   page.locator('.outline-item-row .block-editor-input', { hasText: new RegExp(`^${text}$`) })
 
 async function typeInNewHomeRow(page: Page, text: string) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.outline-item-add-row').first().click()
   await page.locator('.block-editor-input:focus').waitFor()
   await page.waitForTimeout(400)
@@ -41,7 +41,7 @@ test('a relaunch opens the kept index, and takes an outside edit by heading', as
     await expect.poll(() => readFileSync(orgPath(ws), 'utf8')).toContain('typed before the relaunch')
 
     const page = await ws.relaunch()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(rowText(page, 'typed before the relaunch')).toHaveCount(1)
     expect(ws.lastOpen()).toBe('kept')
 
@@ -49,7 +49,7 @@ test('a relaunch opens the kept index, and takes an outside edit by heading', as
     await quitApp(ws.app)
     writeFileSync(orgPath(ws), readFileSync(orgPath(ws), 'utf8').replace('* Alpha', '* Alpha, edited in Emacs'))
     const again = await ws.relaunch()
-    await gotoSection(again, 'Home')
+    await gotoSection(again, 'Notebook')
     await expect(rowText(again, 'Alpha, edited in Emacs')).toHaveCount(1)
     // By heading, from what the kept index holds (EA11).
     expect(ws.lastOpen()).toBe('reloaded')
@@ -83,7 +83,7 @@ test('switching to another workspace and back happens in the window', async () =
         .first()
         .click()
       await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
     }
 
     await switchTo('other')

@@ -179,7 +179,7 @@ test('the global key is held, and Settings › Shortcuts gives it others', async
       app.evaluate(({ globalShortcut }, a) => globalShortcut.isRegistered(a), accelerator)
     expect(await held('Control+Alt+Space')).toBe(true)
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.settings-pane')).toBeVisible()
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Shortcuts' }).click()
@@ -218,7 +218,7 @@ ${drawer('qc100000-0000-4000-a000-000000000002')}`)
       await p.locator('.block-context-menu-item', { hasText: /^Add tag/ }).first().click()
       await expect(p.locator('.block-tag-input')).toBeFocused()
     }
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const notes = text(page, 'Notes')
     await notes.click()
     await addTag(page, notes)
@@ -254,7 +254,7 @@ test("the Edit menu's Select All, with the capture open, selects the draft's tex
   const ws = await launchWith(SOURCE)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const opened = app.waitForEvent('window')
     await quickCaptureFromPalette(page)
     const capture = await opened
@@ -283,7 +283,7 @@ test("the Edit menu's Paste as Clones, with the capture open, pastes into the dr
   const ws = await launchWith(SOURCE)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Notes').click()
     const opened = app.waitForEvent('window')
     await quickCaptureFromPalette(page)
@@ -316,7 +316,7 @@ test('a shortcut changed in the main window works in an open capture at once', a
   const ws = await launchWith(SOURCE)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const opened = app.waitForEvent('window')
     await quickCaptureFromPalette(page)
     const capture = await opened

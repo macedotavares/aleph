@@ -20,7 +20,7 @@ test('the palette and Cmd+Shift+L open a Library node by chance, never the one o
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const title = page.locator('.hoist-title')
     // The title once its transition is over: a hoist draws the old one out
     // as the new one comes in.

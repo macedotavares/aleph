@@ -44,7 +44,7 @@ test('a right-click on another row keeps the caret, and typing lands where it wa
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await select(page, 'alpha one words', 3, 3)
     await editor(page, 'beta two words').click({ button: 'right' })
     await expect(page.locator('.block-context-menu')).toHaveCount(1)

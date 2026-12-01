@@ -40,7 +40,7 @@ async function open(): Promise<Workspace> {
   const ws = await launchWith(SOURCE)
   mkdirSync(join(ws.dir, 'assets'), { recursive: true })
   writeFileSync(join(ws.dir, 'assets', 'beach.png'), PNG)
-  await gotoSection(ws.page, 'Home')
+  await gotoSection(ws.page, 'Notebook')
   return ws
 }
 

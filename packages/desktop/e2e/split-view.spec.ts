@@ -33,7 +33,7 @@ test('a row opens to the side; the pane walks on its own; × closes it', async (
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(side(page)).toHaveCount(0)
 
     await text(main(page), 'Project').click({ button: 'right' })
@@ -45,7 +45,7 @@ test('a row opens to the side; the pane walks on its own; × closes it', async (
     await expect(text(side(page), 'A step')).toBeVisible()
     // The page stays where it was, beside it.
     await expect(text(main(page), 'Project')).toBeVisible()
-    await expect(page.locator('.sidebar-item--active')).toContainText('Home')
+    await expect(page.locator('.sidebar-item--active')).toContainText('Notebook')
 
     // A bullet in the pane walks the pane.
     await side(page)
@@ -61,7 +61,7 @@ test('a row opens to the side; the pane walks on its own; × closes it', async (
     await text(side(page), 'A detail').click()
     await page.keyboard.press('ControlOrMeta+[')
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
-    await expect(page.locator('.sidebar-item--active')).toContainText('Home')
+    await expect(page.locator('.sidebar-item--active')).toContainText('Notebook')
     await side(page).getByLabel('Forward in the side pane').click()
     await expect(side(page).locator('.hoist-title').last()).toHaveText('A step')
 
@@ -76,7 +76,7 @@ test('a Shift+click on a pill opens it to the side, and an edit there shows on t
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await main(page).locator(`.inline-link[data-link-id="${PROJECT}"]`).first().click({ modifiers: ['Shift'] })
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
 
@@ -96,7 +96,7 @@ test('a row dragged from the page into the pane lands there, and only the pane u
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(main(page), 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(text(side(page), 'A step')).toBeVisible()
@@ -153,7 +153,7 @@ const headings = (dir: string) =>
   workspaceText(dir).split('\n').filter((l) => /^\*+ (Source|Target|Existing|Empty|Item|\d{4}$|\d{4}-\d{2}-\d{2} \w+$)/.test(l)).join(' | ')
 
 async function sourceToTheSide(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await text(main(page), 'Source').click({ button: 'right' })
   await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
   await expect(text(side(page), 'Item A')).toBeVisible()
@@ -257,7 +257,7 @@ test("the pane's own menu opens a new tab in the window, offers no Open to the s
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(main(page), 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
@@ -285,7 +285,7 @@ test("the pane's own menu opens a new tab in the window, offers no Open to the s
     // Kept: closed and opened again, the pane takes the same width.
     await side(page).getByRole('button', { name: 'Close the side pane' }).click()
     await expect(side(page)).toHaveCount(0)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(main(page), 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side(page)).toBeVisible()

@@ -26,7 +26,7 @@ test('Children on a tag’s page: a row made under its block takes the tag, and 
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-row', { has: editor(page, 'Launch') }).locator('.block-tag', { hasText: 'project' }).click()
     await expect(page.locator('.hoist-title')).toHaveText(['project'])
     await expect(childrenRow(page).locator('.settings-row-value')).toHaveText('None')
@@ -37,7 +37,7 @@ test('Children on a tag’s page: a row made under its block takes the tag, and 
     await expect(childrenRow(page).locator('.settings-row-value .block-tag-name')).toHaveText(['task'])
     await expect.poll(() => fileText(ws.dir)).toMatch(/\*\*\* project\n:PROPERTIES:\n(?::[A-Z_]+: [^\n]+\n)*:CHILDREN: task\n:END:\n/u)
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     while (await page.locator('.hoist-title').count() > 0) {
       await page.keyboard.press('ControlOrMeta+Shift+.')
       await page.waitForTimeout(150)

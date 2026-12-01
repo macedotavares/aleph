@@ -65,7 +65,7 @@ test('opening and closing a result moves its child’s own result only with the 
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await rowsOf(page, STRIPES).first().locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Stripes')
     await expect(rowsOf(page, CHILD)).toHaveCount(1)
@@ -114,7 +114,7 @@ test('a row Tab moves under an open result still slides there', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await rowsOf(page, STRIPES).first().locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Stripes')
     await rowsOf(page, PARENT).locator('.outline-item-bullet').first().click()

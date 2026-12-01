@@ -65,7 +65,7 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
   try {
     // A row that only shares Home reaches nothing, and the picker says so.
     // Escape closes the picker, and again, the pane.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openConnect(page, 'a lonely row')
     await expect(page.locator('.picker-empty')).toHaveText('Nothing connects to it within 6 hops.')
     await expect(page.locator('.picker-item')).toHaveCount(0)
@@ -170,7 +170,7 @@ test('a path by meaning beside what you wrote; once that is gone, Answer again s
   const ws = await launchWith(MEANING_ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${FISH}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Receitas de peixe'])
     await indexed(page)
@@ -220,7 +220,7 @@ test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
   const ws = await launchWith(MEANING_ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await indexed(page)
     await rowOf(page, 'Reunião com a Lusomar sobre a loja online').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Connect…' }).click()
@@ -263,7 +263,7 @@ test('paths the same way fold under the cheapest, and "and 3 more like it" opens
   const ws = await launchWith(MEETINGS)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await connect(page, 'Rui Vaz', 'Dashboard de frota')
     // One route: the four meetings are one way.
     const top = pane(page).locator('.connect-result').first()
@@ -302,7 +302,7 @@ test('Connect…, with nothing typed, lists a value typed in a field, a Date val
   const ws = await launchWith(VALUE_ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openConnect(page, 'Ines Rocha')
     const titles = page.locator('.picker-item .suggestion-row-title')
     await expect(titles.filter({ hasText: /^Kiln session$/ })).toHaveCount(1)

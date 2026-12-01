@@ -24,7 +24,7 @@ test('a search node\'s task rows mount with their checkboxes, and their height n
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Watch the result row from the frame it appears: its checkbox, and its height.
     const recording = page.evaluate((id) => new Promise<Array<{ box: boolean; height: number }>>((resolve) => {
       const frames: Array<{ box: boolean; height: number }> = []

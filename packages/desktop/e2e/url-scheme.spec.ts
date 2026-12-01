@@ -24,7 +24,7 @@ test('an aleph://id link opens the node; a link to nothing opens nothing; Copy l
   const ws = await launchWith(ORG)
   const { page, app } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // The file once the load's own save is through: the links must leave it so.
     await page.waitForTimeout(1500)
     const before = workspaceText(ws.dir)
@@ -43,7 +43,7 @@ test('an aleph://id link opens the node; a link to nothing opens nothing; Copy l
     await expect(page.locator('.hoist-title')).toHaveText('Dune')
 
     // Copy link, on the row's menu.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: 'Read' }).first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Copy link' }).click()
     await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toBe(`aleph://id/${ROW}`)

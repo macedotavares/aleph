@@ -8,8 +8,8 @@ import type { Section } from '../contexts/NavigationContext.js'
 // with less to take in (TASKS.md, Sidebar, 2026-09-26 and 2026-10-09).
 
 export const SECTION_LABELS: Record<Section, string> = {
-  home: 'Home',
   calendar: 'Calendar',
+  home: 'Notebook',
   library: 'Library',
   tags: 'Tags',
   properties: 'Properties',
@@ -19,13 +19,13 @@ export const SECTION_LABELS: Record<Section, string> = {
 }
 
 /** The Map fourth, after the Graph (docs/plans/map-section.md). */
-export const SIDEBAR_SECTIONS: Section[] = ['home', 'calendar', 'graph', 'map']
+export const SIDEBAR_SECTIONS: Section[] = ['calendar', 'home', 'graph', 'map']
 
 /**
  * The section each of Cmd+1 to Cmd+8 opens, in the sidebar's order: its
  * four sections, then the folded four (your order, 2026-11-18).
  */
-export const DIGIT_SECTIONS: Section[] = ['home', 'calendar', 'graph', 'map', 'library', 'tags', 'properties', 'trash']
+export const DIGIT_SECTIONS: Section[] = ['calendar', 'home', 'graph', 'map', 'library', 'tags', 'properties', 'trash']
 
 /**
  * Folded at the sidebar's bottom, behind its disclosure button (TV1,

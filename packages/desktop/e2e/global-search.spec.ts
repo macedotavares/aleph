@@ -68,7 +68,7 @@ const emptyRows = (page: Page) => page.locator('.block-editor-input', { hasText:
 
 /** A new empty row on Home, from the + at its end, with the caret in it. */
 async function newRowOnHome(page: Page): Promise<void> {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.outline-item-add-row').last().click()
   await expect(page.locator('.block-editor-input:focus')).toHaveText('')
 }
@@ -274,7 +274,7 @@ test('opening a result from an empty row leaves no empty row behind', async () =
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Receita de bacalhau com natas')
   await ws.page.keyboard.press('Enter')
   await expect(ws.page.locator('.hoist-title')).toHaveText('Receita de bacalhau com natas')
-  await gotoSection(ws.page, 'Home')
+  await gotoSection(ws.page, 'Notebook')
   await expect.poll(() => emptyRows(ws.page)).toBe(0)
   // Reopened for the afterEach's Escape.
   await ws.page.keyboard.press('ControlOrMeta+f')

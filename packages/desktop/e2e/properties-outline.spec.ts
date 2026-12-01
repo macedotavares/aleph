@@ -48,7 +48,7 @@ const rowOf = (page: Page, text: RegExp) =>
 const statusValue = (page: Page) => page.locator('.property-table .block-editor-input', { hasText: /^Waiting on Joana/ }).first()
 
 async function openDraft(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await rowOf(page, /^Draft/).locator('.outline-item-bullet').first().click()
   await expect(statusValue(page)).toBeVisible()
 }
@@ -75,7 +75,7 @@ test('a value edited keeps its edit time through a rebuild of the index from the
     // A rebuild from the files reads the value's times from its heading; an
     // edit to its holder after it writes them back as they were.
     const again = await ws.reopen()
-    await gotoSection(again, 'Home')
+    await gotoSection(again, 'Notebook')
     const draft = rowOf(again, /^Draft$/).locator('.block-editor-input').first()
     await draft.click()
     await again.keyboard.press('End')

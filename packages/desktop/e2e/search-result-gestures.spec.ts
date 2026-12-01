@@ -68,7 +68,7 @@ test('a tree gesture on a search result rings the bell and changes nothing', asy
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const finder = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Finder$/ }) }).first()
     await finder.locator('.outline-item-toggle').first().click()
     const results = finder.locator('.outline-item-children .block-editor-input')

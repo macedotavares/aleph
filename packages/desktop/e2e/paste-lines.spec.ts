@@ -12,7 +12,7 @@ import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import type { ElectronApplication, Page } from 'playwright'
 
 async function pasteIntoNewHomeRow(app: ElectronApplication, page: Page, text: string) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.outline-item-add-row').last().click()
   await page.locator('.block-editor-input:focus').waitFor()
   await page.waitForTimeout(400)
@@ -32,7 +32,7 @@ test('a pasted indented line starts its row with its first word, and keeps it af
     await ws.page.locator('.section-title').first().click()
     await ws.page.waitForTimeout(1500)
     const page = await ws.reopen()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     expect(await homeRows(page)).toContain('indented line')
   } finally {
     await ws.close()
@@ -50,7 +50,7 @@ test('a pasted block of lines makes a row of each line, nested by its indentatio
     expect(withoutPropertyDrawers(workspaceText(ws.dir))).toContain(nested)
     // A rebuilt index starts every row closed: the file keeps the nesting.
     const page = await ws.reopen()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     expect(await homeRows(page)).toContain('one')
     expect(withoutPropertyDrawers(workspaceText(ws.dir))).toContain(nested)
   } finally {

@@ -18,7 +18,7 @@ ${drawer(PROJECT)}**** first
 `
 
 async function hoistProject(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page
     .locator('.outline-item-row')
     .filter({ has: page.locator('.block-editor-input', { hasText: /^Projeto$/ }) })

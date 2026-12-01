@@ -140,7 +140,7 @@ test('a toast stays round', async () => {
   const ws = await launchWith(`* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}*** First row\n${drawer('co000000-0000-4000-a000-000000000002')}*** Second row\n${drawer('co000000-0000-4000-a000-000000000003')}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(page.locator('.block-editor-input', { hasText: 'Second row' })).toBeVisible()
     const file = join(ws.dir, 'home.org')
     writeFileSync(file, readFileSync(file, 'utf8').replace('* Second row\n', '* Written by Claude\n* Second row\n'))

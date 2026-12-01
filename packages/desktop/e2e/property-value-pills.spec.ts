@@ -327,7 +327,7 @@ test.describe('a clone pill in the tree', () => {
   async function withClone(fn: (page: Page) => Promise<void>) {
     const ws = await launchWith(CLONE_ROW)
     try {
-      await gotoSection(ws.page, 'Home')
+      await gotoSection(ws.page, 'Notebook')
       await ws.page.waitForTimeout(500)
       await fn(ws.page)
     } finally {

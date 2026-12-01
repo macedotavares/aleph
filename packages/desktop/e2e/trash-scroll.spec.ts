@@ -38,7 +38,7 @@ Filed with a note under it, which the row draws beneath its text, small, and whi
 
 /** The workspace's rows trashed, and the Trash open. */
 async function openFullTrash(page: Page): Promise<void> {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   for (let i = 1; i <= ROWS; i++) {
     await page.evaluate(
       (blockId) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId }),

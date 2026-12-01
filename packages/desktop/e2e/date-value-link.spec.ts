@@ -30,7 +30,7 @@ const readOrg = (ws: Workspace) => workspaceText(ws.dir)
 
 async function openMeeting(ws: Workspace) {
   const { page } = ws
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
   await meeting.locator('.outline-item-bullet').first().click()
   return meeting.locator('.outline-item-row[data-property-value-id]').first()
@@ -208,7 +208,7 @@ test('an empty Date field says "Pick a date" from the start, and one click opens
   const ws = await launchWith(tagged(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
     await meeting.locator('.outline-item-bullet').first().click()
     await page.locator('button', { hasText: '+ When' }).first().click()
@@ -264,7 +264,7 @@ test('a key typed on an empty Date field goes to the picker, which opens with th
   const ws = await launchWith(tagged(':TYPE: date\n:MULTI: false\n'))
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
     await meeting.locator('.outline-item-bullet').first().click()
     // The chip's click leaves the + row focused: typing starts there.

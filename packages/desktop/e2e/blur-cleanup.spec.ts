@@ -49,7 +49,7 @@ test.describe('leaving a row', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const before = await rowCount(page)
       await editor(page, 'Alpha').click()
       await page.evaluate(() => {
@@ -80,7 +80,7 @@ test.describe('leaving a row', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const before = await rowCount(page)
       await editor(page, 'Alpha').click()
       await page.keyboard.press('ControlOrMeta+Shift+ArrowDown')
@@ -103,7 +103,7 @@ test.describe('leaving a row', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       if ((await editor(page, 'Kid').count()) === 0) {
         await page
           .locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Parent$/ }) })
@@ -127,7 +127,7 @@ test.describe('leaving a row', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await editor(page, 'Alpha').click()
       await page.evaluate(() => {
         const el = document.activeElement as HTMLElement
@@ -155,7 +155,7 @@ test.describe('leaving a row', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const before = await rowCount(page)
       await editor(page, 'Alpha').click()
       await page.evaluate(() => {
@@ -199,7 +199,7 @@ test.describe('leaving a row', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await emptyAndLeave(page, 'Ana')
       await expect(page.locator('.outline-item-row[data-row-block-id="bc000000-0000-4000-a000-000000000001"]')).toHaveCount(1)
       expect(org(ws)).toContain(':person:')

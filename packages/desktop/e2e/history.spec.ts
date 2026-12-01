@@ -30,7 +30,7 @@ test('an edit, then a quit, is a version that names the block', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^A first thought$/ }).click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(', kept')

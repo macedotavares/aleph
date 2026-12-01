@@ -1183,7 +1183,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
   // Search-kind children are computed from the filter, so the "+" doesn't
   // belong there either — adding rows to a search view would write blocks
   // that the next refilter wouldn't recognize. The Library files itself
-  // (O7): new rows go to Home.
+  // (O7): new rows go to the Notebook.
   const showAddRow = !listsCalendar && !isSearchKind && !isLibraryRoot
   // A tag holds Fields and Template and nothing else, so its page offers
   // those two places to add a row in place of the bare +.

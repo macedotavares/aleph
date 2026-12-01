@@ -63,7 +63,7 @@ test.describe('a row’s tags follow its text', () => {
     const ws = await launchWith(ORG)
     const { page } = ws
     try {
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       // The long row: its tags on its text's last line, right after the last word.
       const long = rowOf(page, 'A much longer row')
       await expect(chips(long)).toHaveCount(2)
@@ -108,7 +108,7 @@ test.describe('a row’s tags follow its text', () => {
     const { page } = ws
     const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
     try {
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const row = rowOf(page, 'Weekly leads')
       for (const theme of ['light', 'dark']) {
         await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
@@ -130,7 +130,7 @@ test.describe('a row’s tags follow its text', () => {
     const ws = await launchWith(ORG)
     const { page } = ws
     try {
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const row = rowOf(page, 'Weekly leads')
       const chip = chips(row).first()
       const resting = (await chip.boundingBox())!
@@ -181,7 +181,7 @@ test.describe('a row’s tags follow its text', () => {
     const ws = await launchWith(ORG)
     const { page } = ws
     try {
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const row = rowOf(page, 'Weekly leads')
       const chip = (await chips(row).first().boundingBox())!
       const cell = (await row.locator('.block-title-cell').boundingBox())!
@@ -208,7 +208,7 @@ test.describe('a row’s tags follow its text', () => {
     const ws = await launchWith(ORG)
     const { page } = ws
     try {
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const empty = page.locator('.outline-item-row', { has: page.locator('.block-tag', { hasText: 'idea' }) }).first()
       const cell = (await empty.locator('.block-title-cell').boundingBox())!
       await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
@@ -244,7 +244,7 @@ test.describe('a row’s tags follow its text', () => {
     const ws = await launchWith(ORG)
     const { page } = ws
     try {
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       // Read once the caret stands where the selection is: it's placed a frame after.
       const gap = async (row: Locator) => {
         await expect(page.locator('.drawn-caret:not([data-off])')).toBeVisible()
@@ -302,7 +302,7 @@ test.describe('a row’s tags follow its text', () => {
     const ws = await launchWith(ORG)
     const { page } = ws
     try {
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const centre = (i: { top: number; bottom: number }) => (i.top + i.bottom) / 2
       const check = async (row: Locator, label: string) => {
         await expect(page.locator('.drawn-caret:not([data-off])')).toBeVisible()

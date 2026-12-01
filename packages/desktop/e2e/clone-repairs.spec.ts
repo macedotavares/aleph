@@ -25,7 +25,7 @@ test('a sole-link row from the file is a clone: it expands to the node and hoist
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
     const row = meeting.locator(`.outline-item-row[data-row-block-id="${ANA}"]`).first()
     if (!(await row.isVisible())) await meeting.locator('.outline-item-bullet').first().click()

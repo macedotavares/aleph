@@ -27,7 +27,7 @@ const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
 async function focusNewHomeRow(page: Page): Promise<void> {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.outline-item-add-row').first().click()
   await page.locator('.block-editor-input:focus').waitFor()
   await page.waitForTimeout(400)
@@ -107,7 +107,7 @@ test('a pasted image is a chip whose figure opens as it lands and collapses on t
     await page.keyboard.press('Escape')
     await expect.poll(() => orgText(ws.dir)).toContain(`[[file:assets/${files[0]}][${files[0]}]]`)
     const relaunched = await ws.relaunch()
-    await gotoSection(relaunched, 'Home')
+    await gotoSection(relaunched, 'Notebook')
     await expect(relaunched.locator('.file-chip')).toHaveCount(1)
     await expect.poll(() => loaded(relaunched.locator('.attachment-image img'))).toBeGreaterThan(0)
 
@@ -138,7 +138,7 @@ ${drawer('at000000-0000-4000-a000-0000000000f1')}`)
     writeFileSync(join(ws.dir, 'assets', 'pic.png'), Buffer.from(PNG_BASE64, 'base64'))
     await page.reload()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.file-chip').click()
     await expect(page.locator('.attachment-previews img, .attachment-image')).not.toHaveCount(0)
     await expect(page.locator('.file-chip[data-selected]')).toHaveCount(1)
@@ -156,7 +156,7 @@ test('a file dropped on a row appends at the end, with the drop-on highlight', a
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const alpha = page.locator('.outline-item-row', { hasText: 'Alpha' }).first()
     const box = (await alpha.boundingBox())!
 
@@ -220,7 +220,7 @@ test('a file dropped in the gap between rows makes a new row there, under the ac
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const omega = page.locator('.outline-item-row', { hasText: 'Omega' }).first()
     const box = (await omega.boundingBox())!
 
@@ -253,7 +253,7 @@ test('a file dropped on empty space lands as a new row at the bottom', async () 
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const addRow = page.locator('.outline-item-add-row').first()
     const box = (await addRow.boundingBox())!
     await dragFileTo(page, 'bottom.png', box.x + 40, box.y + box.height / 2)
@@ -279,14 +279,14 @@ test('a placement remembers its figure, open or closed, when you come back to th
     // Open as it landed, then away and back: still open.
     await expect(figure).toHaveCount(1)
     await gotoSection(page, 'Calendar')
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(chip).toHaveCount(1)
     await expect(figure).toHaveCount(1)
     // Closed, then away and back: still closed.
     await chip.click()
     await expect(figure).toHaveCount(0)
     await gotoSection(page, 'Calendar')
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(chip).toHaveCount(1)
     await expect(figure).toHaveCount(0)
   } finally {
@@ -323,7 +323,7 @@ test('the figure resizes by its thumb and keeps the width across a relaunch, and
 
     await page.keyboard.press('Escape')
     const relaunched = await ws.relaunch()
-    await gotoSection(relaunched, 'Home')
+    await gotoSection(relaunched, 'Notebook')
     const kept = relaunched.locator('.attachment-image')
     await expect(kept).toHaveAttribute('data-sized', 'true')
     await expect
@@ -340,7 +340,7 @@ test('the figure resizes by its thumb and keeps the width across a relaunch, and
     // folder's copy brings the width back. Open or closed is view state,
     // kept per placement on this Mac, so the figure starts closed there.
     const reopened = await ws.reopen()
-    await gotoSection(reopened, 'Home')
+    await gotoSection(reopened, 'Notebook')
     await reopened.locator('.file-chip').click()
     const again = reopened.locator('.attachment-image')
     await expect(again).toHaveAttribute('data-sized', 'true')
@@ -488,7 +488,7 @@ test('an empty field takes files too: + then Backspace, the menu, and a drop on 
     await expect.poll(() => writtenTitles(orgText(ws.dir), 'status')).toContain('[[file:assets/foto.png][foto.png]]')
 
     // The outline's own + row carries the same menu.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const homeAdd = page.locator('.outline-item-add-row').first()
     await homeAdd.click({ button: 'right' })
     await expect(page.locator('.block-context-menu-item', { hasText: 'Attach file…' })).toBeVisible()
@@ -949,7 +949,7 @@ ${drawer('aa000000-0000-4000-a000-000000000005')}**** [[ref:${node}][eu e mais]]
     const { page } = ws
     mkdirSync(join(ws.dir, 'assets'), { recursive: true })
     writeFileSync(join(ws.dir, 'assets', 'beach.png'), Buffer.from(PNG_BASE64, 'base64'))
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(page.locator('.file-chip-thumb').first()).toBeVisible()
 
     // Every row is as tall as a plain one, and its text, a chip's label
@@ -1020,7 +1020,7 @@ ${drawer('aa000000-0000-4000-a000-000000000004')}**** [[ref:${node}][Omega]]
     const { page } = ws
     mkdirSync(join(ws.dir, 'assets'), { recursive: true })
     writeFileSync(join(ws.dir, 'assets', 'beach.png'), Buffer.from(PNG_BASE64, 'base64'))
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const editor = page.locator(`.block-editor-input[data-block-id="${row}"]`)
     const chip = editor.locator('.file-chip')
     const link = editor.locator('.inline-link')

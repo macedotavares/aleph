@@ -13,7 +13,7 @@ import type { Page } from 'playwright'
 const org = (ws: Workspace) => workspaceText(ws.dir)
 
 async function typeInNewHomeRow(page: Page, text: string) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.outline-item-add-row').first().click()
   await page.locator('.block-editor-input:focus').waitFor()
   await page.waitForTimeout(400)
@@ -22,7 +22,7 @@ async function typeInNewHomeRow(page: Page, text: string) {
 
 for (const [how, leave] of [
   ['a sidebar click', (page: Page) => page.locator('.sidebar-item', { hasText: 'Calendar' }).click()],
-  ['Cmd+2', (page: Page) => page.keyboard.press('ControlOrMeta+2')],
+  ['Cmd+1', (page: Page) => page.keyboard.press('ControlOrMeta+1')],
 ] as const) {
   test(`a row typed and left by ${how} keeps its text`, async () => {
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
@@ -31,7 +31,7 @@ for (const [how, leave] of [
       await typeInNewHomeRow(page, 'draft')
       await leave(page)
       await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await expect(page.locator('.outline-item-row .block-editor-input', { hasText: /^draft$/ })).toHaveCount(1)
       await expect.poll(() => org(ws)).toContain('draft')
     } finally {
@@ -40,7 +40,7 @@ for (const [how, leave] of [
   })
 }
 
-test('a hoisted title typed and left by Cmd+1 keeps its text', async () => {
+test('a hoisted title typed and left by Cmd+2 keeps its text', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     const { page } = ws
@@ -55,8 +55,8 @@ test('a hoisted title typed and left by Cmd+1 keeps its text', async () => {
     await title.click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' now', { delay: 30 })
-    await page.keyboard.press('ControlOrMeta+1')
-    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
+    await page.keyboard.press('ControlOrMeta+2')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Notebook')
     await expect.poll(() => org(ws)).toContain('Write the thing now')
   } finally {
     await ws.close()

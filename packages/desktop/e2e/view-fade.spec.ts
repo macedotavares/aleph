@@ -91,14 +91,14 @@ test.describe('views cross-fade', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
-      arrivesWhole(await record(page, 700, () => sidebar(page, 'Calendar').click()), ['Home', TODAY])
+      await gotoSection(page, 'Notebook')
+      arrivesWhole(await record(page, 700, () => sidebar(page, 'Calendar').click()), ['Notebook', TODAY])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 700, () => sidebar(page, 'Home').click()), [TODAY, 'Home'])
+      arrivesWhole(await record(page, 700, () => sidebar(page, 'Notebook').click()), [TODAY, 'Notebook'])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 700, () => page.keyboard.press('ControlOrMeta+[')), ['Home', TODAY])
+      arrivesWhole(await record(page, 700, () => page.keyboard.press('ControlOrMeta+[')), ['Notebook', TODAY])
       await page.waitForTimeout(200)
-      arrivesWhole(await record(page, 700, () => page.keyboard.press('ControlOrMeta+]')), [TODAY, 'Home'])
+      arrivesWhole(await record(page, 700, () => page.keyboard.press('ControlOrMeta+]')), [TODAY, 'Notebook'])
     } finally {
       await ws.close()
     }
@@ -124,7 +124,7 @@ test.describe('views cross-fade', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const frames = await record(page, 700, () =>
         page.locator(`.outline-item-row[data-row-block-id="${BRAVO}"] .outline-item-bullet`).first().dblclick())
       expect(frames.some((f) => f.fading)).toBe(false)
@@ -169,7 +169,7 @@ test.describe('views cross-fade', () => {
       // From its day, then from Home: the second open found no row by the
       // place the node was last opened from, and only the bullet's own
       // record could say where the pill stood.
-      for (const section of ['Calendar', 'Home']) {
+      for (const section of ['Calendar', 'Notebook']) {
         await gotoSection(page, section)
         await page.waitForTimeout(400)
         const bullet = page.locator(`.app-main .outline-item-row[data-row-block-id="${CLONE}"] .outline-item-bullet`).first()
@@ -192,12 +192,12 @@ test.describe('views cross-fade', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await record(page, 700, () => sidebar(page, 'Graph').click())
       await expect(page.locator('.graph-view:not(.graph-view--loading)')).toBeVisible()
       await page.waitForTimeout(400)
       for (let visit = 0; visit < 2; visit++) {
-        const out = await record(page, 700, () => sidebar(page, 'Home').click())
+        const out = await record(page, 700, () => sidebar(page, 'Notebook').click())
         expect(out.some((f) => f.fading)).toBe(true)
         expect(out.find((f) => f.duration !== null)?.duration).toBe(280)
         expect(out[out.length - 1]!.fading).toBe(false)
@@ -226,7 +226,7 @@ test.describe('views cross-fade', () => {
     const ws = await launchWith(SOURCE.replace('*** Charlie\n', `*** Charlie\n${many}`))
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await sidebar(page, 'Graph').click()
       await expect(page.locator('.graph-view:not(.graph-view--loading)')).toBeVisible()
       await page.waitForTimeout(1500)
@@ -264,7 +264,7 @@ test.describe('views cross-fade', () => {
         expect(await pixelsDiffer(page, whole, none)).toBeGreaterThan(20)
       }
       // Out of the graph: the old view's picture holds it.
-      await look(() => sidebar(page, 'Home').click())
+      await look(() => sidebar(page, 'Notebook').click())
       await page.waitForTimeout(300)
       // Into it: the new view's.
       await look(() => sidebar(page, 'Graph').click())
@@ -279,7 +279,7 @@ test.describe('views cross-fade', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await page.keyboard.press('ControlOrMeta+,')
       await expect(page.locator('.settings-pane')).toBeVisible()
       const frames = await record(page, 700, () => sidebar(page, 'Calendar').click())
@@ -289,7 +289,7 @@ test.describe('views cross-fade', () => {
       // Closed, a switch fades again.
       await page.keyboard.press('Escape')
       await expect(page.locator('.settings-pane')).toHaveCount(0)
-      const after = await record(page, 700, () => sidebar(page, 'Home').click())
+      const after = await record(page, 700, () => sidebar(page, 'Notebook').click())
       expect(after.some((f) => f.fading)).toBe(true)
     } finally {
       await ws.close()

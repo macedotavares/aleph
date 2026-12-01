@@ -33,7 +33,7 @@ const readTrash = (ws: Workspace) => {
 
 async function trashTheNote(ws: Workspace): Promise<void> {
   const { page } = ws
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.block-editor-input', { hasText: /^A note to lose$/ }).click()
   await page.keyboard.press('ControlOrMeta+Shift+Backspace')
   await expect.poll(() => readOrg(ws)).not.toContain(NOTE)
@@ -150,7 +150,7 @@ ${drawer(LONG)}`
   const ws = await launchWith(source)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const outlineWidth = await page
       .locator('.block-editor-input', { hasText: text })
       .first()
@@ -214,7 +214,7 @@ ${drawer(DEEP)}`
       (id) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<void> } }).aleph.invoke('trash_block', { blockId: id }),
       blockId,
     )
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await trash(NOTE)
     await expect.poll(() => readTrash(ws) ?? '').toContain(NOTE)
     // Two days back, in the folder's trash file, which a fresh index reads;
@@ -230,7 +230,7 @@ ${drawer(DEEP)}`
     rmSync(join(ws.dir, '.aleph', 'document'), { recursive: true, force: true })
     rmSync(join(ws.dir, '.aleph', 'devices'), { recursive: true, force: true })
     page = await ws.reopen()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await trash(DEEP)
     await gotoSection(page, 'Trash')
     const heads = page.locator('.trash-day')
@@ -244,7 +244,7 @@ ${drawer(DEEP)}`
     const deep = entries.nth(0)
     await expect(deep.locator('.crumbs--compact .crumb-sep:visible')).toHaveCount(1)
     const lone = entries.nth(1)
-    await expect(lone.locator('.crumb--named')).toHaveText('Home')
+    await expect(lone.locator('.crumb--named')).toHaveText('Notebook')
     await expect(lone.locator('.crumbs--compact .crumb-sep:visible')).toHaveCount(0)
     // Each path's icon over its row's first letter, to the pixel's three quarters.
     for (const entry of [deep, lone]) {
@@ -266,7 +266,7 @@ test('a row you made, undone, leaves nothing in the Trash, and Redo makes it aga
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const next = page.locator('.block-editor-input', { hasText: /^The next one$/ })
     await next.click()
     await page.keyboard.press('End')
@@ -295,7 +295,7 @@ test('a row you made, undone, leaves nothing in the Trash, and Redo makes it aga
     await expect(page.locator('.trash-empty')).toBeVisible()
 
     // Redo makes them again, the row under it in its place.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     for (let i = 0; i < 12 && !readOrg(ws).includes('and one under it'); i++) {
       await page.keyboard.press('ControlOrMeta+Shift+z')
       await page.waitForTimeout(250)

@@ -48,7 +48,7 @@ file in the commit that changes what it describes.
   "unscheduled" or "undecided".
 - **Electron.** The app moved from Tauri to Electron in September 2026, and
   the Rust is gone (§4.1).
-- **What the build added**: the Home, Tags and Properties sections, a Library that
+- **What the build added**: the Notebook, Tags and Properties sections, a Library that
   files itself, tags and properties as blocks, block notes, task blocks,
   pills and clones with a home placement, the visual graph, the workspace
   switcher, dark mode, app-wide undo, and the org file's full format (§18).
@@ -140,7 +140,7 @@ export (§15.3). AI is undecided (§16).
 
 What runs today, all of it local, with no server, no account and no network
 connection: the outliner with its keyboard model, drag and drop and
-selection; tags with typed fields and templates; the Home, Calendar, Library,
+selection; tags with typed fields and templates; the Calendar, Notebook, Library,
 Tags and Properties sections; search nodes; References; block notes and task blocks;
 the visual graph; global search; app-wide undo; dark mode; and a switcher
 between workspaces. The first public release, in phase 3, is where the
@@ -572,7 +572,7 @@ index, the vectors and the activity log stay in app data.
   dialog naming a new folder, which gets the workspace's files), "Open
   existing workspace" (a folder picker), and recent workspaces. The
   workspace made there, the first on the Mac, starts with tips: a row per
-  feature under Home, each showing it in place (a tagged row, a field, a
+  feature under the Notebook, each showing it in place (a tagged row, a field, a
   link, a task, a search node), and today's day node pointing to them
   (`docs/plans/first-run-tips.md`). Any later workspace starts empty. A
   configured folder that has moved or gone, or holds no `home.org`, shows
@@ -1658,7 +1658,7 @@ the file's text wins.
 | Anchor | In the file | In the app |
 |---|---|---|
 | Root | `* Root` | never shown |
-| Home | `** Home`, Root's first child | Home, first in the sidebar |
+| Home | `** Home`, Root's first child | the Notebook, second in the sidebar, after the Calendar (renamed from Home 2026-12-01) |
 | Library | `** Library` | Library, folded at the sidebar's bottom |
 | Calendar | `** Calendar` | Calendar, in the sidebar |
 | Tags | `** Tags` | Tags, folded at the sidebar's bottom |
@@ -1673,18 +1673,22 @@ One per workspace: the single level-1 heading Aleph writes, holding the
 anchors. Another level-1 heading, written by hand, loads with no parent and
 is written back only if something links to it.
 
-### 6.2 Home
+### 6.2 Notebook
 
-The user's own outline: where a permanent structure is built, as the day
+The section the anchor `Notebook` shows (named Home until 2026-12-01; the
+identity `home` and `home.org` keep their names, and a workspace made before
+that date has its heading renamed by a one-off script). No section claims to be the
+starting page: the app opens on Today (§6.4), and the Calendar leads the
+sidebar. The user's own outline: where a permanent structure is built, as the day
 nodes hold what is captured day to day. Its icon is `home`. "Move to…"
-offers Today and Home first. The app opens on Today (§6.4).
+offers Today and Notebook first.
 
 ### 6.3 Library
 
 The workspace's registry, kept by the app (§7.2, §7.3). The user writes
 nothing into it directly: no new rows, and nothing moved, dragged, pasted or
 indented in as a direct child ("The Library files itself: new rows go to
-Home."). Moving a row out, to Home with "Move to…", is allowed, and inside a
+the Notebook."). Moving a row out, to the Notebook with "Move to…", is allowed, and inside a
 Library node everything works as anywhere else. It holds tagged nodes,
 clones, link targets with no place, and orphans. Its View… panel starts
 with a Show row, "All · Orphans (N)" (since 2026-10-14); while Orphans is on
@@ -1759,7 +1763,7 @@ tags, values, or a link to it.
   and takes its place among them. Next day from the week's last day grows
   the list by that day. Every way to a day shows it in the list:
   a link or a mention, a Date value, a crumb, a day on a month's page, a
-  pin, the graph, the sidebar's Calendar and Cmd+2 (today), and Back and
+  pin, the graph, the sidebar's Calendar and Cmd+Shift+2 (today), and Back and
   Forward into a day's view; one list serves them, so a way to another day
   only scrolls it. Each day is its row, open, in a heading's dress: its name
   (a click brings it under the trail), its fields, its rows, a + row and
@@ -1814,7 +1818,7 @@ The anchor for tag blocks (§5.4), under Root. The app shows it as a section
 of its own, titled "Tags", folded at the sidebar's bottom with the Library,
 Properties and the Trash, and on Cmd+6. A tag's page starts its path with
 the section's icon, which opens the section. Tags and Properties are never
-a row (since 2026-10-14). Their lists take a view, as Home's and the
+a row (since 2026-10-14). Their lists take a view, as the Notebook's and the
 Library's do, kept on the anchor's drawer (since 2026-10-20): it changes what
 shows, and the file keeps the tags in their order, which picks a new tag's
 colour. A tag's page and a property's page keep the schema's order, with no
@@ -2288,7 +2292,7 @@ place is no orphan while a live row was made there: a row's Made at names
 its place as a link does (since 2026-11-18, `docs/plans/where-made.md`),
 and its last place outside the Library deleted leaves it filed.
 
-Nothing moves into or out of the Library by hand, except "Move to…" Home,
+Nothing moves into or out of the Library by hand, except "Move to…" Notebook,
 which is the way out, and the undo of that move.
 
 ### 7.4 How a Clone Looks and Behaves
@@ -2464,7 +2468,7 @@ November"), read by window as the view scrolls (EA10),
 each a read-only row as wide as an outline row, with its children folded
 under it, and a line above it with where it was, folded to fit, its first
 crumb over the row's first letter and no chevron after its last (a path
-that is a section alone names it, "Home"; where it was is a page before the
+that is a section alone names it, "Notebook"; where it was is a page before the
 Library or Pinned, and an entry whose only place was the Library names it,
 "Library", since 2026-11-15; a page the Library holds alone starts the path
 with the Library's icon, since 2026-11-16), then, at its right, how many
@@ -3388,9 +3392,9 @@ over a table takes its values only.
   repaints in one frame.
 - **Move**: Cmd(+Shift)+↑/↓ moves the rows one slot.
 - **Checkboxes**: Cmd+Enter (§5.6).
-- **The row menu**: "Move N blocks to…" (a picker offering Today, Home and
+- **The row menu**: "Move N blocks to…" (a picker offering Today, Notebook and
   recent blocks. It leaves out the rows themselves, their descendants, anchors other
-  than Home, the Library or search nodes; the rows go to the end), "Add tag
+  than the Notebook, the Library or search nodes; the rows go to the end), "Add tag
   to N blocks" (opening rows that miss a required field), "Delete N blocks".
 - **Copy, cut and paste** (§11.7): Cmd+C, Cmd+X, and Cmd+V after the last
   selected row.
@@ -3565,7 +3569,7 @@ fold into a `…`, as many of the last as fit stay, and a click on the `…`
 lists the folded ones; a pick opens the place. Days read "Friday, 1 May", a
 day of another year with its year, "Thursday, 27 December 2012", as it reads
 wherever a day is named (since 2026-10-29), but under its year's crumb; tags
-read with spaces. A path that starts at Home, the Calendar, the Library, Tags
+read with spaces. A path that starts at the Notebook, the Calendar, the Library, Tags
 or Properties starts with the section's icon, its name in the tooltip (ST1, since
 2026-10-09), above a page and in References alike. At a section's root, and
 on a jump, there is no bar and it takes no space.
@@ -4313,10 +4317,10 @@ view is not built.
 
 - **The workspace switcher** at the top (§4.2): the workspace's emoji and
   name, and a menu of recent workspaces.
-- **Sections**: Home, Calendar (with "Go to Today" beside it when you are
-  elsewhere), Graph, Map (§12a, since 2026-11-18). Each remembers the last
+- **Sections**: Calendar (with "Go to Today" beside it when you are
+  elsewhere), Notebook, Graph, Map (§12a, since 2026-11-18). Each remembers the last
   view you walked to in it (§11.12). Cmd+1 to Cmd+4 open them in this
-  order (since 2026-11-18; the Map took Cmd+7 before). Settings › Features
+  order (since 2026-11-18; the Map took Cmd+7 before; the Calendar took Cmd+1 and the Notebook Cmd+2 on 2026-12-01). Settings › Features
   turns the Graph or the Map off on this computer (since 2026-11-19, your
   answers of 2026-11-18): a section off leaves no trace, no sidebar row, no
   Go to in the palette, no Show in graph on a row's menu, no Map group in
@@ -4637,7 +4641,7 @@ the running Aleph over a socket in app data, with a token) and the local
 API (the same tools over HTTP on localhost, the token as a bearer), each
 off until then. Since 2026-11-25 (`docs/plans/mcp-guide.md`) an app reads
 Aleph's guide at the connection, how a workspace is organised (the
-Calendar's days, Home, the Library, tags and properties, places, tasks,
+Calendar's days, the Notebook, the Library, tags and properties, places, tasks,
 search nodes), and 22 tools in Aleph's words. Ten read: the guide itself,
 for a client that keeps the connection's guide from its model (Claude
 Desktop does), search, search by meaning, a node's page (a day by its
@@ -4743,7 +4747,7 @@ Notes/
 :ID: 00000000-0000-0000-0000-000000000008
 :CREATED: [2026-09-11 Fri 09:00]
 :END:
-#+title: Home
+#+title: Notebook
 * Projects
 :PROPERTIES:
 :ID: 7c41…

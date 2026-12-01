@@ -22,7 +22,7 @@ test('mentioning the parent a row sits under leaves a row with a link', async ()
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // The project loads collapsed: open it.
     const first = page.locator('.block-editor-input', { hasText: /^first step$/ })
     if (!(await first.isVisible())) {

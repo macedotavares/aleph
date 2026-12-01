@@ -21,7 +21,7 @@ test('a closing marker typed, and the shortcuts, make emphasis Org reads', async
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.block-editor-input', { hasText: /^Notes/ }).first()
     await row.click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
@@ -48,7 +48,7 @@ test('a closing marker typed, and the shortcuts, make emphasis Org reads', async
 
     // A reopen draws it from the file.
     const again = await ws.reopen()
-    await gotoSection(again, 'Home')
+    await gotoSection(again, 'Notebook')
     const reopened = again.locator('.block-editor-input', { hasText: /^Notes see bold after$/ })
     await expect(reopened.locator('.em-bold')).toHaveText('bold')
     await expect(reopened.locator('.em-italic')).toHaveText('after')

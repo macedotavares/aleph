@@ -94,7 +94,7 @@ async function deleteTheEntryForGood(page: Page): Promise<void> {
 
 /** The film's `related` field shows the node, text and all. */
 async function filmShows(page: Page, text: string): Promise<void> {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   const row = page.locator(`.outline-item-row[data-row-block-id="${FILM}"]`).first()
   await expect(row).toBeVisible()
   if ((await page.locator('.property-field-values').count()) === 0) await row.locator('.outline-item-bullet').first().click()
@@ -134,7 +134,7 @@ test('Delete for good of a shelf leaves the node on it that a live field came to
   const ws = await launchWith(SHELF_CASE)
   try {
     let page = ws.page
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(page.locator(`.outline-item-row[data-row-block-id="${SHELF}"]`)).toHaveCount(1)
     await trash(page, SHELF)
     await expect.poll(() => org(ws)).not.toContain(`:ID: ${SHELF}`)

@@ -36,7 +36,7 @@ test('the Graph turned off leaves no trace, the keys close up, and it comes back
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(sidebarRow(page, 'Graph')).toHaveCount(1)
     await setFeature(page, 'Graph', false)
 
@@ -45,7 +45,7 @@ test('the Graph turned off leaves no trace, the keys close up, and it comes back
     // Cmd+3 is the Map's now.
     await page.keyboard.press('ControlOrMeta+3')
     await expect(active(page)).toHaveText(/^Map/)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     expect(await paletteNames(page, 'graph')).not.toContain('Graph')
     expect(await paletteNames(page, 'show in graph')).not.toContain('Show in graph')
     await gotoSection(page, 'Library')
@@ -64,16 +64,16 @@ test('the Graph turned off leaves no trace, the keys close up, and it comes back
   }
 })
 
-test('the Map turned off leaves the sidebar, the keys, the palette and Settings › Places, and a page on it goes Home', async () => {
+test('the Map turned off leaves the sidebar, the keys, the palette and Settings › Places, and a page on it goes to the Notebook', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+4')
     await expect(active(page)).toHaveText(/^Map/)
     await setFeature(page, 'Map', false)
-    // The page that showed it goes Home.
-    await expect(active(page)).toHaveText(/^Home/)
+    // The page that showed it goes to the Notebook.
+    await expect(active(page)).toHaveText(/^Notebook/)
     await expect(sidebarRow(page, 'Map')).toHaveCount(0)
     await expect(page.locator('.map-keeper')).toHaveCount(0)
     // Cmd+4 is the Library's now.

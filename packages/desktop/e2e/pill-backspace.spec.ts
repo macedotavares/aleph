@@ -22,7 +22,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 
 /** A new row under "Today", holding `before`, a mention of Rafael and `after`. */
 async function mentionRow(page: Page, before: string, after: string) {
-  await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+  await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
   await page.locator('.block-editor-input', { hasText: /^Today$/ }).first().click()
   await page.keyboard.press('ControlOrMeta+ArrowRight')
   await page.keyboard.press('Enter')

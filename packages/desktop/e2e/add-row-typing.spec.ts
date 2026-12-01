@@ -18,7 +18,7 @@ test('keys typed at once after a click on the + row all land in the row it makes
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const rows = page.locator('.outliner .block-editor-input')
     await expect(rows).toHaveText(['the first row'])
     // The second press while the caret is still in the first new row.

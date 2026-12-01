@@ -24,13 +24,13 @@ test('a References entry’s path starts over its row’s first letter, ends at 
   const { page } = ws
   const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Target$/ }) }).first().locator('.outline-item-bullet').first().dblclick()
     const entries = page.locator('.references-entry')
     await expect(entries).toHaveCount(2)
     const lone = entries.filter({ hasText: 'Beside' })
     const deep = entries.filter({ hasText: 'Writing about' })
-    await expect(lone.locator('.crumb--named')).toHaveText('Home')
+    await expect(lone.locator('.crumb--named')).toHaveText('Notebook')
     await expect(lone.locator('.crumbs--compact .crumb-sep:visible')).toHaveCount(0)
     await expect(deep.locator('.crumbs--compact .crumb-sep:visible')).toHaveCount(1)
     for (const theme of ['light', 'dark']) {

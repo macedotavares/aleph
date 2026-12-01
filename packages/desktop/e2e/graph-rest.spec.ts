@@ -36,7 +36,7 @@ test('leaving the Graph while its layout settles stops it, and coming back goes 
     expect((await graphScene(page)).settling).toBe(true)
 
     // Left mid-layout: nothing moves while the view hides.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const left = await worldPositions(page)
     expect((await graphScene(page)).settling).toBe(false)
     await page.waitForTimeout(1500)
@@ -68,7 +68,7 @@ test('a colour dragged in Settings while the Graph is hidden costs it nothing, a
     await waitForGraph(page)
     const before = await plainLift()
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Every style the Graph reads from here on.
     await page.evaluate(() => {
       const w = window as unknown as { __graphReads: number }

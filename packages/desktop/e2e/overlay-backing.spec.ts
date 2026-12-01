@@ -17,7 +17,7 @@ test('the workspace picker backs the sidebar strip it covers, and the backing go
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.sidebar-workspace-trigger').click()
     const menu = page.locator('.workspace-menu')
     await expect(menu).toBeVisible()

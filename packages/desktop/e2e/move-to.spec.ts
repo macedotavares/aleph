@@ -1,5 +1,5 @@
 // `move to…` in the block menu (O2, [126]): the shared picker over every
-// block, with Today and Home first, then the blocks edited most recently. Picking one sends the row to
+// block, with Today and Notebook first, then the blocks edited most recently. Picking one sends the row to
 // the end of that block's children, as one undoable step.
 
 import { readFileSync } from 'node:fs'
@@ -41,10 +41,10 @@ test('moves a row under a searched block, and undo puts it back', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openMoveTo(page, 'Dune')
 
-    // Empty query: Today (the row is already in Home, so Home is not
+    // Empty query: Today (the row is already in the Notebook, so it is not
     // offered), then the blocks edited most recently. Not the row itself.
     await expect(page.locator('.picker-item').first()).toHaveText('Today')
     const recent = page.locator('.picker-item .suggestion-row-title')
@@ -72,7 +72,7 @@ test('offers no destination inside the row itself, and moves to Today', async ()
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openMoveTo(page, 'Ideas')
     await page.keyboard.type('Dune')
     // "Dune sequel" sits under Ideas, so only the top-level Dune is offered.

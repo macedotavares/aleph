@@ -72,7 +72,7 @@ test('adding a tag sweeps its colour over the text once, a wrapped block as one'
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await watchWaves(page)
 
     // An existing tag, with its colour: the wave runs in it, and ends.
@@ -249,7 +249,7 @@ test('a wrapped row takes the wave as one column: every line keeps its ink, the 
   const ws = await launchWith(WRAPPED)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const duration = await tagAndHoldColumn(page, 'A long note')
     // Unhurried: 1.2 s on the shortest row, up to 2 s across a wide one.
     expect(duration).toBeGreaterThanOrEqual(1200)
@@ -282,7 +282,7 @@ test('a word the spell checker marks takes the band as the words around it do', 
   const ws = await launchWith(MISSPELT)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+,')
     await page.getByRole('switch', { name: 'Spellcheck' }).click()
     await page.keyboard.press('Escape')

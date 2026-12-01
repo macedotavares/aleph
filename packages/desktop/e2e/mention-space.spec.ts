@@ -28,7 +28,7 @@ test('the space typed after a new name stays after its link, and the node is nam
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`).first()
     const editor = row.locator('.block-editor-input').first()
     await editor.click()
@@ -51,7 +51,7 @@ test('the space typed after a picked name stays after its link too', async () =>
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator(`.outline-item-row[data-row-block-id="${OTHER}"]`).first()
     const editor = row.locator('.block-editor-input').first()
     await editor.click()

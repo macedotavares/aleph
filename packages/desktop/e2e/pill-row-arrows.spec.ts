@@ -61,7 +61,7 @@ test('↑/↓ keep the caret’s column through pill rows', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(page.locator('[data-pill-widget]')).toHaveCount(2)
 
     // From a row's end: right of each pill, then the end of the long row

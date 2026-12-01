@@ -72,7 +72,7 @@ test('a row made with Places on links to where it was made, shown on its page', 
     await page.getByRole('button', { name: 'Cancel' }).click()
     await page.keyboard.press('Escape')
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // The window's reading reaches the main process before the row is made.
     await page.waitForTimeout(800)
     await page.locator('.block-editor-input', { hasText: 'A first row' }).click()
@@ -118,7 +118,7 @@ test('a row landed from the quick-capture window with Places on links to where i
     await page.getByLabel('Record where notes are made').click()
     await expect(page.getByText(/Aleph knows where you are, to within about \d+ metres/)).toBeVisible()
     await page.keyboard.press('Escape')
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // The window's reading reaches the main process before the row is made.
     await page.waitForTimeout(800)
 
@@ -204,7 +204,7 @@ test('the places keep their field, their tag and their names through your rename
     await page.getByLabel('Record where notes are made').click()
     await expect(page.getByText(/Aleph knows where you are/)).toBeVisible()
     await page.keyboard.press('Escape')
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.waitForTimeout(800)
     await page.locator('.block-editor-input', { hasText: 'A first row' }).click()
     await page.keyboard.press('Enter')
@@ -223,7 +223,7 @@ test('the places keep their field, their tag and their names through your rename
 
     // A note across the river, outside Lisboa's circle: its place joins the chain by the renamed field and tag.
     await page.evaluate(() => (window as unknown as { aleph: { placeReading(r: unknown): Promise<void> } }).aleph.placeReading({ lat: 38.7486, lon: -8.97, accuracy: 15 }))
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: 'Written in Alvalade' }).click()
     await page.keyboard.press('Enter')
     await page.keyboard.type('Written in Montijo')

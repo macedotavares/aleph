@@ -14,7 +14,7 @@ test('a pasted URL with a fragment opens no menu, a typed # at a word start does
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-add-row').first().click()
     const editor = page.locator('.outline-item-row .block-editor-input:focus')
     await expect(editor).toHaveCount(1)
@@ -58,7 +58,7 @@ test('the row typed in is no result of its own @ menu, and the text after a ment
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-add-row').first().click()
     const editor = page.locator('.outline-item-row .block-editor-input:focus')
     await expect(editor).toHaveCount(1)

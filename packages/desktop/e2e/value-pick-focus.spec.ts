@@ -63,7 +63,7 @@ test('a pick keeps the caret in its cell, right of the new pill, and Enter adds 
   const ws = await launchWith(SEED)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Under Home a row starts closed; its properties table shows once open.
     await page
       .locator('.outline-item-row')

@@ -9,7 +9,7 @@ the defaults in src/lib/action-catalog.ts.
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000001
 :END:
-** Home
+** Notebook
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000008
 :END:
@@ -38,12 +38,12 @@ the defaults in src/lib/action-catalog.ts.
 :END:
 *** ~⌥Enter~ adds a note under a node, for detail that belongs to it. A note has no bullet of its own.
 Like this note. ⌥Enter or Esc goes back to the line.
-*** Every day has a page in the Calendar (~⌘2~), and ~⌘⇧2~ opens today’s.
+*** Every day has a page in the Calendar (~⌘1~), and ~⌘⇧2~ opens today’s.
 *** Quick capture: ~⌃⌥Space~, from any app, opens a one-line box. ~Enter~ files the line on today’s page.
 *** ~⌘F~ searches every node, and ~⌘K~ runs any action by name. Type ~/~ in a line, or right-click it, for its actions.
 *** Right-click a node and choose ~Pin to sidebar~ to keep it one click away.
 *** Aleph keeps earlier versions of your notes. Right-click a node and choose ~History~ to see its earlier versions.
-*** Write in Home. The Library (~⌘5~) files every tagged node by itself, wherever you wrote it. Tags (~⌘6~) holds your tags, and Properties (~⌘7~) your properties.
+*** Write in the Notebook. The Library (~⌘5~) files every tagged node by itself, wherever you wrote it. Tags (~⌘6~) holds your tags, and Properties (~⌘7~) your properties.
 *** ~⌘3~ opens the Graph: your nodes and the links between them.
 *** Your notes are plain-text ~.org~ files in the folder you chose, with a file for each month of the Calendar and the Library. Any text editor opens them, and Emacs reads them as Org.
 *** Done with the tips? Press ~⌘A~ twice to select every node here, then ~Delete~. Deleted nodes wait in the Trash (~⌘8~), under the arrow at the foot of the sidebar.
@@ -57,7 +57,7 @@ Like this note. ⌥Enter or Esc goes back to the line.
 :PROPERTIES:
 :ID: {{id:today}}
 :END:
-****** Welcome to Aleph. The tips are in Home: press ~⌘1~, or click Home in the sidebar.
+****** Welcome to Aleph. The tips are in the Notebook: press ~⌘2~, or click Notebook in the sidebar.
 ****** This is today’s page. What you write here belongs to the day.
 ****** TODO Press ~⌃⌥Space~ in another app, type a line and press ~Enter~: it lands here.
 ** Tags

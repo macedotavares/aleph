@@ -875,7 +875,7 @@ function orphansOf(db: Database, filed: readonly string[]): Set<string> {
  */
 export function assertNotIntoLibrary(fromParentId: string | null, toParentId: string | null): void {
   if (toParentId === LIBRARY_BLOCK_ID && fromParentId !== LIBRARY_BLOCK_ID) {
-    throw AppError.invalidInput('The Library files itself: new rows go to Home.')
+    throw AppError.invalidInput('The Library files itself: new rows go to the Notebook.')
   }
 }
 

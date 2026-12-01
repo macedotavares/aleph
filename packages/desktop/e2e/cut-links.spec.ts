@@ -26,7 +26,7 @@ test('cutting text that holds a pill keeps the link, undoes, and pastes live', a
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^call/ }).click()
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('ControlOrMeta+Shift+ArrowRight')

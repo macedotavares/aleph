@@ -190,7 +190,7 @@ ${drawer(DISCO, ':COLOR: blue\n')}`)
     const side = page.locator('.side-pane')
 
     // Notes, open to the side, with the linking row's caret at its end.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await main.locator('.block-editor-input', { hasText: /^Notes$/ }).first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side.locator('.hoist-title').last()).toHaveText('Notes')

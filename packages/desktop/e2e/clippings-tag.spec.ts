@@ -26,7 +26,7 @@ test('a clipping made after the default tag is chosen takes it; one made before 
   try {
     mkdirSync(join(ws.dir, 'assets'), { recursive: true })
     writeFileSync(join(ws.dir, 'assets', 'paper.pdf'), pdfOf([['Made before the choice', 'Made after the choice']]))
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const openViewer = async () => {
       await page.locator('.file-chip[data-file-path="assets/paper.pdf"]').first().click()
       const figure = page.locator('.attachment-figure--pdf canvas').first()

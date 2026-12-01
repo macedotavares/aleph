@@ -72,7 +72,7 @@ async function openRow(page: Page, blockId: string) {
 }
 
 async function openTagFromRow(page: Page, blockId: string, tag: string) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await row(page, blockId).locator('.block-tag', { hasText: tag }).click()
   await expect(page.locator('.hoist-title')).toHaveText([tag])
 }
@@ -98,7 +98,7 @@ test('extending #task gives a child tag\'s blocks its fields, in the file, after
     await expect.poll(() => org(ws)).toContain(':COLOR: neutral\n:EXTENDS: task\n')
 
     // A block tagged #engineering_task has all three.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openRow(page, FIX)
     await expect.poll(() => fieldsOf(page, FIX)).toEqual(['+ Due Date', '+ Priority', '+ Repo'])
 

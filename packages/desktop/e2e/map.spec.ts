@@ -169,13 +169,13 @@ test('hidden a while, the map lets go of what it holds, and comes back where it 
     const held = () => page.evaluate(() => (document.querySelector('.map-canvas') as HTMLElement & { __map?: unknown }).__map !== undefined)
 
     // A short look elsewhere finds it whole.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.waitForTimeout(1_000)
     expect(await held()).toBe(true)
     await gotoSection(page, 'Map')
 
     // Past the release, it's gone while hidden, and made again on return, where it was.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect.poll(held, { timeout: 25_000, intervals: [1_000] }).toBe(false)
     await gotoSection(page, 'Map')
     await settled(page)
@@ -226,7 +226,7 @@ test('behind the sidebar, a fade out of the map starts on it and a fade into it 
 
     // Out of it: the fade's first frame shows the map as it stood.
     const before = await shot()
-    await item('Home').click()
+    await item('Notebook').click()
     await fadeStarts()
     await holdAt('start')
     const leaving = await shot()
@@ -390,7 +390,7 @@ test('the first-open question stays in reach with a page open to the side', asyn
   const ws = await launchWith(PLACES, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.app-main .block-editor-input', { hasText: /^Coffee at Casa$/ }).first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(page.locator('.side-pane .hoist-title').last()).toHaveText('Coffee at Casa')
@@ -422,7 +422,7 @@ test('a pin with a page open to the side takes a tab of its own; the next pin re
     const side = page.locator('.side-pane')
     const strip = side.locator('.titlebar-tab .titlebar-tab-title')
     const front = side.locator('.titlebar-tab.is-active .titlebar-tab-title')
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.app-main .block-editor-input', { hasText: /^Coffee at Casa$/ }).first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side.locator('.hoist-title').last()).toHaveText('Coffee at Casa')

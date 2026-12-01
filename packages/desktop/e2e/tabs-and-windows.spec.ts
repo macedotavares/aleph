@@ -25,12 +25,12 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(page.locator('.titlebar-tabs')).toHaveCount(0)
 
     await text(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
-    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
     await expect(page.locator('.hoist-title')).toHaveText('Project')
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
     // A tab is as tall as the titlebar's buttons, on their line.
@@ -40,7 +40,7 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
 
     // The first tab kept its view.
     await page.keyboard.press('Control+Tab')
-    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Home')
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notebook')
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     await expect(text(page, 'Notes')).toBeVisible()
 
@@ -49,7 +49,7 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await page.mouse.click(other.x + 3, other.y + 3)
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
     await page.keyboard.press('Control+Tab')
-    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Home')
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notebook')
 
     // + opens the search box, as Arc's new tab does; Escape leaves no tab.
     const search = page.locator('.global-search-modal')
@@ -57,13 +57,13 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await expect(search).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(search).toHaveCount(0)
-    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
     // What it opens goes to a new tab, beside the one showing.
     await page.locator('.titlebar-tab-new').click()
     await page.keyboard.type('Notes')
     await expect(page.locator('.global-search-item--selected')).toContainText('Notes')
     await page.keyboard.press('Enter')
-    await expect(tabs(page)).toHaveText(['Home', 'Notes', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Notes', 'Project'])
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notes')
     await expect(page.locator('.hoist-title')).toHaveText('Notes')
 
@@ -74,9 +74,9 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     // Closing the active tab shows its neighbour; down to one, the bar goes.
     await active.hover()
     await active.locator('.titlebar-tab-close').click()
-    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
     // A tab's × shows under the pointer.
-    const home = page.locator('.titlebar-tab', { hasText: 'Home' })
+    const home = page.locator('.titlebar-tab', { hasText: 'Notebook' })
     await home.hover()
     await home.locator('.titlebar-tab-close').click()
     await expect(page.locator('.titlebar-tabs')).toHaveCount(0)
@@ -92,14 +92,14 @@ test('a tab shows as active from the press, while the page fades to it', async (
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
     // The bar's active tab, read at the click and a frame on: the press is
     // answered at once, where the bar waited for the page (your recording,
     // 2026-10-17).
-    const home = (await page.locator('.titlebar-tab', { hasText: 'Home' }).boundingBox())!
+    const home = (await page.locator('.titlebar-tab', { hasText: 'Notebook' }).boundingBox())!
     // The listener is in before the press: a page still busy with the new
     // tab's fade runs the click before an evaluate sent ahead of it, and
     // the reads waited for a click that had passed (2026-11-20, 1 run in 20).
@@ -112,7 +112,7 @@ test('a tab shows as active from the press, while the page fades to it', async (
       }, { once: true })
     })
     await page.mouse.click(home.x + 12, home.y + home.height / 2)
-    await expect.poll(() => page.evaluate(() => (window as unknown as { seenAtPress?: string[] }).seenAtPress ?? null)).toEqual(['Home', 'Home'])
+    await expect.poll(() => page.evaluate(() => (window as unknown as { seenAtPress?: string[] }).seenAtPress ?? null)).toEqual(['Notebook', 'Notebook'])
     await expect(page.locator('.hoist-title')).toHaveCount(0)
   } finally {
     await ws.close()
@@ -123,7 +123,7 @@ test('a row opened in a new tab keeps the path it has where it stands', async ()
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Project').click()
     await page.keyboard.press('ControlOrMeta+Period')
     await expect(page.locator('.hoist-title')).toHaveCount(1)
@@ -134,7 +134,7 @@ test('a row opened in a new tab keeps the path it has where it stands', async ()
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('A step')
     await expect(page.locator('.hoist-title')).toHaveCount(1)
-    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Home', 'Project'])
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Notebook', 'Project'])
   } finally {
     await ws.close()
   }
@@ -144,7 +144,7 @@ test("the File menu's New Tab (Cmd+T) opens the search box too, and Cmd+Shift+T 
   const ws = await launchWith(SOURCE)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // The menu takes Cmd+T before the window, so its item is pressed here.
     await app.evaluate(({ Menu }) => {
       const file = Menu.getApplicationMenu()?.items.find((i) => i.label === 'File')
@@ -166,7 +166,7 @@ test('a second window sees what the first writes', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const next = app.waitForEvent('window')
     await app.evaluate(({ Menu }) => {
       const file = Menu.getApplicationMenu()?.items.find((i) => i.label === 'File')
@@ -174,7 +174,7 @@ test('a second window sees what the first writes', async () => {
     })
     const second = await next
     await second.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-    await gotoSection(second, 'Home')
+    await gotoSection(second, 'Notebook')
     await expect(text(second, 'Notes')).toBeVisible()
 
     // An edit in the first window reaches the second.
@@ -224,7 +224,7 @@ test('a tab switched back to keeps its scroll, its open rows and a row’s Refer
   const ws = await launchWith(KEPT)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'alpha').click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(text(page, "alpha's child")).toBeVisible()
@@ -271,10 +271,10 @@ test('a tab fades in as it comes, and the tabs after a closed one move up as it 
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
-    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
     // Each tab's opacity and left edge on every frame for `ms`.
     const frames = (ms: number) => page.evaluate((ms) => new Promise<Array<Array<[number, number]>>>((resolve) => {
       const out: Array<Array<[number, number]>> = []
@@ -296,14 +296,14 @@ test('a tab fades in as it comes, and the tabs after a closed one move up as it 
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     // Three tabs, the new one after Home: on some frame it is part-way in.
     expect((await sampled).some((f) => f.length === 3 && f[1]![0] > 0.05 && f[1]![0] < 0.95)).toBe(true)
-    await expect(tabs(page)).toHaveText(['Home', 'Notes', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Notes', 'Project'])
 
     const last = (await page.locator('.titlebar-tab').nth(2).boundingBox())!.x
     sampled = frames(500)
     await page.locator('.titlebar-tab').nth(1).locator('.titlebar-tab-close').click({ force: true })
     // While Notes fades, Project is already on its way left.
     expect((await sampled).some((f) => f.length === 3 && f[1]![0] < 0.9 && f[1]![0] > 0 && f[2]![1] < last - 2)).toBe(true)
-    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
   } finally {
     await ws.close()
   }
@@ -316,15 +316,15 @@ test('a tab drags to a new place, and the drag is no click', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     for (const name of ['Project', 'Notes']) {
       await text(page, name).click({ button: 'right' })
       await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
       await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText(name)
-      await page.locator('.titlebar-tab', { hasText: 'Home' }).click()
-      await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Home')
+      await page.locator('.titlebar-tab', { hasText: 'Notebook' }).click()
+      await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notebook')
     }
-    await expect(tabs(page)).toHaveText(['Home', 'Notes', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Notes', 'Project'])
     // Notes opened before Project, which slides right into its place: measured
     // mid-slide, Project's box lay over Notes, and the press dragged Notes
     // (one run in two, in a batch).
@@ -334,16 +334,16 @@ test('a tab drags to a new place, and the drag is no click', async () => {
 
     // Project, pressed and dragged past Home: first.
     const project = (await page.locator('.titlebar-tab', { hasText: 'Project' }).boundingBox())!
-    const home = (await page.locator('.titlebar-tab', { hasText: 'Home' }).boundingBox())!
+    const home = (await page.locator('.titlebar-tab', { hasText: 'Notebook' }).boundingBox())!
     await page.mouse.move(project.x + project.width / 2, project.y + project.height / 2)
     await page.mouse.down()
     await page.mouse.move(home.x + 4, home.y + home.height / 2, { steps: 20 })
-    await expect(tabs(page)).toHaveText(['Project', 'Home', 'Notes'])
+    await expect(tabs(page)).toHaveText(['Project', 'Notebook', 'Notes'])
     await page.mouse.up()
     await page.waitForTimeout(400)
-    await expect(tabs(page)).toHaveText(['Project', 'Home', 'Notes'])
+    await expect(tabs(page)).toHaveText(['Project', 'Notebook', 'Notes'])
     // The drag showed nothing: Home is still the tab shown.
-    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Home')
+    await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notebook')
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     // Ctrl+Tab follows the new order, and a click still shows a tab.
     await page.keyboard.press('Control+Tab')

@@ -38,7 +38,7 @@ test('a save after an edit keeps the preamble, the planning lines and the LOGBOO
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const alpha = page.locator('.outline-item-row .block-editor-input', { hasText: /^Alpha$/ }).first()
     await alpha.click()
     await page.keyboard.press('End')

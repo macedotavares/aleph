@@ -53,7 +53,7 @@ test.describe('caret after a structural edit', () => {
     const ws = await launchWith(LIST)
     try {
       const { page } = ws
-      await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+      await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
       await caretAt(page, 'Gamma three', 3)
 
       // Read the caret only once the row has moved: before that, it is
@@ -76,7 +76,7 @@ test.describe('caret after a structural edit', () => {
     const ws = await launchWith(LIST)
     try {
       const { page } = ws
-      await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+      await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
       await caretAt(page, 'Delta four', 3)
 
       await page.keyboard.press('Enter')

@@ -148,7 +148,7 @@ const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTML
 async function withHome(fn: (page: Page, ws: Workspace) => Promise<void>, source = SOURCE, open = 'Bravo one') {
   const ws = await launchWith(source)
   try {
-    await gotoSection(ws.page, 'Home')
+    await gotoSection(ws.page, 'Notebook')
     await editorOf(ws.page, open).click()
     await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
     await ws.page.waitForTimeout(300)

@@ -58,7 +58,7 @@ test('Enter after a fresh pill-only row leaves the pill where it is', async () =
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`).first()
     await row.locator('.block-editor-input').first().click()
     await page.keyboard.press('End')

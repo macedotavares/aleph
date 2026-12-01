@@ -78,7 +78,7 @@ test('Cmd+Backspace deletes to the start of the line; Cmd+Shift+Backspace delete
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Bravo').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.press('ArrowLeft')
@@ -111,7 +111,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Above
 `)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Two lines').click()
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     expect((await caret(page)).lines).toBe(2)
@@ -137,7 +137,7 @@ test('Cmd+Backspace at the start of a row joins it to the row above', async () =
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Bravo').click()
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('ControlOrMeta+Backspace')
@@ -151,7 +151,7 @@ test('↑/↓ go through a wrapped row a line at a time and keep the x', async (
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Bravo').click()
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     // Keys pressed faster than a frame: each one moves on from where the
@@ -190,7 +190,7 @@ test('Shift+↑/↓ select the text, then rows', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Alpha').click()
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('Shift+ArrowDown')
@@ -219,7 +219,7 @@ test('the caret going back into a row ends the row selection', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Alpha').click()
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown')
@@ -245,7 +245,7 @@ test('Opt+↑/↓ go by paragraph, a row being one', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Alpha').click()
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     // A row reached is given its caret a frame after focus: poll.
@@ -266,7 +266,7 @@ test('Ctrl keeps the Mac text keys: Ctrl+F moves the caret, Ctrl+K and Ctrl+Y cu
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Alpha').click()
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('Control+f')

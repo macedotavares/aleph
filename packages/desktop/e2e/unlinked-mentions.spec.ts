@@ -21,7 +21,7 @@ test('Link this turns a plain mention of the page into a link', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${PAGE}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Lusomar'])
     const unlinked = page.locator('.references-subsection', { hasText: 'Unlinked mentions' })
@@ -51,7 +51,7 @@ test('Link this skips a name inside a web address and leaves the address as writ
   const ws = await launchWith(PORTO_ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${PORTO}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Porto'])
     const unlinked = page.locator('.references-subsection', { hasText: 'Unlinked mentions' })

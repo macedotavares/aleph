@@ -42,7 +42,7 @@ test('a passage selected in the viewer becomes a quote pill under the PDF, in pa
         ['Second page has more words'],
       ]),
     )
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
 
     // The figure opens on the chip; a click on it opens Aleph's viewer.
     await page.locator('.file-chip[data-file-path="assets/paper.pdf"]').first().click()

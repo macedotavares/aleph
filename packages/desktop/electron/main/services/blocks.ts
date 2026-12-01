@@ -1773,7 +1773,7 @@ export function createBlock(
 ): BlockWithPlacement {
   const { db } = ctx
 
-  // The Library files itself: new rows go to Home (./library-filing.ts).
+  // The Library files itself: new rows go to the Notebook (./library-filing.ts).
   assertNotIntoLibrary(null, requestedParentId)
 
   // Only the calendar's commands (getOrCreateToday) make years, months and

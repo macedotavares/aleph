@@ -52,7 +52,7 @@ test("a pill's menu sets the row's field to its node, and undo takes it back", a
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const pill = page.locator(`.inline-link[data-link-id="${LARDO}"]`).first()
     await pill.click({ button: 'right' })
     const entries = page.locator('.block-context-menu-item')

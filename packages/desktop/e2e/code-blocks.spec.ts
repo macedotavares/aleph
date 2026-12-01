@@ -69,7 +69,7 @@ test('``` makes a code block: lines, indent, Cmd+Enter out, and the file reads b
   const ws = await launchWith(TREE)
   let page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'first').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.press('Enter')
@@ -100,7 +100,7 @@ test('``` makes a code block: lines, indent, Cmd+Enter out, and the file reads b
     )
 
     page = await ws.reopen()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(codeRows(page)).toHaveText(['def f(x):\n  if x:\n    return 1\n\n  y', GREET])
   } finally {
     await ws.close()
@@ -111,7 +111,7 @@ test('the caret walks the lines, empty ones too, and ↑/↓ leave from the firs
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await codeRows(page).first().click()
     // One caret top per line start, the empty line's included.
     const tops: number[] = []
@@ -142,7 +142,7 @@ test('the code is coloured; its language is detected, picked and written; the co
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await codeRows(page).first().waitFor()
     const sizes = await page.evaluate(() => Object.fromEntries([...CSS.highlights.entries()].map(([k, v]) => [k, v.size])))
     expect(sizes['code-keyword']).toBeGreaterThan(0)
@@ -177,7 +177,7 @@ test('the menu turns a row into code and code into rows, each one undo step', as
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'first').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Turn into code block' }).click()
     // A link reads as its label.
@@ -208,7 +208,7 @@ test('Backspace in an empty code block makes it a plain row; undo brings the cod
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await codeRows(page).first().click()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Backspace')

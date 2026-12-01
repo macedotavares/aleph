@@ -70,7 +70,7 @@ test('backticks make code, saved as ~code~, and the file reads back the same', a
   const ws = await launchWith(TREE)
   let page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'first').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' run `npm install`now')
@@ -81,7 +81,7 @@ test('backticks make code, saved as ~code~, and the file reads back the same', a
     await expect.poll(() => headings(ws.dir)).toContain('*** first run ~npm install~ now')
 
     page = await ws.reopen()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     expect(await row(page, 'first').innerHTML()).toBe(`first run ${code('npm install')} now`)
     expect(await row(page, '`verbatim`').innerHTML()).toBe(
       '<code class="inline-code" data-mark="="><span class="code-mark">`</span>verbatim<span class="code-mark">`</span></code> by Emacs',
@@ -95,7 +95,7 @@ test('the closing backtick adds a space after the code, and the next word starts
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'first').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' a `code`')
@@ -135,7 +135,7 @@ test('a space typed right after the closing backtick is the one the code already
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'first').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' a `code`')
@@ -166,7 +166,7 @@ test('the caret stops inside and outside each edge, and typing lands on its side
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'a ').click()
     // "a `npm` b": 2 before the code, 3 inside its start, 6 inside its end, 7 after it.
     const xs: number[] = []
@@ -210,7 +210,7 @@ test('Backspace and Delete never delete a mark alone', async () => {
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'a ').click()
     await caretTo(page, 7)
     await page.keyboard.press('Backspace')
@@ -233,7 +233,7 @@ test('Cmd+E makes a selection code and back, a step of its own', async () => {
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'run npm now').click()
     await page.evaluate(() => {
       const t = document.activeElement!.firstChild!
@@ -267,7 +267,7 @@ test('Enter inside code leaves each half code', async () => {
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'a ').click()
     await caretTo(page, 4)
     await page.keyboard.press('Enter')
@@ -284,7 +284,7 @@ test('a copy holds the backticks; inside code no menu opens', async () => {
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'a ').click()
     await page.evaluate(() => {
       const r = document.createRange()
@@ -309,7 +309,7 @@ test('a composition beside a mark shows as it is composed, and lands on its side
   const ws = await launchWith(TREE)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'a ').click()
     const cdp = await page.context().newCDPSession(page)
     // Just after the code, then inside its start: where Chrome would compose
@@ -347,7 +347,7 @@ ${drawer('00000000-0000-0000-0000-0000000000c9')}`
   const ws = await launchWith(KEYS)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const loaded = await page.evaluate(async () => (await document.fonts.load('14px "Aleph Keys"', '⌘⇧⌥⌃')).length)
     expect(loaded).toBe(1)
     const widths = await page.locator('.inline-code').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width * 100) / 100))

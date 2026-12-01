@@ -90,7 +90,7 @@ async function caretAt(page: Page, text: string, offset: number | 'end') {
 
 async function open(): Promise<{ ws: Workspace; page: Page }> {
   const ws = await launchWith(SOURCE)
-  await gotoSection(ws.page, 'Home')
+  await gotoSection(ws.page, 'Notebook')
   await countPictures(ws.page)
   return { ws, page: ws.page }
 }

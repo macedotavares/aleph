@@ -44,7 +44,7 @@ test('Cmd+click on a web link in a page you have opened opens it, in a row and i
   const { page } = ws
   try {
     const opened = await fakeBrowser(ws)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, PAGE, 'read the kept page now')
     const tabs = page.locator('.titlebar-tab')
     const tabCount = await tabs.count()
@@ -74,7 +74,7 @@ test('Cmd+click on a page that is one web address opens it from the title', asyn
   const { page } = ws
   try {
     const opened = await fakeBrowser(ws)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, BARE, 'https://example.com/bare')
     const titleLink = page.locator(`${main} .hoist-title .auto-link, ${main} .hoist-title .web-link`)
     await expect(titleLink).toHaveCount(1)

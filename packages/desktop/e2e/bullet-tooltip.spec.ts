@@ -39,7 +39,7 @@ test('the bullet names the block\'s making and its last edit after the pointer r
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const bullet = (id: string) => page.locator(`.outline-item-row[data-row-block-id="${id}"] .outline-item-toggle`).first()
     await expect(bullet(PLAN)).toHaveAttribute('title', 'Created 3 Oct 2026 · Edited 8 Oct, 14:03')
     await expect(bullet(FRESH)).toHaveAttribute('title', 'Created 8 Oct 2026, 14:03')

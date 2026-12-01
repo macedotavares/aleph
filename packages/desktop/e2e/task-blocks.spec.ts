@@ -36,7 +36,7 @@ const text = (page: Page, title: string) => row(page, title).locator('.block-edi
 const box = (page: Page, title: string) => row(page, title).locator(':scope > .task-checkbox')
 
 async function openTrip(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await row(page, 'Plan the trip').locator('.outline-item-toggle').first().click()
   await page.waitForTimeout(400)
 }
@@ -72,7 +72,7 @@ test('a click ticks the box, undo unticks it, and a restart keeps what is left',
   const ws = await launchWith(TRIP)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await box(page, 'Finish Dune').click()
     await expect(box(page, 'Finish Dune')).toHaveAttribute('aria-checked', 'true')
     await expect.poll(() => org(ws.dir)).toContain(`*** DONE Finish [[id:${DUNE}][Dune]]`)
@@ -82,7 +82,7 @@ test('a click ticks the box, undo unticks it, and a restart keeps what is left',
     await page.waitForTimeout(1500)
 
     const next = await ws.reopen()
-    await gotoSection(next, 'Home')
+    await gotoSection(next, 'Notebook')
     await expect(box(next, 'Finish Dune')).toHaveAttribute('aria-checked', 'true')
   } finally {
     await ws.close()
@@ -96,7 +96,7 @@ test('an open task carries no strike line, so a selection and the tag wave show 
   const ws = await launchWith(TRIP)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const decoration = (title: string) =>
       text(page, title).evaluate((el) => {
         const cs = getComputedStyle(el)
@@ -116,7 +116,7 @@ test('the same task shows its box in a references panel', async () => {
   const ws = await launchWith(TRIP)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Dune').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Dune')
     const section = page.locator('.references-section')
@@ -132,7 +132,7 @@ test('the menu adds and removes the box', async () => {
   const ws = await launchWith(TRIP)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Ideas').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Add checkbox' }).click()
     await expect(box(page, 'Ideas')).toHaveCount(1)
@@ -178,7 +178,7 @@ test('Enter on a task makes another task, and Enter on an empty one does what it
   const ws = await launchWith(TRIP)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Finish Dune').click()
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
@@ -285,7 +285,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** A row above
 ${drawer('tb000000-0000-4000-a000-0000000000b1')}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const tagged = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-tag', { hasText: 'bug' }) }).first()
     const cell = (await tagged.locator('.block-title-cell').boundingBox())!
     await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
@@ -331,7 +331,7 @@ test('"[] " typed first in a hoisted title makes the block a task', async () => 
   const ws = await launchWith(TRIP)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Ideas').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Ideas')
     await page.locator('.hoist-title').click()

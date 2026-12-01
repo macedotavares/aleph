@@ -84,7 +84,7 @@ test('Cmd+Opt+← closes a clone while its source stays open, and the next press
   const ws = await launchWith(CLONE)
   const { page } = ws
   try {
-    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     const child = page.locator('.block-editor-input', { hasText: /^alpha's child$/ })
     await page.locator('.block-editor-input', { hasText: /^beta$/ }).click()
     await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
@@ -286,7 +286,7 @@ test('Cmd+Opt+← closes a search node whole and a row\'s Properties with their 
   const ws = await launchWith(PANELS)
   const { page } = ws
   try {
-    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     await expect(page.locator('.block-editor-input', { hasText: /^Equipa$/ })).toBeVisible()
     /** Each search node's "Search" toggle on screen, in order: open or folded. */
     const queries = () => page.evaluate(() => [...document.querySelectorAll('.disclosure-toggle')]
@@ -344,7 +344,7 @@ test('Cmd+↓ opens one more level of the caret\'s row at each press, and rings 
   const ws = await launchWith(BRANCH)
   const { page } = ws
   try {
-    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     const shown = (text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) })
     await shown('Top').click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')

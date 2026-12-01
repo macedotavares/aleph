@@ -95,7 +95,7 @@ test.describe('a click on a bullet', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await expect(bullet(page)).toBeVisible()
 
       const opening = recordChildren(page, 600)
@@ -128,7 +128,7 @@ test.describe('a click on a bullet', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await expect(bullet(page)).toBeVisible()
       // Pressed where the bullet stands: a locator's click first waits for
       // it to hold still, which can carry the second press past the window.
@@ -153,7 +153,7 @@ test.describe('a click on a bullet', () => {
     const ws = await launchWith(NESTED)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       // Open b1 inside Bravo, then close Bravo: b1 stays open inside it.
       await bullet(page).click()
       await page.waitForTimeout(400)
@@ -183,7 +183,7 @@ test.describe('a click on a bullet', () => {
       const ws = await launchWith(SOURCE)
       try {
         const { page } = ws
-        await gotoSection(page, 'Home')
+        await gotoSection(page, 'Notebook')
         if (startOpen) {
           await bullet(page).click()
           await page.waitForTimeout(400)

@@ -79,7 +79,7 @@ test('a grouped, sorted list shows each group under its value, and says so on it
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, FRUIT)
     await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
     await expect(chipOf(page, FRUIT).locator('.view-chip')).toHaveText('Text ↑ · By status')
@@ -102,7 +102,7 @@ test("a row's view shows under its text, right above its list, and only while th
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const chip = chipOf(page, FRUIT).locator('.view-chip')
     await expect(row(page, FRUIT)).toBeVisible()
     await expect(chip).toHaveCount(0)
@@ -129,7 +129,7 @@ test('View… follows an undo made while it is open', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const panel = page.locator('.view-panel')
@@ -161,7 +161,7 @@ test('View… names the field a view groups by after the field goes to the trash
     const confirm = page.getByRole('alertdialog')
     if (await confirm.isVisible().catch(() => false)) await confirm.getByRole('button', { name: /Delete|Move/ }).click()
     await expect(text(page, 'status')).toHaveCount(0)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const groupBy = page.locator('.view-panel').getByLabel('Group by')
@@ -176,7 +176,7 @@ test("View… offers the fields the list's rows have, and no others", async () =
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Fruit').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
     const sortBy = page.locator('.view-panel').getByLabel('Sort by')
@@ -191,7 +191,7 @@ test("a group's head hoists its node along the list's path", async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, FRUIT)
     await page.locator('.view-group-head', { hasText: 'To do' }).click()
     await expect(page.locator('.hoist-title')).toHaveText('To do')
@@ -205,7 +205,7 @@ test('Clear takes the whole view off at once, and undo puts it back', async () =
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, FRUIT)
     await expect.poll(() => shown(page, FRUIT)).toEqual(['[To do]', 'Date', 'Pear', '[Doing]', 'Apple', '[No status]', 'Fig'])
     // "Clear" beside the chip.
@@ -235,7 +235,7 @@ test('Clear sits centred beside the chip, on the row and under the title', async
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // How far apart the two centres are, in px (third look, 2026-10-09:
     // the word's own line box sat 2px high).
     const apart = (scope: string) =>
@@ -261,7 +261,7 @@ test("the page title's View button opens View…, and carries a dot while a view
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Fruit has a view: the dot. Chores has none.
     await row(page, FRUIT).locator('.outline-item-bullet').first().dblclick()
     const button = page.locator('.page-view-button')
@@ -289,7 +289,7 @@ test('View… hides completed tasks, kept in the file, and undo shows them again
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, CHORES)
     await expect.poll(() => shown(page, CHORES)).toEqual(['Shopping', 'Dishes', 'Laundry'])
 
@@ -317,7 +317,7 @@ test('a move by hand in a sorted list asks to turn the sort off, and then moves'
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, CHORES)
     await text(page, 'Chores').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'View…' }).click()
@@ -355,7 +355,7 @@ ${drawer('00000000-0000-0000-0000-000000000002')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}`)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const top = () => page.locator('.outline-item-row[data-placement-id] .block-editor-input').allTextContents()
     await expect.poll(top).toEqual(['Pear', 'Apple', 'Fig'])
     const button = page.locator('.section-title-wrapper .page-view-button')
@@ -400,7 +400,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** subject
 ${drawer(SUBJECT, ':TYPE: free\n:MULTI: false\n')}`)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, PAGE).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title-view .view-chip')).toBeVisible()
     await expect(page.locator('.property-table')).toBeVisible()
@@ -447,7 +447,7 @@ ${drawer(DEF, ':TYPE: free\n:MULTI: false\n')}`)
       await page.keyboard.press('Escape')
     }
     // A plain row offers it, as the control.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Pear').click({ button: 'right' })
     await expect(viewItem).toHaveCount(1)
     await page.keyboard.press('Escape')
@@ -503,7 +503,7 @@ test("a sorted list shows its field on each row; Show adds one and takes the sor
   const ws = await launchWith(SHOW_SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, RECIPES)
     await expect(detailsOf(page, 'Sopa')).toHaveText('30')
     await expect(detailsOf(page, 'Bolo')).toHaveText('45')
@@ -548,7 +548,7 @@ test("a search node's Paths puts each result's path above it, in the file, and a
   const ws = await launchWith(SHOW_SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, CITIES)
     await expect(text(page, 'Lisbon')).toBeVisible()
     await expect(page.locator('.row-path')).toHaveCount(0)
@@ -604,7 +604,7 @@ test('a merge takes the done tasks a view hides with the row, into the row it jo
   const ws = await launchWith(HIDING)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await caretAtStart(page, text(page, 'Errands'))
     await page.keyboard.press('Backspace')
     await expect(text(page, 'GroceriesErrands')).toBeVisible()
@@ -620,7 +620,7 @@ test('Backspace on an empty row whose view hides its done tasks keeps the row, w
   const ws = await launchWith(HIDING)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const blank = row(page, id(25)).locator('.block-editor-input').first()
     await blank.click()
     await page.keyboard.press('Backspace')
@@ -652,7 +652,7 @@ test('a row made where a done task hides takes a position of its own', async () 
   const ws = await launchWith(TIE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, id(30)).locator('.outline-item-toggle').first().click()
     await expect(text(page, 'Post office')).toBeVisible()
     const enterAfterPostOffice = async (typed: string) => {
@@ -702,7 +702,7 @@ test('a row tabbed into a closed row whose view hides its done tasks takes a pos
   const ws = await launchWith(TAB_TIE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Buy bread').click()
     await page.keyboard.press('End')
     // The read ahead of the row above, which the caret's arrival starts.

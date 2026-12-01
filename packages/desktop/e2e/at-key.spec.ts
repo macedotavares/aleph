@@ -90,7 +90,7 @@ async function caretAtEnd(page: Page, text: string) {
 async function withHome(fn: (page: Page, ws: Workspace) => Promise<void>) {
   const ws = await launchWith(SOURCE)
   try {
-    await gotoSection(ws.page, 'Home')
+    await gotoSection(ws.page, 'Notebook')
     await editorOf(ws.page, 'Bravo').click()
     await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
     await ws.page.waitForTimeout(300)
@@ -205,7 +205,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Sorted
 *** Kilo
 `)
     try {
-      await gotoSection(ws.page, 'Home')
+      await gotoSection(ws.page, 'Notebook')
       // The caret settles: the sorted row's rows, and Kilo's place among
       // them, are read ahead.
       await caretAtEnd(ws.page, 'Kilo')
@@ -232,7 +232,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 *** Delta
 `)
     try {
-      await gotoSection(ws.page, 'Home')
+      await gotoSection(ws.page, 'Notebook')
       await editorOf(ws.page, 'Bravo').click()
       await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
       await ws.page.waitForTimeout(300)
@@ -326,7 +326,7 @@ ${drawer(XAV)}`
 async function withLinks(fn: (page: Page) => Promise<void>) {
   const ws = await launchWith(LINKS)
   try {
-    await gotoSection(ws.page, 'Home')
+    await gotoSection(ws.page, 'Notebook')
     await expect(editorOf(ws.page, 'Charlie')).toBeVisible()
     await fn(ws.page)
   } finally {
@@ -439,7 +439,7 @@ function readTagged(): string[] {
 async function withChildTags(fn: (page: Page, ws: Workspace) => Promise<void>) {
   const ws = await launchWith(CHILD_TAGS)
   try {
-    await gotoSection(ws.page, 'Home')
+    await gotoSection(ws.page, 'Notebook')
     for (const name of ['Standup', 'Retro']) {
       await editorOf(ws.page, name).click()
       await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
@@ -562,7 +562,7 @@ const callsMade = (ws: Workspace) => ws.app.evaluate(() => (globalThis as unknow
 async function withCopies(fn: (page: Page, ws: Workspace) => Promise<void>) {
   const ws = await launchWith(COPIES)
   try {
-    await gotoSection(ws.page, 'Home')
+    await gotoSection(ws.page, 'Notebook')
     await editorOf(ws.page, 'Plan the trip').click()
     await ws.page.keyboard.press('ControlOrMeta+ArrowDown')
     await ws.page.waitForTimeout(300)
@@ -914,7 +914,7 @@ test.describe('a pill row at its key', () => {
   test('Tab on a pill first in its list rings in the key frame, with no call made', async () => {
     const ws = await launchWith(PILLS)
     try {
-      await gotoSection(ws.page, 'Home')
+      await gotoSection(ws.page, 'Notebook')
       await expect(pillOf(ws.page, 'Pinned')).toBeVisible()
       await pillOf(ws.page, 'Pinned').focus()
       await ws.page.waitForTimeout(250)

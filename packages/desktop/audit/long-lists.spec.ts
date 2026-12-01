@@ -219,7 +219,7 @@ test('long lists', async () => {
   try {
     // The Library: sorted by its view (Created, newest first).
     await step('the Library, first after the load', 'library-first', () => gotoSection(s.page, 'Library'))
-    await step('the Library again', 'library-again', () => gotoSection(s.page, 'Library'), () => gotoSection(s.page, 'Home'))
+    await step('the Library again', 'library-again', () => gotoSection(s.page, 'Library'), () => gotoSection(s.page, 'Notebook'))
     const lib = await readWindow(s, { parentId: LIBRARY, at: { index: 0 }, count: 1 })
     console.log(`[probe] the Library holds ${lib.length} rows`)
     await step('the Library, a window at its end', 'library-end', () => readWindow(s, { parentId: LIBRARY, at: { index: lib.length - 100 }, count: 100 }))
@@ -227,7 +227,7 @@ test('long lists', async () => {
     await step("the Library's orphans counted again", 'library-orphans-again', () => readWindow(s, { parentId: LIBRARY, at: { index: 0 }, count: 0, orphansOnly: true }))
 
     // A long list in your order.
-    await step('a long list, opened', 'long-open', () => openUrl(`aleph://id/${LONG}`), () => gotoSection(s.page, 'Home'))
+    await step('a long list, opened', 'long-open', () => openUrl(`aleph://id/${LONG}`), () => gotoSection(s.page, 'Notebook'))
     const long = await readWindow(s, { parentId: LONG, at: { index: 0 }, count: 1 })
     console.log(`[probe] the long list holds ${long.length} rows`)
     await step('a long list, its first window read', 'long-first', () => readWindow(s, { parentId: LONG, at: { index: 0 }, count: 500 }))
@@ -249,18 +249,18 @@ test('long lists', async () => {
     })
 
     // A tag's page and a search node.
-    await step(`#${t.tag.name}'s page`, 'tag', () => openUrl(`aleph://id/${t.tag.id}`), () => gotoSection(s.page, 'Home'))
+    await step(`#${t.tag.name}'s page`, 'tag', () => openUrl(`aleph://id/${t.tag.id}`), () => gotoSection(s.page, 'Notebook'))
     const tagged = await readEntries(s, { list: { kind: 'tagged', tag: t.tag.name }, start: 0, count: 1 })
     console.log(`[probe] #${t.tag.name} lists ${tagged.length} rows`)
     await step(`#${t.tag.name}'s rows, a window at their end`, 'tag-end', () => readEntries(s, { list: { kind: 'tagged', tag: t.tag.name }, start: Math.max(0, tagged.length - 100), count: 100 }))
-    await step("the most named node's page", 'named', () => openUrl(`aleph://id/${t.named.id}`), () => gotoSection(s.page, 'Home'))
-    if (searchNode !== null) await step('a search node', 'search', () => openUrl(`aleph://id/${searchNode}`), () => gotoSection(s.page, 'Home'))
+    await step("the most named node's page", 'named', () => openUrl(`aleph://id/${t.named.id}`), () => gotoSection(s.page, 'Notebook'))
+    if (searchNode !== null) await step('a search node', 'search', () => openUrl(`aleph://id/${searchNode}`), () => gotoSection(s.page, 'Notebook'))
 
     // After a relaunch on the kept index: nothing kept in memory.
     await s.relaunch()
     await install(s)
     await step('the Library, first after a relaunch', 'library-relaunched', () => gotoSection(s.page, 'Library'))
-    await step('a long list, opened after a relaunch', 'long-relaunched', () => openUrl(`aleph://id/${LONG}`), () => gotoSection(s.page, 'Home'))
+    await step('a long list, opened after a relaunch', 'long-relaunched', () => openUrl(`aleph://id/${LONG}`), () => gotoSection(s.page, 'Notebook'))
   } finally {
     const file = join(outDir, `${label}-long-lists.json`)
     writeFileSync(file, JSON.stringify({ label, blocks: s.run.blocks, tag: t.tag, named: t.named, gestures: out, log: s.run.log }, null, 1))

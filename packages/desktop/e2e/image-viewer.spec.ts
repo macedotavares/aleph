@@ -22,7 +22,7 @@ const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1.5)
 
 /** Pastes a PNG of `width` × `height`, drawn on a canvas, onto a new row of Home. */
 async function pasteImage(page: Page, name: string, width: number, height: number): Promise<void> {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.outline-item-add-row').first().click()
   await page.locator('.block-editor-input:focus').waitFor()
   await page.waitForTimeout(400)

@@ -54,7 +54,7 @@ test('the small buttons stand on the centre of their neighbour, both themes', as
   const { page } = ws
   try {
     // The code block's copy beside the language's capital.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const code = page.locator('.block-editor-input[data-code]').first()
     await code.waitFor()
     for (const theme of THEMES) {

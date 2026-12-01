@@ -43,11 +43,11 @@ test('Home returns to its own view of a node a link opened from the Library', as
   const ws = await launchWith(TWO_PLACES)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`${MAIN} .outline-item-row[data-row-block-id="${JOSE}"] .outline-item-bullet`).first().dblclick()
     const crumbs = page.locator('.breadcrumb-bar')
     await expect(titles(page)).toHaveText(['José Silva'])
-    await expect(crumbs).toContainText('Home')
+    await expect(crumbs).toContainText('Notebook')
 
     // The link is a jump: with two places outside the Library, no path,
     // and no section lit for a node the Library files
@@ -61,9 +61,9 @@ test('Home returns to its own view of a node a link opened from the Library', as
     await expect(crumbs).toHaveCount(0)
     await expect(page.locator('.sidebar-item--active')).toHaveCount(0)
 
-    await page.locator('.sidebar-item', { has: page.locator('.sidebar-item-label', { hasText: /^Home$/ }) }).click()
-    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
-    await expect(crumbs).toContainText('Home')
+    await page.locator('.sidebar-item', { has: page.locator('.sidebar-item-label', { hasText: /^Notebook$/ }) }).click()
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Notebook')
+    await expect(crumbs).toContainText('Notebook')
     await expect(crumbs).not.toContainText('Library')
   } finally {
     await ws.close()

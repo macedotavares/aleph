@@ -94,7 +94,7 @@ describe('createWorkspace', () => {
     withRoot((root, data) => {
       const first = join(root, 'First')
       createWorkspace(data, first, () => {})
-      expect(readFileSync(join(first, 'home.org'), 'utf8')).toMatch(/#\+title: Home\n\* /)
+      expect(readFileSync(join(first, 'home.org'), 'utf8')).toMatch(/#\+title: Notebook\n\* /)
       // Today's month holds the welcome row; the Calendar and the year say nothing (EA12c).
       expect(readdirSync(join(first, 'calendar'))).toEqual([expect.stringMatching(/^\d{4}-\d{2}\.org$/u)])
       expect(existsSync(join(first, 'calendar.org'))).toBe(false)

@@ -73,7 +73,7 @@ const statusRow = (page: Page) =>
 const statusPill = (page: Page) => statusRow(page).locator('.property-field-values .clone-pill')
 
 async function openDocs(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await row(page, DOCS).locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(500)
 }
@@ -82,7 +82,7 @@ test('a tag made task-making gives its blocks a box that sets status, in the fil
   const ws = await launchWith(workspace())
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(row(page, DOCS).locator('.task-checkbox')).toHaveCount(0)
 
     await row(page, DOCS).locator('.block-tag', { hasText: 'task' }).click()
@@ -144,7 +144,7 @@ test('taking one block\'s box off keeps its tag, across a reopen', async () => {
   const ws = await launchWith(workspace({ mapped: true }))
   try {
     let page = ws.page
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, DOCS).click({ button: 'right' })
     await page.locator('.block-context-menu-label', { hasText: 'Remove checkbox' }).click()
     await expect(row(page, DOCS).locator('.task-checkbox')).toHaveCount(0)
@@ -152,7 +152,7 @@ test('taking one block\'s box off keeps its tag, across a reopen', async () => {
     await expect.poll(() => org(ws)).toMatch(/\*\*\* Write docs\s+:task:/)
 
     page = await ws.reopen()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(row(page, DOCS).locator('.block-tag', { hasText: 'task' })).toBeVisible()
     await expect(row(page, DOCS).locator('.task-checkbox')).toHaveCount(0)
   } finally {

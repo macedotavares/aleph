@@ -375,7 +375,7 @@ test('the PDF\'s find is a regular search field', async () => {
     const assets = join(ws.dir, 'assets')
     mkdirSync(assets, { recursive: true })
     writeFileSync(join(assets, 'paper.pdf'), pdfOf([['Hello from the first page'], ['Second page']]))
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.file-chip[data-file-path="assets/paper.pdf"]').first().click()
     const figure = page.locator('.attachment-figure--pdf canvas').first()
     await expect(figure).toBeVisible()
@@ -403,7 +403,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** read the docs now
 *** another row
 `
   await withWorkspace(SOURCE, async ({ page }) => {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const read = row(page, 'read the docs')
     await read.click()
     await read.evaluate((root) => {
@@ -450,7 +450,7 @@ ${drawer(MEETING, ':when: <2026-09-24 Thu>\n')}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** when
 ${drawer(WHEN, ':TYPE: date\n:MULTI: false\n')}`
   await withWorkspace(SOURCE, async ({ page }) => {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
     await meeting.locator('.outline-item-bullet').first().click()
     const value = meeting.locator('.outline-item-row[data-property-value-id]').first()

@@ -28,7 +28,7 @@ test('Cmd+K lists the actions with their keys, and runs one', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+k')
     await expect(palette(ws)).toBeVisible()
     await expect(palette(ws).getByText('Go to', { exact: true })).toBeVisible()
@@ -56,7 +56,7 @@ test('Cmd+K offers every theme but the one set in Settings', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Appearance' }).click()
     await page.locator('.settings-pane').getByRole('radio', { name: 'Dark' }).click()
@@ -76,7 +76,7 @@ test('Enter runs the best match wherever the pointer rests', async () => {
   const { page } = ws
   const twoFrames = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+k')
     const third = (await palette(ws).locator('.palette-item').nth(2).boundingBox())!
     await page.keyboard.press('Escape')
@@ -108,7 +108,7 @@ ${drawer('kp000000-0000-4000-a000-000000000011')}**** A step
 ${drawer('kp000000-0000-4000-a000-000000000012')}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+k')
     for (const [name, keys] of [
       ['Expand a level', '⌥⌘→'], ['Collapse a level', '⌥⌘←'], ['Up a level', '⇧⌘.'],
@@ -129,7 +129,7 @@ test('a row’s action runs on the row the palette opened over, and Bold on its 
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.block-editor-input', { hasText: /^npm install$/ })
     await row.click()
     await page.keyboard.press('ControlOrMeta+k')
@@ -158,7 +158,7 @@ test('/ where a word starts offers the row’s actions; inside a word it is text
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.block-editor-input', { hasText: /^Reading list/ }).first()
     await row.click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
@@ -197,7 +197,7 @@ test('Cmd+K sets a switch or a choice at once, and opens Settings at a value’s
     await expect(palette(ws)).toHaveCount(0)
   }
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+k')
     await expect(palette(ws).locator('.global-search-group-label', { hasText: /^Settings$/ })).toBeVisible()
     const offered = await names()

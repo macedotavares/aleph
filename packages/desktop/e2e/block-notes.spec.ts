@@ -58,7 +58,7 @@ function focused(page: Page): Promise<string> {
 async function withNotes(fn: (page: Page, ws: Workspace) => Promise<void>) {
   const ws = await launchWith(NOTES)
   try {
-    await gotoSection(ws.page, 'Home')
+    await gotoSection(ws.page, 'Notebook')
     await fn(ws.page, ws)
   } finally {
     await ws.close()
@@ -82,7 +82,7 @@ test('Alt+Enter opens a note, saved as body text under the row, kept across a re
     await expect.poll(() => org(ws)).toContain('*** Plain row\n,* a first note\n*** Parent row')
 
     const reopened = await ws.reopen()
-    await gotoSection(reopened, 'Home')
+    await gotoSection(reopened, 'Notebook')
     await expect(noteOf(reopened, 'Plain row')).toHaveValue('* a first note')
   })
 })
@@ -243,7 +243,7 @@ test("a row's note starts where its text starts, past a task's box", async () =>
   const ws = await launchWith(TASKS)
   try {
     const page = ws.page
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     for (const title of ['The plain row', 'Task row', 'Task parent']) {
       const note = noteOf(page, title)
       await expect(note).toBeVisible()

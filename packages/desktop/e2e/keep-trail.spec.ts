@@ -68,7 +68,7 @@ test('Keep keeps a path as a trail on today\'s day, and Dismiss beside it asks a
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await connect(page, 'Carolina Pires', 'Duarte Vaz')
     await expect(page.locator('.helper-pane .connect-result')).toHaveCount(2)
     const byMeeting = resultThrough(page, MEET)
@@ -116,7 +116,7 @@ test('Answer again on a trail\'s page marks the kept path, and its Keep replaces
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await connect(page, 'Carolina Pires', 'Duarte Vaz')
     await resultThrough(page, MEET).locator('.connect-result-action', { hasText: 'Keep' }).click()
     await expect(resultThrough(page, MEET).locator('.connect-result-action')).toHaveText(['Kept'])
@@ -157,7 +157,7 @@ test('with every path dismissed, the page says no other joins them', async () =>
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await connect(page, 'Carolina Pires', 'Duarte Vaz')
     await expect(page.locator('.helper-pane .connect-result')).toHaveCount(2)
     await resultThrough(page, LUNCH).locator('.connect-result-action', { hasText: 'Dismiss' }).click()

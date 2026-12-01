@@ -53,7 +53,7 @@ test('the Welcome screen says what a workspace is, and the first one starts with
     // The window starts over on the new workspace, on today's page.
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     await expect(rowText(page, 'This is today’s page. What you write here belongs to the day.')).toHaveCount(1)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(rowText(page, 'This node is tagged idea')).toHaveCount(1)
   } finally {
     await quitApp(app)

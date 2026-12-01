@@ -34,13 +34,13 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, PROJECTS).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Projects')
 
     // At rest: the path, its first crumb Home's icon, named for the tooltip.
-    await expect(trail(page)).toHaveText(['Home'])
-    await expect(page.locator('.sticky-trail .crumb--icon .crumb-label-hidden')).toHaveText('Home')
+    await expect(trail(page)).toHaveText(['Notebook'])
+    await expect(page.locator('.sticky-trail .crumb--icon .crumb-label-hidden')).toHaveText('Notebook')
     await expect(page.locator('.sticky-trail')).not.toHaveAttribute('data-stuck', 'true')
 
     // Open Aleph, forty rows long.
@@ -59,7 +59,7 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
 
     // Past Aleph's line, into its rows: the title, then Aleph, join.
     await scrollTo(page, 400)
-    await expect(trail(page)).toHaveText(['Home', 'Projects', 'Aleph'])
+    await expect(trail(page)).toHaveText(['Notebook', 'Projects', 'Aleph'])
 
     // Aleph's crumb scrolls back to it, which leaves the trail. The mouse
     // clicks the crumb's centre: `locator.click()` first scrolls the crumb
@@ -70,7 +70,7 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
     const crumb = await trail(page).last().boundingBox()
     expect(crumb).not.toBeNull()
     await page.mouse.click(crumb!.x + crumb!.width / 2, crumb!.y + crumb!.height / 2)
-    await expect(trail(page)).toHaveText(['Home', 'Projects'])
+    await expect(trail(page)).toHaveText(['Notebook', 'Projects'])
     // The smooth scroll may still be moving when the trail first reads so:
     // wait for Aleph's row to rest, then hold it to where the code aims
     // (`scrollToRow`: the scroller's scroll-padding, the band, the trail
@@ -90,7 +90,7 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
 
     // Back to the top: the path alone, in its place.
     await scrollTo(page, 0)
-    await expect(trail(page)).toHaveText(['Home'])
+    await expect(trail(page)).toHaveText(['Notebook'])
     await expect(page.locator('.sticky-trail')).not.toHaveAttribute('data-stuck', 'true')
   } finally {
     await ws.close()
@@ -101,7 +101,7 @@ test('a page with no path shows none at rest, and the title once it scrolls out'
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, PROJECTS).locator('.block-editor-input').first().click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')
     await row(page, ALEPH).locator('.block-editor-input').first().click()
@@ -111,7 +111,7 @@ test('a page with no path shows none at rest, and the title once it scrolls out'
 
     await scrollTo(page, 400)
     // Home's own page: its title is the section, its icon; then the rows.
-    await expect(trail(page)).toHaveText(['Home', 'Projects', 'Aleph'])
+    await expect(trail(page)).toHaveText(['Notebook', 'Projects', 'Aleph'])
     await expect(trail(page).first()).toHaveClass(/crumb--icon/)
 
     // The title's crumb goes back to the top. The mouse presses where the

@@ -19,7 +19,7 @@ test('Back returns to where the outline was scrolled, and Forward to where the n
   const ws = await launchWith(LONG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(row(page, 'Row 80')).toBeAttached()
     await page.locator('.app-main').evaluate(el => { el.scrollTop = 1200 })
     await page.waitForTimeout(300)

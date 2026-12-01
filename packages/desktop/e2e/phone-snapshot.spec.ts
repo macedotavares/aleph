@@ -40,7 +40,7 @@ const orgText = (dir: string) => workspaceText(dir)
 const titles = (dir: string) => Object.values(readSnapshot(dir)?.nodes ?? {}).map(n => n.title)
 
 async function typeInNewHomeRow(page: Page, text: string) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.outline-item-add-row').first().click()
   await page.locator('.block-editor-input:focus').waitFor()
   await page.waitForTimeout(400)

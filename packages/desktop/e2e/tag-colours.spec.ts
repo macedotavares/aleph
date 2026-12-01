@@ -85,7 +85,7 @@ test('the first two tags take neutral and purple, on the chip, the bullet and in
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(row(page, ALPHA_ROW).locator('.block-tag-name')).toHaveText(['alpha'])
 
     const neutral = await resolve(page, 'var(--tag-neutral)')
@@ -140,7 +140,7 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
   const ws = await launchWith(ORG)
   try {
     let page = ws.page
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const teal = await resolve(page, 'var(--tag-teal)')
 
     // The chip opens the tag's page, where the Colour row sits under the title.
@@ -174,7 +174,7 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
     }
     await page.evaluate(() => document.documentElement.removeAttribute('data-theme'))
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     expect((await colorOf(page, ALPHA_ROW)).chip).toBe(teal)
     // The wash is the chip's fill layer, which animates on hover (primitives.css).
     expect(await row(page, ALPHA_ROW).locator('.block-tag').first().evaluate(el => getComputedStyle(el, '::before').backgroundColor)).toBe(wash)
@@ -182,7 +182,7 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
     expect(org(ws)).not.toContain(':COLOR: neutral\n')
 
     page = await ws.reopen()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     expect((await colorOf(page, ALPHA_ROW)).chip).toBe(teal)
     expect(org(ws)).toContain(':COLOR: teal\n')
   } finally {
@@ -194,7 +194,7 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
   const ws = await launchWith(ORG)
   try {
     const page = ws.page
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, ALPHA_ROW).locator('.block-tag', { hasText: 'alpha' }).click()
     await expect(page.locator('.hoist-title')).toHaveText(['alpha'])
     const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
@@ -283,7 +283,7 @@ test('a colour chosen is one undo step, and redo chooses it again', async () => 
   const ws = await launchWith(ORG)
   try {
     const page = ws.page
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, ALPHA_ROW).locator('.block-tag', { hasText: 'alpha' }).click()
     await expect(page.locator('.hoist-title')).toHaveText(['alpha'])
     const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
@@ -308,7 +308,7 @@ test('pinning and unpinning are undo steps', async () => {
   const ws = await launchWith(ORG)
   try {
     const page = ws.page
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const pinned = page.locator('.sidebar-row-name')
     await expect(pinned).toHaveCount(0)
     await row(page, PLAIN_ROW).click({ button: 'right' })
@@ -443,7 +443,7 @@ test("a field's bullet in the Properties table takes the colour of the tag that 
   const ws = await launchWith(FIELDS_ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, BOTH_ROW).locator('.outline-item-bullet').first().click()
     const name = (id: string) => page.locator(`.property-table-key .outline-item-row[data-row-block-id="${id}"]`).first()
     await expect(name(SHARED)).toBeVisible()
@@ -486,7 +486,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 `)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const widgets = page.locator('.pill-widget')
     await expect(widgets).toHaveCount(2)
     // A press past the pill's end, in its row, puts the caret after it, the

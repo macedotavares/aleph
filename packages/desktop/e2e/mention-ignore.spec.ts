@@ -22,7 +22,7 @@ test('Escape and the Ignore row keep a typed @ as text, and the menu stays shut 
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
     const menu = page.locator('.mention-autocomplete-create')
     await editor.click()
@@ -51,7 +51,7 @@ test('Escape and the Ignore row keep a typed @ as text, and the menu stays shut 
 
     // The row remounted: the dismissed @ is still text.
     await gotoSection(page, 'Calendar')
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await editor.click()
     await page.keyboard.press('End')
     await page.keyboard.type(' more', { delay: 30 })

@@ -55,7 +55,7 @@ test('Cmd+click toggles rows; Shift+click takes a range', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expand(page, 'Bravo')
 
     await text(page, 'Alpha').click({ modifiers: ['ControlOrMeta'] })
@@ -90,7 +90,7 @@ test('Cmd+drag adds a marquee to the selection', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Alpha').click({ modifiers: ['ControlOrMeta'] })
 
     // Drag from the whitespace right of Delta down past Echo, holding Cmd.
@@ -112,7 +112,7 @@ test('Tab and Shift+Tab move the selection, and one Cmd+Z undoes each', async ()
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Charlie').click({ modifiers: ['ControlOrMeta'] })
     await text(page, 'Delta').click({ modifiers: ['ControlOrMeta'] })
 
@@ -177,7 +177,7 @@ test('Tab and Shift+Tab on a selection leave every row at its height', async () 
   const ws = await launchWith(LONG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expand(page, 'Deck')
     await expand(page, 'After')
     await page.evaluate(() => {
@@ -206,7 +206,7 @@ test('a selected child travels with its selected parent', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expand(page, 'Bravo')
     await text(page, 'Bravo').click({ modifiers: ['ControlOrMeta'] })
     await text(page, 'Bravo one').click({ modifiers: ['ControlOrMeta'] })
@@ -222,7 +222,7 @@ test('the menu moves and deletes the whole selection', async () => {
   const ws = await launchWith(TREE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Alpha').click({ modifiers: ['ControlOrMeta'] })
     await text(page, 'Echo').click({ modifiers: ['ControlOrMeta'] })
 
@@ -258,7 +258,7 @@ test('a marquee dragged to the bottom edge scrolls and keeps selecting', async (
   const ws = await launchWith(HEAD + many)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const first = (await row(page, 'Row 01').boundingBox())!
     const view = page.viewportSize() ?? { width: 1200, height: 800 }
     await page.mouse.move(first.x + first.width - 4, first.y + first.height / 2)
@@ -306,7 +306,7 @@ ${def(PEOPLE)}`)
   const { page } = ws
   const names = page.locator('.property-table-key')
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Meeting').locator('.outline-item-bullet').first().click()
     await page.waitForTimeout(600)
     await expect(names.locator('.outline-item-bullet')).toHaveCount(2)
@@ -342,7 +342,7 @@ test("a text drag past its line's start stays the text's, and one into the next 
   const ws = await launchWith(PAGE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'A page title').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['A page title'])
     const selection = () => page.evaluate(() => window.getSelection()?.toString() ?? '')

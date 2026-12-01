@@ -68,7 +68,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** ${url}
 ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: base } })
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Keep page is the link's toolbar's (docs/plans/web-link-pill.md), a card under the row or none.
     await page.locator('.block-editor-input .auto-link').first().click()
     await expect(linkBar(page).locator('button')).toHaveCount(5)
@@ -189,7 +189,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** ${url}
 ${drawer(ROW)}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
     const pill = row.locator('.block-editor-input .auto-link').first()
     const portal = page.locator('.portal-view')

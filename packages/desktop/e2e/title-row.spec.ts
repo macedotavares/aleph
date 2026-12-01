@@ -81,7 +81,7 @@ test('ArrowUp from the first row reaches the title, and ArrowDown comes back', a
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Reading list')
 
     // A click right of the text leaves the caret at the end of "Dune".
@@ -118,7 +118,7 @@ test('under a childless title, ArrowDown reaches the + and typing starts the fir
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Ideas').click()
     await page.keyboard.press('ControlOrMeta+.')
     await expect(title(page)).toHaveText('Ideas')
@@ -149,7 +149,7 @@ test('Backspace at the start of the first row leaves the title alone', async () 
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Reading list')
 
     await text(page, 'Dune').click()
@@ -177,7 +177,7 @@ test('deleting the only row leaves the caret in the title', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Lonely')
 
     // A click right of the text leaves the caret at its end.
@@ -201,7 +201,7 @@ test('Cmd+. hoists with the caret in the title; Cmd+Shift+. returns to the row',
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Ideas').click()
     await page.keyboard.press('ControlOrMeta+.')
     await expect(title(page)).toHaveText('Ideas')
@@ -221,7 +221,7 @@ test("the title's menu is the row's menu", async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Reading list').click({ button: 'right' })
     const rowEntries = await menuEntries(page)
     expect(rowEntries).toContain('Move to…')
@@ -245,7 +245,7 @@ test('Attach file… from the title appends the file to the title, as from the r
     await ws.app.evaluate(({ dialog }, path) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as typeof dialog.showOpenDialog
     }, file)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Reading list')
     await title(page).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Attach file…' }).click()
@@ -260,7 +260,7 @@ test('Move to… from the title moves the block, and the breadcrumbs follow it',
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Reading list')
 
     await title(page).click({ button: 'right' })
@@ -283,7 +283,7 @@ test('Delete from the title returns to the parent, and undo brings it back', asy
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Reading list')
 
     await title(page).click({ button: 'right' })
@@ -309,7 +309,7 @@ test('Add tag from the title opens the tag input beside the title', async () => 
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Ideas')
 
     await title(page).click({ button: 'right' })
@@ -363,7 +363,7 @@ test('Turn into from the title: a search node, then a plain block again', async 
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Ideas')
 
     await title(page).click({ button: 'right' })
@@ -387,7 +387,7 @@ test('a click on the title’s line past its end puts the caret at the end', asy
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Ideas')
     const box = (await title(page).boundingBox())!
     // Well right of the text, on the title's line.
@@ -405,7 +405,7 @@ test('ArrowDown on the last row takes the caret to its end before leaving', asyn
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await hoist(page, 'Reading list')
     await text(page, 'Hyperion').click()
     // Caret after "Hy".

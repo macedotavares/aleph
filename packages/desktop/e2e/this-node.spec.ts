@@ -43,7 +43,7 @@ test('a Node clause can name this node, the block the search sits under', async 
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Reading list$/ }) }).first()
       .locator('.outline-item-toggle').first().click()
     await page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"] .outline-item-toggle`).first().click()

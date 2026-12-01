@@ -64,7 +64,7 @@ test('a folded row\'s halo is a seamless oklab gradient through its tags\' colou
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Rows loaded with children start folded: each draws its halo.
     for (const { name } of ROWS) await expect(bulletOf(page, name)).toHaveAttribute('data-collapsed', '')
     await page.mouse.move(2, 2)

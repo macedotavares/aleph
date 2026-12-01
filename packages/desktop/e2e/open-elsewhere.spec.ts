@@ -40,20 +40,20 @@ const sideTitle = (page: Page) => page.locator('.side-pane .hoist-title').last()
 const folded = (page: Page) => projectBullet(page).getAttribute('data-collapsed')
 
 async function backHome(page: Page) {
-  await page.locator('.titlebar-tab', { hasText: 'Home' }).locator('.titlebar-tab-title').click()
-  await expect(activeTab(page)).toHaveText('Home')
+  await page.locator('.titlebar-tab', { hasText: 'Notebook' }).locator('.titlebar-tab-title').click()
+  await expect(activeTab(page)).toHaveText('Notebook')
 }
 
 test('Cmd opens a new tab from a link, a pill row, a clone pill and a bulletâ€™s double click', async () => {
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(clonePill(page)).toBeVisible()
     const was = await folded(page)
 
     await linkInText(page).click({ modifiers: ['ControlOrMeta'] })
-    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
     await expect(activeTab(page)).toHaveText('Project')
     await backHome(page)
 
@@ -84,7 +84,7 @@ test('Shift opens the side pane from a link, a pill row, a clone pill and a bull
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(clonePill(page)).toBeVisible()
     const was = await folded(page)
 
@@ -119,7 +119,7 @@ test('Shift inside the side pane opens the node in the main view, and the paneâ€
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const mainTitle = () => page.locator('.app-main:not(.app-main--side) .hoist-title').last()
     await linkInText(page).click({ modifiers: ['Shift'] })
     await expect(sideTitle(page)).toHaveText('Project')
@@ -168,17 +168,17 @@ test('Pinned\'s and Recent\'s entries open in a new tab with Cmd, the side pane 
   const ws = await launchWith(PINNED)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Meeting opened once, from Cmd+F, so Recent lists it; then back to Home.
     await page.keyboard.press('ControlOrMeta+f')
     await page.locator('.global-search-input').fill('Meeting')
     await page.locator('.global-search-item', { hasText: 'Meeting' }).first().click()
     await expect(page.locator('.hoist-title')).toHaveText(['Meeting'])
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(page.locator('.hoist-title')).toHaveCount(0)
 
     await sidebarEntry(page, 'Pinned', 'Project').click({ modifiers: ['ControlOrMeta'] })
-    await expect(tabs(page)).toHaveText(['Home', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
     await expect(activeTab(page)).toHaveText('Project')
     await backHome(page)
 
@@ -200,7 +200,7 @@ test('Pinned\'s and Recent\'s entries open in a new tab with Cmd, the side pane 
     await expect(menu.locator('.block-context-menu-label')).toContainText(['Open in new tab', 'Open to the side', 'Pin to sidebar'])
     await menu.getByText('Open in new tab').click()
     // A new tab opens beside the one in view.
-    await expect(tabs(page)).toHaveText(['Home', 'Meeting', 'Project'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Meeting', 'Project'])
     await expect(activeTab(page)).toHaveText('Meeting')
   } finally {
     await ws.close()
@@ -211,7 +211,7 @@ test('a result in Cmd+F opens to the side with Shift, in a new tab with Cmd, and
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const results = page.locator('.global-search-item')
     const hints = page.locator('.global-search-footer > span')
     async function search(query: string) {
@@ -229,7 +229,7 @@ test('a result in Cmd+F opens to the side with Shift, in a new tab with Cmd, and
     await expect(sideTitle(page)).toHaveText('Meeting')
     // One tab draws no strip.
     await expect(tabs(page)).toHaveCount(0)
-    await expect(page.locator('.app-main:not(.app-main--side) .section-title')).toHaveText('Home')
+    await expect(page.locator('.app-main:not(.app-main--side) .section-title')).toHaveText('Notebook')
 
     // A Shift+click walks the open pane to the result.
     await search('Project')
@@ -241,7 +241,7 @@ test('a result in Cmd+F opens to the side with Shift, in a new tab with Cmd, and
     await search('Meeting')
     await page.keyboard.press('ControlOrMeta+Shift+Enter')
     await closed()
-    await expect(tabs(page)).toHaveText(['Home', 'Meeting'])
+    await expect(tabs(page)).toHaveText(['Notebook', 'Meeting'])
     await expect(activeTab(page)).toHaveText('Meeting')
     await backHome(page)
 

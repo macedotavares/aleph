@@ -1,6 +1,6 @@
-// Home, and a Library that files itself (O7, docs/plans/o7-home-and-library.md).
+// The Notebook, and a Library that files itself (O7, docs/plans/o7-home-and-library.md).
 //
-// Home is the user's outline, first in the sidebar. The Library is kept by
+// The Notebook (Home's old name) is the user's outline, second in the sidebar. The Library is kept by
 // the app: no rows are written into it by hand, a node in two places is
 // filed there and leaves when it is down to one, and an orphan carries a
 // chip and can be listed alone.
@@ -55,25 +55,26 @@ function rowOf(page: Page, title: string) {
 
 const menuItem = (page: Page, label: string) => page.locator('.block-context-menu-item', { hasText: label })
 
-test('Home comes first in the sidebar, and the app still opens on Today', async () => {
+test('the Calendar comes first in the sidebar and the Notebook second, and the app opens on Today', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await expect(page.locator('.sidebar-item-label').first()).toHaveText('Home')
+    await expect(page.locator('.sidebar-item-label').first()).toHaveText('Calendar')
+    await expect(page.locator('.sidebar-item-label').nth(1)).toHaveText('Notebook')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
-    await gotoSection(page, 'Home')
-    await expect(page.locator('.section-title')).toHaveText('Home')
+    await gotoSection(page, 'Notebook')
+    await expect(page.locator('.section-title')).toHaveText('Notebook')
     await expect(rowOf(page, 'Reading list')).toBeVisible()
   } finally {
     await ws.close()
   }
 })
 
-test('the sidebar keeps Home, Calendar and Graph; the Library, Tags, Properties and Trash fold at its bottom (TV1)', async () => {
+test('the sidebar keeps Calendar, Notebook, Graph and Map; the Library, Tags, Properties and Trash fold at its bottom (TV1)', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
-    await expect(page.locator('.sidebar-sections .sidebar-item-label')).toHaveText(['Home', 'Calendar', 'Graph', 'Map'])
+    await expect(page.locator('.sidebar-sections .sidebar-item-label')).toHaveText(['Calendar', 'Notebook', 'Graph', 'Map'])
     // The workspace goes by its name, without the extension.
     // The workspace's name is its folder's (EA12a).
     await expect(page.locator('.sidebar-workspace-trigger-name')).toHaveText(basename(ws.dir))
@@ -98,7 +99,7 @@ test('the sidebar keeps Home, Calendar and Graph; the Library, Tags, Properties 
     await expect(page.locator('.settings-pane')).toHaveCount(0)
     await expect(settings).toHaveAttribute('aria-pressed', 'false')
     // Cmd+5 to Cmd+8, folded or not.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.sidebar-fold-toggle').click()
     await expect(page.locator('.sidebar-folded .sidebar-item')).toHaveCount(0)
     await expect(page.locator('.sidebar-folded')).toHaveCSS('border-top-width', '0px')
@@ -163,7 +164,7 @@ test("the Library's top level shows no drop line and takes no reorder; a node dr
     const main = page.locator('.app-main:not(.app-main--side)')
     const side = page.locator('.side-pane')
     // Ideas, open to the side.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await main.locator('.block-editor-input', { hasText: /^Ideas$/ }).first().click({ button: 'right' })
     await menuItem(page, 'Open to the side').click()
     await expect(side.locator('.hoist-title').last()).toHaveText('Ideas')
@@ -224,7 +225,7 @@ test('a node in two places is filed; deleting one takes it out, and undo files i
     await expect(rowOf(page, 'Dune')).toBeVisible()
 
     // Delete the rendering under Reading list.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await rowOf(page, 'Reading list').locator('.outline-item-toggle').first().click()
     await page.waitForTimeout(400)
     const clone = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.pill-widget, .block-editor-input', { hasText: /^Dune\u200B?$/ }) })
@@ -240,7 +241,7 @@ test('a node in two places is filed; deleting one takes it out, and undo files i
 
     await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(800)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await gotoSection(page, 'Library')
     await expect(rowOf(page, 'Dune')).toBeVisible()
   } finally {
@@ -287,7 +288,7 @@ test('an orphan shows its chip, and the filter lists only orphans', async () => 
   }
 })
 
-test('Move to… Home takes an orphan out of the Library, and undo puts it back', async () => {
+test('Move to… Notebook takes an orphan out of the Library, and undo puts it back', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
   try {
@@ -295,9 +296,9 @@ test('Move to… Home takes an orphan out of the Library, and undo puts it back'
     await rowOf(page, 'Lonely').click({ button: 'right' })
     await menuItem(page, 'Move to…').click()
     await expect(page.locator('.picker-search')).toBeFocused()
-    // Today and Home first; the blocks edited most recently follow.
+    // Today and Notebook first; the blocks edited most recently follow.
     await expect(page.locator('.picker-item').nth(0)).toHaveText('Today')
-    await expect(page.locator('.picker-item').nth(1)).toHaveText('Home')
+    await expect(page.locator('.picker-item').nth(1)).toHaveText('Notebook')
     await page.locator('.picker-item').nth(1).click()
     await page.waitForTimeout(1500)
 
@@ -306,7 +307,7 @@ test('Move to… Home takes an orphan out of the Library, and undo puts it back'
 
     await page.keyboard.press('ControlOrMeta+z')
     await page.waitForTimeout(1500)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await gotoSection(page, 'Library')
     await expect(rowOf(page, 'Lonely')).toBeVisible()
   } finally {
@@ -378,7 +379,7 @@ test('Delete everywhere leaves the node in the Trash under the page it stood on,
     await expect.poll(() => org(ws.dir)).not.toContain(DUNE)
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry', { hasText: 'Dune' })
-    await expect(entry.locator('.trash-entry-line')).toContainText('Home')
+    await expect(entry.locator('.trash-entry-line')).toContainText('Notebook')
     await entry.locator('.trash-entry-line').hover()
     await entry.getByRole('button', { name: 'Restore' }).click()
     await expect.poll(() => org(ws.dir)).toBe(before)
@@ -425,7 +426,7 @@ test('a tagged row nothing names goes to the Trash from its only page', async ()
   const ws = await launchWith(PEOPLE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await rowOf(page, 'Joaquim').click({ button: 'right' })
     await menuItem(page, 'Delete block').click()
     await expect.poll(() => org(ws.dir)).not.toContain(JOAQUIM)
@@ -440,7 +441,7 @@ test('a tagged row a mention names stays in the Library, and the toast says why 
   const ws = await launchWith(PEOPLE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await rowOf(page, 'Joana').click({ button: 'right' })
     await menuItem(page, 'Delete block').click()
     const toast = page.locator('.toast')
@@ -484,7 +485,7 @@ for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
       await expect.poll(() => org(ws.dir)).toContain('*** see Alpha here\n')
 
       // The mention row, open in its editor with the caret at its end.
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const editor = page.locator(`.app-main .block-editor-input[data-block-id="${SEEING}"]`)
       await expect(editor).toHaveText('see Alpha here')
       await editor.click()
@@ -500,7 +501,7 @@ for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
       await expect(editor).toHaveText(/^see Alpha​? here$/)
       // Leaving the editor writes nothing back over it.
       await page.keyboard.press('Escape')
-      await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+      await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
       await page.waitForTimeout(2500)
       expect(org(ws.dir)).toContain(`*** ${linked}\n`)
 
@@ -514,7 +515,7 @@ for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
       await expect(pills).toHaveCount(0)
       await expect(editor).toHaveText('see Alpha here')
       await page.keyboard.press('Escape')
-      await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+      await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
       await page.waitForTimeout(2500)
       expect(org(ws.dir)).toContain('*** see Alpha here\n')
       expect(org(ws.dir)).not.toContain(linked)
@@ -549,7 +550,7 @@ for (const choice of ['Delete everywhere', 'Keep plain copies'] as const) {
       const side = page.locator('.side-pane')
 
       // Notes, open to the side, with the mention row's caret at its end.
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await main.locator('.block-editor-input', { hasText: /^Notes$/ }).first().click({ button: 'right' })
       await menuItem(page, 'Open to the side').click()
       await expect(side.locator('.hoist-title').last()).toHaveText('Notes')

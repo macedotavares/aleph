@@ -46,7 +46,7 @@ test('a page lists what is near it in meaning and tied to it by nothing, and Cop
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${PAGE}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Receitas de peixe'])
 
@@ -106,7 +106,7 @@ test('a page filed in the Library lists a tagged item filed beside it, and leave
   const ws = await launchWith(FILED)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${PAGE}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Receitas de peixe'])
     // Both are written in full under the Library.

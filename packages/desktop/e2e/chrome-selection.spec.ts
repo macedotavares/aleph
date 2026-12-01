@@ -21,7 +21,7 @@ test('chrome takes no selection; rows, the title and fields do', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const gamma = page.locator('.outline-item-row').filter({ has: page.getByText('Gamma', { exact: true }) }).last()
     await gamma.locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Gamma'])

@@ -64,7 +64,7 @@ async function stopRecorder(page: Page) {
 }
 
 async function openValue(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page
     .locator('.outline-item-row')
     .filter({ has: page.locator('.block-editor-input', { hasText: /^Kick-Off$/ }) })

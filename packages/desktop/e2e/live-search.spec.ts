@@ -59,7 +59,7 @@ test('a task unticked elsewhere on the screen joins an open-tasks search at once
   const ws = await launchWith(HOME)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, 'Open tasks')
     await expect.poll(() => results(page, 'Open tasks')).toEqual(['Draft the brief'])
 
@@ -79,7 +79,7 @@ test('a result ticked inside the search stays until the next click outside it', 
   const ws = await launchWith(HOME)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, 'Open tasks')
     await expect.poll(() => results(page, 'Open tasks')).toEqual(['Draft the brief'])
 
@@ -109,7 +109,7 @@ test('text typed outside a search adds a row at once; typed inside, it stays unt
   const ws = await launchWith(HOME)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await open(page, 'Plumbing')
     await expect.poll(() => results(page, 'Plumbing')).toEqual(['Call the plumber'])
 
@@ -140,7 +140,7 @@ test('a collapsed search node catches up once typing stops, and is current when 
   const ws = await launchWith(HOME)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Pinned, it shows the halo of hidden content only once it finds something.
     await page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Roofing$/ }) }).first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Pin to sidebar' }).click()
@@ -181,7 +181,7 @@ test('a search node pinned and on Home reads its results once for each change se
   const ws = await launchWith(PINNED, { checkChanges: false })
   const { page, app } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(page.locator('.sidebar-row-name', { hasText: 'Plumbing' })).toBeVisible()
     await expect(searchItem(page, 'Plumbing')).toBeVisible()
     await app.evaluate(({ ipcMain }) => {

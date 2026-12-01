@@ -26,7 +26,7 @@ test('Alt+click on a second link swaps the portal, text and all', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const host = page.locator('.outline-item-row', { hasText: /^Host/ }).first()
     await host.locator('.inline-link', { hasText: 'Alpha' }).click({ modifiers: ['Alt'] })
     await expect(portalTitle(page)).toHaveText('Alpha')
@@ -44,7 +44,7 @@ test('a link in a References entry opens its portal there', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page
       .locator('.outline-item-row')
       .filter({ has: page.locator('.block-editor-input', { hasText: /^Alpha$/ }) })
@@ -63,20 +63,20 @@ test('a link in a References entry opens its portal there', async () => {
 test('a row hoisted from inside a portal opens through its one place, and Back returns', async () => {
   // A portal shows a link's target, so opening anything in it is a jump, as
   // the link's click is (docs/plans/library-out-of-paths.md, §1): through
-  // the row's one place, Home › Alpha (Miguel's answer of 2026-10-08).
+  // the row's one place, Notebook › Alpha (Miguel's answer of 2026-10-08).
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const host = page.locator('.outline-item-row', { hasText: /^Host/ }).first()
     await host.locator('.inline-link', { hasText: 'Alpha' }).click({ modifiers: ['Alt'] })
     const child = page.locator('.portal-view .outline-item-row', { hasText: 'alpha child' }).first()
     await child.locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('alpha child')
-    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Home', 'Alpha'])
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Notebook', 'Alpha'])
     await page.keyboard.press('ControlOrMeta+BracketLeft')
     await expect(page.locator('.hoist-title')).toHaveCount(0)
-    await expect(page.locator('.section-title', { hasText: 'Home' })).toBeVisible()
+    await expect(page.locator('.section-title', { hasText: 'Notebook' })).toBeVisible()
   } finally {
     await ws.close()
   }
@@ -88,7 +88,7 @@ test('a portal opens whole: no frame shows its box without its rows', async () =
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const host = page.locator('.outline-item-row', { hasText: /^Host/ }).first()
     await page.evaluate(() => {
       const w = window as unknown as { frames: Array<{ h: number; rows: boolean }>; sampling: boolean }
@@ -160,7 +160,7 @@ test('a portal opens its node one level, its groups closed, and the page keeps i
   const ws = await launchWith(DEEP)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const host = page.locator('.outline-item-row', { hasText: /^Host/ }).first()
     await host.locator('.inline-link', { hasText: 'Lardo' }).click({ modifiers: ['Alt'] })
     const portal = page.locator('.portal-view')

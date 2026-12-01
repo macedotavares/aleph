@@ -22,7 +22,7 @@ test('"Show in graph" centres the node, shows its label and selects it', async (
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^Node 17 / }).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Show in graph' }).click()
     await waitForGraph(page)
@@ -61,7 +61,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 `)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const menuOf = async (text: RegExp) => {
       await page.locator('.block-editor-input', { hasText: text }).first().click({ button: 'right' })
       await expect(page.locator('.block-context-menu-item').first()).toBeVisible()
@@ -121,7 +121,7 @@ ${drawer(C)}`)
     await waitForGraph(page)
     expect(await has(A)).toBe(false)
     // Written while the graph is hidden: there at the next show.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await link(B, A, 'Beta')
     await page.waitForTimeout(1500)
     await gotoSection(page, 'Graph')

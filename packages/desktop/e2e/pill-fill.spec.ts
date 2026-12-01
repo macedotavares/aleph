@@ -66,7 +66,7 @@ test('a selected pill and an open chip fill with the accent toned down, in both 
     writeFileSync(join(ws.dir, 'assets', 'pic.png'), PNG)
     await page.reload()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
 
     const web = page.locator('.block-editor-input .web-link')
     const chip = page.locator('.block-editor-input .file-chip')

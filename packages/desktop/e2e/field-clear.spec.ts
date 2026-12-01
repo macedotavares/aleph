@@ -236,7 +236,7 @@ ${drawer('fc000000-0000-4000-a000-000000000003')}`
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"] .outline-item-bullet`).first().click()
     await expect(page.locator('.search-setup-panel')).toBeVisible()
     const input = page.locator('.search-setup-panel .search-clause-input').first()

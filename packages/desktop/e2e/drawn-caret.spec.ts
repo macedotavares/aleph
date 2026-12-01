@@ -222,7 +222,7 @@ test.describe('the drawn caret', () => {
     const ws = await launchWith(ORG)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await editor(page, /^one two/).click()
       await paintNativeRed(page)
       const { lines, right } = await linesOf(page)
@@ -282,7 +282,7 @@ test.describe('the drawn caret', () => {
     const ws = await launchWith(ORG)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await editor(page, /^Talk to/).click()
       await paintNativeRed(page)
 
@@ -348,7 +348,7 @@ test.describe('the drawn caret', () => {
     const ws = await launchWith(CLONE_ROW)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await editor(page, /^mais coisas$/).click()
       await page.keyboard.press('ArrowUp')
       const widget = page.locator('.pill-widget').first()
@@ -392,7 +392,7 @@ test.describe('the drawn caret', () => {
     const ws = await launchWith(`* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}*** Row one\n*** Row two\n*** Row three\n`)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await editor(page, /^Row two$/).click()
       await page.keyboard.press('ControlOrMeta+ArrowRight')
       await page.waitForTimeout(300)
@@ -435,7 +435,7 @@ test.describe('the drawn caret', () => {
     const ws = await launchWith(`* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}${rows}`)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await editor(page, /^Row number 3$/).click()
       await page.waitForTimeout(300)
 
@@ -490,7 +490,7 @@ test.describe('the drawn caret', () => {
     const ws = await launchWith(ORG)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await page.addStyleTag({ content: '::selection { background: rgb(0, 255, 0) !important; }' })
 
       // The long row's second line.

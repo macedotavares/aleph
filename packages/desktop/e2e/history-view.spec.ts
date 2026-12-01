@@ -26,7 +26,7 @@ const org = (ws: Workspace) => workspaceText(ws.dir)
 const row = (page: Page, text: string) => page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }) }).first()
 
 async function openProject(page: Page): Promise<void> {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await row(page, 'Project').locator('.outline-item-bullet').first().dblclick()
   await expect(page.locator('.hoist-title')).toContainText('Project')
 }
@@ -46,7 +46,7 @@ test('a page as it was, read-only, and Restore inside it', async () => {
     await page.waitForTimeout(1_500)
     page = await ws.relaunch()
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
     await expect(page.locator('.history-bar')).toBeVisible()
@@ -145,7 +145,7 @@ test('a link followed in a past page: Older and Newer step the page it opened', 
   const ws = await launchWith(LINKED)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Other').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toContainText('Other')
     // Two versions of Other, each its row left.
@@ -161,7 +161,7 @@ test('a link followed in a past page: Older and Newer step the page it opened', 
     await page.waitForTimeout(1_500)
 
     // History on Project, then its link to Other.
-    await page.locator('.breadcrumb-bar .crumb', { hasText: 'Home' }).first().click()
+    await page.locator('.breadcrumb-bar .crumb', { hasText: 'Notebook' }).first().click()
     await row(page, 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'History' }).click()
     await expect(page.locator('.history-bar')).toBeVisible()

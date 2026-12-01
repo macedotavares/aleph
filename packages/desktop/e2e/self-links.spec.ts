@@ -27,7 +27,7 @@ test("a page's own links keep their colour, with no underline, no hover and no p
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // On Home, a link to Marcos is a link like any other, in his tag's colour.
     const style = (l: Element) => { const cs = getComputedStyle(l); return { color: cs.color, line: cs.borderBottomColor, cursor: cs.cursor } }
     const martaHome = await page.locator('.inline-link', { hasText: /^Marta Pereira$/ }).first().evaluate(style)

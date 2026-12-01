@@ -166,7 +166,7 @@ test('the @ menu lists her once where her own name matches, and finds her by ano
   const ws = await launchWith(org(':ALIASES: Sofi Mãe\n'))
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await editor(page, TODAY).click()
     await page.keyboard.press('End')
     await page.keyboard.type(' com @sof', { delay: 40 })
@@ -194,7 +194,7 @@ test('a link\'s label becomes one of its target\'s names from Edit label', async
   const ws = await launchWith(org())
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await editor(page, CALLED).locator(`.inline-link[data-link-id="${MARTA}"]`).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Edit label' }).click()
     const field = page.locator('.link-label-editor input')

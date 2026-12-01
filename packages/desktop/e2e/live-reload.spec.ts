@@ -39,7 +39,7 @@ test('a heading written into the file shows in the open window, with no reload, 
   // Home's file, where its rows are level-1 headings (EA12a).
   const org = join(ws.dir, 'home.org')
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(editorOf(page, SECOND)).toHaveText('Second row')
     await page.evaluate(() => {
       ;(window as unknown as { beforeReload: boolean }).beforeReload = true
@@ -74,7 +74,7 @@ test('Show what changed opens the place in History at the reload’s version, or
   const { page } = ws
   const org = join(ws.dir, 'home.org')
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(editorOf(page, SECOND)).toHaveText('Second row')
     writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row\n', '* Written by Claude\n* Second row\n'))
     await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
@@ -132,7 +132,7 @@ test('a row typed in Aleph and a heading appended to the file in the same second
   // Home's file, where its rows are level-1 headings (EA12a).
   const org = join(ws.dir, 'home.org')
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await editorOf(page, FIRST).click()
     await page.keyboard.press('End')
     await page.keyboard.type(', typed')
@@ -156,7 +156,7 @@ test('an undo never reverts an edit made outside: the step is dropped, with the 
   // Home's file, where its rows are level-1 headings (EA12a).
   const org = join(ws.dir, 'home.org')
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await editorOf(page, SECOND).click()
     await page.keyboard.press('End')
     await page.keyboard.type(' typed')
@@ -214,7 +214,7 @@ test('a change of many nodes made outside lands in slices: the line counts them,
   const outside = page.locator('.app-main .outline-item-row .block-editor-input', { hasText: /^Outside row \d+$/u })
   const typed = page.locator('.app-main .block-editor-input', { hasText: /typed/u })
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(editorOf(page, SECOND)).toHaveText('Second row')
     // The caret at the end of the first row, as someone reading their notes leaves it.
     await editorOf(page, FIRST).click()
@@ -323,7 +323,7 @@ ${drawer('lr000000-0000-4000-a000-000000000006')}${filler}`,
   const outside = page.locator('.app-main .outline-item-row .block-editor-input', { hasText: /^Outside row \d+$/u })
   const typed = page.locator('.app-main .block-editor-input', { hasText: /typed/u })
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(editorOf(page, LINKED)).toHaveText('Linked row')
     // The caret at the end of the first row.
     await editorOf(page, FIRST).click()
@@ -423,7 +423,7 @@ test('a page whose node an edit outside deleted moves up its path', async () => 
   // Home's file, where its rows are level-1 headings (EA12a).
   const org = join(ws.dir, 'home.org')
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const second = page.locator('.outline-item-row').filter({ has: page.locator('.block-editor-input', { hasText: /^Second row$/ }) }).first()
     await second.locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toContainText('Second row')
@@ -444,7 +444,7 @@ test('a file the layout doesn’t name is left out, and the toast names it', asy
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     writeFileSync(join(ws.dir, 'home 2.org'), '* A copy iCloud kept\n')
     await expect(page.locator('.toast')).toHaveText('Left out of the workspace: home 2.org')
     await expect(page.locator('.block-editor-input', { hasText: /^A copy iCloud kept$/ })).toHaveCount(0)
@@ -467,7 +467,7 @@ test('a value heading typed into a Properties outline by hand is read as the row
   const { page } = ws
   const org = join(ws.dir, 'home.org')
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(editorOf(page, FIRST)).toHaveText('First row')
     const outline = '** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n*** mood\n**** calm, typed in Emacs\n'
     writeFileSync(org, readFileSync(org, 'utf8').replace(`:ID: ${FIRST}\n:CREATED: ${STAMP}\n:END:\n`, `:ID: ${FIRST}\n:CREATED: ${STAMP}\n:END:\n${outline}`))
@@ -483,7 +483,7 @@ test('a value heading typed into a Properties outline by hand is read as the row
 
     // The row's next save writes the value back with its own id and times,
     // under the property as typed.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await editorOf(page, FIRST).click()
     await page.keyboard.press('End')
     await page.keyboard.type(', edited')
@@ -521,7 +521,7 @@ ${drawer(SECOND)}`)
     if ((await bullet.getAttribute('data-collapsed')) !== null) await bullet.click()
   }
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(rowsOf(HOME, 'First row')).toHaveCount(1)
     // Emacs places the first row under the second, with no label.
     writeFileSync(org, `${readFileSync(org, 'utf8')}** [[id:${FIRST}]]\n`)

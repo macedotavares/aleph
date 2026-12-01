@@ -1,4 +1,4 @@
-// Cmd+1, 2 and 3 open Home, Calendar and Graph, the sidebar's order
+// Cmd+1, 2 and 3 open the Calendar, the Notebook and the Graph, the sidebar's order
 // (TASKS.md, App & settings), from anywhere, a row being typed in included.
 
 import { expect, test } from '@playwright/test'
@@ -8,20 +8,20 @@ test('Cmd+1, 2, 3 open the sidebar sections, even from a row being edited', asyn
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const active = page.locator('.sidebar-item--active .sidebar-item-label')
-    await expect(active).toHaveText('Home')
+    await expect(active).toHaveText('Notebook')
 
     await page.keyboard.press('ControlOrMeta+3')
     await expect(active).toHaveText('Graph')
     await expect(page.locator('.graph-view')).toBeVisible()
 
-    await page.keyboard.press('ControlOrMeta+2')
+    await page.keyboard.press('ControlOrMeta+1')
     await expect(active).toHaveText('Calendar')
 
     // With the caret in a row, the shortcut still switches, and types no digit.
-    await page.keyboard.press('ControlOrMeta+1')
-    await expect(active).toHaveText('Home')
+    await page.keyboard.press('ControlOrMeta+2')
+    await expect(active).toHaveText('Notebook')
     await page.locator('.outline-item-add-row').first().click()
     const editor = page.locator('.block-editor-input:focus')
     await expect(editor).toHaveCount(1)
@@ -30,14 +30,14 @@ test('Cmd+1, 2, 3 open the sidebar sections, even from a row being edited', asyn
     await page.keyboard.press('ControlOrMeta+3')
     await expect(active).toHaveText('Graph')
     await page.keyboard.press('ControlOrMeta+1')
-    await expect(active).toHaveText('Home')
+    await expect(active).toHaveText('Calendar')
     await expect(page.locator('.block-editor-input', { hasText: /3/ })).toHaveCount(0)
   } finally {
     await ws.close()
   }
 })
 
-test('Cmd+Shift+2 opens Today, where Cmd+2 returns to the day left', async () => {
+test('Cmd+Shift+2 opens Today, where Cmd+1 returns to the day left', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     const { page } = ws
@@ -50,14 +50,14 @@ test('Cmd+Shift+2 opens Today, where Cmd+2 returns to the day left', async () =>
     await expect(marker).toHaveCount(0)
     const yesterday = await day.textContent()
 
-    await page.keyboard.press('ControlOrMeta+1')
-    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
     await page.keyboard.press('ControlOrMeta+2')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Notebook')
+    await page.keyboard.press('ControlOrMeta+1')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
     await expect(day).toHaveText(yesterday!)
 
-    await page.keyboard.press('ControlOrMeta+1')
-    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Home')
+    await page.keyboard.press('ControlOrMeta+2')
+    await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Notebook')
     await page.keyboard.press('ControlOrMeta+Shift+Digit2')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
     await expect(marker).toBeVisible()

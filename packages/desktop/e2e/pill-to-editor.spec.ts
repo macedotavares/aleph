@@ -37,7 +37,7 @@ const anaInHome = (page: Page) =>
   page.locator('.outline-item-row[data-row-key]', { hasText: 'Ana Costa' }).last()
 
 async function addAna(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.outline-item-add-row').last().click()
   await page.waitForTimeout(400)
   await page.keyboard.type('Ana Costa #pessoa', { delay: 30 })
@@ -84,7 +84,7 @@ test('a row that goes back from pill to editor keeps its text', async () => {
   const editorRow = (text: RegExp) =>
     page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: text }) })
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Typed into a new row, so her editor starts empty.
     await page.locator('.outline-item-add-row').last().click()
     await page.waitForTimeout(400)
@@ -158,7 +158,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Keep me
   const { page } = ws
   const row = (text: string) => page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }).first()
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Blank the editor from outside, as the pill seed did: no typing.
     await row('Keep me').click()
     await row('Keep me').evaluate((el) => { el.textContent = '' })

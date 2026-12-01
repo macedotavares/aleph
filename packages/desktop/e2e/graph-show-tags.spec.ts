@@ -69,7 +69,7 @@ test('tags are hidden as the graph opens, come back with the switch, and stay fo
     await shown(page, 'tag:person').toBe(true)
     await dashedShown(page).toBeGreaterThan(0)
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await gotoSection(page, 'Graph')
     await shown(page, 'tag:person').toBe(true)
   } finally {
@@ -119,7 +119,7 @@ test('"Show in graph" on an untagged block turns "Show untagged" on', async () =
     await untagged.click()
     await expect(untagged.locator('.switch')).toHaveAttribute('aria-checked', 'false')
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page
       .locator('.outline-item-row')
       .filter({ has: page.locator('.block-editor-input', { hasText: /^Rui knows/ }) })
@@ -172,7 +172,7 @@ test('"Show days" leaves the calendar\'s days out with their edges, and "Show in
     await shown(page, MEETING).toBe(true)
 
     // A day asked for in the graph turns the switch back on.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page
       .locator('.outline-item-row')
       .filter({ has: page.locator('.block-editor-input', { hasText: /^Kickoff on/ }) })

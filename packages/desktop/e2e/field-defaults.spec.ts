@@ -61,7 +61,7 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^Write the report$/ }).first().click()
     await page.keyboard.press('End')
     await page.keyboard.type(' #tare', { delay: 40 })
@@ -108,7 +108,7 @@ test("a system field's value has a bullet where the other values' bullets are, a
   const ws = await launchWith(source)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator(`.outline-item-row[data-row-block-id="${TAGGED}"]`).first()
     await row.locator('.outline-item-bullet').first().click()
     const made = page.locator(`.property-field-system[data-field-property-id="${MADE}"]`)
@@ -210,7 +210,7 @@ test("a number field's Default is typed in place, drawn as the other settings' v
     await page.keyboard.press('Enter')
     await expect.poll(() => drawerOf(ws, AGE)).toContain(':DEFAULT: 13')
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^Write the report$/ }).first().click()
     await page.keyboard.press('End')
     await page.keyboard.type(' #tare', { delay: 40 })
@@ -262,7 +262,7 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
     await page.locator('.settings-popover .settings-popover-item', { hasText: /^Now$/ }).click()
     await expect.poll(() => drawerOf(ws, WHEN)).toContain(':DEFAULT: now')
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^Write the report$/ }).first().click()
     await page.keyboard.press('End')
     await page.keyboard.type(' #tare', { delay: 40 })
@@ -366,7 +366,7 @@ test('a Date set by Task done shows the tick, and goes empty on an untick', asyn
   const ws = await launchWith(source)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator(`.outline-item-row[data-row-block-id="${SHIP}"]`).first()
     await row.locator('.outline-item-bullet').first().click()
     const cell = page.locator(`.property-field-system[data-field-property-id="${DONE_AT}"]`)
@@ -412,7 +412,7 @@ test('a task tagged under a meeting takes its projecto, and undo takes it away w
   const ws = await launchWith(FROM_PARENT)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${MEETING}"] .outline-item-toggle`).first().click()
     await page.locator('.block-editor-input', { hasText: /^Send the brief$/ }).first().click()
     await page.keyboard.press('End')
@@ -434,7 +434,7 @@ test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo
   const ws = await launchWith(FROM_PARENT)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const book = page.locator('.block-editor-input', { hasText: /^Book the room/ }).first()
     // Its bullet's disc, which says the row holds something: none while its field is empty.
     const disc = page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first()

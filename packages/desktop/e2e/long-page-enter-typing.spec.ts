@@ -79,7 +79,7 @@ const START = 300
 test('a page of 1,200 rows opened from a link: Enter at its end and a phrase typed at once make one row', async () => {
   const ws = await launchWith(page0(N))
   try {
-    await gotoSection(ws.page, 'Home')
+    await gotoSection(ws.page, 'Notebook')
     await openFromLink(ws.page)
     await enterAndType(ws.page)
   } finally {
@@ -91,7 +91,7 @@ test('a page grown past 500 rows by a paste while it is open: Enter at its end a
   const ws = await launchWith(page0(START))
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openFromLink(page)
     await caretAtEndOf(page, `Row ${START}`)
     await page.keyboard.press('Enter')
@@ -109,7 +109,7 @@ test('a page grown past 500 rows by an edit outside Aleph while it is open: Ente
   const ws = await launchWith(page0(START))
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openFromLink(page)
     // The watch reloads the file with the page open.
     const file = fileHolding(ws.dir, rowId(START))

@@ -39,7 +39,7 @@ test.describe('Enter in the # menu, typed at full speed', () => {
     const ws = await launchWith(UNDO_HOME)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await typeAtEnd(page, 'Plans for May')
       await typeTag(page, 'trip')
       await page.keyboard.press('Enter')
@@ -53,7 +53,7 @@ test.describe('Enter in the # menu, typed at full speed', () => {
     const ws = await launchWith(UNDO_HOME)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await typeAtEnd(page, 'Plans for May')
       await typeTag(page, 'pes')
       await page.keyboard.press('Enter')
@@ -67,7 +67,7 @@ test.describe('Enter in the # menu, typed at full speed', () => {
     const ws = await launchWith(UNDO_HOME)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await typeAtEnd(page, 'Plans for May')
       await typeTag(page, 'trip')
       await page.keyboard.press('Enter')
@@ -84,7 +84,7 @@ test.describe('Enter in the # menu, typed at full speed', () => {
     const ws = await launchWith(UNDO_HOME)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await row(page, 'Plans for May').locator('.outline-item-bullet').first().dblclick()
       await expect(page.locator('.hoist-title')).toHaveText(['Plans for May'])
       await page.locator('.hoist-title').click()
@@ -109,7 +109,7 @@ test.describe('Enter in the # menu, typed at full speed', () => {
     const ws = await launchWith(UNDO_HOME)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await row(page, 'Plans for May').locator('.block-editor-input').first().click({ button: 'right' })
       await page.locator('.block-context-menu-item', { hasText: 'Add tag' }).click()
       const input = page.locator('.block-tag-input')

@@ -21,7 +21,7 @@ test('Backspace through a mention row leaves the caret at the end of the row abo
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     await page.locator('.block-editor-input', { hasText: /^Today$/ }).first().click()
     await page.evaluate(() => {
       const el = document.activeElement as HTMLElement

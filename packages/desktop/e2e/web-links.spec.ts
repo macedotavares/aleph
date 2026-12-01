@@ -92,7 +92,7 @@ test('a web link is one piece, a press selects it and shows its toolbar, and Cmd
   const { page } = ws
   try {
     const opened = await fakeBrowser(ws)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const see = row(page, /^see/)
     await expect(see).toHaveText('see the site now')
     await expect(row(page, /^bare/)).toHaveText('bare https://y.org here')
@@ -162,7 +162,7 @@ test('the caret steps over a web link, Backspace takes it in two steps, and typi
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const see = row(page, /^see/)
     const link = see.locator('.web-link')
     const word = await textBox(see, 'see')
@@ -194,7 +194,7 @@ test('Enter on a selected web link, its toolbar’s Edit link, or a double press
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const see = row(page, /^see/)
     const editor = page.locator('.link-label-editor')
     const label = editor.getByLabel('Link label')
@@ -230,7 +230,7 @@ test('an address pasted over selected text links it, undone in one step', async 
   const ws = await launchWith(SOURCE)
   const { app, page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const read = row(page, /^read/)
     await read.click()
     await page.keyboard.type(' ok')
@@ -260,7 +260,7 @@ test('an address pasted alone is a web link to itself, and one typed is a pill o
   const ws = await launchWith(SOURCE)
   const { app, page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-add-row').first().click()
     await expect(caretRow(page)).toHaveCount(1)
     await app.evaluate(({ clipboard }) => clipboard.writeText('https://pasted.example.com/page'))
@@ -298,7 +298,7 @@ ${drawer('wl000000-0000-4000-a000-000000000011')}*** See [[https://example.com/x
 ${drawer('wl000000-0000-4000-a000-000000000012')}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     for (const sel of ['.auto-link', '.web-link']) {
       await expect(page.locator(sel)).toHaveCount(1)
       // Each width the row can take, from narrow to wide: the widths where
@@ -334,7 +334,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** SEE [[https://example.com/x
 ${drawer('wl000000-0000-4000-a000-000000000021')}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const see = row(page, /^SEE/)
     const link = see.locator('.web-link')
     for (const theme of ['light', 'dark'] as const) {
@@ -373,7 +373,7 @@ test('the Link picker takes an address, opens on a link a selection covers, and 
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const read = row(page, /^read/)
     await read.click()
     await select(page, read, 'docs')

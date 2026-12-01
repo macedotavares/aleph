@@ -62,7 +62,7 @@ test('a tagged bullet stands as bright as a plain one: dot and magnifier, at res
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const search = page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"]`).first()
     await expect(search.locator('.outline-item-bullet')).toHaveAttribute('data-glyph', 'search')
     await page.mouse.move(0, 0)

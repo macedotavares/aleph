@@ -31,7 +31,7 @@ test('a Date cell takes a date in words', async () => {
   const ws = await launchWith(SOURCE.replace(drawer(MEETING), drawer(MEETING, ':when: <2026-10-01 Thu>\n')))
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting$/ }) }).first()
     await meeting.locator('.outline-item-bullet').first().click()
     const value = meeting.locator('.outline-item-row[data-property-value-id]').first()
@@ -57,7 +57,7 @@ test('@ offers a date in words first, and links its day', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^Lunch$/ }).click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
     await page.keyboard.type(' @next friday', { delay: 30 })

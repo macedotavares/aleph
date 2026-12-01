@@ -45,7 +45,7 @@ test("a Date field's clause takes a time, and the live Today and Now, from the p
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"] .outline-item-bullet`).first().dblclick()
     const clause = page.locator('.search-clause-row').nth(0)
     const chip = clause.locator('.search-clause-chip')
@@ -88,7 +88,7 @@ test('Created, Edited and Done: a time for before and after, none for "on", and 
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"] .outline-item-bullet`).first().dblclick()
     const clause = page.locator('.search-clause-row').nth(1)
     const chip = clause.locator('.search-clause-chip')

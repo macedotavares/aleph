@@ -15,7 +15,7 @@ const PAGE = at('ae000000-0000-4000-a000-000000000001', 'Meeting notes')
 
 describe('a path', () => {
   it('leaves Pinned and Root out', () => {
-    expect(pathCrumbs([ROOT, HOME, PAGE]).map((c) => c.label)).toEqual(['Home', 'Meeting notes'])
+    expect(pathCrumbs([ROOT, HOME, PAGE]).map((c) => c.label)).toEqual(['Notebook', 'Meeting notes'])
     expect(pathCrumbs([ROOT, at(FAVORITES_BLOCK_ID, 'Favorites')])).toEqual([])
   })
 

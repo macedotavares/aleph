@@ -50,7 +50,7 @@ test('a title that repeats text shown in full stays off', async () => {
   const ws = await launchWith(TRAIL)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Rows start collapsed: hoist one level at a time.
     for (const name of ['Alpha', LONG, 'Leaf']) {
       const row = page.locator('.outline-item-row').filter({ has: page.getByText(name, { exact: true }) }).first()

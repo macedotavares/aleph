@@ -29,7 +29,7 @@ test('undoing the only row of a day leaves the caret on its +', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting with Marta$/ }) }).first()
     await meeting.locator('.outline-item-bullet').first().click()
     await meeting.locator('.outline-item-row[data-property-value-id] .outline-item-bullet').first().dblclick()

@@ -35,7 +35,7 @@ test('new keys for Bold run it, the old ones do nothing, and a relaunch keeps th
   const ws = await launchWith(SOURCE)
   let { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openShortcuts(page)
     const bold = page.getByLabel('Bold keys')
     await expect(bold).toHaveText('⌘B')
@@ -65,7 +65,7 @@ test('new keys for Bold run it, the old ones do nothing, and a relaunch keeps th
 
     // A relaunch keeps them; Reset all puts ⌘B back.
     page = await ws.relaunch()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openShortcuts(page)
     await expect(page.getByLabel('Bold keys')).toHaveText('⇧⌘B')
     await page.getByRole('button', { name: 'Reset all' }).click()
@@ -79,7 +79,7 @@ test('keys another action had move, and it says so', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openShortcuts(page)
     await page.getByLabel('Italic keys').click()
     await page.keyboard.press('ControlOrMeta+b')

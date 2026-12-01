@@ -33,7 +33,7 @@ const SOURCE =
 
 /** Zoom into the memo row, and open one of its fields from the tray. */
 async function openField(page: Page, name: string) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .outline-item-bullet`).first().click()
   await page.waitForTimeout(600)
   await openFieldFromTray(page, name)
@@ -45,7 +45,7 @@ test('a lone @ in a row lists the recent nodes, without the row itself', async (
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
     await editor.click()
     await page.keyboard.press('End')
@@ -107,7 +107,7 @@ async function rowLinksAfter(keys: string[]): Promise<string[]> {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
     await editor.click()
     await page.keyboard.press('End')
@@ -171,7 +171,7 @@ test('"@", a name typed at once and Enter never link a recent node', async () =>
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const editor = page.locator(`.outline-item-row[data-row-block-id="${ROW}"] .block-editor-input`).first()
     await editor.click()
     await page.keyboard.press('End')

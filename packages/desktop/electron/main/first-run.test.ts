@@ -70,6 +70,12 @@ describe('firstRunOrg', () => {
     }
   })
 
+  it('names the Notebook and the Calendar with the keys the sidebar gives them', () => {
+    const text = firstRunOrg(TODAY)
+    expect(text).toContain('The tips are in the Notebook: press ~⌘2~, or click Notebook in the sidebar.')
+    expect(text).toContain('Every day has a page in the Calendar (~⌘1~)')
+  })
+
   it('loads the tips under Home and a day under Calendar, with every link resolved', () => {
     withDir(dir => {
       const text = firstRunOrg(TODAY)

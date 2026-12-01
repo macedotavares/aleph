@@ -84,7 +84,7 @@ for (const N of SIZES) {
     const ws = await launchWith(source(N))
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await expect(editor(page, 'Row 1')).toBeVisible()
       expect(await mounted(page)).toBeLessThan(150)
       await expect(editor(page, `Row ${N}`)).toHaveCount(0)
@@ -106,7 +106,7 @@ for (const N of SIZES) {
     const ws = await launchWith(source(N))
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await clickEnd(page, 'Row 3')
       await scrollToEnd(page, `Row ${N}`)
       await expect(editor(page, 'Row 3')).toHaveCount(1)
@@ -124,7 +124,7 @@ for (const N of SIZES) {
     const ws = await launchWith(source(N))
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await clickEnd(page, 'Row 1')
       // As a held key repeats: a frame between presses.
       for (let i = 0; i < 80; i++) {
@@ -147,7 +147,7 @@ for (const N of SIZES) {
     const ws = await launchWith(source(N))
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await scrollToEnd(page, `Row ${N}`)
       await clickEnd(page, `Row ${N}`)
       await page.keyboard.press('Enter')
@@ -165,7 +165,7 @@ for (const N of SIZES) {
     const ws = await launchWith(source(N))
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const bullet = (await row(page, rowId(1)).locator('.outline-item-bullet').first().boundingBox())!
       const target = (await row(page, rowId(5)).boundingBox())!
       await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
@@ -188,7 +188,7 @@ for (const N of SIZES) {
     const ws = await launchWith(source(N))
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await expect(editor(page, 'Row 1')).toBeVisible()
       // The title's transform on every frame of the next second: a flight
       // starts on the row's glyphs and shows as a translate.
@@ -220,7 +220,7 @@ for (const N of SIZES) {
     const ws = await launchWith(source(N))
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const parent = row(page, rowId(WITH_CHILDREN))
       await parent.locator('.outline-item-bullet').first().click()
       await expect(editor(page, 'Child 1')).toBeVisible()
@@ -243,7 +243,7 @@ for (const N of SIZES) {
     const ws = await launchWith(source(N))
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await expect(editor(page, 'Row 1')).toBeVisible()
       expect(await mounted(page)).toBeLessThan(N / 2)
       await clickEnd(page, 'Row 1')

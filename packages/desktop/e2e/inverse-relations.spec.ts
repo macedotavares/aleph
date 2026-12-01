@@ -33,7 +33,7 @@ test('a node lists who points at it under the field’s name, and the name is se
   const { page } = ws
   const org = () => workspaceText(ws.dir)
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${LARDO}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Lardo'])
     const people = page.locator('.inverse-relations-section .references-subsection', { hasText: 'People' })
@@ -72,7 +72,7 @@ test('a node lists who points at it under the field’s name, and the name is se
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(org).toMatch(/\*\*\* site\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:INVERSE: Places\n:END:\n/)
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     while (await page.locator('.hoist-title').count() > 0) {
       await page.locator('.breadcrumb-bar .crumb').first().click()
       await page.waitForTimeout(200)
@@ -152,7 +152,7 @@ test('a part-of field lists its holders as Parts, each opening to its own, and t
     await expect(page.locator('.settings-row-input[aria-label="Listed on the value as"]')).toHaveAttribute('placeholder', 'Parts')
 
     // Portugal lists Lisbon under Parts; Lisbon, opened, lists Alfama.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${PT}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Portugal'])
     const parts = page.locator('.inverse-relations-section .references-subsection', { hasText: 'Parts' }).first()
@@ -240,7 +240,7 @@ test('a field on two tags sets each one’s heading and switch apart, and the va
     await expect(page.locator('.settings-row', { hasText: 'A iniciativa is part of its projecto' })).toBeVisible()
 
     // Command Center lists its initiatives and its meetings apart.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${CC}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Command Center'])
     const section = (name: string) => page.locator('.inverse-relations-section .references-subsection', { hasText: name })
@@ -275,7 +275,7 @@ ${drawer(COMPANY, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:INVERSE: People\
   const ws = await launchWith(org)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${LARDO}"] .outline-item-toggle`).first().click()
     // Lardo's row is the one with Relations on Home.
     const people = page.locator('.inverse-relations-section .references-subsection', { hasText: 'People' })
@@ -317,7 +317,7 @@ ${drawer(DIRECTOR, ':TYPE: free\n:MULTI: false\n')}`
     await page.keyboard.press('Enter')
     await expect.poll(() => workspaceText(ws.dir)).toMatch(/\*\*\* director\n:PROPERTIES:\n(?::[A-Z_]+: .*\n)*:INVERSE: Films\n:END:\n/)
 
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${WONG}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Wong'])
     const films = page.locator('.inverse-relations-section .references-subsection', { hasText: 'Films' })

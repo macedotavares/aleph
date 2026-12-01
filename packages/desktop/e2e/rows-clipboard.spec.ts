@@ -75,7 +75,7 @@ test('copied rows paste as copies with their children, after the row the caret i
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await selectRow(page, 'Meeting')
     await page.keyboard.press('ControlOrMeta+c')
     await expect
@@ -107,7 +107,7 @@ test('a cut row pastes back with its ID, and a mention of it still resolves', as
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await selectRow(page, 'Meeting')
     await page.keyboard.press('ControlOrMeta+x')
     await expect.poll(() => rows(page)).toEqual(['Bruno', 'Plans', 'see Meeting'])
@@ -129,7 +129,7 @@ test('indented text pasted into an empty row lands as rows with depth, open, and
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-add-row').last().click()
     await page.locator('.block-editor-input:focus').waitFor()
     await app.evaluate(({ clipboard }) => clipboard.writeText('Trip\n  - pack\n    - passport\n  - book'))
@@ -138,7 +138,7 @@ test('indented text pasted into an empty row lands as rows with depth, open, and
     await expect.poll(() => org(ws.dir)).toContain('*** Trip\n**** pack\n***** passport\n**** book\n')
     await page.keyboard.press('Escape')
     const reopened = await ws.reopen()
-    await gotoSection(reopened, 'Home')
+    await gotoSection(reopened, 'Notebook')
     await expect.poll(() => rows(reopened)).toContain('Trip')
     expect(org(ws.dir)).toContain('*** Trip\n**** pack\n***** passport\n**** book\n')
   } finally {
@@ -150,7 +150,7 @@ test('Cmd+D duplicates the row right after it, and one undo takes the copy back'
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Bruno').click()
     await page.keyboard.press('ControlOrMeta+d')
     await expect.poll(() => rows(page)).toEqual(['Meeting', 'Bruno', 'Bruno', 'Plans', 'see Meeting'])
@@ -168,7 +168,7 @@ test('the row menu duplicates a selection', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await selectRow(page, 'Bruno')
     await text(page, 'Plans').click({ modifiers: ['ControlOrMeta'] })
     await row(page, 'Bruno').click({ button: 'right' })
@@ -183,7 +183,7 @@ test('Select All takes the row\'s text first, then every row of the page, which 
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await text(page, 'Bruno').click()
     await clickMenu(app, 'Select All')
     await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe('Bruno')
@@ -203,7 +203,7 @@ test('Select All climbs from a nested row: itself, its parent, the parent\'s sib
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Meeting').locator('.outline-item-bullet').first().click()
     await text(page, 'Agreed on budget').click()
     const selected = () =>
@@ -234,7 +234,7 @@ test('Paste as Clones places the copied row itself', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await selectRow(page, 'Bruno')
     await page.keyboard.press('ControlOrMeta+c')
     await page.keyboard.press('Escape')

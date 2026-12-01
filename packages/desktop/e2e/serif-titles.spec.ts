@@ -93,7 +93,7 @@ test('titles and day headings are set in Source Serif at their pinned optical si
     await page.emulateMedia({ colorScheme: 'light' })
 
     // A page's title, and a hoisted row's; the rows under them stay in Geist.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Reading list$/ }) }).first()
     await expect(row).toBeVisible()
     expect((await style(page.locator('.section-title').first())).family).toMatch(/^"Source Serif 4 Variable"/)

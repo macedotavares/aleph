@@ -44,7 +44,7 @@ test('the setup panel starts under the chevron, where the property table does, h
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Shelf').locator('.outline-item-bullet').first().click()
     await expect(page.locator('.search-setup-panel')).toBeVisible()
     const inRow = await insetOf(page, 'Search')
@@ -91,7 +91,7 @@ test('the first result starts a step below the setup panel, hoisted and in a row
   const ws = await launchWith(RESULTS)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await row(page, 'Books').locator('.outline-item-bullet').first().click()
     await expect(page.locator('.search-setup-panel')).toBeVisible()
     await page.waitForTimeout(600)

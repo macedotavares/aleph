@@ -21,7 +21,7 @@ test('the # menu lists each tag by its icon and name, the icon on the name’s l
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-add-row').first().click()
     await expect(page.locator('.outline-item-row .block-editor-input:focus')).toHaveCount(1)
     await page.keyboard.type('#mo')

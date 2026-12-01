@@ -70,7 +70,7 @@ test("a link takes its node's tag colour, a link to an untagged node keeps the a
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(link(page, MARTA)).toBeVisible()
     expect(await color(page, MARTA)).toBe(await resolve(page, tinted('teal')))
     expect(await color(page, RIO)).toBe(await resolve(page, 'var(--color-accent-strong)'))
@@ -87,7 +87,7 @@ test('tagging the node a link points at tints the link, and untagging takes the 
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(link(page, RIO)).toBeVisible()
     const accent = await resolve(page, 'var(--color-accent-strong)')
     expect(await color(page, RIO)).toBe(accent)
@@ -105,7 +105,7 @@ test('trashing the node a link points at takes its tint, and restoring it brings
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(link(page, MARTA)).toBeVisible()
     expect(await tint(page, MARTA)).not.toBe('')
     await invoke(page, 'trash_block', { blockId: MARTA })
@@ -127,7 +127,7 @@ test("a link on a row past a long list's first 500 takes its tint once it shows"
   const ws = await launchWith(LONG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 1e9 })
     await expect(link(page, MARTA)).toBeVisible()
     const teal = await resolve(page, tinted('teal'))

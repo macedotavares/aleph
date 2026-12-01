@@ -280,7 +280,7 @@ test('every way to a day opens it in the list: a link, a crumb, its name, a link
     await page.reload()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     // A link from Home.
-    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     await page.locator(`.inline-link[data-link-id="${YESTERDAY}"]`).first().click()
     await expect(page.locator('.day-stream')).toBeVisible()
     await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
@@ -421,7 +421,7 @@ test('turned on from a day’s page, the list opens on that day; the sidebar’s
     await expect(page.locator('.day-stream')).toBeVisible()
     await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
     // Away and back by the sidebar: the list, at today.
-    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     await expect(page.locator('.day-stream')).toHaveCount(0)
     await page.locator('.sidebar-item-label', { hasText: 'Calendar' }).first().click()
     await expect(page.locator('.day-stream')).toBeVisible()

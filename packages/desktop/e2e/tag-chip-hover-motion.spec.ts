@@ -145,7 +145,7 @@ for (const scheme of ['light', 'dark'] as const) {
     try {
       const { page } = ws
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'no-preference' })
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const chip = chipOf(page)
       await expect(chip).toBeVisible()
       await page.mouse.move(2, 2)
@@ -290,7 +290,7 @@ test('under reduced motion the travel and the scale stop and the fades stay at q
   try {
     const { page } = ws
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const chip = chipOf(page)
     await expect(chip).toBeVisible()
     await page.mouse.move(2, 2)

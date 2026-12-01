@@ -1,11 +1,11 @@
 import {
-  ANCHOR_LABELS,
   FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   ROOT_BLOCK_ID,
   type AncestorEntry,
 } from '@aleph/shared'
 import { formatBlockLabel } from './calendar.js'
+import { ANCHOR_LABELS } from '@aleph/shared'
 
 // The one rule for what a path names (docs/plans/library-out-of-paths.md):
 // the path above a page, a References entry's path, and the path under a
@@ -33,7 +33,7 @@ export interface PathCrumb {
  * a tag by its name with spaces, anything else as its plain text.
  *
  * The Library starts a path whose first page lives in it alone, so the path
- * says where that page is, as Home or the Calendar starts theirs (your word
+ * says where that page is, as the Notebook or the Calendar starts theirs (your word
  * of 2026-11-16). A list's path walks through a node's places outside the
  * Library first (`buildAncestorPaths`), so it reaches the Library only
  * through a page with no other place. A path that is the Library alone, a

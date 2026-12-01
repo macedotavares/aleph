@@ -10,7 +10,7 @@ import type { Page } from 'playwright'
 
 // The first António pill on Home, at rest and selected.
 async function selectPill(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   const pill = page.locator('.pill-widget').first()
   await expect(pill).toBeVisible()
   await pill.locator('.clone-pill').click()

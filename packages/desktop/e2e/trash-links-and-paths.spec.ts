@@ -39,7 +39,7 @@ test('an entry under a page the Library holds alone starts its path with the Lib
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await trash(page, ROW)
     await gotoSection(page, 'Trash')
     const entry = page.locator('.trash-entry')
@@ -77,7 +77,7 @@ test('a link in a trashed row opens its target, Back returns to the Trash, and a
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await trash(page, GONE)
     await trash(page, ROW)
     await gotoSection(page, 'Trash')

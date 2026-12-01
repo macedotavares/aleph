@@ -40,7 +40,7 @@ test('the Kind clause finds a date, a link and a number in the text', async () =
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"] .outline-item-toggle`).first().click()
     await expect(page.locator('.search-setup-panel')).toBeVisible()
     await page.locator('.search-setup-actions button', { hasText: '+ Kind' }).click()

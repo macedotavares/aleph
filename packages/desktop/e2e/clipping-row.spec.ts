@@ -46,7 +46,7 @@ test('a clipping’s arrow follows its passage’s last word, and its guide star
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const clip = page.locator('.outline-item', { has: page.locator(':scope > .outline-item-row.is-quote-block') }).first()
     const row = clip.locator(':scope > .outline-item-row')
     // The arrow is the pill's, after its last line; the tag follows it on
@@ -89,7 +89,7 @@ test('a press beside a wrapped clipping’s last line puts the caret after it; a
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.outline-item-row.is-quote-block').first()
     const widget = row.locator('.pill-widget')
     const end = await pillEnd(row.locator('.clone-pill'))
@@ -119,7 +119,7 @@ ${drawer('cr000000-0000-4000-a000-000000000003')}*** see [[id:cr000000-0000-4000
 ${drawer('cr000000-0000-4000-a000-000000000004')}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const editor = page.locator('.block-editor-input', { hasText: /^see/ })
     await expect(editor).toBeVisible()
     const read = () => editor.evaluate((el) => {
@@ -165,7 +165,7 @@ ${drawer('cr000000-0000-4000-a000-000000000012')}*** a passage worth keeping
 ${drawer('cr000000-0000-4000-a000-000000000011', ':KIND: quote\n:NOTER_PAGE: 3\n')}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const link = page.locator('.inline-link[data-clipping]')
     await expect(link).toHaveCount(1)
     // Each width the row can take: the widths where the link's last box
@@ -215,7 +215,7 @@ ${drawer('cr000000-0000-4000-a000-000000000007')}`)
     const assets = join(ws.dir, 'assets')
     mkdirSync(assets, { recursive: true })
     writeFileSync(join(assets, 'paper.pdf'), pdfOf([['Hello from the first page'], ['Second page has more words']]))
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const clip = page.locator('.outline-item-row.is-quote-block').first()
     await expect(clip).toBeVisible()
     await clip.locator('.outline-item-bullet').first().dblclick()
@@ -251,7 +251,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** ${passage}
 ${drawer('cr000000-0000-4000-a000-000000000009', ':KIND: quote\n:NOTER_PAGE: 3\n')}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-row.is-quote-block .outline-item-bullet').first().dblclick()
     const title = page.locator('.hoist-title')
     await expect(title).toHaveText(passage)
@@ -301,7 +301,7 @@ ${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\
   const { page } = ws
   const org = () => workspaceText(ws.dir)
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const clipRow = page.locator('.outline-item-row.is-quote-block').first()
     const pill = clipRow.locator('.clone-pill').first()
     await expect(pill).toBeVisible()
@@ -377,7 +377,7 @@ ${drawer('cr000000-0000-4000-a000-000000000013')}`)
     const assets = join(ws.dir, 'assets')
     mkdirSync(assets, { recursive: true })
     writeFileSync(join(assets, 'paper.pdf'), pdfOf([['Hello from the first page']]))
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // The caret past the chip, then the row's delete.
     const row = page.locator('.block-editor-input', { has: page.locator('.file-chip') }).first()
     const box = (await row.boundingBox())!
@@ -408,7 +408,7 @@ ${quote('cr000000-0000-4000-a000-000000000013', '(1 . 0.1)')}**** A passage from
 ${quote('cr000000-0000-4000-a000-000000000014', '(2 . 0.5)')}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-row', { hasText: 'paper.pdf' }).first().locator('.outline-item-bullet').first().click()
     const two = page.locator('.outline-item-row', { hasText: 'A passage from page two' }).first()
     await expect(two).toBeVisible()

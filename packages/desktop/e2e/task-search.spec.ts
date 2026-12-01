@@ -23,7 +23,7 @@ ${drawer(SEARCH, ':KIND: search\n')}*** Project
 const org = (dir: string) => workspaceText(dir)
 
 async function openTasks(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   const row = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Tasks$/ }) }).first()
   await row.locator('.outline-item-toggle').first().click()
   await expect(page.locator('.search-setup-panel')).toBeVisible()

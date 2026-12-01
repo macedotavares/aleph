@@ -34,7 +34,7 @@ test("a clause's parts centre on its selects, a tag is a value chip, and a chip'
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"] .outline-item-bullet`).first().click()
     await expect(page.locator('.search-setup-panel')).toBeVisible()
 

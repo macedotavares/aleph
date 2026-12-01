@@ -26,7 +26,7 @@ const toast = (page: Page) => page.locator('.toast')
 const children = (page: Page) => page.locator('.block-editor-input', { hasText: /^Child \d+ of \d+$/ })
 
 async function home(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await expect(page.locator('.block-editor-input', { hasText: /^Parent 1$/ })).toBeVisible()
 }
 

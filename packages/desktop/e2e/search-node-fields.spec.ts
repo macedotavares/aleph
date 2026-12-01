@@ -51,7 +51,7 @@ test("a tagged search node shows its fields above its setup, on its row and on i
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await searchRow(page).locator('.outline-item-bullet').first().click()
     const rowScope = `.outline-item:has(> .outline-item-row[data-row-block-id="${SEARCH}"]) > .outline-item-children`
     await expect(page.locator(`${rowScope} .property-table`)).toContainText('Phase 2')
@@ -76,7 +76,7 @@ test("a value given to a search node's field lands in its drawer beside its quer
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await searchRow(page).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Open tasks')
     await openFieldFromTray(page, 'Owner')
@@ -98,7 +98,7 @@ test("a value given to a search node's field lands in its drawer beside its quer
 
     // And it reads back.
     const next = await ws.reopen()
-    await gotoSection(next, 'Home')
+    await gotoSection(next, 'Notebook')
     await next.locator(`.outline-item-row[data-row-block-id="${SEARCH}"] .outline-item-bullet`).first().dblclick()
     await expect(next.locator('.property-table')).toContainText('Ana')
     await expect(next.locator('.property-table')).toContainText('Phase 2')

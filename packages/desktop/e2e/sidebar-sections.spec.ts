@@ -26,7 +26,7 @@ test('Pinned folds from its head, its title in place, and stays folded across a 
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const head = page.locator('.sidebar-section-head', { hasText: 'Pinned' })
     const chevron = head.locator('.sidebar-section-chevron')
     await page.mouse.move(600, 400)
@@ -72,7 +72,7 @@ test('Pinned and the bottom group fold on a tween, through heights between', asy
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Heights of `selector` on every frame for `ms`, from now.
     const heights = (selector: string, ms: number) =>
       page.evaluate(({ selector, ms }) => new Promise<number[]>((resolve) => {
@@ -122,7 +122,7 @@ test('a pinned row opens and closes its rows on a tween, through heights between
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const heights = (ms: number) =>
       page.evaluate((ms) => new Promise<number[]>((resolve) => {
         const out: number[] = []
@@ -173,7 +173,7 @@ test('the chevron folds the bottom group with one of its sections in view, which
     await fold.click()
     await expect(library).toHaveCount(0)
     // Arriving at one of its sections opens it again: Home, then Back.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(library).toHaveCount(0)
     const back = (await page.getByRole('button', { name: 'Back', exact: true }).boundingBox())!
     await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2)
@@ -187,7 +187,7 @@ test('Settings stands across from the disclosure, the two glyphs on one line', a
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const fold = page.locator('.sidebar-fold-toggle')
     const settings = page.getByRole('button', { name: 'Settings', exact: true })
     // Each as far in from its edge of the sidebar, inside its divider.
@@ -223,10 +223,10 @@ ${drawer('00000000-0000-0000-0000-000000000006')}${ids.map((id, i) => `*** [[id:
   const ws = await launchWith(org)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const lists = page.locator('.sidebar-lists')
     await expect(page.locator('.sidebar-outline .outline-item-row')).toHaveCount(60)
-    const home = page.locator('.sidebar-sections .sidebar-item', { hasText: 'Home' })
+    const home = page.locator('.sidebar-sections .sidebar-item', { hasText: 'Notebook' })
     const before = (await home.boundingBox())!.y
     const scrolled = await lists.evaluate((el) => {
       el.scrollTop = 400

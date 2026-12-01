@@ -44,7 +44,7 @@ test('Collapse all folds every row of the page, the deeper ones too, and leaves 
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await bullet(page, 'Alpha').click()
     await bullet(page, 'Alpha one').click()
     await expect(editor(page, 'Alpha one deep')).toBeVisible()
@@ -87,7 +87,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}${MANY}`)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const toBottom = () => page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 1e9 })
     const toTop = () => page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 0 })
     await toBottom()

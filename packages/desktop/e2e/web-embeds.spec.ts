@@ -113,7 +113,7 @@ ${drawer('md300000-0000-4000-a000-000000000004')}`
   const ws = await launchWith(source)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // As it starts: no card, no question, nothing read.
     await expect(pills(page)).toHaveCount(3)
     await page.waitForTimeout(800)
@@ -167,7 +167,7 @@ ${drawer('md300000-0000-4000-a000-000000000001')}`
   const ws = await launchWith(source)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await addAutomatically(page)
     await page.locator('.outline-item-add-row').first().click()
     await page.keyboard.type(`${origin}/moss`)
@@ -215,7 +215,7 @@ ${drawer('md300000-0000-4000-a000-000000000013')}`
     writeFileSync(join(ws.dir, 'assets', 'pic.png'), PNG)
     await page.reload()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const rowWith = (inner: string) => page.locator('.outline-item-row[data-row-key]', { has: page.locator(inner) }).first()
     const left = async (selector: string, row: ReturnType<typeof rowWith>) => (await row.locator(selector).first().boundingBox())!.x
 
@@ -249,7 +249,7 @@ ${drawer(ROW)}`
   const ws = await launchWith(source)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await switchPreview(page, pills(page).first(), 'Show preview')
     const card = page.locator('.web-embed-card')
     await expect(card).toHaveCount(1)
@@ -276,7 +276,7 @@ ${drawer(ROW)}`
     // Kept per view: open after a reload…
     await page.reload()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(card).toHaveCount(1)
     // …and as text is typed around the link, which is no longer the row's whole text.
     await pills(page).first().click()
@@ -307,7 +307,7 @@ ${drawer(OWN)}`
   const ws = await launchWith(source)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await addAutomatically(page)
     // The older two, shown by hand: their cards read the title, and their text stays.
     await switchPreview(page, pills(page).nth(0), 'Show preview')
@@ -347,7 +347,7 @@ ${drawer(ROW)}`
   const ws = await launchWith(source)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
     const items = page.locator('.block-context-menu-item')
     await expect(pills(page)).toHaveCount(1)
@@ -414,7 +414,7 @@ ${drawer('md300000-0000-4000-a000-000000000042')}`
   const ws = await launchWith(source)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await switchPreview(page, pills(page).nth(0), 'Show preview')
     await switchPreview(page, pills(page).nth(1), 'Show preview')
     const cards = page.locator('.web-embed-card')
@@ -444,7 +444,7 @@ ${drawer('md300000-0000-4000-a000-000000000052')}`
   const ws = await launchWith(source, { env: { ALEPH_SITE_ICON_URL: origin } })
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(pills(page)).toHaveCount(2)
     const icon = (i: number) => pills(page).nth(i).evaluate((p) => getComputedStyle(p, '::before').backgroundImage)
     // No preview yet: the globe, and nothing asked of the site.
@@ -493,7 +493,7 @@ ${drawer(OTHER)}`
     writeFileSync(join(ws.dir, 'assets', 'pic.png'), PNG)
     await page.reload()
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
     const pill = (text: string) => pills(row).filter({ hasText: text })
 

@@ -72,7 +72,7 @@ test('a row from elsewhere shows no mark, and its bullet’s tooltip says where 
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(row(page, APP)).toBeVisible()
     await expect(page.locator('.row-origin-mark')).toHaveCount(0)
     await expect(bullet(page, APP)).toHaveAttribute('title', /\nWritten by Claude\.$/)
@@ -87,7 +87,7 @@ test('text pasted from outside marks each row it alone wrote as pasted, and a se
   const ws = await launchWith(SOURCE)
   const { app, page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // One line into an empty row: the row is the paste's.
     await newRow(page)
     await paste(app, page, 'From a web page')
@@ -129,7 +129,7 @@ test('the undo of a paste that filled an empty row takes its origin with its tex
   const ws = await launchWith(SOURCE)
   const { app, page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await newRow(page)
     await paste(app, page, 'From a web page')
     const made = page.locator('.block-editor-input', { hasText: /^From a web page$/ })

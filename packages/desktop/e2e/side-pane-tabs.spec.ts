@@ -70,7 +70,7 @@ test('one thing alone shows today\'s bar; Connect\'s names the tool alone, its �
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openToSide(page, 'Project')
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
     await expect(side(page).locator('.titlebar-tabs')).toHaveCount(0)
@@ -94,7 +94,7 @@ test('a page to the side, then Connect…: two tabs, the page first; each keeps 
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openToSide(page, 'Project')
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
     await row(side(page), 'A step').locator('.outline-item-bullet').first().dblclick()
@@ -133,7 +133,7 @@ test('Cmd+W in the pane closes the tab in front, then the next, and the pane goe
   const ws = await launchWith(SOURCE)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openToSide(page, 'Project')
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
     await connectOn(page, 'Notes')
@@ -161,7 +161,7 @@ test('a tab behind takes no drop: a row dragged over Connect leaves the page und
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openToSide(page, 'Project')
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
     // Where the page's own row stands, which Connect then covers.
@@ -190,7 +190,7 @@ test('a long name ends in an ellipsis in a 320 px pane, whole on hover', async (
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.evaluate(() => document.documentElement.style.setProperty('--side-pane-width', '320px'))
     await openToSide(page, LONG)
     await expect(side(page).locator('.hoist-title').last()).toHaveText(LONG)
@@ -218,7 +218,7 @@ for (const theme of ['light', 'dark'] as const) {
     try {
       const { page } = ws
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await connectOn(page, 'Notes')
       await page.waitForTimeout(400)
       // The lone Connect bar: its × on its name's line.

@@ -27,7 +27,7 @@ export const ANCHOR_BLOCK_IDS: ReadonlySet<string> = new Set([
  */
 export const ANCHOR_LABELS: Readonly<Record<string, string>> = {
   [ROOT_BLOCK_ID]: 'Root',
-  [HOME_BLOCK_ID]: 'Home',
+  [HOME_BLOCK_ID]: 'Notebook',
   [LIBRARY_BLOCK_ID]: 'Library',
   [DAYS_BLOCK_ID]: 'Calendar',
   [TAGS_BLOCK_ID]: 'Tags',

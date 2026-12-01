@@ -94,7 +94,7 @@ test("a tagged node written in Home draws as the node, and a child typed under i
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const alice = homeRow(page, 'Alice')
     await expect(alice.locator('.block-editor-input')).toHaveText(/^Alice/)
     await expect(alice.locator('.clone-pill')).toHaveCount(0)
@@ -115,7 +115,7 @@ test("a tagged node written in Home draws as the node, and a child typed under i
 
     // The link line keeps her row in Home the node's own after a reload.
     const next = await ws.reopen()
-    await gotoSection(next, 'Home')
+    await gotoSection(next, 'Notebook')
     await expect(homeRow(next, 'Alice').locator('.block-editor-input')).toHaveText(/^Alice/)
     await expect(diamond(homeRow(next, 'Alice'))).toHaveCount(0)
   } finally {
@@ -131,7 +131,7 @@ test('in two places outside the Library, both are clones; a child typed under on
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await mentionAliceUnderLeads(page)
 
     const leads = page.locator('.outline-item', { has: homeRow(page, 'Leads Weekly') }).first()
@@ -181,7 +181,7 @@ test('a node made by a lone @-mention is a link to it, and lives in the Library'
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await childRowOf(page, 'Leads Weekly')
     await page.keyboard.type('@Zeferino', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Create')
@@ -223,7 +223,7 @@ test('a node a field holds is a clone on its one row, and Tab under it makes a r
   const ws = await launchWith(source)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const alice = homeRow(page, 'Alice')
     await expect(alice.locator('.clone-pill')).toHaveText(/Alice/)
     await expect(diamond(alice)).toHaveCount(1)
@@ -263,7 +263,7 @@ test('a node just made by a lone @-mention takes a # tag at once', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await childRowOf(page, 'Leads Weekly')
     await page.keyboard.type('@Zeferino', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Create')
@@ -293,7 +293,7 @@ test("merging keys don't swallow the node's own row", async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // A plain row merges: Backspace at the start of Milk joins it to Groceries.
     await homeRow(page, 'Milk').locator('.block-editor-input').click()
     await caretTo(page, 'start')
@@ -325,7 +325,7 @@ test('References lists the meeting, and no Library entry', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await mentionAliceUnderLeads(page)
     await page.locator('.section-title').click()
     await page.waitForTimeout(600)

@@ -37,7 +37,7 @@ test("Shift+Enter on a value makes its child, which the file keeps under the val
   const ws = await launchWith(SOURCE)
   try {
     let page = ws.page
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first().click()
     const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${SUMMARY}"]`).first()
     await expect(value).toBeVisible()
@@ -56,7 +56,7 @@ test("Shift+Enter on a value makes its child, which the file keeps under the val
     await expect.poll(() => org(ws)).toMatch(/^(\*+) How we got here\n:PROPERTIES:\n(?:.*\n)*?:END:\n(?:[\s\S]*?\n)?\1\* nations\n/mu)
 
     page = await ws.relaunch()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first().click()
     const again = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${SUMMARY}"]`).first()
     await expect(again).toBeVisible()
@@ -70,7 +70,7 @@ test("Tab on a value, a move past its field's ends and Shift+Tab on its first ro
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first().click()
     const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${SUMMARY}"]`).first()
     await expect(value).toBeVisible()
@@ -112,7 +112,7 @@ test("Shift+Tab on a value in the Properties table rings and stays; ← at its s
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${OTHER}"] .outline-item-bullet`).first().click()
     const value = page.locator(`.property-table-values .outline-item-row[data-row-block-id="${PLAIN}"]`).first()
     await expect(value).toBeVisible()
@@ -140,7 +140,7 @@ test('Shift+Enter on a value with no children yet opens the row on its new child
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${OTHER}"] .outline-item-bullet`).first().click()
     const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${PLAIN}"]`).first()
     await expect(value).toBeVisible()
@@ -165,7 +165,7 @@ test('Cmd+↑ and Cmd+↓ with the caret in a value fold and open its rows', asy
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${BOOK}"] .outline-item-bullet`).first().click()
     const value = page.locator(`.property-field-values .outline-item-row[data-row-block-id="${SUMMARY}"]`).first()
     await value.locator('.block-editor-input').first().click()
@@ -188,14 +188,14 @@ test('the row under a value opens under the holder, then the value', async () =>
   const ws = await launchWith(SOURCE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+f')
     await page.locator('.global-search-input').fill('religion')
     const hit = page.locator('.global-search-item', { hasText: 'religion' }).first()
-    await expect(hit.locator('.suggestion-row-crumbs')).toHaveText('Home › Sapiens › How we got here')
+    await expect(hit.locator('.suggestion-row-crumbs')).toHaveText('Notebook › Sapiens › How we got here')
     await hit.click()
     await expect(page.locator('.hoist-title')).toHaveText(['religion'])
-    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Home', 'Sapiens', 'How we got here'])
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Notebook', 'Sapiens', 'How we got here'])
   } finally {
     await ws.close()
   }

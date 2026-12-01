@@ -91,7 +91,7 @@ test('Enter and a phrase typed while focus is on the page make one row holding t
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(rows(page)).toHaveText(['Row 1', 'Row 2', 'Row 3'])
     const row1 = rows(page).first()
     const box = (await row1.boundingBox())!
@@ -118,7 +118,7 @@ test('Enter and a phrase typed partly after the focus keeper put the caret in th
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(rows(page)).toHaveText(['Row 1', 'Row 2', 'Row 3'])
     const row1 = rows(page).first()
     const box = (await row1.boundingBox())!

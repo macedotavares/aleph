@@ -134,7 +134,7 @@ test('the View panel on a page: one line of settings at one distance, the filter
   try {
     await ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 820))
     await page.waitForTimeout(400)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme)
       await openView(page, 'Recipes')
@@ -166,7 +166,7 @@ test("the View panel on a search node: Sort, Group, Show and Paths on one line a
   try {
     await ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 820))
     await page.waitForTimeout(400)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme)
       await openView(page, 'Cities')

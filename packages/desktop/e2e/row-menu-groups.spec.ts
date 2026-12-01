@@ -53,7 +53,7 @@ test('the row menu groups its entries by theme, a divider after each group', asy
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.block-editor-input', { hasText: 'a plain row' }).first()
     await row.click({ button: 'right' })
     // It opens once the graph's membership is read, a frame or two on.

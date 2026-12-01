@@ -47,7 +47,7 @@ function caretLook(page: Page) {
 }
 
 async function home(page: Page) {
-  await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+  await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
 }
 
 test.describe('the caret', () => {
@@ -88,7 +88,7 @@ test.describe('the caret', () => {
     const ws = await launchWith(CLONE_ROW)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await page.locator('.block-editor-input', { hasText: /^mais coisas$/ }).click()
       await page.keyboard.press('ArrowUp')
       await expect(page.locator('.pill-widget')).toBeFocused()

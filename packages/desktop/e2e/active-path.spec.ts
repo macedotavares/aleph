@@ -44,7 +44,7 @@ test('the thread runs from each ancestor down to the active row, and goes with f
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     for (const t of ['Projects', 'Beta']) {
       await item(page, t).locator('.outline-item-bullet').first().click()
       await expect(item(page, t).locator('.outline-item-children').first()).toBeVisible()
@@ -109,7 +109,7 @@ for (const theme of ['light', 'dark'] as const) {
     try {
       const { page } = ws
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       for (const t of ['Projects', 'Beta']) {
         await item(page, t).locator('.outline-item-bullet').first().click()
         await expect(item(page, t).locator('.outline-item-children').first()).toBeVisible()
@@ -156,7 +156,7 @@ for (const keys of [['Tab'], ['Tab', 'Tab']]) {
     const ws = await launchWith(TRAVEL)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await editor(page, 'Show year in dates').click()
       await page.waitForTimeout(300)
       // Each frame: the thread's last part, and how far the row is drawn
@@ -205,7 +205,7 @@ test('the thread fades in under a new parent, and stays put within a list', asyn
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     for (const t of ['Projects', 'Beta']) {
       await item(page, t).locator('.outline-item-bullet').first().click()
       await expect(item(page, t).locator('.outline-item-children').first()).toBeVisible()

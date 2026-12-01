@@ -94,7 +94,7 @@ test('the Trash scrolls through 600 entries', async () => {
   const ws = await launchWith(org)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(editor(page, 'Gone 1')).toBeVisible()
     const el = editor(page, 'Gone 1')
     const box = (await el.boundingBox())!
@@ -123,7 +123,7 @@ test('a row far down a long page, wanted on screen, is read around and scrolled 
   const ws = await launchWith(org)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(editor(page, 'Row 1')).toBeVisible()
     await expect(editor(page, 'Row 1100')).toHaveCount(0)
     // What a focus asks for a row its window doesn't hold (`requestFocus`).
@@ -145,7 +145,7 @@ test('a long list open inside a row shows its first 500 rows, then 500 more at e
   const ws = await launchWith(org)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const parent = page.locator('.outline-item-row').filter({ has: editor(page, 'A long list') }).first()
     await expect(parent).toBeVisible()
     if ((await editor(page, 'Item 1').count()) === 0) await parent.locator('.outline-item-bullet').first().click()
@@ -208,7 +208,7 @@ test('Tab under a closed row with a long list lands the row last at the key, the
   const ws = await launchWith(org)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Above closed, the caret at Mover's end, settled: the list is read ahead.
     await editor(page, 'Above').click()
     if ((await editor(page, 'Item 1').count()) > 0) await page.keyboard.press('ControlOrMeta+ArrowUp')
@@ -244,7 +244,7 @@ test('a long page opened from a link reads its first window, and a row made at i
   const ws = await launchWith(org)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(page.locator('.inline-link', { hasText: 'The long page' })).toBeVisible()
     await page.waitForTimeout(500)
     await app.evaluate(({ ipcMain }, long) => {
@@ -337,7 +337,7 @@ test('a node 1,000 rows name in a field lists every one at its page’s foot, th
   const ws = await launchWith(org)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${NODE}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['done'])
     const appears = page.locator('.references-subsection', { hasText: 'Appears as estado' })

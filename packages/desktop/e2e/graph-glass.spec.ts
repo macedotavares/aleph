@@ -116,7 +116,7 @@ for (const theme of ['light', 'dark'] as const) {
     const ws = await launchWith(ORG)
     const { page } = ws
     try {
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
       await page.waitForTimeout(300)
 
@@ -150,7 +150,7 @@ for (const theme of ['light', 'dark'] as const) {
       // The old picture is fixed as the fade starts: the rows are hidden
       // before it, and only the glass is read.
       await probeCss(page, '.graph-controls > * { visibility: hidden !important; }')
-      await sidebar(page, 'Home').click()
+      await sidebar(page, 'Notebook').click()
       await pauseInFade(page, 'view')
       const out = { glass: (await panel(page)).glass }
       await resume(page)

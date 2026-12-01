@@ -74,7 +74,7 @@ test("a PDF's figure is its first page, and a click opens it whole; audio plays 
     writeFileSync(join(assets, 'paper.pdf'), tinyPdf('Hello from the first page'))
     writeFileSync(join(assets, 'notes.pdf'), tinyPdf('Notes'))
     writeFileSync(join(assets, 'tone.wav'), silentWav())
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
 
     // A figure starts closed; the chip opens it: the PDF's first page, drawn.
     await page.locator('.file-chip[data-file-path="assets/paper.pdf"]').first().click()

@@ -19,7 +19,7 @@ const JOSE = 'lp000000-0000-4000-a000-000000000002'
 const TAREFAS = 'lp000000-0000-4000-a000-000000000003'
 const ZEFERINO = 'lp000000-0000-4000-a000-000000000004'
 
-// José, tagged, lives in Home › People; his heading is written in the
+// José, tagged, lives in Notebook › People; his heading is written in the
 // Library at the first save. Tarefas, a search node, lives in Home and is
 // pinned. Zeferino is in the Library alone.
 const ORG = `* Root
@@ -48,7 +48,7 @@ test("a pin opens a node outside the Library with its one place as the path, and
     await pin(page, 'Tarefas').click()
     await expect(page.locator('.hoist-title')).toHaveText('Tarefas')
     await expect(page.locator('.breadcrumb-bar .crumb')).toHaveCount(1)
-    // José, tagged, lives in Home › People besides the Library, which holds
+    // José, tagged, lives in Notebook › People besides the Library, which holds
     // him: no path.
     await pin(page, 'José Silva').click()
     // The last title: the one before it is still fading out.
@@ -66,7 +66,7 @@ test("a search result's path names where the node lives, the Library only before
     await page.keyboard.press('ControlOrMeta+f')
     await page.locator('.global-search-input').fill('José')
     const jose = page.locator('.global-search-item', { hasText: 'José Silva' }).first()
-    await expect(jose.locator('.suggestion-row-crumbs')).toHaveText('Home › People')
+    await expect(jose.locator('.suggestion-row-crumbs')).toHaveText('Notebook › People')
     await page.locator('.global-search-input').fill('a note under')
     const note = page.locator('.global-search-item', { hasText: 'a note under Zeferino' }).first()
     await expect(note.locator('.suggestion-row-crumbs')).toHaveText('Library › Zeferino')
@@ -131,7 +131,7 @@ test('the menu returns to a node hoisted from the Library, whose crumb leads to 
     await gotoSection(page, 'Library')
     await page.locator(`.outline-item-row[data-row-block-id="${ZEFERINO}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Zeferino')
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await gotoSection(page, 'Library')
     await expect(page.locator('.hoist-title')).toHaveText('Zeferino')
     await page.locator('.breadcrumb-bar .crumb', { hasText: 'Library' }).click()
@@ -146,7 +146,7 @@ test("a pin goes with the node's last place, and undo brings both back", async (
   try {
     const { page } = ws
     await expect(pin(page, 'José Silva')).toBeVisible()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${PEOPLE}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('People')
 
@@ -192,15 +192,15 @@ test("a row under a Library node opens under that node, from Recent and from a l
   try {
     const { page } = ws
     const crumbs = page.locator('.breadcrumb-bar .crumb')
-    // Walked to: Home › Tuesday › Kickoff.
-    await gotoSection(page, 'Home')
+    // Walked to: Notebook › Tuesday › Kickoff.
+    await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${DAY}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Tuesday'])
     await page.locator(`.outline-item-row[data-row-block-id="${KICKOFF}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Kickoff'])
     await page.locator(`.outline-item-row[data-row-block-id="${HELENA}"] .outline-item-bullet`).first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['Helena'])
-    await expect(crumbs).toHaveText(['Home', 'Tuesday', 'Kickoff'])
+    await expect(crumbs).toHaveText(['Notebook', 'Tuesday', 'Kickoff'])
 
     // From Recent, under Kickoff alone.
     await crumbs.first().click()
@@ -211,7 +211,7 @@ test("a row under a Library node opens under that node, from Recent and from a l
     await expect(crumbs).toHaveText(['Kickoff'])
 
     // From a link on Home, the same.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     while (await page.locator('.hoist-title').count() > 0) {
       await page.keyboard.press('ControlOrMeta+Shift+.')
       await page.waitForTimeout(150)

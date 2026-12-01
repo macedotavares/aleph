@@ -25,7 +25,7 @@ test('a key with nothing focused starts a row at the end, with the wash; a # ope
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const before = await rows(page).count()
     await blurAll(page)
     await page.keyboard.type('hello', { delay: 30 })
@@ -59,7 +59,7 @@ test('a key typed after clicking Home in the sidebar starts a row on Home', asyn
   const { page } = ws
   try {
     await gotoSection(page, 'Calendar')
-    await page.locator('.sidebar-item-label', { hasText: 'Home' }).first().click()
+    await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     await page.waitForTimeout(400)
     const before = await rows(page).count()
     await page.keyboard.type('from the sidebar', { delay: 30 })

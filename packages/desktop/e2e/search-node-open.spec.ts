@@ -33,7 +33,7 @@ test('a search node opens whole: no frame shows its body before its Search panel
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const item = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Tasks$/ }) }).first()
     await expect(item).toBeVisible()
     await expect(item.locator('.search-setup-panel')).toHaveCount(0)

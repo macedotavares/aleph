@@ -31,7 +31,7 @@ test('the text size and the page width change at once, and stay', async () => {
   const ws = await launchWith(SOURCE)
   try {
     let page = ws.page
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(row(page)).toBeVisible()
     expect(await style(page, '.app-main-inner', 'max-width')).toBe('720px')
     expect(await style(page, '.block-editor-input', 'font-size')).toBe('15px')
@@ -47,7 +47,7 @@ test('the text size and the page width change at once, and stay', async () => {
     expect(await style(page, '.app-main-inner', 'max-width')).toBe('960px')
 
     page = await ws.relaunch()
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(row(page)).toBeVisible()
     expect(await style(page, '.block-editor-input', 'font-size')).toBe('17px')
     expect(await style(page, '.app-main-inner', 'max-width')).toBe('960px')

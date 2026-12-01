@@ -1,4 +1,4 @@
-import { ANCHOR_LABELS,
+import {
   DAYS_BLOCK_ID,
   TAGS_BLOCK_ID,
   calendarLabel,
@@ -11,13 +11,14 @@ import { useBlock } from '../hooks/useBlock.js'
 import { useHistoryInView } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { scrollToPageTop, scrollToRow, useStickyTrail } from '../hooks/useStickyTrail.js'
+import { ANCHOR_LABELS } from '@aleph/shared'
 import { anchorSection } from '../lib/sections.js'
 import { blockTitleText, contentToPlainText } from '../lib/render-links.js'
 import { calendarLevelAt } from '../lib/calendar.js'
 import { isLeftOutOfPath } from '../lib/paths.js'
 import { CrumbItem, CrumbPath } from './Crumbs.js'
 
-// The anchors' names, one map for the app (`@aleph/shared`).
+// The anchors' names, one map for the app (`ANCHOR_LABELS`, `lib/sections.ts`).
 const ROOT_LABELS = ANCHOR_LABELS
 
 interface CrumbProps {

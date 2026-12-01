@@ -28,7 +28,7 @@ const recent = (page: Page) => section(page, 'Recent').locator('.sidebar-row-nam
 const titles = (page: Page) => page.locator('.sidebar-section-title').allTextContents()
 
 async function open(page: Page, name: string): Promise<void> {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   // Home opens on the page last walked to in it: up to its root first.
   while (await page.locator('.hoist-title').count() > 0) {
     await page.keyboard.press('ControlOrMeta+Shift+.')
@@ -60,7 +60,7 @@ test('Pinned\'s and Recent\'s rows stand as far apart as the outline\'s', async 
   try {
     for (const name of ['Alpha', 'Bravo']) await open(page, name)
     await expect.poll(() => recent(page)).toEqual(['Bravo', 'Alpha'])
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     while (await page.locator('.hoist-title').count() > 0) {
       await page.keyboard.press('ControlOrMeta+Shift+.')
       await page.waitForTimeout(150)

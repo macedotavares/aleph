@@ -72,7 +72,7 @@ test.describe('the visual bell', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await row(page, 'First').locator('.block-editor-input').click()
 
       await page.keyboard.press('Tab')
@@ -103,8 +103,8 @@ test.describe('the visual bell', () => {
     }
   })
 
-  for (const section of ['Home', 'Calendar']) {
-    test(`Enter on an empty row with no level to leave shakes it and adds no row: ${section === 'Home' ? 'a page’s top level' : 'a day’s'}`, async () => {
+  for (const section of ['Notebook', 'Calendar']) {
+    test(`Enter on an empty row with no level to leave shakes it and adds no row: ${section === 'Notebook' ? 'a page’s top level' : 'a day’s'}`, async () => {
       // Enter on an empty row takes it a level out (A2); at a page's top
       // level nothing happened, with no bell (filed 2026-11-04, "enter on a
       // new line no-ops and deserves a bell"). Under a day, Shift+Tab's
@@ -113,7 +113,7 @@ test.describe('the visual bell', () => {
       try {
         const { page } = ws
         await gotoSection(page, section)
-        if (section === 'Home') {
+        if (section === 'Notebook') {
           await row(page, 'Second').locator('.block-editor-input').click()
           await caretToEnd(page)
           await page.keyboard.press('Enter')
@@ -136,7 +136,7 @@ test.describe('the visual bell', () => {
     const ws = await launchWith(LEVELS)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       const under = page.locator('.block-editor-input', { hasText: /^Under the first$/ })
       await row(page, 'Second').locator('.block-editor-input').click()
       await page.keyboard.press('ControlOrMeta+Alt+ArrowRight')
@@ -159,7 +159,7 @@ test.describe('the visual bell', () => {
     const ws = await launchWith(LEVELS)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await row(page, 'First').locator('.block-editor-input').click()
       await page.keyboard.press('ControlOrMeta+.')
       await expect(row(page, 'Under the first')).toBeVisible()
@@ -180,7 +180,7 @@ test.describe('the visual bell', () => {
     const ws = await launchWith(LEVELS)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await row(page, 'Second').locator('.block-editor-input').click()
       expect(await rang(page, 'ControlOrMeta+z')).toEqual(['Second'])
       expect(await rang(page, 'ControlOrMeta+Shift+z')).toEqual(['Second'])
@@ -213,7 +213,7 @@ test('a merge whose row holds a node already under the row above rings, and chan
   const ws = await launchWith(HELD_TWICE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(row(page, 'Bravo')).toBeVisible()
     const before = workspaceText(ws.dir)
     await page.locator('.block-editor-input', { hasText: /^Bravo$/ }).click()

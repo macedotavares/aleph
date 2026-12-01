@@ -30,7 +30,7 @@ test('a link to a day outside this year shows the year after its label, on scree
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const pill = (id: string) => page.locator(`.inline-link[data-link-id="${id}"]`).first()
     const after = (id: string) => pill(id).evaluate((el) => getComputedStyle(el, '::after').content)
     await expect.poll(() => after(FAR)).toBe(`" ${NEXT_YEAR}"`)

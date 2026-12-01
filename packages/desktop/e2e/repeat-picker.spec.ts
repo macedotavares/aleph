@@ -59,7 +59,7 @@ test("a task's Date value repeats every 2 weeks: the stamp, the icon, a tick, an
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const { value, picker } = await openPicker(page, 'Meeting')
     await picker.getByRole('button', { name: '+ Repeat' }).click()
     const count = picker.getByLabel('Repeat every')
@@ -91,7 +91,7 @@ test('words fill the Repeat row; a value that is no task offers none, and its wo
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     let { picker } = await openPicker(page, 'Meeting')
     await picker.getByLabel('Type a date').fill('every week')
     await expect(picker.locator('.date-value-picker-guess')).toContainText('· every week')
@@ -121,7 +121,7 @@ test('a ++ repeat set in Emacs shows as it is and survives a new pick', async ()
   const ws = await launchWith(ORG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const { value, picker } = await openPicker(page, 'Gym')
     await expect(value.locator('.date-property-repeat')).toHaveAttribute('title', 'Every week, skipping missed ones (++1w)')
     await expect(picker.locator('.date-value-picker-repeat')).toContainText('++1w')

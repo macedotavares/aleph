@@ -11,13 +11,13 @@ const TODAY = 'move-to:today'
 // The destinations offered before anything is typed.
 const DEFAULTS: PickerItem[] = [
   { id: TODAY, label: 'Today', content: <SuggestionRow title="Today" /> },
-  { id: HOME_BLOCK_ID, label: 'Home', content: <SuggestionRow title="Home" /> },
+  { id: HOME_BLOCK_ID, label: 'Notebook', content: <SuggestionRow title="Notebook" /> },
 ]
 
 /**
  * The `move to…` picker: the shared `PickerPopover` over every block, with
- * Today and Home offered first, then the blocks edited most recently. A block can't go under itself, a
- * descendant, the parent it is already in, an anchor other than Home (the
+ * Today and Notebook offered first, then the blocks edited most recently. A block can't go under itself, a
+ * descendant, the parent it is already in, an anchor other than Notebook (the
  * Library files itself, O7, and `searchBlockItems` never offers it), or a search node, whose children are its
  * results. With several
  * blocks (a selection, O3) none of them nor anything under them is offered.
@@ -45,8 +45,8 @@ export function MoveToPicker({
   }
   const load = async (query: string): Promise<PickerItem[]> => {
     const q = query.trim()
-    // Nothing typed: Today and Home, then the blocks edited most recently
-    // (Home is already listed).
+    // Nothing typed: Today and Notebook, then the blocks edited most recently
+    // (Notebook is already listed).
     if (q === '') {
       const recent = await searchBlockItems('', (h) => h.block.id !== HOME_BLOCK_ID && allowed(h))
       return [...DEFAULTS.filter((d) => d.id !== parentId), ...recent]

@@ -711,8 +711,8 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     return off
   }, [jumpToBlock])
 
-  // Cmd/Ctrl+1 to 4 open the sidebar's sections in its order: Home,
-  // Calendar, Graph, Map. Like a click on the row, from anywhere, the caret in a
+  // Cmd/Ctrl+1 to 4 open the sidebar's sections in its order: Calendar,
+  // Notebook, Graph, Map. Like a click on the row, from anywhere, the caret in a
   // row included. Cmd+Shift+2 opens Today, as the Calendar row's Today
   // button does, wherever Calendar was left. The key is read by its place,
   // since Shift+2 types a different character on each layout.
@@ -746,7 +746,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
   // section off on this computer offers none, and the keys close up.
   const features = useFeatures()
   useProvideActions('go-to', () => [
-    ...(['home', 'calendar', 'graph', 'map', 'library', 'tags', 'properties', 'trash'] as const)
+    ...(['calendar', 'home', 'graph', 'map', 'library', 'tags', 'properties', 'trash'] as const)
       .filter((s) => sectionOn(s, features))
       .map((s) => ({ id: `go.${s}`, name: SECTION_LABELS[s], group: 'Go to' as const, keys: sectionKeys(s, features), run: () => navigateToSection(s) })),
     { id: 'go.today', name: 'Today', group: 'Go to', keys: 'Mod+Shift+2', run: goToday },
@@ -889,7 +889,7 @@ const AppContent = memo(function AppContent({ mainEl }: { mainEl: React.RefObjec
     if (mapShowing) setMapKept(true)
   }, [mapShowing])
   // A section turned off on this computer (Settings › Features) goes, kept
-  // scene and all, and a page showing it goes Home.
+  // scene and all, and a page showing it goes to the Notebook.
   useEffect(() => {
     if (!features.graph) setGraphKept(false)
     if (!features.map) setMapKept(false)

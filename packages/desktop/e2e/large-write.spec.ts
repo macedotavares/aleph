@@ -52,7 +52,7 @@ const inFiles = (ws: Workspace, text: RegExp) => [...workspaceText(ws.dir).match
 
 /** A new row at the end of Home, with the caret in it. */
 async function newHomeRow(page: Page): Promise<void> {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await page.locator('.app-main .outline-item-add-row').last().click()
   await page.locator('.block-editor-input:focus').waitFor()
   await page.waitForTimeout(400)
@@ -116,7 +116,7 @@ test("Select All's Delete takes every row of the page, and its undo brings them 
     const { page } = ws
     const log = logOf(ws.app)
     const rows = rowsReading(page, /^Home row \d+$/u)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect(rows).toHaveCount(HOME_ROWS)
     await rows.first().click()
     // Once for the row's text, once more for the page's rows.

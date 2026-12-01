@@ -15,7 +15,7 @@ test('Tab under a clone, then undo: the place is the node\'s own again', async (
   const ws = await launchWith(CLONE_ROW)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const coisas = page.locator('.block-editor-input', { hasText: /^coisas$/ })
     if (!(await coisas.isVisible())) {
       await page
@@ -66,7 +66,7 @@ test('a wrapper that stands elsewhere too stays there when its last row leaves i
   const ws = await launchWith(WRAPPER_TWICE)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     // Notes and the wrapper in it open, the wrapper's own row in view. The
     // wrapper's row is a pill, found by its block.
     const notes = page.locator('.outline-item-row').filter({ has: editorOf(page, 'Notes') }).first()
@@ -103,7 +103,7 @@ test('a row nested under a clone and deleted leaves the clone as it was, and tha
   const ws = await launchWith(CLONE_ROW)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const coisas = editorOf(page, 'coisas')
     if (!(await coisas.isVisible())) {
       await page.locator('.outline-item-row').filter({ has: editorOf(page, 'mais coisas') }).first().locator('.outline-item-bullet').first().click()
@@ -124,7 +124,7 @@ test('a row nested under a clone and deleted leaves the clone as it was, and tha
     await expect(page.locator('.trash-entry .block-editor-input').first()).toHaveText('coisas')
 
     // One undo puts the row back under the clone.
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => org(ws)).toMatch(new RegExp(`${wrapped.source}[^*]*:END:\\n\\*\\*\\*\\*\\* coisas\\n`))
   } finally {

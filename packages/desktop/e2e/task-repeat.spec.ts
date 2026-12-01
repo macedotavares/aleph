@@ -22,7 +22,7 @@ test('a repeating task moves its date on and stays to do; undo puts it back', as
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Weekly review$/ }) }).first()
     await row.locator('.task-checkbox').click()
     await expect.poll(() => readOrg(ws)).toContain('SCHEDULED: <2026-10-09 Fri +1w>')

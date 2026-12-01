@@ -97,7 +97,7 @@ async function openDefinition(page: Page) {
 }
 
 async function startProjectValue(page: Page, rowName = 'Launch', n = 0) {
-  if (n === 0) await gotoSection(page, 'Home')
+  if (n === 0) await gotoSection(page, 'Notebook')
   await row(page, rowName).locator('.outline-item-bullet').first().click()
   await page.waitForTimeout(600)
   await openFieldFromTray(page, 'Project')

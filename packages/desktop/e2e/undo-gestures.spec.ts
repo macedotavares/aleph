@@ -274,7 +274,7 @@ async function redo(page: Page) {
  * opens the focused row and is not an undo step.
  */
 async function openHome(page: Page) {
-  await gotoSection(page, 'Home')
+  await gotoSection(page, 'Notebook')
   await editorOf(page, 'Groceries').click()
   await page.keyboard.press('ControlOrMeta+ArrowDown')
   await page.waitForTimeout(300)

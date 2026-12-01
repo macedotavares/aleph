@@ -52,7 +52,7 @@ test('views, rows and writes are recorded with their page, and the switch stops 
   const ws = await launchWith(ORG)
   const page = ws.page
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await rowOf(page, PROJECT).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title').last()).toHaveText('Project')
     await rowOf(page, STEP).locator('.block-editor-input').click()

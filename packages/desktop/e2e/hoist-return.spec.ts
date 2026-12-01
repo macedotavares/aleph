@@ -62,7 +62,7 @@ test.describe('unhoisting returns where the hoist came from', () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await expect(row(page, RUI)).toBeVisible()
       await hoistAndReturn(page, RUI, 'Rui')
     } finally {

@@ -51,7 +51,7 @@ test('a row open in the page and the side pane shows what is typed in the other,
   const page = ws.page
   try {
     const { main, side, openToSide } = panes(page)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await main.locator(`.block-editor-input[data-block-id="${NOTES}"]`).first().click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')
     await page.keyboard.press('Escape')
@@ -85,7 +85,7 @@ ${drawer(GOALS)}`)
   const page = ws.page
   try {
     const { main, side } = panes(page)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await typeAtEndKeepOpen(page, main.locator(`.block-editor-input[data-block-id="${PLANS}"]`).first(), ' #proj')
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('projeto')
     await page.keyboard.press('Enter')
@@ -97,7 +97,7 @@ ${drawer(GOALS)}`)
     await main.locator('.block-editor-input', { hasText: /^projeto$/ }).first().click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side.locator('.hoist-title').last()).toHaveText('projeto')
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
 
     await side.locator(`.block-editor-input[data-block-id="${TMPL}"]`).first().click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')
@@ -127,7 +127,7 @@ test('a page open to the side takes the new name typed in its row', async () => 
   const page = ws.page
   try {
     const { main, side, openToSide } = panes(page)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openToSide('Notes')
     await typeAtEnd(page, main.locator(`.block-editor-input[data-block-id="${NOTES}"]`).first(), ' two')
     await expect.poll(org).toContain('*** Notes two\n')
@@ -161,7 +161,7 @@ ${drawer(DRAFT)}`)
   const page = ws.page
   try {
     const { main } = panes(page)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const editor = main.locator(`.block-editor-input[data-block-id="${DRAFT}"]`).first()
     await editor.click()
     await page.keyboard.press('End')
@@ -192,7 +192,7 @@ ${drawer(NINA)}`)
   const page = ws.page
   try {
     const { main, side, openToSide } = panes(page)
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await openToSide('Notes')
     await typeAtEnd(page, main.locator(`.block-editor-input[data-block-id="${NINA}"]`).first(), ' Q')
     await expect.poll(org).toContain(`[[id:${NINA}][Nina Q]]`)

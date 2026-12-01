@@ -168,7 +168,7 @@ test('a selected pill row draws one box its width around its text and tags: its 
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const long = widget(page, LONG)
     const short = widget(page, SHORT)
     await expect(long).toBeVisible()
@@ -326,7 +326,7 @@ test('with the caret beside a pill row, no ring: its text breathes, and right of
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const long = widget(page, LONG)
     const short = widget(page, SHORT)
     await expect(long).toBeVisible()
@@ -371,7 +371,7 @@ test('a press beside a pill row places the caret at the nearer side, from its ce
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const long = widget(page, LONG)
     await expect(long).toBeVisible()
     const elsewhere = () => plainBelow(page).locator('.block-editor-input').click()
@@ -409,7 +409,7 @@ test("a pill row's tag stands still from rest to selected, the caret beside it, 
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const long = widget(page, LONG)
     await expect(long).toBeVisible()
     const tag = rowOf(page, LONG).locator('.block-tag').first()
@@ -434,7 +434,7 @@ test('text typed after a pill row and taken back leaves a row that looks as the 
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const long = widget(page, LONG)
     await expect(long).toBeVisible()
     const tagOf = (row: Locator) => row.locator('.block-tag').first()
@@ -490,7 +490,7 @@ test('a double-click on a pill row opens its text with the caret under the point
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const long = widget(page, LONG)
     await expect(long).toBeVisible()
     const word = await wordAt(long.locator('.clone-pill'), 'Coimbra')
@@ -516,7 +516,7 @@ test('# typed beside a tagged pill row opens its tag query with the row still wr
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const long = widget(page, LONG)
     await expect(long).toBeVisible()
     await long.locator('.clone-pill').click({ position: { x: 20, y: 8 } })

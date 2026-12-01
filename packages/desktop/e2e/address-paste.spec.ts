@@ -76,7 +76,7 @@ test('Cmd+V of an address links the node by its name, and Cmd+Z leaves the addre
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await caretAtEnd(page, /^see$/)
     await page.keyboard.type(' ')
     await clipboard(app, address(TARGET))
@@ -101,7 +101,7 @@ test('an address over selected text links the text; one no node has stays an add
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const read = editor(page, /^read this first$/)
     await read.click()
     await read.evaluate((el) => {
@@ -131,7 +131,7 @@ test('Shift+Cmd+V of an address makes a clone of the node, in an empty row or be
   const ws = await launchWith(ORG)
   try {
     const { page, app } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await clipboard(app, address(TARGET))
 
     // Beside a row with text: a clone after it, the row's text as it was.

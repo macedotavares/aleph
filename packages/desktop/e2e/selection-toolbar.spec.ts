@@ -65,7 +65,7 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.block-editor-input', { hasText: /^ask/ }).first()
     await row.click()
 
@@ -146,7 +146,7 @@ test('Link opens the picker on the selection, and Search opens the box with it',
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.block-editor-input', { hasText: /^Notes/ }).first()
     await row.click()
 
@@ -178,7 +178,7 @@ test('a page’s title has the toolbar with no Link', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const row = page.locator('.block-editor-input', { hasText: /^Notes/ }).first()
     await row.click()
     await page.keyboard.press('ControlOrMeta+.')

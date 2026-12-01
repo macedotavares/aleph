@@ -14,7 +14,7 @@ test('a # inside a word opens the tag menu, and Enter on an empty query is the r
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-add-row').first().click()
     const editor = page.locator('.outline-item-row .block-editor-input:focus')
     await expect(editor).toHaveCount(1)
@@ -62,7 +62,7 @@ test('with nothing typed after the #, Enter takes the highlighted tag at a word 
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.outline-item-add-row').first().click()
     await expect(page.locator('.outline-item-row .block-editor-input:focus')).toHaveCount(1)
 
@@ -114,7 +114,7 @@ test('a row that is one web link takes a tag from #: after the link, before it, 
   const ws = await launchWith(LINK_ROWS)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     const caretIn = (first: string, at: 'start' | 'end') => page.evaluate(({ first, at }) => {
       const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith(first))!
       el.focus()
@@ -166,7 +166,7 @@ test('a tag taken right of a web link leaves the caret drawn right of the link',
   const ws = await launchWith(LINK_ROWS)
   try {
     const { page } = ws
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^alpha/ }).click()
     await page.evaluate(() => {
       const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('alpha'))!

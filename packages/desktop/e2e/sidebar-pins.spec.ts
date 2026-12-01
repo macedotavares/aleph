@@ -67,7 +67,7 @@ test('a pin is the outline\'s row: its glyph, its tags\' colour, its name alone,
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect.poll(() => pinNames(page)).toEqual(['Project Alpha', 'Open tasks', 'Meeting with Ana', 'NOTES 2026', 'Plain page', 'Friday, 25 September'])
     // No tag chips in the sidebar; the tagged pin's bullet takes the tag's colour.
     await expect(pinned(page).locator('.block-tags, .tag-chip')).toHaveCount(0)
@@ -94,7 +94,7 @@ test('a pin\'s menu is the node\'s, with Unpin and no Delete; a row under it kee
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     let labels = await menuOf(page, pinRow(page, 'Project Alpha'))
     expect(labels).toContain('Unpin from sidebar')
     expect(labels).toContain('History')
@@ -121,7 +121,7 @@ test('a pin drags to a new place, the press opening nothing, and Cmd+Z puts it b
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect.poll(() => pinNames(page)).toContain('Plain page')
     const before = await page.locator('.hoist-title').allTextContents()
     const from = (await pinRow(page, 'Meeting with Ana').locator('.sidebar-row-name').boundingBox())!
@@ -163,7 +163,7 @@ test('the lists reorder by dragging a head, the press folding nothing, and the o
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await expect.poll(() => pinNames(page)).toContain('Plain page')
     // A node opened, so Recent lists one.
     await pinRow(page, 'Plain page').locator('.sidebar-row-name').click()
@@ -200,7 +200,7 @@ test('a pin opening leaves the pins below it in their places', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws
   try {
-    await gotoSection(page, 'Home')
+    await gotoSection(page, 'Notebook')
     await pinRow(page, 'Project Alpha').locator('.outline-item-bullet').click()
     await page.waitForTimeout(700)
     // Each pin starts where the one above it ends, give or take its 1px gap.
@@ -219,7 +219,7 @@ for (const theme of ['light', 'dark'] as const) {
     const ws = await launchWith(ORG)
     const { page } = ws
     try {
-      await gotoSection(page, 'Home')
+      await gotoSection(page, 'Notebook')
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
       await page.mouse.move(700, 500)
       await page.waitForTimeout(300)
