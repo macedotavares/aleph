@@ -40,7 +40,7 @@
 import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile, type HeadingCut } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
-import { FilesCarry, HeldFile, IndexFiles, noChanges, renderHeld, type WalkChanges } from './file-scope.js'
+import { FilesCarry, HeldFile, IndexFiles, noChanges, renderHeld, renderSteps, rendersByPages, type WalkChanges } from './file-scope.js'
 import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
 import { renderFolder } from './sync.js'
@@ -192,7 +192,10 @@ export interface StepCosts {
  * decision 14: a step in four files took 34 ms against 21 in one at 56k),
  * so a step in one file plans as it did with 6 ms fixed; and a node's first
  * two steps take 60 and 120 holders at most (decision 13), since every part
- * of a first step runs at about twice its warm cost.
+ * of a first step runs at about twice its warm cost. A Library month the
+ * writer holds costs no render per MB (E107, docs/plans/e107-catch-up-memory.md,
+ * decision 8): a step renders its holders' pages alone, whatever the
+ * month's size.
  */
 export const STEP_COSTS: StepCosts = {
   targetMs: 40,
@@ -231,7 +234,7 @@ export type StepPlan = { kind: 'prime'; path: string } | { kind: 'mark'; byFile:
  */
 export function planStep(
   next: Iterable<{ holder: string; file: string | null }>,
-  fileOf: (path: string) => { mb: number; held: boolean },
+  fileOf: (path: string) => { mb: number; held: boolean; byPages?: boolean },
   costs: StepCosts,
 ): StepPlan {
   let ms = costs.fixedMs
@@ -247,7 +250,8 @@ export function planStep(
     }
     if (!byFile.has(file)) {
       const f = fileOf(file)
-      const cost = costs.fileMs + costs.renderMsPerMb * f.mb + (f.held ? 0 : (costs.readMsPerMb + costs.cutMsPerMb) * f.mb)
+      const cost =
+        costs.fileMs + (f.held && f.byPages === true ? 0 : costs.renderMsPerMb * f.mb) + (f.held ? 0 : (costs.readMsPerMb + costs.cutMsPerMb) * f.mb)
       if (byFile.size === 0) {
         if (!f.held && costs.fixedMs + cost + costs.minHolders * costs.holderMs > costs.targetMs) return { kind: 'prime', path: file }
         // A file whose render alone passes the target: the step takes what it would of a small one.
@@ -417,8 +421,10 @@ export class OrgWriter {
    * moved the copy.
    */
   private readAhead: { path: string; text: string } | null = null
-  /** What the last step read or rendered: the session's log line. */
-  private lastRead: { rows: number; path: string | null; bytes: number } = { rows: 0, path: null, bytes: 0 }
+  /** What the last step read or rendered: the session's log line, with the characters a rendering step rendered. */
+  private lastRead: { rows: number; path: string | null; bytes: number; chars: number } = { rows: 0, path: null, bytes: 0, chars: 0 }
+  /** The files the catch-up's steps rendered by their pages, and whole (E107): the tests read them. */
+  readonly stepsBy = { pages: 0, whole: 0 }
 
   /**
    * `whole` renders the folder whole at the first save: after a rebuild,
@@ -527,7 +533,7 @@ export class OrgWriter {
   /** The files the steps rendered that no save has taken, and their texts' length. */
   get aheadOf(): { files: number; chars: number } {
     let chars = 0
-    for (const file of this.unsaved.values()) chars += file.text?.length ?? 0
+    for (const file of this.unsaved.values()) chars += file.length
     return { files: this.unsaved.size, chars }
   }
 
@@ -571,6 +577,7 @@ export class OrgWriter {
     const finished: Array<{ id: string; name: string | null; entry: Catching }> = []
     let marked = false
     let holdersRendered = 0
+    let charsRendered = 0
     const waiting = new Map(this.stepped.map(s => [s.id, s.entry]))
     for (const id of due) {
       const name = writtenName(db, id)
@@ -590,7 +597,7 @@ export class OrgWriter {
         if (marked || finished.length > 0) break
         const rows = gatherHolders(db, id, entry, costs)
         if (entry.holders === null || rows > costs.gatherInline) {
-          this.lastRead = { rows, path: null, bytes: 0 }
+          this.lastRead = { rows, path: null, bytes: 0, chars: 0 }
           return 'gathered'
         }
       }
@@ -601,7 +608,13 @@ export class OrgWriter {
       }
       // A file with no copy to start from renders whole, as if held.
       const whole = new Set<string>()
-      const fileOf = (path: string) => ({ mb: sizeOf(path) / 1_048_576, held: this.held.has(path) || whole.has(path) })
+      // A Library month held with its text renders its holders' pages alone
+      // (E107); one with no copy to start from renders whole, as any file.
+      const fileOf = (path: string) => ({
+        mb: sizeOf(path) / 1_048_576,
+        held: this.held.has(path) || whole.has(path),
+        byPages: rendersByPages(path) && this.held.get(path)?.empty === false,
+      })
       // A node's first rendering steps read cold: they take fewer holders (EA15b part 2e).
       const now = entry.steps >= 2 ? costs : { ...costs, maxHolders: Math.min(costs.maxHolders, costs.firstHolders << entry.steps) }
       let plan = planStep(next(), fileOf, now)
@@ -610,14 +623,14 @@ export class OrgWriter {
         if (this.readAhead?.path === path) {
           const file = new HeldFile(db, path, this.readAhead.text)
           this.keep([file])
-          this.lastRead = { rows: 0, path, bytes: sizeOf(path) }
+          this.lastRead = { rows: 0, path, bytes: sizeOf(path), chars: 0 }
           this.readAhead = null
           return 'primed'
         }
         const text = this.base(path)
         if (text !== null) {
           this.readAhead = { path, text }
-          this.lastRead = { rows: 0, path, bytes: sizeOf(path) }
+          this.lastRead = { rows: 0, path, bytes: sizeOf(path), chars: 0 }
           return 'read'
         }
         whole.add(path)
@@ -625,6 +638,7 @@ export class OrgWriter {
       }
       entry.at += plan.taken
       let holdersMarked = 0
+      let drawn = 0
       const rendering: HeldFile[] = []
       for (const [path, ids] of plan.byFile) {
         if (ids.length === 0) continue
@@ -639,9 +653,14 @@ export class OrgWriter {
         rendering.push(file)
       }
       if (rendering.length > 0) {
-        // A file a render alone can't scope: the next render takes the folder whole.
-        if (renderHeld(rendering) === null) this.reset("a file a render alone can't scope")
+        // A Library month renders its holders' pages alone (E107); a file a
+        // render alone can't scope: the next render takes the folder whole.
+        const rendered = renderSteps(rendering)
+        if (rendered === null) this.reset("a file a render alone can't scope")
         else {
+          this.stepsBy.pages += rendered.byPages
+          this.stepsBy.whole += rendered.whole
+          drawn = rendered.chars
           for (const file of rendering) this.unsaved.set(file.path, file)
           this.keep(rendering)
         }
@@ -651,18 +670,19 @@ export class OrgWriter {
       if (holdersMarked > 0) {
         marked = true
         holdersRendered = holdersMarked
+        charsRendered = drawn
         entry.steps++
         break
       }
     }
     this.stepped = [...this.stepped, ...finished]
     if (!marked && finished.length === 0) return null
-    this.lastRead = { rows: holdersRendered, path: null, bytes: 0 }
+    this.lastRead = { rows: holdersRendered, path: null, bytes: 0, chars: charsRendered }
     return 'rendered'
   }
 
-  /** What the last step read or rendered: holders' rows, or a file and its bytes. */
-  get stepRead(): { rows: number; path: string | null; bytes: number } {
+  /** What the last step read or rendered: holders' rows, or a file and its bytes; a rendering step's characters rendered. */
+  get stepRead(): { rows: number; path: string | null; bytes: number; chars: number } {
     return this.lastRead
   }
 
@@ -907,7 +927,7 @@ export class OrgWriter {
     /** The files no step holds: the ones `heldFiles` bounds. */
     let others = 0
     for (const [path, file] of this.held) {
-      if (!now.has(path)) before += file.text?.length ?? 0
+      if (!now.has(path)) before += file.length
       if (this.unsaved.get(path) !== file) others++
     }
     for (const [path, file] of this.held) {
@@ -916,10 +936,10 @@ export class OrgWriter {
       // A file a step rendered stays until a save takes it: one let go would
       // start again from its copy, and lose the rows rendered into it.
       if (this.unsaved.get(path) === file) continue
-      if (!last && (others > this.heldFiles || file.owed > HELD_OWED || file.text === null || (older && before > HELD_TEXT))) {
+      if (!last && (others > this.heldFiles || file.owed > HELD_OWED || file.empty || (older && before > HELD_TEXT))) {
         this.held.delete(path)
         others--
-        if (older) before -= file.text?.length ?? 0
+        if (older) before -= file.length
       }
     }
   }

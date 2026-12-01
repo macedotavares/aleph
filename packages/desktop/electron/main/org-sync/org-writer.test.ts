@@ -159,8 +159,12 @@ function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, str
 /** How often each file rendered alone (`renderFiles`, the idle check's) found a shape it can't scope. */
 const unscoped = { checks: 0, whole: 0 }
 
-/** How often a check left a catch-up's steps rendered and not written, and how many steps (EA15b part 2e). */
-const left = { checks: 0, steps: 0 }
+/**
+ * How often a check left a catch-up's steps rendered and not written, and how
+ * many steps (EA15b part 2e); and the files the steps rendered by their pages
+ * (E107, docs/plans/e107-catch-up-memory.md).
+ */
+const left = { checks: 0, steps: 0, pages: 0 }
 
 /** The saves of a walk through the jobs process's render that it answered, and those the writer rendered whole (EA15b part 3). */
 const away = { saves: 0, whole: 0 }
@@ -297,7 +301,14 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
       land(saved, { trash: answer.trash, unwritten: answer.unwritten })
       return saved
     }
+    // The files the steps rendered by pages, counted at each check, so a walk's own count is in before its end.
+    let pagesSeen = 0
+    const countPages = () => {
+      left.pages += writer.stepsBy.pages - pagesSeen
+      pagesSeen = writer.stepsBy.pages
+    }
     const check = (label: string) => {
+      countPages()
       let saved: RenderedOrg
       if (job) saved = saveAway()
       else {
@@ -415,6 +426,7 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
       }
     }
     await fn({ db, requestOrgSync: () => {} }, check)
+    countPages()
     writer.uninstall()
   } finally {
     db.close()
@@ -1112,8 +1124,9 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
         steps.push(taken)
         if (taken.kind === null) break
       }
-      expect(steps.map(s => s.kind)).toEqual(['gathered', 'gathered', 'rendered', 'read', 'primed', 'rendered', 'rendered', null])
-      expect(steps.filter(s => s.kind === 'rendered').map(s => s.files)).toEqual([months.slice(0, 2), [MARCH], months.slice(3)])
+      // Once held, March costs no render per MB (E107): the step that renders it takes the months after it too.
+      expect(steps.map(s => s.kind)).toEqual(['gathered', 'gathered', 'rendered', 'read', 'primed', 'rendered', null])
+      expect(steps.filter(s => s.kind === 'rendered').map(s => s.files)).toEqual([months.slice(0, 2), months.slice(2)])
       for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
       expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
     })
@@ -1156,8 +1169,9 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       updateBlock(ctx, page(3, 1), 'Page 3.1, typed between', null)
       expect(land(writer.render())).toContain(MARCH)
       expect(folder.get(MARCH)).toContain('Page 3.1, typed between')
-      // That save rendered March from its copy and holds it: the step marks it with no read of its own.
-      expect(step()).toEqual({ kind: 'rendered', files: [MARCH] })
+      // That save rendered March from its copy and holds it: the step marks it with no read of its own,
+      // and, March costing no render per MB once held (E107), the months after it.
+      expect(step()).toEqual({ kind: 'rendered', files: [MARCH, 'library/2026-04.org', 'library/2026-05.org', 'library/2026-06.org'] })
       // A write before the next step is heard by the file now held.
       updateBlock(ctx, page(3, 2), 'Page 3.2, typed after the cut', null)
       for (guard = 0; step().kind !== null && guard < 20; guard++);
@@ -1197,11 +1211,10 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(listed()).toEqual([OTHER, NODE])
       expect(step().kind).toBe('primed')
       expect(listed()).toEqual([OTHER, NODE])
-      expect(step()).toEqual({ kind: 'rendered', files: [MARCH] })
-      expect(listed()).toEqual([NODE])
-      const kinds: Array<LabelStep | null> = []
-      for (let n = 0; n < 20 && kinds[kinds.length - 1] !== null; n++) kinds.push(step().kind)
-      expect(kinds).toEqual(['rendered', null])
+      // March held costs no render per MB (E107): the step takes the months after it too, and ends the catch-up.
+      expect(step()).toEqual({ kind: 'rendered', files: [MARCH, 'library/2026-04.org', 'library/2026-05.org', 'library/2026-06.org'] })
+      expect(listed()).toEqual([])
+      expect(step().kind).toBe(null)
       expect(listed()).toEqual([])
       for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
     }, text)
@@ -1259,6 +1272,11 @@ describe("a step's plan (EA15b part 2d)", () => {
     expect(plan.kind === 'mark' && plan.taken).toBe(9)
   })
 
+  // E107: a step renders a held Library month's holders' pages alone, whatever its size.
+  it('a held Library month of 160 MB takes 250 holders', () => {
+    expect(marked(planStep(holders(1_000, 'library/2026-10.org'), () => ({ mb: 160, held: true, byPages: true }), STEP_COSTS))).toBe(250)
+  })
+
   it("a file of 1.4 MB the writer doesn't hold takes 250", () => {
     expect(marked(planStep(holders(1_000), MB(1.4, false), STEP_COSTS))).toBe(250)
   })
@@ -1288,6 +1306,8 @@ describe('a random walk over the same operations', () => {
       // Some checks left a catch-up's steps rendered and not written, for
       // the walk's next write and its save to meet (EA15b part 2e).
       if (seed === 0) expect(left.checks).toBeGreaterThan(0)
+      // And some of them rendered a Library month by its pages (E107).
+      if (seed === 0) expect(left.pages).toBeGreaterThan(0)
       // The idle check rendered the files alone nearly always: on this seed's
       // walk; another may keep a shape no file alone holds (two years under
       // one heading) for hundreds of steps.

@@ -1936,11 +1936,13 @@ export function createWorkspaceSession(
     /** A step of the catch-up, as the log says it: none writes anything. */
     const logStep = (step: LabelStep, at: number) => {
       const ms = Math.round(performance.now() - at)
-      const { rows, path, bytes } = writer.stepRead
+      const { rows, path, bytes, chars: drawn } = writer.stepRead
       if (step === 'rendered') {
         const { files, chars } = writer.aheadOf
+        // The characters the step rendered: its holders' pages in a Library month (E107).
         console.log(
-          `[org] a step of a rename's catch-up rendered ${rows} of its holders in ${ms} ms (${files} ${files === 1 ? 'file' : 'files'} ahead, ${(chars / 1_048_576).toFixed(1)} M characters)`,
+          `[org] a step of a rename's catch-up rendered ${rows} of its holders in ${ms} ms (${files} ${files === 1 ? 'file' : 'files'} ahead, ` +
+            `${(chars / 1_048_576).toFixed(1)} M characters; ${(drawn / 1_048_576).toFixed(1)} M characters rendered)`,
         )
       } else if (step === 'gathered') console.log(`[org] a step of a rename's catch-up read ${rows} of its holders in ${ms} ms`)
       else console.log(`[org] a step of a rename's catch-up read ${path}${step === 'primed' ? ' (cut)' : ''} (${(bytes / 1_048_576).toFixed(1)} MB) in ${ms} ms`)

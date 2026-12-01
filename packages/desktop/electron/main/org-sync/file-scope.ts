@@ -30,6 +30,7 @@ import {
   monthFile,
   serializeFiles,
   yearFile,
+  CutSet,
   CutTrace,
   HeadingCut,
   type FileRequest,
@@ -43,6 +44,16 @@ const ANCHORS = new Set<string>(ANCHOR_IDS)
 const YEAR_FILE = /^calendar\/(\d{4})\.org$/u
 const MONTH_FILE = /^calendar\/(\d{4})-(\d{2})\.org$/u
 const LIBRARY_FILE = /^library\/(-?\d+)-(\d{2})\.org$/u
+
+/**
+ * Whether a catch-up step renders the file at `path` by its pages (E107,
+ * docs/plans/e107-catch-up-memory.md, decision 3): a Library month, the one
+ * kind of file that grows with the workspace. Every other file stays small
+ * at every size, and a step renders it whole.
+ */
+export function rendersByPages(path: string): boolean {
+  return LIBRARY_FILE.test(path)
+}
 
 /** How the walk reads a block's list: as `writeChildren` writes it under that block. */
 type Visit =
@@ -334,12 +345,27 @@ export class IndexFiles extends IndexWalk {
  * A file the writer doesn't hold starts from `base`, the text its last save
  * wrote (`LastWritten.rendered`), cut with no row read; one with none
  * renders whole, as the idle check renders it.
+ *
+ * A catch-up step in a Library month renders only the pages its holders are
+ * in (E107, docs/plans/e107-catch-up-memory.md): the month keeps its text and
+ * cut as its last render left them, and beside them each page rendered since
+ * (`pages`). A page's text is the same alone or in its month, since a month
+ * writes its pages one after another under the Library with nothing between
+ * them. A file with pages is one a step rendered and no save has taken
+ * (`unsaved` in `./org-writer.ts`): anything that reads its text or cut, and
+ * any render, joins them first (`fold`), so a save always sees one text.
  */
 export class HeldFile {
   private readonly walker: FileScopeWalk
   private pending = noChanges()
   /** The file's text at its last render, cut by heading; null for a file the folder doesn't hold, or one never rendered. */
   private cut: HeadingCut | null
+  /** The month's pages rendered since its text, by their level-1 heading in `cut`, each with its text cut alone. */
+  private readonly pages = new Map<number, { text: string; cut: HeadingCut }>()
+  /** Each block a page's text holds, to that page's heading in `cut`. */
+  private readonly pageOf = new Map<string, number[]>()
+  /** Whether a step renders it by its pages (`rendersByPages`). */
+  readonly byPages: boolean
   /** The small tables as its last render read them: a tag's or a definition's heading names other blocks by their text. */
   private globals: Globals | null = null
   /** The rows and lists the last render read from the index. */
@@ -351,6 +377,7 @@ export class HeldFile {
     base: string | null = null,
   ) {
     this.walker = new FileScopeWalk(db)
+    this.byPages = rendersByPages(path)
     this.cut = base === null ? null : new HeadingCut(base, LIBRARY_FILE.test(path) ? LIBRARY_BLOCK_ID : null)
     // A Library month's pages are its level-1 headings: a change to them
     // reaches the file, and a save that changes the Library's list reads
@@ -361,12 +388,58 @@ export class HeldFile {
 
   /** The file's text at its last render, or null for a file the folder doesn't hold. */
   get text(): string | null {
+    this.fold()
     return this.cut?.text ?? null
   }
 
   /** The last render's text, cut by heading; null with none. */
   get headings(): HeadingCut | null {
+    this.fold()
     return this.cut
+  }
+
+  /** The length of its text, its pages joined in, without joining them. */
+  get length(): number {
+    const cut = this.cut
+    if (cut === null) return 0
+    let length = cut.text.length
+    for (const [at, page] of this.pages) {
+      const [start, end] = cut.range(at)
+      length += page.text.length - (end - start)
+    }
+    return length
+  }
+
+  /** Whether it holds no text: a file the folder doesn't hold, or one never rendered. */
+  get empty(): boolean {
+    return this.cut === null
+  }
+
+  /**
+   * The pages rendered since its text joined into it, once: the text and
+   * its cut, where every page kept its headings, with the block index as it
+   * was (`HeadingCut.spliced`).
+   */
+  private fold(): void {
+    if (this.pages.size === 0) return
+    const cut = this.cut!
+    const pages = [...this.pages].sort(([a], [b]) => a - b)
+    const parts: string[] = []
+    let from = 0
+    for (const [at, page] of pages) {
+      const [start, end] = cut.range(at)
+      parts.push(cut.text.slice(from, start), page.text)
+      from = end
+    }
+    parts.push(cut.text.slice(from))
+    const text = parts.join('')
+    this.cut = HeadingCut.spliced(
+      cut,
+      text,
+      pages.map(([at, page]) => ({ at, cut: page.cut })),
+    )
+    this.pages.clear()
+    this.pageOf.clear()
   }
 
   /** What a save's writes named, for the next render to read again. */
@@ -384,6 +457,7 @@ export class HeldFile {
    * walk can't scope (`renderHeld` catches it).
    */
   render(): string | null {
+    this.fold()
     const changes = this.pending
     this.pending = noChanges()
     this.walker.forget(changes)
@@ -429,6 +503,143 @@ export class HeldFile {
     this.cut = text === null ? null : HeadingCut.after(text, request.kind === 'library' ? LIBRARY_BLOCK_ID : request.nodeId, cut, trace)
     return text
   }
+
+  /**
+   * A catch-up step's render (E107): a Library month's by the pages its
+   * writes reached, any other file whole. The characters it rendered, and
+   * whether it went by pages. Throws `Unscoped` as `render` does.
+   */
+  renderStep(): { chars: number; byPages: boolean } {
+    if (this.byPages && this.cut !== null) return this.renderPages()
+    return { chars: this.render()?.length ?? 0, byPages: false }
+  }
+
+  /**
+   * The month as the index holds it now, rendered by the pages its writes
+   * reached: each rendered alone from the index, taking what stands of it
+   * from its text, and kept beside the month's text (`pages`). The month
+   * renders whole when what it heard changes what lies between pages: its
+   * list of pages, the definitions, what reaches a block, a page new to it,
+   * or a page whose id heads two of its level-1 headings.
+   */
+  private renderPages(): { chars: number; byPages: boolean } {
+    const whole = () => ({ chars: this.render()?.length ?? 0, byPages: false })
+    const changes = this.pending
+    if (changes.library || changes.definitions || changes.unreached.size > 0) return whole()
+    const cut = this.cut!
+    // What the writes named, and the pages each is in: read and changed nothing yet.
+    const globals = readGlobals(this.db)
+    const named = new Set(changes.blocks)
+    if (this.globals !== null) for (const id of globalsChanged(this.globals, globals)) named.add(id)
+    const open = new Map<number, string[]>()
+    const list = (at: number, id: string) => {
+      const ids = open.get(at)
+      if (ids === undefined) open.set(at, [id])
+      else ids.push(id)
+    }
+    const absent: string[] = []
+    for (const id of named) {
+      const tops = this.topsOf(id)
+      if (tops.length === 0) absent.push(id)
+      else for (const at of tops) list(at, id)
+    }
+    if (absent.length > 0) {
+      // A block the text doesn't hold opens its parents' pages, where it may be written now.
+      for (const parent of statement(
+        this.db,
+        'SELECT DISTINCT parent_id FROM placements WHERE block_id IN (SELECT value FROM json_each(?)) AND parent_id IS NOT NULL',
+        { pluck: true },
+      ).all(JSON.stringify(absent)) as string[]) {
+        // A page new to the month.
+        if (parent === LIBRARY_BLOCK_ID) return whole()
+        // A parent in no page is in another file.
+        for (const at of this.topsOf(parent)) list(at, parent)
+      }
+    }
+    for (const at of open.keys()) {
+      const id = cut.idAt(at)
+      if (id === null || cut.topIndex(id) !== at) return whole()
+    }
+
+    this.pending = noChanges()
+    this.walker.forget(changes)
+    this.globals = globals
+    if (open.size === 0) {
+      this.read = { rows: 0, lists: 0 }
+      return { chars: 0, byPages: true }
+    }
+    const cutOf = (at: number): HeadingCut => this.pages.get(at)?.cut ?? cut
+    for (const [at, ids] of open) for (const id of ids) cutOf(at).drop(id)
+    // The cut that holds a subtree: the month's text, or a page rendered since.
+    // The walk and every page's render ask the same, so a subtree is taken
+    // from where it stands, whichever page it lies in now.
+    const source = (id: string, parent: string): HeadingCut | null => {
+      if (parent === LIBRARY_BLOCK_ID) return null
+      if (cut.holds(id, parent)) return cut
+      for (const at of this.pageOf.get(parent) ?? []) {
+        const page = this.pages.get(at)!.cut
+        if (page.holds(id, parent)) return page
+      }
+      return null
+    }
+    const subtrees = new CutSet(source)
+    const held = (id: string, parent: string): boolean => source(id, parent) !== null
+    const tops = [...open.keys()].sort((a, b) => a - b)
+    const pageIds = tops.map(at => cut.idAt(at)!)
+    const { scope } = this.walker.walk([this.path], held, pageIds)
+    this.read = { rows: scope.blocks.size, lists: scope.parents.size }
+    const model = SerializeModel.loadFiles(this.db, scope, globals)
+    // A request a page, each with its own trace, all taking subtrees from the same cuts.
+    const keyOf = (i: number) => `${this.path}#${pageIds[i]}`
+    const requests: FileRequest[] = []
+    const caches = new Map<string, CutSet>()
+    const traces = new Map<string, CutTrace>()
+    for (let i = 0; i < tops.length; i++) {
+      const key = keyOf(i)
+      requests.push({ path: key, kind: 'library', pages: [pageIds[i]!] })
+      caches.set(key, subtrees)
+      traces.set(key, new CutTrace())
+    }
+    const texts = serializeFiles(model.data, requests, caches, traces)
+    let chars = 0
+    for (let i = 0; i < tops.length; i++) {
+      const at = tops[i]!
+      const key = keyOf(i)
+      const text = texts.get(key)
+      if (text === null || text === undefined) throw new Unscoped()
+      const pageCut = HeadingCut.after(text, LIBRARY_BLOCK_ID, subtrees, traces.get(key)!)
+      this.setPage(at, text, pageCut)
+      chars += text.length
+    }
+    return { chars, byPages: true }
+  }
+
+  /** The level-1 headings of `cut` whose text, or whose page rendered since, holds a heading of `id`. */
+  private topsOf(id: string): number[] {
+    const tops = this.cut!.topsOf(id).filter(at => this.pages.get(at)?.cut.has(id) ?? true)
+    for (const at of this.pageOf.get(id) ?? []) if (!tops.includes(at)) tops.push(at)
+    return tops
+  }
+
+  /** Page `at` rendered again as `text`, cut alone: it stands for that page's range of the month's text. */
+  private setPage(at: number, text: string, cut: HeadingCut): void {
+    const old = this.pages.get(at)
+    if (old !== undefined) {
+      for (const id of old.cut.blocks()) {
+        const ats = this.pageOf.get(id)
+        if (ats === undefined) continue
+        const left = ats.filter(a => a !== at)
+        if (left.length === 0) this.pageOf.delete(id)
+        else this.pageOf.set(id, left)
+      }
+    } else this.cut!.dropSubtree(at)
+    this.pages.set(at, { text, cut })
+    for (const id of cut.blocks()) {
+      const ats = this.pageOf.get(id)
+      if (ats === undefined) this.pageOf.set(id, [at])
+      else ats.push(at)
+    }
+  }
 }
 
 /**
@@ -446,6 +657,27 @@ const READS_GLOBALS = new Set(['tags.org', 'properties.org'])
 export function renderHeld(files: readonly HeldFile[]): Map<string, string | null> | null {
   try {
     return new Map(files.map(file => [file.path, file.render()]))
+  } catch (err) {
+    if (err instanceof Unscoped) return null
+    throw err
+  }
+}
+
+/**
+ * A catch-up step's render of each of `files` (`HeldFile.renderStep`): the
+ * characters rendered, and how many files went by pages and how many whole.
+ * Null when a file holds a shape the walk can't scope, as `renderHeld`.
+ */
+export function renderSteps(files: readonly HeldFile[]): { chars: number; byPages: number; whole: number } | null {
+  try {
+    const out = { chars: 0, byPages: 0, whole: 0 }
+    for (const file of files) {
+      const step = file.renderStep()
+      out.chars += step.chars
+      if (step.byPages) out.byPages++
+      else out.whole++
+    }
+    return out
   } catch (err) {
     if (err instanceof Unscoped) return null
     throw err
@@ -660,8 +892,13 @@ class FileScopeWalk extends IndexWalk {
    * names those no node takes), and the scope a model of them reads. A walk
    * kept between saves reads again only what `forget` dropped. `held` names
    * the subtrees the files' texts hold (EA15b): the walk reads none of them.
+   * `pages` names the pages of a Library month a catch-up step walks (E107).
    */
-  walk(paths: readonly string[], held: (id: string, parent: string) => boolean = HOLDS_NONE): { requests: FileRequest[]; empty: string[]; scope: FileScope } {
+  walk(
+    paths: readonly string[],
+    held: (id: string, parent: string) => boolean = HOLDS_NONE,
+    pages?: readonly string[],
+  ): { requests: FileRequest[]; empty: string[]; scope: FileScope } {
     for (const set of [this.blocks, this.parents, this.visited, this.ahead, this.aheadValues]) set.clear()
     this.valueHeadings.clear()
     const requests: FileRequest[] = []
@@ -669,7 +906,7 @@ class FileScopeWalk extends IndexWalk {
     this.held = held
     try {
       for (const path of paths) {
-        const request = this.request(path)
+        const request = this.request(path, pages)
         if (request === null) empty.push(path)
         else requests.push(request)
       }
@@ -717,8 +954,12 @@ class FileScopeWalk extends IndexWalk {
     if (changes.library) this.pages.clear()
   }
 
-  /** A path's request, its blocks walked; null for a date's file no node takes. */
-  private request(path: string): FileRequest | null {
+  /**
+   * A path's request, its blocks walked; null for a date's file no node
+   * takes. `only`, for a Library month, names the pages walked: those a
+   * catch-up step renders (E107).
+   */
+  private request(path: string, only?: readonly string[]): FileRequest | null {
     for (const [id, file] of ANCHOR_FILE) {
       if (file !== path) continue
       const roots = this.root()
@@ -769,8 +1010,12 @@ class FileScopeWalk extends IndexWalk {
     // Only the spelling `libraryFile` writes: another is a file the writer never makes.
     if (page !== null && path === `library/${Number(page[1])}-${page[2]}.org`) {
       this.root()
-      let pages = this.pages.get(path)
-      if (pages === undefined) this.pages.set(path, (pages = this.libraryMonth(Number(page[1]), Number(page[2]))))
+      let pages: readonly string[] | undefined = only ?? this.pages.get(path)
+      if (pages === undefined) {
+        const month = this.libraryMonth(Number(page[1]), Number(page[2]))
+        this.pages.set(path, month)
+        pages = month
+      }
       const open = pages.filter(id => !this.held(id, LIBRARY_BLOCK_ID))
       this.readPlaces(open)
       for (const id of open) if (!this.elsewhere(id, LIBRARY_BLOCK_ID)) this.ahead.add(id)
