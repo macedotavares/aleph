@@ -635,27 +635,100 @@ formula, never its result.** §6.8 said so from the start.
   is: a gesture that turns a formula row into a plain row holding its
   current result, one undo step. Later, not in the essentials.
 
+## Sixth round (2026-12-01)
+
+### Your answers
+
+- **Number formats: sensible defaults, customizable in Settings.** The
+  decimal mark comes from the Mac's locale at a workspace's first open, and
+  the argument separator follows it (`;` where the mark is `,`, `,` where
+  it is `.`); `;` is always accepted. Both are workspace settings, kept in
+  `.aleph/settings.json` as `timeZone` is, since they say how the
+  workspace's text is read. The file writes `;` between arguments, and
+  numbers in the workspace's decimal mark, as its rows hold them.
+- **A formula never sums itself.** A list a formula reads leaves the
+  formula's own node out, so `=SUM([[Expenses]])` written under Expenses
+  sums the rows beside it. `SUM` counts everything else it reads. A cycle
+  through other formulas (A reads B, B reads A) is still an error.
+- **Candidates that don't fit the slot are hidden.**
+- **A bullet for formulas** (your idea): a glyph of its own in
+  `BulletShape` (D30), logged in `docs/design-system.md` when it's drawn.
+  Bullets by data type, also your idea, are a question (below).
+- **Formulas inside a sentence: yes**, once how a name and a value show is
+  decided (below).
+- **One command registry: yes**, with what it asks (below). Noted in
+  `docs/plans/mcp-and-api.md`, the plan that builds `workspace-ops.ts`.
+- **The essentials: yes, as they stand**, and with them formulas are the
+  first face.
+
+### Bullets by data type
+
+Claude's view: a formula earns a bullet because it behaves differently: it
+shows a value that isn't its text. A row holding a number or a date
+behaves like any row, and its text already says what it holds. The bullet
+already carries a clone's diamond, a tag's colour and a template's tint; a
+type on top would compete with them. Where the type matters, in a
+formula's slot, the rows that fit are brightened while you point. Field
+definitions already have a bullet per type.
+
+### A name, a value, or both (a lean, to decide)
+
+- **A formula row at rest** shows its name and its value (`Total  965`),
+  or the value alone when it has no name. With the caret in it:
+  `Total =SUM(ABOVE)` and a faint `→ 965`.
+- **A link to a formula is a link**: it shows the name, as every link does,
+  with the value in its tooltip. Nothing about links changes.
+- **An inline formula shows its value**: "we have {=[[Left]]} left" reads
+  "we have 1 240 left", and shows its formula while the caret is in it.
+  The writer chooses with what is already there: a link for the name, an
+  inline formula for the value, both for both ("[[Left]]: {=[[Left]]}").
+- **Inside a formula**, a pill shows the name of what it links (a number
+  row, which has none, shows its number), and while the caret is in the
+  formula each pill's value shows faint after it, as Observable shows a
+  cell's value under it.
+- **In the file** an inline formula is `{=…}`, plain text to Org; to check
+  against Org's macros (`{{{…}}}`) and against array constants (`{1;2}`)
+  if they come later.
+
+### The script runtime, explained
+
+Draft 18 said Aleph would never embed a general-purpose language: formulas
+would be its only code. The question is whether that holds for the half
+that runs on demand.
+
+- **Without a runtime**, a button or a rule is made of Aleph's own actions
+  (make a row, move it, tag it, set a field, tick it), picked from a list.
+  No code you write runs.
+- **With one**, a code block in JavaScript (sandboxed) or Python (the
+  Mac's own, or unkernel) runs when you click, reads and writes through the
+  same actions, and can reach the web and files. More power, and more to
+  secure and maintain.
+
+The lean: decide after formulas ship, with a case that needs it.
+
+### What one command registry asks
+
+No reason against it, but four requirements:
+
+- **Arguments, not focus.** A palette command acts on the focused row;
+  the MCP, the API and a script have no focus, so each command takes what
+  it acts on as arguments, and the palette passes the focus.
+- **Some commands stay on screen** (open a tab, collapse, scroll): each
+  says whether an outside caller may call it.
+- **A contract.** Once scripts and MCP clients call a command, renaming or
+  changing it breaks them: commands keep stable ids and change by
+  addition.
+- **Rule §11, per command.** A destructive one (empty the Trash) stays the
+  palette's unless you allow it.
+
 ## Open questions
 
-1. Is the first face formulas: computed rows, and computed fields on tags
-   (calculated columns)? The essentials assume so.
-2. *(Lean: a workspace decimal mark; `;` between arguments, `,` too where
-   the mark is `.`; the file writes `;`.)* Is that the rule?
-3. *(Lean, revised in the fourth round: `SUM` counts every number it
-   reads, as the spreadsheets' does, and the tree keeps totals from
-   counting twice: a subtotal is a parent that sums its rows, so a total
-   of the parents counts each once. `SUBTOTAL` later, if a flat list needs
-   it.)* Is that the rule?
-4. Candidates that don't fit the slot: listed after the ones that do, or
-   hidden?
-5. Formulas inside a sentence ("we have {=SUM([[Expenses]])} left"), as
-   Coda has them, now or later?
-6. Does Draft 18's "no general-purpose runtime" still hold for the script
-   step?
-7. One command registry under the palette, the URL scheme, the MCP, the
-   API and scripts, decided before `workspace-ops.ts` is built?
-8. The essentials above: right as they stand?
-9. **For later, with real examples** (your word, 2026-12-01): a field set
+1. *(Lean above.)* A name, a value or both: are those the rules?
+2. Bullets by data type, beyond the formula's? Claude is against for plain
+   rows.
+3. The script runtime: decided after formulas ship, with a case that needs
+   it?
+4. **For later, with real examples** (your word, 2026-12-01): a field set
    by a formula on the definition, for every tag that binds it, as `Set
    by` is today, or on one tag's binding, as a calculated column belongs to
    one Table?
@@ -686,5 +759,14 @@ formula, never its result.** §6.8 said so from the start.
   - a formula row is made by `=` typed alone on an empty row (or an empty
     value), and `Name =formula` names its value;
   - a calculated column's scope waits for real examples (question 9).
+- **2026-12-01, sixth round**: decided, by your answers:
+  - formulas are the first face, with the essentials as they stand;
+  - the decimal mark and the argument separator: defaults from the Mac's
+    locale, both workspace settings; the file writes `;`;
+  - a list a formula reads leaves the formula out; `SUM` counts the rest;
+  - candidates that don't fit the slot are hidden;
+  - a bullet of its own for formula rows;
+  - formulas inside a sentence, once name and value are settled;
+  - one command registry (noted in `docs/plans/mcp-and-api.md`).
 
 The answers land here, dated, and a stage is planned from them.
