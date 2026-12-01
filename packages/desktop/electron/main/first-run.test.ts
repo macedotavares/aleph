@@ -70,6 +70,26 @@ describe('firstRunOrg', () => {
     }
   })
 
+  it('writes every key for the Mac and then for Windows and Linux, ⇧ the same on both', () => {
+    // The files reach every computer the workspace is on, whatever its
+    // system (docs/voice-and-words.md, Keys; your word of 2026-12-01).
+    const other = (mac: string): string => {
+      const mods = mac.match(/^[⌃⌥⇧⌘]*/u)![0]
+      const named = [...new Set([...mods].filter(m => m !== '⇧').map(m => (m === '⌥' ? 'Alt' : 'Ctrl')))]
+        .sort((a, b) => (a === 'Ctrl' ? -1 : b === 'Ctrl' ? 1 : 0))
+      return `${named.join('+')}+${mods.includes('⇧') ? '⇧' : ''}${mac.slice(mods.length)}`
+    }
+    const text = firstRunOrg(TODAY)
+    const macKeys = [...text.matchAll(/~([⌃⌥⇧⌘][^~\s]*)~( \/ ~([^~]+)~)?/gu)].filter(m => /[⌃⌥⌘]/u.test(m[1]!))
+    expect(macKeys.length).toBeGreaterThan(15)
+    for (const m of macKeys) expect(m[3], m[0]).toBe(other(m[1]!))
+    // A key named outside a code span, in a note, has its pair too.
+    for (const line of text.split('\n').filter(l => !l.includes('~') && /[⌃⌥⌘]/u.test(l))) {
+      expect(line).toMatch(/(Ctrl|Alt)\+/u)
+    }
+    expect(text).toContain('~⌃⌥Space~ / ~Ctrl+Alt+Space~')
+  })
+
   it('loads the tips under Home and a day under Calendar, with every link resolved', () => {
     withDir(dir => {
       const text = firstRunOrg(TODAY)
@@ -108,7 +128,7 @@ describe('firstRunOrg', () => {
       first.db.close()
       // The code spans needed no escape: the writer read them as written.
       expect(first.written).not.toContain(ZWSP)
-      expect(first.written).toContain('press ~⌘.~, to open')
+      expect(first.written).toContain('press ~⌘.~ / ~Ctrl+.~, to open')
       const second = loadAndWrite(dir, 'second', first.written)
       second.db.close()
       expect(second.written).toBe(first.written)

@@ -26,8 +26,13 @@ as the first run's, Node 24 for the unit tests; the builds packaged by
 **For the Mac's session, in short:**
 
 - Merge: `git fetch origin claude/wonderful-pascal-of8xsq && git merge
-  FETCH_HEAD`. Four commits: the Ports workflow's screenshots, the overlay,
-  D143, and this row with two spec fixes.
+  FETCH_HEAD`. Five commits: the Ports workflow's screenshots, the overlay,
+  D143, this row with two spec fixes, and the keys written for every
+  system (the first-run tips name each key for the Mac and then for
+  Windows and Linux, ~⌘K~ / ~Ctrl+K~; Shift is ⇧ everywhere, so off the
+  Mac `formatKeys` writes Ctrl+⇧↑). After it: `first-run.test.ts`,
+  `actions.test.ts`, `keymap.test.ts`, `keymap-platform.test.ts` pass, and
+  `welcome.spec.ts` on Linux.
 - Run on the Mac before anything else: `e2e/window-controls.spec.ts` (its
   Mac side: no overlay, the lights' strip and 96px gap kept, the settings
   window's lights at the rail's top left, Back's tooltip ⌘[),

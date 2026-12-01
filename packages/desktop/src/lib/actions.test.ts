@@ -23,10 +23,12 @@ describe('the palette’s matching (K1)', () => {
   })
 
   it('writes keys as the platform does', () => {
-    expect(formatKeys('Mod+Shift+ArrowUp')).toBe(IS_MAC ? '⇧⌘↑' : 'Ctrl+Shift+↑')
+    expect(formatKeys('Mod+Shift+ArrowUp')).toBe(IS_MAC ? '⇧⌘↑' : 'Ctrl+⇧↑')
     expect(formatKeys('Mod+[')).toBe(IS_MAC ? '⌘[' : 'Ctrl+[')
     // A modifier alone, the one a click takes.
-    expect(formatKeys('Shift')).toBe(IS_MAC ? '⇧' : 'Shift')
+    expect(formatKeys('Shift')).toBe('⇧')
+    expect(formatKeys('Mod+Shift+2')).toBe(IS_MAC ? '⇧⌘2' : 'Ctrl+⇧2')
+    expect(formatKeys('Ctrl+Alt+Space')).toBe(IS_MAC ? '⌃⌥Space' : 'Ctrl+Alt+Space')
     expect(formatKeys('Mod')).toBe(IS_MAC ? '⌘' : 'Ctrl')
     expect(formatKeys('Alt+Enter')).toBe(IS_MAC ? '⌥↩' : 'Alt+Enter')
     expect(formatKeys('Mod+B')).toBe(IS_MAC ? '⌘B' : 'Ctrl+B')
