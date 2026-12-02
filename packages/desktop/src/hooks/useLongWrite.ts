@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteProgress } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
+import { countWords } from '../lib/status-words.js'
 
 // A large write of your own, as the window shows it (EA15b part 3,
 // docs/plans/ea15-the-budgets.md, step 8; your answer of 2026-11-22: block,
@@ -34,8 +35,7 @@ const DOING: Record<Exclude<LongWriteKind, 'outside'>, string> = {
 export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | 'total'>): string {
   // A reload still reading and comparing: it has no count yet.
   if (write.kind === 'outside' && write.total === 0) return 'Reading what changed outside Aleph…'
-  const done = Math.min(write.done, write.total).toLocaleString('en')
-  const of = `${done} of ${write.total.toLocaleString('en')} ${write.total === 1 ? 'node' : 'nodes'}`
+  const of = countWords(write.done, write.total, 'nodes')
   // A reload of files changed outside Aleph: the nodes are being read in, and nothing here asked for it.
   if (write.kind === 'outside') return `Reading ${of} changed outside Aleph…`
   return `${DOING[write.kind]} ${of}…`

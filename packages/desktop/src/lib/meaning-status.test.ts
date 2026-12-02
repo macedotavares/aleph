@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SemanticStatus } from '@aleph/shared'
-import { meaningLine } from './meaning-status.js'
+import { gettingReadyLine, meaningLine } from './meaning-status.js'
 
 const status = (s: Partial<SemanticStatus>): SemanticStatus => ({ model: 'm', indexed: 0, total: 0, indexing: false, error: null, ...s })
 
@@ -26,5 +26,13 @@ describe('what Settings › Workspace says of search by meaning (EA9)', () => {
     expect(line).toBe('Search by meaning stopped. Aleph tries again by itself. If it stays stopped, quit Aleph and open it again.')
     expect(line).not.toContain('exit')
     expect(meaningLine(status({ model: null }))).toBe('This build of Aleph has no search by meaning.')
+  })
+
+  it('says how far it has got where it can’t find everything yet: the search box, Related and a search node’s setup (EA15d)', () => {
+    expect(gettingReadyLine({ indexed: 1200, total: 4000 })).toBe('Search by meaning is getting ready: 1,200 of 4,000 nodes…')
+    expect(gettingReadyLine({ indexed: 0, total: 1 })).toBe('Search by meaning is getting ready: 0 of 1 node…')
+    expect(gettingReadyLine({ indexed: 0, total: 0 })).toBe('Search by meaning is getting ready…')
+    expect(gettingReadyLine({ indexed: 4000, total: 4000 })).toBe('Search by meaning is getting ready…')
+    expect(gettingReadyLine(null)).toBe('Search by meaning is getting ready…')
   })
 })

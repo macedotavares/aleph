@@ -90,7 +90,7 @@ test('a meaning clause finds the closest block, and the list completes as the in
       .toEqual(['Receita de bacalhau com natas'])
 
     // A full index shows no note under the clause.
-    await expect(page.locator('.search-setup-panel .search-setup-empty', { hasText: 'Indexing' })).toHaveCount(0)
+    await expect(page.locator('.search-setup-panel .search-setup-empty', { hasText: 'Search by meaning is getting ready' })).toHaveCount(0)
   } finally {
     await ws.close()
   }

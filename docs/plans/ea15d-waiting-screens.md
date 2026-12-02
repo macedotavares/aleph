@@ -495,3 +495,12 @@ For the main session, once the backlog has moved:
 5. **The opening card's bar by bytes**, only if the first measured run shows a
    stall on a large month (decision 4).
 6. **A rollback's cost at 100k** to measure, for Cancel's budget.
+
+## 9. Built
+
+**Part 1, built 2026-12-02** (a cloud session, at Miguel's word). `lib/status-words.ts` (`digits`, `amount`, `countWords`, `timeLeft`, the last moved from `meaning-status.ts`) and `components/ProgressBar.tsx` (design-system D145). `meaningLine` and `longWriteText` count through the words module, their output unchanged. Settings' row is `settings/SemanticIndexGroup.tsx` now, its bar under the line while a build or a check runs. The search box's note, Related and a search node's setup share one line, `gettingReadyLine`: `Search by meaning is getting ready: 1,200 of 4,000 nodes…`, the words alone before the first pass counts and once every node is in. What differs from the plan:
+
+- The line ends in …, where 4.4 wrote a full stop: the voice guide's status ends in one, and the plan's strings follow the guide.
+- A search node's setup took the line too (`SearchSetupPanel`), which 4.4's inventory lists and its changes left out: it said `Indexing` and `blocks` as the search box did.
+- Related reads the status only while its line shows (`RelatedGettingReady`), so a page open makes no read for it.
+- The row's bar is held by a component test with the status stubbed (`SemanticIndexGroup.test.tsx`), in place of `e2e/settings-workspace.spec.ts`: the cloud's container can't fetch the model, and on the Mac a first build of a small workspace ends before a spec can see it.

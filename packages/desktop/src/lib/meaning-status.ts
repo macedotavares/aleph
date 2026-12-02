@@ -1,21 +1,16 @@
-// Settings › Workspace's line for search by meaning (EA9,
-// docs/plans/ea9-semantic-index-by-change.md, §5): up to date, getting
-// ready or checking with how far it has got, stopped, or not in this build,
-// a whole sentence per case (docs/plans/copy-rewrite.md). The worker's own
-// reason for a stop goes to the log; the line says what to do.
+// Search by meaning's status, in words (EA9,
+// docs/plans/ea9-semantic-index-by-change.md, §5). Settings › Workspace's
+// line: up to date, getting ready or checking with how far it has got,
+// stopped, or not in this build, a whole sentence per case
+// (docs/plans/copy-rewrite.md). The worker's own reason for a stop goes to
+// the log; the line says what to do. And the line the search box, a page's
+// Related and a search node's setup show while it can't find everything yet.
+// The counts and the time left are the words module's
+// (`status-words.ts`, EA15d's decision 1).
 
 import type { SemanticStatus } from '@aleph/shared'
 import { IS_MAC } from './platform.js'
-
-const count = (n: number) => n.toLocaleString('en')
-const nodes = (n: number) => (n === 1 ? '1 node' : `${count(n)} nodes`)
-
-/** About how long, in words: a minute, minutes, hours. */
-function timeLeft(seconds: number): string {
-  if (seconds < 90) return 'about a minute left'
-  if (seconds < 90 * 60) return `about ${Math.round(seconds / 60)} minutes left`
-  return `about ${Math.round(seconds / 3600)} hours left`
-}
+import { amount, countWords, timeLeft } from './status-words.js'
 
 /**
  * The line under the row. `mac`: a first build goes faster while the Mac
@@ -29,8 +24,19 @@ export function meaningLine(status: SemanticStatus, mac: boolean = IS_MAC): stri
   if (pass?.kind === 'build') {
     const left = pass.secondsLeft === null ? '' : `, ${timeLeft(pass.secondsLeft)}`
     const faster = mac ? ' It goes faster while your Mac is plugged in and you’re away.' : ''
-    return `Getting ready: ${count(pass.done)} of ${nodes(pass.of)}${left}… Aleph does this in the background.${faster}`
+    return `Getting ready: ${countWords(pass.done, pass.of, 'nodes')}${left}… Aleph does this in the background.${faster}`
   }
-  if (pass?.kind === 'check') return `Checking that it’s up to date: ${count(pass.done)} of ${nodes(pass.of)}…`
-  return status.indexed === 0 ? 'Up to date.' : `Up to date: ${nodes(status.indexed)}.`
+  if (pass?.kind === 'check') return `Checking that it’s up to date: ${countWords(pass.done, pass.of, 'nodes')}…`
+  return status.indexed === 0 ? 'Up to date.' : `Up to date: ${amount(status.indexed, 'nodes')}.`
+}
+
+/**
+ * While search by meaning can't find every node yet (EA15d, §4.4): how far
+ * it has got, in the words Settings uses, a status ending in …. Before its
+ * first pass has counted the nodes, and once every node is in while a pass
+ * still runs, the words alone.
+ */
+export function gettingReadyLine(status: Pick<SemanticStatus, 'indexed' | 'total'> | null): string {
+  if (status === null || status.total === 0 || status.indexed >= status.total) return 'Search by meaning is getting ready…'
+  return `Search by meaning is getting ready: ${countWords(status.indexed, status.total, 'nodes')}…`
 }

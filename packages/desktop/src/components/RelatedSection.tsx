@@ -3,6 +3,8 @@ import { blockUrl } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { ExpansionDepthBoundary } from '../contexts/ExpansionDepthContext.js'
 import { useRelatedBlocks } from '../hooks/useRelatedBlocks.js'
+import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
+import { gettingReadyLine } from '../lib/meaning-status.js'
 import { showToast } from '../lib/toast.js'
 import { RANK } from '../lib/visible-rows.js'
 import type { EntryAction } from './ListedBlockEntry.js'
@@ -39,7 +41,7 @@ export function RelatedSection({
     [],
   )
   if (entries.length === 0) {
-    return indexing ? <div className="references-section related-section related-indexing">Search by meaning is getting ready…</div> : null
+    return indexing ? <RelatedGettingReady /> : null
   }
   return (
     <RememberUnder.Provider value="related">
@@ -62,4 +64,14 @@ export function RelatedSection({
       </CollapseProvider>
     </RememberUnder.Provider>
   )
+}
+
+/**
+ * Related's line while search by meaning can't find everything yet, with
+ * how far it has got (EA15d, §4.4). Its own component, so a page whose
+ * Related has entries, or nothing to wait for, reads no status.
+ */
+function RelatedGettingReady() {
+  const status = useSemanticStatus()
+  return <div className="references-section related-section related-indexing">{gettingReadyLine(status)}</div>
 }

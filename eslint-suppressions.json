@@ -3023,9 +3023,6 @@
     "@typescript-eslint/no-this-alias": {
       "count": 1
     },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -3045,7 +3042,7 @@
       "count": 1
     },
     "aleph/catch-explains": {
-      "count": 2
+      "count": 1
     },
     "no-console": {
       "count": 1
@@ -5400,11 +5397,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
-    }
-  },
-  "packages/desktop/electron/main/services/asset-links.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/services/asset-storage.test.ts": {
@@ -9833,11 +9825,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/hooks/useAttachFiles.ts": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/hooks/useAutoLinkClick.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -11489,11 +11476,6 @@
       "count": 2
     }
   },
-  "packages/desktop/src/lib/meaning-status.ts": {
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    }
-  },
   "packages/desktop/src/lib/mention-rows.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -11913,9 +11895,6 @@
     }
   },
   "packages/desktop/src/services/history/history-store.ts": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 3
-    },
     "@typescript-eslint/array-type": {
       "count": 4
     },
