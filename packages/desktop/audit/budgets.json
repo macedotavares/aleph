@@ -896,40 +896,42 @@
       "ceiling": {
         "calls": 5,
         "trips": 5,
-        "statements": 798,
-        "files": 38,
-        "bytes": 84000,
+        "statements": 77,
+        "files": 0,
+        "bytes": 0,
         "renders": 490
       },
       "grown": {
-        "statements": 6779,
+        "statements": 6755,
         "files": 64,
         "bytes": 366199,
         "renders": 3080
       },
       "grows": {
-        "statements": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14).",
-        "files": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14).",
-        "bytes": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14).",
+        "statements": "E84's follow-up: the smaller copy's open places no new node into the files (its layout is kept in the index), while the grown copy lays the whole graph out and keeps every place in the 64 places files (EA14).",
+        "files": "E84's follow-up: the smaller copy's open places no new node into the files (its layout is kept in the index), while the grown copy lays the whole graph out and keeps every place in the 64 places files (EA14).",
+        "bytes": "E84's follow-up: the smaller copy's open places no new node into the files (its layout is kept in the index), while the grown copy lays the whole graph out and keeps every place in the 64 places files (EA14).",
         "renders": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14)."
       }
     },
     "drag a node in the Graph": {
       "ceiling": {
         "calls": 4,
-        "trips": 4,
-        "statements": 567,
-        "files": 31,
-        "bytes": 70548,
+        "trips": 5,
+        "statements": 192,
+        "files": 8,
+        "bytes": 17722,
         "renders": 16
       },
       "grown": {
-        "statements": 122,
+        "statements": 126,
         "files": 3,
         "bytes": 11781
       },
       "grows": {
-        "files": "E84: the smaller copy's neighbours already held own places from the Graph's open, which saved every new node as one; the open's settle follows (decided 2026-12-02: layout only)."
+        "statements": "E84: the smaller copy's neighbours likely hold own places from before the item, which a drop keeps as own (about 12 statements each); the grown copy holds almost none. Not traced in the activity log.",
+        "files": "E84: the smaller copy's neighbours already held own places from the Graph's open, which saved every new node as one; the open's settle follows (decided 2026-12-02: layout only).",
+        "bytes": "E84: the smaller copy's neighbours likely hold own places from before the item, which a drop keeps as own (about 12 statements each); the grown copy holds almost none. Not traced in the activity log."
       }
     },
     "the local graph, depth 2": {
