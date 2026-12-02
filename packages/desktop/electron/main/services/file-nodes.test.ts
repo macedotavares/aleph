@@ -4,7 +4,7 @@
 // path and label. After each write of a walk it equals a whole read of the
 // texts; a load of the walk's file fills it as the walk kept it, and so does
 // the upgrade of an index made before it. The list of file nodes reads the
-// table alone, in one statement.
+// table alone, in one statement, by id.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -167,6 +167,37 @@ describe('the file nodes kept', () => {
       fresh.close()
     }
   }, 120_000)
+
+  it('the list reads the table, the trash left out, by id', () => {
+    const ctx = session()
+    const ids = ['b', 'a', 'c'].map((name) => createBlock(ctx, fileLink(`assets/${name}.png`, name), null, HOME, last()).block.id)
+    trashBlock(ctx, ids[2] ?? '')
+    const out = trashed(db)
+    expect(listFileNodes(ctx).map((n) => [n.id, n.path, n.label])).toEqual(wholeRead(db).filter((r) => !out.has(r[0])))
+  })
+
+  it('the list is one read of the table, and reads no block row', () => {
+    const ctx = session()
+    for (const name of ['a', 'b']) createBlock(ctx, fileLink(`assets/${name}.png`, name), null, HOME, last())
+    const whole = wholeRead(db)
+    type Call = (...args: unknown[]) => unknown
+    const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as Record<'run' | 'get' | 'all' | 'iterate', Call>
+    const originals = { run: proto.run, get: proto.get, all: proto.all, iterate: proto.iterate }
+    const ran: string[] = []
+    for (const [name, original] of Object.entries(originals) as Array<[keyof typeof originals, Call]>) {
+      proto[name] = function (this: { source: string }, ...args: unknown[]) {
+        ran.push(this.source)
+        return original.apply(this, args)
+      }
+    }
+    try {
+      expect(listFileNodes(ctx).map((n) => [n.id, n.path, n.label])).toEqual(whole)
+    } finally {
+      Object.assign(proto, originals)
+    }
+    expect(ran).toHaveLength(1)
+    expect(ran.filter((sql) => /\bblocks\b/u.test(sql))).toEqual([])
+  })
 
   it('an index made before it fills it at the upgrade', () => {
     db.exec(`
