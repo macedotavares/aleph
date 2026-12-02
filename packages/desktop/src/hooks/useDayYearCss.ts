@@ -4,7 +4,6 @@ import { useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { dayYearCss } from '../lib/day-years.js'
 import { DAYS_TOPIC } from '../lib/land-changes.js'
-import { useShowDays } from './useCalendarDays.js'
 
 /** How long a run of writes settles before the days are read again. */
 const REFRESH_MS = 400
@@ -40,7 +39,6 @@ export function useDayYearCss(): string {
       clearTimeout(timer)
     }
   }, [graphVersion])
-  useShowDays(days)
   // This year, read when the days are: a year that turns while Aleph runs
   // takes the next write to show.
   return useMemo(() => dayYearCss(days ?? [], new Date().getFullYear()), [days])

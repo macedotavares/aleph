@@ -20,6 +20,7 @@ import { TAGS_BLOCK_ID, type BlockWithPlacement, type ChangeSet } from '@aleph/s
 import {
   DIRECTOR,
   DONE,
+  DAY,
   HOME,
   MENTION,
   NOTE_TAG,
@@ -56,6 +57,7 @@ import {
   removeTag,
   removeTagProperty,
   renameTag,
+  setBlockNote,
   setTaskState,
   updateBlock,
   updatePropertyDefinition,
@@ -396,14 +398,15 @@ function unnamed(before: Shown, after: Shown, changes: ChangeSetBody | null): st
   if (before.definitions !== after.definitions && !global('definitions')) out.push('the definitions')
   // The whole lists the links draw from, as a window lands them, which knows
   // only what it read before: the file nodes by a file link, or a change to
-  // one; the clippings by their own kind, or one of them; the days by
-  // theirs, or one of them.
+  // one; the clippings by their own kind, or one of them; the days by their
+  // own global alone (E110): a day's note, times and mentions change nothing
+  // the list shows.
   const touched = (ids: readonly string[]) => ids.some(id => has(c.blocks, id) || has(c.places, id) || has(c.refs, id) || has(c.tags, id) || has(c.fields, id))
   if (before.fileNodes.shown !== after.fileNodes.shown && !c.refs.some(r => !/^[0-9a-z]{8}-/.test(r)) && !touched(before.fileNodes.ids)) {
     out.push('the file nodes')
   }
   if (before.clippings.shown !== after.clippings.shown && !global('clippings') && !touched(before.clippings.ids)) out.push('the clippings')
-  if (before.days.shown !== after.days.shown && !global('days') && !touched(before.days.ids)) out.push('the calendar days')
+  if (before.days.shown !== after.days.shown && !global('days')) out.push('the calendar days')
   if (before.tagSettings !== after.tagSettings && !global('tag-settings')) out.push("the tags' settings")
   // A tag's task setting shows its fields' definitions and their options.
   for (const [id, is] of after.tagTasks) {
@@ -439,6 +442,35 @@ describe('a change set names what each write changed', () => {
       run(ctx, checking(ctx, changes, misses).check)
     })
   }
+
+  it("a day's heading written into the table, as a reload of a file edited outside writes it, names the days", () => {
+    const { ctx, changes, misses } = session()
+    const { check } = checking(ctx, changes, misses)
+    db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('2026-09-29 Tuesday', DAY)
+    check("a day's heading changed outside Aleph")
+    expect(listCalendarDays(db).map(d => d.iso)).toContain('2026-09-29')
+  })
+
+  /** The globals the writes since the last drain named: the drain must have said something. */
+  const globalsOf = (changes: ChangeSets): string[] => {
+    const body = changes.drain()
+    expect(body).not.toBeNull()
+    return body?.globals ?? []
+  }
+
+  it('a note on a day and a row under it name no days', () => {
+    const { ctx, changes } = session()
+    setBlockNote(ctx, DAY, 'Bring the blue folder')
+    expect(globalsOf(changes)).not.toContain('days')
+    createBlock(ctx, 'under it', null, DAY, 'a0')
+    expect(globalsOf(changes)).not.toContain('days')
+  })
+
+  it('a row whose text holds a date names no days', () => {
+    const { ctx, changes } = session()
+    updateBlock(ctx, PROJECT, 'Met on 2026-09-30 Wednesday', null)
+    expect(globalsOf(changes)).not.toContain('days')
+  })
 
   it('names nothing for a write that changes nothing', () => {
     const { ctx, changes } = session()

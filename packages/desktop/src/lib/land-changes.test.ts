@@ -124,15 +124,13 @@ describe('the landing of a change set', () => {
     expect(land({ tags: [B(9)] }, on).topics).not.toContain('options:def')
   })
 
-  it('notifies blocks shown by their own row when their row or places change, and not for a write under them (EA15b part 19)', () => {
-    const on = screen({
-      entries: new Map([['days', { blocks: new Set<string>(), lists: new Set<string>(), links: new Set<string>(), own: new Set([B(3)]) }]]),
-    })
-    // A row written, added or moved under the day: its list of children, not the day.
+  it('a day named in blocks or places notifies no days; the days global does (E110)', () => {
+    const on = screen()
+    // A day's own row or its places: its note, its times, a row that links to it alone.
+    expect(land({ blocks: [B(3)] }, on).topics).not.toContain('days')
+    expect(land({ places: [B(3)] }, on).topics).not.toContain('days')
     expect(land({ lists: [B(3)], blocks: [B(4)], places: [B(4)] }, on).topics).not.toContain('days')
-    // The day's own row, its places, or the day trashed (named in blocks).
-    expect(land({ blocks: [B(3)] }, on).topics).toContain('days')
-    expect(land({ places: [B(3)] }, on).topics).toContain('days')
+    expect(land({ globals: ['days'] }, on).topics).toContain(DAYS_TOPIC)
   })
 
   it('reads a named row alone in a list no view orders, and the list whole where it is named or its links are', () => {
