@@ -3090,7 +3090,7 @@
           "packages/desktop/package.json:72 onnxruntime-node"
         ],
         "devDependencies": [
-          "package.json:26 prettier",
+          "package.json:28 prettier",
           "packages/api/package.json:24 @types/express-serve-static-core",
           "packages/api/package.json:26 @types/qs",
           "packages/desktop/package.json:93 dugite",
@@ -3410,7 +3410,7 @@
       ]
     },
     "07-architecture": {
-      "config": "scripts/quality/depcruise.config.cjs",
+      "config": ".dependency-cruiser.cjs",
       "cruisedDependencies": 7935,
       "cruisedModules": 1668,
       "cycles": [
@@ -3539,6 +3539,66 @@
       "distinctCycles": 121,
       "longestCycle": 12,
       "violations": [
+        {
+          "from": "packages/desktop/src/components/LinkToolbar.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/OutlineItem.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/Outliner.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/SiteIcons.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/WebEmbed.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/map/MapCredit.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/map/MapSearch.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/map/MapSection.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/settings/ConnectionsSection.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/settings/PlacesSection.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/settings/ShortcutsSection.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
+        {
+          "from": "packages/desktop/src/components/settings/WorkspaceSettingsSection.tsx",
+          "rule": "components-not-ipc",
+          "to": "packages/desktop/src/lib/ipc.ts"
+        },
         {
           "from": "packages/desktop/src/components/AddBlockRow.tsx",
           "rule": "components-not-services",
@@ -3895,34 +3955,40 @@
           "to": "packages/desktop/src/services/local-data-service.ts"
         },
         {
-          "from": "packages/desktop/electron/main/services/graph-kept.test.ts",
-          "rule": "main-not-renderer",
-          "to": "packages/desktop/src/lib/held-graph.ts"
+          "from": "packages/desktop/src/hooks/useDeleteRendering.tsx",
+          "rule": "hooks-not-components",
+          "to": "packages/desktop/src/components/ConfirmDialog.tsx"
         },
         {
-          "from": "packages/desktop/electron/main/services/outline-edit.test.ts",
-          "rule": "main-not-renderer",
-          "to": "packages/desktop/src/lib/clone-wrapper.ts"
+          "from": "packages/desktop/src/hooks/useDeleteRendering.tsx",
+          "rule": "hooks-not-components",
+          "to": "packages/desktop/src/components/TagName.tsx"
         },
         {
-          "from": "packages/desktop/electron/main/services/outline-edit.test.ts",
-          "rule": "main-not-renderer",
-          "to": "packages/desktop/src/lib/definition-rows.ts"
+          "from": "packages/desktop/src/hooks/useDeleteRendering.tsx",
+          "rule": "hooks-not-components",
+          "to": "packages/desktop/src/components/buttons/Button.tsx"
         },
         {
-          "from": "packages/desktop/electron/main/services/row-facts.test.ts",
-          "rule": "main-not-renderer",
-          "to": "packages/desktop/src/lib/task.ts"
+          "from": "packages/desktop/src/hooks/useDeleteRendering.tsx",
+          "rule": "hooks-not-components",
+          "to": "packages/desktop/src/components/picker/PickerPopover.tsx"
         },
         {
-          "from": "packages/desktop/electron/main/services/search-kept.test.ts",
-          "rule": "main-not-renderer",
-          "to": "packages/desktop/src/lib/land-changes.ts"
+          "from": "packages/desktop/src/hooks/useLibraryDissolve.tsx",
+          "rule": "hooks-not-components",
+          "to": "packages/desktop/src/components/ConfirmDialog.tsx"
+        },
+        {
+          "from": "packages/desktop/src/hooks/useLibraryDissolve.tsx",
+          "rule": "hooks-not-components",
+          "to": "packages/desktop/src/components/buttons/Button.tsx"
         }
       ],
       "violationsByRule": {
+        "components-not-ipc": 12,
         "components-not-services": 71,
-        "main-not-renderer": 5,
+        "hooks-not-components": 6,
         "no-circular": 162
       }
     },
@@ -3930,9 +3996,9 @@
       "directPerProject": {
         ".": {
           "dependencies": 0,
-          "devDependencies": 15,
+          "devDependencies": 16,
           "optionalDependencies": 0,
-          "total": 15,
+          "total": 16,
           "workspaceLinks": 0
         },
         "packages/api": {
@@ -3978,7 +4044,7 @@
           "workspaceLinks": 2
         }
       },
-      "distinctDirectDependencies": 86,
+      "distinctDirectDependencies": 87,
       "installScripts": {
         "all": [
           "dugite@3.2.3 (postinstall)",
@@ -3994,8 +4060,8 @@
         ]
       },
       "publishedInLast30Days": {
-        "count": 8,
-        "directDependenciesChecked": 106,
+        "count": 9,
+        "directDependenciesChecked": 107,
         "packages": [
           {
             "daysBeforeLockfile": 15,
@@ -4017,6 +4083,13 @@
             "project": "packages/site",
             "published": "2026-11-18",
             "version": "7.4.13"
+          },
+          {
+            "daysBeforeLockfile": 9,
+            "name": "dependency-cruiser",
+            "project": ".",
+            "published": "2026-11-22",
+            "version": "18.9.0"
           },
           {
             "daysBeforeLockfile": 7,

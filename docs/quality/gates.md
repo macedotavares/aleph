@@ -90,3 +90,40 @@ pnpm knip
   here and read by the ratchet (CH1 step 5).
 - A dependency knip calls unused may be loaded by a name it cannot see (a
   worker's `import()`, a binary a script runs). Check before removing one.
+
+## Architecture
+
+```
+pnpm depcruise       # depcruise packages --ignore-known
+```
+
+- Configuration: `.dependency-cruiser.cjs` at the root. Rules, each an
+  error: **rule 1 and 2, the desktop package.** The renderer (`src`) and the
+  main process (`electron`) import each other never (the preload bridge is the
+  one door), the preload imports no main-process file and no renderer file,
+  a component imports no data service (`src/services`) and no `lib/ipc.ts`, a
+  hook imports no component, the renderer data service imports no component
+  and no hook, and the main process's services import nothing from the IPC
+  registry. **Rule 2, the server:** a tRPC router never imports the database
+  folder, a service never imports a router. **Rule 3 and the package
+  direction `shared <- org <- desktop and api`:** shared imports no package, org
+  imports shared alone, embeddings imports no app package, the server and the
+  client never import each other, the site imports no app. Shipped code never
+  imports a test or a test helper, and an import cycle is a violation.
+- Only shipped files answer to the layering: tests, the harnesses (`e2e`,
+  `audit`, `test-support`) and the helpers they share may reach across it.
+- **Frozen.** `.dependency-cruiser-known-violations.json` lists the 251
+  breaches the gate found on its first run (162 cycle edges, 71 components
+  importing the data service, 12 components importing the IPC bridge, 6 hooks
+  importing a component). `--ignore-known` hides them and fails on any other.
+  Delete an entry when its import goes: `pnpm depcruise --no-ignore-known`
+  shows what is still listed. The baseline runs without `--ignore-known`,
+  so its counts include them.
+- **Held by a test.** `scripts/quality/depcruise-gate.test.ts` cruises a small
+  project written for the test, with one breach of every rule and one cycle,
+  and holds that the repo's config reports each on the file it was seeded
+  in, reports nothing on the imports the layering allows, and fails the run. It also holds that the
+  repo passes with the known violations ignored, and that the known list
+  holds no more of a rule than the baseline counts. Run it with
+  `pnpm test:guarded ../../scripts/quality/depcruise-gate.test.ts` in
+  `packages/desktop`.

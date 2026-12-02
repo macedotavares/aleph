@@ -2,8 +2,8 @@
   "nonDeterministic": true,
   "about": "How long each tool took. These change on every run and are left out of any comparison of two runs. The ledger shows the same numbers between its timings markers.",
   "machine": "10 cores, 16 GB, darwin arm64",
-  "measuredAt": "2026-12-02T02:13:37.636Z",
-  "totalSeconds": 86.2,
+  "measuredAt": "2026-12-02T02:23:45.859Z",
+  "totalSeconds": 89.3,
   "tools": [
     {
       "name": "syntax scan (TypeScript API, every file)",
@@ -15,15 +15,15 @@
     },
     {
       "name": "eslint: function length and complexity",
-      "seconds": 6.7
+      "seconds": 6.9
     },
     {
       "name": "eslint strict-type-checked: api",
-      "seconds": 0.9
+      "seconds": 1.1
     },
     {
       "name": "eslint strict-type-checked: desktop-main",
-      "seconds": 11.4
+      "seconds": 11.3
     },
     {
       "name": "eslint strict-type-checked: desktop-renderer",
@@ -51,7 +51,7 @@
     },
     {
       "name": "type-coverage: desktop-main",
-      "seconds": 4
+      "seconds": 4.1
     },
     {
       "name": "type-coverage: desktop-renderer",
@@ -67,7 +67,7 @@
     },
     {
       "name": "type-coverage: shared",
-      "seconds": 0.9
+      "seconds": 1
     },
     {
       "name": "type-coverage: site",
@@ -95,7 +95,7 @@
     },
     {
       "name": "semgrep (4 rule packs)",
-      "seconds": 15.7
+      "seconds": 16
     },
     {
       "name": "gitleaks (whole history)",
@@ -103,11 +103,11 @@
     },
     {
       "name": "pnpm audit",
-      "seconds": 3.9
+      "seconds": 4.7
     },
     {
       "name": "pnpm audit --prod",
-      "seconds": 1.2
+      "seconds": 1.8
     },
     {
       "name": "install scripts (installed packages)",
@@ -115,7 +115,7 @@
     },
     {
       "name": "npm registry (publish dates of direct dependencies)",
-      "seconds": 5.7
+      "seconds": 6
     }
   ]
 }

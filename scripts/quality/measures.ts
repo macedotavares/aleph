@@ -418,7 +418,7 @@ function architecture(inp: Inputs): { json: Obj; worst: Worst[] } {
   }
   const cycles = [...seen.values()].sort((a, b) => b.length - a.length || (a.join() < b.join() ? -1 : 1))
   const json: Obj = {
-    config: 'scripts/quality/depcruise.config.cjs',
+    config: '.dependency-cruiser.cjs',
     cruisedModules: c.modules,
     cruisedDependencies: c.dependencies,
     violationsByRule: tally(c.violations, (v) => v.rule),

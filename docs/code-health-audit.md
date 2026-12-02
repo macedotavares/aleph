@@ -16,8 +16,8 @@ Tools and versions: eslint 10.16.0, knip 6.50.0, jscpd 5.4.3, dependency-cruiser
 | 4 | Lint | 8,914 violations of strict-type-checked, 44 rules | rule with most violations (@typescript-eslint/no-non-null-assertion), first site `packages/desktop/audit/budget-check.ts:75`: 4,582<br>file with most violations `packages/desktop/src/components/GraphView.tsx:156`: 236 |
 | 5 | Duplication | 0.72% of source lines, 116 clones (2.75%, 865 clones with tests) | largest clone (source) `packages/org/src/fragment.ts:88`: 32 |
 | 6 | Dead code | 2 unused files, 188 unused exports, 42 unused types, 5 unused dependencies | file with most unused exports and types `packages/desktop/electron/main/db/seed.ts:1`: 7 |
-| 7 | Architecture | 71 components import the data service, 5 main-to-renderer imports, 121 import cycles | rule with most violations (no-circular), first edge `packages/desktop/electron/main/change-set-check.ts`: 162<br>longest import cycle `packages/desktop/electron/main/db/index.ts:1`: 12 |
-| 8 | Dependencies | 86 direct; 78 known advisories (14 production); 5 with install scripts; 8 published in the 30 days before the lockfile | project with most direct dependencies `packages/desktop/package.json:1`: 61<br>critical advisory in proxy-addr, reached from packages/api `packages/api/package.json:1`: proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet |
+| 7 | Architecture | 89 imports against the layering rules (71 components import the data service), 121 import cycles | rule with most violations (no-circular), first edge `packages/desktop/electron/main/change-set-check.ts`: 162<br>longest import cycle `packages/desktop/electron/main/db/index.ts:1`: 12 |
+| 8 | Dependencies | 87 direct; 78 known advisories (14 production); 5 with install scripts; 9 published in the 30 days before the lockfile | project with most direct dependencies `packages/desktop/package.json:1`: 61<br>critical advisory in proxy-addr, reached from packages/api `packages/api/package.json:1`: proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet |
 | 9 | Security | 3 semgrep findings; 7 gitleaks hits; 201 IPC channels with no schema; 368 SQL call sites built by interpolation | semgrep finding `packages/desktop/src/components/PillWidget.tsx:535`: WARNING react-dangerouslysetinnerhtml<br>SQL built by interpolation (first of the count) `packages/desktop/electron/main/change-set-check.ts:52`: 368 |
 | 10 | Tests | 4,922 test cases; 3 skips, 15 onlys; coverage and mutation not measured | file with most skips and onlys `packages/desktop/audit/graph/src/app-levels.ts:198`: 4 |
 | 11 | Comments | 15 TODO, 0 FIXME; 0.343 comment lines per code line in source; 11 suppressions with no reason | least commented large source file `packages/desktop/src/assets/icons/fluent-icons.ts:1`: 0.015<br>a TODO `packages/desktop/e2e/task-blocks.spec.ts:2`: 15 |
@@ -314,7 +314,7 @@ files: `packages/api/src/db/supabase.ts`, `packages/org/scripts/spike-parse.mjs`
 
 dependencies: `packages/api/package.json:16 @aleph/shared`, `packages/api/package.json:17 @supabase/supabase-js`, `packages/desktop/package.json:51 @huggingface/tokenizers`, `packages/desktop/package.json:59 @mozilla/readability`, `packages/desktop/package.json:72 onnxruntime-node`
 
-devDependencies: `package.json:26 prettier`, `packages/api/package.json:24 @types/express-serve-static-core`, `packages/api/package.json:26 @types/qs`, `packages/desktop/package.json:93 dugite`, `packages/desktop/package.json:97 emojibase-data`
+devDependencies: `package.json:28 prettier`, `packages/api/package.json:24 @types/express-serve-static-core`, `packages/api/package.json:26 @types/qs`, `packages/desktop/package.json:93 dugite`, `packages/desktop/package.json:97 emojibase-data`
 
 duplicates: `packages/desktop/electron/main/platform.ts:13 IS_MAC|HAS_WINDOW_MATERIAL`
 
@@ -335,14 +335,15 @@ The 10 files with the most unused exports and types:
 
 ## 7. Architecture
 
-dependency-cruiser with `scripts/quality/depcruise.config.cjs`: CLAUDE.md rules 1 and 2 (the renderer and the main process import each other; a component reaches the data service), the package direction, tests imported by shipped code, and cycles. An import edge has no line number in this tool's report, so a finding names the two files.
+dependency-cruiser with `.dependency-cruiser.cjs`, the architecture gate's own configuration, run without `--ignore-known` so the count includes what `.dependency-cruiser-known-violations.json` freezes. It states CLAUDE.md rules 1, 2 and 3 (the renderer and the main process import each other only through the bridge; a component calls hooks, a hook the data service; the instance server's routers call services; the package direction), tests imported by shipped code, and cycles. An import edge has no line number in this tool's report, so a finding names the two files.
 
 1,668 modules and 7,935 dependencies cruised.
 
 | Rule | Violations |
 | --- | --- |
+| `components-not-ipc` | 12 |
 | `components-not-services` | 71 |
-| `main-not-renderer` | 5 |
+| `hooks-not-components` | 6 |
 | `no-circular` | 162 |
 
 121 distinct import cycles, the longest of 12 files. The five longest:
@@ -353,15 +354,33 @@ dependency-cruiser with `scripts/quality/depcruise.config.cjs`: CLAUDE.md rules 
 - `packages/desktop/electron/main/db/index.ts` → `packages/desktop/electron/main/db/migrations/index.ts` → `packages/desktop/electron/main/db/query-functions.ts` → `packages/desktop/electron/main/services/value-labels.ts` → `packages/desktop/electron/main/services/placements.ts` → `packages/desktop/electron/main/services/blocks.ts` → `packages/desktop/electron/main/services/node-sources.ts` → `packages/desktop/electron/main/services/library-filing.ts` → `packages/desktop/electron/main/services/asset-links.ts` → `packages/desktop/electron/main/services/context.ts` → `packages/desktop/electron/main/history/version-indexes.ts`
 - `packages/desktop/electron/main/db/index.ts` → `packages/desktop/electron/main/db/migrations/index.ts` → `packages/desktop/electron/main/db/query-functions.ts` → `packages/desktop/electron/main/services/value-labels.ts` → `packages/desktop/electron/main/services/placements.ts` → `packages/desktop/electron/main/services/blocks.ts` → `packages/desktop/electron/main/services/take-away.ts` → `packages/desktop/electron/main/services/library-filing.ts` → `packages/desktop/electron/main/services/asset-links.ts` → `packages/desktop/electron/main/services/context.ts` → `packages/desktop/electron/main/history/version-indexes.ts`
 
-Main-process files that import the renderer:
+`components-not-ipc` (12):
 
 | From | To |
 | --- | --- |
-| `packages/desktop/electron/main/services/graph-kept.test.ts` | `packages/desktop/src/lib/held-graph.ts` |
-| `packages/desktop/electron/main/services/outline-edit.test.ts` | `packages/desktop/src/lib/clone-wrapper.ts` |
-| `packages/desktop/electron/main/services/outline-edit.test.ts` | `packages/desktop/src/lib/definition-rows.ts` |
-| `packages/desktop/electron/main/services/row-facts.test.ts` | `packages/desktop/src/lib/task.ts` |
-| `packages/desktop/electron/main/services/search-kept.test.ts` | `packages/desktop/src/lib/land-changes.ts` |
+| `packages/desktop/src/components/LinkToolbar.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/OutlineItem.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/Outliner.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/SiteIcons.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/WebEmbed.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/map/MapCredit.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/map/MapSearch.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/map/MapSection.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/settings/ConnectionsSection.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/settings/PlacesSection.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/settings/ShortcutsSection.tsx` | `packages/desktop/src/lib/ipc.ts` |
+| `packages/desktop/src/components/settings/WorkspaceSettingsSection.tsx` | `packages/desktop/src/lib/ipc.ts` |
+
+`hooks-not-components` (6):
+
+| From | To |
+| --- | --- |
+| `packages/desktop/src/hooks/useDeleteRendering.tsx` | `packages/desktop/src/components/ConfirmDialog.tsx` |
+| `packages/desktop/src/hooks/useDeleteRendering.tsx` | `packages/desktop/src/components/TagName.tsx` |
+| `packages/desktop/src/hooks/useDeleteRendering.tsx` | `packages/desktop/src/components/buttons/Button.tsx` |
+| `packages/desktop/src/hooks/useDeleteRendering.tsx` | `packages/desktop/src/components/picker/PickerPopover.tsx` |
+| `packages/desktop/src/hooks/useLibraryDissolve.tsx` | `packages/desktop/src/components/ConfirmDialog.tsx` |
+| `packages/desktop/src/hooks/useLibraryDissolve.tsx` | `packages/desktop/src/components/buttons/Button.tsx` |
 
 Components that import the renderer's data service (71), by the service file: `packages/desktop/src/services/local-data-service.ts` 38, `packages/desktop/src/services/history/index.ts` 12, `packages/desktop/src/services/data-version-bridge.ts` 8, `packages/desktop/src/services/outline-edit.ts` 3, `packages/desktop/src/services/code-block.ts` 2; every edge is in baseline.json.
 
@@ -369,7 +388,7 @@ Components that import the renderer's data service (71), by the service file: `p
 
 | Project | Direct | Production | Development | Workspace links |
 | --- | --- | --- | --- | --- |
-| . | 15 | 0 | 15 | 0 |
+| . | 16 | 0 | 16 | 0 |
 | packages/api | 12 | 5 | 7 | 1 |
 | packages/desktop | 61 | 33 | 28 | 3 |
 | packages/embeddings | 5 | 2 | 3 | 0 |
@@ -393,7 +412,7 @@ Known advisories (pnpm audit, the registry's service as of the run): 78 distinct
 
 Packages with an install script: 5; direct: `dugite@3.2.3`, `onnxruntime-node@1.30.0`.
 
-Direct dependencies whose locked version was published in the 30 days before 2026-12-02, the lockfile's last change: 8 of 106. `@maplibre/geojson-vt@6.3.3` (2026-11-17), `@maplibre/maplibre-gl-style-spec@26.8.0` (2026-11-14), `astro@7.4.13` (2026-11-18), `eslint-plugin-sonarjs@4.2.3` (2026-11-25), `eslint-plugin-unicorn@80.0.0` (2026-11-15), `eslint@10.16.0` (2026-11-27), `knip@6.50.0` (2026-12-01), `typescript-eslint@8.74.0` (2026-11-23).
+Direct dependencies whose locked version was published in the 30 days before 2026-12-02, the lockfile's last change: 9 of 107. `@maplibre/geojson-vt@6.3.3` (2026-11-17), `@maplibre/maplibre-gl-style-spec@26.8.0` (2026-11-14), `astro@7.4.13` (2026-11-18), `dependency-cruiser@18.9.0` (2026-11-22), `eslint-plugin-sonarjs@4.2.3` (2026-11-25), `eslint-plugin-unicorn@80.0.0` (2026-11-15), `eslint@10.16.0` (2026-11-27), `knip@6.50.0` (2026-12-01), `typescript-eslint@8.74.0` (2026-11-23).
 
 ## 9. Security
 
@@ -544,32 +563,32 @@ Seconds of wall-clock time on 10 cores, 16 GB, darwin arm64, one tool at a time.
 | --- | --- |
 | syntax scan (TypeScript API, every file) | 1.4 |
 | git history (commits per file) | 0.1 |
-| eslint: function length and complexity | 6.7 |
-| eslint strict-type-checked: api | 0.9 |
-| eslint strict-type-checked: desktop-main | 11.4 |
+| eslint: function length and complexity | 6.9 |
+| eslint strict-type-checked: api | 1.1 |
+| eslint strict-type-checked: desktop-main | 11.3 |
 | eslint strict-type-checked: desktop-renderer | 11.4 |
 | eslint strict-type-checked: embeddings | 0.9 |
 | eslint strict-type-checked: org | 1.9 |
 | eslint strict-type-checked: shared | 2.1 |
 | eslint strict-type-checked: site | 1.9 |
 | type-coverage: api | 0.6 |
-| type-coverage: desktop-main | 4.0 |
+| type-coverage: desktop-main | 4.1 |
 | type-coverage: desktop-renderer | 5.5 |
 | type-coverage: embeddings | 0.4 |
 | type-coverage: org | 0.9 |
-| type-coverage: shared | 0.9 |
+| type-coverage: shared | 1.0 |
 | type-coverage: site | 1.2 |
 | jscpd: source | 0.2 |
 | jscpd: source, names and literals ignored | 0.2 |
 | jscpd: all files | 0.3 |
 | knip | 1.7 |
 | dependency-cruiser | 1.7 |
-| semgrep (4 rule packs) | 15.7 |
+| semgrep (4 rule packs) | 16.0 |
 | gitleaks (whole history) | 1.5 |
-| pnpm audit | 3.9 |
-| pnpm audit --prod | 1.2 |
+| pnpm audit | 4.7 |
+| pnpm audit --prod | 1.8 |
 | install scripts (installed packages) | 0.1 |
-| npm registry (publish dates of direct dependencies) | 5.7 |
-| **all together** | **86.2** |
+| npm registry (publish dates of direct dependencies) | 6.0 |
+| **all together** | **89.3** |
 
 <!-- timings:end -->

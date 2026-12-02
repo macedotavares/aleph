@@ -288,7 +288,7 @@ export interface Cruise {
 }
 
 export async function depcruise(ctx: Ctx): Promise<Cruise> {
-  const r = await run(bin(ctx, 'depcruise'), ['packages', '--config', 'scripts/quality/depcruise.config.cjs', '--output-type', 'json'], { cwd: ctx.root })
+  const r = await run(bin(ctx, 'depcruise'), ['packages', '--config', '.dependency-cruiser.cjs', '--output-type', 'json'], { cwd: ctx.root })
   if (!r.stdout.startsWith('{')) throw new Error(`depcruise printed no report: ${(r.stderr || r.stdout).slice(0, 500)}`)
   const d = JSON.parse(r.stdout) as {
     summary: {

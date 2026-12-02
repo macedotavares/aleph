@@ -51,6 +51,11 @@ export interface Timings {
   machine: string
 }
 
+/** Imports that break a layering rule: every violation but a cycle. */
+function layering(ar: Record<string, Json>): number {
+  return Object.entries(o(ar['violationsByRule'])).reduce((sum, [rule, count]) => (rule === 'no-circular' ? sum : sum + (count as number)), 0)
+}
+
 export function ledger(measures: Obj, worst: Record<string, Worst[]>, meta: Meta, timings: Timings): string {
   const m = (k: string): Obj => o(measures[k])
   const out: string[] = []
@@ -101,7 +106,7 @@ export function ledger(measures: Obj, worst: Record<string, Worst[]>, meta: Meta
         ['4', 'Lint', `${n(li['total'])} violations of strict-type-checked, ${n(Object.keys(o(li['byRule'])).length)} rules`, w('04-lint')],
         ['5', 'Duplication', `${n(o(du['source'])['percent'])}% of source lines, ${n(o(du['source'])['clones'])} clones (${n(o(du['allFiles'])['percent'])}%, ${n(o(du['allFiles'])['clones'])} clones with tests)`, w('05-duplication')],
         ['6', 'Dead code', `${n(o(dc['counts'])['files'])} unused files, ${n(o(dc['counts'])['exports'])} unused exports, ${n(o(dc['counts'])['types'])} unused types, ${n(o(dc['counts'])['dependencies'])} unused dependencies`, w('06-dead-code')],
-        ['7', 'Architecture', `${n(o(ar['violationsByRule'])['components-not-services'] ?? 0)} components import the data service, ${n(o(ar['violationsByRule'])['main-not-renderer'] ?? 0)} main-to-renderer imports, ${n(ar['distinctCycles'])} import cycles`, w('07-architecture')],
+        ['7', 'Architecture', `${n(layering(ar))} imports against the layering rules (${n(o(ar['violationsByRule'])['components-not-services'] ?? 0)} components import the data service), ${n(ar['distinctCycles'])} import cycles`, w('07-architecture')],
         ['8', 'Dependencies', `${n(de['distinctDirectDependencies'])} direct; ${n(o(de['vulnerabilities'])['total'])} known advisories (${n(o(o(de['vulnerabilities'])['productionOnly'])['total'])} production); ${n(o(de['installScripts'])['count'])} with install scripts; ${n(o(de['publishedInLast30Days'])['count'])} published in the 30 days before the lockfile`, w('08-dependencies')],
         ['9', 'Security', `${n(o(se['semgrep'])['total'])} semgrep findings; ${n(o(se['gitleaks'])['total'])} gitleaks hits; ${n(o(o(se['electron'])['ipc'])['channelsWithNoSchema'])} IPC channels with no schema; ${n(o(o(se['electron'])['sqlBuiltByInterpolation'])['inSource'])} SQL call sites built by interpolation`, w('09-security')],
         ['10', 'Tests', `${n(Object.values(o(te['perPackage'])).reduce<number>((s, v) => s + (o(v)['testCases'] as number), 0))} test cases; ${n(o(te['skips'])['total'])} skips, ${n(o(te['onlys'])['total'])} onlys; coverage and mutation not measured`, w('10-tests')],
@@ -280,7 +285,7 @@ export function ledger(measures: Obj, worst: Record<string, Worst[]>, meta: Meta
   // ---- 7
   p('## 7. Architecture')
   p('')
-  p('dependency-cruiser with `scripts/quality/depcruise.config.cjs`: CLAUDE.md rules 1 and 2 (the renderer and the main process import each other; a component reaches the data service), the package direction, tests imported by shipped code, and cycles. An import edge has no line number in this tool\'s report, so a finding names the two files.')
+  p('dependency-cruiser with `.dependency-cruiser.cjs`, the architecture gate\'s own configuration, run without `--ignore-known` so the count includes what `.dependency-cruiser-known-violations.json` freezes. It states CLAUDE.md rules 1, 2 and 3 (the renderer and the main process import each other only through the bridge; a component calls hooks, a hook the data service; the instance server\'s routers call services; the package direction), tests imported by shipped code, and cycles. An import edge has no line number in this tool\'s report, so a finding names the two files.')
   p('')
   p(`${n(ar['cruisedModules'])} modules and ${n(ar['cruisedDependencies'])} dependencies cruised.`)
   p('')
@@ -290,11 +295,11 @@ export function ledger(measures: Obj, worst: Record<string, Worst[]>, meta: Meta
   for (const c of a(ar['cycles']).slice(0, 5)) p(`- ${String(c).split(' > ').map(code).join(' → ')}`)
   p('')
   const vio = a(ar['violations']).map(o)
-  const mnr = vio.filter((v) => v['rule'] === 'main-not-renderer')
-  if (mnr.length > 0) {
-    p('Main-process files that import the renderer:')
+  for (const rule of Object.keys(o(ar['violationsByRule'])).filter((k) => k !== 'no-circular' && k !== 'components-not-services')) {
+    const mine = vio.filter((v) => v['rule'] === rule)
+    p(`${code(rule)} (${mine.length}):`)
     p('')
-    p(table(['From', 'To'], mnr.map((v) => [code(String(v['from'])), code(String(v['to']))])))
+    p(table(['From', 'To'], mine.map((v) => [code(String(v['from'])), code(String(v['to']))])))
   }
   const cns = vio.filter((v) => v['rule'] === 'components-not-services')
   if (cns.length > 0) {
