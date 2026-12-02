@@ -12,7 +12,8 @@
 // - a drop's settle (`hand`): the slots a person placed (the node dragged,
 //   the nodes pushed from under it) are own places, and so is each other
 //   slot whose node holds one already. The rest are neighbours the settle
-//   moved: layout places, written by chunk and one statement.
+//   moved: layout places, written by chunk and one statement, and sent to
+//   the windows a record a slot.
 //
 // Each names the change set its window's copy held (`slotsHeard`), so a slot
 // another node took since keeps none.
@@ -23,7 +24,7 @@ import { GRAPH_CHUNK, GRAPH_NODE_WORDS } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { writeGraphPositions } from './graph.js'
-import { NODES, sendChunkWhole, slotsHeard } from './graph-kept.js'
+import { NODES, sendChunkWhole, sendPlaced, slotsHeard } from './graph-kept.js'
 
 type Heard = (slot: number) => boolean
 type Placed = [slot: number, x: number, y: number]
@@ -74,11 +75,11 @@ function byChunk(slots: Iterable<[slot: number, index: number]>): Map<number, nu
 
 /**
  * Places written into their node chunks from what a window sent, no node
- * read: each chunk read, patched and written once, and sent whole with the
- * next change set. `chunks` names, by chunk, the indices of `places` to
- * write. A slot no node holds takes none, nor a place that isn't a number.
- * Returns the places written, in whole units. Its caller holds the
- * transaction and writes the rows.
+ * read: each chunk read, patched and written once. `chunks` names, by
+ * chunk, the indices of `places` to write. A slot no node holds takes none,
+ * nor a place that isn't a number. Returns the places written, in whole
+ * units. Its caller holds the transaction, writes the rows, and says how
+ * the windows hear them: a run's chunks whole, a drop's slots a record each.
  */
 function patchNodeChunks(db: Database, places: GraphPlaces, chunks: ReadonlyMap<number, readonly number[]>): Placed[] {
   const read = statement(db, 'SELECT data FROM graph_chunks WHERE part = ? AND chunk = ?', { pluck: true })
@@ -103,7 +104,6 @@ function patchNodeChunks(db: Database, places: GraphPlaces, chunks: ReadonlyMap<
       placed.push([slot, x, y])
     }
     write.run(NODES, chunk, bytes)
-    sendChunkWhole(db, chunk)
   }
   return placed
 }
@@ -137,6 +137,7 @@ function saveLayout(ctx: Ctx, places: GraphPlaces, heard: Heard): number {
       if (id !== undefined) unplace.run(id)
       saved++
     }
+    for (const chunk of chunks.keys()) sendChunkWhole(db, chunk)
   })()
   // The windows' copies hear the places (EA14b).
   ctx.requestOrgSync()
@@ -161,8 +162,9 @@ export function layoutIsQuiet(db: Database): boolean {
  * is each other slot whose node holds one already, found in one statement.
  * The rest are neighbours the settle moved: layout places, by slot, patched
  * into their chunks and written in one statement, so the save runs the same
- * statements whatever the neighbours' count. The shared document keeps the
- * own places alone.
+ * statements whatever the neighbours' count. The windows hear each by its
+ * slot's record, so the change set follows what moved. The shared document
+ * keeps the own places alone.
  */
 function saveSettled(ctx: Ctx, places: GraphPlaces, hand: readonly number[], heard: Heard): number {
   const db = ctx.db
@@ -195,6 +197,10 @@ function saveSettled(ctx: Ctx, places: GraphPlaces, hand: readonly number[], hea
     const placed = patchNodeChunks(db, places, byChunk(rest))
     laid = placed.length
     if (laid === 0) return
+    sendPlaced(
+      db,
+      placed.map(([slot]) => slot),
+    )
     quiet.add(db)
     try {
       // `WHERE 1`: without it SQLite reads ON CONFLICT after the select's FROM as a join's clause.

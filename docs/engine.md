@@ -697,7 +697,10 @@ placed (`GraphPlaces.hand`: the node dragged and the nodes pushed from under
 it, `src/lib/graph-drop.ts`): they are saved as own places, and so is any
 neighbour that holds one already. The other neighbours the settle moved are
 layout places, patched into their chunks and written in one statement, so a
-drop runs the same statements whatever its neighbourhood's size. Those layout
+drop runs the same statements whatever its neighbourhood's size. The windows
+hear each by its slot's record, read from the chunks a statement a chunk
+(`placedRecords`), so the change set follows what moved; a run of the whole
+graph's places sends its chunks whole. Those layout
 writes mark no group of the places' files (`layoutIsQuiet`): the drop writes
 the groups of its own places, and the close or a workspace switch writes the
 rest (`PlacesCopy.owed`). A second computer sees the neighbours move once it

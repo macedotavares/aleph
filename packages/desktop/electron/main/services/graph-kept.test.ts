@@ -12,7 +12,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { GRAPH_CHUNK, GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
+import type { GraphDelta } from '@aleph/shared'
+import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
 import { DAY_ROW, DONE, HOME, OPTIONS, SCENARIOS, SOURCE, STEP, TAGS, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
@@ -579,7 +580,6 @@ describe('the kept graph', () => {
     const { ctx } = session()
     const all = db.prepare('SELECT slot, id FROM graph_nodes ORDER BY slot').raw().all() as Array<[number, string]>
     const [[A, idA], [B, idB], [C, idC]] = all as [[number, string], [number, string], [number, string]]
-    const chunkOfB = Math.floor(B / GRAPH_CHUNK)
     saveLayout(ctx, all.map(([s]) => s), s => [s, -s])
     writeGraphPositions(ctx, [[idC, 500, 600]])
     settleGraph(db)
@@ -595,7 +595,13 @@ describe('the kept graph', () => {
     expect(graphOwed(db)).toBe(true)
     settleGraph(db)
     const delta = takeGraphDelta(db) ?? { nodes: [], edges: [], labels: [], tags: [] }
-    expect(delta.chunks?.map(([chunk]) => chunk)).toContain(chunkOfB)
+    // The neighbour goes out as its slot's record, as the own places do: no chunk whole.
+    expect(delta.chunks).toBeUndefined()
+    const sent = new Map<number, number[]>()
+    for (let i = 0; i < delta.nodes.length; i += 5) sent.set(delta.nodes[i] ?? -1, delta.nodes.slice(i + 3, i + 5))
+    expect([...sent.keys()].sort((a, b) => a - b)).toEqual([A, B, C].sort((a, b) => a - b))
+    expect(sent.get(B)).toEqual([21, 21])
+    expect(sent.get(A)).toEqual([10, 11])
     // The chunks as stored carry all three, and the window's copy follows by the change set.
     const stored = rows(db)
     for (const [slot, place] of [[A, '10 11'], [B, '21 21'], [C, '30 31']] as const) expect(stored.nodes.get(slot)).toMatch(new RegExp(` ${place}$`))
@@ -642,6 +648,7 @@ describe('the kept graph', () => {
     expect(slots.length).toBeGreaterThan(2001)
     saveLayout(ctx, slots, s => [s, -s])
     takeGraphDelta(db)
+    const before = new HeldGraph(openGraph(ctx, 0))
     // Every statement's run, get, all and iterate, counted.
     type Call = (...args: unknown[]) => unknown
     const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as Record<'run' | 'get' | 'all' | 'iterate', Call>
@@ -653,13 +660,15 @@ describe('the kept graph', () => {
         return original.apply(this, args)
       }
     }
+    // What each drop's change set carries to a window.
+    const sends: GraphDelta[] = []
     const drop = (neighbours: number, by: number): number => {
       count = 0
       const moved = slots.slice(0, neighbours + 1)
       const saved = saveGraphPlaces(ctx, { seq: 0, slots: moved, x: moved.map(s => s + by), y: moved.map(s => by - s), hand: moved.slice(0, 1) }, 0)
       expect(saved).toBe(moved.length)
       settleGraph(db)
-      takeGraphDelta(db)
+      sends.push(takeGraphDelta(db) ?? { nodes: [], edges: [], labels: [], tags: [] })
       return count
     }
     try {
@@ -670,6 +679,17 @@ describe('the kept graph', () => {
     } finally {
       Object.assign(proto, originals)
     }
+    // The change set follows what moved, a record a slot, and carries no chunk whole:
+    // a node chunk is 256 KB, and a drop's 2,000 neighbours can span many at a million nodes.
+    expect(sends.map(delta => [delta.nodes.length, delta.chunks])).toEqual([
+      [21 * 5, undefined],
+      [2001 * 5, undefined],
+    ])
+    expect(JSON.stringify(sends[1]).length).toBeLessThan(60_000)
+    // A window that held the graph before the drops stands where one opening it now does.
+    expect(sorted(held(before).nodes)).not.toEqual(sorted(held(new HeldGraph(openGraph(ctx, 2))).nodes))
+    for (const [i, delta] of sends.entries()) expect(before.apply(i + 1, delta)).toBe(true)
+    expect(sorted(held(before).nodes)).toEqual(sorted(held(new HeldGraph(openGraph(ctx, 2))).nodes))
     expect(db.prepare('SELECT COUNT(*) FROM graph_node_positions').pluck().get()).toBe(1)
     const last = slots[2000] ?? -1
     expect(db.prepare('SELECT x, y FROM graph_layout WHERE slot = ?').raw().get(last)).toEqual([last + 9, 9 - last])

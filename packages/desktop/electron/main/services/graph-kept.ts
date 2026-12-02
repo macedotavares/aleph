@@ -94,6 +94,8 @@ interface Outgoing {
   born: Set<number>
   /** Node chunks a run's places were written into, sent whole. */
   chunks: Set<number>
+  /** Node slots a drop's settle wrote places into, in their chunks: sent a record each, read from the chunks. */
+  placed: Set<number>
 }
 
 const outgoing = new WeakMap<Database, Outgoing>()
@@ -101,7 +103,7 @@ const outgoing = new WeakMap<Database, Outgoing>()
 function outgoingOf(db: Database): Outgoing {
   let out = outgoing.get(db)
   if (out === undefined) {
-    out = { nodes: new Set(), edges: new Set(), labels: new Set(), tags: new Map(), whole: false, born: new Set(), chunks: new Set() }
+    out = { nodes: new Set(), edges: new Set(), labels: new Set(), tags: new Map(), whole: false, born: new Set(), chunks: new Set(), placed: new Set() }
     outgoing.set(db, out)
   }
   return out
@@ -169,7 +171,7 @@ export function graphOwed(db: Database): boolean {
   if (notKept.has(db)) return false
   // A run's places go out without the log: written by slot (EA14d, part 5).
   const out = outgoing.get(db)
-  if (out !== undefined && (out.chunks.size > 0 || out.nodes.size > 0 || out.edges.size > 0)) return true
+  if (out !== undefined && (out.chunks.size > 0 || out.placed.size > 0 || out.nodes.size > 0 || out.edges.size > 0)) return true
   return statement(db, 'SELECT EXISTS (SELECT 1 FROM graph_pending)', { pluck: true }).get() === 1
 }
 
@@ -896,12 +898,13 @@ export function takeGraphDelta(db: Database, carriedBy?: number): GraphDelta | n
     for (const slot of out.born) c.at.set(slot, carriedBy)
   }
   if (out.whole) return { nodes: [], edges: [], labels: [], tags: [], whole: true }
-  if (out.nodes.size === 0 && out.edges.size === 0 && out.labels.size === 0 && out.tags.size === 0 && out.chunks.size === 0) return null
+  if (out.nodes.size + out.edges.size + out.labels.size + out.tags.size + out.chunks.size + out.placed.size === 0) return null
   const nodes: number[] = []
   for (const slot of out.nodes) {
     // A slot in a chunk sent whole goes with it.
     if (!out.chunks.has(Math.floor(slot / GRAPH_CHUNK))) nodes.push(slot, ...nodeRecord(db, slot))
   }
+  nodes.push(...placedRecords(db, out))
   const edges: number[] = []
   for (const slot of out.edges) edges.push(slot, ...edgeRecord(db, slot))
   const delta: GraphDelta = { nodes, edges, labels: [...out.labels], tags: [...out.tags] }
@@ -913,6 +916,37 @@ export function takeGraphDelta(db: Database, carriedBy?: number): GraphDelta | n
     })
   }
   return delta
+}
+
+/**
+ * The records of the slots a drop's settle placed (E84), five numbers each
+ * as `GraphDelta.nodes` holds them, read from their chunks as stored: a
+ * statement a chunk, none a slot. A slot going out by its own record, or in
+ * a chunk sent whole, is left to that.
+ */
+function placedRecords(db: Database, out: Outgoing): number[] {
+  const byChunk = new Map<number, number[]>()
+  for (const slot of out.placed) {
+    const chunk = Math.floor(slot / GRAPH_CHUNK)
+    if (out.nodes.has(slot) || out.chunks.has(chunk)) continue
+    const held = byChunk.get(chunk)
+    if (held === undefined) byChunk.set(chunk, [slot])
+    else held.push(slot)
+  }
+  const records: number[] = []
+  const read = statement(db, 'SELECT data FROM graph_chunks WHERE part = ? AND chunk = ?', { pluck: true })
+  for (const [chunk, slots] of byChunk) {
+    const data = read.get(NODES, chunk) as Buffer | undefined
+    if (data === undefined) continue
+    const bytes = new Uint8Array(data)
+    const ints = new Int32Array(bytes.buffer)
+    const floats = new Float32Array(bytes.buffer)
+    for (const slot of slots) {
+      const w = (slot - chunk * GRAPH_CHUNK) * GRAPH_NODE_WORDS
+      records.push(slot, ints[w] ?? 0, ints[w + 1] ?? -1, floats[w + 2] ?? NaN, floats[w + 3] ?? NaN)
+    }
+  }
+  return records
 }
 
 /** The kept graph whole, as a window opens it: its chunks, read as they are stored. */
@@ -985,9 +1019,15 @@ export function slotsHeard(db: Database, seq: number, floor: number): ((slot: nu
   return slot => pending?.whole !== true && pending?.born.has(slot) !== true && (c.at.get(slot) ?? 0) <= seq
 }
 
-/** A node chunk whose places were written from what a window sent goes out whole with the next change set. */
+/** A node chunk whose places a run wrote from what a window sent goes out whole with the next change set. */
 export function sendChunkWhole(db: Database, chunk: number): void {
   outgoingOf(db).chunks.add(chunk)
+}
+
+/** Node slots whose places a drop's settle wrote into their chunks go out a record each (`placedRecords`). */
+export function sendPlaced(db: Database, slots: Iterable<number>): void {
+  const out = outgoingOf(db)
+  for (const slot of slots) out.placed.add(slot)
 }
 
 /** The layout's places by node id: what a rebuild of the index carries (`keepLayout`). */
