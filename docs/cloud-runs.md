@@ -35,6 +35,12 @@ a view settled by Delete for good now names its row in the change set
 (1983c15). The rest are tests. Nothing to rebuild for the user's Aleph
 beyond the next ordinary rebuild.
 
+**The backlog, changed by this run:** `Status:` comments on #165, #171,
+#153, #170 and #154 (each closes with the merge); #161 closed by hand;
+findings on #169 (left open) and #108; on the board, the cautions #1218
+(a read-only attach reads a stale list) and #1219 (no gitleaks in the
+cloud), and the report #1220.
+
 | What | Time | Result |
 |---|---|---|
 | `e2e/connections.spec.ts` | 21 s | 2 passed; the port test fails as listed under 2026-12-01 ("this computer") |
