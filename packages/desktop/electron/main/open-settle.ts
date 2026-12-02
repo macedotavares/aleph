@@ -115,7 +115,12 @@ export function startOwedSettle(dir: string): RunningJob | null {
         return
       }
       log()
-      end({ ok: true })
+      // The answer in a task of its own: the open it sets off runs after the
+      // window has had a turn, and the last turn and the open hold the main
+      // process apart.
+      setImmediate(() => {
+        if (!ended) end({ ok: true })
+      })
     } catch (err) {
       // why: the failure goes to the session with the result, which logs it and settles the rest in the open.
       end({ ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) })

@@ -10,8 +10,9 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WorkspaceStatus } from '@aleph/shared'
-import { openDatabase } from './db/index.js'
-import { owedWaiting } from './open-settle.js'
+import Sqlite from 'better-sqlite3'
+import { DB_FILENAME, openDatabase } from './db/index.js'
+import { owedWaiting, startOwedSettle } from './open-settle.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, getBlockProperties } from './services/blocks.js'
 import { settlePins } from './services/place-pins.js'
@@ -169,6 +170,36 @@ describe('the fields the last session owed, settled in turns before the open', (
     second.open(status())
     await ready(second)
     expect(count(second, 'fields_owed')).toBe(0)
+  })
+
+  it('the last turn and the open after it are two tasks: the window can be answered between them', async () => {
+    owe(2_100)
+    const dir = workspaceIndexDir(join(root, 'app'), folder)
+    const run = startOwedSettle(dir)
+    if (run === null) throw new Error('the turns ended in the first')
+    let settled = false
+    void run.done.then(() => {
+      settled = true
+    })
+    // A task each turn of the event loop, after the turns' own: it looks at the log from a connection of its own.
+    const look = new Sqlite(join(dir, DB_FILENAME), { readonly: true })
+    const seen: string[] = []
+    try {
+      await new Promise<void>(resolve => {
+        const tick = () => {
+          const left = look.prepare("SELECT COUNT(*) FROM fields_owed WHERE kind = 'b'").pluck().get() as number
+          seen.push(`${left === 0 ? 'empty' : 'owing'} ${settled ? 'settled' : 'running'}`)
+          if (settled) resolve()
+          else setImmediate(tick)
+        }
+        setImmediate(tick)
+      })
+    } finally {
+      look.close()
+    }
+    // A task ran after the last turn emptied the log and before the turns answered.
+    expect(seen).toContain('empty running')
+    expect(seen.at(-1)).toBe('empty settled')
   })
 
   it('owedWaiting reads the log alone', () => {
