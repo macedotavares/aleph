@@ -11,6 +11,7 @@ import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { ConnectionsState } from '@aleph/shared'
+import { TOOLS } from '../electron/main/services/connection-tools.js'
 import { gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
@@ -132,7 +133,8 @@ test('an AI app reads the guide, makes a search node the window shows, and the w
     ])
     expect(replies.get(1)?.result?.instructions).toContain('The Calendar holds one day for each date')
     const tools = replies.get(2)?.result?.tools ?? []
-    expect(tools).toHaveLength(21)
+    // Every tool Aleph defines, and no other: a tool added there joins this check.
+    expect(tools.map((t) => t.name)).toEqual(TOOLS.map((t) => t.name))
     expect(tools.find((t) => t.name === 'add_search_node')?.title).toBe('Add a search node')
     expect(replies.get(3)?.result?.isError).toBeUndefined()
 
