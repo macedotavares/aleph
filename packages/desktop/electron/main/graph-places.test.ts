@@ -8,16 +8,17 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { PLACE_GROUPS, placeGroup } from '@aleph/shared'
+import { GRAPH_NODE_WORDS, PLACE_GROUPS, placeGroup } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { hashText } from './org-file-state.js'
 import { writeGraphPositions } from './services/graph.js'
-import { settleGraph, takeGraphDelta } from './services/graph-kept.js'
+import { openGraph, settleGraph, takeGraphDelta } from './services/graph-kept.js'
 import { saveGraphPlaces } from './services/graph-place-saves.js'
 import type { Ctx } from './services/context.js'
 import { PlacesCopy, parsePlaces, placesFile, placesHere, placesText, readPlaceFiles, renderPlaceGroups, takePlaces } from './graph-places.js'
+import { HeldGraph } from '../../src/lib/held-graph.js'
 import { readRecords, recordFile, WorkspaceCopies } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
@@ -244,6 +245,44 @@ describe('the session’s places', () => {
     expect(filed()[id(6)]).toEqual([70, 80])
   })
 
+  // E84: a drop's settle writes its neighbours as layout places. They mark no
+  // group, so the drop writes the groups of what a person placed alone; the
+  // close, or a switch, writes the rest.
+  it('writes a drop’s own places a second after, and its neighbours’ layout places at the close', async () => {
+    const { db, ctx } = index()
+    const c = copies(db)
+    saveLayout(ctx, () => [1, 1])
+    c.flushLayout()
+    await settle()
+    const groups = [...new Set(nodes(db).map(([, i]) => placeGroup(i)))]
+    const before = new Map(groups.map(g => [g, readFileSync(fileOf(g), 'utf8')]))
+    const hand = nodes(db).filter(([, i]) => i === id(5))
+    const neighbours = nodes(db)
+      .filter(([, i]) => i !== id(5))
+      .slice(0, 30)
+    expect(new Set(neighbours.map(([, i]) => placeGroup(i))).size).toBeGreaterThan(5)
+    const moved = [...hand, ...neighbours]
+    const drop = { seq: 0, slots: moved.map(([s]) => s), x: moved.map(() => 50), y: moved.map(() => 60), hand: hand.map(([s]) => s) }
+    expect(saveGraphPlaces(ctx, drop, 0)).toBe(31)
+    settleGraph(db)
+    c.flushLayout()
+    await settle()
+    for (const g of groups) {
+      const now = readFileSync(fileOf(g), 'utf8')
+      expect(now !== before.get(g), `group ${String(g)}`).toBe(g === placeGroup(id(5)))
+    }
+    expect(filed()[id(5)]).toEqual([50, 60])
+    // A switch, as the close: every group holding a neighbour carries its new place.
+    c.flushPlacesNow()
+    const now = filed()
+    for (const [, i] of neighbours) expect(now[i], `node ${i}`).toEqual([50, 60])
+    // Nothing waits after it: the next flush writes no file again.
+    const after = new Map(groups.map(g => [g, readFileSync(fileOf(g), 'utf8')]))
+    c.flushPlacesNow()
+    for (const g of groups) expect(readFileSync(fileOf(g), 'utf8')).toBe(after.get(g))
+    c.close()
+  })
+
   it('takes a group’s file changed outside before writing it: the file wins, the index’s own places over it', async () => {
     const { db, ctx } = index()
     const c = copies(db)
@@ -341,6 +380,45 @@ describe('in a session', () => {
     s.close()
     session = null
     expect(JSON.parse(readFileSync(groupFile(id(2)), 'utf8'))[id(2)]).toEqual([3, 4])
+  })
+
+  // E84: a drop's neighbour is a layout place in the index at once, reaches
+  // its group's file at the close, and a relaunch on the kept index holds it.
+  it('keeps a drop’s neighbour in the index, writes it into its group at the close, and holds it through a relaunch', async () => {
+    const ctxOf = (s: WorkspaceSession): Ctx => {
+      const ctx = s.getCtx()
+      if (ctx === null) throw new Error('no workspace open')
+      return ctx
+    }
+    const slotOf = (db: Database, i: string) => db.prepare('SELECT slot FROM graph_nodes WHERE id = ?').pluck().get(i) as number
+    const fileHolds = (i: string) => (JSON.parse(readFileSync(groupFile(i), 'utf8')) as Record<string, [number, number]>)[i]
+    let s = start()
+    let ctx = ctxOf(s)
+    // A window whose copy holds every change set so far.
+    const seq = Number.MAX_SAFE_INTEGER
+    saveLayout(ctx, () => [3, 4], seq)
+    // A neighbour in another group than the node dragged.
+    const neighbour = Array.from({ length: N }, (_, n) => id(n + 1)).find(i => placeGroup(i) !== placeGroup(id(1))) ?? ''
+    await until(() => existsSync(groupFile(id(1))) && existsSync(groupFile(neighbour)))
+    expect(fileHolds(neighbour)).toEqual([3, 4])
+    const drop = { seq, slots: [slotOf(ctx.db, id(1)), slotOf(ctx.db, neighbour)], x: [10, 20], y: [11, 21], hand: [slotOf(ctx.db, id(1))] }
+    expect(saveGraphPlaces(ctx, drop, 0)).toBe(2)
+    // The first flush after the drop writes the dragged node's group, and nothing for the neighbour's.
+    await until(() => fileHolds(id(1))?.[0] === 10)
+    await sleep(100)
+    expect(fileHolds(id(1))).toEqual([10, 11])
+    expect(fileHolds(neighbour)).toEqual([3, 4])
+    s.close()
+    session = null
+    expect(fileHolds(neighbour)).toEqual([20, 21])
+    // The index is kept: the neighbour's layout place and the window's chunk hold it.
+    s = start()
+    ctx = ctxOf(s)
+    const slot = slotOf(ctx.db, neighbour)
+    expect(ctx.db.prepare('SELECT x, y FROM graph_layout WHERE slot = ?').raw().get(slot)).toEqual([20, 21])
+    expect(ctx.db.prepare('SELECT 1 FROM graph_node_positions WHERE node_id = ?').get(neighbour)).toBeUndefined()
+    const window = new HeldGraph(openGraph(ctx, 0))
+    expect([window.places[slot * GRAPH_NODE_WORDS + 2], window.places[slot * GRAPH_NODE_WORDS + 3]]).toEqual([20, 21])
   })
 
   it('opens with a layout another computer wrote, and keeps it through a relaunch', () => {
