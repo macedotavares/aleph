@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CalendarDay } from '@aleph/shared'
-import { useShowBlocks, useTopicVersion } from '../contexts/DataVersion.js'
+import { useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { DAYS_TOPIC } from '../lib/land-changes.js'
 import { useShownCheck } from '../lib/shown-check.js'
@@ -11,9 +11,10 @@ const REFRESH_MS = 400
 /**
  * Every calendar day, in date order, for the continuous calendar (VZ2,
  * docs/plans/virtualization.md): null until the first read. Read again
- * once a run of writes under the Calendar settles (EA6), so a day made
- * anywhere takes its place; `refresh` reads at once, for a
- * day the list itself just made.
+ * once a change set names `days` and the writes settle (EA6, E110): a day,
+ * month or year came, went or moved, or a day's date changed. A note, the
+ * times or a mention on a day leave the list as it is. `refresh` reads at
+ * once, for a day the list itself just made.
  */
 export function useCalendarDays(): { days: readonly CalendarDay[] | null; refresh: () => Promise<void> } {
   const graphVersion = useTopicVersion(DAYS_TOPIC)
@@ -38,24 +39,13 @@ export function useCalendarDays(): { days: readonly CalendarDay[] | null; refres
     const timer = setTimeout(() => { void refresh() }, REFRESH_MS)
     return () => clearTimeout(timer)
   }, [graphVersion, refresh])
-  useShowDays(days)
   useShownCheck(days === null ? null : 'the calendar days', () => localDataService.listCalendarDays(), days)
   return { days, refresh }
-}
-
-/**
- * What a read of the days shows, for a change set to land on it (EA6): a day
- * changed or gone, by its own row and places. A write under a day leaves the
- * list as it was (EA15b part 19). A day, a month or a year made comes by its
- * own global.
- */
-export function useShowDays(days: readonly CalendarDay[] | null): void {
-  useShowBlocks(days === null ? null : DAYS_TOPIC, [], [], [], (days ?? []).map((d) => d.blockId))
 }
 
 function sameDays(a: readonly CalendarDay[], b: readonly CalendarDay[]): boolean {
   return a.length === b.length && a.every((d, i) => {
     const e = b[i]!
-    return d.blockId === e.blockId && d.placementId === e.placementId && d.iso === e.iso && d.monthId === e.monthId
+    return d.blockId === e.blockId && d.placementId === e.placementId && d.iso === e.iso && d.monthId === e.monthId && d.yearId === e.yearId
   })
 }

@@ -11,3 +11,10 @@ export interface CalendarDay {
   monthId: string
   yearId: string
 }
+
+/** A year of the Calendar with its days, as the main process keeps them (`days-kept.ts`): its place's position among the years, and its days in the order the whole read gives. */
+export interface CalendarYear {
+  id: string
+  position: string
+  days: CalendarDay[]
+}

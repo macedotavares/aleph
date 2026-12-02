@@ -15,7 +15,7 @@ import type { WriteLine } from './write-line.js'
 import type { WorkspaceHistory } from '../history/workspace-history.js'
 import type { VersionIndexes } from '../history/version-indexes.js'
 import type { Database } from 'better-sqlite3'
-import type { Block, BlockKind, ContentKind, Placement, WorkspaceDevices } from '@aleph/shared'
+import type { Block, BlockKind, CalendarDay, ContentKind, Placement, WorkspaceDevices } from '@aleph/shared'
 import { readNames } from './names.js'
 
 /**
@@ -64,6 +64,12 @@ export interface Ctx {
    * read reads them whole.
    */
   unlinked?: UnlinkedKeeper
+  /**
+   * The open workspace's Calendar days, kept in date order as the writes come
+   * (`days-kept.ts`, E110); absent in tests and in a past version, where a read
+   * reads them whole.
+   */
+  days?: { list(db: Database): Promise<CalendarDay[]> }
   /**
    * The open workspace's filtered lists, the rows each shows kept as the
    * writes come (`list-filter.ts`, docs/plans/view-filter.md); absent in

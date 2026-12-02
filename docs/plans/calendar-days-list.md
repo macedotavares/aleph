@@ -649,3 +649,37 @@ Stop and report, with the test's output or the run's file and log lines, when an
 None. Nothing here changes what Aleph does for you. Every choice follows rules already set: a list is read again only where a change set names what it shows (EA6); a whole read past its budget becomes a list kept as the change sets come (EA10, EA15b); a large first read runs away from the main process (EA8).
 
 No open question remains for Miguel.
+
+## Built
+
+Built 2026-12-02 on the branch `calendar-days`, from main at 27389b3c, by the steps above in order.
+
+**Commits.**
+- `0e8a371e`, step 1: the days list is read again only when a day comes, goes, moves or changes its date.
+- `151afb20`, step 2: the Calendar's days kept in the main process, a year read again where a change names it, the first read on the search thread.
+- The documents' commit, step 5: `docs/engine.md`, `docs/efficiency-audit.md` (E110) and this section.
+
+**What differs from the plan.**
+- `statement-scans.test.ts` holds `wholeScans` on every statement of a day made, and `builtLists` on the days' own statements (the drain's year naming, `calendarYears` and `yearDays`). The drain's other statements (stand-ins, dated property values) build lists from the tables by design, once a drain, and fail `builtLists` at every write.
+- `change-sets.ts` names the days through a helper, `daysNamed`: the first form made `nameWhatChanged` pass its cognitive-complexity limit.
+- `calendarDays` awaits the keeper's answer, since the lint refuses an `async` function with no `await`.
+- The relaunch's `ipc:list_calendar_days` scope times an asynchronous handler until it settles, so it reads 128 ms at a million with the wait for the thread in it. The plan took it for the main process's synchronous time.
+
+**Measured.** In the take probe's `note`, `role-there` and `role-back` cases, no `list_calendar_days` call and no `ipc:list_calendar_days` scope at 28k, 56k, 100k, 500k and a million, on either computer. The relaunch at a million (quiet launches): one call, 126 ms of wall time, 6.1 MB out, the main heap live at 22.5 MB (E104: 15.4), no window long task. The profile puts the main process's JavaScript for the call at 0.8 ms. The table is in `docs/efficiency-audit.md`, E110.
+
+**What passed.**
+- Unit tests: `useCalendarDays.test.tsx`, `land-changes.test.ts`, `DataVersion.test.tsx`, `change-sets.test.ts`, `days-kept.test.ts` (10 tests, the walks among them), `search-runs.test.ts`, `calendar-order.test.ts`, `statement-scans.test.ts`, `long-write.test.ts`, `live-reload.test.ts`, `rebuild-behind.test.ts`, `nothing-for-nothing.test.ts` and `writer-role.test.ts`, with the one failure below. The keeper's walk was run against two deliberately broken keepers and failed on each.
+- The typecheck of the desktop package and `@aleph/shared`; the commit hook's gates (eslint, prettier, typecheck, knip, dependency-cruiser, jscpd, the ratchet) on both commits. `workspace-session.ts` ends at 3,975 lines.
+- The seven calendar e2e specs: 31 of 32 pass, no verify log written.
+- `pnpm test:budgets` exits 1 with 10 failures, none on the days (E110 in the ledger).
+
+**What failed, and not through this work.**
+- `change-sets.test.ts`, scenario V1 ("its group field deleted for good"): fails the same way on main's test file at 27389b3c.
+- `continuous-calendar.spec.ts`, "ahead, every day for a week": fails on a build of main as well. The day a month ahead, 1 January 2027 at the time of the run, is not in the list: the spec depends on today's date.
+- The budgets' 10 failures, as listed in E110.
+
+**Holds still past 250 ms, and the year stylesheet.**
+- `execute_search_query`: 401 to 421 ms at 500k and 842 to 2,441 ms at a million, once per case. It has no entry in the ledger yet.
+- The `document` scope and `org-save` did not pass 100 ms in these runs. The taking side's `snapshot` and `history-read` scopes reach 0.5 to 3.6 s (28k to 100k) and 2.1 s (a million) with a longest hold of 0 ms: asynchronous work, E109's among it.
+- The year stylesheet's longest task: 0 ms in the quiet launches at a million.
+

@@ -11,6 +11,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database, Statement } from 'better-sqlite3'
+import { ChangeSets } from './change-sets.js'
 import { openDatabase } from './db/index.js'
 import { partialIndexes, planOf, WALK_BY_CHANGE, wholeScans as wholeOf } from './db/whole-scans.js'
 import { loadWorkspace } from './org-sync/load.js'
@@ -21,9 +22,10 @@ import { renderWorkspace } from './org-sync/sync.js'
 import { renderTrash } from './org-sync/trash-render.js'
 import { listFileNodes } from './services/asset-links.js'
 import { planning } from './services/candidates.js'
-import { addTag, getReferenceCount, readTaggedWindow, removeTag, renameTag, searchBlocks, updateBlock } from './services/blocks.js'
+import { addTag, getOrCreateDate, getReferenceCount, readTaggedWindow, removeTag, renameTag, searchBlocks, updateBlock } from './services/blocks.js'
 import { listClippingIds } from './services/clippings.js'
 import type { Ctx } from './services/context.js'
+import { DaysKeeper } from './services/days-kept.js'
 import { deleteRendering } from './services/delete-rendering.js'
 import { readEntriesWindows } from './services/entries-window.js'
 import { ListFilters } from './services/list-filter.js'
@@ -448,6 +450,45 @@ describe("the statements a gesture's services run", () => {
       expect(lists).toEqual([])
     })
   }
+
+  // A day made, as the days kept follow it (E110): the drain's year-naming
+  // statement and the keeper's read of the one year, which neither reads a
+  // table whole nor builds a list from the tables.
+  it('a day made, its change set drained and the days kept read no table whole', async () => {
+    const changes = new ChangeSets(ctx.db)
+    changes.install()
+    const days = new DaysKeeper()
+    const shorten = (sql: string) => sql.replace(/\s+/g, ' ').slice(0, 220)
+    // The lists a statement builds count for the days' own statements: the drain's other statements run once a drain, whatever a write names.
+    const daysOwn = (sql: string) => sql.includes('json_each(@lists)') || sql.includes('WHERE m.parent_id = ?') || sql.includes('SELECT block_id AS id, position FROM placements')
+    const { scans, lists } = await (async () => {
+      try {
+        await days.list(ctx.db)
+        ran.clear()
+        recording = true
+        try {
+          getOrCreateDate(ctx, 2026, 10, 24)
+          const body = changes.drain()
+          expect(body?.globals).toContain('days')
+          days.take(ctx.db, body ?? {}, body?.daysIn)
+          await days.list(ctx.db)
+        } finally {
+          recording = false
+        }
+        // The plans are asked while the drain's table is still there.
+        return {
+          scans: [...ran].flatMap(([sql, { db, args }]) => wholeScans(sql, db, args, partial).map((scan) => `${scan}\n    ${shorten(sql)}`)),
+          lists: [...ran].filter(([sql]) => daysOwn(sql)).flatMap(([sql, { db, args }]) => builtLists(sql, db, args).map((list) => `${list}\n    ${shorten(sql)}`)),
+        }
+      } finally {
+        changes.uninstall()
+      }
+    })()
+    expect(ran.size).toBeGreaterThan(0)
+    expect([...ran.keys()].filter((sql) => sql.includes('WHERE m.parent_id = ?'))).toHaveLength(1)
+    expect(scans).toEqual([])
+    expect(lists).toEqual([])
+  })
 
   // A kept order runs at every write a long sorted list could see (EA10):
   // it reads the rows the write changed, and their neighbours as a binary

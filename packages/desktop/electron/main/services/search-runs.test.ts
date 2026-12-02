@@ -13,11 +13,12 @@ import { FILM, HOME, MENTION, PERSON, PROJECT, SOURCE, STEP } from '../../../tes
 import { ChangeSets } from '../change-sets.js'
 import { DB_FILENAME, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { addTag, createBlock, updatePropertyDefinition } from './blocks.js'
+import { addTag, createBlock, getOrCreateDate, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
 import { compileQuery, executeSearchQuery, getSearchQuery, matchBlocks, readSearchResults, setBlockKind, setSearchQuery, type SearchMatch } from './search.js'
 import { SearchKeeper } from './search-kept.js'
+import { readCalendarYears } from './calendar-blocks.js'
 import { startSearchRuns } from './search-runs.js'
 import { unlinkedRule } from './placements.js'
 import { unlinkedColumns } from './unlinked-kept.js'
@@ -89,6 +90,23 @@ describe('the search thread', () => {
       const thread = await runs.unlinked(page, rule)
       expect(thread).toEqual(unlinkedColumns(ctx, page, rule))
       expect(thread!.places).toHaveLength(2)
+    } finally {
+      runs.stop()
+    }
+  }, 60_000)
+
+  it("reads the Calendar's days as the main process does (E110)", async () => {
+    process.env['ALEPH_TSX_WORKER_ENTRY'] = resolve(import.meta.dirname, '../search-worker.ts')
+    const runs = startSearchRuns({
+      workerPath: resolve(import.meta.dirname, '../../../test-support/tsx-worker.mjs'),
+      indexPath: join(dir, DB_FILENAME),
+    })
+    try {
+      getOrCreateDate(ctx, 2026, 11, 3)
+      getOrCreateDate(ctx, 2025, 12, 30)
+      const thread = await runs.days()
+      expect(thread).toEqual(readCalendarYears(db))
+      expect(thread?.flatMap((y) => y.days)).toHaveLength(3)
     } finally {
       runs.stop()
     }

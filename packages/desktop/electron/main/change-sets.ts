@@ -45,6 +45,8 @@ export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'> & {
    * the node, which the change set that changed it named.
    */
   followers?: string[]
+  /** The years whose days the Calendar's kept list reads again (`services/days-kept.ts`); the main process's alone, taken off before the windows hear the rest. */
+  daysIn?: { calendar: boolean; years: string[] }
 }
 
 /**
@@ -58,6 +60,8 @@ export type RawKind =
   | 'kind'
   /** A block whose text or kind changed: the semantic pass reads the rows under it again. */
   | 'label'
+  /** A block whose text changed from or to a date's shape (`2026-09-30 …`): a day's date may change with it. */
+  | 'dayText'
   /** A block ticked, unticked or given a box: its parents count their tasks again (a row's "2/5"). */
   | 'task'
   /** A parent whose child list or view changed; '' for the roots. */
@@ -136,6 +140,12 @@ const WATCHED: readonly Watch[] = [
     update: [
       { kind: 'kind', id: 'new.id', when: 'old.kind IS NOT new.kind OR old.clip_document IS NOT new.clip_document' },
       { kind: 'label', id: 'new.id', when: 'old.content IS NOT new.content OR old.kind IS NOT new.kind' },
+      {
+        kind: 'dayText',
+        id: 'new.id',
+        when:
+          "old.content IS NOT new.content AND (old.content GLOB '*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] *' OR new.content GLOB '*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] *')",
+      },
       { kind: 'task', id: 'new.id', when: 'old.task_state IS NOT new.task_state' },
       // A row's Made at names its place, as a link names its target: the
       // place's references and whether it's an orphan follow it.
@@ -245,6 +255,31 @@ function lookup(db: Database, sql: string, ids: Iterable<string>): string[] {
 }
 
 const IN = 'IN (SELECT value FROM json_each(?))'
+
+/** The years whose days a change set touches: a year named, a named month's year, a day's year when its text changed. */
+const YEARS_NAMED = `
+  SELECT y.block_id FROM json_each(@lists) j CROSS JOIN placements y ON y.block_id = j.value WHERE y.parent_id = @days
+  UNION SELECT y.block_id FROM json_each(@lists) j CROSS JOIN placements m ON m.block_id = j.value
+    CROSS JOIN placements y ON y.block_id = m.parent_id WHERE y.parent_id = @days
+  UNION SELECT y.block_id FROM json_each(@texts) j CROSS JOIN placements d ON d.block_id = j.value
+    CROSS JOIN placements m ON m.block_id = d.parent_id CROSS JOIN placements y ON y.block_id = m.parent_id WHERE y.parent_id = @days`
+
+/**
+ * The calendar's days (`listCalendarDays`) a change names: a list of the
+ * Calendar, a year or a month changed (a day, month or year came, went or
+ * moved), or a day's heading changed its date, which only an edit outside
+ * Aleph makes. The years whose days to read again, and whether the Calendar's
+ * own list of years changed; null when the days are as they were.
+ */
+function daysNamed(db: Database, lists: ReadonlySet<string>, texts: ReadonlySet<string>): NonNullable<ChangeSetBody['daysIn']> | null {
+  const named = [...lists].filter(id => id !== '')
+  const calendar = lists.has(DAYS_BLOCK_ID)
+  const years =
+    named.length === 0 && texts.size === 0
+      ? []
+      : (statement(db, YEARS_NAMED, { pluck: true }).all({ lists: list(named), texts: list(texts), days: DAYS_BLOCK_ID }) as string[])
+  return calendar || years.length > 0 ? { calendar, years } : null
+}
 
 /**
  * Name what changed with the rows the triggers recorded, from the index as
@@ -436,21 +471,8 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     add(tagNames, lookup(db, `SELECT content FROM blocks WHERE id ${IN}`, lineage))
   }
 
-  // The calendar's days: a list of the Calendar, a year or a month changed,
-  // a month or a year with no day yet included, which no window's read names.
-  const named = [...lists].filter(id => id !== '')
-  if (
-    named.length > 0 &&
-    statement(
-      db,
-      `SELECT 1 FROM json_each(?) j WHERE j.value = '${DAYS_BLOCK_ID}' OR EXISTS (
-         SELECT 1 FROM placements p WHERE p.block_id = j.value
-            AND (p.parent_id = '${DAYS_BLOCK_ID}' OR p.parent_id IN (SELECT block_id FROM placements WHERE parent_id = '${DAYS_BLOCK_ID}'))
-       ) LIMIT 1`,
-    ).get(list(named)) !== undefined
-  ) {
-    globals.add('days')
-  }
+  const daysIn = daysNamed(db, lists, get('dayText'))
+  if (daysIn !== null) globals.add('days')
 
   return {
     blocks: [...blocks],
@@ -467,6 +489,7 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     related: [],
     globals: [...globals],
     ...(get('label').size > 0 ? { renamed: [...get('label')] } : {}),
+    ...(daysIn === null ? {} : { daysIn }),
   }
 }
 
