@@ -9,7 +9,9 @@
 // A place is no note of another, so Aleixo, within Porto, is none of Porto's.
 //
 // Migration v37's triggers log each write that can move them into
-// `pin_changes`; `settlePins` applies it, before a pin is read and before each
+// `pin_changes`; a field's source is heard only as it turns to or from
+// `trashed`, the one source a pair reads (E104, migration v49). `settlePins`
+// applies the log, before a pin is read and before each
 // change set goes out (`../change-sets.ts`), and answers the places whose pin
 // changed, which the change set names (`pins`). A load rests the triggers and
 // fills both after its rows (`fillPins`). `place-pins.test.ts` holds them to

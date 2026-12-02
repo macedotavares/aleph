@@ -42,6 +42,12 @@ const ctx = (): Ctx => ({ db, requestOrgSync: () => {} })
 const CASA = { lat: 41.1652, lon: -8.6106, accuracy: 10 }
 const lookup: Lookup = async () => ({ neighbourhood: 'Aleixo', city: 'Porto', country: 'Portugal' })
 const note = (text: string): string => createBlock(ctx(), text, null, HOME, positionAfterLast(db, HOME)).block.id
+/** The place the lookup gives Casa. */
+async function aPlace(): Promise<string> {
+  const id = await placeFor(ctx(), CASA, 'neighbourhood', lookup)
+  if (id === null) throw new Error('the lookup gave no place')
+  return id
+}
 const link = (id: string) => `[[id:${id}][${db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string}]]`
 
 /** The kept tables, as rows to compare. */
@@ -223,6 +229,33 @@ describe('the Map’s pins', () => {
     expect(db.prepare('SELECT made FROM place_pins WHERE place_id = ?').pluck().get(aleixo)).toBe(834)
   })
 
+  it('a field’s source turned between tag and adhoc logs nothing for the pins', async () => {
+    const aleixo = await aPlace()
+    const field = createPropertyDefinition(ctx(), 'visited', 'node', true).id
+    const n = note('n')
+    addPropertyValue(ctx(), { id: fieldRowId(n, field), blockId: n, propertyId: field }, 'x', aleixo)
+    settlePins(db)
+    db.prepare("UPDATE block_properties SET source = CASE source WHEN 'tag' THEN 'adhoc' ELSE 'tag' END WHERE id = ?").run(fieldRowId(n, field))
+    // The pins read a field's source only as `trashed` or not (E104, migration v49).
+    expect(db.prepare('SELECT COUNT(*) FROM pin_changes').pluck().get()).toBe(0)
+    expect(kept(db)).toEqual(fromScratch())
+  })
+
+  it('a field turned to or from trashed still logs its note', async () => {
+    const aleixo = await aPlace()
+    const field = createPropertyDefinition(ctx(), 'visited', 'node', true).id
+    const n = note('n')
+    addPropertyValue(ctx(), { id: fieldRowId(n, field), blockId: n, propertyId: field }, 'x', aleixo)
+    settlePins(db)
+    const was = db.prepare('SELECT source FROM block_properties WHERE id = ?').pluck().get(fieldRowId(n, field)) as string
+    for (const source of ['trashed', was]) {
+      db.prepare('UPDATE block_properties SET source = ? WHERE id = ?').run(source, fieldRowId(n, field))
+      expect(db.prepare('SELECT COUNT(*) FROM pin_changes').pluck().get()).toBeGreaterThan(0)
+      settlePins(db)
+      expect(kept(db)).toEqual(fromScratch())
+    }
+  })
+
   it('keeps its counts equal to a count from scratch over a walk of writes', async () => {
     const SEEDS = Number(process.env['PINS_SEEDS'] ?? 12)
     const STEPS = Number(process.env['PINS_STEPS'] ?? 40)
@@ -237,7 +270,7 @@ describe('the Map’s pins', () => {
       for (let step = 0; step < STEPS; step++) {
         const n = pick(notes)
         const p = pick(places())
-        const what = Math.floor(r() * 9)
+        const what = Math.floor(r() * 10)
         const live = (id: string) => db.prepare('SELECT EXISTS (SELECT 1 FROM trash WHERE block_id = ?)').pluck().get(id) === 0
         switch (what) {
           case 0:
@@ -272,10 +305,17 @@ describe('the Map’s pins', () => {
           case 8:
             db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(`renamed ${step}`, p)
             break
+          case 9: {
+            // A field's source changed: only a turn to or from `trashed` can move a pin (v49).
+            const u = r()
+            const source = u < 1 / 3 ? 'tag' : u < 2 / 3 ? 'adhoc' : 'trashed'
+            db.prepare('UPDATE block_properties SET source = ? WHERE id = ?').run(source, fieldRowId(n, field))
+            break
+          }
         }
         settlePins(db)
         expect(kept(db), `seed ${seed}, step ${step} (${what})`).toEqual(fromScratch())
       }
     }
-  })
+  }, 20_000)
 })
