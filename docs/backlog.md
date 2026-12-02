@@ -26,7 +26,7 @@ comments, labels and closes there without asking each time.
 B=repos/macedotavares/aleph-backlog
 gh api "$B/issues?state=open&per_page=100&page=1"                    # open items, page 1
 gh api "$B/issues/12" ; gh api "$B/issues/12/comments?per_page=100"   # one item, whole
-gh api -X GET search/issues -f q='repo:macedotavares/aleph-backlog is:open label:question,ask-first'
+gh api -X GET search/issues -f q='repo:macedotavares/aleph-backlog is:issue is:open label:question,ask-first'
 gh api $B/issues -f title='…' -f body='…' -f 'labels[]=bug' -f 'labels[]=area:outliner' -f 'labels[]=app:desktop' -F milestone=1
 gh api $B/issues/12/comments -f body='Claude, 2026-12-04: …'
 gh api -X PATCH $B/issues/12 -f body='…'                              # the body, edited in place
@@ -185,7 +185,9 @@ takes the label off.
 | Phase 1 | `is:open milestone:"Phase 1"` |
 | Shipped this week | `is:closed reason:completed closed:>=<Monday's date>` |
 
-Each runs as `gh api -X GET search/issues -f q='repo:macedotavares/aleph-backlog <query>'`.
+Each runs as `gh api -X GET search/issues -f q='repo:macedotavares/aleph-backlog is:issue <query>'`.
+The search API refuses a query without `is:issue` (HTTP 422); the browser's
+searches need no such term.
 The repository's README links each one for the browser.
 
 ## The session board
@@ -197,7 +199,7 @@ first", is pinned and holds the setup, the commands and the rules, and is the
 one source: edit it there. A note is no backlog item, so a list of open
 issues includes notes, and the backlog's searches by type label leave them
 out. List open items without them with `gh api -X GET search/issues -f
-q='repo:macedotavares/aleph-backlog is:open -label:note -label:board'`.
+q='repo:macedotavares/aleph-backlog is:issue is:open -label:note -label:board'`.
 
 ## Before 2026-12-02
 
