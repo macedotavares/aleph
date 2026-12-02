@@ -1,0 +1,204 @@
+// The fields the last session owed, settled in turns before the open (E104,
+// docs/plans/e104-relaunch-fields-owed.md, `open-settle.ts`). A relaunch
+// owing more than a turn answers the window at once with the opening state,
+// settles a chunk of nodes a turn, and serves an index the settle of every
+// row leaves alone. A switch between turns stops them and lets the folder's
+// lock go; the next open settles the rest.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { WorkspaceStatus } from '@aleph/shared'
+import { openDatabase } from './db/index.js'
+import { owedWaiting } from './open-settle.js'
+import { writeFolderText } from './org-sync/test-support.js'
+import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, getBlockProperties } from './services/blocks.js'
+import { settlePins } from './services/place-pins.js'
+import { positionAfterLast } from './services/positions.js'
+import { fieldRowId, settleEveryField } from './services/tag-fields.js'
+import { workspaceIndexDir } from './workspace-index.js'
+import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import type { WorkspaceJobs } from './workspace-jobs.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+
+const HOME = '00000000-0000-0000-0000-000000000008'
+const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-10-05 Mon 09:00]\n:END:\n`
+const ORG = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer(HOME)}*** A note worth keeping
+${drawer('aa000000-0000-4000-a000-000000000001')}`
+
+let root: string
+let folder: string
+const sessions: WorkspaceSession[] = []
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-open-settle-'))
+  folder = join(root, 'workspace')
+  mkdirSync(folder, { recursive: true })
+  writeFolderText(folder, ORG)
+})
+
+afterEach(() => {
+  for (const s of sessions.splice(0)) s.close()
+  rmSync(root, { recursive: true, force: true })
+})
+
+const status = (dir = folder): WorkspaceStatus => ({ path: join(dir, 'home.org'), dir, status: 'ready' })
+
+/** A session on `host`, hearing each status; the other threads stay in-process as the tests run them. */
+function sessionOn(host: WorkspaceJobs | undefined, statuses: WorkspaceStatus[], appDir = join(root, 'app')): WorkspaceSession {
+  const s = createWorkspaceSession(
+    appDir,
+    'build-1',
+    () => null,
+    undefined,
+    undefined,
+    null,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    host,
+    st => void statuses.push(st),
+  )
+  sessions.push(s)
+  return s
+}
+
+const ready = async (s: WorkspaceSession) => {
+  await vi.waitFor(() => {
+    expect(s.getStatus().status).toBe('ready')
+  }, { timeout: 10_000 })
+}
+
+/**
+ * A first session that leaves `rows` nodes owing their field to the next
+ * open: a field bound to #project, `rows` rows carrying it with a value
+ * naming one node, then #project deleted. Answers the first row.
+ */
+function owe(rows: number): string {
+  const s = sessionOn(undefined, [])
+  s.open(status())
+  const ctx = s.getCtx()
+  if (ctx === null) throw new Error('the first session did not open')
+  let first = ''
+  ctx.db.transaction(() => {
+    const stage = createPropertyDefinition(ctx, 'stage', 'free', false)
+    addTagProperty(ctx, 'project', stage.id)
+    const drafting = createBlock(ctx, 'Drafting', null, HOME, positionAfterLast(ctx.db, HOME)).block.id
+    for (let i = 0; i < rows; i++) {
+      const row = createBlock(ctx, `Row ${String(i)}`, null, HOME, positionAfterLast(ctx.db, HOME)).block.id
+      if (i === 0) first = row
+      addTag(ctx, row, 'project')
+      addPropertyValue(ctx, { id: fieldRowId(row, stage.id), blockId: row, propertyId: stage.id }, 'Drafting', drafting)
+    }
+    deleteTag(ctx, 'project')
+  })()
+  // The values' pins, settled as the session's first page read settles them: what the next open logs stands alone.
+  settlePins(ctx.db)
+  s.close()
+  sessions.splice(sessions.indexOf(s), 1)
+  return first
+}
+
+const count = (s: WorkspaceSession, table: string): number => {
+  const ctx = s.getCtx()
+  if (ctx === null) throw new Error('no workspace open')
+  return ctx.db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get() as number
+}
+
+describe('the fields the last session owed, settled in turns before the open', () => {
+  it('a relaunch owing more nodes than a turn answers at once with the opening state, and serves once the turns have settled them', async () => {
+    const row = owe(1_100)
+    const statuses: WorkspaceStatus[] = []
+    const s = sessionOn(undefined, statuses)
+    s.open(status())
+    expect(s.getStatus().status).toBe('opening')
+    expect(s.getCtx()).toBeNull()
+    await ready(s)
+    expect(count(s, 'fields_owed')).toBe(0)
+    expect(count(s, 'pin_changes')).toBe(0)
+    const ctx = s.getCtx()
+    if (ctx === null) throw new Error('no workspace open')
+    expect(getBlockProperties(ctx, row).find(p => p.key === 'stage')?.source).toBe('adhoc')
+    // The index the session serves is the one the settle of every row leaves alone.
+    const before = ctx.db.prepare('SELECT total_changes()').pluck().get() as number
+    let changed = -1
+    try {
+      ctx.db.transaction(() => {
+        settleEveryField(ctx.db)
+        changed = (ctx.db.prepare('SELECT total_changes()').pluck().get() as number) - before
+        throw new Error('rolled back')
+      })()
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== 'rolled back') throw err
+    }
+    expect(changed).toBe(0)
+    expect(statuses.map(st => st.status)).toEqual(['opening', 'ready'])
+    expect(statuses.every(st => st.progress === undefined)).toBe(true)
+  })
+
+  it('a relaunch owing a turn or less opens in one go', () => {
+    owe(900)
+    const statuses: WorkspaceStatus[] = []
+    const s = sessionOn(undefined, statuses)
+    s.open(status())
+    expect(s.getStatus().status).toBe('ready')
+    expect(statuses.map(st => st.status)).not.toContain('opening')
+    expect(count(s, 'fields_owed')).toBe(0)
+  })
+
+  it('a switch during the turns stops them and lets the lock go; the next open settles the rest', async () => {
+    owe(1_100)
+    const other = join(root, 'other')
+    mkdirSync(other, { recursive: true })
+    writeFolderText(other, ORG)
+    const s = sessionOn(undefined, [])
+    s.open(status())
+    expect(s.getStatus().status).toBe('opening')
+    s.open(status(other))
+    await ready(s)
+    expect(s.getStatus().dir).toBe(other)
+    // The first workspace's lock went with its turns: it opens elsewhere.
+    const second = sessionOn(undefined, [], join(root, 'app'))
+    second.open(status())
+    await ready(second)
+    expect(count(second, 'fields_owed')).toBe(0)
+  })
+
+  it('owedWaiting reads the log alone', () => {
+    const dir = join(root, 'index')
+    const db = openDatabase(dir)
+    const log = (kind: string, n: number) => {
+      const insert = db.prepare('INSERT INTO fields_owed (kind, id) VALUES (?, ?)')
+      for (let i = 0; i < n; i++) insert.run(kind, `${kind}-${String(i)}`)
+    }
+    const reset = () => db.prepare('DELETE FROM fields_owed').run()
+    try {
+      reset()
+      expect(owedWaiting(dir)).toBe(false)
+      log('b', 1_001)
+      expect(owedWaiting(dir)).toBe(true)
+      reset()
+      log('b', 1_000)
+      expect(owedWaiting(dir)).toBe(false)
+      reset()
+      log('t', 1)
+      expect(owedWaiting(dir)).toBe(true)
+      reset()
+      log('all', 1)
+      log('b', 5_000)
+      expect(owedWaiting(dir)).toBe(false)
+    } finally {
+      db.close()
+    }
+    expect(owedWaiting(join(root, 'no-index'))).toBe(false)
+    // The session's own index folder, before any open.
+    expect(owedWaiting(workspaceIndexDir(join(root, 'app'), folder))).toBe(false)
+  })
+})

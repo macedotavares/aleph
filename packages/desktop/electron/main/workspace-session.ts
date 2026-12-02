@@ -70,6 +70,7 @@ import { ListFilters } from './services/list-filter.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { carryLocalState, openWorkspaceIndex, rebuildNeeded, replaceIndex } from './open-workspace.js'
+import { owedWaiting, startOwedSettle } from './open-settle.js'
 import type { OpenedByJob } from './open-job.js'
 import type { RebuildBehind, StartRebuild } from './rebuild-behind.js'
 import type { RunningJob, WorkspaceJobs } from './workspace-jobs.js'
@@ -499,6 +500,54 @@ export function createWorkspaceSession(
     if (!onLeftOut(fresh)) pendingLeftOut.push(...fresh)
   }
 
+  /**
+   * The fields the last session owed, when more than a turn (E104,
+   * docs/plans/e104-relaunch-fields-owed.md, `./open-settle.ts`): the first
+   * turn runs here, and when nodes remain the window shows the opening state
+   * while the rest go a chunk a turn. The continuation re-enters `open` with
+   * the lock (`handed`), which skips both gates, and the open finds the log
+   * empty. A turn that fails is logged and the open settles the rest inline;
+   * a switch or a quit stops the turns (`close`). True when the turns run on.
+   */
+  function settleOwedFirst(next: WorkspaceStatus, folder: string, dir: string, lock: { release: () => void }): boolean {
+    if (!owedWaiting(dir)) return false
+    let run: RunningJob | null = null
+    try {
+      run = startOwedSettle(dir)
+    } catch (err) {
+      console.error('[startup] the fields the last session owed could not be settled before the open; the open settles them:', err)
+    }
+    if (run === null) return false
+    const token = {}
+    opening = { token, run, lock, folder }
+    status = { path: next.path, dir: next.dir, status: 'opening' }
+    onStatus(statusNow())
+    /** The lock handed to the continuation, let go when it was not consumed (a throw before the lock step). */
+    const letHeldGo = () => {
+      if (heldLock === null) return
+      heldLock.release()
+      heldLock = null
+    }
+    void run.done.then(result => {
+      if (opening?.token !== token) return
+      const o = opening
+      opening = null
+      if (!result.ok && result.error !== 'stopped') {
+        console.error('[startup] the turns of the fields owed failed; the open settles the rest:', result.error)
+      }
+      if (!result.ok && result.error === 'stopped') return
+      heldLock = { folder, release: o.lock.release }
+      try {
+        open(next, {})
+      } catch (err) {
+        console.error('[startup] the workspace failed to open after the turns of the fields owed:', err)
+      }
+      letHeldGo()
+      onStatus(statusNow())
+    })
+    return true
+  }
+
   function open(next: WorkspaceStatus, request: OpenRequest = {}): void {
     // A rebuild reads the files: a rename's holders reach them first, whole (EA15b part 2c).
     if (request.rebuild === true && current !== null) {
@@ -597,6 +646,7 @@ export function createWorkspaceSession(
       })
       return
     }
+    if (handed === null && request.rebuild !== true && settleOwedFirst(next, folder, dir, lock)) return
     // The trash file's text rides along (EA4); a past version, read for
     // History, has none. And the note a rename's catch-up left in the
     // folder, which a rebuild from the files reads (EA15b part 2d).
