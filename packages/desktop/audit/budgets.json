@@ -902,13 +902,12 @@
         "renders": 490
       },
       "grown": {
-        "statements": 6755,
+        "statements": 209,
         "files": 64,
         "bytes": 366199,
         "renders": 3080
       },
       "grows": {
-        "statements": "E84's follow-up: the smaller copy's open places no new node into the files (its layout is kept in the index), while the grown copy lays the whole graph out and keeps every place in the 64 places files (EA14).",
         "files": "E84's follow-up: the smaller copy's open places no new node into the files (its layout is kept in the index), while the grown copy lays the whole graph out and keeps every place in the 64 places files (EA14).",
         "bytes": "E84's follow-up: the smaller copy's open places no new node into the files (its layout is kept in the index), while the grown copy lays the whole graph out and keeps every place in the 64 places files (EA14).",
         "renders": "The Graph shows every node and keeps each one's place in the 64 places files: three times the nodes in the grown copy (EA14)."
