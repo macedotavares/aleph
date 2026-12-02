@@ -76,6 +76,8 @@ const api = {
     ipcRenderer.on('aleph:long-write', listener)
     return () => ipcRenderer.removeListener('aleph:long-write', listener)
   },
+  /** Cancel the large write `id` (EA15d part 4): true when it takes the cancel and rolls back. */
+  cancelLongWrite: (id: number): Promise<boolean> => ipcRenderer.invoke('aleph:long-write-cancel', id),
 
   /**
    * Hear the files in the folder the load leaves out (EA12a,

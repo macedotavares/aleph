@@ -451,6 +451,25 @@ describe('a change set names what each write changed', () => {
     expect(listCalendarDays(db).map(d => d.iso)).toContain('2026-09-29')
   })
 
+  // A large write rolled back (EA15d part 4): its slices' change sets were
+  // sent, the rollback undoes them with no change set of its own, and every
+  // window reads everything again. The check starts again from the tables.
+  it('a write drained in slices, then rolled back, leaves the check nothing to miss, and the next write is held as any', () => {
+    const { ctx, changes, misses } = session()
+    db.exec('BEGIN IMMEDIATE')
+    createBlock(ctx, 'a slice of a large write', null, DAY, 'a0')
+    expect(changes.drain()).not.toBeNull()
+    db.exec('ROLLBACK')
+    changes.dropAll()
+    expect(misses()).toBe('')
+    expect(changes.drain()).toBeNull()
+    // A write past the check's own record still fails it.
+    db.prepare('UPDATE blocks SET note = ? WHERE id = ?').run('written behind the record', DAY)
+    db.exec('DELETE FROM temp.change_set')
+    changes.drain()
+    expect(misses()).toContain(`block ${DAY}`)
+  })
+
   /** The globals the writes since the last drain named: the drain must have said something. */
   const globalsOf = (changes: ChangeSets): string[] => {
     const body = changes.drain()

@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { longWriteBar, longWriteText, useLongWrite } from '../hooks/useLongWrite.js'
 import { holdRow, isRowHeld, releaseRow } from '../lib/row-hold.js'
-import { clearStatus, showStatus } from '../lib/toast.js'
+import { clearStatus, showStatus, type StatusEnd, type ToastAction } from '../lib/toast.js'
 
 // The window while a large write of your own lands (EA15b part 3,
 // docs/plans/ea15-the-budgets.md, step 8; design-system D103). Your answer of
@@ -36,6 +36,17 @@ import { clearStatus, showStatus } from '../lib/toast.js'
 // tag from 5,110 nodes") as it fades out. Failed: a step threw and the write
 // rolled back; the line says what it couldn't do, the window takes input
 // again in the same commit, and the toast holds 8 s before it fades out.
+//
+// EA15d part 4 (§4.2's Cancel; design-system D145). Running: the pill takes
+// the asking toast's width and carries `Cancel`, its keys Esc. The gate lets
+// through what reaches the pill (a pointer or key event inside `.toast`) and
+// takes Esc for the Cancel. Saving: the last slice ran and the commit is
+// next, so `Cancel` fades out over `quick` and keeps its place. Cancelling:
+// `Putting everything back…` at once, in place, its button faded out; the
+// window stays shut and the caret's row held until the rollback ends.
+// Cancelled: `Cancelled. Nothing changed.` holds 3 s, the window taking
+// input again in the same commit. A reload from outside has no Cancel: its
+// files changed already.
 
 /** What a key or a pointer starts, stopped at the window before anything hears it. */
 const HELD_BACK = [
@@ -56,10 +67,8 @@ const HELD_BACK = [
   'contextmenu',
 ] as const
 
-const holdBack = (e: Event): void => {
-  e.preventDefault()
-  e.stopImmediatePropagation()
-}
+/** What reaches the pill passes: its Cancel is pressed there. */
+const atPill = (e: Event): boolean => e.target instanceof Element && e.target.closest('.toast') !== null
 
 /** Marks the document while the gate is shut: the pointer shows progress (primitives.css). */
 const GATE_ATTRIBUTE = 'data-long-write'
@@ -68,17 +77,40 @@ export function LongWriteGate() {
   const heard = useLongWrite()
   const write = heard?.progress ?? null
   const shown = write !== null && !write.ended
-  const text = heard === null ? null : longWriteText(heard.progress, heard.ran)
-  const bar = heard !== null && longWriteBar(heard.progress, heard.ran)
+  const cancelling = heard?.cancelling ?? false
+  const text = heard === null ? null : longWriteText(heard.progress, heard.ran, cancelling)
+  const bar = heard !== null && longWriteBar(heard.progress, heard.ran, cancelling)
   const done = write?.done ?? 0
   const total = write?.total ?? 0
-  // The line's last words, for the commit that ends it: what the write did, or couldn't.
-  const last = useRef({ text, failed: false })
-  last.current = { text, failed: write?.outcome === 'failed' }
+  // A write of your own carries Cancel; past its last slice, or once pressed, the button has left.
+  const ownKind = write !== null && write.kind !== 'outside'
+  const cancellable = write !== null && write.cancellable && !cancelling
+  // The press, as it stands now: Esc reaches it through the gate's listener.
+  const cancel = useRef<() => void>(() => {})
+  cancel.current = heard?.cancel ?? (() => {})
+  const actions = useMemo<ToastAction[]>(
+    () =>
+      ownKind
+        ? [
+            {
+              label: 'Cancel',
+              keys: 'Escape',
+              run: () => {
+                cancel.current()
+              },
+              gone: !cancellable,
+            },
+          ]
+        : [],
+    [ownKind, cancellable],
+  )
+  // The line's last words, for the commit that ends it: what the write did, that it was cancelled, or what it couldn't do.
+  const last = useRef<{ text: string | null; end: StatusEnd }>({ text, end: 'done' })
+  last.current = { text, end: write?.outcome ?? 'done' }
 
   useEffect(() => {
-    if (shown && text !== null) showStatus(text, bar ? { done, total } : undefined)
-  }, [shown, text, bar, done, total])
+    if (shown && text !== null) showStatus(text, bar ? { done, total } : undefined, actions)
+  }, [shown, text, bar, done, total, actions])
 
   // Shut before the frame that shows the line is painted, and open again in
   // the commit that ends it.
@@ -97,12 +129,19 @@ export function LongWriteGate() {
     if (held) holdRow(active)
     root?.setAttribute('inert', '')
     document.documentElement.setAttribute(GATE_ATTRIBUTE, '')
+    const holdBack = (e: Event): void => {
+      if (atPill(e)) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      // Esc is the pill's Cancel.
+      if (e.type === 'keydown' && (e as KeyboardEvent).key === 'Escape') cancel.current()
+    }
     for (const type of HELD_BACK) window.addEventListener(type, holdBack, true)
     return () => {
       for (const type of HELD_BACK) window.removeEventListener(type, holdBack, true)
       document.documentElement.removeAttribute(GATE_ATTRIBUTE)
       root?.removeAttribute('inert')
-      clearStatus(last.current.text, last.current.failed)
+      clearStatus(last.current.text, last.current.end)
       if (active === null) return
       if (active.isConnected) {
         active.focus({ preventScroll: true })

@@ -547,6 +547,23 @@ export class ChangeSets {
     this.check = null
   }
 
+  /**
+   * What the writes since the last drain changed goes unsaid: a large write
+   * rolled back, and every window reads everything again (`sendEverything`).
+   * The kept counts settle as at a drain, the record empties, and the check
+   * starts again from the tables as they stand.
+   */
+  dropAll(): void {
+    const check = this.check
+    this.check = null
+    try {
+      this.drain()
+    } finally {
+      this.check = check
+    }
+    check?.rebase()
+  }
+
   /** What the writes since the last drain changed, and forget it; null when they changed nothing. */
   drain(): ChangeSetBody | null {
     const db = this.db

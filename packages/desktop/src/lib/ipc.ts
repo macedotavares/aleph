@@ -281,6 +281,11 @@ export function onLongWrite(callback: (progress: LongWriteProgress) => void): ()
   return window.aleph?.onLongWrite?.(callback) ?? (() => {})
 }
 
+/** Cancel the large write `id` (EA15d part 4): true when it takes the cancel; false with no bridge. */
+export function cancelLongWrite(id: number): Promise<boolean> {
+  return window.aleph.cancelLongWrite?.(id) ?? Promise.resolve(false)
+}
+
 /**
  * Hear the files in the folder the load leaves out (EA12a): the ones no
  * window had heard of as this one started, then each new one. Returns the

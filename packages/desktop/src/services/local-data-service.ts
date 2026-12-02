@@ -337,6 +337,11 @@ export interface LocalDataService {
    * 3): every window hears every write. Returns the unsubscribe.
    */
   onLongWrite(callback: (progress: LongWriteProgress) => void): () => void
+  /**
+   * Cancel the large write `id` (EA15d part 4): true when it takes the
+   * cancel, rolls back and ends `cancelled`, its call refused.
+   */
+  cancelLongWrite(id: number): Promise<boolean>
   /** Restore from the Trash view: one undo step where history records. */
   restoreFromTrash(blockId: string): Promise<void>
   deleteForGood(ids: string[]): Promise<void>
@@ -649,6 +654,7 @@ class ElectronLocalDataService implements LocalDataService {
   }
   onWorkspaceLeftOut(callback: (files: string[]) => void) { return ipc.onWorkspaceLeftOut(callback) }
   onLongWrite(callback: (progress: LongWriteProgress) => void) { return ipc.onLongWrite(callback) }
+  cancelLongWrite(id: number) { return ipc.cancelLongWrite(id) }
   async restoreFromTrash(blockId: string) { await this.restoreBlock(blockId) }
   deleteForGood(ids: string[]) { return ipc.deleteForGood(ids) }
   emptyTrash() { return ipc.emptyTrash() }

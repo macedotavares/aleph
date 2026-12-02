@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteProgress } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { amount, countWords, timeLeft } from '../lib/status-words.js'
@@ -23,6 +23,11 @@ import { amount, countWords, timeLeft } from '../lib/status-words.js'
 // 15 s to go, the time left after the count; an end in the past tense
 // ("Removed the tag from 5,110 nodes"), or a failure that says what didn't
 // happen and holds 8 s.
+//
+// Its Cancel (EA15d part 4, §4.2): a write of your own can be cancelled from
+// its first slice to its last (`cancellable`). Cancelled, the line says
+// `Putting everything back…` at once while the slice running ends and the
+// write rolls back, then `Cancelled. Nothing changed.`
 
 /** A write shows once it has run this long, with as long to go, ms. */
 export const LONG_WRITE_SHOWS_MS = 300
@@ -70,15 +75,23 @@ const TO_DO: Record<OwnKind, string> = {
 
 const AGAIN = 'If it happens again, quit Aleph and open it again.'
 
+/** The line once Cancel is pressed, while the write rolls back. */
+export const LONG_WRITE_CANCELLING = 'Putting everything back…'
+
+/** The line once a cancelled write rolled back. */
+export const LONG_WRITE_CANCELLED_TEXT = 'Cancelled. Nothing changed.'
+
 /**
  * The status line's words (docs/voice-and-words.md): while it runs, a status
  * with its count ending in …, and with `ran` (ms) past 5 s and more than 15 s
- * to go, the time left after the count; once it ended, what it did in the
- * past tense, or what it couldn't do.
+ * to go, the time left after the count; with `cancelling`, that it is putting
+ * everything back; once it ended, what it did in the past tense, that it was
+ * cancelled, or what it couldn't do.
  */
-export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome'>>, ran = 0): string {
+export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome'>>, ran = 0, cancelling = false): string {
   const { kind, done, total } = write
-  if (write.ended === true) return endedText(kind, total, write.outcome === 'failed')
+  if (write.ended === true) return write.outcome === 'cancelled' ? LONG_WRITE_CANCELLED_TEXT : endedText(kind, total, write.outcome === 'failed')
+  if (cancelling) return LONG_WRITE_CANCELLING
   // A reload still reading and comparing: it has no count yet.
   if (kind === 'outside' && total === 0) return 'Reading what changed outside Aleph…'
   const count = countWords(done, total, 'nodes')
@@ -99,9 +112,9 @@ function endedText(kind: LongWriteKind, total: number, failed: boolean): string 
   return failed ? `Couldn’t ${TO_DO[kind]} ${amount(total, 'nodes')}. Nothing changed. ${AGAIN}` : `${DID[kind]} ${amount(total, 'nodes')}`
 }
 
-/** Whether the pill draws its bar: a running write with a count, `ran` (ms) 5 s or more. */
-export function longWriteBar(write: Pick<LongWriteProgress, 'total' | 'ended'>, ran: number): boolean {
-  return !write.ended && write.total > 0 && ran >= LONG_WRITE_BAR_MS
+/** Whether the pill draws its bar: a running write with a count, `ran` (ms) 5 s or more, and not cancelling. */
+export function longWriteBar(write: Pick<LongWriteProgress, 'total' | 'ended'>, ran: number, cancelling = false): boolean {
+  return !write.ended && !cancelling && write.total > 0 && ran >= LONG_WRITE_BAR_MS
 }
 
 /** How long a write has to go at the rate it has kept, ms. */
@@ -151,13 +164,23 @@ export interface ShownWrite {
   ran: number
 }
 
+/** The write showing, with its Cancel (EA15d part 4). */
+export interface HeardWrite extends ShownWrite {
+  /** Cancel was pressed, and the main process took it: the write rolls back. */
+  cancelling: boolean
+  /** Cancels it, when it can still be cancelled; nothing otherwise. */
+  cancel: () => void
+}
+
 /**
- * The large write to show now, with how far it has got; null while none
- * shows. One that showed stays, `ended`, with its last count, until the
- * next is heard.
+ * The large write to show now, with how far it has got and its Cancel; null
+ * while none shows. One that showed stays, `ended`, with its last count,
+ * until the next is heard.
  */
-export function useLongWrite(): ShownWrite | null {
+export function useLongWrite(): HeardWrite | null {
   const [write, setWrite] = useState<ShownWrite | null>(null)
+  /** The write whose cancel the main process took, by id. */
+  const [cancelled, setCancelled] = useState<number | null>(null)
   useEffect(() => {
     const watch = new LongWriteWatch()
     return localDataService.onLongWrite(progress => {
@@ -165,5 +188,21 @@ export function useLongWrite(): ShownWrite | null {
       setWrite(shown === null ? null : { progress: shown, ran: watch.ran })
     })
   }, [])
-  return write
+  const id = write?.progress.id ?? null
+  const canCancel = write !== null && !write.progress.ended && write.progress.cancellable && cancelled !== id
+  const cancel = useCallback(() => {
+    if (!canCancel || id === null) return
+    // At once, as the button is pressed: a refusal (its last slice ran meanwhile) puts the count back.
+    setCancelled(id)
+    void localDataService.cancelLongWrite(id).then(
+      (taken) => {
+        if (!taken) setCancelled((was) => (was === id ? null : was))
+      },
+      (err: unknown) => {
+        console.error('[long-write] the cancel could not reach the main process:', err)
+        setCancelled((was) => (was === id ? null : was))
+      },
+    )
+  }, [canCancel, id])
+  return write === null ? null : { ...write, cancelling: cancelled === id, cancel }
 }

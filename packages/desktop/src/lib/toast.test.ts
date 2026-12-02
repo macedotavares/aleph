@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearStatus, currentToast, dismissToast, showStatus, showToast, subscribeToast, TOAST_FAILURE_HOLD_MS } from './toast.js'
 
 afterEach(() => {
@@ -58,12 +58,47 @@ describe('a status line in the toast', () => {
   it('says a failure in place and holds it as a toast of its own kind, 8 s, with no bar (EA15d)', () => {
     showStatus('Removing the tag from 300 of 5,110 nodes…', { done: 300, total: 5110 })
     const first = currentToast()
-    clearStatus('Couldn’t remove the tag from 5,110 nodes. Nothing changed. If it happens again, quit Aleph and open it again.', true)
+    clearStatus('Couldn’t remove the tag from 5,110 nodes. Nothing changed. If it happens again, quit Aleph and open it again.', 'failed')
     const failed = currentToast()
     expect(failed).toMatchObject({ id: first?.id, failed: true, actions: [] })
     expect(failed?.status).toBeUndefined()
     expect(failed?.bar).toBeUndefined()
     expect(failed?.text).toMatch(/^Couldn’t remove the tag from 5,110 nodes\. Nothing changed\./)
     expect(TOAST_FAILURE_HOLD_MS).toBe(8000)
+  })
+
+  // EA15d part 4: a large write's Cancel rides on its status.
+  it('carries its actions while it holds, changed in place only when what they show changes, and leaves without them', () => {
+    let told = 0
+    const off = subscribeToast(() => {
+      told++
+    })
+    const run = vi.fn()
+    showStatus('Removing the tag from 30 of 400 nodes…', undefined, [{ label: 'Cancel', keys: 'Escape', run }])
+    const first = currentToast()
+    expect(first?.actions.map((a) => a.label)).toEqual(['Cancel'])
+    expect(told).toBe(1)
+    // The same words and the same button, with a new closure: nothing to tell.
+    showStatus('Removing the tag from 30 of 400 nodes…', undefined, [{ label: 'Cancel', keys: 'Escape', run: vi.fn() }])
+    expect(told).toBe(1)
+    // The button gone, past the last slice: told, in place.
+    showStatus('Removing the tag from 400 of 400 nodes…', undefined, [{ label: 'Cancel', keys: 'Escape', run, gone: true }])
+    expect(told).toBe(2)
+    expect(currentToast()).toMatchObject({ id: first?.id, status: 'holding' })
+    expect(currentToast()?.actions[0]?.gone).toBe(true)
+    clearStatus('Removed the tag from 400 nodes')
+    expect(currentToast()?.actions).toEqual([])
+    off()
+  })
+
+  it('says a cancel in place and holds it as a toast, with no status, no bar and no action', () => {
+    showStatus('Putting everything back…', { done: 30, total: 400 }, [{ label: 'Cancel', keys: 'Escape', run: () => {}, gone: true }])
+    const first = currentToast()
+    clearStatus('Cancelled. Nothing changed.', 'cancelled')
+    const cancelled = currentToast()
+    expect(cancelled).toMatchObject({ id: first?.id, text: 'Cancelled. Nothing changed.', actions: [] })
+    expect(cancelled?.status).toBeUndefined()
+    expect(cancelled?.failed).toBeUndefined()
+    expect(cancelled?.bar).toBeUndefined()
   })
 })

@@ -115,6 +115,9 @@ What each kind of string says, in this order.
   it goes.
 - **Empty state:** what would be here, then how to get it. One or two sentences.
 - **Status:** what Aleph is doing, with a count when it has one, ending in …
+  A status you can stop carries `Cancel` with its keys. Stopped, it says what it
+  is doing about it ("Putting everything back…"), then, as a toast, that
+  nothing changed ("Cancelled. Nothing changed.").
 - **Toast:** what just happened, short, in the past tense: "Link copied". A
   failure says what didn't happen, then why, when Aleph knows.
 - **Error:** what failed. Why, when known. What to do next.

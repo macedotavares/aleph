@@ -27,9 +27,16 @@
 // runs. Every call waits as behind a large write, from the first turn to
 // the landing, and a try's large write runs under the reservation, with its
 // id, so the window's line stays one from the reading to the count.
+//
+// A write of your own can be cancelled from its first slice to its last
+// (EA15d part 4, docs/plans/ea15d-waiting-screens.md, §4.2): `cancel` sets a
+// flag the next slice reads before it runs, and the write rolls back as a
+// refused one does, its end telling `cancelled`. A slice already running
+// ends first. Once the last slice ran, the commit and the save take no
+// cancel; nor does a reload from outside, whose files changed already.
 
 import type { Database } from 'better-sqlite3'
-import { LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteOutcome, type LongWriteProgress } from '@aleph/shared'
+import { LONG_WRITE_CANCELLED, LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteOutcome, type LongWriteProgress } from '@aleph/shared'
 import { WAL_AUTOCHECKPOINT } from '../db/index.js'
 import type { Ctx } from './context.js'
 
@@ -116,7 +123,12 @@ interface Running {
   tick(rest: boolean): void
   /** The slice the event loop holds, taken back when the rest runs at once. */
   scheduled: { immediate: NodeJS.Immediate } | { timeout: NodeJS.Timeout } | null
+  /** Its cancel, asked for: true when the write takes it, false once its last slice ran or for a kind that takes none. */
+  cancel(id: number): boolean
 }
+
+/** Whether a write of this kind can be cancelled: a reload from outside can't, since its files changed already. */
+const cancellableKind = (kind: LongWriteKind): boolean => kind !== 'outside'
 
 /** One a session: the line every call waits in, and the runner of a large write. */
 export class WriteLine {
@@ -198,7 +210,7 @@ export class WriteLine {
     let released = false
     const report = (ended: boolean): void => {
       try {
-        this.hooks.progress(ended ? { id, kind, done: 0, total: 0, ended, outcome: 'done' } : { id, kind, done: 0, total: 0, ended })
+        this.hooks.progress(ended ? { id, kind, done: 0, total: 0, ended, cancellable: false, outcome: 'done' } : { id, kind, done: 0, total: 0, ended, cancellable: false })
       } catch (err) {
         console.error('[org] a reload in turns could not report its progress:', err)
       }
@@ -256,6 +268,17 @@ export class WriteLine {
     })
   }
 
+  /**
+   * Cancels the large write `id` (EA15d part 4): true when it takes the
+   * cancel, which it does while it runs a write of your own and before its
+   * last slice ran. Its next slice rolls it back and ends it `cancelled`,
+   * its call refused with `LONG_WRITE_CANCELLED`. False for another write, a
+   * reload from outside, one past its last slice, or none.
+   */
+  cancel(id: number): boolean {
+    return this.running?.cancel(id) ?? false
+  }
+
   /** The session may be ready again (a save landed, a take ended): a write held for it starts. */
   resume(): void {
     if (this.running !== null || this.held.length === 0 || !this.hooks.ready()) return
@@ -307,20 +330,36 @@ export class WriteLine {
     let lastChanged = 0
     let done = 0
     let told = begun
-    /** Tells the windows how far it has got, at most every `PROGRESS_MS`; its end with how it ended, at once. */
-    const report = (ended: LongWriteOutcome | false): void => {
-      const now = performance.now()
-      if (ended === false && now - told < PROGRESS_MS) return
-      told = now
+    /** A cancel was asked for: the next slice rolls the write back. */
+    let cancelAsked = false
+    /** Whether a cancel can still roll it back: a write of your own, its last slice not yet run. */
+    const cancellable = (): boolean => cancellableKind(steps.kind) && ended === null
+    /**
+     * Tells the windows how far it has got, at most every `PROGRESS_MS`, or at
+     * once with `now`; its end with how it ended, at once.
+     */
+    const report = (outcome: LongWriteOutcome | false, now = false): void => {
+      const at = performance.now()
+      if (outcome === false && !now && at - told < PROGRESS_MS) return
+      told = at
       // Its reservation tells no end after this write's own.
-      if (under !== undefined) under.endTold = ended !== false
+      if (under !== undefined) under.endTold = outcome !== false
+      const progress = { id, kind: steps.kind, done, total: steps.total }
       try {
-        hooks.progress(ended === false ? { id, kind: steps.kind, done, total: steps.total, ended } : { id, kind: steps.kind, done, total: steps.total, ended: true, outcome: ended })
+        hooks.progress(outcome === false ? { ...progress, ended: false, cancellable: cancellable() } : { ...progress, ended: true, cancellable: false, outcome })
       } catch (err) {
         console.error('[org] a large write could not report its progress:', err)
       }
     }
-    const run: Running = { tick: () => {}, scheduled: null }
+    const run: Running = {
+      tick: () => {},
+      scheduled: null,
+      cancel: (asked) => {
+        if (asked !== id || !cancellable()) return false
+        cancelAsked = true
+        return true
+      },
+    }
     /** The write is over: its answer first, then the calls that waited. */
     const leave = (): void => {
       this.running = null
@@ -338,12 +377,15 @@ export class WriteLine {
     }
     /** The commit turned the WAL's checkpoint off, and nothing has put it back yet. */
     let unchecked = false
-    const fail = (err: unknown): void => {
+    /** Rolls everything back, refused by `err`: a step threw, the commit failed, or a cancel was asked for. */
+    const fail = (err: unknown, outcome: 'failed' | 'cancelled' = 'failed'): void => {
+      const rolling = performance.now()
       try {
         if (db.inTransaction) db.exec('ROLLBACK')
       } catch (rollback) {
         console.error('[org] a large write could not be rolled back:', rollback)
       }
+      const rolled = performance.now()
       if (unchecked) {
         unchecked = false
         checkpointsBack()
@@ -353,7 +395,15 @@ export class WriteLine {
       } catch (ending) {
         console.error('[org] a refused large write could not be ended:', ending)
       }
-      report('failed')
+      if (outcome === 'cancelled') {
+        // What a cancel cost: the rollback, then what the session does after it (the kept views cleared, every window told).
+        const ms = (from: number, to: number) => String(Math.round(to - from))
+        console.warn(
+          `[org] a large write (${steps.kind}, ${String(steps.total)}) cancelled at ${String(done)}, after ${String(slices)} ${slices === 1 ? 'slice' : 'slices'}: ` +
+            `its rollback ${ms(rolling, rolled)} ms, its end ${ms(rolled, performance.now())} ms`,
+        )
+      }
+      report(outcome)
       reject(err)
       leave()
     }
@@ -361,6 +411,34 @@ export class WriteLine {
     let ended: { value: T } | null = null
     /** The commit's end and its length, kept for the write's one log line, written once the checkpoint ran. */
     let committed: { at: number; ms: number } | null = null
+    /** A slice ran from `start`: counted, and kept when it is the longest so far. */
+    const sliceRan = (start: number): void => {
+      slices++
+      const took = performance.now() - start
+      if (took > longest) {
+        longest = took
+        longestAt = { slice: slices, changed: lastChanged }
+      }
+    }
+    /** A cancel asked for since the last slice: everything goes back, as at a refusal, before another slice runs. */
+    const cancelledNow = (): boolean => {
+      if (!cancelAsked) return false
+      fail(new Error(LONG_WRITE_CANCELLED), 'cancelled')
+      return true
+    }
+    /**
+     * The steps ended: a cancel the last slice took rolls the write back
+     * (null); otherwise their answer, its count at its total, with no cancel
+     * from here, which the windows hear at once.
+     */
+    const stepsEnded = (value: T): { value: T } | null => {
+      if (cancelledNow()) return null
+      const answer = { value }
+      ended = answer
+      done = steps.total
+      report(false, true)
+      return answer
+    }
     run.tick = (rest: boolean): void => {
       if (run.scheduled !== null) {
         if ('immediate' in run.scheduled) clearImmediate(run.scheduled.immediate)
@@ -372,6 +450,7 @@ export class WriteLine {
         run.scheduled = this.pauseMs > 0 ? { timeout: setTimeout(() => run.tick(false), this.pauseMs) } : { immediate: setImmediate(() => run.tick(false)) }
       }
       if (ended === null) {
+        if (cancelledNow()) return
         const start = performance.now()
         // Steps for what the slice has left once its change set is paid for,
         // and a little at least.
@@ -394,18 +473,14 @@ export class WriteLine {
         } catch (err) {
           return fail(err)
         }
-        slices++
-        const took = performance.now() - start
-        if (took > longest) {
-          longest = took
-          longestAt = { slice: slices, changed: lastChanged }
-        }
+        sliceRan(start)
         if (r.done !== true) {
           report(false)
           if (rest) return
           return next()
         }
-        ended = { value: r.value }
+        ended = stepsEnded(r.value)
+        if (ended === null) return
         // The commit is the next task: run with the last slice, it took that task past the budget.
         if (!rest) return next()
       }

@@ -231,6 +231,15 @@ export function registerIpc(deps: IpcDeps): void {
     },
   }
 
+  // A large write of your own cancelled (EA15d part 4,
+  // docs/plans/ea15d-waiting-screens.md, §4.2): outside the line, which the
+  // write holds, so the cancel reaches it between two of its slices. True
+  // when the write takes it.
+  handleFromApp('aleph:long-write-cancel', (_e, id: unknown): boolean => {
+    if (typeof id !== 'number') return false
+    return deps.getCtx()?.line?.cancel(id) ?? false
+  })
+
   handleFromApp('aleph:invoke', (event, channel: string, given: Record<string, unknown>) =>
     inTurn(() => {
       const before = changeSeq()

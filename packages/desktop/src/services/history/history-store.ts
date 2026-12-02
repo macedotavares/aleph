@@ -1,12 +1,13 @@
 import type { BlockWithPlacement, OutlineOp, RelabelReceipt } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Batch, Command } from './types.js'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, displayTagName, isLongWriteCancelled } from '@aleph/shared'
 import { getCursorOffset, setCursorAt, setEditorContent } from '../../lib/editor-dom.js'
 import { contentToVisibleText, parseSoleFileLink } from '../../lib/render-links.js'
 import { updateFileNodes } from '../../lib/file-nodes.js'
 import { markTouched } from '../../lib/undo-mark.js'
 import { touchedBy } from './touched.js'
+import { skippedOnReplay } from './replay-skip.js'
 import { ringRowBell } from '../../lib/row-bell.js'
 
 /** A block id as a step's commands name it. */
@@ -377,6 +378,10 @@ class HistoryStore {
       const writes = await this.replayHoldingText(batch.commands, 'undo')
       this.future.push(batch)
       await this.land(batch, writes, 'undo')
+    } catch (err) {
+      // A large write cancelled (EA15d part 4): it rolled back, and the step stays where it was.
+      if (!isLongWriteCancelled(err)) throw err
+      this.past.push(batch)
     } finally {
       this.busy = false
       this.reportStep('undo', at)
@@ -405,6 +410,10 @@ class HistoryStore {
       const writes = await this.replayHoldingText(batch.commands, 'redo')
       this.past.push(batch)
       await this.land(batch, writes, 'redo')
+    } catch (err) {
+      // A large write cancelled (EA15d part 4): it rolled back, and the step stays where it was.
+      if (!isLongWriteCancelled(err)) throw err
+      this.future.push(batch)
     } finally {
       this.busy = false
       this.reportStep('redo', at)
@@ -537,7 +546,7 @@ class HistoryStore {
             if (dir === 'undo') await svc.restoreBlocks(ids)
             else await svc.trashBlocks(ids)
           } catch (err) {
-            console.warn('[history] skipped a run of trashed rows on replay', ids.length, err)
+            skippedOnReplay('a run of trashed rows', ids.length, err) // why: a cancel stops the replay, a stale row is skipped
           }
           i = end
           continue
@@ -563,7 +572,7 @@ class HistoryStore {
                 })
               }
             } catch (err) {
-              console.warn('[history] skipped a run of rows untagged on replay', run.length, err)
+              skippedOnReplay('a run of rows untagged', run.length, err) // why: a cancel stops the replay, a stale row is skipped
             }
             i = end
             continue
@@ -580,7 +589,7 @@ class HistoryStore {
           // Stale target (block trashed permanently, placement gone, etc.).
           // Skip and continue — the batch still travels between stacks so redo
           // remains symmetric.
-          console.warn('[history] skipped command on replay', cmd, err)
+          skippedOnReplay('a command', cmd, err) // why: a cancel stops the replay, a stale target is skipped
         }
       }
     } finally {

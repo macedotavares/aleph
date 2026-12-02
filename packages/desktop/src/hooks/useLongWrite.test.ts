@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { LongWriteKind, LongWriteProgress } from '@aleph/shared'
-import { LongWriteWatch, longWriteBar, longWriteText } from './useLongWrite.js'
+import { LONG_WRITE_CANCELLED_TEXT, LONG_WRITE_CANCELLING, LongWriteWatch, longWriteBar, longWriteText } from './useLongWrite.js'
 
-const at = (id: number, done: number, total: number, ended = false, kind: LongWriteKind = 'untag'): LongWriteProgress => ({ id, kind, done, total, ended })
+const at = (id: number, done: number, total: number, ended = false, kind: LongWriteKind = 'untag'): LongWriteProgress => ({
+  id,
+  kind,
+  done,
+  total,
+  ended,
+  cancellable: !ended && kind !== 'outside',
+})
 
 describe('the status line of a large write', () => {
   it('says what Aleph is doing, with its count and thousands separators, ending in an ellipsis', () => {
@@ -70,6 +77,22 @@ describe('the status line of a large write', () => {
     expect(longWriteBar({ total: 5110, ended: true }, 9_000)).toBe(false)
     // A reload still reading has no count to draw.
     expect(longWriteBar({ total: 0, ended: false }, 9_000)).toBe(false)
+    // Cancelled: its count no longer says how far it has got (EA15d part 4).
+    expect(longWriteBar({ total: 5110, ended: false }, 9_000, true)).toBe(false)
+  })
+
+  // EA15d part 4 (docs/plans/ea15d-waiting-screens.md, §4.2): Cancel or Esc.
+  it('says it is putting everything back once Cancel is pressed, at once, whatever its count or time; and once rolled back, that nothing changed', () => {
+    expect(LONG_WRITE_CANCELLING).toBe('Putting everything back…')
+    expect(LONG_WRITE_CANCELLED_TEXT).toBe('Cancelled. Nothing changed.')
+    expect(longWriteText({ kind: 'untag', done: 3200, total: 5110 }, 0, true)).toBe('Putting everything back…')
+    expect(longWriteText({ kind: 'add', done: 10_000, total: 45_901 }, 20_000, true)).toBe('Putting everything back…')
+    // Its end: the same words for every kind, held as a toast.
+    for (const kind of ['add', 'delete', 'restore', 'move', 'untag', 'tag', 'change'] as const) {
+      expect(longWriteText({ kind, done: 120, total: 5110, ended: true, outcome: 'cancelled' }, 9_000, true)).toBe('Cancelled. Nothing changed.')
+    }
+    // A cancel that came too late, past its last slice: the write committed, and says what it did.
+    expect(longWriteText({ kind: 'untag', done: 5110, total: 5110, ended: true, outcome: 'done' }, 9_000, true)).toBe('Removed the tag from 5,110 nodes')
   })
 })
 

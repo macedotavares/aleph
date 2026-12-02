@@ -769,6 +769,18 @@
   color: var(--ink-faint);
 }
 
+/* A status's action that has left (a large write's `Cancel` past its last
+   slice, or once pressed; EA15d part 4, D145): it fades out over `quick`
+   (motion rule 4, an exit) and keeps its place, so the line keeps its size,
+   and takes no press. The same under reduced motion: a fade has no travel. */
+.toast.toast--status .toast-action {
+  transition: opacity var(--motion-quick) var(--ease-out);
+}
+.toast-action.is-gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* A reload's places, under "Show what changed" (D103): each a name, its
    count and its path, two lines, so a row takes their height and not the
    menu item's one line: held to 30px, each path ran under the next name,
@@ -806,6 +818,10 @@
 :root[data-long-write],
 :root[data-long-write] * {
   cursor: progress !important;
+}
+/* Its `Cancel` (EA15d part 4) takes a press, and the pointer says so. */
+:root[data-long-write] .toast-action:not(.is-gone) {
+  cursor: pointer !important;
 }
 
 /* A closing overlay leaves as an inert copy of itself (lib/overlay-motion.ts).

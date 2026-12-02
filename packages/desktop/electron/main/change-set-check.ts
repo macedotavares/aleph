@@ -212,6 +212,15 @@ export class ChangeSetCheck {
     this.before = readTables(db)
   }
 
+  /**
+   * The tables as they stand become what the next drain is held against,
+   * with nothing held now: every window reads everything again (a large
+   * write rolled back, EA15d part 4), so no change set names what changed.
+   */
+  rebase(): void {
+    this.before = readTables(this.db)
+  }
+
   /** Hold one drain's record against what the tables say changed since the last. */
   compare(recorded: RawChanges): void {
     const after = readTables(this.db)

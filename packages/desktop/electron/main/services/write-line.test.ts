@@ -17,7 +17,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import BetterSqlite, { type Database } from 'better-sqlite3'
-import { generateNKeysBetween, newBlockId, type LongWriteProgress, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
+import { generateNKeysBetween, isLongWriteCancelled, LONG_WRITE_CANCELLED, newBlockId, type LongWriteProgress, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
 import { DB_FILENAME, WAL_AUTOCHECKPOINT, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { deleteTag, deleteTagSteps } from './blocks.js'
@@ -198,7 +198,7 @@ describe('a large write in slices', () => {
     expect(seen.begun).toBe(1)
     expect(seen.ended).toEqual([true])
     expect(seen.changed).toBe(301)
-    expect(seen.progress.at(-1)).toEqual({ id: 1, kind: 'add', done: 300, total: 300, ended: true, outcome: 'done' })
+    expect(seen.progress.at(-1)).toEqual({ id: 1, kind: 'add', done: 300, total: 300, ended: true, cancellable: false, outcome: 'done' })
   })
 
   it('takes its word from what most of its ops do: a paste where the caret is, a text and a row a line after it, adds', () => {
@@ -221,11 +221,14 @@ describe('a large write in slices', () => {
     const { seen, hooks } = hooked()
     const line = new WriteLine(hooks, { sliceMs: 0, pauseMs: 40 })
     await line.long(db, outlineEditSteps(ctx, making(8)), plain)
-    const midway = seen.progress.filter((p) => !p.ended)
+    const running = seen.progress.filter((p) => !p.ended)
+    // Its last word before the end is its count at its total, at once, with no cancel from there (EA15d part 4).
+    expect(running.at(-1)).toEqual({ id: 1, kind: 'add', done: 8, total: 8, ended: false, cancellable: false })
+    const midway = running.slice(0, -1)
     expect(midway.length).toBeGreaterThan(0)
-    for (const p of midway) expect(p.done > 0 && p.done < 8 && p.total === 8 && p.kind === 'add').toBe(true)
+    for (const p of midway) expect(p.done > 0 && p.done < 8 && p.total === 8 && p.kind === 'add' && p.cancellable).toBe(true)
     expect(midway.map((p) => p.done)).toEqual([...midway.map((p) => p.done)].sort((a, b) => a - b))
-    expect(seen.progress.filter((p) => p.ended)).toEqual([{ id: 1, kind: 'add', done: 8, total: 8, ended: true, outcome: 'done' }])
+    expect(seen.progress.filter((p) => p.ended)).toEqual([{ id: 1, kind: 'add', done: 8, total: 8, ended: true, cancellable: false, outcome: 'done' }])
   })
 
   it('makes every call wait its turn, in the order made, a second large write among them', async () => {
@@ -270,6 +273,95 @@ describe('a large write in slices', () => {
     expect(line.busy).toBe(false)
   })
 
+  // Cancel (EA15d part 4, docs/plans/ea15d-waiting-screens.md, §4.2): from
+  // the first slice to the last, the write rolls back as a refused one does.
+  // Here the cancel comes as a slice's change set is told, the turn between
+  // two slices where the window's call lands.
+  it('a cancel at its first slice, a middle one and its last rolls everything back: every table as before, the call refused as cancelled, and the line moves on', async () => {
+    for (const at of [1, 150, 300, 301]) {
+      const { db, ctx } = index()
+      const before = tables(db)
+      let line: WriteLine | null = null
+      let taken: boolean | null = null
+      const { seen, hooks } = hooked({
+        // The 301st slice finds the steps ended: it writes nothing, and its cancel still holds.
+        changed: () => {
+          seen.changed++
+          if (seen.changed === at) taken = line?.cancel(1) ?? null
+        },
+      })
+      line = new WriteLine(hooks, { sliceMs: 0 })
+      const answer = line.long(db, outlineEditSteps(ctx, making(300)), plain)
+      const after = line.turn(() => underHome(db))
+      await expect(answer).rejects.toThrow(LONG_WRITE_CANCELLED)
+      expect(taken).toBe(true)
+      expect(isLongWriteCancelled(await answer.catch((err: unknown) => err))).toBe(true)
+      // No slice ran after the one that took it.
+      expect(seen.changed).toBe(at)
+      expect(db.inTransaction).toBe(false)
+      expect(tables(db)).toEqual(before)
+      expect(seen.ended).toEqual([false])
+      // It ends cancelled, and the window takes no cancel from its end.
+      expect(seen.progress.at(-1)).toMatchObject({ id: 1, ended: true, outcome: 'cancelled', cancellable: false, total: 300 })
+      // Every report before its end offered the cancel.
+      for (const p of seen.progress.slice(0, -1)) expect(p.cancellable).toBe(true)
+      expect(await after).toBe(1)
+      expect(line.busy).toBe(false)
+      // A second cancel of the same write, ended, does nothing.
+      expect(line.cancel(1)).toBe(false)
+    }
+  })
+
+  it('a cancel once the last slice ran does nothing: the commit and the save take none, and the write lands whole', async () => {
+    const { db, ctx } = index()
+    let line: WriteLine | null = null
+    const refused: Array<boolean | null> = []
+    const { seen, hooks } = hooked({
+      progress: (p) => {
+        seen.progress.push(p)
+        // Its count at its total, before the commit: the cancel comes too late.
+        if (!p.ended && p.done === p.total) refused.push(line?.cancel(p.id) ?? null)
+      },
+    })
+    line = new WriteLine(hooks, { sliceMs: 0 })
+    const answer = line.long(db, outlineEditSteps(ctx, making(150)), plain)
+    expect((await answer).receipts).toHaveLength(150)
+    expect(refused).toEqual([false])
+    expect(underHome(db)).toBe(151)
+    expect(seen.ended).toEqual([true])
+    expect(seen.progress.at(-1)).toMatchObject({ ended: true, outcome: 'done' })
+  })
+
+  it("takes no cancel for a reload from outside, another write's number, or a write that waits to start", async () => {
+    const { db, ctx } = index()
+    const { seen, hooks } = hooked()
+    const line = new WriteLine(hooks, { sliceMs: 0 })
+    // A reload from outside: its files changed already, whether it reads or writes.
+    const held = line.reserve('outside')
+    expect(line.cancel(held.id)).toBe(false)
+    const outside = line.long(db, { ...outlineEditSteps(ctx, making(120)), kind: 'outside', id: held.id }, plain)
+    expect(db.inTransaction).toBe(true)
+    expect(line.cancel(held.id)).toBe(false)
+    await outside
+    held.release()
+    expect(seen.progress.filter((p) => p.kind === 'outside').every((p) => !p.cancellable)).toBe(true)
+    expect(underHome(db)).toBe(121)
+    await new Promise((resolve) => setImmediate(resolve))
+    // A write held for the session: nothing to cancel yet.
+    seen.ready = false
+    const waiting = line.long(db, outlineEditSteps(ctx, making(120, 'a6')), plain)
+    expect(line.cancel(held.id + 1)).toBe(false)
+    seen.ready = true
+    line.resume()
+    // Running: another write's number is refused, its own taken.
+    expect(line.cancel(held.id + 2)).toBe(false)
+    expect(line.cancel(held.id + 1)).toBe(true)
+    await expect(waiting).rejects.toThrow(LONG_WRITE_CANCELLED)
+    expect(underHome(db)).toBe(121)
+    // No write runs: none to cancel.
+    expect(line.cancel(held.id + 1)).toBe(false)
+  })
+
   it('finish() ends it in the same task, with every call that waited, and its promise resolves', async () => {
     const { db, ctx } = index()
     const { seen, hooks } = hooked()
@@ -312,14 +404,14 @@ describe('a large write in slices', () => {
     expect(order).toEqual([])
     expect(db.inTransaction).toBe(false)
     // The window heard of it, with no count yet, once: a report every 100 ms at most.
-    expect(seen.progress).toEqual([{ id: held.id, kind: 'outside', done: 0, total: 0, ended: false }])
+    expect(seen.progress).toEqual([{ id: held.id, kind: 'outside', done: 0, total: 0, ended: false, cancellable: false }])
     // A write under the reservation starts at once, in its caller's task, and reports under its id.
     const answer = line.long(db, { ...outlineEditSteps(ctx, making(120)), id: held.id }, plain)
     expect(db.inTransaction).toBe(true)
     await answer
     expect(seen.begun).toBe(1)
     expect(seen.ended).toEqual([true])
-    expect(seen.progress.at(-1)).toEqual({ id: held.id, kind: 'add', done: 120, total: 120, ended: true, outcome: 'done' })
+    expect(seen.progress.at(-1)).toEqual({ id: held.id, kind: 'add', done: 120, total: 120, ended: true, cancellable: false, outcome: 'done' })
     // The line is held still: the call waits on, past the write's end.
     await turned()
     await turned()
@@ -339,7 +431,7 @@ describe('a large write in slices', () => {
     expect(second.id).toBeGreaterThan(held.id)
     await second.pause()
     second.release()
-    expect(seen.progress.at(-1)).toEqual({ id: second.id, kind: 'outside', done: 0, total: 0, ended: true, outcome: 'done' })
+    expect(seen.progress.at(-1)).toEqual({ id: second.id, kind: 'outside', done: 0, total: 0, ended: true, cancellable: false, outcome: 'done' })
     await turned()
     expect(line.busy).toBe(false)
     expect(line.turn(() => 7)).toBe(7)

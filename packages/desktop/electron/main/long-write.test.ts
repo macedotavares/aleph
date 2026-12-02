@@ -19,13 +19,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateNKeysBetween, newBlockId, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
+import { generateNKeysBetween, isLongWriteCancelled, newBlockId, type LongWriteProgress, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
 import { openDatabase } from './db/index.js'
 import { WorkspaceDocument } from './document/document.js'
 import { differences, documentState, indexState } from './document/test-support.js'
 import { loadWorkspace } from './org-sync/load.js'
+import { openWorkspaceIndex } from './open-workspace.js'
 import { renderWorkspace } from './org-sync/sync.js'
-import { writeFolderText } from './org-sync/test-support.js'
+import { graphDiff, graphOf, writeFolderText } from './org-sync/test-support.js'
 import { readIndexZone, readOrgFileState } from './org-file-state.js'
 import { removeTagFromBlocksSteps, updateBlock } from './services/blocks.js'
 import { outlineEditSteps } from './services/outline-edit.js'
@@ -43,7 +44,21 @@ const env = vi.hoisted(() => {
   return was
 })
 
-vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+// One window, which hears each large write's progress (EA15d part 4: a cancel names the write by its id).
+const heard = vi.hoisted(() => ({ progress: [] as LongWriteProgress[] }))
+vi.mock('electron', () => ({
+  BrowserWindow: {
+    getAllWindows: () => [
+      {
+        webContents: {
+          send: (channel: string, message: unknown) => {
+            if (channel === 'aleph:long-write') heard.progress.push(message as LongWriteProgress)
+          },
+        },
+      },
+    ],
+  },
+}))
 
 const HOME = '00000000-0000-0000-0000-000000000008'
 const NOTE = 'fc000000-0000-4000-a000-000000000001'
@@ -59,6 +74,7 @@ let session: WorkspaceSession | null = null
 let pool: string | undefined
 
 beforeEach(() => {
+  heard.progress.length = 0
   root = mkdtempSync(join(tmpdir(), 'aleph-long-write-'))
   mkdirSync(join(root, 'workspace'), { recursive: true })
   writeFolderText(join(root, 'workspace'), ORG)
@@ -466,6 +482,115 @@ describe('a large write of your own in a session', () => {
       second.close()
     }
 
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+})
+
+// Cancel (EA15d part 4, docs/plans/ea15d-waiting-screens.md, §4.2): the
+// window's Cancel or Esc rolls the write back from its first slice to its
+// last, as a refused write rolls back. The index, every kept view the
+// session holds and the files are as they were, and a fresh build of the
+// files holds what the index holds, as kept-index.test.ts compares them.
+describe('a large write of your own, cancelled', () => {
+  /** The session's write line. */
+  const lineOf = (s: WorkspaceSession) => {
+    const line = ctx(s).line
+    if (line === undefined) throw new Error('the session has no write line')
+    return line
+  }
+
+  /**
+   * The write's number, as the window heard it. Before its first report,
+   * 100 ms in, the window has heard nothing: the session's first large
+   * write is number 1, which its end then names.
+   */
+  const heardId = (): number => heard.progress.find(p => !p.ended)?.id ?? 1
+
+  /** A fresh index built from the folder's files, as kept-index.test.ts builds it, and what it holds. */
+  function rebuilt(zone: string) {
+    const opened = openWorkspaceIndex(join(root, 'rebuilt'), folder(), {
+      load: (db, content, trash) => {
+        loadWorkspace(db, content, { trash, zone })
+      },
+      loadVersion: 'b',
+      zone,
+    })
+    if (!opened.ok) throw opened.error
+    try {
+      return graphOf(opened.db)
+    } finally {
+      opened.db.close()
+    }
+  }
+
+  for (const [at, slices] of [['its first slice', 1], ['a middle slice', 150], ['its last slice', 300]] as const) {
+    it(`at ${at}: the index, its kept views and the files as before, a fresh build alike, and no row held`, { timeout: 30_000 }, async () => {
+      const s = start()
+      await settle(s)
+      const { db } = ctx(s)
+      const before = { files: files(), rows: rows(db), graph: graphOf(db), days: await ctx(s).days?.list(db) }
+      const refusal = write(s, making(300)).then(() => null, (err: unknown) => err)
+      // The first slice ran in the call's own task; each after it 5 ms later.
+      for (let ran = 1; ran < slices; ran++) await vi.advanceTimersByTimeAsync(5)
+      expect(underHome(s)).toBe(1 + slices)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(lineOf(s).cancel(heardId())).toBe(true)
+      await vi.advanceTimersByTimeAsync(5)
+      expect(isLongWriteCancelled(await refusal)).toBe(true)
+      // No slice ran after the cancel.
+      expect(db.inTransaction).toBe(false)
+      expect(lineOf(s).busy).toBe(false)
+      expect(heard.progress.at(-1)).toMatchObject({ id: 1, ended: true, outcome: 'cancelled', cancellable: false, total: 300 })
+      expect(rows(db)).toEqual(before.rows)
+      expect(graphDiff(graphOf(db), before.graph)).toBe('')
+      expect(listRowsApart(db)).toBe('')
+      // The session's kept Calendar days read as before: its kept views were let go and read again.
+      expect(await ctx(s).days?.list(db)).toEqual(before.days)
+      // The save its slices asked for writes nothing.
+      await vi.advanceTimersByTimeAsync(1_500)
+      expect(files()).toEqual(before.files)
+      expect(marked(s)).toBe(false)
+      // And a fresh build of the files holds what the index holds.
+      expect(graphDiff(graphOf(db), rebuilt(readIndexZone(db)))).toBe('')
+      await vi.advanceTimersByTimeAsync(40_000)
+      expect(divergence()).toBe(false)
+    })
+  }
+
+  it("a cancelled undo and a cancelled redo leave the rows held for a redo as they were: the paste's undo and redo still go whole", { timeout: 30_000 }, async () => {
+    const s = start()
+    await settle(s)
+    const { db } = ctx(s)
+    const text = Array.from({ length: 150 }, (_, i) => `* pasted row ${String(i + 1)}\n`).join('')
+    const { receipt } = pasteRows(ctx(s), { target: { kind: 'end', parentId: HOME }, payload: null, text, asClones: false })
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(pastedIn(home())).toBe(150)
+    const held = () => receipt.created.filter(r => isHeld(db, r.blockId)).length
+    /** `steps` through the line, cancelled after 100 of its slices. */
+    const cancelled = async <T,>(steps: WriteSteps<T>) => {
+      heard.progress.length = 0
+      const refusal = lineOf(s).long(db, steps, fn => fn()).then(() => null, (err: unknown) => err)
+      for (let ran = 1; ran < 100; ran++) await vi.advanceTimersByTimeAsync(5)
+      expect(lineOf(s).cancel(heardId())).toBe(true)
+      await vi.advanceTimersByTimeAsync(5)
+      expect(isLongWriteCancelled(await refusal)).toBe(true)
+    }
+    // The undo cancelled: every row is in the index again, and none is held.
+    await cancelled(undoPasteRowsSteps(ctx(s), receipt))
+    expect(underHome(s)).toBe(151)
+    expect(held()).toBe(0)
+    undoPasteRows(ctx(s), receipt)
+    expect(underHome(s)).toBe(1)
+    expect(held()).toBe(150)
+    // The redo cancelled: the rows it brought back are gone again, and held again.
+    await cancelled(redoPasteRowsSteps(ctx(s), receipt))
+    expect(underHome(s)).toBe(1)
+    expect(held()).toBe(150)
+    redoPasteRows(ctx(s), receipt)
+    expect(underHome(s)).toBe(151)
+    await vi.advanceTimersByTimeAsync(1_500)
+    expect(pastedIn(home())).toBe(150)
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
   })

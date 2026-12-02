@@ -1252,7 +1252,7 @@ export function createWorkspaceSession(
           forgetTagLineage(db)
           refusedTaking(db)
           // What its slices told the kept views and the windows never was: all read again.
-          changes.drain()
+          changes.dropAll()
           clearKept()
           sendEverything()
           // The index's mark went with the rollback when a slice's write was

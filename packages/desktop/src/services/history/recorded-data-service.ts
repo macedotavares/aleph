@@ -137,6 +137,8 @@ export class RecordedLocalDataService implements LocalDataService {
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) { return this.raw.onWorkspaceReloaded(callback) }
   onWorkspaceLeftOut(callback: (files: string[]) => void) { return this.raw.onWorkspaceLeftOut(callback) }
   onLongWrite(callback: (progress: LongWriteProgress) => void) { return this.raw.onLongWrite(callback) }
+  // A cancel writes nothing it keeps: the write it stops leaves no step (EA15d part 4).
+  cancelLongWrite(id: number) { return this.raw.cancelLongWrite(id) }
   /** Restore from the Trash view (TV1): one undo step, none for a tag that joined a live tag of its name and is gone. */
   async restoreFromTrash(blockId: string) {
     const restored = await this.raw.restoreBlock(blockId)

@@ -4,7 +4,7 @@
 // applies it in one transaction. A refusal reads the lists again, so the
 // rows go back where the main process keeps them, and the step goes.
 
-import { contentKind, restoredOwnLists, withFillTokens, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
+import { contentKind, isLongWriteCancelled, restoredOwnLists, withFillTokens, type BlockWithPlacement, type OutlineEdit, type OutlineEditAnswer, type OutlineOp } from '@aleph/shared'
 import type { EditLanding } from '../contexts/DataVersion.js'
 import { bridgeEditRows, bridgeLandEdit, bridgeSettleEdit } from './data-version-bridge.js'
 import { historyStore } from './history/history-store.js'
@@ -112,8 +112,9 @@ function send(edit: OutlineEdit, seq: number, primaryBlockId: string | null, ans
       console.warn('[edit] refused by the main process', err)
       bridgeSettleEdit(seq, false)
       refused()
-      // Heard, and refused: the bell on the row, wherever it stands now.
-      if (primaryBlockId !== null) {
+      // Heard, and refused: the bell on the row, wherever it stands now. A
+      // large write you cancelled rings none (EA15d part 4): you asked for it.
+      if (primaryBlockId !== null && !isLongWriteCancelled(err)) {
         requestAnimationFrame(() => ringRowBell(document.querySelector(`[data-block-id="${CSS.escape(primaryBlockId)}"]`)))
       }
     },

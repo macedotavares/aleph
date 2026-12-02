@@ -20,18 +20,39 @@ export interface LongWriteProgress {
   total: number
   ended: boolean
   /**
-   * How it ended, with `ended` (EA15d, docs/plans/ea15d-waiting-screens.md,
-   * §4.2): `done` committed, `failed` rolled back after a step threw. The
-   * window's line says the one in the past tense and holds the other.
+   * Whether a cancel can still roll it back (EA15d part 4,
+   * docs/plans/ea15d-waiting-screens.md, §4.2): true from its first slice to
+   * its last for a write of your own; false for a reload from outside, whose
+   * files changed already, once its last slice ran and its commit is next,
+   * and at its end. The window's line shows `Cancel` while it is true.
+   */
+  cancellable: boolean
+  /**
+   * How it ended, with `ended` (EA15d, §4.2): `done` committed, `cancelled`
+   * rolled back at your word, `failed` rolled back after a step threw. The
+   * window's line says the first in the past tense, the second as nothing
+   * changed, and holds the third.
    */
   outcome?: LongWriteOutcome
 }
 
 /** How a large write ended. */
-export type LongWriteOutcome = 'done' | 'failed'
+export type LongWriteOutcome = 'done' | 'cancelled' | 'failed'
 
 /**
  * The least time between two reports of a write's progress, ms. A window
  * first hears of a write about this long after it started.
  */
 export const LONG_WRITE_PROGRESS_MS = 100
+
+/**
+ * The words a cancelled large write's call is refused with: the window
+ * tells a cancel from a failure by them (`isLongWriteCancelled`).
+ */
+export const LONG_WRITE_CANCELLED = 'The large write was cancelled, and rolled back'
+
+/** Whether a call's refusal is a large write cancelled at your word: its words reach the window inside the IPC's own. */
+export function isLongWriteCancelled(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return message.includes(LONG_WRITE_CANCELLED)
+}

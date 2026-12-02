@@ -52,6 +52,7 @@ declare global {
       onWorkspaceReloaded?(callback: (reload: WorkspaceReload) => void): () => void
       onWorkspaceStatusChanged?(callback: (status: WorkspaceStatus) => void): () => void
       onLongWrite?(callback: (progress: LongWriteProgress) => void): () => void
+      cancelLongWrite?(id: number): Promise<boolean>
       onWorkspaceLeftOut?(callback: (files: string[]) => void): () => void
       takeLeftOutFiles?(): Promise<string[]>
       onNewTab(callback: () => void): () => void

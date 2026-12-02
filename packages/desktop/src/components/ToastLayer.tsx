@@ -27,6 +27,13 @@ import { ProgressBar } from './ProgressBar.js'
 // over `base` and steps at once with each report. One whose work failed
 // takes the failure's sentence in place, wraps to two lines where it must,
 // and holds 8 s before it fades out over `slow`.
+//
+// A status with an action (a large write's `Cancel`, EA15d part 4) takes
+// the asking toast's width and the pointer for its button, and asks
+// nothing: no key or press elsewhere sends it away (`LongWriteGate` routes
+// Esc). A press runs the action and the status holds on. An action that has
+// left (`gone`) fades out over `quick` and keeps its place, so the line
+// keeps its size. A status cancelled says so and holds 3 s, as a toast does.
 
 /** Past the fade out, in case its transition never ends (a hidden window). */
 const LEAVE_FALLBACK_MS = 600
@@ -41,8 +48,10 @@ export function ToastLayer() {
   const [listOf, setListOf] = useState<ToastAction | null>(null)
   const listAnchor = useRef<HTMLButtonElement | null>(null)
   const id = toast?.id ?? null
-  const asks = toast !== null && toast.actions.length > 0
   const status = toast?.status ?? null
+  const acts = toast !== null && toast.actions.length > 0
+  // A status's action is pressed, and asks nothing.
+  const asks = acts && status === null
   const failed = toast?.failed === true
 
   useEffect(() => {
@@ -63,7 +72,7 @@ export function ToastLayer() {
   // What answers a toast that asks. At the window, ahead of the rows: an
   // action's keys are the toast's while it shows, and run nothing else.
   useEffect(() => {
-    if (toast === null || toast.actions.length === 0 || leaving) return
+    if (toast === null || !asks || leaving) return
     const onKey = (e: KeyboardEvent) => {
       if (MODIFIERS.has(e.key)) return
       const action = toast.actions.find((a) => a.keys !== undefined && eventMatches(a.keys, e))
@@ -89,32 +98,38 @@ export function ToastLayer() {
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('pointerdown', onPress, true)
     }
-  }, [toast, leaving])
+  }, [toast, asks, leaving])
 
   if (toast === null) return null
   return createPortal(
     <div
-      className={`toast${asks ? ' toast--asks' : ''}${status !== null ? ' toast--status' : ''}${failed ? ' toast--failed' : ''}${leaving ? ' is-leaving' : ''}`}
+      className={`toast${acts ? ' toast--asks' : ''}${status !== null ? ' toast--status' : ''}${failed ? ' toast--failed' : ''}${leaving ? ' is-leaving' : ''}`}
       role="status"
       aria-live="polite"
       onTransitionEnd={(e) => {
         if (leaving && e.propertyName === 'opacity' && e.target === e.currentTarget) dismissToast(toast.id)
       }}
     >
-      {asks ? <span className="toast-text">{toast.text}</span> : toast.text}
+      {acts ? <span className="toast-text">{toast.text}</span> : toast.text}
       {toast.bar !== undefined && <ProgressBar done={toast.bar.done} total={toast.bar.total} label={toast.text} thin className="toast-progress" />}
       {toast.actions.map((action) => (
         <Button
           variant="ghost"
           key={action.label}
           ref={action.menu !== undefined ? listAnchor : undefined}
-          className="toast-action"
+          className={`toast-action${action.gone === true ? ' is-gone' : ''}`}
           tabIndex={-1}
+          aria-hidden={action.gone === true ? true : undefined}
           aria-haspopup={action.menu !== undefined ? 'menu' : undefined}
           aria-expanded={action.menu !== undefined ? listOf === action : undefined}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            if (leaving) return
+            if (leaving || action.gone === true) return
+            // A status's action runs, and the status holds on.
+            if (status !== null) {
+              action.run()
+              return
+            }
             if (action.menu !== undefined) {
               setListOf((open) => (open === action ? null : action))
               return

@@ -12,7 +12,11 @@
 // what Aleph is doing while it does it: it holds until `clearStatus`, its
 // text and its bar changed in place meanwhile, then leaves as any toast does.
 // One whose work failed says so and holds `TOAST_FAILURE_HOLD_MS` before it
-// leaves (EA15d, docs/plans/ea15d-waiting-screens.md, decision 9).
+// leaves (EA15d, docs/plans/ea15d-waiting-screens.md, decision 9). A status
+// can carry an action, a large write's `Cancel` (EA15d part 4): it runs on
+// a press of its button, and the status holds on; it never asks, so no other
+// key or press sends the line away. One cancelled says so and holds as a
+// toast does.
 
 import type { AncestorEntry } from '@aleph/shared'
 
@@ -31,6 +35,12 @@ export interface ToastAction {
    * a pick runs its entry.
    */
   menu?: readonly ToastMenuEntry[]
+  /**
+   * A status's action that has left (a large write's `Cancel` once its last
+   * slice ran, or once it was pressed): drawn faded, taking no press, for
+   * the line's last moments.
+   */
+  gone?: boolean
 }
 
 /** One entry of an action's list: a place, as a search result shows it. */
@@ -67,6 +77,9 @@ export const TOAST_HOLD_MS = 3000
 /** How long a failure holds: a sentence with a consequence needs time to read. */
 export const TOAST_FAILURE_HOLD_MS = 8000
 
+/** How a status's work ended: `done` leaves at once, `cancelled` holds as a toast, `failed` holds `TOAST_FAILURE_HOLD_MS`. */
+export type StatusEnd = 'done' | 'cancelled' | 'failed'
+
 let current: ToastMessage | null = null
 let nextId = 1
 const listeners = new Set<() => void>()
@@ -82,28 +95,44 @@ export function showToast(text: string, actions: readonly ToastAction[] = []): n
   return current.id
 }
 
+/** What a status's actions show: two alike draw alike. */
+const actionsShown = (actions: readonly ToastAction[]): string => actions.map((a) => `${a.label} ${a.keys ?? ''} ${a.gone === true ? 'gone' : ''}`).join('|')
+
 /**
  * Shows a status line, or changes the one showing in place, with its bar
- * when it draws one: it holds until `clearStatus`. A toast that came
- * meanwhile gives way to it.
+ * when it draws one and its actions (a large write's `Cancel`): it holds
+ * until `clearStatus`. A toast that came meanwhile gives way to it.
  */
-export function showStatus(text: string, bar?: ToastBar): void {
+export function showStatus(text: string, bar?: ToastBar, actions: readonly ToastAction[] = []): void {
   if (current?.status === 'holding') {
-    if (current.text === text && current.bar?.done === bar?.done && current.bar?.total === bar?.total) return
-    current = { id: current.id, text, actions: [], status: 'holding', ...(bar === undefined ? {} : { bar }) }
-  } else current = { id: nextId++, text, actions: [], status: 'holding', ...(bar === undefined ? {} : { bar }) }
+    if (
+      current.text === text &&
+      current.bar?.done === bar?.done &&
+      current.bar?.total === bar?.total &&
+      actionsShown(current.actions) === actionsShown(actions)
+    )
+      return
+    current = { id: current.id, text, actions, status: 'holding', ...(bar === undefined ? {} : { bar }) }
+  } else current = { id: nextId++, text, actions, status: 'holding', ...(bar === undefined ? {} : { bar }) }
   tell()
 }
 
 /**
- * The status's work is done: its line leaves, saying `text` when given,
- * with no bar. `failed`: it says what didn't happen and holds
- * `TOAST_FAILURE_HOLD_MS` first. A toast that replaced it stays.
+ * The status's work is over: its line leaves, saying `text` when given,
+ * with no bar and no action. `done` leaves at once; `cancelled` says
+ * nothing changed and holds `TOAST_HOLD_MS`; `failed` says what didn't
+ * happen and holds `TOAST_FAILURE_HOLD_MS`. A toast that replaced it stays.
  */
-export function clearStatus(text?: string | null, failed = false): void {
+export function clearStatus(text?: string | null, end: StatusEnd = 'done'): void {
   if (current?.status !== 'holding') return
   const said = text ?? current.text
-  current = failed ? { id: current.id, text: said, actions: [], failed: true } : { id: current.id, text: said, actions: [], status: 'ended' }
+  const { id } = current
+  current =
+    end === 'failed'
+      ? { id, text: said, actions: [], failed: true }
+      : end === 'cancelled'
+        ? { id, text: said, actions: [] }
+        : { id, text: said, actions: [], status: 'ended' }
   tell()
 }
 
