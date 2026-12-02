@@ -57,7 +57,9 @@ async function inkAgainstGeist(page: Page, el: Locator, size: string, tracking: 
     const s = getComputedStyle(node)
     Object.assign(twin.style, {
       position: 'fixed', left: '0', top: '0', zIndex: '9999', padding: '4px', whiteSpace: 'nowrap',
-      background: getComputedStyle(document.body).backgroundColor, color: s.color,
+      // The page's ground, the title's own: the window's top left is the
+      // sidebar's, whose switcher stands there off the Mac (D143).
+      background: 'var(--color-bg)', color: s.color,
       fontFamily: 'var(--font-ui)', fontSize: size, fontWeight: '600', letterSpacing: tracking, lineHeight: s.lineHeight,
     })
     document.body.append(twin)

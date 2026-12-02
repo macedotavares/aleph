@@ -381,6 +381,11 @@
   --window-light-glyph: color-mix(in oklab, #4d0000 80%, transparent);
   --window-light-off: color-mix(in oklab, var(--ink) 16%, transparent);
 
+  /* Windows' caption buttons, for the same window there (D143): the close
+     red Windows uses, and the white × on it. */
+  --window-caption-close: #e81123;
+  --window-caption-close-glyph: #fff;
+
   /* Focus. One ring, everywhere, so keyboard position is never ambiguous. */
   --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent-edge);
 

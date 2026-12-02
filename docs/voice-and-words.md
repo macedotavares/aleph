@@ -96,7 +96,11 @@ One word per idea, and one idea per word.
 - **Numbers** are digits with thousands separators: "1,200 nodes". Plurals
   agree: "1 node", "2 nodes". Units take a space: "1.2 MB", "about 50 metres".
 - **Keys** as each system writes them: ⌘K and ⌥Enter on the Mac, Ctrl+K
-  elsewhere. `formatKeys` already does this.
+  and Alt+Enter elsewhere. Shift is ⇧ on every system, standard and short:
+  ⇧⌘2 on the Mac, Ctrl+⇧2 elsewhere (your word, 2026-12-01). `formatKeys`
+  does this. Text written into the workspace's files, the first-run tips,
+  reaches every computer the workspace is on, so it names both, the Mac's
+  first: ~⌘K~ / ~Ctrl+K~, ~⌘⇧2~ / ~Ctrl+⇧2~.
 - **Dates** as the Calendar writes them: "Friday, 25 September", with the year
   only outside this one.
 

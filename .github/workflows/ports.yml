@@ -10,6 +10,11 @@ name: Ports
 
 on:
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: Screenshots of the Windows build (scripts/ports-screenshots.mjs)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,4 +56,18 @@ jobs:
         with:
           name: aleph-${{ runner.os }}
           path: packages/desktop/release/*-unpacked
+          retention-days: 7
+      - name: Screen at 1920 by 1080 (Windows)
+        if: runner.os == 'Windows' && inputs.screenshots
+        continue-on-error: true
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: Screenshots (Windows)
+        if: runner.os == 'Windows' && inputs.screenshots
+        run: node scripts/ports-screenshots.mjs release/win-unpacked/Aleph.exe screenshots
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Windows' && inputs.screenshots
+        with:
+          name: aleph-${{ runner.os }}-screenshots
+          path: packages/desktop/screenshots
           retention-days: 7

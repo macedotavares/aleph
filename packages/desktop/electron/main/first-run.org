@@ -3,7 +3,9 @@ first heading are dropped. The rest is written into the Welcome screen's
 workspace, with {{id:name}} a fresh id per name, {{year}}, {{month}},
 {{day}} today as the calendar heads it, and {{today}} as a link to it is
 labelled. Each tip is one row; a note is one line with no links. Keys follow
-the defaults in src/lib/action-catalog.ts.
+the defaults in src/lib/action-catalog.ts, each written for the Mac and then
+for Windows and Linux, ~⌘⇧2~ / ~Ctrl+⇧2~, since the files reach every
+computer the workspace is on (docs/voice-and-words.md, Keys).
 
 * Root
 :PROPERTIES:
@@ -15,8 +17,8 @@ the defaults in src/lib/action-catalog.ts.
 :END:
 *** Every line is a node. ~Enter~ starts a new one, ~Tab~ nests it under the line above, and ~⇧Tab~ brings it back out.
 *** A bullet on a disc has nodes folded under it. This one has two: click its bullet to unfold them.
-**** Double-click a bullet, or press ~⌘.~, to open its node as a page, and ~⌘[~ to come back.
-**** ~⌘⇧↑~ and ~⌘⇧↓~ move a node up and down, with everything under it.
+**** Double-click a bullet, or press ~⌘.~ / ~Ctrl+.~, to open its node as a page, and ~⌘[~ / ~Ctrl+[~ to come back.
+**** ~⌘⇧↑~ / ~Ctrl+⇧↑~ and ~⌘⇧↓~ / ~Ctrl+⇧↓~ move a node up and down, with everything under it.
 *** Type ~#~ to tag a node, then pick a tag or create one. The node below is tagged ~idea~.
 *** This node is tagged idea  :idea:
 *** A tag can give its nodes properties. Click Dune’s bullet to see its ~author~, and open ~Tags › book~ to give every book another property.
@@ -27,7 +29,7 @@ the defaults in src/lib/action-catalog.ts.
 :END:
 *** Type ~@~ and a name to link a node, as this one links to [[id:{{id:dune}}][Dune]]. A name no node has yet makes a new one.
 *** Type ~@~ and a date to link a day: ~@today~, ~@tomorrow~, ~@next friday~. This one links to today, [[id:{{id:today}}][{{today}}]].
-*** Start a line with ~[]~ or ~TODO~ to make it a task, and press ~⌘Enter~ to tick it.
+*** Start a line with ~[]~ or ~TODO~ to make it a task, and press ~⌘Enter~ / ~Ctrl+Enter~ to tick it.
 *** TODO Tick this one
 *** A search node lists every node that matches its search, and keeps the list current. Type ~?~ on an empty line to make one. The node below is one: click its bullet to see what it finds.
 *** Nodes tagged idea
@@ -36,17 +38,17 @@ the defaults in src/lib/action-catalog.ts.
 :KIND: search
 :QUERY: {"filter":{"kind":"tag","op":"has-any","tags":["idea"]}}
 :END:
-*** ~⌥Enter~ adds a note under a node, for detail that belongs to it. A note has no bullet of its own.
-Like this note. ⌥Enter or Esc goes back to the line.
-*** Every day has a page in the Calendar (~⌘1~), and ~⌘⇧1~ opens today’s.
-*** Quick capture: ~⌃⌥Space~, from any app, opens a one-line box. ~Enter~ files the line on today’s page.
-*** ~⌘F~ searches every node, and ~⌘K~ runs any action by name. Type ~/~ in a line, or right-click it, for its actions.
+*** ~⌥Enter~ / ~Alt+Enter~ adds a note under a node, for detail that belongs to it. A note has no bullet of its own.
+Like this note. ⌥Enter / Alt+Enter, or Esc, goes back to the line.
+*** Every day has a page in the Calendar (~⌘1~ / ~Ctrl+1~), and ~⌘⇧1~ / ~Ctrl+⇧1~ opens today’s.
+*** Quick capture: ~⌃⌥Space~ / ~Ctrl+Alt+Space~, from any app, opens a one-line box. ~Enter~ files the line on today’s page.
+*** ~⌘F~ / ~Ctrl+F~ searches every node, and ~⌘K~ / ~Ctrl+K~ runs any action by name. Type ~/~ in a line, or right-click it, for its actions.
 *** Right-click a node and choose ~Pin to sidebar~ to keep it one click away.
 *** Aleph keeps earlier versions of your notes. Right-click a node and choose ~History~ to see its earlier versions.
-*** Write in the Notebook. The Library (~⌘5~) files every tagged node by itself, wherever you wrote it. Tags (~⌘6~) holds your tags, and Properties (~⌘7~) your properties.
-*** ~⌘3~ opens the Graph: your nodes and the links between them.
+*** Write in the Notebook. The Library (~⌘5~ / ~Ctrl+5~) files every tagged node by itself, wherever you wrote it. Tags (~⌘6~ / ~Ctrl+6~) holds your tags, and Properties (~⌘7~ / ~Ctrl+7~) your properties.
+*** ~⌘3~ / ~Ctrl+3~ opens the Graph: your nodes and the links between them.
 *** Your notes are plain-text ~.org~ files in the folder you chose, with a file for each month of the Calendar and the Library. Any text editor opens them, and Emacs reads them as Org.
-*** Done with the tips? Press ~⌘A~ twice to select every node here, then ~Delete~. Deleted nodes wait in the Trash (~⌘8~), under the arrow at the foot of the sidebar.
+*** Done with the tips? Press ~⌘A~ / ~Ctrl+A~ twice to select every node here, then ~Delete~. Deleted nodes wait in the Trash (~⌘8~ / ~Ctrl+8~), under the arrow at the foot of the sidebar.
 ** Calendar
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000003
@@ -57,9 +59,9 @@ Like this note. ⌥Enter or Esc goes back to the line.
 :PROPERTIES:
 :ID: {{id:today}}
 :END:
-****** Welcome to Aleph. The tips are in the Notebook: press ~⌘2~, or click Notebook in the sidebar.
+****** Welcome to Aleph. The tips are in the Notebook: press ~⌘2~ / ~Ctrl+2~, or click Notebook in the sidebar.
 ****** This is today’s page. What you write here belongs to the day.
-****** TODO Press ~⌃⌥Space~ in another app, type a line and press ~Enter~: it lands here.
+****** TODO Press ~⌃⌥Space~ / ~Ctrl+Alt+Space~ in another app, type a line and press ~Enter~: it lands here.
 ** Tags
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000004

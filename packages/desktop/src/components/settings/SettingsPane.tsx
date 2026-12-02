@@ -6,7 +6,8 @@ import { createPortal } from 'react-dom'
 import { useAppearance } from '../../hooks/useAppearance.js'
 import { useOverlayLeave } from '../../hooks/useOverlayLeave.js'
 import { Icon } from '../Icon.js'
-import { WindowLights } from '../WindowLights.js'
+import { WindowControls } from '../WindowControls.js'
+import { WINDOW_CONTROLS } from '../../lib/platform.js'
 import { AppearanceSection } from './AppearanceSection.js'
 import { StorageSection } from './StorageSection.js'
 import { AboutSection } from './AboutSection.js'
@@ -179,8 +180,10 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
       aria-label="Settings"
     >
       <nav className="settings-pane-nav" aria-label="Settings sections">
+        {/* The Mac's lights at the rail's top left; elsewhere the controls
+            stand at the page's top right, as the main window's do (D143). */}
         <div className="settings-pane-titlebar" onPointerDown={onTitlebarPointerDown}>
-          <WindowLights onClose={onClose} closeLabel="Close settings" />
+          {WINDOW_CONTROLS === 'lights' && <WindowControls onClose={onClose} closeLabel="Close settings" />}
         </div>
         {/* The rows scroll under the title bar, which stays, the lights on
             it (2026-11-18). */}
@@ -202,6 +205,7 @@ export function SettingsPane({ onClose, at = null }: { onClose: () => void; at?:
       <div className="settings-pane-main">
         <div className="settings-pane-titlebar settings-pane-toolbar" onPointerDown={onTitlebarPointerDown}>
           <h2 className="settings-pane-title">{title}</h2>
+          {WINDOW_CONTROLS !== 'lights' && <WindowControls onClose={onClose} closeLabel="Close settings" />}
         </div>
         <div className="settings-pane-content">
           {section === 'workspace' ? (

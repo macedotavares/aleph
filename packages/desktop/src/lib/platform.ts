@@ -8,6 +8,19 @@
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 const IS_WINDOWS = typeof navigator !== 'undefined' && /Win/.test(navigator.platform)
 
+/** How a system draws a window's controls. */
+export type WindowControlsLook = 'lights' | 'captions' | 'rounds'
+
+/**
+ * How this system draws the main window's controls (`windowControls`,
+ * electron/main/platform.ts): the Mac's traffic lights at the top left;
+ * Windows' caption buttons and Linux's round ones at the top right, where
+ * Electron's overlay puts them. On `<html>` as `data-window-controls`
+ * (main.tsx), for what makes room for the lights; `WindowControls` draws the
+ * settings window's in the same look.
+ */
+export const WINDOW_CONTROLS: WindowControlsLook = IS_MAC ? 'lights' : IS_WINDOWS ? 'captions' : 'rounds'
+
 /** Where the system lets an app read its location, in its own words; null where Aleph can't open it. */
 export const LOCATION_SETTINGS = IS_MAC ? 'System Settings › Privacy & Security › Location Services' : IS_WINDOWS ? 'Settings › Privacy & security › Location' : null
 

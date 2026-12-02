@@ -4381,9 +4381,17 @@ semibold label.
 
 **The titlebar** is one frosted band across the window, shown once content
 scrolls under it: the sidebar toggle, Back (⌘[) and Forward (⌘]) on the left,
-then the tabs. It grows by a line to hold the sticky
+then the tabs; their tooltips write the keys as the system does (Ctrl+[ off
+the Mac). It grows by a line to hold the sticky
 trail (§11.12). The traffic lights sit in the sidebar's
-top strip, and the gap they need opens and closes with the sidebar.
+top strip, and the gap they need opens and closes with the sidebar. On
+Windows and Linux, where a hidden title bar has no controls of its own, the
+system's minimize, maximize and close stand at the band's right end, as tall
+as the band, on no ground of their own and in the page's ink, taking the
+theme with it; the titlebar, the side pane's bar, a full-screen image's close
+and the PDF viewer keep clear of them. With no lights to clear there, the
+sidebar's switcher stands on the titlebar's line and a hidden sidebar opens
+no gap (2026-12-01, design-system D143).
 
 **Settings** is the gear at the sidebar's foot (2026-11-09), and Cmd+,.
 A profile menu at the titlebar's right held it until then, and the Library
@@ -4401,7 +4409,10 @@ title bar drags it, its corner resizes it, and only Esc or its close button
 dismiss it. It is laid out as macOS's System Settings (2026-10-16,
 design-system D98): the rail is glass, with the window's three controls at
 its top (close works; minimize and zoom show disabled), and the page beside
-it is solid, its section's name on the controls' line. The popovers it
+it is solid, its section's name on the controls' line. Off the Mac the
+controls take the look and the place the system gives the main window's, at
+the page's top right, and the rail's first row stands on the title's line
+(2026-12-01, D143). The popovers it
 opens draw above it. Every section reads as one form (2026-10-14,
 design-system D92): a line on what it holds, then groups of rows, each row its label (with what it does under
 it) on the left and its control on the right; a yes-or-no is a switch,

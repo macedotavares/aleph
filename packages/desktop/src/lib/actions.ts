@@ -27,12 +27,13 @@ export interface PaletteAction {
 
 const GLYPHS: Record<string, string> = IS_MAC
   ? { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃', Enter: '↩', Backspace: '⌫', Tab: '⇥', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: '⎋', Space: 'Space' }
-  : { Mod: 'Ctrl+', Shift: 'Shift+', Alt: 'Alt+', Ctrl: 'Ctrl+', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Space: 'Space' }
+  : { Mod: 'Ctrl+', Shift: '⇧', Alt: 'Alt+', Ctrl: 'Ctrl+', Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Space: 'Space' }
 
 /**
  * `Mod+Shift+ArrowUp` as the Mac writes it: `⇧⌘↑`, modifiers in Apple's
- * order. A modifier alone, the one a click takes (`Shift`), is its glyph,
- * `⇧`, or its name off the Mac.
+ * order; elsewhere `Ctrl+⇧↑`, Shift's ⇧ on every system (your word of
+ * 2026-12-01: it is standard and short). A modifier alone, the one a click
+ * takes, is its glyph, `⇧`, or its name, `Ctrl`.
  */
 export function formatKeys(keys: string): string {
   const parts = keys.split('+')
@@ -42,6 +43,15 @@ export function formatKeys(keys: string): string {
   const mods = order.filter((m) => parts.includes(m)).map((m) => GLYPHS[m]!).join('')
   const glyph = GLYPHS[key] ?? key.toUpperCase()
   return mods + (order.includes(key) ? glyph.replace(/\+$/u, '') : glyph)
+}
+
+/**
+ * A control's tooltip naming its key as this system writes it (the voice
+ * guide's Keys): `Back (⌘[)` on the Mac, `Back (Ctrl+[)` elsewhere; the name
+ * alone for an action left with no key.
+ */
+export function nameWithKeys(name: string, keys: string | undefined): string {
+  return keys === undefined ? name : `${name} (${formatKeys(keys)})`
 }
 
 /**

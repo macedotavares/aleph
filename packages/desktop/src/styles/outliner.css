@@ -2757,7 +2757,8 @@ span.file-chip-thumb {
 .attachment-lightbox-close {
   position: fixed;
   top: var(--titlebar-top);
-  right: 12px;
+  /* Beside the window's controls off the Mac (D143). */
+  right: calc(12px + var(--window-controls-width));
 }
 
 /* Pill mode — applied to any row whose underlying block has more than one
@@ -4003,6 +4004,15 @@ span.file-chip-thumb {
   /* Where content has to start to clear the band — the band plus the gap
      that keeps the first row off its edge. */
   --chrome-inset: calc(var(--chrome-band) + 8px);
+  /* The window's controls at the top right, on Windows and Linux: the
+     overlay the main process asks for (`windowControls`, platform.ts), as
+     tall as the band. What sits on the band's line at the right keeps clear
+     of it. The titlebar area is the window less the controls; with no
+     overlay, on the Mac, the fallbacks make it 0. */
+  --window-controls-width: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+  /* Their height, the band's, for what stands in their corner and is better
+     below them than beside them; 0 on the Mac. */
+  --window-controls-height: env(titlebar-area-height, 0px);
   /* The sticky trail's line (ST1): the band grows by it while the trail
      holds at the top. */
   --trail-height: 28px;
@@ -4156,6 +4166,15 @@ span.file-chip-thumb {
   height: var(--chrome-band);
 }
 
+/* Off the Mac there are no traffic lights to clear: the window's controls
+   stand at its top right (`--window-controls-width`, design-system D143).
+   The strip keeps only the room that puts the workspace switcher, a 32px
+   row, on the titlebar's line, 26px down, beside the buttons; it still
+   drags the window. */
+:root[data-window-controls]:not([data-window-controls='lights']) .sidebar-titlebar {
+  height: calc((var(--chrome-band) - 32px) / 2);
+}
+
 /* Thin drag-only strip across the top of the window, covering the inset
    above both titlebars. Traffic lights are drawn by the OS on top
    of this, so they still receive their own clicks. */
@@ -4176,7 +4195,7 @@ span.file-chip-thumb {
 .main-titlebar {
   position: fixed;
   top: var(--titlebar-top);
-  right: 12px;
+  right: calc(12px + var(--window-controls-width));
   left: calc(var(--sidebar-width, 220px) + 12px);
   height: var(--titlebar-height);
   display: flex;
@@ -4277,6 +4296,11 @@ span.file-chip-thumb {
 
 .app-layout--sidebar-hidden .main-traffic-gap {
   width: 96px;
+}
+
+/* No lights off the Mac, so a hidden sidebar opens no gap for them (D143). */
+:root[data-window-controls]:not([data-window-controls='lights']) .app-layout--sidebar-hidden .main-traffic-gap {
+  width: 0;
 }
 
 .main-titlebar-left,
@@ -7148,7 +7172,7 @@ button.day-heading-label:hover {
   align-items: center;
   gap: 2px;
   height: calc(var(--titlebar-top) + var(--titlebar-height));
-  padding: var(--titlebar-top) 12px 0 8px;
+  padding: var(--titlebar-top) calc(12px + var(--window-controls-width)) 0 8px;
   -webkit-app-region: drag;
 }
 

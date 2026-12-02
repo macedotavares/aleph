@@ -32,6 +32,27 @@ export const WINDOW_MATERIAL: { vibrancy?: 'sidebar'; backgroundColor?: string }
 /** Whether the window draws a native material behind the page, which the renderer paints around. */
 export const HAS_WINDOW_MATERIAL = IS_MAC
 
+/**
+ * The height of the window's controls where Aleph asks for them: the chrome
+ * band's, `--chrome-band` in outliner.css (2 × 6 + 40), so their symbols sit
+ * on the titlebar's line, 26px down, as the Mac's traffic lights do.
+ */
+export const WINDOW_CONTROLS_HEIGHT = 52
+
+/**
+ * The window's minimize, maximize and close buttons where the system draws
+ * none over a hidden title bar: on Windows and Linux, Electron's overlay at
+ * the top right, which the page keeps clear (`--window-controls-width`,
+ * outliner.css). It paints no ground of its own, so the band shows through
+ * as it does under the Mac's lights, and its symbols are the page's ink,
+ * `--ink` at the default chrome hue (the hue's tint doesn't show at a
+ * symbol's size). Null on the Mac, which keeps its traffic lights.
+ */
+export function windowControls(platform: NodeJS.Platform, dark: boolean): Electron.TitleBarOverlay | null {
+  if (platform === 'darwin') return null
+  return { color: '#00000000', symbolColor: dark ? '#e8e9f2' : '#15161e', height: WINDOW_CONTROLS_HEIGHT }
+}
+
 /** Whether closing the last window quits: everywhere but the Mac, where the app stays in the Dock. */
 export const QUITS_WITH_LAST_WINDOW = !IS_MAC
 
