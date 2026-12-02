@@ -45,6 +45,8 @@ export type ChangeSetBody = Omit<ChangeSet, 'seq' | 'from'> & {
    * the node, which the change set that changed it named.
    */
   followers?: string[]
+  /** The years whose days the Calendar's kept list reads again (`services/days-kept.ts`); the main process's alone, taken off before the windows hear the rest. */
+  daysIn?: { calendar: boolean; years: string[] }
 }
 
 /**
@@ -263,6 +265,23 @@ const YEARS_NAMED = `
     CROSS JOIN placements m ON m.block_id = d.parent_id CROSS JOIN placements y ON y.block_id = m.parent_id WHERE y.parent_id = @days`
 
 /**
+ * The calendar's days (`listCalendarDays`) a change names: a list of the
+ * Calendar, a year or a month changed (a day, month or year came, went or
+ * moved), or a day's heading changed its date, which only an edit outside
+ * Aleph makes. The years whose days to read again, and whether the Calendar's
+ * own list of years changed; null when the days are as they were.
+ */
+function daysNamed(db: Database, lists: ReadonlySet<string>, texts: ReadonlySet<string>): NonNullable<ChangeSetBody['daysIn']> | null {
+  const named = [...lists].filter(id => id !== '')
+  const calendar = lists.has(DAYS_BLOCK_ID)
+  const years =
+    named.length === 0 && texts.size === 0
+      ? []
+      : (statement(db, YEARS_NAMED, { pluck: true }).all({ lists: list(named), texts: list(texts), days: DAYS_BLOCK_ID }) as string[])
+  return calendar || years.length > 0 ? { calendar, years } : null
+}
+
+/**
  * Name what changed with the rows the triggers recorded, from the index as
  * the writes left it. `change-sets.test.ts` holds it against what each write
  * changed in what a window shows.
@@ -452,18 +471,8 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     add(tagNames, lookup(db, `SELECT content FROM blocks WHERE id ${IN}`, lineage))
   }
 
-  // The calendar's days (`listCalendarDays`): a list of the Calendar, a year or a
-  // month changed (a day, month or year came, went or moved), or a day's heading
-  // changed its date, which only an edit outside Aleph makes. The years whose
-  // days to read again; the Calendar named says its years changed.
-  const named = [...lists].filter(id => id !== '')
-  const texts = get('dayText')
-  const calendar = lists.has(DAYS_BLOCK_ID)
-  const years =
-    named.length === 0 && texts.size === 0
-      ? []
-      : (statement(db, YEARS_NAMED, { pluck: true }).all({ lists: list(named), texts: list(texts), days: DAYS_BLOCK_ID }) as string[])
-  if (calendar || years.length > 0) globals.add('days')
+  const daysIn = daysNamed(db, lists, get('dayText'))
+  if (daysIn !== null) globals.add('days')
 
   return {
     blocks: [...blocks],
@@ -480,6 +489,7 @@ function nameWhatChanged(db: Database, raw: RawChanges): ChangeSetBody {
     related: [],
     globals: [...globals],
     ...(get('label').size > 0 ? { renamed: [...get('label')] } : {}),
+    ...(daysIn === null ? {} : { daysIn }),
   }
 }
 

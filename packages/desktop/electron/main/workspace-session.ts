@@ -66,6 +66,7 @@ import { keptSiteIcons } from './site-icons.js'
 import { ListKeeper } from './services/list-kept.js'
 import { HolderKeeper } from './services/holders-kept.js'
 import { UnlinkedKeeper } from './services/unlinked-kept.js'
+import { DaysKeeper } from './services/days-kept.js'
 import { ListFilters } from './services/list-filter.js'
 import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
@@ -1042,6 +1043,8 @@ export function createWorkspaceSession(
     // And the Unlinked mentions of each page whose names many rows say,
     // read on the same thread (EA15b part 10).
     const unlinked = new UnlinkedKeeper({ build: searchRuns === null ? null : (id, rule) => searchRuns.unlinked(id, rule) })
+    // And the Calendar's days, read first on the same thread (E110).
+    const days = new DaysKeeper({ read: searchRuns === null ? null : () => searchRuns.days(), verifyLog: changesLog })
     // And the rows each filtered list shows (docs/plans/view-filter.md):
     // a change set names the lists whose shown rows it changed. The
     // Library's is built on the same thread (docs/plans/library-filter.md).
@@ -1088,8 +1091,9 @@ export function createWorkspaceSession(
         delete body.renamed
         // The holders a node's name settled names are the kept searches'
         // to leave out (EA15b part 2); a window reads them as any.
-        const followers = body.followers
+        const { followers, daysIn } = body
         delete body.followers
+        delete body.daysIn
         if (current === null) return body
         if (taking) {
           // A large take lands in ticks (part 8c): the kept searches and
@@ -1102,6 +1106,7 @@ export function createWorkspaceSession(
         lists.take(current.ctx, body)
         holders.take(current.ctx, body, followers ?? [])
         unlinked.take(current.ctx, body)
+        days.take(current.ctx.db, body, daysIn)
         const named = searches.take(current.ctx, followers === undefined ? body : { ...body, followers })
         body.results = named.now
         snapshots.searchesChanged([...named.now, ...named.later])
@@ -1149,6 +1154,11 @@ export function createWorkspaceSession(
       pending: () => dirty || timer !== null || flight !== null || saveOwed || taking || writing,
       siteIcons: () => keptSiteIcons(appDataDir, workspaceSettings(folder).previews),
     })
+    // The kept views read everything again: the index built again, a large write rolled back, or a take landed.
+    const clearKept = () => {
+      for (const kept of [searches, lists, holders, unlinked, days, filters]) kept.clear()
+      snapshots.searchesChanged('all')
+    }
     // Every save checks every one; the e2e harness sets it.
     const verifyEverySave = process.env['ALEPH_VERIFY_ORG_WRITES'] === '1'
     const poolBytes = Number(process.env['ALEPH_SAVE_POOL_BYTES'] ?? SAVE_POOL_BYTES)
@@ -1222,10 +1232,7 @@ export function createWorkspaceSession(
         document?.park()
         // No whole run starts on the search thread until it ends: the thread
         // reads committed rows alone, and would miss the slices made so far.
-        searches.hold()
-        lists.hold()
-        holders.hold()
-        unlinked.hold()
+        for (const kept of [searches, lists, holders, unlinked, days]) kept.hold()
         filters.holdRuns()
         // The rows held for a redo, as they stand: a rollback puts them back so.
         markTaking(db)
@@ -1242,12 +1249,7 @@ export function createWorkspaceSession(
           refusedTaking(db)
           // What its slices told the kept views and the windows never was: all read again.
           changes.drain()
-          searches.clear()
-          lists.clear()
-          holders.clear()
-          unlinked.clear()
-          filters.clear()
-          snapshots.searchesChanged('all')
+          clearKept()
           sendEverything()
           // The index's mark went with the rollback when a slice's write was
           // the first since the last save: an edit still to save keeps it.
@@ -1260,10 +1262,7 @@ export function createWorkspaceSession(
           }
         }
         // The runs that waited start now, on the write committed or rolled back.
-        searches.unhold()
-        lists.unhold()
-        holders.unhold()
-        unlinked.unhold()
+        for (const kept of [searches, lists, holders, unlinked, days]) kept.unhold()
         filters.unholdRuns()
         // A reload of many headings lands with its commit, before a save or a call that waited (`slicing`).
         try {
@@ -2881,12 +2880,7 @@ export function createWorkspaceSession(
       changes = new ChangeSets(db, changesLog)
       changes.install()
       setChangeSource(keeping(changes))
-      searches.clear()
-      lists.clear()
-      holders.clear()
-      unlinked.clear()
-      filters.clear()
-      snapshots.searchesChanged('all')
+      clearKept()
       copies = new WorkspaceCopies(db, folder, copiesRole, placesOf(db))
       copies.install()
       trashFile = new TrashFile(db, folder)
@@ -3264,12 +3258,7 @@ export function createWorkspaceSession(
     const landTake = (applied: Applied | null, started: number): void => {
       const body = changes.drain()
       if (body !== null) semantic?.changed(body)
-      searches.clear()
-      lists.clear()
-      holders.clear()
-      unlinked.clear()
-      filters.clear()
-      snapshots.searchesChanged('all')
+      clearKept()
       taking = false
       document?.unpark()
       copies.checkPlaces()
@@ -3803,6 +3792,7 @@ export function createWorkspaceSession(
         lists,
         holders,
         unlinked,
+        days,
         filters,
         workspace: workspaceKey(folder),
         indexDir: dir,

@@ -16,10 +16,10 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { calendarIso, generateKeyBetween, readDayHeading, readMonthHeading, readYearHeading, type CalendarDay } from '@aleph/shared'
+import { calendarIso, generateKeyBetween, readDayHeading, readMonthHeading, readYearHeading, type CalendarDay, type CalendarYear } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
-import { AppError } from './context.js'
+import { AppError, type Ctx } from './context.js'
 
 /**
  * The ids of every year, month and day, which no search lists (search.ts, and
@@ -352,12 +352,16 @@ export function calendarDayDates(db: Database): Map<string, string> {
   return out
 }
 
+/** Two days of one date keep the order they were read in: the sort is stable. */
+const byIso = (a: CalendarDay, b: CalendarDay) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0)
+
 /**
  * Every calendar day with its date and the month and year it sits under:
  * for the renderer's day-year stylesheet (lib/day-years.ts) and the
  * continuous calendar (VZ2), in date order. A date two days share (a copy
  * an edit outside Aleph made) lists both, the one first in its month (the
- * one a date opens, `getOrCreateDate`) first.
+ * one a date opens, `getOrCreateDate`) first. Ties in position fall to the
+ * ids, so the kept list (`days-kept.ts`) can be held to this read exactly.
  */
 export function listCalendarDays(db: Database): CalendarDay[] {
   const rows = statement(
@@ -369,15 +373,62 @@ export function listCalendarDays(db: Database): CalendarDay[] {
        JOIN blocks dd ON dd.id = d.block_id
       WHERE y.parent_id = ?
         AND d.block_id NOT IN (SELECT block_id FROM trash)
-      ORDER BY y.position, m.position, d.position`,
+      ORDER BY y.position, y.block_id, m.position, m.block_id, d.position, d.id`,
   ).all(DAYS_BLOCK_ID) as Array<{ id: string; placementId: string; content: string; monthId: string; yearId: string }>
   const out: CalendarDay[] = []
   for (const r of rows) {
     const iso = dayIso(r.content)
     if (iso !== null) out.push({ blockId: r.id, placementId: r.placementId, iso, monthId: r.monthId, yearId: r.yearId })
   }
-  // Stable: two days of one date keep the order of their places.
-  return out.sort((a, b) => (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0))
+  return out.sort(byIso)
+}
+
+/** The Calendar's years in their order, each with its place's position: the list a kept read of the days starts from. */
+export function calendarYears(db: Database): Array<{ id: string; position: string }> {
+  return statement(db, 'SELECT block_id AS id, position FROM placements WHERE parent_id = ? ORDER BY position, block_id').all(DAYS_BLOCK_ID) as Array<{
+    id: string
+    position: string
+  }>
+}
+
+/**
+ * One year's days in the order the whole read gives within a year: by month's
+ * place, then day's place, trashed days and headings that name no date left
+ * out. The statement starts from the year's months, which keeps a read of one
+ * year to the year's own rows.
+ */
+export function yearDays(db: Database, yearId: string): CalendarDay[] {
+  const rows = statement(
+    db,
+    `SELECT d.block_id AS id, d.id AS placementId, dd.content AS content, m.block_id AS monthId
+       FROM placements m
+ CROSS JOIN placements d ON d.parent_id = m.block_id
+ CROSS JOIN blocks dd ON dd.id = d.block_id
+      WHERE m.parent_id = ?
+        AND d.block_id NOT IN (SELECT block_id FROM trash)
+      ORDER BY m.position, m.block_id, d.position, d.id`,
+  ).all(yearId) as Array<{ id: string; placementId: string; content: string; monthId: string }>
+  const out: CalendarDay[] = []
+  for (const r of rows) {
+    const iso = dayIso(r.content)
+    if (iso !== null) out.push({ blockId: r.id, placementId: r.placementId, iso, monthId: r.monthId, yearId })
+  }
+  return out
+}
+
+/** Every year with its days, as the main process keeps them: read whole, once. */
+export function readCalendarYears(db: Database): CalendarYear[] {
+  return calendarYears(db).map((y) => ({ ...y, days: yearDays(db, y.id) }))
+}
+
+/** The days of kept years in date order, equal to `listCalendarDays`: the sort is stable. */
+export function daysOfYears(years: readonly CalendarYear[]): CalendarDay[] {
+  return years.flatMap((y) => y.days).sort(byIso)
+}
+
+/** Every calendar day in date order, from the kept list when the workspace keeps one (`days-kept.ts`), else read whole. */
+export async function calendarDays(ctx: Ctx): Promise<CalendarDay[]> {
+  return ctx.days === undefined ? listCalendarDays(ctx.db) : await ctx.days.list(ctx.db)
 }
 
 /** The date of one calendar day, or null for any other block. */

@@ -7,11 +7,12 @@
 // list in its view's order whole, which the main process then keeps
 // (EA10, `list-kept.ts`), and reads a node's holders whole in References'
 // order (EA15b part 9, `holders-kept.ts`), and a page's Unlinked mentions
-// (EA15b part 10, `unlinked-kept.ts`). A thread that dies starts again a few times a session; past
+// (EA15b part 10, `unlinked-kept.ts`), and the Calendar's days by year
+// (E110, `days-kept.ts`). A thread that dies starts again a few times a session; past
 // that, a run answers null and the main process runs the query itself.
 
 import { Worker } from 'node:worker_threads'
-import type { BlockView, FilterNode } from '@aleph/shared'
+import type { BlockView, CalendarYear, FilterNode } from '@aleph/shared'
 import { auditSend } from '../audit.js'
 import type { OrderColumns } from './list-kept.js'
 import type { HolderColumns } from './holders-kept.js'
@@ -32,6 +33,8 @@ export type SearchRunsRequest =
   | { type: 'holders'; id: number; nodeId: string }
   /** A page's Unlinked mentions by its rule, read whole in their order (EA15b part 10). */
   | { type: 'unlinked'; id: number; pageId: string; rule: UnlinkedRule }
+  /** The Calendar's days, read whole by year (E110). */
+  | { type: 'days'; id: number }
   /** The index was built again, under the same path. */
   | { type: 'reopen' }
 
@@ -42,6 +45,7 @@ export interface SearchRunReply {
   order?: OrderColumns
   holders?: HolderColumns
   unlinked?: UnlinkedColumns
+  days?: CalendarYear[]
   error?: string
 }
 
@@ -54,6 +58,8 @@ export interface SearchRuns {
   holders(nodeId: string): Promise<HolderColumns | null>
   /** A page's Unlinked mentions read whole by `rule`, in their order; null when the thread can't. */
   unlinked(pageId: string, rule: UnlinkedRule): Promise<UnlinkedColumns | null>
+  /** The Calendar's days read whole, by year, in the Calendar's order; null when the thread can't. */
+  days(): Promise<CalendarYear[] | null>
   /** The index was built again: the thread opens it again. */
   reopened(): void
   stop(): void
@@ -120,6 +126,9 @@ export function startSearchRuns(options: { workerPath: string; indexPath: string
     },
     async unlinked(pageId, rule) {
       return (await ask((id) => ({ type: 'unlinked', id, pageId, rule }), 'search:unlinked'))?.unlinked ?? null
+    },
+    async days() {
+      return (await ask((id) => ({ type: 'days', id }), 'search:days'))?.days ?? null
     },
     reopened() {
       worker?.postMessage({ type: 'reopen' } satisfies SearchRunsRequest)

@@ -7,7 +7,8 @@
 // order whole, as the main process keeps it (EA10, `services/list-kept.ts`),
 // reads a node's holders whole in References' order (EA15b part 9,
 // `services/holders-kept.ts`), and a page's Unlinked mentions (EA15b part
-// 10, `services/unlinked-kept.ts`).
+// 10, `services/unlinked-kept.ts`), and the Calendar's days by year (E110,
+// `services/days-kept.ts`).
 
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
@@ -15,6 +16,7 @@ import type { BlockView, FilterNode } from '@aleph/shared'
 import { registerQueryFunctions } from './db/query-functions.js'
 import { sortWhole } from './services/list-kept.js'
 import { holderColumns } from './services/holders-kept.js'
+import { readCalendarYears } from './services/calendar-blocks.js'
 import { unlinkedColumns } from './services/unlinked-kept.js'
 import type { UnlinkedRule } from './services/placements.js'
 import { compileQuery, matchBlocks, type MeaningResolution } from './services/search.js'
@@ -42,6 +44,9 @@ port.on('message', (message: SearchRunsRequest) => {
       break
     case 'unlinked':
       unlinked(message.id, message.pageId, message.rule)
+      break
+    case 'days':
+      answer(message.id, () => ({ days: readCalendarYears(db) }))
       break
     case 'reopen':
       db.close()
@@ -82,6 +87,16 @@ function unlinked(id: number, pageId: string, rule: UnlinkedRule): void {
   try {
     port.postMessage({ id, unlinked: unlinkedColumns({ db, requestOrgSync: () => {} }, pageId, rule) } satisfies SearchRunReply)
   } catch (err) {
+    port.postMessage({ id, error: err instanceof Error ? err.message : String(err) } satisfies SearchRunReply)
+  }
+}
+
+/** Posts what `read` reads, or why it couldn't. */
+function answer(id: number, read: () => Omit<SearchRunReply, 'id'>): void {
+  try {
+    port.postMessage({ id, ...read() } satisfies SearchRunReply)
+  } catch (err) {
+    // why: the main process reads the days itself when the thread answers an error.
     port.postMessage({ id, error: err instanceof Error ? err.message : String(err) } satisfies SearchRunReply)
   }
 }
