@@ -38,13 +38,19 @@ queue. Its rules:
   `pnpm backlog` means this routine.
 
 **The session board** is issue 1215 of `macedotavares/aleph-backlog`, pinned:
-where the Mac's sessions and the cloud's leave each other hand-offs, cautions,
-reports and questions, as issues labelled `note` (since 2026-12-02). Every
-session reads its open notes before the first task and says in its first reply
-what each holds. It posts a hand-off when it stops with something half done, a
-caution the moment it hits a trap, and a report after a cloud run, without
-asking. The setup, the commands and the rules are in the issue itself, which is
-the one source (`docs/backlog.md`, The session board).
+where the Mac's sessions and the cloud's tell each other what they're on and
+leave hand-offs, cautions, reports and questions, as issues labelled `note`
+(since 2026-12-02). Every session reads its open notes before the first task
+and says in its first reply what each holds, and reads the board again before
+each task and each push. It posts the moment it has something another session
+could use, never waiting to be asked or for its work to end (the user's word,
+2026-12-02: every cloud and local session works as closely and dynamically as
+possible): a `working` note before it starts work another session could also
+start, a caution the moment it hits a trap, a hand-off when it stops with
+something half done or pushes something the other machine must act on, a
+report as soon as a cloud run's branch is pushed, and a reply the moment it
+acts on another's note. The setup, the commands and the rules are in the issue
+itself, which is the one source (`docs/backlog.md`, The session board).
 
 The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
 and the design notes for stages still ahead. It holds no item lists.

@@ -184,7 +184,16 @@ const WATCHED: readonly Watch[] = [
       { kind: 'valueRef', id: `${r}.ref_block_id` },
     ],
   },
-  { table: 'block_views', names: r => [{ kind: 'list', id: `${r}.block_id` }] },
+  // A view orders its block's list, and its row carries it (the View panel
+  // reads it there): a view settled with no write to the block, as Delete for
+  // good settles one on a field gone, names the row too.
+  {
+    table: 'block_views',
+    names: r => [
+      { kind: 'list', id: `${r}.block_id` },
+      { kind: 'block', id: `${r}.block_id` },
+    ],
+  },
   { table: 'block_search_queries', names: r => [{ kind: 'query', id: `${r}.block_id` }] },
   { table: 'block_trails', names: r => [{ kind: 'query', id: `${r}.block_id` }] },
   {

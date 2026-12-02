@@ -162,8 +162,11 @@ describe('what a document says', () => {
   // The vectors in a store were made from these texts. A change to them
   // leaves every stored vector made from the old text: bump
   // DOCUMENTS_VERSION, and the next launch checks them all (EA9, §2). Then
-  // pin the new digest here with the version.
-  const PINNED = { version: 2, digest: 'da8cd32cff77cae0dd5e5d10137951062b913e884e11f3ed7aa15a149c8ba0e4' }
+  // pin the new digest here with the version. A change to a document no
+  // store holds (one with an exclusion, which the indexer never embeds) is
+  // re-pinned with no bump: 2026-12-02, the Notebook anchor's own text, which
+  // the load names Notebook where it was Home (6310e66).
+  const PINNED = { version: 2, digest: '9652c178e9f688f8f53d2174d26f11aed8101b37e39d4e9b5cba3a55fb2dfa09' }
   it('is the version the store was made under', () => {
     const texts = [...docs().values()]
       .sort((a, b) => (a.blockId < b.blockId ? -1 : 1))

@@ -25,10 +25,15 @@ function dated(offset: number) {
   return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), weekday: DAYS[d.getDay()]! }
 }
 
-/** A day's name as its heading reads it: "Friday, 16 October". */
+/**
+ * A day's name as its heading reads it: "Friday, 16 October", and a day of
+ * another year names its year, "Friday, 1 January 2027" (your answer,
+ * 2026-10-28), so the spec holds on a date whose days cross a new year.
+ */
 function dayName(offset: number): string {
   const t = dated(offset)
-  return `${t.weekday}, ${t.d} ${MONTHS[t.m - 1]}`
+  const year = t.y === new Date().getFullYear() ? '' : ` ${String(t.y)}`
+  return `${t.weekday}, ${t.d} ${MONTHS[t.m - 1]}${year}`
 }
 
 /** A datetree holding these days, each with its rows, and its ID if given. */

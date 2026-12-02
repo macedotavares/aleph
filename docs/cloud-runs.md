@@ -20,6 +20,54 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-02, the tests that failed on main
+
+Branch `claude/fervent-pascal-qaxm74`, on main's faa3c50: 68f1f2d, 342ccb2,
+1c73363, 1983c15, b6a6d6c and this commit. The machine: the cloud's
+container, Node 24 for the unit tests, the Linux build packaged by
+`cloud-build.sh`.
+
+**For the Mac's session, in short:** five backlog items closed by these
+commits (#165, #171, #153 with #170, #154), one found done already (#161,
+by e5710bc), and #169 reproduced and traced to #108's cause, which needs
+its plan (below). One fix is in the app:
+a view settled by Delete for good now names its row in the change set
+(1983c15). The rest are tests. Nothing to rebuild for the user's Aleph
+beyond the next ordinary rebuild.
+
+**The backlog, changed by this run:** `Status:` comments on #165, #171,
+#153, #170 and #154 (each closes with the merge); #161 closed by hand;
+findings on #169 (left open) and #108; on the board, the cautions #1218
+(a read-only attach reads a stale list) and #1219 (no gitleaks in the
+cloud), and the report #1220.
+
+| What | Time | Result |
+|---|---|---|
+| `e2e/connections.spec.ts` | 21 s | 2 passed; the port test fails as listed under 2026-12-01 ("this computer") |
+| `e2e/continuous-calendar.spec.ts`, before and after 1c73363 | 60 s | before: "ahead, every day for a week" failed (-1); after: 16 passed |
+| `change-sets.test.ts`, before and after 1983c15 | 36 s | before: V1 failed at "its group field deleted for good"; after: 36 passed |
+| The 24 files that read change sets or write views, and `document.test.ts` with `org-writer.test.ts` | ~6 min | all passed but one (below) |
+| `semantic-documents.test.ts`, bisected along main's first parents from e36dab6 | ~3 min | first bad 6310e66; 33 passed after the re-pin |
+| `place-pins.test.ts`'s walk, alone, twice | 11.4 s, 11.8 s | passed under its 20 s bound |
+| `devices.test.ts` › write apart and take each other's (seed 0), alone, 25 times | 11 to 37 s each | 23 passed, 2 failed (rounds 36 and 47) |
+| The same, with a check after every step (in a worktree, not committed), until it failed | 3 runs | caught at round 49, step 248 |
+
+- **Any machine**: `devices.test.ts` › write apart and take each other's
+  fails about one run in ten, at "a's own" (the document against the index,
+  before any take): a block "Directed by [[id:…]]" in the index, absent
+  from the document. Caught with a check after every step: the step is
+  `deleteRendering` of a row of "In the Mood for Love", whose node goes to
+  the Trash; its director value's block, written as its own line, goes with
+  it (`trash.root_id` the film). The index then names the block from the
+  film's field and holds it; the document keeps the line and no record of
+  the block. This is #108's cause (`settleTrashHeld`, `DocumentReader.ownLine`,
+  the translator hearing only `s:trash`): #169 stays open until #108 ships,
+  with this walk as its test. Its ids vary run to run (UUIDv7 and the
+  values' own), so seed 0 alone doesn't repeat it.
+- **The cloud's**: `value-labels.test.ts` › a rename's catch-up at 10,000
+  holders… each step under 50 ms: 72 to 79 ms here, with and without
+  1983c15. A timing, the Mac's to judge.
+
 ## 2026-12-01, FX1, the formula language
 
 Branch `claude/brave-wright-d12wop`, the tree of the commit that ships FX1

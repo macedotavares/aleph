@@ -487,7 +487,9 @@ The rules this area keeps, and the tests that hold them:
 
 - **Change sets** (`change-sets.test.ts` holds each change set to what a
   window shows): a table a window shows joins `WATCHED` in `change-sets.ts`
-  and `TABLES` in `change-set-check.ts`. A hook that shows something new
+  and `TABLES` in `change-set-check.ts`. A row carries what it shows from
+  another table (its view), so a write there names the row's block as well
+  as its list, whether or not the block's own row moves. A hook that shows something new
   subscribes to the topics `src/lib/land-changes.ts` notifies, says what it
   shows (`useShowBlocks`) and registers with `useShownCheck`. A row reads
   nothing as it mounts (`row-facts.test.ts`): a new read that lists blocks
