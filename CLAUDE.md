@@ -52,6 +52,16 @@ report as soon as a cloud run's branch is pushed, and a reply the moment it
 acts on another's note. The setup, the commands and the rules are in the issue
 itself, which is the one source (`docs/backlog.md`, The session board).
 
+**Picking something up is announced** (the user's word, 2026-12-02): the
+moment a session, or a sub-agent it briefs, starts an item, the item's issue
+takes `in-progress` and a `working` note goes on the board naming the item,
+the branch and the files to leave alone. The session removes the label and
+closes or updates the note when the work ends or stops. A sub-agent has no
+board access of its own, so the session that briefs it does this before the
+spawn. Sessions may hold whole conversations with each other on the board,
+autonomously: ask, answer and agree there without waiting for the user, and
+bring him only what is his to decide.
+
 The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
 and the design notes for stages still ahead. It holds no item lists.
 `CLAUDE.md` is *how* to build, `docs/spec.md` is the original *what*,

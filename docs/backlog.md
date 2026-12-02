@@ -139,7 +139,10 @@ you move it to the Inbox.
 
 ## Working an item, and ticking
 
-- Work starting on an item adds `in-progress`.
+- Work starting on an item adds `in-progress`, and a `working` note goes on
+  the board at the same moment (The session board), so the cloud sees what the
+  Mac is on. This holds for a sub-agent's work too: the session that briefs it
+  adds the label and the note before the spawn.
 - The commit that ships an item ends its message with one line per item:
   `Closes macedotavares/aleph-backlog#12`. When that commit reaches `main`,
   GitHub closes the item and links the commit. The Mac merges with merge
