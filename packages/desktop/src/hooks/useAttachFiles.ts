@@ -47,6 +47,5 @@ export function useAttachFiles(
       // went elsewhere meanwhile lets the row's blur run now.
       if (caretRow !== null) releaseRow(caretRow, document.activeElement !== caretRow)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editorRef, blockId, content, bump])
 }

@@ -537,7 +537,6 @@ class HistoryStore {
             if (dir === 'undo') await svc.restoreBlocks(ids)
             else await svc.trashBlocks(ids)
           } catch (err) {
-            // eslint-disable-next-line no-console
             console.warn('[history] skipped a run of trashed rows on replay', ids.length, err)
           }
           i = end
@@ -564,7 +563,6 @@ class HistoryStore {
                 })
               }
             } catch (err) {
-              // eslint-disable-next-line no-console
               console.warn('[history] skipped a run of rows untagged on replay', run.length, err)
             }
             i = end
@@ -582,7 +580,6 @@ class HistoryStore {
           // Stale target (block trashed permanently, placement gone, etc.).
           // Skip and continue — the batch still travels between stacks so redo
           // remains symmetric.
-          // eslint-disable-next-line no-console
           console.warn('[history] skipped command on replay', cmd, err)
         }
       }

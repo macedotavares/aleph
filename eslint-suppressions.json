@@ -3113,7 +3113,7 @@
   },
   "packages/desktop/electron/main/change-sets.ts": {
     "aleph/no-sql-interpolation": {
-      "count": 9
+      "count": 8
     },
     "max-lines-per-function": {
       "count": 1
@@ -4115,7 +4115,7 @@
       "count": 13
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/desktop/electron/main/link-preview.ts": {
@@ -5857,7 +5857,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
+      "count": 7
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 5
@@ -7428,7 +7428,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -8410,7 +8410,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 171
+      "count": 165
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
