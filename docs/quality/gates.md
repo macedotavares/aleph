@@ -521,6 +521,43 @@ will read after S4, and a fuse turned to the wanted state failed with the
 instruction to record it. Not in this spec: the Developer ID and the hardened
 runtime (R1), and the navigation guard (`foreign-pages.spec.ts` holds S1).
 
+## Finding what exists
+
+```
+pnpm find-similar debounce                      # by name: words of a function's name, any case
+pnpm find-similar "(path: string): string"      # by signature: the same parameter and return types
+pnpm find-similar --like packages/org/src/merge.ts:drawerId   # built like this one
+pnpm find-similar --duplicates                  # every body standing in more than one place
+```
+
+This is a search, not a gate: it passes and fails nothing. A session cannot hold
+files of 3,000 lines, so it writes a helper that is already there, and the
+duplication gate cannot see it when the copy has other names. It reads the
+functions each `.ts` and `.tsx` file under `packages/` declares at its top level
+(the tests left out unless `--tests` is given), tracked or new, and takes about
+two seconds. Nothing is cached, so it cannot go stale.
+
+- Each function is kept with its name, its signature as types alone and two
+  hashes of its body. The first renames the function's own name, its parameters,
+  its variables and its type parameters to numbers: the same function under other
+  names has the same hash. The second blanks every name and literal: a body built
+  the same way with other values has the same hash. A body under 30 tokens is too
+  small to count (`--min-size`).
+- Its first run (2026-12-02) found nine bodies standing in more than one place,
+  among them `headingLevel` in three files of `@aleph/org`, `calendarOrder` and
+  `dateOrder` (the same body under two names, in `calendar-blocks.ts` and
+  `trash.ts`) and `parseGeo` in `place-pins.ts` and `places.ts`. They are the
+  cleanup's first list of merges (CH3 step 3).
+- Not built yet from CH2: the repo map, the three-line README in each folder, the
+  session-start scoreboard, and the reminder when a session creates a file in
+  `lib/`, `utils/` or `services/` (it needs a `PreToolUse` hook, and the hooks
+  protect `.claude/settings.json`).
+- Held by `scripts/quality/find-similar.test.ts`: a function written again under
+  other names, with other locals and another type parameter, has the same body
+  hash and is reported by `--like`; a changed operator makes another body; a body
+  under the size is no copy; names, signatures and the typed-signature reader each
+  have a case.
+
 ## What each gate reports today, and how long it takes
 
 Measured 2026-12-02 on 10 cores and 16 GB (darwin arm64), one run at a time

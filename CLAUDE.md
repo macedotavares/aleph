@@ -129,7 +129,10 @@ hooks refuse it; the user allows it for a session with
 gains has a line in `docs/dependencies.md` with its reason, in the same
 commit. Read the gates doc before adding a lint rule, a suppression or a
 dependency, and check the ledger with the other three when the user asks
-"what's next?".
+"what's next?". **Before writing a helper, a formatter, a path function or a parser, run
+`pnpm find-similar <words>`** (by name, by signature, or `--like <file>` for
+one built the same way): it reads every function under `packages/`, and finds a
+copy written again under other names that jscpd misses (since 2026-12-02).
 
 The copy guide lives at `docs/voice-and-words.md` (since 2026-11-18): the
 voice, the words, the mechanics and the patterns for every string a person
