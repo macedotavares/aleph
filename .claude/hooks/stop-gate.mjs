@@ -53,6 +53,10 @@ export function checksFor(root, changed, scripts) {
     out.push({ name: 'depcruise', ...tool('depcruise', ['packages', '--ignore-known']) })
   if (has('.jscpd.json') && (ts.length > 0 || configs(['.jscpd.json', '.jscpd-baseline.json'])))
     out.push({ name: 'jscpd', ...tool('jscpd', ['--baseline', '.jscpd-baseline.json', '--fail-on-new-clones']) })
+  const depsFiles = ['pnpm-lock.yaml', 'docs/dependencies.md', 'docs/quality/dependencies-known.json']
+  const deps = path.resolve(scripts, '..', 'check-dependencies.ts')
+  if (fs.existsSync(deps) && has('docs/dependencies.md') && changed.some((f) => f.endsWith('package.json') || depsFiles.includes(f)))
+    out.push({ name: 'dependencies', ...tool('tsx', [deps]) })
   out.push({ name: 'gitleaks', cmd: process.execPath, args: [path.join(scripts, 'gitleaks.mjs'), '--working'] })
   const ratchet = path.resolve(scripts, '..', 'ratchet.ts')
   if (fs.existsSync(ratchet)) out.push({ name: 'ratchet', ...tool('tsx', [ratchet]) })

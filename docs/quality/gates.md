@@ -202,7 +202,8 @@ TypeScript API (about 2 s for 1,600 files). Four checks, each failing the run
    install scripts, semgrep findings by severity, skips, focused tests, TODO and
    FIXME), the ratchet's own two files, `eslint-suppressions.json`, the
    duplication threshold and the clone list, the architecture's known
-   violations, knip's severities and `.gitleaksignore`. A file HEAD does not
+   violations, knip's severities, `.gitleaksignore`, and the two lists of the supply
+   chain below (an advisory or a dependency newly excused). A file HEAD does not
    hold has nothing to rise from. The suppressions follow the rule of the plan's
    CH3: a rule's total may not rise anywhere, and a file that stood in the last
    commit may not gain violations of a rule it did not have. A file new to the
@@ -251,6 +252,7 @@ staged files include one it reads:
 | `knip` | `pnpm exec knip`, the whole repo | TypeScript, any `package.json`, `knip.json` |
 | `depcruise` | `pnpm exec depcruise packages --ignore-known`, the whole repo | TypeScript and the two architecture files |
 | `jscpd` | `pnpm exec jscpd --baseline .jscpd-baseline.json --fail-on-new-clones`, the whole repo (0.6 s; a clone's other half sits in a file the commit did not touch, so a changed-files run would miss it) | TypeScript and the two duplication files |
+| `dependencies` | `pnpm check:dependencies`: the notes on dependencies and the lockfile's hosts and hashes (Supply chain, below), 0.3 s | any `package.json`, the lockfile, the notes |
 | `gitleaks` | `scripts/quality/hooks/gitleaks.mjs --staged`: a secrets scan of the staged changes | every commit |
 | `ratchet` | `pnpm check:ratchet --staged --skip-rises`: the counters and the file sizes | every commit |
 
@@ -352,14 +354,17 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
   `.prettierrc.json`, `.prettierignore`, `lefthook.yml`, `.gitleaksignore`), what they
   freeze (`eslint-suppressions.json`, `.dependency-cruiser-known-violations.json`,
   `.jscpd-baseline.json`), the numbers (`docs/quality/baseline.json`,
-  `ratchet.json`, `file-size-ceilings.json`, `packages/desktop/audit/budgets.json`),
-  the ratchet (`scripts/quality/ratchet.ts`, `ratchet-lib.ts`), and the folders
+  `ratchet.json`, `file-size-ceilings.json`, `advisories-known.json`,
+  `dependencies-known.json`, `packages/desktop/audit/budgets.json`), the ratchet
+  and the supply-chain checks (`scripts/quality/ratchet.ts`, `ratchet-lib.ts`,
+  `supply-chain-lib.ts`, `audit-deps.ts`, `check-dependencies.ts`), and the folders
   `scripts/quality/eslint-rules/`, `scripts/quality/hooks/`, `.claude/hooks/`,
   `.github/workflows/` and `.git/hooks/`, and any `settings.json` or
   `settings.local.json` of a `.claude` folder, the person's own included, since the
   override variable could be set in one. The tools that write numbers stay open:
-  `pnpm quality:baseline`, `pnpm check:ratchet --tighten`, `pnpm lint:prune` and
-  `pnpm test:budgets --set` write their files themselves and may lower them.
+  `pnpm quality:baseline`, `pnpm check:ratchet --tighten`, `pnpm lint:prune`,
+  `pnpm audit:deps --tighten` and `pnpm test:budgets --set` write their files
+  themselves and may lower them.
 - Run a shell command that skips the commit hooks (`--no-verify`, `git commit -n`,
   `LEFTHOOK=0`, `HUSKY=0`, `LEFTHOOK_EXCLUDE`, `git -c core.hooksPath=…`,
   `git config core.hooksPath`, `lefthook uninstall`), freezes new violations
@@ -424,6 +429,98 @@ not committed blocks, a clean tree passes, the third repeat, the budget, and a
 failing hook each let the session end). Run it with `pnpm test:guarded
 ../../scripts/quality/claude-hooks.test.ts` in `packages/desktop`.
 
+## Supply chain
+
+```
+pnpm check:dependencies    # the notes on dependencies, and the lockfile's hosts and hashes (0.3 s)
+pnpm audit:deps            # pnpm audit against the list of known advisories (4.6 s, needs the network)
+pnpm audit:osv             # osv-scanner against its list (2.2 s, needs the network and the binary)
+```
+
+The rules are functions of data in `scripts/quality/supply-chain-lib.ts`, the
+commands are `check-dependencies.ts` and `audit-deps.ts`, and
+`scripts/quality/supply-chain.test.ts` holds each rule with made-up input and
+runs `check-dependencies` in a throwaway repository.
+
+**A new dependency gets a line.** `pnpm check:dependencies` fails when a
+`package.json` declares a dependency with no line in `docs/dependencies.md`
+(unless it is on the frozen list of what each package held when the notes began,
+`docs/quality/dependencies-known.json`, 80 names written on 2026-12-02); when a
+line has no reason (25 characters at least), no word on its install script, or
+a version that is not the declared one; when a line names a dependency nothing
+declares any more; and when a line says `none` for a package whose installed copy
+runs a script at install (read from its `package.json` in `node_modules`, where
+the package is installed). A line says what the package is, where it sits, why
+it earns its place, and whether it has an install script: the three things worth
+a look in a new name are a name new to the registry, a lookalike of a known one
+and an install script. The commit hook runs it (the `dependencies` job). A name
+added to the frozen list is a commit that starts with `ratchet:`.
+
+**The lockfile.** The same command reads `pnpm-lock.yaml`: every package has a
+sha512 hash, a package that names a tarball names one at `registry.npmjs.org`
+over https, none is fetched from git or a folder, and no direct dependency
+points outside the registry (1,273 packages, all pass). This is lockfile-lint's
+job, written for pnpm: lockfile-lint 5.1.1 reads npm and yarn lockfiles and has
+no parser for pnpm's (`Unable to find relevant lockfile parser for type "pnpm"`),
+so it is not a dependency.
+
+**Known vulnerabilities.** `pnpm audit:deps` and `pnpm audit:osv` run a tool over
+the lockfile and compare the advisories it reports with
+`docs/quality/advisories-known.json`, the ones reported the day the gate went in
+(2026-12-02): 95 from `pnpm audit` and 86 from osv-scanner 2.7.1. A new advisory
+fails the run (exit 1), and the fix is the upgrade of what carries it. An
+advisory the tool no longer reports is named, and `--tighten` takes it off the
+list. A tool or a network that cannot be reached is exit 2, which is no pass.
+Neither runs in the commit hook: the advisory service moves on its own, so a
+commit would fail for a day's news. They run on demand and at a stage's end.
+The ratchet fails on an id added to the list without a `ratchet:` commit.
+
+The two tools see different things: `pnpm audit` reads the npm registry's
+advisories, osv-scanner reads OSV.dev's, which include Electron's own (four on
+the shipped 44.3.0 on 2026-12-02: a high one on certificate handling, a
+moderate one on pointer-lock permissions, and two low ones on the GPU's frame
+geometry), which `pnpm audit` does not list.
+Of the 95 advisories `pnpm audit` reports, 14 are in production dependencies
+(1 critical, 6 high, 5 moderate and 2 low) and none of those is in the desktop
+app, as CH0 found; 17 appeared after CH0's baseline of 2026-12-01 (all in `tar`,
+under electron-builder, a development tool), which is why the list starts from
+the day of the gate and not from the baseline.
+osv-scanner is not an npm package: `brew install osv-scanner`, or its binary under
+`bin/` in the directory `QUALITY_TOOLS` names.
+
+## The packaged app
+
+`packages/desktop/e2e/packaged-app.spec.ts` reads what the build the user runs
+holds, in four tests (6 s with the build), run like any spec against a build
+kept in the scratchpad (`docs/testing.md`, The user's Aleph):
+
+1. every window runs with Node integration off, context isolation and the sandbox
+   on, web security on, no webview tag and no insecure content;
+2. the page has no `require`, `module`, `process`, `ipcRenderer`, `global` or
+   `Buffer`;
+3. the page's Content-Security-Policy: `default-src` and `script-src` are
+   `'self'` alone, `object-src`, `base-uri` and `form-action` are `'none'`, no
+   directive names a wildcard, an `http:` source, `'unsafe-eval'`, or
+   (outside `style-src`) `'unsafe-inline'`, `frame-src` names the two video
+   hosts, and `connect-src` names no source beyond the four it names today
+   (security finding S8);
+4. the app loads from its `app.asar`, and each fuse of the binary (read back with
+   `@electron/fuses`) is in the state the app wants or in the state it held on
+   2026-12-02, so none is weaker than it was. Today seven of the eight fuses are at
+   the weaker state (security finding S4: `RunAsNode`, `EnableNodeOptionsEnvironmentVariable`,
+   `EnableNodeCliInspectArguments` and `GrantFileProtocolExtraPrivileges` on,
+   `EnableCookieEncryption`, `EnableEmbeddedAsarIntegrityValidation` and
+   `OnlyLoadAppFromAsar` off) and the run prints which. When the fix of S4 turns one, the spec fails once, naming it:
+   its `today` is set to its `wanted` state in the same commit, and the fuse
+   cannot go back. A fuse the library does not know (the build's wire has a ninth)
+   is not read.
+
+A seeded violation of each was run on a copy of the build: a fuse turned on that
+the app wants off passed the table's check and failed once the table was set as it
+will read after S4, and a fuse turned to the wanted state failed with the
+instruction to record it. Not in this spec: the Developer ID and the hardened
+runtime (R1), and the navigation guard (`foreign-pages.spec.ts` holds S1).
+
 ## What each gate reports today, and how long it takes
 
 Measured 2026-12-02 on 10 cores and 16 GB (darwin arm64), one run at a time
@@ -437,6 +534,9 @@ under the measuring lock, on the tree of the commit that added the fourth gate.
 | Duplication | `pnpm jscpd` | 116 clones, 0.72% | 0.6 s |
 | Ratchet | `pnpm check:ratchet` | 11 counters, 35 file ceilings | 1.9 s (three runs, under the measuring lock) |
 | Commit hook | `lefthook run pre-commit` | the jobs above | 4.4 s for one file, 15.1 s for a hundred, 16.8 s for two hundred |
+| Dependency notes and lockfile | `pnpm check:dependencies` | 80 dependencies excused, 18 lines of notes, 1,273 packages | 0.3 s |
+| Known advisories | `pnpm audit:deps`, `pnpm audit:osv` | 95 and 86 advisories listed | 4.6 s and 2.2 s, with the network |
+| Packaged app | `playwright test e2e/packaged-app.spec.ts` | 4 tests, 7 of 8 fuses at today's state | 6 s with a build in the scratchpad |
 
 The four together take about 49 s, 90% of it the full lint. The commit hook
 lints the changed files and runs knip, dependency-cruiser and jscpd whole, in parallel with the type check, the format check, the secrets scan and the ratchet.

@@ -17,7 +17,9 @@ import {
   overCeilings,
   overCounters,
   riseBaseline,
+  riseAdvisories,
   riseCeilings,
+  riseDependencies,
   riseJscpd,
   riseKnip,
   riseKnownViolations,
@@ -150,6 +152,15 @@ describe('the rules', () => {
     expect(riseKnip({ rules: { files: 'error', types: 'warn' } }, { rules: { files: 'warn', types: 'warn' } })).toHaveLength(1)
     expect(riseKnip({ rules: { files: 'warn' } }, { rules: { files: 'error' } })).toEqual([])
     expect(riseListLines('.gitleaksignore', '# c\na:b:1\n', 'a:b:1\nc:d:2\n')).toHaveLength(1)
+  })
+
+  it('reads the lists of known advisories and of dependencies that need no note', () => {
+    const a = { pnpm: { '1': 'x' }, osv: { 'GHSA-1': 'y' } }
+    expect(riseAdvisories(a, { pnpm: { '1': 'x' }, osv: {} })).toEqual([])
+    expect(riseAdvisories(a, { pnpm: { '1': 'x', '2': 'z' }, osv: { 'GHSA-1': 'y' } })).toHaveLength(1)
+    expect(riseAdvisories(a, { pnpm: { '1': 'x' }, osv: { 'GHSA-1': 'y', 'GHSA-2': 'w' } })).toHaveLength(1)
+    expect(riseDependencies({ 'package.json': ['a'] }, { 'package.json': ['a'] })).toEqual([])
+    expect(riseDependencies({ 'package.json': ['a'] }, { 'package.json': ['a', 'b'], 'packages/x/package.json': ['c'] })).toHaveLength(2)
   })
 
   it('reads the marker from the first line of a message, comments aside', () => {

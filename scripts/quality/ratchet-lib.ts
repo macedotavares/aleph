@@ -3,6 +3,7 @@
 // rose. Nothing here reads a file or runs git: `ratchet.ts` does, and
 // `ratchet.test.ts` holds every rule with small made-up data.
 import type { FileFacts } from './scan'
+import { addedDependencies, addedIds, type Found, type KnownDependencies } from './supply-chain-lib'
 
 /** Something a number in a gate's committed file did that it may not: it rose, or a new entry stands where none was. */
 export interface Rise {
@@ -310,6 +311,28 @@ export function riseListLines(file: string, prev: string, cur: string): Rise[] {
   return lines(cur)
     .filter((l) => !before.has(l))
     .map((l) => ({ file, what: `an allowed line added: ${l}`, from: 0, to: 1 }))
+}
+
+/** Advisories newly allowed on a known-advisories list (`docs/quality/advisories-known.json`), for each tool. */
+export function riseAdvisories(prev: { pnpm: Found; osv: Found }, cur: { pnpm: Found; osv: Found }): Rise[] {
+  return (['pnpm', 'osv'] as const).flatMap((tool) =>
+    addedIds(prev[tool], cur[tool]).map((id) => ({
+      file: 'docs/quality/advisories-known.json',
+      what: `advisory ${id} added to the ${tool} list, ${cur[tool][id] ?? ''}`,
+      from: 0,
+      to: 1,
+    })),
+  )
+}
+
+/** Dependencies newly excused from a line in docs/dependencies.md (`docs/quality/dependencies-known.json`). */
+export function riseDependencies(prev: KnownDependencies, cur: KnownDependencies): Rise[] {
+  return addedDependencies(prev, cur).map((what) => ({
+    file: 'docs/quality/dependencies-known.json',
+    what: `${what} added to the list that needs no line`,
+    from: 0,
+    to: 1,
+  }))
 }
 
 // ------------------------------------------------------------ the commit message

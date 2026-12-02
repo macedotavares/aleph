@@ -18,7 +18,10 @@
     "check:ratchet": "tsx scripts/quality/ratchet.ts",
     "check:ratchet:tighten": "tsx scripts/quality/ratchet.ts --tighten",
     "hooks:install": "lefthook install",
-    "format:fix": "prettier --write"
+    "format:fix": "prettier --write",
+    "audit:deps": "tsx scripts/quality/audit-deps.ts",
+    "audit:osv": "tsx scripts/quality/audit-deps.ts --osv",
+    "check:dependencies": "tsx scripts/quality/check-dependencies.ts"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",

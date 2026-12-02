@@ -14,7 +14,8 @@
 //   3. against HEAD  the committed numbers of every gate (the baseline, the
 //                    counters, the ceilings, ESLint's suppressions, the
 //                    duplication threshold and clone list, the architecture's
-//                    known violations, knip's severities, the allowed secrets)
+//                    known violations, knip's severities, the allowed secrets, the known
+//                    advisories and the dependencies excused from a note)
 //                    in the working tree against the last commit: none may rise.
 //   4. the marker    with --message-file (the commit-msg hook): a commit that
 //                    raises a number must start with `ratchet:`, which makes
@@ -42,7 +43,9 @@ import {
   overCounters,
   riseBaseline,
   riseCeilings,
+  riseAdvisories,
   riseCounters,
+  riseDependencies,
   riseJscpd,
   riseKnip,
   riseKnownViolations,
@@ -147,6 +150,8 @@ function snapshot(root: string, rev: string | null): { files: Map<string, string
     '.dependency-cruiser-known-violations.json',
     'knip.json',
     '.gitleaksignore',
+    'docs/quality/advisories-known.json',
+    'docs/quality/dependencies-known.json',
   ]
   const files = new Map<string, string | null>()
   for (const n of names) {
@@ -185,6 +190,10 @@ function rises(root: string, prev: Map<string, string | null>, cur: Map<string, 
   if (dc !== null) out.push(...riseKnownViolations(dc[0] as never, dc[1] as never))
   const kn = both('knip.json')
   if (kn !== null) out.push(...riseKnip(kn[0] as never, kn[1] as never))
+  const adv = both('docs/quality/advisories-known.json')
+  if (adv !== null) out.push(...riseAdvisories(adv[0] as never, adv[1] as never))
+  const dk = both('docs/quality/dependencies-known.json')
+  if (dk !== null) out.push(...riseDependencies((dk[0] as { known: never }).known, (dk[1] as { known: never }).known))
   const gl = [prev.get('.gitleaksignore'), cur.get('.gitleaksignore')]
   if (typeof gl[0] === 'string' && typeof gl[1] === 'string') out.push(...riseListLines('.gitleaksignore', gl[0], gl[1]))
   return out

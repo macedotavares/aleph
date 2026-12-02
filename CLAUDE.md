@@ -83,6 +83,26 @@ runs per row or per write, and measure a change with `pnpm efficiency`
 (`docs/plans/efficiency-audit.md`). Same hygiene as the other two; check it
 with them when the user asks "what's next?".
 
+The code-health ledger lives at `docs/code-health-audit.md` (since
+2026-12-02): the twelve measures of the code (size, complexity, type
+escapes, lint, duplication, dead code, architecture, dependencies,
+security, tests, comments, hotspots), written whole by `pnpm
+quality:baseline`, with the numbers it holds in `docs/quality/baseline.json`.
+The gates in `docs/quality/gates.md` hold those numbers with commands that
+pass or fail with no one judging: ESLint's frozen suppressions, knip,
+dependency-cruiser, jscpd, `pnpm check:ratchet`, the commit hook (lefthook)
+and the Claude Code hooks in `.claude/settings.json`. **No number a gate
+holds may rise: a commit that raises one starts with `ratchet:`**, which is
+the user's call, and a session makes one only on the user's word. A session
+does not edit a gate's configuration, its frozen lists or the baseline (the
+hooks refuse it; the user allows it for a session with
+`ALEPH_GATES_OVERRIDE`), and a commit does not skip the hooks
+(`--no-verify`): a gate in the way gets fixed. A dependency a `package.json`
+gains has a line in `docs/dependencies.md` with its reason, in the same
+commit. Read the gates doc before adding a lint rule, a suppression or a
+dependency, and check the ledger with the other three when the user asks
+"what's next?".
+
 The copy guide lives at `docs/voice-and-words.md` (since 2026-11-18): the
 voice, the words, the mechanics and the patterns for every string a person
 reads. Read it **before** writing or changing any such string: helper text,

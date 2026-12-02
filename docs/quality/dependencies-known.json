@@ -1,0 +1,99 @@
+{
+  "about": "The dependencies each package.json held when docs/dependencies.md began (scripts/quality/check-dependencies.ts): none of these needs a line there. A dependency added later does. A name added here is a commit that starts with `ratchet:`.",
+  "known": {
+    "package.json": [
+      "turbo",
+      "typescript"
+    ],
+    "packages/api/package.json": [
+      "@supabase/supabase-js",
+      "@trpc/server",
+      "@types/express",
+      "@types/express-serve-static-core",
+      "@types/qs",
+      "express",
+      "typescript",
+      "zod"
+    ],
+    "packages/desktop/package.json": [
+      "@automerge/automerge",
+      "@cosmos.gl/graph",
+      "@floating-ui/dom",
+      "@fontsource-variable/geist",
+      "@fontsource-variable/geist-mono",
+      "@fontsource-variable/source-serif-4",
+      "@huggingface/tokenizers",
+      "@luma.gl/core",
+      "@luma.gl/engine",
+      "@luma.gl/shadertools",
+      "@luma.gl/webgl",
+      "@mapbox/vector-tile",
+      "@maplibre/geojson-vt",
+      "@maplibre/maplibre-gl-style-spec",
+      "@maplibre/vt-pbf",
+      "@mozilla/readability",
+      "@orama/orama",
+      "@playwright/test",
+      "@tanstack/react-virtual",
+      "@testing-library/jest-dom",
+      "@testing-library/react",
+      "@types/better-sqlite3",
+      "@types/d3-drag",
+      "@types/d3-force",
+      "@types/d3-selection",
+      "@types/d3-zoom",
+      "@types/react",
+      "@types/react-dom",
+      "@vitejs/plugin-react",
+      "better-sqlite3",
+      "chrono-node",
+      "d3-drag",
+      "d3-force",
+      "d3-selection",
+      "d3-zoom",
+      "dugite",
+      "electron",
+      "electron-builder",
+      "electron-vite",
+      "emojibase-data",
+      "frimousse",
+      "highlight.js",
+      "jsdom",
+      "loro-crdt",
+      "maplibre-gl",
+      "motion",
+      "onnxruntime-node",
+      "pbf",
+      "pdfjs-dist",
+      "playwright",
+      "react",
+      "react-dom",
+      "typescript",
+      "vite",
+      "wabt"
+    ],
+    "packages/embeddings/package.json": [
+      "@huggingface/tokenizers",
+      "onnxruntime-node",
+      "typescript"
+    ],
+    "packages/org/package.json": [
+      "typescript",
+      "unified",
+      "uniorg-parse"
+    ],
+    "packages/shared/package.json": [
+      "fractional-indexing",
+      "typescript"
+    ],
+    "packages/site/package.json": [
+      "@astrojs/check",
+      "@axe-core/playwright",
+      "@fontsource-variable/geist",
+      "@fontsource-variable/geist-mono",
+      "@playwright/test",
+      "astro",
+      "typescript"
+    ]
+  }
+}

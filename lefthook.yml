@@ -30,6 +30,9 @@ pre-commit:
     jscpd:
       glob: '{packages/**/*.{ts,tsx},.jscpd.json,.jscpd-baseline.json}'
       run: pnpm exec jscpd --baseline .jscpd-baseline.json --fail-on-new-clones
+    dependencies:
+      glob: '{**/package.json,pnpm-lock.yaml,docs/dependencies.md,docs/quality/dependencies-known.json}'
+      run: pnpm check:dependencies
     gitleaks:
       run: node scripts/quality/hooks/gitleaks.mjs --staged
     ratchet:
