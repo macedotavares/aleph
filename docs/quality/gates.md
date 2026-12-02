@@ -87,7 +87,7 @@ pnpm knip
   `pnpm test:guarded ../../scripts/quality/knip-gate.test.ts` in
   `packages/desktop`. Knip has no baseline file of its own (6.50.0): its
   `--max-issues` counts all kinds together, so a count for each kind is kept
-  here and read by the ratchet (CH1 step 5).
+  here, and the ratchet fails when a regenerated baseline holds a higher one (The ratchet, below).
 - A dependency knip calls unused may be loaded by a name it cannot see (a
   worker's `import()`, a binary a script runs). Check before removing one.
 
@@ -147,7 +147,7 @@ pnpm jscpd           # jscpd --baseline .jscpd-baseline.json --fail-on-new-clone
   (the threshold alone leaves room as clean code is added). `jscpd --baseline
   .jscpd-baseline.json --update-baseline` drops the entries of clones that
   have gone; commit it with the change that removed them. A threshold that has
-  fallen is lowered by the ratchet (CH1 step 5).
+  fallen is lowered by hand, in a commit of its own; the ratchet fails when it rises (below).
 - **Tuning.** `--min-tokens` was compared on the baseline run (2026-12-02):
   40 tokens finds 190 clones (1.09%), 50 finds 116 (0.72%), 70 finds 41 (0.33%),
   100 finds 13 (0.15%). Of the 116 at 50, 65 are 5 to 9 lines: the size of a
@@ -162,6 +162,72 @@ pnpm jscpd           # jscpd --baseline .jscpd-baseline.json --fail-on-new-clone
   `pnpm test:guarded ../../scripts/quality/jscpd-gate.test.ts` in
   `packages/desktop`.
 
+## The ratchet
+
+```
+pnpm check:ratchet                      # the working tree against HEAD
+pnpm check:ratchet --staged             # the staged files against HEAD
+pnpm check:ratchet --message-file <f>   # as --staged, and the commit-message rule on the text in <f>
+pnpm check:ratchet --skip-rises         # the counters and the file sizes alone
+pnpm check:ratchet --tighten            # lowers the ceilings to what the tree holds (never raises one)
+pnpm check:ratchet --scoreboard         # prints the numbers and writes nothing
+```
+
+The command is `scripts/quality/ratchet.ts`, the rules are functions of data in
+`scripts/quality/ratchet-lib.ts`, and `scripts/quality/ratchet.test.ts` holds
+each one, and runs the command in a throwaway repository where each rule is
+seen to fail on a seeded violation. It reads the working tree with the
+TypeScript API (about 2 s for 1,600 files). Four checks, each failing the run
+(exit 1; exit 2 when the command could not run):
+
+1. **Counters.** `as any`, `as unknown as`, `<any>`, `@ts-ignore`,
+   `@ts-nocheck`, `eslint-disable`, an `eslint-disable` or `@ts-` directive with
+   no reason written, skipped and focused tests, TODO and FIXME are counted in
+   every file under `packages/` (new files that git has not seen yet included)
+   by package and kind (source, test, tooling), and compared with the ceilings in
+   `docs/quality/ratchet.json`. A package and kind the file does not list has a
+   ceiling of zero. `@ts-expect-error` is not counted: it is the form the lint
+   rules ask for.
+2. **File sizes.** Each file over the limit of 1,000 lines has a ceiling in
+   `docs/quality/file-size-ceilings.json`, its length on the day it went in
+   (35 files, 2026-12-02). A file may not pass its ceiling, and a file with no
+   ceiling may not pass the limit. This closes the gap the lint gate leaves:
+   ESLint freezes a file's `max-lines` at a count of one, so a frozen file can
+   still grow there. Lines are counted as `max-lines` counts them.
+3. **Against the last commit.** The numbers each gate keeps in a committed file
+   are compared with HEAD's copy of the same file: none may rise.
+   `docs/quality/baseline.json` (twenty debts: files and functions over their
+   sizes, complexity, type coverage, the counters, lint violations by rule,
+   clones, dead-code findings by kind, architecture violations by rule, cycles,
+   install scripts, semgrep findings by severity, skips, focused tests, TODO and
+   FIXME), the ratchet's own two files, `eslint-suppressions.json`, the
+   duplication threshold and the clone list, the architecture's known
+   violations, knip's severities and `.gitleaksignore`. A file HEAD does not
+   hold has nothing to rise from. The suppressions follow the rule of the plan's
+   CH3: a rule's total may not rise anywhere, and a file that stood in the last
+   commit may not gain violations of a rule it did not have. A file new to the
+   commit may hold violations, as long as no rule's total rose, so a split of
+   a large file keeps its count.
+4. **The marker.** A commit that raises a number starts with `ratchet:` (or
+   `ratchet(area):`). With `--message-file` (the commit-msg hook) a rise passes
+   when the message starts so and the command lists each one; without the marker
+   the commit is refused. Without a message (a run at `Stop`, by hand) any rise
+   against HEAD fails, since only a commit can carry the marker.
+
+**Keeping a gain.** A number that fell leaves its ceiling too high, and the next
+commit could spend the difference. `pnpm check:ratchet --tighten` lowers every
+ceiling to what the tree holds, drops a file that went under the limit, and
+never raises one. Run it after work that removed a counted thing and commit the
+two files. ESLint's suppressions have `pnpm lint:prune` for the same, and the
+baseline is rewritten by `pnpm quality:baseline` (it needs the tools outside the
+repo, about 90 s).
+
+**What it leaves out.** A violation can move inside its file with no count
+changing (the plan accepts this). The counters read the working tree, so a
+partly staged file is counted whole. A file with a ceiling that is renamed or split
+needs its ceiling moved to the new name, which the check reads as a raise: that
+commit starts with `ratchet:`.
+
 ## What each gate reports today, and how long it takes
 
 Measured 2026-12-02 on 10 cores and 16 GB (darwin arm64), one run at a time
@@ -173,6 +239,7 @@ under the measuring lock, on the tree of the commit that added the fourth gate.
 | Dead code | `pnpm knip` | 2 unused files, 188 exports, 42 types, 5 dependencies, 5 devDependencies, 1 duplicate | 2.2 s |
 | Architecture | `pnpm depcruise` | 251 known violations (162 cycle edges) | 2.1 s |
 | Duplication | `pnpm jscpd` | 116 clones, 0.72% | 0.6 s |
+| Ratchet | `pnpm check:ratchet` | 11 counters, 35 file ceilings | 1.9 s (three runs, under the measuring lock) |
 
 The four together take about 49 s, 90% of it the full lint. A commit hook
 that must finish in 30 s lints the changed files and runs the other three whole.

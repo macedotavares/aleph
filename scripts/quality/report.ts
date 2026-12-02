@@ -2,6 +2,7 @@
 // ledger (docs/plans/code-health.md). It is rewritten whole on every run from
 // the same numbers as baseline.json. Its only part that changes between two
 // runs on one tree is the timings section, between the two marker lines.
+import { GATES_SECTION } from './gates-section'
 import type { Json, Worst } from './measures'
 
 type Obj = { [key: string]: Json }
@@ -408,6 +409,9 @@ export function ledger(measures: Obj, worst: Record<string, Worst[]>, meta: Meta
   p(`Source files only. The score is ${String(ho['score'])}.`)
   p('')
   p(table(['Order', 'File', 'Commits', 'Cyclomatic sum', 'Lines', 'Score'], a(ho['top30']).slice(0, 20).map((r, i) => [String(i + 1), code(String(o(r)['file'])), n(o(r)['changes']), n(o(r)['cyclomatic']), n(o(r)['lines']), n(o(r)['score'])])))
+
+  // ---- the gates
+  for (const line of GATES_SECTION) p(line)
 
   // ---- not measured
   p('## Not measured, and why')

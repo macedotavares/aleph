@@ -14,7 +14,9 @@
     "jscpd": "jscpd --baseline .jscpd-baseline.json --fail-on-new-clones",
     "knip": "knip --no-progress",
     "prelint:prune": "pnpm --filter @aleph/site exec astro sync",
-    "lint:prune": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js --prune-suppressions packages"
+    "lint:prune": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js --prune-suppressions packages",
+    "check:ratchet": "tsx scripts/quality/ratchet.ts",
+    "check:ratchet:tighten": "tsx scripts/quality/ratchet.ts --tighten"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
@@ -30,6 +32,7 @@
     "jscpd": "5.4.3",
     "knip": "6.50.0",
     "prettier": "^3.2.0",
+    "tsx": "4.21.0",
     "turbo": "^2.0.0",
     "typescript": "^5.4.0",
     "typescript-eslint": "8.74.0",

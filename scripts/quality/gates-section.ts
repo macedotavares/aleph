@@ -1,0 +1,12 @@
+// The ledger's section on the gates that hold these numbers (stage CH1). It is
+// text the baseline script writes into docs/code-health-audit.md whole, so the
+// ledger stays a file no one edits by hand. The gates themselves are described
+// in docs/quality/gates.md.
+export const GATES_SECTION: string[] = [
+  '## The gates that hold these numbers',
+  '',
+  'Stage CH1 (`docs/plans/code-health.md`) put a command behind each measure. They are described in `docs/quality/gates.md`; this section says which number each one holds.',
+  '',
+  '- **The ratchet** (`pnpm check:ratchet`): the counters of measure 3, 10 and 11 (`as any`, `as unknown as`, `@ts-ignore`, `eslint-disable`, skipped and focused tests, TODO, FIXME) against ceilings in `docs/quality/ratchet.json`; every file over 1,000 lines against its ceiling in `docs/quality/file-size-ceilings.json` (measure 1; ESLint\'s own freeze of `max-lines` lets a frozen file grow, the ceiling does not); and the numbers of this baseline, of the suppressions and of the other gates\' frozen lists against the last commit. A number rises only in a commit whose message starts with `ratchet:`.',
+  '',
+]

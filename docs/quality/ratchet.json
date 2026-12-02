@@ -1,0 +1,44 @@
+{
+  "about": "The ratchet's ceilings for the counters (scripts/quality/ratchet.ts): each number is what the tree held when it was last lowered, by package and kind. A commit may not raise one. `pnpm check:ratchet --tighten` lowers them to what the tree holds; a raise needs a commit that starts with `ratchet:`.",
+  "counters": {
+    "angleAny": {},
+    "asAny": {
+      "desktop/test": 14
+    },
+    "asUnknownAs": {
+      "desktop/source": 38,
+      "desktop/test": 212,
+      "desktop/tooling": 48,
+      "org/test": 5,
+      "shared/source": 1,
+      "shared/test": 1,
+      "site/source": 1,
+      "site/test": 2
+    },
+    "eslintDisable": {
+      "desktop/source": 10
+    },
+    "fixme": {},
+    "only": {
+      "desktop/source": 1,
+      "desktop/test": 2,
+      "desktop/tooling": 12
+    },
+    "skip": {
+      "desktop/test": 1,
+      "site/test": 2
+    },
+    "suppressionWithoutReason": {
+      "desktop/source": 10,
+      "desktop/tooling": 1
+    },
+    "todo": {
+      "desktop/source": 8,
+      "desktop/test": 3,
+      "org/source": 3,
+      "shared/source": 1
+    },
+    "tsIgnore": {},
+    "tsNocheck": {}
+  }
+}

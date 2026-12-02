@@ -546,6 +546,12 @@ Source files only. The score is commits that changed the file (renames not follo
 | 19 | `packages/desktop/electron/main/org-sync/serialize-data.ts` | 64 | 285 | 1,280 | 18,240 |
 | 20 | `packages/desktop/electron/main/ipc/index.ts` | 69 | 262 | 760 | 18,078 |
 
+## The gates that hold these numbers
+
+Stage CH1 (`docs/plans/code-health.md`) put a command behind each measure. They are described in `docs/quality/gates.md`; this section says which number each one holds.
+
+- **The ratchet** (`pnpm check:ratchet`): the counters of measure 3, 10 and 11 (`as any`, `as unknown as`, `@ts-ignore`, `eslint-disable`, skipped and focused tests, TODO, FIXME) against ceilings in `docs/quality/ratchet.json`; every file over 1,000 lines against its ceiling in `docs/quality/file-size-ceilings.json` (measure 1; ESLint's own freeze of `max-lines` lets a frozen file grow, the ceiling does not); and the numbers of this baseline, of the suppressions and of the other gates' frozen lists against the last commit. A number rises only in a commit whose message starts with `ratchet:`.
+
 ## Not measured, and why
 
 - **Test coverage and mutation score** (measure 10): see section 10.
