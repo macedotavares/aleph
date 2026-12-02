@@ -131,7 +131,7 @@ describe('an empty row you delete', () => {
     const parent = createBlock(ctx, '', null, HOME, 'a3')
     createBlock(ctx, 'a step', null, parent.block.id, 'zz')
     const placed = createBlock(ctx, '', null, HOME, 'a4')
-    createPlacement(ctx, placed.block.id, PROJECT, 'zz', true)
+    createPlacement(ctx, placed.block.id, PROJECT, 'zz', { isReference: true })
     const linked = createBlock(ctx, '', null, HOME, 'a5')
     createBlock(ctx, `see [[id:${linked.block.id}][x]]`, null, HOME, 'a6')
     // Through the Trash's door itself: a Delete would only detach a row with a second place or a link to it.

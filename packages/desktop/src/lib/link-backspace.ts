@@ -1,5 +1,3 @@
-import { removeAtomFromEditor } from './editor-dom.js'
-
 const ZWSP = '​'
 
 /**
@@ -8,7 +6,8 @@ const ZWSP = '​'
  * link goes, whole, as it does in the middle of a sentence. Left to the
  * browser, the key deletes that padding and the editor's input path puts it
  * back, so a link at the end of a row could never be deleted (the user's
- * report, 2026-12-02). Returns whether a link was removed: the key is then
+ * report, 2026-12-02). Only the link goes, as the browser takes one mid-sentence;
+ * the spaces beside it are the next keys'. Returns whether a link was removed: the key is then
  * stopped and `input` dispatched, which saves the row.
  */
 export function deleteLinkBeforeCaret(el: HTMLElement, key: { preventDefault(): void }): boolean {
@@ -28,7 +27,7 @@ export function deleteLinkBeforeCaret(el: HTMLElement, key: { preventDefault(): 
   if (link?.contentEditable !== 'false') return false
   const before = link.previousSibling
   const after = link.nextSibling
-  removeAtomFromEditor(link)
+  link.remove()
   if (el.textContent.replaceAll(ZWSP, '') === '') {
     // Nothing left: an empty editor, as the browser leaves one.
     el.replaceChildren()

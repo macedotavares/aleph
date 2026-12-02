@@ -3753,11 +3753,10 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
  * Undo a `bindTypedFieldRow`: put the typed row back as it was.
  *
  * Its own function rather than a batch of `removePlacement` /
- * `createPlacement` commands, because those are not id-stable — the store's
- * `removePlacement` undo calls `createPlacement`, which mints a FRESH
- * placement id, so a following redo removes by an id that no longer exists.
- * The receipt names the original ids, and this restores them, so the cycle
- * survives any number of undo/redo passes.
+ * `createPlacement` commands, from before the store's `removePlacement` undo
+ * kept the placement's id (2026-12-02). The receipt names the original ids,
+ * and this restores them, so the cycle survives any number of undo/redo
+ * passes.
  */
 export function unbindTypedFieldRow(ctx: Ctx, bound: BoundFieldRow): void {
   const { db } = ctx

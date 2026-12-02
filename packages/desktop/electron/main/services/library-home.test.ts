@@ -658,7 +658,7 @@ ${drawer(LIBRARY)}`
     withCtx(ctx => {
       const wrapper = typeBeside(ctx, EMA, 'Ema')
       const meeting = idOf(ctx, 'Meeting')
-      createPlacement(ctx, EMA, meeting, 'a0', true)
+      createPlacement(ctx, EMA, meeting, 'a0', { isReference: true })
       updateBlock(ctx, wrapper.block.id, `[[id:${EMA}][Ema]]`, null)
       convertToClone(ctx, wrapper.placement.id, EMA)
       expect(isReferenceUnder(ctx, EMA, HOME)).toBe(0)

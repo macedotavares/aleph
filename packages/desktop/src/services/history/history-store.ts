@@ -937,21 +937,15 @@ async function applyCommand(
       if (dir === 'undo') {
         await svc.removePlacement(cmd.placementId)
       } else {
-        // Re-create with the same placement id is not supported by the API;
-        // create a fresh placement at the same coordinates, and keep its id
-        // so the next undo removes this one.
-        const placement = await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position, cmd.isReference)
-        cmd.placementId = placement.id
+        // The placement again at the same coordinates, under the id it had.
+        await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position, cmd.isReference, cmd.placementId)
       }
       return
     }
     case 'removePlacement': {
       if (dir === 'undo') {
-        // The placement comes back under a fresh id; the redo that follows
-        // has to remove that one, or it removes nothing and the next undo
-        // adds a second copy.
-        const placement = await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position, cmd.isReference)
-        cmd.placementId = placement.id
+        // Back under the id it had, so every step that names it still does.
+        await svc.createPlacement(cmd.blockId, cmd.parentId, cmd.position, cmd.isReference, cmd.placementId)
       } else {
         await svc.removePlacement(cmd.placementId)
       }

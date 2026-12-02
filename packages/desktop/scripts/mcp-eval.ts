@@ -191,7 +191,7 @@ function buildWorkspace(zone: string): { files: Files; ids: Ids } {
       { op: 'add', parent: '$club', text: 'Next month: Walden' },
     ])
     // The swap's second place, on D-6, as a place made with @ is.
-    db.transaction(() => createPlacement(ctx, id('swap'), days.d6, positionAfterLast(db, days.d6), true))()
+    db.transaction(() => createPlacement(ctx, id('swap'), days.d6, positionAfterLast(db, days.d6), { isReference: true }))()
     const { files } = renderFolder(db)
     const ids: Ids = {
       greenhouse: id('greenhouse'),

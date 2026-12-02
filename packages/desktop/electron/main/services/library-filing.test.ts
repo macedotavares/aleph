@@ -172,7 +172,7 @@ describe('the filing table', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
       expect(inLibrary(ctx, alpha)).toBe(false)
-      const second = createPlacement(ctx, alpha, idOf(ctx, 'Holder'), 'z0', true)
+      const second = createPlacement(ctx, alpha, idOf(ctx, 'Holder'), 'z0', { isReference: true })
       expect(inLibrary(ctx, alpha)).toBe(true)
       removePlacement(ctx, second.id)
       expect(inLibrary(ctx, alpha)).toBe(false)
@@ -220,7 +220,7 @@ describe('the filing table', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
       const holder = idOf(ctx, 'Holder')
-      createPlacement(ctx, alpha, holder, 'z0', true)
+      createPlacement(ctx, alpha, holder, 'z0', { isReference: true })
       expect(inLibrary(ctx, alpha)).toBe(true)
       trashBlock(ctx, holder)
       expect(inLibrary(ctx, alpha)).toBe(false)
@@ -280,7 +280,7 @@ describe('deleteRendering', () => {
   it('detaches a rendering when another place remains', () => {
     withCtx(ctx => {
       const alpha = idOf(ctx, 'Alpha')
-      const second = createPlacement(ctx, alpha, idOf(ctx, 'Holder'), 'z0', true)
+      const second = createPlacement(ctx, alpha, idOf(ctx, 'Holder'), 'z0', { isReference: true })
       expect(deleteRendering(ctx, second.id)).toEqual({ kind: 'detached', isReference: true, unpinned: null })
       expect(isTrashed(ctx, alpha)).toBe(false)
       expect(inLibrary(ctx, alpha)).toBe(false)
@@ -290,7 +290,7 @@ describe('deleteRendering', () => {
   it('takes a selection in one call: each row as its own Delete would, one already gone answering null', () => {
     withCtx(ctx => {
       const [alpha, beta, holder] = ['Alpha', 'Beta', 'Holder'].map(n => idOf(ctx, n)) as [string, string, string]
-      const second = createPlacement(ctx, alpha, holder, 'z0', true)
+      const second = createPlacement(ctx, alpha, holder, 'z0', { isReference: true })
       // A placement gone since the window read it answers null.
       const ids = [second.id, placementUnder(ctx, beta, HOME), placementUnder(ctx, holder, HOME), 'gone-since']
       expect(deleteRenderings(ctx, ids)).toEqual([
@@ -386,7 +386,7 @@ describe('deleteRendering', () => {
       const alpha = idOf(ctx, 'Alpha')
       updateBlock(ctx, idOf(ctx, 'Beta'), `Beta, see [[id:${alpha}][Alpha]]`, null)
       deleteRendering(ctx, placementUnder(ctx, alpha, HOME))
-      createPlacement(ctx, alpha, HOME, 'a0', false)
+      createPlacement(ctx, alpha, HOME, 'a0', { isReference: false })
       expect(inLibrary(ctx, alpha)).toBe(false)
     })
   })
@@ -466,7 +466,7 @@ describe('deleting a Library row', () => {
   function setUp(ctx: Ctx) {
     const alpha = idOf(ctx, 'Alpha')
     const holder = idOf(ctx, 'Holder')
-    createPlacement(ctx, alpha, holder, 'z0', true)
+    createPlacement(ctx, alpha, holder, 'z0', { isReference: true })
     const own = createBlock(ctx, 'own child', null, alpha, 'a0')
     const shared = createBlock(ctx, 'shared child', null, alpha, 'a1')
     createPlacement(ctx, shared.block.id, idOf(ctx, 'Beta'), 'a0')

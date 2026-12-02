@@ -466,8 +466,9 @@ export class RecordedLocalDataService implements LocalDataService {
     parentId: string | null,
     position: string,
     isReference?: boolean,
+    placementId?: string,
   ): Promise<Placement> {
-    const result = await this.raw.createPlacement(blockId, parentId, position, isReference)
+    const result = await this.raw.createPlacement(blockId, parentId, position, isReference, placementId)
     const cmd: Command = {
       kind: 'createPlacement',
       placementId: result.id,

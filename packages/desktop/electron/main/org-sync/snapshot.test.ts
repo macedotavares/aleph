@@ -214,7 +214,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       stampMadeAt(ctx, [STEP], PROJECT)
       // A clone, and a mention's clone, a reference.
       createPlacement(ctx, DETAIL, HOME, 'zz')
-      createPlacement(ctx, PERSON, PROJECT, 'zz', true)
+      createPlacement(ctx, PERSON, PROJECT, 'zz', { isReference: true })
       aMinuteOn()
       // Fields: an option, a number with no block of its own, a value holding a pill.
       addTag(ctx, PROJECT, 'task')

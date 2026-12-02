@@ -60,7 +60,7 @@ describe('historyStore', () => {
     historyStore.setRawService(recorder.service)
   })
 
-  describe('a placement made again keeps its new id', () => {
+  describe('a placement made again keeps its id', () => {
     const removed = (r: Recorder) => r.calls.filter(c => c.method === 'removePlacement').map(c => c.args[0])
 
     it('removePlacement: undo, redo, undo each act on the live placement', async () => {
@@ -69,8 +69,9 @@ describe('historyStore', () => {
       const recreated = recorder.calls.filter(c => c.method === 'createPlacement')
       expect(recreated).toHaveLength(1)
       await historyStore.redo()
-      // The redo removes the placement the undo made.
-      expect(removed(recorder)).toEqual(['pl-1'])
+      // The redo removes the placement the undo made, under the id it had.
+      expect(recreated[0]?.args[4]).toBe('pl-orig')
+      expect(removed(recorder)).toEqual(['pl-orig'])
       await historyStore.undo()
       expect(recorder.calls.filter(c => c.method === 'createPlacement')).toHaveLength(2)
     })
@@ -86,7 +87,7 @@ describe('historyStore', () => {
       })
       await historyStore.undo()
       const [made] = recorder.calls.filter(c => c.method === 'createPlacement')
-      expect(made?.args).toEqual(['b1', 'p1', 'a0', true])
+      expect(made?.args).toEqual(['b1', 'p1', 'a0', true, 'pl-orig'])
     })
 
     it('createPlacement: the undo after a redo removes the redone placement', async () => {
@@ -94,7 +95,26 @@ describe('historyStore', () => {
       await historyStore.undo()
       await historyStore.redo()
       await historyStore.undo()
-      expect(removed(recorder)).toEqual(['pl-orig', 'pl-2'])
+      expect(removed(recorder)).toEqual(['pl-orig', 'pl-orig'])
+    })
+
+    it('a pill deleted, then undone, is the pill the conversion\'s undo peels off', async () => {
+      // A row typed into a link became the pill (convertToClone), and the pill was deleted.
+      historyStore.run({
+        kind: 'convertToClone',
+        containerPlacementId: 'pl-c',
+        containerBlockId: 'w1',
+        referencedBlockId: 'b1',
+        newPlacementId: 'pl-pill',
+        newPlacementWasCreated: true,
+      })
+      historyStore.run({ kind: 'removePlacement', placementId: 'pl-pill', blockId: 'b1', parentId: 'p1', position: 'a0' })
+      await historyStore.undo()
+      // The first undo brings the pill back under the id it had.
+      expect(recorder.calls.find(c => c.method === 'createPlacement')?.args[4]).toBe('pl-pill')
+      await historyStore.undo()
+      // The second peels that pill off, and so leaves none.
+      expect(removed(recorder)).toEqual(['pl-pill'])
     })
 
     it('convertToClone: the undo after a redo peels off the redone placement', async () => {

@@ -871,7 +871,7 @@ export function createPlacement(
   blockId: string,
   requestedParentId: string | null,
   requestedPosition: string,
-  isReference?: boolean,
+  { isReference, placementId: givenId }: { isReference?: boolean; placementId?: string } = {},
 ): Placement {
   // Placed directly on a tag, a plain block goes into its Template (C2).
   const parentId = routeUnderTag(ctx, requestedParentId, blockShape(ctx, blockId))
@@ -887,7 +887,7 @@ export function createPlacement(
     throw AppError.invalidInput('a block cannot be placed inside itself')
   }
   const now = nowMs()
-  const placementId = randomUUID()
+  const placementId = givenId ?? randomUUID()
   const reference = isReference ?? false
 
   ctx.db

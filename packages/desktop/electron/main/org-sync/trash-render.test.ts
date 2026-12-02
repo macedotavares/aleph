@@ -141,7 +141,7 @@ describe('the trash file', () => {
   it('keeps only the row you deleted under a pill, which turns back leaving nothing of its own', () => {
     withIndex((ctx, again) => {
       const lunch = createBlock(ctx, 'Lunch', null, HOME, 'zz').block.id
-      const pill = createPlacement(ctx, FIRST, lunch, 'a0', true)
+      const pill = createPlacement(ctx, FIRST, lunch, 'a0', { isReference: true })
       const wrapper = reifyPlacementToWrapper(ctx, pill.id).block.id
       const nested = createBlock(ctx, 'Said at lunch', null, wrapper, 'a0')
       deleteRendering(ctx, nested.placement.id)
@@ -173,7 +173,7 @@ describe('the trash file', () => {
   it('writes the first place of a row held only by reference with no mark, so a load writes it back', () => {
     withIndex((ctx, again) => {
       const lunch = createBlock(ctx, 'Lunch', null, HOME, 'zz').block.id
-      const pill = createPlacement(ctx, FIRST, lunch, 'a0', true)
+      const pill = createPlacement(ctx, FIRST, lunch, 'a0', { isReference: true })
       const wrapper = reifyPlacementToWrapper(ctx, pill.id).block.id
       createBlock(ctx, 'Said at lunch', null, wrapper, 'a0')
       trashBlock(ctx, wrapper)
@@ -187,7 +187,7 @@ describe('the trash file', () => {
   it('writes a row the org file holds as its placement line, by reference where it was one', () => {
     withIndex((ctx, again) => {
       const holder = createBlock(ctx, 'Holder', null, HOME, 'zz')
-      createPlacement(ctx, FIRST, holder.block.id, 'a0', true)
+      createPlacement(ctx, FIRST, holder.block.id, 'a0', { isReference: true })
       createPlacement(ctx, THIRD, holder.block.id, 'a1')
       trashBlock(ctx, holder.block.id)
       const { trash, back, main, trashBack } = roundTrip(ctx, again)

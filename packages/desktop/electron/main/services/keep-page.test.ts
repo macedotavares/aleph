@@ -95,7 +95,7 @@ describe('a kept page', () => {
     // In the Library alone, named by the address it keeps: no orphan.
     expect(libraryOrphans(db).has(made.pageId)).toBe(false)
     // A place of it under a row, as pages kept before had, taken away: it stays in the Library.
-    createPlacement(ctx(), made.pageId, row, positionAfterLast(db, row), true)
+    createPlacement(ctx(), made.pageId, row, positionAfterLast(db, row), { isReference: true })
     const under = getChildren(ctx(), row)
     expect(under.map((r) => r.block.id)).toEqual([made.pageId])
     expect(deleteRendering(ctx(), under[0]!.placement.id).kind).toBe('detached')

@@ -156,6 +156,7 @@ export interface LocalDataService {
     parentId: string | null,
     position: string,
     isReference?: boolean,
+    placementId?: string,
   ): Promise<Placement>
   movePlacement(
     placementId: string,
@@ -527,8 +528,8 @@ class ElectronLocalDataService implements LocalDataService {
   getListFilterCounts(list: string, orphansOnly = false) { return ipc.getListFilterCounts(list, orphansOnly) }
   placementsUnder(rootId: string, placementIds: string[]) { return ipc.placementsUnder(rootId, placementIds) }
   countRowsUnder(blockIds: string[]) { return ipc.countRowsUnder(blockIds) }
-  createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean) {
-    return ipc.createPlacement(blockId, parentId, position, isReference)
+  createPlacement(blockId: string, parentId: string | null, position: string, isReference?: boolean, placementId?: string) {
+    return ipc.createPlacement(blockId, parentId, position, isReference, placementId)
   }
   movePlacement(
     placementId: string,

@@ -251,7 +251,7 @@ export const HANDLERS: Record<string, Handler> = {
   placements_under: (c, x) => placements.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
   count_rows_under: (c, x) => placements.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
-    placements.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), a(x, 'isReference')),
+    placements.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), { isReference: a(x, 'isReference'), placementId: a(x, 'placementId') }),
   // A gesture's move fills a field from the row above, and its undo takes
   // the fill away (docs/plans/field-from-parent.md).
   move_placement: (c, x) =>

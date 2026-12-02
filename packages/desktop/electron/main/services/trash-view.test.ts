@@ -181,7 +181,7 @@ describe('the Trash view', () => {
     const s = start()
     const ctx = s.getCtx()!
     const holder = createBlock(ctx, 'testing', null, HOME, 'zz')
-    createPlacement(ctx, NOTE, holder.block.id, 'a0', true)
+    createPlacement(ctx, NOTE, holder.block.id, 'a0', { isReference: true })
     trashBlock(ctx, holder.block.id)
     deleteForGood(ctx, [holder.block.id])
     expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(holder.block.id)).toBeUndefined()
@@ -194,7 +194,7 @@ describe('the Trash view', () => {
     let s = start()
     let ctx = s.getCtx()!
     const holder = createBlock(ctx, 'testing', null, HOME, 'zz')
-    createPlacement(ctx, NOTE, holder.block.id, 'a0', true)
+    createPlacement(ctx, NOTE, holder.block.id, 'a0', { isReference: true })
     trashBlock(ctx, holder.block.id)
     s.flush()
     // The note lives in the org file; the trash file holds the place.
@@ -292,7 +292,7 @@ describe('the Trash view', () => {
     const tags = createBlock(ctx, 'a tag', null, HOME, 'zz')
     const field = createBlock(ctx, 'a field', null, HOME, 'zzz')
     ctx.db.prepare("INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'text', 0, 0, 0)").run(field.block.id)
-    createPlacement(ctx, field.block.id, tags.block.id, 'a0', true)
+    createPlacement(ctx, field.block.id, tags.block.id, 'a0', { isReference: true })
     trashBlock(ctx, field.block.id)
     trashBlock(ctx, tags.block.id)
     expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([tags.block.id, field.block.id])

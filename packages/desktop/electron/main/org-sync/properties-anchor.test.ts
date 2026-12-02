@@ -326,7 +326,7 @@ describe('moving blocks in and out of Properties', () => {
   it('refuses a reference to a block that is not a definition', () => {
     withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      expect(() => createPlacement(ctx, NOTE, PROPERTIES, 'zz', true)).toThrow(/Only a property/)
+      expect(() => createPlacement(ctx, NOTE, PROPERTIES, 'zz', { isReference: true })).toThrow(/Only a property/)
     })
   })
 })

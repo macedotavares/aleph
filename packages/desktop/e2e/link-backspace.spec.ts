@@ -44,12 +44,12 @@ test('Backspace after a link at the end of a row removes the link', async () => 
         sel?.addRange(range)
       })
 
-    // A sentence ending in the link: one Backspace takes the link, and the
-    // space before it, and the text stays.
+    // A sentence ending in the link: one Backspace takes the link, the
+    // space before it and the text stay.
     await caretAtEnd(sentence)
     await page.keyboard.press('Backspace')
     await expect(sentence.locator('.inline-link')).toHaveCount(0)
-    await expect.poll(() => sentence.locator('.block-editor-input').evaluate((el) => el.textContent.replaceAll('\u200B', ''))).toBe('Met')
+    await expect.poll(() => sentence.locator('.block-editor-input').evaluate((el) => el.textContent.replaceAll('\u200B', ''))).toBe('Met ')
 
     // A row of the link alone: one Backspace empties it, the next removes the row.
     await caretAtEnd(alone)

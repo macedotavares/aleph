@@ -234,7 +234,7 @@ describe('a binding made in the outline reaches tagged blocks at once', () => {
   it('binds a definition pasted into Fields as a reference', () => {
     const [bound, source] = withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
-      createPlacement(ctx, RATING, FIELDS, 'zz', true)
+      createPlacement(ctx, RATING, FIELDS, 'zz', { isReference: true })
       return [bindings(ctx), rowSource(ctx, READ, RATING)] as const
     })
     expect(bound).toEqual([AUTHOR, RATING])

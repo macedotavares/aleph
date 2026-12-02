@@ -503,10 +503,8 @@ export interface TagSchemaProperty {
  * different things, each conditional, so the inverse has to be told which
  * ones happened.
  *
- * The placement ids are the reason this is a receipt rather than a batch of
- * placement commands: the store's `removePlacement` undo calls
- * `createPlacement`, which mints a fresh id, so a following redo would remove
- * by an id that no longer exists.
+ * It predates the store's `removePlacement` undo keeping the placement's id
+ * (2026-12-02), when a batch of placement commands could not name it twice.
  */
 export interface BoundFieldRow {
   /** The definition the row now names. */

@@ -342,7 +342,7 @@ describe('the kept graph', () => {
       // The field retyped, and back: its values reach their days or don't.
       () => updatePropertyDefinition(ctx, WHEN, { type: random() < 0.5 ? 'free' : 'date' }),
       // A reference placement, and a mention pill.
-      () => createPlacement(ctx, pick(live()), pick([HOME, ...live()]), `r${String(at.n).padStart(5, '0')}`, true),
+      () => createPlacement(ctx, pick(live()), pick([HOME, ...live()]), `r${String(at.n).padStart(5, '0')}`, { isReference: true }),
       () => updateBlock(ctx, pick(live()), `[[id:${pick(live())}][pill]]`, null),
       // A node's place saved, or every place cleared.
       // Saved twice before a settle, as a drag's save and the layout's at
