@@ -12,12 +12,14 @@
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "oracle": "tsx scripts/formula-oracle.ts"
   },
   "dependencies": {
     "fractional-indexing": "^3.2.0"
   },
   "devDependencies": {
+    "tsx": "^4.21.0",
     "typescript": "^5.4.0",
     "vitest": "^3.2.7"
   }

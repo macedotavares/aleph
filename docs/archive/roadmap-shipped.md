@@ -2298,3 +2298,25 @@ clause's values, the palette, the Graph). A picker lists what a typo may
 have meant under "Close to what you typed", and Enter alone never picks it.
 A short search reads the newest rows it lists (E19): a picker's "p" 10.5 ms
 at 100k, 203 ms before; Cmd+F's "de" 29 ms, 111 ms before.
+
+## Phase 1, FX1 — the formula language (✅ shipped 2026-12-01)
+
+From the roadmap's FX table:
+
+| FX1 | The language: a parser and an evaluator in `@aleph/shared`, the essentials' sixteen functions, the operators, the errors, numbers read by a decimal mark; held by tests against LibreOffice headless. No UI, no file, no index ([`plans/fx1-the-formula-language.md`](../plans/fx1-the-formula-language.md), planned 2026-12-01) | M |
+
+What shipped (`docs/plans/fx1-the-formula-language.md`, As built): the
+types in `src/types/formula.ts`, and `src/formula/`: the lexer and parser
+(spreadsheet syntax, Org links, field reads, `Name =formula`), the
+evaluator over a `FormulaWorld` with the read set FX2 recalculates by, the
+sixteen functions with their signatures, the strict number reader, and the
+canonical and shown text. The oracle: 213 formulas computed by LibreOffice
+24.2 headless (`pnpm oracle` in `packages/shared`, run in the cloud) and
+held in `oracle.json`; the evaluator agrees with every one but the twelve
+where Aleph differs on purpose, each a date that LibreOffice shows as a
+serial number. Building it found that LibreOffice reads a boolean as 1 or 0
+wherever it compares, counts, matches or joins one (`TRUE>1` is FALSE,
+`TRUE&""` is "1", a TRUE row counts in `SUM`), and the evaluator does too,
+by the author's rule that LibreOffice's default decides. Nothing in the app
+reaches it until FX2.
+

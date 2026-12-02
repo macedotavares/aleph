@@ -135,8 +135,9 @@ questions are in [`roadmap.md`](./roadmap.md)):
 5. **The Aleph Federation Network.** Workspaces as nodes of one open network
    (§9.5, §17.4).
 
-Committed and in no phase yet (unscheduled): functions (§6.8) and archival
-export (§15.3). AI is undecided (§16).
+Committed and in no phase yet (unscheduled): scripts (§6.8) and archival
+export (§15.3). Formulas, §6.8's first face, are phase 1's FX. AI is
+undecided (§16).
 
 What runs today, all of it local, with no server, no account and no network
 connection: the outliner with its keyboard model, drag and drop and
@@ -1969,11 +1970,17 @@ pinned item in the sidebar.
 Not built: the page a search node sits on (its top row), a table view (T8, parked), and factory-default search nodes for a
 new workspace.
 
-### 6.8 Functions (unscheduled)
+### 6.8 Functions (formulas: phase 1, FX; not built)
 
-Designed in Draft 18. Nothing is built, and no phase plans it. Three things
-built since would meet the design as written, so it needs a planning pass
-before any code:
+Designed in Draft 18, none of that design built. Formulas joined phase 1 on
+2026-12-01 as FX1 to FX5 (`docs/roadmap.md`), on the design decided in
+`docs/plans/programmability.md`, which replaces the one below: spreadsheet
+formulas and syntax in a row's text rather than one row per operator, a
+formula the same on a row, in a field and on a field for every block with
+it, its result never written to the file. This section is rewritten as
+FX's stages ship. FX1, the language, is built (2026-12-01): its parser and
+evaluator in `@aleph/shared`, held to LibreOffice; no row reaches it yet.
+Three things built since would meet Draft 18's design as written:
 
 - `#function`, `#call`, `#bind` and `#ref` would be user tags, and a tagged
   node is filed in the Library, its full heading written there with link

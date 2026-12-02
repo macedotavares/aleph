@@ -41,6 +41,12 @@ rest on it.
   `services/workspace-ops.ts`, called by the MCP's tools, the endpoint and
   the script alike (CLAUDE.md, Writing the workspace from outside: "moves
   the ops out of the backlog's script once a second caller needs them").
+- **One command registry** (your answer of 2026-12-01,
+  [`programmability.md`](./programmability.md), sixth round): the palette,
+  shortcuts, the URL scheme, the MCP, the API and later scripts call the
+  same commands, and `workspace-ops.ts` is the registry's first half. Each
+  command takes what it acts on as arguments, says whether an outside
+  caller may call it, and keeps a stable id.
 
 ## Where a block came from (F6)
 

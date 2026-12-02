@@ -1,0 +1,157 @@
+// The formula language (FX1, docs/plans/fx1-the-formula-language.md):
+// spreadsheet formulas and syntax in a row's text, links for references.
+// These types are the contract between the language (`../formula/`), the
+// main process that keeps formulas current (FX2) and the phone, which
+// evaluates with the same code.
+
+/** The spreadsheets' error tokens. `#ERROR!` is a formula that doesn't parse, as Google Sheets has it. */
+export type FormulaErrorCode = '#DIV/0!' | '#VALUE!' | '#NAME?' | '#REF!' | '#NUM!' | '#ERROR!'
+
+/** Why an error is: the words shown in place are written from it (FX2), never from the code alone. */
+export type FormulaWhy =
+  | 'parse' // the text doesn't parse
+  | 'arguments' // a function given too few or too many arguments
+  | 'unknown-name' // a word that is no function, positional word or boolean
+  | 'not-a-number' // a value where a number is taken that isn't one
+  | 'list-as-value' // a list, or a node that stands for its rows, where one value is taken
+  | 'wrong-type' // a value of a kind the operation can't take (a date multiplied)
+  | 'not-a-block' // a web or file link where a block is taken
+  | 'trashed' // a link whose node is gone
+  | 'cycle' // the formula reads itself, directly or through other formulas
+  | 'division-by-zero'
+  | 'out-of-range' // a result no number holds (an overflow, a root of a negative)
+  | 'lists-differ' // two lists that go together are of different lengths
+
+/** A value a formula yields or reads. A list is never a value: it exists only as an argument. */
+export type FormulaValue =
+  | { readonly kind: 'number'; readonly value: number }
+  | { readonly kind: 'text'; readonly value: string }
+  | { readonly kind: 'boolean'; readonly value: boolean }
+  /** A day (`YYYY-MM-DD`), and its minutes after midnight when it has a time. Never a serial number. */
+  | { readonly kind: 'date'; readonly day: string; readonly minutes?: number }
+  | { readonly kind: 'error'; readonly code: FormulaErrorCode; readonly why: FormulaWhy }
+  | { readonly kind: 'empty' }
+
+/** The positional words: the formula's own node, its rows, and the rows before it. */
+export type FormulaWord = 'THIS' | 'CHILDREN' | 'ABOVE'
+
+export type FormulaBinaryOp = '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<>' | '<' | '>' | '<=' | '>='
+
+/** A link to a block: its id, and its label as the text holds it, unescaped. */
+export interface FormulaLink {
+  readonly id: string
+  readonly label: string
+}
+
+/** Where a node of the tree sits in the row's text: `[from, to)`. */
+interface Span {
+  readonly from: number
+  readonly to: number
+}
+
+/** The tree a formula's text parses to. */
+export type FormulaNode =
+  | (Span & { readonly kind: 'number'; readonly value: number })
+  | (Span & { readonly kind: 'text'; readonly value: string })
+  | (Span & { readonly kind: 'boolean'; readonly value: boolean })
+  | (Span & { readonly kind: 'link'; readonly link: FormulaLink })
+  /** A web or file link, which names no block. */
+  | (Span & { readonly kind: 'other-link' })
+  | (Span & { readonly kind: 'word'; readonly word: FormulaWord })
+  /** `of[field]`, or `[@field]` for `THIS[field]`. */
+  | (Span & {
+      readonly kind: 'field'
+      readonly of: FormulaLinkNode | FormulaWordNode
+      readonly field: FormulaLink
+    })
+  | (Span & { readonly kind: 'call'; readonly name: string; readonly args: readonly FormulaNode[] })
+  /** An argument left empty: `ROUND(2.5;)`. */
+  | (Span & { readonly kind: 'missing' })
+  /** A bare word that is no function, positional word or boolean. */
+  | (Span & { readonly kind: 'name'; readonly name: string })
+  | (Span & { readonly kind: 'unary'; readonly op: '-' | '+'; readonly arg: FormulaNode })
+  | (Span & { readonly kind: 'percent'; readonly arg: FormulaNode })
+  | (Span & {
+      readonly kind: 'binary'
+      readonly op: FormulaBinaryOp
+      readonly left: FormulaNode
+      readonly right: FormulaNode
+    })
+
+export type FormulaLinkNode = Extract<FormulaNode, { kind: 'link' }>
+export type FormulaWordNode = Extract<FormulaNode, { kind: 'word' }>
+
+/** A formula row's text, parsed. */
+export interface ParsedFormula {
+  /** The text before the first `=`, trimmed; null when there is none. */
+  readonly name: string | null
+  /** Where the body starts in the text, just after the `=`. */
+  readonly bodyFrom: number
+  /** The tree, or null when the body doesn't parse. */
+  readonly body: FormulaNode | null
+  /** Where the text stops parsing, when it does. */
+  readonly error: { readonly at: number } | null
+  /** Every block the formula links, nodes and fields, once each. */
+  readonly links: readonly string[]
+}
+
+/** How the workspace writes numbers. `;` always separates arguments; `,` does too where the mark is `.`. */
+export interface FormulaOptions {
+  readonly decimalMark: '.' | ','
+  /** The separator shown and typed; the file always writes `;`. */
+  readonly separator: ';' | ','
+}
+
+/**
+ * The evaluator's one door to blocks. FX2 implements it over the index,
+ * the phone over its store, and the tests over a map. Every id is a node's
+ * (a clone is its node).
+ */
+export interface FormulaWorld {
+  /** The node the formula belongs to: the row, or the block whose field holds it. */
+  readonly self: string
+  /** What a link to the node yields as a value: a number row's number, a formula's result, a day's date, plain text's text; an error for a node gone (`trashed`) or a cycle. */
+  value(node: string): FormulaValue
+  /** Whether the node is a formula, whose result stands for it even when it is text. */
+  isFormula(node: string): boolean
+  /** Its rows in order: a node's rows, a search node's results, a tag's blocks. Null for a node gone. */
+  rows(node: string): readonly string[] | null
+  /** The rows before the node, in its first place. */
+  above(node: string): readonly string[]
+  /** The value of a node's field, by the field's definition id (FX4). */
+  field(node: string, field: string): FormulaValue
+  /** Today, in the workspace's zone (`YYYY-MM-DD`). */
+  readonly today: string
+}
+
+/** What one evaluation read: FX2 runs the formula again when a write changes any of it. */
+export interface FormulaReads {
+  /** Nodes whose value was read. */
+  readonly values: ReadonlySet<string>
+  /** Nodes whose rows were read, with each row's value or, for a field read across them, its fields. */
+  readonly rows: ReadonlySet<string>
+  /** The rows above the formula's node, with their values. */
+  readonly above: boolean
+  /** A node's own field: `node + ' ' + field`. */
+  readonly fields: ReadonlySet<string>
+  /** Fields read on every row of the lists read (`rows`, `above`). */
+  readonly fieldsAcross: ReadonlySet<string>
+  /** Whether it read the clock (`TODAY`): it runs again when the day changes. */
+  readonly clock: boolean
+}
+
+/** What a function's argument takes: one value, a list, or either (a link standing for a value or its rows). */
+export type FormulaSlot = 'value' | 'list' | 'either'
+
+/** A function's signature, which the picker and the signature hint read (FX3). */
+export interface FormulaSignature {
+  readonly name: string
+  readonly args: readonly {
+    readonly name: string
+    readonly slot: FormulaSlot
+    readonly optional?: true
+    readonly repeat?: true
+  }[]
+  /** What it gives, for the picker's filter. */
+  readonly gives: 'number' | 'date' | 'boolean' | 'value'
+}
