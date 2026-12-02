@@ -576,6 +576,15 @@ reads whole. With `ALEPH_VERIFY_CHANGES`, each update is held to a whole read, a
 difference goes to `change-set-misses.log`. `days-kept.test.ts` holds the kept list
 to a whole read after each write of the walk, read at once and read late.
 
+The file nodes are kept in `file_nodes` (E106, migration v50): a row for each
+block whose whole text is one file link and whose kind is null, its path and its
+label unescaped, kept by triggers named `block_links_file_node_*`, which a load
+rests and `fillLinks` fills. A trashed block keeps its row. `list_file_nodes`
+reads the table, the trash left out, in one statement. A write path that changes
+a block's text or kind needs no call of its own: the triggers keep it.
+`file-nodes.test.ts` holds the table to a whole read after each write of a
+walk, after a load and after an upgrade.
+
 The rules this area keeps, and the tests that hold them:
 
 - **Long lists** (`list-window.test.ts`, `list-kept.test.ts`): a list past
@@ -594,6 +603,9 @@ The rules this area keeps, and the tests that hold them:
   that rests triggers for a bulk write fills it after (`fillListRows`); a new
   walk of a write path holds it with `listRowsApart`. The Calendar's days are
   kept in `services/days-kept.ts` (`days-kept.test.ts`).
+  The file nodes are kept in `file_nodes` (`file-nodes.test.ts`). A table
+  of the index kept by triggers joins `KEPT_FROM` (`take-away.ts`), `graphOf`
+  (`org-sync/test-support.ts`) and its own walk.
 
 ## Filters
 
@@ -710,6 +722,13 @@ ones settles them there, and its settle names no one as having placed them
 2026-12-02): they are layout places, saved by the same path, and the shared
 document keeps none of them.
 
+A layout run's places go up in batches of 20,000, each after the answer to
+the one before, in one line per window that a drop's save joins too
+(`placesSaver`, `src/lib/graph-saves.ts`, E105): the main process answers other
+calls between them, and a run's older place never lands after a later drop's.
+Each batch is written in a constant number of statements (`saveLayout`,
+`writeLayoutRows`).
+
 The rules this area keeps, and the tests that hold them:
 
 - **The Graph** (`graph-kept.test.ts` holds the kept graph to a whole
@@ -722,6 +741,8 @@ The rules this area keeps, and the tests that hold them:
   (`graph-places.test.ts`, `e2e/graph-drag.spec.ts`). An open's settle
   writes no own place, and its statements don't grow with the new nodes
   (`graph-kept.test.ts`, `graph-saves.test.ts`, `e2e/graph-drag.spec.ts`).
+  A run's save writes a constant number of statements a call
+  (`graph-kept.test.ts`) and goes up a batch at a time (`graph-saves.test.ts`).
 
 ## The semantic index
 
