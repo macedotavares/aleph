@@ -4,7 +4,7 @@
 // eight files ahead, at their end, or with any other save: a write's, a
 // reload's of a file edited outside Aleph (F10), the quit's.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,14 +18,19 @@ import { HISTORY_REPO } from './history/workspace-history.js'
 import { holderLabels } from '../../test-support/org-text.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+/** A file a case makes large, read as 30 MiB (E107); null: every file at its recorded size. */
+const tune = vi.hoisted(() => ({ big: null as string | null }))
 // A holder a step, so a catch-up of a few dozen holders takes many steps.
 vi.mock('./org-sync/org-writer.js', async importOriginal => {
   const real = await importOriginal<typeof import('./org-sync/org-writer.js')>()
+  const { readOrgFileRecords } = await import('./org-file-state.js')
   return {
     ...real,
     OrgWriter: class extends real.OrgWriter {
       constructor(db: ConstructorParameters<typeof real.OrgWriter>[0], whole?: string | null, base?: (path: string) => string | null, held?: number) {
-        super(db, whole, base, held, { costs: { ...real.STEP_COSTS, maxHolders: 1, firstHolders: 1 } })
+        const costs = { ...real.STEP_COSTS, maxHolders: 1, firstHolders: 1 }
+        const big = tune.big
+        super(db, whole, base, held, big === null ? { costs } : { costs, sizeOf: path => (path === big ? 30 * 1_048_576 : (readOrgFileRecords(db).get(path)?.size ?? 0)) })
       }
     },
   }
@@ -49,7 +54,9 @@ function source(months = MONTHS, per = PER): string {
   let text = `* Root\n${drawer(ROOT_BLOCK_ID, AT)}** Home\n${drawer(HOME_BLOCK_ID, AT)}`
   text += `*** Phase 1\n${drawer(NODE, '[2025-12-01 Mon 09:00]')}*** Another row\n${drawer(OTHER, AT)}`
   text += `** Library\n${drawer(LIBRARY_BLOCK_ID, AT)}`
-  for (let m = 1; m <= months; m++) for (let n = 0; n < per; n++) text += `*** Page ${m}.${n}\n${drawer(page(m, n), `[2026-0${m}-${String(n + 1).padStart(2, '0')} Thu 10:00]`, value)}`
+  // A day the month holds: past the 28th, the days again an hour later.
+  const made = (m: number, n: number) => `[2026-0${String(m)}-${String((n % 28) + 1).padStart(2, '0')} Thu ${String(10 + Math.floor(n / 28))}:00]`
+  for (let m = 1; m <= months; m++) for (let n = 0; n < per; n++) text += `*** Page ${m}.${n}\n${drawer(page(m, n), made(m, n), value)}`
   return text + `** Properties\n${drawer(PROPERTIES_BLOCK_ID, AT)}*** fase\n${drawer(FIELD, AT, ':TYPE: free\n')}`
 }
 
@@ -65,6 +72,7 @@ beforeEach(() => {
 afterEach(() => {
   session?.close()
   session = null
+  tune.big = null
   vi.useRealTimers()
   rmSync(root, { recursive: true, force: true })
 })
@@ -218,6 +226,140 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
     expect(behind(s)).toBe(1)
     await vi.advanceTimersByTimeAsync(4_000)
     expect(written()).toBe(72)
+    expect(behind(s)).toBe(0)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+})
+
+/** The session's context, open. */
+function ctxOf(s: WorkspaceSession): NonNullable<ReturnType<WorkspaceSession['getCtx']>> {
+  const ctx = s.getCtx()
+  if (ctx === null) throw new Error('the session holds no workspace')
+  return ctx
+}
+const JANUARY = 'library/2026-01.org'
+const FEBRUARY = 'library/2026-02.org'
+/** The holders a file shows with the new name. */
+const renamedIn = (path: string) => labelsIn(read(path)).filter(l => l === 'Phase 1 — Local').length
+/** A file's identity on disk: a write changes it. */
+const stamp = (path: string) => {
+  const s = statSync(join(folder(), path))
+  return [s.ino, s.size, s.mtimeMs].join(':')
+}
+/** A tick of `tick`: the time since it began, and for January and February the renamed holders and whether the file was written. */
+interface Tick {
+  ms: number
+  jan: number
+  feb: number
+  janWritten: boolean
+  febWritten: boolean
+}
+
+/**
+ * Advance in 20 ms ticks up to `limit` ms, or until no node is behind,
+ * recording January and February at each; `each` runs after a tick is
+ * recorded.
+ */
+async function tick(s: WorkspaceSession, limit: number, each: (now: Tick, ticks: readonly Tick[]) => Promise<void> | void = () => {}): Promise<Tick[]> {
+  const ticks: Tick[] = []
+  let was = { jan: stamp(JANUARY), feb: stamp(FEBRUARY) }
+  for (let ms = 20; ms <= limit; ms += 20) {
+    await vi.advanceTimersByTimeAsync(20)
+    const now = { jan: stamp(JANUARY), feb: stamp(FEBRUARY) }
+    const t = { ms, jan: renamedIn(JANUARY), feb: renamedIn(FEBRUARY), janWritten: now.jan !== was.jan, febWritten: now.feb !== was.feb }
+    was = now
+    ticks.push(t)
+    await each(t, ticks)
+    if (session === null || behind(s) === 0) break
+  }
+  return ticks
+}
+
+/** January small and February large, 80 pages each; the session settled and the node renamed a second ago. */
+async function renamedWithLargeFebruary(): Promise<{ s: WorkspaceSession; before: number }> {
+  tune.big = FEBRUARY
+  // The six months `beforeEach` wrote go: these two months alone.
+  rmSync(folder(), { recursive: true, force: true })
+  mkdirSync(folder(), { recursive: true })
+  writeFolderText(folder(), source(2, 80))
+  const s = start()
+  await settled(s)
+  await settle(s)
+  await vi.advanceTimersByTimeAsync(40_000)
+  await settled(s)
+  const before = versions().length
+  updateBlock(ctxOf(s), NODE, 'Phase 1 — Local', null)
+  await vi.advanceTimersByTimeAsync(1_000)
+  return { s, before }
+}
+
+/** When January's holders all show the new name: its last write. */
+const januaryDone = (ticks: readonly Tick[]) => ticks.find(t => t.jan === 80)?.ms ?? null
+
+describe("a large month in a rename's catch-up lands at the end of its steps (E107, the user's answer of 2026-12-02)", () => {
+  it('a large month waits past the second and lands once at the end of its steps; the small month before it lands first', { timeout: 60_000 }, async () => {
+    const { s, before } = await renamedWithLargeFebruary()
+    const ticks = await tick(s, 10_000)
+    const febWrites = ticks.filter(t => t.febWritten)
+    expect(febWrites).toHaveLength(1)
+    const febAt = febWrites[0]?.ms ?? 0
+    expect(ticks.find(t => t.ms === febAt - 20)?.feb ?? 0).toBe(0)
+    expect(febWrites[0]?.feb).toBe(80)
+    const janLast = Math.max(...ticks.filter(t => t.janWritten).map(t => t.ms))
+    expect(febAt - janLast).toBeGreaterThanOrEqual(1_000)
+    expect(behind(s)).toBe(0)
+    await vi.advanceTimersByTimeAsync(40_000)
+    await settled(s)
+    expect(versions()).toHaveLength(before + 1)
+    expect(halfVersions()).toEqual([])
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  it('a word typed on Home during a large month\'s steps is saved, and the month waits for its end', { timeout: 60_000 }, async () => {
+    const { s } = await renamedWithLargeFebruary()
+    /** When the word was typed, and the first tick at which Home holds it. */
+    const seen = { typedAt: null as number | null, savedAt: null as number | null }
+    const ticks = await tick(s, 10_000, (now, all) => {
+      const done = januaryDone(all)
+      if (seen.typedAt === null && done !== null && now.ms >= done + 300) {
+        seen.typedAt = now.ms
+        updateBlock(ctxOf(s), OTHER, 'Another row, typed again', null)
+      }
+      if (seen.savedAt === null && read('home.org').includes('Another row, typed again')) seen.savedAt = now.ms
+    })
+    expect(seen.typedAt).not.toBeNull()
+    const febWrites = ticks.filter(t => t.febWritten)
+    expect(febWrites).toHaveLength(1)
+    const febAt = febWrites[0]?.ms ?? 0
+    expect(ticks.find(t => t.ms === febAt - 20)?.feb ?? 0).toBe(0)
+    expect(febWrites[0]?.feb).toBe(80)
+    expect(seen.savedAt).not.toBeNull()
+    expect(seen.savedAt ?? Infinity).toBeLessThan(febAt)
+    expect(behind(s)).toBe(0)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(divergence()).toBe(false)
+  })
+
+  it("a quit during a large month's steps lands what they rendered, and the next launch writes the rest", { timeout: 60_000 }, async () => {
+    let { s } = await renamedWithLargeFebruary()
+    let quit = false
+    await tick(s, 10_000, async (now, all) => {
+      const done = januaryDone(all)
+      if (quit || done === null || now.ms < done + 300) return
+      quit = true
+      await s.quit(0)
+      session = null
+    })
+    expect(quit).toBe(true)
+    expect(renamedIn(JANUARY)).toBe(80)
+    expect(renamedIn(FEBRUARY)).toBeGreaterThanOrEqual(1)
+    expect(renamedIn(FEBRUARY)).toBeLessThanOrEqual(79)
+    s = start()
+    expect(behind(s)).toBe(1)
+    await tick(s, 10_000)
+    expect(renamedIn(FEBRUARY)).toBe(80)
     expect(behind(s)).toBe(0)
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)

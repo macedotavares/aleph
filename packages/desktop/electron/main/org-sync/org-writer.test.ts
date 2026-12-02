@@ -1042,28 +1042,28 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
     })
   })
 
-  // A large file is read and cut before any step renders it, and the cut
-  // file is kept for that step. The bound on the files the writer keeps
-  // counts the ones no step holds: counted with them, the files ahead
-  // filled it, the cut file was the one let go, and the steps read and cut
-  // it again without end (found in the build of part 2e, 2026-11-21).
+  // A large file is read and cut before any step renders it, and the cut file
+  // kept for that step, whatever the bound on kept files (part 2e, 2026-11-21);
+  // since E107 (decision 4) the small files ahead land before it is read.
   it.each([
-    ['four files ahead, the writer keeping four, and the fifth large', undefined, 4],
-    ['two files ahead, the writer keeping two, and the third large', 2, 2],
-  ] as const)('a large file read and cut while files are ahead is rendered by the next step: %s', (_name, held, ahead) => {
+    ['four small months landed, the writer keeping four, and the fifth large', undefined, 4],
+    ['two small months landed, the writer keeping two, and the third large', 2, 2],
+  ] as const)('a large file read and cut once the files ahead land is rendered by the next step: %s', (_name, held, ahead) => {
     monthly(
       ({ db, ctx, folder, writer, land, named }) => {
         updateBlock(ctx, NODE, 'Phase 1 — Local', null)
         land(writer.render())
         const kinds: Array<LabelStep | null> = []
-        for (let n = 0; n < 30 && kinds[kinds.length - 1] !== null; n++) kinds.push(writer.stepLabels())
-        const rendered = (n: number) => Array.from({ length: n }, () => 'rendered')
-        // The small months first, then the large one, read and cut with them ahead (E107).
-        expect(kinds).toEqual([...rendered(5), 'read', 'primed', 'rendered', null])
-        // Every holder is rendered, and none written.
-        expect(writer.aheadOf.files).toBe(6)
-        for (const path of MONTHS6) expect(named(path)).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
-        expect(land(writer.render())).toEqual(MONTHS6)
+        for (let n = 0; n < 30 && kinds[kinds.length - 1] !== null; n++) {
+          kinds.push(writer.stepLabels())
+          if (kinds[kinds.length - 1] === 'landing') land(writer.render())
+        }
+        // The small months first, landed; then the large one, read and cut with nothing ahead.
+        expect(kinds).toEqual([...Array.from({ length: 5 }, () => 'rendered'), 'landing', 'read', 'primed', 'rendered', null])
+        // Every holder is rendered, and only the large month's are not written.
+        expect(writer.aheadOf.files).toBe(1)
+        for (const path of MONTHS6) expect(named(path)).toEqual(Array.from({ length: 3 }, () => (path === MONTHS6[ahead] ? 'Phase 1' : 'Phase 1 — Local')))
+        expect(land(writer.render())).toEqual([MONTHS6[ahead]])
         for (const path of MONTHS6) expect(named(path)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
         expect(behindCount(db)).toBe(0)
         for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)

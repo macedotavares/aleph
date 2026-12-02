@@ -43,7 +43,7 @@ export interface StepCosts {
    * pages its holders are in, and always one page at least (E107).
    */
   stepChars: number
-  /** The characters of a month's pages kept ahead past which they land, whatever the cadence (E107). */
+  /** The characters of a large month's pages kept ahead past which they land, whatever the cadence (E107). */
   landChars: number
 }
 
@@ -85,9 +85,10 @@ export const STEP_COSTS: StepCosts = {
   // process out of memory. The time each holder costs (`holderMs`) leaves
   // these characters out: at the bound a step renders for about 30 ms.
   stepChars: 4 * 1_048_576,
-  // The pages kept ahead land at 32 M characters, before the second's
-  // cadence: about 64 MB as two-byte text, with their cuts beside them.
-  landChars: 32 * 1_048_576,
+  // A large month's pages kept ahead land past 64 Mi characters (E107, the
+  // user's answer of 2026-12-02): 64 MiB of the file, as its size is read,
+  // and 128 MiB as the two-byte text the writer holds, with their cuts beside.
+  landChars: 64 * 1_048_576,
 }
 
 /** What a step's file costs it: its render, and its read and cut when the writer doesn't hold it (`planStep`). */
@@ -103,4 +104,30 @@ export function primesFirst(f: { mb: number; held: boolean; byPages?: boolean },
 /** Whether a file of `bytes` is too large to read, cut and render in one step: a Library month that size is a large month, caught up on its own (E107). */
 export function tooLargeForAStep(bytes: number, costs: StepCosts = STEP_COSTS): boolean {
   return primesFirst({ mb: bytes / 1_048_576, held: false }, costs)
+}
+
+/**
+ * What a rename's catch-up rendered lands this long after the first step
+ * that rendered since the last save's render (EA15b part 2e, decision 9,
+ * the user's answer of 2026-11-20): a large file is written about once a
+ * second, where it was written once a step.
+ */
+const CATCH_UP_LAND_MS = 1000
+/**
+ * Or once the steps hold this many files ahead of the folder: the writer
+ * keeps each until its save, so the bound keeps its memory to two steps'
+ * worth of small files.
+ */
+const CATCH_UP_LAND_FILES = 8
+
+/**
+ * Whether what a rename's catch-up rendered lands now (EA15b part 2e,
+ * decision 9; E107, the user's answer of 2026-12-02): a large month the
+ * steps work on lands at their end or past `landChars` alone (`owed`),
+ * whatever the second; small files a second after the first step that
+ * rendered since the last landing, at eight files ahead, or when owed.
+ */
+export function landNow(ahead: { files: number; month: boolean; owed: boolean }, waitedMs: number): boolean {
+  if (ahead.month) return ahead.owed
+  return ahead.owed || waitedMs >= CATCH_UP_LAND_MS || ahead.files >= CATCH_UP_LAND_FILES
 }

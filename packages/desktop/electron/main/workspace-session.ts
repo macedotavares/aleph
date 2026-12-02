@@ -174,7 +174,7 @@ const TAKE_JOB_BYTES = 16 * 1024
  * `ALEPH_SAVE_JOB_BLOCKS` sets another; a negative one sends no save there.
  */
 const SAVE_JOB_BLOCKS = 500
-/** Or from how many files reached: the count a catch-up's landings keep ahead (`CATCH_UP_LAND_FILES`). */
+/** Or from how many files reached: the count a catch-up's landings keep ahead (`CATCH_UP_LAND_FILES`, `org-sync/step-costs.ts`). */
 const SAVE_JOB_FILES = 8
 /**
  * Or several files whose recorded sizes pass this together: what the writer
@@ -206,19 +206,6 @@ const IDLE_CHECK_MS = 30_000
 const CATCH_UP_GAP_MS = 20
 /** How long the swap of an index built behind the window waits before it asks again whether a large write has ended (EA15b part 3). */
 const SWAP_RETRY_MS = 100
-/**
- * What a rename's catch-up rendered lands this long after the first step
- * that rendered since the last save's render (EA15b part 2e, decision 9,
- * the user's answer of 2026-11-20): a large file is written about once a
- * second, where it was written once a step.
- */
-const CATCH_UP_LAND_MS = 1000
-/**
- * Or once the steps hold this many files ahead of the folder: the writer
- * keeps each until its save, so the bound keeps its memory to two steps'
- * worth of small files.
- */
-const CATCH_UP_LAND_FILES = 8
 
 /**
  * Unbroken editing is committed this often (H1, docs/plans/history.md), so an
@@ -1719,6 +1706,8 @@ export function createWorkspaceSession(
       // A large save renders in the jobs process (EA15b part 3): the
       // debounced one alone, which nothing waits for.
       const away = !wait && !step && jobs !== undefined && saveJobBlocks >= 0
+      // A save nothing waits for leaves a large month the catch-up works on ahead (E107).
+      const keep = !wait && !step
       if (away && writer.waiting() > saveJobBlocks && saveAway(by)) return
       // A landing of a rename's catch-up counts from the step that asked for it (EA15b part 2d).
       const start = begun ?? performance.now()
@@ -1728,11 +1717,11 @@ export function createWorkspaceSession(
       try {
         // One that reaches more files than a save renders here gives its
         // record back and goes there too.
-        const bounded = away ? writer.render({ files: SAVE_JOB_FILES, bytes: SAVE_JOB_BYTES }) : writer.render()
+        const bounded = away ? writer.render({ files: SAVE_JOB_FILES, bytes: SAVE_JOB_BYTES }, keep) : writer.render(undefined, keep)
         if (bounded !== null) out = bounded
         else {
           if (saveAway(by)) return
-          out = writer.render()
+          out = writer.render(undefined, keep)
         }
       } catch (err) {
         writer.reset('a render failed')
@@ -1942,7 +1931,7 @@ export function createWorkspaceSession(
      * once the writes pause, the files its holders' headings are in, a few
      * at a time (`OrgWriter.stepLabels`). A step renders and writes nothing
      * (part 2e): what the steps rendered lands in one save about once a
-     * second, at eight files ahead, or at their end (`landDue`, `landSteps`).
+     * second, at eight files ahead, or at their end, and a large month at its end or past 64 Mi characters of pages (`landDue`, `landSteps`).
      * A write in between goes first, its save taking what they rendered too,
      * and the catch-up follows that save's landing.
      */
@@ -2032,14 +2021,13 @@ export function createWorkspaceSession(
 
     /**
      * Whether what the catch-up's steps rendered lands now (EA15b part 2e,
-     * decision 9): a second after the first step that rendered since the
-     * last save's render, `at` being the start of the one that just did, or
-     * with eight files ahead.
+     * decision 9; E107): `OrgWriter.landDue`, counted from the first step
+     * that rendered since the last save's render, `at` being the start of
+     * the one that just did.
      */
     const landDue = (at: number): boolean => {
       aheadSince ??= at
-      // Or sooner, when the month in progress is done or its pages ahead grew large (E107).
-      return performance.now() - aheadSince >= CATCH_UP_LAND_MS || writer.aheadOf.files >= CATCH_UP_LAND_FILES || writer.landOwed()
+      return writer.landDue(performance.now() - aheadSince)
     }
 
     /**

@@ -114,12 +114,12 @@ interface Run {
 /**
  * `fn` on the source's workspace, its writer taking ten holders a step, as
  * `org-writer.test.ts`'s `sized` sets one up; `options` sets its costs, the
- * sizes it reads and a file it has no copy of otherwise.
+ * sizes it reads, a file it has no copy of otherwise, and the files it keeps.
  */
 function workspace<T>(
   fn: (run: Run) => T,
   text = source(),
-  options: { costs?: StepCosts; sizeOf?: (path: string) => number; noCopy?: string } = {},
+  options: { costs?: StepCosts; sizeOf?: (path: string) => number; noCopy?: string; held?: number } = {},
 ): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-step-pages-'))
   const db = openDatabase(dir)
@@ -127,7 +127,7 @@ function workspace<T>(
     loadWorkspace(db, text)
     const ctx: Ctx = { db, requestOrgSync: () => {} }
     const folder = new Map<string, string>(renderFolder(db).files)
-    const writer = new OrgWriter(db, null, path => (path === options.noCopy ? null : (folder.get(path) ?? null)), undefined, {
+    const writer = new OrgWriter(db, null, path => (path === options.noCopy ? null : (folder.get(path) ?? null)), options.held, {
       costs: options.costs ?? { ...STEP_COSTS, maxHolders: 10, firstHolders: 10 },
       sizeOf: options.sizeOf ?? (path => folder.get(path)?.length ?? 0),
     })
@@ -525,5 +525,245 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
       expect(renderSteps([file])).toMatchObject({ whole: 1, byPages: 0 })
       expect(file.text).toBe(renderFiles(db, [MARCH])!.get(MARCH))
     })
+  }, 60_000)
+})
+
+/** March a large month, every other file small. */
+const marchLarge = (path: string) => (path === MARCH ? 30 * 1_048_576 : 0)
+/** 300 pages of March, two rows each, row 1 holding Draft, the holders made in turn. */
+const marchPages = Array.from({ length: 300 }, () => ({ month: 3, rows: 2, holders: [1] }))
+const heldInTurn = (n: number) => new Date(2026, 4, 1, 8, 0).getTime() + n * 60_000
+
+/**
+ * The steps to the end as the session takes them, `waited` ms after the
+ * first that rendered: a `'landing'` step lands, and a rendered one when
+ * `landDue` says so. The landings that wrote March.
+ */
+function landEachDue(run: Run, waited: number): number {
+  const { writer } = run
+  let writes = 0
+  const land = (out: RenderedOrg) => {
+    if (out.files.has(MARCH)) writes++
+    run.land(out)
+  }
+  for (let n = 0; n <= 2000; n++) {
+    const kind = writer.stepLabels()
+    if (kind === null) {
+      if (writer.ahead()) land(writer.render())
+      return writes
+    }
+    if (kind === 'landing' || (kind === 'rendered' && writer.landDue(waited))) land(writer.render())
+  }
+  throw new Error("the catch-up doesn't end")
+}
+
+/** Steps until `count` of them rendered, landing nothing. */
+function stepUntilRendered(run: Run, count = 3): void {
+  let rendered = 0
+  for (let n = 0; rendered < count; n++) {
+    if (n > 100) throw new Error('too few steps rendered')
+    const kind = run.writer.stepLabels()
+    if (kind === null) throw new Error('the catch-up ended')
+    if (kind === 'rendered') rendered++
+  }
+}
+
+describe("a large month lands at the end of its steps, or past its bound (E107, the user's answer of 2026-12-02)", () => {
+  it('a large month lands once, at the end of its steps, though a second passed at every step', () => {
+    workspace(
+      run => {
+        rename(run)
+        expect(landEachDue(run, 10_000)).toBe(1)
+        expect(behind(run.db)).toBe(0)
+        sameAsFull('caught up', run.db, run.folder)
+      },
+      pagesSource(marchPages, heldInTurn),
+      { costs: { ...STEP_COSTS, firstHolders: 250, maxHolders: 20, stepChars: 4_000 }, sizeOf: marchLarge },
+    )
+  }, 60_000)
+
+  it('past its bound, a large month lands each time its pages ahead pass it, and only then', () => {
+    workspace(
+      run => {
+        const { db, folder, writer, land } = run
+        rename(run)
+        // At each step that rendered: what the second and none give, and what is owed.
+        const asked: Array<{ late: boolean; now: boolean; owed: boolean }> = []
+        let bySize = 0
+        for (let n = 0; ; n++) {
+          if (n > 2000) throw new Error("the catch-up doesn't end")
+          const kind = writer.stepLabels()
+          if (kind === null) break
+          if (kind === 'landing') land(writer.render())
+          if (kind !== 'rendered' || writer.aheadOf.files === 0) continue
+          const owed = writer.landOwed()
+          asked.push({ late: writer.landDue(10_000), now: writer.landDue(0), owed })
+          if (!owed) continue
+          // The landings owed while the month still had holders to render: by size.
+          if (behind(db) > 0 && writer.stepRead.rows > 0) bySize++
+          land(writer.render())
+        }
+        if (writer.ahead()) land(writer.render())
+        expect(asked.length).toBeGreaterThan(10)
+        expect(asked.map(a => [a.late, a.now])).toEqual(asked.map(a => [a.owed, a.owed]))
+        expect(bySize).toBeGreaterThan(2)
+        expect(behind(db)).toBe(0)
+        sameAsFull('caught up', db, folder)
+      },
+      pagesSource(marchPages, heldInTurn),
+      { costs: { ...STEP_COSTS, firstHolders: 250, maxHolders: 20, stepChars: 4_000, landChars: 10_000 }, sizeOf: marchLarge },
+    )
+  }, 60_000)
+
+  it("the small files the steps rendered land before a large month's first step", () => {
+    const pages = [...Array.from({ length: 30 }, () => ({ month: 4, rows: 2, holders: [1] })), ...marchPages]
+    workspace(
+      run => {
+        const { db, folder, writer, land } = run
+        rename(run)
+        const kinds: Array<{ kind: string; path: string | null; ahead: number }> = []
+        for (let n = 0; ; n++) {
+          if (n > 2000) throw new Error("the catch-up doesn't end")
+          const kind = writer.stepLabels()
+          if (kind === null) break
+          kinds.push({ kind, path: writer.stepRead.path, ahead: writer.aheadOf.files })
+          // The second not yet passed: the small files are never landed by time.
+          if (kind === 'landing' || (kind === 'rendered' && writer.landDue(0))) land(writer.render())
+        }
+        if (writer.ahead()) land(writer.render())
+        const read = kinds.findIndex(k => k.kind === 'read' && k.path === MARCH)
+        expect(read).toBeGreaterThan(0)
+        expect(kinds[read - 1]?.kind).toBe('landing')
+        expect(kinds[read]?.ahead).toBe(0)
+        sameAsFull('caught up', db, folder)
+        expect(behind(db)).toBe(0)
+      },
+      pagesSource(pages, heldInTurn),
+      { costs: { ...STEP_COSTS, firstHolders: 250 }, sizeOf: marchLarge },
+    )
+  }, 60_000)
+
+  it('a save nothing waits for leaves the large month ahead, and its steps land it at their end', () => {
+    workspace(
+      run => {
+        const { db, ctx, folder, writer, land } = run
+        rename(run)
+        stepUntilRendered(run)
+        updateBlock(ctx, HOME_ROW, 'A row on Home, typed', null)
+        const out = writer.render(undefined, true)
+        land(out)
+        expect(out.files.has('home.org')).toBe(true)
+        expect(out.files.has(MARCH)).toBe(false)
+        expect(writer.aheadOf.files).toBe(1)
+        expect(labels(folder.get(MARCH) ?? '')).toEqual({ Draft: 80 })
+        expect(out.labels).toHaveLength(0)
+        expect(landEachDue(run, 10_000)).toBe(1)
+        expect(behind(db)).toBe(0)
+        sameAsFull('caught up', db, folder)
+      },
+      source(),
+      { sizeOf: marchLarge },
+    )
+  }, 60_000)
+
+  it('a write in the large month between its steps: the save that would keep it writes it, with its pages', () => {
+    workspace(
+      run => {
+        const { db, ctx, folder, writer, land } = run
+        rename(run)
+        stepUntilRendered(run)
+        updateBlock(ctx, row(1234, 2), 'Row 1234.2, typed between steps', null)
+        land(writer.render(undefined, true))
+        expect(folder.get(MARCH)).toContain('Row 1234.2, typed between steps')
+        expect(labels(folder.get(MARCH) ?? '')['Draft, reviewed']).toBeGreaterThan(0)
+        expect(writer.aheadOf.files).toBe(0)
+        catchUp(run)
+        expect(behind(db)).toBe(0)
+        sameAsFull('caught up', db, folder)
+      },
+      source(),
+      { sizeOf: marchLarge },
+    )
+  }, 60_000)
+
+  it('a seeded walk of steps, writes in and out of the month, and saves that keep it or take it, ends as a full render', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      workspace(
+        run => {
+          const { db, ctx, folder, writer, land } = run
+          const rng = seeded(seed)
+          rename(run)
+          /** What a save left out that it should have written. */
+          const missed: string[] = []
+          let ended = false
+          for (let action = 0; action < 60; action++) {
+            const r = rng()
+            const at = `seed ${String(seed)}, action ${String(action)}`
+            if (r < 0.6) {
+              if (ended) continue
+              const kind = writer.stepLabels()
+              if (kind === null) ended = true
+              else if (kind === 'landing' || (kind === 'rendered' && writer.landDue(10_000))) land(writer.render())
+            } else if (r < 0.7) {
+              const k = Math.floor(rng() * 2000)
+              const text = `Row ${String(k)}.2, typed at ${at}`
+              updateBlock(ctx, row(k, 2), text, null)
+              land(writer.render(undefined, true))
+              if (!(folder.get(MARCH) ?? '').includes(text)) missed.push(`${at}: March lacks the row typed in it`)
+            } else if (r < 0.85) {
+              updateBlock(ctx, HOME_ROW, `A row on Home, typed at ${at}`, null)
+              land(writer.render(undefined, true))
+              for (const [path, text] of renderFolder(db).files) if (path !== MARCH && folder.get(path) !== text) missed.push(`${at}: ${path} differs from a full render`)
+            } else land(writer.render())
+          }
+          landEachDue(run, 10_000)
+          expect(missed).toEqual([])
+          expect(behind(db)).toBe(0)
+          sameAsFull(`seed ${String(seed)}`, db, folder)
+        },
+        source(),
+        { sizeOf: marchLarge },
+      )
+    }
+  }, 240_000)
+
+  // The bug of part 2e (2026-11-21), in the shape E107 left it: a large file
+  // outside the Library is no large month, so it is read and cut among the
+  // small files, with the files the steps rendered still ahead. The writer
+  // keeps one file besides them: the cut file stays for the step that
+  // renders it, and is read once.
+  it('a large file outside the Library, read and cut while files are ahead, is rendered by the next step', () => {
+    const homeRow = (k: number) => `dd000000-0000-4000-d000-${String(k).padStart(12, '0')}`
+    const made = (month: number, day: number, minute: number) => stamp(new Date(2026, month - 1, day, 8, minute).getTime())
+    // Draft a page of December's month, so the rename's save renders no Home.
+    let text = `* Root\n${drawer(ROOT_BLOCK_ID, at)}** Home\n${drawer(HOME_BLOCK_ID, at)}`
+    for (let k = 0; k < 6; k++) text += `*** A row on Home, ${String(k)}\n${drawer(homeRow(k), made(6, 1, k), holds)}`
+    text += `** Library\n${drawer('00000000-0000-0000-0000-000000000002', at)}*** Draft\n${drawer(NODE, stamp(new Date(2025, 11, 1, 9, 0).getTime()))}`
+    for (let m = 1; m <= 4; m++) {
+      text += `*** Page of month ${String(m)}\n${drawer(pageId(m), made(m, 1, 0))}`
+      for (let r = 0; r < 3; r++) text += `**** Row ${String(m)}.${String(r)}\n${drawer(rowId(m, r), made(m, 2, r), holds)}`
+    }
+    text += `** Properties\n${drawer('00000000-0000-0000-0000-000000000005', at)}*** stage\n${drawer(FIELD, at, ':TYPE: free\n')}`
+    workspace(
+      run => {
+        const { db, folder, writer, land } = run
+        rename(run)
+        const kinds: Array<{ kind: string | null; path: string | null; ahead: number }> = []
+        for (let n = 0; n < 30 && kinds[kinds.length - 1]?.kind !== null; n++) {
+          const kind = writer.stepLabels()
+          kinds.push({ kind, path: writer.stepRead.path, ahead: writer.aheadOf.files })
+        }
+        // The four months rendered and kept ahead; Home read and cut with them ahead, once, then rendered.
+        expect(kinds.map(k => k.kind)).toEqual(['rendered', 'rendered', 'rendered', 'rendered', 'read', 'primed', 'rendered', 'rendered', null])
+        expect(kinds[4]).toEqual({ kind: 'read', path: 'home.org', ahead: 4 })
+        expect(writer.aheadOf.files).toBe(5)
+        land(writer.render())
+        expect(labels(folder.get('home.org') ?? '')).toEqual({ 'Draft, reviewed': 6 })
+        expect(behind(db)).toBe(0)
+        sameAsFull('caught up', db, folder)
+      },
+      text,
+      { costs: { ...STEP_COSTS, maxHolders: 3, firstHolders: 3, maxFiles: 1 }, sizeOf: path => (path === 'home.org' ? 30 * 1_048_576 : 0), held: 1 },
+    )
   }, 60_000)
 })

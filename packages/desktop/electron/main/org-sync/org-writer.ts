@@ -41,7 +41,7 @@ import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile, type HeadingCut } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
 import { FilesCarry, HeldFile, IndexFiles, noChanges, renderHeld, renderSteps, rendersByPages, type WalkChanges } from './file-scope.js'
-import { STEP_COSTS, fileCost, primesFirst, tooLargeForAStep, type StepCosts } from './step-costs.js'
+import { STEP_COSTS, fileCost, landNow, primesFirst, tooLargeForAStep, type StepCosts } from './step-costs.js'
 import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
 import { renderFolder } from './sync.js'
@@ -676,7 +676,7 @@ export class OrgWriter {
    * month in progress while it has any; else the small files, several a
    * step as the plan takes them; else the next large month. 'land' while
    * the month in progress has none of them and waits for its landing; null
-   * with no holder left.
+   * with no holder left. 'land' too while files are ahead and a large month is next.
    */
   private nextUnit(entry: Catching, large: (path: string) => boolean): { paths: string[]; month: string | null } | 'land' | null {
     if (this.month !== null) {
@@ -687,6 +687,8 @@ export class OrgWriter {
     }
     const small = [...entry.queues].filter(([path, queue]) => queue.length > 0 && !large(path)).map(([path]) => path)
     if (small.length > 0) return { paths: small, month: null }
+    // The small files ahead land before a large month starts (E107): they keep the second's cadence, and the month lands alone.
+    if (this.unsaved.size > 0 && [...entry.queues.values()].some(queue => queue.length > 0)) return 'land'
     for (const [path, queue] of entry.queues) if (queue.length > 0) return { paths: [path], month: path }
     return null
   }
@@ -742,6 +744,17 @@ export class OrgWriter {
     let chars = 0
     for (const file of this.unsaved.values()) chars += file.pagesAhead
     return chars > (this.steps.costs ?? STEP_COSTS).landChars
+  }
+
+  /**
+   * Whether what the steps rendered lands now (`landNow`): a large month the
+   * steps work on at their end or past `landChars` alone (E107); anything
+   * else `waitedMs` after the first step that rendered since the last
+   * landing, at eight files ahead, or when `landOwed` says so.
+   */
+  landDue(waitedMs: number): boolean {
+    const month = this.month !== null && this.unsaved.has(this.month)
+    return landNow({ files: this.unsaved.size, month, owed: this.landOwed() }, waitedMs)
   }
 
   /** The files the writer holds now, the ones the steps rendered among them: the tests read them. */
@@ -830,10 +843,11 @@ export class OrgWriter {
    * `bounds` (EA15b part 3), a render that would reach more files than they
    * allow renders nothing: the writer takes back what it drained
    * (`giveBack`) and answers null, for the save to render in the jobs process.
+   * `keepMonth`, for a save nothing waits for: a large month the steps work on stays ahead, unless its landing is owed or the writes reach its file (E107).
    */
-  render(bounds: SaveBounds): RenderedOrg | null
-  render(): RenderedOrg
-  render(bounds?: SaveBounds): RenderedOrg | null {
+  render(bounds: SaveBounds, keepMonth?: boolean): RenderedOrg | null
+  render(bounds?: undefined, keepMonth?: boolean): RenderedOrg
+  render(bounds?: SaveBounds, keepMonth = false): RenderedOrg | null {
     const db = this.db
     const recorded = this.drain()
     // The name each listed node's holders take from this render on is one
@@ -856,6 +870,8 @@ export class OrgWriter {
     this.relabel = new Map()
     const named = this.named
     this.named = new Set()
+    // A save nothing waits for leaves the large month the steps work on ahead, its landing not owed (E107).
+    let kept = keepMonth && this.coldReason === null && this.month !== null && !this.landOwed() ? (this.unsaved.get(this.month) ?? null) : null
     const unsaved = this.unsaved
     this.unsaved = new Map()
     const relabelled = [...relabel.values()].flat()
@@ -875,7 +891,9 @@ export class OrgWriter {
     if (this.coldReason === null) {
       const reached = touchedFiles(db, recorded, this.keys)
       const paths = forced === null ? reached.paths : new Set([...reached.paths, ...forced.paths])
-      for (const path of relabel.keys()) paths.add(path)
+      // Unless the writes reach the month: their save writes it, with its pages.
+      if (kept !== null && paths.has(kept.path)) kept = null
+      for (const path of relabel.keys()) if (path !== kept?.path) paths.add(path)
       // Past what one save renders here: everything this render took goes
       // back as it was, for the save's ask (`away`).
       if (bounds !== undefined && pastBounds(db, paths, bounds)) {
@@ -917,6 +935,7 @@ export class OrgWriter {
         }
       }
       if (files !== null) {
+        if (kept !== null) this.holdBack(kept, relabel.get(kept.path) ?? [], stepped)
         this.keep(rendering)
         const cuts = new Map<string, HeadingCut>()
         for (const file of rendering) if (file.headings !== null) cuts.set(file.path, file.headings)
@@ -938,7 +957,7 @@ export class OrgWriter {
           rendered: files.size,
           rows: rendering.reduce((n, file) => n + file.read.rows, 0),
           touched,
-          labels: stepped,
+          labels: kept === null ? stepped : [],
         }
       }
       this.coldReason = 'a file a render alone can\'t scope'
@@ -1021,6 +1040,17 @@ export class OrgWriter {
         if (older) before -= file.length
       }
     }
+  }
+
+  /**
+   * A large month a save left ahead (`render`'s `keepMonth`, E107): still the
+   * steps', with the holders they rendered into it, and the nodes they
+   * finished waiting for its landing.
+   */
+  private holdBack(month: HeldFile, holders: string[], stepped: LabelsWritten): void {
+    this.unsaved.set(month.path, month)
+    this.relabel.set(month.path, holders)
+    this.stepped = stepped
   }
 
   /**
