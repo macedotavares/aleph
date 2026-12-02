@@ -47,6 +47,10 @@ and shows its count.
    stand still for tens of seconds. The seconds line is the sign of life. If the
    first measured run shows the bar stalling, weight it by bytes read; the words
    keep saying files. Not built until measured.
+   *Overturned 2026-12-02:* part 2 measured the open, and the files are read in
+   its first moments (42 ms of 10 s at 25,000 nodes), so neither a count of
+   files nor a bar by bytes would move. Miguel's word the same day: the load
+   and the join count nodes, part 6 (#1227).
 5. **No automatic stop of a slow open.** A legitimate open at 500,000 nodes runs
    over two minutes. After 60 s with no change the card adds one sentence saying
    quitting is safe (a stop at any seam is repaired at the next open, part 8b).
@@ -447,6 +451,7 @@ proposals for Miguel's confirmation before dispatch.
 | 3 | The pill: past-tense ends, bar, time left, the failure hold (4.2 without Cancel) | Sonnet, medium | S |
 | 4 | Cancel: flag, rollback, the keepers told, the gate's exemptions, the types (4.2) | Opus, high | M |
 | 5 | The arriving change's line (4.3) | Sonnet, high | S to M |
+| 6 | The opening card counts nodes through the load and the join, its bar weighted by each pass's share (#1227, added 2026-12-02) | Opus, high, planned first | M |
 
 Claude-Code-paced, the whole is about two days, the opening card and Cancel
 being most of it. Parts 1 to 3 do not depend on Cancel and can land first.
@@ -459,8 +464,8 @@ being most of it. Parts 1 to 3 do not depend on Cancel and can land first.
 - **The undo cursor moved by a rolled-back write.** The test above catches it.
 - **A line that never clears.** Every write ends with `ended` and an outcome,
   on a commit, a cancel and a throw; the spec holds each.
-- **Counts that stand still.** If the opening's bar stalls on a large month in
-  the first measured run (decision 4), weight it by bytes.
+- **Counts that stand still.** The load's and the join's time is in passes over
+  every node, not in reading the files (part 2, measured): part 6 counts nodes.
 - **A timer's reading.** The card's 0.3, 1, 5, 15 and 60 s run on the window's
   clock; a window opened late (hidden, then shown) measures from the first
   `opening` status it heard.
@@ -492,8 +497,8 @@ For the main session, once the backlog has moved:
    (`Saving 3 of 12 files… Aleph quits when it’s done.`).
 4. **The search box's footer** says `Indexing` and `blocks`: rewrite to the guide
    (done by part 1 if it ships first).
-5. **The opening card's bar by bytes**, only if the first measured run shows a
-   stall on a large month (decision 4).
+5. **The opening card counts nodes through the load and the join** (#1227,
+   filed as a bar by bytes, rewritten 2026-12-02 at Miguel's word): part 6.
 6. **A rollback's cost at 100k** to measure, for Cancel's budget.
 
 ## 9. Built
@@ -513,7 +518,7 @@ For the main session, once the backlog has moved:
 
 **Part 2, built 2026-12-02** (the same session). `WorkspaceOpening` on a clock of its own (`hooks/useOpeningClock.ts`: the card's 1, 5, 15 and 60 s, the 15 and 60 counted from the last change of phase or count) and the card's words in `lib/opening-words.ts` (`openingLine`, `stoppedWhile`, `OPENING_LONG`); `secondsSoFar` joined `status-words.ts`, and the unit is `@aleph/shared`'s `CountUnit`, which `OpeningProgress.unit` carries. The settle's turns report `done` and `total` in nodes (`startOwedSettle`'s `progress`, at most every 100 ms; the first turn's count rides the first `opening` status). A failed job leaves the workspace `unreadable` with `failedIn`, the phase it stopped in, and the failure card says it and offers `Show the log` (`revealStartupLog`, `aleph:reveal_startup_log`), which shows `startup-error.log` in Finder; the four places that wrote the log write it through `startup-log.ts`. Design-system D145 holds the states and motion. Deviations, for Miguel to overturn:
 
-- **The job's phases send no count.** Measured on a folder grown to 25,000 blocks (2,942 files) in the container: the open's load took about 10 s, of which reading the files took 42 ms; the rest went to the parse (0.5 s), the inserts (2.3 s), the kept graph (3.3 s), the repairs (1.1 s) and the write after (1.2 s). A second computer's join of the same folder took about 10 s more, 9.6 s of it comparing every node between the document and the index (`intoIndex`), and 0.14 s reading the base and the logs; the write after it took 0.8 s, one render of every file with only the changed ones written. A count of files read, of changes taken in, or of files written would reach its end in the first moments and stand there under a full bar, so the load, the join and the write show their words and, once the line has stood still 15 s, the seconds so far. The settle is the one phase whose loop is its work: its count is in nodes, a turn of 1,000 at a time. A count that follows the time would count nodes through the load's and the join's passes; that is a question for Miguel, beside the parked item for a bar by bytes (decision 4).
+- **The job's phases send no count.** Measured on a folder grown to 25,000 blocks (2,942 files) in the container: the open's load took about 10 s, of which reading the files took 42 ms; the rest went to the parse (0.5 s), the inserts (2.3 s), the kept graph (3.3 s), the repairs (1.1 s) and the write after (1.2 s). A second computer's join of the same folder took about 10 s more, 9.6 s of it comparing every node between the document and the index (`intoIndex`), and 0.14 s reading the base and the logs; the write after it took 0.8 s, one render of every file with only the changed ones written. A count of files read, of changes taken in, or of files written would reach its end in the first moments and stand there under a full bar, so the load, the join and the write show their words and, once the line has stood still 15 s, the seconds so far. The settle is the one phase whose loop is its work: its count is in nodes, a turn of 1,000 at a time. A count that follows the time would count nodes through the load's and the join's passes. Miguel's answer, 2026-12-02: the card can't stay so, and the count goes in the backlog; #1227, filed as a bar by bytes, is rewritten to count nodes, and is this stage's part 6.
 - **History's line** is `Reading your notes’ earlier versions…`, the §4.1 table's, where the card said `Reading its earlier versions…`.
 - **The seconds are the whole wait's**, from the card's first status, shown once the line has stood still 15 s: a new phase hides them until it has stood 15 s in its turn.
 - **`ALEPH_OPEN_PAUSE_MS` pauses once**, as the load starts, where the plan read a pause per file read: the read is a few milliseconds of the open, and one pause slows it the same.
