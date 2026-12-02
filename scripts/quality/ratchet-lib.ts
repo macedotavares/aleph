@@ -66,7 +66,10 @@ export function overCounters(ceiling: Record<string, Record<string, number>>, li
 }
 
 /** The ceilings lowered to what is live and no higher: a gain kept. A row that fell to zero is dropped. */
-export function tightenCounters(ceiling: Record<string, Record<string, number>>, live: Record<string, Record<string, number>>): Record<string, Record<string, number>> {
+export function tightenCounters(
+  ceiling: Record<string, Record<string, number>>,
+  live: Record<string, Record<string, number>>,
+): Record<string, Record<string, number>> {
   const out: Record<string, Record<string, number>> = {}
   for (const name of Object.keys(live).sort()) {
     const rows: Record<string, number> = {}
@@ -95,7 +98,13 @@ export function overCeilings(c: Ceilings, lengths: Map<string, number>): Rise[] 
   const out: Rise[] = []
   for (const [file, n] of [...lengths.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const max = c.files[file] ?? c.limit
-    if (n > max) out.push({ file: 'docs/quality/file-size-ceilings.json', what: `${file} has ${n} lines${c.files[file] === undefined ? `, over the limit of ${c.limit}` : ''}`, from: max, to: n })
+    if (n > max)
+      out.push({
+        file: 'docs/quality/file-size-ceilings.json',
+        what: `${file} has ${n} lines${c.files[file] === undefined ? `, over the limit of ${c.limit}` : ''}`,
+        from: max,
+        to: n,
+      })
   }
   return out
 }
@@ -157,7 +166,10 @@ function reach(root: unknown, path: string[], at: string[] = []): Array<{ at: st
   const [head, ...rest] = path
   if (head === undefined) return [{ at, value: root }]
   if (!isObj(root)) return []
-  if (head === '*') return Object.keys(root).sort().flatMap((k) => reach(root[k], rest, [...at, k]))
+  if (head === '*')
+    return Object.keys(root)
+      .sort()
+      .flatMap((k) => reach(root[k], rest, [...at, k]))
   return head in root ? reach(root[head], rest, [...at, head]) : []
 }
 
@@ -224,11 +236,17 @@ export function riseSuppressions(prev: Suppressions, cur: Suppressions, filesBef
   return out
 }
 
-export function riseJscpd(prevConfig: Obj, curConfig: Obj, prevBase: { fingerprints: Record<string, number> } | null, curBase: { fingerprints: Record<string, number> } | null): Rise[] {
+export function riseJscpd(
+  prevConfig: Obj,
+  curConfig: Obj,
+  prevBase: { fingerprints: Record<string, number> } | null,
+  curBase: { fingerprints: Record<string, number> } | null,
+): Rise[] {
   const out: Rise[] = []
   const a = prevConfig['threshold']
   const b = curConfig['threshold']
-  if (typeof a === 'number' && typeof b === 'number' && b > a) out.push({ file: '.jscpd.json', what: 'the duplication threshold (percent of source lines)', from: a, to: b })
+  if (typeof a === 'number' && typeof b === 'number' && b > a)
+    out.push({ file: '.jscpd.json', what: 'the duplication threshold (percent of source lines)', from: a, to: b })
   if (prevBase !== null && curBase !== null) {
     for (const [fp, n] of Object.entries(curBase.fingerprints).sort(([x], [y]) => (x < y ? -1 : 1))) {
       const was = prevBase.fingerprints[fp] ?? 0
@@ -254,7 +272,12 @@ export function riseKnownViolations(prev: Known[], cur: Known[]): Rise[] {
   const out: Rise[] = []
   for (const k of cur) {
     if (before.has(knownKey(k))) continue
-    out.push({ file: '.dependency-cruiser-known-violations.json', what: `${k.rule?.name ?? 'a rule'}: ${k.from ?? ''} -> ${k.to ?? ''} added to the frozen list`, from: 0, to: 1 })
+    out.push({
+      file: '.dependency-cruiser-known-violations.json',
+      what: `${k.rule?.name ?? 'a rule'}: ${k.from ?? ''} -> ${k.to ?? ''} added to the frozen list`,
+      from: 0,
+      to: 1,
+    })
   }
   return out
 }
@@ -278,9 +301,15 @@ export function riseKnip(prev: Obj, cur: Obj): Rise[] {
 
 /** Lines of a list file (`.gitleaksignore`) that the last commit did not hold, comments and blanks apart. */
 export function riseListLines(file: string, prev: string, cur: string): Rise[] {
-  const lines = (t: string): string[] => t.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('#'))
+  const lines = (t: string): string[] =>
+    t
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l !== '' && !l.startsWith('#'))
   const before = new Set(lines(prev))
-  return lines(cur).filter((l) => !before.has(l)).map((l) => ({ file, what: `an allowed line added: ${l}`, from: 0, to: 1 }))
+  return lines(cur)
+    .filter((l) => !before.has(l))
+    .map((l) => ({ file, what: `an allowed line added: ${l}`, from: 0, to: 1 }))
 }
 
 // ------------------------------------------------------------ the commit message

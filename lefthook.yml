@@ -1,0 +1,43 @@
+# Git hooks (docs/quality/gates.md, The commit hook; stage CH1 of docs/plans/code-health.md).
+# `pnpm install` sets them up (lefthook's own postinstall). The commit's
+# checks run side by side on the changed files and fit in 30 seconds on a commit of
+# up to a hundred files; the slow ones (the whole lint, 44 s) run at Stop and
+# in `pnpm lint`. The same jobs run at the end of a Claude Code session
+# (`.claude/hooks/stop-gate.mjs`), through `lefthook run pre-commit`.
+#
+# A gate in the way of a commit gets fixed. `git commit --no-verify` and
+# `LEFTHOOK=0` skip every check, and a Claude Code session may not use them.
+# A raise of a number the ratchet holds is a commit that starts with `ratchet:`.
+
+pre-commit:
+  parallel: true
+  commands:
+    eslint:
+      glob: 'packages/**/*.{ts,tsx}'
+      run: node scripts/quality/hooks/lint-files.mjs {staged_files}
+    prettier:
+      glob: '*.{ts,tsx,mjs}'
+      run: node scripts/quality/hooks/format-check.mjs {staged_files}
+    typecheck:
+      glob: 'packages/**/*.{ts,tsx}'
+      run: node scripts/quality/hooks/typecheck-changed.mjs {staged_files}
+    knip:
+      glob: '{packages/**/*.{ts,tsx},**/package.json,knip.json}'
+      run: pnpm exec knip --no-progress
+    depcruise:
+      glob: '{packages/**/*.{ts,tsx},.dependency-cruiser.cjs,.dependency-cruiser-known-violations.json}'
+      run: pnpm exec depcruise packages --ignore-known
+    jscpd:
+      glob: '{packages/**/*.{ts,tsx},.jscpd.json,.jscpd-baseline.json}'
+      run: pnpm exec jscpd --baseline .jscpd-baseline.json --fail-on-new-clones
+    gitleaks:
+      run: node scripts/quality/hooks/gitleaks.mjs --staged
+    ratchet:
+      run: pnpm check:ratchet --staged --skip-rises
+
+# The message is known only here, so the commit's raises are judged here: a
+# number that rose needs a first line that starts with `ratchet:`.
+commit-msg:
+  commands:
+    ratchet-marker:
+      run: pnpm check:ratchet --message-file {1}

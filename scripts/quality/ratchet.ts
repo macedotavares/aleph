@@ -94,7 +94,7 @@ function show(root: string, rev: string, file: string): string | null {
   try {
     return execFileSync('git', ['show', `${rev}:${file}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 })
   } catch {
-    // why: a file the revision does not hold is an answer, not a failure
+    // why: a file the revision does not hold is an answer, and no failure
     return null
   }
 }
@@ -112,9 +112,7 @@ const has = (root: string, rev: string): boolean => {
 /** The TypeScript files under packages/ in the working tree: tracked, and new ones not yet added. */
 function workingFiles(root: string): string[] {
   const out = git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'packages'])
-  return [...new Set(out.split('\0'))]
-    .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.d\.ts$/.test(f) && fs.existsSync(path.join(root, f)))
-    .sort()
+  return [...new Set(out.split('\0'))].filter((f) => /\.(ts|tsx)$/.test(f) && !/\.d\.ts$/.test(f) && fs.existsSync(path.join(root, f))).sort()
 }
 
 function readJson<T>(root: string, file: string): T | null {
@@ -128,9 +126,9 @@ const writeJson = (root: string, file: string, value: unknown): void => {
 }
 
 const COUNTERS_ABOUT =
-  'The ratchet\'s ceilings for the counters (scripts/quality/ratchet.ts): each number is what the tree held when it was last lowered, by package and kind. A commit may not raise one. `pnpm check:ratchet --tighten` lowers them to what the tree holds; a raise needs a commit that starts with `ratchet:`.'
+  "The ratchet's ceilings for the counters (scripts/quality/ratchet.ts): each number is what the tree held when it was last lowered, by package and kind. A commit may not raise one. `pnpm check:ratchet --tighten` lowers them to what the tree holds; a raise needs a commit that starts with `ratchet:`."
 const CEILINGS_ABOUT =
-  'The ratchet\'s file-size ceilings (scripts/quality/ratchet.ts): a file over the limit holds its length when it was last lowered, and may only shrink. A file with no entry may not pass the limit. `pnpm check:ratchet --tighten` lowers them; a raise needs a commit that starts with `ratchet:`.'
+  "The ratchet's file-size ceilings (scripts/quality/ratchet.ts): a file over the limit holds its length when it was last lowered, and may only shrink. A file with no entry may not pass the limit. `pnpm check:ratchet --tighten` lowers them; a raise needs a commit that starts with `ratchet:`."
 
 interface Held {
   counters: Record<string, Record<string, number>>
@@ -171,7 +169,8 @@ function rises(root: string, prev: Map<string, string | null>, cur: Map<string, 
   const baseline = both('docs/quality/baseline.json')
   if (baseline !== null) out.push(...riseBaseline(baseline[0], baseline[1]))
   const counters = both(COUNTERS_FILE)
-  if (counters !== null) out.push(...riseCounters((counters[0] as { counters: Held['counters'] }).counters, (counters[1] as { counters: Held['counters'] }).counters))
+  if (counters !== null)
+    out.push(...riseCounters((counters[0] as { counters: Held['counters'] }).counters, (counters[1] as { counters: Held['counters'] }).counters))
   const ceilings = both(CEILINGS_FILE)
   if (ceilings !== null) out.push(...riseCeilings(ceilings[0] as Ceilings, ceilings[1] as Ceilings))
   const sup = both('eslint-suppressions.json')
@@ -257,7 +256,7 @@ function main(): number {
   add('counter', overCounters(counterFile.counters, live))
   add('file size', overCeilings(ceilings, lengths))
 
-  let comparedWith = 'nothing (no commit yet)'
+  let comparedWith = opt.skipRises ? 'nothing (rises are judged at the commit message)' : 'nothing (no commit yet)'
   if (!opt.skipRises && has(root, opt.against)) {
     comparedWith = opt.staged ? `${opt.against}, from the staged files` : `${opt.against}, from the working tree`
     const prev = snapshot(root, opt.against).files
@@ -271,7 +270,9 @@ function main(): number {
   for (const v of violations) console.error(`ratchet ${label.get(v) as string}: ${v.what}: ${v.from} -> ${v.to} (${v.file})`)
 
   if (hard.length > 0) {
-    console.error(`\nratchet: ${hard.length} number(s) in the tree are above what the ratchet holds. Bring them down. A raise made on purpose is a commit that starts with \`ratchet:\`, with the ceiling raised in the same commit by the user.`)
+    console.error(
+      `\nratchet: ${hard.length} number(s) in the tree are above what the ratchet holds. Bring them down. A raise made on purpose is a commit that starts with \`ratchet:\`, with the ceiling raised in the same commit by the user.`,
+    )
     return 1
   }
   if (raised.length > 0) {
@@ -295,4 +296,3 @@ try {
   console.error(`ratchet: could not run: ${e instanceof Error ? e.message : String(e)}`)
   process.exit(2)
 }
-

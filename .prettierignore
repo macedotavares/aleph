@@ -1,0 +1,13 @@
+# What Prettier leaves alone. The lint fixtures hold violations on purpose, and a
+# seed names the line below it; the icon file and the lockfile are written by tools.
+node_modules
+dist
+out
+release
+build
+test-results
+.astro
+pnpm-lock.yaml
+packages/*/fixtures
+scripts/quality/eslint-rules/fixtures
+packages/desktop/src/assets/icons/fluent-icons.ts

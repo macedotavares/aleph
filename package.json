@@ -16,7 +16,9 @@
     "prelint:prune": "pnpm --filter @aleph/site exec astro sync",
     "lint:prune": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js --prune-suppressions packages",
     "check:ratchet": "tsx scripts/quality/ratchet.ts",
-    "check:ratchet:tighten": "tsx scripts/quality/ratchet.ts --tighten"
+    "check:ratchet:tighten": "tsx scripts/quality/ratchet.ts --tighten",
+    "hooks:install": "lefthook install",
+    "format:fix": "prettier --write"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
@@ -31,6 +33,7 @@
     "eslint-plugin-unicorn": "80.0.0",
     "jscpd": "5.4.3",
     "knip": "6.50.0",
+    "lefthook": "2.2.4",
     "prettier": "^3.2.0",
     "tsx": "4.21.0",
     "turbo": "^2.0.0",

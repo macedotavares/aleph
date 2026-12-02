@@ -45,24 +45,52 @@ describe('the rules', () => {
 
   it('holds a frozen file to its ceiling and any other file to the limit', () => {
     const c = { limit: 1000, files: { 'a.ts': 1200 } }
-    expect(overCeilings(c, new Map([['a.ts', 1200], ['b.ts', 1000]]))).toEqual([])
+    expect(
+      overCeilings(
+        c,
+        new Map([
+          ['a.ts', 1200],
+          ['b.ts', 1000],
+        ]),
+      ),
+    ).toEqual([])
     expect(overCeilings(c, new Map([['a.ts', 1201]]))).toHaveLength(1)
     expect(overCeilings(c, new Map([['b.ts', 1001]]))).toHaveLength(1)
   })
 
   it('lowers a ceiling to the file, drops a file at the limit or deleted, and keeps the list sorted', () => {
     const c = { limit: 1000, files: { 'a.ts': 1200, 'b.ts': 1100, 'c.ts': 1050 } }
-    const next = tightenCeilings(c, new Map([['a.ts', 1150], ['b.ts', 990]]))
+    const next = tightenCeilings(
+      c,
+      new Map([
+        ['a.ts', 1150],
+        ['b.ts', 990],
+      ]),
+    )
     expect(next.files).toEqual({ 'a.ts': 1150 })
-    expect(initialCeilings(new Map([['z.ts', 1500], ['a.ts', 1001], ['m.ts', 10]])).files).toEqual({ 'a.ts': 1001, 'z.ts': 1500 })
+    expect(
+      initialCeilings(
+        new Map([
+          ['z.ts', 1500],
+          ['a.ts', 1001],
+          ['m.ts', 10],
+        ]),
+      ).files,
+    ).toEqual({ 'a.ts': 1001, 'z.ts': 1500 })
   })
 
   it('compares the baseline: a lower number passes, a higher one fails, type coverage the other way', () => {
     const base = (n: number, cov: number): unknown => ({
-      measures: { '03-type-safety': { counters: { asAny: { total: n } }, typeCoverageStrict: { api: { percent: cov } } }, '11-comments': { todo: { total: n } } },
+      measures: {
+        '03-type-safety': { counters: { asAny: { total: n } }, typeCoverageStrict: { api: { percent: cov } } },
+        '11-comments': { todo: { total: n } },
+      },
     })
     expect(riseBaseline(base(5, 90), base(4, 91))).toEqual([])
-    expect(riseBaseline(base(5, 90), base(6, 90)).map((r) => r.what)).toEqual(['type-safety counter: 03-type-safety.counters.asAny.total', 'TODO comments: 11-comments.todo.total'])
+    expect(riseBaseline(base(5, 90), base(6, 90)).map((r) => r.what)).toEqual([
+      'type-safety counter: 03-type-safety.counters.asAny.total',
+      'TODO comments: 11-comments.todo.total',
+    ])
     expect(riseBaseline(base(5, 90), base(5, 89)).map((r) => r.what)).toEqual(['type coverage: 03-type-safety.typeCoverageStrict.api.percent'])
   })
 
@@ -87,13 +115,23 @@ describe('the rules', () => {
   })
 
   it('reads the suppressions: a rule total may not rise, a file that stood may not gain, a new file may hold moved code', () => {
-    const prev = { 'a.ts': { 'no-console': { count: 2 } }, 'b.ts': { 'complexity': { count: 1 } } }
+    const prev = { 'a.ts': { 'no-console': { count: 2 } }, 'b.ts': { complexity: { count: 1 } } }
     expect(riseSuppressions(prev, { 'a.ts': { 'no-console': { count: 1 } }, 'b.ts': { complexity: { count: 1 } } }, null)).toEqual([])
     expect(riseSuppressions(prev, { 'a.ts': { 'no-console': { count: 3 } }, 'b.ts': { complexity: { count: 1 } } }, null).length).toBeGreaterThan(0)
     // A violation moved to a new file: the rule's total is the same.
-    expect(riseSuppressions(prev, { 'a.ts': { 'no-console': { count: 1 } }, 'new.ts': { 'no-console': { count: 1 } }, 'b.ts': { complexity: { count: 1 } } }, new Set(['a.ts', 'b.ts']))).toEqual([])
+    expect(
+      riseSuppressions(
+        prev,
+        { 'a.ts': { 'no-console': { count: 1 } }, 'new.ts': { 'no-console': { count: 1 } }, 'b.ts': { complexity: { count: 1 } } },
+        new Set(['a.ts', 'b.ts']),
+      ),
+    ).toEqual([])
     // A file that stood with no entry gains one while another file loses one: the standing rule fails.
-    const gained = riseSuppressions(prev, { 'a.ts': { 'no-console': { count: 1 } }, 'b.ts': { complexity: { count: 1 } }, 'c.ts': { 'no-console': { count: 1 } } }, new Set(['a.ts', 'b.ts', 'c.ts']))
+    const gained = riseSuppressions(
+      prev,
+      { 'a.ts': { 'no-console': { count: 1 } }, 'b.ts': { complexity: { count: 1 } }, 'c.ts': { 'no-console': { count: 1 } } },
+      new Set(['a.ts', 'b.ts', 'c.ts']),
+    )
     expect(gained.map((r) => r.what)).toEqual(['no-console in c.ts'])
   })
 
@@ -101,7 +139,12 @@ describe('the rules', () => {
     expect(riseJscpd({ threshold: 0.7 }, { threshold: 0.8 }, null, null)).toHaveLength(1)
     expect(riseJscpd({ threshold: 0.7 }, { threshold: 0.6 }, { fingerprints: { a: 1 } }, { fingerprints: { a: 1 } })).toEqual([])
     expect(riseJscpd({ threshold: 0.7 }, { threshold: 0.7 }, { fingerprints: { a: 1 } }, { fingerprints: { a: 1, b: 1 } })).toHaveLength(1)
-    const v = (from: string): { type: string; from: string; to: string; rule: { name: string } } => ({ type: 'dependency', from, to: 'x.ts', rule: { name: 'r' } })
+    const v = (from: string): { type: string; from: string; to: string; rule: { name: string } } => ({
+      type: 'dependency',
+      from,
+      to: 'x.ts',
+      rule: { name: 'r' },
+    })
     expect(riseKnownViolations([v('a.ts')], [v('a.ts')])).toEqual([])
     expect(riseKnownViolations([v('a.ts')], [v('a.ts'), v('b.ts')])).toHaveLength(1)
     expect(riseKnip({ rules: { files: 'error', types: 'warn' } }, { rules: { files: 'warn', types: 'warn' } })).toHaveLength(1)

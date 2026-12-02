@@ -75,7 +75,7 @@ pnpm knip
   `error`: a new finding fails the run. A kind whose count is not zero is
   `warn` and is printed, and CH3 clears it. When a kind reaches zero it is
   switched to `error` in the same commit. Counts today (2026-12-02): 2 unused
-  files, 188 unused exports, 42 unused types, 5 unused dependencies, 5 unused
+  files, 188 unused exports, 42 unused types, 5 unused dependencies, 3 unused
   devDependencies, 1 duplicate export. Every other kind is at zero and an
   error.
 - **Counts in the baseline.** `docs/quality/baseline.json` holds the count of
@@ -228,6 +228,80 @@ partly staged file is counted whole. A file with a ceiling that is renamed or sp
 needs its ceiling moved to the new name, which the check reads as a raise: that
 commit starts with `ratchet:`.
 
+## The commit hook
+
+```
+pnpm hooks:install     # lefthook install: writes the git hooks (pnpm install does it too)
+pnpm format:fix <files>   # prettier --write on the files named
+```
+
+`lefthook.yml` at the root. `pnpm install` runs lefthook's postinstall, which
+writes `pre-commit` and `commit-msg` into `.git/hooks`. A git worktree shares
+that folder, so the hooks stand for every checkout of the repo that holds a
+`lefthook.yml` and the packages' `node_modules`.
+
+**On a commit** (`pre-commit`), these jobs run side by side, each only when the
+staged files include one it reads:
+
+| Job | What it runs | Files |
+| --- | --- | --- |
+| `eslint` | `scripts/quality/hooks/lint-files.mjs`: ESLint with `--pass-on-unpruned-suppressions` on the staged TypeScript files | `packages/**/*.{ts,tsx}` |
+| `prettier` | `scripts/quality/hooks/format-check.mjs`: see Formatting below | `*.{ts,tsx,mjs}` |
+| `typecheck` | `scripts/quality/hooks/typecheck-changed.mjs`: `tsc --noEmit` for each program a staged file is in (desktop's renderer and main process, org, shared, api, embeddings); a change in shared or org also checks desktop and api | `packages/**/*.{ts,tsx}` |
+| `knip` | `pnpm exec knip`, the whole repo | TypeScript, any `package.json`, `knip.json` |
+| `depcruise` | `pnpm exec depcruise packages --ignore-known`, the whole repo | TypeScript and the two architecture files |
+| `jscpd` | `pnpm exec jscpd --baseline .jscpd-baseline.json --fail-on-new-clones`, the whole repo (0.6 s; a clone's other half sits in a file the commit did not touch, so a changed-files run would miss it) | TypeScript and the two duplication files |
+| `gitleaks` | `scripts/quality/hooks/gitleaks.mjs --staged`: a secrets scan of the staged changes | every commit |
+| `ratchet` | `pnpm check:ratchet --staged --skip-rises`: the counters and the file sizes | every commit |
+
+**On the message** (`commit-msg`): `pnpm check:ratchet --message-file {1}`. A
+number that rose since HEAD passes only when the message starts with
+`ratchet:`. The message is not known at `pre-commit`, which is why the rises are
+judged here.
+
+**The budget is 30 seconds, and the hook uses 4 to 17.** Measured 2026-12-02 on
+the tree of the commit that added it, under the measuring lock, the jobs of a
+commit of 1, 5, 20, 50, 100 and 200 staged TypeScript files: 4.4, 6.8, 11.0,
+12.6, 15.1 and 16.8 s wall time. The longest job is ESLint on the changed files
+(2.4 s for one file, 10.2 s for a hundred in a run of its own), then the type
+check (4 to 7 s). What does not fit is the whole lint (43.7 s cold), which
+runs at Stop and in `pnpm lint`, and the tests, which no hook runs.
+
+**Formatting.** The code was not written with Prettier: with `.prettierrc.json`
+(no semicolons, single quotes, 160 columns, trailing commas, parenthesised arrow
+parameters, the best of the settings tried) 514 of 1,599 TypeScript files
+already match it, and no setting reaches half. So `format-check.mjs` rewrites
+nothing and judges each file by its own history: a file that does not match
+Prettier's output now, and did not at HEAD, is left as it is; a file that
+matched at HEAD, or that HEAD does not hold, must match. A new file is
+formatted from the start, and a formatted file stays so. The failure names the
+fix, `pnpm exec prettier --write <file>`, which a session runs on a file it
+wrote and never on one it did not. `.prettierignore` leaves out the lint
+fixtures (a seed names the line below it), the generated icon file and the
+lockfile.
+
+**Secrets.** gitleaks is a Go binary that no npm package ships: `brew install
+gitleaks`, or a directory named by `QUALITY_TOOLS` with `bin/gitleaks` in it.
+A machine without it prints a warning and the job passes, so a missing tool
+never stops a commit it cannot check. `.gitleaksignore` holds the seven
+findings of a scan of the whole history (2026-12-02), each a keyboard shortcut
+or a checksum the `generic-api-key` rule took for a key
+(`docs/quality/security-findings.md`). The ratchet fails on a line added to it
+without a `ratchet:` commit.
+
+**Skipping.** `git commit --no-verify` and `LEFTHOOK=0` skip every job. A person
+may use either, in their own terminal; a Claude Code session may not (stage
+CH1 step 7 refuses them there).
+
+**Held by a test.** `scripts/quality/hooks.test.ts` runs the scripts in
+throwaway repositories (the format rule's four cases, a seeded token refused and
+a machine without gitleaks passing, nothing to check for files no job covers)
+and names each job of `lefthook.yml`. `ratchet.test.ts` holds the
+message rule. Run both with `pnpm test:guarded
+../../scripts/quality/hooks.test.ts ../../scripts/quality/ratchet.test.ts` in
+`packages/desktop`. A seeded violation of each job was also staged in a working
+tree and the hook run on it (the commit message of this step lists them).
+
 ## What each gate reports today, and how long it takes
 
 Measured 2026-12-02 on 10 cores and 16 GB (darwin arm64), one run at a time
@@ -240,9 +314,10 @@ under the measuring lock, on the tree of the commit that added the fourth gate.
 | Architecture | `pnpm depcruise` | 251 known violations (162 cycle edges) | 2.1 s |
 | Duplication | `pnpm jscpd` | 116 clones, 0.72% | 0.6 s |
 | Ratchet | `pnpm check:ratchet` | 11 counters, 35 file ceilings | 1.9 s (three runs, under the measuring lock) |
+| Commit hook | `lefthook run pre-commit` | the jobs above | 4.4 s for one file, 15.1 s for a hundred, 16.8 s for two hundred |
 
-The four together take about 49 s, 90% of it the full lint. A commit hook
-that must finish in 30 s lints the changed files and runs the other three whole.
+The four together take about 49 s, 90% of it the full lint. The commit hook
+lints the changed files and runs knip, dependency-cruiser and jscpd whole, in parallel with the type check, the format check, the secrets scan and the ratchet.
 
 **A lint run over some files can differ from a run over all of them.** The
 type-aware rules read types across files, and TypeScript's order of checking

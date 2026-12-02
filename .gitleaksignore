@@ -1,0 +1,14 @@
+# The secrets scan's allowed findings (gitleaks, rule generic-api-key): each is a false positive,
+# not a secret, found in the history by CH0 (docs/quality/security-findings.md). A fingerprint is
+# commit:file:rule:line. The ratchet fails when a line is added to this file.
+#
+# A keyboard shortcut quoted in the findings document (Ctrl+Shift+Tab):
+18ae90d9b611968ec09243efb253ca535aaa55f0:docs/quality/security-findings.md:generic-api-key:16
+# Keyboard shortcuts in the renderer's action catalogue and its app shell:
+0d49ff7b5c27d0fe91736090b85c7087271e9913:packages/desktop/src/App.tsx:generic-api-key:100
+0d49ff7b5c27d0fe91736090b85c7087271e9913:packages/desktop/src/lib/action-catalog.ts:generic-api-key:69
+a5467955946bd95e6f0fd260fa471141c3837bce:packages/desktop/src/lib/action-catalog.ts:generic-api-key:20
+a5467955946bd95e6f0fd260fa471141c3837bce:packages/desktop/src/lib/action-catalog.ts:generic-api-key:21
+# SHA-256 checksums of the search model's tokenizer files:
+abb2de56ef68c4c42acc0c8d241463daab01a7b6:packages/desktop/scripts/fetch-model.mjs:generic-api-key:26
+abb2de56ef68c4c42acc0c8d241463daab01a7b6:packages/desktop/scripts/fetch-model.mjs:generic-api-key:27

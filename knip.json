@@ -22,7 +22,7 @@
   },
   "workspaces": {
     ".": {
-      "entry": ["scripts/quality/measure-eslint.config.mjs", "scripts/quality/*.ts", "scripts/quality/eslint-rules/*.test.ts"],
+      "entry": ["scripts/quality/measure-eslint.config.mjs", "scripts/quality/*.ts", "scripts/quality/eslint-rules/*.test.ts", "scripts/quality/hooks/*.mjs"],
       "project": ["scripts/quality/**/*.{ts,mjs}"],
       "ignore": ["scripts/quality/eslint-rules/fixtures/**"]
     },
