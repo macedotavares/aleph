@@ -553,3 +553,22 @@ Hard rules from `docs/testing.md`:
 ## 6. Open questions
 
 None. The cadence, the bound and the trade in the files' lag are the user's answer of 2026-12-02. The unit of the bound and what counts as large are decided in section 2 from the code and the measurements. The from-scratch design, a month written from its parts, is filed as 01a23437-3ef3. This change leads toward it: it decides when a large month lands, and 3ef3 changes what a landing costs.
+
+## Built (2026-12-02)
+
+On branch `e107-landing`: 3a2624a4 (step 1, the step costs in a file of their own), 794af87a (steps 2 and 3, the tests with the landing rule), 3b2a9464 (step 4, the probe), and the documents' commit. Two cases of `org-writer.test.ts` ("a large file read and cut ... is rendered by the next step", two and four files kept) asserted the order decision 4 replaces; on the coordinator's word they now land the small months first, with the file's line count unchanged. The bug they were written for is still reachable by a large file outside the Library, read among the small files with files ahead: a new case in `step-pages.test.ts` holds that shape, and fails with the old bound on kept files. In `labels-steps.test.ts` the source's page dates stay inside a month past the 28th, the large-month cases start from an empty folder, and S2 types a word the folder doesn't hold yet.
+
+Tests: `step-pages.test.ts` and `labels-steps.test.ts` 19 and 8 pass; the save group 60; `org-writer.test.ts` 60; the role and reload group 141. Before step 3, exactly W1, W2, W3, W4, W6, S1 and S2 failed.
+
+Measured with the rename probe (`audit/results/e107-landing-<size>-rename.json`), against section 4's targets:
+
+| Blocks | Heap peak, MiB | Large months written | Bytes landed | First step to last landing | Longest wait | Steps |
+|---|---|---|---|---|---|---|
+| 100k | 275, rise 253 (target rise 269) | October 1, November 1 | 38.8 MiB (45) | 2.9 s (3.5) | 1.0 s | median 21 ms, slowest 34 |
+| 500k | 1,297 (gate 1,180, missed) | September 1, October 2, November 1 | 264.9 MiB (350) | 16.0 s (18) | 5.8 s | 6 landings |
+| 1M | 2,688 (gate 1,500, missed; past the 1,800 stop line) | March 1, September 1, October 4 (at most 3), November 2, December 1 | 983.9 MiB (1,000) | 38.6 s (60), 39.7 s from the edit's end | 9.5 s | 11 landings, 155 to 253 ms each for October's and November's |
+
+`apart` was empty at every size. Two stop conditions were met at a million:
+- **The heap passed 1,800 MiB** (no quit). The peak came 19.9 s after the first step, in October's second landing by size, 4.7 s after the landing before it: the heap climbed from about 1,100 to 2,338 MiB over the steps between the two landings, gained 350 MiB in the landing, and fell to 1,127 MiB. At 500k the peak came in the last landing (1,142 to 1,297 MiB). Fewer landings left the peak where it was: the steps' garbage between landings sets it. The next piece is 01a23437-3ef3.
+- **October was written four times**, past `floor(MiB / 64) + 1 = 3`, so the probe's expectation failed. October's 245 steps rendered 739 M characters for a month of 163: a page that places many holders is rendered again in each step whose holders it places (01a2342b-a6d2), and after a landing those pages count again towards `landChars`. The landings by size came 5.0, 10.2 and 14.1 s after the month's cut, and its end 16.0 s after it.
+

@@ -490,3 +490,5 @@ Result at a million: no quit, 56.5 s from first step to last landing (target 60 
 Findings: (1) a landing's join and copy dominate memory at a million; (2) heap ceilings should count every large month held, the save thread's copy and each join; (3) a holder deep in a large page is bounded now (4 M characters a step); (4) two sessions sharing one scratchpad overwrote a script, so each run keeps its own subfolder.
 
 **Your answer, 2026-12-02: B.** A rename's catch-up saves a very large month once its steps finish, or when 64 MB of its pages are waiting, instead of about once a second (small months keep the one-second landing). The files may hold the old name up to about a minute at a million. The from-scratch design, a large month written from its parts with no whole copy in memory, is filed as an item of its own, after this change. Both are in the backlog.
+
+Planned and built in docs/plans/e107-large-month-landing.md.

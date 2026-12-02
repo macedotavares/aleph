@@ -363,11 +363,13 @@ lists the node, and once the writes pause the session asks the writer for its
 holders' headings a step at a time (`stepLabels`, a few files a step, sized to its
 files, a node's first steps smaller; a step renders its holders into the writer's
 kept files and writes nothing, and one save lands what the steps rendered about once
-a second, at eight files, or at their end (`landSteps`), after asking the folder as
-any save does; a write in between going first, its save taking them too). A node
+a second, at eight files, or at their end (`landSteps`, `landNow` in
+`org-sync/step-costs.ts`), after asking the folder as any save does; a write in
+between going first, its save taking them too, a large month's aside, below). A node
 leaves the list with the landing of the save that wrote its last holder (`landed`);
 the rows rendered and not yet written live in the writer alone (`unsaved`,
-`ahead()`), so a crash loses no more than a second of rendering, and everything that
+`ahead()`), so a crash loses no more than a second of rendering, or a large month's
+pages ahead (below), and everything that
 waits for the list waits for them too (`labelsBehind`). A quit, which writes as far
 as half its hold allows, or a crash resumes at the next launch, or on a computer
 that doesn't write the files then, once it takes them, with or without a writer
@@ -409,8 +411,18 @@ to read, cut and render in one step, is caught up one at a time: the steps first
 the file of each of a node's holders (`resolveChunk` a step), render the small files,
 then each large month's holders by page, the pages a step renders bounded by
 `stepChars` (one page at least), and the month lands, and is let go, before another
-large month is read (`landOwed`, a `'landing'` step); its pages kept ahead land early
-past `landChars`. So the writer holds one large month ahead at a time.
+large month is read (`landOwed`, a `'landing'` step). A large month lands at the end
+of its holders' steps, or once its pages ahead pass `landChars`, 64 Mi characters (the
+user's answer of 2026-12-02, `docs/plans/e107-large-month-landing.md`): the second and
+the eight files leave it. A save nothing waits for (a typed word's, a reload's whose
+caller goes on) leaves it ahead unless its writes reach the month's file (`render`'s
+`keepMonth`); a save something waits for (a quit or a close, History opening, the
+hand-over's flush, Rebuild Index, a catch-up's own landing, a capture filed from the
+phone) takes it with everything else. The small files the steps rendered land before a
+large month's first step. So the writer holds one large month ahead at a time. At a
+million blocks the 163 MiB month was written four times in a catch-up (2026-12-02):
+a page that places many holders is rendered again after each landing, and counts
+again towards `landChars`.
 
 A field's holders write its name as the title of their property heading
 (`docs/plans/fields-as-rows.md`, decision 7), so a definition's rename catches up
