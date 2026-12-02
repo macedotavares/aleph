@@ -1,0 +1,17 @@
+{
+  "//": "The quality scripts' own program: `tsc -p scripts/quality` type-checks them. The lint gate covers packages/ alone.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "typeRoots": ["../../node_modules/@types"],
+    "strict": true,
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["*.ts", "eslint-rules/*.ts"]
+}

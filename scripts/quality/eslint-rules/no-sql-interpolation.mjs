@@ -8,17 +8,24 @@
 // The SQL is the first argument of `.prepare()` and `.exec()`, and the second
 // of `statement(db, sql)` (electron/main/db/statements.ts).
 
-/** @param {import('estree').Node | undefined} node */
-function built(node) {
-  if (node === undefined) return false
-  if (node.type === 'TemplateLiteral') return node.expressions.length > 0
-  if (node.type === 'BinaryExpression') return node.operator === '+' && (built(node.left) || built(node.right) || isText(node.left) || isText(node.right))
+/**
+ * A string made of fragments known when the code is written: a literal, a
+ * template with no expression, such strings joined with `+`, or a choice
+ * between two of them (`among === undefined ? '' : ' AND id IN (...)'`).
+ */
+function isStatic(node) {
+  if (node.type === 'Literal') return typeof node.value === 'string'
+  if (node.type === 'TemplateLiteral') return node.expressions.length === 0
+  if (node.type === 'BinaryExpression') return node.operator === '+' && isStatic(node.left) && isStatic(node.right)
+  if (node.type === 'ConditionalExpression') return isStatic(node.consequent) && isStatic(node.alternate)
   return false
 }
 
-/** @param {import('estree').Node} node */
-function isText(node) {
-  return node.type === 'Literal' && typeof node.value === 'string'
+/** SQL text made at run time: a template with an expression in it, or a `+` that joins something unknown. */
+function built(node) {
+  if (node === undefined) return false
+  if (node.type === 'TemplateLiteral') return node.expressions.length > 0
+  return node.type === 'BinaryExpression' && node.operator === '+' && !isStatic(node)
 }
 
 /** @type {import('eslint').Rule.RuleModule} */

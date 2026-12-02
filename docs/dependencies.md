@@ -26,4 +26,6 @@ commit of its own that reads the new findings.
 | `eslint-plugin-no-unsanitized` | 4.1.5 | root, dev | `innerHTML` and `insertAdjacentHTML` fed text that was not escaped. | none |
 | `@eslint-community/eslint-plugin-eslint-comments` | 4.8.1 | root, dev | Every `eslint-disable` names its rule and gives a reason, and a block disable is closed again. | none |
 | `@vitest/eslint-plugin` | 1.6.28 | root, dev | Weak tests: no assertion, a focused or disabled test, an `expect` with no matcher. The older `eslint-plugin-vitest` stops at ESLint 9. Its peer range asks for TypeScript 6 and marks the peer optional: it runs on the repo's 5.9. | none |
+| `vitest` | ^3.2.7 | root, dev | Runs the tests of the gates themselves (`scripts/quality`), which sit outside every package. The same version the packages use, so the lockfile gains no new package. | none |
+| `knip` | 6.50.0 | root, dev | The dead-code gate (`knip.json`): files, exports, types and dependencies nothing uses. | none |
 | `@types/node` | 24.9.2 | root, dev | The Node types for the tsconfig of `packages/shared/scripts` and of the lint fixtures, which no package holds. The same version as the desktop package's. | none |

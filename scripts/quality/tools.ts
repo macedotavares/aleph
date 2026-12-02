@@ -1,5 +1,8 @@
-// The measuring tools, run from the directory QUALITY_TOOLS names (installed
-// outside the repo, never a dependency of a package) against the repo.
+// The measuring tools, run against the repo. A tool the repo holds as a
+// devDependency (the gates' own: eslint, knip, and from the later steps
+// jscpd and dependency-cruiser) is run from there, so the baseline and the
+// gate read the same version. The others come from the directory QUALITY_TOOLS
+// names, installed outside the repo.
 // Each runner returns what the tool said, parsed, with every path made
 // relative to the repo root. The measures read these in `measures.ts`.
 import { spawn } from 'node:child_process'
@@ -36,8 +39,10 @@ export interface Ran {
   status: number
 }
 
+/** The repo's own copy of a tool when it is a devDependency (the gates' versions), the tools directory's copy otherwise. */
 function bin(ctx: Ctx, name: string): string {
-  return path.join(ctx.tools, 'node_modules', '.bin', name)
+  const own = path.join(ctx.root, 'node_modules', '.bin', name)
+  return fs.existsSync(own) ? own : path.join(ctx.tools, 'node_modules', '.bin', name)
 }
 
 export function run(cmd: string, args: string[], opts: { cwd: string; env?: Record<string, string> }): Promise<Ran> {
@@ -111,7 +116,10 @@ function eslintEnv(ctx: Ctx, mode: string, tsconfig?: string): Record<string, st
 async function eslint(ctx: Ctx, mode: string, files: string[], tsconfig?: string): Promise<LintMessage[]> {
   if (files.length === 0) return []
   const out = path.join(ctx.scratch, `eslint-${mode}-${tsconfig?.replace(/\W/g, '_') ?? 'all'}.json`)
-  const r = await run(bin(ctx, 'eslint'), ['-c', 'scripts/quality/measure-eslint.config.mjs', '-f', 'json', '-o', out, '--no-warn-ignored', ...files], {
+  // The gate's frozen violations (eslint-suppressions.json) stay out of a count: an empty list stands in for it.
+  const none = path.join(ctx.scratch, 'no-suppressions.json')
+  fs.writeFileSync(none, '{}\n')
+  const r = await run(bin(ctx, 'eslint'), ['-c', 'scripts/quality/measure-eslint.config.mjs', '--suppressions-location', none, '-f', 'json', '-o', out, '--no-warn-ignored', ...files], {
     cwd: ctx.root,
     env: eslintEnv(ctx, mode, tsconfig),
   })
@@ -208,19 +216,40 @@ export async function jscpd(ctx: Ctx, label: string, opts: { tests: boolean; ren
 
 // ---------------------------------------------------------------- knip
 
+/** Every kind of issue knip reports and `knip.json` can give a severity (`rules`). */
+export const KNIP_KINDS = [
+  'files',
+  'exports',
+  'types',
+  'dependencies',
+  'devDependencies',
+  'unlisted',
+  'unresolved',
+  'binaries',
+  'duplicates',
+  'enumMembers',
+  'namespaceMembers',
+  'nsExports',
+  'nsTypes',
+  'optionalPeerDependencies',
+  'subpaths',
+  'catalog',
+  'catalogReferences',
+] as const
+
 export interface KnipIssue {
-  kind: 'files' | 'exports' | 'types' | 'dependencies' | 'devDependencies' | 'unlisted' | 'unresolved' | 'binaries' | 'duplicates' | 'enumMembers'
+  kind: (typeof KNIP_KINDS)[number]
   file: string
   line: number
   name: string
 }
 
 export async function knip(ctx: Ctx): Promise<KnipIssue[]> {
-  const r = await run(bin(ctx, 'knip'), ['--config', 'scripts/quality/knip.json', '--reporter', 'json', '--no-progress', '--no-exit-code'], { cwd: ctx.root })
+  const r = await run(bin(ctx, 'knip'), ['--reporter', 'json', '--no-progress', '--no-exit-code'], { cwd: ctx.root })
   const start = r.stdout.indexOf('{"issues"')
   if (start < 0) throw new Error(`knip printed no report: ${(r.stderr || r.stdout).slice(0, 500)}`)
   const d = JSON.parse(r.stdout.slice(start)) as { issues: Array<Record<string, unknown> & { file: string }> }
-  const kinds = ['files', 'exports', 'types', 'dependencies', 'devDependencies', 'unlisted', 'unresolved', 'binaries', 'duplicates', 'enumMembers'] as const
+  const kinds = KNIP_KINDS
   const out: KnipIssue[] = []
   for (const it of d.issues) {
     for (const kind of kinds) {

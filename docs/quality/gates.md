@@ -53,3 +53,40 @@ pnpm lint:prune      # lowers eslint-suppressions.json after violations were fix
   `*.test.ts`) are exempt from the function length and complexity limits,
   from `no-console` and from the rules for SQL, `catch` and `openExternal`.
   Scripts under `scripts/` may log.
+
+## Dead code
+
+```
+pnpm knip
+```
+
+- Configuration: `knip.json` at the root, a workspace map for the root's
+  own scripts (`scripts/quality`), the desktop package (the end-to-end
+  specs, the audit harness, scripts and test helpers are entries; the
+  `electron-vite`, `vitest` and `playwright` plugins read the main process,
+  the preload, the renderer and the tests from their own configs), the
+  shared package (`soffice` is the formula oracle's binary), and the site
+  (`astro` reads its pages; `.astro` files are followed). The lint
+  fixtures are ignored: they hold unused exports on purpose.
+- `graphology-layout-forceatlas2` is ignored in the desktop workspace: the
+  Graph audit's harness (`audit/graph`) has its own `package.json` and its
+  own install, and a worker of it imports the package.
+- **Each kind of issue has a severity in `rules`.** A kind whose count is zero is
+  `error`: a new finding fails the run. A kind whose count is not zero is
+  `warn` and is printed, and CH3 clears it. When a kind reaches zero it is
+  switched to `error` in the same commit. Counts today (2026-12-02): 2 unused
+  files, 188 unused exports, 42 unused types, 5 unused dependencies, 5 unused
+  devDependencies, 1 duplicate export. Every other kind is at zero and an
+  error.
+- **Counts in the baseline.** `docs/quality/baseline.json` holds the count of
+  each kind (measure 6, `pnpm quality:baseline`). `scripts/quality/knip-gate.test.ts`
+  holds three facts: the severities agree with the counts, a run of knip on the
+  repo passes and finds no more of any kind than the baseline holds, and knip
+  with these severities fails on a seeded error kind (a dependency nothing
+  lists) and passes on a seeded warn kind (an export nothing uses). Run it with
+  `pnpm test:guarded ../../scripts/quality/knip-gate.test.ts` in
+  `packages/desktop`. Knip has no baseline file of its own (6.50.0): its
+  `--max-issues` counts all kinds together, so a count for each kind is kept
+  here and read by the ratchet (CH1 step 5).
+- A dependency knip calls unused may be loaded by a name it cannot see (a
+  worker's `import()`, a binary a script runs). Check before removing one.

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "rules": {
+    "files": "warn",
+    "exports": "warn",
+    "types": "warn",
+    "dependencies": "warn",
+    "devDependencies": "warn",
+    "duplicates": "warn",
+    "unlisted": "error",
+    "binaries": "error",
+    "unresolved": "error",
+    "enumMembers": "error",
+    "namespaceMembers": "error",
+    "nsExports": "error",
+    "nsTypes": "error",
+    "optionalPeerDependencies": "error",
+    "subpaths": "error",
+    "catalog": "error",
+    "catalogReferences": "error",
+    "cycles": "off"
+  },
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/quality/measure-eslint.config.mjs", "scripts/quality/*.ts", "scripts/quality/eslint-rules/*.test.ts"],
+      "project": ["scripts/quality/**/*.{ts,mjs}"],
+      "ignore": ["scripts/quality/eslint-rules/fixtures/**"]
+    },
+    "packages/desktop": {
+      "entry": ["e2e/**/*.ts", "audit/**/*.ts", "scripts/*.ts", "test-support/**/*.ts"],
+      "project": ["electron/**/*.ts", "src/**/*.{ts,tsx}", "e2e/**/*.ts", "audit/**/*.ts", "scripts/*.ts", "test-support/**/*.ts"],
+      "ignoreBinaries": ["vm_stat", "chflags"],
+      "ignoreDependencies": ["graphology-layout-forceatlas2"]
+    },
+    "packages/shared": {
+      "ignoreBinaries": ["soffice"]
+    },
+    "packages/site": {
+      "entry": ["test/**/*.ts", "e2e/**/*.ts", "scripts/*.ts"],
+      "project": ["src/**/*.{ts,astro}", "test/**/*.ts", "e2e/**/*.ts", "scripts/*.ts"]
+    }
+  }
+}

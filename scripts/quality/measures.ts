@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { RepoFile } from './files'
 import type { FileFacts, Hit } from './scan'
-import type { Advisory, AuditResult, Clone, Cruise, DirectDep, JscpdResult, KnipIssue, LintMessage, SemgrepFinding, Leak, TypeCoverage } from './tools'
+import { KNIP_KINDS, type Advisory, type AuditResult, type Clone, type Cruise, type DirectDep, type JscpdResult, type KnipIssue, type LintMessage, type SemgrepFinding, type Leak, type TypeCoverage } from './tools'
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 type Obj = { [key: string]: Json }
@@ -373,7 +373,7 @@ function duplication(inp: Inputs): { json: Obj; worst: Worst[] } {
 function deadCode(inp: Inputs): { json: Obj; worst: Worst[] } {
   if (inp.knip === null) return { json: { status: 'failed' }, worst: [] }
   const k = inp.knip
-  const kinds = ['files', 'exports', 'types', 'dependencies', 'devDependencies', 'unlisted', 'unresolved', 'binaries', 'duplicates', 'enumMembers'] as const
+  const kinds = KNIP_KINDS
   const counts: Obj = {}
   const byPackage: Obj = {}
   const lists: Obj = {}
@@ -390,7 +390,7 @@ function deadCode(inp: Inputs): { json: Obj; worst: Worst[] } {
   if (top[0] !== undefined) worst.push({ what: 'file with most unused exports and types', file: top[0][0], line: 1, value: top[0][1] })
   return {
     json: {
-      config: 'scripts/quality/knip.json',
+      config: 'knip.json',
       counts,
       byPackage,
       byFolder: tally(k.filter((x) => x.file.startsWith('packages/')), (x) => folderOf(x.file)),

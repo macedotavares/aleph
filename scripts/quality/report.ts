@@ -255,7 +255,7 @@ export function ledger(measures: Obj, worst: Record<string, Worst[]>, meta: Meta
   // ---- 6
   p('## 6. Dead code')
   p('')
-  p('knip with `scripts/quality/knip.json` (the end-to-end specs, the audit harness, scripts and test helpers are entry points). A count here is knip\'s reading: a dependency it calls unused may be loaded by a name it cannot see.')
+  p('knip with `knip.json`, the dead-code gate\'s own configuration (the end-to-end specs, the audit harness, scripts and test helpers are entry points; each kind of issue has a severity there). A count here is knip\'s reading: a dependency it calls unused may be loaded by a name it cannot see.')
   p('')
   const counts = o(dc['counts'])
   const bpk = o(dc['byPackage'])
