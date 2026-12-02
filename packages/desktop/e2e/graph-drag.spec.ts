@@ -308,6 +308,47 @@ test('a dragged node keeps its place with the app’s data gone, the folder carr
   }
 })
 
+// E84 (docs/plans/e84-graph-drag-saves.md): a drop saves what a person
+// placed, the node dragged and the nodes pushed from under it, as their own
+// places, which reach the folder's files a second after. A neighbour its
+// settle moved is a layout place, kept in the index: its file holds the old
+// place until the close writes it, and a relaunch shows every node where the
+// drop left it.
+test('a drop saves its dragged node and what lies under it, leaves a neighbour’s place out of the files until the close, and loses no place across a relaunch', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    const apart = (a: readonly [number, number] | undefined, b: readonly [number, number] | undefined) =>
+      a === undefined || b === undefined ? Infinity : Math.hypot(a[0] - b[0], a[1] - b[1])
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await page.waitForTimeout(2500) // the first layout settles, and its files are written
+    const before = await worldPositions(page)
+    const filedBefore = savedPlaces(ws.dir)
+    await dragNode(page, id(1))
+    await expect.poll(() => apart(savedPlaces(ws.dir).get(id(1)), filedBefore.get(id(1))), { timeout: 10_000 }).toBeGreaterThan(60)
+    await page.waitForTimeout(2500) // the drop's neighbourhood settles, and saves
+    const after = await worldPositions(page)
+    const neighbours = Object.keys(after).filter(k => k !== id(1) && apart(after[k], before[k]) > 1)
+    expect(neighbours.length).toBeGreaterThan(0)
+    // A neighbour's new place is in no file yet.
+    const filedAfter = savedPlaces(ws.dir)
+    for (const k of neighbours) expect(filedAfter.get(k), `${k} in the files after the drop`).toEqual(filedBefore.get(k))
+
+    const relaunched = await ws.relaunch()
+    await gotoSection(relaunched, 'Graph')
+    await waitForGraph(relaunched)
+    await relaunched.waitForTimeout(2500)
+    const kept = await worldPositions(relaunched)
+    for (const k of Object.keys(after)) expect(apart(kept[k], after[k]), `${k} across the relaunch`).toBeLessThan(1)
+    // The close wrote each neighbour's place.
+    const filedAtClose = savedPlaces(ws.dir)
+    for (const k of neighbours) expect(apart(filedAtClose.get(k), after[k]), `${k} in the files after the close`).toBeLessThan(1)
+  } finally {
+    await ws.close()
+  }
+})
+
 // A tooltip over a node near the window's edge opens on the side with room
 // (your word of 2026-11-13): it ran 61px past the bottom before.
 test('a tooltip over a node at the bottom-right corner stays inside the window', async () => {

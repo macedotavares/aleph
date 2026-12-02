@@ -42,6 +42,7 @@ import { GraphLayer, type GraphLod } from '../lib/graph-gl.js'
 import { buildGridAway } from '../lib/graph-grid-worker.js'
 import { GpuLayout, type LayoutForces } from '../lib/graph-layout.js'
 import { settleNodes, type LabelBoxes, type SettleForces } from '../lib/graph-settle.js'
+import { loosenedBy as dropLoosens } from '../lib/graph-drop.js'
 import { settleAway, type SettleTick } from '../lib/graph-settle-worker.js'
 import { placeLevel, type LayoutLevels } from '../lib/graph-levels.js'
 import { levelsAway } from '../lib/graph-levels-worker.js'
@@ -1292,51 +1293,27 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // never comes to rest on top of another. The rest of the graph holds
     // (anchoring it instead let one drag slide the whole cloud ~14 units on
     // showoff.org, and the layout is the user's to keep). The neighbourhood
-    // settles (`localRun`), and what moved is saved. Your report,
+    // settles (`localRun`), and what moved is saved: the node dragged and
+    // those under the drop as their own places, the rest as layout (E84).
+    // Your report,
     // 2026-11-09: neighbours that followed the pointer wobbled under it for
     // the whole drag; the simulation ran under the drag since 2026-10-01,
     // when a drag that left the layout alone could drop a node on top of
     // another. Mid-reflow, the reflow goes on with the node set down where
     // it was dropped.
-    const ANCHOR_BY_HOP = [0, 0.1, 0.8] as const
-    const ANCHOR_LOOSENED = 0.8
-    /** The nodes a drop of `from` at (x, y) frees, each with how hard it's drawn back to where it stood. */
-    function loosenedBy(from: number, x: number, y: number): Map<number, number> {
-      const freed = new Map<number, number>()
-      // One already freed keeps its anchor, and a hidden one holds.
-      const free = (i: number, k: number) => {
-        if (i === from || freed.has(i) || freed.size >= LOCAL_MOST || isHidden(i)) return
-        freed.set(i, k)
-      }
-      const seen = new Set([from])
-      let ring = [from]
-      for (let hop = 1; hop < ANCHOR_BY_HOP.length; hop++) {
-        const next: number[] = []
-        for (const i of ring) {
-          eachNeighbour(i, j => {
-            if (seen.has(j)) return
-            seen.add(j)
-            next.push(j)
-            free(j, ANCHOR_BY_HOP[hop]!)
-          })
-        }
-        ring = next
-      }
-      // What lies under the drop, so collision can push it out.
+    /** What a drop of `from` at (x, y) loosens (lib/graph-drop.ts): the nodes it frees, and those under it. */
+    const loosenedBy = (from: number, x: number, y: number) => {
       const reach = (nodeRadius(shape, from) + 34) * tuningRef.current.nodeSize
-      for (let i = 0; i < n; i++) {
-        const dx = scene.x[i]! - x
-        const dy = scene.y[i]! - y
-        if (dx * dx + dy * dy <= reach * reach) free(i, ANCHOR_LOOSENED)
-      }
-      return freed
+      return dropLoosens({ x: scene.x, y: scene.y, count: n, hidden: isHidden, eachNeighbour }, from, { x, y, reach }, LOCAL_MOST)
     }
 
     // Places saved by slot (EA14d, part 3), as of the change set the shape
     // holds: the main process keeps none for a slot another node took since.
     // A run of the whole graph's are its layout, which the shared document
-    // never holds; a drag's are each node's own (part 5).
-    function savePlaces(nodes: readonly number[], whole = false) {
+    // never holds; a drag's are each node's own (part 5). A drop's settle
+    // names those placed by hand (`hand`, E84): they are saved as their own,
+    // and the rest as layout, but a node that holds a place of its own.
+    function savePlaces(nodes: readonly number[], whole = false, hand?: ReadonlySet<number>) {
       // A local graph's places are its own (EA14e): kept in the scene for
       // the next local graph to start from, and never saved.
       if (localView !== null) return
@@ -1348,6 +1325,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           x: batch.map(i => scene.x[i]!),
           y: batch.map(i => scene.y[i]!),
           ...(whole ? { whole: true as const } : {}),
+          ...(hand !== undefined && !whole ? { hand: batch.filter(i => hand.has(i)).map(i => shape.slots[i] ?? -1) } : {}),
         })
       }
     }
@@ -1428,7 +1406,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
             }
             requestFrame()
           } else {
-            localRun(loosenedBy(i, wx, wy), 0.3)
+            const { freed, under } = loosenedBy(i, wx, wy)
+            // A drag that stopped an earlier drop's settle keeps what that drop placed.
+            placedByHand = new Set([...(placedByHand ?? []), i, ...under])
+            localRun(freed, 0.3)
+            // The settle ended at once, or never began: nothing waits for the set.
+            if (moving !== 'local') placedByHand = null
           }
         } else {
           handleNodeClick(i)
@@ -2385,6 +2368,9 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // The movement under way began with a run of the whole graph's: its end
     // saves what moved as the layout (part 5), its finish and a drag in it too.
     let wholeMovement = false
+    // A drop's settle under way: the nodes a person placed, the node dragged
+    // and those under the drop (E84). Its end saves them as their own places.
+    let placedByHand: Set<number> | null = null
     // The places when the movement began: its end saves what moved off them.
     let restAt: { x: Float64Array; y: Float64Array } | null = null
     // A neighbourhood's settle: what ends it, the nodes it holds by scene
@@ -2467,6 +2453,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     // The movement ended: what moved off its start is saved, and a node
     // placed for the first time; the labels and the zoom's floor follow.
+    // A drop's settle saves what a person placed as own places and its other
+    // nodes as layout (E84); any other settle saves each as its own.
     function endMoving() {
       moving = null
       layoutEnded()
@@ -2492,7 +2480,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       } else {
         placeLabelsAway()
       }
-      savePlaces(moved, wholeMovement)
+      savePlaces(moved, wholeMovement, placedByHand ?? undefined)
+      placedByHand = null
       wholeMovement = false
       requestFrame()
     }

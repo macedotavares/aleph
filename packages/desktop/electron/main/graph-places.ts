@@ -10,6 +10,9 @@
 //
 // A run of the whole graph's places reach other computers through these files
 // alone: the shared document keeps own places, a drag's, and never a layout.
+// A drop's neighbours, layout places its settle wrote (E84,
+// `services/graph-place-saves.ts`), mark no group: the drop writes the groups
+// of what a person placed, and the close or a switch writes the rest.
 // So a group's file that changed since this computer last wrote or read it
 // (each recorded by name, `aleph_file_state`) becomes the group's layout here
 // (`takeLayoutGroup`), own places standing over it: at an open, and during a
@@ -26,6 +29,7 @@ import { Worker } from 'node:worker_threads'
 import { PLACE_GROUPS, placeGroup } from '@aleph/shared'
 import { hashText } from './org-file-state.js'
 import { takeLayoutGroup } from './services/graph-kept.js'
+import { layoutIsQuiet } from './services/graph-place-saves.js'
 import { SETTINGS_DIR } from './workspace-settings.js'
 import {
   EMPTY,
@@ -277,7 +281,8 @@ const EVENTS = ['insert', 'update', 'delete'] as const
 /**
  * The groups' files beside a session's index (above). Temporary triggers
  * hear an own place by its id, so its group, and any layout place as every
- * group (a run moves nearly all). `WorkspaceCopies` calls `flush` a second
+ * group (a run moves nearly all), but a drop's neighbours (`layoutIsQuiet`),
+ * which are owed to the close. `WorkspaceCopies` calls `flush` a second
  * after the last change, and at the close, `flushNow`.
  */
 export class PlacesCopy {
@@ -290,6 +295,8 @@ export class PlacesCopy {
   private readonly seen = new Map<number, string>()
   private out: Promise<void> | null = null
   private closed = false
+  /** A drop's neighbours were written as layout places: the close checks every group. */
+  private owed = false
 
   constructor(
     private readonly db: Database,
@@ -306,6 +313,10 @@ export class PlacesCopy {
       return null
     })
     this.db.function(LAYOUT_CHANGED, () => {
+      if (layoutIsQuiet(this.db)) {
+        this.owed = true
+        return null
+      }
       // Once a run: a million rows find every group marked.
       if (this.dirty.size < PLACE_GROUPS) for (const g of ALL_GROUPS) this.dirty.add(g)
       this.heard()
@@ -364,6 +375,10 @@ export class PlacesCopy {
   flushNow(now: number = Date.now()): void {
     if (this.closed || !this.db.open) return
     if (this.role !== undefined && !this.role.writes()) return
+    if (this.owed) {
+      this.owed = false
+      for (const g of ALL_GROUPS) this.dirty.add(g)
+    }
     const groups = [...new Set([...this.dirty, ...this.rendering])].sort((a, b) => a - b)
     this.dirty.clear()
     // Groups out to the thread are written here, from a newer read: their reply leaves them.

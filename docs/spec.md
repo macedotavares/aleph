@@ -842,7 +842,10 @@ files (the Devices group). It also names the zone every time in the files is wri
 (the Time zone group, read only: changing it is not built). A node's own graph position, image widths and
 the workspace's settings travel in the document too; their files in
 `.aleph/` are its copies. A run of the whole graph's layout travels in its
-64 files alone (EA14d part 5, §12.5).
+64 files alone (EA14d part 5, §12.5). So do the neighbours a drop moves as
+they settle around it (E84): the node dragged and the nodes pushed from
+under it are own positions, and the rest reach the files when the workspace
+closes.
 
 A row's text edited on two computers apart keeps the later edit, the other
 beside it as a copy; a row moved two ways keeps the later move, and a move

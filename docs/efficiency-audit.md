@@ -2592,7 +2592,7 @@ within 100 ms.
 
 **2026-11-29, at a million** (`1m-ea15b` and `1m-ea15b-e102`, the same code for this gesture): the undo of the tag deleted held the main process 68 and 65 ms and showed its change 1,248 and 1,250 ms after the key. The delete itself held 950 and 966 ms across its 2.5 minutes of slices; the second computer's take of it, 1,316 and 1,264 ms. Part 17 was in both builds: the million's numbers are its measurement, and they hold no change from it at this size.
 
-### E84 — A node dragged in the Graph saves every node the release moved *(medium, grows with the graph)*
+### E84 — A node dragged in the Graph saves every node the release moved *(fixed 2026-12-02; the open's settle still makes own places, and a group file is written whole)*
 
 Found 2026-11-27 in the planning of EA15c: one drag ran 14,055 statements
 and wrote 304 KB at 10k, and 24,558 statements and 675 KB at 28k: 1,979
@@ -2614,6 +2614,59 @@ because a drag then writes a few places at any size; it is also the design
 from scratch (the record holds what a person placed, each computer's layout
 the rest). **Test** as above, and a drop that survives a relaunch with no
 neighbour's place lost.
+
+**Fixed 2026-12-02** (`docs/plans/e84-graph-drag-saves.md`; commits
+64b644b4, 974001a6, f0490445, bf51cd24). A drop's settle names the nodes a
+person placed: the node dragged and the nodes under the drop. The main
+process saves those as own places, and any neighbour that holds one
+already. The other neighbours the settle moved are layout places, patched
+into their chunks and written in one statement, and they mark no places
+file: the close or a workspace switch writes them. The window hears each by
+its slot's record. The budgets' run of 2026-12-02 (the second of the day,
+on bf51cd24), the catalogue's drag at both sizes:
+
+| | 9,847 blocks, before | after | 28,397 blocks, before | after |
+|---|---|---|---|---|
+| Places the settle moved | 1,131 | 1,131 | 1,996 | 1,996 |
+| Of them saved as own places | 1,131 | 42 | 1,996 | 2 |
+| Statements | 14,070 | 567 | 24,730 | 122 |
+| Files written | 65 | 31 | 65 | 3 |
+| Bytes into the folder | 312 KB | 71 KB | 693 KB | 12 KB |
+| The main process's longest hold | 68 ms | 13 ms | 90 ms | 17 ms |
+| The change set sent to the window | 20 KB | 20 KB | 36 KB | 36 KB |
+
+The statements follow the own places saved, about 12 each, plus about 100
+fixed; the neighbours' count adds none (`graph-kept.test.ts` holds a save
+with 20 neighbours to the statements of one with 2,000, and its change set
+to a record a slot). The change set is about 18 bytes a place moved, and a
+settle moves 2,000 nodes at most, so a drop sends about 36 KB at any size.
+A relaunch shows every node where the drop left it
+(`e2e/graph-drag.spec.ts`). The day's first run, on f0490445, sent the
+neighbours as whole node chunks, 2.8 MB at both sizes, and read 526 and 125
+statements with the same files and bytes; bf51cd24 sends the records.
+
+What stays open:
+
+- **The smaller copy saved 42 own places, the grown one 2.** 35 of the
+  smaller copy's neighbours held an own place already, and the answer keeps
+  saving those as own. The Graph's open in the same run made 50: it settles
+  up to 2,000 nodes new to a placed graph and saves each as its own place.
+  Those nodes are the layout's by the same reasoning. It waits for the
+  user's word, since it changes what travels in the shared record. A
+  workspace dragged before this change holds many such places, and nothing
+  tells a hand's place from a settle's afterwards.
+- **A place's group file is written whole**, and a group holds a 64th of
+  the nodes, so each own place's file grows with the graph: about 2 KB a
+  file at 9,847 blocks and 6 KB at 28,397.
+- **A drop reads and writes each node chunk its neighbours sit in**, 256 KB
+  a chunk, in the index. The budgets' graphs are one or two chunks. A
+  million nodes are 61, and a drop's 2,000 neighbours can sit in many of
+  them. Not measured past 28,397 blocks, nor the 446 ms hold at 500,000
+  blocks in the table below.
+- The drag's row in `audit/budgets.json` still holds the ceilings from
+  before (14,075 statements, 65 files, 312 KB) and E84's reasons; the run
+  notes every count far under them, and asks a reason for the files (31,
+  then 3). Setting them is the next `--set`.
 
 ### E85 — After a relaunch the main process holds about 1 KB a block *(low today, watch at a million)*
 
