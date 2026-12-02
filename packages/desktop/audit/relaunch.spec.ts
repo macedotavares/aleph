@@ -46,8 +46,15 @@ interface Launch {
   written: number
   whole: number
   byTime: Array<{ ms: number; count: number; changes: number; whole: string[]; sql: string }>
-  /** The turns that settled the fields the last session owed (E104), from the launch's log line; null when it printed none. */
-  owed: { nodes: number; turns: number; ms: number; longest: number } | null
+  /**
+   * The turns that settled the fields the last session owed (E104), from the
+   * launch's log line; null when the launch settled none. The line comes
+   * during the open, before the probe hears the app's output, so it is read
+   * from the open's statements when the log lacks it (`from`): the nodes and
+   * turns of the log's chunk delete, the ms of the chunk's statements, and no
+   * longest turn, which the launch's `held` bounds.
+   */
+  owed: { nodes: number; turns: number; ms: number; longest: number | null; from: 'log' | 'statements' } | null
   /** The ms of every statement in the open's record on the Map's pins (`pin_changes`, `place_notes`), in any scope. */
   pins: number
   /** The main process's heap held alive after a collection, MB. */
@@ -57,12 +64,15 @@ interface Launch {
 const OWED_LINE = /\[startup\] the fields the last session owed: (\d+) nodes settled in (\d+) turns over (\d+) ms, the longest (\d+) ms/
 
 /** The last line of the turns in `lines`, read. */
-function owedOf(lines: readonly string[]): Launch['owed'] {
+function owedOf(lines: readonly string[], sql: Measured['main']['sql']): Launch['owed'] {
   for (let i = lines.length - 1; i >= 0; i--) {
     const m = OWED_LINE.exec(lines[i] ?? '')
-    if (m !== null) return { nodes: Number(m[1]), turns: Number(m[2]), ms: Number(m[3]), longest: Number(m[4]) }
+    if (m !== null) return { nodes: Number(m[1]), turns: Number(m[2]), ms: Number(m[3]), longest: Number(m[4]), from: 'log' }
   }
-  return null
+  const chunk = sql.filter(q => q.db === 'index.db' && q.sql.includes('json_each(@chunk)'))
+  const taken = chunk.find(q => q.sql.startsWith('DELETE FROM fields_owed'))
+  if (taken === undefined) return null
+  return { nodes: taken.changes, turns: taken.count, ms: Math.round(chunk.reduce((n, q) => n + q.ms, 0)), longest: null, from: 'statements' }
 }
 
 function read(name: string, m: Measured, log: readonly string[]): Launch {
@@ -80,7 +90,7 @@ function read(name: string, m: Measured, log: readonly string[]): Launch {
       .sort((a, b) => b.ms - a.ms)
       .slice(0, 12)
       .map(q => ({ ms: Math.round(q.ms * 10) / 10, count: q.count, changes: q.changes, whole: q.whole ?? [], sql: q.sql.slice(0, 200) })),
-    owed: owedOf(log),
+    owed: owedOf(log, m.main.sql),
     pins: Math.round(pins.reduce((n, q) => n + q.ms, 0) * 10) / 10,
     heap: m.memory?.live?.main,
   }
