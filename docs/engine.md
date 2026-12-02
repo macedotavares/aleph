@@ -56,7 +56,7 @@ copy of each in the folder's hidden `.aleph/` (positions in 64 files by group,
 workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`), which a session
 keeps in its index too, a row a setting (`workspace_settings`, `keepSettingsIn`, EA13c).
 The document between your devices keeps all three, but a run of the whole graph's
-layout, which only its files carry (`graph_layout`, by slot), and the computer that writes the
+layout and the neighbours a drop's settle moved (E84), which only its files carry (`graph_layout`, by slot), and the computer that writes the
 files writes their copies, naming each version in its `device.json`: an open or a write
 takes a named version as read, and a change nobody named as an edit by hand
 (`workspace-files.ts`, `CopyRules`).
@@ -687,12 +687,32 @@ kind of edge, or a write that changes what one reads, joins both rules and
 the triggers, and `graph-kept.test.ts`, which holds the kept graph to a
 whole projection, and a window's copy to it, after each write of a walk.
 
+A node's place is its own (`graph_node_positions`, which the shared document
+keeps) or its layout's (`graph_layout`, by slot, which only this computer and
+the places' files hold), and a window sees the own place first. The saves by
+slot are in `services/graph-place-saves.ts`. A drop (E84,
+`docs/plans/e84-graph-drag-saves.md`) saves the node dragged the moment it
+lands, as its own place. Its settle's end then names the nodes a person
+placed (`GraphPlaces.hand`: the node dragged and the nodes pushed from under
+it, `src/lib/graph-drop.ts`): they are saved as own places, and so is any
+neighbour that holds one already. The other neighbours the settle moved are
+layout places, patched into their chunks and written in one statement, so a
+drop runs the same statements whatever its neighbourhood's size. Those layout
+writes mark no group of the places' files (`layoutIsQuiet`): the drop writes
+the groups of its own places, and the close or a workspace switch writes the
+rest (`PlacesCopy.owed`). A second computer sees the neighbours move once it
+reads those files.
+
 The rules this area keeps, and the tests that hold them:
 
 - **The Graph** (`graph-kept.test.ts` holds the kept graph to a whole
   projection, and a window's copy to it): a new kind of edge, or a write that
   changes what one reads, joins both rules (`settleGraph`, `projectGraph`)
   and the triggers. A new write by slot names the change set its copy held.
+  A drop's settle writes own places for what a person placed alone, and its
+  statements don't grow with its neighbours (`graph-kept.test.ts`); its
+  neighbours' layout places reach the files at the close
+  (`graph-places.test.ts`, `e2e/graph-drag.spec.ts`).
 
 ## The semantic index
 
