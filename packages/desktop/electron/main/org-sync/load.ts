@@ -220,7 +220,7 @@ export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions 
       'placements',
       'blocks',
       'org_preamble',
-      ...(linksTable ? ['block_links'] : []),
+      ...(linksTable ? ['block_links', 'file_nodes'] : []),
     ]) {
       db.prepare(`DELETE FROM ${table}`).run()
     }

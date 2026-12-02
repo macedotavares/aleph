@@ -73,7 +73,7 @@ export const OWNED: ReadonlyArray<readonly [table: string, where: string]> = [
 /** Tables their triggers or a settle keep from the owned ones: they follow the deletes and the inserts. */
 export const KEPT_FROM = new Set([
   'block_links', 'block_places', 'count_changes', 'tag_carriers', 'day_rows', 'day_rows_pending',
-  'fields_owed', 'graph_chunks', 'graph_dates', 'graph_days', 'graph_edges', 'graph_folded', 'graph_free', 'graph_layout',
+  'fields_owed', 'file_nodes', 'graph_chunks', 'graph_dates', 'graph_days', 'graph_edges', 'graph_folded', 'graph_free', 'graph_layout',
   'graph_nodes', 'graph_pending', 'graph_tags', 'search_words', 'search_dictionary', 'notes_fts',
   'labels_behind', 'labels_behind_names', 'list_rows', 'org_unwritten', 'place_notes', 'place_pins', 'pin_changes', 'value_fields',
 ])

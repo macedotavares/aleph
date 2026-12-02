@@ -9,6 +9,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { parseSolePlacementHeading } from '@aleph/org'
+import { unescapeOrgLabel } from '@aleph/shared'
 import { registerSearchFunctions } from './search-words.js'
 import { registerGraphFunctions } from './graph-text.js'
 
@@ -61,6 +62,17 @@ export function textLinks(text: string | null | undefined): TextLink[] {
     if (file !== null) for (const link of out) if (link[0] === 'file' && link[1] === file[1]) link[2] = 1
   }
   return out
+}
+
+/**
+ * A file node's path and label, as `file_nodes` keeps them (E106, migration
+ * v50): `[[path, label]]` when `text` is one file link, whole, its label
+ * unescaped; none otherwise.
+ */
+function fileNodeOf(text: string | null | undefined): Array<[path: string, label: string]> {
+  if (text === null || text === undefined) return []
+  const file = SOLE_FILE_LINK.exec(text.trim())
+  return file === null ? [] : [[file[1] ?? '', unescapeOrgLabel(file[2] ?? '')]]
 }
 
 /**
@@ -118,6 +130,12 @@ export function fillLinks(db: Database): void {
     INSERT OR IGNORE INTO block_links (source_id, source_kind, kind, target, sole)
       SELECT q.block_id, 'query', 'query', j.value, 0
         FROM block_search_queries q, json_each(aleph_query_targets(q.query_json)) j;
+    -- The file nodes, from the file links, as migration v50 filled them.
+    DELETE FROM file_nodes;
+    INSERT OR REPLACE INTO file_nodes (block_id, path, label)
+      SELECT b.id, j.value ->> 0, j.value ->> 1
+        FROM block_links l JOIN blocks b ON b.id = l.source_id, json_each(aleph_file_node(b.content)) j
+       WHERE l.kind = 'file' AND l.sole = 1 AND l.source_kind = 'block' AND b.kind IS NULL;
   `)
 }
 
@@ -130,5 +148,8 @@ export function registerIndexFunctions(db: Database): void {
   )
   db.function('aleph_query_targets', { deterministic: true }, (json: unknown) =>
     JSON.stringify(queryTargets(typeof json === 'string' ? json : null)),
+  )
+  db.function('aleph_file_node', { deterministic: true }, (text: unknown) =>
+    JSON.stringify(fileNodeOf(typeof text === 'string' ? text : null)),
   )
 }
