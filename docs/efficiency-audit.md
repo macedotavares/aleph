@@ -3285,7 +3285,7 @@ Measured with `audit/take.spec.ts`'s two new cases, on folders grown with `--his
 | 1M | to the second | 3,187 / 36,564 | 1,405 / 968 | 40.2 / 42.7 |
 | 1M | back | 3,723 / 36,922 | 1,291 / 2,394 | 41.1 / 40.2 |
 
-Against the plan's targets: no git runs in the role's `devices` scope at any size after the fix (History's work runs under `history-handover`, `history-read` and `history-commit`); the second computer's open moved the role at every size before and at none after; each main process's heap stayed between 20 and 30 MB, within 10 MB of before; each hand-over took at most 2.5 s more than before, inside the relaxed target of 10 s (one watch poll of 5 s can now come before History's phase). The holds meet 250 ms at 28k, 56k and 100k. At 500k and a million they don't. What holds there now is the window's own reads after the typed note, on both computers, as large before the fix (each run's scopes): `list_calendar_days` 539 to 2,394 ms (1,107 to 2,431 before), the `document` scope 331 to 418 ms, `execute_search_query` 263 to 511 ms, and the first saves around the take (`org-save`, up to 388 ms). The hand-over's own holds, 2.2 to 88 s at 500k and a million, are gone. The hand-over's time is History's work in its child processes, a fetch of 36 s at a million and 88 s at 500k (the 500k folder's bundle held 100 versions, the million's 30): E109. Probe runs `e103-before-<size>` and `e103-after-<size>` (2026-12-01 and 02), each pair on one grown folder; at 100k the first "before" run is the comparison, a second one's join had moved the role there and back already.
+Against the plan's targets: no git runs in the role's `devices` scope at any size after the fix (History's work runs under `history-handover`, `history-read` and `history-commit`); the second computer's open moved the role at every size before and at none after; each main process's heap stayed between 20 and 30 MB, within 10 MB of before; each hand-over took at most 2.5 s more than before, inside the relaxed target of 10 s (one watch poll of 5 s can now come before History's phase). The holds meet 250 ms at 28k, 56k and 100k. At 500k and a million they don't. What holds there now is the window's own reads after the typed note, on both computers, as large before the fix (each run's scopes): `list_calendar_days` 539 to 2,394 ms (1,107 to 2,431 before; E110), the `document` scope 331 to 418 ms, `execute_search_query` 263 to 511 ms, and the first saves around the take (`org-save`, up to 388 ms). The hand-over's own holds, 2.2 to 88 s at 500k and a million, are gone. The hand-over's time is History's work in its child processes, a fetch of 36 s at a million and 88 s at 500k (the 500k folder's bundle held 100 versions, the million's 30): E109. Probe runs `e103-before-<size>` and `e103-after-<size>` (2026-12-01 and 02), each pair on one grown folder; at 100k the first "before" run is the comparison, a second one's join had moved the role there and back already.
 
 The whole take probe at 100k after the fix (`e103-after-100k-all`), against 2026-11-27 (E21): the longest holds were a note 33 ms (21 to 33), a tag off 400 rows 52 (58), a paste 214 (237), the tag deleted 87 (81, 7% more), 1,000 rows trashed 55 (43, 28% more, one run), and a tag off 100 rows 1,451 (49). That last is the reader's save after a take (E75), 1,449 ms on the main process rendering 5 files: the second computer now saves as a reader after having held the role (the new cases run before it), and the build before the fix in the same order holds 1,452 ms (`e103-before-100k-tag`).
 
@@ -3309,7 +3309,7 @@ Every quiet launch wrote no row and read no large table whole; the launch after 
 
 **What it leaves.**
 - At 100k the hold is 213 against 200: the quiet open (about 170) and the first turn inside it.
-- At a million the hold is 804. It is the window's first reads after the open, which meet a cold cache after the turns' writes: `list_calendar_days` 324 ms and `list_file_nodes` 264 ms (E106). A warm quiet launch reads them in 78 and 25 ms. The first quiet launch, cold too, held 507 with 255 and 186.
+- At a million the hold is 804. It is the window's first reads after the open, which meet a cold cache after the turns' writes: `list_calendar_days` 324 ms (E110) and `list_file_nodes` 264 ms (E106). A warm quiet launch reads them in 78 and 25 ms. The first quiet launch, cold too, held 507 with 255 and 186.
 - A turn at a million takes about 105 ms. The plan estimated 40. In each turn, the `COMMIT` takes about 26 ms, the `DELETE` of rows with no value about 28 ms (reading every logged node's rows, deleting none), and the source update about 33 ms. The longest, 271 ms, is the first, cold, inside the open. At 500k the longest is 82.
 - The opening card shows while the turns run: about 1.6 s at 500k and 4.8 s at a million. The plan estimated 1 and 2 s. Before E104 no window appeared for 2.6 s at a million. Now the window appears at once with the card, and the workspace serves about 5 s later.
 
@@ -3376,6 +3376,50 @@ Found 2026-11-30 by the first million run with E102's fix (`1m-ea15b-e102fix`, 0
 ### E109 — Each hand-over writes the month's History bundle whole and the taker reads it whole *(high at 500k and a million, two computers; off the main process since E103)*
 
 Found 2026-12-01 by E103's plan, measured 2026-12-01/02 by the take probe's role cases. Each time the role passes, the computer giving it up writes the month's bundle again, every version of the month (`git bundle create`), and the one taking it fetches all of it (`git fetch`). At a million: a 1.9 GB bundle written in 8 s (the night of 2026-11-28); with 30 versions, a 1.4 GB bundle written in 3.3 to 5.2 s and fetched in 36 s. At 500k, 967 MB fetched in 39.6 s, and with 100 versions 88 s. iCloud uploads the whole month again at each hand-over. Since E103 both run in child processes, so no window waits, but the files follow the new writer only once the fetch ends: 40 s at a million, 90 s at 500k. **Fix** direction: a bundle a write, holding only what no bundle in the folder holds, so a hand-over writes and reads the versions since the last one.
+
+### E110 — After a note typed on a day, both computers read the Calendar's 27,757 days again *(improved 2026-12-02: no window reads the days after a note, at any size; the main process keeps the list and the first read runs on the search thread)*
+
+Found 2026-12-02 in E103's runs: after a note typed on a day, `list_calendar_days` held the main process 539 to 2,394 ms per run at 500k and a million, on both computers (1,107 to 2,431 ms before E103). One read of the list costs 57 to 215 ms of SQL at a million with the pages in memory, 255 to 420 ms without, and E103's History work came just before each read, so each one was cold.
+
+**Cause** (`docs/plans/calendar-days-list.md`). `set_block_note` writes the day's own `blocks` row, so the change set names the day in `blocks`. EA15b part 19 had stopped a write under a day from reading the days again, and kept the day's own row as a trigger: `useShowDays` registered every shown day as a block shown by its own row, and `landingFor` notified `days` for any change set naming one. Both hooks that read the list (`useCalendarDays` and `useDayYearCss`, in every window) then read the whole list 400 ms later, and the second computer did the same when it took the note. A write to a day's row, and a row that links to the day alone, did the same.
+
+**Fix, in three commits** (branch `calendar-days`):
+- `0e8a371e`: the days come by their own global alone. `ShownEntries.own` and `useShowDays` go. The drain names `days` for a list of the Calendar, a year or a month changing, and for a day's heading changing its date (the new raw kind `dayText`, only an edit outside Aleph makes it). `sameDays` compares the year too, so a month moved to another year outside Aleph shows its new year in the links to its days.
+- `151afb20`: the main process keeps the days (`services/days-kept.ts`): the years in the Calendar's order, each with its days. The first read runs on the search thread; after it, each change set names the years to read again (`daysIn`, at most 366 days a year). `list_calendar_days` answers from the kept list, and the past versions, the phone's snapshot and the tests keep the whole read.
+- the documents' commit: this entry, the plan's Built section and `docs/engine.md`.
+
+**Measured** with the take probe's `note`, `role-there` and `role-back` cases (`days-after-<size>`, a scratch build with the model set aside, folders grown from `~/.aleph-budgets/small` with no History). In every case, on both computers, at every size, no `ipc:list_calendar_days` scope and no `list_calendar_days` call:
+
+| Blocks | Days | Before: reads after a note | After: reads after a note | Longest main-process hold in the three cases, either computer (ms) | Probe time, with the grow |
+|---|---|---|---|---|---|
+| 28k | 771 | read on both computers | 0 | 49 | 8.4 min |
+| 56k | about 1,540 | same | 0 | 49 | 9.2 min |
+| 100k | about 2,750 | same | 0 | 41 | 9.7 min |
+| 500k | 13,878 (counted) | 539 to 2,394 ms per run | 0 | 95 (the note, on the computer that typed it) | 12.8 min |
+| A million | 27,756 (counted) | same | 0 | 152 (the note, on the computer that typed it) | 22.9 min |
+
+The relaunch probe at a million (`days-relaunch-1m`, quiet launches, 9.1 min), where the first read of a session runs on the search thread:
+
+| Launch | `list_calendar_days` calls | Wall time of the call, with the wait for the thread | `bytesOut` | Window long tasks | Main heap, live |
+|---|---|---|---|---|---|
+| First (cold index), 2 calls | 324 ms in all | about 162 each | 12.2 MB in all | not read | not read |
+| Quiet | 1 | 126 ms | 6.1 MB | 0 | 22.5 MB |
+| Quiet again | 1 | 126 ms | 6.1 MB | 0 | 22.5 MB |
+
+E104's relaunch read the list in 255 and 324 ms on the main process; the same call now takes 126 ms of wall time and holds none of its SQL on the main process. The main heap is 22.5 MB, 7.1 MB over E104's 15.4. The plan's target for the main process's own time at `ipc:list_calendar_days` (20 ms at a million) cannot be read from the audit's scope: that scope spans the wait for the thread (128 ms), since the handler is asynchronous. The main-process profile of the two quiet launches puts `calendarDays` and `daysOfYears` at 0.8 and 0.7 ms of JavaScript. The two copies of the list (the thread's message in, the answer to the window out) are native work the profile does not split; the plan's bench measured them at 6 to 13 and 4 to 8 ms for 27,757 days. So the 20 ms target is likely met and is not measured as one number. The 5 and 10 ms targets for 28k to 500k have no probe that reads the days again: a read happens only at a window's open or a day's making, and no case here makes one.
+
+**Budgets**: `pnpm test:budgets` ran on the scratch build (25.6 and 25.8 min for the small and the grown workspace, 51.4 min in all, 2026-12-02) and exited 1 with 10 failures. None names the Calendar's days: `list_calendar_days` is called twice at `open, index built` and once at `open, index kept`, as before, and in no other gesture. The same gestures on a build of the commit before this work (main at 27389b3c) show the failures that are not the days': `redo` renders 1,047 at the grown size against a ceiling of 965, the same count on main; the tag-extends walk in `delete the tag on the most rows` and `undo the tag deleted` reads `blocks` whole (4 failures), on main too; `undo the tag deleted` writes 10 files against 9 (163 and 164 files listed on the two builds). Two gestures could not be set against main: `the end of a node many values name` (calls 89 and trips 75 against ceilings of 64 and 56, 2 failures) and `open, index kept` at the grown size (1,259 statements against a ceiling of 1,197; the small size reads 1,221 here and 1,222 on main). Main's run did not reach them: someone quit the app by its bundle id four times during its two attempts, which closes every Aleph on the Mac, scratch builds included. No count of any days gesture rose. Counts under their ceilings are the run's notes (`audit/results`, `budget-small.json`, `budget-grown.json`), for the main session's next `--set`.
+
+**Other holds still in those windows** (each run's scopes over 100 ms; a scope's time is its wall time, and the longest hold is the number above):
+- `ipc:execute_search_query`: 401 to 421 ms at 500k, 842 to 2,441 ms at a million, once in each case (`execute_search_query` was 263 to 511 ms in E103's runs). It has no entry of its own yet: it is the main session's to file.
+- `history-read` on the taking side: 180 to 327 ms at 28k to 100k, 1,057 ms at 500k, 2,012 to 2,147 ms at a million; `history-handover` on the giving side: 118 ms at 500k, 209 to 211 ms at a million (E109's work, in child processes).
+- `snapshot` on the taking side: 538 to 949 ms at 28k, 990 to 1,749 ms at 56k, 2,019 to 3,554 ms at 100k, 107 ms at a million (the phone's snapshot, off the longest hold: 0 ms there).
+- `watch-poll`: 101 to 668 ms in all over 6 to 62 polls, no single hold.
+- The `document` scope and `org-save` did not pass 100 ms in these runs.
+
+**What it leaves.**
+- The year stylesheet's own cost in the window (`lib/day-years.ts` writes one selector for each of about 27,000 days at a million) was not seen as a long task: the quiet launches show none (0 ms).
+- `execute_search_query` above holds up to 2.4 s at a million in the role cases.
 
 ## Where a node stands, measured (2026-11-26)
 

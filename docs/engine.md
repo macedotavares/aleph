@@ -462,6 +462,14 @@ nothing as it mounts: a new read
 that lists blocks gives its rows the same (`completeRows`), and `row-facts.test.ts`
 holds each fact to the read it replaces; a row with no list reads its own.
 
+The Calendar's days arrive by their own global alone (E110,
+`docs/plans/calendar-days-list.md`). The drain names `days` when a list of the
+Calendar, a year or a month changed, or when a day's heading changed its date
+(`dayText`, which only an edit outside Aleph makes). It says which years' days to
+read again (`daysIn`), and the session takes that off for the days' kept list before
+the windows hear the rest. A write to a day's own row (its note, its times, a row that
+links to it alone) reads no list of days.
+
 An editor not being typed in takes its block's text from each change set that names
 it, once the writes pause (`docs/plans/open-editors-take-their-text.md`, 2026-11-21):
 `showTextInEditors` in `src/services/local-data-service.ts` reads the named blocks'
@@ -487,6 +495,10 @@ The rules this area keeps, and the tests that hold them:
   in takes its block's text from each change set that names it, once the
   writes pause (`showTextInEditors`, `useOutsideText`; `e2e/open-editors.spec.ts`):
   a write path that changes a row's text needs no mirror of its own.
+- **The Calendar's days**: a write that changes a day's date or place without
+  naming the Calendar, a year or a month in `lists` joins the drain's `daysIn`
+  (`change-sets.ts`). `change-sets.test.ts` holds the `days` global to every
+  change of the list.
 
 ## Long lists
 
@@ -554,6 +566,16 @@ holds for it (Search words). The page's other lists wait for its Unlinked mentio
 holds each kept list to a whole read after each write of the walk, with the read answered
 at once and late.
 
+The Calendar's days are kept in the main process (`services/days-kept.ts`, E110).
+They are read once on the search thread, as the years in the Calendar's order, each
+with its days in the order the whole read gives (`readCalendarYears`). After that,
+each change set that names `days` reads again in place the years its `daysIn` names,
+at most 366 days a year, or the list of years when the Calendar's own list changed.
+`list_calendar_days` answers from the kept list (`calendarDays`), and a past version
+reads whole. With `ALEPH_VERIFY_CHANGES`, each update is held to a whole read, and a
+difference goes to `change-set-misses.log`. `days-kept.test.ts` holds the kept list
+to a whole read after each write of the walk, read at once and read late.
+
 The rules this area keeps, and the tests that hold them:
 
 - **Long lists** (`list-window.test.ts`, `list-kept.test.ts`): a list past
@@ -570,7 +592,8 @@ The rules this area keeps, and the tests that hold them:
   its own list are read from `list_rows` (`list-rows.test.ts`), which
   triggers keep: a new read of how many rows a node has reads it; anything
   that rests triggers for a bulk write fills it after (`fillListRows`); a new
-  walk of a write path holds it with `listRowsApart`.
+  walk of a write path holds it with `listRowsApart`. The Calendar's days are
+  kept in `services/days-kept.ts` (`days-kept.test.ts`).
 
 ## Filters
 
