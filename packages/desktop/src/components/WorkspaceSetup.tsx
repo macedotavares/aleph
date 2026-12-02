@@ -2,13 +2,15 @@ import type { WorkspaceStatus } from '@aleph/shared'
 import { RecentWorkspaceRow } from './RecentWorkspaceRow.js'
 import { useWorkspaceSwitcher } from '../hooks/useWorkspaceSwitcher.js'
 import { Icon } from './Icon.js'
+import { stoppedWhile } from '../lib/opening-words.js'
+import { FILE_MANAGER } from '../lib/platform.js'
 
 interface WorkspaceSetupProps {
   status: WorkspaceStatus
 }
 
 export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
-  const { recents, busy, error, switchTo, openExisting, createNew, forget, reveal } =
+  const { recents, busy, error, switchTo, openExisting, createNew, forget, reveal, showLog } =
     useWorkspaceSwitcher()
 
   const isMissing = status.status === 'missing'
@@ -32,31 +34,7 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
                 : 'Welcome to Aleph'}
         </h1>
         <p className="workspace-setup-sub">
-          {isMissing ? (
-            <>
-              Aleph can’t find the workspace at <code>{place}</code>. Find its
-              folder, or create a new workspace.
-            </>
-          ) : isInUse ? (
-            <>
-              The workspace at <code>{place}</code> is open in another copy of
-              Aleph. Close it there and try again, or open another workspace.
-            </>
-          ) : isUnreadable ? (
-            <>
-              Aleph couldn’t read the workspace at <code>{place}</code>, and
-              left its files as they were. Try again, or open another
-              workspace. What went wrong is in startup-error.log, in Aleph’s
-              data folder.
-            </>
-          ) : (
-            <>
-              Your workspace is a folder on your disk. Aleph keeps your notes
-              in it as plain-text <code>.org</code> files, with your
-              attachments beside them. Put it anywhere, including a synced
-              folder such as iCloud Drive or Dropbox.
-            </>
-          )}
+          <SetupSentence status={status} place={place} />
         </p>
 
         <div className="workspace-setup-actions">
@@ -72,6 +50,15 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
                 <span className="workspace-setup-btn-sub">
                   {isInUse ? 'After you close it in the other copy' : 'Open the same folder again'}
                 </span>
+              </span>
+            </button>
+          )}
+          {isUnreadable && (
+            <button className="workspace-setup-btn" onClick={() => void showLog()} disabled={busy}>
+              <Icon name="document" size={24} />
+              <span>
+                <span className="workspace-setup-btn-title">Show the log</span>
+                <span className="workspace-setup-btn-sub">The file that says what went wrong, in {FILE_MANAGER}</span>
               </span>
             </button>
           )}
@@ -123,4 +110,44 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
       </div>
     </div>
   )
+}
+
+/** What the card says under its title, for the state it stands for. */
+function SetupSentence({ status, place }: { status: WorkspaceStatus; place: string | null }) {
+  switch (status.status) {
+    case 'missing':
+      return (
+        <>
+          Aleph can’t find the workspace at <code>{place}</code>. Find its
+          folder, or create a new workspace.
+        </>
+      )
+    case 'in_use':
+      return (
+        <>
+          The workspace at <code>{place}</code> is open in another copy of
+          Aleph. Close it there and try again, or open another workspace.
+        </>
+      )
+    case 'unreadable': {
+      // Where a failed open stopped, when a job's phase was heard (EA15d, §4.1).
+      const stopped = stoppedWhile(status.failedIn)
+      return (
+        <>
+          Aleph couldn’t read the workspace at <code>{place}</code>, and
+          left its files as they were.{stopped !== null && ` ${stopped}`} Try
+          again, or open another workspace.
+        </>
+      )
+    }
+    default:
+      return (
+        <>
+          Your workspace is a folder on your disk. Aleph keeps your notes
+          in it as plain-text <code>.org</code> files, with your
+          attachments beside them. Put it anywhere, including a synced
+          folder such as iCloud Drive or Dropbox.
+        </>
+      )
+  }
 }

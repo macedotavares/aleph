@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amount, countWords, digits, timeLeft } from './status-words.js'
+import { amount, countWords, digits, secondsSoFar, timeLeft } from './status-words.js'
 
 describe('the words of a wait (EA15d)', () => {
   it('writes digits with thousands separators', () => {
@@ -34,5 +34,15 @@ describe('the words of a wait (EA15d)', () => {
     expect(timeLeft(90 * 60 - 1)).toBe('about 90 minutes left')
     expect(timeLeft(90 * 60)).toBe('about 2 hours left')
     expect(timeLeft(3 * 3600)).toBe('about 3 hours left')
+  })
+
+  it('says how long a wait has run: seconds under a minute, then minutes and seconds', () => {
+    expect(secondsSoFar(0)).toBe('0 s')
+    expect(secondsSoFar(15_000)).toBe('15 s')
+    expect(secondsSoFar(20_999)).toBe('20 s')
+    expect(secondsSoFar(59_999)).toBe('59 s')
+    expect(secondsSoFar(60_000)).toBe('1 min')
+    expect(secondsSoFar(80_000)).toBe('1 min 20 s')
+    expect(secondsSoFar(125_000)).toBe('2 min 5 s')
   })
 })

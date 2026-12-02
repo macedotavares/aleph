@@ -72,6 +72,7 @@ import type { SearchRuns } from './services/search-runs.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { carryLocalState, openWorkspaceIndex, rebuildNeeded, replaceIndex } from './open-workspace.js'
 import { owedWaiting, startOwedSettle } from './open-settle.js'
+import { writeStartupError } from './startup-log.js'
 import type { OpenedByJob } from './open-job.js'
 import type { RebuildBehind, StartRebuild } from './rebuild-behind.js'
 import type { RunningJob, WorkspaceJobs } from './workspace-jobs.js'
@@ -500,14 +501,25 @@ export function createWorkspaceSession(
   function settleOwedFirst(next: WorkspaceStatus, folder: string, dir: string, lock: { release: () => void }): boolean {
     if (!owedWaiting(dir)) return false
     let run: RunningJob | null = null
+    const token = {}
+    // Its count, a turn at a time (EA15d): the first turn's comes before the window hears of the opening.
+    const first: { progress?: OpeningProgress } = {}
+    const heard = (progress: OpeningProgress) => {
+      if (opening === null) {
+        first.progress = progress
+        return
+      }
+      if (opening.token !== token) return
+      opening.progress = progress
+      onStatus(statusNow())
+    }
     try {
-      run = startOwedSettle(dir)
+      run = startOwedSettle(dir, heard)
     } catch (err) {
       console.error('[startup] the fields the last session owed could not be settled before the open; the open settles them:', err)
     }
     if (run === null) return false
-    const token = {}
-    opening = { token, run, lock, folder }
+    opening = { token, run, lock, folder, ...first }
     status = { path: next.path, dir: next.dir, status: 'opening' }
     onStatus(statusNow())
     /** The lock handed to the continuation, let go when it was not consumed (a throw before the lock step). */
@@ -606,12 +618,8 @@ export function createWorkspaceSession(
           o.lock.release()
           if (result.error === 'stopped') return
           console.error('[startup] the jobs process could not build the index:', result.error)
-          try {
-            writeFileSync(join(appDataDir, 'startup-error.log'), `${result.error}\n`)
-          } catch {
-            // Nothing further to try.
-          }
-          status = { path: homePath, dir: next.dir, status: 'unreadable' }
+          writeStartupError(appDataDir, result.error)
+          status = { path: homePath, dir: next.dir, status: 'unreadable', ...(o.progress === undefined ? {} : { failedIn: o.progress.phase }) }
           onStatus(statusNow())
           return
         }
@@ -893,11 +901,7 @@ export function createWorkspaceSession(
       // Nothing is written: the file stays as it is (./open-workspace.ts).
       const detail = opened.error instanceof Error ? (opened.error.stack ?? opened.error.message) : String(opened.error)
       console.error('[org] the workspace could not be loaded:', detail)
-      try {
-        writeFileSync(join(appDataDir, 'startup-error.log'), `${detail}\n`)
-      } catch {
-        // Nothing further to try.
-      }
+      writeStartupError(appDataDir, detail)
       status = { path: homePath, dir: next.dir, status: 'unreadable' }
       lock.release()
       return

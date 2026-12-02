@@ -71,6 +71,7 @@ import {
   openWorkspaceDir,
   pickExistingWorkspace,
   pickNewWorkspaceFolder,
+  revealStartupLog,
   revealWorkspace,
   type WorkspaceStatus,
 } from '../workspace.js'
@@ -418,6 +419,9 @@ export function registerIpc(deps: IpcDeps): void {
   handleFromApp('aleph:reveal_workspace', (_e, path: string) =>
     revealWorkspace(deps.appDataDir, path),
   )
+  handleFromApp('aleph:reveal_startup_log', () => {
+    revealStartupLog(deps.appDataDir)
+  })
   handleFromApp('aleph:open_url', (_e, url: string) => openUrl(url))
   // Attachments (A1, docs/plans/attachments.md): the bytes land in the
   // workspace folder's assets/, and the link the caller inserts is an

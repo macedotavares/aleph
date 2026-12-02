@@ -10,12 +10,13 @@ const FAILED = {
   create: 'Aleph couldn’t create the workspace.',
   forget: 'Aleph couldn’t remove the workspace from the list.',
   reveal: 'Aleph couldn’t show the workspace’s folder.',
+  log: 'Aleph couldn’t show the log.',
 }
 
 /**
  * Everything the workspace switcher and the setup screen can do: list and
- * prune the recents, show one in its folder, and switch to, open or create a
- * workspace.
+ * prune the recents, show one in its folder, switch to, open or create a
+ * workspace, and show the log of an open that failed.
  *
  * A successful switch opens the other workspace in place and reloads the
  * window, so `busy` is never cleared on the success path: the page it would
@@ -72,14 +73,17 @@ export function useWorkspaceSwitcher() {
     }
   }, [])
 
-  const reveal = useCallback(async (path: string) => {
+  /** Something shown in the file manager: only a failure says anything. */
+  const show = useCallback(async (act: () => Promise<void>, failed: string) => {
     setError(null)
     try {
-      await workspaceService.reveal(path)
+      await act()
     } catch (e) {
-      setError(errorWords(e, FAILED.reveal))
+      setError(errorWords(e, failed))
     }
   }, [])
+  const reveal = useCallback((path: string) => show(() => workspaceService.reveal(path), FAILED.reveal), [show])
+  const showLog = useCallback(() => show(() => workspaceService.revealStartupLog(), FAILED.log), [show])
 
-  return { recents, busy, error, reload, switchTo, openExisting, createNew, forget, reveal }
+  return { recents, busy, error, reload, switchTo, openExisting, createNew, forget, reveal, showLog }
 }

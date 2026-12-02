@@ -72,6 +72,7 @@ One word per idea, and one idea per word.
 | **location** | A spot on the Map: where you were when you wrote, or one you named. | Settings › Locations, "Your locations", #location | place (in this sense) |
 | **workspace** | Your notes, kept as a folder on disk. | "Open existing workspace" | vault, database, graph (as the container) |
 | **folder, file** | Only when the disk matters: opening a workspace, Finder, Emacs, edits made outside Aleph. | "Aleph reloaded home.org: it changed outside Aleph." | |
+| **change** | What one device did to your notes, counted while another takes it in as a workspace opens (EA15d). | "Reading your other devices’ changes: 3,100 of 18,400 changes…" | edit (as a count), operation, update |
 | **History, version** | Earlier states of your notes, kept by Aleph. | "Restore this version" | commit, bundle, snapshot |
 | **Trash** | Where deleted nodes wait, capitalised as macOS writes it. | "Move to Trash", "in the Trash" | bin |
 | **Delete** | Moves a node to the Trash, with whatever only it holds. Undo brings it back. | "Delete #book?" | erase, destroy |

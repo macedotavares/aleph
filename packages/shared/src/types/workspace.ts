@@ -27,11 +27,19 @@ export type WorkspaceStatusKind =
   | 'in_use'
   | 'unreadable'
 
-/** How far an `opening` workspace's job has got; EA15d designs how it reads. */
+/** What a count counts (EA15d, docs/plans/ea15d-waiting-screens.md, decision 2): the word a status line says after it. */
+export type CountUnit = 'nodes' | 'files' | 'changes'
+
+/**
+ * How far an `opening` workspace's job has got (EA15d, §4.1): its phase, and
+ * a count where the phase has one whose loop is the phase's work, in `unit`.
+ * The opening card's words are the window's (`status-words.ts`).
+ */
 export interface OpeningProgress {
   phase: string
   done?: number
   total?: number
+  unit?: CountUnit
 }
 
 export interface WorkspaceStatus {
@@ -42,6 +50,8 @@ export interface WorkspaceStatus {
   status: WorkspaceStatusKind
   /** With `opening`: how far the job has got. */
   progress?: OpeningProgress
+  /** With `unreadable`, after a job that failed: the phase it stopped in (EA15d, §4.1). */
+  failedIn?: string
 }
 
 /** One entry in the workspace switcher's recent list. `path` is the

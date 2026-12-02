@@ -141,7 +141,36 @@ describe('the fields the last session owed, settled in turns before the open', (
     }
     expect(changed).toBe(0)
     expect(statuses.map(st => st.status)).toEqual(['opening', 'ready'])
-    expect(statuses.every(st => st.progress === undefined)).toBe(true)
+    // The opening carries the settle's count from its first status (EA15d), and the workspace none.
+    expect(statuses[0]?.progress).toMatchObject({ phase: 'settle', done: 1_000, unit: 'nodes' })
+    expect(statuses[0]?.progress?.total).toBeGreaterThanOrEqual(1_100)
+    expect(statuses[1]?.progress).toBeUndefined()
+  })
+
+  it('the turns report how many nodes are settled of how many, after the first turn and never faster than every 100 ms (EA15d)', { timeout: 30_000 }, async () => {
+    owe(2_100)
+    const dir = workspaceIndexDir(join(root, 'app'), folder)
+    const heard: Array<{ at: number; done: number; total: number }> = []
+    const run = startOwedSettle(dir, p => {
+      expect(p).toMatchObject({ phase: 'settle', unit: 'nodes' })
+      heard.push({ at: performance.now(), done: p.done ?? -1, total: p.total ?? -1 })
+    })
+    if (run === null) throw new Error('the turns ended in the first')
+    // The first turn's count, before the turns go on.
+    expect(heard).toHaveLength(1)
+    expect(heard[0]?.done).toBe(1_000)
+    const total = heard[0]?.total ?? 0
+    expect(total).toBeGreaterThanOrEqual(2_100)
+    await run.done
+    // None at the last turn, which the open follows at once; each a step up, at least 100 ms after the one before.
+    for (const h of heard) {
+      expect(h.total).toBe(total)
+      expect(h.done).toBeLessThan(total)
+    }
+    for (const [i, h] of heard.slice(1).entries()) {
+      expect(h.done).toBeGreaterThan(heard[i]?.done ?? Infinity)
+      expect(h.at - (heard[i]?.at ?? 0)).toBeGreaterThanOrEqual(100)
+    }
   })
 
   it('a relaunch owing a turn or less opens in one go', () => {

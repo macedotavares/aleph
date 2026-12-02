@@ -195,6 +195,7 @@ const api = {
     ipcRenderer.invoke('aleph:forget_recent_workspace', path),
   revealWorkspace: (path: string): Promise<void> =>
     ipcRenderer.invoke('aleph:reveal_workspace', path),
+  revealStartupLog: (): Promise<void> => ipcRenderer.invoke('aleph:reveal_startup_log'),
   openUrl: (url: string): Promise<void> => ipcRenderer.invoke('aleph:open_url', url),
   saveAsset: (name: string, bytes: ArrayBuffer): Promise<{ relPath: string; fileName: string }> =>
     ipcRenderer.invoke('aleph:save_asset', name, bytes),
