@@ -458,6 +458,8 @@ Stop and report, with what was seen, when:
 
 ## 6. Open questions (decide first)
 
+**Answered 2026-12-02.** Question 1: grouped. Question 2: a point in the file, always, which reverses the answer of 2026-12-01 for formulas only. The steps stand as written.
+
 Two questions, both about what you see. The steps are written for the recommendations. If you pick the other option, the main session rewrites the named parts of steps 1 and 2 before work starts.
 
 ### Question 1: should a formula's result group its thousands?
