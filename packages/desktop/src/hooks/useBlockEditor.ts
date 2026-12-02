@@ -54,6 +54,7 @@ import { TEXT_COMMAND_EVENT, hasTextSelection, type TextCommandDetail } from '..
 import { FLUSH_EDIT_EVENT } from '../services/code-block.js'
 import { caretAtTextEdge, caretLine, verticalGoalX } from '../lib/caret-lines.js'
 import { indent, indentUnit, insertText, newline, outdent } from '../lib/code-edit.js'
+import { deleteLinkBeforeCaret } from '../lib/link-backspace.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 import { useOutsideText } from './useOutsideText.js'
@@ -1048,9 +1049,8 @@ export function useBlockEditor({
 
       // Beside a code span's hidden mark, Backspace and Delete step across
       // it first, and act on the character beyond (C2).
-      if ((e.key === 'Backspace' || e.key === 'Delete') && !isModKey(e) && !e.altKey) {
-        stepOverCodeMark(el, e.key)
-      }
+      // Failing that, a link at the row's end goes whole (`deleteLinkBeforeCaret`).
+      if ((e.key === 'Backspace' || e.key === 'Delete') && !isModKey(e) && !e.altKey && !stepOverCodeMark(el, e.key) && e.key === 'Backspace' && deleteLinkBeforeCaret(el, e)) return
 
       if (e.key === 'Enter') {
         e.preventDefault()
@@ -1151,8 +1151,7 @@ export function useBlockEditor({
           handlersRef.current.onBackspaceEmpty()
           return
         }
-        const sel = window.getSelection()
-        if (sel?.isCollapsed && getCursorOffset(el) === 0) {
+        if (window.getSelection()?.isCollapsed && getCursorOffset(el) === 0) {
           e.preventDefault()
           closeTypingRun()
           handlersRef.current.onMergeWithPrev(canonical)
