@@ -29,4 +29,5 @@ commit of its own that reads the new findings.
 | `vitest` | ^3.2.7 | root, dev | Runs the tests of the gates themselves (`scripts/quality`), which sit outside every package. The same version the packages use, so the lockfile gains no new package. | none |
 | `knip` | 6.50.0 | root, dev | The dead-code gate (`knip.json`): files, exports, types and dependencies nothing uses. | none |
 | `dependency-cruiser` | 18.9.0 | root, dev | The architecture gate (`.dependency-cruiser.cjs`): CLAUDE.md's layering rules and the package direction as imports that may not exist, and cycles, with today's breaches in `.dependency-cruiser-known-violations.json`. Needs Node 22, 24 or 26 and later. | none |
+| `jscpd` | 5.4.3 | root, dev | The duplication gate (`.jscpd.json`): a block written again beside its twin. Version 5 is a Rust binary in a per-platform package and has a clone baseline of its own. | none |
 | `@types/node` | 24.9.2 | root, dev | The Node types for the tsconfig of `packages/shared/scripts` and of the lint fixtures, which no package holds. The same version as the desktop package's. | none |

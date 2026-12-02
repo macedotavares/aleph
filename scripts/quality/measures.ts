@@ -354,7 +354,8 @@ function dupScope(r: JscpdResult | null): Obj {
 
 function duplication(inp: Inputs): { json: Obj; worst: Worst[] } {
   const json: Obj = {
-    settings: 'jscpd defaults (50 tokens, 5 lines), typescript and tsx; "source" leaves out tests, e2e, audit, test helpers and fixtures; "renamed" also treats names and literals as equal',
+    config: '.jscpd.json',
+    settings: '.jscpd.json, the duplication gate\'s own configuration (50 tokens, 5 lines, typescript and tsx); "source" leaves out tests, e2e, audit, test helpers, fixtures and generated files; "allFiles" leaves out build output alone; "renamed" also treats names and literals as equal',
     source: dupScope(inp.jscpd.source),
     sourceRenamed: dupScope(inp.jscpd.renamed),
     allFiles: dupScope(inp.jscpd.all),

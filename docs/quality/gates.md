@@ -127,3 +127,63 @@ pnpm depcruise       # depcruise packages --ignore-known
   holds no more of a rule than the baseline counts. Run it with
   `pnpm test:guarded ../../scripts/quality/depcruise-gate.test.ts` in
   `packages/desktop`.
+
+## Duplication
+
+```
+pnpm jscpd           # jscpd --baseline .jscpd-baseline.json --fail-on-new-clones
+```
+
+- Configuration: `.jscpd.json` at the root. TypeScript and TSX under
+  `packages`, 50 tokens and 5 lines at least. Tests, the harnesses
+  (`e2e`, `audit`, `test-support`, `test`), fixtures, declaration files and
+  the generated icon file (`fluent-icons.ts`) are ignored. jscpd resolves the
+  config's `path` from the config's own folder.
+- **Two limits, both from today's tree.** The threshold is today's
+  duplication, 0.72% of source lines (1,236 of 172,133, 116 clones): the run
+  fails above it. `.jscpd-baseline.json` lists the 116 fingerprints of today's
+  clones: the run also fails on a clone with a fingerprint it does not hold,
+  so a new clone fails while the percentage still sits under the threshold
+  (the threshold alone leaves room as clean code is added). `jscpd --baseline
+  .jscpd-baseline.json --update-baseline` drops the entries of clones that
+  have gone; commit it with the change that removed them. A threshold that has
+  fallen is lowered by the ratchet (CH1 step 5).
+- **Tuning.** `--min-tokens` was compared on the baseline run (2026-12-02):
+  40 tokens finds 190 clones (1.09%), 50 finds 116 (0.72%), 70 finds 41 (0.33%),
+  100 finds 13 (0.15%). Of the 116 at 50, 65 are 5 to 9 lines: the size of a
+  helper written again, which the gate is for. At 70 those are gone; at 40
+  the extra 77 are mostly slices of functions already counted. So 50, which
+  is also what CH0 measured.
+- The run takes 0.2 s.
+- **Held by a test.** `scripts/quality/jscpd-gate.test.ts`: the repo passes, a
+  file copied whole fails the threshold and the baseline, the same copy among
+  tests, generated files and fixtures raises nothing, and the fingerprint
+  count matches the baseline's count of source clones. Run it with
+  `pnpm test:guarded ../../scripts/quality/jscpd-gate.test.ts` in
+  `packages/desktop`.
+
+## What each gate reports today, and how long it takes
+
+Measured 2026-12-02 on 10 cores and 16 GB (darwin arm64), one run at a time
+under the measuring lock, on the tree of the commit that added the fourth gate.
+
+| Gate | Command | Frozen today | Wall time |
+| --- | --- | --- | --- |
+| Lint | `pnpm lint` | 15,738 violations in 1,163 files | 43.7 s full and cold, 4.9 GB peak; 1.5 s with `--cache` and nothing changed; 0.2 to 3 s for one to five files |
+| Dead code | `pnpm knip` | 2 unused files, 188 exports, 42 types, 5 dependencies, 5 devDependencies, 1 duplicate | 2.2 s |
+| Architecture | `pnpm depcruise` | 251 known violations (162 cycle edges) | 2.1 s |
+| Duplication | `pnpm jscpd` | 116 clones, 0.72% | 0.6 s |
+
+The four together take about 49 s, 90% of it the full lint. A commit hook
+that must finish in 30 s lints the changed files and runs the other three whole.
+
+**A lint run over some files can differ from a run over all of them.** The
+type-aware rules read types across files, and TypeScript's order of checking
+changes some of them. `no-misused-promises` in
+`packages/desktop/src/components/OutlineItem.tsx` reports 20 violations in the
+full run (the count frozen), 16 when the file is linted alone, 21 when the
+`components` and `hooks` folders are linted together. A partial run can miss a
+violation, and can fail on a file whose frozen count it passes by one. So the
+full run is the authority: a hook that lints changed files for speed passes
+`--pass-on-unpruned-suppressions` (a smaller count than the frozen one is no
+failure) and leaves the verdict to the full run at `Stop` and in the ratchet.

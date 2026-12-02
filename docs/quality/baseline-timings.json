@@ -2,8 +2,8 @@
   "nonDeterministic": true,
   "about": "How long each tool took. These change on every run and are left out of any comparison of two runs. The ledger shows the same numbers between its timings markers.",
   "machine": "10 cores, 16 GB, darwin arm64",
-  "measuredAt": "2026-12-02T02:23:45.859Z",
-  "totalSeconds": 89.3,
+  "measuredAt": "2026-12-02T02:29:39.660Z",
+  "totalSeconds": 88.1,
   "tools": [
     {
       "name": "syntax scan (TypeScript API, every file)",
@@ -15,11 +15,11 @@
     },
     {
       "name": "eslint: function length and complexity",
-      "seconds": 6.9
+      "seconds": 6.8
     },
     {
       "name": "eslint strict-type-checked: api",
-      "seconds": 1.1
+      "seconds": 0.9
     },
     {
       "name": "eslint strict-type-checked: desktop-main",
@@ -27,11 +27,11 @@
     },
     {
       "name": "eslint strict-type-checked: desktop-renderer",
-      "seconds": 11.4
+      "seconds": 11.5
     },
     {
       "name": "eslint strict-type-checked: embeddings",
-      "seconds": 0.9
+      "seconds": 0.8
     },
     {
       "name": "eslint strict-type-checked: org",
@@ -51,11 +51,11 @@
     },
     {
       "name": "type-coverage: desktop-main",
-      "seconds": 4.1
+      "seconds": 4
     },
     {
       "name": "type-coverage: desktop-renderer",
-      "seconds": 5.5
+      "seconds": 5.4
     },
     {
       "name": "type-coverage: embeddings",
@@ -67,7 +67,7 @@
     },
     {
       "name": "type-coverage: shared",
-      "seconds": 1
+      "seconds": 0.9
     },
     {
       "name": "type-coverage: site",
@@ -95,7 +95,7 @@
     },
     {
       "name": "semgrep (4 rule packs)",
-      "seconds": 16
+      "seconds": 15.7
     },
     {
       "name": "gitleaks (whole history)",
@@ -103,11 +103,11 @@
     },
     {
       "name": "pnpm audit",
-      "seconds": 4.7
+      "seconds": 4.1
     },
     {
       "name": "pnpm audit --prod",
-      "seconds": 1.8
+      "seconds": 1.9
     },
     {
       "name": "install scripts (installed packages)",
@@ -115,7 +115,7 @@
     },
     {
       "name": "npm registry (publish dates of direct dependencies)",
-      "seconds": 6
+      "seconds": 6.1
     }
   ]
 }

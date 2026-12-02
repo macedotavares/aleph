@@ -1,0 +1,34 @@
+{
+  "path": [
+    "packages"
+  ],
+  "format": [
+    "typescript",
+    "tsx"
+  ],
+  "minTokens": 50,
+  "minLines": 5,
+  "threshold": 0.72,
+  "gitignore": true,
+  "reporters": [
+    "threshold"
+  ],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/out/**",
+    "**/release/**",
+    "**/build/**",
+    "**/test-results/**",
+    "**/*.d.ts",
+    "**/fluent-icons.ts",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/e2e/**",
+    "**/audit/**",
+    "**/test-support/**",
+    "**/test/**",
+    "**/fixtures/**"
+  ]
+}

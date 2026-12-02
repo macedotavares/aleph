@@ -181,13 +181,14 @@ export interface JscpdResult {
   files: number
 }
 
-const JSCPD_IGNORE_TESTS = ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/e2e/**', '**/audit/**', '**/test-support/**', '**/test/**', '**/fixtures/**', '**/*.d.ts']
+/** What a run over every file, tests included, still leaves out: build output. The gate's own ignore list (`.jscpd.json`) adds the tests and the generated files. */
 const JSCPD_IGNORE_BASE = ['**/node_modules/**', '**/dist/**', '**/out/**', '**/release/**', '**/build/**', '**/test-results/**']
 
 export async function jscpd(ctx: Ctx, label: string, opts: { tests: boolean; renamed: boolean }): Promise<JscpdResult> {
   const outDir = path.join(ctx.scratch, `jscpd-${label}`)
-  const ignore = [...JSCPD_IGNORE_BASE, ...(opts.tests ? [] : JSCPD_IGNORE_TESTS)].join(',')
-  const args = ['packages', '--format', 'typescript,tsx', '--ignore', ignore, '--reporters', 'json,silent', '--output', outDir, '--no-colors']
+  // The gate's configuration (.jscpd.json: paths, formats, tokens, ignore list) with the report written as JSON.
+  const args = ['--config', '.jscpd.json', '--reporters', 'json,silent', '--output', outDir, '--no-colors']
+  if (opts.tests) args.push('--ignore', JSCPD_IGNORE_BASE.join(','))
   if (opts.renamed) args.push('--ignore-identifiers', '--ignore-literals')
   const r = await run(bin(ctx, 'jscpd'), args, { cwd: ctx.root })
   const report = path.join(outDir, 'jscpd-report.json')

@@ -17,7 +17,7 @@ Tools and versions: eslint 10.16.0, knip 6.50.0, jscpd 5.4.3, dependency-cruiser
 | 5 | Duplication | 0.72% of source lines, 116 clones (2.75%, 865 clones with tests) | largest clone (source) `packages/org/src/fragment.ts:88`: 32 |
 | 6 | Dead code | 2 unused files, 188 unused exports, 42 unused types, 5 unused dependencies | file with most unused exports and types `packages/desktop/electron/main/db/seed.ts:1`: 7 |
 | 7 | Architecture | 89 imports against the layering rules (71 components import the data service), 121 import cycles | rule with most violations (no-circular), first edge `packages/desktop/electron/main/change-set-check.ts`: 162<br>longest import cycle `packages/desktop/electron/main/db/index.ts:1`: 12 |
-| 8 | Dependencies | 87 direct; 78 known advisories (14 production); 5 with install scripts; 9 published in the 30 days before the lockfile | project with most direct dependencies `packages/desktop/package.json:1`: 61<br>critical advisory in proxy-addr, reached from packages/api `packages/api/package.json:1`: proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet |
+| 8 | Dependencies | 88 direct; 78 known advisories (14 production); 5 with install scripts; 10 published in the 30 days before the lockfile | project with most direct dependencies `packages/desktop/package.json:1`: 61<br>critical advisory in proxy-addr, reached from packages/api `packages/api/package.json:1`: proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet |
 | 9 | Security | 3 semgrep findings; 7 gitleaks hits; 201 IPC channels with no schema; 368 SQL call sites built by interpolation | semgrep finding `packages/desktop/src/components/PillWidget.tsx:535`: WARNING react-dangerouslysetinnerhtml<br>SQL built by interpolation (first of the count) `packages/desktop/electron/main/change-set-check.ts:52`: 368 |
 | 10 | Tests | 4,922 test cases; 3 skips, 15 onlys; coverage and mutation not measured | file with most skips and onlys `packages/desktop/audit/graph/src/app-levels.ts:198`: 4 |
 | 11 | Comments | 15 TODO, 0 FIXME; 0.343 comment lines per code line in source; 11 suppressions with no reason | least commented large source file `packages/desktop/src/assets/icons/fluent-icons.ts:1`: 0.015<br>a TODO `packages/desktop/e2e/task-blocks.spec.ts:2`: 15 |
@@ -272,12 +272,12 @@ The 10 files with the most violations (the first line a violation sits on):
 
 ## 5. Duplication
 
-jscpd defaults (50 tokens, 5 lines), typescript and tsx; "source" leaves out tests, e2e, audit, test helpers and fixtures; "renamed" also treats names and literals as equal.
+.jscpd.json, the duplication gate's own configuration (50 tokens, 5 lines, typescript and tsx); "source" leaves out tests, e2e, audit, test helpers, fixtures and generated files; "allFiles" leaves out build output alone; "renamed" also treats names and literals as equal.
 
 | Scope | Duplicated | Clones | Lines scanned | Across packages |
 | --- | --- | --- | --- | --- |
-| source | 0.72% (1,236 lines) | 116 | 172,400 | 3 |
-| sourceRenamed | 5.84% (10,061 lines) | 817 | 172,400 | 30 |
+| source | 0.72% (1,236 lines) | 116 | 172,133 | 3 |
+| sourceRenamed | 5.54% (9,541 lines) | 774 | 172,133 | 30 |
 | allFiles | 2.75% (8,681 lines) | 865 | 315,590 | 7 |
 
 The 10 largest clones in source:
@@ -314,7 +314,7 @@ files: `packages/api/src/db/supabase.ts`, `packages/org/scripts/spike-parse.mjs`
 
 dependencies: `packages/api/package.json:16 @aleph/shared`, `packages/api/package.json:17 @supabase/supabase-js`, `packages/desktop/package.json:51 @huggingface/tokenizers`, `packages/desktop/package.json:59 @mozilla/readability`, `packages/desktop/package.json:72 onnxruntime-node`
 
-devDependencies: `package.json:28 prettier`, `packages/api/package.json:24 @types/express-serve-static-core`, `packages/api/package.json:26 @types/qs`, `packages/desktop/package.json:93 dugite`, `packages/desktop/package.json:97 emojibase-data`
+devDependencies: `package.json:30 prettier`, `packages/api/package.json:24 @types/express-serve-static-core`, `packages/api/package.json:26 @types/qs`, `packages/desktop/package.json:93 dugite`, `packages/desktop/package.json:97 emojibase-data`
 
 duplicates: `packages/desktop/electron/main/platform.ts:13 IS_MAC|HAS_WINDOW_MATERIAL`
 
@@ -388,7 +388,7 @@ Components that import the renderer's data service (71), by the service file: `p
 
 | Project | Direct | Production | Development | Workspace links |
 | --- | --- | --- | --- | --- |
-| . | 16 | 0 | 16 | 0 |
+| . | 17 | 0 | 17 | 0 |
 | packages/api | 12 | 5 | 7 | 1 |
 | packages/desktop | 61 | 33 | 28 | 3 |
 | packages/embeddings | 5 | 2 | 3 | 0 |
@@ -412,7 +412,7 @@ Known advisories (pnpm audit, the registry's service as of the run): 78 distinct
 
 Packages with an install script: 5; direct: `dugite@3.2.3`, `onnxruntime-node@1.30.0`.
 
-Direct dependencies whose locked version was published in the 30 days before 2026-12-02, the lockfile's last change: 9 of 107. `@maplibre/geojson-vt@6.3.3` (2026-11-17), `@maplibre/maplibre-gl-style-spec@26.8.0` (2026-11-14), `astro@7.4.13` (2026-11-18), `dependency-cruiser@18.9.0` (2026-11-22), `eslint-plugin-sonarjs@4.2.3` (2026-11-25), `eslint-plugin-unicorn@80.0.0` (2026-11-15), `eslint@10.16.0` (2026-11-27), `knip@6.50.0` (2026-12-01), `typescript-eslint@8.74.0` (2026-11-23).
+Direct dependencies whose locked version was published in the 30 days before 2026-12-02, the lockfile's last change: 10 of 108. `@maplibre/geojson-vt@6.3.3` (2026-11-17), `@maplibre/maplibre-gl-style-spec@26.8.0` (2026-11-14), `astro@7.4.13` (2026-11-18), `dependency-cruiser@18.9.0` (2026-11-22), `eslint-plugin-sonarjs@4.2.3` (2026-11-25), `eslint-plugin-unicorn@80.0.0` (2026-11-15), `eslint@10.16.0` (2026-11-27), `jscpd@5.4.3` (2026-11-08), `knip@6.50.0` (2026-12-01), `typescript-eslint@8.74.0` (2026-11-23).
 
 ## 9. Security
 
@@ -563,32 +563,32 @@ Seconds of wall-clock time on 10 cores, 16 GB, darwin arm64, one tool at a time.
 | --- | --- |
 | syntax scan (TypeScript API, every file) | 1.4 |
 | git history (commits per file) | 0.1 |
-| eslint: function length and complexity | 6.9 |
-| eslint strict-type-checked: api | 1.1 |
+| eslint: function length and complexity | 6.8 |
+| eslint strict-type-checked: api | 0.9 |
 | eslint strict-type-checked: desktop-main | 11.3 |
-| eslint strict-type-checked: desktop-renderer | 11.4 |
-| eslint strict-type-checked: embeddings | 0.9 |
+| eslint strict-type-checked: desktop-renderer | 11.5 |
+| eslint strict-type-checked: embeddings | 0.8 |
 | eslint strict-type-checked: org | 1.9 |
 | eslint strict-type-checked: shared | 2.1 |
 | eslint strict-type-checked: site | 1.9 |
 | type-coverage: api | 0.6 |
-| type-coverage: desktop-main | 4.1 |
-| type-coverage: desktop-renderer | 5.5 |
+| type-coverage: desktop-main | 4.0 |
+| type-coverage: desktop-renderer | 5.4 |
 | type-coverage: embeddings | 0.4 |
 | type-coverage: org | 0.9 |
-| type-coverage: shared | 1.0 |
+| type-coverage: shared | 0.9 |
 | type-coverage: site | 1.2 |
 | jscpd: source | 0.2 |
 | jscpd: source, names and literals ignored | 0.2 |
 | jscpd: all files | 0.3 |
 | knip | 1.7 |
 | dependency-cruiser | 1.7 |
-| semgrep (4 rule packs) | 16.0 |
+| semgrep (4 rule packs) | 15.7 |
 | gitleaks (whole history) | 1.5 |
-| pnpm audit | 4.7 |
-| pnpm audit --prod | 1.8 |
+| pnpm audit | 4.1 |
+| pnpm audit --prod | 1.9 |
 | install scripts (installed packages) | 0.1 |
-| npm registry (publish dates of direct dependencies) | 6.0 |
-| **all together** | **89.3** |
+| npm registry (publish dates of direct dependencies) | 6.1 |
+| **all together** | **88.1** |
 
 <!-- timings:end -->
