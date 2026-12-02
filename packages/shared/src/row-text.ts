@@ -12,10 +12,12 @@
 
 import { codeTitle } from './code-block.js'
 import { dateBlockLabel } from './date-value.js'
+import { splitFormula } from './formula/parse.js'
 import type { Emphasis, InlinePiece, OrgCodeMark } from './org-code.js'
 import { readStyled, type InlineSegment } from './org-inline.js'
 import { unescapeOrgLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
+import { CODE_KIND, FORMULA_KIND } from './types/block.js'
 import { UNTITLED_SEARCH_LABEL } from './types/search.js'
 
 interface LinkToken {
@@ -194,18 +196,35 @@ export function contentToPlainText(content: string): string {
 }
 
 /**
+ * The label a node goes by, the one rule for every place that names one
+ * (FX2, docs/plans/fx2-formula-rows.md 2.1): a code block by its first line
+ * with text (`codeTitle`); a formula by its name, `Rent` for `Rent =800`, or
+ * by its text when it has none; anything else by its text. `plain` turns a
+ * text into the caller's plain form, each caller keeping its own.
+ */
+export function labelOf(content: string, kind: string | null | undefined, plain: (text: string) => string): string {
+  if (kind === CODE_KIND) return codeTitle(content)
+  if (kind === FORMULA_KIND) {
+    const name = splitFormula(content)?.name
+    if (name !== undefined && name !== null) return plain(name)
+  }
+  return plain(content)
+}
+
+/**
  * A block's title as plain text, for surfaces that name a block (crumbs,
  * link labels). A search node with no title of its own is named by its kind
- * (`untitledLabel`); every other block reads as its content.
+ * (`untitledLabel`); every other block reads as its label (`labelOf`).
  */
 export function blockTitleText(block: { content: string; kind?: string | null }): string {
-  if (block.kind === 'code') return codeTitle(block.content)
-  // A Date value's own block (DT1) reads as the cell shows it.
-  const date = dateBlockLabel(block.content)
-  if (date !== null) return date
-  const text = flattenLabel(block.content)
-  const untitled = untitledLabel(block.kind)
-  return untitled !== undefined && text.trim() === '' ? untitled : text
+  return labelOf(block.content, block.kind, (content) => {
+    // A Date value's own block (DT1) reads as the cell shows it.
+    const date = dateBlockLabel(content)
+    if (date !== null) return date
+    const text = flattenLabel(content)
+    const untitled = untitledLabel(block.kind)
+    return untitled !== undefined && text.trim() === '' ? untitled : text
+  })
 }
 
 /** What an empty title reads as for a kind that names itself: a search node's. */

@@ -32,13 +32,13 @@ export type PrimitiveType =
  * makes it a quote block (MD2, docs/plans/media-figures.md): its content is
  * the passage, one paragraph, written as an Org quote block under an empty
  * heading; a clipping from a PDF is one, with its place. `trail` gives a
- * block a `block_trails` row (TQ3, docs/plans/trail-queries.md): the
- * question "connect X to Y" it keeps, its rows the path kept. The other three
- * are system CONTAINERS, and they are identified by kind for a reason:
- * by name would mean a typo in Emacs destroys a tag's schema, by position
- * would mean a reorder does.
+ * block a `block_trails` row (TQ3, docs/plans/trail-queries.md): the question
+ * "connect X to Y" it keeps, its rows the path kept. `formula` is a formula
+ * row (FX2, `FORMULA_KIND`). The other three are system CONTAINERS, and they
+ * are identified by kind for a reason: by name would mean a typo in Emacs
+ * destroys a tag's schema, by position would mean a reorder does.
  */
-export type BlockKind = 'search' | 'code' | 'quote' | 'trail' | 'options' | 'fields' | 'template'
+export type BlockKind = 'search' | 'code' | 'quote' | 'trail' | 'formula' | 'options' | 'fields' | 'template'
 
 /** A code block (C3): its content is the code, over as many lines as it needs. */
 export const CODE_KIND = 'code' satisfies BlockKind
@@ -48,6 +48,8 @@ export const QUOTE_KIND = 'quote' satisfies BlockKind
 
 /** A trail (TQ3): the question it keeps in `block_trails`, the path as its rows. */
 export const TRAIL_KIND = 'trail' satisfies BlockKind
+/** A formula row (FX2, docs/plans/fx2-formula-rows.md): its text the formula in its stored form (`formula/stored.ts`), its value worked out and never written. */
+export const FORMULA_KIND = 'formula' satisfies BlockKind
 
 /** The container holding a property definition's options. */
 export const OPTIONS_KIND = 'options' satisfies BlockKind

@@ -14,7 +14,7 @@ export const CAPTURE_VERSION = 1
 
 export { SNAPSHOT_FILE }
 
-const KINDS = new Set(['search', 'code', 'quote', 'trail', 'options', 'fields', 'template'])
+const KINDS = new Set(['search', 'code', 'quote', 'trail', 'formula', 'options', 'fields', 'template'])
 const TASKS = new Set(['todo', 'done'])
 const RUNS = new Set(['text', 'code', 'link', 'web', 'file'])
 const TYPES = new Set(['free', 'number', 'date', 'boolean'])

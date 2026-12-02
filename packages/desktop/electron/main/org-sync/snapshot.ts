@@ -89,6 +89,7 @@ const KINDS: Record<BlockKind, true> = {
   code: true,
   quote: true,
   trail: true,
+  formula: true,
   options: true,
   fields: true,
   template: true,

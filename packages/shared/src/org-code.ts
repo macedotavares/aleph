@@ -53,7 +53,12 @@ export const isPre = (c: string | undefined): boolean => c === undefined || isSp
 /** Org's rule: a character a closing marker may precede (the end counts). */
 export const isPost = (c: string | undefined): boolean => c === undefined || isSpace(c) || POST.has(c)
 
-function orgSpanAt(s: string, i: number, to: number): CodeSpan | null {
+/**
+ * The span Org's rule opens at `s[i]`, its marker `s[i]`, closing before
+ * `to`; null when none opens there. The rule is one for every marker, code's
+ * and emphasis's alike.
+ */
+export function orgSpanAt(s: string, i: number, to: number): CodeSpan | null {
   const mark = s[i] as OrgCodeMark
   if (!isPre(s[i - 1]) || i + 1 >= to || isSpace(s[i + 1])) return null
   for (let j = i + 2; j < to; j++) {

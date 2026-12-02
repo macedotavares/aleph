@@ -296,8 +296,8 @@ Each commit message ends with the attribution line. Unit tests run through the g
 
 **1. The kind and its text** (beside EA15; Opus 5.5, medium).
 - Files:
-  - `packages/shared/src/types/block.ts`: `'formula'` in `BlockKind`, `FORMULA_KIND`, `'formula'` in `BlockRole`.
-  - `types/search.ts`: `'formula'` in `KindFilter` and `KIND_FILTERS`.
+  - `packages/shared/src/types/block.ts`: `'formula'` in `BlockKind`, `FORMULA_KIND`. `'formula'` in `BlockRole` goes with step 10 and in `KindFilter` with step 11 (as built, below).
+  - `snapshot-format.ts`'s `KINDS` and `org-sync/snapshot.ts`'s `KINDS` take `formula`, the kind a node carries in the snapshot (2.10).
   - `formula/lex.ts`: drop the zero-width space inside strings.
   - `formula/parse.ts`: `splitFormula`'s name without zero-width spaces.
   - `formula/canonical.ts`: `canonicalFormula(typed, workspace)` also rewrites numbers to the point; `displayFormula(stored, workspace)` lexes with `FILE_FORMULA_OPTIONS` and writes the workspace's mark and separator, zero-width spaces removed.
@@ -307,6 +307,12 @@ Each commit message ends with the attribution line. Unit tests run through the g
   - `formula/index.ts`: export them.
 - Tests: `stored.test.ts` (each heading of section 1's table escapes to a text Aleph's scanner, run with links counted as characters, finds no span in; parse trees equal before and after; strings keep their value), `canonical.test.ts` updated, `parse.test.ts` (a zero-width space in a string and in a name), `row-value.test.ts`, `row-text.test.ts` (`labelOf` for a named and an unnamed formula).
 - Check: in `packages/shared`, `pnpm exec vitest run src` passes and `pnpm typecheck` is clean. Run the scratch Emacs check (`emacs -Q --batch`, as in section 1) on the escaped texts: no verbatim, no emphasis, every link read. `stored.test.ts` fails before the step.
+- **As built, 2026-12-02** (a cloud session). Every check passed: shared's 566 tests, the typecheck of shared, desktop, org and api, and `snapshot-format.test.ts` with `snapshot.test.ts` through the guard. The Emacs check ran on Org 9.6.15: section 1's four texts and four more (`=1 **2** 3`, markers inside strings, two links joined) read as text with every link followed once escaped, and as verbatim, bold, italic or code without the escape. What differs from the list above:
+  - **`BlockRole` and `KindFilter` wait for the code that reads them.** `defaultsFor` (`lib/decoration.ts`) switches over every role, and `KIND_LABELS` (`SearchClauseRow.tsx`) names every filter, so each would need a formula's decoration or Search's Formula choice now, before a formula row can be made. `'formula'` joins `BlockRole` in step 10, with `getBlockRole`, and `KindFilter` in step 11, with its label.
+  - **`FILE_FORMULA_OPTIONS` lives in `canonical.ts`**, which `stored.ts` imports: `displayFormula` reads the file's form by it, and a constant in `stored.ts` would make the two import each other.
+  - **The escape skips a marker inside a link.** Org reads a link before a span that would open inside its label, so such a span stays in the label; one opening before a link can still swallow it, and is escaped. `org-code.ts` exports `orgSpanAt`, Org's rule for one marker, which the escape runs for all six.
+  - **The escapes come off outside links only** (`withoutEscapes`): a label keeps the zero-width spaces `escapeOrgLabel` puts in it, which the link needs to end where it should.
+  - **`rowValue(content, mark, day?)`**: a calendar day's date comes from its caller, and a stamp that is a range reads as its start.
 
 **2. Words and shown values** (beside EA15; Sonnet, medium).
 - Files: `formula/words.ts` (2.7's table; the `{WORD}` from the tree's first `name` node; the field case when the tree holds a field read and no name), `formula/shown.ts` (`formulaShown`, grouping per question 1), and exports.
