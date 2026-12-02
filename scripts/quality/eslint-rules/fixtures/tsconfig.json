@@ -1,0 +1,18 @@
+{
+  "//": "The program the linter reads for the seeded fixtures (eslint.config.mjs, projectService). The fixtures hold violations on purpose. Nothing builds or type-checks them as part of the product.",
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "types": ["node"],
+    "typeRoots": ["../../../../node_modules/@types"],
+    "strict": true,
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["*.ts", "*.tsx", "generated/*.ts"]
+}

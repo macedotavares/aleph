@@ -1,0 +1,6 @@
+{
+  "//": "The program the linter reads for this folder (eslint.config.mjs, projectService). `tsc` reads ../tsconfig.json, which names src alone. The package has no @types/node of its own: the root holds the one for tooling.",
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "rootDir": "..", "noEmit": true, "types": ["node"], "typeRoots": ["../../../node_modules/@types"] },
+  "include": ["."]
+}

@@ -23,7 +23,6 @@
         "vitest.config.ts",
         "package.json"
       ]
-    },
-    "lint": {}
+    }
   }
 }

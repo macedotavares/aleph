@@ -1,0 +1,6 @@
+{
+  "//": "The program the linter reads for this folder (eslint.config.mjs, projectService). Nothing type-checks it otherwise. The DOM lib is on because page.evaluate callbacks run in a page.",
+  "extends": "../tsconfig.node.json",
+  "compilerOptions": { "lib": ["ES2022", "ESNext.Float16", "DOM", "DOM.Iterable"] },
+  "include": ["."]
+}

@@ -111,7 +111,7 @@ function eslintEnv(ctx: Ctx, mode: string, tsconfig?: string): Record<string, st
 async function eslint(ctx: Ctx, mode: string, files: string[], tsconfig?: string): Promise<LintMessage[]> {
   if (files.length === 0) return []
   const out = path.join(ctx.scratch, `eslint-${mode}-${tsconfig?.replace(/\W/g, '_') ?? 'all'}.json`)
-  const r = await run(bin(ctx, 'eslint'), ['-c', 'scripts/quality/eslint.config.mjs', '-f', 'json', '-o', out, '--no-warn-ignored', ...files], {
+  const r = await run(bin(ctx, 'eslint'), ['-c', 'scripts/quality/measure-eslint.config.mjs', '-f', 'json', '-o', out, '--no-warn-ignored', ...files], {
     cwd: ctx.root,
     env: eslintEnv(ctx, mode, tsconfig),
   })

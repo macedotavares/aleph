@@ -23,7 +23,10 @@ export default defineConfig({
           name: 'main',
           environment: 'node',
           // `test-support/`: the harnesses' own helpers (`quit-app.ts`).
-          include: ['electron/**/*.test.ts', 'test-support/**/*.test.ts'],
+          // The quality gates' own tests (`scripts/quality`, docs/plans/code-health.md):
+          // their seeded fixtures hold violations on purpose and are no tests.
+          include: ['electron/**/*.test.ts', 'test-support/**/*.test.ts', '../../scripts/quality/**/*.test.ts'],
+          exclude: ['**/node_modules/**', '../../scripts/quality/**/fixtures/**'],
         },
       },
     ],

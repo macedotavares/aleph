@@ -1,0 +1,29 @@
+# Dependencies added since the gates went in
+
+One line for each dependency a package or the root adds from stage CH1 on
+(`docs/plans/code-health.md`): what it is, where it sits, and the reason it
+earns its place. A session that adds a dependency adds its line in the same
+commit. CH1's step 8 writes a script that fails when a `package.json` gains a
+dependency with no line here. A name that is new to the registry, a lookalike
+of a known one and an install script are the three things a line says
+something about.
+
+What a package held before CH1 is not listed. Its reasons are in the
+package's own code and in `docs/spec.md`.
+
+All the tooling below is a root `devDependency`, version pinned: no package
+ships any of it, and a tool's rules move between releases, so a bump is a
+commit of its own that reads the new findings.
+
+| Package | Version | Where | Reason | Install script |
+| --- | --- | --- | --- | --- |
+| `eslint` | 10.16.0 | root, dev | The lint gate (`eslint.config.mjs`). Raised from 9: version 9 reached end of life on 2026-08-06. | none |
+| `@eslint/js` | 10.0.1 | root, dev | ESLint's recommended rule set, the base of the config. | none |
+| `typescript-eslint` | 8.74.0 | root, dev | The TypeScript parser and the `strictTypeChecked` and `stylisticTypeChecked` sets, through the project service. | none |
+| `eslint-plugin-sonarjs` | 4.2.3 | root, dev | Cognitive complexity and the duplicate-code and always-true-condition rules (a cherry-picked list in the config). | none |
+| `eslint-plugin-unicorn` | 80.0.0 | root, dev | A cherry-picked list: Node's `node:` prefix, `structuredClone`, errors made with `new` and a message, TODOs that expire. | none |
+| `eslint-plugin-react-hooks` | 7.1.1 | root, dev | `rules-of-hooks` and `exhaustive-deps`, the two checks of the renderer's effects. The newer compiler rules stay off. | none |
+| `eslint-plugin-no-unsanitized` | 4.1.5 | root, dev | `innerHTML` and `insertAdjacentHTML` fed text that was not escaped. | none |
+| `@eslint-community/eslint-plugin-eslint-comments` | 4.8.1 | root, dev | Every `eslint-disable` names its rule and gives a reason, and a block disable is closed again. | none |
+| `@vitest/eslint-plugin` | 1.6.28 | root, dev | Weak tests: no assertion, a focused or disabled test, an `expect` with no matcher. The older `eslint-plugin-vitest` stops at ESLint 9. Its peer range asks for TypeScript 6 and marks the peer optional: it runs on the repo's 5.9. | none |
+| `@types/node` | 24.9.2 | root, dev | The Node types for the tsconfig of `packages/shared/scripts` and of the lint fixtures, which no package holds. The same version as the desktop package's. | none |

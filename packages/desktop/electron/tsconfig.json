@@ -1,0 +1,5 @@
+{
+  "//": "The program the linter reads for this folder (eslint.config.mjs, projectService). `tsc` reads tsconfig.node.json, which names these files too.",
+  "extends": "../tsconfig.node.json",
+  "include": ["."]
+}
