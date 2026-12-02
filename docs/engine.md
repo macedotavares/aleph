@@ -289,7 +289,14 @@ from which an open with no repo rebuilds it, reading them in order (V2).
 With other computers in the folder there is one History (EA13c): the computer that writes
 the files commits the versions and writes the bundles, naming the version its last bundle
 holds; the others commit none and read its bundles in, and a computer takes the role once
-it holds that version.
+it holds that version. Both ends of the role's hand-over run git in child processes (E103):
+the computer giving the role up writes its month's bundle on History's chain
+(`handOver`, built as `history-handover-background.bundle` and renamed in through the
+thread pool, only while its tenure still holds), and the one taking it asks
+`checkVersion`, which answers at once and reads the folder's bundles in, in a child
+process, while the role waits. Its branch then follows that version in its turn on the
+chain (`follow`), so a quit runs a follow still waiting. A close's hand-over still holds
+the process (`handOverNow`).
 What Aleph last wrote to each file has a copy beside the index (`workspaces/<key>/written/`,
 `LastWritten`), the base a file changed outside Aleph is read against.
 
@@ -760,12 +767,32 @@ the upkeep a merge needs (`document/merge-upkeep.ts`). A take of 16 KiB of unhea
 the files and does the chores, the one in use (`document/role.ts`, each
 computer's part in its `device.json`). Another saves into its log alone,
 holds back the files its render reads otherwise (`org_files_ahead`), and
-takes a file a writer named as written. A writer giving the role up writes
-what it holds first (`roleHooks.flush`), after a look at the folder: a save
-that would write a file changed outside Aleph is left unwritten, the next
-writer reads that file, and the edit held goes by this computer's log (LR1). Anything that writes the folder's
+takes a file a writer named as written. A writer giving the role up hands it over in phases, a tick each at least, the
+process held by none (E103, `docs/plans/e103-role-handover.md`, `roleHooks.handOver`):
+its own last writes land through the saves and the catch-up it runs every day, with no
+cap on their time, and it takes no other device's log meanwhile (`writing`); a read of
+changed files still in the jobs process isn't waited for, its save lands past it as
+the close's does, writing no file changed outside Aleph (LR1), and the read's older
+answer is dropped as it comes. Then its files are sealed: `role.writing` is false while
+its tenure stays open (`role.holding`), so the other computer keeps waiting, and History
+commits what is pending and writes the month's bundle in a child process (`versions`).
+The role passes once that version is named, or past two minutes with the version named
+so far; a gesture on it meanwhile calls the hand-over off (`kept`), and the files a save
+held back while they were sealed are written. Settings' Devices list marks it the writer
+while its tenure is open. The computer taking the role reads no file to check what the
+writer named: a file its index records otherwise goes to the watch, which takes it as
+named, and the role waits; nor does it copy them again once it takes it. Only your own
+writes move the role: a window's call that is your gesture (`isGesture` in
+`services/activity-channels.ts`, `inWindow`), a write the activity log keeps, a drag on
+the Graph or Reset layout; a read or Aleph's upkeep (today's page made as the Calendar
+opens) moves none. At a close the yield still writes what it holds while the process
+waits (`roleHooks.flush`), after a look at the folder: a save that would write a file
+changed outside Aleph is left unwritten, the next writer reads that file, and the edit
+held goes by this computer's log (LR1). Anything that writes the folder's
 shared files asks `role.writing` first: the base, History's versions and
-bundles, and the `.aleph/` copies too (EA13c). A computer new to a workspace
+bundles, and the `.aleph/` copies too (EA13c). The one exception is the hand-over's
+bundle, written while the tenure is open and its files sealed, and moved into the
+folder only while the tenure still holds. A computer new to a workspace
 another has seeded joins its document from the base and the logs, never
 seeding its own (`WorkspaceDocument.join`): into an index loaded from files
 a writer named with the base (`Tenure.held`) it reads what the logs changed
@@ -786,7 +813,7 @@ given a value.
 The rules this area keeps, and the tests that hold them:
 
 - **Devices in step** (`document/document.test.ts`, `devices.test.ts`,
-  `writer-role.test.ts`): a table, column or rule the files gain that the
+  `writer-role.test.ts`, `document/role.test.ts`): a table, column or rule the files gain that the
   document must keep joins the reader, and the write that changes it the
   triggers. A state the index keeps and the files can't joins the reader's
   projection, or `namesTrashed`. A state a merge leaves that no gesture makes
@@ -797,7 +824,13 @@ The rules this area keeps, and the tests that hold them:
   place in the order; `devices.test.ts` holds a walk with writes between a
   landing's steps and the count of a unit's statements. Anything that writes the
   folder's shared files asks `role.writing` first: the base, History's
-  versions and bundles, and the `.aleph/` copies too (EA13c). A computer new
+  versions and bundles, and the `.aleph/` copies too (EA13c); the hand-over's
+  bundle alone is written while the files are sealed, and lands only while
+  the tenure holds. The role passes in phases and no git runs while the
+  process waits (`role.test.ts`'s phase cases, `writer-role.test.ts`'s role
+  passing with slow git under 250 ms, `found-reload.test.ts`'s hand-over
+  during a read in the jobs process); only a gesture moves it
+  (`isGesture`, `activity-channels.test.ts`). A computer new
   to a workspace joins its document from the base and the logs, never seeding
   its own (`WorkspaceDocument.join`).
 

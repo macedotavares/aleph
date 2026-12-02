@@ -186,7 +186,7 @@ describe('two computers over one folder', () => {
     expect(b.role.writing).toBe(true)
   })
 
-  it('writes its file at a beat while a hand-over waits, not at every tick', () => {
+  it('writes its file only at a beat while a hand-over waits', () => {
     const a = computer('a')
     const b = computer('b')
     a.role.tick()
