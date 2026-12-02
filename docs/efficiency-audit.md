@@ -3407,7 +3407,7 @@ The budgets' run of 2026-12-02, on the three commits, `the Graph`:
 | `open_graph`'s answer | | | 655,964 bytes |
 | `save_graph_places` | | | 1 call, 10.5 ms |
 
-**What stays open**: 500k and a million are not measured since. The 500k probe of 2026-12-02 failed 1.4 min in, the window closed with no cause in its log, as in E84's run; the million was not run. Their hold, the longest `save_graph_places` call and the plan's rule on the batch's size wait for those probes.
+**What stays open**: a million is not measured since. The first 500k probe of 2026-12-02 failed 1.4 min in, the window closed with no cause in its log, as in E84's run. A second run the same evening (the relaunch probe, `wc-500k`, with the app logging each quit, signal and closing window) ran 9 minutes and closed no window but its own quits. It read the kept-index open at 477 to 564 ms felt over five runs, the main process held 186 to 228 ms. The Graph's own rows were not in that probe, so the hold at 500k, the longest `save_graph_places` call and the plan's rule on the batch's size wait for the catalogue's run at 500k and a million.
 
 ### E106 — `list_file_nodes` reads every file link, 541 ms at a million *(improved 2026-12-02: the list reads a kept table; 500k and a million not measured since)*
 
