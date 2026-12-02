@@ -285,7 +285,8 @@ lockfile.
 **Secrets.** gitleaks is a Go binary that no npm package ships: `brew install
 gitleaks`, or a directory named by `QUALITY_TOOLS` with `bin/gitleaks` in it.
 A machine without it prints a warning and the job passes, so a missing tool
-never stops a commit it cannot check. `.gitleaksignore` holds the seven
+never stops a commit it cannot check. The cloud's `cloud-build.sh` installs it and osv-scanner at pinned versions
+(`docs/testing.md`, In the cloud). `.gitleaksignore` holds the seven
 findings of a scan of the whole history (2026-12-02), each a keyboard shortcut
 or a checksum the `generic-api-key` rule took for a key
 (`docs/quality/security-findings.md`). The ratchet fails on a line added to it

@@ -97,7 +97,11 @@ onnxruntime's CUDA add-on), builds, and packages a Linux build into the
 scratchpad with no native rebuild (better-sqlite3's N-API prebuild loads in
 Electron as it is). Unit tests then run as on the Mac, with Node 24 first on
 the `PATH` (`export PATH=/opt/node24/bin:$PATH`): the container's default is
-22, which has no `Float16Array`. E2E specs run under a virtual display; on
+22, which has no `Float16Array`. The script also installs gitleaks and osv-scanner (pinned versions,
+checked against their release's SHA-256) so the commit hook's secrets scan runs
+in the cloud; when `/usr/local/bin` is not writable it prints a
+`QUALITY_TOOLS=` line to export before committing, and a download the proxy
+refuses is a warning. E2E specs run under a virtual display; on
 Linux the harness shows the window (a hidden one paints no frame) and turns
 on Chromium's software WebGL (the container has no GPU):
 
