@@ -201,9 +201,8 @@ q='repo:macedotavares/aleph-backlog is:open -label:note -label:board'`.
 
 ## Before 2026-12-02
 
-Items finished before the switch stay in the workspace, under ✅ Tasks › Done
-(`aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f`), newest first. The items
-that were open or parked then moved to the issues. Each issue's body names its
-block (`Moved from the workspace on 2026-12-02: aleph://id/…`), which Aleph's
-Trash and History keep. `docs/archive/tasks.md` is `TASKS.md` as it was until
-2026-10-19.
+The workspace's old backlog (every item, open or finished, and the Done list)
+was removed on 2026-12-02, together with the workspace's History and Trash.
+Each issue's body still names its old block (`Moved from the workspace on
+2026-12-02: aleph://id/…`), which no longer opens. `docs/archive/tasks.md` is
+`TASKS.md` as it was until 2026-10-19.

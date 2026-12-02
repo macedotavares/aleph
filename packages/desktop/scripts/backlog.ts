@@ -2,7 +2,7 @@
 // The workspace's tool from outside (docs/plans/backlog-in-aleph.md, Working
 // the backlog; since 2026-12-02 the backlog's items are GitHub issues,
 // docs/plans/backlog-in-issues.md, and this reads and changes what stays in
-// the workspace: the Inbox under 🔘 Aleph › ✅ Tasks, Done, the website's CMS,
+// the workspace: the Inbox under 🔘 Aleph › ✅ Tasks, the website's CMS,
 // and whatever a session you direct writes). A change loads the workspace's folder of
 // org files (EA12a, docs/plans/ea12-the-folder-of-org-files.md) into a
 // throwaway index, makes the change through Aleph's own services, renders
@@ -21,7 +21,7 @@
 // `--workspace <folder>` names another workspace (default showoff, in iCloud Drive since 2026-10-21).
 //
 // A ref is a block id or a unique start of one (8 characters or more), a
-// list (`tasks`, `inbox`, `done`), or `$name`, a row an earlier `add` in the
+// list (`tasks`, `inbox`), or `$name`, a row an earlier `add` in the
 // same batch named.
 //
 // The ops, as a JSON array:
@@ -83,7 +83,6 @@ import { readIndexZone } from '../electron/main/org-file-state.js'
 const LISTS: Record<string, string> = {
   tasks: '9a99e57e-be58-443d-833d-34a8e7797c65',
   inbox: 'a746a7ed-07b6-4df3-82f1-7330e0503689',
-  done: '5ac5c530-957b-4655-b05a-fae7f93f658f',
 }
 
 type Db = Ctx['db']
