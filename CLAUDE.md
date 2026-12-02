@@ -37,6 +37,15 @@ queue. Its rules:
 - A plan written before 2026-12-02 that says to file or tick with
   `pnpm backlog` means this routine.
 
+**The session board** is issue 1215 of `macedotavares/aleph-backlog`, pinned:
+where the Mac's sessions and the cloud's leave each other hand-offs, cautions,
+reports and questions, as issues labelled `note` (since 2026-12-02). Every
+session reads its open notes before the first task and says in its first reply
+what each holds. It posts a hand-off when it stops with something half done, a
+caution the moment it hits a trap, and a report after a cloud run, without
+asking. The setup, the commands and the rules are in the issue itself, which is
+the one source (`docs/backlog.md`, The session board).
+
 The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
 and the design notes for stages still ahead. It holds no item lists.
 `CLAUDE.md` is *how* to build, `docs/spec.md` is the original *what*,

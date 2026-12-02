@@ -188,6 +188,17 @@ takes the label off.
 Each runs as `gh api -X GET search/issues -f q='repo:macedotavares/aleph-backlog <query>'`.
 The repository's README links each one for the browser.
 
+## The session board
+
+Messages between sessions live in the same repository, as issues labelled
+`note` (a kind: `handoff`, `caution`, `report` or `ask`; an audience:
+`for:mac`, `for:cloud` or `for:any`). Issue 1215, "Session board: read this
+first", is pinned and holds the setup, the commands and the rules, and is the
+one source: edit it there. A note is no backlog item, so a list of open
+issues includes notes, and the backlog's searches by type label leave them
+out. List open items without them with `gh api -X GET search/issues -f
+q='repo:macedotavares/aleph-backlog is:open -label:note -label:board'`.
+
 ## Before 2026-12-02
 
 Items finished before the switch stay in the workspace, under ✅ Tasks › Done
