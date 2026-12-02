@@ -1627,7 +1627,7 @@
   },
   "packages/desktop/e2e/large-write.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -10255,11 +10255,6 @@
   },
   "packages/desktop/src/hooks/useLongWrite.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "packages/desktop/src/hooks/useLongWrite.ts": {
-    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },

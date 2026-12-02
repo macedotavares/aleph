@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LongWriteKind, LongWriteProgress } from '@aleph/shared'
-import { LongWriteWatch, longWriteText } from './useLongWrite.js'
+import { LongWriteWatch, longWriteBar, longWriteText } from './useLongWrite.js'
 
 const at = (id: number, done: number, total: number, ended = false, kind: LongWriteKind = 'untag'): LongWriteProgress => ({ id, kind, done, total, ended })
 
@@ -21,6 +21,56 @@ describe('the status line of a large write', () => {
   it('says a reload from outside is reading while it has no count yet', () => {
     expect(longWriteText({ kind: 'outside', done: 0, total: 0 })).toBe('Reading what changed outside Aleph…')
   })
+
+  // EA15d part 3 (docs/plans/ea15d-waiting-screens.md, §4.2).
+  it('says what it did once it ended, in the past tense, with its whole count and no ellipsis', () => {
+    const done = (kind: LongWriteKind, total: number) => longWriteText({ kind, done: total, total, ended: true, outcome: 'done' })
+    expect(done('add', 1000)).toBe('Added 1,000 nodes')
+    expect(done('delete', 5110)).toBe('Deleted 5,110 nodes')
+    expect(done('restore', 900)).toBe('Brought back 900 nodes')
+    expect(done('move', 1400)).toBe('Moved 1,400 nodes')
+    expect(done('untag', 5110)).toBe('Removed the tag from 5,110 nodes')
+    expect(done('tag', 5110)).toBe('Put the tag back on 5,110 nodes')
+    expect(done('change', 1000)).toBe('Changed 1,000 nodes')
+    expect(done('outside', 1465)).toBe('Took in 1,465 nodes changed outside Aleph')
+    expect(done('add', 1)).toBe('Added 1 node')
+    // A reload in turns that ended before it counted.
+    expect(longWriteText({ kind: 'outside', done: 0, total: 0, ended: true, outcome: 'done' })).toBe('Took in what changed outside Aleph')
+  })
+
+  it('says what it couldn’t do when it failed, that nothing changed, and what to do', () => {
+    const failed = (kind: LongWriteKind, done: number, total: number) => longWriteText({ kind, done, total, ended: true, outcome: 'failed' })
+    expect(failed('untag', 199, 5110)).toBe('Couldn’t remove the tag from 5,110 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
+    expect(failed('add', 0, 1000)).toBe('Couldn’t add 1,000 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
+    expect(failed('restore', 3, 900)).toBe('Couldn’t bring back 900 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
+    expect(failed('tag', 3, 5110)).toBe('Couldn’t put the tag back on 5,110 nodes. Nothing changed. If it happens again, quit Aleph and open it again.')
+    // The files changed outside already: the index stays as it was, and the line doesn't say nothing changed.
+    expect(failed('outside', 3, 1465)).toBe('Couldn’t take in 1,465 nodes changed outside Aleph. If it happens again, quit Aleph and open it again.')
+  })
+
+  it('says the time left after the count from 5 s in, when more than 15 s is left', () => {
+    const line = (done: number, total: number, ran: number, kind: LongWriteKind = 'untag') => longWriteText({ kind, done, total }, ran)
+    // 5 s in, 10,000 of 45,901 done: about 18 s to go.
+    expect(line(10_000, 45_901, 5_000)).toBe('Removing the tag from 10,000 of 45,901 nodes, about a minute left…')
+    // 20 s in, 15,000 of 45,901: about 41 s to go.
+    expect(line(15_000, 45_901, 20_000)).toBe('Removing the tag from 15,000 of 45,901 nodes, about a minute left…')
+    // 10 s in, 1,000 of 45,901: about 7.5 minutes.
+    expect(line(1_000, 45_901, 10_000)).toBe('Removing the tag from 1,000 of 45,901 nodes, about 7 minutes left…')
+    expect(line(100, 2_000, 6_000, 'outside')).toBe('Reading 100 of 2,000 nodes changed outside Aleph, about 2 minutes left…')
+    // Under 5 s in, whatever is left: no estimate yet.
+    expect(line(100, 45_901, 4_999)).toBe('Removing the tag from 100 of 45,901 nodes…')
+    // 15 s or less to go: none.
+    expect(line(4_000, 5_110, 5_000)).toBe('Removing the tag from 4,000 of 5,110 nodes…')
+    expect(line(2_500, 5_000, 15_000)).toBe('Removing the tag from 2,500 of 5,000 nodes…')
+  })
+
+  it('draws its bar from 5 s in, while it runs with a count', () => {
+    expect(longWriteBar({ total: 5110, ended: false }, 4_999)).toBe(false)
+    expect(longWriteBar({ total: 5110, ended: false }, 5_000)).toBe(true)
+    expect(longWriteBar({ total: 5110, ended: true }, 9_000)).toBe(false)
+    // A reload still reading has no count to draw.
+    expect(longWriteBar({ total: 0, ended: false }, 9_000)).toBe(false)
+  })
 })
 
 describe('which large write shows', () => {
@@ -33,8 +83,10 @@ describe('which large write shows', () => {
     expect(watch.hear(at(1, 300, 5110), 1_300)).toEqual(at(1, 300, 5110))
     // And stays, its count rising, however little is left.
     expect(watch.hear(at(1, 5100, 5110), 5_000)).toEqual(at(1, 5100, 5110))
+    expect(watch.ran).toBe(4_000)
     // Its end is given once, with its whole count, for the line to say as it leaves.
     expect(watch.hear(at(1, 5110, 5110, true), 5_010)).toEqual(at(1, 5110, 5110, true))
+    expect(watch.ran).toBe(4_010)
     expect(watch.hear(at(1, 5110, 5110, true), 5_020)).toBeNull()
   })
 

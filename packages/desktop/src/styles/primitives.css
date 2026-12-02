@@ -719,6 +719,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A status's bar from 5 s in (EA15d part 3, D145): 2px along the pill's
+   lower edge, inside its corners, which clip it. */
+.toast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* A status whose work failed (EA15d part 3): its sentence says what didn't
+   happen and what to do, so it wraps where it must, balanced, at the width
+   a toast that asks takes, and holds 8 s (lib/toast.ts). */
+.toast.toast--failed {
+  max-width: min(720px, calc(100vw - 2 * var(--space-6)));
+  white-space: normal;
+  text-wrap: balance;
+}
+
 /* A toast that asks (the expansion guard): its line, then its actions,
    ghost buttons with their keys, inside the pill. It takes the pointer for
    them, and a little more room, so the line isn't cut for the buttons. */

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { longWriteText, useLongWrite } from '../hooks/useLongWrite.js'
+import { longWriteBar, longWriteText, useLongWrite } from '../hooks/useLongWrite.js'
 import { holdRow, isRowHeld, releaseRow } from '../lib/row-hold.js'
 import { clearStatus, showStatus } from '../lib/toast.js'
 
@@ -27,6 +27,15 @@ import { clearStatus, showStatus } from '../lib/toast.js'
 // and fades out over `slow`, and the window takes input again in the same
 // commit, the caret back in the row it was in. Reduced motion: the toast
 // fades, with no rise.
+//
+// EA15d part 3 (docs/plans/ea15d-waiting-screens.md, §4.2; design-system
+// D145). Bar: from 5 s in, a 2px bar along the toast's lower edge, fading in
+// over `base` and stepping at once with each report. Time left: from 5 s in
+// with more than 15 s to go, ", about a minute left" after the count, in
+// place. Done: the line says what it did in the past tense ("Removed the
+// tag from 5,110 nodes") as it fades out. Failed: a step threw and the write
+// rolled back; the line says what it couldn't do, the window takes input
+// again in the same commit, and the toast holds 8 s before it fades out.
 
 /** What a key or a pointer starts, stopped at the window before anything hears it. */
 const HELD_BACK = [
@@ -56,16 +65,20 @@ const holdBack = (e: Event): void => {
 const GATE_ATTRIBUTE = 'data-long-write'
 
 export function LongWriteGate() {
-  const write = useLongWrite()
+  const heard = useLongWrite()
+  const write = heard?.progress ?? null
   const shown = write !== null && !write.ended
-  const text = write === null ? null : longWriteText(write)
-  // The line's last words, for the commit that ends it: the write's whole count.
-  const last = useRef(text)
-  last.current = text
+  const text = heard === null ? null : longWriteText(heard.progress, heard.ran)
+  const bar = heard !== null && longWriteBar(heard.progress, heard.ran)
+  const done = write?.done ?? 0
+  const total = write?.total ?? 0
+  // The line's last words, for the commit that ends it: what the write did, or couldn't.
+  const last = useRef({ text, failed: false })
+  last.current = { text, failed: write?.outcome === 'failed' }
 
   useEffect(() => {
-    if (shown && text !== null) showStatus(text)
-  }, [shown, text])
+    if (shown && text !== null) showStatus(text, bar ? { done, total } : undefined)
+  }, [shown, text, bar, done, total])
 
   // Shut before the frame that shows the line is painted, and open again in
   // the commit that ends it.
@@ -89,7 +102,7 @@ export function LongWriteGate() {
       for (const type of HELD_BACK) window.removeEventListener(type, holdBack, true)
       document.documentElement.removeAttribute(GATE_ATTRIBUTE)
       root?.removeAttribute('inert')
-      clearStatus(last.current)
+      clearStatus(last.current.text, last.current.failed)
       if (active === null) return
       if (active.isConnected) {
         active.focus({ preventScroll: true })

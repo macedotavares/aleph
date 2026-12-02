@@ -29,7 +29,7 @@
 // id, so the window's line stays one from the reading to the count.
 
 import type { Database } from 'better-sqlite3'
-import { LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteProgress } from '@aleph/shared'
+import { LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteOutcome, type LongWriteProgress } from '@aleph/shared'
 import { WAL_AUTOCHECKPOINT } from '../db/index.js'
 import type { Ctx } from './context.js'
 
@@ -198,7 +198,7 @@ export class WriteLine {
     let released = false
     const report = (ended: boolean): void => {
       try {
-        this.hooks.progress({ id, kind, done: 0, total: 0, ended })
+        this.hooks.progress(ended ? { id, kind, done: 0, total: 0, ended, outcome: 'done' } : { id, kind, done: 0, total: 0, ended })
       } catch (err) {
         console.error('[org] a reload in turns could not report its progress:', err)
       }
@@ -307,14 +307,15 @@ export class WriteLine {
     let lastChanged = 0
     let done = 0
     let told = begun
-    const report = (ended: boolean): void => {
+    /** Tells the windows how far it has got, at most every `PROGRESS_MS`; its end with how it ended, at once. */
+    const report = (ended: LongWriteOutcome | false): void => {
       const now = performance.now()
-      if (!ended && now - told < PROGRESS_MS) return
+      if (ended === false && now - told < PROGRESS_MS) return
       told = now
       // Its reservation tells no end after this write's own.
-      if (under !== undefined) under.endTold = ended
+      if (under !== undefined) under.endTold = ended !== false
       try {
-        hooks.progress({ id, kind: steps.kind, done, total: steps.total, ended })
+        hooks.progress(ended === false ? { id, kind: steps.kind, done, total: steps.total, ended } : { id, kind: steps.kind, done, total: steps.total, ended: true, outcome: ended })
       } catch (err) {
         console.error('[org] a large write could not report its progress:', err)
       }
@@ -352,7 +353,7 @@ export class WriteLine {
       } catch (ending) {
         console.error('[org] a refused large write could not be ended:', ending)
       }
-      report(true)
+      report('failed')
       reject(err)
       leave()
     }
@@ -441,7 +442,7 @@ export class WriteLine {
           ({ log, copied }) => console.log(`${told}, its checkpoint ${Math.round(performance.now() - checkpointing)} ms on the save thread (${copied} of ${log} pages)`),
           (err) => console.error(`${told}; its checkpoint failed on the save thread, the next commit makes it:`, err),
         ).finally(checkpointsBack)
-        report(true)
+        report('done')
         resolve(ended.value)
         leave()
         return
@@ -455,7 +456,7 @@ export class WriteLine {
         console.error("[org] the index's log could not be checkpointed after a large write:", err)
       }
       console.log(`${told}${checkpoint}`)
-      report(true)
+      report('done')
       resolve(ended.value)
       leave()
     }

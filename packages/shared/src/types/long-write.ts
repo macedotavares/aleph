@@ -19,7 +19,16 @@ export interface LongWriteProgress {
   /** `0` while a reload from outside is still reading and comparing, its count not known yet. */
   total: number
   ended: boolean
+  /**
+   * How it ended, with `ended` (EA15d, docs/plans/ea15d-waiting-screens.md,
+   * §4.2): `done` committed, `failed` rolled back after a step threw. The
+   * window's line says the one in the past tense and holds the other.
+   */
+  outcome?: LongWriteOutcome
 }
+
+/** How a large write ended. */
+export type LongWriteOutcome = 'done' | 'failed'
 
 /**
  * The least time between two reports of a write's progress, ms. A window
