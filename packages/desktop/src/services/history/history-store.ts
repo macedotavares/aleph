@@ -211,15 +211,15 @@ class HistoryStore {
     if (top.commands.length === 0) this.past.pop()
   }
 
+  hasRedo(): boolean {
+    return this.future.length > 0
+  }
+
   /**
-   * A blank row going away that a step made, as when a row made by Enter is
-   * left empty. `remove` records into the step that made it, so undo doesn't
-   * bring back a blank nobody asked for, and a step that did nothing but make
-   * the blank goes altogether. The step can lie below later ones (leaving the
-   * row Enter came from binds it as a field) as long as none of them touched
-   * the blank, by its block or its placement. Returns false without running
-   * `remove` otherwise, or when something was undone since: the caller
-   * records the removal as a step of its own then.
+   * A blank row a step made going away, as when a row made by Enter is left
+   * empty: `remove` records into that step, so undo brings back no blank nobody
+   * asked for. The step may lie below later ones that never touched the blank.
+   * False, without running `remove`, otherwise or once something was undone.
    */
   async cleanUpCreation(
     blockId: string,

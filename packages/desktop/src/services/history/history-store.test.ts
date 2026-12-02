@@ -884,5 +884,14 @@ describe('historyStore', () => {
       // The redo is still there.
       expect((historyStore as any).future).toHaveLength(1)
     })
+
+    it('hasRedo tells a walk back from a fresh state', async () => {
+      historyStore.run({ kind: 'createBlock', blockId: 'blank' })
+      expect(historyStore.hasRedo()).toBe(false)
+      await historyStore.undo()
+      expect(historyStore.hasRedo()).toBe(true)
+      await historyStore.redo()
+      expect(historyStore.hasRedo()).toBe(false)
+    })
   })
 })

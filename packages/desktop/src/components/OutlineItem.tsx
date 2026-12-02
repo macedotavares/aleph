@@ -3368,10 +3368,10 @@ function OutlineItemRow({
       if (liveRenderingCount > 1 || hasChildren || noteRef.current !== '') return
       // A done task its view hides is a row too, which its count leaves out.
       if (item.block.view?.hideDone === true && (await localDataService.childPlaces(item.block.id)).length > 0) return
-      // An editor that came up blank by itself, over a block that still has
-      // text, is not the user emptying it. Trashing it lost a node's text for
-      // good (the pill seed, 2026-09-26).
-      if (!editedSinceFocusRef.current && liveBlockContent !== '') return
+      // With a redo waiting, a blank is a step of an undo, not the user emptying it:
+      // trashing it became the step on top, and every further undo undid that (2026-12-02).
+      // Nor is an editor that came up blank over a block with text: that lost its text (2026-09-26).
+      if (historyStore.hasRedo() || (!editedSinceFocusRef.current && liveBlockContent !== '')) return
       // A blank a step made (Enter, a field picked) and nobody used goes
       // with that step, so undo doesn't bring back an empty row.
       if (await historyStore.cleanUpCreation(item.block.id, rowKey, () => deleteEmptyRow(placement.position))) {
