@@ -186,9 +186,9 @@ takes the label off.
 | Shipped this week | `is:closed reason:completed closed:>=<Monday's date>` |
 
 Each runs as `gh api -X GET search/issues -f q='repo:macedotavares/aleph-backlog is:issue <query>'`.
-The search refuses a query without `is:issue` (HTTP 422, "Query must include
-'is:issue' or 'is:pull-request'"). The repository's README links each one for
-the browser.
+The search API refuses a query without `is:issue` (HTTP 422); the browser's
+searches need no such term.
+The repository's README links each one for the browser.
 
 ## The session board
 
