@@ -918,18 +918,18 @@
       "ceiling": {
         "calls": 4,
         "trips": 4,
-        "statements": 14075,
-        "files": 65,
-        "bytes": 312320,
+        "statements": 567,
+        "files": 31,
+        "bytes": 70548,
         "renders": 16
       },
       "grown": {
-        "statements": 24730,
-        "bytes": 693065
+        "statements": 122,
+        "files": 3,
+        "bytes": 11781
       },
       "grows": {
-        "statements": "E84: a drag's release lets the layout move the nodes around it and saves each one's place, into the document's log too; more nodes move in the grown copy.",
-        "bytes": "E84: a drag's release lets the layout move the nodes around it and saves each one's place, into the document's log too; more nodes move in the grown copy."
+        "files": "E84: the smaller copy's neighbours already held own places from the Graph's open, which saved every new node as one; the open's settle follows (decided 2026-12-02: layout only)."
       }
     },
     "the local graph, depth 2": {
