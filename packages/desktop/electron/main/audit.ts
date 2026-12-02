@@ -25,6 +25,7 @@ import type { Statement } from 'better-sqlite3'
 // Electron (`pnpm backlog`), where 'electron' has no `app` to import.
 import type { App, IpcMain } from 'electron'
 import type { AuditFile, AuditIpcCall, AuditMain, AuditSql, AuditTally } from '@aleph/shared'
+import { size } from './audit-size.js'
 import { partialIndexes, planOf, wholeScans } from './db/whole-scans.js'
 
 export const AUDIT = process.env['ALEPH_AUDIT'] === '1'
@@ -122,15 +123,6 @@ const plans = new Map<string, { scans: string[]; whole: string[] }>()
 
 function busy(scope: string): void {
   if (!TICKS.has(scope)) lastBusy = performance.now()
-}
-
-function size(value: unknown): number {
-  if (value === undefined) return 0
-  try {
-    return JSON.stringify(value)?.length ?? 0
-  } catch {
-    return 0
-  }
 }
 
 function tally<T extends AuditTally>(map: Map<string, T>, key: string, make: () => T, ms: number): T {
