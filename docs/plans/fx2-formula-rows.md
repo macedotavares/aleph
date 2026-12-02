@@ -2,6 +2,8 @@
 
 Planned 2026-12-02 from the roadmap's FX row, [`programmability.md`](./programmability.md) (every round's answers) and [`fx1-the-formula-language.md`](./fx1-the-formula-language.md), against the code at `e154f6e6`. Examples are invented. Steps 1 to 5 run beside EA15 in a worktree. Steps 6 to 13 wait for EA15 to ship. **Section 6's two questions are answered before step 1.**
 
+**Revised 2026-12-02, before step 1, at your word:** the phone has no editing yet and reads only a snapshot, so it works out no formula. The Mac writes each formula row's result into the snapshot, as it already writes search results and filters, and the phone draws it. The bundle, JavaScriptCore and the snapshot's reach are gone (2.10; steps 3, 4 and 9). How the phone runs the evaluator is M7's to plan, when the phone becomes an editor.
+
 ## 0. Goal and non-goals
 
 **FX2 delivers formula rows, in plain words.** You type `=` alone on an empty line, and the line becomes a formula. Its bullet changes to an `=` mark. You type the formula, spreadsheet style: `=SUM(ABOVE)`, `Yearly =[[Monthly]]*12`, `=IF([[Left]]<0;"Over";"On track")`. You make the links with the @ menu. The words `THIS`, `CHILDREN` and `ABOVE` read the tree around the formula.
@@ -11,7 +13,7 @@ Planned 2026-12-02 from the roadmap's FX row, [`programmability.md`](./programma
 - **When a number the formula reads changes**, the value follows within the same change. That holds anywhere in the workspace, at every size.
 - **An error shows in place of the value**, with a few words saying why. Nothing else breaks. A formula that reads itself through other formulas is an error on each of them.
 - **Settings › Workspace** has a Numbers group: the decimal mark, and the mark between a function's values. Both start from the Mac's region.
-- **The iPhone shows formula rows** with their values, worked out on the phone by the same code under JavaScriptCore (Apple's JavaScript engine). The phone never edits a formula.
+- **The iPhone shows formula rows** with their values, worked out by the Mac and carried in the snapshot, as search results are. The phone never edits a formula and works none out.
 
 **What FX2 leaves to later stages.**
 
@@ -51,7 +53,7 @@ Planned 2026-12-02 from the roadmap's FX row, [`programmability.md`](./programma
 - **Two gestures change a row's kind today.** `?` makes a search node and ``` makes a code block. Both go the main process's way through `setBlockKind` (`useBlockEditor.ts`, lines 421 and 1288), and neither lands at the key. The renderer's `updateBlock` history command already carries `beforeKind` and `afterKind`. `replayOps` sends a kind change the main process's way (`history-store.ts`, line 678).
 - **The @ menu** leaves out Date and Number *field values*. It keeps number rows that have a place (`notDateOrNumberValue`, `blocks.ts`). So `@800` already finds a row reading 800.
 - **A node's name** is computed in 14 places with a special case for code blocks (`grep -rn "codeTitle("`): the serializer's placement line, the trash file, the document's reader and applier, the clipboard, the Graph, clone wrappers, value labels, and others.
-- **The phone** reads `.aleph/snapshot.json` (search results and filters already arrive worked out by the Mac). Its Xcode project syncs its folders, so a file dropped into `packages/mobile/Aleph/` joins the app with no project edit. Nothing on the phone uses JavaScriptCore yet. `vite` is installed in `packages/desktop`. No package in the repo has `esbuild` as a direct dependency.
+- **The phone** reads `.aleph/snapshot.json` (search results and filters already arrive worked out by the Mac). The snapshot is built on a thread of its own from the index (`org-sync/snapshot-builds.ts`): the build names its search nodes and filtered lists, the main process runs them, and the thread's write puts their results on the nodes. The keeper's values live in the main process, so they can take the same way. `packages/shared/fixtures/snapshot.json` is the format's contract, read by `snapshot-format.test.ts` on the Mac and `ContractTests.swift` on the phone.
 - **Version**: 0.1.66 (FX1). FX2 raises it to 0.1.67, tag `v0.1.67`. `LOAD_VERSION` is 33 today.
 
 ## 2. Decisions already made
@@ -80,7 +82,7 @@ Planned 2026-12-02 from the roadmap's FX row, [`programmability.md`](./programma
 
 ### 2.3 What a formula reads
 
-The world is FX1's `FormulaWorld`. It is implemented over the index in `services/formula-world.ts` and over the snapshot's section in `@aleph/shared`'s `formula/snapshot-world.ts`. Both rest on one shared function, `rowValue`, in `formula/row-value.ts`.
+The world is FX1's `FormulaWorld`. It is implemented over the index in `services/formula-world.ts`, on one pure function, `rowValue`, in `@aleph/shared`'s `formula/row-value.ts`: what a plain row yields. It sits beside the evaluator, so the phone's own world reads rows by the same rule once M7 makes it an editor.
 
 - **`value(node)`**, what a link to a node yields:
   - a formula: its kept result;
@@ -97,7 +99,7 @@ The world is FX1's `FormulaWorld`. It is implemented over the index in `services
   - a tag's block: its own rows. The tag's carriers as a list are FX4's.
 - **`above(node)`**: the rows before the node in its first place. That is its oldest live placement whose parent is neither the Library nor Favorites. With none, `ABOVE` is empty.
 - **`field()`** answers `#NAME?` with the words for a field in 2.7 (FX4 builds it).
-- **`today`**: today in the workspace's home zone (`timeZone`), on the Mac and on the phone alike.
+- **`today`**: today in the workspace's home zone (`timeZone`), wherever the Mac is.
 - **Parsing and evaluating use two sets of options.** The formula is parsed with the stored form's options (`FILE_FORMULA_OPTIONS = { decimalMark: '.', separator: ';' }`). It is evaluated with the workspace's options, because text and numbers convert by the workspace's decimal mark.
 
 ### 2.4 Recalculation by change set, cycles, efficiency
@@ -195,7 +197,7 @@ The world is FX1's `FormulaWorld`. It is implemented over the index in `services
 
 ### 2.7 Errors in place, and the strings
 
-The words live in `@aleph/shared` (`formula/words.ts`), so the Mac and the phone say the same. They follow `docs/voice-and-words.md`. The token shows first, then the words.
+The words live in `@aleph/shared` (`formula/words.ts`), so the main process and the window say the same, and the snapshot carries them to the phone. They follow `docs/voice-and-words.md`. The token shows first, then the words.
 
 | When | Token | Words |
 |---|---|---|
@@ -249,18 +251,16 @@ Other strings:
 ### 2.10 The phone
 
 - **The phone shows formula rows and edits none** (the phone captures and edits nothing else, `docs/backlog.md`). A capture typed `=…` stays a plain row.
-- **The snapshot gains an optional `formulas` section** (`SnapshotFormulas` in `types/snapshot.ts`):
-  - `decimalMark` and `timeZone`;
-  - `formulas` (each formula's id → its stored text and its `ABOVE` row ids);
-  - `values` (the plain value of every non-formula node any formula can reach);
-  - `rows` (the own-order rows of every node any formula can read as a list).
+- **The Mac works out every value; the phone draws it** (your word, 2026-12-02, which replaces the round-5 answer that the phone evaluates). The phone reads a snapshot and edits nothing until M7, so a formula's value on the phone is the Mac's, as a search node's results are. An evaluator on the phone pays off only once the phone edits, and it is M7's to plan with the phone's store in hand.
+- **A formula node in the snapshot carries its result** (`SnapshotFormula`, `SnapshotNode.formula?`, in `types/snapshot.ts`):
+  - `name`, when it has one: `Rent` for `Rent =800`, its label through `labelOf`;
+  - `value`, as the Mac shows it at rest (`formulaShown`'s text: grouped, in the workspace's marks), or
+  - `error`, its `token` and its `words` (2.7).
 
-  The reach is static: each formula's links and its `CHILDREN` and `ABOVE`, followed through plain nodes' rows. `'formula'` joins `snapshotProblems`' `KINDS`. `SNAPSHOT_VERSION` stays 1: an older phone ignores the section and shows the formula's text.
-
-  This follows the round-5 answer that the phone evaluates. When M6 retires the snapshot, the phone's store replaces the section and the same code runs.
-- **One bundle.** `packages/desktop/scripts/formula-bundle.ts` (`pnpm formula:bundle` in `packages/desktop`) uses the `vite` already installed, in library mode, IIFE, target `es2020`. It builds `@aleph/shared`'s `formula/phone.ts`, exporting `evaluateSnapshot(sectionJson, today): string`, into `packages/mobile/Aleph/Formula/formula.js`, which is committed. The result is JSON: `{ [id]: { text, error?: { code, words } } }`. `formula-bundle.test.ts` (desktop, main project) builds it in memory and fails when the committed copy differs. Xcode then needs no Node, and no dependency is added.
-- **`packages/mobile/Aleph/FormulaEngine.swift`** loads the bundle into one `JSContext` per launch. It evaluates the section once per snapshot read, off the main thread. `today` is computed in the section's zone. If the bundle fails, the row shows its text as today, and Diagnostics names the error.
-- **`RowView` draws a formula row**: name, then value, then token and words, with the same spacing words as the Mac. `Bullet.swift` draws the `=` glyph as a `Path`, the two strokes at the Mac's proportions.
+  Its `kind` is `formula` and its `title` is its display text (`formulaShownText`), so the phone's search finds it by what you typed. `'formula'` joins `snapshotProblems`' `KINDS`, which also checks the field's shape. `SNAPSHOT_VERSION` stays 1: an older phone ignores the field and shows the title.
+- **How it reaches the snapshot** (step 9): the thread's build names its formula nodes, as it names its search nodes; the main process answers each from the keeper; the thread's write puts `formula` on each node, with the search results. A formula still pending at the write gets no `formula`, and the phone shows its title until the next write. A midnight change set naming formulas, and a change of the numbers settings, write the snapshot again, as a search's midnight does (`snapshots.searchesChanged`).
+- **What the phone shows**, then, is as current as the snapshot: a formula reading `TODAY` shows the Mac's last result, as the rest of the snapshot does.
+- **`RowView` draws a formula row**: name, then value, or the error's token and words, with the same spacing words as the Mac. `Bullet.swift` draws the `=` glyph as a `Path`, the two strokes at the Mac's proportions.
 
 ### 2.11 The MCP, the API and search
 
@@ -284,11 +284,11 @@ Each gets its budget with `pnpm test:budgets --set`. The commit names each ceili
 
 ### 2.13 Where the work runs, and who runs it
 
-- **Steps 1 to 5 run beside EA15**, in `.claude/worktrees/fx2` on branch `fx2-formula-rows`, set up as `docs/testing.md` › Working in a worktree says. They touch `@aleph/shared`, the bundle and the phone, which EA15 doesn't change.
+- **Steps 1 to 5 run beside EA15**, in `.claude/worktrees/fx2` on branch `fx2-formula-rows`, set up as `docs/testing.md` › Working in a worktree says. They touch `@aleph/shared`, the snapshot's format and the phone's drawing, which EA15 doesn't change.
 - **Steps 6 to 13 wait for EA15 to ship.** They touch the writer's labels, the load's version, the document, the change sets and the session. The branch then merges `main` in, and the main session merges the branch into `main` at the end, as FX1's was.
 - **Executors**:
-  - Opus 5.5 where a step reaches the engine or the screen's pixels (6, 7, 9, 10: high effort; 1, 3, 4, 5, 12: medium effort): these steps hold the walk tests and the cycle and ordering logic, where a slip passes review and fails on a device.
-  - Sonnet, medium effort, for 2, 8, 11 and 13: strings, settings, the MCP's line and the docs, which follow set patterns.
+  - Opus 5.5 where a step reaches the engine or the screen's pixels (6, 7, 9, 10: high effort; 1, 4, 5, 12: medium effort): these steps hold the walk tests and the cycle and ordering logic, where a slip passes review and fails on a device.
+  - Sonnet, medium effort, for 2, 3, 8, 11 and 13: strings, the snapshot's field and its checks, settings, the MCP's line and the docs, which follow set patterns.
 
 ## 3. Ordered steps (one commit each)
 
@@ -313,21 +313,18 @@ Each commit message ends with the attribution line. Unit tests run through the g
 - Tests: `words.test.ts` (every `FormulaWhy` has words; no word list holds a banned word or an antithesis), `shown.test.ts` (`11580` gives `11 580` with a narrow no-break space, `1234567.5` with a comma mark gives `1 234 567,5`, dates, booleans, 15 digits).
 - Check: shared's vitest and typecheck pass.
 
-**3. The snapshot's world and the phone's bundle** (beside EA15; Opus 5.5, medium).
+**3. The snapshot's formula field** (beside EA15; Sonnet, medium; revised 2026-12-02, 2.10).
 - Files:
-  - `types/snapshot.ts`: `SnapshotFormulas` and `GraphSnapshot.formulas?`.
-  - `snapshot-format.ts`: `'formula'` in `KINDS`, and the section's problems.
-  - `formula/snapshot-world.ts`.
-  - `formula/phone.ts`: `evaluateSnapshot`.
-  - `packages/shared/fixtures/formulas.json` (an invented household budget: Monthly with Rent `=800`, Food `=120` and a row `45`, Yearly `=[[Monthly]]*12`, a cycle of two, a `#DIV/0!`) and `fixtures/formulas-shown.json`.
-  - `packages/desktop/scripts/formula-bundle.ts`, the `formula:bundle` script in `packages/desktop/package.json`, and `packages/mobile/Aleph/Formula/formula.js` (built).
-- Tests: `snapshot-world.test.ts` (the fixture's values equal `formulas-shown.json`; the same nodes through `test-world` give the same values) and `packages/desktop/electron/main/formula-bundle.test.ts` (fresh bundle equals the committed one).
-- Check: both pass. The bundle file is under 100 KB.
+  - `types/snapshot.ts`: `SnapshotFormula` and `SnapshotNode.formula?`.
+  - `snapshot-format.ts`: `'formula'` in `KINDS`, and the field's problems (`name` and `value` strings, `error` with a `token` and `words`, `value` and `error` never both).
+  - `packages/shared/fixtures/snapshot.json` gains an invented household budget as the Mac would write it: Monthly `=SUM(CHILDREN)` showing `965` over Rent `=800`, Food `=120` and a row `45`; Yearly `=[[Monthly]]*12` showing `11 580`; two formulas linking each other, each showing `#REF!` with its words; an unnamed `=1/0` showing `#DIV/0!`.
+- Tests: `snapshot-format.test.ts` (desktop, main project): the fixture has no problems, and a formula field of each wrong shape is named.
+- Check: it passes through the guard; shared's typecheck is clean.
 
-**4. The phone shows formulas** (beside EA15; Opus 5.5, medium).
-- Files: `packages/mobile/Aleph/FormulaEngine.swift`, `Snapshot.swift` and `SnapshotReader.swift` (keep the `formulas` section's raw JSON), `RowView.swift`, `Bullet.swift`, and `AlephTests/FormulaTests.swift`, which reads the two fixtures through `repoFile`, evaluates through the bundle and compares, plus a test that a missing bundle leaves the text.
+**4. The phone shows formulas** (beside EA15; Opus 5.5, medium; revised 2026-12-02, 2.10).
+- Files: `Snapshot.swift` (the node's `formula`), `RowView.swift`, `Bullet.swift`, and `AlephTests/FormulaTests.swift`, which reads the fixture through `repoFile` and checks what each formula row shows, plus a node with no `formula` showing its title.
 - Check: the simulator run of `docs/testing.md` › The phone reads `✔ Test run with N tests` with the new ones passing.
-- Also check a page holding the fixture's formulas, launched with `-AlephFolder $SCRATCH/ws`. Screenshot both themes and measure the bullet's ink centre against the name's capitals within 0.75 pt.
+- Also check the fixture's budget page, launched with `-AlephFolder $SCRATCH/ws`. Screenshot both themes and measure the bullet's ink centre against the name's capitals within 0.75 pt.
 
 **5. The gesture's rule** (beside EA15; Opus 5.5, medium).
 - Files: `types/outline-edit.ts` (`TextOp.rowKind`) and `outline-edits.ts` (`formulaEdit`, `unformulaEdit`, `applyText` setting `block.kind` in the lists it lands in, `splitEdit` and `mergeEdit` for formula rows per 2.5).
@@ -370,7 +367,7 @@ Each commit message ends with the attribution line. Unit tests run through the g
   - `types/change-set.ts`: `formulas`, the global `'formulas'`.
   - `RowFacts.formula`, filled where `completeRows` fills facts.
   - The IPC channel `read_formula_values` through `handleFromApp`, the preload, and `local-data-service.ts`.
-  - `org-sync/snapshot.ts`: builds the `formulas` section.
+  - `org-sync/snapshot.ts` and `snapshot-builds.ts`: the build names its formula nodes; the write takes each one's `SnapshotFormula` from the keeper (2.10); the midnight and the numbers settings write it again.
   - `services/formula-perf.test.ts`, added to `test:perf`.
 - Tests:
   - `formula-kept.test.ts`: after each write of a random walk (number rows, formulas reading links, `CHILDREN`, `ABOVE` and search nodes, clones, moves, trash and restore, text edits, a cycle made and broken), every kept value equals a keeper built from scratch. A formula never sums itself. `TODAY` changes at midnight. A change set naming nothing a formula reads runs no statement. It fails before the step.
@@ -378,7 +375,7 @@ Each commit message ends with the attribution line. Unit tests run through the g
   - `change-sets.test.ts` (`formulas` named).
   - `row-facts.test.ts` (the fact equals the read).
   - `statement-scans.test.ts` (an open with formulas reads no large table whole).
-  - `snapshot.test.ts` (the section's values through `snapshot-world` equal the keeper's: the phone's parity test).
+  - `snapshot.test.ts` (each formula node's `formula` equals the keeper's value through `formulaShown`, with its name; a pending formula writes none; a value changed at midnight reaches the snapshot).
 - Check: they pass. `ALEPH_PERF=1 pnpm exec vitest run --project main formula-perf` prints the targets of 2.4 at 1,000, 100,000 and 1,000,000 rows, each under its line.
 
 **10. The row on screen** (Opus 5.5, high).
@@ -419,9 +416,9 @@ Each commit message ends with the attribution line. Unit tests run through the g
 
 **13. Ship** (Sonnet, medium).
 - Docs:
-  - `docs/engine.md` gains "## Formulas": the keeper, the world, `labelOf`, the stored form, and its rules and tests (`formula-kept.test.ts`; a new thing a formula reads joins the world, the keeper's take and the snapshot's reach).
+  - `docs/engine.md` gains "## Formulas": the keeper, the world, `labelOf`, the stored form, and its rules and tests (`formula-kept.test.ts`; a new thing a formula reads joins the world and the keeper's take).
   - `docs/spec.md` §6.8 is rewritten for formula rows as built.
-  - `docs/formats/snapshot-and-captures.md` gains the section.
+  - `docs/formats/snapshot-and-captures.md` gains the node's `formula` field.
   - `docs/voice-and-words.md` and `docs/copy-audit.md` gain their entries.
   - `docs/roadmap.md` marks FX2 `(✅ shipped <date>)` and moves its write-up to `docs/archive/roadmap-shipped.md`.
   - This plan gains "As built".
@@ -430,7 +427,7 @@ Each commit message ends with the attribution line. Unit tests run through the g
 
 ## 4. Verification
 
-- **Tests written with the change** (each fails before its step): `stored.test.ts`, `words.test.ts`, `shown.test.ts`, `snapshot-world.test.ts`, `formula-bundle.test.ts`, `FormulaTests.swift`, `outline-edits.test.ts`'s new cases, `outline-edit.test.ts`'s walk, `load-version.test.ts`, `formula-kept.test.ts`, `formula-world.test.ts`, `e2e/formula-rows.spec.ts`. The guarantee walks gain the kind: `org-writer`, `kept-index`, `reload`, `document`, `devices`, `change-sets`, `row-facts`, `statement-scans`, `search-kept`, `snapshot`.
+- **Tests written with the change** (each fails before its step): `stored.test.ts`, `words.test.ts`, `shown.test.ts`, `snapshot-format.test.ts`'s formula cases, `FormulaTests.swift`, `outline-edits.test.ts`'s new cases, `outline-edit.test.ts`'s walk, `load-version.test.ts`, `formula-kept.test.ts`, `formula-world.test.ts`, `e2e/formula-rows.spec.ts`. The guarantee walks gain the kind: `org-writer`, `kept-index`, `reload`, `document`, `devices`, `change-sets`, `row-facts`, `statement-scans`, `search-kept`, `snapshot`.
 - **Commands, the project's way, with their expected result.**
   - `packages/shared`: `pnpm exec vitest run src` passes (261 formula tests today, plus the new ones); `pnpm typecheck` is clean.
   - `packages/desktop`: `pnpm test:guarded <each step's files>` passes; `pnpm typecheck` is clean.
@@ -447,8 +444,7 @@ Stop and report, with what was seen, when:
 - Either question in section 6 is unanswered at step 1.
 - The Emacs check finds verbatim or emphasis in an escaped formula, or a link it can't read.
 - The pill's rest and edit switch can't take a keyboard arrival into a formula row without a second editor (rule 10).
-- The vite bundle isn't byte-stable between two builds (the freshness test would flap).
-- JavaScriptCore on the simulator rejects the bundle at `es2020`.
+- Handing the keeper's values to the snapshot's write holds the main process past 16 ms at 100,000 blocks.
 - A walk test (writer, document, devices, reload, kept index) fails with formula rows, and the cause sits outside this plan's changes.
 - `LOAD_VERSION`'s number is taken by EA15 work in flight: take the next one, and stop only if the corpus's digest then disagrees.
 - A target of 2.4 is missed by more than half, or the keeper's heap passes 100 MB with a million rows read.
