@@ -43,7 +43,7 @@ import { buildGridAway } from '../lib/graph-grid-worker.js'
 import { GpuLayout, type LayoutForces } from '../lib/graph-layout.js'
 import { settleNodes, type LabelBoxes, type SettleForces } from '../lib/graph-settle.js'
 import { loosenedBy as dropLoosens } from '../lib/graph-drop.js'
-import { movementSavedAs, placesSaved, type SavedAs } from '../lib/graph-saves.js'
+import { movementSavedAs, placesSaved, placesSaver, SAVE_BATCH, type SavedAs } from '../lib/graph-saves.js'
 import { settleAway, type SettleTick } from '../lib/graph-settle-worker.js'
 import { placeLevel, type LayoutLevels } from '../lib/graph-levels.js'
 import { levelsAway } from '../lib/graph-levels-worker.js'
@@ -240,8 +240,8 @@ const LOCAL_MOST = 2_000
 const FIRST_RUN = { alpha: 1, decay: 300 }
 const REFLOW_RUN = { alpha: 0.6, decay: 200 }
 const TUNE_RUN = { alpha: 0.3, decay: 150 }
-/** Places saved a call at a time, so a first layout's million don't go as one message. */
-const SAVE_BATCH = 20_000
+/** The window's places go up in one line, a batch at a time (E105, `placesSaver`). */
+const saveInTurns = placesSaver((places) => localDataService.saveGraphPlaces(places))
 
 /**
  * The tuning's forces in cosmos.gl's terms, tuned to measures (part 1d, your
@@ -1317,7 +1317,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       // the next local graph to start from, and never saved.
       if (localView !== null) return
       const at = { seq: shape.seq, slots: shape.slots, x: scene.x, y: scene.y }
-      for (const places of placesSaved(at, nodes, as, SAVE_BATCH)) void localDataService.saveGraphPlaces(places)
+      void saveInTurns(placesSaved(at, nodes, as, SAVE_BATCH))
     }
 
     // The camera: d3-zoom's transform on the canvas, mirrored here for the

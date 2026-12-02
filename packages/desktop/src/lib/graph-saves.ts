@@ -9,8 +9,17 @@
 //   node that holds an own place already. An open's settle, which places the
 //   new nodes it found beside placed ones, names no one: its places are
 //   layout, as a run's are (the user's answer of 2026-12-02).
+//
+// They go up in one line per window, a batch at a time, each after the answer
+// to the one before (`placesSaver`, E105): sent all at once, a million's run
+// queued 12 calls on the main process, which answered nothing else between
+// them. The line keeps the saves' order, so a run's place never lands after
+// a later drop's.
 
 import type { GraphPlaces } from '@aleph/shared'
+
+/** Places saved a call at a time: about 20 ms a call on the main process (E105). */
+export const SAVE_BATCH = 20_000
 
 /** How a save takes its places: each its node's own, the layout's, or a settle's, naming the nodes a person placed in it. */
 export type SavedAs = 'own' | 'layout' | { hand: ReadonlySet<number> }
@@ -47,4 +56,27 @@ export function placesSaved(scene: SceneAt, nodes: readonly number[], as: SavedA
     })
   }
   return saves
+}
+
+/**
+ * A line of saves: each call's batches go up one at a time, each after the
+ * answer to the one before, and a call starts once the calls before it end.
+ * A batch that fails is logged and ends its call's other batches; the next
+ * call goes on.
+ */
+export function placesSaver(save: (places: GraphPlaces) => Promise<unknown>): (batches: readonly GraphPlaces[]) => Promise<void> {
+  let tail = Promise.resolve()
+  return (batches) => {
+    tail = tail.then(async () => {
+      for (const batch of batches) {
+        try {
+          await save(batch)
+        } catch (err) {
+          console.error('[graph] places could not be saved:', err)
+          return
+        }
+      }
+    })
+    return tail
+  }
 }
