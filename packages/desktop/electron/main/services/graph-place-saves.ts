@@ -15,6 +15,9 @@
 //   already. The rest are nodes the settle moved: layout places, written by
 //   chunk and one statement, and sent to the windows a record a slot.
 //
+// A run's and a settle's layout places are written in one statement a call
+// (`writeLayoutRows`), so a save's statements don't grow with its places.
+//
 // Each names the change set its window's copy held (`slotsHeard`), so a slot
 // another node took since keeps none.
 
@@ -113,8 +116,9 @@ function patchNodeChunks(db: Database, places: GraphPlaces, chunks: ReadonlyMap<
  * place, by slot, written into its chunk from the places sent, no node
  * read, and the chunks sent whole with the change set. The own places of the
  * nodes it placed go: the run placed them since. In whole units, as own
- * places are. At a million nodes, a run's places in pieces of 20,000 take a
- * few ms each, where a node at a time took 41 s (the plan's part 5 measure).
+ * places are. A batch's places are written in one statement, so its
+ * statements don't grow with them, and the window sends a run's batches of
+ * 20,000 one at a time (`src/lib/graph-saves.ts`, E105).
  */
 function saveLayout(ctx: Ctx, places: GraphPlaces, heard: Heard): number {
   const db = ctx.db
@@ -127,21 +131,34 @@ function saveLayout(ctx: Ctx, places: GraphPlaces, heard: Heard): number {
   }).all() as Array<[number, string]>) {
     own.set(slot, id)
   }
-  const put = statement(db, 'INSERT INTO graph_layout (slot, x, y) VALUES (?, ?, ?) ON CONFLICT(slot) DO UPDATE SET x = excluded.x, y = excluded.y')
   const unplace = statement(db, 'DELETE FROM graph_node_positions WHERE node_id = ?')
   let saved = 0
   db.transaction(() => {
-    for (const [slot, x, y] of patchNodeChunks(db, places, chunks)) {
-      put.run(slot, x, y)
+    const placed = patchNodeChunks(db, places, chunks)
+    writeLayoutRows(db, placed)
+    for (const [slot] of placed) {
       const id = own.get(slot)
       if (id !== undefined) unplace.run(id)
-      saved++
     }
+    saved = placed.length
     for (const chunk of chunks.keys()) sendChunkWhole(db, chunk)
   })()
   // The windows' copies hear the places (EA14b).
   ctx.requestOrgSync()
   return saved
+}
+
+/** Layout places written in one statement, whatever their count (E84, E105). */
+function writeLayoutRows(db: Database, placed: readonly Placed[]): void {
+  if (placed.length === 0) return
+  // `WHERE 1`: without it SQLite reads ON CONFLICT after the select's FROM as a join's clause.
+  statement(
+    db,
+    `INSERT INTO graph_layout (slot, x, y)
+     SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]')
+       FROM json_each(?) j WHERE 1
+     ON CONFLICT(slot) DO UPDATE SET x = excluded.x, y = excluded.y`,
+  ).run(JSON.stringify(placed))
 }
 
 /** The connections whose layout write is a drop's neighbours (`layoutIsQuiet`). */
@@ -203,14 +220,7 @@ function saveSettled(ctx: Ctx, places: GraphPlaces, hand: readonly number[], hea
     )
     quiet.add(db)
     try {
-      // `WHERE 1`: without it SQLite reads ON CONFLICT after the select's FROM as a join's clause.
-      statement(
-        db,
-        `INSERT INTO graph_layout (slot, x, y)
-         SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]')
-           FROM json_each(?) j WHERE 1
-         ON CONFLICT(slot) DO UPDATE SET x = excluded.x, y = excluded.y`,
-      ).run(JSON.stringify(placed))
+      writeLayoutRows(db, placed)
     } finally {
       quiet.delete(db)
     }

@@ -745,6 +745,22 @@ describe('the kept graph', () => {
     expect(placesById(db)).toEqual(placed)
   })
 
+  // E105: a run's batch is patched into its chunks and written in one
+  // statement, so a batch of 2,000 runs the statements one of 100 does.
+  it('a run’s statements do not grow with its places', () => {
+    const { ctx, slots } = largeGraph()
+    const run = (count: number, by: number) =>
+      statementsOf(() => {
+        expect(saveLayout(ctx, slots.slice(0, count), s => [s + by, by - s])).toBe(count)
+      })
+    const few = run(100, 3)
+    const many = run(2000, 5)
+    expect(many).toBe(few)
+    expect(few).toBeLessThanOrEqual(40)
+    const last = slots[1999] ?? -1
+    expect(db.prepare('SELECT x, y FROM graph_layout WHERE slot = ?').raw().get(last)).toEqual([last + 5, 5 - last])
+  })
+
   it('builds the same graph again from the same index', () => {
     settleGraph(db)
     const before = shapeOf(kept(db))
