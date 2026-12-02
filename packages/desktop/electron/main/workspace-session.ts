@@ -102,7 +102,6 @@ import {
   listedByFolder,
   orgWriteStaging,
   readOrgTexts,
-  recordOf,
   stamped,
   stageTextsSync,
   stampsOf,
@@ -614,7 +613,74 @@ export function createWorkspaceSession(
     const identity = deviceIdentity(dir)
     /** The tenure this computer took the role from: a file it named that arrives late is its write. */
     let predecessor: Tenure | null = null
+    /** The role's hand-over under way (E103): History's versions going into the folder's copy, and whether they are named. */
+    let handing: { versions: Promise<void> | null; done: boolean; toLog: boolean } | null = null
     const roleHooks: RoleHooks = {
+      // The role given up to a computer used later, in phases (E103,
+      // docs/plans/e103-role-handover.md), the process held by none: this
+      // computer's last writes land through the saves and the catch-up it
+      // runs every day, a save rendered in the jobs process and the
+      // catch-up in its steps, with no cap on their time, so the versions
+      // handed over hold no file half caught up (EA15b part 2c). No other
+      // device's log is taken meanwhile. Then History commits what is
+      // pending and writes the month's bundle in a child process, the files
+      // sealed, and the role passes once its version is named.
+      handOver: () => {
+        if (stopped || !db.open || current?.ctx.db !== db) return 'done'
+        handing ??= { versions: null, done: false, toLog: false }
+        if (handing.versions === null) {
+          // An edit a file changed outside Aleph would be written over by: it goes by this computer's log.
+          const toSave = !handing.toLog && (dirty || writer.changed() || writer.ahead())
+          if (reading !== null) {
+            // A read of changed files in the jobs process isn't waited for
+            // (E103, 2026-12-01): this computer's save lands past it, as the
+            // close's does, and the read's answer, older than that save, is
+            // dropped as it comes; the files it read are the next read's, the
+            // next writer's once the role passes. The save writes no file
+            // changed outside Aleph (LR1, F11): with one in its reach it
+            // writes nothing, and the edit goes by this computer's log. The
+            // catch-up waits for the read, as it does at a close.
+            if (flight === null && timer === null && (toSave || saveOwed)) {
+              saveOwed = false
+              if (toSave) {
+                const moved = movedIn(listOrgFiles(folder)).paths
+                const reach = moved.length === 0 || writer.ahead() ? null : writer.reaching()
+                if (moved.length > 0 && (reach === null || moved.some(path => reach.has(path)))) handing.toLog = true
+                else save('aleph', false)
+              }
+            }
+            if (flight !== null || timer !== null || slicing !== null || (!handing.toLog && (dirty || writer.changed() || writer.ahead()))) return 'writing'
+          } else if (flight !== null || timer !== null || catchTimer !== null || slicing !== null || toSave || writer.labelsDue() || saveOwed) {
+            if (toSave && timer === null && flight === null) armSave(0)
+            if (writer.labelsDue() && catchTimer === null) armCatchUp(0)
+            return 'writing'
+          }
+          if (versionWaits()) {
+            history?.dropPending()
+            historyOwed = true
+          } else history?.commitPending()
+          const h = handing
+          h.versions = (history?.handOver(() => role.holding) ?? Promise.resolve())
+            .catch(err => console.error('[history] the versions were not handed over:', err))
+            .then(() => {
+              h.done = true
+              devicesSoon()
+            })
+          return 'versions'
+        }
+        return handing.done ? 'done' : 'versions'
+      },
+      kept: () => {
+        handing = null
+        // A save that landed while the files were sealed held its files back,
+        // as on a computer that reads them: this computer writes them again.
+        if (stopped || !db.open || current?.ctx.db !== db) return
+        const ahead = takeAhead(db)
+        if (ahead.length === 0) return
+        writer.touch(ahead)
+        requestOrgSync()
+      },
+      // At the close, holding the process.
       flush: () => {
         // After the session's own last save (a close) there is nothing more to write.
         if (stopped || !db.open || current?.ctx.db !== db) return
@@ -641,21 +707,26 @@ export function createWorkspaceSession(
           historyOwed = true
         } else history?.commitPending()
         // The versions so far reach the folder's copy, for the next writer to hold (EA13c).
-        history?.handOver()
+        history?.handOverNow()
         if (over && dirty) armSave(ORG_FLUSH_DEBOUNCE_MS)
       },
       ready: tenure => {
         const records = readOrgFileRecords(db)
         for (const [path, blob] of Object.entries(tenure.files)) {
           if (blob === null ? !records.has(path) : records.get(path)?.blob === blob) continue
-          if (blobInFolder(path) !== blob) return false
+          // A file the index records otherwise: the watch takes it as named, with no read here (E103).
+          watchSoon(0)
+          return false
         }
         if (tenure.trash !== null) {
           const found = readTrashFile(folder)
           if (found.kind !== 'text' || found.sha256 !== tenure.trash) return false
         }
-        // And the versions it named (EA13c, §10).
-        if (tenure.history !== undefined && history !== null && !history.holdsVersion(tenure.history)) return false
+        // And the versions it named (EA13c, §10), the folder's copy read in a child process (E103).
+        if (tenure.history !== undefined && history !== null) {
+          const version = history.checkVersion(tenure.history)
+          if (version !== true) return version === 'reading' ? 'reading' : false
+        }
         return document === null || document.holds(tenure.heard)
       },
       took: from => {
@@ -664,14 +735,9 @@ export function createWorkspaceSession(
         if (from?.history !== undefined) history?.follow(from.history)
         // The merges this computer took while another wrote the files, settled now (EA13b, §5).
         if (document?.settleOwed() === true) requestOrgSync()
-        if (from !== null) {
-          const found = new Map<string, Found | null>()
-          for (const path of Object.keys(from.files)) {
-            const text = readFolderFile(path)
-            found.set(path, text === null ? null : inHand(text, recordOf(folder, path, text)))
-          }
-          takeNamed(found, (path, blob) => namedIn(from, path, blob), hash => hash === from.trash)
-        }
+        // Every file it named is recorded already, with its blob and its copy:
+        // `ready` waited for that, so none is read again (E103). The trash file is taken as named.
+        if (from !== null) takeNamed(new Map(), () => false, hash => hash === from.trash)
         // The folder's copies checked against the index (EA13c).
         copies.taken()
         // And the note of a rename's catch-up, which the last writer may
@@ -690,7 +756,10 @@ export function createWorkspaceSession(
         requestOrgSync()
       },
       left: () => {
+        handing = null
         predecessor = null
+        // An edit made while the files were sealed goes by this computer's log.
+        if (dirty) armSave(ORG_FLUSH_DEBOUNCE_MS)
       },
       heard: () => document?.heardVersion() ?? {},
       held: () => document?.held() ?? null,
@@ -750,8 +819,12 @@ export function createWorkspaceSession(
         // the bundles (EA13c, §10); until the role's first step, one that
         // finds no other writing counts as writing, so the open's versions
         // are kept.
-        writes: () => role.writing || (!roleDecided && !anotherWrites),
+        // A writer handing the role over holds it until History's versions
+        // are named: a quit meanwhile commits them and writes their bundle (E103).
+        writes: () => role.holding || (!roleDecided && !anotherWrites),
         bundled: head => role.wroteHistory(head),
+        // The folder's copy read in for the role's check: the role asks again (E103).
+        readIn: () => devicesSoon(),
         // A large version's scan runs in the jobs process (EA15b part 2e).
         ...(jobs === undefined
           ? {}
@@ -2049,19 +2122,6 @@ export function createWorkspaceSession(
       return changedFiles(folder, records, namedByLayout, stampsOf(folder, paths), (path, r) => recordFound(db, new Map([[path, r]]), [])).size
     }
 
-    /** A file of the folder's text, null when it holds none. */
-    const readFolderFile = (path: string): string | null => {
-      try {
-        return readFileSync(join(folder, path), 'utf8')
-      } catch {
-        return null
-      }
-    }
-    const blobInFolder = (path: string): string | null => {
-      const text = readFolderFile(path)
-      return text === null ? null : blobId(text)
-    }
-
     /**
      * The files of `changed` a writer named (EA13b, §6), and the trash file,
      * recorded as written: the base an edit made outside Aleph is read
@@ -3056,6 +3116,8 @@ export function createWorkspaceSession(
       // A take the jobs process imported that nobody applied (a crash, a
       // quit mid-landing): applied now, in ticks.
       if (document.pendingTake()) return applyTake()
+      // A writer handing the role over takes no other device's log meanwhile: its last writes land, then the role passes (E103).
+      if (role.handingOver) return
       if (jobs !== undefined && document.takeBytesWaiting() >= takeJobBytes) return startTakeJob()
       // A one-pass take first reads into the document everything this device
       // wrote and the translator has yet to read, in its own task: behind
@@ -3278,7 +3340,7 @@ export function createWorkspaceSession(
         // next poll steps. A reload whose files the jobs process reads lets it pass: its landing asks the role first.
         if (flight === null && !taking && !writing && slicing === null) role.tick()
         // The writer's versions, as its bundles land (EA13c).
-        if (!role.writing) history?.takeBundles()
+        if (!role.writing && !role.handingOver) history?.takeBundles()
         if (watchTimer !== null || stopped || !db.open || flight !== null || reloading()) return
         const records = readOrgFileRecords(db)
         const found = listOrgFiles(folder)

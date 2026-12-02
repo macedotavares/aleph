@@ -58,6 +58,8 @@ export interface OpenedByJob {
 /** The role's hooks never run here: the job holds no tenure and never ticks. */
 const NO_ROLE: RoleHooks = {
   flush: () => {},
+  handOver: () => 'done',
+  kept: () => {},
   ready: () => true,
   took: () => {},
   left: () => {},

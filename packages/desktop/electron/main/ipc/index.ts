@@ -54,7 +54,7 @@ import { undoTagTaskSteps } from '../services/tag-tasks.js'
 import { duplicateRowsSteps, pasteRowsSteps, pasteSize, receiptRows, redoPasteRowsSteps, undoPasteRowsSteps } from '../services/paste-rows.js'
 import type { Ctx } from '../services/context.js'
 import { HANDLERS } from './registry.js'
-import { CHANNELS, READ, UPKEEP } from '../services/activity-channels.js'
+import { CHANNELS, READ, UPKEEP, isGesture } from '../services/activity-channels.js'
 import { ipcFailure, summariseArgs } from './failure.js'
 import { auditCall } from '../audit.js'
 import { assetStorageStats, copyAssetIntoWorkspace, renameAsset, resolveAssetPath, saveAsset, trashUnusedAssets } from '../services/assets.js'
@@ -234,7 +234,7 @@ export function registerIpc(deps: IpcDeps): void {
     inTurn(() => {
       const before = changeSeq()
       // Its writes name its window (W1): the others land them once they pause.
-      const out = asWindow(event.sender.id, () => invokeChannel(channel, given))
+      const out = asWindow(event.sender.id, () => invokeChannel(channel, given), isGesture(channel, given ?? {}))
       return out instanceof Promise
         ? out.then((value: unknown) => ({ value, upTo: upTo(before) }))
         : { value: out, upTo: upTo(before) }
@@ -249,7 +249,7 @@ export function registerIpc(deps: IpcDeps): void {
     const before = changeSeq()
     const started = calls.map(([channel, given]) => {
       try {
-        return Promise.resolve(inTurn(() => asWindow(event.sender.id, () => invokeChannel(channel, given))))
+        return Promise.resolve(inTurn(() => asWindow(event.sender.id, () => invokeChannel(channel, given), isGesture(channel, given ?? {}))))
       } catch (err) {
         return Promise.reject(err)
       }

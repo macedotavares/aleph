@@ -2,7 +2,7 @@
 // §6): the rule every computer decides by, and two computers' roles over one
 // folder handing it over as you move between them.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -85,15 +85,24 @@ describe('two computers over one folder', () => {
   interface Computer {
     role: WriterRole
     log: string[]
-    /** Whether `ready` says the files and logs are here. */
-    here: { ready: boolean }
+    /** What `ready` says: the files and logs are here, or the folder's History is still being read. */
+    here: { ready: boolean | 'reading' }
+    /** The phases its hand-over answers, one a tick, then `done` (E103). */
+    phases: Array<'writing' | 'versions' | 'done'>
   }
 
   function computer(id: string): Computer {
     const log: string[] = []
-    const here = { ready: true }
+    const here: Computer['here'] = { ready: true }
+    const phases: Computer['phases'] = []
     const hooks: RoleHooks = {
       flush: () => log.push('flush'),
+      handOver: () => {
+        const at = phases.shift() ?? 'done'
+        log.push(`hand over: ${at}`)
+        return at
+      },
+      kept: () => log.push('kept'),
       ready: () => here.ready,
       took: from => log.push(`took ${from === null ? 'nothing' : Object.keys(from.files).join(',') || 'none'}`),
       left: () => log.push('left'),
@@ -103,7 +112,7 @@ describe('two computers over one folder', () => {
     // Its device file, as its document's open writes it.
     const folder = new DocumentFolder(join(root, 'folder'), id)
     folder.writeDevice({ name: id, kind: 'desktop' })
-    return { role: new WriterRole(folder, id, hooks, () => clock.now), log, here }
+    return { role: new WriterRole(folder, id, hooks, () => clock.now), log, here, phases }
   }
 
   /** Time passes in polls of 5 s, each awake computer ticking at each. */
@@ -129,7 +138,7 @@ describe('two computers over one folder', () => {
     expect(b.role.writing).toBe(false)
     a.role.tick()
     expect(a.role.writing).toBe(false)
-    expect(a.log).toEqual(['took nothing', 'flush', 'left'])
+    expect(a.log).toEqual(['took nothing', 'hand over: done', 'left'])
     // What the writer named is in the folder, and the index has taken its log.
     b.role.tick()
     expect(b.role.writing).toBe(true)
@@ -141,6 +150,121 @@ describe('two computers over one folder', () => {
     pass(10_000, a, b)
     expect(a.role.writing).toBe(true)
     expect(b.role.writing).toBe(false)
+  })
+
+  // The hand-over in phases (E103, docs/plans/e103-role-handover.md): the
+  // writer's last writes, then History's versions with the files sealed, then
+  // the role passes.
+  it('hands over in phases: writes while its last writes land, writes nothing while History’s versions go, and yields once they are named', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    b.role.tick()
+    pass(5000, a, b)
+    a.phases.push('writing', 'writing', 'versions', 'versions')
+    b.role.gesture()
+    a.role.tick()
+    expect([a.role.writing, a.role.holding, a.role.handingOver]).toEqual([true, true, true])
+    b.role.tick()
+    expect(b.role.writing).toBe(false)
+    a.role.tick()
+    expect(a.role.writing).toBe(true)
+    // Its last writes landed: the files are sealed while History's versions go, and it still holds the role.
+    a.role.tick()
+    expect([a.role.writing, a.role.holding, a.role.handingOver]).toEqual([false, true, true])
+    const here = new DocumentFolder(join(root, 'folder'), 'a')
+    expect(listDevices(a.role, here, 'a', clock.now)[0]!.writes).toBe(true)
+    b.role.tick()
+    expect(b.role.writing).toBe(false)
+    a.role.tick()
+    expect(a.role.holding).toBe(true)
+    // The versions are named: it yields.
+    a.role.tick()
+    expect([a.role.writing, a.role.holding, a.role.handingOver]).toEqual([false, false, false])
+    expect(a.log).toEqual(['took nothing', 'hand over: writing', 'hand over: writing', 'hand over: versions', 'hand over: versions', 'hand over: done', 'left'])
+    b.role.tick()
+    expect(b.role.writing).toBe(true)
+  })
+
+  it('writes its file only at a beat while a hand-over waits', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    b.role.tick()
+    pass(5000, a, b)
+    a.phases.push(...Array<'versions'>(40).fill('versions'))
+    b.role.gesture()
+    const writes = vi.spyOn(DocumentFolder.prototype, 'writeDevice')
+    try {
+      // Twenty ticks a second apart, as the folder's watch calls them, then a minute of polls.
+      for (let n = 0; n < 20; n++) {
+        clock.now += 1000
+        a.role.tick()
+      }
+      expect(writes.mock.contexts.filter(f => (f as DocumentFolder).device === 'a').length).toBeLessThanOrEqual(1)
+      writes.mockClear()
+      pass(60_000, a)
+      expect(a.role.holding).toBe(true)
+      expect(writes.mock.contexts.filter(f => (f as DocumentFolder).device === 'a').length).toBeLessThanOrEqual(2)
+    } finally {
+      writes.mockRestore()
+    }
+  })
+
+  it('a gesture during the hand-over keeps the role, and it writes again', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    b.role.tick()
+    pass(5000, a, b)
+    a.phases.push('versions', 'versions')
+    b.role.gesture()
+    a.role.tick()
+    expect(a.role.writing).toBe(false)
+    // You turn back to the first before its versions are named.
+    clock.now += 1000
+    a.role.gesture()
+    a.role.tick()
+    expect([a.role.writing, a.role.holding, a.role.handingOver]).toEqual([true, true, false])
+    expect(a.log).toEqual(['took nothing', 'hand over: versions', 'kept'])
+    b.role.tick()
+    expect(b.role.writing).toBe(false)
+    pass(10_000, a, b)
+    expect(a.role.writing).toBe(true)
+    expect(b.role.writing).toBe(false)
+  })
+
+  it('a History hand-over past the wait passes the role with what it named', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    b.role.tick()
+    pass(5000, a, b)
+    a.phases.push(...Array<'versions'>(40).fill('versions'))
+    b.role.gesture()
+    pass(ROLE_WAIT_MS - 5000, a, b)
+    expect(a.role.holding).toBe(true)
+    expect(b.role.writing).toBe(false)
+    pass(10_000, a, b)
+    expect(a.role.holding).toBe(false)
+    expect(a.log.at(-1)).toBe('left')
+    expect(b.role.writing).toBe(true)
+  })
+
+  it('the taker waits while History reads the copy in, past the wait, and takes once it holds the version', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    b.role.tick()
+    pass(5000, a, b)
+    b.here.ready = 'reading'
+    b.role.gesture()
+    pass(ROLE_WAIT_MS + 30_000, a, b)
+    expect(a.role.holding).toBe(false)
+    expect(b.role.writing).toBe(false)
+    b.here.ready = true
+    b.role.tick()
+    expect(b.role.writing).toBe(true)
   })
 
   it('waits for what the writer named, and takes the role anyway after the wait', () => {
@@ -246,7 +370,7 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
     utimesSync(join(root, 'folder', '.aleph', 'devices', 'laptop', 'device.json'), new Date(T - 3_600_000), new Date(T - 3_600_000))
     // Asleep past two minutes, still holding a tenure: it writes nothing now.
     at('sleeper').writeDevice({ name: 'Asleep', kind: 'desktop', seen: T - ROLE_STALE_MS - 1, used: 0, writes: tenure(T - 900_000) })
-    const role = new WriterRole(here, 'Miguel’s MacBook Air', { flush: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}), held: () => null }, () => T)
+    const role = new WriterRole(here, 'Miguel’s MacBook Air', { flush: () => {}, handOver: () => 'done', kept: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}), held: () => null }, () => T)
     const list = listDevices(role, here, 'Miguel’s MacBook Air', T)
     expect(list.map(d => [d.name, d.self, d.open, d.writes, d.heardAt])).toEqual([
       ['Miguel’s MacBook Air', true, true, false, T],

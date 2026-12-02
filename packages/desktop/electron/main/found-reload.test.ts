@@ -19,9 +19,9 @@
 // every file the watch finds changed goes through the job.
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
 import type { WorkspaceReload } from '@aleph/shared'
@@ -728,5 +728,48 @@ describe('with two computers on the folder', () => {
     expect(readFileSync(month, 'utf8')).toContain('* A page, edited in Emacs\n')
     await until(() => home().includes('Now typed on the second'), 20_000)
     expect(home()).toContain('Typed on the first, unsaved')
+  })
+
+  // The role's hand-over in phases (E103, docs/plans/e103-role-handover.md):
+  // a read of changed files in the jobs process isn't waited for. Its git
+  // takes three seconds a bundle, holding the hand-over with its files sealed
+  // long enough to turn back to the first computer.
+  it('a hand-over while a read of changed files waits seals the files, and a gesture that keeps the role has them read again', { timeout: 60_000 }, async () => {
+    const slow = join(root, 'slow-git')
+    writeFileSync(slow, `#!/bin/sh\ncase "$1" in bundle) sleep 3 ;; esac\nGIT_EXEC_PATH="${dirname(GIT)}" exec "${GIT}" "$@"\n`)
+    chmodSync(slow, 0o755)
+    const hostA = hostHere()
+    const hostB = hostHere()
+    const a = await started(hostA.host, slow, 'app-a')
+    const b = await started(hostB.host, slow, 'app-b', [])
+    typeOn(a, NOTE, 'Typed on the first')
+    await until(() => a.writesFiles() && !b.writesFiles(), 20_000)
+    await until(() => home().includes('Typed on the first'), 20_000)
+    await until(() => contentOf(b, NOTE) === 'Typed on the first', 20_000)
+    // The writer's job reads the month, edited in Emacs, and its answer is held.
+    hostA.hold()
+    editMonth('A page of October', 'A page, edited in Emacs')
+    await until(() => hostA.answers.length === 1)
+    // A row typed on the writer, then you turn to the other computer: the
+    // writer saves past the read, and its files are sealed while History's
+    // versions go.
+    updateBlock(ctxOf(a), OTHER, 'Typed on the first, unsaved', null)
+    typeOn(b, NOTE, 'Now typed on the second')
+    await until(() => !a.writesFiles(), 20_000)
+    await until(() => home().includes('Typed on the first, unsaved'), 20_000)
+    expect(b.writesFiles()).toBe(false)
+    // You turn back to the first before its versions are named: it keeps the role.
+    typeOn(a, NOTE, 'Back on the first')
+    await until(() => a.writesFiles(), 20_000)
+    expect(b.writesFiles()).toBe(false)
+    // The read's answer is older than the save: dropped, and the month read again, by the first.
+    hostA.release()
+    await until(() => contentOf(a, PAGE) === 'A page, edited in Emacs', 20_000)
+    await until(() => contentOf(b, PAGE) === 'A page, edited in Emacs', 20_000)
+    await until(() => home().includes('Back on the first'), 20_000)
+    expect(a.writesFiles()).toBe(true)
+    expect(b.writesFiles()).toBe(false)
+    expect(readFileSync(month, 'utf8')).toContain('* A page, edited in Emacs\n')
+    expect(stagedLeft('app-a')).toEqual([])
   })
 })

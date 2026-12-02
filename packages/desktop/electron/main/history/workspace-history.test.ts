@@ -534,6 +534,109 @@ describe('the folder’s copy of the history', () => {
     expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
   })
 
+  // The role passing between computers (E103, docs/plans/e103-role-handover.md):
+  // neither computer's process waits for git.
+  it('hands its versions over in the background: the bundle lands after the call returns, and the version it holds is named', async () => {
+    const named: string[] = []
+    const h = WorkspaceHistory.open({ ...carried('a'), bundled: head => named.push(head) })!
+    h.record(files(V1), 'aleph')
+    const done = h.handOver(() => true)
+    expect(existsSync(bundleOf())).toBe(false)
+    await done
+    expect(existsSync(bundleOf())).toBe(true)
+    expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
+    expect(named).toEqual([mainOf('a')])
+    expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
+    h.close()
+  })
+
+  it('a hand-over its tenure no longer holds leaves the folder’s copy as it was', async () => {
+    const named: string[] = []
+    const h = WorkspaceHistory.open({ ...carried('a'), bundled: head => named.push(head) })!
+    h.record(files(V1), 'aleph')
+    h.bundle()
+    await h.settled()
+    const first = mainOf('a')
+    const written = statSync(bundleOf())
+    h.record(files(V2), 'aleph')
+    await h.settled()
+    await h.handOver(() => false)
+    const now = statSync(bundleOf())
+    expect([now.ino, now.mtimeMs, now.size]).toEqual([written.ino, written.mtimeMs, written.size])
+    expect(copied()).toEqual([`${first} refs/heads/main`])
+    expect(named).toEqual([first])
+    // The build in app data is gone.
+    expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
+    h.close()
+  })
+
+  it('answers whether it holds a version at once, reading the folder’s copy in the background', async () => {
+    // The computer taking the role, open before the writer's copy arrived.
+    const taker = WorkspaceHistory.open(carried('b'))!
+    const writer = WorkspaceHistory.open(carried('a'))!
+    writer.record(files(V1), 'aleph')
+    await writer.settled()
+    writer.close()
+    const version = mainOf('a')
+    expect(taker.checkVersion(version)).toBe('reading')
+    await taker.settled()
+    expect(taker.checkVersion(version)).toBe(true)
+    // A version no bundle holds.
+    const none = 'f'.repeat(40)
+    expect(taker.checkVersion(none)).toBe('reading')
+    await taker.settled()
+    // Then the last answer, while it reads the copy again.
+    expect(taker.checkVersion(none)).toBe(false)
+    await taker.settled()
+    taker.close()
+  })
+
+  it('follows the last writer’s version after the commits asked before it, and a quit runs a follow still waiting', async () => {
+    const quiet = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const writer = WorkspaceHistory.open(carried('a'))!
+      writer.record(files(V1), 'aleph')
+      await writer.settled()
+      writer.close()
+      // The other computer reads it in, and makes a line of its own while cut off.
+      let writes = false
+      const taker = () => WorkspaceHistory.open({ ...carried('b'), writes: () => writes })!
+      const cut = taker()
+      writes = true
+      cut.record(files(V2), 'aleph')
+      await cut.settled()
+      writes = false
+      cut.close()
+      // The writer goes on, and the other reads its copy in, keeping the writer's line beside its own.
+      clock += 60_000
+      const goesOn = WorkspaceHistory.open(carried('a'))!
+      goesOn.record(files(V3), 'aleph')
+      await goesOn.settled()
+      goesOn.close()
+      const last = mainOf('a')
+      const b = taker()
+      expect(refsOf('b')).toContain(`${last} refs/kept/${last}`)
+      // It takes the role: a commit asked before the follow goes first, and the branch follows the writer's version.
+      writes = true
+      clock += 60_000
+      b.record(files(V2.replace('*** Rui\n', '*** Rui Lopes\n')), 'aleph')
+      b.follow(last)
+      await b.settled()
+      expect(mainOf('b')).toBe(last)
+      const own = refsOf('b').find(r => r.endsWith(` refs/kept/${r.slice(0, 40)}`) && !r.startsWith(last))
+      expect(own).toBeDefined()
+      // A quit with a follow still waiting runs it in its turn, after the commit asked before it.
+      const before = own!.slice(0, 40)
+      clock += 60_000
+      b.record(files(V3.replace('*** Ana Silva\n', '*** Ana Costa\n')), 'aleph')
+      b.follow(before)
+      b.close()
+      expect(mainOf('b')).toBe(before)
+    } finally {
+      quiet.mockRestore()
+    }
+  })
+
   const V3 = V2.replace('*** Rui\n', '*** Rui Costa\n')
   const NOVEMBER = Date.UTC(2026, 10, 3, 9, 0, 0)
 
