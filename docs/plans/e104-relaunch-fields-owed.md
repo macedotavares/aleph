@@ -204,13 +204,15 @@ Paths are under `packages/desktop/electron/main/` unless a step says otherwise. 
 | | 28k | 56k | 100k | 500k | 1M |
 |---|---|---|---|---|---|
 | Today, the hold | 218 ms | 275 ms | 327 ms | 1,174 ms | 2,579 ms |
-| Target, the hold, every launch | 200 ms or less | 200 or less | 200 or less | 250 or less | 250 or less |
+| Target, the hold, every launch | 250 ms or less (restated, below) | 200 or less | 200 or less | 250 or less | 250 or less |
 | `owed` at the launch after the tag's delete: nodes; turns | about 1,250; 2 | about 2,900; 3 | about 4,600; 5 | about 23,000; 23 | about 46,000; 46 |
 | Turns, est. | under 50 ms | about 0.1 s | about 0.2 s | about 1 s | about 2 s |
 | `owed.longest` (a turn, the first included) | 100 ms or less at every size | | | | |
 | `pins` at every launch | under 5 ms (872 ms today at 1M) | | | | |
 | `heap` (main, live after a collection) | within 5 MB of the quiet launch's at each size; under 20 MB at 1M (14.5 MB today) | | | | |
 | Quiet launches | 0 rows written, 0 large tables read whole, `owed` null, hold as part 6 (171 to 190 ms) | | | | |
+
+**The 28k target, restated 2026-12-02** (the coordinator's word, after the executor's stop): 250 ms or less, the project's line. This plan had 200. The quiet open holds about 170 ms at 28k, and decision 7 runs the first turn inside the open, so about 200 ms cannot be reached there by design. The sizes that decide are 100k and up.
 
 Hold the lock for every build, test and probe, each in its own command. Read the counts first. A hold taken while another worker ran is taken again.
 
@@ -259,3 +261,44 @@ Opus at high effort for steps 1 to 3, medium for steps 4 and 5. Reason: the open
 ## 9. Open questions
 
 None. No option here changes what Miguel's workspace holds. The one visible change, the opening card for about 2 s at a million after a large tag delete, follows his rule on blocking with progress.
+
+## Built (2026-12-02)
+
+Built on branch `e104` in `.claude/worktrees/e104`, from main at b2ff34b7: e5710bc5 (step 1, migration v49), 1ab84e40 (step 2), 2efdd01a (step 3), 504a8610 (the open after the last turn a task later), 34067ea0 and 7657e774 (step 4), c12ad525 (`docs/engine.md`), and this commit. E104 is improved: the million's hold is past 250 ms.
+
+**Measured** with `audit/relaunch.spec.ts` on a scratch build with the model set aside, each size alone on the Mac, its folder grown from `~/.aleph-budgets/small` and deleted after its run. The launch after the largest tag's delete:
+
+| | 28k | 56k | 100k | 500k | 1M |
+|---|---|---|---|---|---|
+| The hold, before → after, ms | 218 → 159 | 275 → 195 | 327 → 213 | 1,174 → 249 | 2,579 → 804 |
+| Target, the hold | 250 (restated) | 200 | 200 | 250 | 250 |
+| Met | yes | yes | no, by 13 ms | yes | no |
+| `owed`: nodes; turns | 1,276; 2 | 2,551; 3 | 4,676; 5 | 22,951; 23 | 45,901; 46 |
+| The turns, ms | 38 in their statements | 75 in their statements | 144 in their statements | 1,632 | 4,814 |
+| `owed.longest`, ms (target 100) | not read | a turn 50 in the profile | a turn 59 in the profile | 82 | 271, the first, cold |
+| `pins`, ms (target under 5) | 0 | 0 | 0 | 0.2 | 0.2 (872 before) |
+| `heap`, MB (main, live) | 43.2 to 43.4 | 71.1 to 71.6 | 117.4 to 118.4 | 15.3 | 15.3 to 15.4 |
+| Quiet launches: hold, ms | 163 to 168 | 166 to 172 | 169 to 174 | 178 to 212 | 192 to 507 (507 the first, cold) |
+
+Every quiet launch wrote no row and read no large table whole, `owed` null; the launch after the delete read no large table whole. The heap after the delete is within 1 MB of the quiet launches' at each size.
+
+**What differed from the plan.**
+- **The 28k target** was restated from 200 to 250 ms (above, after the targets). Before the open after the last turn was given a task of its own, the 28k hold was 225 and 228 ms in two runs.
+- **The open after the last turn runs a task later** (504a8610, the coordinator's word after the first stop). The turns answered in the task of their last turn, and the session's continuation ran in that task's microtasks, so the last turn and the whole open held the main process as one stretch, 81 ms at 28k. `open-settle.test.ts` holds a task between them.
+- **The probe reads the turns from the open's statements** when their line is missing (7657e774). The turns print their line during the open, before Playwright hands the probe the app's output, so at 28k to 100k, where the turns end before the window, the log never holds it. The nodes and turns then come from the log's chunk delete, and the longest turn is not read. At 500k and a million the line arrived.
+- **The kept-index guard's values name a node.** As written, each row held a text value with no node (`addPropertyValue(…, 'step i', null)`); the file writes it as a bare heading under the field, which a load builds as a node, so the kept index differed from a rebuild on main already, with or without the tag delete. The fixture's values name one node, as the e2e fixture's do. The definition's type is `free`: `text` is no type in the code.
+- **`open-settle.test.ts`'s fixture settles the first session's pins** before it closes: its 1,100 values left 2,200 rows in `pin_changes`, which "the log of pins is empty" would have read as the open's.
+- **The turns log through `console.warn`**: the lint allows a new file warn and error alone. The session's branch is a helper, `settleOwedFirst`, so `open()` gains no branch of its own.
+- `settleOwedChunk` runs its statements through the statement cache.
+
+**What it leaves** (for the backlog).
+- At 100k the hold is the quiet open (about 170 ms) and the first turn inside it.
+- At a million the 804 ms hold is the window's first reads after the open, cold after the turns' writes: `list_calendar_days` 324 ms and `list_file_nodes` 264 ms (E106). A warm quiet launch reads them in 78 and 25.
+- A turn at a million takes about 105 ms, past decision 6's estimate of 40: its `COMMIT` about 26 ms, the `DELETE` of rows with no value about 28 ms, the source update about 33. The card shows about 4.8 s at a million. This plan estimated 2.
+- `deviceIdentity` runs a process for the computer's name at every open (about 11 ms at 28k).
+- `open-workspace.ts` still settles the log inline after the compaction of unwritten blocks (`settleOwedFields(kept)`), by design of part 6.
+- The quiet launch at a million reads `DELETE FROM block_search_queries WHERE block_id NOT IN (…)` for 104 ms cold and 7 to 30 warm.
+- `change-sets.test.ts`'s case "after a view set, its field renamed and made to collide, the field trashed, and the view cleared (V1)" fails on main at b2ff34b7 too.
+- `addPropertyValue` with a text and no node leaves a kept index that differs from a rebuild.
+- The audit harness loses the app's lines printed before `electron.launch` returns, every relaunch's `[startup] … index kept` among them.
+- Section 8's findings stand.

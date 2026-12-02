@@ -3221,7 +3221,7 @@ Past 250 ms of hold, ms (a frame is 16 ms; a wait feels slow from about
 | a live reload | 387 | not reached | History's commit |
 | the Graph | 446 | not reached | its places saved (E84) |
 | open, index built | 1,394 | 2,714 | the first open (EA15d's) |
-| open, index kept (a relaunch) | 1,584 | not reached | search nodes (E89), inverse relations (E92). Since part 11, on Home: 200 at 500k, the launch's floor; E92's page not measured again |
+| open, index kept (a relaunch) | 1,584 | not reached | search nodes (E89), inverse relations (E92). Since part 11, on Home: 200 at 500k, the launch's floor; E92's page not measured again. Since E104, after the largest tag's delete: 249 at 500k |
 
 "Not reached": the snapshot-off million stopped at the paste. Its other 45
 gestures held 250 ms or less, Tab at 217 ms and Shift+Tab at 188 ms. Two of
@@ -3237,7 +3237,7 @@ The whole catalogue at 1,002,812 blocks, grown from showoff with its last 100 Hi
 | a live reload, after | 13,447 | the idle check found `library/2026-10.org` apart from its render and rendered everything on the main process (E102) |
 | taken: a word (the second computer) | 8,397 | not in its statements (241 ms); a 1.8 GB History bundle landed in the gesture, its role changing (E103) |
 | open, index built | 2,798 | the first open (EA15d's) |
-| open, index kept (a relaunch) | 2,579 | the fields the last session owed, settled in two statements (1.5 s), and the Map's pins in one call (706 ms) (E104) |
+| open, index kept (a relaunch) | 2,579 | the fields the last session owed, settled in two statements (1.5 s), and the Map's pins in one call (706 ms) (E104). Since E104: 804, the window's first reads after the turns, cold; the pins 0.2 |
 | delete the tag on the most rows, after | 1,372 | History's commit |
 | taken: a tag deleted | 1,316 | a step of the landing (E94) |
 | a second computer joins | 1,225 | the Calendar's days (741 ms, part 19 since), `list_file_nodes` (541 ms, E106) |
@@ -3289,9 +3289,29 @@ Against the plan's targets: no git runs in the role's `devices` scope at any siz
 
 The whole take probe at 100k after the fix (`e103-after-100k-all`), against 2026-11-27 (E21): the longest holds were a note 33 ms (21 to 33), a tag off 400 rows 52 (58), a paste 214 (237), the tag deleted 87 (81, 7% more), 1,000 rows trashed 55 (43, 28% more, one run), and a tag off 100 rows 1,451 (49). That last is the reader's save after a take (E75), 1,449 ms on the main process rendering 5 files: the second computer now saves as a reader after having held the role (the new cases run before it), and the build before the fix in the same order holds 1,452 ms (`e103-before-100k-tag`).
 
-### E104 — A relaunch after large writes settles their fields owed in two statements, and the Map's pins in one call *(high at a million)*
+### E104 — A relaunch after large writes settles their fields owed in two statements, and the Map's pins in one call *(improved 2026-12-02: 804 ms at a million, 2,579 before, and 249 at 500k; the pins hear none of it)*
 
 Found 2026-11-28 by the million's catalogue: the relaunch held 2,579 ms: part 6's settle of the fields the last session logged (`fields_owed`), after the tag deleted from 45,901 rows, ran `UPDATE block_properties SET source = 'adhoc' … fields_owed` 1,014 ms and its `DELETE` 537 ms; and the first page's inverse relations settled the Map's pins, 45,901 logged notes in 46 chunks (part 15), 706 ms in that one call. **Fix** directions: the owed fields settled a chunk a turn, or during the session after a large write; the pins' settle a chunk a turn.
+
+**Improved 2026-12-02** (`docs/plans/e104-relaunch-fields-owed.md`, branch `e104`: e5710bc5 the pins, 1ab84e40 the settle by chunks, 2efdd01a and 504a8610 the turns, 34067ea0 and 7657e774 the probe). Two halves. The Map's pins hear a field's source only when it turns to or from `trashed`, the one source they read (migration v49): the settle's 144,722 rows turned from `tag` to `adhoc` log nothing for them, and the first page's 706 ms is gone. And an open that owes more than a turn (1,000 logged nodes, or a logged tag) settles them before it serves, a chunk a turn on the main process, each in its own transaction, the window showing its opening card meanwhile (`open-settle.ts`); the first turn runs inside the open, and the open after the last turn runs a task later. `open-settle.test.ts` holds the turns, `kept-index.test.ts` the index they leave, `fields-owed.test.ts`'s walk the settle in chunks of one to three nodes.
+
+Measured with `audit/relaunch.spec.ts` (`e104-<size>`, a scratch build with the model set aside, folders grown from `~/.aleph-budgets/small`), the launch after the largest tag is deleted. The hold is the main process's longest; a frame is 16 ms, a wait feels slow from about 100 ms. "Before" is the last measure of the same launch (EA15b).
+
+| Blocks | Hold, before → after, ms | Target | Quiet launches, ms | Owed: nodes, turns | The turns, ms (longest turn) | Pins, ms | Heap, MB |
+|---|---|---|---|---|---|---|---|
+| 28k | 218 → 159 | 250 | 163 to 168 | 1,276, 2 | 38 in their statements | 0 | 43.2 to 43.4 |
+| 56k | 275 → 195 | 200 | 166 to 172 | 2,551, 3 | 75 in their statements (a turn 50 in the profile) | 0 | 71.1 to 71.6 |
+| 100k | 327 → 213 | 200 | 169 to 174 | 4,676, 5 | 144 in their statements (a turn 59 in the profile) | 0 | 117.4 to 118.4 |
+| 500k | 1,174 → 249 | 250 | 178 to 212 | 22,951, 23 | 1,632 (82) | 0.2 | 15.3 |
+| 1M | 2,579 → 804 | 250 | 192 to 507 | 45,901, 46 | 4,814 (271) | 0.2 | 15.3 to 15.4 |
+
+Every quiet launch wrote no row and read no large table whole; the launch after the delete read none whole either. At 28k, before the open after the last turn was given a task of its own, the hold was 225 and 228 ms in two runs; the plan's 28k target of 200 was restated to 250, since the quiet open holds about 170 there and the first turn runs inside it. At 28k to 100k the turns print their line before the probe hears the app, so their nodes and turns are read from the open's statements, with no longest turn.
+
+**What it leaves.**
+- At 100k the hold is 213 against 200: the quiet open (about 170) and the first turn inside it.
+- At a million the hold is 804. It is the window's first reads after the open, which meet a cold cache after the turns' writes: `list_calendar_days` 324 ms and `list_file_nodes` 264 ms (E106). A warm quiet launch reads them in 78 and 25 ms. The first quiet launch, cold too, held 507 with 255 and 186.
+- A turn at a million takes about 105 ms. The plan estimated 40. In each turn, the `COMMIT` takes about 26 ms, the `DELETE` of rows with no value about 28 ms (reading every logged node's rows, deleting none), and the source update about 33 ms. The longest, 271 ms, is the first, cold, inside the open. At 500k the longest is 82.
+- The opening card shows while the turns run: about 1.6 s at 500k and 4.8 s at a million. The plan estimated 1 and 2 s. Before E104 no window appeared for 2.6 s at a million. Now the window appears at once with the card, and the workspace serves about 5 s later.
 
 ### E105 — The Graph at a million sends 122 MB to the window as it opens *(medium at a million)*
 
