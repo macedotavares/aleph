@@ -290,8 +290,8 @@ or a checksum the `generic-api-key` rule took for a key
 without a `ratchet:` commit.
 
 **Skipping.** `git commit --no-verify` and `LEFTHOOK=0` skip every job. A person
-may use either, in their own terminal; a Claude Code session may not (stage
-CH1 step 7 refuses them there).
+may use either, in their own terminal; a Claude Code session may not (the
+Claude Code hooks refuse them there).
 
 **Held by a test.** `scripts/quality/hooks.test.ts` runs the scripts in
 throwaway repositories (the format rule's four cases, a seeded token refused and
@@ -301,6 +301,128 @@ message rule. Run both with `pnpm test:guarded
 ../../scripts/quality/hooks.test.ts ../../scripts/quality/ratchet.test.ts` in
 `packages/desktop`. A seeded violation of each job was also staged in a working
 tree and the hook run on it (the commit message of this step lists them).
+
+## The Claude Code hooks
+
+`.claude/settings.json` is committed, with the scripts it runs in
+`.claude/hooks/` (`.gitignore` ignores the rest of `.claude/`: local settings,
+scratch and worktrees). Three events, checked on 2026-12-02 against the hooks
+reference of code.claude.com (the research and the plan had written them from
+memory; the names held, and what differed is below).
+
+| Event | Matcher | Script | What it does |
+| --- | --- | --- | --- |
+| `PreToolUse` | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash` | `pre-tool-use.mjs` | refuses what would loosen a gate |
+| `PostToolUse` | `Edit\|Write\|MultiEdit` | `post-edit.mjs` | ESLint, the Prettier check and the size ceiling on the file just written |
+| `Stop` | none | `stop-gate.mjs` | the ratchet and the commit hook's checks on what changed since HEAD; keeps the session going until they pass |
+
+**The contract, as the reference states it.** A hook is `{"type": "command",
+"command": …, "timeout": <seconds>}` inside a matcher group; a matcher of letters,
+digits, `_`, `|` and spaces is an exact tool name or a list of names, and
+anything else is a regular expression. `$CLAUDE_PROJECT_DIR` is the folder the
+session started in. The input is one JSON object on stdin with `session_id`,
+`cwd`, `hook_event_name`, and for the tool events `tool_name`, `tool_input`
+(`file_path` is absolute for Edit and Write; `command` for Bash) and, after a
+tool, `tool_response`; `Stop` adds `stop_hook_active` and
+`last_assistant_message`. Exit 0 is success and reads a JSON object on stdout;
+exit 2 blocks (a `PreToolUse` call is refused with stderr as the reason; on
+`Stop` the session continues with stderr as the reason; on `PostToolUse` the tool
+has run and stderr goes to the model); any other exit is a notice to the person
+and the action goes on. `PreToolUse` denies with
+`hookSpecificOutput.permissionDecision: "deny"` and
+`permissionDecisionReason` (the reason is shown to the model); `Stop` blocks
+with `{"decision": "block", "reason": …}`. The default timeout of a command is
+600 s. Differences from the research's notes:
+
+- `Stop` does not run for a subagent: `SubagentStop` is its own event. The
+  backlog's executors are subagents, so the Stop gate does not bind them; the
+  `PreToolUse` and `PostToolUse` hooks do (they run for a subagent's tool calls).
+- After eight continuations in a row Claude Code ends the turn by itself
+  (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` changes the number).
+- A hook in a project's settings file runs only after the person accepts the
+  folder's trust dialog, and always in a `-p` or SDK session, which treats the
+  folder as trusted.
+- `PostToolUse` exit 2 is the documented way to hand findings to the model.
+
+**`PreToolUse`: what a session may not do.** The rules are in
+`.claude/hooks/gate-lib.mjs`.
+
+- Edit or write a protected file: the configurations of the gates
+  (`eslint.config.mjs`, `knip.json`, `.dependency-cruiser.cjs`, `.jscpd.json`,
+  `.prettierrc.json`, `.prettierignore`, `lefthook.yml`, `.gitleaksignore`), what they
+  freeze (`eslint-suppressions.json`, `.dependency-cruiser-known-violations.json`,
+  `.jscpd-baseline.json`), the numbers (`docs/quality/baseline.json`,
+  `ratchet.json`, `file-size-ceilings.json`, `packages/desktop/audit/budgets.json`),
+  the ratchet (`scripts/quality/ratchet.ts`, `ratchet-lib.ts`), and the folders
+  `scripts/quality/eslint-rules/`, `scripts/quality/hooks/`, `.claude/hooks/`,
+  `.github/workflows/` and `.git/hooks/`, and any `settings.json` or
+  `settings.local.json` of a `.claude` folder, the person's own included, since the
+  override variable could be set in one. The tools that write numbers stay open:
+  `pnpm quality:baseline`, `pnpm check:ratchet --tighten`, `pnpm lint:prune` and
+  `pnpm test:budgets --set` write their files themselves and may lower them.
+- Run a shell command that skips the commit hooks (`--no-verify`, `git commit -n`,
+  `LEFTHOOK=0`, `HUSKY=0`, `LEFTHOOK_EXCLUDE`, `git -c core.hooksPath=…`,
+  `git config core.hooksPath`, `lefthook uninstall`), freezes new violations
+  (`eslint --suppress-all`, `--suppress-rule`), writes a protected file (a
+  redirect, `tee`, `sed -i`, `perl -i`, `mv`, `cp`, `rm`, `git checkout <rev> --
+  <file>`, `git restore` and the like, read by words and quotes), or makes a
+  commit whose message starts with `ratchet:`. A command is split into words
+  the way a session writes one; an interpreter that writes a file
+  (`node -e`, a script) is out of its reach, and the ratchet and the commit hook
+  are the backstop.
+
+**The override.** A change to a protected file goes through the user. The user
+allows it for one session by starting Claude Code with
+`ALEPH_GATES_OVERRIDE=<reason> claude` (the variable is read from the
+environment Claude Code started with, so a session cannot set it: a command's
+own `export` reaches only that command, and the settings files are protected).
+With it set, protected files may be edited and a `ratchet:` commit made. It
+never lets the commit hooks be skipped: `--no-verify` and `LEFTHOOK=0` are
+refused whatever the variable says, and a person who needs either runs the git
+command in their own terminal. A raise of a number the ratchet holds is a
+commit that starts with `ratchet:`, made after the user said so.
+
+**`PostToolUse`: what remains.** After an edit to a TypeScript file under
+`packages/`, ESLint (the frozen violations stay silent) and the Prettier check
+run on that file, and the file's length is held against its ceiling. A clean
+file prints nothing. Findings come back with exit 2 and the model reads them as
+the tool's result. The hook rewrites nothing: a file changed under the
+session makes its next edit fail. It took 1.5 to 3.3 s on a file of 1,800 lines
+and on two small ones (2026-12-02), and is cut off after 45 s with a notice.
+
+**`Stop`: the gate.** When a session is about to end, the hook finds the files
+the working tree changed since HEAD (new ones included) and runs, side by side,
+the jobs of `lefthook.yml` under the same names (the ESLint, Prettier, type-check
+scripts on the changed files; knip, dependency-cruiser and jscpd whole, only when
+the repo has their configuration; `gitleaks.mjs --working`) and `pnpm
+check:ratchet` against HEAD, so a number loosened and not committed fails it. On
+a failure it returns `{"decision": "block", "reason": …}` with each failing
+check's output, and the session goes on to fix it. It lets a session end, and
+says so in a `systemMessage`, when:
+
+1. the budget of 50 s runs out (a check is cut off and named as not run; the
+   hook's own `timeout` is 75 s);
+2. a check cannot run (a tool is not installed, the ratchet's files are missing);
+3. the hook itself fails (an exception, an unwritable state folder);
+4. the same failure came back three times in a row (`ALEPH_STOP_MAX_TRIES`): the
+   session ends with it still failing, and the message says which checks.
+
+A tree that passed and has not changed since (the state is a hash of HEAD and of
+each changed file's size and time, kept in the temp folder by session) is not
+checked again, so a session that ends a turn on an unchanged tree pays nothing.
+A real run against a seeded violation (an `any`, an `as unknown as` and an
+unformatted new file in `packages/org/src`) took 6.0 s and returned the three
+findings as the reason.
+
+**Held by a test.** `scripts/quality/claude-hooks.test.ts` runs each script with
+the JSON Claude Code sends: the settings file's wiring, a denial for each protected
+file and for 26 shell commands, 19 more that must pass, the override and what it
+does not open, the `PostToolUse` findings (a seeded `any`, an unformatted new
+file, a file over its ceiling, a cut-off run), and the `Stop` gate in a throwaway
+repository (a seeded violation blocks and names its check, a loosening that is
+not committed blocks, a clean tree passes, the third repeat, the budget, and a
+failing hook each let the session end). Run it with `pnpm test:guarded
+../../scripts/quality/claude-hooks.test.ts` in `packages/desktop`.
 
 ## What each gate reports today, and how long it takes
 

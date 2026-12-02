@@ -4,6 +4,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /** The repository's top folder as seen from `cwd`. */
 export function repoRoot(cwd = process.cwd()) {
@@ -48,9 +49,10 @@ export function headText(root, rel) {
   }
 }
 
-/** A binary the repo or the machine provides: the repo's node_modules first, then QUALITY_TOOLS, then the PATH. */
+/** A binary the repo or the machine provides: the repo's node_modules first, then those of the checkout this script sits in (a worktree may have none), then QUALITY_TOOLS, then the PATH. */
 export function findBin(root, name) {
-  const candidates = [path.join(root, 'node_modules', '.bin', name)]
+  const own = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../node_modules/.bin', name)
+  const candidates = [path.join(root, 'node_modules', '.bin', name), own]
   if (process.env.QUALITY_TOOLS)
     candidates.push(path.join(process.env.QUALITY_TOOLS, 'node_modules', '.bin', name), path.join(process.env.QUALITY_TOOLS, 'bin', name))
   for (const c of candidates) if (fs.existsSync(c)) return c

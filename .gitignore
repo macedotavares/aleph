@@ -37,8 +37,12 @@ Thumbs.db
 # A language server's cache, from an editor extension
 .lsp/
 
-# Local agent / tool state
-.claude/
+# Local agent / tool state. The committed Claude Code settings and the hook scripts they
+# run are tracked (docs/quality/gates.md, The Claude Code hooks); everything else stays out:
+# local settings, scratch, worktrees.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
 
 # Logs
 *.log
