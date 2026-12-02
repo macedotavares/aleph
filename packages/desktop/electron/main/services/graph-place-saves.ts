@@ -9,11 +9,11 @@
 // - a drag's: each place its node's own;
 // - a run of the whole graph's (`whole`): each its node's layout place,
 //   and the own places of the nodes it placed go;
-// - a drop's settle (`hand`): the slots a person placed (the node dragged,
-//   the nodes pushed from under it) are own places, and so is each other
-//   slot whose node holds one already. The rest are neighbours the settle
-//   moved: layout places, written by chunk and one statement, and sent to
-//   the windows a record a slot.
+// - a settle's (`hand`): the slots a person placed (a drop's node dragged
+//   and the nodes pushed from under it; none for an open's settle of new
+//   nodes) are own places, and so is each other slot whose node holds one
+//   already. The rest are nodes the settle moved: layout places, written by
+//   chunk and one statement, and sent to the windows a record a slot.
 //
 // Each names the change set its window's copy held (`slotsHeard`), so a slot
 // another node took since keeps none.

@@ -5,11 +5,11 @@
 // accent. The node follows the pointer a tick behind, so a fast drag slipped
 // off it and the hover handlers fired over and over.
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { graphCamera, graphNode, waitForGraph, worldPositions } from './graph.js'
-import { gotoSection, launchWith } from './workspace.js'
+import { graphCamera, graphNode, waitForGraph, waitForSettled, worldPositions } from './graph.js'
+import { fileHolding, gotoSection, launchWith } from './workspace.js'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const id = (n: number) => `aa000000-0000-4000-a000-0000000009${String(n).padStart(2, '0')}`
@@ -344,6 +344,64 @@ test('a drop saves its dragged node and what lies under it, leaves a neighbourâ€
     // The close wrote each neighbour's place.
     const filedAtClose = savedPlaces(ws.dir)
     for (const k of neighbours) expect(apart(filedAtClose.get(k), after[k]), `${k} in the files after the close`).toBeLessThan(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+// E84's follow-up (the user's answer of 2026-12-02): an open that finds new
+// nodes beside placed ones settles them there as layout places, which the
+// shared document never holds. Their files wait for the close, as a drop's
+// neighbours' do, and a relaunch on the kept index and a reopen from the
+// folder alone show each where the settle left it.
+test('an open settles new nodes beside placed ones as layout, out of the files until the close, and a relaunch and a reopen lose none', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page } = ws
+    const apart = (a: readonly [number, number] | undefined, b: readonly [number, number] | undefined) =>
+      a === undefined || b === undefined ? Infinity : Math.hypot(a[0] - b[0], a[1] - b[1])
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await page.waitForTimeout(2500) // the first layout settles, and its files are written
+    const placed = await worldPositions(page)
+    // Four new rows, each linking to N1, written from outside with the Graph open.
+    const fresh = [7, 8, 9, 10].map(id)
+    const file = fileHolding(ws.dir, id(6))
+    writeFileSync(file, readFileSync(file, 'utf8') + fresh.map((k, i) => `*** N${String(i + 7)} [[id:${id(1)}][N1]]\n${drawer(k)}`).join(''), 'utf8')
+    await expect
+      .poll(async () => {
+        const shown = await worldPositions(page)
+        return fresh.filter(k => k in shown).length
+      }, { timeout: 15_000 })
+      .toBe(4)
+    await waitForSettled(page)
+    await page.waitForTimeout(2500) // a save's files would be written a second after
+    const after = await worldPositions(page)
+    // The nodes placed before stayed; the new ones are near N1, and in no file yet.
+    for (const k of Object.keys(placed)) expect(apart(after[k], placed[k]), `${k} held`).toBeLessThan(1)
+    const filed = savedPlaces(ws.dir)
+    for (const k of fresh) {
+      expect(apart(after[k], after[id(1)]), `${k} beside N1`).toBeLessThan(400)
+      expect(filed.has(k), `${k} in the files before the close`).toBe(false)
+    }
+
+    const relaunched = await ws.relaunch()
+    await gotoSection(relaunched, 'Graph')
+    await waitForGraph(relaunched)
+    await relaunched.waitForTimeout(2500)
+    const kept = await worldPositions(relaunched)
+    for (const k of Object.keys(after)) expect(apart(kept[k], after[k]), `${k} across the relaunch`).toBeLessThan(1)
+    // The close wrote each new node's place.
+    const filedAtClose = savedPlaces(ws.dir)
+    for (const k of fresh) expect(apart(filedAtClose.get(k), after[k]), `${k} in the files after the close`).toBeLessThan(1)
+
+    // The index gone, the folder alone: the same places.
+    const reopened = await ws.reopen()
+    await gotoSection(reopened, 'Graph')
+    await waitForGraph(reopened)
+    await reopened.waitForTimeout(2500)
+    const read = await worldPositions(reopened)
+    for (const k of Object.keys(after)) expect(apart(read[k], after[k]), `${k} across the reopen`).toBeLessThan(1)
   } finally {
     await ws.close()
   }
