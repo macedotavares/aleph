@@ -6,7 +6,7 @@
 // left naming a file that is gone.
 
 import { basename } from 'node:path'
-import { escapeOrgLabel, unescapeOrgLabel, type FileNode, type RelinkedText } from '@aleph/shared'
+import { escapeOrgLabel, type FileNode, type RelinkedText } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 import { rewriteMentionLabels } from './labels.js'
 import { SOLE_FILE_LINK } from '../db/links.js'
@@ -20,23 +20,14 @@ export function soleFilePath(content: string): string | null {
 
 /**
  * Every live file node: a block whose whole text is one file link, with no
- * kind of its own. What the renderer draws a mention of as a chip.
+ * kind of its own. What the renderer draws a mention of as a chip. Kept in
+ * `file_nodes` (E106, migration v50), read whole, the trash left out, in
+ * the order of their ids.
  */
 export function listFileNodes(ctx: Ctx): FileNode[] {
-  // A text that is one file link, whole, by the links table (EA5).
-  const rows = ctx.db
-    .prepare(
-      `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id
-        WHERE l.kind = 'file' AND l.sole = 1 AND l.source_kind = 'block'
-          AND b.kind IS NULL AND b.id NOT IN (SELECT block_id FROM trash)`,
-    )
-    .all() as Array<{ id: string; content: string }>
-  const out: FileNode[] = []
-  for (const { id, content } of rows) {
-    const m = SOLE_FILE_LINK.exec(content.trim())
-    if (m !== null) out.push({ id, path: m[1]!, label: unescapeOrgLabel(m[2]!) })
-  }
-  return out
+  return ctx.db
+    .prepare('SELECT block_id AS id, path, label FROM file_nodes WHERE block_id NOT IN (SELECT block_id FROM trash)')
+    .all() as FileNode[]
 }
 
 /**

@@ -255,6 +255,10 @@ export function graphOf(db: Database) {
     trails,
     queries,
     links,
+    // The file nodes (E106, migration v50), kept by triggers a load rests and `fillLinks` fills.
+    fileNodes: all<{ block_id: string; path: string; label: string }>('SELECT block_id, path, label FROM file_nodes ORDER BY 1').map(
+      r => `${r.block_id} ${r.path} ${r.label}`,
+    ),
     trash,
     positions,
     widths,

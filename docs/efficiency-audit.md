@@ -3387,15 +3387,43 @@ Every quiet launch wrote no row and read no large table whole; the launch after 
 - A turn at a million takes about 105 ms. The plan estimated 40. In each turn, the `COMMIT` takes about 26 ms, the `DELETE` of rows with no value about 28 ms (reading every logged node's rows, deleting none), and the source update about 33 ms. The longest, 271 ms, is the first, cold, inside the open. At 500k the longest is 82.
 - The opening card shows while the turns run: about 1.6 s at 500k and 4.8 s at a million. The plan estimated 1 and 2 s. Before E104 no window appeared for 2.6 s at a million. Now the window appears at once with the card, and the workspace serves about 5 s later.
 
-### E105 — The Graph at a million sends 122 MB to the window as it opens *(medium at a million)*
+### E105 — The Graph at a million sends 122 MB to the window as it opens *(improved 2026-12-02: the answer counted by its bytes, a run's saves a batch at a time and one statement a batch; 500k and a million not measured since)*
 
 Found 2026-11-28: `open_graph` answers with 122 MB at a million (its call 19 ms), and the Graph held the main process 869 ms, `save_graph_places` 12 calls 913 ms beside it. **To find**: which of the two holds; the answer's size by EA14's design is to read again.
 
-### E106 — `list_file_nodes` reads every file link, 541 ms at a million *(medium at a million)*
+**Found and improved, 2026-12-02** (`docs/plans/e105-e106-graph-send-and-file-nodes.md`). Three causes, each fixed:
+
+- **The 122 MB was the audit's own count.** `size()` counted an answer as its JSON text, and JSON writes a byte array at about 11 characters a byte. The million's answer is 53 chunks (15 of nodes of 262,144 bytes, 38 of edges of 196,608): 11.4 MB sent as bytes, counted as 125 M characters. Writing that text took about half a second, twice a call, on the main process, inside the gesture. Production never ran it. The audit now counts a typed array or a buffer by its bytes (`electron/main/audit-size.ts`). Records made before this change count binary by its JSON text, so their `bytesOut` for typed arrays is about 11 times the bytes.
+- **The window sent a run's batches all at once.** At a million, 12 calls of 20,000 places queued together on the main process, which answered nothing else between them. They now go up one at a time, each after the answer to the one before, in one line per window that a drop's save joins too (`placesSaver`, `src/lib/graph-saves.ts`).
+- **A batch ran a statement a place**: 230,929 at a million. A batch is now written in one `json_each` upsert, the one a drop's settle uses (`writeLayoutRows`, `services/graph-place-saves.ts`). `graph-kept.test.ts` holds a run of 100 places to the statements of one of 2,000 (106 and 2,006 before).
+
+The budgets' run of 2026-12-02, on the three commits, `the Graph`:
+
+| | 9,847 blocks | 28,397 blocks, before | after |
+|---|---|---|---|
+| Statements | 77 | ceiling 6,755 | 209 |
+| Files written, bytes | 0 | 64, 366,199 | 64, 366,199 |
+| The main process's longest hold | 13 ms | 51 ms (the ledger's 25k) | 14 ms |
+| `open_graph`'s answer | | | 655,964 bytes |
+| `save_graph_places` | | | 1 call, 10.5 ms |
+
+**What stays open**: 500k and a million are not measured since. The 500k probe of 2026-12-02 failed 1.4 min in, the window closed with no cause in its log, as in E84's run; the million was not run. Their hold, the longest `save_graph_places` call and the plan's rule on the batch's size wait for those probes.
+
+### E106 — `list_file_nodes` reads every file link, 541 ms at a million *(improved 2026-12-02: the list reads a kept table; 500k and a million not measured since)*
 
 Found 2026-11-28: a second computer's join ran `SELECT b.id, b.content FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.kind = 'file' …` once, 541 ms (68 ms at the relaunch, the pages warm). **To find** its plan at a million.
 
 **Its plan, 2026-11-29**: the best it can be. `idx_block_links_kind` (v14) finds the sole file links, covering; each row's block is then read by its id, and the trash by its own index. The index has no `sqlite_stat1`, so the plan is the same at every size; asked on showoff's index (9,890 blocks, 74 file nodes). The cost is the count: the grow multiplies the 74 file nodes to about 7,500 at a million, each a block read by id from pages not yet in memory, and their `content` read whole for the label. The window reads the list at its start and again after each change to file links, clippings or link nodes (`FileNodesContext`, after `REFRESH_MS`): 68 ms warm each time at a million. **Fix** directions: the list kept in the main process as the change sets come (as `holders-kept.ts` keeps holders), or read in the read thread; the first read at a join is then off the main process. The grown million holds 7,236 file nodes (counted in its files, 2026-11-29).
+
+**Improved, 2026-12-02** (`docs/plans/e105-e106-graph-send-and-file-nodes.md`, migration v50). The file nodes are kept in `file_nodes`: a row for each block whose whole text is one file link and whose kind is null, its path and its label unescaped, kept by three triggers on `blocks` that a load rests and `fillLinks` fills. `list_file_nodes` is one statement on the table, the trash left out, and reads no block row (`file-nodes.test.ts`). The budgets' run of 2026-12-02, against the run of 2026-11-28:
+
+| `list_file_nodes` | 9,847 blocks | 28,397 blocks, before | after |
+|---|---|---|---|
+| The call, `open, index kept` | 0.11 ms | 0.57 ms | 0.10 ms |
+| The statement | 0.06 ms | | 0.07 ms |
+| File nodes, answer's bytes | 69, 9,251 | 207, 27,751 | 207, 27,751 |
+
+The statements of `open, index kept` stay at 1,221 and 1,259, and `open, index built`'s fall by 12 and 9. **What stays open**: the read at 500k and a million, cold, and the upgrade's fill at a million (the plan's line is 2 s). The probes wait for the window's close at 500k found on 2026-12-02 (E105).
 
 ### E107 — A rename's catch-up at a million can run the main process out of memory *(improved 2026-12-01 and 2026-12-02: no quit at a million; a large month lands at most four times; heap peak still 2,688 MiB)*
 
