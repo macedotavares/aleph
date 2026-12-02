@@ -482,12 +482,46 @@ function take(): AuditMain {
  * Patch what the counters read, and hand a probe its handle. Runs first in
  * the main process, before the IPC is registered.
  */
+/**
+ * Why a probe's app ends or loses a window, in lines the harness keeps: a
+ * quit, a signal, a window closing, its process gone. A window that closed
+ * with no crash (E84's and E105's runs) then says which of them it was.
+ */
+function watchEnds(app: App): void {
+  const say = (what: string): void => {
+    console.warn(`[audit] ${what} (${String(Math.round(performance.now() / 1000))} s)`)
+  }
+  for (const event of ['before-quit', 'will-quit', 'window-all-closed'] as const) {
+    app.on(event as 'before-quit', () => {
+      say(event)
+    })
+  }
+  for (const signal of ['SIGTERM', 'SIGHUP', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      say(`signal ${signal}`)
+      process.exit(128)
+    })
+  }
+  app.on('browser-window-created', (_event, win) => {
+    win.on('close', () => {
+      say('a window is closing')
+    })
+    win.webContents.on('render-process-gone', (_gone, details) => {
+      say(`the window's process is gone: ${details.reason} (${String(details.exitCode)})`)
+    })
+    win.webContents.on('unresponsive', () => {
+      say('the window is unresponsive')
+    })
+  })
+}
+
 export function installAudit(electron: { app: App; ipcMain: IpcMain }): void {
   if (!AUDIT) return
   startLaunchProfile()
   patchSql()
   patchFiles()
   patchIpc(electron.app, electron.ipcMain)
+  watchEnds(electron.app)
   held?.enable()
   ;(globalThis as unknown as { __alephAudit: unknown }).__alephAudit = {
     take,
