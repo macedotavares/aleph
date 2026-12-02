@@ -48,6 +48,7 @@ import { setBlockKind, setSearchQuery } from '../services/search.js'
 import { setBlockView } from '../services/views.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { fieldRowId } from '../services/tag-fields.js'
+import { positionAfterLast } from '../services/positions.js'
 import { keepTrail, replaceTrailPath } from '../services/trail-keep.js'
 import { setDatePropertyValue } from '../services/date-values.js'
 import { writeGraphPositions } from '../services/graph.js'
@@ -643,6 +644,26 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     expect(path).toBe('kept')
     expectSame(kept, rebuilt)
     expect(kept.trash.map(t => t.split(' ')[0])).not.toContain(STATUS)
+  })
+
+  it('after a tag is deleted from more rows than a turn of the open settles', () => {
+    // 1,100 rows owe their field to the open: more than one turn (`OWED_CHUNK`, E104).
+    // Each value names one node, as a value a load builds does.
+    const { path, kept, rebuilt } = session(ctx => {
+      ctx.db.transaction(() => {
+        const stage = createPropertyDefinition(ctx, 'stage', 'free', false)
+        addTagProperty(ctx, 'project', stage.id)
+        const drafting = createBlock(ctx, 'Drafting', null, HOME, positionAfterLast(ctx.db, HOME)).block.id
+        for (let i = 0; i < 1_100; i++) {
+          const row = createBlock(ctx, `Row ${String(i)}`, null, HOME, positionAfterLast(ctx.db, HOME)).block.id
+          addTag(ctx, row, 'project')
+          addPropertyValue(ctx, { id: fieldRowId(row, stage.id), blockId: row, propertyId: stage.id }, 'Drafting', drafting)
+        }
+        deleteTag(ctx, 'project')
+      })()
+    })
+    expect(path).toBe('kept')
+    expectSame(kept, rebuilt)
   })
 
   it('after code blocks: made, given a language, tagged, cloned, copied by a template, and one undone (C3)', () => {

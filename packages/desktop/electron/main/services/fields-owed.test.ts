@@ -28,7 +28,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { addPropertyValue, addTag, addTagProperty, deleteTag, removePropertyValue, removeTag, removeTagProperty, renameTag } from './blocks.js'
 import type { Ctx } from './context.js'
 import { setTagExtends } from './tag-extends.js'
-import { fieldRowId, settleEveryField, settleOwedFields } from './tag-fields.js'
+import { expandOwedFields, fieldRowId, settleEveryField, settleOwedChunk, settleOwedFields } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 
 const STAMP = '[2026-11-26 Thu 09:00]'
@@ -210,6 +210,22 @@ describe('the log of field rows an open settles', () => {
     expect(left()).toBe(0)
   })
 
+  it('the log settled a turn at a time, each its own transaction, leaves what one settle leaves', () => {
+    loadWorkspace(db, source())
+    // #sub is carried by six rows; #plain is bound a field it holds on row 15; #lone comes to extend #kind.
+    deleteTag(ctx, 'sub')
+    addTagProperty(ctx, 'plain', FIELDS.extra)
+    setTagExtends(ctx, TAG_ID.lone, ['kind'])
+    expandOwedFields(db)
+    expect(logged().length).toBeGreaterThan(2)
+    expect(logged().every((o) => o.startsWith('b '))).toBe(true)
+    let turns = 0
+    while (settleOwedChunk(db, 2)) turns++
+    expect(turns).toBeGreaterThan(1)
+    expect(logged()).toEqual([])
+    expect(left()).toBe(0)
+  })
+
   it('after random writes, the rows the log names are the rows there are to settle', async () => {
     const settled = { none: 0, some: 0, all: 0, tags: 0, lineage: 0 }
     const apart: string[] = []
@@ -386,7 +402,8 @@ describe('the log of field rows an open settles', () => {
         settled[first === null ? 'none' : first === '' ? 'all' : 'some']++
         if (owed.some((o) => o.startsWith('t '))) settled.tags++
         if (owed.some((o) => o.startsWith('x '))) settled.lineage++
-        settleOwedFields(db)
+        // A chunk of one to three blocks a turn, so the walk's settles cross chunks (E104).
+        settleOwedFields(db, 1 + (step % 3))
         const still = logged().length
         const rows = left()
         if (still > 0 || rows > 0) {

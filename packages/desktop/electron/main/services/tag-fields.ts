@@ -120,25 +120,29 @@ const BOUND_ROWS_SQL =
   '      UNION SELECT tag, property_id FROM tag_properties) e ' +
   '  ON e.tag = bt.tag AND e.property_id = bp.property_id'
 
-/** The blocks the log names, its tags' carriers among them once `settleOwedFields` has read them in. */
-const OWED_BLOCKS = "SELECT id FROM fields_owed WHERE kind = 'b'"
+/**
+ * The stored rows of a chunk of the logged blocks (`@chunk`, their ids as
+ * JSON) that a tag of their block binds. The join starts from the chunk's
+ * ids, so its reads are those blocks' rows, however many rows the index
+ * holds.
+ */
+const BOUND_CHUNK_SQL =
+  'SELECT bp.id FROM json_each(@chunk) o ' +
+  'CROSS JOIN block_properties bp ON bp.block_id = o.value ' +
+  'CROSS JOIN block_tags bt ON bt.block_id = bp.block_id ' +
+  'JOIN (SELECT tag, property_id FROM effective_tag_properties ' +
+  '      UNION SELECT tag, property_id FROM tag_properties) e ' +
+  '  ON e.tag = bt.tag AND e.property_id = bp.property_id'
+
+/** The chunk's blocks, as a statement's `IN`. */
+const IN_CHUNK = 'block_id IN (SELECT value FROM json_each(@chunk))'
 
 /**
- * The stored rows of the blocks the log names that a tag of their block
- * binds. The join starts from the log, so its reads are the logged blocks'
- * rows, however many rows the index holds.
+ * The logged blocks a turn settles (E104, docs/plans/e104-relaunch-fields-owed.md):
+ * about 3 field rows a block and 38 µs a block at a million blocks, so about
+ * 40 ms a turn.
  */
-const BOUND_OWED_SQL =
-  "SELECT bp.id FROM fields_owed o " +
-  "CROSS JOIN block_properties bp ON bp.block_id = o.id " +
-  "CROSS JOIN block_tags bt ON bt.block_id = bp.block_id " +
-  "JOIN (SELECT tag, property_id FROM effective_tag_properties " +
-  "      UNION SELECT tag, property_id FROM tag_properties) e " +
-  "  ON e.tag = bt.tag AND e.property_id = bp.property_id " +
-  "WHERE o.kind = 'b'"
-
-/** The blocks the log names (`settleOwedFields`): a scope of `settleStoredSources`. */
-export const OWED = 'owed'
+export const OWED_CHUNK = 1_000
 
 /**
  * Each stored row's source as a load of the file gives it: `tag` when a tag
@@ -146,16 +150,10 @@ export const OWED = 'owed'
  * field's source while the session runs, and keeps a row a tag stopped
  * binding as "No tag gives this field any more" (`trashed`) by its stored `tag`; this
  * settles that at the load, after the tags' Extends are in, and at the open
- * that skips the load (`settleOwedFields`). Rows already right are left
+ * that skips the load (`settleOwedChunk`). Rows already right are left
  * alone, so the writer's triggers see nothing.
  */
-export function settleStoredSources(db: Database, among?: readonly string[] | typeof OWED): void {
-  if (among === OWED) {
-    const only = ` AND block_id IN (${OWED_BLOCKS})`
-    db.prepare(`UPDATE block_properties SET source = 'tag' WHERE source != 'tag'${only} AND id IN (${BOUND_OWED_SQL})`).run()
-    db.prepare(`UPDATE block_properties SET source = 'adhoc' WHERE source != 'adhoc'${only} AND id NOT IN (${BOUND_OWED_SQL})`).run()
-    return
-  }
+export function settleStoredSources(db: Database, among?: readonly string[]): void {
   // A reload's (EA11): the rows of the blocks it touched.
   const only = among === undefined ? '' : ' AND block_id IN (SELECT value FROM json_each(@among))'
   const params = among === undefined ? {} : { among: JSON.stringify(among) }
@@ -224,6 +222,44 @@ function readInTagCarriers(db: Database): void {
 }
 
 /**
+ * The logged tags read in as the blocks carrying them (`readInTagCarriers`),
+ * and taken from the log: what is left names blocks alone, for
+ * `settleOwedChunk` to settle a chunk at a time. In the caller's
+ * transaction when there is one, its own otherwise.
+ */
+export function expandOwedFields(db: Database): void {
+  const expand = () => {
+    readInTagCarriers(db)
+    statement(db, "DELETE FROM fields_owed WHERE kind IN ('t', 'x')").run()
+  }
+  if (db.inTransaction) expand()
+  else db.transaction(expand)()
+}
+
+/**
+ * A turn of the settle (E104): the field rows of up to `max` logged blocks
+ * settled as a load of the files builds them, a row with no value gone and
+ * each source `tag` or `adhoc`, and those blocks taken from the log. Answers
+ * whether logged blocks remain. In the caller's transaction when there is
+ * one, its own otherwise. The chunk's writes find their block still logged,
+ * so they log nothing new; a turn settles a block's rows or leaves it
+ * logged, so a stop between turns leaves the rest for the next open.
+ */
+export function settleOwedChunk(db: Database, max: number = OWED_CHUNK): boolean {
+  const turn = (): boolean => {
+    const ids = statement(db, "SELECT id FROM fields_owed WHERE kind = 'b' LIMIT ?", { pluck: true }).all(max) as string[]
+    if (ids.length === 0) return false
+    const params = { chunk: JSON.stringify(ids) }
+    statement(db, `DELETE FROM block_properties WHERE ${IN_CHUNK} AND ${NO_VALUE}`).run(params)
+    statement(db, `UPDATE block_properties SET source = 'tag' WHERE source != 'tag' AND ${IN_CHUNK} AND id IN (${BOUND_CHUNK_SQL})`).run(params)
+    statement(db, `UPDATE block_properties SET source = 'adhoc' WHERE source != 'adhoc' AND ${IN_CHUNK} AND id NOT IN (${BOUND_CHUNK_SQL})`).run(params)
+    statement(db, "DELETE FROM fields_owed WHERE kind = 'b' AND id IN (SELECT value FROM json_each(@chunk))").run(params)
+    return statement(db, "SELECT EXISTS (SELECT 1 FROM fields_owed WHERE kind = 'b')", { pluck: true }).get() === 1
+  }
+  return db.inTransaction ? turn() : db.transaction(turn)()
+}
+
+/**
  * The field rows the last session left as a load of the files would not
  * build them, settled (EA15b part 6, docs/plans/ea15-the-budgets.md, E32):
  * a row with no value goes, and each row's source is `tag` when a tag of
@@ -233,16 +269,20 @@ function readInTagCarriers(db: Database): void {
  * the tags changed. This settles the rows of the logged blocks, and of the
  * blocks carrying a logged tag or a tag that extends it, and no others:
  * with nothing logged it runs one read. An index made before the log
- * settles every row once (`all`), as each open did until then.
+ * settles every row once (`all`), as each open did until then. One settle
+ * at two speeds (E104): here every turn in one transaction, `chunk` blocks
+ * a turn; before an open that owes more than a turn, each turn in its own
+ * (`../open-settle.ts`).
  */
-export function settleOwedFields(db: Database): void {
+export function settleOwedFields(db: Database, chunk: number = OWED_CHUNK): void {
   if (db.prepare('SELECT EXISTS (SELECT 1 FROM fields_owed)').pluck().get() !== 1) return
   const settle = () => {
     if (db.prepare("SELECT EXISTS (SELECT 1 FROM fields_owed WHERE kind = 'all')").pluck().get() === 1) settleEveryField(db)
     else {
-      readInTagCarriers(db)
-      db.prepare(`DELETE FROM block_properties WHERE block_id IN (${OWED_BLOCKS}) AND ${NO_VALUE}`).run()
-      settleStoredSources(db, OWED)
+      expandOwedFields(db)
+      while (settleOwedChunk(db, chunk)) {
+        // Each turn takes its chunk from the log.
+      }
     }
     // Last: the rows it wrote were logged again as it wrote them.
     db.prepare('DELETE FROM fields_owed').run()

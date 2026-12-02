@@ -51,7 +51,7 @@ import { writeFolderText } from './org-sync/test-support.js'
 import { setAssetWidth } from './services/asset-widths.js'
 import { addPropertyValue, addTagProperty } from './services/blocks.js'
 import { setTagExtends } from './services/tag-extends.js'
-import { fieldRowId } from './services/tag-fields.js'
+import { expandOwedFields, fieldRowId, settleOwedChunk } from './services/tag-fields.js'
 import { saveGraphPlaces, settleGraph, takeGraphDelta } from './services/graph-kept.js'
 import { WorkspaceCopies } from './workspace-files.js'
 
@@ -846,5 +846,29 @@ describe('an open on the kept index', () => {
     const again = open(() => null)
     expect(again.whole).toEqual([])
     expect(again.written).toBe(0)
+  })
+
+  it('a turn of the owed fields reads no large table whole', () => {
+    // Rows 20 and 24 carry #task and hold its status; the session's log names them, settled a turn at a time (E104).
+    session((ctx) => {
+      removeTag(ctx, id(20), 'task')
+      removeTag(ctx, id(24), 'task')
+      const { db } = ctx
+      ran.clear()
+      recording = true
+      let turns = 0
+      try {
+        expandOwedFields(db)
+        while (settleOwedChunk(db, 1)) turns++
+      } finally {
+        recording = false
+      }
+      const partial = partialIndexes(db)
+      const whole = [...ran].flatMap(([sql, { args }]) => wholeScans(sql, db, args, partial).map((scan) => `${scan}\n    ${sql.replace(/\s+/g, ' ').slice(0, 160)}`))
+      expect(turns).toBe(1)
+      expect(whole).toEqual([])
+      expect(db.prepare('SELECT COUNT(*) FROM fields_owed').pluck().get()).toBe(0)
+      expect([sourceOf(db, id(20), STATUS), sourceOf(db, id(24), STATUS)]).toEqual(['adhoc', 'adhoc'])
+    })
   })
 })
