@@ -17,7 +17,7 @@ import { writeFolderText } from './org-sync/test-support.js'
 import { createBlock } from './services/blocks.js'
 import { positionAfterLast } from './services/positions.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
+import type { JobProgress, JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -49,7 +49,7 @@ afterEach(() => {
 const status = (dir = folder): WorkspaceStatus => ({ path: join(dir, 'home.org'), dir, status: 'ready' })
 
 /** A host that runs each job in this process, a turn of the event loop later, as the real one runs it apart. */
-function hostHere(runs: Array<(job: WorkspaceJob) => JobResult> = []) {
+function hostHere(runs: Array<(job: WorkspaceJob, progress: (p: JobProgress) => void) => JobResult> = []) {
   const ran: WorkspaceJob[] = []
   const results: JobResult[] = []
   let stops = 0
@@ -65,7 +65,13 @@ function hostHere(runs: Array<(job: WorkspaceJob) => JobResult> = []) {
           }
           if (stopped) return settle({ ok: false, error: 'stopped' })
           const planted = runs.shift()
-          if (planted !== undefined) return settle(planted(job))
+          if (planted !== undefined) {
+            return settle(
+              planted(job, p => {
+                onProgress?.(p)
+              }),
+            )
+          }
           try {
             if (job.kind === 'open') settle({ ok: true, opened: runOpenJob(job, p => onProgress?.(p)) })
             else if (job.kind === 'take') settle({ ok: true, take: runTakeImport(job, p => onProgress?.(p)) })
@@ -368,5 +374,30 @@ describe('the first open through the jobs process', () => {
     await vi.waitFor(() => expect(s.getStatus().status).toBe('unreadable'), { timeout: 5000 })
     expect(readFileSync(join(folder, 'home.org'), 'utf8')).toBe(before)
     expect(statuses.map(x => x.status)).toEqual(['opening', 'unreadable'])
+    expect(s.getStatus().failedIn).toBeUndefined()
+  })
+
+  it('a job that fails after a phase began says the phase it stopped in (EA15d)', async () => {
+    const { host } = hostHere([
+      (_job, progress) => {
+        progress({ phase: 'history' })
+        progress({ phase: 'load' })
+        progress({ phase: 'join' })
+        return { ok: false, error: 'the job broke' }
+      },
+    ])
+    const statuses: WorkspaceStatus[] = []
+    const s = sessionOn(host, statuses)
+    session = s
+    s.open(status())
+    await vi.waitFor(
+      () => {
+        expect(s.getStatus().status).toBe('unreadable')
+      },
+      { timeout: 5000 },
+    )
+    expect(s.getStatus()).toMatchObject({ status: 'unreadable', failedIn: 'join' })
+    expect(statuses.at(-1)).toMatchObject({ status: 'unreadable', failedIn: 'join' })
+    expect(statuses.at(-1)?.progress).toBeUndefined()
   })
 })

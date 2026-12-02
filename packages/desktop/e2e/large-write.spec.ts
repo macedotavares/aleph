@@ -8,9 +8,11 @@
 // render and every change set to the tables, as in every spec: a miss fails
 // the test when its workspace closes.
 //
-// The last test holds what the window shows while such a write lands (your
+// The last tests hold what the window shows while such a write lands (your
 // answer of 2026-11-22, design-system D103): from 0.3 s in, a line at the
-// bottom with the write's count, and no key or click taken until it ends.
+// bottom with the write's count, and no key or click taken until it ends;
+// from 5 s in, a bar along its lower edge and, with more than 15 s to go,
+// the time left; its end in the past tense (EA15d part 3, D145).
 
 import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
@@ -45,7 +47,7 @@ function logOf(app: ElectronApplication): string[] {
 }
 const LARGE = (kind: string) => new RegExp(`\\[org\\] a large write \\(${kind}, \\d+\\) ran in \\d+ slices? over`, 'u')
 const SAVED_AWAY = /\[org\] saved \d+ files? in \d+ ms, \d+ ms of it on the main process \(in the jobs process: /u
-const count = (lines: readonly string[], line: RegExp) => lines.filter(l => line.test(l)).length
+const count = (lines: readonly string[], line: RegExp) => lines.filter((l) => line.test(l)).length
 
 const rowsReading = (page: Page, text: RegExp) => page.locator('.app-main .outline-item-row .block-editor-input', { hasText: text })
 const inFiles = (ws: Workspace, text: RegExp) => [...workspaceText(ws.dir).matchAll(text)].length
@@ -64,6 +66,20 @@ async function pasteLines(app: ElectronApplication, page: Page, n: number): Prom
   await app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text)
   await page.keyboard.press('ControlOrMeta+v')
 }
+
+/** From here on, every toast the window draws, its class and its text at each change, in `window.__toasts`. */
+const recordToasts = (page: Page) =>
+  page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as unknown as { __toasts: string[] }).__toasts = seen
+    const note = () => {
+      const all = [...document.querySelectorAll('.toast')].map((el) => `${el.className}|${el.textContent ?? ''}`)
+      const now = all.length === 0 ? '(none)' : all.join(' + ')
+      if (seen.at(-1) !== now) seen.push(now)
+    }
+    new MutationObserver(note).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], characterData: true })
+  })
+const toastsSeen = (page: Page) => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
 
 /** The Edit menu's Select All, as its key runs it. */
 const selectAll = (app: ElectronApplication) =>
@@ -190,17 +206,7 @@ test('a large write that takes a while shows its count at the bottom, takes no k
     const LINE = /^Adding (\d+) of 60 nodes…$/u
     await newHomeRow(page)
     await expect(toast).toHaveCount(0)
-    // Every toast the window draws from here on: its class and its text, at each change.
-    await page.evaluate(() => {
-      const seen: string[] = []
-      ;(window as unknown as { __toasts: string[] }).__toasts = seen
-      const note = () => {
-        const all = [...document.querySelectorAll('.toast')].map(el => `${el.className}|${el.textContent ?? ''}`)
-        const now = all.length === 0 ? '(none)' : all.join(' + ')
-        if (seen.at(-1) !== now) seen.push(now)
-      }
-      new MutationObserver(note).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], characterData: true })
-    })
+    await recordToasts(page)
     await pasteLines(ws.app, page, 60)
 
     // The line shows once the write has run 0.3 s, with its count.
@@ -223,13 +229,14 @@ test('a large write that takes a while shows its count at the bottom, takes no k
     await expect(page.locator('html')).not.toHaveAttribute('data-long-write', '')
     await expect(toast).toHaveCount(0, { timeout: 2_000 })
     // One line throughout: it counted up in place, said the whole count as it left, and went.
-    const seen = await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
-    const counts = seen.filter(s => s.startsWith('toast toast--status|')).map(s => Number(LINE.exec(s.split('|')[1]!)?.[1]))
+    const seen = await toastsSeen(page)
+    const counts = seen.filter((s) => s.startsWith('toast toast--status|Adding')).map((s) => Number(LINE.exec(s.slice(s.indexOf('|') + 1))?.[1]))
     expect(counts.length).toBeGreaterThan(3)
     expect(counts).toEqual([...counts].sort((a, b) => a - b))
-    expect(seen.at(-2)).toBe('toast toast--status is-leaving|Adding 60 of 60 nodes…')
+    // It says what it did as it leaves, in the past tense (EA15d part 3).
+    expect(seen.at(-2)).toBe('toast toast--status is-leaving|Added 60 nodes')
     expect(seen.at(-1)).toBe('(none)')
-    expect(seen.every(s => s === '(none)' || /^toast toast--status( is-leaving)?\|Adding \d+ of 60 nodes…$/u.test(s))).toBe(true)
+    expect(seen.every((s) => s === '(none)' || /^toast toast--status( is-leaving)?\|(Adding \d+ of 60 nodes…|Added 60 nodes)$/u.test(s))).toBe(true)
     // Nothing typed meanwhile landed, and the undo pressed meanwhile undid nothing.
     await expect(pasted).toHaveCount(60)
     await expect(typed).toHaveCount(0)
@@ -240,6 +247,55 @@ test('a large write that takes a while shows its count at the bottom, takes no k
     await expect(typed).toHaveText(/^pasted row \d+ typed after$/u)
     await expect.poll(() => inFiles(ws, /^\*+ pasted row \d+( typed after)?$/gmu), { timeout: 15_000 }).toBe(60)
     await expect.poll(() => inFiles(ws, / typed after$/gmu), { timeout: 15_000 }).toBe(1)
+  } finally {
+    await ws.close()
+  }
+})
+
+test('a large write past 5 s draws a bar along the line’s edge and says the time left, and its end says what it did', async () => {
+  test.setTimeout(90_000)
+  // A step a slice, and 300 ms between them: 80 rows take about 24 s, so at
+  // 5 s in about 19 s is left.
+  const ws = await launchWith(SOURCE, { env: { ...ENV, ALEPH_SLICE_MS: '0', ALEPH_SLICE_PAUSE_MS: '300' } })
+  try {
+    const { page } = ws
+    const toast = page.locator('.toast')
+    const bar = toast.locator('.progress-bar.progress-bar--thin.toast-progress')
+    const LINE = /^Adding (\d+) of 80 nodes(, about (a|\d+) minutes? left)?…$/u
+    await newHomeRow(page)
+    await recordToasts(page)
+    await pasteLines(ws.app, page, 80)
+    await expect(toast).toHaveText(LINE, { timeout: 1_000 })
+    // Under 5 s in: the count alone, and no bar.
+    await expect(toast).toHaveText(/^Adding \d+ of 80 nodes…$/u)
+    await expect(bar).toHaveCount(0)
+    // From 5 s in: the bar, filled as far as the count, and the time left after the count.
+    await expect(bar).toHaveCount(1, { timeout: 8_000 })
+    await expect(toast).toHaveText(/^Adding \d+ of 80 nodes, about a minute left…$/u, { timeout: 3_000 })
+    const now = Number(await bar.getAttribute('aria-valuenow'))
+    expect(await bar.getAttribute('aria-valuemax')).toBe('80')
+    expect(now).toBeGreaterThan(0)
+    expect(now).toBeLessThan(80)
+    // Its fill is a share of its track, as the count is of 80.
+    const share = await bar.evaluate((el) => (el.firstElementChild as HTMLElement).getBoundingClientRect().width / el.getBoundingClientRect().width)
+    expect(share).toBeGreaterThan(0)
+    expect(share).toBeLessThan(1)
+    // The bar stands along the line's lower edge, inside it.
+    const [edge, line] = await Promise.all([bar.boundingBox(), toast.boundingBox()])
+    if (edge === null || line === null) throw new Error('the bar or the line has no box')
+    expect(Math.abs(edge.y + edge.height - (line.y + line.height))).toBeLessThanOrEqual(1.5)
+    expect(edge.height).toBeCloseTo(2, 0)
+    // It ends: the line says what it did, with no bar, as it fades, and goes.
+    await expect(page.locator('#root')).not.toHaveAttribute('inert', '', { timeout: 40_000 })
+    await expect(toast).toHaveCount(0, { timeout: 2_000 })
+    const seen = await toastsSeen(page)
+    expect(seen.at(-2)).toBe('toast toast--status is-leaving|Added 80 nodes')
+    expect(seen.at(-1)).toBe('(none)')
+    // The time left went once 15 s or less was left, before the end.
+    const lines = seen.filter((t) => t.startsWith('toast toast--status|Adding')).map((t) => t.slice(t.indexOf('|') + 1))
+    expect(lines.some((t) => t.includes('about a minute left'))).toBe(true)
+    expect(lines.at(-1)).toMatch(/^Adding \d+ of 80 nodes…$/u)
+    await expect(rowsReading(page, /^pasted row \d+$/u)).toHaveCount(80)
   } finally {
     await ws.close()
   }

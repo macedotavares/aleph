@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { formatKeys } from '../lib/actions.js'
 import { eventMatches } from '../lib/keymap.js'
-import { currentToast, dismissToast, subscribeToast, TOAST_HOLD_MS, type ToastAction } from '../lib/toast.js'
+import { currentToast, dismissToast, subscribeToast, TOAST_FAILURE_HOLD_MS, TOAST_HOLD_MS, type ToastAction } from '../lib/toast.js'
 import { ContextMenu } from './ContextMenu.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import { Button } from './buttons/Button.js'
+import { ProgressBar } from './ProgressBar.js'
 
 // The toast (design-system D103): at the bottom centre of the window, in the
 // overlay floor's glass (D38). It rises 8px and fades in over `base`,
@@ -21,7 +22,11 @@ import { Button } from './buttons/Button.js'
 //
 // A status (a large write of your own, `LongWriteGate`, 2026-11-22) holds
 // while its work goes on, its text changing in place with no motion, and
-// fades out over `slow` once the work ends.
+// fades out over `slow` once the work ends. From 5 s in it draws a 2px bar
+// along its lower edge (EA15d part 3, design-system D145), which fades in
+// over `base` and steps at once with each report. One whose work failed
+// takes the failure's sentence in place, wraps to two lines where it must,
+// and holds 8 s before it fades out over `slow`.
 
 /** Past the fade out, in case its transition never ends (a hidden window). */
 const LEAVE_FALLBACK_MS = 600
@@ -38,15 +43,16 @@ export function ToastLayer() {
   const id = toast?.id ?? null
   const asks = toast !== null && toast.actions.length > 0
   const status = toast?.status ?? null
+  const failed = toast?.failed === true
 
   useEffect(() => {
     setListOf(null)
     // A status whose work ended leaves now; one still holding stays.
     setLeaving(status === 'ended')
     if (id === null || asks || status !== null) return
-    const hold = window.setTimeout(() => setLeaving(true), TOAST_HOLD_MS)
+    const hold = window.setTimeout(() => setLeaving(true), failed ? TOAST_FAILURE_HOLD_MS : TOAST_HOLD_MS)
     return () => window.clearTimeout(hold)
-  }, [id, asks, status])
+  }, [id, asks, status, failed])
 
   useEffect(() => {
     if (!leaving || id === null) return
@@ -88,7 +94,7 @@ export function ToastLayer() {
   if (toast === null) return null
   return createPortal(
     <div
-      className={`toast${asks ? ' toast--asks' : ''}${status !== null ? ' toast--status' : ''}${leaving ? ' is-leaving' : ''}`}
+      className={`toast${asks ? ' toast--asks' : ''}${status !== null ? ' toast--status' : ''}${failed ? ' toast--failed' : ''}${leaving ? ' is-leaving' : ''}`}
       role="status"
       aria-live="polite"
       onTransitionEnd={(e) => {
@@ -96,6 +102,7 @@ export function ToastLayer() {
       }}
     >
       {asks ? <span className="toast-text">{toast.text}</span> : toast.text}
+      {toast.bar !== undefined && <ProgressBar done={toast.bar.done} total={toast.bar.total} label={toast.text} thin className="toast-progress" />}
       {toast.actions.map((action) => (
         <Button
           variant="ghost"

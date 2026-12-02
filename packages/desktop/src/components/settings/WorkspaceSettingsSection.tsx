@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { workspaceName } from '@aleph/shared'
-import { useSemanticStatus } from '../../hooks/useSemanticSearch.js'
 import { useWorkspaceDevices } from '../../hooks/useWorkspaceDevices.js'
 import { deviceLine } from '../../lib/device-line.js'
-import { meaningLine } from '../../lib/meaning-status.js'
 import { YOUR_COMPUTER } from '../../lib/platform.js'
 import { useWorkspaceSettings } from '../../hooks/useWorkspaceSettings.js'
 import { getWorkspaceStatus } from '../../lib/ipc.js'
@@ -13,6 +11,7 @@ import { EmojiPanel } from './EmojiPanel.js'
 import { Button } from '../buttons/Button.js'
 import { RemoveButton } from '../buttons/RemoveButton.js'
 import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
+import { SemanticIndexGroup } from './SemanticIndexGroup.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 import { TextInput } from '../buttons/TextInput.js'
 
@@ -21,22 +20,6 @@ import { TextInput } from '../buttons/TextInput.js'
 // carried with it. The name stands apart from the folder's, which stays as
 // it is, and shows in the switcher, the recent workspaces and the window's
 // title. The emoji comes from Aleph's own panel (docs/plans/emoji-panel.md).
-
-/**
- * The semantic index, in one line (EA9, docs/plans/ea9-semantic-index-by-change.md,
- * §5): up to date, getting ready or checking with how far it has got,
- * stopped, or not in this build (`lib/meaning-status.ts`). Text alone,
- * changing in place as each pass's status lands.
- */
-function SemanticIndexGroup() {
-  const status = useSemanticStatus()
-  if (status === null) return null
-  return (
-    <SettingsGroup title="Search by meaning">
-      <SettingsRow label="Index" description={meaningLine(status)} />
-    </SettingsGroup>
-  )
-}
 
 /**
  * The devices that share the workspace (EA13c, docs/plans/ea13-devices-in-sync.md,

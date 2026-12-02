@@ -598,6 +598,34 @@
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
+   Progress bar  (design-system D145; EA15d, docs/plans/ea15d-waiting-screens.md)
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* How far a wait has got, under its status line (`ProgressBar`). It fades in
+   over `base` as it arrives (motion rule 4; reduced motion makes the token
+   `quick`), and its fill steps to each report at once: no transition, and
+   nothing loops (rule 2). A caller's class sets where it sits. */
+.progress-bar {
+  height: 4px;
+  border-radius: var(--radius-full);
+  corner-shape: round;
+  background: var(--rule);
+  overflow: hidden;
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Along a pill's lower edge: the pill's own corners clip it. */
+.progress-bar.progress-bar--thin {
+  height: 2px;
+  border-radius: 0;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
    Surfaces that appear
    ────────────────────────────────────────────────────────────────────────── */
 
@@ -689,6 +717,24 @@
    width, so the line keeps its size while the count changes in place. */
 .toast.toast--status {
   font-variant-numeric: tabular-nums;
+}
+
+/* A status's bar from 5 s in (EA15d part 3, D145): 2px along the pill's
+   lower edge, inside its corners, which clip it. */
+.toast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* A status whose work failed (EA15d part 3): its sentence says what didn't
+   happen and what to do, so it wraps where it must, balanced, at the width
+   a toast that asks takes, and holds 8 s (lib/toast.ts). */
+.toast.toast--failed {
+  max-width: min(720px, calc(100vw - 2 * var(--space-6)));
+  white-space: normal;
+  text-wrap: balance;
 }
 
 /* A toast that asks (the expansion guard): its line, then its actions,
@@ -2150,6 +2196,11 @@
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-leading);
   color: var(--ink-muted);
+}
+
+/* A wait's bar under its line (D145): search by meaning's build or check. */
+.settings-item-progress {
+  margin-top: var(--space-2);
 }
 
 /* Settings › About's version (2026-11-14): text to select and paste into a

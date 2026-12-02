@@ -5,6 +5,7 @@ import { MEANING_DEFAULT_COUNT, PART_OF_DEFAULT_DEPTH, tagFilterParts } from '@a
 import { useBlockCollapse } from '../hooks/useBlockCollapse.js'
 import { usePropertyDefinitions } from '../hooks/usePropertyDefinitions.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
+import { gettingReadyLine } from '../lib/meaning-status.js'
 import { useTagSchemas } from '../hooks/useTagSchemas.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useHoldReveal } from '../contexts/RevealGate.js'
@@ -886,7 +887,7 @@ function SemanticIndexNote() {
   if (!filling) return null
   return (
     <EmptyState size="list" className="search-setup-empty">
-      Indexing: {status.indexed.toLocaleString()} of {status.total.toLocaleString()} blocks
+      {gettingReadyLine(status)}
     </EmptyState>
   )
 }

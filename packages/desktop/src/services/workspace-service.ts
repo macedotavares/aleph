@@ -16,6 +16,8 @@ export interface WorkspaceService {
   forgetRecent(dir: string): Promise<void>
   /** Show a recent workspace's folder in the system's file manager. */
   reveal(dir: string): Promise<void>
+  /** Show the last failed open's log in the system's file manager. */
+  revealStartupLog(): Promise<void>
   pickExisting(): Promise<string | null>
   pickNewFolder(): Promise<string | null>
 }
@@ -41,6 +43,9 @@ class ElectronWorkspaceService implements WorkspaceService {
   }
   reveal(path: string) {
     return tauri.revealWorkspace(path)
+  }
+  revealStartupLog() {
+    return tauri.revealStartupLog()
   }
   // The native dialogs live in the main process; a sandboxed renderer cannot
   // open one itself.

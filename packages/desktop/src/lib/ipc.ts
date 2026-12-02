@@ -89,111 +89,12 @@ import type {
   DuplicateRowsRequest,
 } from '@aleph/shared'
 
-// Typed wrappers over the preload bridge.
+// Typed wrappers over the preload bridge, whose shape is `bridge.d.ts`.
 //
 // Components and hooks never call `invoke` directly — only this module does,
 // and they reach it through `LocalDataService` (rule §1). Every signature here
 // is unchanged from the Tauri build on purpose: that is what let all 40
 // components and 26 hooks come across untouched.
-
-declare global {
-  interface Window {
-    aleph: {
-      /** The efficiency audit's switch (`lib/audit.ts`). */
-      audit?: boolean
-      verifyChanges?: boolean
-      invoke<T>(channel: string, args?: Record<string, unknown>): Promise<T>
-      invokeAnswer?<T>(channel: string, args?: Record<string, unknown>): Promise<{ value: T; upTo: number | null }>
-      invokeMany?(calls: Array<[string, Record<string, unknown>]>): Promise<{ answers: Array<{ ok: boolean; value?: unknown; error?: string }>; upTo: number | null }>
-      reportChangeMiss?(text: string): Promise<void>
-      onGraphChanged(callback: (change: ChangeSet) => void): () => void
-      onWorkspaceReloaded?(callback: (reload: WorkspaceReload) => void): () => void
-      onWorkspaceStatusChanged?(callback: (status: WorkspaceStatus) => void): () => void
-      onLongWrite?(callback: (progress: LongWriteProgress) => void): () => void
-      onWorkspaceLeftOut?(callback: (files: string[]) => void): () => void
-      takeLeftOutFiles?(): Promise<string[]>
-      onNewTab(callback: () => void): () => void
-      onOpenBlock(callback: (blockId: string) => void): () => void
-      takeOpenUrl(): Promise<string | null>
-      onCloseTab(callback: () => void): () => void
-      windowId(): Promise<number>
-      closeWindow(): Promise<void>
-      newWindow?(): Promise<void>
-      openCapture(): Promise<void>
-      captureReady(): Promise<boolean>
-      captureDraft(): Promise<CaptureDraft | null>
-      saveCaptureDraft(draft: CaptureDraft | null): Promise<void>
-      captureDone(): Promise<void>
-      captureMouse(through: boolean): Promise<void>
-      captureKeyStatus(): Promise<CaptureKeyStatus>
-      onCaptureBegin(callback: () => void): () => void
-      onCapturePause(callback: () => void): () => void
-      onOpenSettings(callback: () => void): () => void
-      copyRowsSync(request: CopyRowsRequest & { atVersion?: string }): CopiedRows
-      onSelectAll(callback: () => void): () => void
-      onPasteAsClones(callback: () => void): () => void
-      triggerPaste(): Promise<void>
-      getOrgPath(): Promise<string>
-      getWorkspaceStatus(): Promise<{ path: string | null; dir: string | null; status: string }>
-      openWorkspaceDir(dir: string): Promise<void>
-      createWorkspace(dir: string): Promise<void>
-      listRecentWorkspaces(): Promise<RecentWorkspace[]>
-      forgetRecentWorkspace(path: string): Promise<void>
-      revealWorkspace(path: string): Promise<void>
-      openUrl(url: string): Promise<void>
-      saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset>
-      pickAttachments(): Promise<SavedAsset[]>
-      assetStorageStats(): Promise<AssetStorageStats>
-      trashUnusedAssets(): Promise<TrashedAssets>
-      revealAssets(relPaths: string[]): Promise<void>
-      renameAsset(relPath: string, newName: string): Promise<RenamedAsset>
-      openAsset(relPath: string): Promise<void>
-      revealAsset(relPath: string): Promise<void>
-      pickExistingWorkspace(): Promise<string | null>
-      pickNewWorkspaceFolder(): Promise<string | null>
-      setTheme(preference: ThemePreference): Promise<void>
-      onThemeChanged(callback: (preference: string) => void): () => void
-      beginTheme?(preference: string): Promise<{ scheme: 'light' | 'dark'; material: boolean }>
-      workspaceSettingsSync?(): WorkspaceSettings
-      getWorkspaceSettings(): Promise<WorkspaceSettings>
-      setWorkspaceSettings(patch: Partial<WorkspaceSettings>): Promise<WorkspaceSettings>
-      onWorkspaceSettingsChanged(callback: (settings: WorkspaceSettings) => void): () => void
-      getKeymap(): Promise<Keymap>
-      setKeymap(keymap: Keymap): Promise<void>
-      onKeymapChanged(callback: (keymap: Keymap) => void): () => void
-      getPlaces(): Promise<PlacesSettings | null>
-      setPlaces(patch: Partial<PlacesSettings>): Promise<PlacesSettings | null>
-      placeReading(reading: { lat: number; lon: number; accuracy: number }): Promise<void>
-      namePlaceHere(name: string): Promise<string>
-      openLocationSettings(): Promise<boolean>
-      getMapSettings(): Promise<MapSettings>
-      setMapSettings(patch: Partial<MapSettings>): Promise<MapSettings>
-      onMapSettingsChanged(callback: (settings: MapSettings) => void): () => void
-      getFeatures(): Promise<Features>
-      setFeatures(patch: Partial<Features>): Promise<Features>
-      onFeaturesChanged(callback: (features: Features) => void): () => void
-      mapKept(): Promise<MapKept>
-      mapOffline(): Promise<boolean>
-      onMapOffline(callback: (offline: boolean) => void): () => void
-      searchWorld(query: string, near: { lat: number; lon: number } | null): Promise<WorldPlace[]>
-      addWorldPlace(pick: WorldPlace): Promise<AddedPlace>
-      clearMapKept(): Promise<MapKept>
-      keepPageEstimate(url: string): Promise<KeepEstimate>
-      keepPage(request: { url: string; title: string; parts: KeepParts }): Promise<KeptPage>
-      keptPagesOf(url: string): Promise<KeptPageRef[]>
-      siteIcon(site: string): Promise<string | null>
-      onKeepPageProgress(callback: (progress: KeepProgress) => void): () => void
-      getConnections(): Promise<ConnectionsState | null>
-      setConnections(patch: { mcp?: boolean; api?: boolean }): Promise<ConnectionsState | null>
-      newConnectionToken(): Promise<ConnectionsState | null>
-      onConnectionStep(callback: (step: ConnectionStep) => void): () => void
-      setPreviewSite(site: string, answer: boolean | null): Promise<WorkspaceSettings | null>
-      linkPreview(url: string): Promise<LinkPreview | null>
-      forgetLinkPreview?(url: string): Promise<unknown>
-      setPreviewsOn(on: boolean): Promise<WorkspaceSettings | null>
-    }
-  }
-}
 
 /**
  * Calls answered in this window, before the main process: quick capture's
@@ -586,6 +487,11 @@ export async function forgetRecentWorkspace(path: string): Promise<void> {
 
 export async function revealWorkspace(path: string): Promise<void> {
   await window.aleph.revealWorkspace(path)
+}
+
+/** Shows the last failed open's log, `startup-error.log`, in the file manager (EA15d). */
+export async function revealStartupLog(): Promise<void> {
+  await window.aleph.revealStartupLog()
 }
 
 // Open `url` in the OS default browser via the platform opener

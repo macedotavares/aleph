@@ -21,6 +21,7 @@ import { buildAppMenu } from './menu.js'
 import { buildStamp } from './org-file-state.js'
 import { locateGit } from './history/git.js'
 import { resolveWorkspace, statusForDir } from './workspace.js'
+import { writeStartupError } from './startup-log.js'
 import { resolveAssetPath } from './services/assets.js'
 import { pathToFileURL } from 'node:url'
 import {
@@ -493,11 +494,7 @@ try {
 } catch (err) {
   const detail = err instanceof Error ? (err.stack ?? err.message) : String(err)
   console.error('[bootstrap] failed:', detail)
-  try {
-    writeFileSync(path.join(app.getPath('userData'), 'startup-error.log'), `${detail}\n`)
-  } catch {
-    // Nothing further to try.
-  }
+  writeStartupError(app.getPath('userData'), detail)
 }
 
 void app.whenReady().then(() => {
@@ -588,11 +585,7 @@ void app.whenReady().then(() => {
   } catch (err) {
     const detail = err instanceof Error ? (err.stack ?? err.message) : String(err)
     console.error('[bootstrap] the workspace failed to open:', detail)
-    try {
-      writeFileSync(path.join(app.getPath('userData'), 'startup-error.log'), `${detail}\n`)
-    } catch {
-      // Nothing further to try.
-    }
+    writeStartupError(app.getPath('userData'), detail)
   }
   createWindow()
   // Quick capture (W2): the global key, and the window it opens.

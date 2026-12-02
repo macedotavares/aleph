@@ -10,7 +10,9 @@
 //
 // A status (a large write of your own, `components/LongWriteGate.tsx`) says
 // what Aleph is doing while it does it: it holds until `clearStatus`, its
-// text changed in place meanwhile, then leaves as any toast does.
+// text and its bar changed in place meanwhile, then leaves as any toast does.
+// One whose work failed says so and holds `TOAST_FAILURE_HOLD_MS` before it
+// leaves (EA15d, docs/plans/ea15d-waiting-screens.md, decision 9).
 
 import type { AncestorEntry } from '@aleph/shared'
 
@@ -41,16 +43,29 @@ export interface ToastMenuEntry {
   run: () => void
 }
 
+/** How far a status's work has got, for the bar along the pill's lower edge. */
+export interface ToastBar {
+  done: number
+  total: number
+}
+
 export interface ToastMessage {
   id: number
   text: string
   actions: readonly ToastAction[]
   /** A status: `holding` while its work goes on, `ended` once it is done and the line leaves. */
   status?: 'holding' | 'ended'
+  /** A holding status's bar, while it draws one. */
+  bar?: ToastBar
+  /** A status whose work failed: it says so, and holds `TOAST_FAILURE_HOLD_MS`. */
+  failed?: true
 }
 
 /** How long a toast holds before it leaves. */
 export const TOAST_HOLD_MS = 3000
+
+/** How long a failure holds: a sentence with a consequence needs time to read. */
+export const TOAST_FAILURE_HOLD_MS = 8000
 
 let current: ToastMessage | null = null
 let nextId = 1
@@ -68,21 +83,27 @@ export function showToast(text: string, actions: readonly ToastAction[] = []): n
 }
 
 /**
- * Shows a status line, or changes the one showing in place: it holds until
- * `clearStatus`. A toast that came meanwhile gives way to it.
+ * Shows a status line, or changes the one showing in place, with its bar
+ * when it draws one: it holds until `clearStatus`. A toast that came
+ * meanwhile gives way to it.
  */
-export function showStatus(text: string): void {
+export function showStatus(text: string, bar?: ToastBar): void {
   if (current?.status === 'holding') {
-    if (current.text === text) return
-    current = { ...current, text }
-  } else current = { id: nextId++, text, actions: [], status: 'holding' }
+    if (current.text === text && current.bar?.done === bar?.done && current.bar?.total === bar?.total) return
+    current = { id: current.id, text, actions: [], status: 'holding', ...(bar === undefined ? {} : { bar }) }
+  } else current = { id: nextId++, text, actions: [], status: 'holding', ...(bar === undefined ? {} : { bar }) }
   tell()
 }
 
-/** The status's work is done: its line leaves, saying `text` when given. A toast that replaced it stays. */
-export function clearStatus(text?: string | null): void {
+/**
+ * The status's work is done: its line leaves, saying `text` when given,
+ * with no bar. `failed`: it says what didn't happen and holds
+ * `TOAST_FAILURE_HOLD_MS` first. A toast that replaced it stays.
+ */
+export function clearStatus(text?: string | null, failed = false): void {
   if (current?.status !== 'holding') return
-  current = { ...current, text: text ?? current.text, status: 'ended' }
+  const said = text ?? current.text
+  current = failed ? { id: current.id, text: said, actions: [], failed: true } : { id: current.id, text: said, actions: [], status: 'ended' }
   tell()
 }
 

@@ -4,6 +4,7 @@ import { TAGS_BLOCK_ID } from '@aleph/shared'
 import { useSearchAll } from '../hooks/useSearchAll.js'
 import { TextInput } from './buttons/TextInput.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
+import { gettingReadyLine } from '../lib/meaning-status.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
 import { useSidePane } from '../contexts/SidePaneContext.js'
@@ -267,7 +268,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
           <div className="global-search-results">
             {filling && (
               <div className="global-search-group-note">
-                Indexing: {status.indexed.toLocaleString()} of {status.total.toLocaleString()} blocks
+                {gettingReadyLine(status)}
               </div>
             )}
             {nothing ? <EmptyState size="list" className="global-search-empty">No results</EmptyState> : results.map((r, i) => row(r, i))}

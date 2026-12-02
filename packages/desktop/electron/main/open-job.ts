@@ -55,6 +55,16 @@ export interface OpenedByJob {
   documentDone: boolean
 }
 
+/**
+ * A wait as the load starts, ms, which the tests set to see the opening card
+ * at its lengths (EA15d, `e2e/opening-card.spec.ts`), as
+ * `ALEPH_SLICE_PAUSE_MS` slows a large write.
+ */
+function testPause(): void {
+  const ms = Number(process.env.ALEPH_OPEN_PAUSE_MS ?? '')
+  if (Number.isFinite(ms) && ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
 /** The role's hooks never run here: the job holds no tenure and never ticks. */
 const NO_ROLE: RoleHooks = {
   flush: () => {},
@@ -67,6 +77,14 @@ const NO_ROLE: RoleHooks = {
   held: () => null,
 }
 
+/**
+ * The open, run. `progress` hears each phase as it starts, with no count:
+ * each phase's time goes to passes over the whole workspace (the load's
+ * inserts, kept graph and repairs; the join's comparison of every node; the
+ * write's render of every file), and a count of the files read or the
+ * changes taken in would race to its end in the first moments and stand
+ * there (EA15d, measured at 25,000 blocks; the plan's Built section).
+ */
 export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void): OpenedByJob {
   mkdirSync(job.dir, { recursive: true })
   // What the role allows, read from the device files through the same rules
@@ -92,6 +110,7 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
         })
   try {
     progress({ phase: 'load' })
+    testPause()
     const opened = openWorkspaceIndex(job.dir, job.folder, {
       load: (db, content, trash, behind) => loadFiles(db, content, { zone: job.zone, trash, behind }),
       loadVersion: LOAD_STAMP,

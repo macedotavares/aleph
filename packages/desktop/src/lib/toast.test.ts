@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { clearStatus, currentToast, dismissToast, showStatus, showToast, subscribeToast } from './toast.js'
+import { clearStatus, currentToast, dismissToast, showStatus, showToast, subscribeToast, TOAST_FAILURE_HOLD_MS } from './toast.js'
 
 afterEach(() => {
   const left = currentToast()
@@ -36,5 +36,34 @@ describe('a status line in the toast', () => {
     showStatus('Deleting 9 of 40 nodes…')
     expect(currentToast()).toMatchObject({ text: 'Deleting 9 of 40 nodes…', status: 'holding' })
     expect(currentToast()!.id).not.toBe(toast)
+  })
+
+  it('carries its bar while it holds, changed in place with the count, and leaves without it (EA15d)', () => {
+    let told = 0
+    const off = subscribeToast(() => told++)
+    showStatus('Adding 10 of 60 nodes…')
+    const first = currentToast()
+    expect(first?.bar).toBeUndefined()
+    showStatus('Adding 30 of 60 nodes…', { done: 30, total: 60 })
+    expect(currentToast()).toMatchObject({ id: first?.id, status: 'holding', bar: { done: 30, total: 60 } })
+    // The same words and the same bar: nothing to tell.
+    showStatus('Adding 30 of 60 nodes…', { done: 30, total: 60 })
+    expect(told).toBe(2)
+    clearStatus('Added 60 nodes')
+    expect(currentToast()).toMatchObject({ id: first?.id, text: 'Added 60 nodes', status: 'ended' })
+    expect(currentToast()?.bar).toBeUndefined()
+    off()
+  })
+
+  it('says a failure in place and holds it as a toast of its own kind, 8 s, with no bar (EA15d)', () => {
+    showStatus('Removing the tag from 300 of 5,110 nodes…', { done: 300, total: 5110 })
+    const first = currentToast()
+    clearStatus('Couldn’t remove the tag from 5,110 nodes. Nothing changed. If it happens again, quit Aleph and open it again.', true)
+    const failed = currentToast()
+    expect(failed).toMatchObject({ id: first?.id, failed: true, actions: [] })
+    expect(failed?.status).toBeUndefined()
+    expect(failed?.bar).toBeUndefined()
+    expect(failed?.text).toMatch(/^Couldn’t remove the tag from 5,110 nodes\. Nothing changed\./)
+    expect(TOAST_FAILURE_HOLD_MS).toBe(8000)
   })
 })

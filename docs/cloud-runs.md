@@ -20,6 +20,51 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-02, EA15d parts 1 to 3, the waiting screens
+
+Branch `claude/blissful-mendel-3zlgml`, on main's c3ccb1e: part 1 in bc70d60,
+part 3 in b637135, part 2 in b94d77b. The machine:
+the cloud's container, Node 24, Electron's Linux build packaged into the
+session's scratchpad (`scripts/cloud-build.sh`), the specs under `xvfb-run`.
+
+**For the Mac's session, in short:** the three parts pass everything run
+here but one unit test that times out in this container at main's commit
+too. EA15d stays open for parts 4 (Cancel) and 5 (the arriving change's
+line). What the cloud couldn't do, left for the Mac:
+
+- **The timings.** The opening card's thresholds (0.3, 1, 5, 15 and 60 s) and
+  the pill's (5 s, 15 s left) ran on the container's clock; the card's fade
+  was sampled frame by frame here, and is worth a look on the Mac's display.
+- **Search by meaning's bar in Settings** (part 1): the container has no
+  model, so the row is held by a component test with its status stubbed, and
+  `e2e/search-meaning.spec.ts`, whose one changed line reads the new words,
+  was not run.
+- **The settle's count on the card** (part 2): it needs a workspace that owes
+  more than 1,000 nodes' fields at an open, which no spec makes; a relaunch
+  after a tag deleted from a few thousand rows shows it.
+- **No version raised, no tag:** EA15d is one stage, and its version and tag
+  come with its last part.
+- **The user's Aleph** is rebuilt by the Mac's session once the branch is
+  merged.
+
+| What | Time | Result |
+|---|---|---|
+| A probe of the first open on a folder grown to 25,000 blocks (2,942 files): each phase timed, and the load and the join profiled | ~1 min | the load ~10 s (reading the files 42 ms), the join ~10 s (9.6 s comparing every node); why the job's phases send no count (the plan's Built section, part 2) |
+| Unit and component tests of parts 1 and 3 on the final tree (`status-words`, `ProgressBar`, `meaning-status`, `SemanticIndexGroup`, `toast`, `ToastLayer`, `write-line`) | ~10 s | 45 passed |
+| Unit and component tests of part 2 (`status-words`, `opening-words`, `WorkspaceOpening`, `WorkspaceSetup`, `open-offload`, `WorkspaceMenu`, `fluent-icons`, `meaning-status`, `useLongWrite`) | ~35 s | 62 passed |
+| `open-settle.test.ts` | ~35 s | 5 passed, 1 timed out (below) |
+| `pnpm typecheck` in desktop and shared | ~1 min | passed |
+| `e2e/large-write.spec.ts` and `e2e/live-reload.spec.ts`, after part 3 | ~3 min | 16 passed |
+| `e2e/large-write.spec.ts`, `e2e/opening-card.spec.ts`, `e2e/welcome.spec.ts` and `e2e/workspace-vault.spec.ts` on the final build | ~2 min | 10 passed |
+
+**Any machine.** None.
+
+**The cloud's.** `open-settle.test.ts` › *the last turn and the open after it
+are two tasks*: it times out at 5 s, making 2,100 rows' worth of owed fields
+in 6 to 10 s here; it does the same at main's c3ccb1e. Nothing to change.
+
+**To check on the Mac.** None.
+
 ## 2026-12-02, the tests that failed on main
 
 Branch `claude/fervent-pascal-qaxm74`, on main's faa3c50: 68f1f2d, 342ccb2,

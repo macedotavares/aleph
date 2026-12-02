@@ -23,6 +23,7 @@ import { loadConfig, saveConfig } from './config.js'
 import { firstRunOrg } from './first-run.js'
 import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
 import { AppError } from './services/context.js'
+import { STARTUP_ERROR_LOG } from './startup-log.js'
 import { pruneWorkspaceIndexes } from './workspace-index.js'
 import { homeTimeZone, seedWorkspaceSettings } from './workspace-settings.js'
 
@@ -105,6 +106,16 @@ export function revealWorkspace(appDataDir: string, dir: string): void {
   const known = listRecentWorkspaces(appDataDir).some(w => canonicalPath(w.path) === canonicalPath(dir))
   if (!known) throw AppError.invalidInput('This workspace is no longer among your recent workspaces, so Aleph can’t show its folder.')
   shell.showItemInFolder(dir)
+}
+
+/**
+ * Show the last failed launch's or open's log in the system's file manager
+ * (EA15d: the failure card's `Show the log`). It names one file, in app data.
+ */
+export function revealStartupLog(appDataDir: string): void {
+  const log = join(appDataDir, STARTUP_ERROR_LOG)
+  if (!existsSync(log)) throw AppError.invalidInput('Aleph can’t find the log of what went wrong.')
+  shell.showItemInFolder(log)
 }
 
 /**

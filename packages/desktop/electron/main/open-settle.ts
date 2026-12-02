@@ -20,6 +20,7 @@
 import Sqlite from 'better-sqlite3'
 import type { Database } from 'better-sqlite3'
 import { join } from 'node:path'
+import type { OpeningProgress } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
 import { OWED_CHUNK, expandOwedFields, settleOwedChunk } from './services/tag-fields.js'
 import type { JobResult, RunningJob } from './workspace-jobs.js'
@@ -54,19 +55,25 @@ export function owedWaiting(dir: string): boolean {
   }
 }
 
+/** The least time between two of the settle's reports, ms: the opening card's count steps no faster. */
+const SETTLE_REPORT_MS = 100
+
 /**
  * The turns, started: the first runs now, timed. Null when it settled
  * everything; otherwise the turns still to run, one a turn of the event
  * loop, as a job the session waits for. `stop` closes the connection at
  * once: chunks done stay done, the rest stays logged. A throw opening the
- * index goes to the caller.
+ * index goes to the caller. `progress` hears how many nodes are settled of
+ * how many, after the first turn and then at most every `SETTLE_REPORT_MS`
+ * (EA15d, the opening card's `settle` phase).
  */
-export function startOwedSettle(dir: string): RunningJob | null {
+export function startOwedSettle(dir: string, progress: (p: OpeningProgress) => void = () => {}): RunningJob | null {
   const db = openDatabase(dir)
   const started = performance.now()
   let turns = 0
   let longest = 0
   let total = 0
+  let reported = -Infinity
   const turn = (first: boolean): boolean => {
     const at = performance.now()
     if (first) {
@@ -75,7 +82,13 @@ export function startOwedSettle(dir: string): RunningJob | null {
     }
     const more = settleOwedChunk(db)
     turns++
-    longest = Math.max(longest, performance.now() - at)
+    const now = performance.now()
+    longest = Math.max(longest, now - at)
+    // A turn settles `OWED_CHUNK` of the logged nodes, the last the rest.
+    if (more && now - reported >= SETTLE_REPORT_MS) {
+      reported = now
+      progress({ phase: 'settle', done: Math.min(turns * OWED_CHUNK, total), total, unit: 'nodes' })
+    }
     return more
   }
   // A warning's channel, as the lint allows a log: the relaunch probe reads the line.

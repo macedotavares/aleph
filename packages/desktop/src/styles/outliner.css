@@ -3328,6 +3328,32 @@ span.file-chip-thumb {
   border-top: 1px solid var(--rule);
 }
 
+/* The opening card (EA15d, design-system D145): transparent for its first
+   0.3 s, so a quick open shows the ground alone, then a fade over `base` with
+   no rise, where the app's first screen will stand. Its line changes in
+   place in digits of one width; the bar and the long sentence fade in over
+   `base` as they come. It has no exit: the workspace replaces it. */
+.workspace-opening {
+  animation: aleph-fade-in var(--motion-base) var(--ease-out) 300ms backwards;
+}
+
+.workspace-opening .workspace-setup-sub {
+  margin-bottom: 0;
+}
+
+.workspace-opening-line {
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-opening-progress {
+  margin-top: var(--space-6);
+}
+
+.workspace-opening .workspace-opening-long {
+  margin-top: var(--space-5);
+  animation: aleph-fade-in var(--motion-base) var(--ease-out);
+}
+
 .workspace-setup-error {
   margin-top: 16px;
   padding: 10px 12px;
