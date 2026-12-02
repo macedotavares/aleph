@@ -43,6 +43,7 @@ import { buildGridAway } from '../lib/graph-grid-worker.js'
 import { GpuLayout, type LayoutForces } from '../lib/graph-layout.js'
 import { settleNodes, type LabelBoxes, type SettleForces } from '../lib/graph-settle.js'
 import { loosenedBy as dropLoosens } from '../lib/graph-drop.js'
+import { movementSavedAs, placesSaved, type SavedAs } from '../lib/graph-saves.js'
 import { settleAway, type SettleTick } from '../lib/graph-settle-worker.js'
 import { placeLevel, type LayoutLevels } from '../lib/graph-levels.js'
 import { levelsAway } from '../lib/graph-levels-worker.js'
@@ -1309,25 +1310,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
 
     // Places saved by slot (EA14d, part 3), as of the change set the shape
     // holds: the main process keeps none for a slot another node took since.
-    // A run of the whole graph's are its layout, which the shared document
-    // never holds; a drag's are each node's own (part 5). A drop's settle
-    // names those placed by hand (`hand`, E84): they are saved as their own,
-    // and the rest as layout, but a node that holds a place of its own.
-    function savePlaces(nodes: readonly number[], whole = false, hand?: ReadonlySet<number>) {
+    // A drag's are each node's own; a run's and a settle's are as
+    // `lib/graph-saves.ts` says (E84).
+    function savePlaces(nodes: readonly number[], as: SavedAs = 'own') {
       // A local graph's places are its own (EA14e): kept in the scene for
       // the next local graph to start from, and never saved.
       if (localView !== null) return
-      for (let at = 0; at < nodes.length; at += SAVE_BATCH) {
-        const batch = nodes.slice(at, at + SAVE_BATCH)
-        void localDataService.saveGraphPlaces({
-          seq: shape.seq,
-          slots: batch.map(i => shape.slots[i]!),
-          x: batch.map(i => scene.x[i]!),
-          y: batch.map(i => scene.y[i]!),
-          ...(whole ? { whole: true as const } : {}),
-          ...(hand !== undefined && !whole ? { hand: batch.filter(i => hand.has(i)).map(i => shape.slots[i] ?? -1) } : {}),
-        })
-      }
+      const at = { seq: shape.seq, slots: shape.slots, x: scene.x, y: scene.y }
+      for (const places of placesSaved(at, nodes, as, SAVE_BATCH)) void localDataService.saveGraphPlaces(places)
     }
 
     // The camera: d3-zoom's transform on the canvas, mirrored here for the
@@ -2453,8 +2443,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
     // The movement ended: what moved off its start is saved, and a node
     // placed for the first time; the labels and the zoom's floor follow.
-    // A drop's settle saves what a person placed as own places and its other
-    // nodes as layout (E84); any other settle saves each as its own.
+    // A settle saves what a person placed in it as own places and its other
+    // nodes as layout; an open's names no one (E84, `movementSavedAs`).
     function endMoving() {
       moving = null
       layoutEnded()
@@ -2480,7 +2470,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       } else {
         placeLabelsAway()
       }
-      savePlaces(moved, wholeMovement, placedByHand ?? undefined)
+      savePlaces(moved, movementSavedAs(wholeMovement, placedByHand))
       placedByHand = null
       wholeMovement = false
       requestFrame()
@@ -2794,7 +2784,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
 
     // An open that finds nodes with no place: a few beside placed ones
-    // settle there; many, or a graph with none placed, lay out whole.
+    // settle there, as layout (E84, `movementSavedAs`); many, or a graph
+    // with none placed, lay out whole.
     if (localView !== null) openLocal(localView.focus)
     else {
       const unplaced: number[] = []

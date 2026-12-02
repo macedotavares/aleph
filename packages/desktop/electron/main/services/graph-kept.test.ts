@@ -22,6 +22,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { HeldGraph } from '../../../src/lib/held-graph.js'
+import { movementSavedAs, placesSaved } from '../../../src/lib/graph-saves.js'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, getBlockProperties, getOrCreateDate, removePropertyValue, removeTag, updateBlock, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { dayLabel, projectGraph, writeGraphPositions, tagNodeId } from './graph.js'
@@ -631,9 +632,8 @@ describe('the kept graph', () => {
     expect(layout(B)).toEqual([50, 51])
   })
 
-  // E84's measure: a drop's neighbours are written by chunk and one
-  // statement, so the save runs the same statements with 20 as with 2,000.
-  it('a drop’s statements do not grow with its neighbours', () => {
+  /** A workspace of 2,100 tagged rows in a database of its own, its graph settled: its context and its nodes' slots. */
+  function largeGraph(): { ctx: Ctx; slots: number[] } {
     db.close()
     db = openDatabase(join(dir, 'large'))
     const rowId = (n: number) => `aa000000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -646,10 +646,11 @@ describe('the kept graph', () => {
     takeGraphDelta(db)
     const slots = db.prepare('SELECT slot FROM graph_nodes ORDER BY slot').pluck().all() as number[]
     expect(slots.length).toBeGreaterThan(2001)
-    saveLayout(ctx, slots, s => [s, -s])
-    takeGraphDelta(db)
-    const before = new HeldGraph(openGraph(ctx, 0))
-    // Every statement's run, get, all and iterate, counted.
+    return { ctx, slots }
+  }
+
+  /** How many statements `act` runs, each run, get, all and iterate counted. */
+  function statementsOf(act: () => void): number {
     type Call = (...args: unknown[]) => unknown
     const proto = Object.getPrototypeOf(db.prepare('SELECT 1')) as Record<'run' | 'get' | 'all' | 'iterate', Call>
     const originals = { run: proto.run, get: proto.get, all: proto.all, iterate: proto.iterate }
@@ -660,25 +661,35 @@ describe('the kept graph', () => {
         return original.apply(this, args)
       }
     }
-    // What each drop's change set carries to a window.
-    const sends: GraphDelta[] = []
-    const drop = (neighbours: number, by: number): number => {
-      count = 0
-      const moved = slots.slice(0, neighbours + 1)
-      const saved = saveGraphPlaces(ctx, { seq: 0, slots: moved, x: moved.map(s => s + by), y: moved.map(s => by - s), hand: moved.slice(0, 1) }, 0)
-      expect(saved).toBe(moved.length)
-      settleGraph(db)
-      sends.push(takeGraphDelta(db) ?? { nodes: [], edges: [], labels: [], tags: [] })
-      return count
-    }
     try {
-      const few = drop(20, 7)
-      const many = drop(2000, 9)
-      expect(many).toBe(few)
-      expect(few).toBeLessThanOrEqual(40)
+      act()
     } finally {
       Object.assign(proto, originals)
     }
+    return count
+  }
+
+  // E84's measure: a drop's neighbours are written by chunk and one
+  // statement, so the save runs the same statements with 20 as with 2,000.
+  it('a drop’s statements do not grow with its neighbours', () => {
+    const { ctx, slots } = largeGraph()
+    saveLayout(ctx, slots, s => [s, -s])
+    takeGraphDelta(db)
+    const before = new HeldGraph(openGraph(ctx, 0))
+    // What each drop's change set carries to a window.
+    const sends: GraphDelta[] = []
+    const drop = (neighbours: number, by: number): number =>
+      statementsOf(() => {
+        const moved = slots.slice(0, neighbours + 1)
+        const saved = saveGraphPlaces(ctx, { seq: 0, slots: moved, x: moved.map(s => s + by), y: moved.map(s => by - s), hand: moved.slice(0, 1) }, 0)
+        expect(saved).toBe(moved.length)
+        settleGraph(db)
+        sends.push(takeGraphDelta(db) ?? { nodes: [], edges: [], labels: [], tags: [] })
+      })
+    const few = drop(20, 7)
+    const many = drop(2000, 9)
+    expect(many).toBe(few)
+    expect(few).toBeLessThanOrEqual(40)
     // The change set follows what moved, a record a slot, and carries no chunk whole:
     // a node chunk is 256 KB, and a drop's 2,000 neighbours can span many at a million nodes.
     expect(sends.map(delta => [delta.nodes.length, delta.chunks])).toEqual([
@@ -693,6 +704,45 @@ describe('the kept graph', () => {
     expect(db.prepare('SELECT COUNT(*) FROM graph_node_positions').pluck().get()).toBe(1)
     const last = slots[2000] ?? -1
     expect(db.prepare('SELECT x, y FROM graph_layout WHERE slot = ?').raw().get(last)).toEqual([last + 9, 9 - last])
+  })
+
+  // The open's settle (E84's follow-up, the user's answer of 2026-12-02): an
+  // open that finds new nodes beside placed ones settles them there, and
+  // names no one as having placed them (`movementSavedAs`), so its places
+  // are layout, the shared document keeps none, and the save runs the same
+  // statements whatever the new nodes' count.
+  it('an open’s settle saves the new nodes it places as layout, no own place, its statements the same for 20 as for 2,000', () => {
+    const { ctx, slots } = largeGraph()
+    // A graph with 50 nodes placed; the rest are new.
+    saveLayout(ctx, slots.slice(0, 50), s => [s, -s])
+    settleGraph(db)
+    takeGraphDelta(db)
+    const window = new HeldGraph(openGraph(ctx, 0))
+    const kept = (from: number, count: number, by: number) => {
+      const fresh = slots.slice(from, from + count)
+      const scene = { seq: 0, slots: fresh, x: fresh.map(s => s + by), y: fresh.map(s => by - s) }
+      const saves = placesSaved(scene, fresh.map((_, i) => i), movementSavedAs(false, null), 20_000)
+      expect(saves.map(save => [save.whole, save.hand])).toEqual([[undefined, []]])
+      return statementsOf(() => {
+        for (const save of saves) expect(saveGraphPlaces(ctx, save, 0)).toBe(count)
+      })
+    }
+    const few = kept(50, 20, 3)
+    const many = kept(70, 2000, 5)
+    expect(many).toBe(few)
+    expect(few).toBeLessThanOrEqual(40)
+    expect(db.prepare('SELECT COUNT(*) FROM graph_node_positions').pluck().get()).toBe(0)
+    const layout = (slot: number) => db.prepare('SELECT x, y FROM graph_layout WHERE slot = ?').raw().get(slot)
+    expect(layout(slots[50] ?? -1)).toEqual([(slots[50] ?? -1) + 3, 3 - (slots[50] ?? -1)])
+    expect(layout(slots[2069] ?? -1)).toEqual([(slots[2069] ?? -1) + 5, 5 - (slots[2069] ?? -1)])
+    // A window's copy follows by the change set, and one opening the graph now stands where it does.
+    settleGraph(db)
+    expect(window.apply(1, takeGraphDelta(db) ?? { nodes: [], edges: [], labels: [], tags: [] })).toBe(true)
+    expect(sorted(held(window).nodes)).toEqual(sorted(held(new HeldGraph(openGraph(ctx, 1))).nodes))
+    // A rebuild of the graph from the index loses none of them.
+    const placed = placesById(db)
+    buildGraph(db)
+    expect(placesById(db)).toEqual(placed)
   })
 
   it('builds the same graph again from the same index', () => {

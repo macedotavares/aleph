@@ -56,7 +56,7 @@ copy of each in the folder's hidden `.aleph/` (positions in 64 files by group,
 workspace's settings (V2, `docs/plans/v2-self-contained-workspace.md`), which a session
 keeps in its index too, a row a setting (`workspace_settings`, `keepSettingsIn`, EA13c).
 The document between your devices keeps all three, but a run of the whole graph's
-layout and the neighbours a drop's settle moved (E84), which only its files carry (`graph_layout`, by slot), and the computer that writes the
+layout, the neighbours a drop's settle moved and the new nodes an open's settle places (E84), which only its files carry (`graph_layout`, by slot), and the computer that writes the
 files writes their copies, naming each version in its `device.json`: an open or a write
 takes a named version as read, and a change nobody named as an edit by hand
 (`workspace-files.ts`, `CopyRules`).
@@ -704,7 +704,11 @@ graph's places sends its chunks whole. Those layout
 writes mark no group of the places' files (`layoutIsQuiet`): the drop writes
 the groups of its own places, and the close or a workspace switch writes the
 rest (`PlacesCopy.owed`). A second computer sees the neighbours move once it
-reads those files.
+reads those files. An open that finds up to 2,000 new nodes beside placed
+ones settles them there, and its settle names no one as having placed them
+(`movementSavedAs`, `src/lib/graph-saves.ts`; the user's answer of
+2026-12-02): they are layout places, saved by the same path, and the shared
+document keeps none of them.
 
 The rules this area keeps, and the tests that hold them:
 
@@ -715,7 +719,9 @@ The rules this area keeps, and the tests that hold them:
   A drop's settle writes own places for what a person placed alone, and its
   statements don't grow with its neighbours (`graph-kept.test.ts`); its
   neighbours' layout places reach the files at the close
-  (`graph-places.test.ts`, `e2e/graph-drag.spec.ts`).
+  (`graph-places.test.ts`, `e2e/graph-drag.spec.ts`). An open's settle
+  writes no own place, and its statements don't grow with the new nodes
+  (`graph-kept.test.ts`, `graph-saves.test.ts`, `e2e/graph-drag.spec.ts`).
 
 ## The semantic index
 

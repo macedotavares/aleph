@@ -845,7 +845,8 @@ the workspace's settings travel in the document too; their files in
 64 files alone (EA14d part 5, §12.5). So do the neighbours a drop moves as
 they settle around it (E84): the node dragged and the nodes pushed from
 under it are own positions, and the rest reach the files when the workspace
-closes.
+closes. The same holds for the new nodes the Graph settles beside placed
+ones as it opens: they are layout, and none travels in the document.
 
 A row's text edited on two computers apart keeps the later edit, the other
 beside it as a copy; a row moved two ways keeps the later move, and a move

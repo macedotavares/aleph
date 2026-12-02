@@ -2592,7 +2592,7 @@ within 100 ms.
 
 **2026-11-29, at a million** (`1m-ea15b` and `1m-ea15b-e102`, the same code for this gesture): the undo of the tag deleted held the main process 68 and 65 ms and showed its change 1,248 and 1,250 ms after the key. The delete itself held 950 and 966 ms across its 2.5 minutes of slices; the second computer's take of it, 1,316 and 1,264 ms. Part 17 was in both builds: the million's numbers are its measurement, and they hold no change from it at this size.
 
-### E84 — A node dragged in the Graph saves every node the release moved *(fixed 2026-12-02; the open's settle still makes own places, and a group file is written whole)*
+### E84 — A node dragged in the Graph saves every node the release moved *(fixed 2026-12-02, the open's settle with it; a group file is written whole)*
 
 Found 2026-11-27 in the planning of EA15c: one drag ran 14,055 statements
 and wrote 304 KB at 10k, and 24,558 statements and 675 KB at 28k: 1,979
@@ -2650,11 +2650,32 @@ What stays open:
 - **The smaller copy saved 42 own places, the grown one 2.** 35 of the
   smaller copy's neighbours held an own place already, and the answer keeps
   saving those as own. The Graph's open in the same run made 50: it settles
-  up to 2,000 nodes new to a placed graph and saves each as its own place.
-  Those nodes are the layout's by the same reasoning. It waits for the
-  user's word, since it changes what travels in the shared record. A
-  workspace dragged before this change holds many such places, and nothing
+  up to 2,000 nodes new to a placed graph and saved each as its own place.
+  A workspace dragged before this change holds many such places, and nothing
   tells a hand's place from a settle's afterwards.
+
+**The open's settle, fixed 2026-12-02** (the user's answer that day:
+layout only; commit 3ff035fc). A settle's end always names who placed its
+nodes (`movementSavedAs`, `src/lib/graph-saves.ts`): a drop's hand, or no
+one for an open's. The open's new nodes are layout places by E84's path,
+one statement whatever their count, and the shared document keeps none.
+The budgets' run of 2026-12-02 on 3ff035fc:
+
+| | 9,847 blocks, before | after | 28,397 blocks, before | after |
+|---|---|---|---|---|
+| The Graph's open: statements | 776 | 77 | 6,758 | 6,755 |
+| The Graph's open: files, bytes | 37, 82 KB | 0, 0 | 64, 358 KB | 64, 366 KB |
+| The drag: statements | 567 | 192 | 122 | 126 |
+| The drag: files, bytes | 31, 71 KB | 8, 18 KB | 3, 12 KB | 3, 12 KB |
+
+The grown copy's open lays the graph out whole (no node placed before), so
+it moves nothing there. The smaller copy's drag still saves a few more own
+places than the grown one's: its neighbours that hold own places from the
+workspace it was copied from, which the answer keeps as own.
+`graph-kept.test.ts` holds an open's settle of 20 and of 2,000 new nodes to
+the same statements and no own place; `e2e/graph-drag.spec.ts` holds the
+new nodes out of the places files until the close, and in place across a
+relaunch and a reopen from the folder.
 - **A place's group file is written whole**, and a group holds a 64th of
   the nodes, so each own place's file grows with the graph: about 2 KB a
   file at 9,847 blocks and 6 KB at 28,397.
