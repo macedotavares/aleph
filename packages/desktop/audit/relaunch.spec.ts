@@ -6,9 +6,16 @@
 // settles, and once more after that. For each launch: the main process's
 // longest hold, the statements the open ran outside any call from the
 // window, the rows they wrote, the large tables they read whole, and a CPU
-// profile of the main process from its start (`ALEPH_AUDIT_PROFILE=1`).
+// profile of the main process from its start (`ALEPH_AUDIT_PROFILE=1`). Since
+// E104 (docs/plans/e104-relaunch-fields-owed.md) also the turns that settled
+// the fields the last session owed (`owed`), the time the Map's pins took in
+// the open's record (`pins`), and the main process's heap held alive.
 //
 //   AUDIT_INDEX_MINUTES=0 ALEPH_AUDIT_PROFILE=1 AUDIT_SPEC=relaunch.spec.ts AUDIT_APP=<build> AUDIT_WORKSPACE=<folder> AUDIT_LABEL=rl-28k pnpm efficiency
+//
+// The same at 500k and a million, on folders grown with `pnpm grow-workspace
+// --blocks 500000` and `1000000`, each alone on the Mac (AUDIT_LABEL=rl-500k,
+// rl-1m).
 //
 // `PROBE_ONLY=quiet` stops after the two quiet launches.
 
@@ -39,10 +46,28 @@ interface Launch {
   written: number
   whole: number
   byTime: Array<{ ms: number; count: number; changes: number; whole: string[]; sql: string }>
+  /** The turns that settled the fields the last session owed (E104), from the launch's log line; null when it printed none. */
+  owed: { nodes: number; turns: number; ms: number; longest: number } | null
+  /** The ms of every statement in the open's record on the Map's pins (`pin_changes`, `place_notes`), in any scope. */
+  pins: number
+  /** The main process's heap held alive after a collection, MB. */
+  heap: number | undefined
 }
 
-function read(name: string, m: Measured): Launch {
+const OWED_LINE = /\[startup\] the fields the last session owed: (\d+) nodes settled in (\d+) turns over (\d+) ms, the longest (\d+) ms/
+
+/** The last line of the turns in `lines`, read. */
+function owedOf(lines: readonly string[]): Launch['owed'] {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = OWED_LINE.exec(lines[i] ?? '')
+    if (m !== null) return { nodes: Number(m[1]), turns: Number(m[2]), ms: Number(m[3]), longest: Number(m[4]) }
+  }
+  return null
+}
+
+function read(name: string, m: Measured, log: readonly string[]): Launch {
   const own = m.main.sql.filter(q => q.db === 'index.db' && OPEN_SCOPE in q.scopes)
+  const pins = m.main.sql.filter(q => q.db === 'index.db' && /pin_changes|place_notes/.test(q.sql))
   return {
     name,
     path: m.path,
@@ -55,6 +80,9 @@ function read(name: string, m: Measured): Launch {
       .sort((a, b) => b.ms - a.ms)
       .slice(0, 12)
       .map(q => ({ ms: Math.round(q.ms * 10) / 10, count: q.count, changes: q.changes, whole: q.whole ?? [], sql: q.sql.slice(0, 200) })),
+    owed: owedOf(log),
+    pins: Math.round(pins.reduce((n, q) => n + q.ms, 0) * 10) / 10,
+    heap: m.memory?.live?.main,
   }
 }
 
@@ -63,13 +91,14 @@ test('a relaunch on the kept index', async () => {
   const s = await openSession(label)
   const launches: Launch[] = []
   const relaunch = async (name: string) => {
+    const logFrom = s.run.log.length
     await s.relaunch()
     // The open's own record: `relaunch` records it, then what it set off.
     const m = s.run.results.findLast(r => r.gesture === 'open, index kept')!
     m.gesture = `open, index kept: ${name}`
     const profile = join(outDir, `${label}-${name.replace(/[^a-z0-9]+/gi, '-')}.cpuprofile`)
     await s.app.evaluate((_e, path) => (globalThis as unknown as { __alephAudit: { launchProfile(path: string): Promise<boolean> } }).__alephAudit.launchProfile(path), profile)
-    const l = read(name, m)
+    const l = read(name, m, s.run.log.slice(logFrom))
     launches.push(l)
     console.log(`[probe] ${JSON.stringify(l)}`)
   }
