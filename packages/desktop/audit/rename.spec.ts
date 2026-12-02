@@ -25,6 +25,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { openSession, type Measured, type Session } from './harness.js'
 import { findTargets } from './targets.js'
+import { STEP_COSTS, tooLargeForAStep } from '../electron/main/org-sync/step-costs.js'
 
 const label = process.env['AUDIT_LABEL'] ?? 'rename'
 const outDir = resolve(import.meta.dirname, 'results')
@@ -213,6 +214,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
   console.log(`[probe] ${s.run.blocks} blocks; node ${id}${id === t.named.id ? ` "${t.named.title}"` : ''}, named by ${holders} values`)
   const out: Record<string, unknown> = { label, blocks: s.run.blocks, node: id, holders }
   let apart: string[] = []
+  /** Each large month the catch-up wrote, its writes, and the most its end and its pages ahead allow (E107). */
+  const largeMonths: Array<{ path: string; mb: number; writes: number; most: number }> = []
   try {
     if (holders === 0) throw new Error('no value names that node')
     // As the catalogue (EA15b part 9): the node's page, End (on the Mac a
@@ -284,7 +287,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     // The main process's heap through the catch-up, sampled from here every
     // 200 ms (E107): the inspector runs each read inside a long task too, so
     // a sample can land in the middle of a step.
-    const heap = { start: 0, peakUsed: 0, peakTotal: 0, samples: 0 }
+    // Each sample's time of day and MB used, and when the peak came (E107's landing).
+    const heap = { start: 0, peakUsed: 0, peakTotal: 0, samples: 0, series: [] as Array<[number, number]>, peakAt: 0 }
     // Kept with the results as it goes, so a run the app quits still says its peak.
     out['heapSampled'] = heap
     let sampling = true
@@ -295,6 +299,8 @@ test('a word typed in a node many values name, and the catch-up', async () => {
           return [m.heapUsed, m.heapTotal] as const
         })
         if (heap.samples === 0) heap.start = used
+        heap.series.push([msOfDay(stampNow()), Math.round(used / 1_048_576)])
+        if (used > heap.peakUsed) heap.peakAt = msOfDay(stampNow())
         heap.peakUsed = Math.max(heap.peakUsed, used)
         heap.peakTotal = Math.max(heap.peakTotal, total)
         heap.samples++
@@ -336,6 +342,24 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     const held = most(measures.map(m => m.main.held ?? 0))
     const drawn = steps.filter(x => x.kind === 'rendered' && x.drawn !== undefined).map(x => x.drawn!)
     const mb = (bytes: number) => Math.round(bytes / 1_048_576)
+    // The longest wait from the first step that rendered since a landing to the landing that wrote it (E107).
+    let lagMs = 0
+    let since: number | null = null
+    for (const x of steps) {
+      if (x.kind === 'rendered') since ??= msOfDay(x.at)
+      if (x.kind !== 'landed' || since === null) continue
+      lagMs = Math.max(lagMs, msOfDay(x.at) - since)
+      since = null
+    }
+    // Each large month written, against its end and one landing for each 64 Mi characters of its pages ahead.
+    largeMonths.push(
+      ...written.byFile
+        .filter(f => /^library\/-?\d+-\d{2}\.org$/u.test(f.path) && tooLargeForAStep(f.size))
+        .map(f => ({ path: f.path, mb: f.size / 1_048_576, writes: f.writes, most: Math.floor(f.size / STEP_COSTS.landChars) + 1 })),
+    )
+    // How long after the landing before it the heap's peak came.
+    const landedBefore = landings.filter(x => msOfDay(x.at) <= heap.peakAt).at(-1)
+    const peakAfterLanding = landedBefore === undefined ? null : heap.peakAt - msOfDay(landedBefore.at)
     const catchUp = {
       ended: how,
       saves: all.length,
@@ -356,7 +380,10 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       totalMs: first === undefined || last === undefined ? null : msOfDay(last.at) - (msOfDay(first.at) - first.took),
       fromEditEndMs: last === undefined ? null : msOfDay(last.at) - msOfDay(endedAt),
       /** The main process's JS heap from the edit's end through the catch-up, MB (E107). */
-      heap: { startMB: mb(heap.start), peakUsedMB: mb(heap.peakUsed), peakTotalMB: mb(heap.peakTotal), samples: heap.samples },
+      heap: { startMB: mb(heap.start), peakUsedMB: mb(heap.peakUsed), peakTotalMB: mb(heap.peakTotal), samples: heap.samples, series: heap.series },
+      lagMs,
+      largeMonths,
+      peakAfterLanding,
       /** The characters each rendered step rendered, M (E107). */
       drawn: { median: median(drawn), most: most(drawn) },
       list: steps,
@@ -398,6 +425,12 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       `[probe] the catch-up's heap: from ${catchUp.heap.startMB} MB to a peak of ${catchUp.heap.peakUsedMB} MB used, ${catchUp.heap.peakTotalMB} MB allocated (${catchUp.heap.samples} samples)`,
     )
     console.log(`[probe] a step rendered ${catchUp.drawn.median} M characters, ${catchUp.drawn.most} at most`)
+    console.log(
+      '[probe] catch-up: each large month written: ' +
+        largeMonths.map(m => [m.path, String(m.writes), 'times (at most', String(m.most) + ')'].join(' ')).join(', '),
+    )
+    console.log('[probe] the longest wait from a rendered step to its landing: ' + String(lagMs) + ' ms')
+    console.log("[probe] the heap's peak came " + String(peakAfterLanding) + ' ms after the landing before it')
     console.log(`[probe] heap after: main ${summary.heapAfter?.main} MB, window ${summary.heapAfter?.window} MB`)
     for (const x of steps) {
       const what =
@@ -424,4 +457,5 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     await s.close()
   }
   expect(apart, 'a save that differs from a full render, or a trash file that lagged the index').toEqual([])
+  for (const m of largeMonths) expect(m.writes, m.path + ' written more often than its end and its pages ahead allow').toBeLessThanOrEqual(m.most)
 })
