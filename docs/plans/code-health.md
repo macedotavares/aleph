@@ -297,7 +297,9 @@ it in reach:
    tags ranked by how often they are referenced, in the manner of Aider's
    repo map), written to `docs/repo-map.md` and regenerated at commit by
    lefthook so it cannot go stale.
-2. `pnpm find-similar <name or signature>`: searches exported function names,
+2. (Built 2026-12-02, `docs/quality/gates.md`, Finding what exists, on the
+   TypeScript compiler already in the repo and no ts-morph, so no dependency
+   is added.) `pnpm find-similar <name or signature>`: searches exported function names,
    their signatures and a hash of each normalised body, built on ts-morph.
    It finds a renamed copy that jscpd misses. CLAUDE.md gains one line for it
    (a new rule: run it before writing a helper), and a `UserPromptSubmit` or
