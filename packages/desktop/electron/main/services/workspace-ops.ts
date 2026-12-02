@@ -6,7 +6,7 @@
 // the API).
 //
 // A ref is a block id or a unique start of one (8 characters or more), a
-// caller's alias (the backlog's lists, an `open/<area>` under its Open), or
+// caller's alias (the backlog script's lists), or
 // `$name`, a row an earlier `add` in the same batch named.
 
 import { flattenOrgLabel } from '@aleph/org'
@@ -49,15 +49,6 @@ export function resolveRef(db: Db, ref: string, named: Map<string, string>, alia
   }
   const list = aliases[ref]
   if (list !== undefined) return list
-  if (ref.startsWith('open/') && aliases['open'] !== undefined) {
-    const name = ref.slice(5)
-    const ids = db
-      .prepare('SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content = ?')
-      .pluck()
-      .all(aliases['open'], name) as string[]
-    if (ids.length !== 1) throw new Error(`${ids.length === 0 ? 'no' : 'more than one'} area named “${name}” under Open`)
-    return ids[0]!
-  }
   if (ref.length < 8) throw new Error(`“${ref}” is too short for an id`)
   const ids = db.prepare('SELECT id FROM blocks WHERE id LIKE ?').pluck().all(`${ref}%`) as string[]
   if (ids.length !== 1) throw new Error(`${ids.length === 0 ? 'no row' : 'more than one row'} with an id starting ${ref}`)

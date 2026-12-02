@@ -4,6 +4,10 @@ What Claude Code sessions in the cloud ran, newest first, so the Mac's session
 can join their results to its own (`docs/testing.md`, In the cloud). A run
 holds for its commit: after a merge or a change, run it again. Times here are
 the cloud's and say nothing of the Mac's; counts and pass or fail carry over.
+Since 2026-12-02 a run changes the backlog itself, the issues of
+`macedotavares/aleph-backlog` (`docs/backlog.md`), and names what it changed,
+leaving nothing of the backlog for the Mac. Entries before that date stay as
+they were.
 
 Each run: the date, the branch and commit, the machine, what ran, how long it
 took, and every failure sorted three ways:

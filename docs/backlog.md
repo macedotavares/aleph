@@ -1,92 +1,198 @@
 # The backlog, as it runs
 
-How the backlog in the workspace is written and kept, read before filing,
-ticking or changing the queue. The rules are in `CLAUDE.md`; the design and
-its history in `docs/plans/backlog-in-aleph.md`. Moved word for word from
-`CLAUDE.md` on 2026-11-21, at the user's word.
+The backlog is the issues of `macedotavares/aleph-backlog`, a private
+repository, since 2026-12-02 (`docs/plans/backlog-in-issues.md`). Every
+session reads and changes it as it works, on the Mac and in the cloud. You
+write bugs and ideas in the Inbox under 🔘 Aleph › ✅ Tasks, in Aleph, and the
+Mac's session files each row as an issue. Read this file before filing,
+ticking or changing the queue. It is the standing ask: a session files,
+comments, labels and closes there without asking each time.
 
-## Where it lives, and the tool
+## Reaching it
 
-**The backlog lives in the workspace**, under 🔘 Aleph › ✅ Tasks in
-`showoff.org` (`aleph://id/9a99e57e-be58-443d-833d-34a8e7797c65`), since
-2026-10-19 (`docs/plans/backlog-in-aleph.md`). The workspace folder sits in
-iCloud Drive since 2026-10-21, `~/Library/Mobile
-Documents/com~apple~CloudDocs/showoff/`. The user writes bugs and ideas in its
-Inbox, in Aleph, and it is the only place items live. Read and change it with
-`pnpm backlog` in `packages/desktop` (`scripts/backlog.ts`): `show` prints
-rows with their ids, tags, fields and notes; `apply` makes a batch of changes
-through Aleph's own services and writes the file once, checked; `watch`, run
-under the Monitor tool through a session, prints each row that lands in the
-Inbox, to be filed then. A running Aleph reloads what the tool writes (LR1).
-Don't edit the file by hand.
+- Every call is `gh api` (REST), on the Mac and in the cloud alike. In the
+  cloud, GraphQL and the `gh issue` command are refused. On the Mac, the
+  account is `macedotavares` (`gh auth switch --user macedotavares`).
+- In a cloud session, attach the repository before the first call: the
+  `add_repo` tool, `macedotavares/aleph-backlog`, push access. A session
+  started with it selected has it already.
+- Page lists with `per_page=100&page=N`. `--paginate` can stop after the
+  first page.
+- A cloud session's comments end with the footer its harness adds.
+- Writes that create content (issues, comments) go one a second. On a 403 or
+  429, wait the `Retry-After` time (60 seconds if none is given) and go on.
 
-## Items, their rows and fields
+```
+B=repos/macedotavares/aleph-backlog
+gh api "$B/issues?state=open&per_page=100&page=1"                    # open items, page 1
+gh api "$B/issues/12" ; gh api "$B/issues/12/comments?per_page=100"   # one item, whole
+gh api -X GET search/issues -f q='repo:macedotavares/aleph-backlog is:open label:question,ask-first'
+gh api $B/issues -f title='…' -f body='…' -f 'labels[]=bug' -f 'labels[]=area:outliner' -f 'labels[]=app:desktop' -F milestone=1
+gh api $B/issues/12/comments -f body='Claude, 2026-12-04: …'
+gh api -X PATCH $B/issues/12 -f body='…'                              # the body, edited in place
+gh api $B/issues/12/labels -f 'labels[]=in-progress'
+gh api -X DELETE $B/issues/12/labels/in-progress
+gh api -X PATCH $B/issues/12 -f state=closed -f state_reason=completed
+```
 
-The `backlog` skill (`~/.claude/skills/backlog/`) is the routine, with the
-workspace where it says `TASKS.md`: filing the Inbox, "what's next?", answers
-written under their items, `[ASK FIRST]` items planned with the user, ticking,
-archiving. In the workspace, an item is a row under its area in Open whose
-text is the outcome sentence, tagged with its type (`#bug`, `#improvement`,
-`#feature`, `#question`, `#chore`, each extending `#backlog`, which extends
-`#tarefa`). Its note is the Filed line with the user's words; its children are
-the labelled rows (`Claude, filing:`, `Run:`, the skill's routing line,
-rewritten in place since 2026-11-19, `Your answer, <date>:`, `Claude,
-<date>:`, `Status:`). `#backlog`'s fields: `Flags` (Critical, Ask first),
-`Plan`, `Brings it back`, `Commit`, `App`. Through `#tarefa` it has
-`iniciativa`, the item's phase: one of the six `#iniciativa` nodes under 🔘
-Aleph (Phase 1 to Phase 5, and Unscheduled), each part of 🔘 Aleph by its
-`projecto`; `estado`, its state (`activo` open, `em curso` while it's built,
-`pausado` parked, `terminado` ticked); and `criada` and `concluída`, set by
-Block created and Task done. A new item takes Phase 1 and `activo` unless it
-waits for a later phase. Work starting on an item sets `em curso`.
+The milestones are numbered in order: 1 to 5 are Phase 1 to Phase 5, 6 is
+Unscheduled and 7 is Website.
 
-## Parked
+## An item
 
-Parked is a row under ✅ Tasks holding the parked items (since 2026-11-16; a
-search node before): parking an item sets `pausado`, gives it Unscheduled or
-its phase, and moves it from its area into Parked; unparking moves it back.
+- **Title**: the outcome sentence. A sentence over 250 characters is cut with
+  an ellipsis, and the body opens with `**Outcome:**` and the whole sentence.
+- **Body**, edited in place:
+  - `Filed <date>, from your Inbox: "<your words, as you wrote them>"`.
+    Items that come from elsewhere say so: "from a cloud run", "from the
+    decision round of <date>".
+  - `**Claude, filing:**` the reading, `**Run:**` the routing line (below).
+  - `**Plan:** docs/plans/<name>.md`, once there is one.
+  - `**Brings it back:**` on a parked item.
+  - `**Commit:**` on an item that names its commit in the body.
+  - Its screenshots, as links to `screenshots/<issue>-<n>.<ext>` in the
+    repository.
+- **Comments**, each starting with its label: `Your answer, <date>:` (your
+  words, when you answer in a session), `Claude, <date>:`, `Status:`. A
+  comment you write on GitHub needs no label: one that starts with none of
+  these is your answer. The items imported on 2026-12-02 keep their earlier
+  rows in the body, each with its label in bold.
+- **Labels**:
+  - one type: `bug`, `improvement`, `feature`, `question` or `chore`
+    (`instruction` is below; `discussion` joins `question` on an item open for
+    talk);
+  - one area, `area:<name>`: lowercase, hyphens for spaces, `&` as `and`
+    (`area:org-file-and-data-integrity`). A parked item imported on
+    2026-12-02 has none, since parking took it out of its area;
+  - its apps, any of `app:desktop`, `app:phone`, `app:server`;
+  - its flags, `critical` and `ask-first`;
+  - `in-progress` while it is built, `parked` while it is parked.
+- **Milestone**: its phase. A new item takes Phase 1 unless it waits for a
+  later phase. Unscheduled and Website are milestones of their own.
+- **Closed** as completed when it ships. Closed as not planned when it is
+  dropped, with a `Claude, <date>:` comment saying why.
+
+## The routing line
+
+Every item carries a `Run:` line in its body: who does the work, at what model
+and effort. The `backlog` skill on the Mac holds the whole method (the four
+axes, the inline exception, "The model a run takes"); this is what a session
+without the skill needs.
+
+```
+**Run:** subagent · Plan: required · Planner: opus/high · Executor: sonnet/medium · Why: <one line>
+**Run:** inline · Plan: none · Executor: main session · Why: <one line>
+```
+
+- `Run:` is `inline` or `subagent`; `Plan:` is `none`, `required` or `done`,
+  and once done, `Plan doc:` links the plan.
+- Models, lowest first: haiku, sonnet, opus, fable. Effort, lowest first: low,
+  medium, high, xhigh, max.
+- Each subagent runs at the model and effort its item's line names, above the
+  session's model too: the line is the user's go-ahead (his word, 2026-11-20).
+  Any other subagent or workflow asks first.
+- The line is rewritten in place when the item is triaged again, its `Why:`
+  saying what changed and when. A line written before 2026-11-20 may carry a
+  `Capped:` note: score it again before dispatch.
 
 ## The apps
 
-One backlog serves both apps (since 2026-10-22,
-`docs/plans/backlog-in-aleph.md`, The apps): `App` names the apps an item's
-work changes, Desktop, Phone or Server (`packages/api`), one or more. The area
-stays what the user sees, and the phase says when. Filing sets `App` from the
-user's words. The phone reads the graph and captures into today, and edits
-nothing else, so typing, editing, dragging, Settings, History and the Graph
-are Desktop. "Phone", "iPhone", "mobile", or a screenshot with iOS's status
-bar is Phone. A change to what a row or a page shows is Desktop and Phone,
-since the phone draws its rows itself (M3's row checklist); so are the
-snapshot and the filing of captures. An item about the docs or the backlog
-itself takes none. When the words fit both apps and nothing picks one, ask, in
-one question, before filing or coding. A capture made on the phone stays on
-its day until the user moves it to the Inbox. The Phone search under ✅ Tasks
-lists the open items that carry Phone.
+One backlog serves both apps. An item's `app:` labels name the apps its work
+changes: Desktop, Phone, or Server (`packages/api`). The area stays what you
+see, and the milestone says when.
 
-## Ticking, and Done
+- **Desktop.** The phone reads the graph, captures into today and edits
+  nothing else. So typing, editing, dragging, Settings, History and the Graph
+  are Desktop.
+- **Phone.** "Phone", "iPhone", "mobile", or a screenshot with iOS's status
+  bar.
+- **Both.** A change to what a row or a page shows, since the phone draws its
+  rows itself (M3's row checklist). The snapshot and the filing of captures
+  are both too.
+- **None.** An item about the docs or the backlog itself.
 
-A shipped item is ticked right after the implementation's commit, with its
-`Status:` row and the commit in `Commit`; each filing moves the items ticked
-before it to Done (`aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f`), under a
-new dated row at its top. Where the skill archives to `docs/archive/done.md`,
-Done is the archive: it holds every finished item, the ones from that file
-included (moved in on 2026-10-19), newest first.
+When the words fit both apps and nothing picks one, ask, in one question,
+before filing or coding. A capture made on the phone stays on its day until
+you move it to the Inbox.
 
-## The queue and decision rounds
+## Filing
 
-Aleph's own part: Next Up's queue is the current phase's stages from
-`docs/roadmap.md`, each naming the items it takes, and "what's next?" checks
-the two ledgers below alongside it. A decision round (the `backlog-decisions`
-skill) asks about every item waiting on the user, starting from the Waiting on
-you search (`#question`, or Ask first) and reading wider, and closes with a
-checkbox row of its own at the queue's top naming the items its answers
-unblocked: they go before the current stage, and the row is ticked once they
-ship. Each queue row is a checkbox, ticked when its stage ships, its text
-keeping the date ("25. Cmd+F names first, shipped 2026-10-20."): the
-workspace's checkboxes and fields carry a state, and no emoji checkmark stands
-in for one (the user's word, 2026-10-20).
+- **From the Inbox, on the Mac.** `pnpm backlog show inbox` in
+  `packages/desktop` lists its rows. During a session, `pnpm backlog watch`
+  under the Monitor tool prints each row as it lands. For each row:
+  1. File the issue as above, with your words in the Filed line.
+  2. If the row holds a picture, copy its file from the workspace folder into
+     a clone of the repository as `screenshots/<issue>-<n>.<ext>`. Commit and
+     push it, and link it from the body.
+  3. Send the row to the Trash:
+     `pnpm backlog apply '[{"op":"trash","id":"<id>"}]'`.
 
-## TASKS.md
+  One session files the Inbox at a time: the one running `watch`.
+- **From anywhere else**, on either machine: file straight into the issues.
+  That covers a cloud run's findings, a brainstorm, and an answer that splits
+  an item. Nothing is handed off.
+- **New issues on the public repository**, once the code is public, are filed
+  here as items that link to them.
+- **An `#instruction` row** goes into the doc every session reads
+  (`docs/testing.md`, `CLAUDE.md`, or its ledger). It is filed as an issue
+  labelled `instruction`, and the commit that writes it closes the issue.
 
-`TASKS.md` at the root is a pointer; the file as it was is
-`docs/archive/tasks.md`, and `docs/archive/done.md` points at Done.
+## Working an item, and ticking
+
+- Work starting on an item adds `in-progress`.
+- The commit that ships an item ends its message with one line per item:
+  `Closes macedotavares/aleph-backlog#12`. When that commit reaches `main`,
+  GitHub closes the item and links the commit. The Mac merges with merge
+  commits, which keep a branch's commits as they are, so a cloud branch's
+  commit closes its items when the Mac merges it.
+- Right after the push, the session that made the commit posts
+  `Status: <what shipped>, in <short id> on <branch>.` and removes
+  `in-progress`.
+- An item finished with no commit (an answer, a decision) is closed by hand,
+  with its `Status:` comment.
+
+## Parked
+
+A parked item keeps its issue open, takes `parked`, keeps its milestone
+(Unscheduled or its phase), and gains a `**Brings it back:**` line. Unparking
+takes the label off.
+
+## Next Up, and decision rounds
+
+- **The queue is one issue**, "Next Up", labelled `queue` and pinned. Its body
+  is a task list in order. Each row is a stage of `docs/roadmap.md` naming the
+  items it takes, as `- [ ] 27. FX2, formula rows: #31, #44`. A shipped
+  stage's row is ticked, its text keeping the date:
+  `- [x] 25. Cmd+F names first, shipped 2026-10-20.` The checkbox carries the
+  state, and no emoji checkmark stands in for one (your word, 2026-10-20).
+- **To change it**, read the body and write it back at once. GitHub keeps each
+  version of the body.
+- **"What's next?"** is the first unticked row, checked with the four ledgers
+  (`CLAUDE.md`).
+- **A decision round** (the `backlog-decisions` skill on the Mac, or these
+  searches anywhere) asks about every item waiting on you. It starts from
+  Waiting on you and reads wider. It closes with a row of its own at the top
+  of Next Up, naming the items its answers unblocked. Those items go before
+  the current stage, and the row is ticked once they ship.
+
+## Searches
+
+| Was, under ✅ Tasks | Now |
+|---|---|
+| Waiting on you | `is:open label:question,ask-first` |
+| Open bugs | `is:open label:bug -label:parked` |
+| Phone | `is:open label:"app:phone" -label:parked` |
+| Phase 1 | `is:open milestone:"Phase 1"` |
+| Shipped this week | `is:closed reason:completed closed:>=<Monday's date>` |
+
+Each runs as `gh api -X GET search/issues -f q='repo:macedotavares/aleph-backlog <query>'`.
+The repository's README links each one for the browser.
+
+## Before 2026-12-02
+
+Items finished before the switch stay in the workspace, under ✅ Tasks › Done
+(`aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f`), newest first. The items
+that were open or parked then moved to the issues. Each issue's body names its
+block (`Moved from the workspace on 2026-12-02: aleph://id/…`), which Aleph's
+Trash and History keep. `docs/archive/tasks.md` is `TASKS.md` as it was until
+2026-10-19.

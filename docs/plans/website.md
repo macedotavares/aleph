@@ -205,7 +205,7 @@ The tree for the CMS node. Page titles give the routes. Part 4 writes it with fi
 | `activeDays` | days with a commit | git | distinct dates of `git log --format=%as main` | 88 |
 | `fixCommits`, `featCommits`, `perfCommits` | commits by type | git | subjects starting `fix`, `feat`, `perf` (with an optional scope) | 637, 586, 79 |
 | `plans` | plans written | `docs/plans/` | entries at its top level | 143 |
-| `itemsFiled` | backlog items | the workspace | headings with an id tagged `bug`, `improvement`, `feature`, `question` or `chore` | 929 |
+| `itemsFiled` | backlog items | the workspace, then `aleph-backlog` (item of 2026-12-02: `backlogFacts` reads both, each item counted once by the workspace id its issue names) | headings with an id tagged `bug`, `improvement`, `feature`, `question` or `chore` | 929 |
 | `bugsFixed` | bugs fixed | the workspace | those tagged `bug` and done | 352 |
 | `improvementsShipped` | improvements shipped | the workspace | tagged `improvement`, done | 319 |
 | `featuresShipped` | features shipped | the workspace | tagged `feature`, done | 93 |
@@ -436,7 +436,7 @@ Why: known files with set content, verified by reading them and by the scan.
    - `pnpm test:guarded` on every changed unit test file;
    - the changed e2e specs against a scratch build;
    - `pnpm private-scan`, expected to exit 0.
-8. CLAUDE.md gains the rule in For CLAUDE.md, below. The backlog skill's filing gains "read new GitHub issues (`gh issue list --state open --json number,title,body,url`) into the Inbox, each with its address", committed in `~/.claude` with its reason.
+8. CLAUDE.md gains the rule in For CLAUDE.md, below. Since 2026-12-02 (`docs/plans/backlog-in-issues.md`) public issues are filed as items of `macedotavares/aleph-backlog` that link to them (`docs/backlog.md`, Filing); nothing is read into the Inbox. The backlog skill's filing gains that, committed in `~/.claude` with its reason.
 9. Commit (a few commits: the files; the redaction; CLAUDE.md).
 
 ### Part 8: the history, and the public repository (opus, high)
@@ -475,7 +475,7 @@ Steps (for answer A to question 1; answer B is at the end):
 6. The main checkout: `git remote set-url origin` to the new repository, `git fetch origin --tags --force`, `git reset --hard origin/main`. This happens only with a clean tree and no worktree, checked again first. Untracked files at the root stay as they are. Old local branches are deleted.
 7. References:
    - A scratch script maps every old short id (7 to 12 characters) in tracked docs to the new one of the same length, from `commit-map`. Commit "docs: commit references follow the public history".
-   - A second script builds `pnpm backlog` ops: for each `Commit` value node in the workspace, an op `text` with the new short id. Run `--dry-run`, then apply. Expected: 325 or more changed. Check: `pnpm backlog show done --depth 3` shows new ids, and `git cat-file -e <id>^{commit}` holds for a sample of 20.
+   - A second script builds `pnpm backlog` ops: for each `Commit` value node in the workspace's Done, an op `text` with the new short id. Run `--dry-run`, then apply. Expected: 325 or more changed. Check: `pnpm backlog show done --depth 3` shows new ids, and `git cat-file -e <id>^{commit}` holds for a sample of 20. Since 2026-12-02 the open items live in `macedotavares/aleph-backlog`, so the same script also rewrites the short ids in the bodies and comments of its issues (`gh api -X PATCH` on `issues/<n>` and on `issues/comments/<id>`).
 8. Report to Miguel: commits kept, names replaced, references moved. The repository stays private until Part 9.
 
 If question 1 is answered B: skip steps 2 to 4 and 7. Make one commit of today's redacted tree with the chosen address in a new repository and push it. The old repository stays private as `aleph-archive`.

@@ -1,15 +1,18 @@
 # Tasks
 
-Aleph's backlog lives in the workspace since 2026-10-19, under
-🔘 Aleph › ✅ Tasks: [aleph://id/9a99e57e-be58-443d-833d-34a8e7797c65](aleph://id/9a99e57e-be58-443d-833d-34a8e7797c65).
-Write anything in its Inbox, in Aleph. Claude files it there, under Open,
-and ticks what ships.
+Aleph's backlog is the issues of the private repository
+[macedotavares/aleph-backlog](https://github.com/macedotavares/aleph-backlog),
+since 2026-12-02. Every session reads and changes it with `gh api`, on the Mac
+and in the cloud. Write anything in the Inbox under 🔘 Aleph › ✅ Tasks, in Aleph
+([aleph://id/a746a7ed-07b6-4df3-82f1-7330e0503689](aleph://id/a746a7ed-07b6-4df3-82f1-7330e0503689)),
+and the Mac's session files it as an issue.
 
-- The tool Claude reads and writes it with: `pnpm backlog` in
-  `packages/desktop` ([`scripts/backlog.ts`](packages/desktop/scripts/backlog.ts)).
-- The move, and the backlog's model: [`docs/plans/backlog-in-aleph.md`](docs/plans/backlog-in-aleph.md).
-- Every finished item, newest first, under a dated row per filing: Done,
-  under ✅ Tasks: [aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f](aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f).
-  The items `docs/archive/done.md` held moved there on 2026-10-19.
-- This file as it was until the move, with its dated ordering decisions:
+- How it runs (labels, milestones, filing, ticking, the queue, the searches):
+  [`docs/backlog.md`](docs/backlog.md).
+- The queue: the pinned issue "Next Up" in that repository.
+- Every item finished before the move, newest first, under a dated row per
+  filing: Done, under ✅ Tasks:
+  [aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f](aleph://id/5ac5c530-957b-4655-b05a-fae7f93f658f).
+- The move, and why: [`docs/plans/backlog-in-issues.md`](docs/plans/backlog-in-issues.md).
+- This file as it was until 2026-10-19, with its dated ordering decisions:
   [`docs/archive/tasks.md`](docs/archive/tasks.md).

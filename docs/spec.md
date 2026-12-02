@@ -23,7 +23,7 @@ The documents around it:
 | `CLAUDE.md` | How to build: the architectural rules and conventions every session follows. |
 | `docs/spec.md` | This file: what Aleph is and does. |
 | `docs/roadmap.md` | The phases ahead, in what order, and why. |
-| `TASKS.md` | Every open bug, idea and question, and the queue under Next up. |
+| `TASKS.md` | A pointer to the backlog: the issues of `macedotavares/aleph-backlog`, with the queue in the pinned Next Up issue. |
 | `docs/plans/` | One plan per stage, with the decisions taken while building it. |
 | `docs/architecture-audit.md` | The ledger of view-layer drift from CLAUDE.md rule §10. |
 | `docs/design-system.md` | Tokens, primitives, and the visual ledger. |

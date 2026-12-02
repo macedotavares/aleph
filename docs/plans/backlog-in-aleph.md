@@ -1,5 +1,8 @@
 # The backlog in Aleph
 
+Superseded on 2026-12-02 by [`backlog-in-issues.md`](./backlog-in-issues.md): the
+Inbox stays in Aleph, and the items moved to GitHub issues.
+
 Aleph's backlog moves from `TASKS.md` into the live workspace, under
 🔘 Aleph (#projecto) › ✅ Tasks, which you made on 2026-10-19 with Inbox,
 Next Up, Open, Parked and Done. You write in its Inbox in Aleph; Claude

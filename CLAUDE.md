@@ -14,25 +14,28 @@ conflicts with what's built or planned, or following it would harm the
 product or its development, use judgement and ask. Never justify a change
 by "the spec says so".
 
-**The backlog lives in the workspace**, under 🔘 Aleph › ✅ Tasks
-(`aleph://id/9a99e57e-be58-443d-833d-34a8e7797c65`), in the workspace folder
-in iCloud Drive (`~/Library/Mobile Documents/com~apple~CloudDocs/showoff/`).
-The user writes bugs and ideas in its Inbox, in Aleph, and it is the only
-place items live. Read and change it only with `pnpm backlog` in
-`packages/desktop`; don't edit the file by hand. The `backlog` skill is the
-routine, with the workspace where it says `TASKS.md`. How an item is written
-there (its tags, fields and labelled rows, its phase and state, `App`,
-Parked, Done, the queue and a decision round's row) is in `docs/backlog.md`:
-read it before filing, ticking or changing the queue. Its rules:
+**The backlog is the issues of `macedotavares/aleph-backlog`**, a private
+repository (since 2026-12-02, `docs/plans/backlog-in-issues.md`), read and
+changed by every session, on the Mac and in the cloud, with `gh api`. The
+user writes bugs and ideas in the Inbox under 🔘 Aleph › ✅ Tasks
+(`aleph://id/9a99e57e-be58-443d-833d-34a8e7797c65`), in Aleph, and the Mac's
+session files each row as an issue; `pnpm backlog` in `packages/desktop` reads
+the Inbox (don't edit the workspace file by hand). How an item is written (its
+labels, milestone, body and comments, the queue, a decision round's row,
+ticking) is `docs/backlog.md`: read it before filing, ticking or changing the
+queue. Its rules:
 
-- A shipped item is ticked right after the implementation's commit, with its
-  `Status:` row and the commit in `Commit`.
-- A state is a checkbox or a field; no emoji checkmark stands in for one (the
-  user's word, 2026-10-20).
+- The commit that ships an item says `Closes macedotavares/aleph-backlog#<n>`,
+  and the session posts its `Status:` comment right after the push.
+- A state is a checkbox, a label or the issue's state; no emoji checkmark
+  stands in for one (the user's word, 2026-10-20).
 - When an item's words fit both apps and nothing picks one, ask, in one
   question, before filing or coding.
 - An `#instruction` row in the Inbox goes into the doc every session reads
-  (`docs/testing.md`, this file, or its ledger), then is ticked into Done.
+  (`docs/testing.md`, this file, or its ledger), in a commit that closes its
+  issue.
+- A plan written before 2026-12-02 that says to file or tick with
+  `pnpm backlog` means this routine.
 
 The program plan lives at `docs/roadmap.md`: order, rationale, decisions,
 and the design notes for stages still ahead. It holds no item lists.
@@ -134,7 +137,7 @@ aleph/
     engine.md   ← How the engine works, area by area
     plans/      ← One plan per stage
   CLAUDE.md     ← This file
-  TASKS.md      ← A pointer to the backlog, which lives in the workspace
+  TASKS.md      ← A pointer to the backlog, which lives in GitHub issues
   docker-compose.yml
   .env.example
 
@@ -168,10 +171,11 @@ files would build. Anything the user makes must reach the files.
 - **The folder syncs.** Never put a `.git`, a lock file or a live database in
   the workspace folder, which syncs (`docs/plans/workspace-vault.md`; the
   design is `docs/roadmap.md`, Versioning and history).
-- **Writing from outside** (`packages/desktop/scripts/backlog.ts`): its
+- **Writing from outside** (`packages/desktop/scripts/backlog.ts`, the
+  workspace's writer for the Inbox, the CMS and the MCP guide's ops): its
   writes skip rule §11's approval only because a session the user directs is
   the user's hand. A feature that writes the workspace from outside (the API
-  and MCP server Parked in the backlog, import) starts from this path and
+  and MCP server Parked in the issues, import) starts from this path and
   from rule §11, and moves the ops out of the backlog's script once a second
   caller needs them.
 
@@ -366,7 +370,7 @@ edits stays automatic: Library filing, template copies following their
 source, labels following renames, the desktop filing the phone's captures.
 This extends the AI sandbox (spec §2, §16) to every outside source.
 A Claude Code session the user directs is the user's own hand, as a script
-they run is: its writes to the workspace (the backlog, through
+they run is: its writes to the workspace (the Inbox and the website's CMS, through
 `pnpm backlog`) reach the file directly, and History keeps each version.
 So is a connection the user turns on (the MCP and the API, off until then,
 `docs/plans/mcp-and-api.md`, 2026-11-14): turning it on is the approval,

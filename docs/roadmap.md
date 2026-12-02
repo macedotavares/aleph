@@ -1,9 +1,9 @@
 # Aleph Roadmap
 
 The program-level plan: the phases ahead, in what order, and why. It
-complements `spec.md` (the *what*) and the backlog, in the workspace under
-🔘 Aleph › ✅ Tasks since 2026-10-19 (every bug, idea and queued item; the
-user writes in its Inbox). This file
+complements `spec.md` (the *what*) and the backlog, the issues of
+`macedotavares/aleph-backlog` since 2026-12-02 (every bug, idea and queued
+item; the user writes in the Inbox under 🔘 Aleph › ✅ Tasks, in Aleph). This file
 holds no item lists. Shipped write-ups are archived verbatim in
 [`archive/roadmap-shipped.md`](./archive/roadmap-shipped.md).
 
@@ -107,7 +107,7 @@ The Parts this roadmap used until 2026-09-29 are mapped to phases under
 [Former Parts](#former-parts).
 
 When the user asks "what's next?", the answer is the first unchecked item
-under **Next Up** in the backlog, unless they name something else. Next up
+under **Next Up** (the pinned issue of `macedotavares/aleph-backlog`), unless they name something else. Next up
 follows phase 1's queue below. Check the audit and design-system ledgers
 alongside it.
 
@@ -1819,7 +1819,8 @@ The roadmap was organised in Parts until 2026-09-29. Plans, commits and
   with the rest when the author says. The stage is the count of stages the
   roadmap and its archive mark shipped under the phase, each ID once: 65
   for phase 1 on 2026-11-14.
-- Items (bugs, ideas, small fixes) live in `TASKS.md`. A stage
-  names the items it takes; `TASKS.md` lists them under Next up.
+- Items (bugs, ideas, small fixes) live in the issues of
+  `macedotavares/aleph-backlog` (`docs/backlog.md`). A stage names the items
+  it takes; the Next Up issue lists them.
 - When picking up a stage, plan it in `docs/plans/<stage-name>.md` before
   coding. The plan is for that PR; this roadmap is for the program.
