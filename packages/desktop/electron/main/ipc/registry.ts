@@ -34,6 +34,7 @@ import * as nodeSources from '../services/node-sources.js'
 import * as graph from '../services/graph.js'
 import * as graphFind from '../services/graph-find.js'
 import * as graphKept from '../services/graph-kept.js'
+import { saveGraphPlaces } from '../services/graph-place-saves.js'
 import { changeSeq, everythingSeq } from './graph-changed.js'
 import * as assetWidths from '../services/asset-widths.js'
 import * as trash from '../services/trash.js'
@@ -335,7 +336,7 @@ export const HANDLERS: Record<string, Handler> = {
   graph_slots: (c, x) => graphKept.graphSlots(c, a<string[]>(x, 'ids')),
   find_graph_nodes: (c, x) => graphFind.findGraphNodes(c, a(x, 'query')),
   get_graph_membership: (c, x) => graphKept.getGraphMembership(c, a(x, 'ids')),
-  save_graph_places: (c, x) => graphKept.saveGraphPlaces(c, a<GraphPlaces>(x, 'places'), everythingSeq()),
+  save_graph_places: (c, x) => saveGraphPlaces(c, a<GraphPlaces>(x, 'places'), everythingSeq()),
   clear_graph_positions: c => graphKept.clearGraphPositions(c),
 
   // --- attachments (A2, docs/plans/attachments.md) ---------------------------

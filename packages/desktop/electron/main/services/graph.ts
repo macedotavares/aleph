@@ -440,7 +440,7 @@ export function tagNodeLabel(tag: string): string {
   return `#${displayTagName(tag)}`
 }
 
-/** Each node's place saved, by its id: the Graph's saves by slot (`saveGraphPlaces`, graph-kept.ts), and a test's. */
+/** Each node's place saved, by its id: the Graph's saves by slot (`saveGraphPlaces`, graph-place-saves.ts), and a test's. */
 export function writeGraphPositions(ctx: Ctx, rows: ReadonlyArray<readonly [id: string, x: number, y: number]>): void {
   if (rows.length === 0) {
     return

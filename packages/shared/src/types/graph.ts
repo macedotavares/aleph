@@ -111,6 +111,13 @@ export interface GraphPlaces {
    * node's own place, which the document keeps.
    */
   whole?: true
+  /**
+   * A drop's settle (E84): the slots a person placed (the node dragged, the
+   * nodes pushed from under it) are saved as own places. Every other slot is
+   * a neighbour the settle moved: its own place where it holds one, else its
+   * layout place. Absent: a drag's, each an own place.
+   */
+  hand?: number[]
 }
 
 /** The slots of the nodes asked by id: null for an id the graph draws no node for. */
