@@ -78,8 +78,8 @@ async function watchNative(ws: Workspace): Promise<() => Promise<Array<{ t: numb
 async function paintedFrames(page: Page): Promise<() => Promise<Array<{ t: number; luma: number; sideSpread: number }>>> {
   const cdp = await page.context().newCDPSession(page)
   const shots: Array<{ t: number; data: string }> = []
-  cdp.on('Page.screencastFrame', (f: { metadata: { timestamp: number }; data: string; sessionId: number }) => {
-    shots.push({ t: f.metadata.timestamp * 1000, data: f.data })
+  cdp.on('Page.screencastFrame', (f) => {
+    shots.push({ t: (f.metadata.timestamp ?? 0) * 1000, data: f.data })
     void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId })
   })
   await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1, maxWidth: 400, maxHeight: 400 })

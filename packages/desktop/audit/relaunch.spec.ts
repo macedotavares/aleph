@@ -104,7 +104,7 @@ test('a relaunch on the kept index', async () => {
     const logFrom = s.run.log.length
     await s.relaunch()
     // The open's own record: `relaunch` records it, then what it set off.
-    const m = s.run.results.findLast(r => r.gesture === 'open, index kept')!
+    const m = s.run.results.filter((r) => r.gesture === 'open, index kept').at(-1)!
     m.gesture = `open, index kept: ${name}`
     const profile = join(outDir, `${label}-${name.replace(/[^a-z0-9]+/gi, '-')}.cpuprofile`)
     await s.app.evaluate((_e, path) => (globalThis as unknown as { __alephAudit: { launchProfile(path: string): Promise<boolean> } }).__alephAudit.launchProfile(path), profile)

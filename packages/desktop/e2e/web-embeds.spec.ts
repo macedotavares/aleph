@@ -65,7 +65,7 @@ test.beforeAll(async () => {
       return
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-    res.end(`<!doctype html><html><head><title>Fallback</title>
+    return res.end(`<!doctype html><html><head><title>Fallback</title>
 <meta property="og:title" content="A Field Guide to Moss">
 <meta property="og:description" content="Forty kinds, and where they grow.">
 <meta property="og:site_name" content="Moss Society">

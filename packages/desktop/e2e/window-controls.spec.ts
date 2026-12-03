@@ -30,7 +30,7 @@ const row = (scope: Locator, title: string) =>
 /** The overlay as the page sees it: where the titlebar's area ends, the controls begin. */
 const overlayOf = (page: Page) =>
   page.evaluate(() => {
-    const overlay = navigator.windowControlsOverlay
+    const overlay = (navigator as Navigator & { windowControlsOverlay: { visible: boolean; getTitlebarAreaRect(): DOMRect } }).windowControlsOverlay
     const area = overlay.getTitlebarAreaRect()
     return { visible: overlay.visible, controlsAt: area.x + area.width, height: area.height, width: window.innerWidth }
   })

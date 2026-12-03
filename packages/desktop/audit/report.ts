@@ -131,7 +131,7 @@ function overview(): void {
         ['', ...COLUMNS.map(([, h]) => h)],
         runs.map((r, i) => {
           const v = rows[i]
-          if (v === null) return [r.label, ...COLUMNS.map(() => '–')]
+          if (v === null || v === undefined) return [r.label, ...COLUMNS.map(() => '–')]
           return [
             r.label,
             ...COLUMNS.map(([k]) => {

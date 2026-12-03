@@ -24,7 +24,8 @@ function opticalDrop(page: Page, el: ReturnType<Page['locator']>): Promise<numbe
   return el.evaluate((node) => {
     const style = getComputedStyle(node)
     const pinned = /"opsz" ([\d.]+)/.exec(style.fontVariationSettings)
-    const size = pinned ? parseFloat(pinned[1]) : parseFloat(style.fontSize)
+    const opsz = pinned?.[1]
+    const size = opsz === undefined ? parseFloat(style.fontSize) : parseFloat(opsz)
     const c = document.createElement('canvas').getContext('2d')!
     c.font = `${style.fontWeight} ${size}px ${style.fontFamily}`
     const cap = c.measureText('H').actualBoundingBoxAscent / size
