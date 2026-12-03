@@ -5,9 +5,12 @@
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
-import { registerSearchFunctions } from '../db/search-words.js'
+import { LIBRARY_BLOCK_ID, openDatabase } from '../db/index.js'
 import {
   propertyValueSuggestions,
   reorderPropertyValues,
@@ -117,69 +120,32 @@ describe('spliceFirstWholeWord', () => {
 
 describe('propertyValueSuggestions', () => {
   let db: Db | null = null
+  const dirs: string[] = []
 
   afterEach(() => {
     db?.close()
     db = null
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
   })
 
+  /** The next position of each field's values: the index holds one value at each (`uq_block_property_values_property_position`). */
+  let positions = new Map<string, number>()
+
   /**
-   * The Rust fixture built its own minimal tables on an in-memory
-   * connection rather than the migrated schema. Kept that way deliberately:
-   * the real schema's UNIQUE (property_id, position) index would reject the
-   * fixtures that put two values at position 0 on the same property, and
-   * rewriting them to dodge it would no longer be the same test.
+   * An index with the app's own schema, its triggers and its anchors, and the two fields the cases name. Until
+   * 2026-12-03 the cases built five tables and a search trigger of their own, the fixture of the port from Rust,
+   * which put two values at one position; a column, a constraint or a trigger the index changed passed them
+   * (MA4, docs/test-audit.md).
    */
   function seedDb(): Db {
-    const conn = new Database(':memory:')
-    conn.exec(
-      `CREATE TABLE blocks (
-                id TEXT PRIMARY KEY,
-                content TEXT NOT NULL DEFAULT '',
-                type TEXT,
-                kind TEXT,
-                created_at INTEGER NOT NULL,
-                updated_at INTEGER NOT NULL
-             );
-             CREATE TABLE block_properties (
-                id TEXT PRIMARY KEY,
-                block_id TEXT NOT NULL,
-                key TEXT NOT NULL,
-                property_id TEXT,
-                value TEXT NOT NULL DEFAULT '',
-                source TEXT NOT NULL,
-                created_at INTEGER NOT NULL,
-                updated_at INTEGER NOT NULL
-             );
-             CREATE TABLE block_property_values (
-                id TEXT PRIMARY KEY,
-                property_id TEXT NOT NULL,
-                value TEXT NOT NULL DEFAULT '',
-                ref_block_id TEXT,
-                position INTEGER NOT NULL DEFAULT 0,
-                created_at INTEGER NOT NULL,
-                updated_at INTEGER NOT NULL
-             );
-             CREATE TABLE trash (
-                block_id TEXT PRIMARY KEY,
-                trashed_at INTEGER NOT NULL
-             );
-             CREATE TABLE placements (
-                id TEXT PRIMARY KEY,
-                block_id TEXT NOT NULL,
-                parent_id TEXT,
-                position TEXT NOT NULL DEFAULT '',
-                created_at INTEGER NOT NULL DEFAULT 0
-             );`,
-    )
-    // The one full-text index (S5), kept as the index's triggers keep it.
-    registerSearchFunctions(conn)
-    conn.exec(`
-      CREATE VIRTUAL TABLE search_words USING fts5(text, names, note, content = '', contentless_delete = 1,
-        tokenize = 'unicode61 remove_diacritics 0', prefix = '1 2');
-      CREATE TRIGGER search_words_insert AFTER INSERT ON blocks BEGIN
-        INSERT INTO search_words (rowid, text, names, note) VALUES (new.rowid, aleph_search_text(new.content, new.kind), '', '');
-      END;`)
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-value-suggestions-'))
+    dirs.push(dir)
+    const conn = openDatabase(dir)
+    positions = new Map()
+    for (const def of ['prop-author', 'prop-employer']) {
+      addBlock(conn, def, def, 0)
+      conn.prepare('INSERT INTO property_definitions (id, created_at, updated_at) VALUES (?, 0, 0)').run(def)
+    }
     return conn
   }
 
@@ -193,6 +159,13 @@ describe('propertyValueSuggestions', () => {
         'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
       )
       .run(id, content, updatedAt, updatedAt)
+  }
+
+  /** A node placed in the Library: a value with a place of its own. */
+  function placeInLibrary(conn: Db, id: string, blockId: string): void {
+    conn
+      .prepare("INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, 'a0', 0)")
+      .run(id, blockId, LIBRARY_BLOCK_ID)
   }
 
   function addBlockProperty(
@@ -215,12 +188,14 @@ describe('propertyValueSuggestions', () => {
     propertyId: string,
     refBlockId: string,
   ): void {
+    const position = positions.get(propertyId) ?? 0
+    positions.set(propertyId, position + 1)
     conn
       .prepare(
         `INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at)
-             VALUES (?, ?, '', ?, 0, 0, 0)`,
+             VALUES (?, ?, '', ?, ?, 0, 0)`,
       )
-      .run(id, propertyId, refBlockId)
+      .run(id, propertyId, refBlockId, position)
   }
 
   it("returns other holders' values for the same property def", () => {
@@ -364,7 +339,7 @@ describe('propertyValueSuggestions', () => {
     addBlock(db, 'five', '5', 200)
     addBlock(db, 'lisbon-own', 'Lisbon', 500)
     addBlock(db, 'lisbon-node', 'Lisbon', 400)
-    db.exec("INSERT INTO placements (id, block_id, parent_id) VALUES ('p-lisbon', 'lisbon-node', 'lib')")
+    placeInLibrary(db, 'p-lisbon', 'lisbon-node')
     addBlockProperty(db, 'bp-a', 'page-a', 'prop-author')
     addBlockProperty(db, 'bp-b', 'page-b', 'prop-author')
     addBlockProperty(db, 'bp-c', 'page-c', 'prop-author')
@@ -384,7 +359,7 @@ describe('propertyValueSuggestions', () => {
     addBlock(db, 'holder-a', 'Book A', 0)
     addBlock(db, 'mixed', 'Directed by [[id:wkw][Chen Ka-wing]]', 100)
     addBlock(db, 'placed', 'After [[id:wkw][Chen Ka-wing]]', 200)
-    db.exec("INSERT INTO placements (id, block_id, parent_id) VALUES ('p1', 'placed', 'lib')")
+    placeInLibrary(db, 'p1', 'placed')
     addBlockProperty(db, 'bp-a', 'holder-a', 'prop-author')
     addPropertyValue(db, 'v-mixed', 'bp-a', 'mixed')
     addPropertyValue(db, 'v-placed', 'bp-a', 'placed')
