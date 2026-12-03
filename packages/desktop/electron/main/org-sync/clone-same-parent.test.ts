@@ -86,7 +86,7 @@ describe('an @-mention alone, under a parent that already holds the block', () =
   it('stays in the list as a link block', () => {
     withDb(SOURCE, ctx => {
       const row = addMention(ctx, DAY)
-      expect(() => convertToClone(ctx, row.placement.id, MEXICO)).toThrow()
+      expect(() => convertToClone(ctx, row.placement.id, MEXICO)).toThrow(/the referenced block is already placed under this parent/)
       expect(contents(ctx, DAY)).toEqual(['Mexico', `[[id:${MEXICO}][Mexico]]`])
     })
   })

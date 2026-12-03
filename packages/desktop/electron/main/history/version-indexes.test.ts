@@ -58,7 +58,7 @@ describe('a version opened for reading', () => {
     expect(clean.prepare('SELECT COUNT(*) FROM blocks WHERE id LIKE ?').pluck().get(`${GHOST_PREFIX}%`)).toBe(0)
     clean.close()
     versions.closeAll()
-    expect(() => versions.ctx(opened.scope)).toThrow()
+    expect(() => versions.ctx(opened.scope)).toThrow(/That version is no longer open/)
   })
 
   it('hands git a full commit id alone: an option, or any other text, is refused', async () => {

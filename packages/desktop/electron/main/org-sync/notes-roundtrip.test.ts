@@ -204,7 +204,7 @@ describe('setBlockNote', () => {
   it('refuses a block with no place in the outline', () => {
     withCtx(SOURCE, ctx => {
       const orphan = createBlock(ctx, 'a value', null, null, 'a0')
-      expect(() => setBlockNote(ctx, orphan.block.id, 'nowhere to write this')).toThrow()
+      expect(() => setBlockNote(ctx, orphan.block.id, 'nowhere to write this')).toThrow(/a block with no place in the outline cannot hold a note/)
     })
   })
 })
@@ -214,7 +214,7 @@ describe('a note is content', () => {
     withCtx(SOURCE, ctx => {
       const row = createBlock(ctx, `[[id:${TARGET}][Target]]`, null, HOME, homeEnd(ctx))
       setBlockNote(ctx, row.block.id, 'kept')
-      expect(() => convertToClone(ctx, row.placement.id, TARGET)).toThrow()
+      expect(() => convertToClone(ctx, row.placement.id, TARGET)).toThrow(/a row with a note stays a block of its own/)
       expect(getBlock(ctx, row.block.id).note).toBe('kept')
     })
   })
