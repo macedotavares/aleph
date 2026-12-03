@@ -2,7 +2,7 @@
 // §4): a row reads its own key, and a change notifies the keys it changed,
 // so opening one row renders that row and no other.
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { act, render } from '@testing-library/react'
 import { CollapseProvider, useCollapseContext, useCollapsed, useCollapsedKeys } from './CollapseContext.js'
 
@@ -80,3 +80,76 @@ describe('the collapse store', () => {
     expect(renders).toBe(2)
   })
 })
+
+describe('the collapsed rows kept between mounts', () => {
+  const KEY = 'aleph:test-collapse-kept'
+  afterEach(() => {
+    localStorage.removeItem(KEY)
+  })
+
+  function mountKept(commands: { current: ReturnType<typeof useCollapseContext> | null }) {
+    function Commands() {
+      commands.current = useCollapseContext()
+      return null
+    }
+    return render(
+      <CollapseProvider storageKey={KEY}>
+        <Commands />
+      </CollapseProvider>,
+    )
+  }
+
+  it('writes a toggle to the storage key and reads it back in a provider mounted later', () => {
+    const first = { current: null as ReturnType<typeof useCollapseContext> | null }
+    const view = mountKept(first)
+    act(() => first.current?.toggleCollapsed('row-1'))
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '[]')).toEqual(['row-1'])
+    view.unmount()
+    const second = { current: null as ReturnType<typeof useCollapseContext> | null }
+    mountKept(second)
+    expect(second.current?.isCollapsed('row-1')).toBe(true)
+    expect(second.current?.isCollapsed('row-2')).toBe(false)
+  })
+
+  it('keeps open rows when the view starts collapsed, and lists them for Collapse All', () => {
+    function Open() {
+      const c = useCollapseContext()
+      return <span data-testid="open">{c.openKeys().join(',')}</span>
+    }
+    const commands = { current: null as ReturnType<typeof useCollapseContext> | null }
+    function Commands() {
+      commands.current = useCollapseContext()
+      return null
+    }
+    const view = render(
+      <CollapseProvider storageKey={KEY} defaultCollapsed>
+        <Commands />
+        <Open />
+      </CollapseProvider>,
+    )
+    act(() => commands.current?.ensureExpanded('row-1'))
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '[]')).toEqual(['row-1'])
+    view.unmount()
+    const again = render(
+      <CollapseProvider storageKey={KEY} defaultCollapsed>
+        <Open />
+      </CollapseProvider>,
+    )
+    expect(again.getByTestId('open').textContent).toBe('row-1')
+  })
+
+  it('lists no open key when the view starts open, whose stored keys are the closed ones', () => {
+    const commands = { current: null as ReturnType<typeof useCollapseContext> | null }
+    mountKept(commands)
+    act(() => commands.current?.toggleCollapsed('row-1'))
+    expect(commands.current?.openKeys()).toEqual([])
+  })
+
+  it('starts over from an empty set when the stored text is unreadable', () => {
+    localStorage.setItem(KEY, '{not json')
+    const commands = { current: null as ReturnType<typeof useCollapseContext> | null }
+    mountKept(commands)
+    expect(commands.current?.isCollapsed('row-1')).toBe(false)
+  })
+})
+

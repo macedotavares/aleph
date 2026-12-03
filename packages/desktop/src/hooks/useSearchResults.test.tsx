@@ -10,11 +10,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { SearchQuery } from '@aleph/shared'
+import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
 import { DataVersionProvider, useDataVersion } from '../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
-import { useSearchResults } from './useSearchResults.js'
+import { readSearchAhead, searchRunAt, useSearchResults } from './useSearchResults.js'
 
 vi.mock('../services/local-data-service.js', () => ({
   localDataService: {
@@ -25,6 +25,14 @@ vi.mock('../services/local-data-service.js', () => ({
 
 const execute = vi.mocked(localDataService.executeSearchQuery)
 const QUERY: SearchQuery = { filter: { kind: 'all', children: [{ kind: 'task', state: 'todo' }] } }
+
+const resultRow = (id: string, content = id): BlockWithPlacement => ({
+  block: { id, content, type: null, kind: null, createdAt: 0, updatedAt: 0 },
+  placement: { id: `p-${id}`, blockId: id, parentId: null, position: id, createdAt: 0 },
+  placementCount: 1,
+  referenceCount: 0,
+})
+const idsOf = (rows: BlockWithPlacement[]) => rows.map((r) => r.block.id)
 
 const wrapper = ({ children }: { children: ReactNode }) => <DataVersionProvider>{children}</DataVersionProvider>
 
@@ -80,5 +88,98 @@ describe('useSearchResults', () => {
     act(() => result.current.bump(['search:plain', GRAPH_CHANGED_TOPIC]))
     await new Promise((r) => setTimeout(r, 20))
     expect(execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('a search node read ahead of its page', () => {
+  it('shows the rows in the first render of the page, and the page takes that run as its own', async () => {
+    execute.mockResolvedValueOnce([resultRow('a'), resultRow('b')])
+    const ahead = await readSearchAhead('ahead', QUERY, searchRunAt(0, null))
+    expect(idsOf(ahead)).toEqual(['a', 'b'])
+    const { result } = renderSearch('ahead')
+    expect(idsOf(result.current.results.items)).toEqual(['a', 'b'])
+    expect(result.current.results.loading).toBe(false)
+    await waitFor(() => {
+      expect(result.current.results.items).toHaveLength(2)
+    })
+    expect(execute).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows nothing from a run read at another naming', async () => {
+    execute.mockResolvedValueOnce([resultRow('stale')])
+    await readSearchAhead('ahead-other', QUERY, searchRunAt(7, null))
+    execute.mockResolvedValueOnce([resultRow('fresh')])
+    const { result } = renderSearch('ahead-other')
+    expect(result.current.results.items).toEqual([])
+    await waitFor(() => {
+      expect(idsOf(result.current.results.items)).toEqual(['fresh'])
+    })
+    expect(execute).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a row that stops matching under the hand working on it', () => {
+  const getRow = vi.spyOn(localDataService, 'getBlockRow')
+
+  function renderHeld(id: string) {
+    const inside = document.createElement('div')
+    const field = document.createElement('input')
+    inside.append(field)
+    document.body.append(inside)
+    field.focus()
+    const holdWithin = { current: inside }
+    const hook = renderHook(
+      () => ({
+        results: useSearchResults(id, QUERY, { holdWithin }),
+        bump: useDataVersion().bump,
+      }),
+      { wrapper },
+    )
+    return { ...hook, inside }
+  }
+
+  it('stays where it was, shown as it is now, and leaves at the next press outside', async () => {
+    execute.mockResolvedValueOnce([resultRow('a'), resultRow('b'), resultRow('c')])
+    const { result, inside } = renderHeld('held')
+    await waitFor(() => {
+      expect(idsOf(result.current.results.items)).toEqual(['a', 'b', 'c'])
+    })
+    execute.mockResolvedValueOnce([resultRow('a'), resultRow('c')])
+    getRow.mockResolvedValueOnce(resultRow('b', 'b, ticked'))
+    act(() => {
+      result.current.bump(['search:held'])
+    })
+    await waitFor(() => {
+      expect(result.current.results.items.map((r) => r.block.content)).toEqual(['a', 'b, ticked', 'c'])
+    })
+    expect(getRow).toHaveBeenCalledWith('b')
+    // The release reads the run the change set started, shared for a moment.
+    act(() => {
+      document.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    })
+    await waitFor(() => {
+      expect(idsOf(result.current.results.items)).toEqual(['a', 'c'])
+    })
+    inside.remove()
+  })
+
+  it('drops a row whose node is gone from the index', async () => {
+    execute.mockResolvedValueOnce([resultRow('a'), resultRow('b')])
+    const { result, inside } = renderHeld('held-gone')
+    await waitFor(() => {
+      expect(idsOf(result.current.results.items)).toEqual(['a', 'b'])
+    })
+    execute.mockResolvedValueOnce([resultRow('a')])
+    getRow.mockResolvedValueOnce(null)
+    act(() => {
+      result.current.bump(['search:held-gone'])
+    })
+    await waitFor(() => {
+      expect(getRow).toHaveBeenCalledWith('b')
+    })
+    await waitFor(() => {
+      expect(idsOf(result.current.results.items)).toEqual(['a'])
+    })
+    inside.remove()
   })
 })

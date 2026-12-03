@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { BlockRole } from '@aleph/shared'
-import { defaultsFor, listingRow, type Decoration } from './decoration.js'
+import { defaultsFor, listingRow, propertyValueRow, sidebarRow, unwrittenRow, type Decoration } from './decoration.js'
 
 const ROLES: BlockRole[] = [
   { role: 'regular' },
@@ -81,5 +81,53 @@ describe('row capabilities', () => {
     const d = defaultsFor({ role: 'regular' })
     expect(d.trailingChips).toEqual([])
     expect(d.editors).toBe(true)
+  })
+})
+
+describe('the decorations of the rows that are no ordinary row', () => {
+  it('a sidebar row is a listing that shows its rows and nothing else, on one line of its own', () => {
+    const d = sidebarRow()
+    expect(d).toMatchObject({
+      sidebar: true,
+      editors: false,
+      structural: false,
+      draggable: false,
+      pillable: false,
+      motion: false,
+      notes: false,
+      task: false,
+      mentions: false,
+      referenceCount: false,
+    })
+    expect(d.belowSlots).toEqual(['children'])
+    expect(d.hoistable).toBeUndefined()
+  })
+
+  it('a row not written yet is a listing that cannot be hoisted, noted, ticked, mentioned or counted', () => {
+    expect(unwrittenRow()).toMatchObject({
+      editors: false,
+      structural: false,
+      draggable: false,
+      pillable: false,
+      motion: false,
+      hoistable: false,
+      notes: false,
+      task: false,
+      mentions: false,
+      referenceCount: false,
+    })
+    expect(unwrittenRow().sidebar).toBeUndefined()
+  })
+
+  it('a value row shows its subtree and its editors, and gives up what a placement has', () => {
+    const d = propertyValueRow({ pillable: false, mentions: false })
+    expect(d).toMatchObject({ editors: true, structural: false, draggable: false, motion: false, notes: false, task: false })
+    expect(d.belowSlots).toEqual(['children', 'properties', 'references'])
+  })
+
+  it('a value row takes its pill and its mention list from the field that holds it', () => {
+    expect(propertyValueRow({ pillable: true, mentions: true })).toMatchObject({ pillable: true, mentions: true })
+    expect(propertyValueRow({ pillable: false, mentions: true })).toMatchObject({ pillable: false, mentions: true })
+    expect(propertyValueRow({ pillable: true, mentions: false })).toMatchObject({ pillable: true, mentions: false })
   })
 })

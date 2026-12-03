@@ -6,7 +6,7 @@
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { newCaptureDraft, type BlockTag } from '@aleph/shared'
-import { answerForDraft, captureDraft, installCaptureDraft } from './capture-draft.js'
+import { answerForDraft, captureDraft, draftRow, installCaptureDraft } from './capture-draft.js'
 import { setBumpBridge } from './data-version-bridge.js'
 import { rawLocalDataService } from './local-data-service.js'
 
@@ -58,4 +58,20 @@ describe("quick capture's draft", () => {
     captureDraft.set(null)
     expect(answerForDraft('get_block', { id: 'd1' })).toBeUndefined()
   })
+
+  it('shows the draft as one row of its own, under nothing, with its text, tags and checkbox', () => {
+    const row = draftRow({ ...newCaptureDraft('d1', 5_000), content: 'almoço com', note: 'at noon', tags: ['reunião'], task: 'todo' })
+    expect(row.block).toEqual({ id: 'd1', content: 'almoço com', type: null, kind: null, createdAt: 5_000, updatedAt: 5_000, note: 'at noon', task: 'todo' })
+    expect(row.placement).toMatchObject({ id: 'd1', blockId: 'd1', parentId: null, createdAt: 5_000 })
+    expect(row.placementCount).toBe(1)
+    expect(row.tags).toEqual(['reunião'])
+    expect(row.isClone).toBe(false)
+  })
+
+  it('leaves the checkbox off the row when the draft has none', () => {
+    const row = draftRow(newCaptureDraft('d1', 0))
+    expect('task' in row.block).toBe(false)
+    expect(row.tags).toEqual([])
+  })
 })
+

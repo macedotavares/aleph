@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { MapPin } from '@aleph/shared'
-import { FOOTPRINT, PinLevels, TOP_ZOOM, ZOOM_STEP, footprint, levelFor, levelZoom, withoutPlace } from './clusters.js'
+import { FOOTPRINT, PinLevels, TOP_ZOOM, ZOOM_STEP, footprint, levelFor, levelZoom, warmLevels, withoutPlace } from './clusters.js'
 
 /**
  * Where MapLibre draws a point at a zoom, in world px: Web Mercator on tiles of 512 px. Written here apart from the
@@ -124,3 +124,51 @@ describe('the pins grouped by zoom', () => {
     expect(rest.notes).toBe(group.notes - lead.notes)
   })
 })
+
+describe('building the levels in slices', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('builds no further level with no time given, and every level with plenty', () => {
+    const levels = new PinLevels(places(5, 30))
+    expect(levels.warm(0)).toBe(false)
+    expect(levels.has(0)).toBe(false)
+    expect(levels.warm(60_000)).toBe(true)
+    expect(levels.has(levelFor(TOP_ZOOM))).toBe(true)
+    expect(levels.has(levelFor(0))).toBe(true)
+  })
+
+  it('runs a slice per task, tells each, and stops once every level is built', () => {
+    vi.useFakeTimers()
+    const levels = new PinLevels(places(6, 10))
+    const warm = vi.spyOn(levels, 'warm').mockReturnValueOnce(false).mockReturnValueOnce(false).mockReturnValue(true)
+    const onSlice = vi.fn()
+    warmLevels(levels, onSlice)
+    expect(warm).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(0)
+    expect(warm).toHaveBeenCalledTimes(1)
+    expect(warm).toHaveBeenCalledWith(4)
+    expect(onSlice).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    expect(onSlice).toHaveBeenCalledTimes(2)
+    vi.advanceTimersByTime(1)
+    expect(onSlice).toHaveBeenCalledTimes(3)
+    vi.advanceTimersByTime(1000)
+    expect(warm).toHaveBeenCalledTimes(3)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('stops between slices when asked', () => {
+    vi.useFakeTimers()
+    const levels = new PinLevels(places(7, 10))
+    const warm = vi.spyOn(levels, 'warm').mockReturnValue(false)
+    const stop = warmLevels(levels)
+    vi.advanceTimersByTime(0)
+    expect(warm).toHaveBeenCalledTimes(1)
+    stop()
+    vi.advanceTimersByTime(1000)
+    expect(warm).toHaveBeenCalledTimes(1)
+  })
+})
+

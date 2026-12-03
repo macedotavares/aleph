@@ -3,7 +3,7 @@
 // Library or Pinned, and no section remembers it, so the sidebar's
 // Library still opens the Library after a link opened a tagged node.
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, render } from '@testing-library/react'
 import {
   DAYS_BLOCK_ID,
@@ -13,12 +13,14 @@ import {
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   type ActivityReport,
+  type WorkspaceReload,
 } from '@aleph/shared'
+import { localDataService } from '../services/local-data-service.js'
 
 // The activity log's reports, caught here.
 const reports = vi.hoisted(() => [] as ActivityReport[])
 vi.mock('../services/activity.js', () => ({ reportActivity: (r: ActivityReport) => { reports.push(r) } }))
-import { NavigationProvider, jumpPathFrom, seenPathFrom, settledView, useNavigationContext } from './NavigationContext.js'
+import { NavigationProvider, jumpPathFrom, jumpPlace, seenPathFrom, settledView, useNavigationContext } from './NavigationContext.js'
 
 type Nav = ReturnType<typeof useNavigationContext>
 
@@ -165,5 +167,220 @@ describe('the activity log', () => {
       ['forward', 'projects'],
     ])
     expect(reports[2]).toMatchObject({ stack: [HOME_BLOCK_ID], pathFrom: 0 })
+  })
+})
+
+describe('jumpPlace', () => {
+  it("opens a node through its one place outside the Library, with that place's path start", () => {
+    expect(jumpPlace({ ancestors: [LIBRARY_BLOCK_ID, 'a'], solePlace: [HOME_BLOCK_ID, 'projects'], solePathFrom: 1 })).toEqual({
+      stack: [HOME_BLOCK_ID, 'projects'],
+      pathFrom: 1,
+    })
+    expect(jumpPlace({ ancestors: [LIBRARY_BLOCK_ID], solePlace: [HOME_BLOCK_ID] })).toEqual({ stack: [HOME_BLOCK_ID], pathFrom: 0 })
+  })
+
+  it('opens a node with no such place, or an empty one, where it lives, with no path', () => {
+    expect(jumpPlace({ ancestors: [LIBRARY_BLOCK_ID, 'a'] })).toEqual({ stack: [LIBRARY_BLOCK_ID, 'a'], pathFrom: 2 })
+    expect(jumpPlace({ ancestors: [LIBRARY_BLOCK_ID, 'a'], solePlace: [] })).toEqual({ stack: [LIBRARY_BLOCK_ID, 'a'], pathFrom: 2 })
+    expect(jumpPlace({ ancestors: [DAYS_BLOCK_ID, 'y', 'm'] })).toEqual({ stack: [DAYS_BLOCK_ID, 'y', 'm'], pathFrom: 0 })
+  })
+})
+
+describe('the tabs', () => {
+  const idsOf = (n: Nav) => n.tabs.map(t => t.id)
+
+  /** Opens two more tabs, each on a page of its own, and returns the three ids in order. */
+  function withThreeTabs() {
+    const harness = mount()
+    act(() => { harness.nav().navigateToBlock('first', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => {
+      void harness.nav().openInNewTab('second', [HOME_BLOCK_ID])
+    })
+    act(() => {
+      void harness.nav().openInNewTab('third', [HOME_BLOCK_ID])
+    })
+    return harness
+  }
+
+  it('opens a tab after the active one, shows it, and keeps the others as they were left', () => {
+    const { nav } = mount()
+    act(() => { nav().navigateToBlock('first', [HOME_BLOCK_ID], 0, 'hoist') })
+    expect(nav().tabs).toHaveLength(1)
+    const firstTab = nav().activeTabId
+    act(() => {
+      void nav().openInNewTab('second', [HOME_BLOCK_ID])
+    })
+    expect(nav().tabs).toHaveLength(2)
+    expect(nav().activeTabId).not.toBe(firstTab)
+    expect(nav().view).toMatchObject({ type: 'block', blockId: 'second' })
+    expect(nav().tabs[0]?.id).toBe(firstTab)
+    expect(nav().tabs[0]?.view).toMatchObject({ blockId: 'first' })
+  })
+
+  it('switches to a tab, with its page as it was left and its own way back', () => {
+    const { nav } = mount()
+    act(() => { nav().navigateToBlock('first', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { nav().navigateToBlock('deeper', [HOME_BLOCK_ID, 'first'], 1, 'hoist') })
+    const firstTab = nav().activeTabId
+    act(() => {
+      void nav().openInNewTab('other', [HOME_BLOCK_ID])
+    })
+    expect(nav().canGoBack).toBe(false)
+    act(() => { nav().switchTab(firstTab) })
+    expect(nav().activeTabId).toBe(firstTab)
+    expect(nav().view).toMatchObject({ blockId: 'deeper' })
+    expect(nav().canGoBack).toBe(true)
+  })
+
+  it('does nothing when the tab asked for is the one showing', () => {
+    reports.length = 0
+    const { nav } = withThreeTabs()
+    const before = reports.length
+    expect(nav().lastMove).toBe('push')
+    act(() => { nav().switchTab(nav().activeTabId) })
+    expect(reports).toHaveLength(before)
+    expect(nav().lastMove).toBe('push')
+    expect(nav().view).toMatchObject({ blockId: 'third' })
+  })
+
+  it('cycles forward and back through the tabs, wrapping at the ends', () => {
+    const { nav } = withThreeTabs()
+    const [a, b, c] = idsOf(nav())
+    expect(nav().activeTabId).toBe(c)
+    act(() => { nav().cycleTab(1) })
+    expect(nav().activeTabId).toBe(a)
+    act(() => { nav().cycleTab(-1) })
+    expect(nav().activeTabId).toBe(c)
+    act(() => { nav().cycleTab(-1) })
+    expect(nav().activeTabId).toBe(b)
+  })
+
+  it('cycles nowhere with one tab', () => {
+    const { nav } = mount()
+    const only = nav().activeTabId
+    act(() => { nav().cycleTab(1) })
+    expect(nav().activeTabId).toBe(only)
+    expect(nav().tabs).toHaveLength(1)
+  })
+
+  it('closes the active tab and shows the one that took its place, the last one when it was last', () => {
+    const { nav } = withThreeTabs()
+    const [a, b] = idsOf(nav())
+    act(() => { nav().closeTab() })
+    expect(idsOf(nav())).toEqual([a, b])
+    expect(nav().activeTabId).toBe(b)
+    act(() => { nav().switchTab(a ?? '') })
+    act(() => { nav().closeTab() })
+    expect(idsOf(nav())).toEqual([b])
+    expect(nav().activeTabId).toBe(b)
+  })
+
+  it('closes a tab that is not showing and leaves the shown one as it is', () => {
+    const { nav } = withThreeTabs()
+    const [a, b, c] = idsOf(nav())
+    act(() => { nav().closeTab(a) })
+    expect(idsOf(nav())).toEqual([b, c])
+    expect(nav().activeTabId).toBe(c)
+    expect(nav().view).toMatchObject({ blockId: 'third' })
+  })
+
+  it('takes the tabs in the order a drag gives them, and refuses an order that drops or invents one', () => {
+    const { nav } = withThreeTabs()
+    const [a, b, c] = idsOf(nav())
+    act(() => { nav().reorderTabs([c ?? '', a ?? '', b ?? '']) })
+    expect(idsOf(nav())).toEqual([c, a, b])
+    act(() => { nav().reorderTabs([a ?? '', b ?? '']) })
+    expect(idsOf(nav())).toEqual([c, a, b])
+    act(() => { nav().reorderTabs([a ?? '', b ?? '', 'tab-unknown']) })
+    expect(idsOf(nav())).toEqual([c, a, b])
+  })
+})
+
+describe('a reload that deleted a node', () => {
+  const reload: WorkspaceReload = { changed: [], headings: 1, conflicts: 0, places: [], at: 1, versioned: true }
+  const flush = () => act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  function mountWithReload(held: string[]) {
+    let fire: () => void = () => {}
+    vi.spyOn(localDataService, 'onWorkspaceReloaded').mockImplementation(callback => {
+      fire = () => { callback(reload) }
+      return () => {}
+    })
+    const existing = vi.spyOn(localDataService, 'existingBlocks').mockImplementation(ids => Promise.resolve(ids.filter(id => held.includes(id))))
+    return { ...mount(), fire: () => { fire() }, existing }
+  }
+
+  it('moves the page on screen, the way back and the other tabs up their paths to the nearest node still there', async () => {
+    const { nav, fire } = mountWithReload([HOME_BLOCK_ID, 'people'])
+    act(() => { nav().navigateToBlock('people', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { nav().navigateToBlock('ana', [HOME_BLOCK_ID, 'people'], 1, 'hoist') })
+    const firstTab = nav().activeTabId
+    act(() => {
+      void nav().openInNewTab('ana', [HOME_BLOCK_ID, 'people'])
+    })
+    act(() => { nav().switchTab(firstTab) })
+    expect(nav().view).toMatchObject({ blockId: 'ana' })
+    act(() => { fire() })
+    await flush()
+    expect(nav().view).toMatchObject({ type: 'block', blockId: 'people', hoistStack: [HOME_BLOCK_ID] })
+    expect(nav().tabs[1]?.view).toMatchObject({ type: 'block', blockId: 'people' })
+    expect(nav().tabs[0]?.view).toMatchObject({ blockId: 'people' })
+  })
+
+  it('moves the views behind the page too, so Back lands where the node still is', async () => {
+    const { nav, fire } = mountWithReload([HOME_BLOCK_ID, 'people'])
+    act(() => { nav().navigateToBlock('ana', [HOME_BLOCK_ID, 'people'], 1, 'hoist') })
+    act(() => { nav().navigateToBlock('people', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { fire() })
+    await flush()
+    act(() => { nav().navigateBack() })
+    expect(nav().view).toMatchObject({ type: 'block', blockId: 'people', hoistStack: [HOME_BLOCK_ID] })
+  })
+
+  it('moves the views ahead of the page, so Forward lands where the node still is', async () => {
+    const { nav, fire } = mountWithReload([HOME_BLOCK_ID, 'people'])
+    act(() => { nav().navigateToBlock('people', [HOME_BLOCK_ID], 0, 'hoist') })
+    act(() => { nav().navigateToBlock('ana', [HOME_BLOCK_ID, 'people'], 1, 'hoist') })
+    act(() => { nav().navigateBack() })
+    act(() => { fire() })
+    await flush()
+    act(() => { nav().navigateForward() })
+    expect(nav().view).toMatchObject({ type: 'block', blockId: 'people' })
+  })
+
+  it('moves the view a section keeps, so the sidebar returns to where the node still is', async () => {
+    const { nav, fire } = mountWithReload([HOME_BLOCK_ID, 'people'])
+    act(() => { nav().navigateToBlock('ana', [HOME_BLOCK_ID, 'people'], 0, 'hoist') })
+    act(() => { nav().navigateToSection('calendar') })
+    act(() => { fire() })
+    await flush()
+    act(() => { nav().navigateToSection('home') })
+    expect(nav().view).toMatchObject({ type: 'block', blockId: 'people' })
+  })
+
+  it('moves a view whose whole path is gone to its section', async () => {
+    const { nav, fire } = mountWithReload([])
+    act(() => { nav().navigateToBlock('ana', [HOME_BLOCK_ID, 'people'], 2, 'hoist') })
+    act(() => { fire() })
+    await flush()
+    expect(nav().view).toEqual({ type: 'section', section: 'home' })
+  })
+
+  it('leaves the views alone when every node they name is still there', async () => {
+    const { nav, fire } = mountWithReload([HOME_BLOCK_ID, 'people', 'ana'])
+    act(() => { nav().navigateToBlock('ana', [HOME_BLOCK_ID, 'people'], 2, 'hoist') })
+    const shown = nav().view
+    const tabs = nav().tabs
+    act(() => { fire() })
+    await flush()
+    expect(nav().view).toBe(shown)
+    expect(nav().tabs).toBe(tabs)
   })
 })

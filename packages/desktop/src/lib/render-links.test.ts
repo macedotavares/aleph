@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   AUTO_LINK_HINT,
   contentToPlainText,
@@ -9,11 +9,13 @@ import {
   linkifyTextToHtml,
   normalizeAutoLinkUrl,
   parseSoleLink,
+  removeAttachmentLink,
   renderLinksHTML,
   rowPreviewItems,
   splitUrlSegments,
   blockTitleText,
 } from './render-links.js'
+import { setFileNodes } from './file-nodes.js'
 
 // Pull just the URL slices for compact assertions.
 function urls(text: string): string[] {
@@ -282,6 +284,35 @@ describe('a row\'s previews', () => {
       { kind: 'link', href: 'https://y.org/a' },
     ])
     expect(rowPreviewItems('plain words')).toEqual([])
+  })
+})
+
+describe('a figure deleted where the file is a node', () => {
+  const ID_X = '00000000-0000-4000-a000-0000000000a1'
+  const ID_Y = '00000000-0000-4000-a000-0000000000a2'
+  afterEach(() => { setFileNodes([]) })
+
+  it('takes out the mention of the file node that holds the file, folds the gap and leaves the others', () => {
+    setFileNodes([
+      { id: ID_X, path: 'assets/x.png', label: 'x.png' },
+      { id: ID_Y, path: 'assets/y.png', label: 'y.png' },
+    ])
+    expect(removeAttachmentLink(`a [[id:${ID_X}][x.png]] b`, 'assets/x.png')).toBe('a b')
+    expect(removeAttachmentLink(`[[id:${ID_X}][x.png]] [[id:${ID_Y}][y.png]]`, 'assets/y.png')).toBe(`[[id:${ID_X}][x.png]]`)
+  })
+
+  it('leaves the text as it is when no mention names a node holding the file', () => {
+    setFileNodes([{ id: ID_X, path: 'assets/x.png', label: 'x.png' }])
+    const content = `a [[id:${ID_X}][x.png]] and [[id:${ID_Y}][a note]]`
+    expect(removeAttachmentLink(content, 'assets/y.png')).toBe(content)
+    const spaced = ` a  [[id:${ID_Y}][a note]]  b `
+    expect(removeAttachmentLink(spaced, 'assets/x.png')).toBe(spaced)
+    expect(removeAttachmentLink('plain words', 'assets/x.png')).toBe('plain words')
+  })
+
+  it('takes out a file link written in the text first, whatever nodes there are', () => {
+    setFileNodes([{ id: ID_X, path: 'assets/x.png', label: 'x.png' }])
+    expect(removeAttachmentLink(`a [[file:assets/x.png][x.png]] b [[id:${ID_X}][x.png]]`, 'assets/x.png')).toBe(`a b [[id:${ID_X}][x.png]]`)
   })
 })
 

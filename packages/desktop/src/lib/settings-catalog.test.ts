@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SETTINGS, choiceActions, switchActions, valueAction } from './settings-catalog.js'
+import { SETTINGS, choiceActions, previewSiteSetting, sidebarListSetting, switchActions, valueAction } from './settings-catalog.js'
 
 describe('a setting’s actions in Cmd+K', () => {
   it('a choice offers every step but the one it holds, by the row’s words', () => {
@@ -23,5 +23,24 @@ describe('a setting’s actions in Cmd+K', () => {
     expect(action.name).toBe('Nodes in Recent…')
     action.run()
     expect(opened).toEqual(['sidebar recent-count'])
+  })
+
+  it('a preview site has a switch of its own, by the site’s name, in Previews', () => {
+    const setting = previewSiteSetting('example.org')
+    expect(setting).toMatchObject({ id: 'preview-site:example.org', section: 'previews', label: 'example.org' })
+    const set: boolean[] = []
+    const [action] = switchActions(setting, true, (on) => set.push(on))
+    expect(action?.id).toBe('settings.preview-site:example.org.off')
+    expect(action?.name).toBe('Stop adding previews from example.org automatically')
+    action?.run()
+    expect(set).toEqual([false])
+    expect(switchActions(setting, false, () => {})[0]?.name).toBe('Add previews from example.org automatically')
+  })
+
+  it('a sidebar list has a switch of its own, by the list’s name, in Sidebar', () => {
+    const setting = sidebarListSetting('recent', 'Recent')
+    expect(setting).toMatchObject({ id: 'sidebar-list:recent', section: 'sidebar', label: 'Recent' })
+    expect(switchActions(setting, true, () => {}).map((a) => a.name)).toEqual(['Hide Recent from the sidebar'])
+    expect(switchActions(setting, false, () => {}).map((a) => a.name)).toEqual(['Show Recent in the sidebar'])
   })
 })
