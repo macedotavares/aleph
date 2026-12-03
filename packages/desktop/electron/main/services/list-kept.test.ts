@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween, LIBRARY_BLOCK_ID, OPTIONS_KIND, type BlockView, type ChildrenWindowRead, type FilterNode, type ListAt } from '@aleph/shared'
 import { present } from '../../../test-support/present.js'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { DIRECTOR, DONE, HOME, PROJECT, SOURCE, STATUS, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
@@ -510,4 +511,28 @@ describe("a long list's kept order", () => {
       expect(orphansShown).toBeGreaterThan(STEPS / 10)
     }, 240_000)
   }
+})
+
+// The writer's fixed cases (audit W17): a view on three lists as each case starts, each read once so the keeper
+// holds its order, the keeper taking each step's change set; at the end of a case every kept window equals the
+// list sorted whole.
+describe("a long list's kept order, over the writer's cases", () => {
+  it.each(SCENARIOS)('equals the list sorted whole after %s', async (_name, run) => {
+    const { ctx, whole, step } = session()
+    setBlockView(ctx, HOME, present(VIEWS[0]))
+    setBlockView(ctx, PROJECT, present(VIEWS[3]))
+    setBlockView(ctx, LIBRARY_BLOCK_ID, present(VIEWS[0]))
+    step()
+    for (const [parentId, orphansOnly] of orderedLists()) {
+      await readListWindows(ctx, [{ parentId, at: { index: 0 }, count: 50, ...(orphansOnly ? { orphansOnly } : {}) }])
+    }
+    run(ctx, () => {
+      step()
+    })
+    step()
+    const random = seeded(0x17)
+    const wrong: string[] = []
+    for (const [parentId, orphansOnly] of orderedLists()) wrong.push(...(await wrongWindows(ctx, whole, parentId, orphansOnly, random)))
+    expect(wrong.join('\n  ')).toBe('')
+  })
 })
