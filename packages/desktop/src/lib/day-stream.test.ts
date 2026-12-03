@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   FUTURE_DAYS,
   GROW_DAYS,
@@ -28,8 +28,19 @@ describe('the continuous calendar’s dates', () => {
   })
 
   it('reads a local date as the user’s clock shows it', () => {
-    expect(isoOf(new Date(2026, 9, 16, 23, 59))).toBe('2026-10-16')
-    expect(isoOf(new Date(987, 0, 2))).toBe('0987-01-02')
+    // Just after midnight east of UTC, where UTC's date is still the day before, checked first: at or east of UTC
+    // before midnight, the Mac in Lisbon and the cloud's UTC among them, the two dates agreed and a read of UTC's
+    // passed (RA4, docs/test-audit.md).
+    vi.stubEnv('TZ', 'Asia/Kathmandu')
+    try {
+      const justAfter = new Date(2026, 9, 17, 0, 30)
+      expect({ local: justAfter.getDate(), utc: justAfter.getUTCDate() }).toEqual({ local: 17, utc: 16 })
+      expect(isoOf(justAfter)).toBe('2026-10-17')
+      expect(isoOf(new Date(2026, 9, 16, 23, 59))).toBe('2026-10-16')
+      expect(isoOf(new Date(987, 0, 2))).toBe('0987-01-02')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('runs every date from a week ahead to a year before the oldest day', () => {
