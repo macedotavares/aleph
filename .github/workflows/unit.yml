@@ -1,0 +1,96 @@
+# The unit tests on every push to main (backlog #1248, test checks' option A).
+# The user lifted the hold on Actions for this job alone on 2026-12-03; the
+# outside scanners still wait for the public release (docs/roadmap.md, CH).
+# It reports and blocks nothing: no check is required, and a red run stops no
+# merge. Every timing is the Mac's (docs/testing.md, In the cloud), so a test
+# gets a minute here before it times out. A push that changes only docs runs
+# nothing, except the docs the tests read.
+#
+# Read the latest run: Actions › Unit tests, or
+#   gh api "repos/macedotavares/aleph/actions/workflows/unit.yml/runs?per_page=1"
+# Run it by hand: Actions › Unit tests › Run workflow.
+
+name: Unit tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**'
+      - '!docs/**'
+      - 'docs/quality/**'
+      - 'docs/dependencies.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time: a push during a run waits, and only the newest waits.
+concurrency:
+  group: unit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # onnxruntime-node's install fetches a CUDA add-on the tests never load.
+      ONNXRUNTIME_NODE_INSTALL: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Electron 44's Node: 22 has no Float16Array.
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: desktop
+        working-directory: packages/desktop
+        env:
+          NODE_OPTIONS: --max-old-space-size=2048
+        run: >-
+          node_modules/.bin/vitest run --maxWorkers=2 --testTimeout=60000
+          --reporter=default --reporter=github-actions
+          --reporter=json --outputFile.json=${{ runner.temp }}/unit-desktop.json
+      - name: org
+        if: ${{ !cancelled() }}
+        working-directory: packages/org
+        run: pnpm test
+      - name: shared
+        if: ${{ !cancelled() }}
+        working-directory: packages/shared
+        run: pnpm test
+      - name: api
+        if: ${{ !cancelled() }}
+        working-directory: packages/api
+        run: pnpm test
+      - name: Summary
+        if: ${{ !cancelled() }}
+        env:
+          REPORT: ${{ runner.temp }}/unit-desktop.json
+        run: |
+          node -e '
+            const fs = require("fs")
+            const out = [`${require("os").cpus().length} cores, ${Math.round(require("os").totalmem() / 2 ** 30)} GB`]
+            if (fs.existsSync(process.env.REPORT)) {
+              const r = JSON.parse(fs.readFileSync(process.env.REPORT, "utf8"))
+              out.push(`desktop: ${r.numTotalTests} tests, ${r.numPassedTests} passed, ${r.numFailedTests} failed, ${r.numPendingTests} skipped`)
+              for (const f of r.testResults) for (const a of f.assertionResults)
+                if (a.status === "failed") out.push(`- ${f.name.replace(/.*\/aleph\//, "")} › ${a.fullName}`)
+              for (const f of r.testResults)
+                if (f.status === "failed" && !f.assertionResults.some((a) => a.status === "failed"))
+                  out.push(`- ${f.name.replace(/.*\/aleph\//, "")} did not load: ${(f.message || "").split("\n")[0]}`)
+            } else out.push("desktop: no report (the run did not finish)")
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n")
+          '
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: unit-desktop
+          path: ${{ runner.temp }}/unit-desktop.json
+          if-no-files-found: ignore
+          retention-days: 14
