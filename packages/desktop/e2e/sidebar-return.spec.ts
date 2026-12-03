@@ -1,7 +1,7 @@
 // A sidebar row returns to the last view inside its section. A block opened
 // from two sections is two views: a tagged node followed by a link sits under
-// the Library, the same node hoisted in Home under Home. Read as one view,
-// Home's row did nothing (TASKS.md, Sidebar, 2026-10-05).
+// the Library, the same node hoisted in the Notebook under the Notebook. Read
+// as one view, the Notebook's row did nothing (TASKS.md, Sidebar, 2026-10-05).
 
 import { expect, test, type Page } from '@playwright/test'
 import { dayHeading, monthHeading } from '@aleph/shared'
@@ -24,8 +24,8 @@ ${drawer('sr000000-0000-4000-a000-000000000002')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 ${drawer('sr000000-0000-4000-a000-000000000003')}`
 
-// José in two places outside the Library, Home and Team: a link to him is a
-// jump with no path (Miguel's answer of 2026-10-08).
+// José in two places outside the Library, the Notebook and Team: a link to him is a
+// jump with no path (an answer of 2026-10-08).
 const TWO_PLACES = SOURCE.replace(
   '** Calendar',
   `*** Team\n${drawer('sr000000-0000-4000-a000-000000000004')}**** [[id:${JOSE}][José Silva]]\n** Calendar`,
@@ -39,7 +39,7 @@ const MAIN = '.app-main:not(.app-main--side)'
 const titles = (page: Page) => page.locator('.hoist-title')
 const joseLink = (page: Page) => page.locator(`${MAIN} .inline-link`, { hasText: 'José Silva' }).first()
 
-test('Home returns to its own view of a node a link opened from the Library', async () => {
+test('the Notebook returns to its own view of a node a link opened from the Library', async () => {
   const ws = await launchWith(TWO_PLACES)
   try {
     const { page } = ws
@@ -71,7 +71,7 @@ test('Home returns to its own view of a node a link opened from the Library', as
 })
 
 // Your steps from TASKS.md (Outliner, 2026-10-05): a tagged node created in
-// Home, linked from today. Its page opens with no Library in the
+// the Notebook, linked from today. Its page opens with no Library in the
 // breadcrumbs, and, since the Library holds it, with no path at all (your
 // answer of 2026-10-28, which replaced the one of 2026-10-08 for such a
 // node); Back returns to today.

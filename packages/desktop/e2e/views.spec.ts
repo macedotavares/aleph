@@ -343,7 +343,7 @@ test('a move by hand in a sorted list asks to turn the sort off, and then moves'
 // Home, the Library and a day had no View button: the button sat behind a
 // title's menu, which an anchor has none of, and a day's title is its own
 // (TASKS.md, 2026-10-11). Their lists take a view like any other.
-test('Home, the Library and a day carry the View button; a sort on Home orders it and lands on its drawer', async () => {
+test('the Notebook, the Library and a day carry the View button; a sort in the Notebook orders it and lands on its drawer', async () => {
   const HOME = '00000000-0000-0000-0000-000000000008'
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
