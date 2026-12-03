@@ -29,7 +29,11 @@
 // its time and its message, the blocks and pages it names joined by their
 // copies'. They go into one bundle in the folder's `.aleph/history/`, named
 // for this month (EA12d), which the first open reads in, so History measures at the size with a past as long
-// as the source's. Without it the folder has no history.
+// as the source's. Without it the folder has no history. One version is
+// held at a time, and each of its texts is let go once written: a version
+// of a million blocks grown and cut takes about 2 GB of the heap at its
+// peak, and the grown folder, held through every version, ran node's 4 GB
+// out after 50 of them (macedotavares/aleph-backlog#168).
 //
 // `--long-list <rows>` adds one page to the grown `home.org`, "A long list",
 // holding that many plain rows in your order (EA15b part 5b,
@@ -43,45 +47,21 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { formatOrgTimestamp, HOME_FILE, joinFolder, namedByLayout, splitText } from '@aleph/org'
 import { hostTimeZone, newBlockId } from '@aleph/shared'
 import { historyBundleDir, historyBundles, monthBundle } from '../electron/main/history/workspace-history.js'
 import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
 
-const args = process.argv.slice(2)
-function arg(name: string): string | undefined {
-  const i = args.indexOf(`--${name}`)
-  return i === -1 ? undefined : args[i + 1]
-}
-const from = resolve((arg('from') ?? '~/Documents/showoff').replace(/^~/, homedir()))
-const target = Number(arg('blocks'))
-const out = arg('out')
-/** `--history`: every version; `--history N`: the last N. */
-const history = args.includes('--history') ? (Number.isInteger(Number(arg('history'))) ? Number(arg('history')) : Infinity) : null
-/** `--long-list N`: a page of N plain rows, in your order, added to the grown `home.org`. */
-const longList = arg('long-list') === undefined ? null : Number(arg('long-list'))
 /** The page `--long-list` adds: `audit/long-lists.spec.ts` opens it by this id. */
 const LONG_LIST = '5b5b5b5b-0000-4000-8000-000000000001'
-if (!Number.isFinite(target) || target <= 0 || out === undefined || (longList !== null && (!Number.isInteger(longList) || longList <= 0))) {
-  console.error('usage: pnpm grow-workspace --from <workspace folder> --blocks <n> --out <folder> [--history [N]] [--long-list <rows>]')
-  process.exit(1)
-}
-const outDir = resolve(out)
-if (existsSync(outDir) && readdirSync(outDir).length > 0) {
-  console.error(`${outDir} is not empty`)
-  process.exit(1)
-}
-
-if (!existsSync(join(from, HOME_FILE))) {
-  console.error(`no ${HOME_FILE} in ${from}: not a workspace folder`)
-  process.exit(1)
-}
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
 const level = (line: string): number => /^(\*+) /.exec(line)?.[1]!.length ?? 0
 const blocks = (text: string[]) => text.filter(l => l.startsWith(':ID: ')).length
 
-function copyId(copy: number, id: string): string {
+/** The id copy `copy` gives `id`: the same in every version, so History's copies name the folder's. */
+export function copyId(copy: number, id: string): string {
   const h = createHash('sha1').update(`${copy}:${id}`).digest('hex')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`
 }
@@ -99,8 +79,8 @@ interface Grown {
   year: number
 }
 
-/** `lines` grown by `copies` copies, or by as many as reach the target. */
-function grow(lines: string[], copies?: number): Grown {
+/** `lines` grown by `size.copies` copies, or by as many as reach `size.blocks`. */
+function grow(lines: string[], size: { copies: number } | { blocks: number }): Grown {
   /** The line of the first heading at `lvl` whose text is `text`, from `start`. */
   function headingAt(lvl: number, text: string, start = 0): number {
     const i = lines.findIndex((l, n) => n >= start && level(l) === lvl && l.slice(lvl + 1).trim() === text)
@@ -139,7 +119,7 @@ function grow(lines: string[], copies?: number): Grown {
 
   const base = blocks(lines)
   const perCopy = blocks(libraryRows) + blocks(yearRows)
-  const n = copies ?? Math.max(0, Math.ceil((target - base) / perCopy))
+  const n = 'copies' in size ? size.copies : Math.max(0, Math.ceil((size.blocks - base) / perCopy))
   const defined = new Set([...libraryRows, ...yearRows].filter(l => l.startsWith(':ID: ')).map(l => l.slice(5).trim()))
 
   function copyRows(rows: string[], copy: number, shiftYear: boolean): string[] {
@@ -173,38 +153,57 @@ function grow(lines: string[], copies?: number): Grown {
   return { lines: grown, copies: n, defined, base, libraryBlocks: blocks(libraryRows), yearBlocks: blocks(yearRows), year }
 }
 
-/** The text a load of `files` reads, cut into them again once grown: the folder's files. */
-const sourceText = joinFolder(readOrgTexts(from, [...listOrgFiles(from).keys()].filter(namedByLayout))).text
-const grown = grow(sourceText.split('\n'))
-mkdirSync(outDir, { recursive: true })
-const grownFiles = splitText(grown.lines.join('\n'), hostTimeZone())
-for (const [path, text] of grownFiles) {
-  mkdirSync(dirname(join(outDir, path)), { recursive: true })
-  writeFileSync(join(outDir, path), text)
-}
-if (existsSync(join(from, 'assets'))) {
-  cpSync(join(from, 'assets'), join(outDir, 'assets'), { recursive: true, mode: constants.COPYFILE_FICLONE })
-}
-if (longList !== null) {
-  const home = join(outDir, HOME_FILE)
-  const stamp = formatOrgTimestamp(Date.now(), hostTimeZone())
-  const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`
-  let page = (grownFiles.get(HOME_FILE) ?? '').endsWith('\n') ? '' : '\n'
-  page += `* A long list\n${drawer(LONG_LIST)}`
-  for (let i = 1; i <= longList; i++) page += `** long row ${i}\n${drawer(newBlockId())}`
-  appendFileSync(home, page)
-}
-const kept = ['settings.json', 'trash.org', 'graph-places', 'image-widths.json']
-mkdirSync(join(outDir, '.aleph'), { recursive: true })
-for (const f of kept) {
-  if (existsSync(join(from, '.aleph', f))) cpSync(join(from, '.aleph', f), join(outDir, '.aleph', f), { recursive: true })
+interface Options {
+  from: string
+  blocks: number
+  out: string
+  /** `--history`: every version; `--history N`: the last N; null, none. */
+  history: number | null
+  /** `--long-list N`: a page of N plain rows, in your order, added to the grown `home.org`. */
+  longList: number | null
 }
 
-console.log(
-  `${from}: ${grown.base} blocks, ${grown.libraryBlocks + grown.yearBlocks} a copy (the Library's ${grown.libraryBlocks}, ${grown.year}'s ${grown.yearBlocks}); ` +
-    `${grown.copies} copies, ${grown.year - grown.copies} to ${grown.year - 1}: ${blocks(grown.lines)} blocks in ${grownFiles.size} files in ${outDir}` +
-    (longList === null ? '' : `; and "A long list", a page of ${longList} rows in ${HOME_FILE}`),
-)
+/**
+ * The grown folder written into `opts.out`: its files, assets and kept
+ * settings. It returns the copies alone, so the grown text and its files
+ * are let go before History grows.
+ */
+function growFolder(opts: Options): number {
+  const { from, out: outDir, longList } = opts
+  /** The text a load of `files` reads, cut into them again once grown: the folder's files. */
+  const sourceText = joinFolder(readOrgTexts(from, [...listOrgFiles(from).keys()].filter(namedByLayout))).text
+  const grown = grow(sourceText.split('\n'), { blocks: opts.blocks })
+  mkdirSync(outDir, { recursive: true })
+  const grownFiles = splitText(grown.lines.join('\n'), hostTimeZone())
+  for (const [path, text] of grownFiles) {
+    mkdirSync(dirname(join(outDir, path)), { recursive: true })
+    writeFileSync(join(outDir, path), text)
+  }
+  if (existsSync(join(from, 'assets'))) {
+    cpSync(join(from, 'assets'), join(outDir, 'assets'), { recursive: true, mode: constants.COPYFILE_FICLONE })
+  }
+  if (longList !== null) {
+    const home = join(outDir, HOME_FILE)
+    const stamp = formatOrgTimestamp(Date.now(), hostTimeZone())
+    const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`
+    let page = (grownFiles.get(HOME_FILE) ?? '').endsWith('\n') ? '' : '\n'
+    page += `* A long list\n${drawer(LONG_LIST)}`
+    for (let i = 1; i <= longList; i++) page += `** long row ${i}\n${drawer(newBlockId())}`
+    appendFileSync(home, page)
+  }
+  const kept = ['settings.json', 'trash.org', 'graph-places', 'image-widths.json']
+  mkdirSync(join(outDir, '.aleph'), { recursive: true })
+  for (const f of kept) {
+    if (existsSync(join(from, '.aleph', f))) cpSync(join(from, '.aleph', f), join(outDir, '.aleph', f), { recursive: true })
+  }
+
+  console.log(
+    `${from}: ${grown.base} blocks, ${grown.libraryBlocks + grown.yearBlocks} a copy (the Library's ${grown.libraryBlocks}, ${grown.year}'s ${grown.yearBlocks}); ` +
+      `${grown.copies} copies, ${grown.year - grown.copies} to ${grown.year - 1}: ${blocks(grown.lines)} blocks in ${grownFiles.size} files in ${outDir}` +
+      (longList === null ? '' : `; and "A long list", a page of ${longList} rows in ${HOME_FILE}`),
+  )
+  return grown.copies
+}
 
 // --- the History ----------------------------------------------------------------
 
@@ -247,12 +246,65 @@ function grownMessage(message: string, defined: Set<string>, copies: number): st
   return lines.join('\n')
 }
 
-async function growHistory(last: number, copies: number): Promise<void> {
-  const bundles = historyBundles(historyBundleDir(from)).map(name => join(historyBundleDir(from), name))
-  if (bundles.length === 0) {
-    console.error(`no history in ${from} (.aleph/history/)`)
-    process.exit(1)
+/**
+ * A version's files joined, grown and joined again: the text holds the
+ * grown lines once, so they are let go before the text is cut. Null for a
+ * version without the Library or a year, which stays as it was.
+ */
+function grownText(files: ReadonlyMap<string, string>, copies: number): { text: string; defined: Set<string> } | null {
+  let g: Grown
+  try {
+    g = grow(joinFolder(files).text.split('\n'), { copies })
+  } catch {
+    // why: grow throws for a version that has no Library or no year yet; that version is kept as it was.
+    return null
   }
+  return { text: g.lines.join('\n'), defined: g.defined }
+}
+
+/** One of the source's versions, grown: its headers, its message, and its files by path. */
+interface Version {
+  author: string
+  committer: string
+  message: string
+  files: Map<string, string>
+  /** Kept as it was: it had no Library or no year. */
+  unchanged: boolean
+}
+
+function grownVersion(gitDir: string, commit: string, copies: number): Version {
+  const raw = git(gitDir, ['cat-file', 'commit', commit])
+  const split = raw.indexOf('\n\n')
+  const headers = raw.slice(0, split).split('\n')
+  const message = raw.slice(split + 2)
+  const header = (name: string): string => {
+    const line = headers.find(h => h.startsWith(`${name} `))
+    if (line === undefined) throw new Error(`version ${commit} has no ${name}`)
+    return line.slice(name.length + 1)
+  }
+  const files = filesAt(gitDir, commit)
+  const grown = grownText(files, copies)
+  const base = { author: header('author'), committer: header('committer') }
+  if (grown === null) return { ...base, message, files, unchanged: true }
+  return { ...base, message: grownMessage(message, grown.defined, copies), files: splitText(grown.text, hostTimeZone()), unchanged: false }
+}
+
+/** The heap in use, MB: after a collection when node runs with `--expose-gc`, as it stands otherwise. */
+function heapMb(): number {
+  ;(globalThis as { gc?: () => void }).gc?.()
+  return Math.round(process.memoryUsage().heapUsed / 1_048_576)
+}
+
+/**
+ * The last `last` versions of `from`'s History, each grown by `copies`, into
+ * one bundle in `out`'s `.aleph/history/`. Each version goes to
+ * fast-import as it is grown, a file at a time, and each file is let go
+ * once written, so the heap holds one version at most.
+ */
+export async function growHistory(opts: { from: string; out: string; last: number; copies: number }): Promise<void> {
+  const { from, out: outDir, last, copies } = opts
+  const bundles = historyBundles(historyBundleDir(from)).map(name => join(historyBundleDir(from), name))
+  if (bundles.length === 0) throw new Error(`no history in ${from} (.aleph/history/)`)
   const scratch = mkdtempSync(join(tmpdir(), 'aleph-grow-history-'))
   try {
     const source = join(scratch, 'source.git')
@@ -285,32 +337,23 @@ async function growHistory(last: number, copies: number): Promise<void> {
       await write('\n')
     }
     let unchanged = 0
+    let peak = 0
     for (const [n, commit] of commits.entries()) {
-      const raw = git(source, ['cat-file', 'commit', commit])
-      const split = raw.indexOf('\n\n')
-      const headers = raw.slice(0, split).split('\n')
-      const message = raw.slice(split + 2)
-      const author = headers.find(h => h.startsWith('author '))!.slice('author '.length)
-      const committer = headers.find(h => h.startsWith('committer '))!.slice('committer '.length)
-      const files = filesAt(source, commit)
-      let grownFiles: ReadonlyMap<string, string> = files
-      let grownMsg = message
-      try {
-        const g = grow(joinFolder(files).text.split('\n'), copies)
-        grownFiles = splitText(g.lines.join('\n'), hostTimeZone())
-        grownMsg = grownMessage(message, g.defined, copies)
-      } catch {
-        // A version without the Library or a year stays as it was.
-        unchanged++
-      }
-      await write(`commit refs/heads/main\nauthor ${author}\ncommitter ${committer}\n`)
-      await data(grownMsg)
+      const version = grownVersion(source, commit, copies)
+      if (version.unchanged) unchanged++
+      await write(`commit refs/heads/main\nauthor ${version.author}\ncommitter ${version.committer}\n`)
+      await data(version.message)
       await write('deleteall\n')
-      for (const [path, text] of grownFiles) {
+      for (const [path, text] of version.files) {
         await write(`M 100644 inline ${path}\n`)
         await data(text)
+        // Let go once written: the next file's text can take its room.
+        version.files.delete(path)
       }
-      if ((n + 1) % 50 === 0) console.log(`  ${n + 1} of ${commits.length} versions`)
+      peak = Math.max(peak, heapMb())
+      if ((n + 1) % 10 === 0 || n + 1 === commits.length) {
+        console.log(`  ${String(n + 1)} of ${String(commits.length)} versions (heap ${String(heapMb())} MB, ${String(peak)} MB at most)`)
+      }
     }
     await write('done\n')
     importer.stdin.end()
@@ -328,4 +371,45 @@ async function growHistory(last: number, copies: number): Promise<void> {
   }
 }
 
-if (history !== null) await growHistory(history, grown.copies)
+/** The command line, or the usage and exit 1. */
+function optionsOf(args: string[]): Options {
+  const arg = (name: string): string | undefined => {
+    const i = args.indexOf(`--${name}`)
+    return i === -1 ? undefined : args[i + 1]
+  }
+  const from = resolve((arg('from') ?? '~/Documents/showoff').replace(/^~/, homedir()))
+  const target = Number(arg('blocks'))
+  const out = arg('out')
+  const history = args.includes('--history') ? (Number.isInteger(Number(arg('history'))) ? Number(arg('history')) : Infinity) : null
+  const longList = arg('long-list') === undefined ? null : Number(arg('long-list'))
+  if (!Number.isFinite(target) || target <= 0 || out === undefined || (longList !== null && (!Number.isInteger(longList) || longList <= 0))) {
+    console.error('usage: pnpm grow-workspace --from <workspace folder> --blocks <n> --out <folder> [--history [N]] [--long-list <rows>]')
+    process.exit(1)
+  }
+  const outDir = resolve(out)
+  if (existsSync(outDir) && readdirSync(outDir).length > 0) {
+    console.error(`${outDir} is not empty`)
+    process.exit(1)
+  }
+  if (!existsSync(join(from, HOME_FILE))) {
+    console.error(`no ${HOME_FILE} in ${from}: not a workspace folder`)
+    process.exit(1)
+  }
+  return { from, blocks: target, out: outDir, history, longList }
+}
+
+async function main(): Promise<void> {
+  const opts = optionsOf(process.argv.slice(2))
+  const copies = growFolder(opts)
+  if (opts.history !== null) await growHistory({ from: opts.from, out: opts.out, last: opts.history, copies })
+}
+
+// Run as a command; a test imports `growHistory` alone.
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  try {
+    await main()
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    process.exit(1)
+  }
+}
