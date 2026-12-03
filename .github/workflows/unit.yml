@@ -68,6 +68,10 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: packages/api
         run: pnpm test
+      - name: embeddings
+        if: ${{ !cancelled() }}
+        working-directory: packages/embeddings
+        run: pnpm test
       - name: Summary
         if: ${{ !cancelled() }}
         env:
