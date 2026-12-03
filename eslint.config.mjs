@@ -174,7 +174,8 @@ export default defineConfig([
       '@vitest/expect-expect': 'error',
       '@vitest/no-focused-tests': 'error',
       '@vitest/no-disabled-tests': 'error',
-      '@vitest/valid-expect': 'error',
+      // maxArgs 2 takes vitest's expect(value, message) form (test audit MA6).
+      '@vitest/valid-expect': ['error', { maxArgs: 2 }],
       '@vitest/no-conditional-expect': 'error',
       '@vitest/require-to-throw-message': 'error',
       '@vitest/no-identical-title': 'error',
