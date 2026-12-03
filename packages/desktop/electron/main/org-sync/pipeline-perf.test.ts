@@ -390,8 +390,11 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
       (ctx) => createBlock(ctx, 'Agenda', null, templateOf(ctx, 0), 'a0'),
     )
     expect(large.ms / small.ms).toBeLessThan(3)
-    // 0.26 ms a block reached until P3; a tenth of that.
-    expect(small.ms).toBeLessThan(0.7 * SCALE * 0.026)
+    // 0.26 ms a block reached until P3, and the bound is a tenth of that, P3's tenfold gain: 260 ms at 10,000 blocks.
+    // The audit's runs on a quiet Mac took 222 to 236 ms (2026-12-03), past the 182 ms of 0.7 of the tenth the bound
+    // held before; the user's answer of 2026-12-03 set it at the tenth (MC11, docs/test-audit.md). A busy Mac runs
+    // over it. E48 of efficiency-audit.md writes the copies as steps of the write line, each with a bound of its own.
+    expect(small.ms).toBeLessThan(SCALE * 0.026)
   }, 600_000)
 
   it('deleting a tag grows linearly with its carriers', () => {
