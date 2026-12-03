@@ -119,7 +119,7 @@ describe('the commit hook scripts', () => {
 
   it('names each job of the commit hook, and the one of the message hook', () => {
     const text = readFileSync(path.join(root, 'lefthook.yml'), 'utf8')
-    for (const job of ['eslint', 'prettier', 'typecheck', 'knip', 'depcruise', 'jscpd', 'dependencies', 'gitleaks', 'ratchet'])
+    for (const job of ['eslint', 'prettier', 'typecheck', 'knip', 'depcruise', 'jscpd', 'dependencies', 'style-tests', 'gitleaks', 'ratchet'])
       expect(text, job).toMatch(new RegExp(`^ {4}${job}:`, 'm'))
     expect(text).toMatch(/^commit-msg:/m)
     expect(text).toContain('check:ratchet --message-file {1}')

@@ -254,6 +254,7 @@ staged files include one it reads:
 | `depcruise` | `pnpm exec depcruise packages --ignore-known`, the whole repo | TypeScript and the two architecture files |
 | `jscpd` | `pnpm exec jscpd --baseline .jscpd-baseline.json --fail-on-new-clones`, the whole repo (0.6 s; a clone's other half sits in a file the commit did not touch, so a changed-files run would miss it) | TypeScript and the two duplication files |
 | `dependencies` | `pnpm check:dependencies`: the notes on dependencies and the lockfile's hosts and hashes (Supply chain, below), 0.3 s | any `package.json`, the lockfile, the notes |
+| `style-tests` | `pnpm --dir packages/desktop test:guarded src/styles`: the style tests, which read the stylesheets from disk (test audit RB3; 2 s) | a stylesheet under `packages/desktop/src` |
 | `gitleaks` | `scripts/quality/hooks/gitleaks.mjs --staged`: a secrets scan of the staged changes | every commit |
 | `ratchet` | `pnpm check:ratchet --staged --skip-rises`: the counters and the file sizes | every commit |
 
