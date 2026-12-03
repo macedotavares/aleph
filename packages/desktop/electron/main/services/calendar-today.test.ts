@@ -43,15 +43,24 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
 const contentOf = (ctx: Ctx, id: string) =>
   ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
 
+const was = process.env.TZ
 afterEach(() => {
   vi.useRealTimers()
+  if (was === undefined) delete process.env.TZ
+  else process.env.TZ = was
 })
 
 describe("today's node", () => {
+  // Each moment in a zone where the local date and UTC's differ there, east of UTC just after midnight and west of it
+  // just before, checked first: on a computer in UTC, the cloud's among them, the two dates agreed and the case held
+  // nothing (MA7, docs/test-audit.md).
   it.each([
-    ['just after midnight', new Date(2026, 9, 7, 0, 30)],
-    ['just before midnight', new Date(2026, 9, 7, 23, 30)],
-  ])('is the local date %s', (_, at) => {
+    ['just after midnight', 'Asia/Kathmandu', 0],
+    ['just before midnight', 'America/New_York', 23],
+  ])('is the local date %s', (_, zone, hour) => {
+    process.env.TZ = zone
+    const at = new Date(2026, 9, 7, hour, 30)
+    expect({ local: at.getDate(), utc: at.getUTCDate() }).toEqual({ local: 7, utc: hour === 0 ? 6 : 8 })
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(at)
     withCtx(ctx => {
