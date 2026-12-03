@@ -5941,6 +5941,120 @@ Each saving gesture's after-line counts 0 to 4 statements and writes nothing, at
 - E83's measure: the undo's first change came 558 and 584 ms after the key at 10k, 400 and 401 ms at 28k. The file's reason keeps the planning's 572 and 401, word for word.
 - The build went to `$SCRATCH/ea15c-release`, a name of its own beside other sessions' builds.
 
+## The finish line, 2026-12-03
+
+Set from your goals for the week of 2026-12-03 (macedotavares/aleph-backlog#1260,
+goal 2): the gestures the run at a million must pass, the bound each is held
+to, and what each open miss does meanwhile. Your rule for the night: the run
+measures what exists. An open miss is filed for after, unless it stops the
+run from completing: a crash or a run out of memory stops it, and a slow
+gesture lets it go on. The commands are
+[`ea15-million-run.md`](./ea15-million-run.md).
+
+**What the run must do.**
+
+1. Complete: every gesture of the catalogue
+   ([`audit/gestures.spec.ts`](../../packages/desktop/audit/gestures.spec.ts))
+   measured on the grown million, the second computer's with them, from the
+   first open with no index to the relaunch on the kept index, with no app
+   quitting and no window crashing; then the semantic index's first build,
+   to its end. This is what closes EA15's measuring.
+2. Each gesture is then a pass or a miss against its bound below. A miss is
+   written down with where its time went and goes to the backlog, on the
+   item that names it or a new one; it does not hold EA15's close.
+
+**The bounds.** A quarter second at a million blocks is the target (a frame
+is 16 ms; a wait feels slow from about 100 ms). They are the budgets' rules
+(EA15c, decisions 10, 11 and 20, and
+[`audit/budgets.json`](../../packages/desktop/audit/budgets.json)), read at a
+million: the answer is the gesture's key or press to the first change on
+screen, and the hold is the main process's longest at once, what your next
+key would wait for.
+
+| Gestures | Bound at a million |
+|---|---|
+| Views: Notebook, the continuous calendar, a page, a day, Tags, a tag, Properties, the Library, the Trash, Settings, the calendar picker, the Map, the Graph, the local graph at depth 2, leaving the Graph | answer 250 ms or less; hold 250 ms or less |
+| Moving through a page: arrows down and up, 20 fast; open a row; close a row; Cmd+Opt+→; Cmd+Opt+←; Collapse all | the same |
+| A row's own gestures: Enter, a word typed, Tab, Shift+Tab, three Tabs fast, three Shift+Tabs fast, the tick, a picker while typing, tag a row, undo, redo, paste three rows, a merge, drag a row, delete a row, restore it | the same, and the hold of each one's later work (`<gesture>, after`: its save, History's version, the idle check) 250 ms or less |
+| The node many values name: its page, End on it, a word typed in its title, and the catch-up that word sets off | the same; the catch-up ends with no quit |
+| Large writes of your own: a paste of 1,000 rows, the tag on the most rows deleted | the same, their later work's holds with them; their felt time is printed (EA15d shows the count meanwhile, #1224) |
+| Finding: Cmd+F while typing, Move to… while typing | the same |
+| From outside and at rest: a live reload, a phone capture filed, a minute idle, ten seconds idle profiled, a note beside the Map, a node dragged in the Graph | hold 250 ms or less |
+| The second computer: a word typed with it open, and its takes of the word, of the tag deleted and of its undo | answer and hold 250 ms or less, on either computer's main process |
+| The waits (decision 20; EA15d designs what each shows): the first open with no index, a second computer's join, the relaunch on the kept index, the undo of the tag deleted (E83) | complete, with their times written down; the answer and the hold are not held; the first open within 30 minutes (`AUDIT_OPEN_MINUTES`) |
+| Memory, at every gesture's end | the main process's and the window's heaps held alive, read after a full collection, each 1,024 MB or less (`memory.million` in `budgets.json`); every process's resident memory written down; no process quits |
+| The semantic index's first build | ends; its time, its CPU by process and its process's memory written down |
+
+The felt time, to the last change on screen, is printed for every gesture
+and holds no bound (decision 10). The counts (calls, statements, files,
+renders) are written down; the budgets hold them at their two sizes alone.
+
+**The open misses, each for the night.**
+
+| Item | What | Tonight |
+|---|---|---|
+| #172 | `execute_search_query` holds the main process 842 to 2,441 ms at a million, once per case (E110's runs) | Filed for after. A long hold slows a gesture and the run goes on through it. Tonight shows which of the catalogue's gestures it holds: Home's search nodes, the relaunch and the second computer's takes are where E103's and E110's runs met it. |
+| #1234 | The tag deleted from 15,635 rows at 500k: 36.2 s felt, the main process held 175 ms | Filed for after. Its answer and hold are held as any gesture's, and the main process stayed free at 500k. The catalogue waits up to 10 minutes for the delete and its undo; at a million the tag on the most rows is on 45,901 rows (E104), about 2 minutes at 500k's rate, inside that wait. |
+| #158 | In a rename's catch-up, a holder in a large page renders that page again at each step | Filed for after, as the one miss that could stop the run. The catch-up after a word typed in the node many values name peaked at 2,688 MiB of the main process's heap at a million on 2026-12-02, in the cage of about 4,192 MB its worker threads share. On 2026-11-30, before E107's fixes, a peak near 3 GB quit the app once in three runs. No run at a million has quit there since those fixes, the rename probe's on the grown million of 2026-12-03 among them: its catch-up peaked at 2,541 MB and ended in 70 s, and the main process's heap read 783 MB at its end, before a collection. Its fix needs its plan first (Planner opus/high) and a million to confirm it, which tonight leaves no room for. If the run quits in the catch-up, the recipe writes it down and #158 goes ahead of EA15's close. |
+| #159 | The heap ceilings the budgets hold count every large month a catch-up holds | Filed for after. It changes what the budgets count. Tonight reads each process's heap at every gesture's end, as the budgets do, and the catch-up's own peak is the rename probe's to read; nothing in it can stop the run. |
+| #175 | Ten budgets fail on main at 9,847 and 28,397 blocks | Filed for after. They are the budgets' two sizes, run apart from the million. Tonight measures the same gestures at a million, which says which of the ten miss there too. |
+
+**Fixed before the run, 2026-12-03.**
+
+- **#168, the grow at a million with its History.** `pnpm grow-workspace
+  --history 100` ran node's 4 GB heap out after 50 versions at a million.
+  The grown folder's text and files stayed in the heap through every version
+  of History, and each version kept its grown lines beside the text they were
+  joined into while that text was cut into files. Now the folder is let go
+  before History grows, a version's lines are let go once joined, and each of
+  its files once written to git ([`scripts/grow-workspace.ts`](../../packages/desktop/scripts/grow-workspace.ts),
+  held by [`test-support/grow-workspace.test.ts`](../../packages/desktop/test-support/grow-workspace.test.ts)).
+  The million grew with its last 100 versions in 18.5 minutes: 1,002,276
+  blocks, 2.5 GB with History's bundle of 2.1 GB. The heap in use at every
+  tenth version's end stayed between 276 and 294 MB, from the first version
+  to the hundredth, and the script's processes, git's among them, peaked at
+  3.3 GB resident.
+- **#176, the rename probe's allowance for a large month.** The probe allowed
+  a large month one write at its end and one for each 64 Mi characters of its
+  size. The writer counts its bound otherwise: it lands the month once the
+  pages its steps rendered since the last landing pass 64 Mi characters, so a
+  page rendered again after a landing counts again, and October at a million
+  (163 MB) was written four times where the probe allowed three. The probe
+  now allows the end and each landing that came after more than 64 Mi
+  characters rendered since the one before, read from the steps' own lines
+  ([`audit/landings.ts`](../../packages/desktop/audit/landings.ts), held by
+  [`test-support/rename-landings.test.ts`](../../packages/desktop/test-support/rename-landings.test.ts)).
+  A month landed by the clock, as before E107's landing change, still fails
+  it. The rename probe at a million passed on 2026-12-03, on the grown
+  million and a scratch build of main at f004e919, in 19.6 minutes: October
+  (164.8 MB) was written four times and November twice, each allowed five
+  (four landings the bound may have owed, and the end), where the size rule
+  allowed October three; the idle check after it found nothing apart.
+
+**The run's result.** The session that runs it writes:
+
+- a table of every gesture at a million: answer, hold and felt time in ms,
+  pass or miss against its bound, and for each miss where its time went
+  (`pnpm efficiency:report 1m-finish --gesture "<name>"`);
+- each process's memory at every gesture's end: the main process's and the
+  window's live heaps, and the resident memory of each process (the main
+  process, the window, the GPU process, the jobs process, the semantic
+  index's), with each one's highest;
+- the times of the first open with no index and of the relaunch on the kept
+  index, each with the main process's longest hold, and the second
+  computer's join;
+- the semantic index's first build: its time, its CPU and its process's
+  memory.
+
+It goes into [the efficiency ledger](../efficiency-audit.md), as a section
+after "EA15b, measured at a million again", each miss on its item or as a new
+finding (E111 on), and the million's numbers into
+[the roadmap's EA section](../roadmap.md#ea--a-million-blocks). The highest
+live heaps go beside the 1,024 MB line the budgets carry to a million
+(decision 11): whether they replace it is your call. EA15 then closes with
+EA15d's part 5 (#1224) and Cancel's budget (#1228), then the version, the tag
+and the archive move.
+
 ## EA15d, waits no fix can cut
 
 Your answer of 2026-10-24 gave a designed loading state to any gesture the
