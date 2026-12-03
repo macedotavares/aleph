@@ -1,0 +1,104 @@
+// A Template's copies follow their source (spec §7.1, test audit MB15): a
+// copy follows its source's text and its kind, into a search node with its
+// query and out of one, a code block too. A trail's copy with its question is
+// left out: neither copy path makes one (macedotavares/aleph-backlog#1305).
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Database } from 'better-sqlite3'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
+import { loadBroadcast } from '../org-sync/load-files.js'
+import { updateBlock } from './blocks.js'
+import type { Ctx } from './context.js'
+import { setBlockKind } from './search.js'
+
+const id = (n: number) => `tc000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+const SHOP = id(1)
+const TEMPLATE = id(11)
+const TASKS = id(12)
+const KINDLESS = id(14)
+
+const drawer = (block: string, extra = '') => `:PROPERTIES:\n:ID: ${block}\n:CREATED: [2026-11-18 Wed 23:00]\n${extra}:END:\n`
+const SOURCE =
+  `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
+  `** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
+  `*** Shop  :proj:\n${drawer(SHOP)}` +
+  `** Tags\n${drawer('00000000-0000-0000-0000-000000000004')}` +
+  `*** proj\n${drawer(id(10))}` +
+  `**** Template\n${drawer(TEMPLATE, ':KIND: template\n')}` +
+  `***** Tasks\n${drawer(TASKS)}` +
+  `***** Notes\n${drawer(KINDLESS)}`
+
+let dir: string
+let db: Database
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'aleph-template-copies-'))
+  db = openDatabase(dir)
+  loadWorkspace(db, SOURCE, { syncTagTemplate: loadBroadcast })
+})
+
+afterEach(() => {
+  db.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const ctx = (): Ctx => ({ db, requestOrgSync: () => {} })
+
+/** The copy of `source` under `parent`. */
+const copyOf = (parent: string, source: string): string =>
+  db
+    .prepare('SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.template_source_id = ?')
+    .pluck()
+    .get(parent, source) as string
+const row = (block: string) => db.prepare('SELECT content, kind FROM blocks WHERE id = ?').get(block) as { content: string; kind: string | null }
+const queryOf = (block: string) => db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(block)
+
+describe('a copy follows its source', () => {
+  it('in its text while nobody edits it, and stops following once its own text differs', () => {
+    const copy = copyOf(SHOP, TASKS)
+    updateBlock(ctx(), TASKS, 'Chores', null)
+    expect(row(copy).content).toBe('Chores')
+    updateBlock(ctx(), copy, 'My own chores', null)
+    updateBlock(ctx(), TASKS, 'Duties', null)
+    expect(row(copy).content).toBe('My own chores')
+  })
+
+  it("in its text only while it is of its source's kind", () => {
+    const copy = copyOf(SHOP, TASKS)
+    setBlockKind(ctx(), copy, 'code')
+    updateBlock(ctx(), TASKS, 'Chores', null)
+    expect(row(copy).content).toBe('Tasks')
+  })
+
+  it('into a search node with its query, and out of one, a copy of its own kind only', () => {
+    const copy = copyOf(SHOP, KINDLESS)
+    const query = '{"filter":{"kind":"tag","op":"has-any","tags":["proj"]}}'
+    db.prepare('INSERT INTO block_search_queries (block_id, query_json, updated_at) VALUES (?, ?, 0)').run(KINDLESS, query)
+    setBlockKind(ctx(), KINDLESS, 'search')
+    expect(row(copy).kind).toBe('search')
+    expect(queryOf(copy)).toBe(query)
+    setBlockKind(ctx(), KINDLESS, null)
+    expect(row(copy).kind).toBeNull()
+    expect(queryOf(copy)).toBeUndefined()
+  })
+
+  it('leaves a copy of another kind where it is', () => {
+    const copy = copyOf(SHOP, KINDLESS)
+    setBlockKind(ctx(), copy, 'code')
+    setBlockKind(ctx(), KINDLESS, 'search')
+    expect(row(copy).kind).toBe('code')
+    expect(queryOf(copy)).toBeUndefined()
+  })
+
+  it('into a code block and out of one', () => {
+    const copy = copyOf(SHOP, KINDLESS)
+    setBlockKind(ctx(), KINDLESS, 'code')
+    expect(row(copy).kind).toBe('code')
+    setBlockKind(ctx(), KINDLESS, null)
+    expect(row(copy).kind).toBeNull()
+  })
+})

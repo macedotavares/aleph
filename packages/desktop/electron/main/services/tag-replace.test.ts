@@ -12,7 +12,9 @@ import type { Ctx } from './context.js'
 import { getSearchQuery } from './search.js'
 import { getClippingsTag } from './tag-clippings.js'
 import { parentsOf } from './tag-lineage.js'
-import { renameTag, updateBlock } from './blocks.js'
+import { addPropertyValue, createPropertyDefinition, findOrCreateTagBlock, renameTag, updateBlock } from './blocks.js'
+import { fieldRowId } from './tag-fields.js'
+import { getTagChildTag, setTagChildTag } from './tag-children.js'
 import { replaceTag } from './tag-replace.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
@@ -66,8 +68,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   }
 }
 
-const tagsOf = (ctx: Ctx, id: string) =>
-  (ctx.db.prepare('SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag').pluck().all(id) as string[])
+const tagsOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT tag FROM block_tags WHERE block_id = ? ORDER BY tag').pluck().all(id) as string[]
 const trashed = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(id) !== undefined
 const contentOf = (ctx: Ctx, id: string) => ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
 
@@ -163,6 +164,50 @@ describe('replaceTag', () => {
       expect(tagsOf(ctx, TWO)).toEqual(['album'])
       expect(contentOf(ctx, DISCO)).toBe('album')
     }))
+
+  // A field whose values pick tags holds the old tag's block (MB15): the
+  // value names the new tag after the replace, its label with it.
+  it('rebinds a field value that picks the old tag’s block to the new tag', () => {
+    withCtx((ctx) => {
+      const def = createPropertyDefinition(ctx, 'related', 'free', true).id
+      addPropertyValue(ctx, { id: fieldRowId(ONE, def), blockId: ONE, propertyId: def }, 'album', ALBUM)
+      addPropertyValue(ctx, { id: fieldRowId(ONE, def), blockId: ONE, propertyId: def }, 'live', LIVE)
+      const r = replaceTag(ctx, 'album', 'disco')
+      expect(r.values).toHaveLength(1)
+      expect(r.values[0]).toMatchObject({ oldRefBlockId: ALBUM, newRefBlockId: DISCO, newLabel: 'disco' })
+      const refs = ctx.db
+        .prepare(
+          'SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ? ORDER BY v.position',
+        )
+        .pluck()
+        .all(ONE)
+      expect(refs).toEqual([DISCO, LIVE])
+    })
+  })
+
+  // The tag a row made under a carrier takes (MB15): a tag whose children
+  // took the old one takes the new, and the new takes the old one's own.
+  it('hands the old tag’s child tag to the new tag, and re-points the tags whose children took the old one', () => {
+    withCtx((ctx) => {
+      setTagChildTag(ctx, ALBUM, LIVE)
+      const r = replaceTag(ctx, 'album', 'disco')
+      expect(getTagChildTag(ctx, DISCO)?.tagId).toBe(LIVE)
+      expect(r.childTags).toEqual([{ tagId: DISCO, before: null, after: LIVE }])
+    })
+  })
+
+  it('keeps the new tag’s own child tag, and re-points a tag whose children took the old tag', () => {
+    withCtx((ctx) => {
+      const jazz = findOrCreateTagBlock(ctx, 'jazz', Date.UTC(2026, 9, 19, 9))
+      setTagChildTag(ctx, ALBUM, LIVE)
+      setTagChildTag(ctx, DISCO, jazz)
+      setTagChildTag(ctx, LIVE, ALBUM)
+      const r = replaceTag(ctx, 'album', 'disco')
+      expect(getTagChildTag(ctx, DISCO)?.tagId).toBe(jazz)
+      expect(getTagChildTag(ctx, LIVE)?.tagId).toBe(DISCO)
+      expect(r.childTags).toEqual([{ tagId: LIVE, before: ALBUM, after: DISCO }])
+    })
+  })
 
   it('refuses a tag replacing itself, or one that doesn’t exist', () =>
     withCtx((ctx) => {
