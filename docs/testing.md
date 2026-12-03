@@ -177,11 +177,17 @@ that hold it, run before the commit.
   ```
 
 - **What it costs.** The repository is private, so each run spends the
-  account's Actions minutes for as long as it runs. Rehearsed in the cloud's
-  container as a user other than root (2026-12-03): the install 26 s, desktop
-  25 minutes on two workers and four cores at 2.7 GB at most, the other three
-  packages 22 s. GitHub's machine for a private repository has fewer cores,
-  so a run there takes longer; its summary names the cores it had.
+  account's Actions minutes for as long as it runs. The first run (e69ee46,
+  2026-12-03) took 20 minutes in all: the install 23 s, desktop 19 minutes
+  on two workers, the other three packages 23 s. Its summary names the
+  cores the machine had. The rehearsal in the cloud's container, as a user
+  other than root, took 25 minutes for desktop on four cores, at 2.7 GB at
+  most.
+- **What it gets wrong.** The first run was red with nothing broken: one
+  timing asserted off the Mac (72 ms against 50) and vitest's
+  `Timeout calling "onTaskUpdate"`, an error that names no test.
+  macedotavares/aleph-backlog#1268 holds both, and a red run means nothing
+  until it ships.
 
 ## Memory
 
