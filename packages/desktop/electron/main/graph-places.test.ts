@@ -17,7 +17,7 @@ import { writeGraphPositions } from './services/graph.js'
 import { openGraph, settleGraph, takeGraphDelta } from './services/graph-kept.js'
 import { saveGraphPlaces } from './services/graph-place-saves.js'
 import type { Ctx } from './services/context.js'
-import { PlacesCopy, parsePlaces, placesFile, placesHere, placesText, readPlaceFiles, renderPlaceGroups, takePlaces } from './graph-places.js'
+import { PlacesCopy, parsePlaces, placesFile, placesHere, placesText, placesThread, readPlaceFiles, renderPlaceGroups, takePlaces } from './graph-places.js'
 import { HeldGraph } from '../../src/lib/held-graph.js'
 import { readRecords, recordFile, WorkspaceCopies } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
@@ -439,5 +439,97 @@ describe('in a session', () => {
     s.close()
     s = start()
     expect(placeOf(s.getCtx()!.db, id(5))).toEqual([5, -5])
+  })
+})
+
+describe('the places thread', () => {
+  let scratch: string
+
+  beforeEach(() => {
+    scratch = mkdtempSync(join(tmpdir(), 'aleph-places-thread-'))
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(scratch, { recursive: true, force: true })
+  })
+
+  /** A worker file run as the places thread: it logs each start and message to `log`, and answers by `body`. */
+  function workerFile(body: string): { workerPath: string; log: string } {
+    const log = join(scratch, 'log.txt')
+    const workerPath = join(scratch, 'worker.mjs')
+    writeFileSync(
+      workerPath,
+      `import { appendFileSync } from 'node:fs'
+import { parentPort } from 'node:worker_threads'
+const log = ${JSON.stringify(log)}
+appendFileSync(log, 'start\\n')
+parentPort.on('message', (message) => {
+  appendFileSync(log, message.type + '\\n')
+  ${body}
+})
+`,
+    )
+    return { workerPath, log }
+  }
+  const lines = (log: string) => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [])
+  const open = (workerPath: string) => placesThread({ workerPath, indexPath: join(scratch, 'index.db'), db: () => null })
+
+  it('answers a render with the texts its thread made, and hears the index built again', async () => {
+    const { workerPath, log } = workerFile(
+      `if (message.type === 'render') parentPort.postMessage({ id: message.id, texts: message.groups.map((g) => [g, 'text of ' + g]) })`,
+    )
+    const thread = open(workerPath)
+    expect(await thread.render([3, 7])).toEqual([
+      [3, 'text of 3'],
+      [7, 'text of 7'],
+    ])
+    expect(await thread.render([9])).toEqual([[9, 'text of 9']])
+    thread.reopened()
+    await vi.waitFor(() => {
+      expect(lines(log)).toEqual(['start', 'render', 'render', 'reopen'])
+    })
+    thread.stop()
+  })
+
+  it('makes the texts on the main process when the thread says it could not, and logs why', async () => {
+    const { workerPath } = workerFile(`if (message.type === 'render') parentPort.postMessage({ id: message.id, error: 'the index is gone' })`)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const thread = open(workerPath)
+    expect(await thread.render([1])).toEqual([])
+    expect(logged).toHaveBeenCalledWith('[places] the places thread could not make the texts:', 'the index is gone')
+    thread.stop()
+  })
+
+  it('starts a thread that exits again, three times, then makes the texts here', async () => {
+    const { workerPath, log } = workerFile(`process.exit(3)`)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const thread = open(workerPath)
+    for (let i = 0; i < 6; i++) expect(await thread.render([i])).toEqual([])
+    expect(lines(log).filter((line) => line === 'start')).toHaveLength(4)
+    expect(logged).toHaveBeenCalledWith('[places] the places thread exited with 3')
+    thread.stop()
+  })
+
+  it('answers a render that was waiting when its thread exited, from here', async () => {
+    const { workerPath } = workerFile(`if (message.type === 'render') process.exit(1)`)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const thread = open(workerPath)
+    const waiting = [thread.render([1]), thread.render([2])]
+    expect(await Promise.all(waiting)).toEqual([[], []])
+    thread.stop()
+  })
+
+  it('starts no thread once stopped, and stopping it is no failure to log', async () => {
+    const { workerPath, log } = workerFile(`if (message.type === 'render') parentPort.postMessage({ id: message.id, texts: [] })`)
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const thread = open(workerPath)
+    await thread.render([1])
+    thread.stop()
+    expect(await thread.render([2])).toEqual([])
+    // The stopped thread's exit is heard within a moment; it is no failure.
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(lines(log)).toEqual(['start', 'render'])
+    expect(logged).not.toHaveBeenCalled()
   })
 })

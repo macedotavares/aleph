@@ -16,6 +16,7 @@ import { copyRows } from './rows-clipboard.js'
 import { addTag, createBlock, ensureTagContainer, findOrCreateTagBlock, setTaskState } from './blocks.js'
 import { setTagTask } from './tag-tasks.js'
 import { getBlockView, setBlockView } from './views.js'
+import { present } from '../../../test-support/present.js'
 
 const STAMP = '[2026-10-07 Wed 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -202,6 +203,19 @@ describe('a paste of copied rows', () => {
       expect(pasted.receipt.replaced).toBe(EMPTY)
       expect(contents(ctx, HOME)).toContain('filled')
       expect(contents(ctx, HOME)).not.toContain('')
+    })
+  })
+
+  it('keeps the empty row it was aimed at when every row it brings is refused, and names nothing to undo', () => {
+    withCtx(ctx => {
+      // Bruno is under Home already, so his clone row can't land there.
+      const payload = copy(ctx, { rows: [{ placementId: present(placementUnder(ctx, ANDRE, MEETING)), blockId: ANDRE }], mode: 'copy' })
+      const target = present(placementUnder(ctx, EMPTY, HOME))
+      const pasted = paste(ctx, payload, { kind: 'replace', placementId: target })
+      expect([pasted.refused, pasted.rows]).toEqual([1, []])
+      expect(pasted.receipt).toMatchObject({ restored: [], placed: [], created: [], tagBlocks: [], replaced: null })
+      expect(ctx.db.prepare('SELECT parent_id FROM placements WHERE id = ?').pluck().get(target)).toBe(HOME)
+      expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(EMPTY)).toBeDefined()
     })
   })
 

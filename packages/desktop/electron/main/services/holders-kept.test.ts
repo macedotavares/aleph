@@ -18,10 +18,11 @@ import { DIRECTOR, FILM, HOME, PERSON, SOURCE, STATUS, TODO, WRITE, seeded, walk
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { flatBetween } from '../../../test-support/counted.js'
 import { NAMED, namedSource } from '../../../test-support/named-node.js'
+import { present } from '../../../test-support/present.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { addPropertyValue, addTag, createBlock, rebindPropertyValueRef, removePropertyValue, updateBlock } from './blocks.js'
+import { addPropertyValue, addTag, createBlock, createPropertyDefinition, rebindPropertyValueRef, removePropertyValue, updateBlock } from './blocks.js'
 import { promoteAdhocKey, unpromoteAdhocKey } from './adhoc-properties.js'
 import type { Ctx } from './context.js'
 import { readEntriesWindows, readEntriesWindowsKept } from './entries-window.js'
@@ -320,6 +321,117 @@ describe('a kept list follows', () => {
       expect(r.holders.keptOf(TODO)).toEqual(readHolders(r.whole, TODO))
     })
   }
+})
+
+// The paths a kept list takes that the walk's few holders a step never reach (MA14, docs/test-audit.md).
+describe('a kept list in the large and the concurrent', () => {
+  /** `count` rows under Home, each holding Todo as its status. */
+  function holdTodo(ctx: Ctx, count: number): string[] {
+    const rows: string[] = []
+    let key: string | null = null
+    for (let i = 0; i < count; i++) {
+      const row = createBlock(ctx, `holder ${String(i)}`, null, HOME, (key = generateKeyBetween(key, null))).block.id
+      addPropertyValue(ctx, { id: fieldRowId(row, STATUS), blockId: row, propertyId: STATUS }, 'Todo', TODO)
+      rows.push(row)
+    }
+    return rows
+  }
+
+  it('a change set naming everything lets every list go', async () => {
+    const s = session()
+    s.step()
+    expect(await s.holders.ready(s.ctx, TODO)).toBe(true)
+    expect(await s.holders.ready(s.ctx, PERSON)).toBe(true)
+    s.holders.take(s.ctx, { blocks: [], tags: [], fields: [], places: [], refs: [], globals: [], all: true })
+    expect(s.holders.keptOf(TODO)).toBeNull()
+    expect(s.holders.keptOf(PERSON)).toBeNull()
+    expect(await s.holders.ready(s.ctx, TODO)).toBe(true)
+    expect(s.holders.keptOf(TODO)).toEqual(readHolders(s.whole, TODO))
+  })
+
+  it('more than 16 holders coming in one write are merged in, and as many leaving are taken out in one pass', async () => {
+    const s = session()
+    s.step()
+    expect(await s.holders.ready(s.ctx, TODO)).toBe(true)
+    const before = present(s.holders.keptOf(TODO)).length
+    const rows = holdTodo(s.ctx, 20)
+    s.step()
+    const merged = present(s.holders.keptOf(TODO))
+    expect(merged).toEqual(readHolders(s.whole, TODO))
+    expect(merged.length).toBe(before + 20)
+    for (const row of rows) expect(merged.some((e) => e.holder === row)).toBe(true)
+    for (const row of rows) trashBlock(s.ctx, row)
+    s.step()
+    const left = present(s.holders.keptOf(TODO))
+    expect(left).toEqual(readHolders(s.whole, TODO))
+    expect(left.length).toBe(before)
+  })
+
+  it('sixteen holders coming and leaving are moved one by one, in the same order', async () => {
+    const s = session()
+    s.step()
+    expect(await s.holders.ready(s.ctx, TODO)).toBe(true)
+    const rows = holdTodo(s.ctx, 16)
+    s.step()
+    expect(s.holders.keptOf(TODO)).toEqual(readHolders(s.whole, TODO))
+    for (const row of rows) trashBlock(s.ctx, row)
+    s.step()
+    expect(s.holders.keptOf(TODO)).toEqual(readHolders(s.whole, TODO))
+  })
+
+  it('a second ask that finds a sort running waits for it, and the sort runs once', async () => {
+    const s = session(true)
+    s.step()
+    const first = s.holders.ready(s.ctx, TODO)
+    const second = s.holders.ready(s.ctx, TODO)
+    expect(await Promise.all([first, second])).toEqual([true, true])
+    expect(s.builds()).toBe(1)
+    expect(s.holders.keptOf(TODO)).toEqual(readHolders(s.whole, TODO))
+  })
+
+  it('writes made while a sort runs, more than 2,000 of them across the change sets, sort the list again', async () => {
+    const s = session(true)
+    s.step()
+    const asked = s.holders.ready(s.ctx, TODO)
+    // Two change sets, each of 1,100 holders: neither passes the limit, together they do.
+    holdTodo(s.ctx, 1_100)
+    s.step()
+    holdTodo(s.ctx, 1_100)
+    s.step()
+    expect(await asked).toBe(true)
+    expect(s.builds()).toBeGreaterThan(1)
+    expect(s.holders.keptOf(TODO)).toEqual(readHolders(s.whole, TODO))
+  }, 120_000)
+
+  it('a write of one holder with more than 2,000 entries, made while a sort runs, sorts the list again', async () => {
+    const s = session(true)
+    s.step()
+    const field = createPropertyDefinition(s.ctx, 'Knows', 'node', true).id
+    const row = createBlock(s.ctx, 'Many mentions', null, HOME, positionAfterLast(db, HOME)).block.id
+    s.step()
+    const asked = s.holders.ready(s.ctx, PERSON)
+    for (let i = 0; i < 2_001; i++) addPropertyValue(s.ctx, { id: fieldRowId(row, field), blockId: row, propertyId: field }, 'Ana', PERSON)
+    s.step()
+    expect(await asked).toBe(true)
+    expect(s.builds()).toBeGreaterThan(1)
+    expect(s.holders.keptOf(PERSON)).toEqual(readHolders(s.whole, PERSON))
+  }, 120_000)
+
+  it('more entries moving than 2,000, though fewer holders, let the list go', async () => {
+    const s = session()
+    s.step()
+    const field = createPropertyDefinition(s.ctx, 'Knows', 'node', true).id
+    const row = createBlock(s.ctx, 'Many mentions', null, HOME, positionAfterLast(db, HOME)).block.id
+    s.step()
+    expect(await s.holders.ready(s.ctx, PERSON)).toBe(true)
+    // One holder naming Ana in 2,001 values of one field.
+    for (let i = 0; i < 2_001; i++) addPropertyValue(s.ctx, { id: fieldRowId(row, field), blockId: row, propertyId: field }, 'Ana', PERSON)
+    s.step()
+    expect(s.holders.keptOf(PERSON)).toBeNull()
+    expect(await s.holders.ready(s.ctx, PERSON)).toBe(true)
+    expect(s.holders.keptOf(PERSON)).toEqual(readHolders(s.whole, PERSON))
+    expect(present(s.holders.keptOf(PERSON)).filter((e) => e.holder === row)).toHaveLength(2_001)
+  }, 120_000)
 })
 
 describe('a call for several windows of a node’s holders', () => {

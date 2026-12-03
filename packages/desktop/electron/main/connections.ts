@@ -15,7 +15,7 @@ import { createServer as createHttpServer, type Server as HttpServer } from 'nod
 import { randomBytes } from 'node:crypto'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { BrowserWindow } from 'electron'
+import type { WebContents } from 'electron'
 import type { ConnectionsState } from '@aleph/shared'
 import type { Ctx } from './services/context.js'
 import type { PreferenceStore } from './preferences.js'
@@ -42,7 +42,8 @@ export interface ConnectionsDeps {
   appDataDir: string
   preferences: PreferenceStore
   getCtx: () => Ctx | null
-  windows: () => BrowserWindow[]
+  /** The open windows, each sent a write's step for its undo. */
+  windows: () => Array<{ webContents: Pick<WebContents, 'send'> }>
   /** The binary and the command's script, for the lines Settings shows. */
   exePath: string
   scriptPath: string
@@ -198,7 +199,8 @@ export class Connections {
         res.end(JSON.stringify(body))
       }
       const auth = req.headers['authorization']
-      if (!this.allowed(typeof auth === 'string' ? auth.replace(/^Bearer\s+/i, '') : null)) return reply(401, { error: 'A bearer token from Settings › Connections is needed.' })
+      if (!this.allowed(typeof auth === 'string' ? auth.replace(/^Bearer\s+/i, '') : null))
+        return reply(401, { error: 'A bearer token from Settings › Connections is needed.' })
       const url = new URL(req.url ?? '/', 'http://localhost')
       if (req.method === 'GET' && url.pathname === '/tools') return reply(200, TOOLS)
       if (req.method === 'GET' && url.pathname === '/guide') return reply(200, { guide: GUIDE })

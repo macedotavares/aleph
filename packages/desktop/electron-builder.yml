@@ -51,6 +51,29 @@ asarUnpack:
 
 npmRebuild: true
 
+# Electron's fuses, set into the binary at pack time (backlog #122). A test
+# holds this block to its table: electron/main/electron-fuses.test.ts.
+electronFuses:
+  # Cookies on disk are encrypted with the OS keys.
+  enableCookieEncryption: true
+  # A NODE_OPTIONS in the environment can't steer the app.
+  enableNodeOptionsEnvironmentVariable: false
+  # enableNodeCliInspectArguments is left unset, so it stays on: Playwright's
+  # launcher reaches the main process through --inspect, and with the fuse off
+  # no e2e spec can start the app (checked 2026-12-03, backlog #122). The
+  # user decides whether the packaged app turns it off.
+  # app.asar's content is checked when it loads.
+  enableEmbeddedAsarIntegrityValidation: true
+  # The app loads from app.asar alone, never from a folder beside it.
+  onlyLoadAppFromAsar: true
+  # Stays on: the MCP connection's command runs Aleph's own binary with
+  # ELECTRON_RUN_AS_NODE (electron/main/connections.ts).
+  runAsNode: true
+  # Stays on: the app's own page loads from a file: address.
+  grantFileProtocolExtraPrivileges: true
+  # Stays off: the app ships no browser-process snapshot.
+  loadBrowserProcessSpecificV8Snapshot: false
+
 mac:
   category: public.app-category.productivity
   # onnxruntime-node ships every platform's binaries; the Mac's build keeps

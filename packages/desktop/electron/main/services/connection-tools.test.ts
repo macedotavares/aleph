@@ -10,14 +10,30 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { calendarLabel, dayBlockId, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
-import { DAY, DAY_ROW, DETAIL, DIRECTOR, FILM, MONTH, HOME, MENTION, PERSON, PROJECT, SEARCH, SHARED, SOURCE, STEP, WRITE } from '../../../test-support/writer-workspace.js'
+import {
+  DAY,
+  DAY_ROW,
+  DETAIL,
+  DIRECTOR,
+  FILM,
+  MONTH,
+  HOME,
+  MENTION,
+  PERSON,
+  PROJECT,
+  SEARCH,
+  SHARED,
+  SOURCE,
+  STEP,
+  WRITE,
+} from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { createBlock, updatePropertyDefinition } from './blocks.js'
 import { batchPlaceCounts } from './clone-rule.js'
-import { applyStepOps, GUIDE, runTool, TOOLS } from './connection-tools.js'
+import { applyStepOps, GUIDE, runTool, TOOLS, type ToolAnswer } from './connection-tools.js'
 import { getSearchQuery } from './search.js'
 
 let dir: string
@@ -45,6 +61,10 @@ const call = async <T = Record<string, unknown>>(name: string, args: Record<stri
   const read = answer.text.startsWith('{') || answer.text.startsWith('[') ? (JSON.parse(answer.text) as T) : (undefined as T)
   return { answer, read }
 }
+
+/** A step's undo, run as you, and its redo, run as the app. */
+const undo = (answer: ToolAnswer) => applyStepOps(ctx(), answer.step?.undo ?? [], null)
+const redo = (answer: ToolAnswer) => applyStepOps(ctx(), answer.step?.redo ?? [], 'Claude')
 
 /** The words a model reads, with the spans it quotes (“…” and "…") left out. */
 const prose = (s: string) => s.replace(/“[^”]*”/g, '').replace(/"[^"]*"/g, '')
@@ -112,9 +132,15 @@ describe('a connection', () => {
   })
 
   it('makes nodes as the app, and its step takes them away and brings them back', async () => {
-    const { answer, read } = await call<{ made: Array<{ id: string }> }>('add_nodes', { parent: HOME, nodes: [{ text: 'First from Claude' }, { text: 'Second', tags: ['task'] }] })
+    const { answer, read } = await call<{ made: Array<{ id: string }> }>('add_nodes', {
+      parent: HOME,
+      nodes: [{ text: 'First from Claude' }, { text: 'Second', tags: ['task'] }],
+    })
     expect(answer.step?.label).toBe('Claude: 2 nodes under Home')
-    const made = db.prepare("SELECT id, origin FROM blocks WHERE content IN ('First from Claude', 'Second') ORDER BY content").all() as Array<{ id: string; origin: string }>
+    const made = db.prepare("SELECT id, origin FROM blocks WHERE content IN ('First from Claude', 'Second') ORDER BY content").all() as Array<{
+      id: string
+      origin: string
+    }>
     expect(read.made.map((m) => m.id).sort()).toEqual(made.map((m) => m.id).sort())
     expect(made.map((m) => m.origin)).toEqual(['mcp Claude', 'mcp Claude'])
     expect(serializeWorkspace(db)).toContain(':ORIGIN: mcp Claude')
@@ -127,11 +153,16 @@ describe('a connection', () => {
   it('puts nodes on a day by its date, making the day, and refuses a date that is none', async () => {
     const { read: onDay } = await call<{ made: Array<{ id: string }> }>('add_nodes', { parent: '2026-09-30', nodes: [{ text: 'On the last of September' }] })
     expect(parents(onDay.made[0]!.id)).toEqual([DAY])
-    const { read: newDay } = await call<{ parent: { id: string; text: string }; made: Array<{ id: string }> }>('add_nodes', { parent: '2026-10-02', nodes: [{ text: 'A new day' }] })
+    const { read: newDay } = await call<{ parent: { id: string; text: string }; made: Array<{ id: string }> }>('add_nodes', {
+      parent: '2026-10-02',
+      nodes: [{ text: 'A new day' }],
+    })
     expect(newDay.parent).toEqual({ id: dayBlockId(2026, 10, 2), text: 'Friday, 2 October' })
     expect(parents(newDay.made[0]!.id)).toEqual([dayBlockId(2026, 10, 2)])
     const before = blocks()
-    await expect(call('add_nodes', { parent: '2026-02-30', nodes: [{ text: 'Nowhere' }] })).rejects.toThrow('“2026-02-30” is no date in the Calendar: write YYYY-MM-DD.')
+    await expect(call('add_nodes', { parent: '2026-02-30', nodes: [{ text: 'Nowhere' }] })).rejects.toThrow(
+      '“2026-02-30” is no date in the Calendar: write YYYY-MM-DD.',
+    )
     expect(blocks()).toBe(before)
   })
 
@@ -194,7 +225,9 @@ describe('a connection', () => {
   it('lists a node’s places, its mentions and the properties holding it', async () => {
     const { read: detail } = await call<{ places: Array<{ parent: { id: string } }> }>('references', { id: DETAIL })
     expect(detail.places.map((p) => p.parent.id).sort()).toEqual([HOME, STEP].sort())
-    const { read: person } = await call<{ mentions: Array<{ id: string }>; values: Array<{ property: string; holder: { id: string } }> }>('references', { id: PERSON })
+    const { read: person } = await call<{ mentions: Array<{ id: string }>; values: Array<{ property: string; holder: { id: string } }> }>('references', {
+      id: PERSON,
+    })
     expect(person.mentions.map((m) => m.id)).toContain(MENTION)
     expect(person.values).toContainEqual(expect.objectContaining({ property: 'director', holder: expect.objectContaining({ id: FILM }) }))
   })
@@ -209,7 +242,10 @@ describe('a connection', () => {
 
   it('makes a node whose whole text is one link to a node in another place a place of that node, undone as one', async () => {
     const before = blocks()
-    const { answer, read } = await call<{ made: Array<{ id: string; newPlace?: boolean }> }>('add_nodes', { parent: PROJECT, nodes: [{ text: `[[id:${PERSON}][Ana]]` }] })
+    const { answer, read } = await call<{ made: Array<{ id: string; newPlace?: boolean }> }>('add_nodes', {
+      parent: PROJECT,
+      nodes: [{ text: `[[id:${PERSON}][Ana]]` }],
+    })
     expect(read.made).toEqual([{ id: PERSON, text: 'Ana', newPlace: true }])
     expect(parents(PERSON)).toContain(PROJECT)
     expect(db.prepare('SELECT is_reference FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(PERSON, PROJECT)).toBe(1)
@@ -239,10 +275,10 @@ describe('a connection', () => {
   })
 
   it('lists the tags and the properties, with what each gives', async () => {
-    const { read } = await call<{ tags: Array<{ name: string; properties?: string[]; extends?: string[] }>; properties: Array<{ name: string; values: string; several: boolean; options?: string[] }> }>(
-      'tags_and_properties',
-      {},
-    )
+    const { read } = await call<{
+      tags: Array<{ name: string; properties?: string[]; extends?: string[] }>
+      properties: Array<{ name: string; values: string; several: boolean; options?: string[] }>
+    }>('tags_and_properties', {})
     expect(read.tags.find((t) => t.name === 'task')?.properties).toEqual(['status'])
     expect(read.tags.find((t) => t.name === 'note')?.extends).toEqual(['task'])
     expect(read.properties.find((p) => p.name === 'status')).toEqual({ name: 'status', values: 'text', several: false, options: ['Todo', 'Done'] })
@@ -259,12 +295,26 @@ describe('a connection', () => {
     const { answer, read } = await call<{ id: string; total: number; rows: Array<{ id: string }> }>('add_search_node', {
       parent: HOME,
       title: 'Open tasks of mine',
-      query: { kind: 'all', children: [{ kind: 'tag', tags: ['#Task'] }, { kind: 'task', state: 'open' }] },
+      query: {
+        kind: 'all',
+        children: [
+          { kind: 'tag', tags: ['#Task'] },
+          { kind: 'task', state: 'open' },
+        ],
+      },
     })
     expect(answer.step?.label).toBe('Claude: search node “Open tasks of mine” under Home')
     expect(db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(read.id)).toBe('search')
     const stored = JSON.parse(db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(read.id) as string)
-    expect(stored).toEqual({ filter: { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['task'] }, { kind: 'task', state: 'todo' }] } })
+    expect(stored).toEqual({
+      filter: {
+        kind: 'all',
+        children: [
+          { kind: 'tag', op: 'has-any', tags: ['task'] },
+          { kind: 'task', state: 'todo' },
+        ],
+      },
+    })
     expect(read.rows.map((r) => r.id)).toEqual([WRITE])
     expect(read.total).toBe(1)
     applyStepOps(ctx(), answer.step!.undo, null)
@@ -273,12 +323,21 @@ describe('a connection', () => {
     expect(getSearchQuery(ctx(), read.id)).toEqual(stored)
 
     const before = blocks()
-    await expect(call('add_search_node', { parent: HOME, query: { kind: 'property', key: 'Priority', op: 'eq', values: ['high'] } })).rejects.toThrow('no property named “Priority”')
+    await expect(call('add_search_node', { parent: HOME, query: { kind: 'property', key: 'Priority', op: 'eq', values: ['high'] } })).rejects.toThrow(
+      'no property named “Priority”',
+    )
     expect(blocks()).toBe(before)
   })
 
   it('reads a search node by pages', async () => {
-    await call('add_nodes', { parent: HOME, nodes: [{ text: 'One', tags: ['film'] }, { text: 'Two', tags: ['film'] }, { text: 'Three', tags: ['film'] }] })
+    await call('add_nodes', {
+      parent: HOME,
+      nodes: [
+        { text: 'One', tags: ['film'] },
+        { text: 'Two', tags: ['film'] },
+        { text: 'Three', tags: ['film'] },
+      ],
+    })
     const { read: made } = await call<{ id: string }>('add_search_node', { parent: HOME, query: { kind: 'tag', tags: ['film'] } })
     const { read: first } = await call<{ total: number; more: boolean; rows: unknown[] }>('read_search_node', { id: made.id, limit: 2 })
     expect([first.total, first.more, first.rows.length]).toEqual([3, true, 2])
@@ -294,7 +353,7 @@ describe('a connection', () => {
     await expect(call('edit_search_node', { id: PROJECT, query: { kind: 'task', state: 'any' } })).rejects.toThrow('is no search node')
   })
 
-  it("edits a node of yours, marking it, and its undo puts your text back", async () => {
+  it('edits a node of yours, marking it, and its undo puts your text back', async () => {
     const { answer } = await call('edit_node', { id: STEP, text: 'A step, said better' })
     expect(text(STEP)).toBe('A step, said better')
     expect(db.prepare('SELECT changed_by FROM blocks WHERE id = ?').pluck().get(STEP)).toBe('Claude')
@@ -317,6 +376,48 @@ describe('a connection', () => {
     expect(live(STEP)).toBe(true)
   })
 
+  it('sets a property and clears it, each undone to the values it had and redone (test audit MA9)', async () => {
+    const values = async (id: string, property: string) =>
+      (await call<{ properties: Record<string, unknown[]> }>('read_node', { id })).read.properties[property]
+    const { answer: set } = await call('set_property', { id: WRITE, property: 'status', value: 'Done' })
+    expect(set.step?.label).toBe('Claude: status of Write the thing')
+    expect(await values(WRITE, 'status')).toEqual(['Done'])
+    undo(set)
+    expect(await values(WRITE, 'status')).toEqual(['Todo'])
+    redo(set)
+    expect(await values(WRITE, 'status')).toEqual(['Done'])
+
+    // The #task's status stays on it, with no value.
+    const { answer: cleared } = await call('clear_property', { id: WRITE, property: 'status' })
+    expect(await values(WRITE, 'status')).toEqual([])
+    undo(cleared)
+    expect(await values(WRITE, 'status')).toEqual(['Done'])
+    redo(cleared)
+    expect(await values(WRITE, 'status')).toEqual([])
+
+    // A value written as its own line comes back as it was, in the file too.
+    const file = serializeWorkspace(db)
+    const { answer: unset } = await call('clear_property', { id: FILM, property: 'director' })
+    expect(await values(FILM, 'director')).toEqual([])
+    undo(unset)
+    expect(await values(FILM, 'director')).toEqual(['Directed by Ana'])
+    expect(serializeWorkspace(db)).toBe(file)
+  })
+
+  it("sets a node as a property's value, and refuses a value that is none of its options", async () => {
+    const values = async (id: string, property: string) =>
+      (await call<{ properties: Record<string, unknown[]> }>('read_node', { id })).read.properties[property]
+    const file = serializeWorkspace(db)
+    const { answer } = await call('set_property', { id: PROJECT, property: 'Director', node: PERSON })
+    expect(await values(PROJECT, 'director')).toEqual([{ node: PERSON, text: 'Ana' }])
+    expect(serializeWorkspace(db)).not.toBe(file)
+    undo(answer)
+    expect(serializeWorkspace(db)).toBe(file)
+    await expect(call('set_property', { id: WRITE, property: 'status', value: 'Later' })).rejects.toThrow('“Later” is none of status’s options: Todo, Done.')
+    await expect(call('set_property', { id: WRITE, property: 'status' })).rejects.toThrow('value or node is needed.')
+    expect(await values(WRITE, 'status')).toEqual(['Todo'])
+  })
+
   it('deletes an empty node for good, and its undo makes it again', async () => {
     const { block } = createBlock(ctx(), '', null, HOME, 'zz')
     const { answer } = await call('delete_node', { id: block.id })
@@ -330,7 +431,10 @@ describe('a connection', () => {
     await expect(call('move_node', { id: DETAIL, to: PROJECT })).rejects.toThrow('name one with "from"')
     const { answer } = await call('move_node', { id: DETAIL, to: PROJECT, from: STEP })
     // Its Library entry aside, which filing keeps for a node in two places.
-    const outside = () => parents(DETAIL).filter((p) => p !== LIBRARY_BLOCK_ID).sort()
+    const outside = () =>
+      parents(DETAIL)
+        .filter((p) => p !== LIBRARY_BLOCK_ID)
+        .sort()
     expect(outside()).toEqual([HOME, PROJECT].sort())
     applyStepOps(ctx(), answer.step!.undo, null)
     expect(outside()).toEqual([HOME, STEP].sort())

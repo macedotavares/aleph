@@ -72,6 +72,103 @@ describe('the vector store', () => {
   })
 })
 
+// What a worker owes as it starts again (MD16, docs/test-audit.md): the changes it has not taken, a whole pass
+// under way, the version of the documents, and whether the last session ended as it should.
+describe('what the store records for the next worker', () => {
+  const path = () => join(dir, 'vectors.db')
+  const changes = (blocks: string[], renamed: string[] = [], moved: string[] = [], lists: string[] = []) => ({ blocks, renamed, moved, lists })
+
+  it('keeps the changes sent, each id once per kind, across opens, and takes them up to the last one read', () => {
+    const a = openVectorStore(path(), MODEL)
+    expect(a.pending()).toEqual({ upTo: 0, changes: changes([]) })
+    a.addPending(changes(['b1', 'b2'], ['b1'], ['m1'], ['l1']))
+    a.addPending(changes(['b2', 'b3']))
+    a.close()
+
+    const b = openVectorStore(path(), MODEL)
+    const first = b.pending()
+    expect(first.changes.blocks.sort()).toEqual(['b1', 'b2', 'b3'])
+    expect(first.changes).toMatchObject({ renamed: ['b1'], moved: ['m1'], lists: ['l1'] })
+    // A change sent after a pass read the first lands past it, and stays when the pass is done.
+    b.addPending(changes(['b4']))
+    b.donePending(first.upTo)
+    const left = b.pending()
+    expect(left.changes).toEqual(changes(['b4']))
+    expect(left.upTo).toBeGreaterThan(first.upTo)
+    b.donePending(left.upTo)
+    expect(b.pending()).toEqual({ upTo: 0, changes: changes([]) })
+    b.close()
+  })
+
+  it('puts an id written again past a pass that read the first', () => {
+    const store = openVectorStore(path(), MODEL)
+    store.addPending(changes(['b1']))
+    const read = store.pending()
+    store.addPending(changes(['b1']))
+    store.donePending(read.upTo)
+    expect(store.pending().changes).toEqual(changes(['b1']))
+    store.close()
+  })
+
+  it('keeps a whole pass under way, and forgets it when it is cleared', () => {
+    const a = openVectorStore(path(), MODEL)
+    expect(a.whole()).toBeNull()
+    a.setWhole({ kind: 'build', from: 120 })
+    a.close()
+    const b = openVectorStore(path(), MODEL)
+    expect(b.whole()).toEqual({ kind: 'build', from: 120 })
+    b.setWhole({ kind: 'check', from: 7 })
+    expect(b.whole()).toEqual({ kind: 'check', from: 7 })
+    b.setWhole(null)
+    expect(b.whole()).toBeNull()
+    b.close()
+  })
+
+  it('keeps the version of the documents the vectors were made under', () => {
+    const a = openVectorStore(path(), MODEL)
+    expect(a.documents()).toBeNull()
+    a.setDocuments(4)
+    a.close()
+    const b = openVectorStore(path(), MODEL)
+    expect(b.documents()).toBe(4)
+    b.setDocuments(5)
+    expect(b.documents()).toBe(5)
+    b.close()
+  })
+
+  it('says the last session crashed unless it was stopped', () => {
+    const a = openVectorStore(path(), MODEL)
+    expect(a.crashed()).toBe(false)
+    a.begin()
+    expect(a.crashed()).toBe(true)
+    a.close()
+    // A worker that died: the next open finds the session open.
+    const b = openVectorStore(path(), MODEL)
+    expect(b.crashed()).toBe(true)
+    b.begin()
+    b.stop()
+    expect(b.crashed()).toBe(false)
+    b.close()
+    expect(openVectorStore(path(), MODEL).crashed()).toBe(false)
+  })
+
+  it('forgets the pass, the documents and the session for another model, and keeps the changes owed', () => {
+    const a = openVectorStore(path(), MODEL)
+    a.addPending(changes(['b1']))
+    a.setWhole({ kind: 'build', from: 1 })
+    a.setDocuments(3)
+    a.begin()
+    a.close()
+    const b = openVectorStore(path(), { id: 'other-model', dimensions: 3 })
+    // The changes name blocks, whatever model reads them next.
+    expect(b.pending().changes).toEqual(changes(['b1']))
+    expect(b.whole()).toBeNull()
+    expect(b.documents()).toBeNull()
+    expect(b.crashed()).toBe(false)
+    b.close()
+  })
+})
+
 describe('the vector index', () => {
   it('returns the closest blocks first, at most the count', () => {
     const index = new VectorIndex(3, 2)

@@ -415,11 +415,6 @@ function* placeRootsSteps(
   const sameWorkspace = payload !== null && payload.workspace === (ctx.workspace ?? '')
   if (roots.length === 0) throw AppError.invalidInput('nothing to paste')
 
-  if (slot.replace !== null) {
-    trashBlock(ctx, slot.replace)
-    receipt.replaced = slot.replace
-  }
-
   const keys = generateNKeysBetween(slot.lower, slot.upper, roots.length)
   const made: Array<{ placementId: string; blockId: string }> = []
   for (let i = 0; i < roots.length; i++) {
@@ -456,6 +451,14 @@ function* placeRootsSteps(
     }
     if (row !== null) made.push(row)
     yield i + 1
+  }
+
+  // The empty row the paste was aimed at goes once a row has landed after
+  // it: a paste whose every row is refused leaves it, and what the window
+  // writes back into it, where it was (#1293).
+  if (slot.replace !== null && made.length > 0) {
+    trashBlock(ctx, slot.replace)
+    receipt.replaced = slot.replace
   }
 
   yield* finishPasteSteps(ctx, slot.parentId, run, receipt, roots.length)

@@ -16,14 +16,16 @@ import { DETAIL, HOME, PERSON, PROJECT, SOURCE, STEP, seeded, walkOps } from '..
 import { letGo } from '../../../test-support/let-go.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
+import { present } from '../../../test-support/present.js'
 import { ChangeSets, type ChangeSetBody } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { addTag, createBlock, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
-import { ListFilters } from './list-filter.js'
+import { holdFilterRow, listFilterCounts, ListFilters } from './list-filter.js'
 import { readChildrenWindow } from './list-window.js'
+import { fileIfUnplaced, libraryOrphans } from './library-filing.js'
 import { positionAfterLast } from './positions.js'
 import { compileQuery, matchBlocks } from './search.js'
 import { TrashHeldWatch } from './trash-held.js'
@@ -52,7 +54,7 @@ describe('a filtered list', () => {
     const filters = new ListFilters()
     const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
     filterOn(ctx, HOME, { kind: 'text', text: 'detail' })
-    const kept = (await filters.ready(ctx, HOME))!
+    const kept = present(await filters.ready(ctx, HOME))
     // "A detail" stands under "A step" under "Project", and in Home's own
     // rows too: both shown, with their parents; the rest of Home out.
     const details = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id IN (?, ?)').pluck().all(DETAIL, STEP, HOME) as string[]
@@ -398,4 +400,61 @@ describe.each(LIBRARY_FILTERS)("the Library's filter by %s", (_name, filter) => 
       if (!same) expect(new Set(bodies.flatMap((b) => b.lists)).has(LIBRARY), `step ${at.n}: the Library not named`).toBe(true)
     }
   }, 300_000)
+})
+
+// The "3 of 12" a filtered list shows, and the row held shown by the call the window makes (MA13,
+// docs/test-audit.md).
+describe('the counts of a filtered list', () => {
+  it("counts the rows the filter matches of all the list's rows, and answers null for a list with no filter", async () => {
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
+    expect(await listFilterCounts(ctx, HOME)).toBeNull()
+    filterOn(ctx, HOME, { kind: 'text', text: 'detail' })
+    const kept = present(await filters.ready(ctx, HOME))
+    expect(await listFilterCounts(ctx, HOME)).toEqual({ matched: 2, total: kept.rows.size })
+    expect(kept.rows.size).toBeGreaterThan(2)
+  })
+
+  it("counts the Library's own nodes, or its orphans alone with Orphans on", async () => {
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
+    const first = createBlock(ctx, 'Orphan project', null, null, 'a0').block.id
+    const second = createBlock(ctx, 'Orphan idea', null, null, 'a1').block.id
+    fileIfUnplaced(db, first)
+    fileIfUnplaced(db, second)
+    const total = libraryNodes().length
+    const orphans = libraryOrphans(db).size
+    expect(libraryOrphans(db)).toEqual(new Set([first, second]))
+    expect(total).toBeGreaterThan(orphans)
+    expect(await listFilterCounts(ctx, LIBRARY)).toBeNull()
+    // Two orphans match "orphan": a match set no smaller than the orphans.
+    libraryOn(ctx, { kind: 'text', text: 'orphan' })
+    expect(await listFilterCounts(ctx, LIBRARY)).toEqual({ matched: 2, total })
+    expect(await listFilterCounts(ctx, LIBRARY, true)).toEqual({ matched: 2, total: orphans })
+    // One orphan matches "project".
+    libraryOn(ctx, { kind: 'text', text: 'project' })
+    expect(await listFilterCounts(ctx, LIBRARY, true)).toEqual({ matched: 1, total: orphans })
+    expect([...present(filters.library.get()).matched]).toEqual([first])
+    // A node filed and also placed under a project is no orphan: it matches, and counts in neither orphan figure.
+    libraryOn(ctx, { kind: 'text', text: 'detail' })
+    expect(await listFilterCounts(ctx, LIBRARY)).toEqual({ matched: 1, total })
+    expect(await listFilterCounts(ctx, LIBRARY, true)).toEqual({ matched: 0, total: orphans })
+  })
+
+  it('holds the row you type in shown under the filter, and lets it go with null', async () => {
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => {}, filters }
+    filterOn(ctx, HOME, { kind: 'text', text: 'detail' })
+    await filters.ready(ctx, HOME)
+    const row = placementOf(PERSON)
+    expect(present(filters.get(HOME)).shown.has(row)).toBe(false)
+    holdFilterRow(ctx, HOME, row)
+    expect(present(filters.get(HOME)).shown.has(row)).toBe(true)
+    holdFilterRow(ctx, HOME, null)
+    expect(present(filters.get(HOME)).shown.has(row)).toBe(false)
+    // A context with no filters holds nothing, and says nothing.
+    expect(() => {
+      holdFilterRow({ db, requestOrgSync: () => {} }, HOME, row)
+    }).not.toThrow()
+  })
 })

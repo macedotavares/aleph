@@ -292,7 +292,8 @@ export class RecordedLocalDataService implements LocalDataService {
   copyRows(request: CopyRowsRequest) { return this.raw.copyRows(request) }
   async pasteRows(request: PasteRowsRequest) {
     const result = await this.raw.pasteRows(request)
-    push({ kind: 'pasteRows', receipt: result.receipt }, result.rows[0]?.blockId ?? null)
+    // A paste whose every row was refused changed nothing: no step (#1293).
+    if (result.rows.length > 0) push({ kind: 'pasteRows', receipt: result.receipt }, result.rows[0]?.blockId ?? null)
     return result
   }
   undoPasteRows(receipt: PasteReceipt) { return this.raw.undoPasteRows(receipt) }

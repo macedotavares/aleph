@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_CATALOG } from './action-catalog.js'
-import { DIGIT_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, sectionKeys } from './sections.js'
+import { DIGIT_SECTIONS, SECTION_LABELS, SIDEBAR_SECTIONS, goSection, sectionKeys } from './sections.js'
 import { ANCHOR_LABELS, FEATURES_DEFAULT, HOME_BLOCK_ID } from '@aleph/shared'
 
 const ALL_ON = FEATURES_DEFAULT
@@ -33,3 +33,18 @@ describe('the sidebar sections', () => {
     expect(ANCHOR_LABELS[HOME_BLOCK_ID]).toBe('Notebook')
   })
 })
+
+describe('the section a Go to action opens', () => {
+  it('is the section named after go., for each of the digit sections', () => {
+    for (const section of DIGIT_SECTIONS) expect(goSection(`go.${section}`)).toBe(section)
+  })
+
+  it('is none for another action, an unknown section or a bare prefix', () => {
+    expect(goSection('row.show-in-graph')).toBeNull()
+    expect(goSection('go.settings')).toBeNull()
+    expect(goSection('go.')).toBeNull()
+    expect(goSection('map')).toBeNull()
+    expect(goSection('xyzmap')).toBeNull()
+  })
+})
+

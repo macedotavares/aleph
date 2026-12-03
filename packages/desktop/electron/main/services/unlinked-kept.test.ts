@@ -17,6 +17,7 @@ import type { EntriesWindowRead } from '@aleph/shared'
 import { HOME, MENTION, PROJECT, SHARED, SOURCE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { flatBetween } from '../../../test-support/counted.js'
+import { present } from '../../../test-support/present.js'
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -273,6 +274,140 @@ describe('a kept list follows', () => {
     const got = await readEntriesWindowsKept(ctx, reads)
     expect(unlinked.keptOf(page)).not.toBeNull()
     expect(got).toEqual(readEntriesWindows(whole, reads))
+  })
+})
+
+// The paths a kept list takes that the walk's few rows a step never reach (MB13, docs/test-audit.md).
+describe('a kept list in the large and the concurrent', () => {
+  /** A page named `name`, and `count` rows saying it, made before the keeper is asked. */
+  function pageWith(ctx: Ctx, name: string, count: number): { page: string; rows: string[] } {
+    const page = createBlock(ctx, name, null, HOME, positionAfterLast(db, HOME)).block.id
+    const rows: string[] = []
+    for (let n = 0; n < count; n++) rows.push(createBlock(ctx, `went to ${name} ${String(n)}`, null, HOME, positionAfterLast(db, HOME)).block.id)
+    return { page, rows }
+  }
+  /** `count` more rows saying `name`. */
+  function manyRows(ctx: Ctx, name: string, count: number): void {
+    for (let n = 0; n < count; n++) createBlock(ctx, `again ${name} ${String(n)}`, null, HOME, positionAfterLast(db, HOME))
+  }
+  const NOTHING = { blocks: [], places: [], globals: [] }
+  const idsOf = (count: number) => Array.from({ length: count }, (_, i) => `no-such-row-${String(i)}`)
+
+  it('a second ask that finds a read out waits for it, and the read runs once', async () => {
+    const s = session(true)
+    const { page } = pageWith(s.ctx, 'Marlin', 3)
+    s.step()
+    const [first, second] = await Promise.all([s.unlinked.ready(s.ctx, page), s.unlinked.ready(s.ctx, page)])
+    expect([first, second]).toEqual([true, true])
+    expect(s.builds()).toBe(1)
+  })
+
+  it('three reads that each find a change give up, and the ask reads whole', async () => {
+    const s = session()
+    const { page } = pageWith(s.ctx, 'Quokka', 3)
+    s.step()
+    let reads = 0
+    const keeper: { current: UnlinkedKeeper | null } = { current: null }
+    // Each read is answered after a change to the definitions, which says it may have missed something.
+    keeper.current = new UnlinkedKeeper({
+      from: 0,
+      build: (pageId, rule) => {
+        reads++
+        const columns = unlinkedColumns(s.whole, pageId, rule)
+        keeper.current?.take(s.ctx, { ...NOTHING, globals: ['definitions'] })
+        return Promise.resolve(columns)
+      },
+    })
+    const ctx: Ctx = { ...s.whole, unlinked: keeper.current }
+    expect(await keeper.current.ready(ctx, page)).toBe(false)
+    expect(reads).toBe(3)
+    expect(keeper.current.keptOf(page)).toBeNull()
+  })
+
+  it('a change set naming everything lets every list go, and a read out answers nothing', async () => {
+    const s = session(true)
+    const { page } = pageWith(s.ctx, 'Tern', 3)
+    s.step()
+    const asked = s.unlinked.ready(s.ctx, page)
+    s.unlinked.take(s.ctx, { ...NOTHING, all: true })
+    expect(await asked).toBe(false)
+    expect(s.unlinked.keptOf(page)).toBeNull()
+    expect(await s.unlinked.ready(s.ctx, page)).toBe(true)
+    s.unlinked.take(s.ctx, { ...NOTHING, all: true })
+    expect(s.unlinked.keptOf(page)).toBeNull()
+  })
+
+  it('a write naming more than 2,000 rows lets the list go, and sends a read out again', async () => {
+    const s = session()
+    const { page } = pageWith(s.ctx, 'Plover', 3)
+    s.step()
+    expect(await s.unlinked.ready(s.ctx, page)).toBe(true)
+    s.unlinked.take(s.ctx, { ...NOTHING, blocks: idsOf(2_001) })
+    expect(s.unlinked.keptOf(page)).toBeNull()
+    // The same write while a read is out: it reads again, and keeps the list.
+    const late = session(true)
+    const { page: other } = pageWith(late.ctx, 'Wren', 3)
+    late.step()
+    const asked = late.unlinked.ready(late.ctx, other)
+    late.unlinked.take(late.ctx, { ...NOTHING, blocks: idsOf(2_001) })
+    expect(await asked).toBe(true)
+    expect(late.builds()).toBe(2)
+    expect(late.unlinked.keptOf(other)).toHaveLength(3)
+  })
+
+  it('more than 16 rows coming in one write are merged in, and as many leaving are taken out in one pass', async () => {
+    const s = session()
+    const { page } = pageWith(s.ctx, 'Marlin', 3)
+    s.step()
+    expect(await s.unlinked.ready(s.ctx, page)).toBe(true)
+    const more: string[] = []
+    for (let n = 0; n < 20; n++) more.push(createBlock(s.ctx, `also Marlin ${String(n)}`, null, HOME, positionAfterLast(db, HOME)).block.id)
+    s.step()
+    const rule = present(unlinkedRule(s.whole, page))
+    expect(s.unlinked.keptOf(page)).toEqual(readUnlinked(s.whole, page, rule))
+    expect(s.unlinked.keptOf(page)).toHaveLength(23)
+    for (const row of more) updateBlock(s.ctx, row, 'no name here', null)
+    s.step()
+    expect(s.unlinked.keptOf(page)).toEqual(readUnlinked(s.whole, page, rule))
+    expect(s.unlinked.keptOf(page)).toHaveLength(3)
+  })
+
+  it('a write moving more than 2,000 entries of one page lets the list go', async () => {
+    const s = session()
+    const { page, rows } = pageWith(s.ctx, 'Quokka', 1_200)
+    s.step()
+    expect(await s.unlinked.ready(s.ctx, page)).toBe(true)
+    // Each of 1,200 rows leaves and comes back: 2,400 entries, from 1,200 rows named.
+    for (const row of rows) updateBlock(s.ctx, row, 'Quokka again', null)
+    s.step()
+    expect(s.unlinked.keptOf(page)).toBeNull()
+    expect(await s.unlinked.ready(s.ctx, page)).toBe(true)
+    expect(s.unlinked.keptOf(page)).toEqual(readUnlinked(s.whole, page, present(unlinkedRule(s.whole, page))))
+  }, 120_000)
+
+  it('writes made while a read runs, more than 2,000 rows across the change sets, read the list again', async () => {
+    const s = session(true)
+    const { page } = pageWith(s.ctx, 'Tern', 3)
+    s.step()
+    const asked = s.unlinked.ready(s.ctx, page)
+    manyRows(s.ctx, 'Tern', 1_100)
+    s.step()
+    manyRows(s.ctx, 'Tern', 1_100)
+    s.step()
+    expect(await asked).toBe(true)
+    expect(s.builds()).toBeGreaterThan(1)
+    expect(s.unlinked.keptOf(page)).toEqual(readUnlinked(s.whole, page, present(unlinkedRule(s.whole, page))))
+  }, 120_000)
+
+  it('lets the page asked least lately go past four pages kept', async () => {
+    const s = session()
+    const pages = ['Marlin', 'Quokka', 'Tern', 'Plover', 'Wren'].map((name) => pageWith(s.ctx, name, 2).page)
+    s.step()
+    for (const page of pages.slice(0, 4)) expect(await s.unlinked.ready(s.ctx, page)).toBe(true)
+    // The first asked again: the second is the one asked least lately.
+    expect(s.unlinked.keptOf(present(pages[0]))).not.toBeNull()
+    expect(await s.unlinked.ready(s.ctx, present(pages[4]))).toBe(true)
+    expect(pages.map((p) => s.unlinked.keptOf(p) !== null)).toEqual([true, false, true, true, true])
   })
 })
 

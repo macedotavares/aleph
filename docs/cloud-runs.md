@@ -20,6 +20,50 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-03, #1299's five items: the fused build and the new tests
+
+Branch `claude/optimistic-clarke-7d2xpd` (the hand-off
+macedotavares/aleph-backlog#1299, the working note #1300), on main's
+d3e7003. The machine: the cloud's container, Linux, Node 24 first on the
+`PATH`; the e2e specs ran against a Linux package of 7c8c0dd built with
+`scripts/cloud-build.sh` in the session's scratchpad, under `xvfb-run`.
+
+What ran:
+
+- **#122, the fuses (7c8c0dd).** The package's fuse wire, read with
+  `getCurrentFuseWire`, holds each fuse in the state electron-builder.yml
+  sets. welcome.spec.ts 2 of 2, opening-card.spec.ts 2 of 2 (its first case
+  takes 1.1 min by design), packaged-app.spec.ts 3 of 4. A build with
+  `enableNodeCliInspectArguments` off as well: welcome.spec.ts and
+  packaged-app.spec.ts time out at 90 s at launch; that build with the one
+  fuse flipped back on passes welcome.spec.ts 2 of 2.
+- **#1278 (b012939):** connections.test.ts and connection-tools.test.ts, 36
+  of 36.
+- **#1288 (120f76f):** `vitest run` in packages/embeddings, 15 of 15.
+- **#1283 (a337ef2):** its 21 test files, 385 of 385.
+- **#1284 (9d47243):** its 15 test files, 189 of 189.
+
+Each new test was run with its rule switched off and failed; the commits
+name the edits.
+
+Failures:
+
+- **Any machine.** packaged-app.spec.ts:169 fails on its `gained` check, as
+  its table asks: EnableCookieEncryption, EnableNodeOptionsEnvironmentVariable,
+  EnableEmbeddedAsarIntegrityValidation and OnlyLoadAppFromAsar reached their
+  `wanted` state, and their `today` is the Mac's to set (e2e/ stayed
+  untouched).
+- **The cloud's.** None.
+- **To check on the Mac.** Cookie encryption and the asar integrity check act
+  on the Mac alone: packaged-app.spec.ts once its table is set,
+  connections.spec.ts (the MCP command runs the binary as Node, which
+  `runAsNode` keeps; port 7316 free), and a spec that relaunches, on a fused
+  Mac build. Whether the shipped app turns `enableNodeCliInspectArguments`
+  off is the user's call.
+
+The backlog: a Status on #122, #1278, #1288, #1283 and #1284, their
+`in-progress` labels taken off, a report note for the Mac, #1300 closed.
+
 ## 2026-12-03, the unit job's onTaskUpdate timeout, traced and fixed
 
 Branch `claude/optimistic-clarke-7d2xpd` (macedotavares/aleph-backlog#1268,

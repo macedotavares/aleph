@@ -16,11 +16,12 @@
 // read the same map.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { PropertyDefinition, SearchQuery } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
+import { localDataService } from '../services/local-data-service.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
 
 const BLOCK_ID = '00000000-0000-4000-a000-0000000000ff'
@@ -253,3 +254,214 @@ describe('SearchSetupPanel — a negated node or text clause', () => {
     expect(children[1]).toEqual({ kind: 'not', child: { kind: 'text', text: 'dune', exact: true } })
   })
 })
+
+describe('SearchSetupPanel — the order of the clauses', () => {
+  const textClause = (text: string) => ({ kind: 'text' as const, text })
+  const dataTransfer = { setData: () => {}, setDragImage: () => {}, effectAllowed: '', dropEffect: '' }
+  /** jsdom has no DragEvent, so the cursor's height is set on the event by hand. */
+  const dragOver = (row: HTMLElement | undefined, clientY: number) => {
+    const target = row ?? document.body
+    const event = createEvent.dragOver(target, { dataTransfer })
+    Object.defineProperty(event, 'clientY', { value: clientY })
+    fireEvent(target, event)
+  }
+  const rows = () => Array.from(document.querySelectorAll<HTMLElement>('.search-clause-row'))
+  const handleOf = (row: HTMLElement | undefined) => row?.querySelector<HTMLElement>('.search-clause-drag-handle') ?? row
+  const textsSaved = () => (saved.at(-1)?.filter as { children: Array<{ kind: string; text?: string }> }).children.map((c) => c.text ?? c.kind)
+
+  beforeEach(() => {
+    query = {
+      filter: { kind: 'all', children: [{ kind: 'tag', op: 'has-any', tags: ['album'] }, textClause('dune'), textClause('zed')] },
+    }
+  })
+
+  it('moves a clause above the one it is dragged over, and saves the new order', async () => {
+    await openPanel()
+    expect(rows()).toHaveLength(3)
+    act(() => {
+      fireEvent.dragStart(handleOf(rows()[2]) ?? document.body, { dataTransfer })
+    })
+    expect(rows()[2]?.classList.contains('is-dragging')).toBe(true)
+    expect(document.body.dataset.clauseDragging).toBe('true')
+    act(() => {
+      dragOver(rows()[1], -1)
+    })
+    act(() => {
+      fireEvent.dragEnd(handleOf(rows()[1]) ?? document.body, { dataTransfer })
+    })
+    expect(document.body.dataset.clauseDragging).toBeUndefined()
+    await flushSave()
+    expect(textsSaved()).toEqual(['tag', 'zed', 'dune'])
+  })
+
+  it('moves a clause below the one it is dragged over', async () => {
+    await openPanel()
+    act(() => {
+      fireEvent.dragStart(handleOf(rows()[0]) ?? document.body, { dataTransfer })
+    })
+    act(() => {
+      dragOver(rows()[2], 1)
+    })
+    act(() => {
+      fireEvent.dragEnd(handleOf(rows()[0]) ?? document.body, { dataTransfer })
+    })
+    await flushSave()
+    expect(textsSaved()).toEqual(['dune', 'zed', 'tag'])
+  })
+
+  it('moves a clause down to below a clause in the middle', async () => {
+    await openPanel()
+    act(() => {
+      fireEvent.dragStart(handleOf(rows()[0]) ?? document.body, { dataTransfer })
+    })
+    act(() => {
+      dragOver(rows()[1], 1)
+    })
+    act(() => {
+      fireEvent.dragEnd(handleOf(rows()[0]) ?? document.body, { dataTransfer })
+    })
+    await flushSave()
+    expect(textsSaved()).toEqual(['dune', 'tag', 'zed'])
+  })
+
+  it('leaves the order alone when a clause is dragged over itself or to where it already is', async () => {
+    await openPanel()
+    act(() => {
+      fireEvent.dragStart(handleOf(rows()[1]) ?? document.body, { dataTransfer })
+    })
+    act(() => {
+      dragOver(rows()[1], 1)
+      dragOver(rows()[0], 1)
+      dragOver(rows()[2], -1)
+    })
+    act(() => {
+      fireEvent.dragEnd(handleOf(rows()[1]) ?? document.body, { dataTransfer })
+    })
+    await flushSave()
+    expect(saved).toEqual([])
+  })
+})
+
+describe('SearchSetupPanel — a tag change checked against the fields it would orphan', () => {
+  const tagFieldIds = vi.spyOn(localDataService, 'getTagFieldIds')
+
+  /** The message names the property from the hook's list, which the mock leaves pending until now. */
+  async function openWithDefinitions() {
+    await openPanel()
+    await act(async () => {
+      releaseHookDefs?.()
+      await Promise.resolve()
+    })
+  }
+
+  beforeEach(() => {
+    tagFieldIds.mockImplementation((tag: string) => Promise.resolve(tag === 'album' ? [RATING_ID] : []))
+  })
+  afterEach(() => {
+    vi.spyOn(localDataService, 'getTagsWithProperties').mockResolvedValue(['album'])
+    vi.spyOn(localDataService, 'searchTags').mockResolvedValue([])
+    tagFieldIds.mockImplementation((tag: string) => Promise.resolve(tag === 'album' ? [RATING_ID] : []))
+  })
+
+  it('refuses a tag that leaves a property clause with no match, says which, and writes nothing', async () => {
+    query = {
+      filter: {
+        kind: 'all',
+        children: [
+          { kind: 'tag', op: 'has-all', tags: ['album'] },
+          { kind: 'property', key: 'Rating', op: 'gte', values: [{ type: 'number', raw: '4' }] },
+        ],
+      },
+    }
+    vi.spyOn(localDataService, 'searchTags').mockResolvedValue(['film'])
+    vi.spyOn(localDataService, 'getTagsWithProperties').mockResolvedValue(['album', 'film'])
+    await openWithDefinitions()
+    act(() => {
+      screen.getByText('+ tag').click()
+    })
+    const film = await screen.findByText('film')
+    act(() => {
+      fireEvent.mouseDown(film)
+    })
+    await waitFor(() => { expect(screen.getByText(/Adding tag "film" would invalidate filter on "Rating"/)).toBeTruthy() })
+    expect(screen.getByText(/Remove that filter first/)).toBeTruthy()
+    await flushSave()
+    expect(saved).toEqual([])
+  })
+
+  it('refuses an op change that leaves the property clause orphaned by another tag clause, without naming a tag', async () => {
+    query = {
+      filter: {
+        kind: 'all',
+        children: [
+          { kind: 'tag', op: 'has-any', tags: ['album'] },
+          { kind: 'tag', op: 'has-any', tags: ['film'] },
+          { kind: 'property', key: 'Rating', op: 'gte', values: [{ type: 'number', raw: '4' }] },
+        ],
+      },
+    }
+
+    await openWithDefinitions()
+    act(() => {
+      fireEvent.change(screen.getAllByDisplayValue('is one of')[0] ?? document.body, { target: { value: 'all-of' } })
+    })
+    await waitFor(() => { expect(screen.getByText(/This would invalidate filter on "Rating"/)).toBeTruthy() })
+    await flushSave()
+    expect(saved).toEqual([])
+  })
+
+  it('takes a tag that every property clause still fits, and saves it', async () => {
+    tagFieldIds.mockImplementation(() => Promise.resolve([RATING_ID]))
+    query = {
+      filter: {
+        kind: 'all',
+        children: [
+          { kind: 'tag', op: 'has-all', tags: ['album'] },
+          { kind: 'property', key: 'Rating', op: 'gte', values: [{ type: 'number', raw: '4' }] },
+        ],
+      },
+    }
+    vi.spyOn(localDataService, 'searchTags').mockResolvedValue(['film'])
+    vi.spyOn(localDataService, 'getTagsWithProperties').mockResolvedValue(['album', 'film'])
+    await openPanel()
+    act(() => {
+      screen.getByText('+ tag').click()
+    })
+    const film = await screen.findByText('film')
+    act(() => {
+      fireEvent.mouseDown(film)
+    })
+    await waitFor(() => { expect(document.querySelectorAll('.search-clause-chip')).toHaveLength(2) })
+    await flushSave()
+    expect(saved).toHaveLength(1)
+    const first = (saved[0]?.filter as { children: Array<{ tags?: string[] }> }).children[0]
+    expect(first?.tags).toEqual(['album', 'film'])
+  })
+
+  it('takes any tag change in an any-of search, which carries no constraint between tags and fields', async () => {
+    query = {
+      filter: {
+        kind: 'any',
+        children: [
+          { kind: 'tag', op: 'has-all', tags: ['album'] },
+          { kind: 'property', key: 'Rating', op: 'gte', values: [{ type: 'number', raw: '4' }] },
+        ],
+      },
+    }
+    vi.spyOn(localDataService, 'searchTags').mockResolvedValue(['film'])
+    vi.spyOn(localDataService, 'getTagsWithProperties').mockResolvedValue(['album', 'film'])
+    await openPanel()
+    act(() => {
+      screen.getByText('+ tag').click()
+    })
+    const film = await screen.findByText('film')
+    act(() => {
+      fireEvent.mouseDown(film)
+    })
+    await waitFor(() => { expect(document.querySelectorAll('.search-clause-chip')).toHaveLength(2) })
+    await flushSave()
+    const first = (saved[0]?.filter as { children: Array<{ tags?: string[] }> }).children[0]
+    expect(first?.tags).toEqual(['album', 'film'])
+  })
+})
+

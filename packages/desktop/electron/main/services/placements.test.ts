@@ -9,16 +9,18 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import {
   canonicalParents,
+  childPlaces,
   convertToClone,
   getChildren,
   getChildUnder,
   movePlacement,
   pickCanonicalPlacement,
+  placementsUnder,
   stripOrgLinks,
 } from './placements.js'
 
@@ -259,5 +261,63 @@ describe('getChildUnder', () => {
     expect(getChildUnder(ctx, 'parent', 'b')).toEqual(listed.find((r) => r.block.id === 'b'))
     expect(getChildUnder(ctx, 'parent', 'a')).toEqual(listed.find((r) => r.block.id === 'a'))
     expect(getChildUnder(ctx, 'parent', 'elsewhere')).toBeNull()
+  })
+})
+
+describe('placementsUnder', () => {
+  it('keeps the placements under the page, through any place of a row, and drops the others', () => {
+    for (const id of ['page', 'a', 'b', 'other', 'c']) insertBlock(id, id)
+    insertPlacement('pPage', 'page', null, 'a0', 0)
+    insertPlacement('pa', 'a', 'page', 'a0', 0)
+    insertPlacement('pb', 'b', 'a', 'a0', 0)
+    insertPlacement('pOther', 'other', null, 'a1', 0)
+    // `c` is a child of `a` wherever `a` shows: its place under another row of the page counts too.
+    insertPlacement('pc', 'c', 'a', 'a1', 0)
+    insertPlacement('pc2', 'c', 'other', 'a0', 1)
+    expect(placementsUnder(ctx, 'page', ['pPage', 'pa', 'pb', 'pOther', 'pc', 'pc2', 'missing'])).toEqual(['pa', 'pb', 'pc'])
+    // The page's own placement is not under it.
+    expect(placementsUnder(ctx, 'page', ['pPage'])).toEqual([])
+    expect(placementsUnder(ctx, 'page', [])).toEqual([])
+  })
+
+  it('follows a row shown in two places: its children count under both pages', () => {
+    for (const id of ['p1', 'p2', 'shared', 'child']) insertBlock(id, id)
+    insertPlacement('pp1', 'p1', null, 'a0', 0)
+    insertPlacement('pp2', 'p2', null, 'a1', 0)
+    insertPlacement('ps1', 'shared', 'p1', 'a0', 0)
+    insertPlacement('ps2', 'shared', 'p2', 'a0', 1)
+    insertPlacement('pch', 'child', 'shared', 'a0', 0)
+    expect(placementsUnder(ctx, 'p1', ['pch'])).toEqual(['pch'])
+    expect(placementsUnder(ctx, 'p2', ['pch'])).toEqual(['pch'])
+  })
+
+  it("on the Calendar's page leaves the years, months and days out and takes the rows under a day", () => {
+    for (const id of ['year', 'month', 'day', 'row', 'sub', 'stray']) insertBlock(id, id)
+    insertPlacement('pYear', 'year', DAYS_BLOCK_ID, 'a0', 0)
+    insertPlacement('pMonth', 'month', 'year', 'a0', 0)
+    insertPlacement('pDay', 'day', 'month', 'a0', 0)
+    insertPlacement('pRow', 'row', 'day', 'a0', 0)
+    insertPlacement('pSub', 'sub', 'row', 'a0', 0)
+    insertPlacement('pStray', 'stray', null, 'a0', 0)
+    expect(placementsUnder(ctx, DAYS_BLOCK_ID, ['pYear', 'pMonth', 'pDay', 'pRow', 'pSub', 'pStray'])).toEqual(['pRow', 'pSub'])
+  })
+})
+
+describe('childPlaces', () => {
+  it('lists every live row under a parent in its order, whatever its view leaves out', () => {
+    for (const id of ['parent', 'x', 'y', 'z', 'gone']) insertBlock(id, id)
+    insertPlacement('pp', 'parent', null, 'a0', 0)
+    insertPlacement('py', 'y', 'parent', 'a1', 0)
+    insertPlacement('px', 'x', 'parent', 'a0', 0)
+    insertPlacement('pz', 'z', 'parent', 'a2', 0)
+    insertPlacement('pg', 'gone', 'parent', 'a3', 0)
+    db.prepare('UPDATE blocks SET task_state = ? WHERE id = ?').run('done', 'y')
+    db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, 0)').run('gone')
+    expect(childPlaces(ctx, 'parent')).toEqual([
+      { placementId: 'px', blockId: 'x', position: 'a0' },
+      { placementId: 'py', blockId: 'y', position: 'a1' },
+      { placementId: 'pz', blockId: 'z', position: 'a2' },
+    ])
+    expect(childPlaces(ctx, 'x')).toEqual([])
   })
 })

@@ -3,13 +3,14 @@
 // main process would, and sees what the main process writes; and the kept
 // results take a run that comes back after writes landed, re-testing them.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { FilterNode, SearchQuery } from '@aleph/shared'
+import { NO_VIEW, type FilterNode, type SearchQuery } from '@aleph/shared'
 import { FILM, HOME, MENTION, PERSON, PROJECT, SOURCE, STEP } from '../../../test-support/writer-workspace.js'
+import { present } from '../../../test-support/present.js'
 import { ChangeSets } from '../change-sets.js'
 import { DB_FILENAME, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -22,6 +23,8 @@ import { readCalendarYears } from './calendar-blocks.js'
 import { startSearchRuns } from './search-runs.js'
 import { unlinkedRule } from './placements.js'
 import { unlinkedColumns } from './unlinked-kept.js'
+import { holderColumns } from './holders-kept.js'
+import { sortWhole } from './list-kept.js'
 
 let dir: string
 let db: Database
@@ -107,6 +110,112 @@ describe('the search thread', () => {
       const thread = await runs.days()
       expect(thread).toEqual(readCalendarYears(db))
       expect(thread?.flatMap((y) => y.days)).toHaveLength(3)
+    } finally {
+      runs.stop()
+    }
+  }, 60_000)
+})
+
+// The thread's other asks, its reopening after the index is built again, and a thread that exits (MB14,
+// docs/test-audit.md).
+describe('the search thread, asked for orders and holders', () => {
+  const real = () => {
+    process.env['ALEPH_TSX_WORKER_ENTRY'] = resolve(import.meta.dirname, '../search-worker.ts')
+    return startSearchRuns({
+      workerPath: resolve(import.meta.dirname, '../../../test-support/tsx-worker.mjs'),
+      indexPath: join(dir, DB_FILENAME),
+    })
+  }
+
+  it("sorts a list in its view's order as the main process does, the Library's orphans alone when asked", async () => {
+    const runs = real()
+    try {
+      const view = { ...NO_VIEW }
+      const whole = present(await runs.order(HOME, view, null))
+      expect(whole).toEqual(sortWhole(ctx, HOME, view, null))
+      expect(whole.blocks.length).toBeGreaterThan(1)
+      // Only the rows named, as the Library's orphans are.
+      const only = [PERSON, PROJECT]
+      const some = present(await runs.order(HOME, view, only))
+      expect(some).toEqual(sortWhole(ctx, HOME, view, only))
+      expect([...some.blocks].sort()).toEqual([...only].sort())
+    } finally {
+      runs.stop()
+    }
+  }, 60_000)
+
+  it("reads a node's holders as the main process does", async () => {
+    const runs = real()
+    try {
+      const thread = present(await runs.holders(PERSON))
+      expect(thread).toEqual(holderColumns(ctx, PERSON))
+      expect(thread.holders.length).toBeGreaterThan(0)
+    } finally {
+      runs.stop()
+    }
+  }, 60_000)
+
+  it('opens the index again when it was built again under the same path', async () => {
+    const runs = real()
+    try {
+      expect((await runs.run(TASKS, 50, null))?.map((m) => m.id)).not.toContain(STEP)
+      // The index built again with one more task, in a new file under the old name.
+      db.close()
+      for (const suffix of ['', '-wal', '-shm']) rmSync(join(dir, DB_FILENAME) + suffix, { force: true })
+      db = openDatabase(dir)
+      loadWorkspace(db, SOURCE)
+      ctx = { db, requestOrgSync: () => {} }
+      addTag(ctx, STEP, 'task')
+      runs.reopened()
+      expect((await runs.run(TASKS, 50, null))?.map((m) => m.id)).toContain(STEP)
+    } finally {
+      runs.stop()
+    }
+  }, 60_000)
+})
+
+describe('a search thread that exits', () => {
+  /** A thread whose first `dying` starts exit at once, and which answers every run with no matches after; each start is logged. */
+  function threadThatDies(dying: number) {
+    const worker = join(dir, 'worker.mjs')
+    writeFileSync(
+      worker,
+      [
+        "import { parentPort, workerData } from 'node:worker_threads'",
+        "import { appendFileSync, readFileSync } from 'node:fs'",
+        "const log = workerData.indexPath + '.starts'",
+        "appendFileSync(log, 'start\\n')",
+        `if (readFileSync(log, 'utf8').split('\\n').length - 1 <= ${String(dying)}) process.exit(3)`,
+        "parentPort.on('message', (m) => parentPort.postMessage({ id: m.id, matches: [] }))",
+      ].join('\n'),
+    )
+    const runs = startSearchRuns({ workerPath: worker, indexPath: join(dir, 'index') })
+    const log = join(dir, 'index.starts')
+    const starts = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').length - 1 : 0)
+    return { runs, starts }
+  }
+
+  it('answers the run it was asked null, and starts again for the next', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { runs, starts } = threadThatDies(1)
+    try {
+      expect(await runs.run(TASKS, 10, null)).toBeNull()
+      expect(await runs.run(TASKS, 10, null)).toEqual([])
+      expect(starts()).toBe(2)
+    } finally {
+      runs.stop()
+    }
+  }, 60_000)
+
+  it('starts again three times at most, then answers null with no thread', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { runs, starts } = threadThatDies(100)
+    try {
+      for (let ask = 0; ask < 8; ask++) expect(await runs.run(TASKS, 10, null)).toBeNull()
+      expect(starts()).toBe(4)
+      expect(await runs.order(HOME, { ...NO_VIEW }, null)).toBeNull()
+      expect(await runs.holders(PERSON)).toBeNull()
+      expect(await runs.days()).toBeNull()
     } finally {
       runs.stop()
     }

@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { HOME, SOURCE } from '../../../test-support/writer-workspace.js'
+import { present } from '../../../test-support/present.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -18,10 +19,11 @@ import { createBlock, createPropertyDefinition, getBlockTags, updateBlock, updat
 import type { Ctx } from './context.js'
 import { restoreLabels, takeRelabelReceipt } from './labels.js'
 import { replaceTag } from './tag-replace.js'
-import { madeIn, metersBetween, namePlaceHere, placeFor, rowsMadeSince, setPlaceQuiet, stampMadeAt, type Lookup } from './places.js'
+import { madeIn, metersBetween, namedPlaces, namePlaceHere, placeChains, placeFor, rowsMadeSince, setPlaceQuiet, stampMadeAt, type Lookup } from './places.js'
 import { positionAfterLast } from './positions.js'
 import { deleteDecision, fileIfUnplaced, libraryOrphans, libraryOrphansAmong } from './library-filing.js'
 import { createPlacement } from './placements.js'
+import { trashBlock } from './trash.js'
 import { executeSearchQuery } from './search.js'
 
 let dir: string
@@ -69,7 +71,7 @@ describe('where a node was made', () => {
   })
 
   it('names a reading inside a coarser place at the precision asked: a city or the country never stands in', async () => {
-    const alvalade = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const alvalade = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
     // Areeiro: two kilometres from Alvalade, outside its circle, inside Lisboa's and Portugal's.
     const AREEIRO = { lat: 38.7425, lon: -9.1335, accuracy: 20 }
     expect(metersBetween(AREEIRO, ALVALADE)).toBeGreaterThan(1000)
@@ -91,7 +93,7 @@ describe('where a node was made', () => {
   })
 
   it('takes a named place ahead of the neighbourhood, and records nothing in a quiet one', async () => {
-    const alvalade = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const alvalade = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
     const home = namePlaceHere(ctx(), 'Home', HOME_SPOT, 150, alvalade)
     expect(metersBetween(HOME_SPOT, ALVALADE)).toBeLessThan(1000)
     expect(await placeFor(ctx(), { ...HOME_SPOT, lat: HOME_SPOT.lat + 0.0005 }, 'neighbourhood', lookup)).toBe(home)
@@ -101,7 +103,7 @@ describe('where a node was made', () => {
   })
 
   it('is found by "made at", following part-of up the chain', async () => {
-    const alvalade = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const alvalade = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
     const home = namePlaceHere(ctx(), 'Home', HOME_SPOT, 150, alvalade)
     const atHome = stampAndMade(home)
     const inAlvalade = stampAndMade(alvalade)
@@ -112,6 +114,31 @@ describe('where a node was made', () => {
     expect(found).not.toContain(elsewhere)
     const atHomeOnly = (await executeSearchQuery(ctx(), 'made-at-probe', { filter: { kind: 'relation', relation: 'made-at', target: home } })).map((r) => r.block.id)
     expect(atHomeOnly).toEqual([atHome])
+  })
+
+  it("lists the places you named, under a neighbourhood's radius, with whether each is quiet", async () => {
+    const alvalade = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
+    expect(namedPlaces(ctx())).toEqual([])
+    const home = namePlaceHere(ctx(), 'Home', HOME_SPOT, 150, alvalade)
+    expect(namedPlaces(ctx())).toEqual([{ id: home, name: 'Home', radius: 150, quiet: false }])
+    setPlaceQuiet(ctx(), home, true)
+    expect(namedPlaces(ctx())).toEqual([{ id: home, name: 'Home', radius: 150, quiet: true }])
+    trashBlock(ctx(), home)
+    expect(namedPlaces(ctx())).toEqual([])
+  })
+
+  it('names a place and the places above it, finest first, for each place asked once', async () => {
+    const alvalade = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
+    const home = namePlaceHere(ctx(), 'Home', HOME_SPOT, 150, alvalade)
+    const lisboa = db.prepare("SELECT id FROM blocks WHERE content = 'Lisboa'").pluck().get() as string
+    const chains = placeChains(ctx(), [home, home, lisboa, 'no-such-place'])
+    expect(Object.keys(chains)).toEqual([home, lisboa, 'no-such-place'])
+    expect(chains[home]?.map((p) => p.name)).toEqual(['Home', 'Alvalade', 'Lisboa', 'Portugal'])
+    expect(chains[lisboa]?.map((p) => p.name)).toEqual(['Lisboa', 'Portugal'])
+    expect(chains['no-such-place']).toEqual([])
+    // A place in the Trash ends the chain.
+    trashBlock(ctx(), lisboa)
+    expect(placeChains(ctx(), [home])[home]?.map((p) => p.name)).toEqual(['Home', 'Alvalade'])
   })
 
   it('stamps the rows a gesture made, none of the workspace’s own, and writes them back', async () => {
@@ -180,7 +207,7 @@ describe('the places renamed', () => {
     db.prepare('SELECT d.id FROM property_definitions d JOIN blocks b ON b.id = d.id WHERE b.content = ?').pluck().all(name) as string[]
 
   it('keeps the chain, its field and its tag through renames of both', async () => {
-    const alvalade = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const alvalade = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
     const [within] = fieldNamed('within')
     updateBlock(ctx(), within!, 'Pertence a', null)
     updateBlock(ctx(), tagBlock('place')!, 'lugar', null)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NodeVersion, ReloadPlace, WorkspaceReload } from '@aleph/shared'
-import { reloadToastActions, reloadVersion } from './useWorkspaceReloadToast.js'
+import { leftOutToastText, reloadToastActions, reloadToastText, reloadVersion } from './useWorkspaceReloadToast.js'
 
 const v = (writer: NodeVersion['writer'], at: number, changed: number): NodeVersion => ({ commit: `${writer}${at}`, at, writer, changed, self: false, first: false })
 const place = (blockId: string, rows: number): ReloadPlace => ({ blockId, label: blockId, ancestors: [], rows })
@@ -34,5 +34,27 @@ describe('the reload toast’s action', () => {
     expect(opened).toEqual(['item', 'item'])
     expect(reloadToastActions(reload([place('item', 1)], false), () => {})).toEqual([])
     expect(reloadToastActions(reload([]), () => {})).toEqual([])
+  })
+})
+
+describe('the reload toast’s words', () => {
+  const counts = (headings: number, conflicts: number): WorkspaceReload => ({ ...reload([]), headings, conflicts })
+
+  it('says how many headings changed, in the singular for one, and none when the whole folder was read again', () => {
+    expect(reloadToastText(counts(0, 0))).toBe('Updated from the file')
+    expect(reloadToastText(counts(1, 0))).toBe('Updated from the file: 1 heading')
+    expect(reloadToastText(counts(4, 0))).toBe('Updated from the file: 4 headings')
+  })
+
+  it('adds how many were kept beside yours when there are conflicts', () => {
+    expect(reloadToastText(counts(4, 2))).toBe('Updated from the file: 4 headings, 2 kept beside yours')
+    expect(reloadToastText(counts(0, 1))).toBe('Updated from the file, 1 kept beside yours')
+  })
+
+  it('names up to three files left out, and two with a count past that', () => {
+    expect(leftOutToastText(['a.org'])).toBe('Left out of the workspace: a.org')
+    expect(leftOutToastText(['a.org', 'b.org', 'c.org'])).toBe('Left out of the workspace: a.org, b.org, c.org')
+    expect(leftOutToastText(['a.org', 'b.org', 'c.org', 'd.org'])).toBe('Left out of the workspace: a.org, b.org and 2 more')
+    expect(leftOutToastText(['a.org', 'b.org', 'c.org', 'd.org', 'e.org'])).toBe('Left out of the workspace: a.org, b.org and 3 more')
   })
 })

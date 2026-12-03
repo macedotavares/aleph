@@ -7,9 +7,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-vi.mock('electron', () => ({ dialog: {}, shell: {} }))
+const { showItemInFolder } = vi.hoisted(() => ({ showItemInFolder: vi.fn() }))
 
-const { createWorkspace, openWorkspaceDir, resolveWorkspace, statusForDir } =
+vi.mock('electron', () => ({ dialog: {}, shell: { showItemInFolder } }))
+
+const { createWorkspace, forgetRecentWorkspace, listRecentWorkspaces, openWorkspaceDir, resolveWorkspace, revealWorkspace, statusForDir } =
   await import('./workspace.js')
 const { loadConfig, saveConfig } = await import('./config.js')
 const { workspaceKey } = await import('./workspace-index.js')
@@ -165,3 +167,70 @@ describe('openWorkspaceDir', () => {
   })
 })
 
+describe('the recent workspaces', () => {
+  it('are none before a workspace is set up', () => {
+    withRoot((_root, data) => {
+      expect(listRecentWorkspaces(data)).toEqual([])
+    })
+  })
+
+  it('are listed with their folder’s name, the open one marked, and a gone folder kept and marked', () => {
+    withRoot((root, data) => {
+      const open = makeWorkspace(root, 'Garden')
+      const other = makeWorkspace(root, 'Harbour')
+      const gone = join(root, 'Moved')
+      saveConfig(data, { workspaceDir: open, recentWorkspaces: [open, other, gone] })
+      expect(listRecentWorkspaces(data).map(({ path, name, exists, current }) => ({ path, name, exists, current }))).toEqual([
+        { path: open, name: 'Garden', exists: true, current: true },
+        { path: other, name: 'Harbour', exists: true, current: false },
+        { path: gone, name: 'Moved', exists: false, current: false },
+      ])
+    })
+  })
+
+  it('lose an entry when it is forgotten, and the folder stays on disk', () => {
+    withRoot((root, data) => {
+      const open = makeWorkspace(root, 'Garden')
+      const other = makeWorkspace(root, 'Harbour')
+      saveConfig(data, { workspaceDir: open, recentWorkspaces: [open, other] })
+      forgetRecentWorkspace(data, other)
+      expect(loadConfig(data)).toEqual({ workspaceDir: open, recentWorkspaces: [open] })
+      expect(existsSync(join(other, 'home.org'))).toBe(true)
+    })
+  })
+
+  it('keep the open workspace: forgetting it is refused, with what to do first', () => {
+    withRoot((root, data) => {
+      const open = makeWorkspace(root, 'Garden')
+      saveConfig(data, { workspaceDir: open, recentWorkspaces: [open] })
+      expect(() => {
+        forgetRecentWorkspace(data, open)
+      }).toThrow('The open workspace stays on the list. To remove it, open another workspace first.')
+      expect(loadConfig(data)?.recentWorkspaces).toEqual([open])
+    })
+  })
+
+  it('forget nothing where no workspace is set up', () => {
+    withRoot((root, data) => {
+      expect(() => {
+        forgetRecentWorkspace(data, join(root, 'Garden'))
+      }).not.toThrow()
+      expect(loadConfig(data)).toBeNull()
+    })
+  })
+
+  it('show a folder in the file manager only when it is on the list', () => {
+    withRoot((root, data) => {
+      const open = makeWorkspace(root, 'Garden')
+      const stranger = makeWorkspace(root, 'Stranger')
+      saveConfig(data, { workspaceDir: open, recentWorkspaces: [open] })
+      revealWorkspace(data, open)
+      expect(showItemInFolder).toHaveBeenCalledWith(open)
+      showItemInFolder.mockClear()
+      expect(() => {
+        revealWorkspace(data, stranger)
+      }).toThrow('This workspace is no longer among your recent workspaces, so Aleph can’t show its folder.')
+      expect(showItemInFolder).not.toHaveBeenCalled()
+    })
+  })
+})
