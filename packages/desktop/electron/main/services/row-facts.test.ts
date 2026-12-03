@@ -204,7 +204,9 @@ describe("a row's facts are the reads they replace", () => {
     const random = seeded(0xfac7)
     const { ops, at, pick } = walkOps(ctx, random)
     for (at.n = 0; at.n < 300; at.n++) {
-      if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+      // A turn every ten steps: a hundred held the worker 55 s in the cloud,
+      // near vitest's minute (docs/testing.md, Memory).
+      if (at.n % 10 === 0) await new Promise(resolve => setImmediate(resolve))
       try {
         pick(ops)()
       } catch {

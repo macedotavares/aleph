@@ -24,6 +24,7 @@ import { SearchKeeper } from './search-kept.js'
 import { getBlockView, setBlockView } from './views.js'
 import { writtenValues } from '../../../test-support/org-text.js'
 import { counted, flatBetween } from '../../../test-support/counted.js'
+import { onTheMac } from '../../../test-support/on-the-mac.js'
 import { ESTADO, HOLDERS as NAMED_HOLDERS, HOME, NAMED, namedSource } from '../../../test-support/named-node.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { anyTagTask } from './tag-tasks.js'
@@ -374,7 +375,8 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
       expect(sizes.slice(0, 3)).toEqual([60, 120, 250])
       expect(steps).toHaveLength(2 + Math.ceil((HOLDERS - 180) / 250))
       expect(reads.length).toBeGreaterThan(0)
-      for (const ms of reads) expect(ms).toBeLessThan(50)
+      // The two bounds in time are the Mac's; the counts above hold anywhere.
+      for (const ms of reads) expect(ms).toBeLessThan(onTheMac(50))
       expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
       expect(folder.get('home.org')).toBe(renderFolder(db).files.get('home.org'))
       const sorted = [...steps].sort((a, b) => a - b)
@@ -383,7 +385,7 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
           `median ${sorted[sorted.length >> 1]!.toFixed(1)} ms, slowest ${sorted[sorted.length - 1]!.toFixed(1)} ms; ` +
           `the word ${typed.ms.toFixed(1)} ms, the edit's end ${ended.ms.toFixed(1)} ms`,
       )
-      expect(sorted[sorted.length >> 1]).toBeLessThan(50)
+      expect(sorted[sorted.length >> 1]).toBeLessThan(onTheMac(50))
       writer.uninstall()
     } finally {
       db.close()

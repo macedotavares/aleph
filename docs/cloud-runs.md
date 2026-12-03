@@ -20,6 +20,59 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-03, the unit job's onTaskUpdate timeout, traced and fixed
+
+Branch `claude/optimistic-clarke-7d2xpd` (macedotavares/aleph-backlog#1268,
+the working note #1270): the trace on main's e69ee46, the check on f58fd64.
+The machine: the cloud's container, 4 cores and 16 GB, the tests run as a
+user other than root with the unit job's flags (two workers,
+`--testTimeout=60000`, a 2 GB heap), Node 24 first on the `PATH`. vitest's
+calls to the main process were instrumented in that clone's own copy, put
+back after: each worker's event-loop lag past 5 s with the file and test
+running, each call's start and timeout, and the main process's slow answers.
+
+**For the Mac's session, in short:** vitest's `Timeout calling
+"onTaskUpdate"` came from `reload.test.ts`'s 27 tests "after one edit", about
+3.5 s of synchronous work each, run back to back with the walk after them:
+one worker held 144 s with no turn of the loop, and 40 calls timed out at the
+walk's first yield. f58fd64 turns the loop after every test, and the run on it
+had no unhandled error and no call timed out. Its one failure is #169's, whose
+cause is #108's, on any machine. e54e0ab makes the two walks that still held a
+worker past half a minute yield.
+
+**The backlog, changed by this run:** #1268 (`in-progress`, its `Status:`;
+closed by the merge); the working note #1270, closed; comments on #169 and on
+the hand-off #1269.
+
+| What | Time | Result |
+|---|---|---|
+| The desktop suite, whole, on e69ee46, instrumented | 31 min (1,835 s) | 3,971 tests: 3,949 passed, 2 failed, 20 skipped; 1 unhandled error, the timeout (40 calls) |
+| The same on f58fd64 | 31 min (1,834 s) | 3,973 tests: 3,952 passed, 1 failed, 20 skipped; no unhandled error, no call timed out |
+| devices' "write apart" (seed 0) alone, 8 times with the turn after each test and 8 without | about 20 s each | failed once in 8, either way |
+
+**Any machine.**
+
+- `electron/main/document/devices.test.ts` › another device (EA13b) › write
+  apart and take each other's, and read the same (seed 0), on f58fd64: round
+  27, b's own document lacks a director's value line that b's index holds.
+  This is #169, traced on 2026-12-02 to #108's cause. It fails about one run in
+  eight, the turn after each test or not, since the ids hold the time and
+  random bits.
+
+**The cloud's**, on e69ee46, each fixed on the branch:
+
+- `electron/main/services/value-labels.test.ts` › the catch-up's 50 ms
+  bounds: on the Mac alone since 811a858 (`onTheMac`).
+- `electron/main/services/place-pins.test.ts` › keeps its counts equal to a
+  count from scratch over a walk of writes: past its 20 s bound beside a
+  second worker; a minute since f58fd64.
+- The unhandled `Timeout calling "onTaskUpdate"`: f58fd64.
+
+The longest a worker's loop was held on f58fd64, the tests that fake the clock
+left out (their clock moves the monitor's): row-facts' walk 55 s and reload's
+"after random edits, a few at a time" 37 s (both yield since e54e0ab),
+place-pins' walk 23 s, org-writer's large save 16 s.
+
 ## 2026-12-03, the full desktop unit suite, a trial for test checks' option A
 
 Branch `claude/unit-run-trial`, on main's 5eec71b, changing nothing but this

@@ -868,7 +868,7 @@ describe('a reload by heading builds what a full load of the new text builds', (
     expect(compare(before => edit(before, 46, 1 + (46 % 6)).texts)).toBe('')
   })
 
-  it('after random edits, a few at a time', () => {
+  it('after random edits, a few at a time', async () => {
     const seeds = Number(process.env['RELOAD_SEEDS'] ?? 60)
     const most = Number(process.env['RELOAD_EDITS'] ?? 4)
     const first = Number(process.env['RELOAD_FROM'] ?? 1)
@@ -887,6 +887,7 @@ describe('a reload by heading builds what a full load of the new text builds', (
         seed % 10 === 0,
       )
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
+      if (seed % 5 === 0) await new Promise(r => setImmediate(r)) // A turn for the runner (docs/testing.md, Memory).
     }
     expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
     // The walk met the steps: a reload in ten ran through them, a few steps each at least.
@@ -921,8 +922,7 @@ describe('a reload by heading builds what a full load of the new text builds', (
         seed % 10 === 0,
       )
       if (diff !== '') failures.push(`seed ${seed} (${done.join('; ')}):\n${diff}`)
-      // A turn for the runner, whose reports time out behind a minute of walks.
-      if (seed % 5 === 0) await new Promise(r => setImmediate(r))
+      if (seed % 5 === 0) await new Promise(r => setImmediate(r)) // A turn for the runner (docs/testing.md, Memory).
     }
     expect(`${failures.length} of ${seeds - first + 1} differ\n${failures.slice(0, 3).join('\n\n')}`).toBe(`0 of ${seeds - first + 1} differ\n`)
     // The walk met the note: most of its reloads read one that names a node.

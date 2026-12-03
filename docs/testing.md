@@ -70,6 +70,14 @@ Its times don't: Aleph's parser and SQLite moved 10 to 20% between runs a
 minute apart, single runs up to 1.8×, and the host took CPU away in every
 run (measured 2026-11-24). A quarter second is judged on the Mac.
 
+So a unit test that holds the work's speed to a bound in milliseconds
+writes the bound as `onTheMac(ms)` (`test-support/on-the-mac.ts`): the
+bound on the Mac, none anywhere else, where the test's counts still hold
+(since 2026-12-03, macedotavares/aleph-backlog#1268). A bound that tells two
+behaviours apart by far more than a machine's speed, such as git taking a
+second against the 250 ms the process may be held, stays as it is, and so
+do `flatBetween`'s ratios.
+
 | In the cloud | On the Mac |
 |---|---|
 | Unit tests: touched files, and the full suite | Every timing: the probes (`pnpm efficiency`), `pnpm test:perf`, anything judged in milliseconds |
@@ -177,9 +185,17 @@ that hold it, run before the commit.
   ```
 
 - **What it costs.** The repository is private, so each run spends the
-  account's Actions minutes for as long as it runs: the whole suite took
-  48 minutes on one worker in the cloud's container (2026-12-03), and the first
-  runs on GitHub say how long it takes there.
+  account's Actions minutes for as long as it runs. The first run (e69ee46,
+  2026-12-03) took 20 minutes in all: the install 23 s, desktop 19 minutes
+  on two workers, the other three packages 23 s. Its summary names the
+  cores the machine had. The rehearsal in the cloud's container, as a user
+  other than root, took 25 minutes for desktop on four cores, at 2.7 GB at
+  most.
+- **What it got wrong.** The first run was red with nothing broken: one
+  timing asserted off the Mac (72 ms against 50, now `onTheMac`, In the
+  cloud above), and vitest's `Timeout calling "onTaskUpdate"`, which names
+  no test (Memory, below). Both were fixed on 2026-12-03
+  (macedotavares/aleph-backlog#1268).
 
 ## Memory
 
@@ -206,6 +222,14 @@ nine tests on timeouts alone. So:
   `letGo()` (`test-support/let-go.ts`, a yield and a forced collection)
   every 10 steps: it took `outline-edit.test.ts` from past the guard's
   2.6 GB to under 1 GB (2026-11-21).
+- vitest goes from one test to the next without a turn of the event loop,
+  and its calls to the main process time out a minute after they are sent:
+  tests that each work for seconds without yielding, run one after another,
+  fail the run with `Timeout calling "onTaskUpdate"`, naming no test
+  (2026-12-03: 144 s across `reload.test.ts`'s tests in the cloud).
+  `test-support/turn-between-tests.ts` turns the loop after every test, in
+  both projects, so only a test alone can hold its worker: one that works
+  for more than half a minute yields as the walks do.
 - A 100,000-block load doesn't fit under the guard: measure at 25,000 and
   50,000 and extrapolate. Large measures go through `pnpm efficiency`
   (`docs/efficiency-audit.md`).
