@@ -3,7 +3,7 @@
 // ids, and its marks.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -59,5 +59,23 @@ describe('a version opened for reading', () => {
     clean.close()
     versions.closeAll()
     expect(() => versions.ctx(opened.scope)).toThrow()
+  })
+
+  it('hands git a full commit id alone: an option, or any other text, is refused', async () => {
+    const history = WorkspaceHistory.open({ gitPath: GIT, dir: root, build: 'b' })
+    if (history === null) throw new Error('The history did not open')
+    history.record(splitText(BEFORE, hostTimeZone()), 'aleph')
+    await history.settled()
+    const versions = new VersionIndexes(history, (db, text) => {
+      loadWorkspace(db, text)
+    }, 'w')
+    const probe = join(root, 'probe')
+    for (const bad of [`--output=${probe}`, '-r', 'HEAD', 'main', 'abc123']) {
+      await expect(versions.openVersion(bad, PAGE)).rejects.toThrow(/full commit id/)
+    }
+    // Under the check, git itself reads a leading dash as an id, never an option.
+    await expect(history.filesAt(`--output=${probe}`)).rejects.toThrow(/./)
+    await expect(history.parentOf(`--output=${probe}`)).rejects.toThrow(/./)
+    expect(existsSync(probe)).toBe(false)
   })
 })

@@ -8,7 +8,7 @@
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
 import { versionPage } from '@aleph/org'
-import type { OpenedVersion } from '@aleph/shared'
+import { isCommitId, type OpenedVersion } from '@aleph/shared'
 import { runMigrations, seedIfNeeded } from '../db/index.js'
 import type { Ctx } from '../services/context.js'
 import type { WorkspaceHistory } from './workspace-history.js'
@@ -33,6 +33,8 @@ export class VersionIndexes {
 
   /** Open `blockId`'s page as it was at `commit`. */
   async openVersion(commit: string, blockId: string): Promise<OpenedVersion> {
+    // A commit reaches git as an argument: only a full id gets there (S5).
+    if (!isCommitId(commit)) throw new Error('A past version is named by its full commit id')
     const scope = `${commit}:${blockId}`
     const text = await this.history.textAt(commit)
     const parent = await this.history.parentOf(commit)
