@@ -87,8 +87,7 @@ test.describe('the Fields picker', () => {
       await newRow(page)
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('Enter')
-      await page.waitForTimeout(1500)
-      expect(bindingNames(ws)).toEqual(['status', 'notes'])
+      await expect.poll(() => bindingNames(ws)).toEqual(['status', 'notes'])
       expect(definitionCount(ws)).toBe(before)
       // P2, revised 2026-11-13: no row opens; the caret is on + Add field.
       await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row') ?? false)).toBe(true)
@@ -150,8 +149,7 @@ test.describe('the Fields picker', () => {
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('Enter')
       await expect.poll(() => page.evaluate(() => (document.activeElement?.classList.contains('outline-item-add-row') ?? false) && (document.activeElement?.textContent ?? '').includes('Add field'))).toBe(true)
-      await page.waitForTimeout(1200)
-      expect(bindingNames(ws)).toEqual(['status', 'notes'])
+      await expect.poll(() => bindingNames(ws)).toEqual(['status', 'notes'])
     } finally {
       await ws.close()
     }
@@ -170,8 +168,7 @@ test.describe('the Fields picker', () => {
       await page.waitForTimeout(500)
       await expect(page.locator('.field-candidate.mention-autocomplete-item--selected')).toContainText('notes')
       await page.keyboard.press('Enter')
-      await page.waitForTimeout(1500)
-      expect(bindingNames(ws)).toEqual(['status', 'notes'])
+      await expect.poll(() => bindingNames(ws)).toEqual(['status', 'notes'])
     } finally {
       await ws.close()
     }
@@ -187,8 +184,7 @@ test.describe('the Fields picker', () => {
       await page.waitForTimeout(800)
       expect(bindingNames(ws)).toEqual(['status'])
       await entries(page).nth(0).dispatchEvent('mousedown')
-      await page.waitForTimeout(1500)
-      expect(bindingNames(ws)).toEqual(['status', 'notes'])
+      await expect.poll(() => bindingNames(ws)).toEqual(['status', 'notes'])
     } finally {
       await ws.close()
     }
@@ -211,8 +207,7 @@ test.describe('the Fields picker', () => {
 
       const settings = await page.locator('.settings-rows').count()
       await create(page).dispatchEvent('mousedown')
-      await page.waitForTimeout(1500)
-      expect(bindingNames(ws)).toEqual(['status', 'notary'])
+      await expect.poll(() => bindingNames(ws)).toEqual(['status', 'notary'])
       // A new property's first question is its type.
       await expect(page.locator('.settings-rows')).toHaveCount(settings + 1)
     } finally {

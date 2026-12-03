@@ -156,8 +156,7 @@ test('Backspace in an empty note removes it', async () => {
     await page.keyboard.press('Backspace')
     expect(await focused(page)).toBe('row:Plain row')
     await expect(noteOf(page, 'Plain row')).toHaveCount(0)
-    await page.waitForTimeout(800)
-    expect(org(ws)).toContain('*** Plain row\n*** Parent row')
+    await expect.poll(() => org(ws)).toContain('*** Plain row\n*** Parent row')
   })
 })
 

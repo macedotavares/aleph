@@ -84,8 +84,7 @@ test.describe('an ad-hoc key in a block’s properties', () => {
       await openProperties(page)
       await page.locator('.property-table-key-adhoc', { hasText: 'Mood' }).click({ button: 'right' })
       await menuItem(page, 'Add to task fields').click()
-      await page.waitForTimeout(1500)
-      expect(bindingNames(ws)).toEqual(['status', 'Mood'])
+      await expect.poll(() => bindingNames(ws)).toEqual(['status', 'Mood'])
     } finally {
       await ws.close()
     }
@@ -106,8 +105,7 @@ test.describe('a property on a tagged block', () => {
       await key.locator('.outline-item-row').first().click({ button: 'right' })
       await expect(menuItem(page, 'Add to task fields')).toBeVisible()
       await menuItem(page, 'Add to task fields').click()
-      await page.waitForTimeout(1500)
-      expect(bindingNames(ws)).toEqual(['status', 'notes'])
+      await expect.poll(() => bindingNames(ws)).toEqual(['status', 'notes'])
 
       // Bound now, so the entry is gone.
       await key.locator('.outline-item-row').first().click({ button: 'right' })
@@ -158,8 +156,7 @@ test.describe('an ad-hoc key in the Fields picker', () => {
       const entry = page.locator('.field-candidate', { hasText: 'Create property from “Mood”' })
       await expect(entry).toContainText('on 1 task node')
       await entry.dispatchEvent('mousedown')
-      await page.waitForTimeout(1500)
-      expect(bindingNames(ws)).toEqual(['status', 'Mood'])
+      await expect.poll(() => bindingNames(ws)).toEqual(['status', 'Mood'])
     } finally {
       await ws.close()
     }

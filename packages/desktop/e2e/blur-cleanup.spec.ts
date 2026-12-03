@@ -142,8 +142,7 @@ test.describe('leaving a row', () => {
       await page.waitForTimeout(600)
       await page.locator('.section-title').click()
       await expect(editor(page, 'Alpha and more')).toHaveCount(1)
-      await page.waitForTimeout(1500)
-      expect(org(ws)).toMatch(/^\*\*\* Alpha and more$/m)
+      await expect.poll(() => org(ws)).toMatch(/^\*\*\* Alpha and more$/m)
     } finally {
       await ws.close()
     }
