@@ -228,7 +228,7 @@ describe('convertToClone', () => {
   it('refuses to make a block a clone of itself', () => {
     const placement = host()
     insertBlock('w', link('host', 'host'))
-    expect(() => convertToClone(ctx, placement, 'w')).toThrow()
+    expect(() => convertToClone(ctx, placement, 'w')).toThrow(/a block cannot be a clone of itself/)
   })
 
   it('leaves a container that stands elsewhere too as it is, in every place', () => {

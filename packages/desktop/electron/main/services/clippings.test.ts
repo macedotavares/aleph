@@ -176,9 +176,9 @@ describe('a clipping in the index', () => {
 
   it('refuses an empty passage, a place it cannot read, and a host that is gone', () => {
     withCtx(ctx => {
-      expect(() => clipPassage(ctx, PAPER, '  \n ', '(1 . 0.5)', 'assets/paper.pdf')).toThrow()
-      expect(() => clipPassage(ctx, PAPER, 'Text', 'page 1', 'assets/paper.pdf')).toThrow()
-      expect(() => clipPassage(ctx, 'd2000000-0000-4000-a000-0000000000ff', 'Text', '1', 'assets/paper.pdf')).toThrow()
+      expect(() => clipPassage(ctx, PAPER, '  \n ', '(1 . 0.5)', 'assets/paper.pdf')).toThrow(/A clipping needs a passage/)
+      expect(() => clipPassage(ctx, PAPER, 'Text', 'page 1', 'assets/paper.pdf')).toThrow(/A clipping needs its place in the PDF/)
+      expect(() => clipPassage(ctx, 'd2000000-0000-4000-a000-0000000000ff', 'Text', '1', 'assets/paper.pdf')).toThrow(/^NotFound: d2000000-0000-4000-a000-0000000000ff/)
     })
   })
 

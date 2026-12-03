@@ -1650,7 +1650,7 @@ describe('a gesture made at the key', () => {
       }],
     }
     const before = everyList(ctx)
-    expect(() => applyOutlineEdit(ctx, edit)).toThrow()
+    expect(() => applyOutlineEdit(ctx, edit)).toThrow(/The row went somewhere else than the edit put it/)
     expect(differences(before, everyList(ctx))).toEqual([])
   })
 })

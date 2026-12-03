@@ -168,7 +168,7 @@ describe('setting other names', () => {
       expect(mayHaveOtherNames(ctx, MARTA)).toBe(true)
       expect(mayHaveOtherNames(ctx, TAG)).toBe(false)
       expect(mayHaveOtherNames(ctx, SPOUSE)).toBe(false)
-      expect(() => setOtherNames(ctx, TAG, ['people'], [])).toThrow()
+      expect(() => setOtherNames(ctx, TAG, ['people'], [])).toThrow(/this block takes no other names/)
     })
   })
 })
@@ -194,7 +194,7 @@ describe('Make main', () => {
   })
 
   it('refuses a name the node does not have', () => {
-    withCtx((ctx) => expect(() => makeMainName(ctx, MARTA, 'Lola')).toThrow())
+    withCtx((ctx) => expect(() => makeMainName(ctx, MARTA, 'Lola')).toThrow(/"Lola" is not one of its names/))
   })
 })
 
