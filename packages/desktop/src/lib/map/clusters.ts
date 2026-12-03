@@ -308,10 +308,3 @@ export function warmLevels(levels: PinLevels, onSlice?: () => void): () => void 
   timer = window.setTimeout(slice, 0)
   return () => window.clearTimeout(timer)
 }
-
-/** World px at a zoom, for the tests. */
-export function worldPx(lng: number, lat: number, zoom: number): [number, number] {
-  const [x, y] = unitPx(lng, lat)
-  const size = 512 * 2 ** zoom
-  return [x * size, y * size]
-}

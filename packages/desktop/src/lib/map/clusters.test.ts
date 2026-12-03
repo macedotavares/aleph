@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { MapPin } from '@aleph/shared'
-import { FOOTPRINT, PinLevels, TOP_ZOOM, ZOOM_STEP, footprint, levelFor, levelZoom, withoutPlace, worldPx } from './clusters.js'
+import { FOOTPRINT, PinLevels, TOP_ZOOM, ZOOM_STEP, footprint, levelFor, levelZoom, withoutPlace } from './clusters.js'
+
+/**
+ * Where MapLibre draws a point at a zoom, in world px: Web Mercator on tiles of 512 px. Written here apart from the
+ * module's own projection, so a projection broken in the module moves the groups and leaves the markers' places as
+ * the map draws them (RB8, docs/test-audit.md).
+ */
+function worldPx(lng: number, lat: number, zoom: number): [number, number] {
+  const size = 512 * 2 ** zoom
+  const phi = (lat * Math.PI) / 180
+  return [((lng + 180) / 360) * size, ((1 - Math.log(Math.tan(Math.PI / 4 + phi / 2)) / Math.PI) / 2) * size]
+}
 
 /** A small random number generator, so a failing seed runs again. */
 function random(seed: number): () => number {
