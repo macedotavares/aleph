@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween, type EntriesWindowRead } from '@aleph/shared'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { DIRECTOR, FILM, HOME, PERSON, SOURCE, STATUS, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { flatBetween } from '../../../test-support/counted.js'
@@ -485,4 +486,23 @@ describe('a window of the References of a node 20,000 values name costs what it 
       }
     }
   }, 120_000)
+})
+
+// The writer's fixed cases (audit W17): every node a value names kept as each case starts, the keeper taking
+// each step's change set; at the end of a case every kept node's holders, and every window of its groups and
+// sections, equal a whole read.
+describe("a node's kept holders, over the writer's cases", () => {
+  it.each(SCENARIOS)('equal a whole read after %s', async (_name, run) => {
+    const { ctx, whole, holders, step } = session()
+    step()
+    for (const node of namedNodes()) await holders.ready(ctx, node)
+    run(ctx, () => {
+      step()
+    })
+    step()
+    const random = seeded(0x17)
+    const wrong: string[] = []
+    for (const node of namedNodes()) wrong.push(...wrongFor(ctx, whole, holders, node, random))
+    expect(wrong.join('\n  ')).toBe('')
+  })
 })
