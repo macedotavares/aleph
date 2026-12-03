@@ -1,77 +1,130 @@
-// Port of the `compare_values_sql_tests` module in
-// src-tauri/src/commands/search.rs. The bound parameters are plain strings
-// here, so the Rust's `collect_params` ToSql unwrapping has no counterpart —
-// the params array is compared directly.
+// A field clause's comparison (`compareValuesSql`), run against the rows of a loaded index: which rows each
+// comparison finds. Until 2026-12-03 the cases held the text of the SQL it writes, ported from the Rust, so a rewrite
+// that kept the rule failed them and a change that kept the text and broke the comparison passed (MB7,
+// docs/test-audit.md). "Is not", "is one of" and a checkbox's "is false" over rows are
+// org-sync/search-property-values.test.ts's; a date's stamps and ranges, org-sync/datetime.test.ts's.
 
-import { describe, it, expect } from 'vitest'
-import type { TypedValue } from '@aleph/shared'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, it, expect } from 'vitest'
+import type { Database } from 'better-sqlite3'
+import type { PropertyOp, TypedValue } from '@aleph/shared'
+import { openDatabase } from '../db/index.js'
+import { loadWorkspace } from '../org-sync/load.js'
 import { compareValuesSql } from './search.js'
 
-describe('compareValuesSql', () => {
-  it('empty values collapses to false', () => {
-    const params: string[] = []
-    const sql = compareValuesSql('p1', 'lt', [], params)
-    expect(sql).toBe('1=0')
-    expect(params).toHaveLength(0)
+const STAMP = '[2026-05-01 Fri 09:00]'
+const h = (level: number, title: string, id: string, extra = '') =>
+  `${'*'.repeat(level)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
+const id = (n: number) => `cv000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
+
+const PAGES = id(1)
+const DUE = id(2)
+const WITH = id(3)
+const THIN = id(10)
+const THICK = id(11)
+const WORDY = id(12)
+const EARLY = id(13)
+const TIMED = id(14)
+const TRIP = id(15)
+const YESTERDAY = id(16)
+const TODAY = id(17)
+const LUNCH = id(18)
+const DINNER = id(19)
+const NEIGHBOUR = id(20)
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+/** A day as an active Org stamp, in the computer's zone, as the clause's "today" reads it. */
+function stamp(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `<${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${WEEKDAYS[d.getDay()] ?? ''}>`
+}
+
+/**
+ * A book of 9 pages, one of 30, and one whose count is a word; a row due on 6 May, one due on 7 May at 10:30, a trip
+ * from 6 to 8 May; rows due yesterday and today; a lunch whose field picks the neighbour, and a dinner whose field
+ * names the neighbour beside text.
+ */
+function source(): string {
+  const now = new Date()
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12)
+  return (
+    h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
+    h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
+    h(3, 'A thin book', THIN, ':pages: 9\n') +
+    h(3, 'A thick book', THICK, ':pages: 30\n') +
+    h(3, 'A book of many pages', WORDY, ':pages: many\n') +
+    h(3, 'An early errand', EARLY, ':due: <2026-05-06 Wed>\n') +
+    h(3, 'A call at half past ten', TIMED, ':due: <2026-05-07 Thu 10:30>\n') +
+    h(3, 'A trip', TRIP, ':due: <2026-05-06 Wed>--<2026-05-08 Fri>\n') +
+    h(3, 'Done yesterday', YESTERDAY, `:due: ${stamp(yesterday)}\n`) +
+    h(3, 'Due today', TODAY, `:due: ${stamp(now)}\n`) +
+    h(3, 'Lunch', LUNCH, `:with: [[id:${NEIGHBOUR}][the neighbour]]\n`) +
+    h(3, 'Dinner', DINNER, `:with: Dinner with [[id:${NEIGHBOUR}][the neighbour]]\n`) +
+    h(3, 'the neighbour', NEIGHBOUR) +
+    h(2, 'Properties', '00000000-0000-0000-0000-000000000005') +
+    h(3, 'pages', PAGES, ':TYPE: number\n:MULTI: false\n') +
+    h(3, 'due', DUE, ':TYPE: date\n:MULTI: false\n') +
+    h(3, 'with', WITH, ':TYPE: free\n:MULTI: false\n')
+  )
+}
+
+const dirs: string[] = []
+let db: Database | null = null
+afterEach(() => {
+  db?.close()
+  db = null
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+/** The rows a field's comparison finds, by id, over an index loaded from `source()`. */
+function finds(propertyId: string, op: PropertyOp, values: TypedValue[]): string[] {
+  if (db === null) {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-compare-values-'))
+    dirs.push(dir)
+    db = openDatabase(dir)
+    loadWorkspace(db, source())
+  }
+  const params: string[] = []
+  const where = compareValuesSql(propertyId, op, values, params)
+  return db
+    .prepare(`SELECT b.id FROM blocks b WHERE ${where} ORDER BY b.id`)
+    .pluck()
+    .all(...params) as string[]
+}
+
+const number = (raw: string): TypedValue => ({ type: 'number', raw, refBlockId: null })
+const date = (raw: string): TypedValue => ({ type: 'date', raw, refBlockId: null })
+
+describe('compareValuesSql, over rows', () => {
+  it('finds nothing with no value to compare against', () => {
+    expect(finds(PAGES, 'lt', [])).toEqual([])
   })
 
-  it('number compare casts to real', () => {
-    const params: string[] = []
-    const values: TypedValue[] = [
-      { type: 'number', raw: '2', refBlockId: null },
-    ]
-    const sql = compareValuesSql('p1', 'gte', values, params)
-    expect(sql).toContain('AS REAL) >= CAST(? AS REAL)')
-    expect(params).toEqual(['p1', '2'])
+  it('compares a number as a number, and leaves out a value that reads as none', () => {
+    // As text, "9" sorts after "10".
+    expect(finds(PAGES, 'gte', [number('10')])).toEqual([THICK])
+    expect(finds(PAGES, 'lt', [number('10')])).toEqual([THIN])
   })
 
-  it('date compare reads the value string\'s first day', () => {
-    const params: string[] = []
-    const values: TypedValue[] = [
-      { type: 'date', raw: '2026-05-07', refBlockId: null },
-    ]
-    const sql = compareValuesSql('p1', 'lt', values, params)
-    expect(sql).toContain('substr(bpv.value, 1, 10) < ?')
-    expect(sql).not.toContain('AS REAL')
-    expect(params).toEqual(['p1', '2026-05-07'])
+  it('compares a date by its first day, a time or a range after it aside', () => {
+    expect(finds(DUE, 'lt', [date('2026-05-07')])).toEqual([EARLY, TRIP])
+    expect(finds(DUE, 'gte', [date('2026-05-07')]).filter((r) => r === TIMED || r === EARLY)).toEqual([TIMED])
   })
 
-  it('date constant today resolves at compile time', () => {
-    const params: string[] = []
-    const values: TypedValue[] = [
-      { type: 'date', raw: '', refBlockId: null, dateConstant: 'today' },
-    ]
-    compareValuesSql('p1', 'lt', values, params)
-    expect(params[0]).toBe('p1')
-    // YYYY-MM-DD shape is what we bind for today.
-    const today = params[1] ?? ''
-    expect(today).toHaveLength(10)
-    expect(today.slice(4, 5)).toBe('-')
-    expect(today.slice(7, 8)).toBe('-')
+  it('reads today as the day the values hold it', () => {
+    const today: TypedValue = { type: 'date', raw: '', refBlockId: null, dateConstant: 'today' }
+    const near = (rows: string[]) => rows.filter((r) => r === YESTERDAY || r === TODAY)
+    expect(near(finds(DUE, 'lt', [today]))).toEqual([YESTERDAY])
+    expect(near(finds(DUE, 'gte', [today]))).toEqual([TODAY])
   })
 
-  it('ref value compares ref_block_id, or a pill of it beside text', () => {
-    const params: string[] = []
-    const values: TypedValue[] = [
-      { type: 'free', raw: 'label', refBlockId: 'abc-123' },
-    ]
-    const sql = compareValuesSql('p1', 'eq', values, params)
-    expect(sql).toContain('bpv.ref_block_id = ?')
-    // A pill of it beside text: the value's block links it, by the links table (EA5).
-    expect(sql).toContain("FROM block_links vl WHERE vl.target = ? AND vl.kind = 'id'")
-    expect(params).toEqual(['p1', 'abc-123', 'abc-123'])
+  it('finds a node picked as the value, and named beside text in it', () => {
+    expect(finds(WITH, 'eq', [{ type: 'free', raw: 'the neighbour', refBlockId: NEIGHBOUR }])).toEqual([LUNCH, DINNER])
   })
 
-  it('multiple values or join', () => {
-    const params: string[] = []
-    const values: TypedValue[] = [
-      { type: 'number', raw: '1', refBlockId: null },
-      { type: 'number', raw: '2', refBlockId: null },
-    ]
-    const sql = compareValuesSql('p1', 'eq', values, params)
-    // One EXISTS, the two values OR-joined inside it (ANY value satisfies).
-    // Behaviour against real rows: org-sync/search-property-values.test.ts.
-    expect(sql.match(/EXISTS/g)).toHaveLength(1)
-    expect(params).toEqual(['p1', '1', '2'])
+  it('finds a row any of the values holds', () => {
+    expect(finds(PAGES, 'eq', [number('9'), number('30')])).toEqual([THIN, THICK])
   })
 })
