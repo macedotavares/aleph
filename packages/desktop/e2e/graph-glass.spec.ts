@@ -63,7 +63,7 @@ async function meanColour(page: Page, png: Buffer): Promise<Rgb> {
     g.drawImage(bitmap, 0, 0)
     const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     const sum = [0, 0, 0]
-    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += d[i + c]!
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) sum[c] = (sum[c] ?? 0) + (d[i + c] ?? 0)
     const n = d.length / 4
     return [sum[0]! / n, sum[1]! / n, sum[2]! / n] as const
   }, png.toString('base64'))

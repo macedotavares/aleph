@@ -132,11 +132,11 @@ test('a folded row\'s halo is a seamless oklab gradient through its tags\' colou
         expect(disc!.right - disc!.left, `${theme} ${name}: width`).toBeLessThan(16.6)
       }
 
-      // For Miguel: the rows as they draw, and each halo close up (E2E_SHOTS).
+      // For the reader: the rows as they draw, and each halo close up (E2E_SHOTS).
       const shots = process.env['E2E_SHOTS']
       if (shots) {
         const first = (await bulletOf(page, ROWS[0].name).boundingBox())!
-        const last = (await bulletOf(page, ROWS[ROWS.length - 1].name).boundingBox())!
+        const last = (await bulletOf(page, ROWS.at(-1)?.name ?? '').boundingBox())!
         await page.screenshot({ path: join(shots, `halo-rows-${theme}.png`), scale: 'device', clip: { x: first.x - 16, y: first.y - 8, width: 300, height: last.y + last.height - first.y + 16 } })
         for (const { name } of ROWS) {
           const b = await haloBox(page, name)
