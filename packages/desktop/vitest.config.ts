@@ -1,6 +1,15 @@
+import { realpathSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
 import { defineConfig } from 'vitest/config'
+import { searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import { emojiDataPlugin } from './scripts/emoji-data.js'
+
+// The folder pdfjs-dist resolves to, whose worker src/lib/pdf.ts loads by its address. In a git worktree given its
+// dependencies by worktree-deps.sh it lies in the main checkout, outside the worktree's root, where vite refuses to
+// read it; the renderer's project lets vite read it there too (RA6, docs/test-audit.md).
+const pdfjsFolder = path.dirname(realpathSync(createRequire(import.meta.url).resolve('pdfjs-dist/package.json')))
 
 // Two environments live in this package: the React renderer (jsdom) and the
 // Electron main process (node). They need different globals and different
@@ -18,6 +27,8 @@ export default defineConfig({
       {
         // `virtual:aleph-emoji`, as the build serves it (docs/plans/emoji-panel.md).
         plugins: [react(), emojiDataPlugin()],
+        // Vite's own default (the workspace's root) and pdfjs's folder: a list given here replaces the default.
+        server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), pdfjsFolder] } },
         test: {
           name: 'renderer',
           environment: 'jsdom',
