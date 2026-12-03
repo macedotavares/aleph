@@ -1,9 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { formatDateValue } from '@aleph/shared'
 import { parseNaturalDate, parseNaturalRepeat } from './natural-dates.js'
 
-// Friday, 9 October 2026, ten past one at night.
-const REF = new Date(2026, 9, 9, 1, 10)
+// Friday, 9 October 2026, ten past one at night, in Kathmandu (UTC+5:45), where UTC's date is still the 8th. The
+// file reads every date in that zone, set before its cases and checked to have taken: in a zone up to an hour and ten
+// minutes east of UTC, or west of it, the two dates agreed, and days counted in UTC passed every case (RB4,
+// docs/test-audit.md).
+let REF = new Date(Number.NaN)
+beforeAll(() => {
+  vi.stubEnv('TZ', 'Asia/Kathmandu')
+  REF = new Date(2026, 9, 9, 1, 10)
+  expect({ local: REF.getDate(), utc: REF.getUTCDate() }).toEqual({ local: 9, utc: 8 })
+})
+afterAll(() => {
+  vi.unstubAllEnvs()
+})
 const read = (text: string) => {
   const v = parseNaturalDate(text, REF)
   return v === null ? null : formatDateValue(v)
