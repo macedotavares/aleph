@@ -8,7 +8,7 @@
 // to what the save's own path gives for the same record, handed back
 // (`giveBack`). The job runs in this process, over a connection of its own.
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -42,8 +42,8 @@ vi.mock('./org-sync/file-scope.js', async importOriginal => {
   }
 })
 
-/** The checks the job answered, and those the main process renders whole. */
-const tally = { away: 0, whole: 0 }
+/** The checks the job answered, those the main process renders whole, and the writer's cases run to their end. */
+const tally = { away: 0, whole: 0, cases: 0 }
 
 /** What the files leave out once `unwritten` is recorded, the record left as it was. */
 function leftOutWith(db: Database, unwritten: Unwritten): string[] {
@@ -207,9 +207,18 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
 }
 
 describe("a large save's render in the jobs process gives what a full render writes", () => {
-  for (const [name, run] of SCENARIOS) it(name, () => withWorkspace(ws => run(ws.ctx, ws.check)))
+  for (const [name, run] of SCENARIOS) {
+    it(name, async () => {
+      await withWorkspace(ws => run(ws.ctx, ws.check))
+      tally.cases++
+    })
+  }
 
-  it('answered nearly every step of the cases', () => {
+  // The job answered nearly every step of the cases: checked once every case has run, so a case run alone by its
+  // name, or a run that cuts the file, leaves the check out. As a case of its own it read a tally of none whenever it
+  // ran before the cases or without them (MD12, docs/test-audit.md).
+  afterAll(() => {
+    if (tally.cases < SCENARIOS.length) return
     expect(tally.away).toBeGreaterThan(50)
     expect(tally.whole).toBeLessThan(tally.away / 10)
   })
