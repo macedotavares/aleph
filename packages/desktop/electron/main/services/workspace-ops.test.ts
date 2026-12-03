@@ -64,6 +64,8 @@ describe('a field value written from outside', () => {
   it('is written as text in a freeform field, as before', () => {
     addFieldValue(ctx(), FILM, 'remark', 'seen twice', new Map())
     const values = getBlockProperties(ctx(), FILM).find((p) => p.key === 'remark')?.values ?? []
+    // One value, its own block holding the text as written, as the field's editor makes it (MB9, docs/test-audit.md).
     expect(values).toHaveLength(1)
+    expect(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(values[0]?.refBlockId ?? '')).toBe('seen twice')
   })
 })
