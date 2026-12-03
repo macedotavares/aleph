@@ -177,9 +177,11 @@ that hold it, run before the commit.
   ```
 
 - **What it costs.** The repository is private, so each run spends the
-  account's Actions minutes for as long as it runs: the whole suite took
-  48 minutes on one worker in the cloud's container (2026-12-03), and the first
-  runs on GitHub say how long it takes there.
+  account's Actions minutes for as long as it runs. Rehearsed in the cloud's
+  container as a user other than root (2026-12-03): the install 26 s, desktop
+  25 minutes on two workers and four cores at 2.7 GB at most, the other three
+  packages 22 s. GitHub's machine for a private repository has fewer cores,
+  so a run there takes longer; its summary names the cores it had.
 
 ## Memory
 
