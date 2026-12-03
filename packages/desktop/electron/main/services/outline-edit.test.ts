@@ -1170,7 +1170,7 @@ describe('a gesture made at the key', () => {
     expect(templated).toBeGreaterThan(2)
   // About 105 s alone since the rows made under tags giving tags joined it
   // (75 s before); beside the writer's walk in the full suite, three times that.
-  }, 450_000)
+  }, 1_200_000)
 
   // A Duplicate of rows a plain copy leaves (docs/plans/every-paste-at-the-key.md):
   // copied whole (`copyEdit`), every row read back as the window made it,
@@ -1325,7 +1325,7 @@ describe('a gesture made at the key', () => {
     const floors = { copied: 90, tagged: 30, held: 20, dated: 6, view: 2, templated: 70, clone: 35, linked: 6, withRows: 10, done: 2, hiding: 0, boxOff: 0, fills: 0, pairs: 0 }
     for (const [kind, n] of Object.entries(counts)) expect(n, kind).toBeGreaterThan(floors[kind as keyof typeof floors])
     // About 55 s alone.
-  }, 300_000)
+  }, 900_000)
 
   // The walk's finding of 2026-11-20 (step 348): a row holding a value in
   // one field, its box open and its status empty, status switched on to take
@@ -1845,5 +1845,5 @@ describe('a configuration row at the key', () => {
     for (const k of ['definition indent', 'definition outdent', 'slot indent', 'slot outdent', 'in-fields outdent', 'in-template outdent', 'tag split', 'definition split']) expect(refused[k] ?? 0, k).toBeGreaterThan(2)
     for (const k of ['tag', 'in-fields', 'slot fields', 'slot template']) expect(made[k] ?? 0, k).toBeGreaterThan(2)
     expect(leftBySort).toBeGreaterThan(2)
-  }, 120_000)
+  }, 300_000)
 })

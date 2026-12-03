@@ -216,7 +216,7 @@ describe("a row's facts are the reads they replace", () => {
       if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
     }
     expect([...seen].sort()).toEqual(['held', 'none', 'shown'])
-  }, 120_000)
+  }, 300_000)
 
   // A field empty beside one holding a value, which fills as a tag comes
   // (`RowFacts.fills`): a Duplicate at the key leaves the row to the main
