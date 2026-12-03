@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { formatViewWhere, LIBRARY_BLOCK_ID, LIBRARY_RESTING_VIEW, NO_VIEW, type FilterNode, type SearchQuery } from '@aleph/shared'
 import { DETAIL, HOME, PERSON, PROJECT, SOURCE, STEP, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { letGo } from '../../../test-support/let-go.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-support/outside-reload.js'
@@ -342,6 +343,59 @@ describe.each(FILTERS)('a filter on %s', (list, filter) => {
       }
     }
   }, 300_000)
+})
+
+// The writer's fixed cases (audit W16): the filter takes each step's change set, and at the end of a case the
+// shown rows equal a fresh build's, and every list whose shown rows changed was named.
+describe.each(FILTERS)("a filter on %s, over the writer's cases", (list, filter) => {
+  it.each(SCENARIOS)('follows %s', async (_name, run) => {
+    const writer = new OrgWriter(db)
+    writer.install()
+    writer.render()
+    const trashHeld = new TrashHeldWatch(db)
+    trashHeld.install()
+    const changes = new ChangeSets(db)
+    changes.install()
+    const filters = new ListFilters()
+    const ctx: Ctx = { db, requestOrgSync: () => {
+        trashHeld.settle()
+      },
+      filters,
+    }
+    filterOn(ctx, list, filter)
+    changes.drain()
+    await filters.ready(ctx, list)
+    const first = new Map(filters.get(list)?.shownIn ?? [])
+    const bodies: ChangeSetBody[] = []
+    const state = { letGo: false }
+    run(ctx, () => {
+      const body = changes.drain()
+      if (body === null) return
+      filters.take(ctx, body)
+      bodies.push(body)
+      if (filters.get(list) === null) state.letGo = true
+    })
+    const body = changes.drain()
+    if (body !== null) filters.take(ctx, body)
+    const kept = filters.get(list) ?? (await filters.ready(ctx, list))
+    // A case that clears the filter (its view set) has none to hold.
+    if (formatViewWhere(where(filter)) === null || kept === null || formatViewWhere(getBlockView(db, list)?.where) === null) return
+    const fresh = present(await new ListFilters().ready(ctx, list))
+    const expected = new Set(fresh.shown)
+    const add = (id: string) => {
+      if (expected.has(id) || !fresh.rows.has(id)) return
+      expected.add(id)
+      for (const parent of fresh.rows.get(id)?.parents ?? []) if (parent !== null) add(parent)
+    }
+    for (const id of filters.heldIn(list)) add(id)
+    expect([...kept.shown].sort()).toEqual([...expected].sort())
+    expect(kept.matchedRows).toBe(fresh.matchedRows)
+    const named = new Set([...bodies, ...(body === null ? [] : [body])].flatMap((b) => b.lists))
+    const unnamed = [...new Set([...first.keys(), ...kept.shownIn.keys()])].filter(
+      (parent) => [...(first.get(parent) ?? [])].sort().join() !== [...(kept.shownIn.get(parent) ?? [])].sort().join() && !named.has(parent),
+    )
+    expect(state.letGo || bodies.length === 0 ? [] : unnamed, 'lists whose shown rows changed and were not named').toEqual([])
+  })
 })
 
 describe.each(LIBRARY_FILTERS)("the Library's filter by %s", (_name, filter) => {
