@@ -239,7 +239,7 @@ describe('what a list shows', () => {
 
   it('refuses a field that is not one', () => {
     withWorkspace((ctx) => {
-      expect(() => setBlockView(ctx, LIST, { ...SORTED, showFields: [PEAR], showPath: false })).toThrow()
+      expect(() => setBlockView(ctx, LIST, { ...SORTED, showFields: [PEAR], showPath: false })).toThrow(/no such field to show/)
     })
   })
 
@@ -317,7 +317,7 @@ describe('a tag, a field and their containers', () => {
       expect(options.map(r => r.block.content)).toEqual(['Slow', 'Fast'])
       expect(options.every(r => r.view === undefined)).toBe(true)
       expect(getChildren(ctx, TAGS).find(r => r.block.id === TAG)?.block.view).toBeUndefined()
-      expect(() => setBlockView(ctx, TAG, { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })).toThrow()
+      expect(() => setBlockView(ctx, TAG, { sort: { by: 'text', propertyId: null, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })).toThrow(/a tag, a field and their containers take no view/)
       // A container's stays in the file as written; a tag's and a
       // definition's drawers never carried one.
       const out = serializeWorkspace(db)

@@ -162,10 +162,10 @@ describe('Keep', () => {
 
   it('refuses a path that is not X to Y, and one whose stop has gone', () =>
     withCtx((ctx) => {
-      expect(() => keepTrail(ctx, { from: DUARTE, to: AURORA, path: PATH })).toThrow()
-      expect(() => keepTrail(ctx, { from: CAROL, to: AURORA, path: { stops: PATH.stops, hops: [] } })).toThrow()
+      expect(() => keepTrail(ctx, { from: DUARTE, to: AURORA, path: PATH })).toThrow(/not a path from X to Y/)
+      expect(() => keepTrail(ctx, { from: CAROL, to: AURORA, path: { stops: PATH.stops, hops: [] } })).toThrow(/not a path from X to Y/)
       trashBlock(ctx, MEET)
-      expect(() => keepTrail(ctx, { from: CAROL, to: AURORA, path: PATH })).toThrow()
+      expect(() => keepTrail(ctx, { from: CAROL, to: AURORA, path: PATH })).toThrow(/a stop of this path is gone/)
     }))
 
   it('is listed as kept until its undo, and again after the redo', () =>
@@ -220,7 +220,7 @@ describe('a kept trail', () => {
       // Its question stays, so the path must still be X to Y.
       expect(() =>
         replaceTrailPath(ctx, { trailId: kept.trailId, path: { stops: [DUARTE, AURORA], hops: [{ kind: 'link', reason: 'mentions' }] } }),
-      ).toThrow()
+      ).toThrow(/not a path from X to Y/)
     }))
 
   it('is copied with its question', () =>

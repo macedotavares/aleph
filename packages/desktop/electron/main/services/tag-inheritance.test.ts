@@ -291,9 +291,9 @@ describe('a block\'s fields follow every change', () => {
 
   it('refuses a cycle, the tag itself, and a name with no tag', async () => {
     await withCtx(async (ctx) => {
-      expect(() => setTagExtends(ctx, TASK, ['engineering_task'])).toThrow()
-      expect(() => setTagExtends(ctx, TASK, ['task'])).toThrow()
-      expect(() => setTagExtends(ctx, TASK, ['nothing'])).toThrow()
+      expect(() => setTagExtends(ctx, TASK, ['engineering_task'])).toThrow(/#task can't extend #engineering_task/)
+      expect(() => setTagExtends(ctx, TASK, ['task'])).toThrow(/#task can't extend #task/)
+      expect(() => setTagExtends(ctx, TASK, ['nothing'])).toThrow(/No tag called "nothing"/)
       expect(getTagExtends(ctx, TASK).parents).toEqual([])
     })
   })

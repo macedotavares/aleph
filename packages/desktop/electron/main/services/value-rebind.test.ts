@@ -91,7 +91,7 @@ describe('a value bound to another node', () => {
     const own = typedIn(PAGE, 'https://morphineband.com')
     const picked = typedIn(OTHER, 'https://morphineband.com/shop')
     rebindPropertyValueRef(ctx(), own.value, picked.node, 'https://morphineband.com/shop')
-    expect(() => rebindPropertyValueRef(ctx(), own.value, own.node, 'https://morphineband.com')).toThrow()
+    expect(() => rebindPropertyValueRef(ctx(), own.value, own.node, 'https://morphineband.com')).toThrow(`NotFound: ${own.node}`)
     expect(refOf(own.value)).toBe(picked.node)
   })
 })

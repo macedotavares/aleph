@@ -166,7 +166,7 @@ describe('replaceTag', () => {
 
   it('refuses a tag replacing itself, or one that doesn’t exist', () =>
     withCtx((ctx) => {
-      expect(() => replaceTag(ctx, 'album', 'album')).toThrow()
-      expect(() => replaceTag(ctx, 'nothing', 'disco')).toThrow()
+      expect(() => replaceTag(ctx, 'album', 'album')).toThrow(/A tag can’t replace itself/)
+      expect(() => replaceTag(ctx, 'nothing', 'disco')).toThrow(/NotFound: #nothing/)
     }))
 })

@@ -136,7 +136,7 @@ describe('a name inside an address is no unlinked mention (01a1fe44-a)', () => {
         say(ctx, text)
         expect(listed(ctx)).not.toContain(URL_ROW)
         expect(mentionsUnlinked(ctx, PORTO, [URL_ROW])).toBe(false)
-        expect(() => linkUnlinkedMention(ctx, URL_ROW, PORTO)).toThrow()
+        expect(() => linkUnlinkedMention(ctx, URL_ROW, PORTO)).toThrow(/no unlinked mention found in source block/)
       })
     })
   }

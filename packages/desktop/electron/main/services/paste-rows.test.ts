@@ -208,8 +208,8 @@ describe('a paste of copied rows', () => {
   it('refuses the Library, a calendar year, and a tag\'s Fields, writing nothing', () => {
     withCtx(ctx => {
       const before = ctx.db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()
-      expect(() => paste(ctx, null, { kind: 'end', parentId: LIBRARY }, 'a\n  b')).toThrow()
-      expect(() => paste(ctx, null, { kind: 'end', parentId: YEAR }, 'a\n  b')).toThrow()
+      expect(() => paste(ctx, null, { kind: 'end', parentId: LIBRARY }, 'a\n  b')).toThrow(/The Library files itself/)
+      expect(() => paste(ctx, null, { kind: 'end', parentId: YEAR }, 'a\n  b')).toThrow(/rows cannot be pasted into a calendar year or month/)
       expect(ctx.db.prepare('SELECT COUNT(*) FROM blocks').pluck().get()).toBe(before)
     })
   })
