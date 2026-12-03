@@ -1321,7 +1321,7 @@ describe('a random walk over the same operations', () => {
       const links = linkRows(ctx.db)
       expect(links.table).toEqual(links.texts)
     })
-  }, 300_000)
+  }, 600_000)
 })
 
 // EA15b part 3 (docs/plans/ea15-the-budgets.md, decisions 21 to 27): a save
@@ -1352,7 +1352,7 @@ describe('a large save, handed over (EA15b part 3)', () => {
     const whole = away.whole - before.whole
     expect(saves + whole).toBe(2000)
     expect(whole).toBeLessThan(saves / 10)
-  }, 300_000)
+  }, 600_000)
 
   /** SOURCE loaded, a writer recording, and `fn` after its first render. */
   function withWriter(fn: (ctx: Ctx, writer: OrgWriter) => void): void {

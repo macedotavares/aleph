@@ -196,6 +196,13 @@ that hold it, run before the commit.
   cloud above), and vitest's `Timeout calling "onTaskUpdate"`, which names
   no test (Memory, below). Both were fixed on 2026-12-03
   (macedotavares/aleph-backlog#1268).
+- **A machine's speed.** GitHub's machine is not the same from run to run:
+  run 4 (2026-12-03) ran the heavy files about twice as slow as run 1, and
+  two of outline-edit's walks passed the bounds they set themselves, which
+  the job's minute a test doesn't reach. A test that sets its own bound in
+  time gives at least twice what it took on the slowest run seen
+  (macedotavares/aleph-backlog#1296); a run's JSON report has each test's
+  time.
 
 ## Memory
 
