@@ -20,6 +20,67 @@ took, and every failure sorted three ways:
 - **To check on the Mac.** Linux behaves otherwise and the cause isn't known.
   Run the spec on the Mac before changing anything for it.
 
+## 2026-12-03, the full desktop unit suite, a trial for test checks' option A
+
+Branch `claude/unit-run-trial`, on main's 5eec71b, changing nothing but this
+entry (macedotavares/aleph-backlog#1248, the hand-off #1252). The machine: the
+cloud's container, 4 cores and 16 GB, the tests run as root, Node 24.22.3 first
+on the `PATH`.
+
+**For the Mac's session, in short:** the two gate tests that fail on the Mac
+fail here too, and nothing else fails on any machine. The eight other failures
+are the container's: six on a bound in time, two that rely on `chmod` against
+root. The 23 tests more than the Mac counted are the two files that fail to load
+a pdfjs worker on the Mac: here they load and pass, `SearchSetupPanel.save.test.tsx`
+(7) and `search-query-roundtrip.test.ts` (16). `scripts/quality/supply-chain.test.ts`,
+failing on the Mac, passes here (21 of 21). What a job on every push would need
+is in the comment on #1252.
+
+**The backlog, changed by this run:** the working note #1253 and the hand-off
+#1252, both closed; a comment on #1252; a report on the board.
+
+| What | Time | Result |
+|---|---|---|
+| Readying the container (`cloud-build.sh`) | 74 s | passed, no warning of its own; gitleaks and osv-scanner installed |
+| The desktop unit suite, whole: `pnpm test:guarded --full`, one worker, no coverage | 48 min (2,873 s) | 366 files: 356 passed, 7 failed, 3 skipped; 3,951 tests: 3,921 passed, 10 failed, 20 skipped; 2 unhandled errors |
+| `clusters.test.ts` and `open-settle.test.ts` alone, then with `--testTimeout=60000` | 36 s, 34 s | 5 of 12 timed out; then 12 passed |
+| `packages/org` | 9 s | 325 passed (29 files, 1 skipped) |
+| `packages/shared` | 9 s | 543 passed |
+| `packages/api` | 2 s | 1 passed |
+
+**Any machine.** Both fail on the Mac at the same commit.
+
+- `src/styles/type-tokens.test.ts` › no sheet writes a size, weight, line
+  height or tracking of its own: `primitives.css:2055 font-size: 16px` and
+  `primitives.css:2088 font-size: 13px`.
+- `scripts/quality/knip-gate.test.ts` › passes on the repo and reports no more
+  of any kind than the baseline holds: "exports: 190 found, 188 in the
+  baseline".
+
+**The cloud's.**
+
+- Over vitest's 5 s bound in the whole run and alone, passing given 60 s:
+  `src/lib/map/clusters.test.ts` › never lets two markers touch… (seeds 1, 2
+  and 3, about 7 s each); `electron/main/open-settle.test.ts` › a switch during
+  the turns stops them and lets the lock go…, and › the last turn and the open
+  after it are two tasks (the second listed under 2026-12-02 too).
+- `electron/main/services/value-labels.test.ts` › a rename's catch-up at
+  10,000 holders…, each step under 50 ms: 103 ms here (72 to 79 ms on
+  2026-12-02). A timing.
+- Root reads a file `chmod 000` closes to everyone else, so the unreadable
+  file never fails: `electron/main/open-workspace.test.ts` › unreadable: the
+  index stands, the failure is logged, and the index's trash replaces it;
+  `electron/main/workspace-trash.test.ts` › the write › replaces an
+  unreadable file.
+- Unhandled: `SqliteError: disk I/O error` (`SQLITE_IOERR_FSTAT`) at
+  `open-settle.test.ts:219`, a tick that outlives its timed-out test's folder.
+  It comes back with the file alone, and goes with the timeouts.
+
+**To check on the Mac.**
+
+- Unhandled: `[vitest-worker]: Timeout calling "onTaskUpdate"`, naming no file
+  and failing no test. Whether the Mac's full run printed it too.
+
 ## 2026-12-02, EA15d parts 1 to 3, the waiting screens
 
 Branch `claude/blissful-mendel-3zlgml`, on main's c3ccb1e: part 1 in bc70d60,
