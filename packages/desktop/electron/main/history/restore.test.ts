@@ -11,6 +11,8 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from '../services/context.js'
 import { trashBlock } from '../services/trash.js'
+import type { WorkspaceHistory } from './workspace-history.js'
+import { getBlockView, setBlockView } from '../services/views.js'
 import { applyRestoreReceipt, nodeVersions, restoreVersion, subtreeIds } from './restore.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -198,5 +200,117 @@ describe('Restore, a value that lives in the page’s field', () => {
 describe('a node’s versions', () => {
   it('is empty without a history', async () => {
     expect(await nodeVersions(index(VERSION), PAGE)).toEqual([])
+  })
+})
+
+describe('a node’s versions, with a history (MC8)', () => {
+  const entry = (commit: string, blocks: string[] | null) => ({ commit, at: Date.UTC(2026, 9, 8, 9), writer: 'Mac', blocks })
+
+  it('names the first version, the ones that changed the node itself, and how many rows under it each changed', async () => {
+    const ctx = index(VERSION)
+    const history = { versionsOf: () => Promise.resolve([entry('c3', [PAGE, KICKOFF, AGENDA]), entry('c2', [BUDGET]), entry('c1', null)]) } as unknown as WorkspaceHistory
+    const versions = await nodeVersions({ ...ctx, history }, PAGE)
+    expect(versions.map(v => [v.commit, v.first, v.self, v.changed])).toEqual([
+      ['c3', false, true, 2],
+      ['c2', false, false, 1],
+      ['c1', true, true, 0],
+    ])
+  })
+})
+
+describe('Restore, the paths a version holds that the page may not (MC8)', () => {
+  /** The definition `summary` gone from the index, as a delete for good leaves it, its fields with it. */
+  const gone = (ctx: Ctx) => {
+    ctx.db.prepare('DELETE FROM block_properties WHERE property_id = ?').run(SUMMARY)
+    ctx.db.prepare('DELETE FROM property_definitions WHERE id = ?').run(SUMMARY)
+  }
+  const isReference = (ctx: Ctx, parent: string, id: string) =>
+    ctx.db.prepare('SELECT is_reference FROM placements WHERE block_id = ? AND parent_id = ?').pluck().get(id, parent)
+
+  it('brings a reference row back while its node is live, and not once its node is in the Trash', () => {
+    const referenced = `${ROOT}${HOME}*** Project
+${drawer(PAGE)}**** Kickoff
+${drawer(KICKOFF)}**** [[ref:${SHARED}][Notes from the call]]
+*** Elsewhere
+${drawer(OTHER)}**** Notes from the call
+${drawer(SHARED)}`
+    const without = referenced.replace(`**** [[ref:${SHARED}][Notes from the call]]\n`, '')
+    const version = index(referenced)
+    expect(isReference(version, PAGE, SHARED)).toBe(1)
+    const live = index(without)
+    restoreVersion(live, version.db, PAGE)
+    expect(isReference(live, PAGE, SHARED)).toBe(1)
+    // The node in the Trash: nothing there to show, the reference stays out.
+    const gone = index(without)
+    trashBlock(gone, SHARED)
+    restoreVersion(gone, version.db, PAGE)
+    expect(isReference(gone, PAGE, SHARED)).toBeUndefined()
+  })
+
+  it('brings a row in the Trash back as a copy while it has a place outside the page', () => {
+    const live = index(
+      `${ROOT}${HOME}*** Project
+${drawer(PAGE)}**** Budget
+${drawer(BUDGET)}*** Elsewhere
+${drawer(OTHER)}**** [[id:${BUDGET}][Budget]]
+`,
+    )
+    trashBlock(live, BUDGET)
+    const version = index(`${ROOT}${HOME}*** Project
+${drawer(PAGE)}**** Budget
+${drawer(BUDGET)}`)
+    const receipt = restoreVersion(live, version.db, PAGE)
+    expect(receipt.copied).toBe(1)
+    // The row is not taken out of the Trash: its places outside the page would come back with it.
+    expect(live.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(BUDGET)).toBeDefined()
+    const copy = children(live, PAGE).find(id => id !== BUDGET)
+    expect(copy).toBeDefined()
+    expect(text(live, copy ?? '')).toBe('Budget')
+  })
+
+  it('leaves out a field whose definition went since, and keeps the others', () => {
+    const version = index(FILMED)
+    const live = index(FILMED.replace('A film', 'A film, cut'))
+    gone(live)
+    restoreVersion(live, version.db, FILM)
+    expect(text(live, FILM)).toBe('A film')
+    expect(live.db.prepare('SELECT COUNT(*) FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(FILM, SUMMARY)).toBe(0)
+    const again = index(FILMED.replace('A film', 'A film, cut'))
+    restoreVersion(again, version.db, FILM)
+    expect(again.db.prepare('SELECT COUNT(*) FROM block_properties WHERE block_id = ? AND property_id = ?').pluck().get(FILM, SUMMARY)).toBe(1)
+  })
+
+  it('brings the hidden fields, the Template rows taken out and the list’s view back with the version', () => {
+    const version = index(FILMED)
+    version.db.prepare('INSERT INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, 0)').run(FILM, SUMMARY)
+    version.db.prepare('INSERT INTO block_template_declines (block_id, source_id, created_at) VALUES (?, ?, 0)').run(FILM, TYPED)
+    const shown = { sort: { by: 'field' as const, propertyId: SUMMARY, desc: true }, groupPropertyId: SUMMARY, hideDone: true, showFields: [SUMMARY], showPath: true }
+    setBlockView(version, FILM, { ...shown, where: null })
+    const live = index(FILMED.replace('A film', 'A film, cut'))
+    restoreVersion(live, version.db, FILM)
+    expect(live.db.prepare('SELECT property_id FROM block_hidden_fields WHERE block_id = ?').pluck().all(FILM)).toEqual([SUMMARY])
+    expect(live.db.prepare('SELECT source_id FROM block_template_declines WHERE block_id = ?').pluck().all(FILM)).toEqual([TYPED])
+    const restored = getBlockView(live.db, FILM)
+    expect(restored).toEqual(getBlockView(version.db, FILM))
+    expect(restored).toMatchObject({ sort: shown.sort, groupPropertyId: SUMMARY, hideDone: true, showPath: true })
+  })
+
+  it('takes a field off the hidden fields when the version never hid it', () => {
+    const version = index(FILMED)
+    const live = index(FILMED.replace('A film', 'A film, cut'))
+    live.db.prepare('INSERT INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, 0)').run(FILM, SUMMARY)
+    restoreVersion(live, version.db, FILM)
+    expect(live.db.prepare('SELECT COUNT(*) FROM block_hidden_fields WHERE block_id = ?').pluck().get(FILM)).toBe(0)
+  })
+
+  it('leaves a field gone since out of the hidden fields and the view', () => {
+    const version = index(FILMED)
+    version.db.prepare('INSERT INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, 0)').run(FILM, SUMMARY)
+    setBlockView(version, FILM, { sort: { by: 'field', propertyId: SUMMARY, desc: true }, groupPropertyId: SUMMARY, hideDone: true, showFields: [SUMMARY], showPath: false, where: null })
+    const live = index(FILMED.replace('A film', 'A film, cut'))
+    gone(live)
+    restoreVersion(live, version.db, FILM)
+    expect(live.db.prepare('SELECT COUNT(*) FROM block_hidden_fields WHERE block_id = ?').pluck().get(FILM)).toBe(0)
+    expect(getBlockView(live.db, FILM)).toMatchObject({ sort: null, groupPropertyId: null, hideDone: true, showPath: false })
   })
 })
