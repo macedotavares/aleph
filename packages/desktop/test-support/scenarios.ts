@@ -19,6 +19,7 @@ import {
   findOrCreateTagBlock,
   hideBlockField,
   reorderPropertyValues,
+  removeTag,
   reorderTagProperties,
   setTaskState,
   unhideBlockField,
@@ -47,6 +48,7 @@ import { restoreTaskFields, setTagTask } from '../electron/main/services/tag-tas
 import { undoRepeat } from '../electron/main/services/task-repeat.js'
 import { clearTemplateMarks, replaceTag, restoreTemplateMarks } from '../electron/main/services/tag-replace.js'
 import { noteCopyTakenOut, restoreTemplateDeclines } from '../electron/main/services/template-declines.js'
+import { positionAfterLast } from '../electron/main/services/positions.js'
 import { addTagSlotRow } from '../electron/main/services/tag-containers.js'
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
@@ -310,6 +312,31 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       const child = createBlock(ctx, 'A row under a task', null, WRITE, 'zz')
       applyChildTags(ctx, WRITE, child.block.id)
       check('a row made under a tagged row, given the child tag after')
+    },
+  ],
+  [
+    "after a tag's Template made, edited, added to and nested under, its tag put on rows, taken off and put on again, and a Template row taken away (audit W10)",
+    (ctx, check) => {
+      const proj = findOrCreateTagBlock(ctx, 'proj', Date.UTC(2026, 8, 30, 12))
+      const slot = addTagSlotRow(ctx, proj, 'template')
+      const first = slot.row.block.id
+      updateBlock(ctx, first, 'Checklist', null)
+      check("a Template row, in the tag's Template")
+      addTag(ctx, STEP, 'proj')
+      addTag(ctx, PROJECT, 'proj')
+      check('the tag put on two rows: a copy on each')
+      updateBlock(ctx, first, 'Checklist, second draft', null)
+      check("the Template row's text edited: the copies follow")
+      const second = createBlock(ctx, 'Sign-off', null, slot.containerId, positionAfterLast(ctx.db, slot.containerId)).block.id
+      check('a Template row added after the copies: the carriers get one')
+      createBlock(ctx, 'Sub item', null, first, 'a0')
+      check('a row nested under a Template row: copied under each copy')
+      removeTag(ctx, STEP, 'proj')
+      check('the tag taken off a row')
+      addTag(ctx, STEP, 'proj')
+      check('and put on again')
+      deleteRendering(ctx, placementOf(ctx.db, second, slot.containerId))
+      check('a Template row taken away')
     },
   ],
   [
