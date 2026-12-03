@@ -282,14 +282,15 @@ describe('related blocks, fewer and stronger', () => {
       expect(ids(await getRelated(ctx, MEETING, LOOSE))).toEqual([RAFAELA, ITEM, FAR])
     }))
 
-  it('lists at most five', () =>
-    withCtx(hits, async (ctx) => {
-      expect(RELATED_CONFIG.limit).toBe(5)
-      const many = [TART, FAR, SOUP, ITEM_STATUS, MENTIONED, SHORT].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.001 }))
-      await withCtx(many, async (c) => {
-        // MENTIONED is tied (the page's row links to it) and SHORT is too
-        // short, so four stand; the fifth would be the next one listed.
-        expect(ids(await getRelated(c, PAGE, LOOSE)).length).toBeLessThanOrEqual(5)
-      })
-    }))
+  // More hits stand than the limit, so the limit is what stops the list (MB2, docs/test-audit.md): with it gone,
+  // all seven come back. MENTIONED is tied (the page's row links to it) and SHORT is too short, so neither counts.
+  it('lists the five nearest that stand, however many more stand', () =>
+    withCtx(
+      [TART, MENTIONED, FAR, SHORT, SOUP, ITEM_STATUS, RAFAELA, MEETING, id(23)].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.001 })),
+      async (ctx) => {
+        expect(RELATED_CONFIG.limit).toBe(5)
+        expect(ids(await getRelated(ctx, PAGE, { ...LOOSE, limit: 100 }))).toEqual([TART, FAR, SOUP, ITEM, RAFAELA, MEETING, id(23)])
+        expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([TART, FAR, SOUP, ITEM, RAFAELA])
+      },
+    ))
 })
