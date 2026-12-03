@@ -52,11 +52,12 @@ describe('the search kernel', () => {
     ['standard', DOT_I8, 127],
     ['relaxed', DOT_I8_RELAXED, 63],
   ] as const) {
-    it(`gives each row's dot product with the query: the ${name} build`, () => {
-      const bytes = Buffer.from(base64, 'base64')
-      if (!wasm.validate(bytes)) return
-      // Where the relaxed build sums otherwise, Aleph takes the standard one.
-      if (name === 'relaxed' && !loadKernel().relaxed) return
+    const bytes = Buffer.from(base64, 'base64')
+    // A build the runtime can't validate, and the relaxed build where it sums otherwise (Aleph then takes the standard
+    // one, on Intel and AMD), is skipped by name, so the report says skipped where the case holds nothing (MD13,
+    // docs/test-audit.md).
+    const runs = wasm.validate(bytes) && (name !== 'relaxed' || loadKernel().relaxed)
+    it.skipIf(!runs)(`gives each row's dot product with the query: the ${name} build`, () => {
       const { exports } = new wasm.Instance(new wasm.Module(bytes))
       const random = seeded(name.length)
       const n = 257
