@@ -32,7 +32,6 @@
       "@maplibre/maplibre-gl-style-spec",
       "@maplibre/vt-pbf",
       "@mozilla/readability",
-      "@orama/orama",
       "@playwright/test",
       "@tanstack/react-virtual",
       "@testing-library/jest-dom",
