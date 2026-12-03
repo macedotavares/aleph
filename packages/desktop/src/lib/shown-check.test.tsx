@@ -11,13 +11,21 @@ beforeEach(() => {
   vi.resetModules()
   report.mockClear()
   ;(window as unknown as { aleph: unknown }).aleph = { verifyChanges: true, reportChangeMiss: report }
+  // A clock the cases move, running on beside them, so each wait is the quiet it names on any machine; on the real
+  // clock the report came about 600 ms after a landing, the case gave it 800, and a late report passed a check that
+  // none came (RB5, docs/test-audit.md).
+  vi.useFakeTimers({ shouldAdvanceTime: true })
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   delete (window as unknown as { aleph?: unknown }).aleph
 })
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/** The window's quiet before it reads again (`QUIET_MS` in shown-check.ts). */
+const QUIET = 300
+/** Past `quiets` of them, and the reads they set off. */
+const wait = (quiets: number) => vi.advanceTimersByTimeAsync(quiets * QUIET + 1)
 
 describe("the window's check", () => {
   it('reports what a hook shows unlike a fresh read, once it holds', async () => {
@@ -28,7 +36,10 @@ describe("the window's check", () => {
     }
     render(<Shows value={1} fresh={2} />)
     shownCheck.landed([7])
-    await wait(800)
+    // One quiet finds the difference, and it holds through a second.
+    await wait(1)
+    expect(report).not.toHaveBeenCalled()
+    await wait(1)
     expect(report).toHaveBeenCalledOnce()
     expect(report.mock.calls[0]![0]).toContain('the count, after change sets 7')
   })
@@ -42,15 +53,16 @@ describe("the window's check", () => {
     }
     const view = render(<Shows value={2} />)
     shownCheck.landed([1])
-    await wait(450)
+    // Well past the two quiets a report would take, so a late one shows.
+    await wait(10)
     expect(report).not.toHaveBeenCalled()
 
     // Shown behind, then caught up before the second read.
     fresh = 3
     shownCheck.landed([2])
-    await wait(450)
+    await wait(1)
     view.rerender(<Shows value={3} />)
-    await wait(400)
+    await wait(10)
     expect(report).not.toHaveBeenCalled()
   })
 
@@ -63,7 +75,7 @@ describe("the window's check", () => {
     }
     render(<Shows />)
     shownCheck.landed([1])
-    await wait(800)
+    await wait(10)
     expect(report).not.toHaveBeenCalled()
   })
 })

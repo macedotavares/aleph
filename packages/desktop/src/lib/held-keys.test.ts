@@ -2,7 +2,7 @@
 // held until an editor that accepts them has focus, and let go once that
 // editor has had focus and the caret moves on to something else.
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { typeHeldKeysInto } from './held-keys.js'
 
 /** A contenteditable row editor, as jsdom has no `isContentEditable` of its own. */
@@ -33,9 +33,22 @@ function press(key: string): boolean {
 
 const accepts = (el: HTMLElement) => el.dataset.blockId !== undefined
 
+// A clock the cases move, running on beside them, with the frames and `performance` the hold's deadline reads: the
+// second case waited out the real deadline of a second (RB5, docs/test-audit.md).
+beforeEach(() => {
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+    toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'],
+  })
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   document.body.innerHTML = ''
 })
+
+/** How long the hold waits for an editor to take focus (`FOCUS_TIMEOUT_MS` in held-keys.ts). */
+const FOCUS_TIMEOUT = 1000
 
 describe('typeHeldKeysInto', () => {
   it('holds a key typed before the editor has focus, and types it there', async () => {
@@ -62,7 +75,14 @@ describe('typeHeldKeysInto', () => {
     row.remove()
     // The key is the + row's, not held for the editor that went.
     expect(press('@')).toBe(false)
+    let ended = false
+    void done.then(() => { ended = true })
     made()
+    // No editor takes focus again: the hold ends at its deadline, and not before.
+    await vi.advanceTimersByTimeAsync(FOCUS_TIMEOUT - 50)
+    expect(ended).toBe(false)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(ended).toBe(true)
     await done
   })
 })
