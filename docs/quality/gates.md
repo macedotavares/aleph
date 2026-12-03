@@ -88,6 +88,7 @@ pnpm knip
   `packages/desktop`. Knip has no baseline file of its own (6.50.0): its
   `--max-issues` counts all kinds together, so a count for each kind is kept
   here, and the ratchet fails when a regenerated baseline holds a higher one (The ratchet, below).
+- **The commit hook makes the same comparison** (`scripts/quality/hooks/knip-check.mjs`, since 2026-12-03, backlog #1258): knip's live count of each kind against the baseline, any kind above it fails the commit. Knip's own exit code passes a rise in a `warn` kind, which let two unused exports through every hook on 2026-12-02.
 - A dependency knip calls unused may be loaded by a name it cannot see (a
   worker's `import()`, a binary a script runs). Check before removing one.
 
@@ -249,7 +250,7 @@ staged files include one it reads:
 | `eslint` | `scripts/quality/hooks/lint-files.mjs`: ESLint with `--pass-on-unpruned-suppressions` on the staged TypeScript files | `packages/**/*.{ts,tsx}` |
 | `prettier` | `scripts/quality/hooks/format-check.mjs`: see Formatting below | `*.{ts,tsx,mjs}` |
 | `typecheck` | `scripts/quality/hooks/typecheck-changed.mjs`: `tsc --noEmit` for each program a staged file is in (desktop's renderer and main process, org, shared, api, embeddings); a change in shared or org also checks desktop and api | `packages/**/*.{ts,tsx}` |
-| `knip` | `pnpm exec knip`, the whole repo | TypeScript, any `package.json`, `knip.json` |
+| `knip` | `hooks/knip-check.mjs`: knip whole, its counts against the baseline | TypeScript, any `package.json`, `knip.json` |
 | `depcruise` | `pnpm exec depcruise packages --ignore-known`, the whole repo | TypeScript and the two architecture files |
 | `jscpd` | `pnpm exec jscpd --baseline .jscpd-baseline.json --fail-on-new-clones`, the whole repo (0.6 s; a clone's other half sits in a file the commit did not touch, so a changed-files run would miss it) | TypeScript and the two duplication files |
 | `dependencies` | `pnpm check:dependencies`: the notes on dependencies and the lockfile's hosts and hashes (Supply chain, below), 0.3 s | any `package.json`, the lockfile, the notes |

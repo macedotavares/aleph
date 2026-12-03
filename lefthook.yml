@@ -23,7 +23,7 @@ pre-commit:
       run: node scripts/quality/hooks/typecheck-changed.mjs {staged_files}
     knip:
       glob: '{packages/**/*.{ts,tsx},**/package.json,knip.json}'
-      run: pnpm exec knip --no-progress
+      run: node scripts/quality/hooks/knip-check.mjs
     depcruise:
       glob: '{packages/**/*.{ts,tsx},.dependency-cruiser.cjs,.dependency-cruiser-known-violations.json}'
       run: pnpm exec depcruise packages --ignore-known

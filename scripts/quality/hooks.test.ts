@@ -124,5 +124,7 @@ describe('the commit hook scripts', () => {
     expect(text).toMatch(/^commit-msg:/m)
     expect(text).toContain('check:ratchet --message-file {1}')
     expect(text).toContain('--skip-rises')
+    // The dead-code job compares knip's live counts with the baseline (backlog #1258), as knip's own exit code passes a rise in a warn kind.
+    expect(text).toContain('hooks/knip-check.mjs')
   })
 })
