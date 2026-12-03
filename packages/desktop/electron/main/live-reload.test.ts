@@ -104,6 +104,19 @@ async function until(check: () => boolean, ms = 4000): Promise<void> {
   }
 }
 
+/**
+ * A case that holds "nothing reloads" ends with an edit made outside: the windows hear it, so the watch was live
+ * through the case, and it is the one reload they heard, so nothing reloaded before it. A watch that hears nothing,
+ * or a wrong reload later than the case's wait, passed the wait alone (MD10, docs/test-audit.md).
+ */
+async function onlyTheEditOutside(s: WorkspaceSession): Promise<void> {
+  editOutside('Another note', 'Edited in another editor')
+  await until(() => heard.length > 0)
+  expect(heard).toHaveLength(1)
+  expect(heard[0]).toMatchObject({ changed: [OTHER] })
+  expect(contentOf(s, OTHER)).toBe('Edited in another editor')
+}
+
 describe('live reload', () => {
   it('reloads an edit made outside Aleph with nothing pending, and tells the windows', async () => {
     const s = await started()
@@ -122,25 +135,28 @@ describe('live reload', () => {
     await until(() => readFileSync(org, 'utf8').includes('Typed in Aleph'))
     await sleep(800)
     expect(heard).toHaveLength(0)
+    await onlyTheEditOutside(s)
   })
 
   it('reloads nothing for the phone’s snapshot, written in the folder’s .aleph/', async () => {
-    await started()
+    const s = await started()
     // The open's snapshot, 10 s after it (M2).
     const snapshot = join(root, 'workspace', '.aleph', 'snapshot.json')
     await until(() => existsSync(snapshot), 12_000)
     await sleep(800)
     expect(heard).toHaveLength(0)
+    await onlyTheEditOutside(s)
   }, 20_000)
 
   // EA15b part 2d: the note is the writer's own, in the folder's `.aleph/`,
   // and no file of the layout.
   it("reloads nothing for the note of a rename's catch-up", async () => {
-    await started()
+    const s = await started()
     mkdirSync(join(folder, '.aleph'), { recursive: true })
     writeFileSync(join(folder, '.aleph', 'labels-behind.json'), `{\n  "${NOTE}": {"name":"A note worth keeping","was":["A note"]}\n}\n`)
     await sleep(800)
     expect(heard).toHaveLength(0)
+    await onlyTheEditOutside(s)
   })
 
   it('merges an edit Aleph holds unsaved with one made outside in the same second', async () => {
