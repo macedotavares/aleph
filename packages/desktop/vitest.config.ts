@@ -7,6 +7,13 @@ import { emojiDataPlugin } from './scripts/emoji-data.js'
 // setup, so they are separate projects rather than one glob.
 export default defineConfig({
   test: {
+    // Off unless a run passes --coverage (docs/test-audit.md, How it was measured).
+    coverage: {
+      provider: 'v8',
+      reportsDirectory: 'coverage/desktop',
+      include: ['electron/**/*.ts', 'src/**/*.{ts,tsx}'],
+      reporter: ['json-summary', 'json', 'text-summary'],
+    },
     projects: [
       {
         // `virtual:aleph-emoji`, as the build serves it (docs/plans/emoji-panel.md).

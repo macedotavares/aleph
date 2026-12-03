@@ -79,3 +79,4 @@ packages/desktop/eval-results/
 
 # The lint gate's own test writes two fixtures too long to commit, and removes them (scripts/quality/eslint-rules)
 scripts/quality/eslint-rules/fixtures/generated/
+coverage/

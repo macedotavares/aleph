@@ -1,5 +1,10 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+    // Off unless a run passes --coverage (docs/test-audit.md, How it was measured).
+    coverage: { provider: 'v8', reportsDirectory: 'coverage/org', include: ['src/**/*.ts'], reporter: ['json-summary', 'json', 'text-summary'] },
+  },
 })
