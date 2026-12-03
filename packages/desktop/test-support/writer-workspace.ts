@@ -140,7 +140,7 @@ export const valueBlockOf = (db: Database, holder: string) =>
 /** The writer's cases: each drives the services, and calls `check` after each step. */
 export type Check = (label: string) => void
 
-export const SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
   ['reads nothing and writes the same text when nothing changed', (_ctx, check) => check('nothing')],
   [
     'after text, a note, a task state',

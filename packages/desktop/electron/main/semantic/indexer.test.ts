@@ -18,7 +18,6 @@ import { DAYS_BLOCK_ID } from '@aleph/shared'
 import {
   HOME as HOME_W,
   NOTE_TAG,
-  SCENARIOS,
   SOURCE as WRITER_SOURCE,
   STATUS,
   TAGS as TAGS_W,
@@ -27,6 +26,7 @@ import {
   seeded,
   walkOps,
 } from '../../../test-support/writer-workspace.js'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { ChangeSets } from '../change-sets.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { createBlock, renameTag, updatePropertyDefinition } from '../services/blocks.js'

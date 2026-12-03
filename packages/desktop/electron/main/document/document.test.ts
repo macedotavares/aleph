@@ -18,7 +18,8 @@ import { throughFolder } from '../org-sync/test-support.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { addPropertyValue, renameTag, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
-import { NOTE_TAG, PERSON, SCENARIOS, SOURCE, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { NOTE_TAG, PERSON, SOURCE, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { settleLabels } from '../services/labels.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { fieldRowId } from '../services/tag-fields.js'
@@ -104,6 +105,10 @@ const SEED_STOPS: ReadonlyArray<[caseStart: string, step: string]> = [
   // files key the rows by their own names and drop the views' sort and group,
   // and the next open rebuilds (EA4).
   ['after a view set, its field renamed and made to collide', 'its group field trashed, a field shown'],
+  // The row typed into a tag's Fields is trashed once the field replaces it, with no place left: the index and the document keep its trash entry, the files leave it out.
+  ['after a field bound by a typed row', 'the typed row bound to a new field'],
+  // The plain copy a dissolve made of a value stays in the trash, with no place, for a redo: the files leave it out.
+  ['after a Library row named by a value', 'brought back'],
 ]
 
 // A node many values name, shaped as `value-labels.test.ts`'s `phaseSource`:

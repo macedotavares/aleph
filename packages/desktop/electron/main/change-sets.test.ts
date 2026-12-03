@@ -26,7 +26,6 @@ import {
   NOTE_TAG,
   PERSON,
   PROJECT,
-  SCENARIOS,
   SEARCH,
   SOURCE,
   STATUS,
@@ -38,6 +37,7 @@ import {
   walkOps,
   type Check,
 } from '../../test-support/writer-workspace.js'
+import { SCENARIOS } from '../../test-support/scenarios.js'
 import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { OrgWriter } from './org-sync/org-writer.js'

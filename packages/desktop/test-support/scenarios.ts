@@ -1,0 +1,250 @@
+// The walk's fixed cases: the writer's own (`writer-workspace.ts`) and the
+// write paths the test audit found in no walk (docs/test-audit.md, section
+// 11, W1 to W12): the connection's ops, the Library's dissolve, a place's
+// quiet, the places a row is made in, a kept page. Every test that walks the
+// writer's workspace iterates `SCENARIOS`, so a path added here is held by
+// each of them after each step: the saves, the change sets, the kept lists,
+// the Graph, the document, the semantic index.
+
+import type { WorkspaceOp } from '@aleph/shared'
+import {
+  addPropertyValue,
+  addTag,
+  createBlock,
+  createLinkTarget,
+  getBlockProperties,
+  createPropertyDefinition,
+  findOrCreateTagBlock,
+  hideBlockField,
+  reorderPropertyValues,
+  reorderTagProperties,
+  setTaskState,
+  unhideBlockField,
+  updateBlock,
+  updatePropertyDefinition,
+  bindTypedFieldRow,
+  unbindTypedFieldRow,
+} from '../electron/main/services/blocks.js'
+import { applyStepOps } from '../electron/main/services/connection-tools.js'
+import type { Ctx } from '../electron/main/services/context.js'
+import { dissolveLibraryNode, undissolveLibraryNode } from '../electron/main/services/library-dissolve.js'
+import { fillFieldDefault } from '../electron/main/services/field-defaults.js'
+import { fileCapture } from '../electron/main/services/quick-capture.js'
+import { setOwnTagRole } from '../electron/main/services/own-roles.js'
+import { restoreTaskFields, setTagTask } from '../electron/main/services/tag-tasks.js'
+import { undoRepeat } from '../electron/main/services/task-repeat.js'
+import { clearTemplateMarks, replaceTag, restoreTemplateMarks } from '../electron/main/services/tag-replace.js'
+import { noteCopyTakenOut, restoreTemplateDeclines } from '../electron/main/services/template-declines.js'
+import { addTagSlotRow } from '../electron/main/services/tag-containers.js'
+import { fieldRowId } from '../electron/main/services/tag-fields.js'
+import { deleteRendering } from '../electron/main/services/delete-rendering.js'
+import { makeKeptPage } from '../electron/main/services/keep-page.js'
+import { namePlaceHere, setPlaceQuiet, stampMadeAt } from '../electron/main/services/places.js'
+import { DIRECTOR, DONE, FILM, HOME, MENTION, PROJECT, STATUS, STEP, TASK, TODO, WRITE, BASE_SCENARIOS, type Check } from './writer-workspace.js'
+
+const STUDIO = { lat: 41.15, lon: -8.61, accuracy: 0 }
+
+/** The cases no walk held, each named for its audit finding. */
+const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    'after a place named, made quiet, and a row stamped with where it was made (audit W7, W9)',
+    (ctx, check) => {
+      const studio = namePlaceHere(ctx, 'Studio', STUDIO, 100, null)
+      check('a place named')
+      const room = namePlaceHere(ctx, 'Back room', STUDIO, 20, studio)
+      check('a place named within it')
+      setPlaceQuiet(ctx, studio, true)
+      check('quiet')
+      const row = createBlock(ctx, 'Sketched here', null, HOME, 'zz')
+      stampMadeAt(ctx, [row.block.id], room)
+      check('a row stamped with the place it was made in')
+      setPlaceQuiet(ctx, studio, false)
+      check('not quiet')
+    },
+  ],
+  [
+    'after a page kept from a link, and the same link kept again (audit W9)',
+    (ctx, check) => {
+      makeKeptPage(ctx, {
+        url: 'https://example.com/a',
+        title: 'On [[keeping]] pages',
+        blocks: [
+          { level: 0, text: 'An opening.' },
+          { level: 2, text: 'Why' },
+          { level: 0, text: 'Because links rot.' },
+        ],
+        copy: 'assets/On keeping pages.html',
+        picture: null,
+        archived: ['https://archive.example/a'],
+      })
+      check('a page kept')
+      makeKeptPage(ctx, { url: 'https://example.com/a', title: 'On keeping pages', blocks: null, copy: null, archived: [] })
+      check('the same address kept again')
+    },
+  ],
+  [
+    'after a Library row named by a value and a mention dissolved, brought back, dissolved everywhere, and brought back (audit W4)',
+    (ctx, check) => {
+      const target = createLinkTarget(ctx, 'A node made from a mention').block.id
+      check('a link target made, filed in the Library')
+      const director = getBlockProperties(ctx, FILM).find((p) => p.propertyId === DIRECTOR)
+      addPropertyValue(ctx, director ?? { id: 'w4', blockId: FILM, propertyId: DIRECTOR }, 'A node made from a mention', target)
+      updateBlock(ctx, MENTION, `Lunch, then [[id:${target}][a node made from a mention]]`, null)
+      check('named by a value and a mention')
+      const first = dissolveLibraryNode(ctx, target)
+      check('dissolved: its value and its mention made plain')
+      undissolveLibraryNode(ctx, first)
+      check('brought back')
+      const second = dissolveLibraryNode(ctx, target, true)
+      check('dissolved everywhere')
+      undissolveLibraryNode(ctx, second)
+      check('brought back again')
+      updateBlock(ctx, MENTION, 'Lunch', null)
+      check('the mention gone')
+    },
+  ],
+  [
+    "after a phone's captures filed, one of them twice (audit W3)",
+    (ctx, check) => {
+      const draft = {
+        id: 'fa000000-0000-4000-a000-0000000000c1',
+        content: 'Call the framer',
+        note: 'before Friday',
+        tags: ['task'],
+        task: 'todo' as const,
+        createdAt: Date.UTC(2026, 9, 20, 9, 14),
+      }
+      fileCapture(ctx, draft, { day: '2026-10-20', id: draft.id, createdAt: draft.createdAt })
+      check('a capture filed under its day')
+      fileCapture(ctx, draft, { day: '2026-10-20', id: draft.id, createdAt: draft.createdAt })
+      check('the same capture sent again lands nothing')
+      const later = {
+        ...draft,
+        id: 'fa000000-0000-4000-a000-0000000000c2',
+        content: 'Book the train [[id:' + PROJECT + '][Project]]',
+        note: '',
+        tags: [],
+        task: null,
+        createdAt: Date.UTC(2026, 9, 18, 18, 2),
+      }
+      fileCapture(ctx, later, { day: '2026-10-18', id: later.id, createdAt: later.createdAt })
+      check('a capture from an earlier day, the day made in date order')
+    },
+  ],
+  [
+    'after a field bound by a typed row and unbound, its tag columns reordered, its values reordered, its default filled, and a hidden field shown again (audit W5)',
+    (ctx, check) => {
+      const slot = addTagSlotRow(ctx, TASK, 'fields')
+      check("an empty row in the tag's Fields")
+      updateBlock(ctx, slot.row.block.id, 'effort', null)
+      const bound = bindTypedFieldRow(ctx, slot.row.block.id)
+      check('the typed row bound to a new field')
+      if (bound === null) throw new Error('the typed row bound nothing')
+      reorderTagProperties(ctx, 'task', [bound.defId, STATUS])
+      check("the tag's columns reordered")
+      updatePropertyDefinition(ctx, bound.defId, { defaultValue: 'small' })
+      check('a default set')
+      fillFieldDefault(ctx, bound.defId)
+      check('the default filled on the tagged rows')
+      unbindTypedFieldRow(ctx, bound)
+      check('the binding undone')
+      const list = createPropertyDefinition(ctx, 'ingredients', 'free', true).id
+      const row = fieldRowId(PROJECT, list)
+      const first = addPropertyValue(ctx, { id: row, blockId: PROJECT, propertyId: list }, 'flour', null)
+      const second = addPropertyValue(ctx, { id: row, blockId: PROJECT, propertyId: list }, 'water', null)
+      check('two values')
+      reorderPropertyValues(ctx, row, [second.id, first.id])
+      check('the values reordered')
+      const hidden = hideBlockField(ctx, WRITE, STATUS)
+      check('a field hidden')
+      unhideBlockField(ctx, hidden)
+      check('and shown again by its undo')
+    },
+  ],
+  [
+    'after a tick undone through its fields and a repeating tick undone (audit W6)',
+    (ctx, check) => {
+      setTagTask(ctx, TASK, { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
+      check('the checkbox mapped onto a field')
+      const ticked = setTaskState(ctx, WRITE, 'done')
+      check('ticked, the field set')
+      restoreTaskFields(ctx, ticked.fields)
+      setTaskState(ctx, WRITE, 'todo')
+      check('the tick undone')
+      ctx.db.prepare("UPDATE blocks SET planning = 'SCHEDULED: <2026-09-30 Wed +1w>' WHERE id = ?").run(STEP)
+      setTaskState(ctx, STEP, 'todo')
+      check('a repeating task')
+      const repeated = setTaskState(ctx, STEP, 'done')
+      check('ticked: its dates moved on')
+      if (repeated.repeat === null) throw new Error('the tick did not repeat')
+      undoRepeat(ctx, repeated.repeat)
+      check('the repeat undone')
+    },
+  ],
+  [
+    "after a tag with a Template and a role replaced, its copies' marks cleared and put back, its role handed on and back, and a copy taken out and brought back (audit W6)",
+    (ctx, check) => {
+      const proj = findOrCreateTagBlock(ctx, 'proj', Date.UTC(2026, 8, 30, 12))
+      const slot = addTagSlotRow(ctx, proj, 'template')
+      updateBlock(ctx, slot.row.block.id, 'Checklist', null)
+      addTag(ctx, STEP, 'proj')
+      addTag(ctx, PROJECT, 'proj')
+      check('a tag with a Template on two rows')
+      const copies = ctx.db.prepare('SELECT id FROM blocks WHERE template_source_id = ? ORDER BY rowid').pluck().all(slot.row.block.id) as string[]
+      const [kept, taken] = copies
+      if (kept === undefined || taken === undefined) throw new Error('the Template made no copies')
+      updateBlock(ctx, kept, 'Checklist, edited', null)
+      check('one copy edited')
+      noteCopyTakenOut(ctx, taken)
+      deleteRendering(ctx, ctx.db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(taken) as string)
+      check('another taken out')
+      restoreTemplateDeclines(ctx, PROJECT, [slot.row.block.id])
+      check("the record put back, as a tag's undo does")
+      setOwnTagRole(ctx, 'places', proj)
+      check('the tag given a role')
+      const replaced = replaceTag(ctx, 'proj', 'task')
+      check('the tag replaced: the role handed on, the edited copy kept as its own')
+      restoreTemplateMarks(ctx, replaced.marksCleared)
+      check('the marks put back')
+      setOwnTagRole(ctx, 'places', null)
+      check('the role taken away')
+      clearTemplateMarks(ctx, [kept])
+      check("a copy's marks cleared")
+    },
+  ],
+  [
+    'after the connection runs a step of ops, and another undoes it (audit W1)',
+    (ctx, check) => {
+      const steps: WorkspaceOp[] = [
+        { op: 'add', parent: HOME, text: 'Made by an app', as: 'made', tags: ['task'], note: 'a note' },
+        { op: 'add', parent: '$made', text: 'Its first row', created: '2026-09-01 08:30' },
+        { op: 'text', id: PROJECT, text: 'Project, retitled' },
+        { op: 'note', id: PROJECT, note: 'Why this matters.' },
+        { op: 'tag', id: PROJECT, tag: 'task' },
+        { op: 'untag', id: WRITE, tag: 'task' },
+        { op: 'tick', id: WRITE, on: '2026-09-30 17:00' },
+        { op: 'untick', id: WRITE },
+        { op: 'define', tag: 'task', field: 'effort', type: 'free', multi: false, options: ['small', 'large'] },
+      ]
+      applyStepOps(ctx, steps, 'Notes app')
+      check('a step of ops run as an app')
+      const made = ctx.db.prepare("SELECT id FROM blocks WHERE content = 'Made by an app'").pluck().get() as string
+      applyStepOps(
+        ctx,
+        [
+          { op: 'field', id: made, field: 'effort', value: 'small' },
+          { op: 'unfield', id: made, field: 'effort' },
+        ],
+        'Notes app',
+      )
+      check('a field written and cleared')
+      applyStepOps(ctx, [{ op: 'trash', id: made }], null)
+      check('its row trashed, as an undo does')
+      applyStepOps(ctx, [{ op: 'bring-back', id: made }], 'Notes app')
+      check('and brought back, as a redo does')
+    },
+  ],
+]
+
+/** The writer's cases, then the gaps'. */
+export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS] as const
