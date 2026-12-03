@@ -13,14 +13,15 @@
 //
 // Since his answers of 2026-11-19 (docs/plans/exact-clones.md, decision 7),
 // a field files a node that has a row elsewhere: the holder's field files
-// the page in the Library, beside every tagged item. The cases about a
-// tagged item trash the holder first, which takes the page out of the
-// Library: until his answer of 2026-11-21 every node there was the page's
-// sibling. Since then siblings are counted by the page's own places in the
-// outline, the Library's filing left out, so the first of those cases lists
-// the item filed or not, and three more hold the answer's cases: a page
-// filed in the Library, a page in the Library alone, and a meeting in a day
-// whose row beside it stays out.
+// the page in the Library, beside every tagged item. Until his answer of
+// 2026-11-21 every node there was the page's sibling, and the cases about a
+// tagged item trashed the holder first, which takes the page out of the
+// Library. Since then siblings are counted by the page's own places in the
+// outline, the Library's filing left out, so those cases run both ways, the
+// page as a load leaves it and out of the Library (MB3, docs/test-audit.md),
+// and three more hold the answer's cases: a page filed in the Library, a
+// page in the Library alone, and a meeting in a day whose row beside it
+// stays out.
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -158,6 +159,21 @@ function unfilePage(ctx: Ctx): void {
   expect(filed(ctx, PAGE)).toBe(false)
 }
 
+/**
+ * `check` on the page as a load leaves it, filed in the Library by the holder's field, and again on an index of its
+ * own with the page out of the Library: a rule of Related holds for both (MB3, docs/test-audit.md).
+ */
+async function bothWays(hits: SemanticHit[], check: (ctx: Ctx) => Promise<void>): Promise<void> {
+  await withCtx(hits, async (ctx) => {
+    expect(filed(ctx, PAGE)).toBe(true)
+    await check(ctx)
+  })
+  await withCtx(hits, async (ctx) => {
+    unfilePage(ctx)
+    await check(ctx)
+  })
+}
+
 describe('related blocks', () => {
   it('ranks a page by its rows, a level a list, an embed standing for its target', () =>
     withCtx(hits, async (ctx, asked) => {
@@ -207,8 +223,7 @@ describe('related blocks, fewer and stronger', () => {
     }))
 
   it('keeps an item tied to the page out, whichever of its rows matched', () =>
-    withCtx([ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
-      unfilePage(ctx)
+    bothWays([ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
       // A row of the page now links to the item, so the item is a
       // connection it has. The Status line links to nothing itself: the
       // climb is what finds the tie.
@@ -230,8 +245,7 @@ describe('related blocks, fewer and stronger', () => {
     }))
 
   it('leaves out what Unlinked mentions lists, and an item whose row the page lists', () =>
-    withCtx([NAMING, ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
-      unfilePage(ctx)
+    bothWays([NAMING, ITEM_STATUS, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {
       // The jar names the page, so the page lists it under Unlinked mentions.
       expect(ids(getUnlinkedMentions(ctx, PAGE, 50, 0))).toEqual([NAMING])
       expect(ids(await getRelated(ctx, PAGE, LOOSE))).toEqual([ITEM, FAR])
