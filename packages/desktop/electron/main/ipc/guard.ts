@@ -5,7 +5,9 @@
 // past them.
 
 import { ipcMain } from 'electron'
+import { checkAppChannelArguments } from '@aleph/shared'
 import { fromAppPage } from '../app-page.js'
+import { AppError } from '../services/context.js'
 
 type InvokeListener = Parameters<typeof ipcMain.handle>[1]
 type MessageListener = Parameters<typeof ipcMain.on>[1]
@@ -15,10 +17,16 @@ export function refusal(channel: string): Error {
   return new Error(`${channel} answers Aleph's own page alone`)
 }
 
-/** `ipcMain.handle`, for Aleph's page alone. */
+/**
+ * `ipcMain.handle`, for Aleph's page alone. A channel that takes a folder, a
+ * path or an address has its arguments checked before its handler runs (S5,
+ * `@aleph/shared`'s `ipc-arguments.ts`).
+ */
 export function handleFromApp(channel: string, listener: InvokeListener): void {
   ipcMain.handle(channel, (event, ...args: unknown[]) => {
     if (!fromAppPage(event.senderFrame)) throw refusal(channel)
+    const problem = checkAppChannelArguments(channel, args)
+    if (problem !== null) throw AppError.invalidInput(problem)
     return listener(event, ...args)
   })
 }

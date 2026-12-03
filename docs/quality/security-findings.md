@@ -200,6 +200,13 @@ Fix: a commit is 40 hexadecimal characters, checked in `openVersion`, with
 for each channel that takes a folder, a path, an address or a commit, checked
 where the registry dispatches.
 
+**Fixed 2026-12-03** (backlog #123, `docs/engine.md`, The window's own page): the
+checks are in `packages/shared/src/ipc-arguments.ts`, run in `ipc/guard.ts` and
+`ipc/registry.ts`; `openVersion` takes a 40-character id alone and both git calls
+carry `--end-of-options`. The connection switch (`aleph:set_connections`, two yes-or-no values) and the
+channels that take ids of blocks are left as sent: they reach no path, address or
+git argument.
+
 Backlog: `01a22dc3-0680`, App & settings.
 
 ### S6, low: a page can make Aleph read a local picture for its preview
@@ -294,7 +301,7 @@ deploy waits for the dependency item above.
   recent list (`workspace.ts:104-108`); `aleph://` links carry a block's id
   and nothing else (`url-scheme.ts:43-52`).
 - **Child processes.** `execFile` with argument lists and no shell
-  (`platform.ts`, `history/git.ts`); S5's git option is the one gap.
+  (`platform.ts`, `history/git.ts`); S5's git option is closed.
 - **Paths.** An attachment's name loses its separators, leading dots and
   brackets (`services/assets.ts:16-27`); the folder's files come from a walk
   of the folder by the layout's names; the staged write's list lives in app

@@ -778,7 +778,7 @@ export class WorkspaceHistory {
 
   /** The folder's files at `commit`, by their paths. */
   async filesAt(commit: string): Promise<Map<string, string>> {
-    const tree = parseTree(await this.git.run(['ls-tree', '-r', '-z', commit]))
+    const tree = parseTree(await this.git.run(['ls-tree', '-r', '-z', '--end-of-options', commit]))
     const texts = parseBatch(await this.git.run(['cat-file', '--batch'], `${[...tree.values()].join('\n')}\n`))
     return new Map([...tree].map(([path, blob]) => [path, texts.get(blob) ?? '']))
   }
@@ -790,7 +790,7 @@ export class WorkspaceHistory {
 
   /** The version before `commit`, or null for the first. */
   async parentOf(commit: string): Promise<string | null> {
-    const out = await this.git.run(['rev-list', '--parents', '-n', '1', commit])
+    const out = await this.git.run(['rev-list', '--parents', '-n', '1', '--end-of-options', commit])
     return out.trim().split(' ')[1] ?? null
   }
 

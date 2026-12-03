@@ -9,8 +9,8 @@
 // Tauri's `invoke(name, { ... })` convention, which is why the wrappers in
 // `src/lib/ipc.ts` kept their signatures byte for byte.
 
-import { TRAIL_CONFIG, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
-import type { Ctx } from '../services/context.js'
+import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
+import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
 import * as dayRows from '../services/day-rows.js'
 import * as takeAway from '../services/take-away.js'
@@ -83,7 +83,7 @@ function a<T>(args: Args, key: string): T {
   return (args as Record<string, unknown>)[key] as T
 }
 
-export const HANDLERS: Record<string, Handler> = {
+const UNCHECKED: Record<string, Handler> = {
   // --- blocks ---------------------------------------------------------------
   get_block: (c, x) => blocks.getBlock(c, a(x, 'id')),
   existing_blocks: (c, x) => blocks.existingBlocks(c, a(x, 'ids')),
@@ -409,5 +409,23 @@ export const HANDLERS: Record<string, Handler> = {
   history_undo_restore: (c, x) => nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'before'),
   history_redo_restore: (c, x) => nodeHistory.applyRestoreReceipt(c, a<RestoreReceipt>(x, 'receipt'), 'after'),
 }
+
+/**
+ * The channels the registry dispatches. One that takes a past version's id
+ * has its arguments checked first (S5, `@aleph/shared`'s `ipc-arguments.ts`);
+ * the rest run as they were written.
+ */
+export const HANDLERS: Record<string, Handler> = Object.fromEntries(
+  Object.entries(UNCHECKED).map(([channel, handler]): [string, Handler] => [
+    channel,
+    registryChecks(channel)
+      ? (ctx, args) => {
+          const problem = checkRegistryArguments(channel, args)
+          if (problem !== null) throw AppError.invalidInput(problem)
+          return handler(ctx, args)
+        }
+      : handler,
+  ]),
+)
 
 export const CHANNEL_NAMES = Object.keys(HANDLERS)

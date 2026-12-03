@@ -45,6 +45,23 @@ describe('handleFromApp', () => {
   })
 })
 
+function refuseMissing(): never {
+  throw new Error('The channel was not registered')
+}
+
+describe('handleFromApp and a channel that takes a folder, a path or an address', () => {
+  it('refuses a bad argument before the handler runs, and passes a good one', () => {
+    const ran: unknown[] = []
+    handleFromApp('aleph:open_workspace_dir', (_event, dir) => ran.push(dir))
+    const call = registered.invoke.get('aleph:open_workspace_dir') ?? refuseMissing()
+    expect(() => call(own, 'relative/notes')).toThrow(/InvalidInput: .*full path/)
+    expect(() => call(own, '/notes\0')).toThrow(/InvalidInput/)
+    expect(ran).toEqual([])
+    call(own, '/Users/ana/notes')
+    expect(ran).toEqual(['/Users/ana/notes'])
+  })
+})
+
 describe('onFromApp', () => {
   it('answers a refused synchronous call with null, and runs nothing', () => {
     const ran: unknown[] = []
