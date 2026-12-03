@@ -1149,13 +1149,11 @@ test.describe('renaming a tag', () => {
       await page.keyboard.type('l')
       await blur(page)
       await expect(editorOf(page, 'pessoal')).toBeVisible()
-      await page.waitForTimeout(1500)
-      expect(fileTags(ws)).toEqual(['pessoal'])
+      await expect.poll(() => fileTags(ws)).toEqual(['pessoal'])
 
       await undo(page)
       await expect(editorOf(page, 'pessoa')).toBeVisible()
-      await page.waitForTimeout(1500)
-      expect(fileTags(ws)).toEqual(['pessoa'])
+      await expect.poll(() => fileTags(ws)).toEqual(['pessoa'])
       await redo(page)
       await expect(editorOf(page, 'pessoal')).toBeVisible()
       await undo(page)
@@ -1343,8 +1341,7 @@ test.describe("a tag's fields", () => {
       await page.waitForTimeout(800)
       await blur(page)
       await expect.poll(() => fieldRows(page)).toEqual(['role', 'age'])
-      await page.waitForTimeout(1500)
-      expect(fileDefinitions(ws)).toContain('age')
+      await expect.poll(() => fileDefinitions(ws)).toContain('age')
 
       // One press takes the field, its row and its definition.
       await undo(page)
@@ -1447,8 +1444,7 @@ test.describe('pills and links', () => {
       await blur(page)
       const linked = replace(HOME, 'Plans for May', 'Plans for May [Lisbon trip]')
       await expectScreen(page, linked)
-      await page.waitForTimeout(1500)
-      expect(fileLibrary(ws)).toContain('Lisbon trip')
+      await expect.poll(() => fileLibrary(ws)).toContain('Lisbon trip')
 
       // One gesture, one step: the link and the node it made go together.
       await undo(page)
@@ -1488,8 +1484,7 @@ test.describe('links from a selection', () => {
       await blur(page)
       const linked = replace(HOME, 'Plans for May', 'Plans for [May]')
       await expectScreen(page, linked)
-      await page.waitForTimeout(1500)
-      expect(fileLibrary(ws)).toContain('May')
+      await expect.poll(() => fileLibrary(ws)).toContain('May')
 
       await undo(page)
       await expectScreen(page, HOME)

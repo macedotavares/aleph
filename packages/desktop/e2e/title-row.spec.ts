@@ -107,8 +107,7 @@ test('ArrowUp from the first row reaches the title, and ArrowDown comes back', a
     await page.keyboard.press('ArrowDown')
     expect(await focused(page)).toBe('row:Hyperion')
 
-    await page.waitForTimeout(1200)
-    expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** -Reading list\n**** Dune')
+    await expect.poll(() => withoutPropertyDrawers(org(ws.dir))).toContain('*** -Reading list\n**** Dune')
   } finally {
     await ws.close()
   }
@@ -122,8 +121,7 @@ test('under a childless title, ArrowDown reaches the + and typing starts the fir
     await text(page, 'Ideas').click()
     await page.keyboard.press('ControlOrMeta+.')
     await expect(title(page)).toHaveText('Ideas')
-    await page.waitForTimeout(400)
-    expect(await focused(page)).toBe('title:Ideas')
+    await expect.poll(() => focused(page)).toBe('title:Ideas')
 
     await page.keyboard.press('ArrowDown')
     expect(await focused(page)).toBe('add-row')
@@ -138,8 +136,7 @@ test('under a childless title, ArrowDown reaches the + and typing starts the fir
     expect(await focused(page)).toBe('row:first thought')
     // Leaving the row flushes its text.
     await page.keyboard.press('Escape')
-    await page.waitForTimeout(1500)
-    expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** Ideas\n**** first thought')
+    await expect.poll(() => withoutPropertyDrawers(org(ws.dir))).toContain('*** Ideas\n**** first thought')
   } finally {
     await ws.close()
   }
@@ -186,8 +183,7 @@ test('deleting the only row leaves the caret in the title', async () => {
     // Backspace on the empty row deletes it.
     await page.keyboard.press('Backspace')
     await expect(page.locator('.app-main .outline-item-row[data-row-key]')).toHaveCount(0)
-    await page.waitForTimeout(300)
-    expect(await focused(page)).toBe('title:Lonely')
+    await expect.poll(() => focused(page)).toBe('title:Lonely')
 
     // And the caret is live: typing lands in the title.
     await page.keyboard.type('!')
@@ -205,13 +201,11 @@ test('Cmd+. hoists with the caret in the title; Cmd+Shift+. returns to the row',
     await text(page, 'Ideas').click()
     await page.keyboard.press('ControlOrMeta+.')
     await expect(title(page)).toHaveText('Ideas')
-    await page.waitForTimeout(400)
-    expect(await focused(page)).toBe('title:Ideas')
+    await expect.poll(() => focused(page)).toBe('title:Ideas')
 
     await page.keyboard.press('ControlOrMeta+Shift+.')
     await expect(title(page)).toHaveCount(0)
-    await page.waitForTimeout(400)
-    expect(await focused(page)).toBe('row:Ideas')
+    await expect.poll(() => focused(page)).toBe('row:Ideas')
   } finally {
     await ws.close()
   }
@@ -272,8 +266,7 @@ test('Move to… from the title moves the block, and the breadcrumbs follow it',
 
     await expect(page.locator('.breadcrumb-bar')).toContainText('Ideas')
     await expect(title(page)).toHaveText('Reading list')
-    await page.waitForTimeout(1200)
-    expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** Ideas\n**** Reading list\n***** Dune')
+    await expect.poll(() => withoutPropertyDrawers(org(ws.dir))).toContain('*** Ideas\n**** Reading list\n***** Dune')
   } finally {
     await ws.close()
   }
@@ -298,8 +291,7 @@ test('Delete from the title returns to the parent, and undo brings it back', asy
     await page.mouse.click(1200, 900)
     await page.keyboard.press('ControlOrMeta+z')
     await expect(text(page, 'Reading list')).toBeVisible()
-    await page.waitForTimeout(1500)
-    expect(withoutPropertyDrawers(org(ws.dir))).toContain('*** Reading list\n**** Dune\n**** Hyperion')
+    await expect.poll(() => withoutPropertyDrawers(org(ws.dir))).toContain('*** Reading list\n**** Dune\n**** Hyperion')
   } finally {
     await ws.close()
   }
@@ -323,8 +315,7 @@ test('Add tag from the title opens the tag input beside the title', async () => 
     await expect(page.locator('.hoist-title-tags .block-tag-name')).toHaveText(['someday'])
     // The title's text is untouched: the tag is not typed into it.
     await expect(title(page)).toHaveText('Ideas')
-    await page.waitForTimeout(1200)
-    expect(org(ws.dir)).toMatch(/\*\*\* Ideas\s+:someday:/)
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Ideas\s+:someday:/)
   } finally {
     await ws.close()
   }
@@ -369,8 +360,7 @@ test('Turn into from the title: a search node, then a plain block again', async 
     await title(page).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Turn into search node' }).click()
     await expect(page.locator('.search-setup-panel')).toBeVisible()
-    await page.waitForTimeout(1200)
-    expect(org(ws.dir)).toMatch(/\*\*\* Ideas\n:PROPERTIES:\n(?:.*\n)*?:KIND: search/)
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Ideas\n:PROPERTIES:\n(?:.*\n)*?:KIND: search/)
 
     await title(page).click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Turn into plain block' }).click()
@@ -392,8 +382,7 @@ test('a click on the title’s line past its end puts the caret at the end', asy
     const box = (await title(page).boundingBox())!
     // Well right of the text, on the title's line.
     await page.mouse.click(box.x + box.width + 200, box.y + box.height / 2)
-    await page.waitForTimeout(200)
-    expect(await focused(page)).toBe('title:Ideas')
+    await expect.poll(() => focused(page)).toBe('title:Ideas')
     await page.keyboard.type(' and more')
     await expect(title(page)).toHaveText('Ideas and more')
   } finally {

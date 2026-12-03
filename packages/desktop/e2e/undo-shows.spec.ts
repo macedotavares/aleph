@@ -87,8 +87,7 @@ test.describe('undo shows what it changed', () => {
       const marks = marked(page, 400)
       await page.keyboard.press('ControlOrMeta+z')
       expect(await marks).toEqual(['Charlie'])
-      await page.waitForTimeout(100)
-      expect(await caret(page)).toEqual({ text: 'Charlie', offset: 3 })
+      await expect.poll(() => caret(page)).toEqual({ text: 'Charlie', offset: 3 })
       // The mark goes.
       await page.waitForTimeout(800)
       await expect(page.locator('[data-undo-mark]')).toHaveCount(0)
@@ -106,8 +105,7 @@ test.describe('undo shows what it changed', () => {
       await page.waitForTimeout(400)
       await expect(editor(page, 'ta four')).toHaveCount(1)
       await page.keyboard.press('ControlOrMeta+z')
-      await page.waitForTimeout(400)
-      expect(await caret(page)).toEqual({ text: 'Delta four', offset: 3 })
+      await expect.poll(() => caret(page)).toEqual({ text: 'Delta four', offset: 3 })
     } finally {
       await ws.close()
     }
@@ -121,8 +119,7 @@ test.describe('undo shows what it changed', () => {
       await paste(ws.app, page, 'x\ny')
       await expect(editor(page, 'Bravox')).toHaveCount(1)
       await page.keyboard.press('ControlOrMeta+z')
-      await page.waitForTimeout(400)
-      expect(await caret(page)).toEqual({ text: 'Bravo one', offset: 5 })
+      await expect.poll(() => caret(page)).toEqual({ text: 'Bravo one', offset: 5 })
     } finally {
       await ws.close()
     }

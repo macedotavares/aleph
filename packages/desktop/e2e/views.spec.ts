@@ -609,8 +609,7 @@ test('a merge takes the done tasks a view hides with the row, into the row it jo
     await page.keyboard.press('Backspace')
     await expect(text(page, 'GroceriesErrands')).toBeVisible()
     // Bank, done and hidden there, is under the joined row in the file, out of the trash.
-    await page.waitForTimeout(1500)
-    expect(org(ws)).toMatch(/\*\*\* GroceriesErrands\n[^*]*:END:\n\*\*\*\* Post office\n[^*]*:END:\n\*\*\*\* DONE Bank\n/)
+    await expect.poll(() => org(ws)).toMatch(/\*\*\* GroceriesErrands\n[^*]*:END:\n\*\*\*\* Post office\n[^*]*:END:\n\*\*\*\* DONE Bank\n/)
   } finally {
     await ws.close()
   }
