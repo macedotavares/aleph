@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { EntriesWindowRead } from '@aleph/shared'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { HOME, MENTION, PROJECT, SHARED, SOURCE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { flatBetween } from '../../../test-support/counted.js'
@@ -455,4 +456,29 @@ describe("a page whose name 20,000 rows say reads its Unlinked mentions as at 1,
       }
     }
   }, 120_000)
+})
+
+// The writer's fixed cases (audit W17): four pages kept as each case starts, the keeper taking each step's
+// change set; at the end of a case every kept page's list, its windows and its pages equal a whole read.
+describe("a page's kept Unlinked mentions, over the writer's cases", () => {
+  it.each(SCENARIOS)('equal a whole read after %s', async (_name, run) => {
+    const { ctx, whole, unlinked, step } = session()
+    const pages = [PROJECT, SHARED, MENTION]
+    // Rows that say the pages' names without linking them, so the lists hold something to move.
+    for (const text of ['About the Project today', 'A shared node came up', 'Lunch with Ana again', 'Project and a shared node']) {
+      createBlock(ctx, text, null, HOME, positionAfterLast(db, HOME))
+    }
+    step()
+    for (const page of pages) await unlinked.ready(ctx, page)
+    expect(pages.every((page) => unlinked.keptOf(page) !== null)).toBe(true)
+    expect(unlinked.keptOf(PROJECT)?.length).toBeGreaterThan(0)
+    run(ctx, () => {
+      step()
+    })
+    step()
+    const random = seeded(0x17)
+    const wrong: string[] = []
+    for (const page of pages) wrong.push(...wrongFor(ctx, whole, unlinked, page, random))
+    expect(wrong.join('\n  ')).toBe('')
+  })
 })
