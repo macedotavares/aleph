@@ -6,6 +6,7 @@
 // each of them after each step: the saves, the change sets, the kept lists,
 // the Graph, the document, the semantic index.
 
+import Database from 'better-sqlite3'
 import type { WorkspaceOp } from '@aleph/shared'
 import {
   addPropertyValue,
@@ -20,6 +21,7 @@ import {
   reorderTagProperties,
   setTaskState,
   unhideBlockField,
+  setBlockNote,
   updateBlock,
   updatePropertyDefinition,
   bindTypedFieldRow,
@@ -28,6 +30,10 @@ import {
 import { applyStepOps } from '../electron/main/services/connection-tools.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { dissolveLibraryNode, undissolveLibraryNode } from '../electron/main/services/library-dissolve.js'
+import { runMigrations, seedIfNeeded } from '../electron/main/db/index.js'
+import { applyRestoreReceipt, restoreVersion } from '../electron/main/history/restore.js'
+import { loadWorkspace } from '../electron/main/org-sync/load.js'
+import { serializeWorkspace } from '../electron/main/org-sync/sync.js'
 import { fillFieldDefault } from '../electron/main/services/field-defaults.js'
 import { fileCapture } from '../electron/main/services/quick-capture.js'
 import { setOwnTagRole } from '../electron/main/services/own-roles.js'
@@ -40,7 +46,23 @@ import { fieldRowId } from '../electron/main/services/tag-fields.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
 import { makeKeptPage } from '../electron/main/services/keep-page.js'
 import { namePlaceHere, setPlaceQuiet, stampMadeAt } from '../electron/main/services/places.js'
-import { DIRECTOR, DONE, FILM, HOME, MENTION, PROJECT, STATUS, STEP, TASK, TODO, WRITE, BASE_SCENARIOS, type Check } from './writer-workspace.js'
+import {
+  DETAIL,
+  DIRECTOR,
+  DONE,
+  FILM,
+  HOME,
+  MENTION,
+  PROJECT,
+  STATUS,
+  STEP,
+  TASK,
+  TODO,
+  WRITE,
+  placementOf,
+  BASE_SCENARIOS,
+  type Check,
+} from './writer-workspace.js'
 
 const STUDIO = { lat: 41.15, lon: -8.61, accuracy: 0 }
 
@@ -210,6 +232,32 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       check('the role taken away')
       clearTemplateMarks(ctx, [kept])
       check("a copy's marks cleared")
+    },
+  ],
+  [
+    'after a page restored from a version, the restore undone and done again (audit W2)',
+    (ctx, check) => {
+      // The version: the workspace as the files hold it now, read into an index of its own.
+      const version = new Database(':memory:')
+      try {
+        version.pragma('foreign_keys = ON')
+        runMigrations(version)
+        seedIfNeeded(version)
+        loadWorkspace(version, serializeWorkspace(ctx.db))
+        updateBlock(ctx, STEP, 'A step, rewritten', null)
+        createBlock(ctx, 'Added since', null, PROJECT, 'zz')
+        deleteRendering(ctx, placementOf(ctx.db, DETAIL, STEP))
+        setBlockNote(ctx, PROJECT, 'A note written since.')
+        check('the page changed since the version')
+        const receipt = restoreVersion(ctx, version, PROJECT)
+        check('restored: text back, the removed row back, the row added since kept')
+        applyRestoreReceipt(ctx, receipt, 'before')
+        check('the restore undone')
+        applyRestoreReceipt(ctx, receipt, 'after')
+        check('the restore done again')
+      } finally {
+        version.close()
+      }
     },
   ],
   [
