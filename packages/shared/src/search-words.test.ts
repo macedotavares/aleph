@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   WordMatch,
   editsOf,
+  foldWord,
   holdsInOrder,
   matchRanges,
   matchesWords,
@@ -60,8 +61,29 @@ describe('the search rule (S5)', () => {
     expect(wordsAt(text).map((w) => text.slice(w.start, w.end))).toEqual(['Zé', 'a', 'Reunião'])
   })
 
-  it('cuts a script written without spaces into its words', () => {
-    expect(searchWords('東京タワーに行く').length).toBeGreaterThan(1)
+  // The system's word breaker cuts a run of a script written without spaces, and the words it finds there follow its
+  // dictionary, which differs between machines. So each such run holds what any cut must give: more than one word,
+  // each the text at its offsets, folded, in order with none overlapping. The words around such a run are the rule's
+  // own, and hold to the letter (S7, docs/test-audit.md).
+  it('cuts a script written without spaces into its words, each where it stands', () => {
+    const cut = (text: string) => {
+      const words = wordsAt(text)
+      expect(words.length).toBeGreaterThan(1)
+      expect(words.map((w) => w.word)).toEqual(words.map((w) => foldWord(text.slice(w.start, w.end))))
+      expect(words.every((w, i) => w.end > w.start && w.start >= (words[i - 1]?.end ?? 0))).toBe(true)
+      return words
+    }
+    cut('東京タワーに行く')
+    cut('ภาษาไทยง่าย')
+    // A run mixing two: the Latin words, a digit after a letter and a fraction stand as written, around the cut run.
+    const mixed = cut('Tokyo 東京タワー x² ½ cup')
+    expect(mixed.filter((w) => w.end <= 6 || w.start >= 12)).toEqual([
+      { word: 'tokyo', start: 0, end: 5 },
+      { word: 'x²', start: 12, end: 14 },
+      { word: '½', start: 15, end: 16 },
+      { word: 'cup', start: 17, end: 20 },
+    ])
+    expect(mixed.filter((w) => w.start >= 6 && w.end <= 11).map((w) => w.word).join('')).toBe('東京タワー')
   })
 
   it('reads a word under three letters by its beginning alone', () => {
