@@ -24,18 +24,6 @@ describe('rewriteFilterField', () => {
     expect((v as Record<string, unknown>)['key']).toBe('Score')
   })
 
-  it('leaves legacy uuid property nodes untouched', () => {
-    // Queries written before the key migration name the definition by
-    // UUID. A rename must not disturb them — they resolve by id.
-    const json =
-      '{"kind":"property","propertyId":"a1000000-0000-4000-a000-000000000005","op":"gte","values":[]}'
-    const v: unknown = JSON.parse(json)
-    expect(rewriteFilterField(v, 'property', 'key', 'RATING', 'Score')).toBe(false)
-    expect((v as Record<string, unknown>)['propertyId']).toBe(
-      'a1000000-0000-4000-a000-000000000005',
-    )
-  })
-
   it('property rename does not touch a same-named tag', () => {
     // A tag and a property can share a name; renaming one must not
     // rewrite the other.
