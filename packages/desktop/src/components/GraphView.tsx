@@ -6,7 +6,7 @@ import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
 import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
 import { nodeRadiusFor } from '../lib/graph-node-size.js'
-import type { GraphEdgeKind, GraphNodeKind } from '@aleph/shared'
+import type { GraphNodeKind } from '@aleph/shared'
 import { useGraphData } from '../hooks/useGraphData.js'
 import type { GraphShape } from '../lib/held-graph.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
@@ -38,7 +38,7 @@ import {
 } from '../lib/graph-labels.js'
 import { labelPlacementAway } from '../lib/graph-label-worker.js'
 import { paintOverlay } from '../lib/graph-canvas.js'
-import { GraphLayer, type GraphLod } from '../lib/graph-gl.js'
+import { GraphLayer } from '../lib/graph-gl.js'
 import { buildGridAway } from '../lib/graph-grid-worker.js'
 import { GpuLayout, type LayoutForces } from '../lib/graph-layout.js'
 import { settleNodes, type LabelBoxes, type SettleForces } from '../lib/graph-settle.js'
@@ -63,6 +63,7 @@ import {
   type GraphViewport,
   type RaisedState,
 } from '../lib/graph-scene.js'
+import type { GraphSnapshot } from '../lib/graph-snapshot.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import '../styles/graph.css'
@@ -83,65 +84,6 @@ import { EmptyState } from './EmptyState.js'
 // The semantic zoom (lib/graph-labels.ts) stretches the space between nodes
 // while a node's size and its label's follow their own, slower curves, and
 // each label fades in at the zoom from which it has room.
-
-/**
- * The scene as drawn, for probes and specs, exposed on `.graph-view` as
- * `__graph()` the way the outliner exposes `__rows` (VZ1).
- */
-export interface GraphSnapshot {
-  camera: GraphCamera
-  /** The layout still running: false once it has settled, and while the view hides. */
-  settling: boolean
-  /** The veils' progress, 0 to 1. */
-  dim: number
-  hovered: string | null
-  searching: boolean
-  /** The level of detail the last frame took (EA14c, part 6). */
-  lod: GraphLod
-  nodes: Array<{
-    id: string
-    kind: GraphNodeKind
-    tag: string | null
-    /** World position. */
-    x: number
-    y: number
-    /** Screen position and radius. */
-    sx: number
-    sy: number
-    sr: number
-    hidden: boolean
-    /** In the highlight. */
-    lit: boolean
-    /** Above the veils, lit or fading back. */
-    raised: boolean
-    match: boolean
-    focused: boolean
-    /** A disc's fill or a ring's stroke at rest, and lit. */
-    fill: string
-    fillHi: string
-    label: {
-      lines: string[]
-      opacity: number
-      /** The font size on screen. */
-      px: number
-      left: number
-      top: number
-      width: number
-      height: number
-    }
-  }>
-  edges: Array<{
-    source: string
-    target: string
-    kind: GraphEdgeKind
-    hidden: boolean
-    lit: boolean
-    /** A solid edge's stroke at rest, or null for a gradient edge. */
-    stroke: string | null
-    /** A gradient edge's stops at rest. */
-    stops: [string, string] | null
-  }>
-}
 
 /** A node's seed (EA14d, part 3: by its slot, the window holding no id): murmur3's finaliser. */
 function slotHash(slot: number): number {
