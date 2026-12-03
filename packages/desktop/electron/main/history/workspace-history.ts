@@ -453,11 +453,10 @@ export class WorkspaceHistory {
    * its commit), committed behind the chain, as the background commits are
    * (EA15b part 8): a git spawn holds the process longer than a frame, and
    * the open's path stays clear. A close before it ran commits it while the
-   * process waits (`drainSync`). `blobs` names each file the index
-   * recorded; `read` gives the texts of the files HEAD holds otherwise,
-   * read when the commit runs.
+   * process waits (`drainSync`). `blobs` names each file the index recorded; `copyOf`, where Aleph's copy
+   * of one HEAD holds otherwise lies: git reads it there, and the jobs process scans it, so no heap holds a month (E107).
    */
-  catchUp(blobs: ReadonlyMap<string, string>, read: (paths: readonly string[]) => FolderTexts): void {
+  catchUp(blobs: ReadonlyMap<string, string>, copyOf: (path: string) => string | null): void {
     if (this.closed || blobs.size === 0 || !this.commits()) return
     const at = this.now()
     const item: Waiting = {
@@ -466,7 +465,7 @@ export class WorkspaceHistory {
       at,
       done: false,
       taken: false,
-      plan: textDir => this.catchUpPlan(blobs, read, at, textDir),
+      plan: textDir => this.catchUpPlan(blobs, copyOf, at, textDir),
     }
     this.waiting.push(item)
     this.chain = this.chain
@@ -488,7 +487,7 @@ export class WorkspaceHistory {
   /** The catch-up's commit, from HEAD as it stands when it runs; nothing when HEAD holds every blob. */
   private *catchUpPlan(
     blobs: ReadonlyMap<string, string>,
-    read: (paths: readonly string[]) => FolderTexts,
+    copyOf: (path: string) => string | null,
     at: number,
     textDir: string,
   ): Generator<PlanStep, Committed | null, string> {
@@ -504,9 +503,10 @@ export class WorkspaceHistory {
     const differ = [...blobs].filter(([path, blob]) => tree.get(path) !== blob).map(([path]) => path)
     const gone = [...tree.keys()].filter(path => !blobs.has(path))
     if (differ.length === 0 && gone.length === 0) return null
-    const texts = read(differ)
-    const changes = new Map<string, string | null>([...texts, ...gone.map(path => [path, null] as const)])
-    return yield* this.plan(tree.size === 0 ? { all: texts } : { changes }, 'aleph', at, textDir)
+    const copies = differ.filter(path => copyOf(path) !== null)
+    const hashed = copies.length === 0 ? [] : (yield { args: ['hash-object', '-w', '--no-filters', '--stdin-paths'], input: `${copies.map(copyOf).join('\n')}\n` }).trim().split('\n')
+    const changes = new Map<string, string | null>([...copies.map(path => [path, ''] as const), ...gone.map(path => [path, null] as const)])
+    return yield* this.plan({ changes, blobs: new Map(copies.map((path, i) => [path, hashed[i] ?? ''])), stored: new Set(copies) }, 'aleph', at, textDir)
   }
 
   private commitSync(asked: Asked, writer: HistoryWriter, at: number): void {

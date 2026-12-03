@@ -16,6 +16,8 @@ import { createWorkspaceSession, type WorkspaceSession } from './workspace-sessi
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
 import { holderLabels } from '../../test-support/org-text.js'
+import { blobOfBytes } from './org-file-state.js'
+import { LastWritten } from './workspace-folder.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 /** A file a case makes large, read as 30 MiB (E107); null: every file at its recorded size. */
@@ -111,6 +113,14 @@ function halfVersions(): string[] {
   }
   return half
 }
+/** Each file of the last version whose blob is not the folder's file's: History took it from elsewhere than what the folder holds. */
+const apartFromFolder = () =>
+  git()
+    .runSync(['ls-tree', '-r', 'main'])
+    .split('\n')
+    .filter(line => line.endsWith('.org'))
+    .map(line => /^\d+ blob (?<blob>[0-9a-f]+)\t(?<path>.+)$/u.exec(line)?.groups ?? {})
+    .filter(({ blob, path }) => path === undefined || blob !== blobOfBytes(readFileSync(join(folder(), path))))
 const behind = (s: WorkspaceSession) => s.getCtx()!.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
 const divergence = () => existsSync(join(workspaceIndexDir(app(), folder()), 'org-write-divergence.log'))
 
@@ -122,6 +132,8 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
     await vi.advanceTimersByTimeAsync(40_000)
     await settled(s)
     const before = versions().length
+    // What History reads of Aleph's copies whole, from here on.
+    const readWhole = vi.spyOn(LastWritten.prototype, 'readAll')
     updateBlock(s.getCtx()!, NODE, 'Phase 1 — Local', null)
     await vi.advanceTimersByTimeAsync(1_000)
     expect(written()).toBe(0)
@@ -144,6 +156,9 @@ describe("a rename's catch-up renders in steps, and one save lands them (EA15b p
     await settled(s)
     expect(versions()).toHaveLength(before + 1)
     expect(halfVersions()).toEqual([])
+    // Its months landed from their parts: git read them where Aleph's copies lie, no heap whole, each the folder's file byte for byte (E107).
+    expect(readWhole).not.toHaveBeenCalled()
+    expect(apartFromFolder()).toEqual([])
     await vi.advanceTimersByTimeAsync(40_000)
     expect(divergence()).toBe(false)
   })

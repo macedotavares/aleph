@@ -466,6 +466,12 @@ export class LastWritten {
     return out
   }
 
+  /** Where its copy of `path` lies, for a reader that reads it there (History's version after a catch-up, E107); null with none. */
+  fileOf(path: string): string | null {
+    const at = join(this.root, path)
+    return existsSync(at) ? at : null
+  }
+
   /** Whether it holds a copy of `path`. */
   has(path: string): boolean {
     return existsSync(join(this.root, path))

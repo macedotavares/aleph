@@ -169,7 +169,7 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
     // What the open and the join wrote is a version of its own, after the
     // files as found.
     const last = new LastWritten(lastWrittenDir(job.dir))
-    history?.catchUp(new Map([...readOrgFileRecords(opened.db)].map(([path, r]) => [path, r.blob])), paths => last.readAll(paths))
+    history?.catchUp(new Map([...readOrgFileRecords(opened.db)].map(([path, r]) => [path, r.blob])), path => last.fileOf(path))
     const { path, ms, leftOut, heldBack } = opened
     opened.db.close()
     return { path, ms, leftOut, heldBack: heldBack === true, documentDone }

@@ -555,7 +555,12 @@ describe('a large save renders in the jobs process', () => {
     const jobs = hostHere()
     const s = startOn(jobs.host, GIT)
     await landed()
-    const settled = () => ctx(s).history!.settled()
+    // History's chain, the jobs' turns (faked here) turned while it waits: a version taken from Aleph's copies is scanned in the jobs process (E107).
+    const settled = async () => {
+      const chain = { done: false }
+      void ctx(s).history!.settled().then(() => (chain.done = true))
+      while (!chain.done) await vi.advanceTimersByTimeAsync(0)
+    }
     await settled()
     await settle(s)
     // The quiet stretch commits what the small save wrote.

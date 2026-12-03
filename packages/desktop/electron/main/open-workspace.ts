@@ -188,7 +188,7 @@ export interface OpenOptions {
   history?: {
     record(changes: FolderChanges, writer: HistoryWriter): void
     recordAll(files: FolderTexts, writer: HistoryWriter): void
-    catchUp(blobs: ReadonlyMap<string, string>, read: (paths: readonly string[]) => FolderTexts): void
+    catchUp(blobs: ReadonlyMap<string, string>, copyOf: (path: string) => string | null): void
     /** Its last version came from the folder's bundle (V2): it was written elsewhere. */
     readonly fromBundle?: boolean
   }
@@ -349,7 +349,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
       // The history has Aleph's last write before anything after it, unless
       // a rename's holders were left behind in it (a quit or a crash
       // mid-catch-up): the session's catch-up ends in that version (EA15b part 2c).
-      if (!labelsBehind(kept)) opts.history?.catchUp(new Map([...records].map(([path, r]) => [path, r.blob])), paths => copies.readAll(paths))
+      if (!labelsBehind(kept)) opts.history?.catchUp(new Map([...records].map(([path, r]) => [path, r.blob])), path => copies.fileOf(path))
       let matches = state !== null && records.size > 0 && changed.size === 0
       let path: LaunchPath = 'kept'
       // Another version of the load built it: it serves, when the caller

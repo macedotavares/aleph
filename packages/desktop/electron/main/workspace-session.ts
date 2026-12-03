@@ -955,7 +955,7 @@ export function createWorkspaceSession(
     // session left behind wait for their catch-up first (EA15b part 2c).
     /** History's next version takes every file the index records, once a rename's holders are written (`caughtUp`). */
     let historyOwed = labelsBehind(db)
-    if (!historyOwed) history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
+    if (!historyOwed) history?.catchUp(recordedBlobs(db), path => last.fileOf(path))
     // The folder's copy of the history is written every half hour, and at
     // the switch or the quit that closes it.
     history?.bundleEvery(HISTORY_BUNDLE_MS)
@@ -2084,7 +2084,7 @@ export function createWorkspaceSession(
         historyOwed = false
         // What the saves wrote meanwhile is in the records: one version takes it all.
         history?.dropPending()
-        history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
+        history?.catchUp(recordedBlobs(db), path => last.fileOf(path))
         if (!dirty) cutAtSave = false
       } else if (cutAtSave && !dirty && timer === null && flight === null) {
         cutAtSave = false
@@ -2703,7 +2703,7 @@ export function createWorkspaceSession(
         dirty = false
         cutAtSave = false
         // What the load wrote back: the merge, the ids it gave new headings.
-        history?.catchUp(recordedBlobs(db), paths => last.readAll(paths))
+        history?.catchUp(recordedBlobs(db), path => last.fileOf(path))
         historyOwed = false
         semantic?.reopened()
         searchRuns?.reopened()

@@ -300,7 +300,11 @@ process, while the role waits. Its branch then follows that version in its turn 
 chain (`follow`), so a quit runs a follow still waiting. A close's hand-over still holds
 the process (`handOverNow`).
 What Aleph last wrote to each file has a copy beside the index (`workspaces/<key>/written/`,
-`LastWritten`), the base a file changed outside Aleph is read against.
+`LastWritten`), the base a file changed outside Aleph is read against. The version that
+takes every file the index records (`catchUp`: at an open whose HEAD lacks Aleph's last
+write, and after a rename's catch-up or a large save) reads no text into a heap: git
+hashes each copy where it lies (`hash-object --stdin-paths`, `LastWritten.fileOf`), and
+the jobs process scans the version from the repository (E107, #1304).
 
 ## The write path and saves
 
@@ -436,8 +440,8 @@ written (`SaveBytes.writeParts`), or on the main process when the save lands at
 once, `settle` lands it, or the thread fails (`writePartsSync`). What the save
 carries is read from the text's cut beside the pages' cuts (`HeldFile.carries`,
 `HeadingCut.carriesBeside`). History takes no text from such a save: its version,
-after the catch-up, takes the files from Aleph's copies, as a large save's does
-(`fromCopies` in `commit`). A save whose writes reach the month renders it whole by
+after the catch-up, takes the files from Aleph's copies where they lie, as a large
+save's does (`fromCopies` in `commit`; History, above). A save whose writes reach the month renders it whole by
 heading, joining its text and pages once (`fold`, keeping the cut's block index when
 every page kept its headings, `HeadingCut.spliced`). So a landing holds a chunk of
 the month at once, whatever its size: at a million blocks, a landing had joined
@@ -468,7 +472,9 @@ The rules this area keeps, and the tests that hold them:
   (`step-pages.test.ts`, "a large month lands from its parts"); no message to
   the save thread holds more than a chunk of it, and the file written is the
   joined text's, byte for byte (`save-bytes.test.ts`, "a text held as parts";
-  `org-sync/text-parts.test.ts`).
+  `org-sync/text-parts.test.ts`); the version after the catch-up reads no copy
+  whole and holds each file as the folder does (`labels-steps.test.ts`, the
+  first case).
 
 ## Change sets and what windows show
 
