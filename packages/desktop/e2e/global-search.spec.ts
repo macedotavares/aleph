@@ -95,20 +95,18 @@ async function libraryRoot(page: Page): Promise<void> {
 
 let ws: Workspace
 
-test.beforeAll(async () => {
+// Each case launches its own app, so it passes or fails alone as it does in
+// the suite. The two cases that search by meaning wait for the semantic index.
+test.beforeEach(async () => {
   ws = await launchWith(ORG)
-  await indexed(ws.page)
 })
-test.afterAll(async () => ws.close())
-test.afterEach(async () => {
-  await ws.page.keyboard.press('Escape')
-  await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
-})
+test.afterEach(async () => ws.close())
 
 test('meaning finds a note that shares no word with the query', async () => {
   // English, and the Portuguese note ranks too. A lone word in the notes'
   // own language ("cansado") is the model's weak case: it put "Escrever
   // sobre" first, the tired notes second.
+  await indexed(ws.page)
   await openSearch(ws.page, 'tired')
   await answered(ws.page)
   expect(["i'm beat. off to bed", 'Estou estoirado, hoje deito-me cedo']).toContain((await titles(ws.page))[0])
@@ -129,6 +127,7 @@ test('the list answers a prefix as you type, and a typo, and a word in a note', 
 // typed, accents, case and a plural aside; one found by meaning alone, none.
 test('a result marks the words it shares with the query, and a result by meaning alone marks none', async () => {
   const marks = (page: Page) => page.locator('.global-search-item .suggestion-row-hit').allInnerTexts()
+  await indexed(ws.page)
   await openSearch(ws.page, 'reunioes EQUIPA')
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Reunião de equipa')
   expect(await ws.page.locator('.global-search-item').first().locator('.suggestion-row-hit').allInnerTexts()).toEqual(['Reunião', 'equipa'])
