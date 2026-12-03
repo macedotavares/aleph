@@ -222,7 +222,7 @@ export class GLGraph {
     const idx = new Uint32Array(2 * this.m)
     keep.forEach((e, j) => { idx[2 * j] = g.edges[2 * e]!; idx[2 * j + 1] = g.edges[2 * e + 1]! })
 
-    const buffer = (data: BufferSource, target: number = gl.ARRAY_BUFFER, usage: number = gl.STATIC_DRAW) => {
+    const buffer = (data: AllowSharedBufferSource, target: number = gl.ARRAY_BUFFER, usage: number = gl.STATIC_DRAW) => {
       const b = gl.createBuffer()!
       gl.bindBuffer(target, b)
       gl.bufferData(target, data, usage)

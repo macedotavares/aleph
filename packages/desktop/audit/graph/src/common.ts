@@ -25,14 +25,17 @@ export interface Graph {
 export function loadGraph(size: string): Graph {
   const buf: Uint8Array = fs.readFileSync(path.join(DIR, `graph-${size}.bin`))
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
-  const [n, m, tags] = new Int32Array(ab, 0, 3)
+  const [n = 0, m = 0, tags = 0] = new Int32Array(ab, 0, 3)
   let o = 12
   const kind = new Uint8Array(ab.slice(o, o + n)); o += n
   const tag = new Int16Array(ab.slice(o, o + 2 * n)); o += 2 * n
   const edges = new Uint32Array(ab.slice(o, o + 8 * m)); o += 8 * m
   const edgeKind = new Uint8Array(ab.slice(o, o + m))
   const degree = new Uint32Array(n)
-  for (let e = 0; e < 2 * m; e++) degree[edges[e]!]++
+  for (let e = 0; e < 2 * m; e++) {
+    const node = edges[e]!
+    degree[node] = (degree[node] ?? 0) + 1
+  }
   return { n, m, tags, kind, tag, edges, edgeKind, degree }
 }
 

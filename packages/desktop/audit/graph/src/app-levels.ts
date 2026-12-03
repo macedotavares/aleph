@@ -41,10 +41,10 @@ function adjacency(g: Graph): { first: Int32Array; nb: Int32Array } {
   for (let e = 0; e < g.m; e++) {
     const a = g.edges[2 * e]!, b = g.edges[2 * e + 1]!
     if (a === b) continue
-    first[a + 1]++
-    first[b + 1]++
+    first[a + 1] = (first[a + 1] ?? 0) + 1
+    first[b + 1] = (first[b + 1] ?? 0) + 1
   }
-  for (let i = 0; i < g.n; i++) first[i + 1] += first[i]!
+  for (let i = 0; i < g.n; i++) first[i + 1] = (first[i + 1] ?? 0) + (first[i] ?? 0)
   const nb = new Int32Array(first[g.n]!)
   const at = first.slice(0, g.n)
   for (let e = 0; e < g.m; e++) {

@@ -24,8 +24,8 @@ pnpm lint:prune      # lowers eslint-suppressions.json after violations were fix
   `electron` (the main process, which `tsconfig.node.json` also names),
   `e2e`, `audit`, `scripts` and `test-support`, each a small `tsconfig.json`
   beside the code that extends the package's. Those for `e2e` and `audit`
-  had no program before: nothing type-checked them. A `tsc` over them
-  reports 110 and 33 errors (2026-12-02), which the gate does not read.
+  had no program before: nothing type-checked them. Since 2026-12-03 (#1272)
+  `pnpm typecheck` and the commit hook run `tsc` over both, at zero errors.
   `packages/shared/scripts` has a program as well.
 - Rules for Aleph's own risks: `scripts/quality/eslint-rules` (no SQL built
   from a template or a concatenation, no `shell.openExternal` outside
@@ -249,7 +249,7 @@ staged files include one it reads:
 | --- | --- | --- |
 | `eslint` | `scripts/quality/hooks/lint-files.mjs`: ESLint with `--pass-on-unpruned-suppressions` on the staged TypeScript files | `packages/**/*.{ts,tsx}` |
 | `prettier` | `scripts/quality/hooks/format-check.mjs`: see Formatting below | `*.{ts,tsx,mjs}` |
-| `typecheck` | `scripts/quality/hooks/typecheck-changed.mjs`: `tsc --noEmit` for each program a staged file is in (desktop's renderer and main process, org, shared, api, embeddings); a change in shared or org also checks desktop and api | `packages/**/*.{ts,tsx}` |
+| `typecheck` | `scripts/quality/hooks/typecheck-changed.mjs`: `tsc --noEmit` for each program a staged file is in (desktop's renderer, main process, `e2e` and `audit`, org, shared, api, embeddings); a change in shared or org also checks desktop and api | `packages/**/*.{ts,tsx}` |
 | `knip` | `hooks/knip-check.mjs`: knip whole, its counts against the baseline | TypeScript, any `package.json`, `knip.json` |
 | `depcruise` | `pnpm exec depcruise packages --ignore-known`, the whole repo | TypeScript and the two architecture files |
 | `jscpd` | `pnpm exec jscpd --baseline .jscpd-baseline.json --fail-on-new-clones`, the whole repo (0.6 s; a clone's other half sits in a file the commit did not touch, so a changed-files run would miss it) | TypeScript and the two duplication files |
