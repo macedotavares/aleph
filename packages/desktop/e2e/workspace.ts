@@ -11,6 +11,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
+import { hostTimeZone } from '@aleph/shared'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 import { quitApp } from '../test-support/quit-app.js'
 
@@ -613,7 +614,7 @@ export const UNDO_IDS = { RAFAEL: U_RAFAEL, ROLE: U_ROLE, NOTES: U_NOTES, DESIGN
 
 /** `text`, one text as the writer writes it whole, written into the workspace folder `dir` as its files. */
 export function writeWorkspaceText(dir: string, text: string): void {
-  for (const [path, file] of splitText(text)) {
+  for (const [path, file] of splitText(text, hostTimeZone())) {
     mkdirSync(dirname(join(dir, path)), { recursive: true })
     writeFileSync(join(dir, path), file, 'utf8')
   }
