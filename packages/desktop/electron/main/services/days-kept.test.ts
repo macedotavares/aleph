@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { dayHeading, yearBlockId, type CalendarYear } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { DAY, SOURCE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
 import { counted, flatBetween } from '../../../test-support/counted.js'
@@ -262,5 +263,22 @@ describe('the keeper lets go, and holds', () => {
     db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('2026-09-29 Tuesday', DAY)
     keeper.take(db, {}, { calendar: false, years: [] })
     expect(readFileSync(verifyLog, 'utf8')).toContain('[days] the kept days differ from a whole read')
+  })
+})
+
+// The writer's fixed cases (audit W17): the keeper's list read as each case starts, the keeper taking each
+// step's change set; at the end of a case the kept days equal a whole read.
+describe("the Calendar's kept days, over the writer's cases", () => {
+  it.each(SCENARIOS)('equal a whole read after %s', async (_name, run) => {
+    const { ctx, keeper, step } = session()
+    getOrCreateDate(ctx, 2026, 10, 7)
+    step()
+    await keeper.list(db)
+    run(ctx, () => {
+      step()
+    })
+    step()
+    expect(await keeper.list(db)).toEqual(listCalendarDays(db))
+    expect(await calendarDays(ctx)).toEqual(listCalendarDays(db))
   })
 })
