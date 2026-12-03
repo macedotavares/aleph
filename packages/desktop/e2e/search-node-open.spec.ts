@@ -5,7 +5,7 @@
 // waits for a row's children and its fields, and grows once.
 
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, tapInvokes } from './workspace.js'
 
 const STAMP = '[2026-10-27 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -40,15 +40,7 @@ test('a search node opens whole: no frame shows its body before its Search panel
     // The panel's query answers a little after the row's results, as it did
     // in your workspace: in this small one it answers first, and the race
     // never shows. Under the open's wait for what it reveals (200 ms).
-    await ws.app.evaluate(({ ipcMain }) => {
-      type Handler = (event: unknown, channel: string, args: unknown) => unknown
-      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers
-      const inner = handlers.get('aleph:invoke')!
-      handlers.set('aleph:invoke', async (event, channel, args) => {
-        if (channel === 'get_search_query') await new Promise((resolve) => setTimeout(resolve, 120))
-        return inner(event, channel, args)
-      })
-    })
+    await tapInvokes(ws.app, 'queryLate', { delay: { channels: ['get_search_query'], ms: 120 } })
     await page.evaluate(() => {
       const head = [...document.querySelectorAll('.block-editor-input')].find((el) => (el.textContent ?? '').trim() === 'Tasks')!
       const own = head.closest('.outline-item')!

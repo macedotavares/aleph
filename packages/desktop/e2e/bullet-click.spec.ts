@@ -7,7 +7,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, launchWith, tapInvokes } from './workspace.js'
 
 const STAMP = '[2026-10-05 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -48,23 +48,7 @@ const bullet = (page: Page) => bulletOf(page, BRAVO)
 
 /** From now on, every read of `parentId`'s rows answers `ms` late, a batch holding one included. */
 async function holdBack(app: ElectronApplication, parentId: string, ms: number) {
-  await app.evaluate(({ ipcMain }, { parentId, ms }) => {
-    type Handler = (event: unknown, ...args: unknown[]) => Promise<unknown>
-    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers
-    const reads = (channel: string, args: unknown) =>
-      (channel === 'get_children' || channel === 'read_children_windows') && JSON.stringify(args).includes(parentId)
-    const late = () => new Promise((resolve) => setTimeout(resolve, ms))
-    const one = handlers.get('aleph:invoke')!
-    handlers.set('aleph:invoke', async (event, channel, args) => {
-      if (reads(channel as string, args)) await late()
-      return one(event, channel, args)
-    })
-    const many = handlers.get('aleph:invoke_many')!
-    handlers.set('aleph:invoke_many', async (event, calls) => {
-      if ((calls as Array<[string, unknown]>).some(([channel, args]) => reads(channel, args))) await late()
-      return many(event, calls)
-    })
-  }, { parentId, ms })
+  await tapInvokes(app, 'holdBack', { delay: { channels: ['get_children', 'read_children_windows'], ms, argsInclude: parentId } })
 }
 
 /** Runs in the page: on every frame for `ms`, whether b1 shows and how tall Bravo's children are. */

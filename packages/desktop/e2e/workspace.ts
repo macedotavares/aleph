@@ -662,3 +662,87 @@ export function workspaceHash(dir: string): string {
   for (const path of [...files.keys()].sort()) hash.update(`${path} ${blob(files.get(path)!)}\n`)
   return hash.digest('hex')
 }
+
+/** What `tapInvokes` does with the window's calls to the main process: `aleph:invoke`, and `aleph:invoke_many` for calls made in one tick. */
+export interface InvokeTap {
+  /** Channels whose calls are recorded when they arrive, each with the shape of its answer once it lands. */
+  record?: string[]
+  /** Channels whose calls answer `ms` late, those whose arguments' JSON holds `argsInclude` when it is given. A batch holding one such call is late once. */
+  delay?: { channels: string[]; ms: number; argsInclude?: string }
+}
+
+/** A call a tap recorded. `rowCounts` has, for an answer that is a list of windows, the rows each one holds. */
+export interface InvokedCall {
+  channel: string
+  args: unknown
+  rowCounts?: Array<number | null>
+}
+
+/**
+ * Taps the main process's two invoke handlers from now on, keeping what it
+ * records under the main process's global `key`. The one place that reaches
+ * Electron's `ipcMain._invokeHandlers`, which has no public form: a rename
+ * in Electron is an edit here (EA16). Read the calls with `invokedCalls`.
+ */
+export async function tapInvokes(app: ElectronApplication, key: string, tap: InvokeTap): Promise<void> {
+  await app.evaluate(
+    ({ ipcMain }, { key, record, delay }) => {
+      type Handler = (event: unknown, ...args: unknown[]) => unknown
+      interface Seen {
+        channel: string
+        args: unknown
+        rowCounts?: Array<number | null> | undefined
+      }
+      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers
+      const held = globalThis as unknown as Record<string, Seen[]>
+      const log: Seen[] = []
+      held[key] = log
+      const late = (calls: Array<[string, unknown]>) =>
+        delay !== null && calls.some(([channel, args]) => delay.channels.includes(channel) && (delay.argsInclude === null || JSON.stringify(args).includes(delay.argsInclude)))
+      /** The recorded calls of the list, by their place in it. */
+      const note = (calls: Array<[string, unknown]>) => {
+        const found: Array<[number, Seen]> = []
+        calls.forEach(([channel, args], i) => {
+          if (record.includes(channel)) found.push([i, { channel, args }])
+        })
+        log.push(...found.map(([, entry]) => entry))
+        return found
+      }
+      const shape = (value: unknown): Array<number | null> | undefined =>
+        Array.isArray(value) ? value.map((window: { rows?: unknown } | null) => (Array.isArray(window?.rows) ? window.rows.length : null)) : undefined
+      const wait = (calls: Array<[string, unknown]>) => (delay !== null && late(calls) ? new Promise((resolve) => setTimeout(resolve, delay.ms)) : undefined)
+      const one = handlers.get('aleph:invoke')
+      const many = handlers.get('aleph:invoke_many')
+      if (one === undefined || many === undefined) throw new Error('the main process has no invoke handlers to tap')
+      handlers.set('aleph:invoke', async (event, channel, args) => {
+        const calls: Array<[string, unknown]> = [[channel as string, args]]
+        const seen = note(calls)
+        await wait(calls)
+        const out = (await one(event, channel, args)) as { value?: unknown } | undefined
+        for (const [, entry] of seen) entry.rowCounts = shape(out?.value)
+        return out
+      })
+      handlers.set('aleph:invoke_many', async (event, list) => {
+        const calls = list as Array<[string, unknown]>
+        const seen = note(calls)
+        await wait(calls)
+        const out = (await many(event, list)) as { answers: Array<{ value?: unknown }> }
+        for (const [i, entry] of seen) entry.rowCounts = shape(out.answers[i]?.value)
+        return out
+      })
+    },
+    { key, record: tap.record ?? [], delay: tap.delay === undefined ? null : { channels: tap.delay.channels, ms: tap.delay.ms, argsInclude: tap.delay.argsInclude ?? null } },
+  )
+}
+
+/** The calls the tap kept under `key` recorded so far. */
+export function invokedCalls(app: ElectronApplication, key: string): Promise<InvokedCall[]> {
+  return app.evaluate((_, key) => (globalThis as unknown as Record<string, InvokedCall[]>)[key] ?? [], key)
+}
+
+/** Forgets the calls the tap kept under `key` recorded, to count again from nothing. */
+export async function clearInvokedCalls(app: ElectronApplication, key: string): Promise<void> {
+  await app.evaluate((_, key) => {
+    ;(globalThis as unknown as Record<string, InvokedCall[]>)[key] = []
+  }, key)
+}

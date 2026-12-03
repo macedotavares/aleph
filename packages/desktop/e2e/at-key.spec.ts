@@ -6,7 +6,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { gotoSection, launchWith, workspaceFiles, type Workspace } from './workspace.js'
+import { gotoSection, invokedCalls, launchWith, tapInvokes, workspaceFiles, type Workspace } from './workspace.js'
 
 const STAMP = '[2026-10-26 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -539,25 +539,10 @@ ${tagged('cp000000-0000-4000-a000-0000000000b1', ':TYPE: free\n:MULTI: false\n')
 
 /** Count the calls `channels` the main process takes from now on; read them with `callsMade`. */
 async function countCalls(ws: Workspace, channels: string[]): Promise<void> {
-  await ws.app.evaluate(({ ipcMain }, channels) => {
-    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
-    const g = globalThis as unknown as { calls: string[] }
-    g.calls = []
-    const counted = new Set(channels)
-    const inner = handlers.get('aleph:invoke')!
-    handlers.set('aleph:invoke', (event: unknown, channel: string, args: unknown) => {
-      if (counted.has(channel)) g.calls.push(channel)
-      return inner(event, channel, args)
-    })
-    const many = handlers.get('aleph:invoke_many')!
-    handlers.set('aleph:invoke_many', (event: unknown, calls: Array<[string, unknown]>) => {
-      for (const [channel] of calls) if (counted.has(channel)) g.calls.push(channel)
-      return many(event, calls)
-    })
-  }, channels)
+  await tapInvokes(ws.app, 'calls', { record: channels })
 }
 
-const callsMade = (ws: Workspace) => ws.app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls)
+const callsMade = async (ws: Workspace) => (await invokedCalls(ws.app, 'calls')).map((c) => c.channel)
 
 async function withCopies(fn: (page: Page, ws: Workspace) => Promise<void>) {
   const ws = await launchWith(COPIES)
@@ -762,21 +747,8 @@ async function openBook(page: Page) {
  * that move a row or read its neighbours the main process took meanwhile.
  */
 async function bellAtKey(page: Page, ws: Workspace, key: string): Promise<{ bell: boolean; calls: string[] }> {
-  await ws.app.evaluate(({ ipcMain }) => {
-    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
-    const g = globalThis as unknown as { moves: string[] }
-    g.moves = []
-    const counted = new Set(['is_clone_placement', 'get_children', 'move_placement', 'apply_outline_edit', 'update_block', 'create_block', 'rename_tag'])
-    const inner = handlers.get('aleph:invoke')!
-    handlers.set('aleph:invoke', (event: unknown, channel: string, args: unknown) => {
-      if (counted.has(channel)) g.moves.push(channel)
-      return inner(event, channel, args)
-    })
-    const many = handlers.get('aleph:invoke_many')!
-    handlers.set('aleph:invoke_many', (event: unknown, calls: Array<[string, unknown]>) => {
-      for (const [channel] of calls) if (counted.has(channel)) g.moves.push(channel)
-      return many(event, calls)
-    })
+  await tapInvokes(ws.app, 'moves', {
+    record: ['is_clone_placement', 'get_children', 'move_placement', 'apply_outline_edit', 'update_block', 'create_block', 'rename_tag'],
   })
   await page.evaluate((key) => {
     const w = window as unknown as { __bell: boolean | null }
@@ -793,7 +765,7 @@ async function bellAtKey(page: Page, ws: Workspace, key: string): Promise<{ bell
   await expect.poll(() => page.evaluate(() => (window as unknown as { __bell: boolean | null }).__bell)).not.toBeNull()
   const bell = await page.evaluate(() => (window as unknown as { __bell: boolean }).__bell)
   await page.waitForTimeout(400)
-  return { bell, calls: await ws.app.evaluate(() => (globalThis as unknown as { moves: string[] }).moves) }
+  return { bell, calls: (await invokedCalls(ws.app, 'moves')).map((c) => c.channel) }
 }
 
 test.describe('a configuration row at its key', () => {

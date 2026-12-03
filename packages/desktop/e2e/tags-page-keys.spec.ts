@@ -7,7 +7,7 @@
 // arrows read nothing now.
 
 import { expect, test } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, invokedCalls, launchWith, tapInvokes } from './workspace.js'
 
 const STAMP = '[2026-10-21 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -29,22 +29,7 @@ test('the arrows through open tags read no properties and refresh nothing', asyn
     await expect(page.locator('.block-editor-input', { hasText: /^Fields$/ })).toHaveCount(TAGS.length)
     await page.waitForTimeout(800)
 
-    await app.evaluate(({ ipcMain }) => {
-      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
-      const g = globalThis as unknown as { reads: number }
-      g.reads = 0
-      const inner = handlers.get('aleph:invoke')!
-      handlers.set('aleph:invoke', (event: unknown, channel: string, args: unknown) => {
-        if (channel === 'get_block_properties') g.reads++
-        return inner(event, channel, args)
-      })
-      // Calls made in one tick cross together.
-      const many = handlers.get('aleph:invoke_many')!
-      handlers.set('aleph:invoke_many', (event: unknown, calls: Array<[string, unknown]>) => {
-        for (const [channel] of calls) if (channel === 'get_block_properties') g.reads++
-        return many(event, calls)
-      })
-    })
+    await tapInvokes(app, 'reads', { record: ['get_block_properties'] })
 
     await page.locator('.block-editor-input', { hasText: /^alpha$/ }).click()
     // Two stops a tag, its row and its Fields (a drawn Template takes no
@@ -52,7 +37,7 @@ test('the arrows through open tags read no properties and refresh nothing', asyn
     for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowDown', { delay: 20 })
     await page.waitForTimeout(1200)
     // Before, each tag passed had every row read its properties again.
-    expect(await app.evaluate(() => (globalThis as unknown as { reads: number }).reads)).toBe(0)
+    expect(await invokedCalls(app, 'reads')).toEqual([])
     await expect(page.locator('.block-editor-input:focus')).toHaveText('zeta')
   } finally {
     await ws.close()

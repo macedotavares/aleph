@@ -3,7 +3,7 @@
 // stays until the user moves on.
 
 import { expect, test, type Page } from '@playwright/test'
-import { gotoSection, launchWith } from './workspace.js'
+import { gotoSection, invokedCalls, launchWith, tapInvokes } from './workspace.js'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const TASKS = 'ls000000-0000-4000-a000-000000000001'
@@ -184,22 +184,7 @@ test('a search node pinned and in the Notebook reads its results once for each c
     await gotoSection(page, 'Notebook')
     await expect(page.locator('.sidebar-row-name', { hasText: 'Plumbing' })).toBeVisible()
     await expect(searchItem(page, 'Plumbing')).toBeVisible()
-    await app.evaluate(({ ipcMain }) => {
-      const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
-      const inner = handlers.get('aleph:invoke')!
-      const g = globalThis as unknown as { runs: string[] }
-      g.runs = []
-      handlers.set('aleph:invoke', (event: unknown, channel: string, args: { blockId?: string }) => {
-        if (channel === 'execute_search_query') g.runs.push(args.blockId ?? '')
-        return inner(event, channel, args)
-      })
-      // Calls made in one tick cross together.
-      const many = handlers.get('aleph:invoke_many')!
-      handlers.set('aleph:invoke_many', (event: unknown, calls: Array<[string, { blockId?: string }]>) => {
-        for (const [channel, args] of calls) if (channel === 'execute_search_query') g.runs.push(args.blockId ?? '')
-        return many(event, calls)
-      })
-    })
+    await tapInvokes(app, 'runs', { record: ['execute_search_query'] })
     await app.evaluate(({ BrowserWindow }, node) => {
       const g = globalThis as unknown as { named: number }
       g.named = 0
@@ -211,7 +196,7 @@ test('a search node pinned and in the Notebook reads its results once for each c
         }
       }
     }, PLUMBING)
-    const runs = () => app.evaluate(() => (globalThis as unknown as { runs: string[] }).runs.length)
+    const runs = async () => (await invokedCalls(app, 'runs')).length
     const named = () => app.evaluate(() => (globalThis as unknown as { named: number }).named)
     await homeEditor(page, 'Call the plumber').click()
     await page.keyboard.press('ControlOrMeta+ArrowRight')
