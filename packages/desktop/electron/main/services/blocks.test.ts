@@ -1,7 +1,8 @@
-// Ported from the `#[cfg(test)]` modules in
-// src-tauri/src/commands/blocks.rs: `rewrite_filter_field_tests`,
-// `splice_first_whole_word_tests` and `property_value_suggestions_tests`.
-// The assertions and fixtures are reproduced as written.
+// Helpers of blocks.ts: a rename rewriting a stored query's field or tag (`rewriteFilterField`), the first whole
+// word of a text spliced (`spliceFirstWholeWord`), the values a field's picker offers (`propertyValueSuggestions`,
+// on the index's own schema), and a field's values put in a new order (`reorderPropertyValues`). The first three
+// began as a port of the Rust app's tests, which went on 2026-09-22 with src-tauri (a118e778), and hold the
+// TypeScript as it is (MA3, docs/test-audit.md).
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'

@@ -1,7 +1,6 @@
-// The graph module had no Rust tests. These cover the two helpers whose
-// behaviour is easy to lose in translation: character counting (the original
-// counted Unicode scalar values, not UTF-16 units) and the mention-pill rule
-// that decides whether a block is drawn at all.
+// Helpers of graph.ts: a label cut by characters, a character being a Unicode scalar value, so an emoji counts once;
+// the rule that a row holding one link and nothing else is a mention, which the Graph draws as no node of its own; and
+// the id of a tag's node, which saved positions key on (MA3, docs/test-audit.md).
 
 import { describe, expect, it } from 'vitest'
 import { isPureMentionBlock, tagNodeId, truncateChars } from './graph.js'
