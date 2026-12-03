@@ -4,7 +4,7 @@
 // a session's saves and reloads.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -24,8 +24,13 @@ import { readTrashWindows } from './services/trash-view.js'
 import { readRecords } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { TRASH_FILE, TrashFile, joinTrash, trashToLoad, writeTrashFile } from './workspace-trash.js'
+import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+// A file the write can't read, for any user (MD2, docs/test-audit.md).
+vi.mock('node:fs', async (original) =>
+  (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+)
 
 const HOME = '00000000-0000-0000-0000-000000000008'
 const A = 'aa000000-0000-4000-a000-000000000001'
@@ -52,11 +57,7 @@ afterEach(() => {
   session?.close()
   session = null
   for (const db of dbs.splice(0)) if (db.open) db.close()
-  try {
-    chmodSync(join(root, '.aleph', TRASH_FILE), 0o644)
-  } catch {
-    // None there.
-  }
+  readEverything()
   rmSync(root, { recursive: true, force: true })
   vi.restoreAllMocks()
 })
@@ -142,9 +143,8 @@ describe('the write', () => {
     const db = index()
     trashed(db)(MINUTE * 7, A)
     put('anything')
-    chmodSync(file(), 0o000)
+    refuseReads(file())
     expect(writeTrashFile(db, root, own(db))).toBe(true)
-    chmodSync(file(), 0o644)
     expect(readFileSync(file(), 'utf8')).toContain(`:ID: ${A}`)
   })
 })

@@ -3,8 +3,8 @@
 // for the folder's copies in docs/plans/v2-self-contained-workspace.md; and
 // each of the trash file's (docs/plans/ea4-trash-from-the-index.md).
 
-import { describe, expect, it, vi } from 'vitest'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -25,6 +25,16 @@ import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { LastWritten, lastWrittenDir, type FolderChanges, type FolderTexts } from './workspace-folder.js'
 import { LABELS_NOTE_FILE, renderLabelsNote, writeLabelsNote } from './labels-note.js'
 import { holderLabels } from '../../test-support/org-text.js'
+import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
+
+// A file the open can't read, for any user (MD2, docs/test-audit.md).
+vi.mock('node:fs', async (original) =>
+  (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+)
+
+afterEach(() => {
+  readEverything()
+})
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -709,7 +719,7 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
         trashIt(first, ROW_A, MINUTE * 7)
         save(first, org)
         first.close()
-        chmodSync(trashFile(org), 0o000)
+        refuseReads(trashFile(org))
         const { db, path } = open(dir, org, options())
         expect(path).toBe('kept')
         expect(trashOf(db)).toEqual([{ block_id: ROW_A, trashed_at: MINUTE * 7 }])
