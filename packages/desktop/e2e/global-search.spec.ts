@@ -43,6 +43,14 @@ ${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(TIRED_EN, "i'm bea
 :END:
 `
 
+/**
+ * Two letters that start a word in two of the rows here ("Reunião", "Receita")
+ * and no month or weekday name, in English or Portuguese: the search matches
+ * word starts, the Calendar makes the current month on launch, and a month page
+ * draws no `.hoist-title`. ("de" ranked December first in December.)
+ */
+const TWO_LETTERS = 're'
+
 async function indexed(page: Page): Promise<void> {
   await expect.poll(async () => {
     const s = await page.evaluate(() =>
@@ -166,7 +174,7 @@ test('a mark stands out from its row in both themes, the selected row too', asyn
   try {
     for (const theme of ['light', 'dark']) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
-      await openSearch(page, 'de')
+      await openSearch(page, TWO_LETTERS)
       const marked = page.locator('.global-search-item:has(.suggestion-row-hit)')
       await expect.poll(() => marked.count()).toBeGreaterThanOrEqual(2)
       await expect(marked.first()).toHaveClass(/global-search-item--selected/)
@@ -188,7 +196,7 @@ test('a mark stands out from its row in both themes, the selected row too', asyn
 
 test('the arrow keys run down the list, and Enter opens the result', async () => {
   // Two letters: the text search, which lists several here.
-  await openSearch(ws.page, 'de')
+  await openSearch(ws.page, TWO_LETTERS)
   await expect.poll(async () => (await titles(ws.page)).length, { timeout: 10_000 }).toBeGreaterThan(1)
   const first = (await titles(ws.page))[0]
   await ws.page.keyboard.press('ArrowDown')
@@ -201,14 +209,14 @@ test('the arrow keys run down the list, and Enter opens the result', async () =>
 // A row the results brought under the resting pointer took the selection,
 // and Enter opened it (the backlog, 2026-10-23).
 test('Enter opens the best match wherever the pointer rests', async () => {
-  await openSearch(ws.page, 'de')
+  await openSearch(ws.page, TWO_LETTERS)
   await expect.poll(async () => (await titles(ws.page)).length, { timeout: 10_000 }).toBeGreaterThan(1)
   const second = (await ws.page.locator('.global-search-item').nth(1).boundingBox())!
   await ws.page.keyboard.press('Escape')
   await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
   // The pointer rests where the second result will show, and the box opens.
   await ws.page.mouse.move(second.x + second.width / 2, second.y + second.height / 2)
-  await openSearch(ws.page, 'de')
+  await openSearch(ws.page, TWO_LETTERS)
   await expect.poll(async () => (await titles(ws.page)).length, { timeout: 10_000 }).toBeGreaterThan(1)
   // The hover a row under the pointer gets lands at a frame after it shows.
   await ws.page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
