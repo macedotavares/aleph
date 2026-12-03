@@ -16,11 +16,11 @@ import { DIRECTOR, HOME, PROJECT, SCENARIOS, SOURCE, STATUS, STEP, WRITE, seeded
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { BlockWithPlacement } from '@aleph/shared'
-import { addTagProperty, createBlock, getBlock, getBlockProperties, getPlaceCount, getReferenceCount, getRenderingCount, hideBlockField, readTaggedWindow, removePropertyValue, updatePropertyDefinition } from './blocks.js'
+import { addTagProperty, createBlock, getBlock, getBlockProperties, getPlaceCount, getReferenceCount, getRenderingCount, hideBlockField, readTaggedWindow, removePropertyValue, setTaskState, updatePropertyDefinition } from './blocks.js'
 import type { Ctx } from './context.js'
 import { getBlockReferences, getChildren, getChildrenOf, getInverseRelations, getPinnedBlocks, getUnlinkedMentions, isListedClonePlacement } from './placements.js'
 import { stampMadeAt } from './places.js'
-import { ROW_FACTS_CAP } from './row-facts.js'
+import { listCounts, ROW_FACTS_CAP } from './row-facts.js'
 import { repeatTask } from './task-repeat.js'
 import { setBlockView } from './views.js'
 import { readTrashWindows } from './trash-view.js'
@@ -275,5 +275,24 @@ describe("a long list's facts", () => {
     expect(shown[0]!.block.content).toBe(`row ${String(ROW_FACTS_CAP + 19).padStart(4, '0')}`)
     expect(shown.slice(0, ROW_FACTS_CAP).every(r => r.facts !== undefined)).toBe(true)
     expect(shown.slice(ROW_FACTS_CAP).every(r => r.facts === undefined)).toBe(true)
+  })
+})
+
+describe('listCounts', () => {
+  it("counts each list's rows and tasks, and answers none for a node with no list", () => {
+    const own = ctxOf()
+    const counts = listCounts(own, [PROJECT, STEP, 'no-such-block'])
+    expect(counts[PROJECT]?.children).toBe(getChildren(own, PROJECT).length)
+    expect(counts[PROJECT]?.children).toBeGreaterThan(0)
+    expect(counts['no-such-block']).toEqual({ children: 0, tasks: { done: 0, total: 0 } })
+    expect(Object.keys(counts)).toEqual([PROJECT, STEP, 'no-such-block'])
+  })
+
+  it('counts the tasks in a list and how many are done', () => {
+    const own = ctxOf()
+    expect(listCounts(own, [HOME])[HOME]?.tasks).toEqual({ done: 0, total: 1 })
+    setTaskState(own, WRITE, 'done')
+    expect(listCounts(own, [HOME])[HOME]?.tasks).toEqual({ done: 1, total: 1 })
+    expect(listCounts(own, [HOME])[HOME]?.children).toBe(getChildren(own, HOME).length)
   })
 })

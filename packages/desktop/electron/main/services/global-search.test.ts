@@ -2,7 +2,7 @@
 // heading or a note, then a typo's closest, with the trash left out; and its
 // one list, the blocks named from what is typed first (2026-10-20).
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +13,7 @@ import type { Ctx } from './context.js'
 import { namedFrom, searchAll, searchMatches } from './global-search.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { setBlockNote } from './blocks.js'
+import { planning } from './candidates.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -68,6 +69,7 @@ beforeEach(() => {
   ctx = { db, requestOrgSync: () => {} }
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   db.close()
   rmSync(dir, { recursive: true, force: true })
 })
@@ -209,5 +211,60 @@ describe('the blocks named from what is typed', () => {
     expect(namedFrom(ctx, 'calendar')).toEqual([])
     trashBlock(ctx, NOEMI)
     expect(namedFrom(ctx, 'noemi s')).toEqual([])
+  })
+})
+
+// A tier whose match the index lists in more rows than the walk reads (one letter, "de") takes its rows newest
+// first, each tested by the rule (E19, MA12 in docs/test-audit.md). A cap of 0 sends every tier that way.
+describe('when the index lists more rows than a walk reads', () => {
+  beforeEach(() => {
+    vi.spyOn(planning, 'lookupCap').mockReturnValue(0)
+  })
+
+  it('finds what the index finds', () => {
+    for (const query of ['lusomar', 'loja online', 'bacalhau', 'lu', 'noemi']) {
+      const walked = ids(query)
+      vi.spyOn(planning, 'lookupCap').mockReturnValue(1_000_000)
+      expect({ query, found: new Set(ids(query)) }).toEqual({ query, found: new Set(walked) })
+      vi.spyOn(planning, 'lookupCap').mockReturnValue(0)
+    }
+    expect(ids('loja online')[0]).toBe(SHOP)
+  })
+
+  it('lists the rows holding the words in order before the rows holding every word, newest first within each', () => {
+    // OLD holds the words out of order, and is the newer of the two rows.
+    db.prepare("UPDATE blocks SET content = 'Paga a Lusomar o projecto' WHERE id = ?").run(OLD)
+    db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(2000, OLD)
+    db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(1000, TWICE)
+    const found = ids('lusomar paga')
+    expect(found.indexOf(TWICE)).toBeGreaterThanOrEqual(0)
+    expect(found.indexOf(OLD)).toBeGreaterThan(found.indexOf(TWICE))
+    // Two rows of the same tier come newest first.
+    db.prepare("UPDATE blocks SET content = 'Paga a Lusomar o orçamento' WHERE id = ?").run(MEETING)
+    db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(3000, MEETING)
+    const both = ids('lusomar paga')
+    expect(both.indexOf(MEETING)).toBeLessThan(both.indexOf(OLD))
+    db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?').run(500, MEETING)
+    const flipped = ids('lusomar paga')
+    expect(flipped.indexOf(OLD)).toBeLessThan(flipped.indexOf(MEETING))
+  })
+
+  it('finds a row holding every word in any order', () => {
+    expect(ids('bacalhau receita')).toContain(COD)
+    expect(ids('bacalhau zzzzz')).toEqual([])
+  })
+
+  it('leaves out the rows of the Trash and the rows outside a scope', async () => {
+    trashBlock(ctx, OLD)
+    expect(ids('lusomar')).not.toContain(OLD)
+    const scoped = (await searchAll(ctx, 'lusomar', 10, new Set([MEETING]))).map((r) => r.block.id)
+    expect(scoped).toEqual([MEETING])
+  })
+
+  it("walks the rows of the scope alone, so a scoped row older than the walk's first rows is found", async () => {
+    // "texto" is in 300 rows, and the walk reads the newest 48 of those in scope.
+    const oldest = id(100)
+    const found = (await searchAll(ctx, 'texto', 10, new Set([oldest]))).map((r) => r.block.id)
+    expect(found).toEqual([oldest])
   })
 })

@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WINDOW_CONTROLS_HEIGHT, windowControls } from './platform.js'
 
 describe('windowControls', () => {
@@ -28,5 +28,143 @@ describe('windowControls', () => {
     const px = (name: string) => Number(new RegExp(`${name}:\\s*(\\d+)px`).exec(css)?.[1])
     expect(css).toMatch(/--chrome-band:\s*calc\(2 \* var\(--titlebar-top\) \+ var\(--titlebar-height\)\)/)
     expect(WINDOW_CONTROLS_HEIGHT).toBe(2 * px('--titlebar-top') + px('--titlebar-height'))
+  })
+})
+
+/** What the computer-facing functions run on a platform: a child process and a host name, both fakes. */
+async function loadOn(platform: NodeJS.Platform, host = 'studio.local') {
+  const execFile = vi.fn()
+  const execFileSync = vi.fn()
+  vi.resetModules()
+  vi.doMock('node:child_process', () => ({ execFile, execFileSync }))
+  vi.doMock('node:os', () => ({ hostname: () => host }))
+  const original = Object.getOwnPropertyDescriptor(process, 'platform')
+  Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+  try {
+    const platformModule = await import('./platform.js')
+    return { ...platformModule, execFile, execFileSync }
+  } finally {
+    if (original !== undefined) Object.defineProperty(process, 'platform', original)
+  }
+}
+
+/** A child process that ends at once, with `error`, as `execFile`'s callback says. */
+const answering =
+  (error: Error | null) =>
+  (_file: string, _args: string[], done: (error: Error | null) => void): void => {
+    done(error)
+  }
+
+describe('this computer', () => {
+  afterEach(() => {
+    vi.doUnmock('node:child_process')
+    vi.doUnmock('node:os')
+    vi.resetModules()
+  })
+
+  it('is named, on a Mac, as Sharing shows it', async () => {
+    const mac = await loadOn('darwin')
+    mac.execFileSync.mockReturnValue('Studio Mac\n')
+    expect(mac.computerName()).toBe('Studio Mac')
+    expect(mac.execFileSync).toHaveBeenCalledWith('/usr/sbin/scutil', ['--get', 'ComputerName'], { encoding: 'utf8', timeout: 2000 })
+  })
+
+  it('is named by its host, without .local, when a Mac says an empty name', async () => {
+    const mac = await loadOn('darwin', 'studio.local')
+    mac.execFileSync.mockReturnValue('  \n')
+    expect(mac.computerName()).toBe('studio')
+  })
+
+  it('has no name for a Mac whose name cannot be read now', async () => {
+    const mac = await loadOn('darwin')
+    mac.execFileSync.mockImplementation(() => {
+      throw new Error('timed out')
+    })
+    expect(mac.computerName()).toBeNull()
+  })
+
+  it('is named by its host elsewhere, and asks no process', async () => {
+    for (const platform of ['win32', 'linux'] as const) {
+      const other = await loadOn(platform, 'desk-pc.local')
+      expect(other.computerName()).toBe('desk-pc')
+      expect(other.hostName()).toBe('desk-pc')
+      expect(other.execFileSync).not.toHaveBeenCalled()
+    }
+  })
+
+  it('says the platform’s own word for itself', async () => {
+    expect((await loadOn('darwin')).thisComputerWord()).toBe('This Mac')
+    expect((await loadOn('win32')).thisComputerWord()).toBe('This PC')
+    expect((await loadOn('linux')).thisComputerWord()).toBe('This computer')
+  })
+})
+
+describe('the background band', () => {
+  afterEach(() => {
+    vi.doUnmock('node:child_process')
+    vi.doUnmock('node:os')
+    vi.resetModules()
+  })
+
+  it('puts a process in with -b and out with -B on a Mac, and says what taskpolicy answered', async () => {
+    const mac = await loadOn('darwin')
+    mac.execFile.mockImplementation(answering(null))
+    const done = vi.fn()
+    mac.backgroundBand(4242, true, done)
+    mac.backgroundBand(4242, false, done)
+    expect(mac.execFile).toHaveBeenNthCalledWith(1, '/usr/sbin/taskpolicy', ['-b', '-p', '4242'], expect.any(Function))
+    expect(mac.execFile).toHaveBeenNthCalledWith(2, '/usr/sbin/taskpolicy', ['-B', '-p', '4242'], expect.any(Function))
+    expect(done).toHaveBeenNthCalledWith(1, null)
+    expect(done).toHaveBeenNthCalledWith(2, null)
+    mac.execFile.mockImplementation(answering(new Error('no such process')))
+    mac.backgroundBand(4242, true, done)
+    expect(done).toHaveBeenLastCalledWith('no such process')
+  })
+
+  it('changes nothing elsewhere, and says it went well', async () => {
+    const other = await loadOn('linux')
+    const done = vi.fn()
+    other.backgroundBand(4242, true, done)
+    expect(done).toHaveBeenCalledWith(null)
+    expect(other.execFile).not.toHaveBeenCalled()
+  })
+})
+
+describe('the system’s appearance and its file manager', () => {
+  afterEach(() => {
+    vi.doUnmock('node:child_process')
+    vi.doUnmock('node:os')
+    vi.resetModules()
+  })
+
+  it('is read live on a Mac, dark when it says Dark, and left to the caller elsewhere', async () => {
+    const mac = await loadOn('darwin')
+    expect(mac.liveSystemScheme(() => 'Dark')).toBe('dark')
+    expect(mac.liveSystemScheme(() => undefined)).toBe('light')
+    const other = await loadOn('win32')
+    expect(other.liveSystemScheme(() => 'Dark')).toBeNull()
+  })
+
+  it('shows every file selected in Finder, and the first alone where osascript fails', async () => {
+    const mac = await loadOn('darwin')
+    const showOne = vi.fn()
+    mac.execFile.mockImplementation(answering(null))
+    mac.revealFiles(['/a/one.org', '/a/two.org'], showOne)
+    expect(mac.execFile.mock.calls[0]?.[0]).toBe('/usr/bin/osascript')
+    expect(mac.execFile.mock.calls[0]?.[1]).toEqual(expect.arrayContaining(['/a/one.org', '/a/two.org']))
+    expect(showOne).not.toHaveBeenCalled()
+    mac.execFile.mockImplementation(answering(new Error('osascript failed')))
+    mac.revealFiles(['/a/one.org', '/a/two.org'], showOne)
+    expect(showOne).toHaveBeenCalledExactlyOnceWith('/a/one.org')
+  })
+
+  it('opens the file manager on the first file elsewhere, and does nothing for none', async () => {
+    const other = await loadOn('linux')
+    const showOne = vi.fn()
+    other.revealFiles(['/a/one.org', '/a/two.org'], showOne)
+    expect(showOne).toHaveBeenCalledExactlyOnceWith('/a/one.org')
+    expect(other.execFile).not.toHaveBeenCalled()
+    other.revealFiles([], showOne)
+    expect(showOne).toHaveBeenCalledOnce()
   })
 })

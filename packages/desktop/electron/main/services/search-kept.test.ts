@@ -408,3 +408,36 @@ describe('a search node\'s kept results', () => {
     }
   }, 300_000)
 })
+
+// The kept searches let go of the tenth asked least lately past 20,000 (MB14, docs/test-audit.md).
+describe('the kept searches past their number', () => {
+  it('let go of the least recently asked, and keep the rest', async () => {
+    let runs = 0
+    const keeper = new SearchKeeper({
+      runs: () => {
+        runs++
+        return Promise.resolve([])
+      },
+    })
+    const ctx: Ctx = { db, requestOrgSync: () => {}, searches: keeper }
+    const node = createBlock(ctx, 'Asked many ways', null, HOME, positionAfterLast(db, HOME)).block.id
+    const ask = (n: number) => keeper.ids(ctx, node, { filter: { kind: 'text', text: `word${String(n)}` } })
+    // 20,000 kept: the most the keeper holds.
+    for (let n = 0; n < 20_000; n++) await ask(n)
+    expect(runs).toBe(20_000)
+    // The first asked again, so it is the newest; the next ask goes over the number.
+    await ask(0)
+    expect(runs).toBe(20_000)
+    await ask(20_000)
+    expect(runs).toBe(20_001)
+    // The tenth asked least lately went with it: 1 to 1,999, and the one made last.
+    await ask(0)
+    await ask(2_000)
+    await ask(10_000)
+    expect(runs).toBe(20_001)
+    await ask(1)
+    expect(runs).toBe(20_002)
+    await ask(1_999)
+    expect(runs).toBe(20_003)
+  }, 300_000)
+})
