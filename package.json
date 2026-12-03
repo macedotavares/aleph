@@ -22,7 +22,8 @@
     "audit:deps": "tsx scripts/quality/audit-deps.ts",
     "audit:osv": "tsx scripts/quality/audit-deps.ts --osv",
     "check:dependencies": "tsx scripts/quality/check-dependencies.ts",
-    "find-similar": "tsx scripts/quality/find-similar.ts"
+    "find-similar": "tsx scripts/quality/find-similar.ts",
+    "test:inventory": "tsx scripts/quality/test-inventory.ts"
   },
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",

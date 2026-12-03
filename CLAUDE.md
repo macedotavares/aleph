@@ -134,6 +134,16 @@ dependency, and check the ledger with the other three when the user asks
 one built the same way): it reads every function under `packages/`, and finds a
 copy written again under other names that jscpd misses (since 2026-12-02).
 
+The test audit's ledger lives at `docs/test-audit.md` (since 2026-12-02,
+`docs/plans/test-audit.md`, backlog item 77): for every test area, whether its
+tests protect behaviour that exists today, with the walks, the critical paths
+and the lists of tests to delete, fix or add. **Read it before deleting or
+loosening a test**, and before writing a test that repeats one. `pnpm
+test:inventory` writes `docs/quality/test-inventory.json`, the map of every
+test file (titles, imports, mocks, dates), the source files the tests import
+and the channels each test names. Coverage is `pnpm test:guarded <files>
+--coverage`, off otherwise.
+
 The copy guide lives at `docs/voice-and-words.md` (since 2026-11-18): the
 voice, the words, the mechanics and the patterns for every string a person
 reads. Read it **before** writing or changing any such string: helper text,
