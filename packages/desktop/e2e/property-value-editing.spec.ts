@@ -266,7 +266,7 @@ test.describe('the candidate list', () => {
     await withDraft(async (page) => {
       await addValueTo(page, 'stage')
       await page.waitForTimeout(600)
-      const popup = page.locator('.mention-autocomplete, .property-value-suggest').first()
+      const popup = page.locator('.mention-autocomplete').first()
       await expect(popup).toBeVisible()
       const text = await popup.innerText()
       expect(text).toContain('Backlog')
