@@ -58,7 +58,7 @@ test.describe('unhoisting returns where the hoist came from', () => {
     }
   })
 
-  test('a tagged node hoisted from Home goes back to Home', async () => {
+  test('a tagged node hoisted from the Notebook goes back to the Notebook', async () => {
     const ws = await launchWith(SOURCE)
     try {
       const { page } = ws

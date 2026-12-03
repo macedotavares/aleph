@@ -1,9 +1,10 @@
 // A row that is one link and nothing else loads as a clone
-// (docs/plans/sole-link-wrappers-at-load.md). Xavier's report, 2026-10-02: a
+// (docs/plans/sole-link-wrappers-at-load.md). A report of 2026-10-02: a
 // pill followed by spaces looked like a clone, yet expanding it showed
 // nothing and hoisting it showed a link as the title, until a save and a
 // second load. Here the row comes from the file, as an edit outside Aleph
-// writes it: a drawer of its own and spaces after the link.
+// writes it: a drawer of its own, the link ending its line. Spaces after
+// the link are trimmed at load since 2026-10-04 (clone-repairs.test.ts).
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
