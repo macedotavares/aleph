@@ -70,6 +70,14 @@ Its times don't: Aleph's parser and SQLite moved 10 to 20% between runs a
 minute apart, single runs up to 1.8×, and the host took CPU away in every
 run (measured 2026-11-24). A quarter second is judged on the Mac.
 
+So a unit test that holds the work's speed to a bound in milliseconds
+writes the bound as `onTheMac(ms)` (`test-support/on-the-mac.ts`): the
+bound on the Mac, none anywhere else, where the test's counts still hold
+(since 2026-12-03, macedotavares/aleph-backlog#1268). A bound that tells two
+behaviours apart by far more than a machine's speed, such as git taking a
+second against the 250 ms the process may be held, stays as it is, and so
+do `flatBetween`'s ratios.
+
 | In the cloud | On the Mac |
 |---|---|
 | Unit tests: touched files, and the full suite | Every timing: the probes (`pnpm efficiency`), `pnpm test:perf`, anything judged in milliseconds |
@@ -184,10 +192,10 @@ that hold it, run before the commit.
   other than root, took 25 minutes for desktop on four cores, at 2.7 GB at
   most.
 - **What it gets wrong.** The first run was red with nothing broken: one
-  timing asserted off the Mac (72 ms against 50) and vitest's
-  `Timeout calling "onTaskUpdate"`, an error that names no test.
-  macedotavares/aleph-backlog#1268 holds both, and a red run means nothing
-  until it ships.
+  timing asserted off the Mac (72 ms against 50, now `onTheMac`, In the
+  cloud above) and vitest's `Timeout calling "onTaskUpdate"`, an error that
+  names no test. macedotavares/aleph-backlog#1268 holds the second, and a run
+  red for it alone means nothing until it ships.
 
 ## Memory
 
