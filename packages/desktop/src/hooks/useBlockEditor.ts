@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, settleTextEdit, updateTextEdit } from '../services/history/index.js'
+import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
   anchorComposition,
   applyCodeEdit,
@@ -1462,25 +1462,13 @@ export function useBlockEditor({
       if (name === null || serializeEditorDOM(el) !== typed) return
       const rowsPaste = handlersRef.current.onRowsPaste
       if (asClones && rowsPaste && !singleRowRef.current) {
-        // One step: the clone, and the row's text as it was. An empty row
-        // the clone takes the place of is empty again first, as the main
-        // process takes only an empty row's place; its text change is
-        // recorded once the clone is in. A clone refused (the node under
-        // this parent already, or the parent inside it) leaves the address.
-        await historyStore.batch('paste-rows', async () => {
-          if (at === 'replace') await rawLocalDataService.updateBlock(blockId, before, null)
+        // One step, the clone and the row's text as it was
+        // (`recordAddressAsClone`). A clone refused leaves the address.
+        await recordAddressAsClone({ blockId, typed, before }, at, async () => {
           const placed = await rowsPaste({ payload: null, text: formatOrgLink(nodeId, name, 'ref'), asClones: true, at })
-          if (placed !== true) {
-            if (at === 'replace') await rawLocalDataService.updateBlock(blockId, typed, null)
-            return
-          }
-          setEditorContent(el, before)
-          if (at === 'replace') {
-            historyStore.run({ kind: 'updateBlock', blockId, before: typed, after: before, beforeKind: null, afterKind: null }, blockId)
-          } else {
-            await localDataService.updateBlock(blockId, before, null)
-          }
-        }, blockId)
+          if (placed === true) setEditorContent(el, before)
+          return placed === true
+        })
         return
       }
       setCursorAt(el, start + address.length)

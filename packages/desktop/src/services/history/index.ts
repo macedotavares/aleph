@@ -29,6 +29,7 @@ export {
   recordReorderPropertyValues,
   recordRebindPropertyValueRef,
   recordConvertToClone,
+  recordAddressAsClone,
   recordSetBlockNote,
   recordSetTaskState,
   recordReifyPlacementToWrapper,

@@ -414,6 +414,54 @@ export async function recordConvertToClone(
   return result.placement.id
 }
 
+/** A clone the main process refused: the step it opened goes (`historyStore.batch` drops a step whose work throws). */
+class CloneRefused extends Error {}
+
+/**
+ * Paste as Clones of an `aleph://` address (`useBlockEditor`'s
+ * `pasteNodeAddress`): the row holds the address, typed as a step of its
+ * own, and a clone of the node lands where Paste as Clones puts rows: in the
+ * row's place when it was empty (`replace`), before or after it otherwise.
+ * One step: the clone, which `place` pastes and records, and the row's text
+ * as it was (`row.before`). Each write is recorded in the order it runs, so
+ * the undo takes them back in reverse. An empty row is empty again before
+ * the paste, as the main process takes only an empty row's place, and for
+ * good (`take-away.ts`): the undo makes it again as the paste found it,
+ * empty, then writes the address back into it. False when the main process
+ * refused the clone (the node under this parent already, or the parent
+ * inside it): the row keeps the address, and no step is left.
+ */
+export async function recordAddressAsClone(
+  row: { blockId: string; typed: string; before: string },
+  at: 'before' | 'after' | 'replace',
+  place: () => Promise<boolean>,
+): Promise<boolean> {
+  const { blockId, typed, before } = row
+  const writeText = async () => {
+    await svc().updateBlock(blockId, before, null)
+    const receipt = await svc().takeRelabelReceipt(blockId)
+    historyStore.run({ kind: 'updateBlock', blockId, before: typed, after: before, beforeKind: null, afterKind: null, labels: receipt ? [receipt] : [] }, blockId)
+    historyStore.rebaseText(blockId, before)
+  }
+  try {
+    await historyStore.batch('paste-rows', async () => {
+      if (at === 'replace') await writeText()
+      if (!(await place())) {
+        if (at === 'replace') {
+          await svc().updateBlock(blockId, typed, null)
+          historyStore.rebaseText(blockId, typed)
+        }
+        throw new CloneRefused()
+      }
+      if (at !== 'replace') await writeText()
+    }, blockId)
+    return true
+  } catch (err) {
+    if (err instanceof CloneRefused) return false
+    throw err
+  }
+}
+
 /**
  * "Turn into property" on an ad-hoc key, and record the inverse. Returns the
  * receipt so the caller can open the new property's settings.
