@@ -151,6 +151,36 @@ stage's write-up names the cloud's runs beside the Mac's.
 changed for it: the same spec, on the Mac's build. A failure the Mac shows
 too is a failure.
 
+## On every push
+
+Since 2026-12-03 (the user's word, macedotavares/aleph-backlog#1248), GitHub
+Actions runs the unit tests of desktop, org, shared and api on every push to
+main: `.github/workflows/unit.yml`, on GitHub's Linux machine, as a user other
+than root. It reports and blocks nothing: no check is required, and a red run
+stops no merge. It changes nothing above: a change still lands with the tests
+that hold it, run before the commit.
+
+- **What runs.** A fresh install with no build, then each package's suite,
+  desktop's with two workers and a minute a test before it times out,
+  since every timing is the Mac's.
+- **When.** A push to main that changes anything outside `docs/`, or
+  `docs/quality/` and `docs/dependencies.md`, which the tests read. One run
+  at a time: a push during a run waits, and only the newest waits. Actions ›
+  Unit tests › Run workflow runs it by hand.
+- **Reading a run.** Its summary lists each failed test and each file that
+  did not load, the failures are annotations on the commit too, and
+  desktop's JSON report is kept 14 days as the artifact `unit-desktop`:
+
+  ```
+  gh api "repos/macedotavares/aleph/actions/workflows/unit.yml/runs?per_page=1" \
+    --jq '.workflow_runs[0] | {status, conclusion, head_sha, html_url}'
+  ```
+
+- **What it costs.** The repository is private, so each run spends the
+  account's Actions minutes for as long as it runs: the whole suite took
+  48 minutes on one worker in the cloud's container (2026-12-03), and the first
+  runs on GitHub say how long it takes there.
+
 ## Memory
 
 The Mac has 16 GB and often only ~3.5 GB free. On 2026-10-05 a random-walk
