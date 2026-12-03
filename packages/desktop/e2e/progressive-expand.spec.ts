@@ -212,7 +212,7 @@ ${D('b1000000-0000-4000-a000-000000000012', ':KIND: fields\n')}*** bare
 ${D('b1000000-0000-4000-a000-000000000021')}**** Fields
 ${D('b1000000-0000-4000-a000-000000000022', ':KIND: fields\n')}** Properties
 ${D('00000000-0000-0000-0000-000000000005')}*** author
-${D(AUTHOR, ':TYPE: free\n:MULTI: false\n')}**** Options
+${D(AUTHOR, ':TYPE: free\n:MULTI: false\n:VALUES: fixed\n')}**** Options
 ${D('b1000000-0000-4000-a000-0000000000a2', ':KIND: options\n')}***** an author
 ${D('b1000000-0000-4000-a000-0000000000a3')}`
 
@@ -221,11 +221,24 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
   const { page } = ws
   try {
     await gotoSection(page, 'Tags')
-    const shown = () => page.evaluate(() => [...document.querySelectorAll('.outline-item-row')].filter((r) => (r as HTMLElement).offsetParent !== null).length)
-    const press = async (key: string) => {
+    // A level on screen is an outline row or one of an open field's settings rows.
+    const shown = () => page.evaluate(() => [...document.querySelectorAll('.outline-item-row, .settings-row')].filter((r) => (r as HTMLElement).offsetParent !== null).length)
+    /** The count once it has held the same across two reads, 150 ms apart. */
+    const settled = async () => {
+      let last = -1
+      await expect.poll(async () => {
+        const now = await shown()
+        const same = now === last
+        last = now
+        return same
+      }, { intervals: [150] }).toBe(true)
+      return last
+    }
+    /** A press that changes the count, or null once it holds for 1.5 s: nothing was left to change. */
+    const press = async (key: string, from: number) => {
       await page.keyboard.press(key)
-      await page.waitForTimeout(700)
-      return shown()
+      const moved = await expect.poll(shown, { timeout: 1500 }).not.toBe(from).then(() => true, () => false)
+      return moved ? settled() : null
     }
     // The page with every tag closed.
     const tags = await shown()
@@ -234,8 +247,8 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
       // Open level by level until nothing new opens.
       let count = tags
       for (let i = 0; i < 8; i++) {
-        const next = await press('ControlOrMeta+Alt+ArrowRight')
-        if (next === count) break
+        const next = await press('ControlOrMeta+Alt+ArrowRight', count)
+        if (next === null) break
         count = next
       }
       // The field opens onto its settings and Options.
@@ -248,8 +261,10 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
       // Each press closes one level, fewer rows each time, down to the tags.
       const seen = [count]
       for (let i = 0; i < 8 && count > tags; i++) {
-        const next = await press('ControlOrMeta+Alt+ArrowLeft')
-        expect(next, `press ${i + 1} of Cmd+Opt+← after ${seen.join(', ')} rows`).toBeLessThan(count)
+        const next = await press('ControlOrMeta+Alt+ArrowLeft', count)
+        const where = ['press', String(i + 1), 'of Cmd+Opt+← after', seen.join(', '), 'rows'].join(' ')
+        if (next === null) throw new Error(`${where}: no row left`)
+        expect(next, where).toBeLessThan(count)
         count = next
         seen.push(count)
       }
