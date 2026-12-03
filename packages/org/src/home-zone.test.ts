@@ -12,17 +12,22 @@ import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID } from './types.js'
 
 const HOME = 'Europe/Lisbon'
 const was = process.env['TZ']
+
+/** A September meeting at 10:00 in Lisbon, 08:00 in Cape Verde. */
+const MEETING = Date.UTC(2026, 8, 15, 9, 0)
+
 beforeEach(() => {
   // The trip of 2026-11-04: the Mac on Cape Verde time, UTC−1.
   process.env['TZ'] = 'Atlantic/Cape_Verde'
+  // The clock moved before a case holds anything away from home: a run that leaves it on the computer's zone (a
+  // worker thread, which reads TZ once) fails here, where a case could pass on a Mac set to Lisbon (O2,
+  // docs/test-audit.md).
+  expect(new Date(MEETING).getTimezoneOffset()).toBe(60)
 })
 afterEach(() => {
   if (was === undefined) delete process.env['TZ']
   else process.env['TZ'] = was
 })
-
-/** A September meeting at 10:00 in Lisbon, 08:00 in Cape Verde. */
-const MEETING = Date.UTC(2026, 8, 15, 9, 0)
 
 describe('the home zone, away from home', () => {
   it('writes and reads a time as Lisbon\'s clock reads it', () => {

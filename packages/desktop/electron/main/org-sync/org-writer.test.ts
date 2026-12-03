@@ -598,7 +598,7 @@ describe('away from home (docs/plans/home-time-zone.md)', () => {
     process.env['TZ'] = 'Atlantic/Cape_Verde'
     try {
       await withWorkspace(async (ctx, check) => {
-        expect(readIndexZone(ctx.db)).toBe('Europe/Lisbon')
+        expect({ indexZone: readIndexZone(ctx.db), clockMinutesBehindUtc: new Date(Date.UTC(2026, 8, 15, 9)).getTimezoneOffset() }).toEqual({ indexZone: 'Europe/Lisbon', clockMinutesBehindUtc: 60 })
         const { ops, at, pick } = walkOps(ctx, seeded(0x5eed))
         for (at.n = 0; at.n < 500; at.n++) {
           if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
