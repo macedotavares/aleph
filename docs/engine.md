@@ -1010,6 +1010,20 @@ development and the built `index.html` at any hash in the packaged app
   or a frame inside it is refused before its handler runs, a synchronous one answered
   with `null`. `ipc/guard.test.ts` fails when a file in the main process calls
   `ipcMain.handle` or `ipcMain.on` past them (the audit's counters aside).
+- **A channel that takes a folder, a path, an address or a past version's id checks it
+  before use** (S5, `packages/shared/src/ipc-arguments.ts`). The app-level channels
+  (`aleph:open_workspace_dir`, `create_workspace`, `rename_asset`, `open_asset`,
+  `reveal_asset`, `reveal_assets`, `keep_page_estimate`, `keep_page`, `link_preview`,
+  `site_icon`) are checked in `handleFromApp`; the registry's `history_open` is checked in
+  `registry.ts` where it dispatches. A refusal is an invalid-input error whose message is
+  the reason. A workspace folder is an absolute path, an attachment's path is `assets/…`
+  with no `..`, a web address is http or https, a site is a host name, a commit is 40
+  lowercase hexadecimal characters, and no text holds a NUL. `openVersion` checks the
+  commit again, and both git calls put `--end-of-options` before it, so git reads it as
+  an id and nothing else. A new channel that takes one of these joins the checks in
+  `ipc-arguments.ts` with a good and a bad value in `ipc-arguments.test.ts`. The
+  pickers' channels (`pick_existing_workspace`, `pick_new_workspace_folder`) take no
+  argument: the path comes from the system dialog.
 - **The renderer cancels a drop where nothing takes it** (`src/lib/drop-guard.ts`, both
   windows): a drag over such a place shows the no-drop cursor. A place that takes a drop
   cancels the event itself and is left alone, as is an editor, where dropped text lands
