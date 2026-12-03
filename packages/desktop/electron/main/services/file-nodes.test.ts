@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { escapeOrgLabel, unescapeOrgLabel } from '@aleph/shared'
 import { HOME, SOURCE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { openDatabase } from '../db/index.js'
 import { SOLE_FILE_LINK } from '../db/links.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -218,5 +219,15 @@ describe('the file nodes kept', () => {
       ['file-b', 'assets/b.pdf', 'b'],
     ])
     expect(kept(db)).toEqual(wholeRead(db))
+  })
+})
+
+// The writer's fixed cases (audit W17): after each step of each case, the file nodes kept equal the texts read whole.
+describe('the file nodes kept, over the writer’s cases', () => {
+  it.each(SCENARIOS)('follow %s', (_name, run) => {
+    const ctx = session()
+    run(ctx, (step) => {
+      expect({ step, rows: kept(db) }).toEqual({ step, rows: wholeRead(db) })
+    })
   })
 })
