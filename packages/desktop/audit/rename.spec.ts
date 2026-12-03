@@ -26,6 +26,7 @@ import type { Page } from 'playwright'
 import { openSession, type Measured, type Session } from './harness.js'
 import { findTargets } from './targets.js'
 import { STEP_COSTS, tooLargeForAStep } from '../electron/main/org-sync/step-costs.js'
+import { mostWritesOfALargeMonth } from './landings.js'
 
 const label = process.env['AUDIT_LABEL'] ?? 'rename'
 const outDir = resolve(import.meta.dirname, 'results')
@@ -214,7 +215,7 @@ test('a word typed in a node many values name, and the catch-up', async () => {
   console.log(`[probe] ${s.run.blocks} blocks; node ${id}${id === t.named.id ? ` "${t.named.title}"` : ''}, named by ${holders} values`)
   const out: Record<string, unknown> = { label, blocks: s.run.blocks, node: id, holders }
   let apart: string[] = []
-  /** Each large month the catch-up wrote, its writes, and the most its end and its pages ahead allow (E107). */
+  /** Each large month the catch-up wrote, its writes, and the most its end and the writer's bound allow (E107, `landings.ts`). */
   const largeMonths: Array<{ path: string; mb: number; writes: number; most: number }> = []
   try {
     if (holders === 0) throw new Error('no value names that node')
@@ -351,11 +352,14 @@ test('a word typed in a node many values name, and the catch-up', async () => {
       lagMs = Math.max(lagMs, msOfDay(x.at) - since)
       since = null
     }
-    // Each large month written, against its end and one landing for each 64 Mi characters of its pages ahead.
+    // Each large month written, against its end and each landing the writer's
+    // bound on the pages kept ahead may have owed, counted as the writer
+    // counts it: a page rendered again after a landing counts again (#176).
+    const allowed = mostWritesOfALargeMonth(steps, STEP_COSTS.landChars)
     largeMonths.push(
       ...written.byFile
         .filter(f => /^library\/-?\d+-\d{2}\.org$/u.test(f.path) && tooLargeForAStep(f.size))
-        .map(f => ({ path: f.path, mb: f.size / 1_048_576, writes: f.writes, most: Math.floor(f.size / STEP_COSTS.landChars) + 1 })),
+        .map(f => ({ path: f.path, mb: f.size / 1_048_576, writes: f.writes, most: allowed })),
     )
     // How long after the landing before it the heap's peak came.
     const landedBefore = landings.filter(x => msOfDay(x.at) <= heap.peakAt).at(-1)
@@ -457,5 +461,5 @@ test('a word typed in a node many values name, and the catch-up', async () => {
     await s.close()
   }
   expect(apart, 'a save that differs from a full render, or a trash file that lagged the index').toEqual([])
-  for (const m of largeMonths) expect(m.writes, m.path + ' written more often than its end and its pages ahead allow').toBeLessThanOrEqual(m.most)
+  for (const m of largeMonths) expect(m.writes, m.path + ' written past the count its end and the bound on the pages ahead allow').toBeLessThanOrEqual(m.most)
 })
