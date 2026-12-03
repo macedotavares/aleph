@@ -102,6 +102,16 @@ test('an AI app adds a node through the MCP, as itself, and the window undoes it
       return { status: res.status, body: await res.text() }
     }
     expect((await call({})).status).toBe(401)
+    // A token that is not Aleph's is refused as a missing one is, by the API and by the MCP's socket.
+    expect((await call({ Authorization: 'Bearer not-the-token' })).status).toBe(401)
+    const refused = await mcp({ ...env, ALEPH_TOKEN: 'not-the-token' }, [
+      { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-ai', version: '1' } } },
+      { method: 'notifications/initialized' },
+      { id: 2, method: 'tools/call', params: { name: 'add_nodes', arguments: { parent: HOME, nodes: [{ text: 'Written with a wrong token' }] } } },
+    ])
+    expect(refused.get(2)?.result?.isError).toBe(true)
+    expect(refused.get(2)?.result?.content[0]?.text).toContain("isn't Aleph's")
+    await expect(page.locator('.block-editor-input', { hasText: 'Written with a wrong token' })).toHaveCount(0)
     const found = await call({ Authorization: `Bearer ${on.token}` })
     expect(found.status).toBe(200)
     expect(found.body).toContain('A row of yours')
