@@ -256,6 +256,8 @@ describe('the Map’s pins', () => {
     }
   })
 
+  // 11 to 12 s alone in the cloud's container, past 20 s beside a second
+  // worker: its bound is a minute, the unit job's (macedotavares/aleph-backlog#1268).
   it('keeps its counts equal to a count from scratch over a walk of writes', async () => {
     const SEEDS = Number(process.env['PINS_SEEDS'] ?? 12)
     const STEPS = Number(process.env['PINS_STEPS'] ?? 40)
@@ -317,5 +319,5 @@ describe('the Map’s pins', () => {
         expect(kept(db), `seed ${seed}, step ${step} (${what})`).toEqual(fromScratch())
       }
     }
-  }, 20_000)
+  }, 60_000)
 })

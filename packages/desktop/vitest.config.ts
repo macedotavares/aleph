@@ -22,7 +22,7 @@ export default defineConfig({
           name: 'renderer',
           environment: 'jsdom',
           include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
-          setupFiles: ['./src/test-setup.ts'],
+          setupFiles: ['./src/test-setup.ts', './test-support/turn-between-tests.ts'],
         },
       },
       {
@@ -34,6 +34,8 @@ export default defineConfig({
           // their seeded fixtures hold violations on purpose and are no tests.
           include: ['electron/**/*.test.ts', 'test-support/**/*.test.ts', '../../scripts/quality/**/*.test.ts'],
           exclude: ['**/node_modules/**', '../../scripts/quality/**/fixtures/**'],
+          // A turn of the event loop after each test (macedotavares/aleph-backlog#1268).
+          setupFiles: ['./test-support/turn-between-tests.ts'],
         },
       },
     ],
