@@ -11,7 +11,7 @@ Words used here:
 
 ## At a glance
 
-Step 1 of 10 is done. The other rows of this section are the join's (step 10).
+Steps 1 to 3 of 10 are done; step 3's own glance is in [section 3](#3-org). The other rows of this section are the join's (step 10).
 
 | What step 1 counted | Number |
 | --- | --- |
@@ -342,7 +342,255 @@ Not yet done: step 6 (main process) rates CLAUDE.md's ten critical paths here.
 
 ## 3. org
 
-Not yet done: step 3.
+Step 3 of the plan, run on 2026-12-03 from main at `e5a0b74d`, in two scratch worktrees of that commit outside the repository. All 30 test files under [packages/org/src](../packages/org/src) were read whole (4,812 lines). The package's tests ran once with coverage. Stryker 10.1.1 then planted 6,870 small bugs in the 26 source files that hold code and ran the tests against each one. Each bug in `serialize.ts` that no org test caught was then planted, one at a time, in a scratch copy of the desktop, and the desktop's tests that save and load the files ran against it.
+
+Words used here:
+
+- **Mutant**: one small bug planted on purpose, such as a condition flipped, a line's text emptied, or a `+ 1` made `- 1`.
+- **Killed**: a test failed, or ran past its time, with the mutant in place.
+- **Survivor**: a mutant every test passed, either because no test checks what it changed (survived) or because no test runs its line at all (no coverage).
+- **Equivalent**: a survivor that changes nothing anyone could see, such as a loop that stops one step later on a character it then ignores. No test can kill it.
+- **Held**: a survivor that a desktop test kills, named in its row.
+- **Gap**: a survivor that changes what is written or read and that no test run here kills. For the files other than `serialize.ts` the desktop's tests were not run, so a gap there is a gap in org's own tests; a survivor was counted equivalent only where reading it showed so, which makes the gap counts an upper bound.
+
+### At a glance
+
+| What step 3 counted | Number |
+| --- | --- |
+| Test files, read whole | 30, 4,812 lines |
+| Tests | 325 in a fresh checkout; 333 on this Mac, where the cross-check finds four files git ignores (O1) |
+| Line coverage | 96.1% (3,330 of 3,466 lines); branches 88.4% (1,828 of 2,068); functions 96.6% (225 of 233) |
+| Mutants | 6,870 in 26 files |
+| Killed | 4,795: 4,646 by a failing test, 149 by running past their time |
+| Survivors | 2,074: 1,698 survived, 376 with no test on their line |
+| Mutation score | 69.8% of all mutants; 73.9% of the mutants a test runs |
+| Survivors of `serialize.ts`, run against the desktop | 423: 150 held by a desktop test, 272 gaps, 1 equivalent |
+| Survivors of the other 25 files, read | 1,651: 36 equivalent, 1,615 gaps in org's own tests |
+| Findings | 14 (O1 to O14) |
+| Verdicts on the 30 files | 25 keep, 5 fix, 0 merge, 0 delete |
+
+What it means in plain words. The org tests run almost every line of the package (96%). Seven of every ten bugs planted in those lines make a test fail. The gap sits mostly where the package writes and reads the drawer's keys and where it reads text edited outside Aleph: a view's sort, a field's default, the app that changed a row last, a place's coordinates, a date that can't exist, a link with a bracket missing. For the serializer, the desktop's walk of saves turned out to compare each save with a full render made by the same serializer (O3), so it can't see a change that both make alike; the loads of the saved files in the desktop's other tests catch 150 of the serializer's 423 survivors. Two org tests can pass without testing what they name: the cross-check with uniorg runs only on this Mac, on files from before the folder of files (O1), and the home-zone test holds only in a forked test process (O2). No test is proposed for deletion.
+
+### Coverage and mutation score by file
+
+Coverage from vitest's v8 provider over all of `src`; the mutants from Stryker. `index.ts` holds re-exports alone: 0% of its 26 lines run, since every test imports the module it tests, and it has no mutants. The last two columns sort the survivors (section "The other survivors, read").
+
+| File | Code lines | Line % | Branch % | Function % | Mutants | Killed | Survived | No coverage | Score % | Equivalent | Gap |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [aliases.ts](../packages/org/src/aliases.ts) | 32 | 100.0 | 100.0 | 100.0 | 74 | 67 | 7 | 0 | 90.5 | 4 | 3 |
+| [cut.ts](../packages/org/src/cut.ts) | 350 | 95.4 | 87.2 | 83.3 | 630 | 444 | 159 | 27 | 70.5 | 0 | 186 |
+| [folder.ts](../packages/org/src/folder.ts) | 280 | 100.0 | 90.5 | 100.0 | 673 | 511 | 138 | 24 | 75.9 | 0 | 162 |
+| [fragment.ts](../packages/org/src/fragment.ts) | 91 | 100.0 | 89.5 | 100.0 | 82 | 50 | 32 | 0 | 61.0 | 0 | 32 |
+| [heading-line.ts](../packages/org/src/heading-line.ts) | 15 | 100.0 | 100.0 | 100.0 | 31 | 28 | 3 | 0 | 90.3 | 2 | 1 |
+| [heading-tags.ts](../packages/org/src/heading-tags.ts) | 18 | 100.0 | 100.0 | 100.0 | 62 | 52 | 10 | 0 | 83.9 | 0 | 10 |
+| [links.ts](../packages/org/src/links.ts) | 181 | 95.6 | 87.3 | 100.0 | 291 | 227 | 48 | 16 | 78.0 | 0 | 64 |
+| [merge.ts](../packages/org/src/merge.ts) | 181 | 96.7 | 82.1 | 100.0 | 389 | 263 | 112 | 14 | 67.6 | 0 | 126 |
+| [note.ts](../packages/org/src/note.ts) | 22 | 100.0 | 100.0 | 100.0 | 59 | 51 | 8 | 0 | 86.4 | 4 | 4 |
+| [parse.ts](../packages/org/src/parse.ts) | 400 | 97.8 | 97.0 | 100.0 | 757 | 487 | 240 | 30 | 64.3 | 3 | 267 |
+| [part.ts](../packages/org/src/part.ts) | 378 | 99.7 | 98.8 | 100.0 | 763 | 568 | 194 | 1 | 74.4 | 0 | 195 |
+| [position.ts](../packages/org/src/position.ts) | 20 | 80.0 | 66.7 | 100.0 | 29 | 20 | 5 | 4 | 69.0 | 0 | 9 |
+| [properties-outline.ts](../packages/org/src/properties-outline.ts) | 70 | 100.0 | 96.0 | 100.0 | 144 | 130 | 13 | 0 | 90.9 | 6 | 7 |
+| [property-values.ts](../packages/org/src/property-values.ts) | 48 | 93.8 | 79.2 | 100.0 | 89 | 66 | 21 | 2 | 74.2 | 7 | 16 |
+| [quote-block.ts](../packages/org/src/quote-block.ts) | 19 | 100.0 | 100.0 | 100.0 | 38 | 33 | 5 | 0 | 86.8 | 0 | 5 |
+| [sections.ts](../packages/org/src/sections.ts) | 120 | 88.3 | 93.2 | 88.9 | 250 | 167 | 36 | 47 | 66.8 | 0 | 83 |
+| [serialize-types.ts](../packages/org/src/serialize-types.ts) | 45 | 100.0 | 100.0 | 100.0 | 7 | 6 | 1 | 0 | 85.7 | 1 | 0 |
+| [serialize.ts](../packages/org/src/serialize.ts) | 522 | 93.7 | 74.3 | 100.0 | 1,115 | 692 | 268 | 155 | 62.1 | 1 | 272, and 150 held |
+| [slugify.ts](../packages/org/src/slugify.ts) | 91 | 93.4 | 90.9 | 100.0 | 192 | 125 | 42 | 25 | 65.1 | 0 | 67 |
+| [src-block.ts](../packages/org/src/src-block.ts) | 29 | 100.0 | 100.0 | 100.0 | 80 | 66 | 14 | 0 | 82.5 | 0 | 14 |
+| [tag-field-settings.ts](../packages/org/src/tag-field-settings.ts) | 53 | 100.0 | 93.9 | 100.0 | 123 | 107 | 15 | 1 | 87.0 | 9 | 7 |
+| [task-keyword.ts](../packages/org/src/task-keyword.ts) | 16 | 100.0 | 100.0 | 100.0 | 34 | 34 | 0 | 0 | 100.0 | 0 | 0 |
+| [timestamp.ts](../packages/org/src/timestamp.ts) | 68 | 92.6 | 71.4 | 100.0 | 207 | 106 | 82 | 19 | 51.2 | 0 | 101 |
+| [trash.ts](../packages/org/src/trash.ts) | 212 | 98.6 | 92.1 | 100.0 | 352 | 268 | 79 | 5 | 76.1 | 0 | 84 |
+| [types.ts](../packages/org/src/types.ts) | 68 | 100.0 | 100.0 | 100.0 | 97 | 8 | 89 | 0 | 8.2 | 0 | 89 |
+| [version-page.ts](../packages/org/src/version-page.ts) | 111 | 98.2 | 87.8 | 100.0 | 302 | 219 | 77 | 6 | 72.5 | 0 | 83 |
+| All files | 3,466 | 96.1 | 88.4 | 96.6 | 6,870 | 4,795 | 1,698 | 376 | 69.8 | 37 | 1,887, and 150 held |
+
+The functions no org test runs: `dropSubtree`, `dropAll` and the class `CutSet` in [cut.ts](../packages/org/src/cut.ts#L428), and `scanFile` in [sections.ts](../packages/org/src/sections.ts#L131). The desktop calls each of them (O13).
+
+### The survivors of serialize.ts, against the desktop
+
+`serialize.ts` has no test file of its own: 17 org test files import it, and its branch coverage is the package's lowest after `position.ts` and `timestamp.ts` (74.3%). Its 423 survivors were each planted in a scratch copy of the desktop and run through the memory guard against four files: [org-writer.test.ts](../packages/desktop/electron/main/org-sync/org-writer.test.ts) (the writer's walk: the 23 cases of the shared walk, the 500-step walk away from home, and the shorter cases), [kept-index.test.ts](../packages/desktop/electron/main/org-sync/kept-index.test.ts) (45 cases, each comparing the kept index with one a load of the saved files builds), the desktop's [folder.test.ts](../packages/desktop/electron/main/org-sync/folder.test.ts) (the corpus written, loaded and written again) and the load walk of [document.test.ts](../packages/desktop/electron/main/document/document.test.ts#L165) (six seeds of 400 steps, the saved files loaded every 50). The writer's three long walks (2,000 steps twice and 1,000, 112 seconds of its 124) were left out of the first pass and run in a second pass on the 150 held, to see which the writer's walk alone fails on, and on a sample of 15 gaps at the walk's own lines, with the long walks in.
+
+| Lines | What they write | Survivors | Held | The file that failed first | Of the held, the writer's walk alone | Gap | Equivalent | Lines of the gaps |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [64 to 91](../packages/org/src/serialize.ts#L64) | Calendar pruning, and a quiet year’s file | 15 | 1 | org-writer 1 | 1 | 14 | 0 | 73 to 77, 81, 88 to 90 |
+| [93 to 111](../packages/org/src/serialize.ts#L93) | a placement’s link line | 6 | 0 | none | 0 | 5 | 1 | 106, 109 |
+| [113 to 192](../packages/org/src/serialize.ts#L113) | a block’s heading, planning line, and the copy’s plain flavour | 9 | 3 | org-writer 3 | 3 | 6 | 0 | 139, 157, 175 to 176 |
+| [193 to 286](../packages/org/src/serialize.ts#L193) | a block’s drawer keys | 92 | 44 | kept-index 35, folder 7, document 2 | 0 | 48 | 0 | 198 to 200, 203 to 207, 210 to 216, 219 to 221, 224, 240 to 242, 245, 248, 251, 260 to 261, 266, 270, 275 |
+| [287 to 327](../packages/org/src/serialize.ts#L287) | a definition’s drawer | 72 | 41 | kept-index 21, document 20 | 0 | 31 | 0 | 292, 303, 310 to 325 |
+| [328 to 372](../packages/org/src/serialize.ts#L328) | a tag’s drawer | 21 | 8 | kept-index 8 | 4 | 13 | 0 | 332, 336, 340, 345, 349, 352, 366 to 367, 370 |
+| [373 to 466](../packages/org/src/serialize.ts#L373) | the Properties outline | 23 | 2 | kept-index 1, org-writer 1 | 2 | 21 | 0 | 387, 403 to 405, 413 to 414, 419, 440 to 441, 458 to 460 |
+| [467 to 522](../packages/org/src/serialize.ts#L467) | the walk: dated headings, the trace | 16 | 0 | none | 0 | 16 | 0 | 496 to 502, 519 |
+| [523 to 662](../packages/org/src/serialize.ts#L523) | the walk: placements, the Properties and Tags anchors, the Calendar’s depths | 66 | 10 | kept-index 7, org-writer 3 | 7 | 56 | 0 | 533, 544, 548, 586 to 589, 594 to 596, 605 to 607, 612 to 613, 619, 626, 634, 645, 653, 658 |
+| [663 to 732](../packages/org/src/serialize.ts#L663) | a node’s file, a year or a month in its file, `serialize` | 22 | 1 | org-writer 1 | 1 | 21 | 0 | 676, 684, 696 to 697, 702, 705 to 710, 728 to 729 |
+| [733 to 757](../packages/org/src/serialize.ts#L733) | `serializeFolder`: anchors and strays | 9 | 0 | none | 0 | 9 | 0 | 746 to 750, 754 to 755 |
+| [758 to 837](../packages/org/src/serialize.ts#L758) | `serializeFiles`: one file alone | 36 | 16 | org-writer 16 | 16 | 20 | 0 | 798, 804 to 806, 809 to 812, 816 to 817, 824, 833 |
+| [838 to 889](../packages/org/src/serialize.ts#L838) | `serializeSubtree`: the clipboard | 2 | 0 | none | 0 | 2 | 0 | 877, 884 |
+| [890 to 928](../packages/org/src/serialize.ts#L890) | `serializeTrash`: the trash file | 34 | 24 | document 14, kept-index 10 | 0 | 10 | 0 | 904, 908, 912, 915 to 917 |
+| All | | 423 | 150 | | 34 | 272 | 1 | |
+
+Of the 150 held, the writer's walk alone (its cases, the walk away from home and its short cases) failed on 34: the task settings of a tag, the walk's placements, a node's file and one file rendered alone, where a save by heading and a full render can differ. The other 116 failed only in the tests that load the saved files. Counted by the file that failed first in the four-file run: `kept-index.test.ts` 82, the load walk of `document.test.ts` 36, `org-writer.test.ts` 25, the desktop's `folder.test.ts` 7. A sample of 15 gaps at the walk's own lines (lines 73, 88, 498, 519, 533, 548, 588, 626, 658, 684, 708, 750, 798, 816 and 833) ran again with the writer's long walks in, 73 seconds each: all 15 passed. The one equivalent is line 94, the first entry of a cache of stars that no heading at level 0 reads.
+
+What the gaps change, by group. A save drops a drawer key or writes one with no value (O4). A definition's drawer loses its `:END:`, which a load forgives until a definition has a note. A row the data no longer holds throws where the comment promises an empty line (`entry?.[0]` made `entry[0]`). The Calendar keeps or drops an empty day, month or year's file wrongly. The Properties outline writes a property with no values, or a value written in full twice. A file rendered alone keeps the preamble or Root's strays on the wrong file. The clipboard's plain flavour loses its code, its quote and its outline. The trash file writes a tag or a definition as a plain block.
+
+### The other survivors, read
+
+Every survivor of the other 25 files, grouped by the lines it sits on and the behaviour it would change. A group's mutants are counted by the line they start on.
+
+| File | The behaviour no org test holds, or why none changes | Class | Mutants | Lines |
+| --- | --- | --- | --- | --- |
+| [aliases.ts](../packages/org/src/aliases.ts) | loop ends that read past the text and stop alike | equivalent | 4 | 10 to 11, 30 |
+| [aliases.ts](../packages/org/src/aliases.ts) | a quoted name ending in a lone backslash | gap | 3 | 18 |
+| [cut.ts](../packages/org/src/cut.ts) | a heading line's trailing spaces, a file top's id and title | gap | 15 | 66 to 70, 78, 82, 149 to 151, 157 |
+| [cut.ts](../packages/org/src/cut.ts) | a scan of a Properties outline, a planning line, a link key, a dated heading | gap | 48 | 100, 104 to 106, 111 to 113, 119, 123, 127 to 133, 142 |
+| [cut.ts](../packages/org/src/cut.ts) | a trace that doesn't add up, a splice whose pages changed shape | gap | 26 | 208 to 211, 217, 226, 231 to 233, 265, 299, 305 |
+| [cut.ts](../packages/org/src/cut.ts) | the cut's lists and lookups: idAt past the end, topsOf, topIndex of a block placed twice | gap | 44 | 333 to 334, 338 to 339, 344 to 351, 363 to 368, 384 to 385, 397, 402 to 411, 417 to 421 |
+| [cut.ts](../packages/org/src/cut.ts) | dropSubtree, dropAll, copyInto and CutSet: called by the desktop (file-scope.ts), run by no org test | gap | 43 | 428 to 429, 439 to 440, 451 to 452, 457 to 458, 479, 483 to 484, 495 to 500, 522 to 531 |
+| [cut.ts](../packages/org/src/cut.ts) | restar by more than one level | gap | 6 | 52 to 55 |
+| [cut.ts](../packages/org/src/cut.ts) | the scan patterns | gap | 4 | 30, 47 |
+| [folder.ts](../packages/org/src/folder.ts) | a file's top edited outside Aleph: no drawer, a drawer not closed, a planning line, a title elsewhere | gap | 49 | 120, 131 to 132, 153, 158 to 159, 179 to 197, 204 |
+| [folder.ts](../packages/org/src/folder.ts) | the join: files read in order, years and months sorted, what it leaves out | gap | 42 | 210 to 211, 226, 251, 271, 275 to 276, 284 to 287, 291 to 297, 302, 308 to 310, 319 |
+| [folder.ts](../packages/org/src/folder.ts) | the split of one text: a drawer's :ID: and :CREATED: in other case or spacing, a planning line, strays | gap | 61 | 340 to 341, 345 to 348, 362 to 371, 389, 417, 421 to 422, 427 to 432, 442 to 445, 451 |
+| [folder.ts](../packages/org/src/folder.ts) | file names: a month 13, a Library month with a sign, a time that is no number | gap | 10 | 51, 81, 86 to 88, 94 |
+| [fragment.ts](../packages/org/src/fragment.ts) | a lone carriage return in a pasted text | gap | 1 | 33 |
+| [fragment.ts](../packages/org/src/fragment.ts) | a code block that lost its drawer: the branches a test leaves out | gap | 16 | 56 to 61, 65 |
+| [fragment.ts](../packages/org/src/fragment.ts) | a fresh block's empty fields: a test reads only the fields it names | gap | 15 | 81, 85 to 89, 97 to 103, 116 to 120, 126 |
+| [heading-line.ts](../packages/org/src/heading-line.ts) | a row text holding a line break | gap | 1 | 40 |
+| [heading-line.ts](../packages/org/src/heading-line.ts) | the text after the stars always starts with a space | equivalent | 2 | 32 to 35 |
+| [heading-tags.ts](../packages/org/src/heading-tags.ts) | a colon run inside a heading, before the end | gap | 1 | 26 |
+| [heading-tags.ts](../packages/org/src/heading-tags.ts) | a run holding an empty tag (::) | gap | 6 | 29, 44 |
+| [heading-tags.ts](../packages/org/src/heading-tags.ts) | a two-space run holding a word that is no tag | gap | 3 | 34 to 35 |
+| [links.ts](../packages/org/src/links.ts) | a file link whose label holds a link; a web link | gap | 20 | 90 to 97, 101 to 107, 120 |
+| [links.ts](../packages/org/src/links.ts) | a ref placement whose label holds a link, or with text after it | gap | 19 | 218, 225 to 230, 235 to 240, 247 to 248 |
+| [links.ts](../packages/org/src/links.ts) | a link with no ] or no [ after its id, a link at the text end | gap | 11 | 26, 36, 54 to 59, 64, 201 |
+| [links.ts](../packages/org/src/links.ts) | a label holding a line break flattens to its first line | gap | 1 | 139 |
+| [links.ts](../packages/org/src/links.ts) | flattening: text before and after links, web links, labels in order | gap | 13 | 146 to 149, 155 to 157, 167 to 169, 176 |
+| [merge.ts](../packages/org/src/merge.ts) | the heading scanner: a planning line before the drawer, an indented drawer, a file with no last newline | gap | 33 | 34 to 36, 68 to 71, 77 to 83, 89 to 94 |
+| [merge.ts](../packages/org/src/merge.ts) | keys for headings with no id and for link lines written twice | gap | 17 | 112 to 114, 118 to 123 |
+| [merge.ts](../packages/org/src/merge.ts) | the list merge when both sides insert or reorder | gap | 18 | 133, 146, 155, 162 to 165 |
+| [merge.ts](../packages/org/src/merge.ts) | placing a moved block among its new siblings, and writing the result | gap | 24 | 247, 252 to 256, 261 to 264, 270 to 273 |
+| [merge.ts](../packages/org/src/merge.ts) | the choice of a block's lines and parent when both sides changed, and copies | gap | 34 | 188 to 197, 212, 217 to 219, 227 to 231, 236 to 237 |
+| [note.ts](../packages/org/src/note.ts) | a lone carriage return | gap | 1 | 37 |
+| [note.ts](../packages/org/src/note.ts) | trimming loops that stop alike | equivalent | 4 | 42 to 43 |
+| [note.ts](../packages/org/src/note.ts) | a note line holding ,* inside it, or an indented planning word, read back | gap | 3 | 13 |
+| [parse.ts](../packages/org/src/parse.ts) | drawer keys a load reads that no org test asserts: :LAST_REPEAT:, :TYPE:, :MULTI:, :VALUES:, :SUGGEST:, :SET_BY:, :DEFAULT:, :PART_OF:, :FROM_PARENT:, :REQUIRED:, :TEMPLATE_DELETED:, :ORIGIN:, :CHANGED_BY:, :MADE_AT:, :GEO:, :RADIUS:, :QUIET:, :ALEPH_ROLE:, :QUERY:, :FROM:, :TO:, :SORT:, :GROUP:, :FILTER:, :FILTER_QUERY:, :SHOW:, :TEMPLATE_TAG:, :TEMPLATE_SOURCE:, :TASK_*:, :EXTENDS:, a reserved key with no arm | gap | 223 | 439 to 441, 451 to 459, 463 to 470, 476 to 492, 496 to 504, 513 to 551, 563 to 570, 574 to 582, 592 |
+| [parse.ts](../packages/org/src/parse.ts) | line splitting, stars, trailing spaces, body counts | gap | 21 | 56, 62, 74 to 75, 90, 381, 415, 599 |
+| [parse.ts](../packages/org/src/parse.ts) | a planning line: CLOSED with other words, kept entries | gap | 6 | 94, 104, 111, 116 |
+| [parse.ts](../packages/org/src/parse.ts) | a fresh block's empty fields, and which kind reads its body | gap | 17 | 203 to 205, 217 to 223, 236, 263, 287, 294 to 297, 302, 315 |
+| [parse.ts](../packages/org/src/parse.ts) | where a chunk ends: the blocks are the same | equivalent | 3 | 640 |
+| [part.ts](../packages/org/src/part.ts) | Properties outlines kept whole, and the list ends the walk computes | gap | 57 | 88 to 91, 108 to 113, 117 to 119, 123, 129 to 142, 159 to 166, 185, 189 |
+| [part.ts](../packages/org/src/part.ts) | which subtrees a part keeps whole, marks and reach of asked headings | gap | 31 | 201 to 204, 214, 236, 244, 254 to 255, 265, 284, 289, 294, 299 to 300, 307 to 309, 315 to 320 |
+| [part.ts](../packages/org/src/part.ts) | two lists read alike: runs at the start and end, keys placed once, alike checks | gap | 62 | 332 to 334, 339, 348, 352 to 354, 360, 370, 374, 378, 382 to 385, 389, 406 to 415, 429 to 430, 437 to 438 |
+| [part.ts](../packages/org/src/part.ts) | what is left out between the runs, ajar and windowed bookkeeping | gap | 45 | 452 to 453, 462 to 463, 468 to 469, 491, 501, 507 to 508, 513, 517 to 519, 524 to 526, 530 |
+| [position.ts](../packages/org/src/position.ts) | the two errors indexToKey throws | gap | 9 | 15 to 16, 29 to 30 |
+| [properties-outline.ts](../packages/org/src/properties-outline.ts) | a property heading with spaces or no title, a value heading with rows, the folded count | gap | 7 | 38 to 41, 83, 89, 105 to 107 |
+| [properties-outline.ts](../packages/org/src/properties-outline.ts) | a fast path that returns what the walk returns | equivalent | 6 | 71 |
+| [property-values.ts](../packages/org/src/property-values.ts) | extractInlineLinks over brackets that are no link, or a link at the second character | gap | 8 | 22 to 28, 36 |
+| [property-values.ts](../packages/org/src/property-values.ts) | scans that find the same links either way | equivalent | 7 | 38, 59, 76 |
+| [property-values.ts](../packages/org/src/property-values.ts) | a value line with spaces at its ends | gap | 1 | 58 |
+| [property-values.ts](../packages/org/src/property-values.ts) | a list of links with a malformed one in it | gap | 7 | 70 to 73 |
+| [quote-block.ts](../packages/org/src/quote-block.ts) | a passage with spaces at its ends | gap | 1 | 37 |
+| [quote-block.ts](../packages/org/src/quote-block.ts) | a begin or end marker with text before it or trailing spaces | gap | 4 | 13 to 14 |
+| [sections.ts](../packages/org/src/sections.ts) | the heading scanner: a planning line, an indented drawer, a drawer not closed | gap | 20 | 17, 32 to 33, 37 to 40, 46 to 52 |
+| [sections.ts](../packages/org/src/sections.ts) | scanFile: run by the desktop (version-scan.ts), by no org test | gap | 45 | 131 to 142 |
+| [sections.ts](../packages/org/src/sections.ts) | changes reaching the pages of a clone placed several times | gap | 5 | 154, 166, 177 to 179, 183 |
+| [sections.ts](../packages/org/src/sections.ts) | a heading written twice, a file with no last newline, levels that skip | gap | 13 | 70, 76, 84, 97, 105, 111, 121 |
+| [serialize-types.ts](../packages/org/src/serialize-types.ts) | an initial list the caller replaces | equivalent | 1 | 224 |
+| [slugify.ts](../packages/org/src/slugify.ts) | the character classes at their edges: ! / : @ [ ` { ~, 0 and 9, A and Z | gap | 51 | 16 to 22, 28, 32 |
+| [slugify.ts](../packages/org/src/slugify.ts) | a key whose id prefix collides, a slug no definition holds | gap | 5 | 88, 94, 109, 139 |
+| [slugify.ts](../packages/org/src/slugify.ts) | a name with leading separators, underscores, or other scripts | gap | 11 | 47 to 49, 55 to 56 |
+| [src-block.ts](../packages/org/src/src-block.ts) | a header with spaces at its ends | gap | 5 | 29, 53 |
+| [src-block.ts](../packages/org/src/src-block.ts) | code indented with tabs | gap | 4 | 43 |
+| [src-block.ts](../packages/org/src/src-block.ts) | a line of code holding ,* or ,#+ in its middle loses its comma on load | gap | 1 | 11 |
+| [src-block.ts](../packages/org/src/src-block.ts) | begin and end markers with text before or after them | gap | 4 | 14 to 15 |
+| [tag-field-settings.ts](../packages/org/src/tag-field-settings.ts) | the separators between entries, and #tag t for a field that is part of | gap | 3 | 81, 85 |
+| [tag-field-settings.ts](../packages/org/src/tag-field-settings.ts) | the same scanner as aliases: loop ends that stop alike | equivalent | 9 | 28 to 32, 36, 49 |
+| [tag-field-settings.ts](../packages/org/src/tag-field-settings.ts) | a quoted heading ending in a lone backslash | gap | 3 | 37 |
+| [tag-field-settings.ts](../packages/org/src/tag-field-settings.ts) | a word with no tag, or a tag with nothing after it, at the end | gap | 1 | 63 |
+| [timestamp.ts](../packages/org/src/timestamp.ts) | RFC 3339 times with no offset, and the Date.parse fallback | gap | 54 | 43, 54 to 56, 60 to 63, 71 to 79 |
+| [timestamp.ts](../packages/org/src/timestamp.ts) | a time that is no number | gap | 1 | 18 |
+| [timestamp.ts](../packages/org/src/timestamp.ts) | invalid dates and times: month 13, day 32, 30 February, 24:00 | gap | 31 | 24 to 30, 35 to 38 |
+| [timestamp.ts](../packages/org/src/timestamp.ts) | parseOrgLocalTimestamp with an invalid date or time, or spaces | gap | 14 | 90 to 91, 95 |
+| [timestamp.ts](../packages/org/src/timestamp.ts) | an id that holds no time reads as no creation | gap | 1 | 106 |
+| [trash.ts](../packages/org/src/trash.ts) | entries under entries, places held by another entry, rows already placed | gap | 31 | 216 to 219, 227 to 229, 241, 248, 259, 269 to 271, 275 to 277, 287, 298 to 302 |
+| [trash.ts](../packages/org/src/trash.ts) | a trash place's link with no label, a code block's label, a root with no id | gap | 12 | 38 to 40, 67, 74, 84, 88, 92, 96 |
+| [trash.ts](../packages/org/src/trash.ts) | grafting into a Calendar: days and months made in date order, a place whose parent is gone | gap | 29 | 105, 131, 137, 149, 154, 158 to 163, 176, 182 to 183, 187 |
+| [trash.ts](../packages/org/src/trash.ts) | reading a dated heading at each depth | gap | 12 | 203 to 209, 214 |
+| [types.ts](../packages/org/src/types.ts) | Aleph's own drawer keys: a field named after one (Sort, Kind, Color...) takes its id suffix; no test names one | gap | 49 | 246 to 293, 298 to 303 |
+| [types.ts](../packages/org/src/types.ts) | Org's property keys: four of 41 are held by leaf.test.ts | gap | 39 | 318 to 325 |
+| [types.ts](../packages/org/src/types.ts) | the anchors listed: an anchor pinned elsewhere | gap | 1 | 365 |
+| [version-page.ts](../packages/org/src/version-page.ts) | the heading scanner: a planning line, an indented drawer, a drawer not closed | gap | 30 | 30 to 37, 42 to 48, 54 to 55 |
+| [version-page.ts](../packages/org/src/version-page.ts) | a page that is gone, a file with no last newline, link lines | gap | 19 | 62, 72 to 74, 90 to 91, 96, 100 |
+| [version-page.ts](../packages/org/src/version-page.ts) | ghosts: where a removed row goes among siblings that moved, and its stars at other depths | gap | 34 | 101, 107 to 109, 115 to 132, 139, 150 to 152 |
+
+Three readings run through the table. The drawer's keys are written by `serialize.ts` and read by `parse.ts`, and the org tests hold about a third of them each way; the survivors of the two files pair up key by key (O4). Five files read a heading's `:ID:` from the lines under it with the same code, and the same shapes survive in each (O9). The lowest scores are `types.ts` (8.2%: its lists of key names, O14), `timestamp.ts` (51.2%, O7), `fragment.ts` (61%: a pasted block's empty fields), `serialize.ts` (62.1%), `parse.ts` (64.3%) and `merge.ts` (67.6%, O8).
+
+### Findings
+
+The ids O1 to O14 are step 3's findings, as the plan names org's (decision 2). Table 1.2's rows O1 to O15 are write paths outside the channels, and keep their ids there.
+
+| Id | File and line | Question | What is wrong | Evidence | What holds the behaviour now | Confidence | State |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| O1 | [uniorg-crosscheck.test.ts:29](../packages/org/src/uniorg-crosscheck.test.ts#L29) | relevance | The cross-check of the scanner with `uniorg-parse` (heading levels, tags, drawer keys and values) reads four files at the repository's root that git ignores: one text each, from before the folder of files (EA12a), the newest from 2026-09-30. Every scratch worktree, cloud run and fresh clone skips it (`describe.skipIf`); on this Mac it runs and passes, 8 tests. Run over the committed corpus in a scratch copy it fails 4 of 18: its comparison predates the Properties outline and the quote and code blocks, which Aleph reads otherwise by design. Its comments name a heading from those files. | `git check-ignore -v ACME.org workspace.org`; the scratch probe in How it was measured | Nothing on committed input. [parse.test.ts](../packages/org/src/parse.test.ts#L55) holds the scanner's own divergences by fixed cases; [src-block.test.ts](../packages/org/src/src-block.test.ts#L185) and [inline-code-crosscheck.test.ts](../packages/org/src/inline-code-crosscheck.test.ts) compare a code block and inline code with uniorg | high | open |
+| O2 | [home-zone.test.ts:15](../packages/org/src/home-zone.test.ts#L15) | health | The test moves the clock by setting `process.env.TZ` before each case. Node applies that to the clock only in a process's main thread. Under vitest's `threads` pool, which Stryker uses unless told otherwise, the first and third cases fail and the second passes on the Mac's own zone, holding nothing away from home. The package's config names no pool, so it runs under vitest 3's default, `forks`, where all three hold. [org-writer:596](../packages/desktop/electron/main/org-sync/org-writer.test.ts#L596) moves the clock the same way and checks the zone it reads, never the clock. | `pnpm vitest run src/home-zone.test.ts --pool=threads` in `packages/org`: 2 failed | the test itself, under `forks` | high | open |
+| O3 | [org-writer:340](../packages/desktop/electron/main/org-sync/org-writer.test.ts#L340), [org-writer:341](../packages/desktop/electron/main/org-sync/org-writer.test.ts#L341) | power | The writer's walk compares each save with a full render, and the joined files with `serialize` of the index: both sides come from `serialize.ts`. A change to what the serializer writes, made alike for every render, passes it. Of the 423 survivors of `serialize.ts`, 34, all among the 150 the four files hold, and none of a sample of 15 more with its long walks in failed in the writer's walk; the loads of the saved files killed the other 116. Section 1 counts the walk as the saves' column; it holds the save by heading to the full render, and the files' content to nothing. | the table above, and `sed -n 338,342p packages/desktop/electron/main/org-sync/org-writer.test.ts` | the loads in [document:165](../packages/desktop/electron/main/document/document.test.ts#L165) and [kept-index.test.ts](../packages/desktop/electron/main/org-sync/kept-index.test.ts); org's expected texts | high | open |
+| O4 | [serialize.ts:198](../packages/org/src/serialize.ts#L198) to [serialize.ts:370](../packages/org/src/serialize.ts#L370), [parse.ts:439](../packages/org/src/parse.ts#L439) to [parse.ts:592](../packages/org/src/parse.ts#L592) | coverage | Drawer keys whose writing or reading no test run here holds: on a block, `:CHANGED_BY:`, `:MADE_AT:`, `:GEO:`, `:RADIUS:`, `:QUIET:`, `:ALEPH_ROLE:`, `:SORT:`, `:FILTER_QUERY:`, `:REQUIRED:` and `:LAST_REPEAT:`; on a definition, `:SET_BY:`, `:SUGGEST:`, `:DEFAULT:`, `:INVERSE:`, `:PART_OF:`, `:FROM_PARENT:`, `:ALEPH_ROLE:` and the drawer's `:END:`; on a tag, `:ALEPH_ROLE:` and the spaces between the names `:EXTENDS:` holds. On the reader's side, `parse.ts` keeps survivors on the arms that read 34 keys, these among them. A save that dropped one of them, or a load that misread it, passes every org test and the four desktop files above. | the gap rows of the table above; `grep -c ":SORT:\|:DEFAULT:\|:TASK_FIELD:" packages/org/src/*.test.ts` | nothing found; the desktop's unit tests of each feature (step 6's to read) | high | open |
+| O5 | [src-block.ts:11](../packages/org/src/src-block.ts#L11), [note.ts:13](../packages/org/src/note.ts#L13) | coverage | The comma escape's patterns are anchored at a line's start. With the anchor gone, a line of code holding `,*` or `,#+` in its middle (Python's `f(a,*b)`) loses its comma on every load, and a note line likewise; no test has such a line, so the mutant survives. The same holds for an indented planning word in a note read back. | the survivors at those lines | nothing | high | open |
+| O6 | [heading-tags.ts:26](../packages/org/src/heading-tags.ts#L26), [heading-tags.ts:34](../packages/org/src/heading-tags.ts#L34) | coverage | A heading with a colon run before its end (`see :x: later`) and a two-space run holding a word that is no tag (`ratio  :1.5:`) are in no test. With the tag pattern unanchored, the first loses the text after the run on load. | the survivors at those lines | nothing | high | open |
+| O7 | [timestamp.ts:24](../packages/org/src/timestamp.ts#L24) to [timestamp.ts:106](../packages/org/src/timestamp.ts#L106) | coverage | No test gives a date or time that can't exist (month 13, 30 February, 24:00), an RFC 3339 time with no offset (19 mutants with no coverage), or a drawer with no `:CREATED:` on an id that holds no time. Each check could go and every test would pass; the last would give such a row a creation in 1970. | the survivors in the file: 101 of 207 mutants | nothing | high | open |
+| O8 | [merge.ts](../packages/org/src/merge.ts) | coverage | The three-way merge of an edit made outside Aleph while Aleph has one unsaved scores 67.6%: 126 survivors in the list merge when both sides insert or reorder, the choice of a block's lines and parent when both changed, copies, and placing a moved block among its new siblings. [workspace-session.ts](../packages/desktop/electron/main/workspace-session.ts#L2557) calls it at three places. | the survivors in the file | the 14 cases of [merge.test.ts](../packages/org/src/merge.test.ts); the desktop's tests of a live reload, step 6's to read | medium | open |
+| O9 | [merge.ts:67](../packages/org/src/merge.ts#L67), [sections.ts:36](../packages/org/src/sections.ts#L36), [version-page.ts:33](../packages/org/src/version-page.ts#L33), [folder.ts:340](../packages/org/src/folder.ts#L340) | redundancy | `headingLevel` and `drawerId`, which read a heading's `:ID:` from under a planning line, are written three times line for line, and a fourth time in the folder's reader. Each copy keeps survivors on the same shapes: a planning line before the drawer, an indented drawer, a drawer left open. | `grep -n "PLANNING.test(lines\[" packages/org/src/*.ts` | each copy by its own file's tests | high | open, for the cleanup |
+| O10 | [leaf.test.ts:252](../packages/org/src/leaf.test.ts#L252) | redundancy | Two of the "port-specific guards" hold rules [heading-tags.test.ts](../packages/org/src/heading-tags.test.ts#L47) holds: one space before a colon run, and a run with a space inside. Two cases are its own: a tag with accented letters, and two tags after two spaces. | `sed -n 252,261p packages/org/src/leaf.test.ts` | [heading-tags:17](../packages/org/src/heading-tags.test.ts#L17), [heading-tags:47](../packages/org/src/heading-tags.test.ts#L47), [heading-tags:54](../packages/org/src/heading-tags.test.ts#L54) | high | open |
+| O11 | [cut.test.ts:28](../packages/org/src/cut.test.ts#L28), [cut.test.ts:320](../packages/org/src/cut.test.ts#L320), [part.test.ts:734](../packages/org/src/part.test.ts#L734) | redundancy | The seeded generator is written twice, in `cut.test.ts` and `part.test.ts`, and `cut.test.ts`'s workspace starts as a copy of `folder.test.ts`'s. jscpd finds 12 repeated passages in org's tests, 124 lines (2.58%), most of them these and the set-up lines every file repeats. | the jscpd run in How it was measured | an upkeep cost alone: no behaviour depends on it | high | open |
+| O12 | [leaf.test.ts:1](../packages/org/src/leaf.test.ts#L1), [parse.test.ts:1](../packages/org/src/parse.test.ts#L1), [later-values.test.ts:1](../packages/org/src/later-values.test.ts#L1) | relevance | Three headers describe what is gone. `leaf.test.ts` and `parse.test.ts` say they are ported verbatim from a Rust module in `packages/desktop/src-tauri`, deleted on 2026-09-22 with the parity bar it served (`a118e778`); their cases hold the TypeScript as it is. `later-values.test.ts` says Aleph writes a field's later values as `:key+:`; since `4f3544b7` (2026-11-24) it writes them as headings, as the file's first case checks. | `git show a118e778 --stat`; `git show 4f3544b7 -- packages/org/src/later-values.test.ts` | the cases themselves | high | open |
+| O13 | [cut.ts:428](../packages/org/src/cut.ts#L428), [cut.ts:457](../packages/org/src/cut.ts#L457), [cut.ts:520](../packages/org/src/cut.ts#L520), [sections.ts:131](../packages/org/src/sections.ts#L131) | coverage | `dropSubtree`, `dropAll`, `CutSet` and `scanFile` run in no org test: 47 of `sections.ts`'s mutants and 27 of `cut.ts`'s have no coverage. The desktop's save by heading ([file-scope.ts](../packages/desktop/electron/main/org-sync/file-scope.ts#L614)) and History's scan ([version-scan.ts](../packages/desktop/electron/main/history/version-scan.ts#L64)) call them. | the coverage report; `grep -rn "scanFile\|CutSet" packages/desktop/electron/main` | the writer's walk through `file-scope.ts` and [version-scan.test.ts](../packages/desktop/electron/main/history/version-scan.test.ts); this step ran neither for them | medium | open |
+| O14 | [types.ts:245](../packages/org/src/types.ts#L245), [types.ts:316](../packages/org/src/types.ts#L316) | coverage | The lists of Aleph's drawer keys and of the keys Org gives a meaning hold 92 names; a field named after one takes its id in its drawer key. Four names are tested ([leaf.test.ts:110](../packages/org/src/leaf.test.ts#L110)); any of the other 88 could be dropped from the lists and every test would pass. | the survivors in the file | four names by `leaf.test.ts` | medium | open |
+
+### Verdicts by file
+
+A test goes on the delete list only when the ledger names what holds its behaviour now, or shows the behaviour is gone (decision 9). None here qualifies.
+
+| File | Lines | Tests | Verdict | Why |
+| --- | --- | --- | --- | --- |
+| [aliases.test.ts](../packages/org/src/aliases.test.ts) | 81 | 9 | keep | Holds `:ALIASES:` both ways and its place in the drawer; 90.5% of `aliases.ts` killed |
+| [children-tag.test.ts](../packages/org/src/children-tag.test.ts) | 44 | 2 | keep | The only test of `:CHILDREN:` both ways |
+| [clippings-tag.test.ts](../packages/org/src/clippings-tag.test.ts) | 48 | 2 | keep | The only test of `:CLIPPINGS:` both ways, and that a row outside Tags writes none |
+| [cut.test.ts](../packages/org/src/cut.test.ts) | 467 | 13 | keep | Holds the cut against a scan of the text and E107's spliced cut over 51 seeds; it reads `HeadingCut`'s private lists by a cast, as its oracle needs; shares helpers with two files (O11) |
+| [drawer-times.test.ts](../packages/org/src/drawer-times.test.ts) | 131 | 9 | keep | Holds the user's answer of 2026-11-20 (every heading writes `:CREATED:`) and the Calendar's drawers |
+| [folder.test.ts](../packages/org/src/folder.test.ts) | 266 | 13 | keep | Holds the cut into files and the join; 75.9% of `folder.ts` killed, its gaps in files edited outside Aleph |
+| [fragment.test.ts](../packages/org/src/fragment.test.ts) | 131 | 11 | keep | The only test of a pasted fragment and of `serializeSubtree`'s shapes |
+| [heading-line.test.ts](../packages/org/src/heading-line.test.ts) | 26 | 3 | keep | Holds a heading as a load reads it against the parser itself |
+| [heading-tags.test.ts](../packages/org/src/heading-tags.test.ts) | 70 | 8 | keep | Holds the two-space rule from a seen data loss; takes the two cases O10 moves |
+| [hidden-fields.test.ts](../packages/org/src/hidden-fields.test.ts) | 66 | 4 | keep | The only test of `:HIDDEN:`, and of a day kept for it |
+| [home-zone.test.ts](../packages/org/src/home-zone.test.ts) | 93 | 3 | fix | O2: each case checks first that the clock moved, or the package's config names `pool: 'forks'` |
+| [inline-code-crosscheck.test.ts](../packages/org/src/inline-code-crosscheck.test.ts) | 99 | 3 | keep | Holds `@aleph/shared`'s `readInline` and `writeInline` against uniorg, which is org's dependency alone; step 4 counts it for shared |
+| [later-values.test.ts](../packages/org/src/later-values.test.ts) | 57 | 3 | fix | O12: its header; the reader of `:key+:` it holds stays, for files Emacs writes |
+| [leaf.test.ts](../packages/org/src/leaf.test.ts) | 339 | 42 | fix | O10: its two heading-tag guards move into `heading-tags.test.ts`, two cases kept; O12: its header. The other 40 tests hold timestamps, slugs, drawer keys, links and positions, most of them alone |
+| [leaner-files.test.ts](../packages/org/src/leaner-files.test.ts) | 149 | 9 | keep | Holds the user's answer at the leaner files' Step 8 |
+| [links.test.ts](../packages/org/src/links.test.ts) | 115 | 13 | keep | Holds escaped labels, file links, code and web links in labels, and bare placement lines |
+| [merge.test.ts](../packages/org/src/merge.test.ts) | 127 | 14 | keep | The only test of the three-way merge; its gaps are O8 |
+| [note.test.ts](../packages/org/src/note.test.ts) | 37 | 4 | keep | Holds the escape both ways; its gap is O5 |
+| [parse.test.ts](../packages/org/src/parse.test.ts) | 267 | 29 | fix | O12: its header; the cases hold the scanner's divergences from Org and the read in pieces over the desktop's corpus |
+| [part.test.ts](../packages/org/src/part.test.ts) | 743 | 29 | keep | Holds a reload's read in part over the corpus with 40 edits a file and 600 random outlines; 74.4% of `part.ts` killed |
+| [properties-outline.test.ts](../packages/org/src/properties-outline.test.ts) | 235 | 16 | keep | Holds the Properties outline both ways; 90.9% of its reader killed |
+| [quote-block.test.ts](../packages/org/src/quote-block.test.ts) | 196 | 17 | keep | The only test of quote blocks and `:NOTER_*:` |
+| [sections.test.ts](../packages/org/src/sections.test.ts) | 97 | 11 | keep | Holds which blocks a version changed; `scanFile` is O13 |
+| [src-block.test.ts](../packages/org/src/src-block.test.ts) | 200 | 17 | keep | Holds code blocks both ways and against uniorg; its gap is O5 |
+| [tag-color.test.ts](../packages/org/src/tag-color.test.ts) | 58 | 4 | keep | The only test of `:COLOR:` both ways |
+| [tag-field-settings.test.ts](../packages/org/src/tag-field-settings.test.ts) | 48 | 3 | keep | The only test of `:INVERSE_FOR:` and `:PART_OF_FOR:` |
+| [task-keyword.test.ts](../packages/org/src/task-keyword.test.ts) | 146 | 13 | keep | Kills every mutant of `task-keyword.ts`; holds the planning line both ways |
+| [trash.test.ts](../packages/org/src/trash.test.ts) | 256 | 14 | keep | Holds the trash file's graft, with the Calendar cases two bugs found |
+| [uniorg-crosscheck.test.ts](../packages/org/src/uniorg-crosscheck.test.ts) | 149 | 2 | fix | O1: it reads the committed corpus, sets apart the shapes Aleph reads otherwise by design, and quotes no heading of the user's |
+| [version-page.test.ts](../packages/org/src/version-page.test.ts) | 71 | 6 | keep | The only test of History's page at a version |
+
+### Against the plan
+
+| The plan said | Step 3 found |
+| --- | --- |
+| 327 tests in org | 325 in a fresh checkout, 333 on this Mac (O1) |
+| Stryker on vitest 3.2.7, from a scratch install with `--ignore-scripts` | It runs, with three settings the plan didn't name: the vitest runner loaded by its path (pnpm keeps it out of Stryker's reach by name), the mutants planted in place (Stryker's sandbox copy loses the desktop's corpus, which `parse.test.ts` and `part.test.ts` read by a relative path), and `pool: "forks"` (O2). Stop condition 5 did not apply |
+| 10 to 40 minutes for org | 47 minutes, 149 of the mutants by running past their 10-second limit |
+| Check each survivor of `serialize.ts` against `org-writer.test.ts` and the shared walk | Done, and the loads in `kept-index.test.ts`, the desktop's `folder.test.ts` and `document.test.ts` with them, since the writer's walk can't see the serializer alone (O3) |
 
 ## 4. shared
 
@@ -366,11 +614,11 @@ Not yet done: steps 5 (the full unit run) and 8 (the full e2e run).
 
 ## 9. To delete
 
-Step 1 proposes no deletion. The join (step 10) orders this list.
+Steps 1 and 3 propose no deletion. The join (step 10) orders this list.
 
 ## 10. To fix
 
-From step 1. The join completes and orders the list.
+From steps 1 and 3. The join completes and orders the list.
 
 | Finding | Test | The fix |
 | --- | --- | --- |
@@ -379,6 +627,11 @@ From step 1. The join completes and orders the list.
 | W24 | [search-kept:238](../packages/desktop/electron/main/services/search-kept.test.ts#L238), [graph-kept:271](../packages/desktop/electron/main/services/graph-kept.test.ts#L271), [indexer:232](../packages/desktop/electron/main/semantic/indexer.test.ts#L232) | Each compares after every step of a case, as the writer's test does. |
 | W25 | [document:156](../packages/desktop/electron/main/document/document.test.ts#L156) | The walk compares after every step, or the ledger records why every tenth is enough. |
 | W23 | [engine.md](engine.md), A large write | The rule names [tag-deletion](../packages/desktop/electron/main/services/tag-deletion.test.ts) beside [write-line](../packages/desktop/electron/main/services/write-line.test.ts), or the two cases move. |
+| O1 | [uniorg-crosscheck.test.ts](../packages/org/src/uniorg-crosscheck.test.ts) | It reads the committed corpus, sets apart the shapes Aleph reads otherwise by design (the Properties outline, quote and code blocks), and names no heading of the user's. |
+| O2 | [home-zone.test.ts](../packages/org/src/home-zone.test.ts), [org-writer:596](../packages/desktop/electron/main/org-sync/org-writer.test.ts#L596) | Each checks that the clock moved before it tests, or org's vitest config names `pool: 'forks'`. |
+| O10 | [leaf.test.ts:252](../packages/org/src/leaf.test.ts#L252) | Its two heading-tag guards go; their two cases of their own join [heading-tags.test.ts](../packages/org/src/heading-tags.test.ts). |
+| O12 | [leaf.test.ts](../packages/org/src/leaf.test.ts), [parse.test.ts](../packages/org/src/parse.test.ts), [later-values.test.ts](../packages/org/src/later-values.test.ts) | Their headers say what each holds today. |
+| O11 | [cut.test.ts](../packages/org/src/cut.test.ts), [part.test.ts](../packages/org/src/part.test.ts) | One seeded generator and one workspace builder for org's tests. |
 
 ## 11. Gaps to fill
 
@@ -416,6 +669,20 @@ From step 1, with what no walk reaches first. The plan's rule for the cleanup (s
 | W18 | Search words: a block deleted, a kind changed, a row restored | three searches in two other walks |
 
 One test the plan already names holds the whole table from now on. It is planned as `walk-paths.test.ts` under `electron/main` (the plan's section 4, item 2), and it fails the day a channel is added with no walk step.
+
+### From step 3 (org)
+
+| Finding | The gap | Before the cleanup |
+| --- | --- | --- |
+| O3 | The writer's walk loads none of the files it saves. Each of its checks also loads the saved folder into a fresh index and compares it with the index that saved it, as [document:165](../packages/desktop/electron/main/document/document.test.ts#L165) does every 50 steps | yes: the cleanup's passes near the writer lean on this walk |
+| O4 | Drawer keys a save could drop or a load misread with no test failing, listed in the finding; a case each, written and read back, in org's tests | no: engine files, which the cleanup leaves until EA15 ends (section 12) |
+| O9 | One reader of a heading's `:ID:` for `merge.ts`, `sections.ts`, `version-page.ts` and `folder.ts`, with a test of the shapes each copy misses | no for `merge.ts` and `folder.ts`, engine files (section 12); yes for `sections.ts` and `version-page.ts`, by the plan's item 7, if a pass merges their copies |
+| O5 | A line of code and a note line holding `,*` in the middle, read back | the join decides |
+| O6 | A colon run before a heading's end, and a two-space run holding a word that is no tag | the join decides |
+| O7 | Dates and times that can't exist, RFC 3339 with no offset, an id with no time and no `:CREATED:` | the join decides |
+| O8 | The three-way merge: both sides inserting or reordering one list, both changing one block, a moved block among new siblings | no: an engine file (section 12) |
+| O13 | `dropSubtree`, `dropAll`, `CutSet` and `scanFile`, each through an org test | no for `cut.ts`, an engine file (section 12); the join decides for `scanFile` |
+| O14 | The names in the two key lists, each as a field's name | the join decides |
 
 ## 12. For the cleanup
 
@@ -541,3 +808,17 @@ What the inventory holds, per test file: area (org, shared, main, renderer, e2e,
 Limits of the inventory: imports are direct, so a test that imports a barrel names the barrel; a unit test that calls a service by its function name and never writes the channel's name is not joined to that channel (the step 1 table did that join by service name); `onlyTests` is wrong for a file the app loads by path, which nothing imports; a title built from a variable is kept as written; the git dates follow a file's current path, so a file moved before its tests were written shows the date of the move.
 
 Real counts (2026-12-03): org 30, shared 32, main 225, renderer 132, e2e 251, as the plan expected; also 10 test files under `scripts/quality` (this step's own included) and 23 elsewhere (api, embeddings, site, the probes). The e2e specs hold 1,054 tests and the main process 2,111. 57 mocks in 50 files: 30 of Electron, 24 of Aleph's own modules, 3 of packages. 28 files hold a walk. 913 fixed waits and 17 raised limits in the specs; 24 files use a fake clock. 199 channels (97 read, 9 upkeep, 93 write); `src/lib/ipc.ts` calls all 199. 5 of the 461 class names the specs look for are held nowhere in the renderer (`calendar-title`, `property-value-suggest`, `references-subsection-header`, `row-origin-mark`, `webp`), each in one spec; the plan's rough 7 of 423 came from a looser reading of the literals. Smoke runs with `--coverage` on one small test file in each package wrote `coverage-summary.json`.
+
+### org (step 3, 2026-12-03)
+
+Step 3 ran its tests in two scratch worktrees of `e5a0b74d`, outside the repository, with no measuring lock held and no other vitest run on the Mac; the repository gained nothing but this ledger. `$SCRATCH` is the session's scratchpad.
+
+- **The reading.** Each of the 30 files whole, with `git log --format='%h %ad %s' -- <file>`. The history check: a script listed, for each commit that touched an org test, the assertion lines it removed and added (`git show -U0 <commit> -- <file>`), and each commit that removed more than it added was read against the decision its message cites: `87df6afc` (the leaner files' Step 8, the user's answer), `1af8610d` (`docs/plans/no-legacy-paths.md`), `11460a0e` (the old trails removed with their feature) and `a118e778` (the Rust oracle deleted with the Rust). None loosened a test to make it pass. No commit changed org's tests alone.
+- **The scratch copy.** `git worktree add --detach $SCRATCH/mut-org main`, then `pnpm install --frozen-lockfile --ignore-scripts --filter "@aleph/org..."` there (3.5 s), and `pnpm vitest run --coverage --coverage.reportsDirectory=$SCRATCH/cov-org` in its `packages/org`: 325 passed, the cross-check skipped. Coverage by file from `coverage-summary.json` and the unrun lines from `coverage-final.json`.
+- **Mutation testing.** In the scratch copy's `packages/org`: `pnpm add -D --ignore-scripts @stryker-mutator/core@10.1.1 @stryker-mutator/vitest-runner@10.1.1`, and a `stryker.config.json` with `testRunner: "vitest"`, `mutate: ["src/**/*.ts", "!src/**/*.test.ts"]`, `coverageAnalysis: "perTest"`, `concurrency: 4`, `timeoutMS: 10000`, the json and html reporters, and three settings found by running: `plugins: ["./node_modules/@stryker-mutator/vitest-runner/dist/src/index.js"]` (by name, pnpm's layout hides the runner from Stryker: "no TestRunner plugins were loaded"), `inPlace: true` (Stryker's sandbox copy loses the desktop's corpus, which two org tests read by a relative path: the first dry run failed on it), and `vitest: { pool: "forks" }` (under Stryker's default `threads` pool the dry run failed in `home-zone.test.ts`, O2). Then `caffeinate -i node_modules/.bin/stryker run` in the background: 6,870 mutants in 47 minutes. The report, `reports/mutation/mutation.json`, was read by a script that lists each survivor with its line, its mutator, the code it replaced and the replacement.
+- **The survivors read.** Grouped by file and line, each group's lines read in the source. The groups of the table above and their counts come from one map of lines to groups, which a script checked leaves no survivor out.
+- **The survivors of `serialize.ts` against the desktop.** A second worktree, `git worktree add --detach $SCRATCH/desk-org main`, given its dependencies by `bash packages/desktop/scripts/worktree-deps.sh`. A script planted each survivor in that worktree's `packages/org/src/serialize.ts`, ran `bash scripts/vitest-guarded.sh electron/main/org-sync/org-writer.test.ts electron/main/org-sync/kept-index.test.ts electron/main/org-sync/folder.test.ts electron/main/document/document.test.ts --bail=1 -t <pattern>` in its `packages/desktop`, recorded the exit code and the first failing test, and put the file back, waiting a few seconds between runs so another session's guarded run could take the lock. The pattern leaves out the writer's three long walks and the document tests that load no files (about 13 seconds a run, 124 for the writer's file whole). A second pass ran the 150 held mutants against `org-writer.test.ts` alone, with the same pattern, and a sample of 15 gaps at the walk's own lines against `org-writer.test.ts` with its long walks in (`-t '^(?!.*handed over).*'`, about 73 seconds a run). The three passes took about 2 hours 40 minutes of guarded runs.
+- **Redundancy.** `jscpd` from a scratch config (`minTokens` 50, `minLines` 5, the repository's values) over `packages/org/src` with the pattern `**/*.test.ts`: 12 clones, 124 lines of 4,812.
+- **The cross-check's files.** `git check-ignore -v ACME.org workspace.org ACME.org.bak.org ACME.org.bak2.org` names `.gitignore`'s `/*.org`. `node_modules/.bin/vitest run src/uniorg-crosscheck.test.ts` in the main checkout's `packages/org`, its output cut to the pass lines so no line of those files was printed: 8 passed. A copy of the test pointed at `packages/desktop/electron/main/org-sync/corpus/workspace`, run in the scratch worktree and deleted: 4 of 18 failed.
+- **The pool.** `node_modules/.bin/vitest run src/home-zone.test.ts --pool=threads` in the scratch copy: 2 of 3 failed; with `--pool=forks`, 3 passed.
+- Both worktrees were removed at the end with `git worktree remove --force`.
