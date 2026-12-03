@@ -1,10 +1,8 @@
-// The placements module carries no Rust tests. These cover the paths
-// where a wrong answer makes no sound:
-//
-//  - `pickCanonicalPlacement` decides which copy of a multi-placed block
-//    receives the full body when the org file is written. Get the ordering
-//    wrong and every save rewrites the file structure with no user-visible
-//    cause.
+// Rules of placements.ts where a wrong answer makes no sound: which place of a node placed in several holds its body
+// in the files (`pickCanonicalPlacement`, and `canonicalParents` for every node at once; a wrong order rewrites the
+// files at every save, with nothing seen); a text's links reduced to their labels (`stripOrgLinks`); the cycles a
+// clone or a move would make; a clone filed in the Library; and the row a parent lists for a node (`getChildUnder`)
+// (MB8, docs/test-audit.md).
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
