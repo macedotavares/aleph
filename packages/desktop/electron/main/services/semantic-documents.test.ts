@@ -159,18 +159,20 @@ describe('semantic documents', () => {
 })
 
 describe('what a document says', () => {
-  // The vectors in a store were made from these texts. A change to them
-  // leaves every stored vector made from the old text: bump
+  // The vectors in a store were made from these texts: the documents the
+  // indexer embeds, those with no exclusion, as it reads them. A change to
+  // them leaves every stored vector made from the old text: bump
   // DOCUMENTS_VERSION, and the next launch checks them all (EA9, §2). Then
-  // pin the new digest here with the version. A change to a document no
-  // store holds (one with an exclusion, which the indexer never embeds) is
-  // re-pinned with no bump: 2026-12-02, the Notebook anchor's own text, which
-  // the load names Notebook where it was Home (6310e66).
-  const PINNED = { version: 2, digest: '9652c178e9f688f8f53d2174d26f11aed8101b37e39d4e9b5cba3a55fb2dfa09' }
+  // pin the new digest here with the version. A document with an exclusion
+  // is embedded by no store, so the digest leaves it out, and a change to it
+  // asks for nothing. Until 2026-12-03 the digest held those too, and one
+  // was re-pinned with no bump on 2026-12-02 (MB17, docs/test-audit.md).
+  const PINNED = { version: 2, digest: 'f443462c9200e82db5cc8632cec011d65e4f11daa106094a8df3bf9c443e2e86' }
   it('is the version the store was made under', () => {
     const texts = [...docs().values()]
+      .filter((d) => d.excludedBy.length === 0)
       .sort((a, b) => (a.blockId < b.blockId ? -1 : 1))
-      .map((d) => `${d.blockId} ${d.excludedBy.join(',')}\n${documentText(d, 'full')}`)
+      .map((d) => `${d.blockId}\n${documentText(d, 'full')}`)
     const digest = createHash('sha256').update(texts.join('\n\n')).digest('hex')
     expect({ version: DOCUMENTS_VERSION, digest }).toEqual(PINNED)
   })
