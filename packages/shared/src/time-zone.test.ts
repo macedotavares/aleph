@@ -25,6 +25,19 @@ afterEach(() => {
   else process.env['TZ'] = was
 })
 
+/**
+ * The process's clock set to `zone`, and checked to have moved: Date's wall time at an instant is the zone's as Intl
+ * reads it, apart from Date. A run that leaves the clock alone when TZ changes (a worker thread reads TZ once) fails
+ * here, before a case compares the code with a Date still on the computer's zone (S13, docs/test-audit.md).
+ */
+function moveClockTo(zone: string): void {
+  process.env['TZ'] = zone
+  const at = Date.UTC(2026, 0, 15, 12, 30)
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(at)
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  expect(new Date(at).getHours() * 60 + new Date(at).getMinutes()).toBe(part('hour') * 60 + part('minute'))
+}
+
 /** The instants, a minute apart, around each change of the process's zone's offset. */
 function aroundChanges(): number[] {
   const out: number[] = []
@@ -51,7 +64,7 @@ function spread(): number[] {
 describe('a zone that is the process\'s own', () => {
   for (const zone of ZONES) {
     it(`reads and writes ${zone} as Date does`, () => {
-      process.env['TZ'] = zone
+      moveClockTo(zone)
       expect(hostTimeZone()).toBe(new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone)
       const instants = [...aroundChanges(), ...spread()]
       // Kathmandu's clock last changed in 1986.
@@ -80,7 +93,7 @@ describe('a zone that is the process\'s own', () => {
 
 describe('a zone that is not the process\'s', () => {
   it('reads back the moment it wrote, wherever the process runs', () => {
-    process.env['TZ'] = 'Atlantic/Cape_Verde'
+    moveClockTo('Atlantic/Cape_Verde')
     for (const zone of ZONES) {
       for (const ms of spread()) {
         const w = wallTime(ms, zone)
@@ -92,7 +105,7 @@ describe('a zone that is not the process\'s', () => {
   })
 
   it('writes a September meeting at 10:00 in Lisbon as 10:00, in Cape Verde', () => {
-    process.env['TZ'] = 'Atlantic/Cape_Verde'
+    moveClockTo('Atlantic/Cape_Verde')
     const meeting = Date.UTC(2026, 8, 15, 9, 0)
     expect(wallTime(meeting, 'Europe/Lisbon')).toMatchObject({ y: 2026, m: 9, d: 15, h: 10, min: 0 })
     expect(new Date(meeting).getHours()).toBe(8)
