@@ -33,10 +33,10 @@ import { amount, countWords, timeLeft } from '../lib/status-words.js'
 export const LONG_WRITE_SHOWS_MS = 300
 
 /** From this far into a write, its pill draws a bar and may say the time left, ms. */
-export const LONG_WRITE_BAR_MS = 5000
+const LONG_WRITE_BAR_MS = 5000
 
 /** The time left is said once more than this is to go, ms: a shorter wait needs no estimate. */
-export const LONG_WRITE_LEFT_MS = 15_000
+const LONG_WRITE_LEFT_MS = 15_000
 
 type OwnKind = Exclude<LongWriteKind, 'outside'>
 
