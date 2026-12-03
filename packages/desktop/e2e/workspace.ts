@@ -669,6 +669,12 @@ export interface InvokeTap {
   record?: string[]
   /** Channels whose calls answer `ms` late, those whose arguments' JSON holds `argsInclude` when it is given. A batch holding one such call is late once. */
   delay?: { channels: string[]; ms: number; argsInclude?: string }
+  /**
+   * Channels whose next `times` calls (all of them when left out) the main
+   * process refuses, as it refuses an edit that names a row where it no
+   * longer is: the call throws before it runs, so nothing is written.
+   */
+  refuse?: { channels: string[]; times?: number }
 }
 
 /** A call a tap recorded. `rowCounts` has, for an answer that is a list of windows, the rows each one holds. */
@@ -686,7 +692,7 @@ export interface InvokedCall {
  */
 export async function tapInvokes(app: ElectronApplication, key: string, tap: InvokeTap): Promise<void> {
   await app.evaluate(
-    ({ ipcMain }, { key, record, delay }) => {
+    ({ ipcMain }, { key, record, delay, refuse }) => {
       type Handler = (event: unknown, ...args: unknown[]) => unknown
       interface Seen {
         channel: string
@@ -711,6 +717,14 @@ export async function tapInvokes(app: ElectronApplication, key: string, tap: Inv
       const shape = (value: unknown): Array<number | null> | undefined =>
         Array.isArray(value) ? value.map((window: { rows?: unknown } | null) => (Array.isArray(window?.rows) ? window.rows.length : null)) : undefined
       const wait = (calls: Array<[string, unknown]>) => (delay !== null && late(calls) ? new Promise((resolve) => setTimeout(resolve, delay.ms)) : undefined)
+      let refusals = refuse === null ? 0 : (refuse.times ?? Infinity)
+      /** True for a call the tap refuses, using up one of its refusals. */
+      const refused = (channel: string): boolean => {
+        if (refuse === null || refusals <= 0 || !refuse.channels.includes(channel)) return false
+        refusals--
+        return true
+      }
+      const refusal = (channel: string) => `The row moved since the edit was made: refused by the tap (${channel})`
       const one = handlers.get('aleph:invoke')
       const many = handlers.get('aleph:invoke_many')
       if (one === undefined || many === undefined) throw new Error('the main process has no invoke handlers to tap')
@@ -718,6 +732,7 @@ export async function tapInvokes(app: ElectronApplication, key: string, tap: Inv
         const calls: Array<[string, unknown]> = [[channel as string, args]]
         const seen = note(calls)
         await wait(calls)
+        if (refused(channel as string)) throw new Error(refusal(channel as string))
         const out = (await one(event, channel, args)) as { value?: unknown } | undefined
         for (const [, entry] of seen) entry.rowCounts = shape(out?.value)
         return out
@@ -726,12 +741,15 @@ export async function tapInvokes(app: ElectronApplication, key: string, tap: Inv
         const calls = list as Array<[string, unknown]>
         const seen = note(calls)
         await wait(calls)
-        const out = (await many(event, list)) as { answers: Array<{ value?: unknown }> }
-        for (const [i, entry] of seen) entry.rowCounts = shape(out.answers[i]?.value)
-        return out
+        const no = calls.map(([channel]) => refused(channel))
+        const out = (await many(event, calls.filter((_, i) => !no[i]))) as { answers: Array<{ ok?: boolean; value?: unknown; error?: string }> }
+        let next = 0
+        const answers = calls.map(([channel], i) => (no[i] ? { ok: false, error: refusal(channel) } : (out.answers[next++] ?? { ok: false, error: 'no answer' })))
+        for (const [i, entry] of seen) entry.rowCounts = shape(answers[i]?.value)
+        return { ...out, answers }
       })
     },
-    { key, record: tap.record ?? [], delay: tap.delay === undefined ? null : { channels: tap.delay.channels, ms: tap.delay.ms, argsInclude: tap.delay.argsInclude ?? null } },
+    { key, record: tap.record ?? [], delay: tap.delay === undefined ? null : { channels: tap.delay.channels, ms: tap.delay.ms, argsInclude: tap.delay.argsInclude ?? null }, refuse: tap.refuse === undefined ? null : { channels: tap.refuse.channels, times: tap.refuse.times ?? null } },
   )
 }
 
