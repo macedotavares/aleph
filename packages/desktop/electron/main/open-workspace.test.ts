@@ -602,9 +602,13 @@ describe('opening a workspace', () => {
     })
   })
 
+  // The home file there, and unreadable for any user, as MD2's mock gives it: the open stops with the read's own
+  // failure. A folder that doesn't exist, the case's fixture until 2026-12-03, stopped it for any reason (MD9,
+  // docs/test-audit.md).
   it('stops when the file itself can’t be read', () => {
     withDirs((dir, org) => {
-      expect(openWorkspaceIndex(dir, `${dirname(org)}.gone`, options()).ok).toBe(false)
+      refuseReads(org)
+      expect(openWorkspaceIndex(dir, dirname(org), options())).toMatchObject({ ok: false, error: { code: 'EACCES', path: org } })
     })
   })
 })

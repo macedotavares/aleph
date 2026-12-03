@@ -65,18 +65,20 @@ describe("the note of a rename's catch-up", () => {
     mkdirSync(join(folder, '.aleph'), { recursive: true })
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      const shapes = [
-        'not json',
-        '[]',
-        'null',
-        `{"${A}": "Phase 1"}`,
-        `{"${A}": {"name": "New"}}`,
-        `{"${A}": {"name": "New", "was": "Old"}}`,
-        `{"${A}": {"name": 1, "was": []}}`,
-        `{"${A}": {"name": "New", "was": ["Old", 2]}}`,
+      // Each shape with the refusal it takes: JSON's own, or the note's (MD9, docs/test-audit.md).
+      const entry = new RegExp(`the note's entry for ${A} has another shape`)
+      const shapes: Array<[string, RegExp | typeof SyntaxError]> = [
+        ['not json', SyntaxError],
+        ['[]', /the note is no object/],
+        ['null', /the note is no object/],
+        [`{"${A}": "Phase 1"}`, entry],
+        [`{"${A}": {"name": "New"}}`, entry],
+        [`{"${A}": {"name": "New", "was": "Old"}}`, entry],
+        [`{"${A}": {"name": 1, "was": []}}`, entry],
+        [`{"${A}": {"name": "New", "was": ["Old", 2]}}`, entry],
       ]
-      for (const text of shapes) {
-        expect(() => parseLabelsNote(text)).toThrow()
+      for (const [text, refusal] of shapes) {
+        expect(() => parseLabelsNote(text)).toThrow(refusal)
         writeFileSync(file(), text)
         errors.mockClear()
         expect(readLabelsNote(folder).size).toBe(0)
