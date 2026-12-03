@@ -47,7 +47,7 @@ async function record(page: Page, ms: number, gesture: () => Promise<void>): Pro
     const out: Frame[] = []
     const start = performance.now()
     const tick = () => {
-      const title = (document.querySelector('.app-main .section-title, .app-main .hoist-title, .app-main .calendar-title')?.textContent ?? '').trim()
+      const title = (document.querySelector('.app-main .section-title, .app-main .hoist-title')?.textContent ?? '').trim()
       const rows = [...document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-placement-id]')].map((row) => ({
         text: (row.querySelector('.block-editor-input')?.textContent ?? '').trim(),
         opacity: Math.round(parseFloat(getComputedStyle(row.closest('.outline-item')!).opacity) * 100) / 100,
