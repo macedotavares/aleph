@@ -17,6 +17,7 @@
 // surface never asked. So this drives the packaged app.
 
 import { expect, test } from '@playwright/test'
+import { freeFieldSettings } from './field-settings.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
 
@@ -64,7 +65,7 @@ async function expand(page: Page, text: string) {
 // `status` is a Free field, so its other side's two rows show between Multi
 // and Values: every Free field can name its node in a value
 // (docs/plans/one-field-type-for-writing.md, section 1 and decision 9).
-const EXPECTED = ['Type', 'Multi', 'Listed on the value as', 'A task is part of its status', 'Values', 'Suggest saved', 'Fill from the parent', 'Default']
+const EXPECTED = freeFieldSettings('status')
 
 test.describe('a property definition shows the same settings everywhere', () => {
   test('under the Properties anchor, hoisted, and inside a tag', async () => {

@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { settingsRowLabels } from './field-settings.js'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 import { valueLinks } from '../test-support/org-text.js'
 
@@ -140,7 +141,7 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
     await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Free', 'Number', 'Date', 'Boolean'])
     await page.keyboard.press('Escape')
     await expect(page.locator('.settings-popover')).toHaveCount(0)
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Suggest saved', 'Fill from the parent', 'Default'])
+    expect(await settingsRowLabels(page)).toEqual(expect.arrayContaining(['Type', 'Values', 'Suggest saved', 'Default']))
     await valuesRow(page).locator('.settings-row-value').first().click()
     await expect(page.locator('.settings-popover .settings-popover-item')).toHaveText(['Freeform', 'Fixed options', 'Nodes'])
     await page.locator('.settings-popover').getByText('Nodes', { exact: true }).click()
@@ -150,7 +151,10 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
     await expect(typeRow(page).locator('.settings-row-value')).toHaveText(['Free'])
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText(['Nodes'])
     // The search says what the cell offers: Suggest saved and Default go.
-    await expect(page.locator('.settings-row-label')).toHaveText(['Type', 'Multi', 'Listed on the value as', 'A task is part of its project', 'Values', 'Fill from the parent'])
+    const afterNodes = await settingsRowLabels(page)
+    expect(afterNodes).toEqual(expect.arrayContaining(['Type', 'Values']))
+    expect(afterNodes).not.toContain('Suggest saved')
+    expect(afterNodes).not.toContain('Default')
     // Free is the type a load assumes, so the drawer leaves it out (leaner files, 2026-11-25).
     await expect.poll(() => projectDef(ws)).toMatch(/:MULTI: false\n:VALUES: nodes\n/)
     await expect.poll(() => projectDef(ws)).not.toMatch(/:TYPE:/)

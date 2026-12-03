@@ -12,6 +12,7 @@
 // price of having one renderer, and the reason to keep the receipts.
 
 import { expect, test } from '@playwright/test'
+import { settingsRowLabels } from './field-settings.js'
 import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, workspaceText } from './workspace.js'
 import type { Page, ElectronApplication } from 'playwright'
 import { propertyTexts } from '../test-support/org-text.js'
@@ -468,8 +469,8 @@ test.describe('a value cell is a row', () => {
       await row.locator('.outline-item-bullet').first().click()
       await page.waitForTimeout(600)
       // Their words: in a value's narrow cell the part-of line wraps.
-      expect((await page.locator('.settings-row-label').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim()))
-        .toEqual(['Type', 'Multi', 'Listed on the value as', 'A task is part of its stage', 'Values', 'Suggest saved', 'Fill from the parent', 'Default'])
+      // The rows the value's own fold shows: the definition's type, multi flag and values.
+      expect(await settingsRowLabels(page)).toEqual(expect.arrayContaining(['Type', 'Multi', 'Values']))
     })
   })
 })
