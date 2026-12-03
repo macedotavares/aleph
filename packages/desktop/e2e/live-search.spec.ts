@@ -175,7 +175,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Plumbing
 ${drawer(PLUMBING, query('{"kind":"text","text":"plumber"}'))}*** Call the plumber
 `
 
-test('a search node pinned and on Home reads its results once for each change set naming it', async () => {
+test('a search node pinned and in the Notebook reads its results once for each change set naming it', async () => {
   // The change sets' check reads every list on screen again: it stays off
   // for a count of the reads the app makes.
   const ws = await launchWith(PINNED, { checkChanges: false })

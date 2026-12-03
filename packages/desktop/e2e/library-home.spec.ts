@@ -90,7 +90,7 @@ async function mentionAliceUnderLeads(page: Page) {
   await page.waitForTimeout(1000)
 }
 
-test("a tagged node written in Home draws as the node, and a child typed under it goes into the node", async () => {
+test("a tagged node written in the Notebook draws as the node, and a child typed under it goes into the node", async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {

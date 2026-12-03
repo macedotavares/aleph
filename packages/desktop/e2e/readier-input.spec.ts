@@ -54,7 +54,7 @@ test('a key with nothing focused starts a row at the end, with the wash; a # ope
   }
 })
 
-test('a key typed after clicking Home in the sidebar starts a row on Home', async () => {
+test('a key typed after clicking Notebook in the sidebar starts a row in the Notebook', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
   try {

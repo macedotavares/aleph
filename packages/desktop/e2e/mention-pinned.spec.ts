@@ -18,7 +18,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Pessoas
 ${drawer(PESSOAS, ':KIND: search\n')}*** Notas
 ${drawer('af000000-0000-4000-a000-000000000002')}`
 
-test('the suggestion for a pinned search node reads Home, not Favorites', async () => {
+test('the suggestion for a pinned search node reads Notebook, not Favorites', async () => {
   const ws = await launchWith(ORG)
   try {
     const { page } = ws

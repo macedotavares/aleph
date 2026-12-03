@@ -148,7 +148,7 @@ test('removing a tag inside a search result leaves the node, and its row, intact
   }
 })
 
-test('blur trashes a row the user emptied, never one that came up blank by itself', async () => {
+test('blur takes away a row the user emptied, never one that came up blank by itself', async () => {
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Keep me

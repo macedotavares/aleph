@@ -101,7 +101,7 @@ ${drawer(id(13))}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** prato
 ${drawer(FIELD, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}`
 
-test('a page filed in the Library lists a tagged item filed beside it, and leaves out the row beside it under Home', async () => {
+test('a page filed in the Library lists a tagged item filed beside it, and leaves out the row beside it under the Notebook', async () => {
   test.setTimeout(240_000)
   const ws = await launchWith(FILED)
   const { page } = ws
