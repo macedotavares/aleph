@@ -10,7 +10,7 @@
 // (docs/plans/v2-self-contained-workspace.md), which the main process keeps:
 // here a bridge stands in for it, holding them and taking each write.
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, beforeEach, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { DEFAULT_APPEARANCE, DEFAULT_WORKSPACE_SETTINGS, readAppearanceSettings, type WorkspaceSettings } from '@aleph/shared'
 import { followWorkspaceSettings, loadWorkspaceSettings } from '../../lib/workspace-settings.js'
@@ -40,6 +40,20 @@ function workspace(seed: Partial<WorkspaceSettings> = {}): void {
   // The window's boot read.
   loadWorkspaceSettings()
 }
+
+// The window follows the settings once, as it does at its start, so every case runs with the other window's word
+// heard, alone or in the file. The word reaches the module's own handler, whichever bridge a case stands up later
+// (RA9, docs/test-audit.md: followed by the case that needed it while `tell` was empty, so run alone it took a path
+// the whole file never took).
+beforeAll(() => {
+  workspace()
+  followWorkspaceSettings()
+})
+
+// Each case's stubs, the bridge and matchMedia, taken back after it.
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 // jsdom has no matchMedia; the pane asks it which palette is drawing.
 beforeEach(() => {
@@ -114,7 +128,6 @@ describe('SettingsPane', () => {
   })
 
   it('draws a change made in another window at once, and a step here lands on it', async () => {
-    if (tell === null) followWorkspaceSettings()
     render(<SettingsPane onClose={() => {}} />)
     act(() => tell?.({ ...kept, appearance: { ...DEFAULT_APPEARANCE, chromeHue: 140 } }))
     expect(rootHue()).toBe('140')
