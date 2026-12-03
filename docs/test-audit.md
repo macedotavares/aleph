@@ -1,6 +1,6 @@
 # The test audit
 
-The ledger of backlog item `macedotavares/aleph-backlog#77`, planned in [plans/test-audit.md](plans/test-audit.md). It says, for every test area, whether its tests protect behaviour that exists today. Step 1 of the plan, the walk check, wrote this file on 2026-12-03 from main at `5eec71bf`, by reading code: no test, build or app ran. Steps 3 and 4 filled sections 3 and 4; sections 2 and 5 to 8 wait for their steps. A finding fixed later is marked `(fixed <date> <commit>)` and stays in its table.
+The ledger of backlog item `macedotavares/aleph-backlog#77`, planned in [plans/test-audit.md](plans/test-audit.md). It says, for every test area, whether its tests protect behaviour that exists today. Step 1 of the plan, the walk check, wrote this file on 2026-12-03 from main at `5eec71bf`, by reading code: no test, build or app ran. Steps 3 and 4 filled sections 3 and 4, and part A of step 6 the first part of section 5; section 2, the rest of section 5 and sections 6 to 8 wait for their steps. A finding fixed later is marked `(fixed <date> <commit>)` and stays in its table.
 
 Words used here:
 
@@ -11,7 +11,7 @@ Words used here:
 
 ## At a glance
 
-Steps 1 to 4 of 10 are done; steps 3 and 4 have their own glance in [section 3](#3-org) and [section 4](#4-shared). The other rows of this section are the join's (step 10).
+Steps 1 to 4 of 10 are done, and part A of step 6's five; steps 3 and 4 have their own glance in [section 3](#3-org) and [section 4](#4-shared), and part A in [section 5.A](#5a-main-process-services-a-to-o). The other rows of this section are the join's (step 10).
 
 | What step 1 counted | Number |
 | --- | --- |
@@ -338,7 +338,7 @@ The question is one of the plan's six: relevance, power, redundancy, history, co
 
 ## 2. Critical paths
 
-Not yet done: step 6 (main process) rates CLAUDE.md's ten critical paths here.
+Not yet done: step 6 (main process) rates CLAUDE.md's ten critical paths here, in its part E. Part A left notes for that rating in [section 5.A](#5a-main-process-services-a-to-o), under For part E.
 
 ## 3. org
 
@@ -780,7 +780,188 @@ A test goes on the delete list only when the ledger names what holds its behavio
 
 ## 5. Main process
 
-Not yet done: step 6.
+Step 6 of the plan reads the 225 test files under [electron/main](../packages/desktop/electron/main) in five parts, run in order. A: the files under `services/` whose path sorts up to and including `outline-edit.test.ts`. B: the rest of `services/`. C: `org-sync/`, `document/`, `db/` and `history/`. D: the top level of `electron/main`, `semantic/`, `ipc/` and `map/`. E: the switch-off checks and the rating of the critical paths in section 2. Each part writes a subsection here; B to E are still to do.
+
+The ids: part A's findings are MA1, MA2 and on. Part B continues with MB1, part C with MC1, part D with MD1 and part E with ME1. Section 1 keeps W, section 3 O and section 4 S.
+
+### 5.A Main process, services (a to o)
+
+Part A of step 6, run on 2026-12-03 from main at `aa940800`. Its files are the 50 test files under [services](../packages/desktop/electron/main/services) whose path sorts, byte by byte, up to and including [outline-edit.test.ts](../packages/desktop/electron/main/services/outline-edit.test.ts): 13,432 lines. Every title in the inventory was read against the six questions. Six files were read whole and two nearly whole, 21 more at every line a tool flagged and at their set-up and their comparison, and the other 21 by their titles (How it was measured names them). No test ran in this part. The Mac's full unit run of 2026-12-03, at `5eec71bf`, gave each test's result, its time and the coverage, and the cloud's full run of the same commit ([cloud-runs.md](cloud-runs.md)) gave a slower machine's results. No rule was switched off and no mutant planted: both are part E's.
+
+Words used here, beside section 1's:
+
+- **Kept state**: a list, a count or a graph the main process keeps up to date as writes come (EA15's keepers), so a window reads it without going through the whole index.
+- **Whole read**: the read that builds the same state from scratch. A kept-state walk compares the kept state with it after each write.
+- **Refusal check**: a test that a call throws, `expect(() => …).toThrow()`.
+
+#### At a glance
+
+| What part A counted | Number |
+| --- | --- |
+| Test files | 50, 13,432 lines |
+| Tests | 470 titles in the inventory; 559 as vitest ran them on the Mac, each `it.each` case and each seed counted once |
+| Time on the Mac | 226 s, 161 s of it in `outline-edit.test.ts` |
+| Failures in the full runs of 2026-12-03 | none, on the Mac or in the cloud |
+| Weak-test lint, frozen | 37 in 15 files: 20 `no-conditional-expect`, 9 `valid-expect`, 7 `require-to-throw-message`, 1 `expect-expect`. The 7 refusal checks are weak (MA5); the other 30 are sound (MA6) |
+| Mocks | none: no `vi.mock` in part A. [meaning-search.test.ts](../packages/desktop/electron/main/services/meaning-search.test.ts#L36) hands the semantic index's interface a stub through the context |
+| Fixed waits and fake clocks | one wait of 5 ms ([holders-kept:213](../packages/desktop/electron/main/services/holders-kept.test.ts#L213)); one fake clock, on `Date` alone and restored after each test ([calendar-today:55](../packages/desktop/electron/main/services/calendar-today.test.ts#L55)) |
+| Temp folders | every file removes each folder it makes |
+| Coverage of the 36 files part A's tests are named for | 96.4% of lines, 89.7% of branches, 617 of 651 functions |
+| Repeated passages (jscpd) | 54, 553 lines (4.12%) |
+| Commits that touched the 50 files | 204; 9 changed tests alone; none loosened a test to make it pass |
+| The five commits of 2026-11-21 | none touches part A's files |
+| Findings | 19 (MA1 to MA19) |
+| Verdicts on the 50 files | 42 keep, 8 fix, 0 merge, 0 delete; one case to delete in a file kept for its other cases (MA2) |
+
+What it means in plain words. These tests run almost every line of the services they are named for, and none failed on the Mac or on the slower cloud machine. They hold the Library's filing, a delete's choice between taking a row away and sending its node to the Trash, the clone rule, the fields a tag fills, and the lists, counts and graph Aleph keeps up to date as you write. Three things weaken them. A refusal is often held only by "it throws", so a refusal for the wrong reason passes (MA5). The walks of kept lists compare the kept list with the same module's full read, so a change to what that read gives passes them (MA8), as steps 3 and 4 found for the saves, the gestures and the search index. And some paths run in no unit test at all: an app setting or clearing a property on your node through the connection (MA9), the tag picker's search (MA10), what the activity log records for many writes (MA11). One test file names people from your own workspace (MA1). One case tests a stored shape that can no longer exist and can go (MA2).
+
+#### Coverage of the files part A's tests are named for
+
+From the coverage map of the Mac's full unit run (2026-12-03, `5eec71bf`), which counts what every unit test of the desktop runs. A function listed in the last column runs in no unit test.
+
+| File | Lines | Line % | Branch % | Functions | The functions no unit test runs |
+| --- | --- | --- | --- | --- | --- |
+| [activity-channels.ts](../packages/desktop/electron/main/services/activity-channels.ts) | 277 | 95.7 | 81.8 | 15 of 31 | 16 functions that say what the log records for a write (MA11) |
+| [activity-log.ts](../packages/desktop/electron/main/services/activity-log.ts) | 172 | 87.8 | 84.5 | 13 of 16 | `openActivityLog` ([61](../packages/desktop/electron/main/services/activity-log.ts#L61)), `system` ([220](../packages/desktop/electron/main/services/activity-log.ts#L220)), `isRecording` ([226](../packages/desktop/electron/main/services/activity-log.ts#L226)) |
+| [asset-links.ts](../packages/desktop/electron/main/services/asset-links.ts) | 60 | 100.0 | 80.0 | 5 of 5 | none |
+| [asset-widths.ts](../packages/desktop/electron/main/services/asset-widths.ts) | 19 | 100.0 | 100.0 | 2 of 2 | none |
+| [assets.ts](../packages/desktop/electron/main/services/assets.ts) | 94 | 98.9 | 92.1 | 9 of 9 | none |
+| [blocks.ts](../packages/desktop/electron/main/services/blocks.ts) | 2498 | 95.2 | 89.1 | 127 of 135 | `getBlockRow` ([1544](../packages/desktop/electron/main/services/blocks.ts#L1544)), `getPlacementCount` ([1596](../packages/desktop/electron/main/services/blocks.ts#L1596)), `findPropertyOwner` ([1627](../packages/desktop/electron/main/services/blocks.ts#L1627)), `existingBlocks` ([1636](../packages/desktop/electron/main/services/blocks.ts#L1636)), `removeSchemaProperty` ([2516](../packages/desktop/electron/main/services/blocks.ts#L2516)), `searchTags` ([2653](../packages/desktop/electron/main/services/blocks.ts#L2653)), `getTagsWithProperties` ([2683](../packages/desktop/electron/main/services/blocks.ts#L2683)), `getPropertyValueSuggestions` ([3220](../packages/desktop/electron/main/services/blocks.ts#L3220)) |
+| [calendar-blocks.ts](../packages/desktop/electron/main/services/calendar-blocks.ts) | 230 | 99.1 | 94.2 | 22 of 22 | none |
+| [canonical.ts](../packages/desktop/electron/main/services/canonical.ts) | 60 | 100.0 | 97.1 | 3 of 3 | none |
+| [clippings.ts](../packages/desktop/electron/main/services/clippings.ts) | 87 | 100.0 | 98.1 | 8 of 8 | none |
+| [clone-rule.ts](../packages/desktop/electron/main/services/clone-rule.ts) | 44 | 100.0 | 93.9 | 4 of 4 | none |
+| [code-blocks.ts](../packages/desktop/electron/main/services/code-blocks.ts) | 27 | 100.0 | 93.3 | 4 of 4 | none |
+| [connection-query.ts](../packages/desktop/electron/main/services/connection-query.ts) | 248 | 94.0 | 77.3 | 20 of 20 | none |
+| [connection-tools.ts](../packages/desktop/electron/main/services/connection-tools.ts) | 674 | 94.4 | 75.2 | 34 of 35 | `fieldValues` ([547](../packages/desktop/electron/main/services/connection-tools.ts#L547)) |
+| [date-values.ts](../packages/desktop/electron/main/services/date-values.ts) | 52 | 100.0 | 96.4 | 1 of 1 | none |
+| [day-rows.ts](../packages/desktop/electron/main/services/day-rows.ts) | 83 | 96.4 | 86.1 | 6 of 6 | none |
+| [days-kept.ts](../packages/desktop/electron/main/services/days-kept.ts) | 88 | 100.0 | 94.7 | 11 of 11 | none |
+| [delete-rendering.ts](../packages/desktop/electron/main/services/delete-rendering.ts) | 54 | 100.0 | 100.0 | 6 of 6 | none |
+| [field-defaults.ts](../packages/desktop/electron/main/services/field-defaults.ts) | 119 | 100.0 | 87.0 | 10 of 10 | none |
+| [field-from-parent.ts](../packages/desktop/electron/main/services/field-from-parent.ts) | 144 | 97.9 | 89.3 | 10 of 10 | none |
+| [field-mentions.ts](../packages/desktop/electron/main/services/field-mentions.ts) | 60 | 98.3 | 80.0 | 4 of 4 | none |
+| [global-search.ts](../packages/desktop/electron/main/services/global-search.ts) | 204 | 93.6 | 76.7 | 19 of 21 | `inRun` ([96](../packages/desktop/electron/main/services/global-search.ts#L96)), `everyWord` ([97](../packages/desktop/electron/main/services/global-search.ts#L97)) |
+| [graph-find.ts](../packages/desktop/electron/main/services/graph-find.ts) | 58 | 100.0 | 95.8 | 3 of 3 | none |
+| [graph-kept.ts](../packages/desktop/electron/main/services/graph-kept.ts) | 793 | 99.7 | 95.9 | 58 of 58 | none |
+| [graph.ts](../packages/desktop/electron/main/services/graph.ts) | 269 | 99.6 | 96.7 | 18 of 18 | none |
+| [holders-kept.ts](../packages/desktop/electron/main/services/holders-kept.ts) | 221 | 88.7 | 88.1 | 17 of 17 | none |
+| [keep-page.ts](../packages/desktop/electron/main/services/keep-page.ts) | 67 | 100.0 | 96.2 | 7 of 7 | none |
+| [kept-counts.ts](../packages/desktop/electron/main/services/kept-counts.ts) | 250 | 100.0 | 98.0 | 17 of 17 | none |
+| [library-dissolve.ts](../packages/desktop/electron/main/services/library-dissolve.ts) | 188 | 97.9 | 90.5 | 7 of 7 | none |
+| [library-filing.ts](../packages/desktop/electron/main/services/library-filing.ts) | 546 | 98.0 | 96.0 | 53 of 54 | `refileByCreation` ([635](../packages/desktop/electron/main/services/library-filing.ts#L635)) |
+| [list-filter.ts](../packages/desktop/electron/main/services/list-filter.ts) | 237 | 89.9 | 89.3 | 20 of 23 | `notify` ([119](../packages/desktop/electron/main/services/list-filter.ts#L119)), `holdFilterRow` ([315](../packages/desktop/electron/main/services/list-filter.ts#L315)), `listFilterCounts` ([324](../packages/desktop/electron/main/services/list-filter.ts#L324)) |
+| [list-kept.ts](../packages/desktop/electron/main/services/list-kept.ts) | 304 | 98.7 | 94.0 | 23 of 23 | none |
+| [list-rows.ts](../packages/desktop/electron/main/services/list-rows.ts) | 36 | 100.0 | 91.7 | 3 of 3 | none |
+| [list-window.ts](../packages/desktop/electron/main/services/list-window.ts) | 188 | 99.5 | 93.2 | 16 of 16 | none |
+| [node-places.ts](../packages/desktop/electron/main/services/node-places.ts) | 66 | 100.0 | 100.0 | 17 of 17 | none |
+| [other-names.ts](../packages/desktop/electron/main/services/other-names.ts) | 73 | 100.0 | 83.3 | 5 of 5 | none |
+| [outline-edit.ts](../packages/desktop/electron/main/services/outline-edit.ts) | 233 | 93.6 | 82.5 | 20 of 20 | none |
+| All 36 files | 8823 | 96.4 | 89.7 | 617 of 651 | 34, listed above |
+
+[holders-kept.ts](../packages/desktop/electron/main/services/holders-kept.ts) runs every function and leaves 11% of its lines unrun: the paths for many holders of one node moved at once (MA14). [list-filter.ts](../packages/desktop/electron/main/services/list-filter.ts) leaves its count of a filtered list unrun (MA13).
+
+#### Findings
+
+| Id | File and line | Question | What is wrong | Evidence | What holds the behaviour now | Confidence | State |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| MA1 | [canonical.test.ts:3](../packages/desktop/electron/main/services/canonical.test.ts#L3) | health | The file's header says its cases were reproduced from the live workspace, and names four nodes of it by their text, each a person's name. Those names are the cases' fixtures throughout the file, and one test's title calls a node of the live workspace by its name, which the inventory copies into [test-inventory.json](quality/test-inventory.json). CLAUDE.md's rule of 2026-11-23 keeps names from the notes out of the repository. | `sed -n 1,8p packages/desktop/electron/main/services/canonical.test.ts` | the guard's cases themselves, with invented names in their place | high | open, the sweep's |
+| MA2 | [blocks.test.ts:27](../packages/desktop/electron/main/services/blocks.test.ts#L27) | relevance | The case "leaves legacy uuid property nodes untouched" says a query written before the key migration names its field by id and resolves by id. A stored query names a field by its key: the type says `propertyId` is never stored ([search.ts:66](../packages/shared/src/types/search.ts#L66)), and `resolvePropertyKeys` deletes it before the query runs ([search.ts:101](../packages/desktop/electron/main/services/search.ts#L101)), so a query holding only an id matches nothing. The case holds a stored shape that can't exist. | `sed -n 60,67p packages/shared/src/types/search.ts`; `sed -n 98,113p packages/desktop/electron/main/services/search.ts` | the behaviour is gone; the rewrite of a field by its key is held by [blocks.test.ts:19](../packages/desktop/electron/main/services/blocks.test.ts#L19) and [blocks.test.ts:39](../packages/desktop/electron/main/services/blocks.test.ts#L39) | high | open: to delete |
+| MA3 | [blocks.test.ts:1](../packages/desktop/electron/main/services/blocks.test.ts#L1), [graph.test.ts:1](../packages/desktop/electron/main/services/graph.test.ts#L1) | relevance | Two headers describe the Rust port, deleted on 2026-09-22 with `src-tauri` (`a118e778`): one says its cases are "reproduced as written" from Rust modules, the other that the graph module "had no Rust tests". Their cases hold the TypeScript as it is. Section 3's O12 for the main process. | `git show a118e778 --stat` | the cases themselves | high | open |
+| MA4 | [blocks.test.ts:138](../packages/desktop/electron/main/services/blocks.test.ts#L138) | health | The 10 cases of `propertyValueSuggestions`, the values a field's picker offers, build five tables and one search trigger of their own in memory and never open the index's schema. Its comment says why: the fixtures put two values at one position, which the schema's unique index on a field's values and their positions ([schema.ts:126](../packages/desktop/electron/main/db/schema.ts#L126)) refuses. A column, constraint or trigger the real index changes passes them; the hand-made search trigger indexes an insert alone. | `sed -n 138,196p packages/desktop/electron/main/services/blocks.test.ts` | nothing on the real schema; the specs are step 9's to read | high | open |
+| MA5 | [canonical.test.ts:231](../packages/desktop/electron/main/services/canonical.test.ts#L231), [clippings.test.ts:179](../packages/desktop/electron/main/services/clippings.test.ts#L179) to [clippings.test.ts:181](../packages/desktop/electron/main/services/clippings.test.ts#L181), [other-names.test.ts:171](../packages/desktop/electron/main/services/other-names.test.ts#L171), [other-names.test.ts:197](../packages/desktop/electron/main/services/other-names.test.ts#L197), [outline-edit.test.ts:1653](../packages/desktop/electron/main/services/outline-edit.test.ts#L1653) | power | Seven refusal checks hold that the call throws, by any error: a clone of itself, an empty passage, a place the clipping can't read, a host that is gone, other names on a tag, a main name the node lacks, an edit a write would put elsewhere. A refusal for another reason, or a `TypeError` from a changed call, passes each. Their neighbours name the message ([canonical.test.ts:240](../packages/desktop/electron/main/services/canonical.test.ts#L240), [outline-edit.test.ts:1635](../packages/desktop/electron/main/services/outline-edit.test.ts#L1635)). | `npx eslint --suppressions-location <an empty file> <the files>`: `@vitest/require-to-throw-message` | the refusals' own messages: nothing | medium | open |
+| MA6 | the 15 files with frozen weak-test lint | power | Of the 37 frozen counts, 30 hide no weakness. The 9 `valid-expect` are vitest's `expect(value, message)`, a matcher and its message in place; the 20 `no-conditional-expect` are a walk failing with the differences it found, or a rule that holds on one branch of a case; the one `expect-expect` is a case whose assertion sits in its helper ([graph-kept.test.ts:272](../packages/desktop/electron/main/services/graph-kept.test.ts#L272)). The plan's count of "111 assertions with no matcher or left unawaited" reads `valid-expect`, and counts this form. | the eslint run above, each line read | the tests themselves | high | open: a gate's configuration, the user's call |
+| MA7 | [calendar-today.test.ts:51](../packages/desktop/electron/main/services/calendar-today.test.ts#L51) | power | "Today's node" is held at two moments, just after and just before midnight, so a today read in UTC would fail at any offset from UTC. On a machine whose zone is UTC, the cloud's container among them, local and UTC dates agree at both moments and the case holds nothing. East of UTC on that date the moment after midnight holds it, and west of UTC the moment before. | `sed -n 50,66p packages/desktop/electron/main/services/calendar-today.test.ts`; `localToday` at [blocks.ts:3987](../packages/desktop/electron/main/services/blocks.ts#L3987) | the case, on a machine away from UTC | medium | open |
+| MA8 | [graph-kept.test.ts:60](../packages/desktop/electron/main/services/graph-kept.test.ts#L60), [holders-kept.test.ts:95](../packages/desktop/electron/main/services/holders-kept.test.ts#L95), [list-kept.test.ts:75](../packages/desktop/electron/main/services/list-kept.test.ts#L75), [list-window.test.ts:63](../packages/desktop/electron/main/services/list-window.test.ts#L63), [days-kept.test.ts:153](../packages/desktop/electron/main/services/days-kept.test.ts#L153), [list-filter.test.ts:110](../packages/desktop/electron/main/services/list-filter.test.ts#L110) | power | Six kept-state walks compare the kept state with the same module's whole read: `projectGraph`, `readHolders`, `getChildren` with its view, `readTaggedWindow` and `readTrashWindows`, `listCalendarDays`, a fresh `ListFilters`. They hold that the keeper follows every write. A change to what the read gives (its order, a row it leaves out, a fact on a row), made alike on both sides, passes them. It is section 3's O3 and section 4's S1 and S12 for the kept lists. Two walks write their own whole read in the test ([file-nodes.test.ts:63](../packages/desktop/electron/main/services/file-nodes.test.ts#L63), [kept-counts.test.ts:90](../packages/desktop/electron/main/services/kept-counts.test.ts#L90)), and [list-rows.test.ts](../packages/desktop/electron/main/services/list-rows.test.ts#L194) compares with a load of the saved file. | the walks' comparisons, read | each file's fixed cases, and the other services' tests of the reads (part B's to read) | medium | open |
+| MA9 | [connection-tools.ts:776](../packages/desktop/electron/main/services/connection-tools.ts#L776) | coverage | The connection's `set_property` and `clear_property`, an app setting or clearing a property on your node, run in no unit test, and neither does `fieldValues`, which keeps the old values for the step's undo. The case at [connection-tools.test.ts:138](../packages/desktop/electron/main/services/connection-tools.test.ts#L138) that makes a task with properties goes through `add_nodes`. Section 1's W1 has the connection in no walk. | the coverage map: lines 778 to 792 and the function at 547 have 0 hits | nothing; the MCP's specs are step 9's to read | high | open |
+| MA10 | [blocks.ts:2653](../packages/desktop/electron/main/services/blocks.ts#L2653), [blocks.ts:2683](../packages/desktop/electron/main/services/blocks.ts#L2683), [blocks.ts:1636](../packages/desktop/electron/main/services/blocks.ts#L1636) | coverage | Three reads with rules of their own run in no unit test: `searchTags`, the tag picker's search by the search rule, with the tags Emacs typed that have no block yet; `getTagsWithProperties`, the tags whose fields, inherited ones included, hold every property asked; `existingBlocks`, which tells a page after a reload which of its nodes are gone. Four read channels that pass a call through run in none either: `get_block_row`, `get_placement_count`, `find_property_owner`, `get_property_value_suggestions`. | the coverage map; `jq '.channels[] | select(.service=="blocks.searchTags")' docs/quality/test-inventory.json` | nothing; the specs are step 9's to read | high | open |
+| MA11 | [activity-channels.ts:78](../packages/desktop/electron/main/services/activity-channels.ts#L78) | coverage | What the activity log records for a write (the block, its parent, the detail) is read by a function of the channel's entry: one shared by the entries built with `on`, one by those built with `about`, one by every receipt, and one of its own for each other write. 16 of them run in no unit test: the shared ones of `about` and of the receipts, and the own ones of `add_property_value`, `create_property_definition`, `create_placement`, `apply_outline_edit`, `duplicate_rows`, `keep_trail`, `replace_trail_path`, `create_link_target`, `create_source_search`, `add_tag_slot_row`, `unbind_typed_field_row`, `restore_removed_row`, `apply_connection_ops` and `file_capture`. [activity-channels.test.ts](../packages/desktop/electron/main/services/activity-channels.test.ts) holds that every channel has an entry and whether it is a gesture. A function reading the wrong field logs a wrong block in `activity.db`, which the forensics recipe reads. | the coverage map: 15 of 31 functions | [activity-log.test.ts](../packages/desktop/electron/main/services/activity-log.test.ts) for the log's own rules | medium | open |
+| MA12 | [global-search.ts:96](../packages/desktop/electron/main/services/global-search.ts#L96) | coverage | When a tier's matches in the index pass what a walk reads (one letter, a word as common as "de"), Search takes them newest first, each tested by the rule (E19). The tests for "the words in order" and "every word" on that path, `inRun` and `everyWord`, run in no unit test: [global-search.test.ts](../packages/desktop/electron/main/services/global-search.test.ts)'s workspace holds a few rows. | the coverage map | nothing | medium | open |
+| MA13 | [list-filter.ts:324](../packages/desktop/electron/main/services/list-filter.ts#L324) | coverage | `listFilterCounts`, the "3 of 12" of a filtered list and the Library's "2 of 12" with Orphans on, runs in no unit test, nor does `holdFilterRow`, which keeps the row you type in shown under the filter (its keeper is held at [list-filter.test.ts](../packages/desktop/electron/main/services/list-filter.test.ts)). | the coverage map: lines 316 to 340 | nothing; the specs are step 9's to read | medium | open |
+| MA14 | [holders-kept.ts:150](../packages/desktop/electron/main/services/holders-kept.ts#L150) to [holders-kept.ts:295](../packages/desktop/electron/main/services/holders-kept.ts#L295) | coverage | A node's kept holders have paths no test runs: a change set naming everything, which clears every kept list (line 166); more than 16 of one node's holders leaving or coming in one write, taken out in one pass and merged in (275 to 295); more than 2,000 of them moved in one write, or written while a sort runs, which let the list go (235, 261); a second ask that finds a sort running and waits for it (150). The walk moves a few holders a step, and the case at [holders-kept.test.ts:301](../packages/desktop/electron/main/services/holders-kept.test.ts#L301) lets the list go on a write of 2,001 rows, a branch of its own (195). | the coverage map: lines 150 to 168, 235 to 244 and 261 to 295 | nothing | medium | open |
+| MA15 | [library-filing.ts:635](../packages/desktop/electron/main/services/library-filing.ts#L635) | coverage | `refileByCreation`, which moves a page in the Library when the script that writes from outside changes when it was made ([workspace-ops.ts:172](../packages/desktop/electron/main/services/workspace-ops.ts#L172)), runs in no unit test. Section 1's W9 has that script in no walk. | the coverage map | nothing | low | open |
+| MA16 | the 50 files | redundancy | Each file makes its own temp index: 14 of the 50 write a `withCtx` of their own (a folder, an index, a load, then close and remove), and the rest the same steps in `beforeEach` and `afterEach`. jscpd finds 54 repeated passages, 553 lines (4.12%): the set-up of `calendar-order`, `library-filing`, `library-home` and `other-names` alike; a walk's set-up five times in `list-filter` and three in `kept-during-write`; the helper that lands a gesture written twice in `outline-edit` ([outline-edit.test.ts:1492](../packages/desktop/electron/main/services/outline-edit.test.ts#L1492), [outline-edit.test.ts:1565](../packages/desktop/electron/main/services/outline-edit.test.ts#L1565)). | the jscpd run in How it was measured | an upkeep cost alone: no behaviour depends on it | high | open |
+| MA17 | [outline-edit.test.ts:1148](../packages/desktop/electron/main/services/outline-edit.test.ts#L1148), [outline-edit.test.ts:1842](../packages/desktop/electron/main/services/outline-edit.test.ts#L1842) | health | The gestures' walk holds a floor for each case it must meet, counted on one seed's path. `8083eedc` lowered the floor of a clone made a wrapper from more than 5 to more than 4 when the calendar's date ids moved the path, as its message says: a change elsewhere that moves the path can push a count under its floor with no rule broken. The configuration walk prints its counts with `console.log` into every run's output. | `git show 8083eedc -- packages/desktop/electron/main/services/outline-edit.test.ts` | the floors, on the seed's path; section 4's S2 | low | open |
+| MA18 | [days-kept.test.ts:199](../packages/desktop/electron/main/services/days-kept.test.ts#L199), [holders-kept.test.ts:347](../packages/desktop/electron/main/services/holders-kept.test.ts#L347), [kept-counts.test.ts:386](../packages/desktop/electron/main/services/kept-counts.test.ts#L386) | health | Three tests hold a time: `flatBetween` ([counted.ts:57](../packages/desktop/test-support/counted.ts#L57)) takes the fastest of five runs at two sizes, and the large may take at most four times the small plus 3 ms. [testing.md](testing.md) runs every timing on the Mac; the cloud runs these three with the rest. On 2026-12-03 they passed there. | `grep -n "flatBetween(" packages/desktop/electron/main/services/*.test.ts` | the statement counts beside each time, which hold on any machine | low | open: watch |
+| MA19 | the coverage of step 5's run | coverage | `cov-desktop/coverage-final.json` in the step's scratchpad, the file this part was pointed at, holds no hit: every one of its 738 files is an empty report, 0 of 95,796 lines run, keyed by the main checkout's paths, and it was written at 02:00, after both full runs. The run's coverage is the `coverageMap` inside `unit.json`: 808 files keyed by the run's worktree, 52.0% of statements run. Part A read that map. | `jq '.total.lines' cov-desktop/coverage-summary.json`; the map in `unit.json` | the map inside `unit.json` | high | open, for section 8 |
+
+#### For part E
+
+Notes for the rating of the critical paths and the switch-offs, from what part A read.
+
+- **Block promotion and demotion.** O7 replaced the spec's promotion and demotion (§7.2 and §7.3) with the Library's filing ([roadmap-shipped.md](archive/roadmap-shipped.md)): a node is filed in the Library when it has two places, a tag, or a mention alone, and its entry goes when none of these holds. [library-filing.test.ts](../packages/desktop/electron/main/services/library-filing.test.ts) holds the filing table, the orphans and the guards; [library-home.test.ts](../packages/desktop/electron/main/services/library-home.test.ts) holds the Library as a node's home. The rule to switch off sits in [library-filing.ts](../packages/desktop/electron/main/services/library-filing.ts).
+- **Orphan detachment on trash.** `deleteRendering` decides between taking a place away and sending the node to the Trash: 15 cases at [library-filing.test.ts:279](../packages/desktop/electron/main/services/library-filing.test.ts#L279), each checking the outcome and where the node stands after.
+- **Embed edit propagation.** A clone is one block with several places, so an edit reaches every place by construction. Part A's files hold which rows count as clones: the clone rule at [library-home.test.ts:176](../packages/desktop/electron/main/services/library-home.test.ts#L176), and the guard against a link to a rendering in [canonical.test.ts](../packages/desktop/electron/main/services/canonical.test.ts).
+- [fields-owed.test.ts:17](../packages/desktop/electron/main/services/fields-owed.test.ts#L17) says its walk fails with any one trigger taken out: a claim a switch-off can check.
+- A switch-off of a keeper's update fails the kept-state walks; a switch-off of a rule of the whole read may not (MA8).
+
+#### Verdicts by file
+
+A test goes on the delete list only when the ledger names what holds its behaviour now, or shows the behaviour is gone (decision 9). One case qualifies (MA2); its file stays for its other cases. The test counts are vitest's from the Mac's run.
+
+| File | Lines | Tests | Verdict | Why |
+| --- | --- | --- | --- | --- |
+| [activity-channels.test.ts](../packages/desktop/electron/main/services/activity-channels.test.ts) | 41 | 4 | keep | Holds the log's map of channels against the registry both ways, and which writes are gestures; what each entry records is MA11 |
+| [activity-log.test.ts](../packages/desktop/electron/main/services/activity-log.test.ts) | 309 | 18 | keep | The only test of the activity log: folded repeats, idle stretches, the switch, 14 days kept, and an earlier build's log migrated |
+| [ancestor-paths.test.ts](../packages/desktop/electron/main/services/ancestor-paths.test.ts) | 67 | 1 | keep | Holds that a list's paths are read a level at a time, as many statements for 1,000 rows as for 50 |
+| [asset-links.test.ts](../packages/desktop/electron/main/services/asset-links.test.ts) | 86 | 4 | keep | Holds a renamed attachment's links and widths moved with it, and the file node a pasted link joins |
+| [asset-storage.test.ts](../packages/desktop/electron/main/services/asset-storage.test.ts) | 119 | 4 | keep | Holds the attachments' count and the cleanup that tries every unused file, the OS's refusal given through a parameter |
+| [asset-widths.test.ts](../packages/desktop/electron/main/services/asset-widths.test.ts) | 89 | 4 | keep | Holds a width kept by block and path, through a reload, and in the folder's copy (what a load can't rebuild) |
+| [assets.test.ts](../packages/desktop/electron/main/services/assets.test.ts) | 117 | 10 | keep | The only test of an attachment saved, copied, renamed and served from `assets/` |
+| [blocks.test.ts](../packages/desktop/electron/main/services/blocks.test.ts) | 461 | 26 | fix | MA2: one case holds a stored shape that can't exist and goes. MA3: its header. MA4: the suggestions' cases build their own copy of the schema. The other cases hold a field's rename in a query and "Link this"'s splice |
+| [calendar-order.test.ts](../packages/desktop/electron/main/services/calendar-order.test.ts) | 161 | 5 | keep | Holds the Calendar in date order at a load, a day made, and a day Emacs filed by its date |
+| [calendar-today.test.ts](../packages/desktop/electron/main/services/calendar-today.test.ts) | 166 | 9 | fix | MA7: the case for today holds nothing on a machine in UTC. The other cases hold the Calendar's ids by date, its drawers as the leaner files write them, and the trash |
+| [canonical.test.ts](../packages/desktop/electron/main/services/canonical.test.ts) | 283 | 23 | fix | MA1: names from the live workspace. MA5: one refusal by any error. Its cases hold the guard against a link to a rendering, which no other file holds |
+| [clippings.test.ts](../packages/desktop/electron/main/services/clippings.test.ts) | 199 | 10 | fix | MA5: its three refusals hold any error. The rest hold where a clipping lands and what the index and the file keep of it |
+| [code-blocks.test.ts](../packages/desktop/electron/main/services/code-blocks.test.ts) | 180 | 11 | keep | Holds a code block in the index, the graph, the file and a Template copy (C3) |
+| [connection-query.test.ts](../packages/desktop/electron/main/services/connection-query.test.ts) | 124 | 5 | keep | Holds a search an app writes, read back as given, and its refusals by path |
+| [connection-tools.test.ts](../packages/desktop/electron/main/services/connection-tools.test.ts) | 346 | 24 | keep | Holds the connection's tools, each write's undo and redo as one step, and its words; `set_property` and `clear_property` are MA9's gap |
+| [content-kind-sql.test.ts](../packages/desktop/electron/main/services/content-kind-sql.test.ts) | 45 | 1 | keep | Holds the window's content kind equal to the index's triggers over 27 texts, plain and code |
+| [content-kind.test.ts](../packages/desktop/electron/main/services/content-kind.test.ts) | 78 | 3 | keep | Holds the content kind at a load, through edits, and as the Kind clause |
+| [count-rows-under.test.ts](../packages/desktop/electron/main/services/count-rows-under.test.ts) | 73 | 3 | keep | Holds the counts beside a row: children, field values, the trash left out |
+| [date-values.test.ts](../packages/desktop/electron/main/services/date-values.test.ts) | 93 | 3 | keep | Holds a day's Date values against the old rule's query, kept in the test as its own reference, and that they are read through indexes |
+| [day-rows.test.ts](../packages/desktop/electron/main/services/day-rows.test.ts) | 149 | 3 | keep | Holds each day's kept rows after a load and through a walk of its own, against a recount |
+| [days-kept.test.ts](../packages/desktop/electron/main/services/days-kept.test.ts) | 266 | 10 | keep | Holds the Calendar's kept days over the writer's walk, and what a write reads; MA8 and MA18 apply |
+| [field-defaults.test.ts](../packages/desktop/electron/main/services/field-defaults.test.ts) | 242 | 11 | keep | The only test of a field's default and `:SET_BY:`, both ways, and the fill of tagged rows with its undo |
+| [field-from-parent.test.ts](../packages/desktop/electron/main/services/field-from-parent.test.ts) | 269 | 16 | keep | Holds the fill from the row above on a Tab, Shift+Tab, a paste and their undo, which section 1's W12 names |
+| [field-mentions.test.ts](../packages/desktop/electron/main/services/field-mentions.test.ts) | 92 | 5 | keep | Holds which fields a mention can go into |
+| [fields-owed.test.ts](../packages/desktop/electron/main/services/fields-owed.test.ts) | 424 | 7 | keep | Holds the log an open settles over 40 seeds of writes through services and straight to the tables, against a settle of every row |
+| [file-nodes.test.ts](../packages/desktop/electron/main/services/file-nodes.test.ts) | 222 | 4 | keep | Holds the kept file nodes over the writer's walk against a whole read written in the test, and a load's |
+| [global-search.test.ts](../packages/desktop/electron/main/services/global-search.test.ts) | 213 | 16 | keep | Holds Search's tiers, typos, accents, the trash and the merge with meaning; the walked tiers are MA12's gap |
+| [graph-data.test.ts](../packages/desktop/electron/main/services/graph-data.test.ts) | 343 | 9 | keep | Holds what the graph draws, its membership and the trimmed positions, in the index and the folder's copy |
+| [graph-find.test.ts](../packages/desktop/electron/main/services/graph-find.test.ts) | 109 | 5 | keep | Holds the Graph's find by words, names and typos, by slot |
+| [graph-kept.test.ts](../packages/desktop/electron/main/services/graph-kept.test.ts) | 793 | 38 | fix | W24: the cases compare once at their end. MA8 applies to its walk; its own cases hold the drop's and the run's statements and the switch |
+| [graph.test.ts](../packages/desktop/electron/main/services/graph.test.ts) | 60 | 8 | fix | MA3: its header names the Rust port. Its cases hold a label's characters and the pure-mention rule, which the kept graph uses |
+| [holders-kept.test.ts](../packages/desktop/electron/main/services/holders-kept.test.ts) | 376 | 22 | keep | Holds a node's kept holders over the walk, each kind of write a list follows, and E39; MA8, MA14 and MA18 apply, and its one wait of 5 ms keeps an edit the newest |
+| [inverse-by-tag.test.ts](../packages/desktop/electron/main/services/inverse-by-tag.test.ts) | 141 | 5 | keep | Holds a field's heading and part-of switch per tag, through a rename |
+| [inverse-relations.test.ts](../packages/desktop/electron/main/services/inverse-relations.test.ts) | 112 | 4 | keep | Holds a field's inverse name, in References and in the drawer |
+| [keep-page.test.ts](../packages/desktop/electron/main/services/keep-page.test.ts) | 170 | 3 | keep | Holds Keep page and its tag and fields under names you give them, which CLAUDE.md rule 12 names |
+| [kept-counts.test.ts](../packages/desktop/electron/main/services/kept-counts.test.ts) | 406 | 32 | keep | Holds the kept counts over the walk and a reload in slices against a recount written in the test; MA18 applies |
+| [kept-during-write.test.ts](../packages/desktop/electron/main/services/kept-during-write.test.ts) | 375 | 4 | keep | Holds the kept searches and lists through a large write, the search thread as a second connection |
+| [library-filing.test.ts](../packages/desktop/electron/main/services/library-filing.test.ts) | 854 | 46 | keep | The Library's filing, the orphans and `deleteRendering`: two critical paths (For part E). Its refile at scale is held against the list form |
+| [library-home.test.ts](../packages/desktop/electron/main/services/library-home.test.ts) | 689 | 40 | keep | The Library as a node's home and the clone rule: a critical path (For part E). Its writer cases share one save made when the file is collected |
+| [library-view.test.ts](../packages/desktop/electron/main/services/library-view.test.ts) | 99 | 5 | keep | Holds the Library's view in the folder's settings, back at an open |
+| [list-filter.test.ts](../packages/desktop/electron/main/services/list-filter.test.ts) | 401 | 15 | keep | Holds a filtered list, the Library's filter, a reload in slices and two walks; MA8 applies, its count is MA13's gap |
+| [list-kept.test.ts](../packages/desktop/electron/main/services/list-kept.test.ts) | 410 | 6 | keep | Holds a long list's kept order through renames, views, a reload and the walk; MA8 applies |
+| [list-rows.test.ts](../packages/desktop/electron/main/services/list-rows.test.ts) | 202 | 27 | keep | Holds the kept list counts through the cases and the walk, against a load of the saved file |
+| [list-window.test.ts](../packages/desktop/electron/main/services/list-window.test.ts) | 336 | 3 | keep | Holds every window of a list as a slice of its whole read over the walk; MA8 applies |
+| [long-lists.test.ts](../packages/desktop/electron/main/services/long-lists.test.ts) | 80 | 2 | keep | Holds a list past SQLite's 32,766 parameters, opened and its tag deleted; its limit raised to 60 s for 3.5 and 4.9 s on the Mac |
+| [meaning-search.test.ts](../packages/desktop/electron/main/services/meaning-search.test.ts) | 173 | 6 | keep | Holds the Meaning clause's window and order, its refusal under `not`, and a missing worker, the index a stub of its interface |
+| [node-places.test.ts](../packages/desktop/electron/main/services/node-places.test.ts) | 187 | 6 | keep | Holds a node's places read from both tables, and no large table read whole |
+| [origin.test.ts](../packages/desktop/electron/main/services/origin.test.ts) | 118 | 5 | keep | Holds where a row came from, written, read back and found by the Origin clause |
+| [other-names.test.ts](../packages/desktop/electron/main/services/other-names.test.ts) | 235 | 16 | fix | MA5: its two refusals hold any error. The rest hold other names both ways, the rename's labels once the edit ends, and Make main |
+| [outline-edit.test.ts](../packages/desktop/electron/main/services/outline-edit.test.ts) | 1,849 | 12 | fix | W22, S1 and S2 stand; MA5: one refusal by any error; MA17: its floors and its log line. It holds the window's prediction of every gesture against the main process |
+
+#### Against the plan
+
+| The plan or the brief said | Part A found |
+| --- | --- |
+| About 55 files and 13,400 lines | 50 files, 13,432 lines |
+| A whole read for each file that mocks one of Aleph's own modules | no file of part A mocks one |
+| Coverage from `cov-desktop/coverage-final.json`, the run at `5eec71bf` | that file holds no hit (MA19); the run's map inside `unit.json` gave the numbers |
+| 111 assertions with no matcher or left unawaited, by `valid-expect` | in part A the 9 flagged are vitest's message form (MA6) |
+| The five commits of 2026-11-21 may touch this part | none does: three change e2e specs alone, one `related.test.ts` (part B), one `property-options-roundtrip.test.ts` (part C) |
+| CLAUDE.md's "block promotion and demotion" | O7 replaced it with the Library's filing, held in part A (For part E) |
 
 ## 6. Renderer
 
@@ -796,15 +977,16 @@ Not yet done: steps 5 (the full unit run) and 8 (the full e2e run).
 
 ## 9. To delete
 
-Steps 1 and 3 propose no deletion. Step 4 proposes one. The join (step 10) orders this list, and each deletion goes to the user singly (decision 16).
+Steps 1 and 3 propose no deletion. Step 4 proposes one, and part A of step 6 one case. The join (step 10) orders this list, and each deletion goes to the user singly (decision 16).
 
 | Finding | Test | What holds its behaviour now |
 | --- | --- | --- |
 | S15 | [index.test.ts](../packages/shared/src/index.test.ts) | The re-export: `pnpm typecheck`, since 19 desktop files import `generateKeyBetween` from `@aleph/shared`. The keys' order: `fractional-indexing` itself, and the positions [outline-edits.test.ts:630](../packages/shared/src/outline-edits.test.ts#L630) checks. |
+| MA2 | [blocks.test.ts:27](../packages/desktop/electron/main/services/blocks.test.ts#L27), the case "leaves legacy uuid property nodes untouched"; the file stays for its other cases | The behaviour is gone: a stored query names its field by key, `propertyId` is never stored ([search.ts:66](../packages/shared/src/types/search.ts#L66)), and `resolvePropertyKeys` deletes it before the query runs ([search.ts:101](../packages/desktop/electron/main/services/search.ts#L101)). The rewrite of a field by its key: [blocks.test.ts:19](../packages/desktop/electron/main/services/blocks.test.ts#L19) and [blocks.test.ts:39](../packages/desktop/electron/main/services/blocks.test.ts#L39). |
 
 ## 10. To fix
 
-From steps 1, 3 and 4. The join completes and orders the list.
+From steps 1, 3 and 4, and part A of step 6. The join completes and orders the list.
 
 | Finding | Test | The fix |
 | --- | --- | --- |
@@ -824,6 +1006,17 @@ From steps 1, 3 and 4. The join completes and orders the list.
 | S7 | [search-words.test.ts:63](../packages/shared/src/search-words.test.ts#L63) | The case names the words and their offsets, for a run in one script written without spaces and a run mixing two. |
 | S13 | [time-zone.test.ts](../packages/shared/src/time-zone.test.ts) | Shared's vitest config names `pool: 'forks'`, or each case checks first that the clock moved (O2's fix). |
 | S14 | [workspace.test.ts:6](../packages/shared/src/types/workspace.test.ts#L6) | A case for a folder's path. The `.org` branch and its cases go once no stored path can end in `.org` ([plans/no-legacy-paths.md](plans/no-legacy-paths.md)). |
+| MA1 | [canonical.test.ts](../packages/desktop/electron/main/services/canonical.test.ts) | The header says what the guard holds, and the cases take invented names; the title that names a node changes with them, and `pnpm test:inventory` writes the inventory again. |
+| MA3 | [blocks.test.ts:1](../packages/desktop/electron/main/services/blocks.test.ts#L1), [graph.test.ts:1](../packages/desktop/electron/main/services/graph.test.ts#L1) | Their headers say what each holds today. |
+| MA4 | [blocks.test.ts:138](../packages/desktop/electron/main/services/blocks.test.ts#L138) | The suggestions' cases open the index's schema (`openDatabase`) and give each value a position of its own. |
+| MA5 | [canonical.test.ts:231](../packages/desktop/electron/main/services/canonical.test.ts#L231), [clippings.test.ts:179](../packages/desktop/electron/main/services/clippings.test.ts#L179), [other-names.test.ts:171](../packages/desktop/electron/main/services/other-names.test.ts#L171), [other-names.test.ts:197](../packages/desktop/electron/main/services/other-names.test.ts#L197), [outline-edit.test.ts:1653](../packages/desktop/electron/main/services/outline-edit.test.ts#L1653) | Each refusal check names the refusal's message, as `@vitest/require-to-throw-message` asks. |
+| MA6 | the frozen `@vitest/valid-expect` counts | The rule takes vitest's message argument (`maxArgs: 2`), which drops the 9 of part A from the frozen counts: a change to a gate's configuration, the user's call (section 13). Until then the join reads those counts as no weakness. |
+| MA7 | [calendar-today.test.ts:51](../packages/desktop/electron/main/services/calendar-today.test.ts#L51) | The case sets a zone away from UTC for its two moments, in a forked process as O2's fix does, and checks first that the local and UTC dates differ. |
+| MA8 | [graph-kept](../packages/desktop/electron/main/services/graph-kept.test.ts#L60), [holders-kept](../packages/desktop/electron/main/services/holders-kept.test.ts#L95), [list-kept](../packages/desktop/electron/main/services/list-kept.test.ts#L75), [list-window](../packages/desktop/electron/main/services/list-window.test.ts#L63), [days-kept](../packages/desktop/electron/main/services/days-kept.test.ts#L153), [list-filter](../packages/desktop/electron/main/services/list-filter.test.ts#L110) | The join names, for each walk, the fixed cases that hold what its whole read gives; a file where none does gains one: the read's order, a row it leaves out, a fact on a row. |
+| MA16 | the 50 files of part A | One helper in `test-support` makes a temp index loaded with a text and removes it, and the files use it; `outline-edit.test.ts` keeps one helper that lands a gesture. |
+| MA17 | [outline-edit.test.ts:1148](../packages/desktop/electron/main/services/outline-edit.test.ts#L1148), [outline-edit.test.ts:1842](../packages/desktop/electron/main/services/outline-edit.test.ts#L1842) | The configuration walk's counts go into its failure message and its `console.log` goes; each floor's comment names the count at the seed it was set from, as the walk's other floors do. |
+| MA18 | [days-kept.test.ts:199](../packages/desktop/electron/main/services/days-kept.test.ts#L199), [holders-kept.test.ts:347](../packages/desktop/electron/main/services/holders-kept.test.ts#L347), [kept-counts.test.ts:386](../packages/desktop/electron/main/services/kept-counts.test.ts#L386) | None while they pass in the cloud. If one fails there, its time half runs on the Mac alone, as [testing.md](testing.md) has every timing, and its statement count everywhere. |
+| MA19 | step 5's coverage | Section 8 reads the coverage from the map inside `unit.json`; the empty `coverage-final.json` is written again from that map, or left out. |
 
 ## 11. Gaps to fill
 
@@ -890,6 +1083,18 @@ One test the plan already names holds the whole table from now on. It is planned
 | S11 | The plurals at their edges listed in the finding, each a case of the fixture's `variants` | the join decides |
 | S16 | Shared's code that only the desktop runs, measured: step 5 counts `../shared/src` in its coverage, or the join files it with the item for coverage floors | the join decides |
 | S18 | The cases the gestures' walk never makes, listed in the finding: each a fixed case of the walk's, or a case in shared | the join decides |
+
+### From step 6, part A (main process, services a to o)
+
+| Finding | The gap | Before the cleanup |
+| --- | --- | --- |
+| MA9 | The connection's `set_property` and `clear_property`, each with its undo putting the old values back | yes, with W1, by the plan's rule |
+| MA15 | `refileByCreation`, a page moved when the script that writes from outside changes when it was made | yes, with W9, by the plan's rule |
+| MA10 | `searchTags`, `getTagsWithProperties`, `existingBlocks`, and the four reads that pass a call through | yes, by the plan's item 7, for any a pass merges or moves; the join decides the rest |
+| MA11 | What the activity log records for the 16 writes listed in the finding, a case each | the join decides |
+| MA12 | Search's walked tiers, on a workspace where one letter matches past the walk's cap | the join decides |
+| MA13 | A filtered list's count, the Library's with Orphans on, and the row kept shown through `holdFilterRow` | the join decides |
+| MA14 | The kept holders' paths listed in the finding | the join decides |
 
 ## 12. For the cleanup
 
@@ -987,9 +1192,15 @@ From step 4:
 - What each row gesture means, where it puts a row, is held by shared's cases in [outline-edits.test.ts](../packages/shared/src/outline-edits.test.ts) alone; the desktop's walk holds only that the window and the main process agree (S1). A pass that changes a builder in [outline-edits.ts](../packages/shared/src/outline-edits.ts) runs both files, and the shared cases are its check of the gesture's meaning.
 - The search rule's tables, the respelling pairs and the plural endings, are written twice, in [search-words.ts](../packages/shared/src/search-words.ts) and the phone's [SearchWords.swift](../packages/mobile/Aleph/SearchWords.swift) (S6). A pass that changes one changes the other in the same commit.
 
+From step 6, part A:
+
+- The functions part A's coverage finds no unit test runs, for the plan's item 7 (a function a pass merges or moves gets a test first): those named in MA9 to MA15.
+- The kept-state walks hold each keeper to its own module's whole read (MA8). A pass that changes one of those reads changes both sides of its walk; its check is the file's fixed cases.
+- Every file of part A makes its own temp index (MA16). A pass that adds the shared helper touches all 50.
+
 ## 13. Questions for you
 
-Step 1 raises none. Its gaps follow a rule the plan already holds: every write path joins the shared walk. Step 4 raises none either: its deletion follows decision 9, and its fixes and gaps follow the plan's items. The questions of the later steps come here at the join.
+Step 1 raises none. Its gaps follow a rule the plan already holds: every write path joins the shared walk. Step 4 raises none either: its deletion follows decision 9, and its fixes and gaps follow the plan's items. Part A of step 6 raises one, for the join to ask: may `@vitest/valid-expect` take vitest's message argument (MA6)? It changes a gate's configuration, which a session does only on your word. The questions of the later steps come here at the join.
 
 ## How it was measured
 
@@ -1052,3 +1263,22 @@ Step 4 ran its tests in two scratch worktrees of `9c4040e2`, outside the reposit
 - **The pool.** `node_modules/.bin/vitest run src/time-zone.test.ts --pool=threads` in the scratch copy: 7 of 10 failed; with `--pool=forks`, 10 passed.
 - **Redundancy.** `jscpd` from a scratch config (`minTokens` 50, `minLines` 5, the repository's values), named apart from the repository's own, which a hook guards, over `packages/shared/src` with the pattern `**/*.test.ts`: 1 clone, 15 lines of 3,300 (0.45%), the value printer of `evaluate.test.ts` and `oracle.test.ts`.
 - Both worktrees were removed at the end with `git worktree remove --force`.
+
+### Main process, part A (step 6, 2026-12-03)
+
+Part A read code at `aa940800` and ran no test, build or app; the repository gained nothing but this ledger. `$SCRATCH` is the session's scratchpad. From the repository's root:
+
+- **The files.** `jq -r '.testFiles | keys[]' docs/quality/test-inventory.json | grep '^packages/desktop/electron/main/services/' | LC_ALL=C sort`, cut after `outline-edit.test.ts`: 50 files. A plain `sort` gives the same 50.
+- **The titles and the flags.** A script read each file's entry in the inventory: lines, titles, imports, mocks, walk, fixed waits, raised limits, fake clock, first and last commit, frozen lint counts.
+- **The weak-test lint, line by line.** `npx eslint --suppressions-location $SCRATCH/empty-suppressions.json -f json <the 15 files with frozen @vitest counts>`, the suppressions file holding `{}`, read for the `@vitest/*` rules: 37 lines, each read in its file (MA5, MA6).
+- **The reading.** Read whole: `blocks.test.ts`, `canonical.test.ts`, `calendar-today.test.ts`, `graph.test.ts`, `long-lists.test.ts`, `content-kind-sql.test.ts`, and most of `fields-owed.test.ts` and `library-filing.test.ts`. Read at every flagged line and at their set-up and their comparison: `outline-edit.test.ts` (its fixed cases, lines 1335 to 1663; its walks were read by steps 1 and 4), `library-home.test.ts`, `activity-channels.test.ts`, `activity-log.test.ts`, `asset-storage.test.ts`, `clippings.test.ts`, `connection-tools.test.ts`, `date-values.test.ts`, `days-kept.test.ts`, `file-nodes.test.ts`, `graph-data.test.ts`, `graph-kept.test.ts`, `holders-kept.test.ts`, `kept-counts.test.ts`, `kept-during-write.test.ts`, `list-filter.test.ts`, `list-kept.test.ts`, `list-rows.test.ts`, `list-window.test.ts`, `meaning-search.test.ts`, `other-names.test.ts`. The other 21 by their titles.
+- **The health scan.** `grep -nE` over the 50 files for skipped and focused tests, `Math.random`, `Date.now` and `new Date()`, `process.env`, `setTimeout` and `setImmediate`, fake timers, raised limits, `chmod` and platform names, `console.*`; `mkdtempSync(` against `rmSync(` per file. Each hit read.
+- **The results and times.** `$SCRATCH/unit.json`, the Mac's full unit run of 2026-12-03 (00:55 to 01:15, `5eec71bf`): each file's tests, status and duration, and each test over 1.2 s checked for a raised limit. The cloud's run of the same commit: [cloud-runs.md](cloud-runs.md) and the comments of board note 1252.
+- **Coverage.** The `coverageMap` inside `$SCRATCH/unit.json` (808 files, keyed by the run's worktree, `$SCRATCH/unit-wt`): per file, lines as statements grouped by their first line, branches, and each function with no hit; the unrun lines of `holders-kept.ts`, `list-filter.ts` and `connection-tools.ts` listed and read. `$SCRATCH/cov-desktop/coverage-final.json` was read first and found empty (MA19): `jq '.total.lines' $SCRATCH/cov-desktop/coverage-summary.json` prints 0 covered of 95,796.
+- **Callers.** For each function with no hit, `grep -rn "<name>" packages/desktop/electron packages/desktop/src`, tests left out, and its channel in the inventory's `channels`.
+- **History.** For each file, `git log --follow --format=%h -- <file>`; for each commit, `git show -U0 --format= <commit> -- <file>`, counting removed and added lines holding `expect(`, `assert`, `toThrow`, `toBe` or `toEqual`. 204 commits. The ten that removed as many such lines as they added or more were read against their messages: `1af8610d` ([plans/no-legacy-paths.md](plans/no-legacy-paths.md): the reader of the `created` type went with it), `89dea7ca` (EA10: the whole read of a tag's rows went with its channel), `8083eedc` (a floor lowered for a moved path, its message says why: MA17), `dc075041` (the user's answer of 2026-10-22 on the @ menu), `6a1e4e88` and `e2323238` (the Calendar's drawers: the user's answer of 2026-11-20, then the leaner files of 2026-11-25), and `57a5c831`, `13a595ff`, `feaaac6e`, `4f3544b7`, whose cases changed with their features (rows' ids and times, the Text type renamed Free, the user's answer of 2026-11-23 on a copy's box, values as the Properties outline). None loosened a test to make it pass. Of the 9 commits that changed tests alone, `e2323238` alone removed assertion lines. The five of 2026-11-21: `git show --stat` on each.
+- **The stored query's shape (MA2).** `sed -n 60,67p packages/shared/src/types/search.ts` and `sed -n 98,113p packages/desktop/electron/main/services/search.ts`.
+- **Redundancy.** `jscpd` from a scratch config (`minTokens` 50, `minLines` 5, the repository's values; json and console reporters), named apart from the repository's own, over copies of the 50 files in `$SCRATCH/jscpd-A/files` with the pattern `**/*.test.ts`: 54 clones, 553 lines of 13,432 (4.12%), 3,709 tokens (3.01%); a script grouped them by file pair.
+- After writing: a script checked every file of part A has one verdict row, `pnpm check:ratchet`, and the tone check over the new text.
+
+What part A did not check: whether a test fails with its rule switched off (part E); whether the specs cover the gaps MA9 to MA15 (step 9).
