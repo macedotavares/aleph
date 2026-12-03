@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween, LIBRARY_BLOCK_ID, LIBRARY_RESTING_VIEW, type BlockView, type BlockWithPlacement, type EntriesList, type ListAt, type ReferenceEntry } from '@aleph/shared'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { DONE, HOME, PERSON, SOURCE, STATUS, DIRECTOR, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -333,4 +334,22 @@ describe('a list read by window', () => {
       if (wrong.length > 0) expect.fail(`${JSON.stringify(view)}:\n  ${wrong.join('\n  ')}`)
     }
   }, 60_000)
+})
+
+// The writer's fixed cases (audit W17): after each step of each case, every window of every list, of each tag's
+// rows, of a few nodes' entries and of the Trash is the same slice of its whole read.
+describe("a list read by window, over the writer's cases", () => {
+  it.each(SCENARIOS)('gives every window as the same slice of its whole read after %s', (_name, run) => {
+    const ctx = ctxOf()
+    const random = seeded(0x17)
+    run(ctx, (label) => {
+      const wrong = parents().flatMap((parentId) => wrongWindows(ctx, parentId, false, random))
+      wrong.push(...wrongWindows(ctx, LIBRARY_BLOCK_ID, true, random))
+      for (const tag of db.prepare('SELECT DISTINCT tag FROM block_tags ORDER BY tag').pluck().all() as string[]) wrong.push(...wrongTagWindows(ctx, tag, random))
+      // A node deleted for good by a case has no entries to read.
+      for (const id of [PERSON, TODO, DONE]) if (db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined) wrong.push(...wrongEntryWindows(ctx, id, random))
+      wrong.push(...wrongTrashWindows(ctx, random))
+      expect(wrong.length === 0 ? '' : `${label}:\n  ${wrong.join('\n  ')}`).toBe('')
+    })
+  })
 })
