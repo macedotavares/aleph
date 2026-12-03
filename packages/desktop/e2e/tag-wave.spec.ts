@@ -289,7 +289,13 @@ test('a word the spell checker marks takes the band as the words around it do', 
     // Every word made up, so every word marked: the checker reads a row once it's focused.
     const editor = editorOf(page, 'Zorblet')
     await caretAtEnd(page, 'Zorblet')
-    await expect.poll(() => spellingDots(page, editor), { timeout: 10000 }).toBeGreaterThan(200)
+    // Chromium checks a focused row when the caret lands in it and again at the next caret move or edit.
+    // A first check can come before the macOS checker is ready, so each try moves the caret and reads again.
+    await expect.poll(async () => {
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('End')
+      return spellingDots(page, editor)
+    }, { timeout: 10000 }).toBeGreaterThan(200)
     await tagAndHoldColumn(page, 'Zorblet')
   } finally {
     await ws.close()
