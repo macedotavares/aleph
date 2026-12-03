@@ -1,8 +1,8 @@
 // The formula language (FX1, docs/plans/fx1-the-formula-language.md):
 // spreadsheet formulas and syntax in a row's text, links for references.
-// These types are the contract between the language (`../formula/`), the
-// main process that keeps formulas current (FX2) and the phone, which
-// evaluates with the same code.
+// These types are the contract between the language (`../formula/`) and the
+// main process that keeps formulas current (FX2). The phone shows the values
+// the Mac works out, from the snapshot, until it edits (M7).
 
 /** The spreadsheets' error tokens. `#ERROR!` is a formula that doesn't parse, as Google Sheets has it. */
 export type FormulaErrorCode = '#DIV/0!' | '#VALUE!' | '#NAME?' | '#REF!' | '#NUM!' | '#ERROR!'

@@ -178,6 +178,35 @@ is in the comment on #1252.
 - Unhandled: `[vitest-worker]: Timeout calling "onTaskUpdate"`, naming no file
   and failing no test. Whether the Mac's full run printed it too.
 
+## 2026-12-02, FX2's plan revised and its step 1, the formula kind and its stored text
+
+Branch `claude/awesome-allen-2r5a7j`, on main's 6b08588: the plan in e73f413,
+step 1 in e83dd0d. The machine: the cloud's container, Node 24, GNU Emacs
+29.3 with Org 9.6.15; the app built and packaged by `scripts/cloud-build.sh`,
+which installed gitleaks 8.30.1 and osv-scanner through the proxy.
+
+**For the Mac's session, in short:** FX2's plan now has the Mac work out each
+formula's value and the snapshot carry it to the phone (the user's word,
+2026-12-02); step 1 touches `packages/shared` and one line of
+`org-sync/snapshot.ts`, and passes everything run here. Nothing reaches the
+app yet: no formula row can be made until step 7. Merge the branch whenever
+suits; steps 2 to 5 follow beside EA15 on this branch or another, and steps
+6 to 13 wait for EA15 to ship. The user's Aleph needs no rebuild for it.
+
+| What | Time | Result |
+|---|---|---|
+| `scripts/cloud-build.sh` (install, build, Linux package, the two Go tools) | ~5 min | built; gitleaks and osv-scanner installed |
+| `stored.test.ts` before `stored.ts` existed | <1 s | failed, as it should |
+| `vitest run src/formula` and `src/row-text.test.ts` in `packages/shared` | 1 s | 288 passed |
+| `vitest run src` in `packages/shared`, the package's whole suite | 9 s | 566 passed |
+| `pnpm typecheck` in shared, desktop, org and api | ~1 min | passed |
+| `pnpm test:guarded` `snapshot-format.test.ts` `snapshot.test.ts` in `packages/desktop` | 11 s | 23 passed |
+| `pnpm check:ratchet` | ~15 s | passed |
+| The commit hooks on both commits: gitleaks, jscpd, prettier, knip, depcruise, eslint, typecheck, the ratchet | ~25 s | passed; gitleaks scanned (board note 1219) |
+| Emacs, `org-element-parse-buffer` over ten formula headings escaped by `escapeFormulaMarkup`, and the same ten unescaped | 1 s | escaped: no markup, every link read; unescaped: verbatim, bold, italic and code, two links lost |
+
+No failure to sort.
+
 ## 2026-12-02, EA15d parts 1 to 3, the waiting screens
 
 Branch `claude/blissful-mendel-3zlgml`, on main's c3ccb1e: part 1 in bc70d60,

@@ -632,7 +632,8 @@ formula, never its result.** §6.8 said so from the start.
   values (`[[id:…][800]]`). Nothing the user made is lost: the formula is
   what they made (serialization rule 4's reason, written here).
 - **The phone** evaluates with the same evaluator, `@aleph/shared`'s, under
-  JavaScriptCore.
+  JavaScriptCore. (Replaced 2026-12-02: the Mac works out the values and
+  the snapshot carries them; see Outcomes.)
 - **A value to keep** is your own act, as the spreadsheets' Paste values
   is: a gesture that turns a formula row into a plain row holding its
   current result, one undo step. Later, not in the essentials.
@@ -789,6 +790,14 @@ No reason against it, but four requirements:
   (`MIN` and `MAX` give dates, `SUM` skips them, a date multiplied is
   `#VALUE!`) and `SUMIF`'s two lists are of one length; grouped numbers in
   rows (`1.234,50`) read as numbers.
+
+- **2026-12-02, FX2: the Mac works out the phone's values**, at your word
+  ("Phone doesn't have editing yet. And it only reads a snapshot."). This
+  replaces the fifth round's line that the phone runs the evaluator under
+  JavaScriptCore: the snapshot carries each formula row's result, as it
+  carries search results, and the phone draws it
+  (`docs/plans/fx2-formula-rows.md`, 2.10). How the phone evaluates is
+  M7's to plan, once it edits.
 
 - **2026-12-01, FX1 shipped**, the language in `@aleph/shared`, held to
   LibreOffice. One thing the oracle showed, by the rule that LibreOffice's

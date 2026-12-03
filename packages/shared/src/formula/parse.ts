@@ -7,6 +7,7 @@
 // before one (so `-2^2` is 4). Every operator groups to the left.
 
 import { linkSpans } from '../link-spans.js'
+import { ZWSP_RE } from '../org-code.js'
 import type {
   FormulaBinaryOp,
   FormulaLinkNode,
@@ -49,7 +50,8 @@ export function splitFormula(text: string): { readonly name: string | null; read
       continue
     }
     if (text[i] === '=') {
-      const name = text.slice(0, i).trim()
+      // The stored form's escapes (`stored.ts`) are no part of a name.
+      const name = text.slice(0, i).replace(ZWSP_RE, '').trim()
       return { name: name === '' ? null : name, bodyFrom: i + 1 }
     }
   }

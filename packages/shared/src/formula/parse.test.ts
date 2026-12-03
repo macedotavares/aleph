@@ -61,6 +61,11 @@ describe('splitFormula', () => {
     expect(splitFormula('Over =1=2')?.name).toBe('Over')
   })
 
+  it('leaves the escapes of the stored form out of a name', () => {
+    expect(splitFormula('Ren\u200Bt =800')?.name).toBe('Rent')
+    expect(splitFormula('\u200B =1')?.name).toBe(null)
+  })
+
   it('skips an = inside a link label', () => {
     const text = `${formatOrgLink('a', 'x = y')} =1`
     expect(splitFormula(text)).toEqual({ name: formatOrgLink('a', 'x = y'), bodyFrom: text.length - 1 })
@@ -104,6 +109,11 @@ describe('parseFormula: values and names', () => {
     expect(tree('=ROUND(2.5,)')).toBe('(ROUND 2.5 _)')
     expect(tree('=IF(,1,2)')).toBe('(IF _ 1 2)')
     expect(tree('=TODAY()')).toBe('(TODAY)')
+  })
+
+  it('reads a zero-width space as a space, and as nothing inside a string', () => {
+    expect(tree('=\u200B1+\u200B2')).toBe('(+ 1 2)')
+    expect(tree('="a*\u200Bb*"&"=\u200Bc"')).toBe('(& "a*b*" "=c")')
   })
 
   it('reads the decimal mark and the separator by the options', () => {

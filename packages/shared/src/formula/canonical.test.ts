@@ -11,10 +11,16 @@ describe('canonicalFormula', () => {
     expect(canonicalFormula('=if(true;"sum, then";nope(1,2))', DOT)).toBe('=IF(TRUE;"sum, then";nope(1;2))')
   })
 
-  it('leaves links, text and numbers alone', () => {
+  it('leaves links and text alone', () => {
     const link = formatOrgLink('a', 'sum, children')
     expect(canonicalFormula(`=sum(${link}, 1.5)`, DOT)).toBe(`=SUM(${link}; 1.5)`)
-    expect(canonicalFormula('=round(1,5;0)', COMMA)).toBe('=ROUND(1,5;0)')
+    expect(canonicalFormula('=if(true;"1,5";0)', COMMA)).toBe('=IF(TRUE;"1,5";0)')
+  })
+
+  it('writes numbers with a point, whatever the mark they were typed with (FX2, question 2)', () => {
+    expect(canonicalFormula('=round(1,5;0)', COMMA)).toBe('=ROUND(1.5;0)')
+    expect(canonicalFormula('=,5+1,25E3', COMMA)).toBe('=.5+1.25E3')
+    expect(canonicalFormula('=round(1.5, 0)', DOT)).toBe('=ROUND(1.5; 0)')
   })
 
   it('leaves a text that does not lex, or holds no formula, as it is', () => {
@@ -28,6 +34,12 @@ describe('displayFormula', () => {
     expect(displayFormula('=SUM(1;2)', DOT)).toBe('=SUM(1,2)')
     expect(displayFormula('=SUM(1;2)', COMMA)).toBe('=SUM(1;2)')
     expect(displayFormula('=SUM(1;2)', { decimalMark: '.', separator: ';' })).toBe('=SUM(1;2)')
+  })
+
+  it("reads the file's form and shows the workspace's decimal mark", () => {
+    expect(displayFormula('=ROUND(1.5;0)', COMMA)).toBe('=ROUND(1,5;0)')
+    expect(displayFormula('=ROUND(1.5;0)', DOT)).toBe('=ROUND(1.5,0)')
+    expect(displayFormula('=IF(TRUE;"1.5";0)', COMMA)).toBe('=IF(TRUE;"1.5";0)')
   })
 })
 

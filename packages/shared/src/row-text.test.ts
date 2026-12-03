@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { blockTitleText, contentPieces, contentToPlainText, linkPieces } from './row-text.js'
+import { ZWSP } from './org-code.js'
+import { blockTitleText, contentPieces, contentToPlainText, labelOf, linkPieces } from './row-text.js'
 
 // A row's text as every surface reads it (E1), the phone's snapshot among
 // them (M2): the desktop reads it once, and the phone draws the pieces.
@@ -44,5 +45,16 @@ describe('a row’s text, read', () => {
     expect(blockTitleText({ content: '<2026-10-08 Thu>', kind: null })).toBe('Thursday, 8 October')
     expect(blockTitleText({ content: '', kind: 'search' })).toBe('Untitled search')
     expect(blockTitleText({ content: `With *[[id:${ANA}][Ana]]*`, kind: null })).toBe('With Ana')
+  })
+
+  it('as a label: a formula by its name, or by its text when it has none', () => {
+    const upper = (t: string) => t.toUpperCase()
+    expect(labelOf('Rent =800', 'formula', upper)).toBe('RENT')
+    expect(labelOf(`*Total* =${ZWSP}SUM(ABOVE)`, 'formula', (t) => t)).toBe('*Total*')
+    expect(labelOf('=sum(above)', 'formula', upper)).toBe('=SUM(ABOVE)')
+    expect(labelOf('Rent =800', null, upper)).toBe('RENT =800')
+    expect(labelOf('echo one\necho two', 'code', upper)).toBe('echo one')
+    expect(blockTitleText({ content: `Yearly =[[id:${ANA}][Monthly]]*12`, kind: 'formula' })).toBe('Yearly')
+    expect(blockTitleText({ content: `=${ZWSP}IF([[id:${ANA}][Status]]="done";1;0)`, kind: 'formula' })).toBe('=IF(Status="done";1;0)')
   })
 })

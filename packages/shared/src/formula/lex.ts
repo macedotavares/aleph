@@ -2,8 +2,11 @@
 // Links are Org's `[[id:…][label]]`, their labels escaped as `org-label.ts`
 // writes them, so a label's end is its first `]]`. A `[` right before a
 // link opens a field read (`[[id:x][X]][[[id:f][F]]]`), as Org's own syntax
-// reads it. Zero-width spaces, which Org's escapes put in text, are space.
+// reads it. Zero-width spaces, which Org's escapes put in text, are space,
+// and inside a string they are nothing (FX2, the stored form's escape,
+// `stored.ts`), so an escape never changes a value.
 
+import { ZWSP } from '../org-code.js'
 import { unescapeOrgLabel } from '../org-label.js'
 import type { FormulaLink, FormulaOptions } from '../types/formula.js'
 
@@ -23,7 +26,7 @@ export class FormulaSyntaxError extends Error {
   }
 }
 
-const SPACE = new Set([' ', '\t', ' ', ' ', '​'])
+const SPACE = new Set([' ', '\t', ' ', ' ', ZWSP])
 const IDENT_START = /[\p{L}_]/u
 const IDENT_PART = /[\p{L}\p{N}_.]/u
 const DIGIT = /[0-9]/
@@ -107,7 +110,7 @@ export function lexFormula(text: string, start: number, options: FormulaOptions)
           i++
           break
         }
-        value += text[i]
+        if (text[i] !== ZWSP) value += text[i]
         i++
       }
       tokens.push({ t: 'str', value, from, to: i })

@@ -949,7 +949,7 @@ field is linked by its definition's id.
 | Stage | What | Size | Status |
 |---|---|---|---|
 | FX1 | The language in `@aleph/shared`, held to LibreOffice (✅ shipped 2026-12-01; its write-up is archived) | M | ✅ |
-| FX2 | Formula rows: `=` alone on an empty row, `:KIND: formula`, the formula bullet, the name and value at rest and the formula while editing, links (made with the @ menu) and `THIS`, `CHILDREN`, `ABOVE`, recalculation by change set, errors in place, the decimal mark and separator in Settings, the phone evaluating under JavaScriptCore | L | |
+| FX2 | Formula rows: `=` alone on an empty row, `:KIND: formula`, the formula bullet, the name and value at rest and the formula while editing, links (made with the @ menu) and `THIS`, `CHILDREN`, `ABOVE`, recalculation by change set, errors in place, the decimal mark and separator in Settings, the phone showing the values the Mac works out (revised 2026-12-02) | L | |
 | FX3 | Picking and pointing: a word in a formula opens a picker filtered by the slot under the caret, candidates that don't fit hidden, each shown with its value; the function's signature above the caret; a click on a row links it | M | |
 | FX4 | Formulas in fields: a value that is a formula, a field set by a formula for every block with it, `[@Field]` and `list[Field]` | L | |
 | FX5 | Formulas inside a sentence, `{=…}`, showing their value | M | |

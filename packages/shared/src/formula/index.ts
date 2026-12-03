@@ -3,7 +3,9 @@
 
 export { parseFormula, splitFormula, FORMULA_WORDS } from './parse.js'
 export { evaluateFormula, evaluateText } from './evaluate.js'
-export { canonicalFormula, displayFormula, formulaOptionsFor } from './canonical.js'
+export { canonicalFormula, displayFormula, formulaOptionsFor, FILE_FORMULA_OPTIONS } from './canonical.js'
+export { escapeFormulaMarkup, formulaShownText, formulaStoredText } from './stored.js'
+export { rowValue } from './row-value.js'
 export { readNumber, formatNumber } from './numbers.js'
 export { FORMULA_SIGNATURES } from './functions.js'
 export { toText as formulaValueText } from './values.js'
