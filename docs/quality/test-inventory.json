@@ -2,8 +2,8 @@
  "counts": {
   "org": 30,
   "shared": 32,
-  "main": 225,
-  "renderer": 132,
+  "main": 227,
+  "renderer": 133,
   "e2e": 251,
   "quality": 10,
   "other": 23
@@ -220,13 +220,14 @@
   },
   "packages/desktop/audit/rename.spec.ts": {
    "area": "other",
-   "lines": 461,
+   "lines": 465,
    "tests": 1,
    "titles": [
     "a word typed in a node many values name, and the catch-up"
    ],
    "imports": [
     "packages/desktop/audit/harness.ts",
+    "packages/desktop/audit/landings.ts",
     "packages/desktop/audit/targets.ts",
     "packages/desktop/electron/main/org-sync/step-costs.ts"
    ],
@@ -236,7 +237,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "5922d07b 2026-11-21",
-   "lastCommit": "3b2a9464 2026-12-02",
+   "lastCommit": "607a46e0 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@typescript-eslint/no-empty-function": 1,
@@ -1914,7 +1915,7 @@
   },
   "packages/desktop/e2e/global-search.spec.ts": {
    "area": "e2e",
-   "lines": 336,
+   "lines": 344,
    "tests": 13,
    "titles": [
     "meaning finds a note that shares no word with the query",
@@ -1942,7 +1943,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "dcb4c608 2026-10-01",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "883b49a5 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 6,
@@ -3980,7 +3981,7 @@
   },
   "packages/desktop/e2e/progressive-expand.spec.ts": {
    "area": "e2e",
-   "lines": 372,
+   "lines": 387,
    "tests": 8,
    "titles": [
     "Cmd+Opt+→ reaches a grandchild beside an open properties table",
@@ -3997,11 +3998,11 @@
    ],
    "mocks": [],
    "walk": false,
-   "fixedWaits": 4,
+   "fixedWaits": 3,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f1a14baf 2026-09-27",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "7df066df 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -5754,7 +5755,7 @@
   },
   "packages/desktop/e2e/tag-wave.spec.ts": {
    "area": "e2e",
-   "lines": 297,
+   "lines": 303,
    "tests": 3,
    "titles": [
     "adding a tag sweeps its colour over the text once, a wrapped block as one",
@@ -5770,7 +5771,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "95e947f2 2026-10-04",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "73bfd6e3 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/array-type": 1,
     "@typescript-eslint/consistent-type-definitions": 1,
@@ -7815,10 +7816,11 @@
   },
   "packages/desktop/electron/main/history/version-indexes.test.ts": {
    "area": "main",
-   "lines": 63,
-   "tests": 1,
+   "lines": 81,
+   "tests": 2,
    "titles": [
-    "a version opened for reading > reads the page as it was, with the removed row back as a ghost, and marks"
+    "a version opened for reading > reads the page as it was, with the removed row back as a ghost, and marks",
+    "a version opened for reading > hands git a full commit id alone: an option, or any other text, is refused"
    ],
    "imports": [
     "packages/desktop/electron/main/history/version-indexes.ts",
@@ -7840,7 +7842,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0265563c 2026-10-08",
-   "lastCommit": "b13235b1 2026-11-04",
+   "lastCommit": "d1f19ede 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -7946,7 +7948,7 @@
   },
   "packages/desktop/electron/main/home-zone.test.ts": {
    "area": "main",
-   "lines": 222,
+   "lines": 225,
    "tests": 5,
    "titles": [
     "a workspace written in Lisbon, opened on Cape Verde time > reads each time as the moment Lisbon's clock wrote, and writes the files back unchanged",
@@ -7976,7 +7978,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "b13235b1 2026-11-04",
-   "lastCommit": "764c19fe 2026-11-18",
+   "lastCommit": "13cdb945 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/dot-notation": 4,
     "@typescript-eslint/no-confusing-void-expression": 4,
@@ -8102,10 +8104,11 @@
   },
   "packages/desktop/electron/main/ipc/guard.test.ts": {
    "area": "main",
-   "lines": 87,
-   "tests": 3,
+   "lines": 104,
+   "tests": 4,
    "titles": [
     "handleFromApp > runs the handler for Aleph's page, and refuses any other frame before it runs",
+    "handleFromApp and a channel that takes a folder, a path or an address > refuses a bad argument before the handler runs, and passes a good one",
     "onFromApp > answers a refused synchronous call with null, and runs nothing",
     "the registrations > go through the guard alone: no file in the main process calls ipcMain.handle or ipcMain.on past it"
    ],
@@ -8125,12 +8128,38 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "92304e2b 2026-12-01",
-   "lastCommit": "92304e2b 2026-12-01",
+   "lastCommit": "f004e919 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "sonarjs/no-collapsible-if": 1
    },
    "frozenLintTotal": 3
+  },
+  "packages/desktop/electron/main/ipc/registry-arguments.test.ts": {
+   "area": "main",
+   "lines": 22,
+   "tests": 1,
+   "titles": [
+    "history_open > refuses an id that is not 40 hexadecimal characters, and passes a full one on"
+   ],
+   "imports": [
+    "packages/desktop/electron/main/ipc/registry.ts"
+   ],
+   "mocks": [
+    {
+     "module": "electron",
+     "kind": "electron",
+     "file": null
+    }
+   ],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "f004e919 2026-12-03",
+   "lastCommit": "f004e919 2026-12-03",
+   "frozenLint": {},
+   "frozenLintTotal": 0
   },
   "packages/desktop/electron/main/labels-catch-up.test.ts": {
    "area": "main",
@@ -8192,7 +8221,7 @@
   },
   "packages/desktop/electron/main/labels-note.test.ts": {
    "area": "main",
-   "lines": 89,
+   "lines": 91,
    "tests": 3,
    "titles": [
     "the note of a rename's catch-up > renders sorted by id, one node a line, and parses back",
@@ -8209,7 +8238,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f786fcb7 2026-11-20",
-   "lastCommit": "f786fcb7 2026-11-20",
+   "lastCommit": "29a0a15b 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/restrict-template-expressions": 1,
     "@vitest/require-to-throw-message": 1
@@ -8267,7 +8296,7 @@
   },
   "packages/desktop/electron/main/live-reload.test.ts": {
    "area": "main",
-   "lines": 401,
+   "lines": 417,
    "tests": 16,
    "titles": [
     "live reload > reloads an edit made outside Aleph with nothing pending, and tells the windows",
@@ -8313,7 +8342,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e4c174a6 2026-10-19",
-   "lastCommit": "5df67e0c 2026-11-22",
+   "lastCommit": "59b582a2 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 6,
@@ -8630,7 +8659,7 @@
   },
   "packages/desktop/electron/main/open-settle.test.ts": {
    "area": "main",
-   "lines": 264,
+   "lines": 284,
    "tests": 6,
    "titles": [
     "the fields the last session owed, settled in turns before the open > a relaunch owing more nodes than a turn answers at once with the opening state, and serves once the turns have settled them",
@@ -8665,13 +8694,13 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2efdd01a 2026-12-02",
-   "lastCommit": "b94d77b7 2026-12-02",
+   "lastCommit": "62a98f0f 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "packages/desktop/electron/main/open-workspace.test.ts": {
    "area": "main",
-   "lines": 776,
+   "lines": 790,
    "tests": 31,
    "titles": [
     "opening a workspace > builds an index the first time, writes the file, and records it",
@@ -8721,16 +8750,23 @@
     "packages/desktop/electron/main/workspace-files.ts",
     "packages/desktop/electron/main/workspace-folder.ts",
     "packages/desktop/test-support/org-text.ts",
+    "packages/desktop/test-support/unreadable-files.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
-   "mocks": [],
+   "mocks": [
+    {
+     "module": "node:fs",
+     "kind": "package",
+     "file": null
+    }
+   ],
    "walk": false,
    "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "890262fe 2026-09-29",
-   "lastCommit": "026309ca 2026-11-24",
+   "lastCommit": "29a0a15b 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-non-null-assertion": 7,
@@ -8927,7 +8963,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "ac8841ad 2026-09-25",
-   "lastCommit": "ac7ffb48 2026-10-14",
+   "lastCommit": "d1f19ede 2026-12-03",
    "frozenLint": {
     "@vitest/require-to-throw-message": 1
    },
@@ -8965,7 +9001,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "bccb6c20 2026-09-25",
-   "lastCommit": "ac7ffb48 2026-10-14",
+   "lastCommit": "d1f19ede 2026-12-03",
    "frozenLint": {
     "@vitest/require-to-throw-message": 2
    },
@@ -9007,7 +9043,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "aa6f3d46 2026-10-09",
-   "lastCommit": "4f3544b7 2026-11-24",
+   "lastCommit": "d1f19ede 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -9339,7 +9375,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "df3a0f57 2026-09-26",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "d1f19ede 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@vitest/require-to-throw-message": 2
@@ -9448,7 +9484,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "762ef237 2026-10-05",
-   "lastCommit": "794af87a 2026-12-02",
+   "lastCommit": "480dffc3 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/dot-notation": 4,
     "@typescript-eslint/no-non-null-assertion": 58,
@@ -9464,7 +9500,7 @@
   },
   "packages/desktop/electron/main/org-sync/pipeline-perf.test.ts": {
    "area": "main",
-   "lines": 411,
+   "lines": 414,
    "tests": 15,
    "titles": [
     "the pipeline keeps everything at size > 1000 flat blocks: the counts survive, and a second pass changes nothing",
@@ -9503,7 +9539,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "71db75f7 2026-09-27",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "c90eb5ed 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 5,
     "@typescript-eslint/no-non-null-assertion": 1,
@@ -9813,7 +9849,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "06c2920b 2026-10-28",
-   "lastCommit": "1450207c 2026-11-26",
+   "lastCommit": "e54e0ab7 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-non-null-assertion": 63,
@@ -10825,12 +10861,12 @@
   },
   "packages/desktop/electron/main/save-job.test.ts": {
    "area": "main",
-   "lines": 258,
+   "lines": 291,
    "tests": 4,
    "titles": [
-    "a large save's render in the jobs process gives what a full render writes > answered nearly every step of the cases",
     "what the job answers > a file gone answers null, and its year with it",
     "what the job answers > with nine months touched it renders in two groups",
+    "what the job answers > a field hidden on a row with no value of it reaches the row’s file",
     "what the job answers > a computer that does not write the files stages nothing"
    ],
    "imports": [
@@ -10861,7 +10897,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7dc536de 2026-11-22",
-   "lastCommit": "7dc536de 2026-11-22",
+   "lastCommit": "8c2fd9ab 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 18,
@@ -10954,37 +10990,6 @@
    },
    "frozenLintTotal": 4
   },
-  "packages/desktop/electron/main/semantic/cmdf-graded.test.ts": {
-   "area": "main",
-   "lines": 215,
-   "tests": 1,
-   "titles": [
-    "Cmd+F against your marks > scores each way of ranking one list"
-   ],
-   "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
-    "packages/desktop/electron/main/services/context.ts",
-    "packages/desktop/electron/main/services/global-search.ts",
-    "packages/desktop/electron/main/services/semantic-documents.ts",
-    "packages/embeddings/src/index.ts",
-    "packages/org/src/index.ts",
-    "packages/shared/src/index.ts"
-   ],
-   "mocks": [],
-   "walk": false,
-   "fixedWaits": 0,
-   "raisedLimits": 0,
-   "fakeClock": false,
-   "firstCommit": "3421b755 2026-10-14",
-   "lastCommit": "438ef17a 2026-10-26",
-   "frozenLint": {
-    "@typescript-eslint/no-non-null-assertion": 18,
-    "@typescript-eslint/require-await": 3,
-    "@typescript-eslint/restrict-template-expressions": 8
-   },
-   "frozenLintTotal": 29
-  },
   "packages/desktop/electron/main/semantic/indexer.test.ts": {
    "area": "main",
    "lines": 497,
@@ -11047,13 +11052,12 @@
   },
   "packages/desktop/electron/main/semantic/kernel.test.ts": {
    "area": "main",
-   "lines": 78,
-   "tests": 4,
+   "lines": 79,
+   "tests": 3,
    "titles": [
     "the search kernel > is its text assembled (`pnpm kernel` writes it)",
     "the search kernel > loads the relaxed build where the runtime has relaxed SIMD and its sums come out right",
-    "the search kernel > refuses a build whose sums come out otherwise, as relaxed SIMD sums on Intel and AMD",
-    "the search kernel > gives each row's dot product with the query: the ${name} build"
+    "the search kernel > refuses a build whose sums come out otherwise, as relaxed SIMD sums on Intel and AMD"
    ],
    "imports": [
     "packages/desktop/electron/main/semantic/kernel-bytes.ts",
@@ -11067,7 +11071,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "200dc356 2026-10-26",
-   "lastCommit": "503aacb5 2026-11-26",
+   "lastCommit": "4e76e4ae 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 4
    },
@@ -11101,38 +11105,6 @@
     "@typescript-eslint/no-non-null-assertion": 2
    },
    "frozenLintTotal": 2
-  },
-  "packages/desktop/electron/main/semantic/semantic-eval.test.ts": {
-   "area": "main",
-   "lines": 374,
-   "tests": 1,
-   "titles": [
-    "semantic search evaluation > scores every model, engine and variant on the query set"
-   ],
-   "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
-    "packages/desktop/electron/main/semantic/eval-keyword.ts",
-    "packages/desktop/electron/main/semantic/eval-metrics.ts",
-    "packages/desktop/electron/main/services/context.ts",
-    "packages/desktop/electron/main/services/semantic-documents.ts",
-    "packages/embeddings/src/index.ts"
-   ],
-   "mocks": [],
-   "walk": false,
-   "fixedWaits": 0,
-   "raisedLimits": 0,
-   "fakeClock": false,
-   "firstCommit": "ecda348c 2026-09-30",
-   "lastCommit": "232a17c7 2026-09-30",
-   "frozenLint": {
-    "@typescript-eslint/consistent-type-definitions": 2,
-    "@typescript-eslint/no-non-null-assertion": 42,
-    "@typescript-eslint/no-unnecessary-type-assertion": 7,
-    "@typescript-eslint/prefer-for-of": 1,
-    "@typescript-eslint/restrict-template-expressions": 12
-   },
-   "frozenLintTotal": 64
   },
   "packages/desktop/electron/main/semantic/vector-store.test.ts": {
    "area": "main",
@@ -11380,11 +11352,10 @@
   },
   "packages/desktop/electron/main/services/blocks.test.ts": {
    "area": "main",
-   "lines": 461,
-   "tests": 26,
+   "lines": 425,
+   "tests": 25,
    "titles": [
     "rewriteFilterField > rewrites a property key node",
-    "rewriteFilterField > leaves legacy uuid property nodes untouched",
     "rewriteFilterField > property rename does not touch a same-named tag",
     "rewriteFilterField > rewrites a top-level tag node",
     "rewriteFilterField > leaves unrelated tag nodes untouched",
@@ -11411,7 +11382,7 @@
     "reorderPropertyValues > inserts a value in the middle of the field"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/search-words.ts",
+    "packages/desktop/electron/main/db/index.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts"
    ],
@@ -11421,7 +11392,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "17dc1e0d 2026-09-11",
-   "lastCommit": "44797fe0 2026-11-18",
+   "lastCommit": "5a31dd79 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -11459,7 +11430,7 @@
   },
   "packages/desktop/electron/main/services/calendar-today.test.ts": {
    "area": "main",
-   "lines": 166,
+   "lines": 175,
    "tests": 8,
    "titles": [
     "today's node > is the local date %s",
@@ -11487,7 +11458,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "03b93cb0 2026-10-07",
-   "lastCommit": "e2323238 2026-11-26",
+   "lastCommit": "0597fb30 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1
    },
@@ -11536,7 +11507,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7632f388 2026-09-24",
-   "lastCommit": "77f064eb 2026-10-26",
+   "lastCommit": "fe37df0a 2026-12-03",
    "frozenLint": {
     "@vitest/require-to-throw-message": 1
    },
@@ -11577,7 +11548,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "916d5b9b 2026-10-15",
-   "lastCommit": "09b89953 2026-11-13",
+   "lastCommit": "fe37df0a 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 3,
     "@vitest/require-to-throw-message": 3
@@ -12275,7 +12246,7 @@
   },
   "packages/desktop/electron/main/services/graph.test.ts": {
    "area": "main",
-   "lines": 60,
+   "lines": 59,
    "tests": 8,
    "titles": [
     "truncateChars > counts characters, not UTF-16 units",
@@ -12296,7 +12267,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "17dc1e0d 2026-09-11",
-   "lastCommit": "17dc1e0d 2026-09-11",
+   "lastCommit": "5a31dd79 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -13095,7 +13066,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "24934594 2026-10-06",
-   "lastCommit": "ae3e067d 2026-11-19",
+   "lastCommit": "fe37df0a 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@vitest/require-to-throw-message": 2
@@ -13154,7 +13125,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a1c6885d 2026-10-26",
-   "lastCommit": "75ad60b0 2026-12-01",
+   "lastCommit": "fe37df0a 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/consistent-generic-constructors": 2,
     "@typescript-eslint/no-non-null-assertion": 91,
@@ -13255,7 +13226,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d9cf73f7 2026-10-07",
-   "lastCommit": "75ad60b0 2026-12-01",
+   "lastCommit": "6194a94f 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 50,
     "@vitest/require-to-throw-message": 2
@@ -13377,7 +13348,7 @@
   },
   "packages/desktop/electron/main/services/place-pins.test.ts": {
    "area": "main",
-   "lines": 321,
+   "lines": 323,
    "tests": 9,
    "titles": [
     "the Map’s pins > counts a note made at a place and naming it once, and no place as another’s note",
@@ -13412,7 +13383,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e0fba1d5 2026-11-18",
-   "lastCommit": "e5710bc5 2026-12-02",
+   "lastCommit": "f58fd647 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 12,
     "@typescript-eslint/no-unnecessary-type-assertion": 1,
@@ -13449,7 +13420,7 @@
   },
   "packages/desktop/electron/main/services/placements.test.ts": {
    "area": "main",
-   "lines": 265,
+   "lines": 263,
    "tests": 16,
    "titles": [
     "pickCanonicalPlacement > returns null for a block with no placements",
@@ -13481,7 +13452,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "17dc1e0d 2026-09-11",
-   "lastCommit": "426f3801 2026-10-27",
+   "lastCommit": "8e067889 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@vitest/valid-expect": 1
@@ -13691,7 +13662,7 @@
   },
   "packages/desktop/electron/main/services/related.test.ts": {
    "area": "main",
-   "lines": 295,
+   "lines": 310,
    "tests": 13,
    "titles": [
     "related blocks > ranks a page by its rows, a level a list, an embed standing for its target",
@@ -13706,7 +13677,7 @@
     "related blocks, fewer and stronger > suggests tagged items and named pages to a page filed in the Library",
     "related blocks, fewer and stronger > suggests to a page in the Library alone what else the Library holds",
     "related blocks, fewer and stronger > leaves out the rows beside a page in a day, and nothing it is filed beside",
-    "related blocks, fewer and stronger > lists at most five"
+    "related blocks, fewer and stronger > lists the five nearest that stand, however many more stand"
    ],
    "imports": [
     "packages/desktop/electron/main/db/index.ts",
@@ -13725,7 +13696,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7a75434e 2026-10-19",
-   "lastCommit": "87fb391a 2026-11-24",
+   "lastCommit": "9df0b30b 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/no-unused-vars": 1,
@@ -13803,7 +13774,7 @@
   },
   "packages/desktop/electron/main/services/row-facts.test.ts": {
    "area": "main",
-   "lines": 277,
+   "lines": 279,
    "tests": 4,
    "titles": [
     "a row's facts are the reads they replace > over a random walk of the writer's operations",
@@ -13832,7 +13803,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "63aec0f3 2026-10-24",
-   "lastCommit": "81fe012d 2026-11-23",
+   "lastCommit": "e54e0ab7 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 8,
     "@typescript-eslint/no-unused-vars": 3,
@@ -14016,17 +13987,19 @@
   },
   "packages/desktop/electron/main/services/search.test.ts": {
    "area": "main",
-   "lines": 77,
+   "lines": 130,
    "tests": 6,
    "titles": [
-    "compareValuesSql > empty values collapses to false",
-    "compareValuesSql > number compare casts to real",
-    "compareValuesSql > date compare reads the value string's first day",
-    "compareValuesSql > date constant today resolves at compile time",
-    "compareValuesSql > ref value compares ref_block_id, or a pill of it beside text",
-    "compareValuesSql > multiple values or join"
+    "compareValuesSql, over rows > finds nothing with no value to compare against",
+    "compareValuesSql, over rows > compares a number as a number, and leaves out a value that reads as none",
+    "compareValuesSql, over rows > compares a date by its first day, a time or a range after it aside",
+    "compareValuesSql, over rows > reads today as the day the values hold it",
+    "compareValuesSql, over rows > finds a node picked as the value, and named beside text in it",
+    "compareValuesSql, over rows > finds a row any of the values holds"
    ],
    "imports": [
+    "packages/desktop/electron/main/db/index.ts",
+    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/search.ts",
     "packages/shared/src/index.ts"
    ],
@@ -14036,13 +14009,13 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "17dc1e0d 2026-09-11",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "574e31eb 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "packages/desktop/electron/main/services/semantic-documents.test.ts": {
    "area": "main",
-   "lines": 246,
+   "lines": 248,
    "tests": 11,
    "titles": [
     "semantic documents > read a block, its tags and field values",
@@ -14075,7 +14048,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "ecda348c 2026-09-30",
-   "lastCommit": "b6a6d6c1 2026-12-02",
+   "lastCommit": "4d3a3e4d 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 5,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -14228,7 +14201,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "30ab920c 2026-10-18",
-   "lastCommit": "30ab920c 2026-10-18",
+   "lastCommit": "6194a94f 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 5,
@@ -14430,7 +14403,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f566d578 2026-09-30",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "6194a94f 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 1,
@@ -14471,7 +14444,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "903f96bc 2026-10-19",
-   "lastCommit": "3b8581d7 2026-11-18",
+   "lastCommit": "6194a94f 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 8,
     "@vitest/require-to-throw-message": 2
@@ -14788,7 +14761,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fe93598c 2026-10-20",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "6194a94f 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 4,
     "@typescript-eslint/require-await": 1,
@@ -15037,7 +15010,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "3a998f00 2026-09-30",
-   "lastCommit": "53a6edd7 2026-11-28",
+   "lastCommit": "6194a94f 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/restrict-template-expressions": 1,
@@ -15078,7 +15051,7 @@
   },
   "packages/desktop/electron/main/services/value-labels.test.ts": {
    "area": "main",
-   "lines": 437,
+   "lines": 439,
    "tests": 7,
    "titles": [
     "a label that follows its node > is stored empty and read from the node; a label of your own and a date keep their text",
@@ -15108,6 +15081,7 @@
     "packages/desktop/electron/main/services/views.ts",
     "packages/desktop/test-support/counted.ts",
     "packages/desktop/test-support/named-node.ts",
+    "packages/desktop/test-support/on-the-mac.ts",
     "packages/desktop/test-support/org-text.ts",
     "packages/shared/src/index.ts"
    ],
@@ -15117,7 +15091,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "ae3e067d 2026-11-19",
-   "lastCommit": "31972092 2026-11-28",
+   "lastCommit": "811a858e 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-meaningless-void-operator": 1,
     "@typescript-eslint/no-non-null-assertion": 13,
@@ -15229,7 +15203,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "44797fe0 2026-11-18",
-   "lastCommit": "bf340acf 2026-11-21",
+   "lastCommit": "6194a94f 2026-12-03",
    "frozenLint": {
     "@vitest/require-to-throw-message": 1
    },
@@ -15333,7 +15307,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "916afd72 2026-10-09",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "6194a94f 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-non-null-assertion": 23,
@@ -15346,7 +15320,7 @@
   },
   "packages/desktop/electron/main/services/workspace-ops.test.ts": {
    "area": "main",
-   "lines": 69,
+   "lines": 71,
    "tests": 3,
    "titles": [
     "a field value written from outside > is refused as text by a field whose values are nodes, and writes nothing",
@@ -15366,7 +15340,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e434baac 2026-11-24",
-   "lastCommit": "e434baac 2026-11-24",
+   "lastCommit": "805fba48 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1
    },
@@ -15873,6 +15847,7 @@
     "packages/desktop/electron/main/workspace-files.ts",
     "packages/desktop/electron/main/workspace-session.ts",
     "packages/desktop/electron/main/workspace-trash.ts",
+    "packages/desktop/test-support/unreadable-files.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
@@ -15881,6 +15856,11 @@
      "module": "electron",
      "kind": "electron",
      "file": null
+    },
+    {
+     "module": "node:fs",
+     "kind": "package",
+     "file": null
     }
    ],
    "walk": false,
@@ -15888,7 +15868,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2ced7a8f 2026-10-22",
-   "lastCommit": "d4d5b96a 2026-11-20",
+   "lastCommit": "3d7f4df6 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 12
    },
@@ -16392,16 +16372,15 @@
   },
   "packages/desktop/src/components/editor-seed.test.tsx": {
    "area": "renderer",
-   "lines": 118,
-   "tests": 4,
+   "lines": 61,
+   "tests": 3,
    "titles": [
-    "editor seed (dangerouslySetInnerHTML stability) > keeps the live DOM after a parent re-render with refreshed content",
-    "editor seed (dangerouslySetInnerHTML stability) > demonstrates the buggy reseeding pattern wipes typed content (negative control)",
-    "editor seed (dangerouslySetInnerHTML stability) > initial mount paints the seeded content immediately (no post-mount fill)",
-    "editor seed (dangerouslySetInnerHTML stability) > seed renders pills with stable structure"
+    "a row editor’s seed > keeps what was typed through a parent’s render with the saved text",
+    "a row editor’s seed > takes the text again when the editor comes back from a resting pill",
+    "a row editor’s seed > paints the text at the first mount, with no fill after it"
    ],
    "imports": [
-    "packages/desktop/src/lib/editor-dom.ts"
+    "packages/desktop/src/hooks/usePillModeEditor.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -16409,7 +16388,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "bd5fcb9c 2026-05-07",
-   "lastCommit": "bd5fcb9c 2026-05-07",
+   "lastCommit": "9e1b1e38 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-unnecessary-condition": 1,
     "@typescript-eslint/non-nullable-type-assertion-style": 1,
@@ -16607,7 +16586,7 @@
   },
   "packages/desktop/src/components/settings/SettingsPane.test.tsx": {
    "area": "renderer",
-   "lines": 198,
+   "lines": 211,
    "tests": 12,
    "titles": [
     "SettingsPane > offers the three theme preferences and applies a choice at once",
@@ -16634,7 +16613,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a3f4dcc7 2026-10-01",
-   "lastCommit": "9e162879 2026-11-23",
+   "lastCommit": "9ff3b994 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/require-await": 1
    },
@@ -17462,7 +17441,7 @@
   },
   "packages/desktop/src/lib/day-stream.test.ts": {
    "area": "renderer",
-   "lines": 83,
+   "lines": 94,
    "tests": 6,
    "titles": [
     "the continuous calendar’s dates > counts days across a change of the clocks and a leap day",
@@ -17481,7 +17460,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fe6cf661 2026-10-16",
-   "lastCommit": "96fbbdc4 2026-10-16",
+   "lastCommit": "e46ab2d1 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -18624,7 +18603,7 @@
   },
   "packages/desktop/src/lib/map/clusters.test.ts": {
    "area": "renderer",
-   "lines": 111,
+   "lines": 126,
    "tests": 4,
    "titles": [
     "the pins grouped by zoom > keeps a level within a quarter step of it, and errs towards grouping",
@@ -18642,7 +18621,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "23b03c5c 2026-11-18",
-   "lastCommit": "628ef74b 2026-11-18",
+   "lastCommit": "0aaed609 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 13,
     "@typescript-eslint/restrict-template-expressions": 3,
@@ -18776,7 +18755,7 @@
   },
   "packages/desktop/src/lib/natural-dates.test.ts": {
    "area": "renderer",
-   "lines": 106,
+   "lines": 117,
    "tests": 7,
    "titles": [
     "a date typed in words (DT2) > reads English",
@@ -18797,7 +18776,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b848488e 2026-10-09",
-   "lastCommit": "c795e215 2026-10-14",
+   "lastCommit": "e4f53bbd 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/restrict-template-expressions": 1,
     "@vitest/valid-expect": 1
@@ -19630,6 +19609,31 @@
    },
    "frozenLintTotal": 3
   },
+  "packages/desktop/src/services/history/address-as-clone.test.ts": {
+   "area": "renderer",
+   "lines": 116,
+   "tests": 3,
+   "titles": [
+    "Paste as Clones of an address > in an empty row: one undo brings the row back holding the address, and redo takes it again",
+    "Paste as Clones of an address > beside a row with text: one undo takes the clone and leaves the address",
+    "Paste as Clones of an address > refused, leaves the address and no step"
+   ],
+   "imports": [
+    "packages/desktop/src/services/history/history-store.ts",
+    "packages/desktop/src/services/history/record.ts",
+    "packages/desktop/src/services/local-data-service.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "a00467db 2026-12-03",
+   "lastCommit": "a00467db 2026-12-03",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/src/services/history/history-cancel.test.ts": {
    "area": "renderer",
    "lines": 127,
@@ -20103,6 +20107,30 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/test-support/grow-workspace.test.ts": {
+   "area": "main",
+   "lines": 145,
+   "tests": 3,
+   "titles": [
+    "pnpm grow-workspace --history > grows each of the last versions by the copies, into one bundle",
+    "pnpm grow-workspace --history > takes the last N versions alone",
+    "pnpm grow-workspace --history > refuses a source with no History"
+   ],
+   "imports": [
+    "packages/desktop/scripts/grow-workspace.ts",
+    "packages/org/src/index.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "545d7c8d 2026-12-03",
+   "lastCommit": "545d7c8d 2026-12-03",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/test-support/quit-app.test.ts": {
    "area": "main",
    "lines": 79,
@@ -20121,6 +20149,51 @@
    "fakeClock": false,
    "firstCommit": "6ea67cda 2026-11-25",
    "lastCommit": "6ea67cda 2026-11-25",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/desktop/test-support/rename-landings.test.ts": {
+   "area": "main",
+   "lines": 53,
+   "tests": 6,
+   "titles": [
+    "a large month's writes in a rename's catch-up > allows a landing each time the pages rendered since the last one pass the bound, and the end",
+    "a large month's writes in a rename's catch-up > allows no more than the end for a month landed by the clock",
+    "a large month's writes in a rename's catch-up > counts the steps since the landing before, and nothing before it",
+    "a large month's writes in a rename's catch-up > allows for the log's rounding of each step to a tenth of M",
+    "a large month's writes in a rename's catch-up > takes a landing after a step whose characters the log leaves out as one the bound may owe",
+    "a large month's writes in a rename's catch-up > reads the other steps as no rendering"
+   ],
+   "imports": [
+    "packages/desktop/audit/landings.ts",
+    "packages/desktop/electron/main/org-sync/step-costs.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "607a46e0 2026-12-03",
+   "lastCommit": "607a46e0 2026-12-03",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/desktop/test-support/turn-between-tests.test.ts": {
+   "area": "main",
+   "lines": 19,
+   "tests": 2,
+   "titles": [
+    "between two tests > a test leaves work queued for the loop",
+    "between two tests > and the loop has turned before the next one starts"
+   ],
+   "imports": [],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "f58fd647 2026-12-03",
+   "lastCommit": "f58fd647 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -20388,8 +20461,8 @@
   },
   "packages/org/src/heading-tags.test.ts": {
    "area": "org",
-   "lines": 70,
-   "tests": 8,
+   "lines": 79,
+   "tests": 10,
    "titles": [
     "parseHeadingTags > reads Org's @, # and % in a tag",
     "parseHeadingTags > consumes exactly the two-space delimiter",
@@ -20397,6 +20470,8 @@
     "parseHeadingTags > keeps several content spaces, anchoring on the last delimiter",
     "parseHeadingTags > reads tags after one space, as Org does",
     "parseHeadingTags > after one space, takes a run only when every tag in it is one",
+    "parseHeadingTags > reads two tags after two spaces",
+    "parseHeadingTags > reads a tag with accented letters",
     "parseHeadingTags > leaves a colon run with a space inside it as content",
     "parseHeadingTags > round-trips the way the writer re-emits it"
    ],
@@ -20409,7 +20484,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "dc7a4abe 2026-09-22",
-   "lastCommit": "9929e940 2026-10-12",
+   "lastCommit": "f9ae6851 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -20442,7 +20517,7 @@
   },
   "packages/org/src/home-zone.test.ts": {
    "area": "org",
-   "lines": 93,
+   "lines": 98,
    "tests": 3,
    "titles": [
     "the home zone, away from home > writes and reads a time as Lisbon's clock reads it",
@@ -20464,7 +20539,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b13235b1 2026-11-04",
-   "lastCommit": "b13235b1 2026-11-04",
+   "lastCommit": "480dffc3 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/dot-notation": 4,
     "@typescript-eslint/no-non-null-assertion": 8
@@ -20500,7 +20575,7 @@
   },
   "packages/org/src/later-values.test.ts": {
    "area": "org",
-   "lines": 57,
+   "lines": 55,
    "tests": 3,
    "titles": [
     "a field's later values > are written as headings under their property, in order",
@@ -20520,7 +20595,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f4843b67 2026-10-12",
-   "lastCommit": "4f3544b7 2026-11-24",
+   "lastCommit": "4c6821b1 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2
    },
@@ -20528,8 +20603,8 @@
   },
   "packages/org/src/leaf.test.ts": {
    "area": "org",
-   "lines": 339,
-   "tests": 42,
+   "lines": 327,
+   "tests": 40,
    "titles": [
     "timestamp > round_trip_org_timestamp",
     "timestamp > parses_iso_8601",
@@ -20560,8 +20635,6 @@
     "index_to_key > boundaries",
     "index_to_key > strictly_sorted",
     "port-specific guards > multibyte labels survive link walking",
-    "port-specific guards > one space before a colon run is content, not tags",
-    "port-specific guards > unicode tags are valid, matching Rust char::is_alphanumeric",
     "port-specific guards > ref: placement headings are detected separately from id:",
     "drawer-value scanners > multi_ref_property_roundtrip_preserves_position_and_labels",
     "drawer-value scanners > legacy_space_joined_refs_still_parse",
@@ -20575,7 +20648,6 @@
     "escapeOrgLabel > breaks every ]] and a trailing ] the way Org does, and back"
    ],
    "imports": [
-    "packages/org/src/heading-tags.ts",
     "packages/org/src/links.ts",
     "packages/org/src/position.ts",
     "packages/org/src/property-values.ts",
@@ -20589,7 +20661,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "84f03883 2026-09-11",
-   "lastCommit": "c6d73f73 2026-11-07",
+   "lastCommit": "f9ae6851 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 6
    },
@@ -20725,7 +20797,7 @@
   },
   "packages/org/src/parse.test.ts": {
    "area": "org",
-   "lines": 267,
+   "lines": 269,
    "tests": 29,
    "titles": [
     "parser formats (ported from Rust) > parses_v4_named_keys_and_org_timestamp",
@@ -20768,7 +20840,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "62bc0904 2026-09-11",
-   "lastCommit": "a3ed56dd 2026-11-24",
+   "lastCommit": "4c6821b1 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 23,
     "@vitest/valid-expect": 1
@@ -21468,23 +21540,32 @@
    },
    "frozenLintTotal": 2
   },
-  "packages/shared/src/index.test.ts": {
+  "packages/shared/src/ipc-arguments.test.ts": {
    "area": "shared",
-   "lines": 12,
-   "tests": 1,
+   "lines": 119,
+   "tests": 10,
    "titles": [
-    "shared exports > re-exports generateKeyBetween that produces sortable keys between two anchors"
+    "a workspace folder > ${channel} takes a full path and refuses the rest",
+    "an attachment path > ${channel} takes a path under assets/",
+    "an attachment path > aleph:rename_asset also needs a new name",
+    "an attachment path > aleph:reveal_assets takes a list of them",
+    "a web address > ${channel} takes http and https alone",
+    "a web address > aleph:keep_page takes its address, title and parts",
+    "a site > aleph:site_icon takes a host name",
+    "a past version > is named by a full commit id",
+    "a past version > history_open takes the id and a block",
+    "a past version > an unchecked channel passes"
    ],
    "imports": [
-    "packages/shared/src/index.ts"
+    "packages/shared/src/ipc-arguments.ts"
    ],
    "mocks": [],
    "walk": false,
    "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
-   "firstCommit": "eb161624 2026-05-05",
-   "lastCommit": "eb161624 2026-05-05",
+   "firstCommit": "f004e919 2026-12-03",
+   "lastCommit": "f004e919 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -21825,7 +21906,7 @@
   },
   "packages/shared/src/search-words.test.ts": {
    "area": "shared",
-   "lines": 183,
+   "lines": 205,
    "tests": 21,
    "titles": [
     "the search rule (S5) > cuts a text into its words as the fixture says",
@@ -21835,7 +21916,7 @@
     "the search rule (S5) > ranks a list held in memory as the fixture says",
     "the search rule (S5) > marks a text where the fixture says",
     "the search rule (S5) > keeps where each word stands, so a mark lands on the text as written",
-    "the search rule (S5) > cuts a script written without spaces into its words",
+    "the search rule (S5) > cuts a script written without spaces into its words, each where it stands",
     "the search rule (S5) > reads a word under three letters by its beginning alone",
     "the search rule (S5) > finds a typed word one edit from another",
     "the search rule (S5) > holds the words of a name in order, each whole, for \"contains exactly\"",
@@ -21859,7 +21940,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0f92208e 2026-10-27",
-   "lastCommit": "305f8d44 2026-11-20",
+   "lastCommit": "d5353524 2026-12-03",
    "frozenLint": {
     "@vitest/valid-expect": 3
    },
@@ -21915,7 +21996,7 @@
   },
   "packages/shared/src/time-zone.test.ts": {
    "area": "shared",
-   "lines": 111,
+   "lines": 124,
    "tests": 4,
    "titles": [
     "a zone that is the process's own > reads and writes ${zone} as Date does",
@@ -21932,7 +22013,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b13235b1 2026-11-04",
-   "lastCommit": "b13235b1 2026-11-04",
+   "lastCommit": "f0a01457 2026-12-03",
    "frozenLint": {
     "@typescript-eslint/dot-notation": 6
    },
@@ -22061,9 +22142,10 @@
   },
   "packages/shared/src/types/workspace.test.ts": {
    "area": "shared",
-   "lines": 64,
-   "tests": 8,
+   "lines": 71,
+   "tests": 9,
    "titles": [
+    "workspaceName > names a workspace by its folder",
     "workspaceName > names a workspace by its file, without .org",
     "workspaceName > keeps a name that would be left empty, and any other extension",
     "the settings compared by value > holds an object equal whatever its keys’ order, a list only in its own",
@@ -22084,7 +22166,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "62902b31 2026-09-26",
-   "lastCommit": "9e162879 2026-11-23",
+   "lastCommit": "7ca8a324 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -22794,7 +22876,7 @@
   },
   "scripts/quality/supply-chain.test.ts": {
    "area": "quality",
-   "lines": 240,
+   "lines": 243,
    "tests": 16,
    "titles": [
     "the known advisories > reads what pnpm audit and osv-scanner print",
@@ -22823,14 +22905,14 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e213844f 2026-12-02",
-   "lastCommit": "e213844f 2026-12-02",
+   "lastCommit": "4f5fe811 2026-12-03",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "scripts/quality/test-inventory.test.ts": {
    "area": "quality",
-   "lines": 202,
-   "tests": 17,
+   "lines": 205,
+   "tests": 18,
    "titles": [
     "areaOf > sorts a path into the audit’s areas",
     "analyseTest > joins describe titles to each test title",
@@ -22843,6 +22925,7 @@
     "parseChannels > reads namespace imports",
     "parseChannels > counts a channel as called only where a call passes it first",
     "class selectors > takes classes from selector-shaped literals and ignores file names and sentences",
+    "class selectors > reads no file extension alone as a class",
     "class selectors > finds a class still held, held by a built prefix, or gone",
     "commitDates > takes the newest commit as last and the oldest as first",
     "buildInventory > counts files by area and carries lint, dates and titles",
@@ -23024,13 +23107,12 @@
     "packages/desktop/electron/main/org-sync/value-times.test.ts",
     "packages/desktop/electron/main/rebuild-behind.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
-    "packages/desktop/electron/main/semantic/cmdf-graded.test.ts",
     "packages/desktop/electron/main/semantic/indexer.test.ts",
-    "packages/desktop/electron/main/semantic/semantic-eval.test.ts",
     "packages/desktop/electron/main/services/ancestor-paths.test.ts",
     "packages/desktop/electron/main/services/asset-links.test.ts",
     "packages/desktop/electron/main/services/asset-storage.test.ts",
     "packages/desktop/electron/main/services/asset-widths.test.ts",
+    "packages/desktop/electron/main/services/blocks.test.ts",
     "packages/desktop/electron/main/services/calendar-order.test.ts",
     "packages/desktop/electron/main/services/calendar-today.test.ts",
     "packages/desktop/electron/main/services/canonical.test.ts",
@@ -23095,6 +23177,7 @@
     "packages/desktop/electron/main/services/search-kept.test.ts",
     "packages/desktop/electron/main/services/search-placement.test.ts",
     "packages/desktop/electron/main/services/search-runs.test.ts",
+    "packages/desktop/electron/main/services/search.test.ts",
     "packages/desktop/electron/main/services/semantic-documents.test.ts",
     "packages/desktop/electron/main/services/shape-search.test.ts",
     "packages/desktop/electron/main/services/sidebar.test.ts",
@@ -23133,7 +23216,7 @@
     "packages/desktop/electron/main/workspace-trash.test.ts",
     "packages/desktop/electron/main/workspace.test.ts"
    ],
-   "otherImporters": 11,
+   "otherImporters": 12,
    "onlyTests": false
   },
   "packages/desktop/electron/main/db/links.ts": {
@@ -23155,8 +23238,7 @@
   },
   "packages/desktop/electron/main/db/search-words.ts": {
    "tests": [
-    "packages/desktop/electron/main/db/search-words.test.ts",
-    "packages/desktop/electron/main/services/blocks.test.ts"
+    "packages/desktop/electron/main/db/search-words.test.ts"
    ],
    "otherImporters": 6,
    "onlyTests": false
@@ -23352,6 +23434,7 @@
   },
   "packages/desktop/electron/main/ipc/registry.ts": {
    "tests": [
+    "packages/desktop/electron/main/ipc/registry-arguments.test.ts",
     "packages/desktop/electron/main/services/activity-channels.test.ts",
     "packages/desktop/electron/main/services/tag-children.test.ts"
    ],
@@ -23574,9 +23657,7 @@
     "packages/desktop/electron/main/org-sync/trash-render.test.ts",
     "packages/desktop/electron/main/org-sync/value-times.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
-    "packages/desktop/electron/main/semantic/cmdf-graded.test.ts",
     "packages/desktop/electron/main/semantic/indexer.test.ts",
-    "packages/desktop/electron/main/semantic/semantic-eval.test.ts",
     "packages/desktop/electron/main/services/ancestor-paths.test.ts",
     "packages/desktop/electron/main/services/asset-links.test.ts",
     "packages/desktop/electron/main/services/asset-storage.test.ts",
@@ -23641,6 +23722,7 @@
     "packages/desktop/electron/main/services/search-kept.test.ts",
     "packages/desktop/electron/main/services/search-placement.test.ts",
     "packages/desktop/electron/main/services/search-runs.test.ts",
+    "packages/desktop/electron/main/services/search.test.ts",
     "packages/desktop/electron/main/services/semantic-documents.test.ts",
     "packages/desktop/electron/main/services/shape-search.test.ts",
     "packages/desktop/electron/main/services/sidebar.test.ts",
@@ -23679,7 +23761,7 @@
     "packages/desktop/electron/main/workspace-index.test.ts",
     "packages/desktop/electron/main/workspace-trash.test.ts"
    ],
-   "otherImporters": 5,
+   "otherImporters": 6,
    "onlyTests": false
   },
   "packages/desktop/electron/main/org-sync/org-writer.ts": {
@@ -23744,7 +23826,8 @@
   },
   "packages/desktop/electron/main/org-sync/step-costs.ts": {
    "tests": [
-    "packages/desktop/audit/rename.spec.ts"
+    "packages/desktop/audit/rename.spec.ts",
+    "packages/desktop/test-support/rename-landings.test.ts"
    ],
    "otherImporters": 1,
    "onlyTests": false
@@ -23988,20 +24071,6 @@
    ],
    "otherImporters": 1,
    "onlyTests": false
-  },
-  "packages/desktop/electron/main/semantic/eval-keyword.ts": {
-   "tests": [
-    "packages/desktop/electron/main/semantic/semantic-eval.test.ts"
-   ],
-   "otherImporters": 0,
-   "onlyTests": true
-  },
-  "packages/desktop/electron/main/semantic/eval-metrics.ts": {
-   "tests": [
-    "packages/desktop/electron/main/semantic/semantic-eval.test.ts"
-   ],
-   "otherImporters": 0,
-   "onlyTests": true
   },
   "packages/desktop/electron/main/semantic/indexer.ts": {
    "tests": [
@@ -24363,9 +24432,7 @@
     "packages/desktop/electron/main/org-sync/trash-render.test.ts",
     "packages/desktop/electron/main/org-sync/value-times.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
-    "packages/desktop/electron/main/semantic/cmdf-graded.test.ts",
     "packages/desktop/electron/main/semantic/indexer.test.ts",
-    "packages/desktop/electron/main/semantic/semantic-eval.test.ts",
     "packages/desktop/electron/main/services/ancestor-paths.test.ts",
     "packages/desktop/electron/main/services/asset-links.test.ts",
     "packages/desktop/electron/main/services/asset-widths.test.ts",
@@ -24467,7 +24534,7 @@
     "packages/desktop/electron/main/services/write-line.test.ts",
     "packages/desktop/electron/main/statement-scans.test.ts"
    ],
-   "otherImporters": 99,
+   "otherImporters": 101,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/date-values.ts": {
@@ -24564,10 +24631,9 @@
   },
   "packages/desktop/electron/main/services/global-search.ts": {
    "tests": [
-    "packages/desktop/electron/main/semantic/cmdf-graded.test.ts",
     "packages/desktop/electron/main/services/global-search.test.ts"
    ],
-   "otherImporters": 3,
+   "otherImporters": 4,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/graph-find.ts": {
@@ -25050,13 +25116,11 @@
   "packages/desktop/electron/main/services/semantic-documents.ts": {
    "tests": [
     "packages/desktop/electron/main/org-sync/pipeline-perf.test.ts",
-    "packages/desktop/electron/main/semantic/cmdf-graded.test.ts",
     "packages/desktop/electron/main/semantic/indexer.test.ts",
-    "packages/desktop/electron/main/semantic/semantic-eval.test.ts",
     "packages/desktop/electron/main/services/semantic-documents.test.ts",
     "packages/desktop/electron/main/services/value-parity.test.ts"
    ],
-   "otherImporters": 2,
+   "otherImporters": 3,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/semantic-search.ts": {
@@ -25065,7 +25129,7 @@
     "packages/desktop/electron/main/services/related.test.ts",
     "packages/desktop/electron/main/services/trail-search.test.ts"
    ],
-   "otherImporters": 6,
+   "otherImporters": 7,
    "onlyTests": false
   },
   "packages/desktop/electron/main/services/sidebar.ts": {
@@ -25510,7 +25574,7 @@
     "packages/desktop/electron/main/workspace-folder.test.ts",
     "packages/desktop/electron/main/writer-role.test.ts"
    ],
-   "otherImporters": 9,
+   "otherImporters": 10,
    "onlyTests": false
   },
   "packages/desktop/electron/main/workspace-index.ts": {
@@ -25633,6 +25697,13 @@
    ],
    "otherImporters": 2,
    "onlyTests": false
+  },
+  "packages/desktop/scripts/grow-workspace.ts": {
+   "tests": [
+    "packages/desktop/test-support/grow-workspace.test.ts"
+   ],
+   "otherImporters": 0,
+   "onlyTests": true
   },
   "packages/desktop/src/assets/icons/fluent-icons.ts": {
    "tests": [
@@ -25844,6 +25915,13 @@
    "otherImporters": 1,
    "onlyTests": false
   },
+  "packages/desktop/src/hooks/usePillModeEditor.ts": {
+   "tests": [
+    "packages/desktop/src/components/editor-seed.test.tsx"
+   ],
+   "otherImporters": 1,
+   "onlyTests": false
+  },
   "packages/desktop/src/hooks/usePortalTarget.ts": {
    "tests": [
     "packages/desktop/src/hooks/usePortalTarget.test.tsx"
@@ -26015,7 +26093,6 @@
   },
   "packages/desktop/src/lib/editor-dom.ts": {
    "tests": [
-    "packages/desktop/src/components/editor-seed.test.tsx",
     "packages/desktop/src/lib/code-editor.test.ts",
     "packages/desktop/src/lib/editor-dom.test.ts",
     "packages/desktop/src/lib/inline-code.test.ts",
@@ -26547,6 +26624,7 @@
   },
   "packages/desktop/src/services/history/history-store.ts": {
    "tests": [
+    "packages/desktop/src/services/history/address-as-clone.test.ts",
     "packages/desktop/src/services/history/history-cancel.test.ts",
     "packages/desktop/src/services/history/history-store.test.ts",
     "packages/desktop/src/services/history/text-edit-coalesce.test.ts"
@@ -26556,6 +26634,7 @@
   },
   "packages/desktop/src/services/history/record.ts": {
    "tests": [
+    "packages/desktop/src/services/history/address-as-clone.test.ts",
     "packages/desktop/src/services/history/history-store.test.ts"
    ],
    "otherImporters": 6,
@@ -26590,6 +26669,7 @@
     "packages/desktop/src/hooks/useSearchAll.test.tsx",
     "packages/desktop/src/hooks/useSearchResults.test.tsx",
     "packages/desktop/src/services/capture-draft.test.ts",
+    "packages/desktop/src/services/history/address-as-clone.test.ts",
     "packages/desktop/src/services/history/history-cancel.test.ts",
     "packages/desktop/src/services/history/history-store.test.ts",
     "packages/desktop/src/services/history/text-edit-coalesce.test.ts"
@@ -26602,14 +26682,6 @@
     "packages/desktop/src/services/tag-added-signal.test.ts"
    ],
    "otherImporters": 2,
-   "onlyTests": false
-  },
-  "packages/embeddings/src/index.ts": {
-   "tests": [
-    "packages/desktop/electron/main/semantic/cmdf-graded.test.ts",
-    "packages/desktop/electron/main/semantic/semantic-eval.test.ts"
-   ],
-   "otherImporters": 5,
    "onlyTests": false
   },
   "packages/org/src/aliases.ts": {
@@ -26653,8 +26725,7 @@
   },
   "packages/org/src/heading-tags.ts": {
    "tests": [
-    "packages/org/src/heading-tags.test.ts",
-    "packages/org/src/leaf.test.ts"
+    "packages/org/src/heading-tags.test.ts"
    ],
    "otherImporters": 2,
    "onlyTests": false
@@ -26688,15 +26759,15 @@
     "packages/desktop/electron/main/org-sync/tags-and-properties.test.ts",
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-pool.test.ts",
-    "packages/desktop/electron/main/semantic/cmdf-graded.test.ts",
     "packages/desktop/electron/main/services/days-kept.test.ts",
     "packages/desktop/electron/main/services/outline-edit.test.ts",
     "packages/desktop/electron/main/services/pin-never-home.test.ts",
     "packages/desktop/electron/main/workspace-trash.test.ts",
     "packages/desktop/electron/main/writer-role.test.ts",
+    "packages/desktop/test-support/grow-workspace.test.ts",
     "packages/site/test/facts.test.ts"
    ],
-   "otherImporters": 72,
+   "otherImporters": 73,
    "onlyTests": false
   },
   "packages/org/src/links.ts": {
@@ -27070,7 +27141,6 @@
     "packages/desktop/electron/main/rebuild-behind.test.ts",
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
-    "packages/desktop/electron/main/semantic/cmdf-graded.test.ts",
     "packages/desktop/electron/main/semantic/indexer.test.ts",
     "packages/desktop/electron/main/services/assets.test.ts",
     "packages/desktop/electron/main/services/calendar-today.test.ts",
@@ -27181,9 +27251,11 @@
     "packages/desktop/src/lib/version-line.test.ts",
     "packages/desktop/src/services/capture-draft.test.ts",
     "packages/desktop/src/services/data-version-bridge.test.ts",
+    "packages/desktop/src/services/history/address-as-clone.test.ts",
     "packages/desktop/src/services/history/history-cancel.test.ts",
     "packages/desktop/src/services/history/history-store.test.ts",
     "packages/desktop/test-support/audit-budgets.test.ts",
+    "packages/desktop/test-support/grow-workspace.test.ts",
     "packages/org/src/aliases.test.ts",
     "packages/org/src/children-tag.test.ts",
     "packages/org/src/clippings-tag.test.ts",
@@ -27208,10 +27280,16 @@
     "packages/org/src/task-keyword.test.ts",
     "packages/org/src/trash.test.ts",
     "packages/org/src/uniorg-crosscheck.test.ts",
-    "packages/shared/src/index.test.ts",
     "packages/site/test/reader.test.ts"
    ],
-   "otherImporters": 412,
+   "otherImporters": 414,
+   "onlyTests": false
+  },
+  "packages/shared/src/ipc-arguments.ts": {
+   "tests": [
+    "packages/shared/src/ipc-arguments.test.ts"
+   ],
+   "otherImporters": 1,
    "onlyTests": false
   },
   "packages/shared/src/link-spans.ts": {
@@ -27953,6 +28031,7 @@
     "packages/desktop/electron/main/ipc/failure.test.ts",
     "packages/desktop/electron/main/services/activity-log.test.ts",
     "packages/desktop/src/services/capture-draft.test.ts",
+    "packages/shared/src/ipc-arguments.test.ts",
     "scripts/quality/test-inventory.test.ts"
    ],
    "specs": [],
@@ -28460,7 +28539,10 @@
    "kind": "read",
    "service": null,
    "serviceFile": null,
-   "tests": [],
+   "tests": [
+    "packages/desktop/electron/main/ipc/registry-arguments.test.ts",
+    "packages/shared/src/ipc-arguments.test.ts"
+   ],
    "specs": [],
    "calledByIpc": true
   },
@@ -29483,7 +29565,7 @@
   }
  ],
  "classSelectors": {
-  "looked": 461,
+  "looked": 459,
   "missing": [
    {
     "class": "calendar-title",
@@ -29507,12 +29589,6 @@
     "class": "row-origin-mark",
     "specs": [
      "packages/desktop/e2e/origin.spec.ts"
-    ]
-   },
-   {
-    "class": "webp",
-    "specs": [
-     "packages/desktop/e2e/keep-page.spec.ts"
     ]
    }
   ]

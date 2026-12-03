@@ -144,6 +144,9 @@ describe('class selectors', () => {
       'row-mark',
     ])
   })
+  it('reads no file extension alone as a class', () => {
+    expect(selectorClasses(['.webp', '.html', '.org', '.PDF', '.row-mark'])).toEqual(['row-mark'])
+  })
   it('finds a class still held, held by a built prefix, or gone', () => {
     const held = rendererTokens(['.chip-new { color: red }', 'className={`badge-${kind}`}', 'const x = "plain"'])
     expect(rendererHolds('chip-new', held)).toBe(true)

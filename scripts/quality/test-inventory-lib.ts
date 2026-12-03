@@ -341,16 +341,21 @@ const HTML_TAGS = new Set([
   'h6',
 ])
 
+/** File extensions a spec names alone, `f.endsWith('.webp')`: a dot and a word, and no class (EB4, docs/test-audit.md). */
+const FILE_EXTENSIONS = new Set(['css', 'gif', 'html', 'jpeg', 'jpg', 'js', 'json', 'md', 'mov', 'mp4', 'org', 'pdf', 'png', 'svg', 'ts', 'tsx', 'txt', 'webp'])
+
 /**
  * The CSS class names a spec's string literals look for. A literal counts only
- * when the whole of it reads as a selector, so a file name or a sentence with a
- * dot in it adds nothing. `[class*="x"]` and its relatives count as well.
+ * when the whole of it reads as a selector, so a file name, a file's extension
+ * alone or a sentence with a dot in it adds nothing. `[class*="x"]` and its
+ * relatives count as well.
  */
 export function selectorClasses(literals: readonly string[]): string[] {
   const out = new Set<string>()
   for (const lit of literals) {
     for (const m of lit.matchAll(/\[class[*^~$|]?=["']?([A-Za-z_][\w-]*)/g)) out.add(m[1] ?? '')
     if (!/^[\w\s.#[\]="'*^$~>+:,()-]+$/.test(lit)) continue
+    if (lit.startsWith('.') && FILE_EXTENSIONS.has(lit.slice(1).toLowerCase())) continue
     for (const m of lit.matchAll(/(?:^|[\s>+~,(\])])(?:([a-z][a-z0-9]*))?\.([A-Za-z_][\w-]*)/g))
       if (m[1] === undefined || HTML_TAGS.has(m[1])) out.add(m[2] ?? '')
   }
