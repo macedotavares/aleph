@@ -317,7 +317,9 @@ EA12a). Its texts' blob ids are hashed and their files staged through the thread
 and the save lands in one tick, the renames with their record (`save-flight.ts`,
 EA15b): anything that reads the folder, its record, Aleph's copies or History's
 pending versions lands a save in flight first (`settle` in `workspace-session.ts`),
-and a large file is written in one request (`writeWhole`). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). A save whose bytes flew through the thread pool asks the same at its landing, whoever lands it (the pool, or `settle`), of the files it would write (`metOutside`): its caller read the folder before the render, and the flight lands some turns later. With one changed nothing of it lands, its edits are the next save's, whole, as after a write that failed, and the save armed there reads the folder first, so the file loads through the reload in place, merged with what Aleph holds; a caller that asked for the landing (a quit, History opening) takes the merge itself (`save-pool.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
+and a large file is written in one request (`writeWhole`), or, for a Library month
+a rename's catch-up rendered by its pages, from its parts a chunk at a time (A
+rename's catch-up, below). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). A save whose bytes flew through the thread pool asks the same at its landing, whoever lands it (the pool, or `settle`), of the files it would write (`metOutside`): its caller read the folder before the render, and the flight lands some turns later. With one changed nothing of it lands, its edits are the next save's, whole, as after a write that failed, and the save armed there reads the folder first, so the file loads through the reload in place, merged with what Aleph holds; a caller that asked for the landing (a quit, History opening) takes the merge itself (`save-pool.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
 equal to a full render, and joined into the text the index renders whole: extend it,
 and the triggers and `touchedFiles` in `org-writer.ts`, when a heading's text reads a
 new table or another block's fact; `touchedFiles` reaches a tag whose task setting
@@ -397,9 +399,7 @@ between steps, and the quit.
 A step in a Library month renders only the pages its holders are in (E107,
 `docs/plans/e107-catch-up-memory.md`): the writer keeps the month as the text it
 holds, cut by heading, with each page rendered again since beside it
-(`HeldFile.pages`), and the save that takes the month joins them once (`fold`),
-keeping the cut's block index when every page kept its headings
-(`HeadingCut.spliced`). A page's text is the same alone or in its month, since a
+(`HeldFile.pages`). A page's text is the same alone or in its month, since a
 month writes its pages one after another under the Library with nothing between
 them. A page's render takes each subtree from the cut the walk found it in, the
 month's text or another page rendered since (`CutSet`). A step whose writes changed
@@ -424,6 +424,27 @@ million blocks the 163 MiB month was written four times in a catch-up (2026-12-0
 a page that places many holders is rendered again after each landing, and counts
 again towards `landChars`.
 
+A month lands from its parts and is never joined (#1304, 2026-12-03). The save
+that takes it as the steps left it takes the spans of its text between the pages
+and the pages, in order (`HeldFile.taken`, a `TextParts` in
+`org-sync/text-parts.ts`); the pages stay beside the text, no longer ahead
+(`pagesAhead` counts the pages rendered since a save last took it). The save writes
+the month's file and Aleph's copy from the parts a chunk at a time, 1 Mi characters
+at most (`PART_CHUNK`), and hashes its blob id from the file written (`PartsFile`,
+`parts-file.ts`): on the save thread, each chunk sent once the one before is
+written (`SaveBytes.writeParts`), or on the main process when the save lands at
+once, `settle` lands it, or the thread fails (`writePartsSync`). What the save
+carries is read from the text's cut beside the pages' cuts (`HeldFile.carries`,
+`HeadingCut.carriesBeside`). History takes no text from such a save: its version,
+after the catch-up, takes the files from Aleph's copies, as a large save's does
+(`fromCopies` in `commit`). A save whose writes reach the month renders it whole by
+heading, joining its text and pages once (`fold`, keeping the cut's block index when
+every page kept its headings, `HeadingCut.spliced`). So a landing holds a chunk of
+the month at once, whatever its size: at a million blocks, a landing had joined
+the month into a new string of 164 M characters and sent it whole to the save
+thread, whose copy ran out the heap cage the main thread and its worker threads
+share (`Aleph-2026-12-03-175546.ips`, E107).
+
 A field's holders write its name as the title of their property heading
 (`docs/plans/fields-as-rows.md`, decision 7), so a definition's rename catches up
 the same way: the save writes the definition, migration v44's trigger lists it, and
@@ -442,7 +463,12 @@ The rules this area keeps, and the tests that hold them:
 - **A rename's catch-up** (`labels-catch-up.test.ts`, `labels-steps.test.ts`
   beside `org-sync/step-pages.test.ts`, and `org-writer.test.ts` before and after it): what reads the folder whole
   waits for `labels_behind` to empty as it waits for a save in flight, and no
-  History version holds a file half caught up (`versionWaits`).
+  History version holds a file half caught up (`versionWaits`). A month lands
+  from its parts, never joined, and what it carries is read from them
+  (`step-pages.test.ts`, "a large month lands from its parts"); no message to
+  the save thread holds more than a chunk of it, and the file written is the
+  joined text's, byte for byte (`save-bytes.test.ts`, "a text held as parts";
+  `org-sync/text-parts.test.ts`).
 
 ## Change sets and what windows show
 

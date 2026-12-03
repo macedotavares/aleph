@@ -99,8 +99,8 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
     const land = (saved: RenderedOrg) => {
       for (const [path, text] of saved.files) {
         if (text === null) folder.delete(path)
-        else folder.set(path, text)
-        record(path, text)
+        else folder.set(path, String(text))
+        record(path, text === null ? null : String(text))
       }
       if (saved.whole) {
         for (const path of [...folder.keys()]) {

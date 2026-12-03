@@ -441,6 +441,24 @@ export class HeadingCut implements SubtreeCache, CutSource {
   }
 
   /**
+   * `carries`, from the headings outside the level-1 subtrees `replaced`
+   * names alone (E107): a month held with pages rendered since stands for
+   * them, and asks each page's cut about its own.
+   */
+  carriesBeside(id: string, replaced: (top: number) => boolean): boolean {
+    if (id === this.top) return true
+    const at = this.byBlock.get(id)
+    if (at === undefined) return false
+    for (const i of typeof at === 'number' ? [at] : at) {
+      if (this.full[i] !== true) continue
+      let top = i
+      for (let up = this.ups[top] ?? -1; up !== -1; up = this.ups[top] ?? -1) top = up
+      if (!replaced(top)) return true
+    }
+    return false
+  }
+
+  /**
    * Drop every subtree of `id`, and every subtree holding one: the headings
    * above it, whose text holds its. The walk renders them again from the
    * index and takes what lies under them that stands.

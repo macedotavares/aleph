@@ -67,7 +67,7 @@ export function saveFolder(
   now = Date.now(),
 ): void {
   const whole = !('whole' in out) || out.whole
-  const changes = new Map<string, string | null>(out.files)
+  const changes = new Map<string, string | null>([...out.files].map(([path, text]) => [path, text === null ? null : String(text)]))
   if (whole) for (const path of readOrgFileRecords(db).keys()) if (!out.files.has(path)) changes.set(path, null)
   const { wrote, gone } = writeOrgFiles(folder, orgWriteStaging(indexDir), changes)
   const carries = 'written' in out ? out.written : out.carries

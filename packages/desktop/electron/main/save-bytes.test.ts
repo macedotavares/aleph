@@ -6,12 +6,14 @@
 
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { Worker } from 'node:worker_threads'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { EncodedText, blobId } from './org-file-state.js'
-import { SaveFlight, type FlightSteps, type Landing } from './save-flight.js'
+import { SaveFlight, onThread, type FlightSteps, type Landing } from './save-flight.js'
 import { startSaveBytes, type MadeBytes, type SaveBytes } from './save-bytes.js'
+import { PART_CHUNK, TextParts } from './org-sync/text-parts.js'
 
 const TEXTS: Array<[string, string]> = [
   ['home.org', '* Home\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000008\n:END:\n'],
@@ -209,5 +211,103 @@ describe('the save thread', () => {
     await expect(waiting).rejects.toThrow('the session closed')
     // And the next ask starts it again.
     expect((await bytes.encode([TEXTS[0]!])).get('home.org')!.blob).toBe(blobId(TEXTS[0]![1]))
+  })
+
+  // macedotavares/aleph-backlog#1304: a month of 164 M characters reached the
+  // thread as one message, and the thread's copy of it ran the heap cage out.
+  describe('a text held as parts (E107, #1304)', () => {
+    /**
+     * A month as the writer gives it: slices of its text and pages between
+     * them, three chunks and more long, a four-byte character astride the
+     * chunk's edge and two-byte ones throughout.
+     */
+    const MONTH = 'library/2026-10.org'
+    const HOME = '* Home\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000008\n:END:\n'
+    const month = () => {
+      const page = '** Página, coração\n'.repeat(4_000)
+      const head = 'x'.repeat(PART_CHUNK - 1) + '🗓️ à beira-mar\n'
+      const tail = '* Ação\n'.repeat(Math.ceil((2 * PART_CHUNK) / 7))
+      return new TextParts([head, page, tail.slice(0, PART_CHUNK + 3), page, tail.slice(PART_CHUNK + 3)])
+    }
+
+    /** A flight of the month as parts beside a whole text, through `bytes`. */
+    function partsFlight(label: string, bytes: SaveBytes | null) {
+      const parts = month()
+      const texts = new Map<string, EncodedText | TextParts>([
+        [MONTH, parts],
+        ['home.org', new EncodedText(HOME)],
+      ])
+      const landings: Landing[] = []
+      const made = new SaveFlight(texts, join(root, 'staging'), label, {
+        changes: () => new Map(texts),
+        writes: () => true,
+        land: landing => {
+          landings.push(landing)
+        },
+        failed: () => {},
+        ...(bytes === null ? {} : onThread(() => bytes)),
+      })
+      return { parts, landings, made }
+    }
+
+    /** What the first landing staged for the month, its file and its copy, and its blob. */
+    const monthLanded = (landings: readonly Landing[]) => {
+      const landing = landings[0]
+      const file = landing?.staged?.files.get(MONTH)
+      const copy = landing?.staged?.copies.get(MONTH)
+      return {
+        file: file === undefined ? null : readFileSync(file).toString('utf8'),
+        copy: copy === undefined ? null : readFileSync(copy).toString('utf8'),
+        blob: landing?.blobs.get(MONTH),
+        home: landing?.blobs.get('home.org'),
+        staged: [...(landing?.staged?.files.values() ?? []), ...(landing?.staged?.copies.values() ?? [])].map(f => f.slice(join(root, 'staging').length + 1)).sort(),
+      }
+    }
+
+    it('reaches the thread a chunk at a time, and lands the bytes and blob of the text joined', async () => {
+      const sent = vi.spyOn(Worker.prototype, 'postMessage')
+      const f = partsFlight('p', start())
+      f.made.fly()
+      await landed(f)
+      const joined = String(f.parts)
+      const out = monthLanded(f.landings)
+      expect({ ...out, staged: null }).toEqual({ file: joined, copy: joined, blob: blobId(joined), home: blobId(HOME), staged: null })
+      // No message to the thread holds more than a chunk of the month, and none holds it whole.
+      const messages = sent.mock.calls.map(([message]) => message as { chunk?: unknown; texts?: Array<[string, string]> })
+      expect(messages.flatMap(m => (m.texts ?? []).map(([path]) => path))).toEqual(['home.org'])
+      const chunks = messages.flatMap(m => (typeof m.chunk === 'string' ? [m.chunk.length] : []))
+      expect(Math.max(...chunks)).toBeLessThanOrEqual(PART_CHUNK)
+      expect(chunks.reduce((a, b) => a + b, 0)).toBe(joined.length)
+      expect(chunks.length).toBeGreaterThanOrEqual(Math.ceil(joined.length / PART_CHUNK))
+      // What it staged beside the landing's own files: nothing.
+      expect(readdirSync(join(root, 'staging')).sort()).toEqual(out.staged)
+    })
+
+    it('written here when the thread fails, and here alone when the flight is finished meanwhile', async () => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      thread = startSaveBytes(join(root, 'no-such-worker.js'))
+      const f = partsFlight('q', thread)
+      f.made.fly()
+      await landed(f)
+      const joined = String(f.parts)
+      expect({ ...monthLanded(f.landings), staged: null }).toEqual({ file: joined, copy: joined, blob: blobId(joined), home: blobId(HOME), staged: null })
+      expect(errors.mock.calls.map(call => String(call[0]))[0]).toBe('[org] the save thread failed; its text is written here:')
+
+      // A settle while the thread writes: the flight lands once, from parts written here, and the thread's files go.
+      thread.stop()
+      const g = partsFlight('r', start())
+      g.made.fly()
+      await new Promise(r => setTimeout(r, 5))
+      g.made.finish()
+      expect(g.landings).toHaveLength(1)
+      expect(monthLanded(g.landings).file).toBe(joined)
+      await vi.waitFor(
+        () => {
+          expect(readdirSync(join(root, 'staging')).filter(name => name.startsWith('rp-'))).toEqual([])
+        },
+        { interval: 10, timeout: 10_000 },
+      )
+      expect(g.landings).toHaveLength(1)
+    })
   })
 })

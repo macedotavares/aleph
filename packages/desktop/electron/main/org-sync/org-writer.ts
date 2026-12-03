@@ -38,9 +38,10 @@
 // `giveBack` takes it back when that save doesn't land.
 
 import type { Database, Statement } from 'better-sqlite3'
-import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile, type HeadingCut } from '@aleph/org'
+import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile } from '@aleph/org'
 import { readMonthHeading, readYearHeading } from '@aleph/shared'
-import { FilesCarry, HeldFile, IndexFiles, noChanges, renderHeld, renderSteps, rendersByPages, type WalkChanges } from './file-scope.js'
+import { HeldFile, IndexFiles, noChanges, renderHeld, renderSteps, rendersByPages, type OrgText, type WalkChanges } from './file-scope.js'
+import { FilesCarry } from './files-carry.js'
 import { STEP_COSTS, fileCost, landNow, primesFirst, tooLargeForAStep, type StepCosts } from './step-costs.js'
 import { readIndexZone, readOrgFileRecords } from '../org-file-state.js'
 import { definitionKeys } from './serialize-data.js'
@@ -288,11 +289,11 @@ export interface SaveBounds {
 /** What a render produced, and how. */
 export interface RenderedOrg {
   /**
-   * Each file the writes reached, as it should read now: a text, or null for
-   * a file the folder no longer holds. A file whose text is the one it holds
-   * is here too: the caller compares each with its record.
+   * Each file the writes reached, as it should read now: a text (a month the
+   * catch-up rendered by pages as its parts, E107), or null for one the folder
+   * no longer holds. One whose text is unchanged is here too: the caller compares.
    */
-  files: Map<string, string | null>
+  files: Map<string, OrgText | null>
   /** Every file was rendered: a file the records name and `files` doesn't is gone. */
   whole: boolean
   /** Whether the files carry a block, as a full render's `written` says. */
@@ -920,8 +921,8 @@ export class OrgWriter {
       if (pure) for (const file of rendering) if (unsaved.get(file.path) === file) stands.add(file)
       // Otherwise each is rendered again by heading with what it heard, as any kept file is.
       const again = renderHeld(rendering.filter(file => !stands.has(file)))
-      let files: Map<string, string | null> | null =
-        again === null ? null : new Map(rendering.map(file => [file.path, stands.has(file) ? file.text : again.get(file.path)!]))
+      let files: Map<string, OrgText | null> | null =
+        again === null ? null : new Map(rendering.map(file => [file.path, stands.has(file) ? file.taken() : again.get(file.path)!]))
       // A month's file that went or came may take its year's with it.
       if (files !== null) {
         const more = yearsOf(files, readOrgFileRecords(db))
@@ -937,8 +938,7 @@ export class OrgWriter {
       if (files !== null) {
         if (kept !== null) this.holdBack(kept, relabel.get(kept.path) ?? [], stepped)
         this.keep(rendering)
-        const cuts = new Map<string, HeadingCut>()
-        for (const file of rendering) if (file.headings !== null) cuts.set(file.path, file.headings)
+        const cuts = new Map(rendering.filter(file => !file.empty).map(file => [file.path, file] as const))
         // The month whose holders are all rendered has landed: it is let go,
         // and the next month starts (E107).
         if (this.month !== null && this.monthDone && unsaved.has(this.month)) {

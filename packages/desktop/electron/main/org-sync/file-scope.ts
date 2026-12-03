@@ -35,10 +35,13 @@ import {
   HeadingCut,
   type FileRequest,
 } from '@aleph/org'
-import { readMonthHeading, readYearHeading, yearOfId, zonedInstant } from '@aleph/shared'
+import { readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { SerializeModel, globalsChanged, liveDefinitionIds, readGlobals, type FileScope, type Globals } from './serialize-data.js'
 import { readIndexZone } from '../org-file-state.js'
+import { TextParts, type OrgText } from './text-parts.js'
+
+export type { OrgText } from './text-parts.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
 const YEAR_FILE = /^calendar\/(\d{4})\.org$/u
@@ -357,9 +360,11 @@ export class IndexFiles extends IndexWalk {
  * cut as its last render left them, and beside them each page rendered since
  * (`pages`). A page's text is the same alone or in its month, since a month
  * writes its pages one after another under the Library with nothing between
- * them. A file with pages is one a step rendered and no save has taken
- * (`unsaved` in `./org-writer.ts`): anything that reads its text or cut, and
- * any render, joins them first (`fold`), so a save always sees one text.
+ * them. A save that takes the month as the steps left it takes it as its
+ * parts, never joined (`taken`, `./text-parts.ts`): its file is written from
+ * them a chunk at a time, and the pages stay beside the text, no longer
+ * ahead. Anything that reads its text or cut, and any render, joins them
+ * first (`fold`).
  */
 export class HeldFile {
   private readonly walker: FileScopeWalk
@@ -370,6 +375,8 @@ export class HeldFile {
   private readonly pages = new Map<number, { text: string; cut: HeadingCut }>()
   /** Each block a page's text holds, to that page's heading in `cut`. */
   private readonly pageOf = new Map<string, number[]>()
+  /** The pages rendered since a save last took it: ahead of the folder (E107). */
+  private readonly ahead = new Set<number>()
   /** Whether a step renders it by its pages (`rendersByPages`). */
   readonly byPages: boolean
   /** The small tables as its last render read them: a tag's or a definition's heading names other blocks by their text. */
@@ -416,11 +423,45 @@ export class HeldFile {
     return length
   }
 
-  /** The characters of the pages rendered since its text, kept beside it (E107). */
+  /** The characters of the pages rendered since a save last took it (E107). */
   get pagesAhead(): number {
     let chars = 0
-    for (const page of this.pages.values()) chars += page.text.length
+    for (const at of this.ahead) chars += this.pages.get(at)?.text.length ?? 0
     return chars
+  }
+
+  /**
+   * Its text as a save takes it after a step rendered it (E107): with pages
+   * rendered since its text, its parts, which stay beside it, no longer
+   * ahead; whole otherwise. Null for a file the folder doesn't hold.
+   */
+  taken(): OrgText | null {
+    if (this.pages.size === 0) return this.text
+    this.ahead.clear()
+    return new TextParts(this.parts())
+  }
+
+  /** Whether its text, its pages joined in, writes `id` in full (`HeadingCut.carries`), without joining them. */
+  carries(id: string): boolean {
+    const cut = this.cut
+    if (cut === null) return false
+    if (this.pageOf.get(id)?.some(at => this.pages.get(at)?.cut.carries(id)) === true) return true
+    return cut.carriesBeside(id, at => this.pages.has(at))
+  }
+
+  /** The spans of its text between the pages rendered since, and those pages, in order: its text, unjoined. */
+  private parts(): string[] {
+    const cut = this.cut
+    if (cut === null) return []
+    const parts: string[] = []
+    let from = 0
+    for (const [at, page] of [...this.pages].sort(([a], [b]) => a - b)) {
+      const [start, end] = cut.range(at)
+      parts.push(cut.text.slice(from, start), page.text)
+      from = end
+    }
+    parts.push(cut.text.slice(from))
+    return parts
   }
 
   /**
@@ -453,22 +494,14 @@ export class HeldFile {
     if (this.pages.size === 0) return
     const cut = this.cut!
     const pages = [...this.pages].sort(([a], [b]) => a - b)
-    const parts: string[] = []
-    let from = 0
-    for (const [at, page] of pages) {
-      const [start, end] = cut.range(at)
-      parts.push(cut.text.slice(from, start), page.text)
-      from = end
-    }
-    parts.push(cut.text.slice(from))
-    const text = parts.join('')
     this.cut = HeadingCut.spliced(
       cut,
-      text,
+      this.parts().join(''),
       pages.map(([at, page]) => ({ at, cut: page.cut })),
     )
     this.pages.clear()
     this.pageOf.clear()
+    this.ahead.clear()
   }
 
   /** What a save's writes named, for the next render to read again. */
@@ -663,6 +696,7 @@ export class HeldFile {
       }
     } else this.cut!.dropSubtree(at)
     this.pages.set(at, { text, cut })
+    this.ahead.add(at)
     for (const id of cut.blocks()) {
       const ats = this.pageOf.get(id)
       if (ats === undefined) this.pageOf.set(id, [at])
@@ -711,73 +745,6 @@ export function renderSteps(files: readonly HeldFile[]): { chars: number; byPage
     if (err instanceof Unscoped) return null
     throw err
   }
-}
-
-/**
- * Whether the files carry a block, as a full render's `written` says (EA12b,
- * `./org-writer.ts`): its heading's file holds its id. The files a save
- * rendered are read from their texts, where an empty date the render left
- * out has no line; a block whose heading is in a file the save left alone is
- * carried as the last save left it, which the record of what the files leave
- * out says (`org_unwritten`).
- */
-export class FilesCarry {
-  private readonly where: IndexFiles
-  private readonly ids = new Map<string, ReadonlySet<string>>()
-  private left: Set<string> | null = null
-
-  /** `cuts`, by path, answer for the files a save rendered by heading, with no scan of their text. */
-  constructor(
-    private readonly db: Database,
-    private readonly rendered: ReadonlyMap<string, string | null>,
-    private readonly cuts: ReadonlyMap<string, HeadingCut> = new Map(),
-  ) {
-    this.where = new IndexFiles(db)
-  }
-
-  /**
-   * A carry whose rendered files answer from the ids given, a null for a
-   * file the render writes nothing to (EA15b part 3, `../save-job.ts`): a
-   * large save keeps each file's ids and lets its text go.
-   */
-  static ofIds(db: Database, ids: ReadonlyMap<string, ReadonlySet<string> | null>): FilesCarry {
-    const carry = new FilesCarry(db, new Map([...ids.keys()].map(path => [path, null])))
-    for (const [path, held] of ids) carry.ids.set(path, held ?? new Set())
-    return carry
-  }
-
-  has(id: string): boolean {
-    // The Calendar and the Library stand with no file of their own, and a
-    // year whose file says nothing while a month of it stands (EA12c).
-    if (id === DAYS_BLOCK_ID || id === LIBRARY_BLOCK_ID) return true
-    if (yearOfId(id) !== null && !this.inOwnFile(id)) {
-      const months = this.db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck().all(id) as string[]
-      return months.some(month => this.has(month))
-    }
-    return this.inOwnFile(id)
-  }
-
-  /** Whether the file `id`'s heading is in carries it. */
-  private inOwnFile(id: string): boolean {
-    const path = this.where.headingFile(id)
-    if (path === null) return false
-    if (!this.rendered.has(path)) {
-      this.left ??= new Set(this.db.prepare('SELECT block_id FROM org_unwritten').pluck().all() as string[])
-      return !this.left.has(id)
-    }
-    const cut = this.cuts.get(path)
-    if (cut !== undefined) return cut.carries(id)
-    let ids = this.ids.get(path)
-    if (ids === undefined) this.ids.set(path, (ids = idsIn(this.rendered.get(path) ?? '')))
-    return ids.has(id)
-  }
-}
-
-/** The ids of the headings a file's text holds: its `:ID:` lines. */
-export function idsIn(text: string): Set<string> {
-  const ids = new Set<string>()
-  for (const m of text.matchAll(/^:ID: (\S+)$/gmu)) ids.add(m[1]!)
-  return ids
 }
 
 /**

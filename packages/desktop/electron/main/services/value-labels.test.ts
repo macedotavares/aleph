@@ -80,7 +80,7 @@ const lineOf = (text: string, holder: string) => writtenValues(text, holder).fin
 function caughtUp(writer: OrgWriter): string {
   const files = new Map<string, string | null>()
   const land = (out: ReturnType<OrgWriter['render']>) => {
-    for (const [path, text] of out.files) files.set(path, text)
+    for (const [path, text] of out.files) files.set(path, text === null ? null : String(text))
     writer.landed(out.labels)
   }
   land(writer.render())
@@ -326,9 +326,9 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
       const save = () => {
         const start = performance.now()
         const out = writer.render()
-        for (const text of out.files.values()) if (text !== null) void new EncodedText(text).bytes
+        for (const text of out.files.values()) if (text !== null) void new EncodedText(String(text)).bytes
         const ms = performance.now() - start
-        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, String(text))
         writer.landed(out.labels)
         return { out, ms }
       }

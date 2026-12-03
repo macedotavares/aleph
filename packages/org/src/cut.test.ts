@@ -430,9 +430,13 @@ describe('a month spliced from pages rendered again (E107, docs/plans/e107-catch
     expect(spliced.headings, say).toBe(scanned.headings)
     expect(spliced.topLevel(), say).toEqual(scanned.topLevel())
     const ids = new Set([...data.blocks.keys(), ...scanned.blocks(), ...spliced.blocks()])
+    // The month held with its pages beside it, unjoined (E107, #1304): the base's headings outside the pages, and the pages' own.
+    const replaced = new Set(spliceIn.map(page => page.at))
     for (const id of ids) {
       expect(spliced.has(id), `${say}: has ${id}`).toBe(scanned.has(id))
       expect(spliced.carries(id), `${say}: carries ${id}`).toBe(scanned.carries(id))
+      const beside = base.carriesBeside(id, top => replaced.has(top)) || spliceIn.some(page => page.cut.carries(id))
+      expect(beside, `${say}: carries ${id}, the pages beside the base`).toBe(scanned.carries(id))
       expect(spliced.topsOf(id), `${say}: topsOf ${id}`).toEqual(scanned.topsOf(id))
     }
     const { ups, levels } = lists(scanned)

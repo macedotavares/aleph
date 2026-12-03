@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { describe, expect, it, vi } from 'vitest'
-import { HOME_BLOCK_ID, ROOT_BLOCK_ID, formatOrgTimestamp } from '@aleph/org'
+import { HOME_BLOCK_ID, HeadingCut, ROOT_BLOCK_ID, formatOrgTimestamp } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
 import { holderLabels } from '../../../test-support/org-text.js'
 import { openDatabase } from '../db/index.js'
@@ -22,6 +22,7 @@ import { HeldFile, renderFiles, renderHeld, renderSteps } from './file-scope.js'
 import { loadWorkspace } from './load.js'
 import { OrgWriter, STEP_COSTS, type RenderedOrg, type StepCosts } from './org-writer.js'
 import { renderFolder } from './sync.js'
+import { TextParts, idsIn } from './text-parts.js'
 
 /** The characters every render returned since the count was last read (`drawn`). */
 const counted = { chars: 0 }
@@ -135,7 +136,7 @@ function workspace<T>(
     const land = (out: RenderedOrg) => {
       for (const [path, text] of out.files) {
         if (text === null) folder.delete(path)
-        else folder.set(path, text)
+        else folder.set(path, String(text))
       }
       writer.landed(out.labels)
     }
@@ -764,6 +765,79 @@ describe("a large month lands at the end of its steps, or past its bound (E107, 
       },
       text,
       { costs: { ...STEP_COSTS, maxHolders: 3, firstHolders: 3, maxFiles: 1 }, sizeOf: path => (path === 'home.org' ? 30 * 1_048_576 : 0), held: 1 },
+    )
+  }, 60_000)
+})
+
+// macedotavares/aleph-backlog#1304: at a million blocks a landing joined the
+// month's text and its pages into one new string of 164 M characters, and
+// sent it whole to the save thread, whose copy ran the heap cage out. A
+// landing now takes the month as its parts (`HeldFile.taken`): no step and
+// no landing joins it (`HeadingCut.spliced` is the join's cut), and the file
+// written from the parts is the full render's.
+describe('a large month lands from its parts, never joined (E107, #1304)', () => {
+  it('each landing gives the month as its parts, carrying what the joined text carries, and the folder ends as a full render', () => {
+    const spliced = vi.spyOn(HeadingCut, 'spliced')
+    try {
+      workspace(
+        run => {
+          const { db, folder, writer, land } = run
+          rename(run)
+          spliced.mockClear()
+          // Each landing of March: whether it came as parts, and the ids its text holds that the files don't carry.
+          const taken: Array<{ parts: boolean; uncarried: string[]; stray: boolean }> = []
+          const take = (out: RenderedOrg) => {
+            const march = out.files.get(MARCH)
+            const joined = march === undefined || march === null ? null : String(march)
+            if (joined !== null) {
+              const uncarried = [...idsIn(joined)].filter(id => !out.carries.has(id))
+              taken.push({ parts: march instanceof TextParts, uncarried, stray: out.carries.has(row(0, 0)) })
+            }
+            land(out)
+          }
+          for (let n = 0; ; n++) {
+            if (n > 2000) throw new Error("the catch-up doesn't end")
+            const kind = writer.stepLabels()
+            if (kind === null) break
+            if (kind === 'landing' || (kind === 'rendered' && writer.landDue(0))) take(writer.render())
+          }
+          if (writer.ahead()) take(writer.render())
+          // Landed past its bound at least twice, then at its end; each time as its parts, carrying what its text holds and nothing else.
+          expect(taken.length).toBeGreaterThan(2)
+          expect(taken).toEqual(taken.map(() => ({ parts: true, uncarried: [], stray: false })))
+          expect(spliced, 'a step or a landing joined the month').not.toHaveBeenCalled()
+          expect(behind(db)).toBe(0)
+          sameAsFull('caught up', db, folder)
+        },
+        pagesSource(marchPages, heldInTurn),
+        { costs: { ...STEP_COSTS, firstHolders: 250, maxHolders: 20, stepChars: 4_000, landChars: 10_000 }, sizeOf: marchLarge },
+      )
+    } finally {
+      spliced.mockRestore()
+    }
+  }, 60_000)
+
+  it("after a landing from parts, a row typed in the month is saved whole from the month's text and pages", () => {
+    workspace(
+      run => {
+        const { db, ctx, folder, writer, land } = run
+        rename(run)
+        stepUntilRendered(run, 3)
+        const out = writer.render()
+        expect(out.files.get(MARCH)).toBeInstanceOf(TextParts)
+        land(out)
+        // The month held with its pages, none ahead: a write in it renders it whole, joined once.
+        updateBlock(ctx, rowId(7, 0), 'Row 7.0, typed after the landing', null)
+        const typed = writer.render()
+        expect(typeof typed.files.get(MARCH)).toBe('string')
+        land(typed)
+        expect(folder.get(MARCH)).toContain('Row 7.0, typed after the landing')
+        landEachDue(run, 10_000)
+        expect(behind(db)).toBe(0)
+        sameAsFull('caught up', db, folder)
+      },
+      pagesSource(marchPages, heldInTurn),
+      { costs: { ...STEP_COSTS, firstHolders: 250, maxHolders: 20, stepChars: 4_000 }, sizeOf: marchLarge },
     )
   }, 60_000)
 })

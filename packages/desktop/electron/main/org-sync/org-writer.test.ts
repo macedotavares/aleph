@@ -229,8 +229,8 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
     const land = (saved: RenderedOrg, from?: { trash: RenderedTrash; unwritten: Unwritten }) => {
       for (const [path, text] of saved.files) {
         if (text === null) folder.delete(path)
-        else folder.set(path, text)
-        record(path, text)
+        else folder.set(path, String(text))
+        record(path, text === null ? null : String(text))
       }
       if (saved.whole) {
         for (const path of [...folder.keys()]) {
@@ -521,7 +521,7 @@ describe("a task tag's setting follows the names it reads (EA15b part 2d)", () =
       const land = (out: RenderedOrg) => {
         for (const [path, text] of out.files) {
           if (text === null) folder.delete(path)
-          else folder.set(path, text)
+          else folder.set(path, String(text))
         }
         writer.landed(out.labels)
       }
@@ -660,7 +660,7 @@ describe('a save by heading (EA15b, docs/plans/ea15-the-budgets.md, part 1)', ()
       const tab = (n: number): RenderedOrg => {
         movePlacement(ctx, placement.get(row(n), PAGE) as string, row(n - 1), 'a0')
         const saved = writer.render()
-        for (const [path, text] of saved.files) if (text !== null) folder.set(path, text)
+        for (const [path, text] of saved.files) if (text !== null) folder.set(path, String(text))
         sameAsFull(db, saved)
         return saved
       }
@@ -695,7 +695,7 @@ describe('a save by heading (EA15b, docs/plans/ea15-the-budgets.md, part 1)', ()
       const folder = new Map<string, string>(renderFolder(db).files)
       const save = (writer: OrgWriter): RenderedOrg => {
         const saved = writer.render()
-        for (const [path, text] of saved.files) if (text !== null) folder.set(path, text)
+        for (const [path, text] of saved.files) if (text !== null) folder.set(path, String(text))
         sameAsFull(db, saved)
         expect([...saved.files.keys()]).toEqual(['home.org'])
         return saved
@@ -776,7 +776,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       const behind = () => db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number
       const named = (text: string) => (text.match(new RegExp(`\\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]`, 'gu')) ?? []).map(l => l.slice(l.indexOf('][') + 2, -2))
       const land = (out: RenderedOrg) => {
-        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, String(text))
         writer.landed(out.labels)
         return [...out.files.keys()].sort()
       }
@@ -852,7 +852,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       writer.install()
       const months = [1, 2, 3, 4, 5, 6].map(m => `library/2026-0${m}.org`)
       const land = (out: RenderedOrg) => {
-        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, String(text))
         writer.landed(out.labels)
         return [...out.files.keys()].sort()
       }
@@ -921,7 +921,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       })
       writer.install()
       const land = (out: RenderedOrg) => {
-        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, String(text))
         writer.landed(out.labels)
         return [...out.files.keys()].sort()
       }
@@ -1095,7 +1095,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       })
       writer.install()
       const land = (out: RenderedOrg) => {
-        for (const [path, text] of out.files) if (text !== null) folder.set(path, text)
+        for (const [path, text] of out.files) if (text !== null) folder.set(path, String(text))
         writer.landed(out.labels)
         return [...out.files.keys()].sort()
       }
@@ -1394,7 +1394,7 @@ describe('a large save, handed over (EA15b part 3)', () => {
         return text.replace(UUID, id => (known.has(id) ? id : (made.get(id) ?? (made.set(id, `made-${made.size}`), `made-${made.size - 1}`))))
       }
       const rendered = (out: RenderedOrg) => ({
-        files: [...out.files].map(([path, text]) => [path, settled(text)] as const).sort(([a], [b]) => (a < b ? -1 : 1)),
+        files: [...out.files].map(([path, text]) => [path, settled(text === null ? null : String(text))] as const).sort(([a], [b]) => (a < b ? -1 : 1)),
         asked: [...(out.asked ?? [])].sort(),
         moved: [...out.moved].sort(),
         touched: out.touched,

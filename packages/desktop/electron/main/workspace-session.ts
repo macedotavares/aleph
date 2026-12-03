@@ -45,7 +45,8 @@ import { SnapshotWriter } from './org-sync/snapshot.js'
 import { renderFolder, renderWorkspace } from './org-sync/sync.js'
 import { snapshotsHere, type SnapshotBuilds } from './org-sync/snapshot-builds.js'
 import { PlacesCopy, placesHere, type PlacesTexts } from './graph-places.js'
-import { FilesCarry, renderFiles } from './org-sync/file-scope.js'
+import { renderFiles } from './org-sync/file-scope.js'
+import { FilesCarry } from './org-sync/files-carry.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { graphOwed, keepGraph, settleGraph, takeGraphDelta } from './services/graph-kept.js'
@@ -116,7 +117,8 @@ import {
   type OrgFileStamp,
   type StagedTexts,
 } from './workspace-folder.js'
-import { SaveFlight, type Landing } from './save-flight.js'
+import { SaveFlight, onThread, type Landing, type SavedText } from './save-flight.js'
+import { TextParts } from './org-sync/text-parts.js'
 import type { SaveBytes } from './save-bytes.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
 import { WorkspaceCopies, recordFile } from './workspace-files.js'
@@ -1383,7 +1385,7 @@ export function createWorkspaceSession(
     // changed are written (EA12a), from the texts staged in app data (EA15b,
     // part 1c). `clean`: no write from the window landed since the render.
     const commit = (
-      changes: ReadonlyMap<string, EncodedText | null>,
+      changes: ReadonlyMap<string, SavedText | null>,
       blobs: ReadonlyMap<string, string>,
       staged: StagedTexts,
       trash: RenderedTrash,
@@ -1421,17 +1423,18 @@ export function createWorkspaceSession(
       snapshots.saved()
       // And the document's log takes what the document took since (EA13a).
       document?.saved()
-      // A large save hands History no text: its version takes every file
+      // A large save hands History no text, nor one whose month was written from its parts (E107): its version takes every file
       // the index records, from Aleph's copies, as the one after a rename's
       // catch-up does (EA15b part 3, decision 28).
-      if (away && history !== null) {
+      const fromCopies = away || [...changes.values()].some(text => text instanceof TextParts)
+      if (fromCopies && history !== null) {
         history.dropPending()
         historyOwed = true
       }
       // While a rename's holders are behind, the version waits for them (EA15b part 2c).
       const waits = versionWaits()
-      if (history !== null && !away) {
-        const texts = new Map([...changes].map(([path, text]) => [path, text?.text ?? null]))
+      if (history !== null && !fromCopies) {
+        const texts = new Map([...changes].map(([path, text]) => [path, text instanceof EncodedText ? text.text : null]))
         // A filing of the phone's captures is a version of its own (M2),
         // or joins the one after the catch-up.
         if (by === 'phone' && !waits) {
@@ -1447,7 +1450,7 @@ export function createWorkspaceSession(
       role.wrote(new Map([...changes].map(([path, text]) => [path, text === null ? null : blobs.get(path)!])), trashRecord(db)?.sha256 ?? null)
       scheduleIdleCheck()
       // The version a large save owes, once nothing else holds it back, in a task of its own.
-      if (away) {
+      if (fromCopies) {
         const on = db
         setImmediate(() => {
           if (!stopped && on.open && db === on && current?.ctx.db === on) caughtUp(false)
@@ -1734,7 +1737,7 @@ export function createWorkspaceSession(
       // there until the catch-up writes them (EA15b part 2c).
       if (verifyEverySave && !writer.labelsBehind()) {
         // Every file as the save leaves the folder, against a full render.
-        const changes = changesFrom(out.files, out.whole, (_, text) => blobId(text))
+        const changes = new Map([...changesFrom(out.files, out.whole, (_, text) => blobId(String(text)))].map(([path, text]) => [path, text === null ? null : String(text)]))
         const full = renderFolder(db)
         const records = readOrgFileRecords(db)
         const blob = (path: string) => {
@@ -1763,12 +1766,12 @@ export function createWorkspaceSession(
         (out.full === null
           ? `${out.read} blocks and ${out.lists} child lists named, ${out.rendered} ${out.rendered === 1 ? 'file' : 'files'} rendered, ${out.rows} rows read`
           : `everything rendered: ${out.full}`)
-      const texts = new Map<string, EncodedText | null>()
+      const texts = new Map<string, SavedText | null>()
       // The texts' length stands in for their bytes: a save that flies has
-      // them made on the save thread (EA15b part 2d).
+      // them made on the save thread (EA15b part 2d), a month's from its parts (E107).
       let bytes = 0
       for (const [path, text] of out.files) {
-        texts.set(path, text === null ? null : new EncodedText(text))
+        texts.set(path, typeof text === 'string' ? new EncodedText(text) : text)
         bytes += text?.length ?? 0
       }
       const whole = out.whole
@@ -1793,7 +1796,7 @@ export function createWorkspaceSession(
           writer.reset('a write failed')
           afterFlight()
         },
-        ...(startSaveBytes === undefined ? {} : { encode: unmade => (saveBytes ??= startSaveBytes()).encode(unmade) }),
+        ...(startSaveBytes === undefined ? {} : onThread(() => (saveBytes ??= startSaveBytes()))),
       })
       flight = next
       if (wait || bytes < poolBytes) {

@@ -194,7 +194,7 @@ export interface StagedTexts {
 }
 
 /** Where each of `paths` is staged, named after `label`, which no other write staging now takes. */
-function stagedNames(staging: string, label: string, paths: Iterable<string>): StagedTexts {
+export function stagedNames(staging: string, label: string, paths: Iterable<string>): StagedTexts {
   const staged: StagedTexts = { files: new Map(), copies: new Map() }
   let n = 0
   for (const path of paths) {
