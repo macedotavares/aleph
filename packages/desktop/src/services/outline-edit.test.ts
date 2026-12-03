@@ -1,0 +1,184 @@
+// The window's half of a row gesture at the key (test audit RB10): `editAtKey`
+// lands the edit on the lists the window shows, records its undo step, sends the
+// edit to the main process, and on a refusal drops the step and rings the row;
+// `replayAtKey` lands an undo or a redo the same way. The main process is a
+// stand-in that can answer or refuse, and the landing a spy bridge.
+
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
+import { LONG_WRITE_CANCELLED, type BlockWithPlacement, type OutlineEdit, type OutlineOp } from '@aleph/shared'
+import { setBumpBridge, type LandingBridge } from './data-version-bridge.js'
+import { historyStore } from './history/history-store.js'
+import { editAtKey, replayAtKey } from './outline-edit.js'
+
+const mocks = vi.hoisted(() => ({ apply: vi.fn(), bell: vi.fn() }))
+vi.mock('./local-data-service.js', () => ({ rawLocalDataService: { applyOutlineEdit: mocks.apply } }))
+vi.mock('../lib/row-bell.js', () => ({ ringRowBell: mocks.bell }))
+
+const AT = Date.UTC(2026, 9, 1, 9)
+const row = (id: string, content = id): BlockWithPlacement =>
+  ({
+    block: { id, content, createdAt: AT, updatedAt: AT },
+    placement: { id: `p-${id}`, blockId: id, parentId: 'parent', position: 'a0', createdAt: AT, isReference: false },
+  }) as unknown as BlockWithPlacement
+
+const move: OutlineOp = { kind: 'move', placementId: 'p-a', blockId: 'a', from: { parentId: 'one', position: 'a0' }, to: { parentId: 'two', position: 'a1' } }
+const text: OutlineOp = { kind: 'text', blockId: 'a', content: 'after', before: 'before', at: AT }
+const task: OutlineOp = { kind: 'task', blockId: 'a', before: 'todo', after: 'done', at: AT }
+
+let bridge: LandingBridge & { landEdit: ReturnType<typeof vi.fn>; settleEdit: ReturnType<typeof vi.fn>; editRows: ReturnType<typeof vi.fn> }
+let record: MockInstance<typeof historyStore.recordStep>
+let drop: MockInstance<typeof historyStore.dropStep>
+
+/** What the stand-in main process was sent, as the edit's ops. */
+const sent = (): OutlineOp[] => (mocks.apply.mock.calls[0]?.[0] as OutlineEdit).ops
+
+beforeEach(() => {
+  bridge = { bump: vi.fn(), hear: vi.fn(), notify: vi.fn(), landEdit: vi.fn(() => 7), settleEdit: vi.fn(), editRows: vi.fn(() => undefined) }
+  setBumpBridge(bridge)
+  record = vi.spyOn(historyStore, 'recordStep')
+  drop = vi.spyOn(historyStore, 'dropStep')
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+    run()
+    return 1
+  })
+  mocks.apply.mockReset()
+  mocks.bell.mockReset()
+  mocks.apply.mockResolvedValue({ receipts: [] })
+  historyStore.clear()
+})
+
+afterEach(() => {
+  setBumpBridge(null)
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+describe('a gesture made at the key', () => {
+  it('lands the edit, records its step, sends it, and settles it with the answer', async () => {
+    expect(editAtKey({ label: 'Tab', edit: { ops: [text] }, primaryBlockId: 'a' })).toBe(true)
+    expect(bridge.landEdit).toHaveBeenCalledOnce()
+    expect(record).toHaveBeenCalledWith(
+      'Tab',
+      [expect.objectContaining({ kind: 'updateBlock', blockId: 'a', before: 'before', after: 'after' })],
+      'a',
+      undefined,
+    )
+    expect(sent()).toEqual([text])
+    await flush()
+    expect(bridge.settleEdit).toHaveBeenCalledWith(7, true)
+    expect(drop).not.toHaveBeenCalled()
+  })
+
+  it('does nothing when no list on screen shows what it changes', async () => {
+    bridge.landEdit.mockReturnValue(null)
+    expect(editAtKey({ label: 'Tab', edit: { ops: [text] }, primaryBlockId: 'a' })).toBe(false)
+    await flush()
+    expect(record).not.toHaveBeenCalled()
+    expect(mocks.apply).not.toHaveBeenCalled()
+    expect(bridge.settleEdit).not.toHaveBeenCalled()
+  })
+
+  it('gives a move under a new parent a token that names its fill, the same one landed and sent', () => {
+    editAtKey({ label: 'Tab', edit: { ops: [move] }, primaryBlockId: 'a' })
+    const landed = (bridge.landEdit.mock.calls[0]?.[0] as OutlineOp[])[0]
+    const fill = (landed as { fill?: string }).fill
+    expect(typeof fill).toBe('string')
+    expect((sent()[0] as { fill?: string }).fill).toBe(fill)
+    expect(record.mock.calls[0]?.[1][0]).toMatchObject({ kind: 'movePlacement', fill, oldParentId: 'one', newParentId: 'two' })
+  })
+
+  it('keeps no token for a move within one parent', () => {
+    const within: OutlineOp = { ...move, to: { parentId: 'one', position: 'a2' } }
+    editAtKey({ label: 'Move', edit: { ops: [within] }, primaryBlockId: 'a' })
+    expect((sent()[0] as { fill?: string }).fill).toBeUndefined()
+  })
+
+  it('puts what only the main process knew into the step: a tick’s mapped fields', async () => {
+    const fields = [{ blockId: 'a', propertyId: 'status', values: [] }]
+    mocks.apply.mockResolvedValue({ receipts: [{ parents: [], fields, repeat: null }] })
+    editAtKey({ label: 'Tick', edit: { ops: [task] }, primaryBlockId: 'a' })
+    const step = record.mock.results[0]?.value as { commands: Array<{ kind: string; fields?: unknown }> }
+    await flush()
+    expect(step.commands[0]).toMatchObject({ kind: 'setTaskState', fields })
+  })
+
+  it('keeps the rows its step takes away as the window showed them, with the text typed since', () => {
+    const trash: OutlineOp = { kind: 'trash', blockId: 'a', placementId: 'p-a', parentId: 'parent' }
+    bridge.editRows.mockReturnValue(new Map([['p-a', row('a', 'stale')]]))
+    editAtKey({ label: 'Delete', edit: { ops: [trash] }, primaryBlockId: 'a', texts: new Map([['a', 'typed']]) })
+    const step = record.mock.results[0]?.value as { rows: Map<string, BlockWithPlacement> }
+    expect(step.rows.get('p-a')?.block.content).toBe('typed')
+  })
+
+  it('on a refusal reads the lists again, drops the step, and rings the row', async () => {
+    mocks.apply.mockRejectedValue(new Error('a row is not where the window found it'))
+    editAtKey({ label: 'Tab', edit: { ops: [text] }, primaryBlockId: 'a', bellBlockId: 'b' })
+    const step: unknown = record.mock.results[0]?.value
+    await flush()
+    expect(bridge.settleEdit).toHaveBeenCalledWith(7, false)
+    expect(drop).toHaveBeenCalledWith(step)
+    expect(mocks.bell).toHaveBeenCalledOnce()
+  })
+
+  it('rings no row for a large write you cancelled, and still drops its step', async () => {
+    mocks.apply.mockRejectedValue(new Error(`Error invoking: ${LONG_WRITE_CANCELLED}`))
+    editAtKey({ label: 'Paste', edit: { ops: [text] }, primaryBlockId: 'a' })
+    await flush()
+    expect(drop).toHaveBeenCalledOnce()
+    expect(mocks.bell).not.toHaveBeenCalled()
+  })
+
+  it('rings no row for a gesture of a selection, which has no row the caret is in', async () => {
+    mocks.apply.mockRejectedValue(new Error('refused'))
+    editAtKey({ label: 'Tab', edit: { ops: [text] }, primaryBlockId: null })
+    await flush()
+    expect(bridge.settleEdit).toHaveBeenCalledWith(7, false)
+    expect(mocks.bell).not.toHaveBeenCalled()
+  })
+
+  it('records each kind of op as the command its undo replays backwards', () => {
+    const ops: OutlineOp[] = [
+      { kind: 'create', blockId: 'n', placementId: 'p-n', parentId: 'parent', position: 'a0', content: 'new', at: AT, task: null },
+      { kind: 'trash', blockId: 'a', placementId: 'p-a', parentId: 'parent' },
+      { kind: 'restore', blockId: 'a', placementId: 'p-a', parentId: 'parent', position: 'a0' },
+      { kind: 'note', blockId: 'a', note: 'after', before: 'before' } as OutlineOp,
+      task,
+    ]
+    editAtKey({ label: 'Edit', edit: { ops }, primaryBlockId: 'a' })
+    const kinds = (record.mock.calls[0]?.[1] as Array<{ kind: string }>).map((c) => c.kind)
+    expect(kinds).toEqual(['createBlock', 'trashBlock', 'restoreFromTrash', 'setBlockNote', 'setTaskState'])
+  })
+})
+
+describe('an undo or a redo replayed at the key', () => {
+  it('lands the ops with the rows the step kept, and sends them', async () => {
+    const refused = vi.fn()
+    expect(replayAtKey([text], new Map([['p-a', row('a')]]), 'a', refused)).toBe(true)
+    expect(bridge.landEdit).toHaveBeenCalledOnce()
+    expect(sent()).toEqual([text])
+    await flush()
+    expect(bridge.settleEdit).toHaveBeenCalledWith(7, true)
+    expect(refused).not.toHaveBeenCalled()
+  })
+
+  it('is false, and sends nothing, when the window can’t land them', () => {
+    bridge.landEdit.mockReturnValue(null)
+    const refused = vi.fn()
+    expect(replayAtKey([text], new Map(), 'a', refused)).toBe(false)
+    expect(mocks.apply).not.toHaveBeenCalled()
+    expect(refused).not.toHaveBeenCalled()
+  })
+
+  it('on a refusal tells its step to go back where it was, and rings the row', async () => {
+    mocks.apply.mockRejectedValue(new Error('refused'))
+    const refused = vi.fn()
+    replayAtKey([text], new Map(), 'a', refused)
+    await flush()
+    expect(bridge.settleEdit).toHaveBeenCalledWith(7, false)
+    expect(refused).toHaveBeenCalledOnce()
+    expect(mocks.bell).toHaveBeenCalledOnce()
+  })
+})
