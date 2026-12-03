@@ -3523,6 +3523,85 @@ E104's relaunch read the list in 255 and 324 ms on the main process; the same ca
 - The year stylesheet's own cost in the window (`lib/day-years.ts` writes one selector for each of about 27,000 days at a million) was not seen as a long task: the quiet launches show none (0 ms).
 - `execute_search_query` above holds up to 2.4 s at a million in the role cases.
 
+## EA15, the finish-line run at a million (2026-12-03)
+
+Main at 50e0d4f6, on the million grown for it (1,002,272 blocks, History's last
+100 versions), by [the recipe](plans/ea15-million-run.md): pass 1 the catalogue
+with the search model set aside, pass 2 the semantic index's first build with
+the model back. The Mac ran it alone from 17:27 to 20:07, on power. The user had
+left before the apps could be quit: macOS's `suggestd` held a whole core (98%)
+and VS Code 40% when last looked at (16:44), so every time below was taken with
+them running, and those two share the CPU with it.
+
+**Pass 1 stopped at its 36th step.** The app aborted at 17:55:44 (SIGABRT, V8's
+`OOMErrorHandler` in a worker thread, crash report
+`Aleph-2026-12-03-175546.ips`), 40 s into a rename's catch-up that the "type a
+word in a node many values name" step started, during "paste a thousand rows".
+The steps after it did not run: paste a thousand rows, finding, the live reload,
+a phone capture, the idle minutes, the second computer, the tag's delete and
+undo, Cancel, the Map, the Graph and the relaunch on the kept index. Filed as
+macedotavares/aleph-backlog#1304; it is E107 again (heap peak, a large month's
+catch-up). The EA15 finish line does not hold until pass 1 runs whole.
+
+| Gesture | felt ms | main held ms | Against 250 ms |
+|---|---|---|---|
+| open, no index, built | 372,571 | 2,936 | 6.2 min; the main process's longest hold 2.9 s |
+| Notebook | 422 | 198 | felt over |
+| the continuous calendar | 360 | 24 | felt over |
+| a page | 1,475 | 19 | felt over |
+| a day | 163 | 28 | within |
+| Tags | 603 | 27 | felt over |
+| a tag | 270 | 74 | felt over, by 20 ms |
+| Properties | 356 | 13 | felt over |
+| the Library | 1,224 | 85 | felt over |
+| the Trash | 358 | 13 | felt over |
+| Settings | 208 | 25 | within |
+| the calendar picker | 207 | 14 | within |
+| arrows down, 20 fast | 538 | 15 | felt over (20 presses) |
+| arrows up, 20 fast | 511 | 12 | felt over (20 presses) |
+| open a row | 191 | 36 | within |
+| close a row | 194 | 12 | within |
+| Cmd+Opt+→ | 3,033 | 121 | felt over |
+| Cmd+Opt+← | 1,044 | 18 | felt over |
+| Collapse all | 886 | 13 | felt over |
+| Enter, a new row | 2,498 | 103 | felt over |
+| type a word | 641 | 35 | felt over |
+| Tab | 1,336 | 156 | felt over |
+| Shift+Tab | 1,336 | 63 | felt over |
+| three Tabs, fast | 1,217 | 77 | felt over |
+| three Shift+Tabs, fast | 1,256 | 75 | felt over |
+| the tick | 982 | 26 | felt over |
+| a picker, typing | 763 | 54 | felt over |
+| tag a row | 1,923 | 1,442 | felt and hold over |
+| undo | 933 | 1,224 | hold over |
+| redo | 1,244 | 1,244 | felt and hold over |
+| paste three rows | 2,106 | 57 | felt over |
+| a merge | 2,030 | 52 | felt over |
+| drag a row | 1,495 | 36 | felt over |
+| delete a row | 1,050 | 45 | felt over |
+| restore it | 2,027 | 56 | felt over |
+| a node many values name | 858 | 47 | felt over |
+| the end of a node many values name | 497 | 142 | felt over |
+| type a word in a node many values name | 1,699 | 42 | felt over |
+
+The main process's holds stay under 250 ms in all but three steps (tag a row,
+undo, redo: 1.2 to 1.4 s). The felt times for typed and pressed gestures run 0.5
+to 3 s, and the main process holds for 12 to 156 ms of them. Whether that is the
+window's own work or the two other processes sharing the CPU is not settled by
+this run; the rerun of pass 1 on a quiet Mac settles it.
+
+**Memory in pass 1.** The highest live heaps at a gesture's end: main 176.8 MB,
+window 204 MB (the 1,024 MB line holds with room). The highest resident memory:
+Browser 779.5 MB, Tab 816.6 MB, GPU 77.3 MB, Network Service 32.6 MB.
+
+**Pass 2, the semantic index.** The first open with the model back: 362,155 ms
+felt, 2,875 ms longest main hold. The first build ran 120.6 minutes (18:05:03
+to 20:06:02, less the 25 s the harness waits for quiet), with 19,787 s of CPU
+in the semantic index's process and 755.8 MB resident at its end. The two quiet
+relaunches on the kept index: 4,835 ms and 3,515 ms felt, the main process held
+552 ms and 272 ms (the first of them 2.2 times the 250 ms line), and nothing
+waited on the index.
+
 ## Where a node stands, measured (2026-11-26)
 
 `docs/plans/values-as-places.md`: a node's places are its rows and the fields
