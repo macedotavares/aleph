@@ -57,14 +57,18 @@ describe('the pins grouped by zoom', () => {
         for (const g of groups) expect(g.notes).toBe(g.members.reduce((s, m) => s + m.notes, 0))
         // No two markers touch at this zoom, but places sharing a point.
         const boxes = groups.map((g) => ({ g, at: worldPx(g.lng, g.lat, zoom), size: footprint(g.notes, g.members.length > 1) }))
+        // The pairs that touch, collected and checked once a level. An `expect` for each pair took 3.2 to 3.5 s a seed
+        // on the Mac and about 7 s in the cloud, past vitest's 5 s (MD3, docs/test-audit.md).
+        const touching: string[] = []
         for (let a = 0; a < boxes.length; a++) {
           for (let b = a + 1; b < boxes.length; b++) {
             const p = boxes[a]!
             const q = boxes[b]!
             const apart = Math.abs(p.at[0] - q.at[0]) >= (p.size.w + q.size.w) / 2 + FOOTPRINT.gap - 1e-6 || Math.abs(p.at[1] - q.at[1]) >= (p.size.h + q.size.h) / 2 + FOOTPRINT.gap - 1e-6
-            expect(apart, `level ${level}: ${p.g.members[0]!.id} and ${q.g.members[0]!.id} touch`).toBe(true)
+            if (!apart) touching.push(`level ${level}: ${p.g.members[0]!.id} and ${q.g.members[0]!.id}`)
           }
         }
+        expect(touching).toEqual([])
         // Each finer level's group sits inside one group of this level: zooming out only joins.
         const owner = new Map(groups.flatMap((g) => g.members.map((m) => [m.id, g.members[0]!.id] as const)))
         if (finer !== null) {
