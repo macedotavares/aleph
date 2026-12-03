@@ -6,8 +6,9 @@
 // each of them after each step: the saves, the change sets, the kept lists,
 // the Graph, the document, the semantic index.
 
+import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
-import type { WorkspaceOp } from '@aleph/shared'
+import { newBlockId, type WorkspaceOp } from '@aleph/shared'
 import {
   addPropertyValue,
   addTag,
@@ -34,6 +35,11 @@ import { runMigrations, seedIfNeeded } from '../electron/main/db/index.js'
 import { applyRestoreReceipt, restoreVersion } from '../electron/main/history/restore.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { serializeWorkspace } from '../electron/main/org-sync/sync.js'
+import { applyOutlineEdit } from '../electron/main/services/outline-edit.js'
+import { moveFilling } from '../electron/main/services/field-from-parent.js'
+import { rebindValue } from '../electron/main/services/value-removal.js'
+import { applyChildTags, setTagChildTag } from '../electron/main/services/tag-children.js'
+import { trashBlock } from '../electron/main/services/trash.js'
 import { fillFieldDefault } from '../electron/main/services/field-defaults.js'
 import { fileCapture } from '../electron/main/services/quick-capture.js'
 import { setOwnTagRole } from '../electron/main/services/own-roles.js'
@@ -53,6 +59,7 @@ import {
   FILM,
   HOME,
   MENTION,
+  NOTE_TAG,
   PROJECT,
   STATUS,
   STEP,
@@ -258,6 +265,51 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
       } finally {
         version.close()
       }
+    },
+  ],
+  [
+    'after an edit of several ops made at the key, and the row it made trashed and restored by another (audit W11)',
+    (ctx, check) => {
+      const at = Date.UTC(2026, 9, 1, 9)
+      const slot = (block: string, parent: string) =>
+        ctx.db.prepare('SELECT id, position FROM placements WHERE block_id = ? AND parent_id = ?').get(block, parent) as { id: string; position: string }
+      const made = { blockId: newBlockId(at), placementId: randomUUID() }
+      const step = slot(STEP, PROJECT)
+      applyOutlineEdit(ctx, {
+        ops: [
+          { kind: 'create', ...made, parentId: PROJECT, position: 'zz', content: 'Made at the key', at, task: 'todo' },
+          { kind: 'text', blockId: STEP, content: 'A step, retitled', before: 'A step', at },
+          { kind: 'task', blockId: WRITE, before: 'todo', after: 'done', at },
+          { kind: 'move', placementId: step.id, blockId: STEP, from: { parentId: PROJECT, position: step.position }, to: { parentId: HOME, position: 'a0' } },
+        ],
+      })
+      check('an edit of four ops: a row made, a text, a tick, a move')
+      applyOutlineEdit(ctx, { ops: [{ kind: 'trash', blockId: made.blockId, placementId: made.placementId, parentId: PROJECT }] })
+      check('the row made trashed at the key')
+      applyOutlineEdit(ctx, { ops: [{ kind: 'restore', blockId: made.blockId, placementId: made.placementId, parentId: PROJECT, position: 'zz' }] })
+      check('and restored by its undo')
+    },
+  ],
+  [
+    'after a move that fills a field from the row above and is undone, a value rebound to a node brought back from the Trash, and a row made under a tag whose rows take a child tag (audit W12)',
+    (ctx, check) => {
+      updatePropertyDefinition(ctx, STATUS, { fromParent: true })
+      const project = getBlockProperties(ctx, PROJECT).find((p) => p.propertyId === STATUS)
+      addPropertyValue(ctx, project ?? { id: 'w12a', blockId: PROJECT, propertyId: STATUS }, 'Done', DONE)
+      check('a field set to fill from the row above')
+      const moved = moveFilling(ctx, placementOf(ctx.db, WRITE, HOME), PROJECT, 'zz', false, false, { fill: 'token-1' })
+      check('a row moved under a parent holding a value: filled')
+      moveFilling(ctx, moved.id, HOME, 'a1', false, false, { unfill: 'token-1' })
+      check('moved back: the fill taken away')
+      const value = addPropertyValue(ctx, { id: 'w12b', blockId: STEP, propertyId: STATUS }, 'Done', DONE)
+      trashBlock(ctx, TODO)
+      check('an option trashed')
+      rebindValue(ctx, value.id, TODO, 'Todo', true, { back: 'Todo' })
+      check('a value rebound to it: the option brought back from the Trash')
+      setTagChildTag(ctx, TASK, NOTE_TAG)
+      const child = createBlock(ctx, 'A row under a task', null, WRITE, 'zz')
+      applyChildTags(ctx, WRITE, child.block.id)
+      check('a row made under a tagged row, given the child tag after')
     },
   ],
   [
