@@ -1,8 +1,6 @@
-// A field's later values as `:key+:` (docs/plans/emacs-org-file.md, decided
-// 2026-10-08): Org's `org-entry-get` returns only the last of a repeated
-// plain key, and adds a `:key+:` line to it. Aleph writes the first value
-// as `:key:` and each later one as `:key+:`, and reads both forms, the plain
-// repeat older files hold included.
+// A field's later values (docs/plans/fields-as-rows.md): Aleph writes each of a key's values as a heading under its
+// property's heading, in order, and reads `:key+:`, the line Org's `org-entry-get` adds to a repeated key. From
+// 2026-10-08 to 4f3544b7 (2026-11-24) Aleph wrote a later value as `:key+:` itself (O12, docs/test-audit.md).
 
 import { describe, expect, it } from 'vitest'
 import { hostTimeZone } from '@aleph/shared'

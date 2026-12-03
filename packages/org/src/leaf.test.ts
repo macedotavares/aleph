@@ -1,8 +1,8 @@
-// Ported verbatim from the Rust `#[cfg(test)]` modules in
-// packages/desktop/src-tauri/src/org/mod.rs — timestamp_tests,
-// drawer_key_tests, slugify_tests, parse_org_link tests, flatten tests and
-// index_to_key_tests. Fixtures are reproduced exactly; see
-// docs/plans/a1-org-spec/test-inventory.md.
+// The Org format's small helpers: a time written and read in a zone, a field's slug and the drawer key it takes (a
+// short id beside a name that collides or is reserved), a heading that is one link, a label with its links flattened,
+// the position keys, a heading's tags at their edges, and the drawer values' scanners. The snake_case titles are
+// those of the Rust app's tests the cases were ported from, which went on 2026-09-22 with packages/desktop/src-tauri
+// (a118e778); the cases hold the TypeScript as it is (O12, docs/test-audit.md).
 
 import { describe, it, expect } from 'vitest'
 import { hostTimeZone } from '@aleph/shared'
