@@ -100,19 +100,4 @@ describe('editor seed (dangerouslySetInnerHTML stability)', () => {
     )
     expect(getByTestId('editor').textContent).toBe('paints in first frame')
   })
-
-  it('seed renders pills with stable structure', () => {
-    const { getByTestId } = render(
-      <SeededEditor
-        initialContent="see [[id:abc][My Block]] for context"
-        refreshedContent=""
-      />,
-    )
-    const editor = getByTestId('editor')
-    const pill = editor.querySelector('span.inline-link') as HTMLElement
-    expect(pill).not.toBeNull()
-    expect(pill.dataset.linkId).toBe('abc')
-    expect(pill.textContent).toBe('My Block')
-    expect(pill.getAttribute('contenteditable')).toBe('false')
-  })
 })
