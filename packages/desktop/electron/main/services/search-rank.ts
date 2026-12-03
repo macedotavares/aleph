@@ -1,7 +1,7 @@
 // Cmd+F's one list (docs/plans/s3-search-box.md, "One list", 2026-10-14):
 // what the text search and the meaning index find, merged and ranked as
 // one. Chosen on your marks of 21 searches against showoff.org
-// (`semantic/cmdf-graded.test.ts`): today's two lists put a right result
+// (`scripts/cmdf-eval.ts`): today's two lists put a right result
 // first in 10 of them, meaning alone in 17, meaning lifted by the query's
 // words in 19.
 //

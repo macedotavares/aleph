@@ -144,7 +144,10 @@ every vector.
   repo root (both gitignored) or from paths in the environment, downloads
   the models to `~/.cache/aleph-eval/` on its first run, and writes its
   report to `packages/desktop/eval-results/` (gitignored). The results go
-  in this plan.
+  in this plan. The evaluation, its two modules, `pnpm test:semantic` and
+  `@orama/orama` were removed on 2026-12-03, the model chosen and the
+  one-file workspace it read gone (MD8, `docs/test-audit.md`); git keeps
+  them for a later choice of model.
 
 ## The packaging spike
 

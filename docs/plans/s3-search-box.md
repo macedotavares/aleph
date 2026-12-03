@@ -312,10 +312,11 @@ for its name marks as much of it as was typed, as one run ("Noe" in Noemi
 Sandoval, `nameStartRange`, your answer of 2026-10-20); every other result
 keeps whole words (your answer of 2026-10-13).
 
-**Measuring it again**: `pnpm test:cmdf` with `ALEPH_GRADED` naming the
-marked page and `ALEPH_GRADED_WORKSPACE` the workspace it was made from
-(`semantic/cmdf-graded.test.ts`): the shipped `searchAll` over the app's
-documents and model, against the other rankings, scored on the marks.
+**Measuring it again**: `pnpm cmdf-eval --graded <the marked page>
+--workspace <the workspace folder it was made from>`
+(`packages/desktop/scripts/cmdf-eval.ts`, a test run on demand until
+2026-12-03, MD8 of `docs/test-audit.md`): the shipped `searchAll` over the
+app's documents and model, against the other rankings, scored on the marks.
 
 **On screen**: one list under the box, no group labels (D35's labels stay
 for the command palette); while the index fills, its line sits above the
