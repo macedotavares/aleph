@@ -41,7 +41,7 @@ test.beforeAll(async () => {
       return res.end(PIXEL)
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-    res.end(ARTICLE)
+    return res.end(ARTICLE)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()
