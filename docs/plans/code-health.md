@@ -151,14 +151,19 @@ approval that blocking needs.
    Claude Code session from finishing (the `Stop` hook). The global rule that
    tests don't block merges names tests. A gate here is a lint, a size, a
    boundary. It runs on changed files and takes seconds, so it is a different
-   thing. The test suites stay on demand.
+   thing. The test suites stay on demand. (Since 2026-12-03 the unit tests
+   also run on every push to main, at the user's word; see 2.)
 2. **Local first.** The repo is private and work lands on main, so the gates
    run on the Mac and in cloud sessions through the committed
    `.claude/settings.json`. GitHub Actions, Socket and CodeQL send code to
    outside services. They wait for the public release (the parked
    `website-p7` branch), where required checks protect other people's pull
    requests. This is a later addition to the same design and changes nothing
-   built here.
+   built here. **Lifted for the unit tests alone, 2026-12-03** (the user's
+   word): they run in GitHub Actions on every push to main and block nothing
+   (`.github/workflows/unit.yml`, macedotavares/aleph-backlog#1248,
+   `docs/testing.md`, On every push). The gates and the scanners stay as
+   written here.
 3. **ESLint 10, flat config.** ESLint 9 reached end of life on 2026-08-06.
    typescript-eslint's `strictTypeChecked` and `stylisticTypeChecked` are the
    core. CH1's first step is checking each plugin's peer range on ESLint 10

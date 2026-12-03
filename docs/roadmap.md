@@ -619,7 +619,10 @@ fails with no one judging. The method is a ratchet: every measure gets a
 committed number, old violations are frozen, a new one fails, and a number
 that rises needs a commit marked `ratchet:`. The gates run on the Mac and in
 cloud sessions (git hooks and Claude Code hooks, both committed); GitHub
-Actions and the outside scanners wait for the public release.
+Actions and the outside scanners wait for the public release. One exception,
+the author's word of 2026-12-03: the unit tests run in GitHub Actions on every
+push to main, reporting and blocking nothing (`.github/workflows/unit.yml`,
+macedotavares/aleph-backlog#1248, `testing.md`, On every push).
 
 | Stage | What | Size | Status |
 |---|---|---|---|
