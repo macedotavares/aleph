@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { hostTimeZone } from '@aleph/shared'
-import { DAY_ROW, HOME, SCENARIOS, SOURCE, type Check } from '../../test-support/writer-workspace.js'
+import { DAY_ROW, HOME, PROJECT, SCENARIOS, SOURCE, STATUS, type Check } from '../../test-support/writer-workspace.js'
 import { openDatabase } from './db/index.js'
 import { blobId, leftOut, recordUnwritten, unwrittenBlocks, type Unwritten } from './org-file-state.js'
 import { loadWorkspace } from './org-sync/load.js'
@@ -22,7 +22,7 @@ import { OrgWriter, STEP_COSTS, type RenderedOrg, type SaveAsk } from './org-syn
 import { renderFolder } from './org-sync/sync.js'
 import { throughFolder } from './org-sync/test-support.js'
 import { renderTrash, type RenderedTrash } from './org-sync/trash-render.js'
-import { createBlock, getOrCreateDate } from './services/blocks.js'
+import { addTag, createBlock, getOrCreateDate, hideBlockField } from './services/blocks.js'
 import type { Ctx } from './services/context.js'
 import { trashBlock } from './services/trash.js'
 import { SAVE_GROUP_FILES, runSaveJob, type SavedAway } from './save-job.js'
@@ -119,6 +119,17 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
       for (let step = 0; writer.stepLabels() !== null; step++) if (step > 1000) expect.fail(`${label}: the catch-up doesn't end`)
       if (writer.ahead()) land(writer.render())
     }
+    /**
+     * The folder as the saves left it, every file, against a full render: the files the job reached and those it
+     * didn't, as the writer's check holds them (org-writer.test.ts). Without it a file neither the job nor the
+     * save's own path reached was never compared (ME8, docs/test-audit.md).
+     */
+    const sameAsFull = (label: string) => {
+      const full = renderFolder(db)
+      const extra = [...folder.keys()].filter(path => !full.files.has(path))
+      const differ = [...full.files].filter(([path, text]) => folder.get(path) !== text).map(([path]) => path)
+      expect({ label, extra, differ }).toEqual({ label, extra: [], differ: [] })
+    }
     const check: Check = label => {
       const behind = (db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get() as number) > 0
       const ask = writer.away()
@@ -133,7 +144,8 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
           writer.reset("a file a render alone can't scope")
         }
         land(writer.render())
-        return catchUp(label)
+        catchUp(label)
+        return sameAsFull(label)
       }
       tally.away++
       const full = renderFolder(db)
@@ -171,6 +183,7 @@ async function withWorkspace(fn: (ws: Workspace) => void | Promise<void>): Promi
         expect(leftByJob, `${label}: what the files leave out, against the save's own`).toEqual(unwrittenBlocks(db).sort())
       }
       catchUp(label)
+      sameAsFull(label)
     }
     await fn({
       ctx: { db, requestOrgSync: () => {} },
@@ -244,6 +257,17 @@ describe('what the job answers', () => {
         expect(file.blob, file.path).toBe(text === undefined ? null : blobId(text))
       }
       for (const [path, at] of staged) expect(readFileSync(at, 'utf8'), path).toBe(full.files.get(path))
+    }))
+
+  // A field hidden on a row that holds no value of it changes the row's mark of what it hides and nothing else, so
+  // the job reaches the row's file by that mark alone (ME8, docs/test-audit.md; Table 2.1, row 14).
+  it('a field hidden on a row with no value of it reaches the row’s file', () =>
+    withWorkspace(ws => {
+      addTag(ws.ctx, PROJECT, 'task')
+      ws.check('tagged')
+      // No value row to take away: the mark is the hide's one write.
+      expect(hideBlockField(ws.ctx, PROJECT, STATUS)).toMatchObject({ row: null, hidden: true })
+      ws.check('hidden, with no value')
     }))
 
   it('a computer that does not write the files stages nothing', () =>
