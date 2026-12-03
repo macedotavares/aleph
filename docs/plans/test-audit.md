@@ -34,7 +34,7 @@ Made by the planner, from the item and the plans:
 5. **Mutation testing (Stryker 10.1.1) runs from a scratch copy and adds nothing to the repo.** CH0 kept its measuring tools outside the repo the same way.
 6. **Every run that executes tests does so in a scratch worktree at a named commit of main**, under the measuring lock, because the working tree holds another session's half-built code.
 7. **The e2e run uses `--retries=1`**: a test that fails and then passes is marked flaky, at the cost of re-running only the failures.
-8. **`connections.spec.ts` is left out of the full e2e run when port 7316 is taken** (the user's Aleph with the API on) and runs alone the next time that Aleph is quit for a rebuild.
+8. **`connections.spec.ts` stays in the full e2e run.** It gives its app a port nothing holds (`freePort`, `ALEPH_API_PORT`, since 2026-11-20), so the user's Aleph holding port 7316 does not affect it (corrected 2026-12-03 in step 12, EA6).
 9. **A test goes on the delete list only when the ledger names what holds its behaviour now, or that the behaviour is gone.** Otherwise it goes on the fix list.
 10. **On the desktop, power is proved by switching a rule off and seeing the test fail**, about 21 times: once for each of the 6 built critical paths and once for each of the 15 engine areas `docs/engine.md` names.
 11. **The four critical paths with nothing built** (publishing, signing, handle resolution, the server's write procedures: `packages/api` is 95 lines) are rated "not built" and keep their place on CLAUDE.md's list for phase 3.
@@ -95,7 +95,7 @@ Sixteen sessions for the audit half. Step 12 is estimated at 4 to 8; the lists d
 
 ### Step 8. The full e2e run (started 2026-12-02)
 
-- **Change.** A scratch build from a scratch worktree at main, with the command in `docs/testing.md` (The user's Aleph); check `app.asar` is about 116 MB. Then, in a command of its own, under `caffeinate -i`: `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph PLAYWRIGHT_JSON_OUTPUT_NAME=$SCRATCH/e2e.json node_modules/.bin/playwright test --workers=1 --retries=1 --reporter=list,json`. If port 7316 is taken, `connections` is left out and noted as owed.
+- **Change.** A scratch build from a scratch worktree at main, with the command in `docs/testing.md` (The user's Aleph); check `app.asar` is about 116 MB. Then, in a command of its own, under `caffeinate -i`: `env -u ELECTRON_RUN_AS_NODE E2E_APP=$SCRATCH/release/mac-arm64/Aleph.app/Contents/MacOS/Aleph PLAYWRIGHT_JSON_OUTPUT_NAME=$SCRATCH/e2e.json node_modules/.bin/playwright test --workers=1 --retries=1 --reporter=list,json`.
 - **Check.** Section 8 holds the count (about 1,050 tests), each failure, each flaky test beside items 36, 41 and 47, and the 20 slowest specs. Every test app is gone, stopped by pid.
 
 ### Step 9. End to end, in three parts

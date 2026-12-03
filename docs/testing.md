@@ -353,8 +353,9 @@ worktree of its own, so its build never takes the other's unfinished code
   `boundingBox()`: wait for `transform: none`.
 - `.outline-item-row[data-row-block-id=…]` matches Pinned and Recent too:
   scope it to `.app-main`.
-- `connections.spec.ts` fails while the user's Aleph runs with the API on
-  (it holds port 7316): run it while their Aleph is quit.
+- `connections.spec.ts` gives its app a port nothing holds (`freePort`,
+  `ALEPH_API_PORT`, since 2026-11-20), so it runs beside the user's Aleph
+  with the API on.
 - A node in one place outside the Library is no clone: a fixture needing a
   pill or a diamond places it twice outside the Library.
 - `locator.click()` scrolls its element into view before the press. On a
