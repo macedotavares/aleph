@@ -116,8 +116,7 @@ test('other names: set from the menu, shown as Also, and Make main keeps every m
     await expect(names.getByLabel('Other name', { exact: true })).toHaveValue('Sofi')
     await page.keyboard.press('Escape')
     await expect(names).toHaveCount(0)
-    await page.waitForTimeout(1500)
-    expect(file(ws)).toContain(`:ID: ${MARTA}\n:CREATED: ${STAMP}\n:UPDATED: `)
+    await expect.poll(() => file(ws)).toContain(`:ID: ${MARTA}\n:CREATED: ${STAMP}\n:UPDATED: `)
     expect(file(ws)).toMatch(/:UPDATED: \[[^\]]+\]\n:ALIASES: Sofi\n/)
 
     // Her page says so, under the title.

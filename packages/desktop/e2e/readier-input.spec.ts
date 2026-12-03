@@ -34,8 +34,7 @@ test('a key with nothing focused starts a row at the end, with the wash; a # ope
     await expect(rows(page).last()).toHaveText('hello')
     // The new row took the mark.
     expect(await page.locator('.outline-item-row[data-undo-mark]').count()).toBeGreaterThan(0)
-    await page.waitForTimeout(1500)
-    expect(org(ws.dir)).toContain('\n*** hello\n')
+    await expect.poll(() => org(ws.dir)).toContain('\n*** hello\n')
 
     // Space with nothing focused starts nothing.
     await blurAll(page)

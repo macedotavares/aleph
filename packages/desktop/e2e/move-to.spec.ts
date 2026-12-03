@@ -56,13 +56,11 @@ test('moves a row under a searched block, and undo puts it back', async () => {
     await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['Reading list'])
     await page.keyboard.press('Enter')
     await expect(page.locator('.picker-popover')).toHaveCount(0)
-    await page.waitForTimeout(1500)
-    expect(org(ws.dir)).toMatch(/\*\*\* Reading list\n\*\*\*\* Dune\n\*\*\* Ideas/)
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Reading list\n\*\*\*\* Dune\n\*\*\* Ideas/)
 
     await page.mouse.click(1200, 900)
     await page.keyboard.press('ControlOrMeta+z')
-    await page.waitForTimeout(2000)
-    expect(org(ws.dir)).toMatch(/\*\*\* Reading list\n\*\*\* Dune\n\*\*\* Ideas/)
+    await expect.poll(() => org(ws.dir)).toMatch(/\*\*\* Reading list\n\*\*\* Dune\n\*\*\* Ideas/)
   } finally {
     await ws.close()
   }

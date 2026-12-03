@@ -314,8 +314,7 @@ test("merging keys don't swallow the node's own row", async () => {
     await expect(homeRow(page, 'GroceriesMilk').locator('.block-editor-input')).toHaveText(/^GroceriesMilk\s*$/)
     await expect(homeRow(page, 'Alice').locator('.block-editor-input')).toHaveText(/^Alice/)
     await page.locator('.section-title').click()
-    await page.waitForTimeout(1500)
-    expect(org(ws)).toContain(`*** Alice  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
+    await expect.poll(() => org(ws)).toContain(`*** Alice  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
   } finally {
     await ws.close()
   }

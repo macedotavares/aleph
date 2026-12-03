@@ -56,8 +56,7 @@ test('a pill\'s label is edited from its menu, and survives a rename of the targ
     await page.keyboard.press('End')
     await page.keyboard.type(' (1965)')
     await page.mouse.click(1200, 900)
-    await page.waitForTimeout(1500)
-    expect(org(ws.dir)).toContain('*** Dune (1965)')
+    await expect.poll(() => org(ws.dir)).toContain('*** Dune (1965)')
     expect(org(ws.dir)).toContain(`[[id:${DUNE}][the book]]`)
 
     // Empty goes back to the target's text, which tracks renames again.

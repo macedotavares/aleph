@@ -111,8 +111,7 @@ test.describe('the apply-tag prompt', () => {
       expect((await caret(page)).addRowOf).toBe('status')
 
       await page.keyboard.press('Escape')
-      await page.waitForTimeout(300)
-      expect(await caret(page)).toEqual({ addRowOf: null, text: 'Buy milk' })
+      await expect.poll(() => caret(page)).toEqual({ addRowOf: null, text: 'Buy milk' })
       // The caret lands at the end of the text.
       const atEnd = await page.evaluate(() => {
         const sel = window.getSelection()
@@ -153,9 +152,7 @@ test.describe('the apply-tag prompt', () => {
       await page.keyboard.type('tas')
       await page.waitForTimeout(600)
       await page.locator('.mention-autocomplete-item', { hasText: /^task$/ }).click()
-      await page.waitForTimeout(1200)
-
-      expect(org(ws)).toMatch(/Buy milk\s+:task:/)
+      await expect.poll(() => org(ws)).toMatch(/Buy milk\s+:task:/)
       expect(await caret(page)).toEqual({ addRowOf: 'status', text: null })
     } finally {
       await ws.close()
@@ -174,9 +171,7 @@ test.describe('the apply-tag prompt', () => {
       await page.keyboard.type('tas')
       await page.waitForTimeout(600)
       await page.keyboard.press('Enter')
-      await page.waitForTimeout(1500)
-
-      expect(org(ws)).toMatch(/Buy milk\s+:task:/)
+      await expect.poll(() => org(ws)).toMatch(/Buy milk\s+:task:/)
       expect(org(ws)).toMatch(/Call mum\s+:task:/)
       await expect(page.locator('.property-field-required-hint')).toHaveCount(2)
       expect((await caret(page)).addRowOf).toBeNull()
@@ -199,12 +194,9 @@ test.describe('the apply-tag prompt', () => {
       await page.keyboard.type(' #tas')
       await page.waitForTimeout(600)
       await page.keyboard.press('Enter')
-      await page.waitForTimeout(1200)
-
-      expect(await caret(page)).toEqual({ addRowOf: 'status', text: null })
+      await expect.poll(() => caret(page)).toEqual({ addRowOf: 'status', text: null })
       await page.keyboard.press('Escape')
-      await page.waitForTimeout(300)
-      expect(await page.evaluate(() => document.activeElement?.classList.contains('hoist-title'))).toBe(true)
+      await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('hoist-title'))).toBe(true)
     } finally {
       await ws.close()
     }

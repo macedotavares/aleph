@@ -100,8 +100,7 @@ test.describe('a property definition shows the same settings everywhere', () => 
         .first()
       await expect(keyCell).toBeVisible()
       await keyCell.locator('.outline-item-bullet').first().click()
-      await page.waitForTimeout(400)
-      expect(await settingsLabels(page)).toEqual(EXPECTED)
+      await expect.poll(() => settingsLabels(page)).toEqual(EXPECTED)
 
       // ---- 4. inside the tag's Fields container ------------------------
       await gotoSection(page, 'Tags')
@@ -189,8 +188,7 @@ test.describe('a definition keeps its identity away from the Properties anchor',
         .filter({ has: page.locator('.clone-pill', { hasText: /^status$/ }) })
         .first()
       await keyCell.locator('.outline-item-bullet').first().click()
-      await page.waitForTimeout(400)
-      expect(await settingsLabels(page)).toEqual(EXPECTED)
+      await expect.poll(() => settingsLabels(page)).toEqual(EXPECTED)
     } finally {
       await ws.close()
     }

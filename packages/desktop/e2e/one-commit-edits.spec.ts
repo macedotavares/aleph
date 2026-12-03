@@ -355,7 +355,6 @@ test('a row dropped into a clone stays in that place', async () => {
     // (`ref:`) until 2026-09-30 (TASKS.md, Outliner).
     await page.mouse.click(1200, 900)
     await page.keyboard.press('ControlOrMeta+z')
-    await page.waitForTimeout(1500)
-    expect(org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[id:[^\]]+\]\[António\]\]\n\*\*\* coisas\n/)
+    await expect.poll(() => org()).toMatch(/\*\*\* mais coisas\n\*\*\*\* \[\[id:[^\]]+\]\[António\]\]\n\*\*\* coisas\n/)
   }, CLONES, 'mais coisas')
 })
