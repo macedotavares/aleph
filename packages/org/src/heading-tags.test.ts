@@ -51,6 +51,15 @@ describe('parseHeadingTags', () => {
     expect(parseHeadingTags('time 10:30:')).toEqual({ content: 'time 10:30:', tags: [] })
   })
 
+  // These two moved from leaf.test.ts's guards, whose other two the cases above hold (O10, docs/test-audit.md).
+  it('reads two tags after two spaces', () => {
+    expect(parseHeadingTags('X  :person:vip:')).toEqual({ content: 'X', tags: ['person', 'vip'] })
+  })
+
+  it('reads a tag with accented letters', () => {
+    expect(parseHeadingTags('Ideia  :reunião:')).toEqual({ content: 'Ideia', tags: ['reunião'] })
+  })
+
   it('leaves a colon run with a space inside it as content', () => {
     expect(parseHeadingTags('Note  :see this:')).toEqual({
       content: 'Note  :see this:',

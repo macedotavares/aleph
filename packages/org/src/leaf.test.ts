@@ -15,7 +15,6 @@ import {
 } from './slugify.js'
 import { escapeOrgLabel, parseOrgLink, flattenOrgLabel, parseSolePlacementHeading, unescapeOrgLabel } from './links.js'
 import { indexToKey } from './position.js'
-import { parseHeadingTags } from './heading-tags.js'
 import { extractInlineLinks, parsePropertyValues } from './property-values.js'
 
 /** The Mac's zone: the times these tests write and read are its. */
@@ -247,17 +246,6 @@ describe('port-specific guards', () => {
     const r = parseOrgLink('[[id:x][Reunião sobre coisas]]')
     expect(r!.label).toBe('Reunião sobre coisas')
     expect(flattenOrgLabel('antes [[id:y][Reflexão]] depois')).toBe('antes Reflexão depois')
-  })
-
-  it('one space before a colon run is content, not tags', () => {
-    expect(parseHeadingTags('Note :see this:')).toEqual({ content: 'Note :see this:', tags: [] })
-    expect(parseHeadingTags('Note  :see this:')).toEqual({ content: 'Note  :see this:', tags: [] })
-    expect(parseHeadingTags('Marta Chen  :person:')).toEqual({ content: 'Marta Chen', tags: ['person'] })
-    expect(parseHeadingTags('X  :person:vip:')).toEqual({ content: 'X', tags: ['person', 'vip'] })
-  })
-
-  it('unicode tags are valid, matching Rust char::is_alphanumeric', () => {
-    expect(parseHeadingTags('Ideia  :reunião:')).toEqual({ content: 'Ideia', tags: ['reunião'] })
   })
 
   it('ref: placement headings are detected separately from id:', () => {
