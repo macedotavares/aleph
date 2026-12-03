@@ -235,6 +235,9 @@ describe('check-dependencies, in a repository of its own', () => {
   }, 30_000)
 
   it('passes the repository it lives in', () => {
-    expect(run(root).status).toBe(0)
+    // The status and the output are held together, so a failure prints the lines the checker refused. Two full runs
+    // in a scratch worktree failed here naming no cause (H1, docs/test-audit.md); the worktree's node_modules are
+    // links into the main checkout's, which the check of install scripts reads.
+    expect(run(root)).toEqual({ status: 0, output: expect.stringContaining('dependencies: pass') })
   }, 30_000)
 })
