@@ -4,6 +4,13 @@ import { readKeymap, splitKeymap } from './keymap.js'
 import { readCalendarSettings, settingsEqual, workspaceName } from './workspace.js'
 
 describe('workspaceName', () => {
+  // A workspace is a folder (EA12a), and its path is what the window passes today; the cases with `.org` hold paths
+  // stored before, until none can be (docs/plans/no-legacy-paths.md; S14, docs/test-audit.md).
+  it('names a workspace by its folder', () => {
+    expect(workspaceName('/Users/me/Notes/Work')).toBe('Work')
+    expect(workspaceName('C:\\notes\\Journal 2026')).toBe('Journal 2026')
+  })
+
   it('names a workspace by its file, without .org', () => {
     expect(workspaceName('/Users/me/Notes/ACME.org')).toBe('ACME')
     expect(workspaceName('C:\\notes\\work.ORG')).toBe('work')
