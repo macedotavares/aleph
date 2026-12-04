@@ -152,6 +152,25 @@ describe('two computers over one folder', () => {
     expect(b.role.writing).toBe(false)
   })
 
+  it('knows the trash file a writer named: its own, and the other computer’s once it has the role', () => {
+    const a = computer('a')
+    const b = computer('b')
+    a.role.tick()
+    b.role.tick()
+    a.role.wrote(new Map(), 'trash-1')
+    expect(a.role.namedTrash('trash-1')).toBe(true)
+    expect(a.role.namedTrash('trash-2')).toBe(false)
+    // The role passes to the second computer, whose own tenure has named no trash.
+    pass(5000, a, b)
+    b.role.gesture()
+    b.role.tick()
+    a.role.tick()
+    b.role.tick()
+    expect(b.role.writing).toBe(true)
+    expect(b.role.namedTrash('trash-1')).toBe(true)
+    expect(b.role.namedTrash('trash-2')).toBe(false)
+  })
+
   // The hand-over in phases (E103, docs/plans/e103-role-handover.md): the
   // writer's last writes, then History's versions with the files sealed, then
   // the role passes.
