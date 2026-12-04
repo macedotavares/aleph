@@ -41,7 +41,7 @@ type Value = string | number | bigint | null | Buffer
 type Row = Record<string, Value>
 
 /** What an undo took away for good: each table's rows, in the order they go back. */
-export interface TakenRows {
+interface TakenRows {
   root: string
   tables: Array<[table: string, rows: Row[]]>
 }

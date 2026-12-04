@@ -12,7 +12,7 @@ import { compare, markCrowded, push, type TrailGraph } from './trail-graph.js'
 import { nearest, pairKey } from './trail-search.js'
 
 /** How a meaning hop reads, both ways. */
-export const MEANING_REASON = 'close in meaning'
+const MEANING_REASON = 'close in meaning'
 
 /** One meaning hop found: two blocks and their cosine. */
 export interface MeaningPair {

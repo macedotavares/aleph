@@ -67,7 +67,7 @@ export function placementOf(db: Db, blockId: string, parentId: string | null): s
   return fit[0]!.id
 }
 
-export function positionAt(db: Db, parentId: string, at: At | undefined, named: Map<string, string>, aliases: Readonly<Record<string, string>> = {}): string {
+function positionAt(db: Db, parentId: string, at: At | undefined, named: Map<string, string>, aliases: Readonly<Record<string, string>> = {}): string {
   if (at === undefined || at === 'last') return positionAfterLast(db, parentId)
   if (at === 'first') return positionBeforeFirst(db, parentId)
   const after = resolveRef(db, at.after, named, aliases)
@@ -80,7 +80,7 @@ export function positionAt(db: Db, parentId: string, at: At | undefined, named: 
 }
 
 /** A local time, "2026-10-18" or "2026-10-18 09:00", in ms. */
-export function localTime(when: string): number {
+function localTime(when: string): number {
   const m = /^(\d{4})-(\d\d)-(\d\d)(?: (\d\d):(\d\d))?$/.exec(when)
   if (m === null) throw new Error(`“${when}” is no time: write 2026-10-18 or 2026-10-18 09:00`)
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0)).getTime()
@@ -95,7 +95,7 @@ export function definitionNamed(ctx: Ctx, field: string) {
 }
 
 /** Every value of the field on the block goes. */
-export function clearField(ctx: Ctx, blockId: string, defId: string): number {
+function clearField(ctx: Ctx, blockId: string, defId: string): number {
   const values = ctx.db
     .prepare('SELECT id FROM block_property_values WHERE property_id = ?')
     .pluck()

@@ -53,7 +53,7 @@ function ownSetting(db: Database, tagId: string): TagTaskSetting | null {
  * first met, as `lineageOf` orders them. With `above`, the tag's own is left
  * out: what it would follow without one.
  */
-export function effectiveTagTask(
+function effectiveTagTask(
   db: Database,
   tag: string,
   above = false,
@@ -137,7 +137,7 @@ interface BlockRule {
   mappings: Mapping[]
 }
 
-export function blockTaskRule(db: Database, blockId: string): BlockRule {
+function blockTaskRule(db: Database, blockId: string): BlockRule {
   const tags = statement(db, 'SELECT tag FROM block_tags WHERE block_id = ? ORDER BY created_at, rowid', { pluck: true }).all(
     blockId,
   ) as string[]
@@ -201,7 +201,7 @@ function isPrivate(db: Database, blockId: string): boolean {
 }
 
 /** The field as it is on the block, for an undo to put back. */
-export function snapshotField(db: Database, blockId: string, defId: string): TaskFieldSnapshot {
+function snapshotField(db: Database, blockId: string, defId: string): TaskFieldSnapshot {
   const rowId = fieldRowOf(db, blockId, defId)
   const values = rowId === null ? [] : valuesOf(db, rowId)
   return {
@@ -276,7 +276,7 @@ function fieldHolds(db: Database, blockId: string, m: Mapping, optionId: string)
 }
 
 /** Put a field back as a snapshot found it: the undo of a tick or an untick. */
-export function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number): void {
+function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now: number): void {
   const rowId = fieldRowFor(db, snap.blockId, snap.propertyId, now)
   clearValues(db, rowId, now)
   snap.values.forEach((v, i) => {
@@ -294,7 +294,7 @@ export function restoreFieldSnapshot(db: Database, snap: TaskFieldSnapshot, now:
 // ---------------------------------------------------------------------------
 
 /** O8's rule for a checkbox: content with a place in the outline. */
-export function canBeTask(db: Database, id: string): boolean {
+function canBeTask(db: Database, id: string): boolean {
   const kind = statement(db, 'SELECT kind FROM blocks WHERE id = ?', { pluck: true }).get(id) as string | null | undefined
   if (kind === undefined || (kind !== null && kind !== '')) return false
   if (ANCHOR_BLOCK_IDS.has(id) || isCalendarBlock(db, id) || isSchemaBlock(db, id)) return false
@@ -347,7 +347,7 @@ export function applyBoxToFields(db: Database, blockId: string, state: TaskState
  * other mapped fields. A block with no box has none to tick: that is a block
  * someone took the box off.
  */
-export function syncBoxFromField(db: Database, blockId: string, defId: string, now: number): void {
+function syncBoxFromField(db: Database, blockId: string, defId: string, now: number): void {
   const current = taskStateOf(db, blockId)
   if (current === null) return
   const { mappings } = blockTaskRule(db, blockId)

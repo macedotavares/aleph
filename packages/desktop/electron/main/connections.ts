@@ -23,11 +23,11 @@ import { GUIDE, TOOLS, runTool, type ToolAnswer } from './services/connection-to
 
 /** The socket the MCP's command speaks to, and the tools and the guide it gives while Aleph is closed. */
 export const SOCKET_FILE = 'connections.sock'
-export const TOOLS_FILE = 'connections-tools.json'
-export const GUIDE_FILE = 'connections-guide.txt'
+const TOOLS_FILE = 'connections-tools.json'
+const GUIDE_FILE = 'connections-guide.txt'
 /** The API's port on localhost. `ALEPH_API_PORT` stands in for it under test, as `ALEPH_PLACES_URL` does for the places' lookup. */
-export const API_PORT = 7316
-export function apiPort(): number {
+const API_PORT = 7316
+function apiPort(): number {
   const own = Number(process.env['ALEPH_API_PORT'])
   return Number.isInteger(own) && own > 0 && own < 65536 ? own : API_PORT
 }

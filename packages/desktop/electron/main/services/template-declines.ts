@@ -31,7 +31,7 @@ function copyOf(db: Database, blockId: string): { source: string; tag: string } 
  * The node a copy of `tag`'s Template rows belongs to, from `from` up: the
  * nearest block at or above it that carries the tag or a tag that extends it.
  */
-export function templateTargetOf(db: Database, tag: string, from: string | null): string | null {
+function templateTargetOf(db: Database, tag: string, from: string | null): string | null {
   if (from === null) return null
   return (
     (statement(

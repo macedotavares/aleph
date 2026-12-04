@@ -84,7 +84,7 @@ function toView(r: ViewRow): BlockView | null {
 const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query'
 
 /** A view's row in `block_views`, its shown list settled; null when nothing is left. */
-export function viewRowValues(view: BlockView): {
+function viewRowValues(view: BlockView): {
   sortBy: string | null
   sortPropertyId: string | null
   sortDesc: number

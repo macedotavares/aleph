@@ -212,7 +212,7 @@ export function findOrCreateTagBlock(ctx: Ctx, tag: string, now: number): string
  * affordance and the always-on-top ordering. The marker propagates down the
  * recursive copy so a template tree two levels deep stays fully marked.
  */
-export function deepCopySubtree(
+function deepCopySubtree(
   ctx: Ctx,
   sourceBlockId: string,
   targetBlockId: string,
@@ -888,7 +888,7 @@ export function rewriteFilterField(
  * a tag has nothing to rewrite it TO, so the delete path counts instead and
  * reports the number in its confirmation — see `getTagUsage`.
  */
-export function filterNamesField(
+function filterNamesField(
   value: unknown,
   kind: string,
   field: string,
@@ -971,7 +971,7 @@ function stringifyStable(value: unknown): string {
  * searches pointing at the thing the user renamed, or the search silently
  * stops matching.
  */
-export function rewriteSavedQueries(
+function rewriteSavedQueries(
   db: Database,
   kind: string,
   field: string,
@@ -1254,7 +1254,7 @@ const PICKER_SCOPE = 'text names' as const
  * a typo would find. Their names read off the index on `block_tags(tag)`
  * one at a time, as a tag needs no block under Tags to be carried.
  */
-export function tagsNamed(db: Database, query: string): string[] {
+function tagsNamed(db: Database, query: string): string[] {
   const names = statement(
     db,
     `WITH RECURSIVE names(tag) AS (

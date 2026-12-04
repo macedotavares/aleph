@@ -304,7 +304,7 @@ export function batchLinkOnlyTargets(ctx: Ctx, blockIds: readonly string[]): Map
  * to it: its rows, its fields and the other links alone on their rows
  * (`batchPlaceCounts`), less what this row's saved text gave it.
  */
-export function otherPlaces(ctx: Ctx, blockId: string, target: string): number {
+function otherPlaces(ctx: Ctx, blockId: string, target: string): number {
   const places = batchPlaceCounts(ctx, [target]).get(target)?.places ?? 0
   const own = (rawAll(
     ctx,
@@ -1313,7 +1313,7 @@ export function bareRowButTrashed(ctx: Ctx, placementId: string): RemovedRow | n
 }
 
 /** A row `bareRow` read, gone for good: its place, then the row. */
-export function removeForGood(ctx: Ctx, row: RemovedRow): void {
+function removeForGood(ctx: Ctx, row: RemovedRow): void {
   statement(ctx.db, 'DELETE FROM placements WHERE id = ?').run(row.placement.id)
   statement(ctx.db, 'DELETE FROM blocks WHERE id = ?').run(row.block.id)
   ctx.requestOrgSync()

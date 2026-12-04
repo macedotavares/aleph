@@ -57,7 +57,7 @@ function inScope(scope: SearchScope): string {
 }
 
 /** Whether some row's word in `scope` starts with `word` or is one of its forms. */
-export function isHeld(db: Database, word: string, variants: readonly string[], scope: SearchScope): boolean {
+function isHeld(db: Database, word: string, variants: readonly string[], scope: SearchScope): boolean {
   const prefixed = statement(db, `SELECT 1 FROM search_dictionary WHERE term >= ? AND term < ? AND ${inScope(scope)} LIMIT 1`, { pluck: true })
   if (prefixed.get(word, word + LAST) !== undefined) return true
   const whole = statement(db, `SELECT 1 FROM search_dictionary WHERE term = ? AND ${inScope(scope)} LIMIT 1`, { pluck: true })
@@ -68,7 +68,7 @@ export function isHeld(db: Database, word: string, variants: readonly string[], 
 const NEAR_WORDS = 8
 
 /** The dictionary's words one edit from `word`, in `scope`, the most used first. */
-export function typoNeighbours(db: Database, word: string, scope: SearchScope): string[] {
+function typoNeighbours(db: Database, word: string, scope: SearchScope): string[] {
   if (word.length < TYPO_MIN_LETTERS) return []
   const rows = statement(db, `SELECT SUM(doc) FROM search_dictionary WHERE term = ? AND ${inScope(scope)}`, { pluck: true })
   const found: Array<[string, number]> = []
@@ -80,7 +80,7 @@ export function typoNeighbours(db: Database, word: string, scope: SearchScope): 
 }
 
 /** The dictionary's words holding `word` past their first letter, in `scope`, the most used first. */
-export function wordsHolding(db: Database, word: string, scope: SearchScope): string[] {
+function wordsHolding(db: Database, word: string, scope: SearchScope): string[] {
   if (word.length < 3 || !/^[\p{L}\p{N}]+$/u.test(word)) return []
   return statement(
     db,

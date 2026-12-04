@@ -47,7 +47,7 @@ import {
 } from './workspace-files.js'
 
 /** The folder of `.aleph/` the groups' files sit in. */
-export const PLACES_DIR = 'graph-places'
+const PLACES_DIR = 'graph-places'
 
 /** Group `g`'s file, as `.aleph/` and the records name it. */
 export const placesFile = (g: number): string => `${PLACES_DIR}/${String(g).padStart(2, '0')}.json`

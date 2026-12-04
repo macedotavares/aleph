@@ -13,13 +13,13 @@ import { extractInlineLinks, parseOrgLink } from '@aleph/org'
 import { statement } from '../db/statements.js'
 
 /** One end of the question: the block it names, or none, and its label. */
-export interface TrailEnd {
+interface TrailEnd {
   id: string | null
   label: string
 }
 
 /** An end as the drawer holds it: a link, or text. */
-export function readTrailEnd(raw: string): TrailEnd {
+function readTrailEnd(raw: string): TrailEnd {
   const link = parseOrgLink(raw)
   return link === null ? { id: null, label: raw.trim() } : { id: link.uuid, label: link.label }
 }
@@ -30,7 +30,7 @@ export function formatTrailEnd(id: string | null, label: string): string {
 }
 
 /** Set a trail's question. */
-export function setTrailQuestion(db: Database, blockId: string, from: TrailEnd, to: TrailEnd, now: number): void {
+function setTrailQuestion(db: Database, blockId: string, from: TrailEnd, to: TrailEnd, now: number): void {
   statement(
     db,
     'INSERT OR REPLACE INTO block_trails (block_id, from_id, from_label, to_id, to_label, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -59,7 +59,7 @@ export function copyTrailQuestion(db: Database, sourceId: string, copyId: string
 }
 
 /** Each live row's first `id:` link under `trailId`, in order: the trail's path. */
-export function trailStops(db: Database, trailId: string): string[] {
+function trailStops(db: Database, trailId: string): string[] {
   const contents = statement(
     db,
     'SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id ' +

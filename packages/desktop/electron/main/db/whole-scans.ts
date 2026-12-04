@@ -8,7 +8,7 @@
 import type { Database } from 'better-sqlite3'
 
 /** The tables no gesture may read whole. */
-export const LARGE_TABLES: ReadonlySet<string> = new Set(['blocks', 'placements', 'block_properties', 'block_property_values'])
+const LARGE_TABLES: ReadonlySet<string> = new Set(['blocks', 'placements', 'block_properties', 'block_property_values'])
 
 /**
  * A walk of blocks in the order they changed, by `idx_blocks_updated_at`:

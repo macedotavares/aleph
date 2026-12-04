@@ -41,7 +41,7 @@ export function fieldRowId(blockId: string, propertyId: string): string {
  * ones first, farthest ancestor first, then its own in `Fields` order). Each
  * field once.
  */
-export function boundFieldIds(db: Database, blockId: string): string[] {
+function boundFieldIds(db: Database, blockId: string): string[] {
   const tags = tagsInOrder(db, blockId)
   if (tags.length === 1) return effectiveFieldIds(db, tags[0]!)
   return [...fieldsByTag(db, tags).keys()]

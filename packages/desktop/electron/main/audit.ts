@@ -28,7 +28,7 @@ import type { AuditFile, AuditIpcCall, AuditMain, AuditSql, AuditTally } from '@
 import { size } from './audit-size.js'
 import { partialIndexes, planOf, wholeScans } from './db/whole-scans.js'
 
-export const AUDIT = process.env['ALEPH_AUDIT'] === '1'
+const AUDIT = process.env['ALEPH_AUDIT'] === '1'
 
 /**
  * Background jobs that tick with nothing pressed: their work is counted, and

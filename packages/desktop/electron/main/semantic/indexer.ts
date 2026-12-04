@@ -77,7 +77,7 @@ async function embedStale(
  * grandparent. A value's holders changing names the value as moved, so the
  * rows under it are reached.
  */
-export function reachOf(ctx: Ctx, changes: SemanticChanges): Set<string> {
+function reachOf(ctx: Ctx, changes: SemanticChanges): Set<string> {
   const db = ctx.db
   const reach = new Set([...changes.blocks, ...changes.renamed, ...changes.moved, ...changes.lists])
   const add = (ids: Iterable<string>) => {

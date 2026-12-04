@@ -9,7 +9,7 @@ import { basename, extname, join, normalize, sep } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import type { TrashedAssets } from '@aleph/shared'
 
-export const ASSETS_DIR = 'assets'
+const ASSETS_DIR = 'assets'
 
 /** A name safe to write under `assets/`: its own basename, no separators,
  *  no leading dot, nothing a path could travel on — and no square
@@ -99,7 +99,7 @@ export function resolveAssetPath(workspaceDir: string, relPath: string): string 
  *  values both carry `[[file:…]]` links (a value may be a literal line), and
  *  a clipping names its PDF by `:NOTER_DOCUMENT:` alone, so a PDF whose row
  *  is gone is still its clippings' (TASKS.md, 2026-10-18). */
-export function usedAssetPaths(db: Database): Set<string> {
+function usedAssetPaths(db: Database): Set<string> {
   // Every file a block's text or a value's links, by the links table (EA5).
   const used = new Set(db.prepare("SELECT DISTINCT target FROM block_links WHERE kind = 'file'").pluck().all() as string[])
   for (const path of db

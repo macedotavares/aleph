@@ -77,7 +77,7 @@ function resolvedValue(value: TypedValue): string {
  * no rows rather than silently dropping the constraint and returning
  * everything.
  */
-export function resolvePropertyKeys(db: Database, node: FilterNode): void {
+function resolvePropertyKeys(db: Database, node: FilterNode): void {
   switch (node.kind) {
     case 'all':
     case 'any':
@@ -272,7 +272,7 @@ export function translate(node: FilterNode, params: string[], resolved: Resolved
 // ---------------------------------------------------------------------------
 
 /** Each tag a query's tag clauses name, with every tag that extends it. */
-export type TagLineage = ReadonlyMap<string, readonly string[]>
+type TagLineage = ReadonlyMap<string, readonly string[]>
 
 /** What a query's clauses resolved to before its SQL is written, and what the SQL is for. */
 export interface Resolved {
@@ -896,7 +896,7 @@ function timeComparisonSql(column: string, node: Extract<FilterNode, { kind: 'ti
  * An empty value list collapses to `1=0`
  * (has-any) / `1=1` (has-all) — consistent with set semantics.
  */
-export function hasValuesSql(
+function hasValuesSql(
   propertyId: string,
   values: TypedValue[],
   params: string[],
@@ -1412,7 +1412,7 @@ export interface SearchMatch {
 }
 
 /** Whether `a` comes before `b` in a query's order. */
-export function comesBefore(a: SearchMatch, b: SearchMatch): boolean {
+function comesBefore(a: SearchMatch, b: SearchMatch): boolean {
   return a.updatedAt !== b.updatedAt ? a.updatedAt > b.updatedAt : a.rowid > b.rowid
 }
 
@@ -1520,7 +1520,7 @@ export function retestBlocks(ctx: Ctx, compiled: CompiledQuery, ids: readonly st
  * (Library wins, a pin in Favorites last, otherwise the oldest), with what
  * shapes its box.
  */
-export function searchRows(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
+function searchRows(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
   if (ids.length === 0) return []
   // Raw mode: the SELECT list repeats column names across `b` and `p`
   // (`id`, `created_at`), which an object-keyed row would collapse.

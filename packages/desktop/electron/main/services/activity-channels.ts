@@ -35,7 +35,7 @@ export interface Placed {
   parent: string | null
 }
 
-export interface WriteChannel {
+interface WriteChannel {
   /** The argument holding the placement the call acts on. */
   placement?: string
   /**

@@ -20,7 +20,7 @@ import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, type AddedPlac
 export type Precision = 'address' | 'neighbourhood' | 'city'
 
 /** A place's radius at its grain, in meters. */
-export const GRAIN_RADIUS: Record<Precision | 'country', number> = { address: 50, neighbourhood: 1000, city: 10_000, country: 500_000 }
+const GRAIN_RADIUS: Record<Precision | 'country', number> = { address: 50, neighbourhood: 1000, city: 10_000, country: 500_000 }
 
 /** Where the device is: degrees, and how far off it may be, in meters. */
 export interface Reading {
@@ -84,7 +84,7 @@ const GRAIN_RADII: ReadonlySet<number> = new Set(Object.values(GRAIN_RADIUS))
  * another grain never stands in, so a note in Areeiro, inside Lisboa's
  * circle but outside Alvalade's, asks the lookup for its neighbourhood.
  */
-export function placeAround(ctx: Ctx, reading: Reading, precision: Precision): string | 'quiet' | null {
+function placeAround(ctx: Ctx, reading: Reading, precision: Precision): string | 'quiet' | null {
   const inside = places(ctx)
     .filter((p) => (p.radius === GRAIN_RADIUS[precision] || !GRAIN_RADII.has(p.radius)) && metersBetween(p.at, reading) <= p.radius)
     .sort((a, b) => a.radius - b.radius)
@@ -234,7 +234,7 @@ const ABOVE: Record<WorldGrain, Grain[]> = {
 const SAME_PLACE_M = 50_000
 
 /** A place you have named `name`, or with it among its other names, within 50 km of a point; the nearest; or null. */
-export function placeYouHave(ctx: Ctx, name: string, at: { lat: number; lon: number }): string | null {
+function placeYouHave(ctx: Ctx, name: string, at: { lat: number; lon: number }): string | null {
   const rows = ctx.db
     .prepare(
       `SELECT id, geo FROM blocks

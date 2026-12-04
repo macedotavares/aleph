@@ -26,7 +26,7 @@ const gunzipAsync = promisify(gunzip)
 const gzipAsync = promisify(gzip)
 
 /** The store's cap, and the share of it a prune leaves. */
-export const KEPT_CAP_BYTES = 500 * 1024 * 1024
+const KEPT_CAP_BYTES = 500 * 1024 * 1024
 const PRUNE_TO = 0.9
 /** A kept piece this old is asked again when drawn. */
 export const STALE_MS = 30 * 24 * 60 * 60 * 1000

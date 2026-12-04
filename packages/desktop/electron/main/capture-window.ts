@@ -83,7 +83,7 @@ export function isCaptureWindow(w: BrowserWindow | null | undefined): boolean {
  * Open the capture, or bring the open one forward. One put away comes back
  * with its draft, which the renderer still holds.
  */
-export function openCapture(): void {
+function openCapture(): void {
   if (deps === null) return
   if (capturing && win !== null && !win.isDestroyed()) {
     if (!deps.background) win.focus()
