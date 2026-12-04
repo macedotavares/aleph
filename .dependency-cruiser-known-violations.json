@@ -57,9 +57,23 @@
   },
   {
     "type": "dependency",
-    "from": "packages/desktop/src/components/OutlineItem.tsx",
+    "from": "packages/desktop/src/components/outline-item/useRowMenu.tsx",
     "to": "packages/desktop/src/lib/ipc.ts",
-    "unresolvedTo": "../lib/ipc.js",
+    "unresolvedTo": "../../lib/ipc.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-ipc"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowPointer.tsx",
+    "to": "packages/desktop/src/lib/ipc.ts",
+    "unresolvedTo": "../../lib/ipc.js",
     "dependencyTypes": [
       "local",
       "import"
@@ -463,23 +477,9 @@
   },
   {
     "type": "dependency",
-    "from": "packages/desktop/src/components/OutlineItem.tsx",
-    "to": "packages/desktop/src/services/code-block.ts",
-    "unresolvedTo": "../services/code-block.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-not-services"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/desktop/src/components/OutlineItem.tsx",
+    "from": "packages/desktop/src/components/outline-item/useRowContent.tsx",
     "to": "packages/desktop/src/services/history/index.ts",
-    "unresolvedTo": "../services/history/index.js",
+    "unresolvedTo": "../../services/history/index.js",
     "dependencyTypes": [
       "local",
       "import"
@@ -491,9 +491,9 @@
   },
   {
     "type": "dependency",
-    "from": "packages/desktop/src/components/OutlineItem.tsx",
+    "from": "packages/desktop/src/components/outline-item/useRowContent.tsx",
     "to": "packages/desktop/src/services/local-data-service.ts",
-    "unresolvedTo": "../services/local-data-service.js",
+    "unresolvedTo": "../../services/local-data-service.js",
     "dependencyTypes": [
       "local",
       "import"
@@ -505,9 +505,9 @@
   },
   {
     "type": "dependency",
-    "from": "packages/desktop/src/components/OutlineItem.tsx",
-    "to": "packages/desktop/src/services/merge-guard.ts",
-    "unresolvedTo": "../services/merge-guard.js",
+    "from": "packages/desktop/src/components/outline-item/useRowEditor.tsx",
+    "to": "packages/desktop/src/services/code-block.ts",
+    "unresolvedTo": "../../services/code-block.js",
     "dependencyTypes": [
       "local",
       "import"
@@ -519,9 +519,65 @@
   },
   {
     "type": "dependency",
-    "from": "packages/desktop/src/components/OutlineItem.tsx",
+    "from": "packages/desktop/src/components/outline-item/useRowEditor.tsx",
+    "to": "packages/desktop/src/services/history/index.ts",
+    "unresolvedTo": "../../services/history/index.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowEditor.tsx",
+    "to": "packages/desktop/src/services/local-data-service.ts",
+    "unresolvedTo": "../../services/local-data-service.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowEnter.tsx",
+    "to": "packages/desktop/src/services/history/index.ts",
+    "unresolvedTo": "../../services/history/index.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowEnter.tsx",
+    "to": "packages/desktop/src/services/local-data-service.ts",
+    "unresolvedTo": "../../services/local-data-service.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowEnter.tsx",
     "to": "packages/desktop/src/services/outline-edit.ts",
-    "unresolvedTo": "../services/outline-edit.js",
+    "unresolvedTo": "../../services/outline-edit.js",
     "dependencyTypes": [
       "local",
       "import"
@@ -533,9 +589,65 @@
   },
   {
     "type": "dependency",
-    "from": "packages/desktop/src/components/OutlineItem.tsx",
+    "from": "packages/desktop/src/components/outline-item/useRowGestures.tsx",
+    "to": "packages/desktop/src/services/history/index.ts",
+    "unresolvedTo": "../../services/history/index.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowGestures.tsx",
+    "to": "packages/desktop/src/services/local-data-service.ts",
+    "unresolvedTo": "../../services/local-data-service.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowGestures.tsx",
+    "to": "packages/desktop/src/services/merge-guard.ts",
+    "unresolvedTo": "../../services/merge-guard.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowGestures.tsx",
+    "to": "packages/desktop/src/services/outline-edit.ts",
+    "unresolvedTo": "../../services/outline-edit.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowGestures.tsx",
     "to": "packages/desktop/src/services/search-node.ts",
-    "unresolvedTo": "../services/search-node.js",
+    "unresolvedTo": "../../services/search-node.js",
     "dependencyTypes": [
       "local",
       "import"
@@ -547,9 +659,107 @@
   },
   {
     "type": "dependency",
-    "from": "packages/desktop/src/components/OutlineItem.tsx",
+    "from": "packages/desktop/src/components/outline-item/useRowMove.tsx",
+    "to": "packages/desktop/src/services/history/index.ts",
+    "unresolvedTo": "../../services/history/index.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowMove.tsx",
+    "to": "packages/desktop/src/services/outline-edit.ts",
+    "unresolvedTo": "../../services/outline-edit.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowPointer.tsx",
+    "to": "packages/desktop/src/services/history/index.ts",
+    "unresolvedTo": "../../services/history/index.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowPointer.tsx",
+    "to": "packages/desktop/src/services/local-data-service.ts",
+    "unresolvedTo": "../../services/local-data-service.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowPointer.tsx",
     "to": "packages/desktop/src/services/tag-names.ts",
-    "unresolvedTo": "../services/tag-names.js",
+    "unresolvedTo": "../../services/tag-names.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowShape.tsx",
+    "to": "packages/desktop/src/services/outline-edit.ts",
+    "unresolvedTo": "../../services/outline-edit.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowStructure.tsx",
+    "to": "packages/desktop/src/services/history/index.ts",
+    "unresolvedTo": "../../services/history/index.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "components-not-services"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "packages/desktop/src/components/outline-item/useRowStructure.tsx",
+    "to": "packages/desktop/src/services/local-data-service.ts",
+    "unresolvedTo": "../../services/local-data-service.js",
     "dependencyTypes": [
       "local",
       "import"
@@ -10205,6 +10415,198 @@
   },
   {
     "type": "cycle",
+    "from": "packages/desktop/src/components/outline-item/useRowContent.tsx",
+    "to": "packages/desktop/src/components/ViewChip.tsx",
+    "unresolvedTo": "../ViewChip.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/desktop/src/components/ViewChip.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/ViewPanel.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/SearchSetupPanel.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/SearchClauseRow.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/OutlineItem.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/outline-item/useRowContent.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/desktop/src/components/outline-item/useRowMenu.tsx",
+    "to": "packages/desktop/src/components/outline-item/useRowContent.tsx",
+    "unresolvedTo": "./useRowContent",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/desktop/src/components/outline-item/useRowContent.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/ViewChip.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/ViewPanel.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/SearchSetupPanel.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/SearchClauseRow.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/OutlineItem.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/outline-item/useRowMenu.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/desktop/src/components/outline-item/useRowPointer.tsx",
+    "to": "packages/desktop/src/components/outline-item/useRowContent.tsx",
+    "unresolvedTo": "./useRowContent",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/desktop/src/components/outline-item/useRowContent.tsx",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/ViewChip.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/ViewPanel.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/SearchSetupPanel.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/SearchClauseRow.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/OutlineItem.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/src/components/outline-item/useRowPointer.tsx",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "packages/desktop/src/components/OutlineItem.tsx",
     "to": "packages/desktop/src/components/PortalView.tsx",
     "unresolvedTo": "./PortalView.js",
@@ -10247,57 +10649,6 @@
       "name": "no-circular"
     },
     "cycle": [
-      {
-        "name": "packages/desktop/src/components/SearchSetupPanel.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/src/components/SearchClauseRow.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/src/components/OutlineItem.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/src/components/OutlineItem.tsx",
-    "to": "packages/desktop/src/components/ViewChip.tsx",
-    "unresolvedTo": "./ViewChip.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/src/components/ViewChip.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/src/components/ViewPanel.tsx",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
       {
         "name": "packages/desktop/src/components/SearchSetupPanel.tsx",
         "dependencyTypes": [
