@@ -352,6 +352,21 @@ describe('the folder’s copy of the history', () => {
     expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
   })
 
+  // The role given up at a close (EA13c, MC9): what waits is committed and the month's bundle written
+  // while the call holds the process, so the next writer's versions follow this one's.
+  it('hands over at a close: what waits is committed and the bundle written before the call returns', async () => {
+    const h = WorkspaceHistory.open(carried('a'))
+    if (h === null) throw new Error('The history did not open')
+    h.record(files(V1), 'aleph')
+    await h.settled()
+    h.saved(files(V2))
+    h.handOverNow()
+    expect(gitOf('a').runSync(['cat-file', 'blob', 'main:home.org'])).toBe(homeOf(V2))
+    expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
+    expect(readdirSync(historyBundleDir(folder))).toEqual(['2026-10.bundle'])
+    h.close()
+  })
+
   it('rebuilds a repo with the same versions and texts', async () => {
     const h = WorkspaceHistory.open(carried('a'))!
     h.record(files(V1), 'aleph')
