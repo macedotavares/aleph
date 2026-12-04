@@ -20,10 +20,7 @@ export { quitApp }
 
 // The one `pnpm package` builds, or `E2E_APP`: a build kept apart, so a
 // run leaves the Aleph in use on its own build, as the probe's `AUDIT_APP`.
-export const APP = process.env['E2E_APP'] ?? resolve(
-  import.meta.dirname,
-  '../release/mac-arm64/Aleph.app/Contents/MacOS/Aleph',
-)
+export const APP = process.env['E2E_APP'] ?? resolve(import.meta.dirname, '../release/mac-arm64/Aleph.app/Contents/MacOS/Aleph')
 
 // The suite drives the app over CDP, which never needed the window on
 // screen: showing it activates the app and takes the screen, the keyboard
@@ -77,9 +74,9 @@ function divergences(userData: string): string {
   if (!existsSync(root)) return ''
   const found = (log: string, says: string) =>
     readdirSync(root)
-      .map(key => join(root, key, log))
+      .map((key) => join(root, key, log))
       .filter(existsSync)
-      .map(file => `${says}:\n${readFileSync(file, 'utf8')}`)
+      .map((file) => `${says}:\n${readFileSync(file, 'utf8')}`)
       .join('')
   return (
     found('org-write-divergence.log', 'a save differed from a full render') +
@@ -122,18 +119,17 @@ export interface Workspace {
  * that counts what the app reads: the window's check reads every list on
  * screen again after each landing.
  */
-export async function launchWith(org: string, { checkChanges = true, env = {} }: { checkChanges?: boolean; env?: Record<string, string> } = {}): Promise<Workspace> {
+export async function launchWith(
+  org: string,
+  { checkChanges = true, env = {} }: { checkChanges?: boolean; env?: Record<string, string> } = {},
+): Promise<Workspace> {
   // `dir` is the workspace folder (docs/plans/workspace-vault.md): its org
   // files, with the test's own user-data directory tucked inside.
   const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-'))
   const userData = join(dir, 'userdata')
   mkdirSync(userData, { recursive: true })
   writeWorkspaceText(dir, org)
-  writeFileSync(
-    join(userData, 'config.json'),
-    JSON.stringify({ workspaceDir: dir }),
-    'utf8',
-  )
+  writeFileSync(join(userData, 'config.json'), JSON.stringify({ workspaceDir: dir }), 'utf8')
 
   const start = async () => {
     const next = await electron.launch({
@@ -192,6 +188,50 @@ export async function launchWith(org: string, { checkChanges = true, env = {} }:
   return ws
 }
 
+/** A second computer on the workspace of `ws` (`launchPeer`). */
+export interface Peer {
+  app: ElectronApplication
+  page: Page
+  /** Quit the second computer and remove what it kept: its app data and its temp folder. */
+  close: () => Promise<void>
+}
+
+/**
+ * A second session on the folder of `ws`, standing for another computer
+ * (EA13; as the audit harness's `joinPeer` does): its own app data and its
+ * own temp folder, which a copy of Aleph on a workspace holds its lock in
+ * (`workspace-lock.ts`). Its checks are off unless `env` turns them on: the
+ * first session's `close` holds the folder to them.
+ */
+export async function launchPeer(ws: Workspace, { env = {} }: { env?: Record<string, string> } = {}): Promise<Peer> {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-e2e-peer-'))
+  const userData = join(root, 'userdata')
+  const temp = join(root, 'tmp')
+  mkdirSync(userData, { recursive: true })
+  mkdirSync(temp, { recursive: true })
+  writeFileSync(join(userData, 'config.json'), JSON.stringify({ workspaceDir: ws.dir }), 'utf8')
+  try {
+    const app = await electron.launch({
+      executablePath: APP,
+      args: [`--user-data-dir=${userData}`, ...LINUX_SWITCHES],
+      env: { ...BACKGROUND_ENV, ALEPH_VERIFY_ORG_WRITES: '0', ALEPH_VERIFY_CHANGES: '0', ALEPH_VERIFY_RELOAD: '0', TMPDIR: temp, ...env },
+    })
+    const page = await app.firstWindow()
+    await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+    return {
+      app,
+      page,
+      close: async () => {
+        await quitApp(app)
+        rmSync(root, { recursive: true, force: true })
+      },
+    }
+  } catch (err) {
+    rmSync(root, { recursive: true, force: true })
+    throw err
+  }
+}
+
 /**
  * Open a section by its label.
  *
@@ -244,7 +284,10 @@ async function sectionShows(page: Page, label: string): Promise<void> {
  * `name` is the chip's label, the field's display name ("Status").
  */
 export async function openFieldFromTray(page: Page, name: string): Promise<void> {
-  await page.locator('.property-tray .dashed-add-button', { hasText: new RegExp(`^\\+ ${name}$`) }).first().click()
+  await page
+    .locator('.property-tray .dashed-add-button', { hasText: new RegExp(`^\\+ ${name}$`) })
+    .first()
+    .click()
   await page.waitForTimeout(300)
 }
 
@@ -656,7 +699,11 @@ export function fileHolding(dir: string, id: string): string {
  * phone's snapshot names it as `orgSha256`.
  */
 export function workspaceHash(dir: string): string {
-  const blob = (text: string) => createHash('sha1').update(`blob ${Buffer.byteLength(text, 'utf8')}\0`).update(text, 'utf8').digest('hex')
+  const blob = (text: string) =>
+    createHash('sha1')
+      .update(`blob ${Buffer.byteLength(text, 'utf8')}\0`)
+      .update(text, 'utf8')
+      .digest('hex')
   const files = workspaceFiles(dir)
   const hash = createHash('sha256')
   for (const path of [...files.keys()].sort()) hash.update(`${path} ${blob(files.get(path)!)}\n`)
@@ -704,7 +751,8 @@ export async function tapInvokes(app: ElectronApplication, key: string, tap: Inv
       const log: Seen[] = []
       held[key] = log
       const late = (calls: Array<[string, unknown]>) =>
-        delay !== null && calls.some(([channel, args]) => delay.channels.includes(channel) && (delay.argsInclude === null || JSON.stringify(args).includes(delay.argsInclude)))
+        delay !== null &&
+        calls.some(([channel, args]) => delay.channels.includes(channel) && (delay.argsInclude === null || JSON.stringify(args).includes(delay.argsInclude)))
       /** The recorded calls of the list, by their place in it. */
       const note = (calls: Array<[string, unknown]>) => {
         const found: Array<[number, Seen]> = []
@@ -742,14 +790,24 @@ export async function tapInvokes(app: ElectronApplication, key: string, tap: Inv
         const seen = note(calls)
         await wait(calls)
         const no = calls.map(([channel]) => refused(channel))
-        const out = (await many(event, calls.filter((_, i) => !no[i]))) as { answers: Array<{ ok?: boolean; value?: unknown; error?: string }> }
+        const out = (await many(
+          event,
+          calls.filter((_, i) => !no[i]),
+        )) as { answers: Array<{ ok?: boolean; value?: unknown; error?: string }> }
         let next = 0
-        const answers = calls.map(([channel], i) => (no[i] ? { ok: false, error: refusal(channel) } : (out.answers[next++] ?? { ok: false, error: 'no answer' })))
+        const answers = calls.map(([channel], i) =>
+          no[i] ? { ok: false, error: refusal(channel) } : (out.answers[next++] ?? { ok: false, error: 'no answer' }),
+        )
         for (const [i, entry] of seen) entry.rowCounts = shape(answers[i]?.value)
         return { ...out, answers }
       })
     },
-    { key, record: tap.record ?? [], delay: tap.delay === undefined ? null : { channels: tap.delay.channels, ms: tap.delay.ms, argsInclude: tap.delay.argsInclude ?? null }, refuse: tap.refuse === undefined ? null : { channels: tap.refuse.channels, times: tap.refuse.times ?? null } },
+    {
+      key,
+      record: tap.record ?? [],
+      delay: tap.delay === undefined ? null : { channels: tap.delay.channels, ms: tap.delay.ms, argsInclude: tap.delay.argsInclude ?? null },
+      refuse: tap.refuse === undefined ? null : { channels: tap.refuse.channels, times: tap.refuse.times ?? null },
+    },
   )
 }
 
