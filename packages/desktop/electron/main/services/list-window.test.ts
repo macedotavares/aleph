@@ -19,7 +19,7 @@ import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { DONE, HOME, PERSON, SOURCE, STATUS, DIRECTOR, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { addTag, createBlock, readTaggedWindow, removeTag, setTaskState, updateBlock, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTag, createBlock, readTaggedWindow, removeTag, setTaskState, updateBlock, updatePropertyDefinition } from './blocks.js'
 import { planning } from './candidates.js'
 import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
@@ -238,13 +238,19 @@ describe('a list read by window', () => {
       () => updateBlock(ctx, pick(live()), `Seen [[id:${city}][Lisboa]] ${at.n}`, null),
       () => updatePropertyDefinition(ctx, DIRECTOR, { inverseName: random() < 0.5 ? null : 'Directed' }),
     )
-    // A few orphans in the Library: tagged, filed there, their place on
-    // Home gone, then untagged.
+    // From the first step, whatever road the walk takes: a film Ana directed,
+    // the director field named the other way, and a few orphans in the
+    // Library, each kept there by a mention once its place on Home is gone,
+    // then the mention deleted (a tag kept none: its row went to the Trash
+    // with its place).
+    const film = createBlock(ctx, 'A second film', null, HOME, 'f2').block.id
+    addPropertyValue(ctx, { id: 'f2', blockId: film, propertyId: DIRECTOR }, 'Ana', PERSON)
+    updatePropertyDefinition(ctx, DIRECTOR, { inverseName: 'Directed' })
     for (const name of ['Orphan A', 'Orphan B', 'Orphan C']) {
       const row = createBlock(ctx, name, null, HOME, `o-${name}`)
-      addTag(ctx, row.block.id, 'note')
+      const mention = createBlock(ctx, `See [[id:${row.block.id}][${name}]]`, null, HOME, `o-${name}-m`)
       deleteRendering(ctx, row.placement.id)
-      removeTag(ctx, row.block.id, 'note')
+      deleteRendering(ctx, mention.placement.id)
     }
     for (at.n = 0; at.n < 300; at.n++) {
       if (at.n % 50 === 0) await new Promise((resolve) => setImmediate(resolve))
