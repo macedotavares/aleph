@@ -53,7 +53,7 @@ export function toNumber(v: FormulaValue, mark: '.' | ','): number | ErrorValue 
 }
 
 /** A value read as a test: a boolean, a number other than 0, `TRUE` or `FALSE` as text. */
-export function toBoolean(v: FormulaValue): boolean | ErrorValue {
+function toBoolean(v: FormulaValue): boolean | ErrorValue {
   switch (v.kind) {
     case 'boolean':
       return v.value

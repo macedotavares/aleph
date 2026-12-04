@@ -14,7 +14,7 @@ export interface Scalar {
 }
 
 /** A list's items, the formula's own node left out. */
-export interface List {
+interface List {
   readonly kind: 'list'
   readonly items: readonly FormulaValue[]
 }

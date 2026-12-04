@@ -95,7 +95,7 @@ export function fromDayNumber(n: number, withTime: boolean): FormulaValue {
 }
 
 /** A date written as text: its day, and its time when it has one. */
-export function dateText(d: DateValue): string {
+function dateText(d: DateValue): string {
   if (d.minutes === undefined) return d.day
   const h = Math.floor(d.minutes / 60)
   const m = d.minutes % 60

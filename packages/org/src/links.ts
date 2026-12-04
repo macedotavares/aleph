@@ -14,7 +14,7 @@ import { codeTitle, escapeOrgLabel, readStyled, readWebLinkAt, unescapeOrgLabel,
 const enc = new TextEncoder()
 const dec = new TextDecoder()
 
-export function toBytes(s: string): Uint8Array {
+function toBytes(s: string): Uint8Array {
   return enc.encode(s)
 }
 
