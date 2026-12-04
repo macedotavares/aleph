@@ -362,19 +362,19 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
   it('lists this computer first, then the others by when they were last heard from, marking the one that writes the files', () => {
     const at = (device: string) => new DocumentFolder(join(root, 'folder'), device)
     const here = at('here')
-    here.writeDevice({ name: 'Miguel’s MacBook Air', kind: 'desktop' })
+    here.writeDevice({ name: 'Maya’s MacBook Air', kind: 'desktop' })
     // Open and writing, a beat ago.
-    at('imac').writeDevice({ name: 'Miguel’s iMac', kind: 'desktop', seen: T - 20_000, used: T - 60_000, writes: tenure(T - 600_000) })
+    at('imac').writeDevice({ name: 'Maya’s iMac', kind: 'desktop', seen: T - 20_000, used: T - 60_000, writes: tenure(T - 600_000) })
     // Closed: its file's time says when.
     at('laptop').writeDevice({ name: 'The other laptop', kind: 'desktop', seen: 0, used: T - 3_600_000, writes: tenure(T - 7_200_000, { yielded: T - 3_600_000 }) })
     utimesSync(join(root, 'folder', '.aleph', 'devices', 'laptop', 'device.json'), new Date(T - 3_600_000), new Date(T - 3_600_000))
     // Asleep past two minutes, still holding a tenure: it writes nothing now.
     at('sleeper').writeDevice({ name: 'Asleep', kind: 'desktop', seen: T - ROLE_STALE_MS - 1, used: 0, writes: tenure(T - 900_000) })
-    const role = new WriterRole(here, 'Miguel’s MacBook Air', { flush: () => {}, handOver: () => 'done', kept: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}), held: () => null }, () => T)
-    const list = listDevices(role, here, 'Miguel’s MacBook Air', T)
+    const role = new WriterRole(here, 'Maya’s MacBook Air', { flush: () => {}, handOver: () => 'done', kept: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}), held: () => null }, () => T)
+    const list = listDevices(role, here, 'Maya’s MacBook Air', T)
     expect(list.map(d => [d.name, d.self, d.open, d.writes, d.heardAt])).toEqual([
-      ['Miguel’s MacBook Air', true, true, false, T],
-      ['Miguel’s iMac', false, true, true, T - 20_000],
+      ['Maya’s MacBook Air', true, true, false, T],
+      ['Maya’s iMac', false, true, true, T - 20_000],
       ['Asleep', false, false, false, T - ROLE_STALE_MS - 1],
       ['The other laptop', false, false, false, T - 3_600_000],
     ])

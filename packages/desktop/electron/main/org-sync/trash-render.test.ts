@@ -136,8 +136,7 @@ describe('the trash file', () => {
   // A pill row (First, held by reference under Lunch) that a row was nested
   // under became a row of its own; deleting that row turned it back into
   // the pill, and the row it had become went to the trash with the deleted
-  // row inside it, so the Trash listed "Marcos Alves", which you never
-  // deleted (your Inbox, 2026-11-15).
+  // row inside it, so the Trash listed a name that was never deleted.
   it('keeps only the row you deleted under a pill, which turns back leaving nothing of its own', () => {
     withIndex((ctx, again) => {
       const lunch = createBlock(ctx, 'Lunch', null, HOME, 'zz').block.id

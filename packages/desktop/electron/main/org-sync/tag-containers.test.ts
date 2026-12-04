@@ -266,7 +266,7 @@ describe('a tag with NO Template container', () => {
   })
 })
 
-describe('a new tag (Miguel\'s answer of 2026-10-08, asked again 2026-10-13)', () => {
+describe('a new tag, from the answer of 2026-10-13', () => {
   /** The tag's Fields containers, by its name. */
   const fieldsOf = (ctx: Ctx, tag: string) =>
     ctx.db
