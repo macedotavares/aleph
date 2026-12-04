@@ -9,6 +9,7 @@ import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
 import { useContext, useState } from 'react'
 import { DataVersionContext, DataVersionProvider, OTHER_PAUSE_MS, OWN_PAUSE_MS, useDataVersion, useTopicVersion } from './DataVersion.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
+import { blockRow } from '../../test-support/block-rows.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setHistoryScope } from '../lib/history-scope.js'
 import { useChildren } from '../hooks/useChildren.js'
@@ -22,9 +23,7 @@ vi.mock('../services/local-data-service.js', () => ({
 
 const getChildren = vi.mocked(localDataService.getChildren)
 
-function row(id: string): BlockWithPlacement {
-  return { block: { id, content: content[id] ?? id }, placement: { id: `p-${id}` } } as unknown as BlockWithPlacement
-}
+const row = (id: string): BlockWithPlacement => blockRow(id, { content: content[id] ?? id })
 const shown = (items: BlockWithPlacement[]) => items.map((i) => (i.block as { content: string }).content).join(',')
 
 let store: Record<string, string[]>
@@ -301,7 +300,7 @@ describe('a change set lands on what the window shows', () => {
 describe('an edit made at the key', () => {
   // Rows with their places, so an edit can move them.
   const placed = (parentId: string, ids: string[]) =>
-    ids.map((id, i) => ({ block: { id, content: id, kind: null }, placement: { id: `p-${id}`, blockId: id, parentId, position: `a${i}` } }) as unknown as BlockWithPlacement)
+    ids.map((id, i) => blockRow(id, { parentId, position: `a${i}` }))
   let lists: Record<string, BlockWithPlacement[]>
 
   function mountEdits(fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => lists[p ?? 'null'] ?? []))) {
@@ -404,7 +403,7 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
   const N = 1_200
   const pos = (i: number) => `a${String(i).padStart(5, '0')}`
   const placedRow = (id: string, i: number) =>
-    ({ block: { id, content: id, kind: null }, placement: { id: `p-${id}`, blockId: id, parentId: 'a', position: pos(i) } }) as unknown as BlockWithPlacement
+    blockRow(id, { parentId: 'a', position: pos(i) })
   let whole: BlockWithPlacement[]
 
   function mountLong() {
@@ -441,7 +440,7 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
     await waitFor(() => expect(api.a!.held.length).toBe(N))
     const made = (id: string, position: string) => ({
       op: { kind: 'create' as const, blockId: id, placementId: `p-${id}`, parentId: 'a', position, content: '', at: 1, task: null },
-      row: { block: { id, content: '', kind: null }, placement: { id: `p-${id}`, blockId: id, parentId: 'a', position } } as unknown as BlockWithPlacement,
+      row: blockRow(id, { content: '', parentId: 'a', position }),
     })
     const inside = made('in', `${pos(10)}V`)
     let seq: number | null = null
@@ -457,9 +456,9 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
   })
 
   it('reads a closed row’s long list ahead as its first rows and its last, and a Tab into it lands at the key, the row last (§4)', async () => {
-    const rows = Array.from({ length: N }, (_, i) => ({ ...placedRow(`c${i}`, i), placement: { id: `p-c${i}`, blockId: `c${i}`, parentId: 'x', position: pos(i) } }) as unknown as BlockWithPlacement)
-    const x = { block: { id: 'x', content: 'x', kind: null }, placement: { id: 'p-x', blockId: 'x', parentId: 'top', position: 'a0' }, facts: { children: N } } as unknown as BlockWithPlacement
-    const y = { block: { id: 'y', content: 'y', kind: null }, placement: { id: 'p-y', blockId: 'y', parentId: 'top', position: 'a1' } } as unknown as BlockWithPlacement
+    const rows = Array.from({ length: N }, (_, i) => blockRow(`c${i}`, { parentId: 'x', position: pos(i) }))
+    const x = blockRow('x', { parentId: 'top', position: 'a0', facts: { children: N } })
+    const y = blockRow('y', { parentId: 'top', position: 'a1' })
     getChildren.mockImplementation(async (id) => (id === 'top' ? [x, y] : id === 'x' ? rows : []))
     const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => (p === 'top' ? [x, y] : p === 'x' ? rows : [])))
     const api: { top: ReturnType<typeof useChildren> | null; x: ReturnType<typeof useChildren> | null; ctx: ReturnType<typeof useEditApi> | null } = { top: null, x: null, ctx: null }
