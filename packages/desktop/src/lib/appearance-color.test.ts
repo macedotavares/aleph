@@ -1,7 +1,7 @@
 // The appearance maths (docs/plans/appearance-settings.md, Five strips):
 // the defaults must reproduce the palette as designed, and the five strips
 // must be mutually safe — every point of each is valid with every point of
-// the others, within the AA floors (Miguel's answers of 2026-10-01,
+// the others, within the AA floors (the answers of 2026-10-01,
 // 2026-10-09 and 2026-10-18), so the controls never constrain each other.
 
 import { describe, expect, it } from 'vitest'
@@ -122,8 +122,8 @@ describe('the accent strip', () => {
   })
 
   it('gives a vivid red more chroma than its designed lightness holds, the lightness yielding', () => {
-    // Miguel's red (13.6°) at the top of its strip: "even at the top of the
-    // band, accent colours look too bland" (TASKS.md, 2026-10-06).
+    // A vivid red (13.6°) at the top of its strip: even at the top of the
+    // band, accent colours read as bland.
     const red = accentColour(13.6, 1, 'light')
     expect(red.c).toBeGreaterThan(maxChroma(0.475, 13.6) + 0.02)
     expect(red.l).toBeGreaterThan(0.475)
@@ -204,7 +204,7 @@ describe('the chrome', () => {
     const deep = chromeSurface('surface', 'light', { ...vivid, chromeDepth: 1 })
     expect(deep.l).toBeCloseTo(0.925, 6)
     expect(deep.c).toBeCloseTo(0.03, 6)
-    // And a soft grey with no colour at all (Miguel's answer of 2026-10-18).
+    // And a soft grey with no colour at all (the answer of 2026-10-18).
     expect(chromeSurface('surface', 'light', { ...DEFAULT_APPEARANCE, chromeSat: 0, chromeDepth: 1 }).c).toBe(0)
   })
 

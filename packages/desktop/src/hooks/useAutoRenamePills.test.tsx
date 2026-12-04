@@ -155,14 +155,14 @@ describe('useAutoRenamePills', () => {
   it('keeps the label of a link to the row it sits in', async () => {
     // The row links to itself, and its text is the pill's label: a label
     // that followed it would take in the text typed after it at each save.
-    blockContent.set('container-1', '[[id:container-1][Luísa]]')
+    blockContent.set('container-1', '[[id:container-1][Beatriz]]')
 
     const bumpRef = { current: null as ((topics?: string[]) => void) | null }
     const { container } = render(
       <DataVersionProvider>
         <HarnessWithHook
           containingBlockId="container-1"
-          childHtml='<span class="inline-link" data-link-id="container-1" contenteditable="false">Luísa</span> vai'
+          childHtml='<span class="inline-link" data-link-id="container-1" contenteditable="false">Beatriz</span> vai'
           bumpRef={bumpRef}
         />
       </DataVersionProvider>,
@@ -170,14 +170,14 @@ describe('useAutoRenamePills', () => {
 
     await act(async () => { await Promise.resolve() })
 
-    blockContent.set('container-1', '[[id:container-1][Luísa]] vai')
+    blockContent.set('container-1', '[[id:container-1][Beatriz]] vai')
     await act(async () => {
       bumpRef.current!([`block:container-1`])
       await new Promise((r) => setTimeout(r, 0))
     })
 
     const pill = container.querySelector('span.inline-link[data-link-id="container-1"]') as HTMLElement
-    expect(pill.textContent).toBe('Luísa')
+    expect(pill.textContent).toBe('Beatriz')
     expect(updateCalls).toEqual([])
   })
 

@@ -528,14 +528,14 @@ describe('historyStore', () => {
         // Replay-apply (`undo`) restores `before` to both the service
         // AND the DOM. `before` carries the canonical link syntax.
         historyStore.run(
-          updateCommand('b1', 'see [[id:lg][lady gaga]] today', 'after-edit content'),
+          updateCommand('b1', 'see [[id:lg][old friend]] today', 'after-edit content'),
         )
         await historyStore.undo()
 
         const pill = editor.querySelector('span.inline-link') as HTMLElement | null
         expect(pill).not.toBeNull()
         expect(pill!.dataset.linkId).toBe('lg')
-        expect(pill!.textContent).toBe('lady gaga')
+        expect(pill!.textContent).toBe('old friend')
         // jsdom doesn't reflect the IDL property to the attribute, so
         // check via the property (which is what makes the span atomic
         // in real browsers).

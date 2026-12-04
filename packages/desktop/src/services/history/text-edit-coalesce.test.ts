@@ -107,12 +107,12 @@ describe('text-edit coalescing', () => {
   it('settles a run from the row as it stands, before a key acts on it', () => {
     // The pill a mention inserts fires no input: the run still reads the query.
     beginTextEdit('block-1', 'Plans')
-    updateTextEdit('block-1', 'Plans @Ra')
-    settleTextEdit('block-1', 'Plans [[id:r][Rafael]]')
+    updateTextEdit('block-1', 'Plans @To')
+    settleTextEdit('block-1', 'Plans [[id:r][Tomas]]')
 
     const past = (historyStore as any).past as { commands: { before: string; after: string }[] }[]
     expect(past).toHaveLength(1)
-    expect(past[0]!.commands[0]).toMatchObject({ before: 'Plans', after: 'Plans [[id:r][Rafael]]' })
+    expect(past[0]!.commands[0]).toMatchObject({ before: 'Plans', after: 'Plans [[id:r][Tomas]]' })
   })
 
   it('measures typing after an undo from the text the undo put back', () => {

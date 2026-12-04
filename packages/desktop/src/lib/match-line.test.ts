@@ -1,4 +1,4 @@
-// A result's line starts where its match shows (Cmd+F; your Inbox, 2026-10-27).
+// A result's line starts where its match shows (Cmd+F).
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -20,9 +20,9 @@ const start = (text: string, query: string) => matchLineStart(text, query, match
 describe("a result's line", () => {
   it('starts a few words before the query found whole, deep in a long row', () => {
     const text =
-      'Your answers, 2026-10-21, the evening: Aleph stays fast at 1,000,000 blocks, every gesture a quarter second or less; the workspace becomes a folder of .org files, a save writing only the files that changed.'
-    const at = start(text, 'a folder of .org files')
-    const phrase = text.indexOf('a folder of .org files')
+      'Notes from the review, the evening: the garden stays quiet at 1,000 visitors, every path a quarter hour or less; the park becomes a row of small plots, a path walked only where the grass is worn.'
+    const at = start(text, 'a row of small plots')
+    const phrase = text.indexOf('a row of small plots')
     expect(at).toBeGreaterThan(0)
     expect(phrase - at).toBeLessThanOrEqual(32)
     expect(text.slice(at)).toMatch(/^\S/u)
@@ -37,12 +37,12 @@ describe("a result's line", () => {
   })
 
   it('stays at the start when the match ends inside the line, or there is none', () => {
-    expect(start('A folder of .org files for the workspace', 'a folder of .org files')).toBe(0)
-    expect(start('The workspace, a folder', 'folder')).toBe(0)
+    expect(start('A row of small plots for the garden', 'a row of small plots')).toBe(0)
+    expect(start('The garden, a row', 'row')).toBe(0)
     // A query found whole from the row's first words, however far it runs.
     expect(start('Agora a long phrase that runs on and on past the line itself to its end', 'a long phrase that runs on and on past the line itself to its end')).toBe(0)
-    // Your screenshot's second result: its row fits the line whole.
-    expect(start('Status: V1 shipped 2026-10-02. A workspace is a folder: Create makes a new one', 'a folder of .org files')).toBe(0)
+    // A row that fits the line whole.
+    expect(start('Status: V1 shipped 2026-10-02. A garden is a row: Create makes a new one', 'a row of small plots')).toBe(0)
     expect(start('Nothing here matches at all, however long the row runs on and on.', 'meadow')).toBe(0)
   })
 

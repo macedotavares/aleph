@@ -1,7 +1,7 @@
 // Every corner follows the squircle, or this test fails.
 //
-// Miguel, 2026-11-21: "Make all round corners in Aleph follow the squircle
-// geometry." (design-system D137; docs/plans/frontend-pass.md, part 3.)
+// A review of 2026-11-21 asked that all round corners follow the squircle
+// geometry (design-system D137; docs/plans/frontend-pass.md, part 3).
 //
 // `corner-shape: squircle` is set once, at no weight, on every box
 // (`global.css`), so a rule that says `border-radius: var(--radius-md)` draws

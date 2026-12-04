@@ -1,7 +1,7 @@
 // A building block is drawn by its component, or this test fails.
 //
-// Miguel, 2026-11-21: "this isn't the first time i've detected incoherent
-// instances of what should be the same UI component". Twenty-nine text fields
+// A review of 2026-11-21 found incoherent instances of what should be the
+// same UI component. Twenty-nine text fields
 // drew their look through nine classes of their own, and each time a field
 // was added it copied the nearest one. A convention didn't hold it. This does.
 //
