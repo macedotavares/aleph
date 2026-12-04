@@ -6,19 +6,8 @@
 // clipping, a link to a node, a row placed again, a cut's rows coming back,
 // an ID a load would keep) is the main process's to make, as before.
 
-import {
-  ROWS_CLIPBOARD_VERSION,
-  hostTimeZone,
-  isNoView,
-  parseOutlineText,
-  pasteIsOrg,
-  textToContent,
-  type BlockWithPlacement,
-  type OutlineNode,
-  type PastedNode,
-  type RowsClipboardPayload,
-} from '@aleph/shared'
-import { normalizeNote, parseFragment, parseSolePlacementHeading, plainOrgBlock, type FragmentNode, type OrgBlock } from '@aleph/org'
+import { hostTimeZone, isNoView, readRowsClipboardPayload, type BlockWithPlacement, type PastedNode, type RowsClipboardPayload } from '@aleph/shared'
+import { normalizeNote, parseFragment, parseSolePlacementHeading, textFragmentRoots, type FragmentNode, type OrgBlock } from '@aleph/org'
 
 /** This window's workspace, as its copies name it: what tells a paste of its own rows. */
 let ownWorkspace: string | null = null
@@ -36,7 +25,7 @@ export function rememberCopied(payload: RowsClipboardPayload): void {
  */
 export function pastedNodes(payloadJson: string | null, text: string, asClones: boolean): PastedNode[] | null {
   if (asClones) return null
-  const payload = readPayload(payloadJson)
+  const payload = readRowsClipboardPayload(payloadJson)
   let roots: FragmentNode[]
   // Where the rows came from (F6): text from outside is pasted, your own
   // rows keep theirs, as `paste-rows.ts` marks them.
@@ -47,7 +36,7 @@ export function pastedNodes(payloadJson: string | null, text: string, asClones: 
     // The clipboard's times are the Mac's (docs/plans/home-time-zone.md).
     roots = parseFragment(payload.org, hostTimeZone()).roots
   } else {
-    roots = textRoots(text)
+    roots = textFragmentRoots(text, hostTimeZone())
     // A heading of Org from elsewhere keeps an ID this workspace lacks.
     if (anyHeading(roots, (n) => n.block.id !== null)) return null
   }
@@ -104,33 +93,6 @@ export function copiedNode(row: BlockWithPlacement, held: (parentId: string) => 
     // A copy keeps where its row came from (F6), as the main process's does.
     ...(facts.origin !== undefined ? { origin: facts.origin } : {}),
   }
-}
-
-/** The clipboard's own rows, as `paste-rows.ts` reads them: null for anything else. */
-function readPayload(json: string | null): RowsClipboardPayload | null {
-  if (json === null || json === '') return null
-  try {
-    const payload = JSON.parse(json) as RowsClipboardPayload
-    return payload.version === ROWS_CLIPBOARD_VERSION && typeof payload.org === 'string' ? payload : null
-  } catch {
-    return null
-  }
-}
-
-/** Text from outside Aleph as headings: Org when it is Org, else indented text and Markdown. */
-function textRoots(text: string): FragmentNode[] {
-  if (pasteIsOrg(text)) {
-    const { roots, preamble } = parseFragment(text, hostTimeZone())
-    return [...outlineRoots(parseOutlineText(preamble), 1), ...roots]
-  }
-  return outlineRoots(parseOutlineText(text), 1)
-}
-
-function outlineRoots(nodes: OutlineNode[], level: number): FragmentNode[] {
-  return nodes.map((n) => ({
-    block: plainOrgBlock(textToContent(n.text), level, n.task),
-    children: outlineRoots(n.children, level + 1),
-  }))
 }
 
 function anyHeading(nodes: readonly FragmentNode[], test: (n: FragmentNode) => boolean): boolean {

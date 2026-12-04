@@ -7,12 +7,11 @@
 // as a data URL, so the renderer reaches no site itself. Kept for the
 // session.
 
-import { net } from 'electron'
 import { playerUrlOf, previewSiteOf, type LinkPreview } from '@aleph/shared'
+import { readWebBody } from './web-read.js'
 
 const PAGE_LIMIT = 1_000_000
 const IMAGE_LIMIT = 2_000_000
-const TIMEOUT_MS = 6000
 
 const cache = new Map<string, Promise<LinkPreview | null>>()
 
@@ -24,36 +23,6 @@ const cache = new Map<string, Promise<LinkPreview | null>>()
  */
 const SIGN_IN_TITLE = /\b(sign[ -]?in|log[ -]?in)\b/i
 const SIGN_IN_FIELD = /<input[^>]+type=["']?(password|email)\b/i
-
-/** The body of `url`, up to `limit` bytes, or null; or `signIn` for a page behind a sign-in. */
-async function fetchBytes(url: string, limit: number, accept: string): Promise<{ bytes: Buffer; type: string } | 'signIn' | null> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  try {
-    const res = await net.fetch(url, { signal: controller.signal, headers: { Accept: accept }, redirect: 'follow' })
-    if (res.status === 401 || res.status === 403) return 'signIn'
-    if (!res.ok || res.body === null) return null
-    const reader = res.body.getReader()
-    const chunks: Uint8Array[] = []
-    let size = 0
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > limit) {
-        await reader.cancel()
-        return null
-      }
-      chunks.push(value)
-    }
-    return { bytes: Buffer.concat(chunks), type: res.headers.get('content-type') ?? '' }
-  } catch {
-    // why: a page that can't be reached (offline, timed out, refused) has no preview.
-    return null
-  } finally {
-    clearTimeout(timer)
-  }
-}
 
 function decodeEntities(s: string): string {
   return s
@@ -81,7 +50,7 @@ async function read(url: string, site: string): Promise<LinkPreview | null> {
   // A video site's player needs nothing read here: it loads in its frame.
   const player = playerUrlOf(url)
   if (player !== null) return { url, site, player, title: null, description: null, image: null, siteName: null }
-  const page = await fetchBytes(url, PAGE_LIMIT, 'text/html,application/xhtml+xml')
+  const page = await readWebBody(url, PAGE_LIMIT, 'text/html,application/xhtml+xml')
   // Behind a sign-in (your answer of 2026-11-17): a plain card, the site and
   // the address, read without your account.
   const plain = { url, site, player: null, title: null, description: null, image: null, siteName: null }
@@ -97,7 +66,7 @@ async function read(url: string, site: string): Promise<LinkPreview | null> {
   const imageUrl = meta.get('og:image') ?? meta.get('twitter:image') ?? null
   if (imageUrl !== null) {
     try {
-      const got = await fetchBytes(new URL(imageUrl, url).toString(), IMAGE_LIMIT, 'image/*')
+      const got = await readWebBody(new URL(imageUrl, url).toString(), IMAGE_LIMIT, 'image/*')
       if (got !== null && got !== 'signIn' && /^image\//i.test(got.type)) image = `data:${got.type.split(';')[0]};base64,${got.bytes.toString('base64')}`
     } catch {
       // why: an image that can't be fetched leaves the preview without one.

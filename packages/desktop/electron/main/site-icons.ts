@@ -14,11 +14,11 @@
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { nativeImage, net } from 'electron'
+import { nativeImage } from 'electron'
 import { siteIconShows, type PreviewSettings } from '@aleph/shared'
+import { readWebBody, type WebBody } from './web-read.js'
 
 const FILE = 'site-icons.json'
-const TIMEOUT_MS = 6000
 const PAGE_LIMIT = 1_000_000
 const ICON_LIMIT = 300_000
 const KEPT_RAW_LIMIT = 24_000
@@ -55,34 +55,12 @@ function save(appDataDir: string, all: Kept): void {
   }
 }
 
-async function fetchBytes(url: string, limit: number, accept: string): Promise<{ bytes: Buffer; type: string; url: string } | null> {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  try {
-    const res = await net.fetch(url, { signal: controller.signal, headers: { Accept: accept }, redirect: 'follow' })
-    if (!res.ok || res.body === null) return null
-    const reader = res.body.getReader()
-    const chunks: Uint8Array[] = []
-    let size = 0
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > limit) {
-        await reader.cancel()
-        return null
-      }
-      chunks.push(value)
-    }
-    return { bytes: Buffer.concat(chunks), type: (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase(), url: res.url || url }
-  } catch {
-    // why: a site that can't be reached (offline, timed out, refused) has no icon.
-    return null
-  } finally {
-    clearTimeout(timer)
-  }
+/** A body read for an icon, its type bare and lower-case: none from a page behind a sign-in. */
+async function readIconBody(url: string, limit: number, accept: string): Promise<WebBody | null> {
+  const got = await readWebBody(url, limit, accept)
+  if (got === null || got === 'signIn') return null
+  return { ...got, type: (got.type.split(';')[0] ?? '').trim().toLowerCase() }
 }
-
 /** The icon links a page names, the one nearest `SIDE` first. */
 export function iconLinks(html: string, base: string): string[] {
   const found: Array<{ href: string; size: number }> = []
@@ -126,11 +104,11 @@ async function read(site: string): Promise<string | null> {
   // `ALEPH_ARCHIVE_URL` does for the archive: their front pages at `/site/<site>/`.
   const stand = process.env['ALEPH_SITE_ICON_URL']
   const front = stand === undefined ? `https://${site}/` : `${stand}/site/${site}/`
-  const page = await fetchBytes(front, PAGE_LIMIT, 'text/html,application/xhtml+xml')
+  const page = await readIconBody(front, PAGE_LIMIT, 'text/html,application/xhtml+xml')
   const candidates = page !== null && /html/.test(page.type) ? iconLinks(page.bytes.toString('utf8'), page.url) : []
   candidates.push(new URL('/favicon.ico', page?.url ?? front).toString())
   for (const url of candidates.slice(0, 4)) {
-    const got = await fetchBytes(url, ICON_LIMIT, 'image/*')
+    const got = await readIconBody(url, ICON_LIMIT, 'image/*')
     if (got === null) continue
     // A server that names no type: a .ico is an icon, a .svg a drawing.
     const type = got.type !== '' && got.type !== 'application/octet-stream' ? got.type : /\.ico(\?|$)/i.test(url) ? 'image/x-icon' : /\.svg(\?|$)/i.test(url) ? 'image/svg+xml' : ''

@@ -170,8 +170,8 @@ function move(db: Database, place: string, was: number, now: number): void {
   if (notes < 0) statement(db, 'DELETE FROM place_pins WHERE place_id = ? AND notes <= 0').run(place)
 }
 
-/** "lat,lon" as degrees, or null. */
-function parseGeo(geo: string): { lat: number; lon: number } | null {
+/** A block's `geo`, "lat,lon", as degrees; null for anything else. */
+export function parseGeo(geo: string): { lat: number; lon: number } | null {
   const [lat, lon] = geo.split(',').map((n) => Number(n.trim()))
   return Number.isFinite(lat) && Number.isFinite(lon) ? { lat: lat!, lon: lon! } : null
 }

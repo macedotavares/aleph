@@ -14,6 +14,7 @@ import { inLine } from './write-line.js'
 import { addPropertyValue, addTagProperty, createBlock, getPropertyDefinitions, getTagSchema, updatePropertyDefinition } from './blocks.js'
 import { addOwnTag, ownField, ownFieldId, ownTagName } from './own-roles.js'
 import { fieldRowId } from './tag-fields.js'
+import { parseGeo } from './place-pins.js'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, type AddedPlace, type WorldGrain, type WorldPlace } from '@aleph/shared'
 
 /** How fine a place a note records: a street address, a neighbourhood, a city. */
@@ -56,11 +57,6 @@ export function metersBetween(a: { lat: number; lon: number }, b: { lat: number;
   const dLon = (b.lon - a.lon) * rad
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h))
-}
-
-const parseGeo = (geo: string): { lat: number; lon: number } | null => {
-  const [lat, lon] = geo.split(',').map((n) => Number(n.trim()))
-  return Number.isFinite(lat) && Number.isFinite(lon) ? { lat: lat!, lon: lon! } : null
 }
 
 /** Every place with coordinates and a radius, out of the Trash. */
@@ -142,12 +138,22 @@ function placeFound(ctx: Ctx, name: string, parent: string | null, field: string
 function placeNamed(ctx: Ctx, name: string, parent: string | null, at: { lat: number; lon: number }, radius: number, field: string): string {
   const found = placeFound(ctx, name, parent, field)
   if (found !== null) return found
+  return makePlace(ctx, name, { geo: `${at.lat.toFixed(4)},${at.lon.toFixed(4)}`, radius }, parent, () => field)
+}
+
+/**
+ * A place made in the Library, tagged with the places' tag, at `geo`
+ * ("lat,lon") with `radius` in metres, and part of `within` when given: its
+ * part-of field (`field`, asked only then) names it.
+ */
+function makePlace(ctx: Ctx, name: string, at: { geo: string; radius: number }, within: string | null, field: () => string): string {
   const id = createBlock(ctx, name, null, null, 'a0').block.id
   addOwnTag(ctx, id, 'places')
-  ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${at.lat.toFixed(4)},${at.lon.toFixed(4)}`, radius, id)
-  if (parent !== null) {
-    const parentName = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(parent) as string) ?? ''
-    addPropertyValue(ctx, { id: fieldRowId(id, field), blockId: id, propertyId: field }, parentName, parent)
+  ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(at.geo, at.radius, id)
+  if (within !== null) {
+    const partOf = field()
+    const withinName = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(within) as string | undefined) ?? ''
+    addPropertyValue(ctx, { id: fieldRowId(id, partOf), blockId: id, propertyId: partOf }, withinName, within)
   }
   return id
 }
@@ -286,13 +292,7 @@ export async function addWorldPlace(ctx: Ctx, pick: WorldPlace, lookup: Lookup, 
       parent = found ?? placeNamed(ctx, name, parent, at.get(grain) ?? reading, GRAIN_RADIUS[grain], field)
       if (found === null) made.push(parent)
     }
-    const id = createBlock(ctx, pick.name, null, null, 'a0').block.id
-    addOwnTag(ctx, id, 'places')
-    ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${pick.lat.toFixed(5)},${pick.lon.toFixed(5)}`, WORLD_RADIUS[pick.grain], id)
-    if (parent !== null) {
-      const parentName = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(parent) as string) ?? ''
-      addPropertyValue(ctx, { id: fieldRowId(id, field), blockId: id, propertyId: field }, parentName, parent)
-    }
+    const id = makePlace(ctx, pick.name, { geo: `${pick.lat.toFixed(5)},${pick.lon.toFixed(5)}`, radius: WORLD_RADIUS[pick.grain] }, parent, () => field)
     made.push(id)
     ctx.requestOrgSync()
     return { id, made }
@@ -302,14 +302,7 @@ export async function addWorldPlace(ctx: Ctx, pick: WorldPlace, lookup: Lookup, 
 /** A place you name where you stand (Home, Work): part of what the lookup names there, the given radius. */
 export function namePlaceHere(ctx: Ctx, name: string, reading: Reading, radius: number, within: string | null): string {
   return ctx.db.transaction(() => {
-    const id = createBlock(ctx, name, null, null, 'a0').block.id
-    addOwnTag(ctx, id, 'places')
-    ctx.db.prepare('UPDATE blocks SET geo = ?, radius = ? WHERE id = ?').run(`${reading.lat.toFixed(5)},${reading.lon.toFixed(5)}`, radius, id)
-    if (within !== null) {
-      const field = partOfField(ctx)
-      const parentName = (ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(within) as string) ?? ''
-      addPropertyValue(ctx, { id: fieldRowId(id, field), blockId: id, propertyId: field }, parentName, within)
-    }
+    const id = makePlace(ctx, name, { geo: `${reading.lat.toFixed(5)},${reading.lon.toFixed(5)}`, radius }, within, () => partOfField(ctx))
     ctx.requestOrgSync()
     return id
   })()
