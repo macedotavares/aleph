@@ -4978,7 +4978,8 @@ read back as several values.
   no file while it says nothing of its own, a month with nothing in it has
   no file, and a day with nothing in it isn't written.
   A row goes in a day: a move or a place straight under the Calendar, a year
-  or a month is refused, and a date's heading can't be retyped.
+  or a month is refused, a date's heading can't be retyped, and a year, a
+  month or a day can't move from its place.
 - **Tags**, `tags.org`: one heading per tag, holding its `Fields`
   (bindings as `[[ref:<definition>][name]]`, with `:REQUIRED:`) and its
   `Template`.

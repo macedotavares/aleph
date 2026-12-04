@@ -148,10 +148,34 @@ function calendarRows(db: Database, parentId: string): CalendarRow[] {
  * else stands between them.
  */
 export function assertNotIntoCalendar(db: Database, parentId: string | null): void {
-  if (parentId === null) return
-  if (parentId === DAYS_BLOCK_ID) {
-    throw AppError.invalidInput('Cannot place rows directly under Calendar. Use the calendar to navigate to a day.')
+  const level = levelUnder(db, parentId)
+  if (level === 1) throw AppError.invalidInput('Cannot place rows directly under Calendar. Use the calendar to navigate to a day.')
+  if (level === 2) throw AppError.invalidInput('Cannot place rows directly under a calendar year. Navigate to a specific day.')
+  if (level === 3) throw AppError.invalidInput('Cannot place rows directly under a calendar month. Navigate to a specific day.')
+}
+
+/**
+ * Refuse a move of a year, a month or a day from its place under the
+ * Calendar, `parentId` (#1308), wherever it goes: out, into a day, under any
+ * row, or among its siblings. Its place is its date, as its heading is
+ * (`updateBlock`): moved out, it would be a plain row that takes a new
+ * heading and other names. Asked before a move writes anything, a Template
+ * the move would make on a tag among it. A row written at a calendar level
+ * by hand, whose heading names no date there, moves as any row does.
+ */
+export function assertCalendarStays(db: Database, parentId: string | null, blockId: string): void {
+  const level = levelUnder(db, parentId)
+  if (level === 0) return
+  const content = statement(db, 'SELECT content FROM blocks WHERE id = ?', { pluck: true }).get(blockId) as string | undefined
+  if (content !== undefined && calendarOrder(level, content) !== null) {
+    throw AppError.invalidInput('A year, a month or a day stays at its date in the Calendar. The rows inside a day can move.')
   }
+}
+
+/** The level of the Calendar a row placed under `parentId` stands at: 1 a year's, 2 a month's, 3 a day's, 0 none. */
+function levelUnder(db: Database, parentId: string | null): number {
+  if (parentId === null) return 0
+  if (parentId === DAYS_BLOCK_ID) return 1
   const depth = statement(
     db,
     'SELECT CASE WHEN EXISTS (SELECT 1 FROM placements WHERE block_id = @parent AND parent_id = @days) THEN 1 ' +
@@ -159,8 +183,7 @@ export function assertNotIntoCalendar(db: Database, parentId: string | null): vo
       'ELSE 0 END',
     { pluck: true },
   ).get({ parent: parentId, days: DAYS_BLOCK_ID }) as number
-  if (depth === 1) throw AppError.invalidInput('Cannot place rows directly under a calendar year. Navigate to a specific day.')
-  if (depth === 2) throw AppError.invalidInput('Cannot place rows directly under a calendar month. Navigate to a specific day.')
+  return depth === 0 ? 0 : depth + 1
 }
 
 /**

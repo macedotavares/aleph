@@ -31,7 +31,9 @@ holds them (EA12c).
 A node's values are its Properties outline, the first of its children (Times, ids and
 the drawer). The Library's pages are written in a file per month of their making, and the Library
 keeps them in the order they were made; rows go in a day, never straight under the
-Calendar, a year or a month. The folder is Root, which no file holds: a load makes it
+Calendar, a year or a month, and a year, a month or a day stays at its date: a move
+of one is refused, as a new heading or other names for one are (#1308,
+`calendar-stays.test.ts`). The folder is Root, which no file holds: a load makes it
 from Home's creation. Files the layout doesn't name are left out of the load.
 
 A heading with no drawer whose whole text is one link is a placement line

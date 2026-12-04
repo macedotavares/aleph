@@ -57,7 +57,7 @@ import { resolveTagForTemplateBlock, syncTagTemplate,
   getTagContainer,
   reconcileTagFields,
 } from './blocks.js'
-import { assertNotIntoCalendar, isCalendarBlock } from './calendar-blocks.js'
+import { assertCalendarStays, assertNotIntoCalendar, isCalendarBlock } from './calendar-blocks.js'
 import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
@@ -992,6 +992,7 @@ export function movePlacement(
     .prepare('SELECT block_id, parent_id FROM placements WHERE id = ?')
     .get(placementId) as { block_id: string; parent_id: string | null } | undefined
   if (before === undefined) throw AppError.notFound(placementId)
+  assertCalendarStays(ctx.db, before.parent_id, before.block_id) // a year, a month or a day stays at its date (#1308), before any write
   // Moved directly onto a tag, a plain block goes into its Template (C2).
   // A row of the tag's own Fields or Template is refused (Shift+Tab out of
   // either rings): a tag holds its configuration alone, and out of Template
@@ -1021,8 +1022,7 @@ export function movePlacement(
     throw AppError.invalidInput('A block cannot move inside itself.')
   }
   if (!restoringLibrary) assertNotIntoLibrary(before.parent_id, newParentId)
-  // Rows go in a day, never straight under the Calendar, a year or a month.
-  assertNotIntoCalendar(ctx.db, newParentId)
+  assertNotIntoCalendar(ctx.db, newParentId) // rows go in a day, never straight under the Calendar, a year or a month
   // The Library keeps its pages in the order they were made (EA12): a page
   // goes back where it was when that keeps the order, else to its
   // creation's place, and none is moved within it.
