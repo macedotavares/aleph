@@ -7344,8 +7344,8 @@
   },
   "packages/desktop/electron/main/document/devices.test.ts": {
    "area": "main",
-   "lines": 1580,
-   "tests": 45,
+   "lines": 1606,
+   "tests": 46,
    "titles": [
     "the crossings (EA13b, §5) > a row moved two ways keeps the later move",
     "the crossings (EA13b, §5) > a row moved twice on one device and once on the other keeps the later move",
@@ -7371,6 +7371,7 @@
     "another device (EA13b) > takes another device's writes from its log (seed %i)",
     "another device (EA13b) > write apart and take each other's, and read the same (seed %i)",
     "another device (EA13b) > takes a field's value with its times, as its heading in the files holds them",
+    "another device (EA13b) > takes a kept trail with its ends labelled by their nodes",
     "another device (EA13b) > a field's settings changed on one computer keep the tags that bind it, on both",
     "another device (EA13b) > a field's settings changed on one computer reach the other while a row holds its value",
     "another device (EA13b) > a field made on one computer with a row's value in it reaches the other in one take",
@@ -7411,6 +7412,7 @@
     "packages/desktop/electron/main/services/tag-colors.ts",
     "packages/desktop/electron/main/services/tag-tasks.ts",
     "packages/desktop/electron/main/services/text-copy.ts",
+    "packages/desktop/electron/main/services/trail-keep.ts",
     "packages/desktop/electron/main/services/trash-view.ts",
     "packages/desktop/electron/main/services/trash.ts",
     "packages/desktop/test-support/devices.ts",
@@ -7425,7 +7427,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "22a45924 2026-11-05",
-   "lastCommit": "bd3e5b1e 2026-12-04",
+   "lastCommit": "fea01b96 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 36,
@@ -7525,8 +7527,8 @@
   },
   "packages/desktop/electron/main/document/role.test.ts": {
    "area": "main",
-   "lines": 395,
-   "tests": 22,
+   "lines": 414,
+   "tests": 23,
    "titles": [
     "decideRole > takes the role alone, with nothing to check",
     "decideRole > keeps it while no fresh computer was used later, an open with no gesture included",
@@ -7537,6 +7539,7 @@
     "decideRole > checks nothing when the last tenure was its own",
     "decideRole > reads one order for two used at the same moment: the smaller id",
     "two computers over one folder > passes the role at a gesture, once the writer has yielded and named its files",
+    "two computers over one folder > knows the trash file a writer named: its own, and the other computer’s once it has the role",
     "two computers over one folder > hands over in phases: writes while its last writes land, writes nothing while History’s versions go, and yields once they are named",
     "two computers over one folder > writes its file only at a beat while a hand-over waits",
     "two computers over one folder > a gesture during the hand-over keeps the role, and it writes again",
@@ -7561,7 +7564,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "c7dd180e 2026-11-05",
-   "lastCommit": "5c28bbd3 2026-12-04",
+   "lastCommit": "f0fadfab 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 3
@@ -8071,11 +8074,12 @@
   },
   "packages/desktop/electron/main/history/workspace-history.test.ts": {
    "area": "main",
-   "lines": 748,
-   "tests": 31,
+   "lines": 785,
+   "tests": 32,
    "titles": [
     "a workspace’s history > starts with the file as it is, then names what each version changed",
     "a workspace’s history > a close mid-commit stops the commit and leaves no folder of texts",
+    "a workspace’s history > a commit held at a close plans again from a branch a background commit moved, and keeps both versions",
     "a workspace’s history > makes no version for a text HEAD already holds",
     "a workspace’s history > checks a text against HEAD without writing it or asking git to hash it",
     "a workspace’s history > keeps the order commits were asked for, and names an outside edit",
@@ -8120,7 +8124,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fd630f5b 2026-10-08",
-   "lastCommit": "a6b9cee2 2026-12-04",
+   "lastCommit": "a395b8ac 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 64,
@@ -10826,8 +10830,8 @@
   },
   "packages/desktop/electron/main/org-sync/trash-render.test.ts": {
    "area": "main",
-   "lines": 253,
-   "tests": 8,
+   "lines": 275,
+   "tests": 9,
    "titles": [
     "the trash file > writes a row with its rows, its tags and fields, closed by when it went and where it was",
     "the trash file > keeps a tagged row's places through a load: the Library first, where the org file writes it",
@@ -10836,7 +10840,8 @@
     "the trash file > writes a row the org file holds as its placement line, by reference where it was one",
     "the trash file > finds the row before an entry past the rows neither file writes",
     "the trash file > writes a block trashed inside another with its own time, and each entry newest first",
-    "the trash file > writes a deleted tag as a tag, and loads it back under Tags, in the trash"
+    "the trash file > writes a deleted tag as a tag, and loads it back under Tags, in the trash",
+    "the trash file > writes the view of a deleted row by its field's name and reads the field's definition in"
    ],
    "imports": [
     "packages/desktop/electron/main/db/index.ts",
@@ -10848,7 +10853,9 @@
     "packages/desktop/electron/main/services/delete-rendering.ts",
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/trash.ts",
-    "packages/desktop/test-support/org-text.ts"
+    "packages/desktop/electron/main/services/views.ts",
+    "packages/desktop/test-support/org-text.ts",
+    "packages/shared/src/index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -10856,7 +10863,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2ced7a8f 2026-10-22",
-   "lastCommit": "1d2423b0 2026-12-04",
+   "lastCommit": "a221bd73 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 3,
     "@typescript-eslint/restrict-template-expressions": 1,
@@ -16874,7 +16881,7 @@
   },
   "packages/desktop/src/components/WorkspaceMenu.test.tsx": {
    "area": "renderer",
-   "lines": 179,
+   "lines": 170,
    "tests": 15,
    "titles": [
     "WorkspaceMenu > opens a menu, with no file dialog",
@@ -16895,6 +16902,7 @@
    ],
    "imports": [
     "packages/desktop/src/components/WorkspaceMenu.tsx",
+    "packages/desktop/test-support/workspace-service-mock.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -16909,7 +16917,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2982619a 2026-09-24",
-   "lastCommit": "599b160e 2026-11-22",
+   "lastCommit": "76a8a520 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 13,
     "@typescript-eslint/no-unnecessary-condition": 1,
@@ -16945,7 +16953,7 @@
   },
   "packages/desktop/src/components/WorkspaceSetup.test.tsx": {
    "area": "renderer",
-   "lines": 76,
+   "lines": 66,
    "tests": 4,
    "titles": [
     "the failure card > says where the open stopped, and no longer sends you to the data folder",
@@ -16955,6 +16963,7 @@
    ],
    "imports": [
     "packages/desktop/src/components/WorkspaceSetup.tsx",
+    "packages/desktop/test-support/workspace-service-mock.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -16969,7 +16978,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b94d77b7 2026-12-02",
-   "lastCommit": "b94d77b7 2026-12-02",
+   "lastCommit": "76a8a520 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -17365,7 +17374,7 @@
   },
   "packages/desktop/src/contexts/DataVersion.test.tsx": {
    "area": "renderer",
-   "lines": 490,
+   "lines": 486,
    "tests": 18,
    "titles": [
     "a change set lands on what the window shows > lands with the edit that made it, in one commit, after its caret",
@@ -17394,6 +17403,7 @@
     "packages/desktop/src/services/data-version-bridge.ts",
     "packages/desktop/src/services/local-data-service.ts",
     "packages/desktop/test-support/block-rows.ts",
+    "packages/desktop/test-support/children-service-mock.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -17408,7 +17418,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "a5e39e87 2026-10-24",
-   "lastCommit": "3806e47c 2026-12-04",
+   "lastCommit": "76a8a520 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 8,
     "@typescript-eslint/no-confusing-void-expression": 49,
@@ -17481,7 +17491,7 @@
   },
   "packages/desktop/src/hooks/useAutoRenamePills.test.tsx": {
    "area": "renderer",
-   "lines": 162,
+   "lines": 164,
    "tests": 5,
    "titles": [
     "useAutoRenamePills > renames a tracking pill when its target content changes",
@@ -17502,11 +17512,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 5,
+   "fixedWaits": 2,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "492b6d2e 2026-05-19",
-   "lastCommit": "7afb265e 2026-12-04",
+   "lastCommit": "26ce5eb4 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 1,
     "@typescript-eslint/no-non-null-assertion": 4,
@@ -17595,7 +17605,7 @@
   },
   "packages/desktop/src/hooks/useChildren.test.tsx": {
    "area": "renderer",
-   "lines": 303,
+   "lines": 299,
    "tests": 10,
    "titles": [
     "useChildren and the one-commit bump > hands two lists over in one render",
@@ -17615,6 +17625,7 @@
     "packages/desktop/src/services/data-version-bridge.ts",
     "packages/desktop/src/services/local-data-service.ts",
     "packages/desktop/test-support/block-rows.ts",
+    "packages/desktop/test-support/children-service-mock.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -17629,7 +17640,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "5d24bbbc 2026-09-29",
-   "lastCommit": "3806e47c 2026-12-04",
+   "lastCommit": "76a8a520 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 7,
     "@typescript-eslint/no-confusing-void-expression": 16,
@@ -18466,7 +18477,7 @@
   },
   "packages/desktop/src/lib/enter-hold.test.ts": {
    "area": "renderer",
-   "lines": 189,
+   "lines": 180,
    "tests": 8,
    "titles": [
     "holdEnterTyping > types what was typed on the row being left into the new row",
@@ -18487,7 +18498,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fd57f1bc 2026-11-25",
-   "lastCommit": "86fe45bc 2026-12-04",
+   "lastCommit": "26ce5eb4 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-deprecated": 9,
@@ -20874,7 +20885,7 @@
   },
   "packages/desktop/src/styles/building-blocks.test.ts": {
    "area": "renderer",
-   "lines": 427,
+   "lines": 416,
    "tests": 18,
    "titles": [
     "a text field is drawn by TextInput > no text field is drawn by hand",
@@ -20896,14 +20907,16 @@
     "an empty state is drawn by EmptyState > no element wears an -empty or -none class unless it is an EmptyState",
     "an empty state is drawn by EmptyState > the empty-class allow-list has no dead entries"
    ],
-   "imports": [],
+   "imports": [
+    "packages/desktop/test-support/css-rule.ts"
+   ],
    "mocks": [],
    "walk": false,
    "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "77a06378 2026-11-21",
-   "lastCommit": "8b7d7a37 2026-12-04",
+   "lastCommit": "02ea638e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 4,
     "@typescript-eslint/no-non-null-assertion": 10,
@@ -20946,7 +20959,7 @@
   },
   "packages/desktop/src/styles/corners.test.ts": {
    "area": "renderer",
-   "lines": 164,
+   "lines": 149,
    "tests": 8,
    "titles": [
     "every corner follows the squircle > the four radius tokens hold the squircle values",
@@ -20958,14 +20971,16 @@
     "every corner follows the squircle > the allow-list has no dead entries",
     "every corner follows the squircle > --radius-pill appears nowhere"
    ],
-   "imports": [],
+   "imports": [
+    "packages/desktop/test-support/css-rule.ts"
+   ],
    "mocks": [],
    "walk": false,
    "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "07ddaeaa 2026-11-22",
-   "lastCommit": "8b7d7a37 2026-12-04",
+   "lastCommit": "02ea638e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 3,
     "@typescript-eslint/prefer-string-starts-ends-with": 1
@@ -22002,8 +22017,8 @@
   },
   "packages/org/src/merge.test.ts": {
    "area": "org",
-   "lines": 202,
-   "tests": 24,
+   "lines": 309,
+   "tests": 35,
    "titles": [
     "mergeOrg > gives back the text when nothing changed, line for line",
     "mergeOrg > takes a side that alone changed a block",
@@ -22028,7 +22043,18 @@
     "mergeOrg at its edges > takes lines both sides changed to the same lines, with no conflict",
     "mergeOrg at its edges > keeps a block deleted on both sides gone",
     "mergeOrg at its edges > keeps a row new on each side, under different parents",
-    "mergeOrg at its edges > takes a block moved on one side among its new siblings, after the sibling it followed and Aleph’s row at the same place"
+    "mergeOrg at its edges > takes a block moved on one side among its new siblings, after the sibling it followed and Aleph’s row at the same place",
+    "mergeOrg, the paths the cases above leave > reads a line that begins with an asterisk but is no heading as text of the block above",
+    "mergeOrg, the paths the cases above leave > finds a heading’s id after its planning line, and takes a drawer left unclosed for one with no id",
+    "mergeOrg, the paths the cases above leave > stops a drawer at the next heading, so an id below it is no id of the heading above",
+    "mergeOrg, the paths the cases above leave > keeps a placement line to a node in its list, apart from a reference to it",
+    "mergeOrg, the paths the cases above leave > keeps two headings with the same words under one parent as two blocks",
+    "mergeOrg, the paths the cases above leave > takes a block Aleph deleted when the file left it alone, and keeps one both changed that has no id as Aleph’s",
+    "mergeOrg, the paths the cases above leave > keeps Aleph’s lines before the first heading when both sides changed them, with no copy",
+    "mergeOrg, the paths the cases above leave > puts a block the file moved where Aleph left it, in the file’s order, when its new parent is gone",
+    "mergeOrg, the paths the cases above leave > writes two blocks each moved under the other once, at the end of the file",
+    "mergeOrg, the paths the cases above leave > ends the merged text with a newline when either side’s text does, and with none when neither does",
+    "mergeOrg, the paths the cases above leave > puts an insertion whose preceding keys are gone after the nearest one that stays"
    ],
    "imports": [
     "packages/org/src/merge.ts"
@@ -22039,7 +22065,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e4c174a6 2026-10-19",
-   "lastCommit": "5a8d1086 2026-12-04",
+   "lastCommit": "aa90eced 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unnecessary-template-expression": 2,
     "@typescript-eslint/restrict-template-expressions": 1
@@ -23105,8 +23131,8 @@
   },
   "packages/shared/src/outline-edits-gestures.test.ts": {
    "area": "shared",
-   "lines": 322,
-   "tests": 22,
+   "lines": 467,
+   "tests": 28,
    "titles": [
     "a tick at the key > writes the box from before to after, and nothing else",
     "a tick at the key > leaves to the main process a tick that changes nothing, a row of another kind, a row with no facts and a repeating task",
@@ -23119,10 +23145,16 @@
     "a selection’s Tab and Shift+Tab at the key > Tab goes the main process’s way when the row above is a clone or its list is unread",
     "a selection’s Tab and Shift+Tab at the key > Shift+Tab puts each selected row right after its parent, in order",
     "a selection’s Tab and Shift+Tab at the key > Shift+Tab goes the main process’s way out of a list a view orders, and for a run that empties a wrapper",
+    "a selection’s Tab and Shift+Tab at its edges > Tab leaves a row of the Library where it is, and goes the main process’s way for a target that is not a plain list or already holds the node",
+    "a selection’s Tab and Shift+Tab at its edges > Shift+Tab leaves a row whose parent is a top row or in the Library where it is, and goes the main process’s way when the outer list is unread, holds the node, or the row is not in its list",
     "a note, a tick and an unwrap landed on the lists > lands a note on every row that shows the block in your order, and leaves a list a view orders to its read",
     "a note, a tick and an unwrap landed on the lists > lands a tick on the row and counts it in its parent: a done task adds to done, an undone one takes it away",
     "a note, a tick and an unwrap landed on the lists > takes a done task out of the list of a parent whose view hides them",
     "a note, a tick and an unwrap landed on the lists > turns a wrapper back into a clone of its node, where a list shows it, counted in its parent",
+    "a note and a tick on a row with other names > keeps the names and their place among the row’s keys through a note",
+    "a note and a tick on a row with other names > keeps the names and their place through a tick to done, the box and the time before them",
+    "a row made under a parent whose view hides done tasks > counts a done row in its parent where the view shows done tasks, and not where it hides them",
+    "a row made under a parent whose view hides done tasks > counts a task still to do in either case",
     "a row brought back from the trash > lands at its position in its parent’s list and is counted there",
     "a row brought back from the trash > is counted but not shown, a done task under a parent whose view hides them",
     "a row brought back from the trash > lands nowhere when the window kept no row for it",
@@ -23143,14 +23175,14 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "3b7953ea 2026-12-04",
-   "lastCommit": "f4436bf9 2026-12-04",
+   "lastCommit": "749c59ab 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "packages/shared/src/outline-edits.test.ts": {
    "area": "shared",
-   "lines": 796,
-   "tests": 61,
+   "lines": 819,
+   "tests": 62,
    "titles": [
     "a move’s fill token > goes on each move under a new parent, and on nothing else",
     "a move’s fill token > leaves a move that carries one, or an undo’s move back, as it is",
@@ -23208,6 +23240,7 @@
     "a Duplicate copied whole at the key > leaves to the main process a row whose view hides its done rows, even with none shown",
     "a Duplicate copied whole at the key > leaves to the main process a row whose filter may hide its rows, even with none shown",
     "a Duplicate copied whole at the key > copies a row its tags make a task, with its box taken off, with none",
+    "a Duplicate copied whole at the key > leaves to the main process a row of another kind, a code block, a clipping, a clone below the top, and a Duplicate onto a row it replaces",
     "a Duplicate copied whole at the key > still copies a row whose view only shows fields, with no rows",
     "a redo of rows made at the key > brings a Duplicate's copy back with its rows under it, counted",
     "a redo of rows made at the key > brings a plain Duplicate of a row with rows back with its rows under it",
@@ -23227,7 +23260,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a1c6885d 2026-10-26",
-   "lastCommit": "3b7953ea 2026-12-04",
+   "lastCommit": "ee614851 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 1,
     "@typescript-eslint/no-non-null-assertion": 156,
@@ -26841,6 +26874,7 @@
   },
   "packages/desktop/electron/main/services/trail-keep.ts": {
    "tests": [
+    "packages/desktop/electron/main/document/devices.test.ts",
     "packages/desktop/electron/main/org-sync/kept-index.test.ts",
     "packages/desktop/electron/main/services/trail-keep.test.ts"
    ],
@@ -27016,6 +27050,7 @@
     "packages/desktop/electron/main/org-sync/calendar-times.test.ts",
     "packages/desktop/electron/main/org-sync/kept-index.test.ts",
     "packages/desktop/electron/main/org-sync/snapshot.test.ts",
+    "packages/desktop/electron/main/org-sync/trash-render.test.ts",
     "packages/desktop/electron/main/services/kept-during-write.test.ts",
     "packages/desktop/electron/main/services/library-view.test.ts",
     "packages/desktop/electron/main/services/list-filter.test.ts",
@@ -28762,6 +28797,7 @@
     "packages/desktop/electron/main/org-sync/tag-authoring.test.ts",
     "packages/desktop/electron/main/org-sync/tag-colours.test.ts",
     "packages/desktop/electron/main/org-sync/tag-integrity.test.ts",
+    "packages/desktop/electron/main/org-sync/trash-render.test.ts",
     "packages/desktop/electron/main/org-sync/value-times.test.ts",
     "packages/desktop/electron/main/phone-captures.test.ts",
     "packages/desktop/electron/main/rebuild-behind.test.ts",
