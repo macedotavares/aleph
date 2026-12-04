@@ -40,8 +40,8 @@
           "over500": 16
         },
         "desktop/electron": {
-          "files": 546,
-          "lines": 138031,
+          "files": 549,
+          "lines": 138056,
           "over1000": 15,
           "over2000": 3,
           "over500": 63
@@ -55,7 +55,7 @@
         },
         "desktop/src": {
           "files": 608,
-          "lines": 102132,
+          "lines": 102093,
           "over1000": 13,
           "over2000": 2,
           "over500": 32
@@ -83,7 +83,7 @@
         },
         "org/src": {
           "files": 61,
-          "lines": 11674,
+          "lines": 11718,
           "over1000": 0,
           "over2000": 0,
           "over500": 5
@@ -110,8 +110,8 @@
           "over500": 0
         },
         "shared/src": {
-          "files": 123,
-          "lines": 16766,
+          "files": 124,
+          "lines": 16812,
           "over1000": 2,
           "over2000": 0,
           "over500": 3
@@ -154,15 +154,15 @@
       },
       "byKind": {
         "source": {
-          "files": 897,
-          "lines": 174176,
+          "files": 900,
+          "lines": 174171,
           "over1000": 26,
           "over2000": 4,
           "over500": 70
         },
         "test": {
-          "files": 791,
-          "lines": 153592,
+          "files": 792,
+          "lines": 153673,
           "over1000": 6,
           "over2000": 1,
           "over500": 50
@@ -184,8 +184,8 @@
           "over500": 0
         },
         "desktop": {
-          "files": 1503,
-          "lines": 306444,
+          "files": 1506,
+          "lines": 306430,
           "over1000": 31,
           "over2000": 5,
           "over500": 116
@@ -199,14 +199,14 @@
         },
         "org": {
           "files": 63,
-          "lines": 11719,
+          "lines": 11763,
           "over1000": 0,
           "over2000": 0,
           "over500": 5
         },
         "shared": {
-          "files": 125,
-          "lines": 16908,
+          "files": 126,
+          "lines": 16954,
           "over1000": 2,
           "over2000": 0,
           "over500": 3
@@ -231,10 +231,10 @@
             "lines": 2082
           },
           {
-            "changes": 151,
+            "changes": 154,
             "cyclomatic": 613,
             "file": "packages/desktop/electron/main/services/blocks.ts",
-            "hotspot": 92563,
+            "hotspot": 94402,
             "kind": "source",
             "lines": 4081
           },
@@ -247,10 +247,10 @@
             "lines": 3308
           },
           {
-            "changes": 121,
-            "cyclomatic": 394,
+            "changes": 124,
+            "cyclomatic": 395,
             "file": "packages/desktop/electron/main/services/placements.ts",
-            "hotspot": 47674,
+            "hotspot": 48980,
             "kind": "source",
             "lines": 3044
           },
@@ -386,13 +386,13 @@
             "file": "packages/desktop/electron/main/session/save.ts",
             "line": 50,
             "name": "Function 'installSave'",
-            "value": 721
+            "value": 722
           },
           {
             "file": "packages/desktop/electron/main/ipc/index.ts",
             "line": 136,
             "name": "Function 'registerIpc'",
-            "value": 638
+            "value": 646
           },
           {
             "file": "packages/desktop/electron/main/session/reload.ts",
@@ -422,7 +422,7 @@
             "file": "packages/desktop/src/components/SearchSetupPanel.tsx",
             "line": 335,
             "name": "Function 'SearchSetupPanel'",
-            "value": 539
+            "value": 543
           },
           {
             "file": "packages/desktop/electron/main/statement-scans.test.ts",
@@ -532,7 +532,7 @@
         {
           "file": "packages/desktop/electron/main/services/search.ts",
           "kind": "source",
-          "lines": 1692
+          "lines": 1689
         },
         {
           "file": "packages/desktop/src/lib/graph-gl.ts",
@@ -547,7 +547,7 @@
         {
           "file": "packages/desktop/electron/main/document/document.ts",
           "kind": "source",
-          "lines": 1669
+          "lines": 1653
         },
         {
           "file": "packages/desktop/e2e/undo-gestures.spec.ts",
@@ -560,19 +560,19 @@
           "lines": 1603
         },
         {
-          "file": "packages/desktop/electron/main/org-sync/load.ts",
-          "kind": "source",
-          "lines": 1520
-        },
-        {
           "file": "packages/desktop/src/App.tsx",
           "kind": "source",
           "lines": 1511
+        },
+        {
+          "file": "packages/desktop/electron/main/org-sync/org-writer.ts",
+          "kind": "source",
+          "lines": 1479
         }
       ],
       "total": {
-        "files": 1745,
-        "lines": 339354,
+        "files": 1749,
+        "lines": 339430,
         "over1000": 33,
         "over2000": 5,
         "over500": 124
@@ -583,7 +583,7 @@
         "byFolder": {
           "desktop/audit": 35,
           "desktop/e2e": 4,
-          "desktop/electron": 206,
+          "desktop/electron": 205,
           "desktop/scripts": 4,
           "desktop/src": 139,
           "desktop/test-support": 3,
@@ -594,13 +594,13 @@
           "site/test": 2
         },
         "byPackage": {
-          "desktop": 391,
+          "desktop": 390,
           "embeddings": 1,
           "org": 31,
           "shared": 28,
           "site": 7
         },
-        "count": 458,
+        "count": 457,
         "worst30": [
           {
             "file": "packages/desktop/electron/main/services/outline-edit.test.ts",
@@ -622,7 +622,7 @@
           },
           {
             "file": "packages/desktop/electron/main/open-workspace.ts",
-            "line": 258,
+            "line": 260,
             "name": "Function 'openWorkspaceIndex'",
             "value": 161
           },
@@ -675,14 +675,8 @@
             "value": 101
           },
           {
-            "file": "packages/desktop/electron/main/org-sync/load.ts",
-            "line": 871,
-            "name": "Generator function 'writeTreeSteps'",
-            "value": 100
-          },
-          {
             "file": "packages/desktop/electron/main/document/translator.ts",
-            "line": 300,
+            "line": 295,
             "name": "Method 'translate'",
             "value": 96
           },
@@ -723,6 +717,12 @@
             "value": 85
           },
           {
+            "file": "packages/desktop/electron/main/org-sync/load.ts",
+            "line": 846,
+            "name": "Generator function 'writeTreeSteps'",
+            "value": 84
+          },
+          {
             "file": "packages/desktop/electron/main/services/outline-edit.test.ts",
             "line": 1187,
             "name": "Async arrow function",
@@ -760,7 +760,7 @@
           },
           {
             "file": "packages/desktop/electron/main/document/document.ts",
-            "line": 1029,
+            "line": 1017,
             "name": "Method 'applyPart'",
             "value": 73
           },
@@ -854,7 +854,7 @@
           },
           {
             "file": "packages/desktop/electron/main/open-workspace.ts",
-            "line": 258,
+            "line": 260,
             "name": "Function 'openWorkspaceIndex'",
             "value": 89
           },
@@ -962,7 +962,7 @@
           },
           {
             "file": "packages/desktop/electron/main/document/translator.ts",
-            "line": 300,
+            "line": 295,
             "name": "Method 'translate'",
             "value": 59
           },
@@ -979,10 +979,10 @@
             "value": 56
           },
           {
-            "file": "packages/desktop/electron/main/org-sync/load.ts",
-            "line": 871,
-            "name": "Generator function 'writeTreeSteps'",
-            "value": 56
+            "file": "packages/desktop/src/components/outline-item/useRowEnter.tsx",
+            "line": 57,
+            "name": "Async arrow function",
+            "value": 54
           }
         ]
       }
@@ -1233,25 +1233,25 @@
             "packages/desktop/electron/main/audit.ts:202",
             "packages/desktop/electron/main/audit.ts:281",
             "packages/desktop/electron/main/audit.ts:340",
-            "packages/desktop/electron/main/audit.ts:384",
-            "packages/desktop/electron/main/audit.ts:526",
+            "packages/desktop/electron/main/audit.ts:385",
+            "packages/desktop/electron/main/audit.ts:527",
             "packages/desktop/electron/main/connections.test.ts:40",
             "packages/desktop/electron/main/document/applier.ts:77",
-            "packages/desktop/electron/main/document/applier.ts:172",
+            "packages/desktop/electron/main/document/applier.ts:167",
             "packages/desktop/electron/main/document/repairs.ts:49",
             "packages/desktop/electron/main/document/repairs.ts:196",
             "packages/desktop/electron/main/document/take-line.test.ts:107",
-            "packages/desktop/electron/main/document/translator.ts:131",
-            "packages/desktop/electron/main/document/translator.ts:145",
-            "packages/desktop/electron/main/document/translator.ts:158",
-            "packages/desktop/electron/main/document/translator.ts:166",
-            "packages/desktop/electron/main/document/translator.ts:509",
-            "packages/desktop/electron/main/document/translator.ts:532",
-            "packages/desktop/electron/main/document/translator.ts:535",
+            "packages/desktop/electron/main/document/translator.ts:126",
+            "packages/desktop/electron/main/document/translator.ts:140",
+            "packages/desktop/electron/main/document/translator.ts:153",
+            "packages/desktop/electron/main/document/translator.ts:161",
+            "packages/desktop/electron/main/document/translator.ts:504",
+            "packages/desktop/electron/main/document/translator.ts:527",
+            "packages/desktop/electron/main/document/translator.ts:530",
             "packages/desktop/electron/main/found-reload.test.ts:58",
             "packages/desktop/electron/main/history/restore.test.ts:211",
-            "packages/desktop/electron/main/ipc/index.ts:366",
             "packages/desktop/electron/main/ipc/index.ts:367",
+            "packages/desktop/electron/main/ipc/index.ts:368",
             "packages/desktop/electron/main/semantic/kernel.test.ts:18",
             "packages/desktop/electron/main/semantic/kernel.ts:38",
             "packages/desktop/electron/main/services/outline-edit.test.ts:375",
@@ -1321,12 +1321,12 @@
         },
         "emptyCatch": {
           "byKind": {
-            "source": 73,
+            "source": 70,
             "test": 54,
             "tooling": 1
           },
           "byPackage": {
-            "desktop": 128
+            "desktop": 125
           },
           "sites": [
             "packages/desktop/audit/harness.ts:425",
@@ -1342,7 +1342,6 @@
             "packages/desktop/electron/main/change-sets.test.ts:806",
             "packages/desktop/electron/main/check-job.ts:53",
             "packages/desktop/electron/main/db/search-words.test.ts:190",
-            "packages/desktop/electron/main/document/device.ts:30",
             "packages/desktop/electron/main/document/devices.test.ts:135",
             "packages/desktop/electron/main/document/devices.test.ts:721",
             "packages/desktop/electron/main/document/devices.test.ts:753",
@@ -1352,19 +1351,18 @@
             "packages/desktop/electron/main/document/document.test.ts:171",
             "packages/desktop/electron/main/document/document.test.ts:194",
             "packages/desktop/electron/main/document/document.test.ts:407",
-            "packages/desktop/electron/main/document/folder.ts:160",
-            "packages/desktop/electron/main/document/folder.ts:262",
+            "packages/desktop/electron/main/document/folder.ts:166",
             "packages/desktop/electron/main/document/take-progress.test.ts:72",
             "packages/desktop/electron/main/history/version-indexes.ts:77",
             "packages/desktop/electron/main/index.ts:326",
-            "packages/desktop/electron/main/keep-page.ts:279",
-            "packages/desktop/electron/main/open-workspace.ts:251",
-            "packages/desktop/electron/main/open-workspace.ts:477",
-            "packages/desktop/electron/main/open-workspace.ts:744",
+            "packages/desktop/electron/main/keep-page.ts:282",
+            "packages/desktop/electron/main/open-workspace.ts:253",
+            "packages/desktop/electron/main/open-workspace.ts:481",
+            "packages/desktop/electron/main/open-workspace.ts:749",
             "packages/desktop/electron/main/org-sync/org-writer.test.ts:193",
             "packages/desktop/electron/main/org-sync/reload.test.ts:405",
-            "packages/desktop/electron/main/org-sync/snapshot.ts:582",
-            "packages/desktop/electron/main/org-sync/snapshot.ts:649",
+            "packages/desktop/electron/main/org-sync/snapshot.ts:583",
+            "packages/desktop/electron/main/org-sync/snapshot.ts:650",
             "packages/desktop/electron/main/save-job.ts:89",
             "packages/desktop/electron/main/semantic/indexer.test.ts:478",
             "packages/desktop/electron/main/services/day-rows.test.ts:103",
@@ -1396,19 +1394,18 @@
             "packages/desktop/electron/main/services/semantic-search.ts:130",
             "packages/desktop/electron/main/services/tag-deletion.test.ts:418",
             "packages/desktop/electron/main/services/tag-deletion.test.ts:426",
-            "packages/desktop/electron/main/services/trash.ts:287",
             "packages/desktop/electron/main/services/unlinked-kept.test.ts:159",
             "packages/desktop/electron/main/session/outside.ts:203",
             "packages/desktop/electron/main/session/role.ts:197",
             "packages/desktop/electron/main/session/save.ts:66",
             "packages/desktop/electron/main/session/save.ts:185",
             "packages/desktop/electron/main/session/swap.ts:163",
-            "packages/desktop/electron/main/site-icons.ts:52",
+            "packages/desktop/electron/main/site-icons.ts:53",
             "packages/desktop/electron/main/startup-log.ts:15",
-            "packages/desktop/electron/main/window-state.ts:55",
+            "packages/desktop/electron/main/window-state.ts:56",
             "packages/desktop/electron/main/workspace-lock.ts:28",
             "packages/desktop/electron/main/workspace-session.ts:454",
-            "packages/desktop/electron/main/workspace-settings.ts:228",
+            "packages/desktop/electron/main/workspace-settings.ts:229",
             "packages/desktop/electron/main/writer-role.test.ts:338",
             "packages/desktop/src/App.tsx:405",
             "packages/desktop/src/App.tsx:1038",
@@ -1458,7 +1455,7 @@
             "packages/desktop/src/services/history/recorded-data-service.ts:679",
             "packages/desktop/test-support/writer-workspace.ts:641"
           ],
-          "total": 128,
+          "total": 125,
           "withoutAnyText": 8
         },
         "eslintDisable": {
@@ -1545,19 +1542,19 @@
         },
         "nonNullAssertions": {
           "byKind": {
-            "source": 1985,
+            "source": 1980,
             "test": 3767,
             "tooling": 476
           },
           "byPackage": {
             "api": 0,
-            "desktop": 5370,
+            "desktop": 5365,
             "embeddings": 19,
             "org": 421,
             "shared": 296,
             "site": 122
           },
-          "total": 6228,
+          "total": 6223,
           "worstFiles": [
             {
               "count": 165,
@@ -1706,16 +1703,16 @@
           "untyped": 13
         },
         "desktop-main": {
-          "correctIdentifiers": 317964,
-          "percent": 98.55,
-          "totalIdentifiers": 322640,
-          "untyped": 4676
+          "correctIdentifiers": 317777,
+          "percent": 98.56,
+          "totalIdentifiers": 322430,
+          "untyped": 4653
         },
         "desktop-renderer": {
-          "correctIdentifiers": 194300,
-          "percent": 98.99,
-          "totalIdentifiers": 196279,
-          "untyped": 1979
+          "correctIdentifiers": 194284,
+          "percent": 99,
+          "totalIdentifiers": 196256,
+          "untyped": 1972
         },
         "embeddings": {
           "correctIdentifiers": 1281,
@@ -1724,16 +1721,16 @@
           "untyped": 24
         },
         "org": {
-          "correctIdentifiers": 24566,
-          "percent": 98.24,
-          "totalIdentifiers": 25006,
+          "correctIdentifiers": 24655,
+          "percent": 98.25,
+          "totalIdentifiers": 25095,
           "untyped": 440
         },
         "shared": {
-          "correctIdentifiers": 31251,
+          "correctIdentifiers": 31325,
           "percent": 98.85,
-          "totalIdentifiers": 31616,
-          "untyped": 365
+          "totalIdentifiers": 31691,
+          "untyped": 366
         },
         "site": {
           "correctIdentifiers": 8822,
@@ -1812,7 +1809,7 @@
           "file": "packages/desktop/electron/main/services/trash-view.test.ts"
         },
         {
-          "count": 59,
+          "count": 58,
           "file": "packages/desktop/electron/main/document/applier.ts"
         },
         {
@@ -1830,9 +1827,9 @@
         "api/src": 3,
         "desktop/(root)": 3,
         "desktop/audit": 33,
-        "desktop/electron": 4037,
+        "desktop/electron": 4000,
         "desktop/scripts": 139,
-        "desktop/src": 3249,
+        "desktop/src": 3162,
         "embeddings/src": 24,
         "org/src": 530,
         "shared/src": 413,
@@ -1843,8 +1840,8 @@
         "site/test": 59
       },
       "byKind": {
-        "source": 4233,
-        "test": 4239,
+        "source": 4119,
+        "test": 4229,
         "tooling": 207
       },
       "byPackage": {
@@ -1868,11 +1865,11 @@
         "desktop": {
           "topRules": [
             {
-              "count": 3606,
+              "count": 3601,
               "rule": "@typescript-eslint/no-non-null-assertion"
             },
             {
-              "count": 1376,
+              "count": 1373,
               "rule": "@typescript-eslint/no-confusing-void-expression"
             },
             {
@@ -1880,7 +1877,7 @@
               "rule": "@typescript-eslint/restrict-template-expressions"
             },
             {
-              "count": 287,
+              "count": 282,
               "rule": "@typescript-eslint/no-unnecessary-condition"
             },
             {
@@ -1888,11 +1885,11 @@
               "rule": "@typescript-eslint/require-await"
             },
             {
-              "count": 144,
+              "count": 142,
               "rule": "@typescript-eslint/no-unnecessary-type-assertion"
             },
             {
-              "count": 104,
+              "count": 102,
               "rule": "@typescript-eslint/no-unsafe-member-access"
             },
             {
@@ -1900,15 +1897,15 @@
               "rule": "@typescript-eslint/no-unused-vars"
             },
             {
-              "count": 50,
-              "rule": "@typescript-eslint/no-misused-promises"
+              "count": 46,
+              "rule": "@typescript-eslint/no-invalid-void-type"
             },
             {
-              "count": 47,
+              "count": 45,
               "rule": "@typescript-eslint/no-unsafe-assignment"
             }
           ],
-          "violations": 7461
+          "violations": 7337
         },
         "embeddings": {
           "topRules": [
@@ -2060,20 +2057,15 @@
         }
       },
       "byRule": {
-        "@typescript-eslint/await-thenable": {
-          "count": 1,
-          "files": 1,
-          "firstSite": "packages/desktop/src/components/PropertyValueOutlineItem.tsx:272"
-        },
         "@typescript-eslint/no-base-to-string": {
-          "count": 9,
-          "files": 9,
-          "firstSite": "packages/desktop/electron/main/connections.ts:161"
+          "count": 3,
+          "files": 3,
+          "firstSite": "packages/desktop/electron/main/ipc/failure.ts:38"
         },
         "@typescript-eslint/no-confusing-void-expression": {
-          "count": 1389,
-          "files": 338,
-          "firstSite": "packages/desktop/electron/main/audit.ts:433"
+          "count": 1386,
+          "files": 336,
+          "firstSite": "packages/desktop/electron/main/audit.ts:434"
         },
         "@typescript-eslint/no-deprecated": {
           "count": 22,
@@ -2091,9 +2083,9 @@
           "firstSite": "packages/desktop/electron/main/copy-review.test.ts:16"
         },
         "@typescript-eslint/no-floating-promises": {
-          "count": 36,
-          "files": 17,
-          "firstSite": "packages/desktop/electron/main/link-preview.ts:121"
+          "count": 2,
+          "files": 1,
+          "firstSite": "packages/desktop/src/components/Outliner.tsx:374"
         },
         "@typescript-eslint/no-invalid-void-type": {
           "count": 46,
@@ -2106,9 +2098,9 @@
           "firstSite": "packages/desktop/electron/main/document/document.test.ts:490"
         },
         "@typescript-eslint/no-misused-promises": {
-          "count": 50,
-          "files": 14,
-          "firstSite": "packages/desktop/src/App.tsx:267"
+          "count": 14,
+          "files": 2,
+          "firstSite": "packages/desktop/src/components/Outliner.tsx:914"
         },
         "@typescript-eslint/no-misused-spread": {
           "count": 7,
@@ -2116,14 +2108,14 @@
           "firstSite": "packages/desktop/electron/main/first-run.test.ts:69"
         },
         "@typescript-eslint/no-non-null-assertion": {
-          "count": 4456,
-          "files": 500,
+          "count": 4451,
+          "files": 498,
           "firstSite": "packages/desktop/audit/budget-check.ts:75"
         },
         "@typescript-eslint/no-redundant-type-constituents": {
           "count": 1,
           "files": 1,
-          "firstSite": "packages/desktop/electron/main/services/places.ts:87"
+          "firstSite": "packages/desktop/electron/main/services/places.ts:83"
         },
         "@typescript-eslint/no-this-alias": {
           "count": 1,
@@ -2133,11 +2125,11 @@
         "@typescript-eslint/no-unnecessary-boolean-literal-compare": {
           "count": 6,
           "files": 5,
-          "firstSite": "packages/desktop/electron/main/capture-window.ts:289"
+          "firstSite": "packages/desktop/electron/main/capture-window.ts:291"
         },
         "@typescript-eslint/no-unnecessary-condition": {
-          "count": 307,
-          "files": 108,
+          "count": 302,
+          "files": 105,
           "firstSite": "packages/desktop/electron/main/change-sets.test.ts:381"
         },
         "@typescript-eslint/no-unnecessary-template-expression": {
@@ -2146,14 +2138,14 @@
           "firstSite": "packages/desktop/electron/main/session/reload.ts:333"
         },
         "@typescript-eslint/no-unnecessary-type-assertion": {
-          "count": 230,
+          "count": 228,
           "files": 97,
           "firstSite": "packages/desktop/electron/main/audit.ts:188"
         },
         "@typescript-eslint/no-unnecessary-type-conversion": {
           "count": 15,
           "files": 6,
-          "firstSite": "packages/desktop/electron/main/ipc/index.ts:759"
+          "firstSite": "packages/desktop/electron/main/ipc/index.ts:767"
         },
         "@typescript-eslint/no-unnecessary-type-parameters": {
           "count": 7,
@@ -2161,13 +2153,13 @@
           "firstSite": "packages/desktop/electron/main/ipc/registry.ts:82"
         },
         "@typescript-eslint/no-unsafe-argument": {
-          "count": 42,
-          "files": 21,
-          "firstSite": "packages/desktop/electron/main/audit.ts:435"
+          "count": 40,
+          "files": 19,
+          "firstSite": "packages/desktop/electron/main/audit.ts:436"
         },
         "@typescript-eslint/no-unsafe-assignment": {
-          "count": 63,
-          "files": 25,
+          "count": 61,
+          "files": 23,
           "firstSite": "packages/desktop/electron/main/copy-review.test.ts:16"
         },
         "@typescript-eslint/no-unsafe-call": {
@@ -2181,8 +2173,8 @@
           "firstSite": "packages/desktop/electron/main/capture-window.ts:93"
         },
         "@typescript-eslint/no-unsafe-member-access": {
-          "count": 108,
-          "files": 14,
+          "count": 106,
+          "files": 12,
           "firstSite": "packages/desktop/electron/main/change-sets.test.ts:337"
         },
         "@typescript-eslint/no-unsafe-return": {
@@ -2208,7 +2200,7 @@
         "@typescript-eslint/prefer-promise-reject-errors": {
           "count": 3,
           "files": 2,
-          "firstSite": "packages/desktop/electron/main/ipc/index.ts:264"
+          "firstSite": "packages/desktop/electron/main/ipc/index.ts:265"
         },
         "@typescript-eslint/require-await": {
           "count": 218,
@@ -2216,9 +2208,9 @@
           "firstSite": "packages/api/src/services/blocks.ts:5"
         },
         "@typescript-eslint/restrict-plus-operands": {
-          "count": 13,
-          "files": 9,
-          "firstSite": "packages/desktop/electron/main/link-preview.ts:42"
+          "count": 11,
+          "files": 7,
+          "firstSite": "packages/desktop/electron/main/org-sync/reload.test.ts:1803"
         },
         "@typescript-eslint/restrict-template-expressions": {
           "count": 1365,
@@ -2231,8 +2223,8 @@
           "firstSite": "packages/desktop/electron/main/audit.ts:277"
         },
         "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-          "count": 21,
-          "files": 13,
+          "count": 15,
+          "files": 9,
           "firstSite": "packages/desktop/electron/main/audit.ts:146"
         },
         "no-control-regex": {
@@ -2250,11 +2242,6 @@
           "files": 3,
           "firstSite": "packages/desktop/src/App.tsx:1058"
         },
-        "no-fallthrough": {
-          "count": 2,
-          "files": 1,
-          "firstSite": "packages/desktop/electron/main/services/search.ts:214"
-        },
         "no-irregular-whitespace": {
           "count": 14,
           "files": 10,
@@ -2266,9 +2253,9 @@
           "firstSite": "packages/desktop/electron/main/org-sync/properties-outline.test.ts:156"
         },
         "no-useless-assignment": {
-          "count": 18,
-          "files": 14,
-          "firstSite": "packages/desktop/electron/main/services/blocks.ts:1829"
+          "count": 2,
+          "files": 2,
+          "firstSite": "packages/desktop/electron/main/services/fields-owed.test.ts:421"
         },
         "prefer-const": {
           "count": 2,
@@ -2282,7 +2269,7 @@
         }
       },
       "bySeverity": {
-        "error": 8679
+        "error": 8555
       },
       "config": "typescript-eslint strictTypeChecked + @eslint/js recommended, inline disables ignored, one run per tsconfig program",
       "filesWithNoProgram": 341,
@@ -2294,12 +2281,12 @@
           "violations": 3
         },
         "desktop-main": {
-          "files": 559,
-          "violations": 4212
+          "files": 562,
+          "violations": 4175
         },
         "desktop-renderer": {
           "files": 608,
-          "violations": 3249
+          "violations": 3162
         },
         "embeddings": {
           "files": 6,
@@ -2310,7 +2297,7 @@
           "violations": 530
         },
         "shared": {
-          "files": 123,
+          "files": 124,
           "violations": 413
         },
         "site": {
@@ -2318,7 +2305,7 @@
           "violations": 248
         }
       },
-      "total": 8679,
+      "total": 8555,
       "worst20Files": [
         {
           "file": "packages/desktop/src/components/GraphView.tsx",
@@ -2348,7 +2335,7 @@
         {
           "file": "packages/desktop/src/contexts/DataVersion.test.tsx",
           "firstLine": 20,
-          "violations": 126
+          "violations": 125
         },
         {
           "file": "packages/desktop/src/lib/graph-settle.ts",
@@ -2424,7 +2411,7 @@
     },
     "05-duplication": {
       "allFiles": {
-        "clones": 830,
+        "clones": 809,
         "crossPackage": [
           {
             "a": "packages/desktop/audit/crdt/buckets.ts:29-39",
@@ -2458,7 +2445,7 @@
           }
         ],
         "crossPackageClones": 6,
-        "duplicatedLines": 8200,
+        "duplicatedLines": 8000,
         "largest20": [
           {
             "a": "packages/org/src/drawer-key-names.test.ts:10-61",
@@ -2561,14 +2548,14 @@
             "lines": 20
           }
         ],
-        "percent": 2.43,
-        "scannedFiles": 1666,
-        "scannedLines": 338007
+        "percent": 2.37,
+        "scannedFiles": 1670,
+        "scannedLines": 338083
       },
       "config": ".jscpd.json",
       "settings": ".jscpd.json, the duplication gate's own configuration (50 tokens, 5 lines, typescript and tsx); \"source\" leaves out tests, e2e, audit, test helpers, fixtures and generated files; \"allFiles\" leaves out build output alone; \"renamed\" also treats names and literals as equal",
       "source": {
-        "clones": 114,
+        "clones": 93,
         "crossPackage": [
           {
             "a": "packages/desktop/src/lib/render-links.ts:207-212",
@@ -2582,7 +2569,7 @@
           }
         ],
         "crossPackageClones": 2,
-        "duplicatedLines": 1196,
+        "duplicatedLines": 996,
         "largest20": [
           {
             "a": "packages/org/src/fragment.ts:88-119",
@@ -2620,11 +2607,6 @@
             "lines": 16
           },
           {
-            "a": "packages/desktop/electron/main/services/paste-rows.ts:764-779",
-            "b": "packages/desktop/src/lib/plain-paste.ts:115-130",
-            "lines": 16
-          },
-          {
             "a": "packages/desktop/src/lib/decoration.ts:322-337",
             "b": "packages/desktop/src/lib/decoration.ts:382-398",
             "lines": 16
@@ -2633,11 +2615,6 @@
             "a": "packages/desktop/src/lib/decoration.ts:388-403",
             "b": "packages/desktop/src/lib/decoration.ts:413-430",
             "lines": 16
-          },
-          {
-            "a": "packages/desktop/electron/main/link-preview.ts:35-49",
-            "b": "packages/desktop/electron/main/site-icons.ts:62-76",
-            "lines": 15
           },
           {
             "a": "packages/desktop/electron/main/services/holders-kept.ts:116-130",
@@ -2655,23 +2632,13 @@
             "lines": 15
           },
           {
-            "a": "packages/desktop/electron/main/org-sync/load.ts:581-594",
-            "b": "packages/desktop/electron/main/services/paste-rows.ts:852-865",
-            "lines": 14
-          },
-          {
             "a": "packages/desktop/electron/main/services/holders-kept.ts:117-130",
             "b": "packages/desktop/electron/main/services/search-kept.ts:196-218",
             "lines": 14
           },
           {
-            "a": "packages/desktop/electron/main/services/tag-children.ts:35-48",
-            "b": "packages/desktop/electron/main/services/tag-lineage.ts:304-318",
-            "lines": 14
-          },
-          {
-            "a": "packages/desktop/src/components/AutocompletePopups.tsx:415-428",
-            "b": "packages/desktop/src/components/AutocompletePopups.tsx:507-520",
+            "a": "packages/desktop/src/components/AutocompletePopups.tsx:431-444",
+            "b": "packages/desktop/src/components/AutocompletePopups.tsx:523-536",
             "lines": 14
           },
           {
@@ -2683,14 +2650,34 @@
             "a": "packages/desktop/src/lib/decoration.ts:324-337",
             "b": "packages/desktop/src/lib/decoration.ts:406-427",
             "lines": 14
+          },
+          {
+            "a": "packages/org/src/merge.ts:75-88",
+            "b": "packages/org/src/sections.ts:44-57",
+            "lines": 14
+          },
+          {
+            "a": "packages/desktop/electron/main/services/holders-kept.ts:102-114",
+            "b": "packages/desktop/electron/main/services/unlinked-kept.ts:86-97",
+            "lines": 13
+          },
+          {
+            "a": "packages/desktop/scripts/related-eval.ts:76-88",
+            "b": "packages/desktop/scripts/trail-eval.ts:69-79",
+            "lines": 13
+          },
+          {
+            "a": "packages/desktop/src/components/Outliner.tsx:527-539",
+            "b": "packages/desktop/src/components/Outliner.tsx:550-562",
+            "lines": 13
           }
         ],
-        "percent": 0.68,
-        "scannedFiles": 849,
-        "scannedLines": 176988
+        "percent": 0.56,
+        "scannedFiles": 852,
+        "scannedLines": 176983
       },
       "sourceRenamed": {
-        "clones": 837,
+        "clones": 812,
         "crossPackage": [
           {
             "a": "packages/desktop/electron/main/document/reader.ts:116-135",
@@ -2773,12 +2760,12 @@
             "lines": 8
           },
           {
-            "a": "packages/desktop/electron/main/services/calendar-blocks.ts:118-126",
-            "b": "packages/org/src/trash.ts:202-210",
-            "lines": 9
+            "a": "packages/desktop/electron/main/services/calendar-blocks.ts:106-126",
+            "b": "packages/org/src/trash.ts:199-210",
+            "lines": 21
           },
           {
-            "a": "packages/desktop/electron/main/services/tag-fields.ts:34-44",
+            "a": "packages/desktop/electron/main/services/tag-fields.ts:35-45",
             "b": "packages/shared/src/block-id.ts:30-34",
             "lines": 11
           },
@@ -2849,7 +2836,7 @@
           }
         ],
         "crossPackageClones": 31,
-        "duplicatedLines": 10946,
+        "duplicatedLines": 10661,
         "largest20": [
           {
             "a": "packages/shared/src/formula/oracle/corpus.ts:62-190",
@@ -2912,11 +2899,6 @@
             "lines": 42
           },
           {
-            "a": "packages/desktop/src/components/BlockContextMenu.tsx:43-81",
-            "b": "packages/desktop/src/components/BlockContextMenu.tsx:46-83",
-            "lines": 39
-          },
-          {
             "a": "packages/shared/src/formula/oracle/corpus.ts:62-99",
             "b": "packages/shared/src/formula/oracle/corpus.ts:193-233",
             "lines": 38
@@ -2950,11 +2932,16 @@
             "a": "packages/desktop/electron/main/services/blocks.ts:18-49",
             "b": "packages/desktop/src/hooks/useBlockEditor.ts:6-36",
             "lines": 32
+          },
+          {
+            "a": "packages/desktop/electron/main/services/blocks.ts:18-49",
+            "b": "packages/desktop/src/services/local-data-service.ts:1-1",
+            "lines": 32
           }
         ],
-        "percent": 6.18,
-        "scannedFiles": 849,
-        "scannedLines": 176988
+        "percent": 6.02,
+        "scannedFiles": 852,
+        "scannedLines": 176983
       }
     },
     "06-dead-code": {
@@ -2962,7 +2949,7 @@
         "api/(root)": 4,
         "api/src": 3,
         "desktop/(root)": 4,
-        "desktop/electron": 126,
+        "desktop/electron": 2,
         "desktop/src": 85,
         "site/src": 4
       },
@@ -2984,7 +2971,7 @@
         "enumMembers": {},
         "exports": {
           "api": 1,
-          "desktop": 173,
+          "desktop": 65,
           "site": 2
         },
         "files": {
@@ -2997,7 +2984,7 @@
         "subpaths": {},
         "types": {
           "api": 1,
-          "desktop": 37,
+          "desktop": 21,
           "site": 2
         },
         "unlisted": {},
@@ -3012,14 +2999,14 @@
         "devDependencies": 3,
         "duplicates": 1,
         "enumMembers": 0,
-        "exports": 176,
+        "exports": 68,
         "files": 1,
         "namespaceMembers": 0,
         "nsExports": 0,
         "nsTypes": 0,
         "optionalPeerDependencies": 0,
         "subpaths": 0,
-        "types": 40,
+        "types": 24,
         "unlisted": 0,
         "unresolved": 0
       },
@@ -3045,114 +3032,6 @@
         "enumMembers": [],
         "exports": [
           "packages/api/src/trpc.ts:27 protectedProcedure",
-          "packages/desktop/electron/main/audit.ts:31 AUDIT",
-          "packages/desktop/electron/main/capture-window.ts:86 openCapture",
-          "packages/desktop/electron/main/change-set-check.ts:48 readTables",
-          "packages/desktop/electron/main/change-set-check.ts:145 expectedNames",
-          "packages/desktop/electron/main/change-set-check.ts:190 missedNames",
-          "packages/desktop/electron/main/connections.ts:26 TOOLS_FILE",
-          "packages/desktop/electron/main/connections.ts:27 GUIDE_FILE",
-          "packages/desktop/electron/main/connections.ts:29 API_PORT",
-          "packages/desktop/electron/main/connections.ts:30 apiPort",
-          "packages/desktop/electron/main/db/graph-text.ts:12 graphText",
-          "packages/desktop/electron/main/db/index.ts:72 ROOT_BLOCK_ID",
-          "packages/desktop/electron/main/db/index.ts:74 DAYS_BLOCK_ID",
-          "packages/desktop/electron/main/db/index.ts:75 TAGS_BLOCK_ID",
-          "packages/desktop/electron/main/db/index.ts:76 PROPERTIES_BLOCK_ID",
-          "packages/desktop/electron/main/db/index.ts:77 FAVORITES_BLOCK_ID",
-          "packages/desktop/electron/main/db/schema.ts:24 contentKindSql",
-          "packages/desktop/electron/main/db/seed.ts:26 DAYS_BLOCK_ID",
-          "packages/desktop/electron/main/db/seed.ts:27 FAVORITES_BLOCK_ID",
-          "packages/desktop/electron/main/db/seed.ts:28 HOME_BLOCK_ID",
-          "packages/desktop/electron/main/db/seed.ts:30 PROPERTIES_BLOCK_ID",
-          "packages/desktop/electron/main/db/seed.ts:31 ROOT_BLOCK_ID",
-          "packages/desktop/electron/main/db/seed.ts:32 TAGS_BLOCK_ID",
-          "packages/desktop/electron/main/db/whole-scans.ts:11 LARGE_TABLES",
-          "packages/desktop/electron/main/document/document.ts:172 filesSignature",
-          "packages/desktop/electron/main/document/document.ts:179 seedPeer",
-          "packages/desktop/electron/main/document/folder.ts:34 encodeRecords",
-          "packages/desktop/electron/main/document/folder.ts:46 decodeRecords",
-          "packages/desktop/electron/main/document/folder.ts:51 decodeRecordsTo",
-          "packages/desktop/electron/main/document/role.ts:27 ROLE_BEAT_MS",
-          "packages/desktop/electron/main/document/translator.ts:74 writeRecord",
-          "packages/desktop/electron/main/document/translator.ts:143 setList",
-          "packages/desktop/electron/main/document/translator.ts:199 writeSettings",
-          "packages/desktop/electron/main/graph-places.ts:50 PLACES_DIR",
-          "packages/desktop/electron/main/history/git.ts:41 gitEnvironment",
-          "packages/desktop/electron/main/history/restore.ts:86 snapshot",
-          "packages/desktop/electron/main/history/restore.ts:112 applySnapshot",
-          "packages/desktop/electron/main/history/version-scan.ts:40 SCAN_CALL_BYTES",
-          "packages/desktop/electron/main/history/workspace-history.ts:281 parseEntry",
-          "packages/desktop/electron/main/ipc/graph-changed.ts:35 LONG_WRITE_CHANNEL",
-          "packages/desktop/electron/main/ipc/guard.ts:16 refusal",
-          "packages/desktop/electron/main/map/map-archive.ts:11 ARCHIVE_SCHEMA",
-          "packages/desktop/electron/main/map/map-pieces.ts:29 KEPT_CAP_BYTES",
-          "packages/desktop/electron/main/map/world-search.ts:10 photonBase",
-          "packages/desktop/electron/main/org-sync/compact.ts:226 settleViews",
-          "packages/desktop/electron/main/org-sync/file-scope.ts:770 joinChanges",
-          "packages/desktop/electron/main/org-sync/load.ts:138 loadIntoSqlite",
-          "packages/desktop/electron/main/org-sync/load.ts:860 writeTree",
-          "packages/desktop/electron/main/org-sync/load.ts:1385 runRepairPasses",
-          "packages/desktop/electron/main/org-sync/snapshot.ts:79 SNAPSHOT_QUIET_MS",
-          "packages/desktop/electron/main/org-sync/snapshot.ts:82 SNAPSHOT_MAX_WAIT_MS",
-          "packages/desktop/electron/main/org-sync/snapshot.ts:537 readSnapshotShas",
-          "packages/desktop/electron/main/save-job.ts:44 SAVE_GROUP_CHARS",
-          "packages/desktop/electron/main/semantic/indexer.ts:80 reachOf",
-          "packages/desktop/electron/main/services/assets.ts:12 ASSETS_DIR",
-          "packages/desktop/electron/main/services/assets.ts:102 usedAssetPaths",
-          "packages/desktop/electron/main/services/blocks.ts:215 deepCopySubtree",
-          "packages/desktop/electron/main/services/blocks.ts:891 filterNamesField",
-          "packages/desktop/electron/main/services/blocks.ts:974 rewriteSavedQueries",
-          "packages/desktop/electron/main/services/blocks.ts:1257 tagsNamed",
-          "packages/desktop/electron/main/services/calendar-blocks.ts:118 calendarOrder",
-          "packages/desktop/electron/main/services/candidates.ts:17 lookupCap",
-          "packages/desktop/electron/main/services/day-rows.ts:94 fillDayRows",
-          "packages/desktop/electron/main/services/graph.ts:172 OPTION_SQL",
-          "packages/desktop/electron/main/services/graph.ts:185 calendarDayHeadings",
-          "packages/desktop/electron/main/services/graph.ts:202 daysByDate",
-          "packages/desktop/electron/main/services/library-filter.ts:35 libraryQuery",
-          "packages/desktop/electron/main/services/own-roles.ts:15 ownTagBlock",
-          "packages/desktop/electron/main/services/placements.ts:307 otherPlaces",
-          "packages/desktop/electron/main/services/placements.ts:1316 removeForGood",
-          "packages/desktop/electron/main/services/places.ts:23 GRAIN_RADIUS",
-          "packages/desktop/electron/main/services/places.ts:87 placeAround",
-          "packages/desktop/electron/main/services/places.ts:234 placeYouHave",
-          "packages/desktop/electron/main/services/row-facts.ts:148 batchLinkFacts",
-          "packages/desktop/electron/main/services/row-facts.ts:207 batchOriginFacts",
-          "packages/desktop/electron/main/services/row-facts.ts:225 batchDateFacts",
-          "packages/desktop/electron/main/services/search-match.ts:60 isHeld",
-          "packages/desktop/electron/main/services/search-match.ts:71 typoNeighbours",
-          "packages/desktop/electron/main/services/search-match.ts:83 wordsHolding",
-          "packages/desktop/electron/main/services/search.ts:80 resolvePropertyKeys",
-          "packages/desktop/electron/main/services/search.ts:162 translate",
-          "packages/desktop/electron/main/services/search.ts:902 hasValuesSql",
-          "packages/desktop/electron/main/services/search.ts:1418 comesBefore",
-          "packages/desktop/electron/main/services/search.ts:1526 searchRows",
-          "packages/desktop/electron/main/services/semantic-documents.ts:70 DOCUMENT_VARIANTS",
-          "packages/desktop/electron/main/services/semantic-documents.ts:85 EXCLUSION_RULES",
-          "packages/desktop/electron/main/services/tag-field-settings.ts:132 holderSections",
-          "packages/desktop/electron/main/services/tag-fields.ts:44 boundFieldIds",
-          "packages/desktop/electron/main/services/tag-tasks.ts:56 effectiveTagTask",
-          "packages/desktop/electron/main/services/tag-tasks.ts:140 blockTaskRule",
-          "packages/desktop/electron/main/services/tag-tasks.ts:204 snapshotField",
-          "packages/desktop/electron/main/services/tag-tasks.ts:279 restoreFieldSnapshot",
-          "packages/desktop/electron/main/services/tag-tasks.ts:297 canBeTask",
-          "packages/desktop/electron/main/services/tag-tasks.ts:350 syncBoxFromField",
-          "packages/desktop/electron/main/services/template-declines.ts:34 templateTargetOf",
-          "packages/desktop/electron/main/services/trail-answer.ts:17 walkedHops",
-          "packages/desktop/electron/main/services/trail-meaning.ts:15 MEANING_REASON",
-          "packages/desktop/electron/main/services/trail-question.ts:22 readTrailEnd",
-          "packages/desktop/electron/main/services/trail-question.ts:33 setTrailQuestion",
-          "packages/desktop/electron/main/services/trail-question.ts:62 trailStops",
-          "packages/desktop/electron/main/services/views.ts:86 viewRowValues",
-          "packages/desktop/electron/main/services/workspace-ops.ts:70 positionAt",
-          "packages/desktop/electron/main/services/workspace-ops.ts:83 localTime",
-          "packages/desktop/electron/main/services/workspace-ops.ts:98 clearField",
-          "packages/desktop/electron/main/services/write-line.ts:93 SLICE_MS",
-          "packages/desktop/electron/main/services/write-line.ts:95 PROGRESS_MS",
-          "packages/desktop/electron/main/workspace-files.ts:191 SETTINGS_COPY",
-          "packages/desktop/electron/main/workspace-lock.ts:18 DEFAULT_LOCK_DIR",
-          "packages/desktop/electron/main/workspace-trash.ts:113 unwrittenAmong",
           "packages/desktop/src/components/CalendarDatePicker.tsx:68 dayBarWidth",
           "packages/desktop/src/components/PropertySettingsRows.tsx:98 ChoiceButton",
           "packages/desktop/src/components/PropertySettingsRows.tsx:320 partOfLine",
@@ -3231,23 +3110,7 @@
         "subpaths": [],
         "types": [
           "packages/api/src/routers/_app.ts:8 AppRouter",
-          "packages/desktop/electron/main/change-set-check.ts:46 Expected",
-          "packages/desktop/electron/main/org-sync/load.ts:628 TreeLink",
-          "packages/desktop/electron/main/org-sync/reload.ts:200 ReadScope",
-          "packages/desktop/electron/main/org-sync/reload.ts:1391 FilesTexts",
-          "packages/desktop/electron/main/rebuild-behind.ts:32 Rebuilt",
-          "packages/desktop/electron/main/semantic/kernel.ts:10 KernelMemory",
-          "packages/desktop/electron/main/semantic/vector-store.ts:39 StoredVector",
-          "packages/desktop/electron/main/services/activity-channels.ts:38 WriteChannel",
-          "packages/desktop/electron/main/services/context.ts:128 DevicesView",
-          "packages/desktop/electron/main/services/search.ts:278 TagLineage",
-          "packages/desktop/electron/main/services/search.ts:281 Resolved",
-          "packages/desktop/electron/main/services/semantic-documents.ts:84 ExclusionRule",
-          "packages/desktop/electron/main/services/take-away.ts:44 TakenRows",
-          "packages/desktop/electron/main/services/trail-question.ts:16 TrailEnd",
-          "packages/desktop/electron/main/workspace-files.ts:62 PositionRow",
           "packages/desktop/electron/main/workspace-session.ts:73 OpenRequest",
-          "packages/desktop/electron/main/workspace.ts:30 WorkspaceStatusKind",
           "packages/desktop/src/components/buttons/SegmentedControl.tsx:15 Segment",
           "packages/desktop/src/components/outliner/RowWindow.tsx:43 WindowEntries",
           "packages/desktop/src/hooks/useBlockDecoration.tsx:100 TrailingChip",
@@ -3276,44 +3139,8 @@
       },
       "worst15FilesByUnusedExports": [
         {
-          "count": 7,
-          "file": "packages/desktop/electron/main/services/search.ts"
-        },
-        {
-          "count": 6,
-          "file": "packages/desktop/electron/main/db/seed.ts"
-        },
-        {
-          "count": 6,
-          "file": "packages/desktop/electron/main/services/tag-tasks.ts"
-        },
-        {
-          "count": 5,
-          "file": "packages/desktop/electron/main/db/index.ts"
-        },
-        {
           "count": 5,
           "file": "packages/desktop/src/services/history/index.ts"
-        },
-        {
-          "count": 4,
-          "file": "packages/desktop/electron/main/change-set-check.ts"
-        },
-        {
-          "count": 4,
-          "file": "packages/desktop/electron/main/connections.ts"
-        },
-        {
-          "count": 4,
-          "file": "packages/desktop/electron/main/org-sync/load.ts"
-        },
-        {
-          "count": 4,
-          "file": "packages/desktop/electron/main/services/blocks.ts"
-        },
-        {
-          "count": 4,
-          "file": "packages/desktop/electron/main/services/trail-question.ts"
         },
         {
           "count": 4,
@@ -3333,14 +3160,50 @@
         },
         {
           "count": 3,
-          "file": "packages/desktop/electron/main/document/folder.ts"
+          "file": "packages/desktop/src/hooks/useLongWrite.ts"
+        },
+        {
+          "count": 3,
+          "file": "packages/desktop/src/lib/calendar.ts"
+        },
+        {
+          "count": 3,
+          "file": "packages/desktop/src/lib/emoji-panel.ts"
+        },
+        {
+          "count": 3,
+          "file": "packages/desktop/src/lib/graph-layout.ts"
+        },
+        {
+          "count": 3,
+          "file": "packages/desktop/src/lib/render-links.ts"
+        },
+        {
+          "count": 3,
+          "file": "packages/site/src/lib/graph-layout.ts"
+        },
+        {
+          "count": 2,
+          "file": "packages/desktop/src/components/PropertySettingsRows.tsx"
+        },
+        {
+          "count": 2,
+          "file": "packages/desktop/src/hooks/usePortalTarget.ts"
+        },
+        {
+          "count": 2,
+          "file": "packages/desktop/src/lib/code-highlight.ts"
+        },
+        {
+          "count": 2,
+          "file": "packages/desktop/src/lib/day-stream.ts"
         }
       ]
     },
     "07-architecture": {
       "config": ".dependency-cruiser.cjs",
-      "cruisedDependencies": 8834,
-      "cruisedModules": 1816,
+      "cruisedDependencies": 8850,
+      "cruisedModules": 1820,
       "cycles": [
         "packages/desktop/electron/main/db/index.ts > packages/desktop/electron/main/db/migrations/index.ts > packages/desktop/electron/main/db/query-functions.ts > packages/desktop/electron/main/services/value-labels.ts > packages/desktop/electron/main/services/placements.ts > packages/desktop/electron/main/services/blocks.ts > packages/desktop/electron/main/services/node-sources.ts > packages/desktop/electron/main/services/kept-counts.ts > packages/desktop/electron/main/services/clone-rule.ts > packages/desktop/electron/main/services/calendar-blocks.ts > packages/desktop/electron/main/services/context.ts > packages/desktop/electron/main/history/version-indexes.ts",
         "packages/desktop/electron/main/db/index.ts > packages/desktop/electron/main/db/migrations/index.ts > packages/desktop/electron/main/db/query-functions.ts > packages/desktop/electron/main/services/value-labels.ts > packages/desktop/electron/main/services/placements.ts > packages/desktop/electron/main/services/blocks.ts > packages/desktop/electron/main/services/take-away.ts > packages/desktop/electron/main/services/trash-held.ts > packages/desktop/electron/main/services/library-filing.ts > packages/desktop/electron/main/services/asset-links.ts > packages/desktop/electron/main/services/context.ts > packages/desktop/electron/main/history/version-indexes.ts",
@@ -5451,10 +5314,10 @@
           "rule": "a channel counts as validated when its handler calls parse, safeParse, validate*, assert* or check*"
         },
         "shellOpenCallSites": [
-          "packages/desktop/electron/main/ipc/index.ts:489 shell.openPath",
-          "packages/desktop/electron/main/ipc/index.ts:492 shell.showItemInFolder",
-          "packages/desktop/electron/main/ipc/index.ts:497 shell.showItemInFolder",
-          "packages/desktop/electron/main/ipc/index.ts:662 shell.openExternal",
+          "packages/desktop/electron/main/ipc/index.ts:490 shell.openPath",
+          "packages/desktop/electron/main/ipc/index.ts:493 shell.showItemInFolder",
+          "packages/desktop/electron/main/ipc/index.ts:498 shell.showItemInFolder",
+          "packages/desktop/electron/main/ipc/index.ts:667 shell.openExternal",
           "packages/desktop/electron/main/menu.ts:135 shell.openExternal",
           "packages/desktop/electron/main/window-guard.ts:15 shell.openExternal",
           "packages/desktop/electron/main/window-guard.ts:21 shell.openExternal",
@@ -5463,7 +5326,7 @@
           "packages/desktop/electron/main/workspace.ts:223 shell.openExternal"
         ],
         "sqlBuiltByInterpolation": {
-          "inSource": 364,
+          "inSource": 356,
           "inTestsAndTooling": 42,
           "sites": [
             "packages/desktop/electron/main/change-set-check.ts:52",
@@ -5475,7 +5338,6 @@
             "packages/desktop/electron/main/change-sets.ts:582",
             "packages/desktop/electron/main/change-sets.ts:583",
             "packages/desktop/electron/main/change-sets.ts:608",
-            "packages/desktop/electron/main/db/links.ts:115",
             "packages/desktop/electron/main/db/migrations/v13.ts:14",
             "packages/desktop/electron/main/db/migrations/v17.ts:20",
             "packages/desktop/electron/main/db/migrations/v17.ts:79",
@@ -5492,21 +5354,21 @@
             "packages/desktop/electron/main/db/relabel.ts:24",
             "packages/desktop/electron/main/db/relabel.ts:28",
             "packages/desktop/electron/main/db/search-words.ts:81",
-            "packages/desktop/electron/main/db/seed.ts:63",
+            "packages/desktop/electron/main/db/seed.ts:55",
             "packages/desktop/electron/main/db/whole-scans.ts:29",
-            "packages/desktop/electron/main/document/applier.ts:310",
-            "packages/desktop/electron/main/document/applier.ts:523",
-            "packages/desktop/electron/main/document/applier.ts:526",
-            "packages/desktop/electron/main/document/applier.ts:705",
-            "packages/desktop/electron/main/document/applier.ts:706",
-            "packages/desktop/electron/main/document/applier.ts:733",
-            "packages/desktop/electron/main/document/applier.ts:761",
-            "packages/desktop/electron/main/document/applier.ts:773",
-            "packages/desktop/electron/main/document/applier.ts:789",
-            "packages/desktop/electron/main/document/applier.ts:939",
-            "packages/desktop/electron/main/document/applier.ts:951",
-            "packages/desktop/electron/main/document/applier.ts:962",
-            "packages/desktop/electron/main/document/document.ts:1660",
+            "packages/desktop/electron/main/document/applier.ts:305",
+            "packages/desktop/electron/main/document/applier.ts:518",
+            "packages/desktop/electron/main/document/applier.ts:521",
+            "packages/desktop/electron/main/document/applier.ts:700",
+            "packages/desktop/electron/main/document/applier.ts:701",
+            "packages/desktop/electron/main/document/applier.ts:728",
+            "packages/desktop/electron/main/document/applier.ts:756",
+            "packages/desktop/electron/main/document/applier.ts:768",
+            "packages/desktop/electron/main/document/applier.ts:784",
+            "packages/desktop/electron/main/document/applier.ts:934",
+            "packages/desktop/electron/main/document/applier.ts:946",
+            "packages/desktop/electron/main/document/applier.ts:957",
+            "packages/desktop/electron/main/document/document.ts:1644",
             "packages/desktop/electron/main/document/merge-upkeep.ts:168",
             "packages/desktop/electron/main/document/merge-upkeep.ts:301",
             "packages/desktop/electron/main/document/merge-upkeep.ts:307",
@@ -5518,8 +5380,8 @@
             "packages/desktop/electron/main/document/reader.ts:543",
             "packages/desktop/electron/main/document/repairs.ts:82",
             "packages/desktop/electron/main/document/store.ts:291",
-            "packages/desktop/electron/main/document/translator.ts:605",
-            "packages/desktop/electron/main/document/translator.ts:606",
+            "packages/desktop/electron/main/document/translator.ts:600",
+            "packages/desktop/electron/main/document/translator.ts:601",
             "packages/desktop/electron/main/document/triggers.ts:173",
             "packages/desktop/electron/main/document/triggers.ts:179",
             "packages/desktop/electron/main/document/triggers.ts:187",
@@ -5532,10 +5394,10 @@
             "packages/desktop/electron/main/document/triggers.ts:220",
             "packages/desktop/electron/main/document/triggers.ts:221",
             "packages/desktop/electron/main/document/triggers.ts:225",
-            "packages/desktop/electron/main/graph-places.ts:327",
-            "packages/desktop/electron/main/graph-places.ts:331",
-            "packages/desktop/electron/main/graph-places.ts:399",
+            "packages/desktop/electron/main/graph-places.ts:328",
+            "packages/desktop/electron/main/graph-places.ts:332",
             "packages/desktop/electron/main/graph-places.ts:400",
+            "packages/desktop/electron/main/graph-places.ts:401",
             "packages/desktop/electron/main/history/restore.ts:46",
             "packages/desktop/electron/main/history/restore.ts:105",
             "packages/desktop/electron/main/history/restore.ts:116",
@@ -5544,7 +5406,7 @@
             "packages/desktop/electron/main/history/restore.ts:126",
             "packages/desktop/electron/main/history/restore.ts:174",
             "packages/desktop/electron/main/history/restore.ts:394",
-            "packages/desktop/electron/main/open-workspace.ts:783",
+            "packages/desktop/electron/main/open-workspace.ts:788",
             "packages/desktop/electron/main/org-file-state.ts:205",
             "packages/desktop/electron/main/org-file-state.ts:326",
             "packages/desktop/electron/main/org-sync/clone-repairs.ts:98",
@@ -5557,14 +5419,14 @@
             "packages/desktop/electron/main/org-sync/compact.ts:230",
             "packages/desktop/electron/main/org-sync/date-stamps.ts:19",
             "packages/desktop/electron/main/org-sync/file-scope.ts:206",
-            "packages/desktop/electron/main/org-sync/load.ts:225",
-            "packages/desktop/electron/main/org-sync/load.ts:878",
-            "packages/desktop/electron/main/org-sync/load.ts:1124",
-            "packages/desktop/electron/main/org-sync/load.ts:1134",
-            "packages/desktop/electron/main/org-sync/load.ts:1149",
-            "packages/desktop/electron/main/org-sync/load.ts:1355",
-            "packages/desktop/electron/main/org-sync/load.ts:1362",
-            "packages/desktop/electron/main/org-sync/load.ts:1378",
+            "packages/desktop/electron/main/org-sync/load.ts:224",
+            "packages/desktop/electron/main/org-sync/load.ts:853",
+            "packages/desktop/electron/main/org-sync/load.ts:1070",
+            "packages/desktop/electron/main/org-sync/load.ts:1080",
+            "packages/desktop/electron/main/org-sync/load.ts:1095",
+            "packages/desktop/electron/main/org-sync/load.ts:1301",
+            "packages/desktop/electron/main/org-sync/load.ts:1308",
+            "packages/desktop/electron/main/org-sync/load.ts:1324",
             "packages/desktop/electron/main/org-sync/org-writer.ts:403",
             "packages/desktop/electron/main/org-sync/org-writer.ts:404",
             "packages/desktop/electron/main/org-sync/org-writer.ts:405",
@@ -5646,7 +5508,6 @@
             "packages/desktop/electron/main/services/clippings.ts:125",
             "packages/desktop/electron/main/services/code-blocks.ts:45",
             "packages/desktop/electron/main/services/date-values.ts:24",
-            "packages/desktop/electron/main/services/day-rows.ts:110",
             "packages/desktop/electron/main/services/full-text.ts:30",
             "packages/desktop/electron/main/services/global-search.ts:80",
             "packages/desktop/electron/main/services/global-search.ts:141",
@@ -5655,30 +5516,28 @@
             "packages/desktop/electron/main/services/graph-find.ts:41",
             "packages/desktop/electron/main/services/graph-find.ts:50",
             "packages/desktop/electron/main/services/graph-find.ts:71",
-            "packages/desktop/electron/main/services/graph-kept.ts:142",
-            "packages/desktop/electron/main/services/graph-kept.ts:231",
-            "packages/desktop/electron/main/services/graph-kept.ts:262",
-            "packages/desktop/electron/main/services/graph-kept.ts:392",
-            "packages/desktop/electron/main/services/graph-kept.ts:480",
-            "packages/desktop/electron/main/services/graph-kept.ts:508",
-            "packages/desktop/electron/main/services/graph-kept.ts:606",
-            "packages/desktop/electron/main/services/graph-kept.ts:647",
-            "packages/desktop/electron/main/services/graph-kept.ts:681",
-            "packages/desktop/electron/main/services/graph-kept.ts:784",
+            "packages/desktop/electron/main/services/graph-kept.ts:226",
+            "packages/desktop/electron/main/services/graph-kept.ts:257",
+            "packages/desktop/electron/main/services/graph-kept.ts:387",
+            "packages/desktop/electron/main/services/graph-kept.ts:475",
+            "packages/desktop/electron/main/services/graph-kept.ts:503",
+            "packages/desktop/electron/main/services/graph-kept.ts:601",
+            "packages/desktop/electron/main/services/graph-kept.ts:642",
+            "packages/desktop/electron/main/services/graph-kept.ts:676",
+            "packages/desktop/electron/main/services/graph-kept.ts:779",
             "packages/desktop/electron/main/services/graph.ts:187",
             "packages/desktop/electron/main/services/graph.ts:311",
             "packages/desktop/electron/main/services/holders.ts:194",
-            "packages/desktop/electron/main/services/kept-counts.ts:143",
-            "packages/desktop/electron/main/services/kept-counts.ts:174",
-            "packages/desktop/electron/main/services/kept-counts.ts:218",
-            "packages/desktop/electron/main/services/kept-counts.ts:219",
-            "packages/desktop/electron/main/services/kept-counts.ts:251",
-            "packages/desktop/electron/main/services/kept-counts.ts:286",
+            "packages/desktop/electron/main/services/kept-counts.ts:172",
+            "packages/desktop/electron/main/services/kept-counts.ts:216",
+            "packages/desktop/electron/main/services/kept-counts.ts:217",
+            "packages/desktop/electron/main/services/kept-counts.ts:249",
+            "packages/desktop/electron/main/services/kept-counts.ts:284",
+            "packages/desktop/electron/main/services/kept-counts.ts:291",
             "packages/desktop/electron/main/services/kept-counts.ts:293",
-            "packages/desktop/electron/main/services/kept-counts.ts:295",
-            "packages/desktop/electron/main/services/kept-counts.ts:404",
-            "packages/desktop/electron/main/services/kept-counts.ts:413",
-            "packages/desktop/electron/main/services/kept-counts.ts:446",
+            "packages/desktop/electron/main/services/kept-counts.ts:402",
+            "packages/desktop/electron/main/services/kept-counts.ts:411",
+            "packages/desktop/electron/main/services/kept-counts.ts:444",
             "packages/desktop/electron/main/services/labels-behind.ts:102",
             "packages/desktop/electron/main/services/labels.ts:43",
             "packages/desktop/electron/main/services/labels.ts:71",
@@ -5701,21 +5560,19 @@
             "packages/desktop/electron/main/services/list-filter.ts:64",
             "packages/desktop/electron/main/services/list-kept.ts:231",
             "packages/desktop/electron/main/services/list-kept.ts:405",
-            "packages/desktop/electron/main/services/list-rows.ts:82",
             "packages/desktop/electron/main/services/list-window.ts:115",
             "packages/desktop/electron/main/services/newest-walk.ts:48",
             "packages/desktop/electron/main/services/node-places.ts:72",
             "packages/desktop/electron/main/services/node-places.ts:77",
             "packages/desktop/electron/main/services/node-places.ts:106",
             "packages/desktop/electron/main/services/node-sources.ts:34",
-            "packages/desktop/electron/main/services/place-pins.ts:70",
             "packages/desktop/electron/main/services/place-pins.ts:71",
-            "packages/desktop/electron/main/services/place-pins.ts:79",
-            "packages/desktop/electron/main/services/place-pins.ts:131",
-            "packages/desktop/electron/main/services/place-pins.ts:155",
-            "packages/desktop/electron/main/services/place-pins.ts:156",
-            "packages/desktop/electron/main/services/place-pins.ts:188",
-            "packages/desktop/electron/main/services/place-pins.ts:225",
+            "packages/desktop/electron/main/services/place-pins.ts:72",
+            "packages/desktop/electron/main/services/place-pins.ts:126",
+            "packages/desktop/electron/main/services/place-pins.ts:150",
+            "packages/desktop/electron/main/services/place-pins.ts:151",
+            "packages/desktop/electron/main/services/place-pins.ts:183",
+            "packages/desktop/electron/main/services/place-pins.ts:220",
             "packages/desktop/electron/main/services/placements.ts:415",
             "packages/desktop/electron/main/services/placements.ts:701",
             "packages/desktop/electron/main/services/placements.ts:712",
@@ -5723,12 +5580,12 @@
             "packages/desktop/electron/main/services/placements.ts:1871",
             "packages/desktop/electron/main/services/placements.ts:2496",
             "packages/desktop/electron/main/services/placements.ts:3033",
-            "packages/desktop/electron/main/services/places.ts:330",
+            "packages/desktop/electron/main/services/places.ts:326",
             "packages/desktop/electron/main/services/properties-anchor.ts:19",
             "packages/desktop/electron/main/services/related.ts:54",
             "packages/desktop/electron/main/services/related.ts:85",
             "packages/desktop/electron/main/services/related.ts:162",
-            "packages/desktop/electron/main/services/related.ts:254",
+            "packages/desktop/electron/main/services/related.ts:260",
             "packages/desktop/electron/main/services/row-facts.ts:47",
             "packages/desktop/electron/main/services/row-facts.ts:58",
             "packages/desktop/electron/main/services/row-facts.ts:65",
@@ -5750,35 +5607,33 @@
             "packages/desktop/electron/main/services/search-match.ts:63",
             "packages/desktop/electron/main/services/search-match.ts:73",
             "packages/desktop/electron/main/services/search-match.ts:85",
-            "packages/desktop/electron/main/services/search.ts:104",
-            "packages/desktop/electron/main/services/search.ts:313",
-            "packages/desktop/electron/main/services/search.ts:1098",
-            "packages/desktop/electron/main/services/search.ts:1164",
-            "packages/desktop/electron/main/services/search.ts:1184",
-            "packages/desktop/electron/main/services/search.ts:1193",
-            "packages/desktop/electron/main/services/search.ts:1268",
-            "packages/desktop/electron/main/services/search.ts:1277",
-            "packages/desktop/electron/main/services/search.ts:1479",
-            "packages/desktop/electron/main/services/search.ts:1512",
-            "packages/desktop/electron/main/services/search.ts:1530",
-            "packages/desktop/electron/main/services/semantic-documents.ts:118",
-            "packages/desktop/electron/main/services/semantic-documents.ts:286",
-            "packages/desktop/electron/main/services/semantic-documents.ts:321",
-            "packages/desktop/electron/main/services/semantic-documents.ts:328",
-            "packages/desktop/electron/main/services/semantic-documents.ts:334",
-            "packages/desktop/electron/main/services/tag-children.ts:91",
+            "packages/desktop/electron/main/services/search.ts:310",
+            "packages/desktop/electron/main/services/search.ts:1095",
+            "packages/desktop/electron/main/services/search.ts:1161",
+            "packages/desktop/electron/main/services/search.ts:1181",
+            "packages/desktop/electron/main/services/search.ts:1190",
+            "packages/desktop/electron/main/services/search.ts:1265",
+            "packages/desktop/electron/main/services/search.ts:1274",
+            "packages/desktop/electron/main/services/search.ts:1476",
+            "packages/desktop/electron/main/services/search.ts:1509",
+            "packages/desktop/electron/main/services/search.ts:1527",
+            "packages/desktop/electron/main/services/semantic-documents.ts:114",
+            "packages/desktop/electron/main/services/semantic-documents.ts:282",
+            "packages/desktop/electron/main/services/semantic-documents.ts:317",
+            "packages/desktop/electron/main/services/semantic-documents.ts:324",
+            "packages/desktop/electron/main/services/semantic-documents.ts:330",
+            "packages/desktop/electron/main/services/tag-children.ts:68",
             "packages/desktop/electron/main/services/tag-containers.ts:46",
             "packages/desktop/electron/main/services/tag-field-settings.ts:20",
             "packages/desktop/electron/main/services/tag-field-settings.ts:134",
             "packages/desktop/electron/main/services/tag-field-settings.ts:159",
-            "packages/desktop/electron/main/services/tag-fields.ts:161",
             "packages/desktop/electron/main/services/tag-fields.ts:162",
-            "packages/desktop/electron/main/services/tag-fields.ts:188",
-            "packages/desktop/electron/main/services/tag-fields.ts:204",
-            "packages/desktop/electron/main/services/tag-fields.ts:253",
+            "packages/desktop/electron/main/services/tag-fields.ts:163",
+            "packages/desktop/electron/main/services/tag-fields.ts:189",
+            "packages/desktop/electron/main/services/tag-fields.ts:205",
             "packages/desktop/electron/main/services/tag-fields.ts:254",
             "packages/desktop/electron/main/services/tag-fields.ts:255",
-            "packages/desktop/electron/main/services/tag-fields.ts:303",
+            "packages/desktop/electron/main/services/tag-fields.ts:256",
             "packages/desktop/electron/main/services/tag-join.ts:51",
             "packages/desktop/electron/main/services/tag-join.ts:53",
             "packages/desktop/electron/main/services/tag-join.ts:83",
@@ -5801,12 +5656,12 @@
             "packages/desktop/electron/main/services/take-away.ts:403",
             "packages/desktop/electron/main/services/template-broadcast.ts:46",
             "packages/desktop/electron/main/services/template-broadcast.ts:74",
-            "packages/desktop/electron/main/services/template-broadcast.ts:211",
-            "packages/desktop/electron/main/services/template-broadcast.ts:217",
-            "packages/desktop/electron/main/services/template-broadcast.ts:225",
-            "packages/desktop/electron/main/services/template-broadcast.ts:253",
+            "packages/desktop/electron/main/services/template-broadcast.ts:212",
+            "packages/desktop/electron/main/services/template-broadcast.ts:218",
+            "packages/desktop/electron/main/services/template-broadcast.ts:226",
+            "packages/desktop/electron/main/services/template-broadcast.ts:254",
             "packages/desktop/electron/main/services/template-declines.ts:37",
-            "packages/desktop/electron/main/services/template-declines.ts:170",
+            "packages/desktop/electron/main/services/template-declines.ts:165",
             "packages/desktop/electron/main/services/text-copy.ts:33",
             "packages/desktop/electron/main/services/trail-graph.ts:107",
             "packages/desktop/electron/main/services/trail-graph.ts:146",
@@ -5821,14 +5676,14 @@
             "packages/desktop/electron/main/services/trash.ts:87",
             "packages/desktop/electron/main/services/value-removal.ts:118",
             "packages/desktop/electron/main/services/view-fields.ts:26",
-            "packages/desktop/electron/main/services/views.ts:138",
-            "packages/desktop/electron/main/services/views.ts:148",
-            "packages/desktop/electron/main/services/views.ts:162",
-            "packages/desktop/electron/main/services/views.ts:322",
-            "packages/desktop/electron/main/services/views.ts:332",
-            "packages/desktop/electron/main/services/views.ts:548",
-            "packages/desktop/electron/main/workspace-files.ts:520",
-            "packages/desktop/electron/main/workspace-files.ts:535",
+            "packages/desktop/electron/main/services/views.ts:139",
+            "packages/desktop/electron/main/services/views.ts:149",
+            "packages/desktop/electron/main/services/views.ts:163",
+            "packages/desktop/electron/main/services/views.ts:323",
+            "packages/desktop/electron/main/services/views.ts:333",
+            "packages/desktop/electron/main/services/views.ts:549",
+            "packages/desktop/electron/main/workspace-files.ts:523",
+            "packages/desktop/electron/main/workspace-files.ts:538",
             "packages/desktop/electron/main/workspace-trash.ts:222"
           ]
         },
@@ -5836,8 +5691,8 @@
           "packages/desktop/electron/main/index.ts:199 -> WEB_PREFERENCES",
           "packages/desktop/electron/main/index.ts:278 WEB_PREFERENCES: contextIsolation: true, nodeIntegration: false, sandbox: true",
           "packages/desktop/electron/main/index.ts:599 -> WEB_PREFERENCES",
-          "packages/desktop/electron/main/keep-page.ts:182 sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true",
-          "packages/desktop/electron/main/keep-page.ts:207 sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: false"
+          "packages/desktop/electron/main/keep-page.ts:185 sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true",
+          "packages/desktop/electron/main/keep-page.ts:210 sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: false"
         ]
       },
       "gitleaks": {
@@ -5852,7 +5707,7 @@
         "bySeverity": {
           "WARNING": 2
         },
-        "filesScanned": 1923,
+        "filesScanned": 1927,
         "findings": [
           {
             "at": "packages/desktop/src/components/PillWidget.tsx:535",
@@ -5917,11 +5772,11 @@
         "desktop": {
           "onlys": 15,
           "skips": 0,
-          "sourceFiles": 766,
-          "sourceLines": 155254,
-          "testCases": 4849,
+          "sourceFiles": 769,
+          "sourceLines": 155210,
+          "testCases": 4852,
           "testFiles": 692,
-          "testLines": 140692
+          "testLines": 140722
         },
         "embeddings": {
           "onlys": 0,
@@ -5936,19 +5791,19 @@
           "onlys": 0,
           "skips": 0,
           "sourceFiles": 27,
-          "sourceLines": 6120,
-          "testCases": 386,
+          "sourceLines": 6142,
+          "testCases": 388,
           "testFiles": 35,
-          "testLines": 5589
+          "testLines": 5611
         },
         "shared": {
           "onlys": 0,
           "skips": 0,
           "sourceFiles": 78,
-          "sourceLines": 11721,
-          "testCases": 416,
-          "testFiles": 45,
-          "testLines": 5045
+          "sourceLines": 11738,
+          "testCases": 418,
+          "testFiles": 46,
+          "testLines": 5074
         },
         "site": {
           "onlys": 0,
@@ -5996,9 +5851,9 @@
           "commentsPerCodeLine": 0.149
         },
         "desktop/electron": {
-          "codeLines": 104291,
-          "commentLines": 24413,
-          "commentsPerCodeLine": 0.234
+          "codeLines": 104170,
+          "commentLines": 24548,
+          "commentsPerCodeLine": 0.236
         },
         "desktop/scripts": {
           "codeLines": 2120,
@@ -6006,8 +5861,8 @@
           "commentsPerCodeLine": 0.185
         },
         "desktop/src": {
-          "codeLines": 75419,
-          "commentLines": 19850,
+          "codeLines": 75374,
+          "commentLines": 19856,
           "commentsPerCodeLine": 0.263
         },
         "desktop/test-support": {
@@ -6026,8 +5881,8 @@
           "commentsPerCodeLine": 0.125
         },
         "org/src": {
-          "codeLines": 8515,
-          "commentLines": 2254,
+          "codeLines": 8547,
+          "commentLines": 2261,
           "commentsPerCodeLine": 0.265
         },
         "org/test-support": {
@@ -6046,9 +5901,9 @@
           "commentsPerCodeLine": 0.053
         },
         "shared/src": {
-          "codeLines": 11536,
-          "commentLines": 3836,
-          "commentsPerCodeLine": 0.333
+          "codeLines": 11568,
+          "commentLines": 3845,
+          "commentsPerCodeLine": 0.332
         },
         "site/(root)": {
           "codeLines": 47,
@@ -6083,9 +5938,9 @@
           "commentsPerCodeLine": 0.034
         },
         "desktop": {
-          "codeLines": 232930,
-          "commentLines": 52374,
-          "commentsPerCodeLine": 0.225
+          "codeLines": 232764,
+          "commentLines": 52515,
+          "commentsPerCodeLine": 0.226
         },
         "embeddings": {
           "codeLines": 459,
@@ -6093,13 +5948,13 @@
           "commentsPerCodeLine": 0.118
         },
         "org": {
-          "codeLines": 8549,
-          "commentLines": 2261,
+          "codeLines": 8581,
+          "commentLines": 2268,
           "commentsPerCodeLine": 0.264
         },
         "shared": {
-          "codeLines": 11658,
-          "commentLines": 3843,
+          "codeLines": 11690,
+          "commentLines": 3852,
           "commentsPerCodeLine": 0.33
         },
         "site": {
@@ -6110,7 +5965,7 @@
       },
       "commentsPerCodeLine": {
         "all": 0.23,
-        "source": 0.343,
+        "source": 0.345,
         "test": 0.126
       },
       "fixme": {
@@ -6223,16 +6078,16 @@
             "file": "packages/desktop/electron/main/services/rows-clipboard.ts"
           },
           {
-            "codeLines": 434,
-            "commentLines": 67,
-            "commentsPerCodeLine": 0.154,
-            "file": "packages/desktop/electron/main/audit.ts"
-          },
-          {
             "codeLines": 238,
             "commentLines": 37,
             "commentsPerCodeLine": 0.155,
             "file": "packages/desktop/electron/main/services/workspace-ops.ts"
+          },
+          {
+            "codeLines": 434,
+            "commentLines": 68,
+            "commentsPerCodeLine": 0.157,
+            "file": "packages/desktop/electron/main/audit.ts"
           },
           {
             "codeLines": 395,
@@ -6294,9 +6149,9 @@
             "file": "packages/desktop/src/hooks/usePillModeEditor.ts"
           },
           {
-            "codeLines": 163,
+            "codeLines": 161,
             "commentLines": 123,
-            "commentsPerCodeLine": 0.755,
+            "commentsPerCodeLine": 0.764,
             "file": "packages/desktop/electron/main/services/tag-fields.ts"
           },
           {
@@ -6358,11 +6213,11 @@
           "score": 110182
         },
         {
-          "changes": 151,
+          "changes": 154,
           "cyclomatic": 613,
           "file": "packages/desktop/electron/main/services/blocks.ts",
           "lines": 4081,
-          "score": 92563
+          "score": 94402
         },
         {
           "changes": 322,
@@ -6379,18 +6234,18 @@
           "score": 66880
         },
         {
-          "changes": 121,
-          "cyclomatic": 394,
+          "changes": 124,
+          "cyclomatic": 395,
           "file": "packages/desktop/electron/main/services/placements.ts",
           "lines": 3044,
-          "score": 47674
+          "score": 48980
         },
         {
-          "changes": 84,
+          "changes": 85,
           "cyclomatic": 491,
           "file": "packages/desktop/src/services/history/history-store.ts",
           "lines": 1365,
-          "score": 41244
+          "score": 41735
         },
         {
           "changes": 181,
@@ -6407,32 +6262,25 @@
           "score": 35960
         },
         {
-          "changes": 131,
-          "cyclomatic": 264,
-          "file": "packages/desktop/src/App.tsx",
-          "lines": 1511,
-          "score": 34584
-        },
-        {
-          "changes": 82,
+          "changes": 83,
           "cyclomatic": 420,
           "file": "packages/desktop/src/hooks/useBlockEditor.ts",
           "lines": 1701,
-          "score": 34440
+          "score": 34860
         },
         {
-          "changes": 110,
-          "cyclomatic": 288,
-          "file": "packages/desktop/electron/main/org-sync/load.ts",
-          "lines": 1520,
-          "score": 31680
+          "changes": 132,
+          "cyclomatic": 264,
+          "file": "packages/desktop/src/App.tsx",
+          "lines": 1511,
+          "score": 34848
         },
         {
-          "changes": 108,
+          "changes": 109,
           "cyclomatic": 290,
           "file": "packages/desktop/src/components/PropertyValueOutlineItem.tsx",
           "lines": 1159,
-          "score": 31320
+          "score": 31610
         },
         {
           "changes": 41,
@@ -6442,11 +6290,25 @@
           "score": 31283
         },
         {
-          "changes": 40,
+          "changes": 113,
+          "cyclomatic": 275,
+          "file": "packages/desktop/electron/main/org-sync/load.ts",
+          "lines": 1466,
+          "score": 31075
+        },
+        {
+          "changes": 43,
           "cyclomatic": 628,
           "file": "packages/desktop/electron/main/org-sync/reload.ts",
           "lines": 1961,
-          "score": 25120
+          "score": 27004
+        },
+        {
+          "changes": 63,
+          "cyclomatic": 385,
+          "file": "packages/desktop/electron/main/services/search.ts",
+          "lines": 1689,
+          "score": 24255
         },
         {
           "changes": 71,
@@ -6456,13 +6318,6 @@
           "score": 23998
         },
         {
-          "changes": 60,
-          "cyclomatic": 385,
-          "file": "packages/desktop/electron/main/services/search.ts",
-          "lines": 1692,
-          "score": 23100
-        },
-        {
           "changes": 40,
           "cyclomatic": 532,
           "file": "packages/desktop/src/contexts/DataVersion.tsx",
@@ -6470,25 +6325,25 @@
           "score": 21280
         },
         {
-          "changes": 71,
+          "changes": 72,
           "cyclomatic": 267,
           "file": "packages/desktop/electron/main/ipc/index.ts",
-          "lines": 773,
-          "score": 18957
+          "lines": 781,
+          "score": 19224
         },
         {
-          "changes": 64,
+          "changes": 65,
           "cyclomatic": 285,
           "file": "packages/desktop/electron/main/org-sync/serialize-data.ts",
           "lines": 1280,
-          "score": 18240
+          "score": 18525
         },
         {
-          "changes": 126,
+          "changes": 128,
           "cyclomatic": 133,
           "file": "packages/desktop/electron/main/workspace-session.ts",
           "lines": 678,
-          "score": 16758
+          "score": 17024
         },
         {
           "changes": 21,
@@ -6505,11 +6360,11 @@
           "score": 13717
         },
         {
-          "changes": 26,
-          "cyclomatic": 458,
+          "changes": 29,
+          "cyclomatic": 448,
           "file": "packages/desktop/electron/main/document/document.ts",
-          "lines": 1669,
-          "score": 11908
+          "lines": 1653,
+          "score": 12992
         },
         {
           "changes": 55,
@@ -6526,25 +6381,25 @@
           "score": 11060
         },
         {
-          "changes": 63,
+          "changes": 64,
           "cyclomatic": 153,
           "file": "packages/desktop/electron/main/index.ts",
           "lines": 645,
-          "score": 9639
+          "score": 9792
         },
         {
-          "changes": 26,
-          "cyclomatic": 336,
+          "changes": 29,
+          "cyclomatic": 329,
           "file": "packages/desktop/electron/main/history/workspace-history.ts",
-          "lines": 1267,
-          "score": 8736
+          "lines": 1256,
+          "score": 9541
         },
         {
-          "changes": 34,
+          "changes": 35,
           "cyclomatic": 244,
           "file": "packages/desktop/src/components/outliner/useOutlinerDnD.tsx",
           "lines": 1013,
-          "score": 8296
+          "score": 8540
         },
         {
           "changes": 50,
@@ -6554,11 +6409,11 @@
           "score": 7900
         },
         {
-          "changes": 191,
-          "cyclomatic": 40,
-          "file": "packages/desktop/src/services/local-data-service.ts",
-          "lines": 992,
-          "score": 7640
+          "changes": 24,
+          "cyclomatic": 323,
+          "file": "packages/desktop/electron/main/document/applier.ts",
+          "lines": 976,
+          "score": 7752
         }
       ]
     }
@@ -6571,8 +6426,8 @@
         "lines": 111
       },
       "desktop": {
-        "files": 1503,
-        "lines": 306444
+        "files": 1506,
+        "lines": 306430
       },
       "embeddings": {
         "files": 6,
@@ -6580,11 +6435,11 @@
       },
       "org": {
         "files": 63,
-        "lines": 11719
+        "lines": 11763
       },
       "shared": {
-        "files": 125,
-        "lines": 16908
+        "files": 126,
+        "lines": 16954
       },
       "site": {
         "files": 39,
@@ -6598,11 +6453,11 @@
       "mjs": 9,
       "swift": 33
     },
-    "measuredFiles": 1745,
-    "measuredLines": 339354
+    "measuredFiles": 1749,
+    "measuredLines": 339430
   },
   "source": {
-    "packagesTree": "72e66e408697e8246c52be2dc6c412e4d85b362d"
+    "packagesTree": "293d44c0d35c461d5db583926e1ad0ca9445bb97"
   },
   "tools": {
     "dependency-cruiser": "18.9.0",
@@ -6670,7 +6525,7 @@
       {
         "file": "packages/desktop/audit/budget-check.ts",
         "line": 75,
-        "value": 4456,
+        "value": 4451,
         "what": "rule with most violations (@typescript-eslint/no-non-null-assertion), first site"
       },
       {
@@ -6690,9 +6545,9 @@
     ],
     "06-dead-code": [
       {
-        "file": "packages/desktop/electron/main/services/search.ts",
+        "file": "packages/desktop/src/services/history/index.ts",
         "line": 1,
-        "value": 7,
+        "value": 5,
         "what": "file with most unused exports and types"
       }
     ],
@@ -6734,7 +6589,7 @@
       {
         "file": "packages/desktop/electron/main/change-set-check.ts",
         "line": 52,
-        "value": 364,
+        "value": 356,
         "what": "SQL built by interpolation (first of the count)"
       }
     ],
