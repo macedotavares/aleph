@@ -17,15 +17,14 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createGit } from './git.js'
 import { HISTORY_REPO, historyBundleDir, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
 import { blobId } from '../org-file-state.js'
 import { pruneWorkspaceIndexes, workspaceKey } from '../workspace-index.js'
 import { HOME_BLOCK_ID as HOME, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
+import { GIT } from '../../../test-support/session-waits.js'
 
-const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:END:\n`
 const V1 = `* Root\n${drawer(ROOT)}** Home\n${drawer(HOME)}*** Ana\n${drawer('ana')}*** Rui\n${drawer('rui')}`

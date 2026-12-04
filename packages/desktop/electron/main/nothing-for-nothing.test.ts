@@ -10,7 +10,6 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeFolderText } from './org-sync/test-support.js'
-import { fileURLToPath } from 'node:url'
 import { notifyGraphChanged } from './ipc/graph-changed.js'
 import { readOrgFileState } from './org-file-state.js'
 import { getOrCreateDate, getOrCreateToday, updateBlock } from './services/blocks.js'
@@ -18,6 +17,7 @@ import { workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
+import { GIT } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 vi.mock('./ipc/graph-changed.js', async original => ({
@@ -25,7 +25,6 @@ vi.mock('./ipc/graph-changed.js', async original => ({
   notifyGraphChanged: vi.fn(),
 }))
 
-const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
 const NOTE = 'ee000000-0000-4000-a000-000000000001'
 const DAY = 'ee000000-0000-4000-a000-000000000004'
 const stamp = '[2026-10-08 Thu 09:00]'

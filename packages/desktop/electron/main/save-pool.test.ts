@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { renderFolder } from './org-sync/sync.js'
 import { writeFolderText } from './org-sync/test-support.js'
@@ -26,10 +25,10 @@ import { createWorkspaceSession, type WorkspaceSession } from './workspace-sessi
 import { workspaceKey } from './workspace-index.js'
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
+import { GIT } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
-const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
 const NOTE = 'fb000000-0000-4000-a000-000000000001'
 const stamp = '[2026-10-08 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${stamp}\n:END:\n`

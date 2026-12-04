@@ -6,17 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { GHOST_PREFIX, hostTimeZone } from '@aleph/shared'
 import { splitText } from '@aleph/org'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getChildren } from '../services/placements.js'
 import { VersionIndexes } from './version-indexes.js'
 import { WorkspaceHistory } from './workspace-history.js'
+import { GIT } from '../../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
-const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 const STAMP = '[2026-10-08 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
 const PAGE = 'v0000000-0000-4000-a000-000000000001'

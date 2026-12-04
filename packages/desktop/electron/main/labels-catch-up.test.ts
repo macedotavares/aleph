@@ -18,7 +18,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import type { Database } from 'better-sqlite3'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
@@ -36,6 +35,7 @@ import { createWorkspaceSession, type WorkspaceSession } from './workspace-sessi
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
 import { holderLabels } from '../../test-support/org-text.js'
+import { GIT } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -53,7 +53,6 @@ vi.mock('./workspace-files.js', async importOriginal => {
   }
 })
 
-const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
 const NODE = 'ca000000-0000-4000-a000-000000000001'
 const FIELD = 'ca000000-0000-4000-a000-000000000002'
 const ON_HOME = 'ca000000-0000-4000-a000-000000000003'

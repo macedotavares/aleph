@@ -22,7 +22,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
 import type { WorkspaceReload } from '@aleph/shared'
 import { runCheckJob } from './check-job.js'
@@ -44,7 +43,7 @@ import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { TRASH_FILE } from './workspace-trash.js'
 import { holderLabels } from '../../test-support/org-text.js'
-import { sleep, waitUntil } from '../../test-support/session-waits.js'
+import { sleep, waitUntil, GIT } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -66,7 +65,6 @@ vi.mock('node:fs', async original => {
   }
 })
 
-const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const OTHER = 'aa000000-0000-4000-a000-000000000002'
 const PAGE = 'aa000000-0000-4000-a000-000000000003'

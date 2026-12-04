@@ -10,14 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createGit } from './git.js'
 import { HISTORY_REPO, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
 import { runVersionScan, type ScanFile, type Scanned } from './version-scan.js'
 import { HOME_BLOCK_ID as HOME, LIBRARY_BLOCK_ID as LIBRARY, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
+import { GIT } from '../../../test-support/session-waits.js'
 
-const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 const drawer = (id: string, created = '[2026-01-05 Mon 09:00]') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${created}\n:END:\n`
 /** Home with a row, and a Library of two months, 4,000 pages each, about 1.2 M characters. */
 function text(label: string, gone = false): string {

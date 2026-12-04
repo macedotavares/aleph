@@ -25,7 +25,6 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
 import { generateNKeysBetween, newBlockId, type OutlineOp } from '@aleph/shared'
 import { runCheckJob } from './check-job.js'
@@ -46,6 +45,7 @@ import { TRASH_FILE } from './workspace-trash.js'
 import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { holderLabels } from '../../test-support/org-text.js'
+import { GIT } from '../../test-support/session-waits.js'
 
 const env = vi.hoisted(() => {
   const was = process.env['ALEPH_SAVE_JOB_BLOCKS']
@@ -55,7 +55,6 @@ const env = vi.hoisted(() => {
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
-const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
 const NOTE = 'fd100000-0000-4000-a000-000000000001'
 const TAG = 'fd100000-0000-4000-a000-000000000002'
 const ROWS = 60

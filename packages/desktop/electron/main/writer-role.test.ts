@@ -12,7 +12,6 @@ import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFile
 import { tmpdir } from 'node:os'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
 import { workspaceKey } from './workspace-index.js'
@@ -32,7 +31,7 @@ import { WriteLine } from './services/write-line.js'
 import { holderLabels } from '../../test-support/org-text.js'
 import { LABELS_NOTE_FILE } from './labels-note.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { sleep, waitUntil } from '../../test-support/session-waits.js'
+import { sleep, waitUntil, GIT } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -634,7 +633,6 @@ describe("the folder's copies (EA13c)", () => {
 })
 
 describe('one History (EA13c)', () => {
-  const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
   const repoOf = (name: string) => join(root, `app-${name}`, 'workspaces', workspaceKey(folder), HISTORY_REPO)
   const git = (name: string, args: string[]) => createGit(GIT, repoOf(name)).runSync(args).trim()
   const mainOf = (name: string) => git(name, ['rev-parse', 'main'])
