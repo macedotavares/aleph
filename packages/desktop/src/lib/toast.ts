@@ -77,8 +77,13 @@ export const TOAST_HOLD_MS = 3000
 /** How long a failure holds: a sentence with a consequence needs time to read. */
 export const TOAST_FAILURE_HOLD_MS = 8000
 
-/** How a status's work ended: `done` leaves at once, `cancelled` holds as a toast, `failed` holds `TOAST_FAILURE_HOLD_MS`. */
-export type StatusEnd = 'done' | 'cancelled' | 'failed'
+/**
+ * How a status's work ended: `done` leaves at once, `cancelled` and `held`
+ * hold as a toast (`cancelled` says nothing changed; `held` says what was
+ * done, for a quiet line the person may not have been looking at),
+ * `failed` holds `TOAST_FAILURE_HOLD_MS`.
+ */
+export type StatusEnd = 'done' | 'cancelled' | 'held' | 'failed'
 
 let current: ToastMessage | null = null
 let nextId = 1
@@ -120,8 +125,9 @@ export function showStatus(text: string, bar?: ToastBar, actions: readonly Toast
 /**
  * The status's work is over: its line leaves, saying `text` when given,
  * with no bar and no action. `done` leaves at once; `cancelled` says
- * nothing changed and holds `TOAST_HOLD_MS`; `failed` says what didn't
- * happen and holds `TOAST_FAILURE_HOLD_MS`. A toast that replaced it stays.
+ * nothing changed and `held` says what was done, each holding
+ * `TOAST_HOLD_MS`; `failed` says what didn't happen and holds
+ * `TOAST_FAILURE_HOLD_MS`. A toast that replaced it stays.
  */
 export function clearStatus(text?: string | null, end: StatusEnd = 'done'): void {
   if (current?.status !== 'holding') return
@@ -130,7 +136,7 @@ export function clearStatus(text?: string | null, end: StatusEnd = 'done'): void
   current =
     end === 'failed'
       ? { id, text: said, actions: [], failed: true }
-      : end === 'cancelled'
+      : end === 'cancelled' || end === 'held'
         ? { id, text: said, actions: [] }
         : { id, text: said, actions: [], status: 'ended' }
   tell()
