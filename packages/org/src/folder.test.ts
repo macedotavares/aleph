@@ -5,7 +5,8 @@ import { hostTimeZone, yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { joinFolder, libraryFile, namedByLayout, ownLinesAsTop, splitText } from './folder.js'
 import { serialize, serializeFolder } from './serialize.js'
-import { emptySerializeData, type SerializeData } from './serialize-types.js'
+import type { SerializeData } from './serialize-types.js'
+import { anchoredWorkspace } from '../test-support/org-tests.js'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -24,18 +25,8 @@ const Y2026 = yearBlockId(2026)
 
 /** A small workspace: rows on Home, two Library months, a day, a tag and a field. */
 function workspace(): SerializeData {
-  const data = emptySerializeData(ZONE)
   const created = at(2026, 9, 25, 14)
-  const block = (id: string, content: string, when = created) => data.blocks.set(id, [content, when, when])
-  const place = (parent: string, ...kids: string[]) => data.children.set(parent, kids)
-  block(ROOT_BLOCK_ID, 'Root')
-  block(HOME_BLOCK_ID, 'Home')
-  block(LIBRARY_BLOCK_ID, 'Library')
-  block(DAYS_BLOCK_ID, 'Calendar')
-  block(TAGS_BLOCK_ID, 'Tags')
-  block(PROPERTIES_BLOCK_ID, 'Properties')
-  block(FAVORITES_BLOCK_ID, 'Favorites')
-  place(ROOT_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, FAVORITES_BLOCK_ID)
+  const { data, block, place } = anchoredWorkspace(ZONE, created)
 
   block('h1', 'A row on Home')
   block('h2', 'Under it')

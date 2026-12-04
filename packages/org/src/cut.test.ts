@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { CutTrace, HeadingCut, restar } from './cut.js'
 import { serializeFiles, serializeFolder, type FileRequest } from './serialize.js'
 import { emptySerializeData, type SerializeData } from './serialize-types.js'
+import { anchoredWorkspace, seeded } from '../test-support/org-tests.js'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -26,18 +27,8 @@ const NOV4 = dayBlockId(2026, 11, 4)
 
 /** Every shape a file's headings take: notes and code with stars, clones, a value's heading, tags, definitions, a task. */
 function workspace(): SerializeData {
-  const data = emptySerializeData(ZONE)
   const created = at(2026, 9, 25, 14)
-  const block = (id: string, content: string, when = created) => data.blocks.set(id, [content, when, when])
-  const place = (parent: string, ...kids: string[]) => data.children.set(parent, kids)
-  block(ROOT_BLOCK_ID, 'Root')
-  block(HOME_BLOCK_ID, 'Home')
-  block(LIBRARY_BLOCK_ID, 'Library')
-  block(DAYS_BLOCK_ID, 'Calendar')
-  block(TAGS_BLOCK_ID, 'Tags')
-  block(PROPERTIES_BLOCK_ID, 'Properties')
-  block(FAVORITES_BLOCK_ID, 'Favorites')
-  place(ROOT_BLOCK_ID, HOME_BLOCK_ID, LIBRARY_BLOCK_ID, DAYS_BLOCK_ID, TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID, FAVORITES_BLOCK_ID)
+  const { data, block, place } = anchoredWorkspace(ZONE, created)
 
   block('h1', 'A row on Home')
   block('h2', 'Under it')
@@ -315,18 +306,6 @@ describe('a month and its days (docs/plans/leaner-files.md)', () => {
 describe('a month spliced from pages rendered again (E107, docs/plans/e107-catch-up-memory.md)', () => {
   const MONTH = 'library/2026-03.org'
   const made = at(2026, 3, 2)
-
-  /** A seeded random number in [0, 1). */
-  function seeded(seed: number): () => number {
-    let a = seed >>> 0
-    return () => {
-      a = (a + 0x6d2b79f5) >>> 0
-      let t = a
-      t = Math.imul(t ^ (t >>> 15), t | 1)
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-    }
-  }
 
   /**
    * A month of 200 pages, each with 0 to 4 rows nested up to three deep;
