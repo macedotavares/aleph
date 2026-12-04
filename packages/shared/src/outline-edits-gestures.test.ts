@@ -325,6 +325,63 @@ describe('a note, a tick and an unwrap landed on the lists', () => {
   })
 })
 
+describe('a note and a tick on a row with other names', () => {
+  // S18 of the test audit: a row's other names stay on it, and its keys stay in the order a row read back lays them out.
+  const named = () => {
+    const { c, lists } = outline()
+    const home = need(lists.get('home')).map((r) =>
+      r.block.id === 'c'
+        ? {
+            ...c,
+            block: { ...c.block, aliases: ['Voyage', 'Trip'], view: { sort: null, groupPropertyId: null, hideDone: false, showFields: null, showPath: false } },
+          }
+        : r,
+    )
+    return new Map<string, readonly BlockWithPlacement[]>([...lists, ['home', home]])
+  }
+  const landed = (op: Parameters<typeof applyOutlineOps>[1][number]) =>
+    need(need(applyOutlineOps(named(), [op]).get('home')).find((r) => r.block.id === 'c')).block
+
+  it('keeps the names and their place among the row’s keys through a note', () => {
+    const block = landed({ kind: 'note', blockId: 'c', note: 'a note', before: '', at: 9 })
+    expect(block.aliases).toEqual(['Voyage', 'Trip'])
+    expect(Object.keys(block)).toEqual(['id', 'content', 'type', 'kind', 'createdAt', 'updatedAt', 'note', 'aliases', 'view'])
+  })
+
+  it('keeps the names and their place through a tick to done, the box and the time before them', () => {
+    const block = landed({ kind: 'task', blockId: 'c', before: null, after: 'done', at: 9 })
+    expect(block.aliases).toEqual(['Voyage', 'Trip'])
+    expect(Object.keys(block)).toEqual(['id', 'content', 'type', 'kind', 'createdAt', 'updatedAt', 'task', 'closedAt', 'aliases', 'view'])
+  })
+})
+
+describe('a row made under a parent whose view hides done tasks', () => {
+  // S18 of the test audit: a copy's done rows are counted in their parent only where the parent shows them.
+  const parent = (hideDone: boolean) => row('parent', 'root', 'a0', { facts: facts(1, 1, 0), hideDone })
+  const made = (task: 'todo' | 'done') => ({
+    ...row('new', 'parent', 'a1', { task, facts: facts(0) }),
+    placement: { ...row('new', 'parent', 'a1').placement, id: 'p-new' },
+  })
+  const create = { kind: 'create' as const, blockId: 'new', placementId: 'p-new', parentId: 'parent', position: 'a1', content: 'new', at: 5, task: null }
+  const landed = (hideDone: boolean, task: 'todo' | 'done') => {
+    const held = new Map<string, readonly BlockWithPlacement[]>([
+      ['root', [parent(hideDone)]],
+      ['parent', [row('old', 'parent', 'a0', { task: 'todo', facts: facts(0) })]],
+    ])
+    const out = applyOutlineOps(held, [create], new Map([['p-new', made(task)]]))
+    return need(need(out.get('root'))[0]).facts
+  }
+
+  it('counts a done row in its parent where the view shows done tasks, and not where it hides them', () => {
+    expect(landed(false, 'done')).toMatchObject({ children: 2, tasks: { done: 1, total: 2 } })
+    expect(landed(true, 'done')).toMatchObject({ children: 1, tasks: { done: 0, total: 1 } })
+  })
+
+  it('counts a task still to do in either case', () => {
+    expect(landed(true, 'todo')).toMatchObject({ children: 2, tasks: { done: 0, total: 2 } })
+  })
+})
+
 describe('a row brought back from the trash', () => {
   const restore = { kind: 'restore' as const, blockId: 'back', placementId: 'p-back', parentId: 'home', position: 'a1b' }
 
