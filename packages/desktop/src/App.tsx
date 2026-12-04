@@ -264,7 +264,7 @@ function CalendarTodayButton() {
       size="small"
       iconOnly
       className="sidebar-item-action"
-      onClick={onClick}
+      onClick={(e) => { void onClick(e) }}
       title="Go to Today"
       aria-label="Go to Today"
     >
@@ -610,7 +610,7 @@ function CalendarSection() {
   const [calendarPath, setCalendarPath] = useState<{ dayId: string; monthId: string; yearId: string } | null>(null)
 
   useEffect(() => {
-    localDataService.getOrCreateToday().then(setCalendarPath)
+    void localDataService.getOrCreateToday().then(setCalendarPath)
   }, [])
   // A switch to the Calendar waits for today's page (`crossFade`), where it
   // used to show a frame with nothing in the view.
@@ -1254,7 +1254,7 @@ export default function App() {
     })
     workspaceService.getStatus().then(status => {
       if (!pushed) setWorkspaceStatus(status)
-    }).catch(err => {
+    }).catch((err: unknown) => {
       console.error('Failed to load workspace status:', err)
       if (!pushed) setWorkspaceStatus({ path: null, dir: null, status: 'not_configured' })
     })

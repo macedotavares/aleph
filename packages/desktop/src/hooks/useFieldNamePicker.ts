@@ -85,7 +85,7 @@ export function useFieldNamePicker({
   tag: string | null
   initialText: string
   /** Bind a definition, turn an ad-hoc key into one and bind it, or create by the typed name (null). */
-  onPick: (choice: FieldChoice) => void
+  onPick: (choice: FieldChoice) => void | Promise<void>
   /** The row the picker belongs to: a press inside it keeps the list. */
   rowEl: () => Element | null
 }): FieldNamePicker {
@@ -161,11 +161,11 @@ export function useFieldNamePicker({
 
   const pick = useCallback((entry: FieldEntry) => {
     if (entry.kind === 'definition') {
-      if (!entry.candidate.bound) onPick({ defId: entry.candidate.definition.id })
+      if (!entry.candidate.bound) void onPick({ defId: entry.candidate.definition.id })
     } else if (entry.kind === 'adhoc') {
-      onPick({ adhocKey: entry.key })
+      void onPick({ adhocKey: entry.key })
     } else {
-      onPick(null)
+      void onPick(null)
     }
   }, [onPick])
 

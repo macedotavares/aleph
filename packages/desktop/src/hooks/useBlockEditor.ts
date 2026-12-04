@@ -63,7 +63,7 @@ interface UseBlockEditorProps {
   blockId: string
   initialContent: string
   divRef: React.RefObject<HTMLDivElement | null>
-  onEnter: (head: string, tail: string) => void
+  onEnter: (head: string, tail: string) => void | Promise<void>
   // Enter mid-text leaves the tail in the row: `onEnter`'s owner cuts the row
   // to its head in the commit that shows the new row, so the tail goes from
   // one row to the next in one frame (docs/plans/u3a-one-commit-edits.md).
@@ -71,14 +71,14 @@ interface UseBlockEditorProps {
   holdSplitTail?: boolean
   // Called when Enter is pressed on an empty block. OutlineItem provides outdent
   // at depth > 0, no-op at root.
-  onEnterEmpty: () => void
+  onEnterEmpty: () => void | Promise<void>
   // Shift+Enter → create first child.
-  onShiftEnter: () => void
+  onShiftEnter: () => void | Promise<void>
   // Alt+Enter → open the row's note, or go into it (O6). Absent where the
   // surface shows no notes.
   onAltEnter?: () => void
-  onBackspaceEmpty: () => void
-  onMergeWithPrev: (currentContent: string) => void
+  onBackspaceEmpty: () => void | Promise<void>
+  onMergeWithPrev: (currentContent: string) => void | Promise<void>
   onMergeWithNext: () => void
   // Cmd+Shift+Backspace or Cmd+Shift+Delete — "delete this instance". The
   // row owner wires this to:
@@ -88,8 +88,8 @@ interface UseBlockEditorProps {
   onTab: () => void
   onShiftTab: () => void
   // Cmd/Ctrl+↑/↓ — move block among siblings.
-  onMoveUp: () => void
-  onMoveDown: () => void
+  onMoveUp: () => void | Promise<void>
+  onMoveDown: () => void | Promise<void>
   // Fired when the user types `?` as the first (and only) character of an
   // empty plain block. The OutlineItem flips the block's kind to 'search',
   // strips the `?`, and seeds an empty filter. Returning false skips the
@@ -101,7 +101,7 @@ interface UseBlockEditorProps {
   // for persisting the new current-block content and creating sibling blocks
   // for `lines[1..N-1]` (with `tail` appended to the last line). Single-line
   // pastes are handled internally as plain-text insertion at the cursor.
-  onMultiLinePaste?: (params: { head: string; tail: string; lines: string[]; before: string }) => void
+  onMultiLinePaste?: (params: { head: string; tail: string; lines: string[]; before: string }) => void | Promise<void>
   // A paste of rows (docs/plans/rows-on-the-clipboard.md): Aleph's own
   // rows, or text with depth (Org headings, indentation, a list). They land
   // as whole rows and the row's text stays as it is: after the row, before
@@ -111,7 +111,7 @@ interface UseBlockEditorProps {
   onRowsPaste?: ((params: { payload: string | null; text: string; asClones: boolean; at: 'before' | 'after' | 'replace' }) => Promise<boolean> | void) | undefined
   // Cmd+D: a copy of the row right after it, the caret on the copy at
   // `caret`. Absent where a row can't be copied; the key rings the bell.
-  onDuplicate?: ((caret: number) => void) | undefined
+  onDuplicate?: ((caret: number) => void | Promise<void>) | undefined
   // A row that takes no siblings: a top-level Library row (O7), since the
   // Library files itself. Enter does nothing there, and a multi-line paste
   // joins its lines into the row's text.
@@ -339,7 +339,7 @@ export function useBlockEditor({
     saveTimer.current = setTimeout(() => {
       saveTimer.current = null
       pendingSave.current = null
-      saveContent(serialized)
+      void saveContent(serialized)
     }, 300)
   }, [saveContent])
 
@@ -365,7 +365,7 @@ export function useBlockEditor({
         closeTypingRun()
         if (isModKey(e)) handlersRef.current.onCodeExit?.()
         else if (e.altKey) handlersRef.current.onAltEnter?.()
-        else handlersRef.current.onShiftEnter()
+        else void handlersRef.current.onShiftEnter()
         return true
       }
       if (sel !== null) {
@@ -636,7 +636,7 @@ export function useBlockEditor({
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
     const content = serializeEditorDOM(el)
     updateTextEdit(blockId, content, null)
-    saveContent(content)
+    void saveContent(content)
   }, [blockId, divRef, closeSlash, saveContent])
 
   // Strips the `#query` text from content, saves, and closes the tag popup.
@@ -655,7 +655,7 @@ export function useBlockEditor({
       // The query was never text: the typing run reads the row without it.
       const content = serializeEditorDOM(el)
       updateTextEdit(blockId, content, null)
-      saveContent(content)
+      void saveContent(content)
     },
     [blockId, divRef, closeTag, saveContent],
   )
@@ -681,7 +681,7 @@ export function useBlockEditor({
       // The pill is typing: the run ends with it, and redo puts it back.
       const content = serializeEditorDOM(el)
       updateTextEdit(blockId, content, null)
-      saveContent(content)
+      void saveContent(content)
     },
     [blockId, divRef, closeMention, saveContent],
   )
@@ -807,7 +807,7 @@ export function useBlockEditor({
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
       const content = serializeEditorDOM(el)
       updateTextEdit(blockId, content, null)
-      saveContent(content)
+      void saveContent(content)
     },
     [blockId, divRef, selectionMention, closeSelectionMention, saveContent],
   )
@@ -975,7 +975,7 @@ export function useBlockEditor({
         }
         closeTypingRun()
         flushPendingSave(el)
-        duplicate(getCursorOffset(el))
+        void duplicate(getCursorOffset(el))
         return
       }
 
@@ -1078,7 +1078,7 @@ export function useBlockEditor({
 
         // Shift+Enter → create first child.
         if (e.shiftKey) {
-          handlersRef.current.onShiftEnter()
+          void handlersRef.current.onShiftEnter()
           return
         }
 
@@ -1086,7 +1086,7 @@ export function useBlockEditor({
 
         // Empty block + Enter → outdent (or no-op at root).
         if (canonical.length === 0) {
-          handlersRef.current.onEnterEmpty()
+          void handlersRef.current.onEnterEmpty()
           return
         }
 
@@ -1101,7 +1101,7 @@ export function useBlockEditor({
         if (offset === 0) {
           // Enter at position 0 — create sibling above without modifying this block's DOM.
           // OutlineItem.handleEnter detects head==='' && tail===canonical and handles this.
-          handlersRef.current.onEnter(head, tail)
+          void handlersRef.current.onEnter(head, tail)
           return
         }
 
@@ -1112,7 +1112,7 @@ export function useBlockEditor({
           // end is still in the DOM, and goes with the cut: held, the row's
           // commit that shows the new row drops it.
           if (selected && !holdSplitTailRef.current) setEditorContent(el, head)
-          handlersRef.current.onEnter(head, tail)
+          void handlersRef.current.onEnter(head, tail)
           return
         }
 
@@ -1122,7 +1122,7 @@ export function useBlockEditor({
         // file loses them on the next load, and the row should read now as
         // it will then.
         if (!holdSplitTailRef.current) setEditorContent(el, head)
-        handlersRef.current.onEnter(head, tail.replace(/^\s+/u, ''))
+        void handlersRef.current.onEnter(head, tail.replace(/^\s+/u, ''))
         return
       }
 
@@ -1148,13 +1148,13 @@ export function useBlockEditor({
         if (canonical.length === 0) {
           e.preventDefault()
           closeTypingRun()
-          handlersRef.current.onBackspaceEmpty()
+          void handlersRef.current.onBackspaceEmpty()
           return
         }
         if (window.getSelection()?.isCollapsed && getCursorOffset(el) === 0) {
           e.preventDefault()
           closeTypingRun()
-          handlersRef.current.onMergeWithPrev(canonical)
+          void handlersRef.current.onMergeWithPrev(canonical)
           return
         }
         return
@@ -1187,8 +1187,8 @@ export function useBlockEditor({
         if (isModKey(e) && e.shiftKey) {
           e.preventDefault()
           closeTypingRun()
-          if (up) handlersRef.current.onMoveUp()
-          else handlersRef.current.onMoveDown()
+          if (up) void handlersRef.current.onMoveUp()
+          else void handlersRef.current.onMoveDown()
           return
         }
         // Cmd+↑/↓ collapse and expand, at the outline's window listener
@@ -1377,7 +1377,7 @@ export function useBlockEditor({
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
     const content = serializeEditorDOM(el)
     updateTextEdit(blockId, content, null)
-    saveContent(content)
+    void saveContent(content)
   }, [blockId, saveContent])
 
   // Files on the clipboard with no text: the attachment path. With both,
@@ -1512,7 +1512,7 @@ export function useBlockEditor({
         flushPendingSave(el)
         const visible = (el.textContent ?? '').replace(/[\u200b\ufeff]/gu, '')
         const at = visible.trim() === '' ? 'replace' : getCursorOffset(el) === 0 ? 'before' : 'after'
-        rowsPaste({ payload, text, asClones, at })
+        void rowsPaste({ payload, text, asClones, at })
         return
       }
       e.preventDefault()
@@ -1569,7 +1569,7 @@ export function useBlockEditor({
           updateTextEdit(blockId, content, null)
           // A link to one of your nodes is yours, wherever its text was copied.
           if (fills && !pasted.includes('[[id:')) savePasted(held, content)
-          else saveContent(content)
+          else void saveContent(content)
           return
         }
         document.execCommand('insertText', false, text)
@@ -1606,7 +1606,7 @@ export function useBlockEditor({
       const firstLine = lines[0] ?? ''
       // Joined as pieces: a code span at the seam stays code (C2).
       setEditorContent(el, joinContent(head, textToContent(firstLine)))
-      handlersRef.current.onMultiLinePaste?.({ head, tail, lines, before: held })
+      void handlersRef.current.onMultiLinePaste?.({ head, tail, lines, before: held })
     },
     [divRef, closeTypingRun, handleFilePaste, blockId, saveContent, savePasted, codeChanged, pasteNodeAddress],
   )

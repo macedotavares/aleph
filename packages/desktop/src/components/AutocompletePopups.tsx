@@ -196,6 +196,22 @@ export function PortaledAutocomplete({
 }
 
 /**
+ * A row of a typing menu: picked on the press, which keeps the caret in the
+ * editor, and kept in view by its menu while selected.
+ */
+function PopupRow({ selected, rowRef, onPick, children }: { selected: boolean; rowRef: (el: HTMLButtonElement | null) => void; onPick: () => void; children: ReactNode }) {
+  return (
+    <button
+      ref={rowRef}
+      className={`mention-autocomplete-item${selected ? ' mention-autocomplete-item--selected' : ''}`}
+      onMouseDown={(e) => { e.preventDefault(); onPick() }}
+    >
+      {children}
+    </button>
+  )
+}
+
+/**
  * The Link picker on a selection (`@`, or Link in the selection toolbar): a
  * node to link the text to, or a web address typed or pasted in its search,
  * which makes the text a web link to it. On a selection inside a web link it
@@ -229,7 +245,7 @@ export function SelectionMentionAutocomplete({
   selectedIndex: number
   setSelectedIndex: (updater: number | ((prev: number) => number)) => void
   onSelect: (id: string) => void
-  onCreate: () => void
+  onCreate: () => void | Promise<void>
   onClose: () => void
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null)
@@ -308,7 +324,7 @@ export function SelectionMentionAutocomplete({
     if (e.key === 'Enter') {
       e.preventDefault()
       if (isModKey(e) || selectedIndex === -1) {
-        onCreate()
+        void onCreate()
       } else {
         const r = results[selectedIndex]
         if (r) onSelect(r.block.id)
@@ -358,7 +374,7 @@ export function SelectionMentionAutocomplete({
           <button
             ref={createRef}
             className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
-            onMouseDown={(e) => { e.preventDefault(); onCreate() }}
+            onMouseDown={(e) => { e.preventDefault(); void onCreate() }}
           >
             + Create "{label}"
           </button>
@@ -409,7 +425,7 @@ export function MentionAutocomplete({
   selectedIndex: number
   query: string
   onPick: (row: MentionRow) => void
-  onCreateBlock: () => void
+  onCreateBlock: () => void | Promise<void>
   /** The `@` stays text, and no key after it opens this menu again (Escape does the same). */
   onIgnore?: (() => void) | undefined
   anchorOffset?: number | null
@@ -437,7 +453,7 @@ export function MentionAutocomplete({
         className={`mention-autocomplete-create${selectedIndex === -1 ? ' mention-autocomplete-item--selected' : ''}`}
         onMouseDown={(e) => {
           e.preventDefault()
-          onCreateBlock()
+          void onCreateBlock()
         }}
       >
         + {createLabel}
@@ -502,7 +518,7 @@ export function TagAutocomplete({
   results: string[]
   selectedIndex: number
   query: string
-  onSelect: (tag: string) => void
+  onSelect: (tag: string) => void | Promise<void>
   onCreate: () => void
   anchorOffset?: number | null
 }) {
@@ -540,7 +556,7 @@ export function TagAutocomplete({
           key={tag}
           ref={el => { itemRefs.current[i] = el }}
           className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
-          onMouseDown={(e) => { e.preventDefault(); onSelect(tag) }}
+          onMouseDown={(e) => { e.preventDefault(); void onSelect(tag) }}
         >
           <TagName tag={tag} />
         </button>
@@ -596,7 +612,7 @@ export function PropertyValueSuggestAutocomplete({
   results: Block[]
   /** -1 for the new name's row, then the results, then the outside nodes. */
   selectedIndex: number
-  onSelect: (block: Block) => void
+  onSelect: (block: Block) => void | Promise<void>
   /**
    * Nodes outside the source of a field whose values are nodes, whose text starts with the typed
    * name, after the results: each says the tag a pick gives it.
@@ -639,33 +655,20 @@ export function PropertyValueSuggestAutocomplete({
           )}
         </button>
       )}
-      {results.map((b, i) => {
-        const text = contentToPlainText(b.content)
-        return (
-          <button
-            key={b.id}
-            ref={el => { itemRefs.current[i] = el }}
-            className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
-            onMouseDown={(e) => { e.preventDefault(); onSelect(b) }}
-          >
-            {text || <em>Untitled</em>}
-          </button>
-        )
-      })}
+      {results.map((b, i) => (
+        <PopupRow key={b.id} selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { void onSelect(b) }}>
+          {contentToPlainText(b.content) || <em>Untitled</em>}
+        </PopupRow>
+      ))}
       {outside !== null && outsideBlocks.map((b, j) => {
         const i = results.length + j
         return (
-          <button
-            key={b.id}
-            ref={el => { itemRefs.current[i] = el }}
-            className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
-            onMouseDown={(e) => { e.preventDefault(); outside.onPick(b) }}
-          >
+          <PopupRow key={b.id} selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { outside.onPick(b) }}>
             <span className="property-name-suggestion">
               <span className="property-name-suggestion-label">{contentToPlainText(b.content)}</span>
               <span className="property-name-suggestion-type">+ #{outside.tag}</span>
             </span>
-          </button>
+          </PopupRow>
         )
       })}
     </PortaledAutocomplete>

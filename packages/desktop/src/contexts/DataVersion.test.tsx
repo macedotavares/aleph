@@ -233,7 +233,6 @@ describe('a change set lands on what the window shows', () => {
     const steps = { open: () => open, onClose: (fn: () => void) => { closers.add(fn); return () => { closers.delete(fn) } } }
     const seen: string[] = []
     let bump: ReturnType<typeof useDataVersion>['bump'] = () => {}
-    let opened = ''
     function List({ id }: { id: string }) {
       const { items } = useChildren(id)
       seen.push(`${id}:${shown(items)}`)
@@ -248,7 +247,7 @@ describe('a change set lands on what the window shows', () => {
 
     // A selection's Tab opens a closed row inside its step: its list waits.
     open = true
-    opened = 'c'
+    const opened = 'c'
     view.rerender(<DataVersionProvider fetchLists={fetchLists} answered={() => 0} steps={steps}><Probe show={opened} /></DataVersionProvider>)
     await new Promise((r) => setTimeout(r, 20))
     expect(getChildren).not.toHaveBeenCalled()

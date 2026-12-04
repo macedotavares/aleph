@@ -66,7 +66,7 @@ export function usePortalTarget(linkId: string): PortalTargetState {
     // steals focus the moment the new fetch resolves. Keep the current
     // state until the next ready snapshot lands; the brief stale window
     // is invisible because we're updating to the same block.
-    ;(async () => {
+    void (async () => {
       try {
         const [block, ancestors] = await Promise.all([
           localDataService.getBlock(linkId),

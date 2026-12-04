@@ -76,14 +76,14 @@ export function useRowGestures(
 
   // Stable ref so handleEnterEmpty can call the latest handleShiftTab without
   // a forward-reference / stale-closure problem.
-  const shiftTabRef = useRef<() => void>(() => {})
+  const shiftTabRef = useRef<() => void | Promise<void>>(() => {})
 
   // A2: Enter on empty block → outdent; at a page's top level, with no
   // level to leave, the bell (filed 2026-11-04). An empty task does the
   // same, its box going with it (user 2026-11-14, revising O8's rule of
   // 2026-09-26); Backspace takes its box off.
   const handleEnterEmpty = useCallback(() => {
-    if (grandparentBlockId !== null) shiftTabRef.current()
+    if (grandparentBlockId !== null) void shiftTabRef.current()
     else ringBell()
   }, [grandparentBlockId, ringBell])
 

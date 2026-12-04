@@ -187,7 +187,7 @@ export function useRowEditor(
     // end of any row makes one.
     onCodeExit: () => {
       const code = divRef.current ? serializeEditorDOM(divRef.current) : ''
-      if (rowGestures?.onEnter) rowGestures.onEnter(code, '', rowContextRef.current)
+      if (rowGestures?.onEnter) void rowGestures.onEnter(code, '', rowContextRef.current)
       else void handleEnter(code, '', { below: true })
     },
     onCodeEmptyBackspace: () => {
@@ -397,7 +397,7 @@ export function useRowEditor(
       if (handlePopupKeys(e)) return
       if (rowGestures?.onEditorKeyDown?.(e, rowContextRef.current)) return
       if (fieldPickerEnabled && fieldPicker.onKeyDown(e, rowContextRef.current)) return
-      handleKeyDown(e)
+      void handleKeyDown(e)
     },
     [rowGestures, handlePopupKeys, handleKeyDown, fieldPickerEnabled, fieldPicker, rowContextRef],
   )

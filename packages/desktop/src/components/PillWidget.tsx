@@ -97,9 +97,9 @@ export interface PillWidgetProps {
   onDetach: () => void
   // Enter at a caret slot → create a sibling. side 'right' → below, 'left' → above.
   // Omit to let Enter fall through to the surrounding context.
-  onEnterSibling?: (side: 'left' | 'right') => void
+  onEnterSibling?: (side: 'left' | 'right') => void | Promise<void>
   // Tab / Shift+Tab → indent / outdent. Omit to let Tab move focus naturally.
-  onIndent?: (outdent: boolean) => void
+  onIndent?: (outdent: boolean) => void | Promise<void>
   // → and Tab on a read-only pill that names a table row's first cell: go to
   // the cell beside it (a properties table's field name to its value).
   // Omit to let → move to the next row and Tab to the next tab stop.
@@ -109,7 +109,7 @@ export interface PillWidgetProps {
   onPrevCell?: (() => void) | undefined
   // Cmd/Ctrl+Shift+↑/↓ → move this row among its siblings, the same chord
   // the editor uses. Omit on pills that have no order to change.
-  onMove?: (direction: 'up' | 'down') => void
+  onMove?: (direction: 'up' | 'down') => void | Promise<void>
   // Alt+Enter from any slot → the row's note (O6). Omit where the surface
   // shows no notes.
   onAltEnter?: () => void
@@ -121,7 +121,7 @@ export interface PillWidgetProps {
   // behave the same wherever it appears, and a clone's content is still
   // content: without this the pill treated a click on one as a click on
   // itself, filled solid with the accent, and went nowhere.
-  onLinkMouseDown?: (e: ReactMouseEvent<HTMLElement>) => void
+  onLinkMouseDown?: (e: ReactMouseEvent<HTMLElement>) => void | Promise<void>
   // A press with Cmd or Shift on the pill opens the node it stands for
   // elsewhere, a new tab or the side pane (`useOpenElsewhere`); true when
   // it did. A link inside the pill opens its own target instead.
@@ -288,7 +288,7 @@ export function PillWidget({
       // cannot edit its canonical text has no competing gesture — neither
       // has a double-click to wait for, so neither should wait.
       if (e.altKey || onEditCanonical === undefined) {
-        onLinkMouseDown(e as ReactMouseEvent<HTMLElement>)
+        void onLinkMouseDown(e as ReactMouseEvent<HTMLElement>)
         if (e.defaultPrevented) return
       } else {
         // Claim the gesture now — this is what stops the browser selecting
@@ -299,7 +299,7 @@ export function PillWidget({
         cancelPendingLink()
         pendingLink.current = window.setTimeout(() => {
           pendingLink.current = null
-          onLinkMouseDown(e as ReactMouseEvent<HTMLElement>)
+          void onLinkMouseDown(e as ReactMouseEvent<HTMLElement>)
         }, DOUBLE_CLICK_GRACE_MS)
         return
       }
@@ -351,7 +351,7 @@ export function PillWidget({
       if (k === 'Tab') {
         if (onIndent) {
           e.preventDefault()
-          onIndent(e.shiftKey)
+          void onIndent(e.shiftKey)
         } else if (onNextCell && !e.shiftKey) {
           e.preventDefault()
           onNextCell()
@@ -401,7 +401,7 @@ export function PillWidget({
       if ((k === 'ArrowUp' || k === 'ArrowDown') && isModKey(e) && e.shiftKey) {
         if (onMove) {
           e.preventDefault()
-          onMove(k === 'ArrowUp' ? 'up' : 'down')
+          void onMove(k === 'ArrowUp' ? 'up' : 'down')
         }
         return
       }
@@ -477,7 +477,7 @@ export function PillWidget({
         if (k === 'ArrowRight') { e.preventDefault(); ctx.focusNext(); return }
         if (k === 'Backspace') { e.preventDefault(); setSlot('selected'); return }
         if (k === 'Enter') {
-          if (onEnterSibling) { e.preventDefault(); onEnterSibling('right') }
+          if (onEnterSibling) { e.preventDefault(); void onEnterSibling('right') }
           return
         }
         if (typesCharacter(e)) {
@@ -493,7 +493,7 @@ export function PillWidget({
       if (k === 'ArrowLeft') { e.preventDefault(); (onPrevCell ?? ctx.focusPrev)(); return }
       if (k === 'Delete') { e.preventDefault(); setSlot('selected'); return }
       if (k === 'Enter') {
-        if (onEnterSibling) { e.preventDefault(); onEnterSibling('left') }
+        if (onEnterSibling) { e.preventDefault(); void onEnterSibling('left') }
         return
       }
       if (typesCharacter(e)) {

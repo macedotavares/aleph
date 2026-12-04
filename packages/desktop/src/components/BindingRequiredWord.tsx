@@ -56,7 +56,9 @@ export function BindingRequiredWord({
     <button
       type="button"
       className={`binding-required-word${required ? ' is-required' : ''}`}
-      onClick={toggle}
+      onClick={(e) => {
+        void toggle(e)
+      }}
       onMouseDown={(e) => e.stopPropagation()}
       aria-pressed={required}
       title={

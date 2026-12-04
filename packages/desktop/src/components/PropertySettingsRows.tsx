@@ -231,7 +231,7 @@ const BOOLEAN_DEFAULTS: Choice<string | null>[] = [
 function defaultLabel(type: PrimitiveType, value: string): string {
   const choices = type === 'date' ? DATE_DEFAULTS : type === 'boolean' ? BOOLEAN_DEFAULTS : []
   const named = choices.find(c => c.value === value)
-  if (named) return String(named.label)
+  if (named) return typeof named.label === 'string' ? named.label : value
   return /^\[\[id:[^\]]+\]\[([^\]]*)\]\]$/.exec(value)?.[1] ?? value
 }
 

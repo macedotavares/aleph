@@ -218,7 +218,7 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
   }
   const keep = async (sure = false) => {
     // The first address sent to an archive asks a yes of its own.
-    let archiveYes = false
+    let archiveYes: boolean
     try {
       archiveYes = localStorage.getItem(ARCHIVE_YES) === 'yes'
     } catch {

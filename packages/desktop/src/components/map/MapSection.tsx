@@ -289,7 +289,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
     if (map === null || loading) return
     const source = () => map.getSource(REACH) as GeoJSONSource | undefined
     if (reach === null) {
-      source()?.setData({ type: 'FeatureCollection', features: [] })
+      void source()?.setData({ type: 'FeatureCollection', features: [] })
       return
     }
     const ms = reduced() ? 0 : MOTION.base * 1000
@@ -298,7 +298,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
     const step = (now: number) => {
       const t = ms === 0 ? 1 : Math.min(1, (now - start) / ms)
       const eased = 1 - (1 - t) ** 3
-      source()?.setData(reachCircle(reach.lat, reach.lon, reach.radius * eased))
+      void source()?.setData(reachCircle(reach.lat, reach.lon, reach.radius * eased))
       if (t < 1) frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)

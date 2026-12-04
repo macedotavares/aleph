@@ -67,7 +67,7 @@ describe('Ctrl and Mod, on the Mac', () => {
   it('shadows nothing: a Ctrl binding leaves a Mod binding of the same key alone', () => {
     platform.mac = true
     expect(eventMatches('Mod+Tab', press({ ...TAB, metaKey: true }))).toBe(true)
-    changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+Tab' } })
+    void changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+Tab' } })
     expect(effectiveKeys('app.next-tab')).toBe('Ctrl+Tab')
     expect(eventMatches('Mod+Tab', press({ ...TAB, metaKey: true }))).toBe(true)
     expect(eventMatches('Ctrl+Tab', press({ ...TAB, ctrlKey: true }))).toBe(true)
@@ -91,7 +91,7 @@ describe('a Ctrl binding and a Mod binding of the same key, off the Mac', () => 
 
   it('lets the binding that names Ctrl win: Mod+Tab yields to the default Ctrl+Tab', () => {
     platform.mac = false
-    changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+Tab' } })
+    void changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+Tab' } })
     expect(effectiveKeys('app.next-tab')).toBe('Ctrl+Tab')
     expect(eventMatches('Ctrl+Tab', ctrlTab())).toBe(true)
     expect(eventMatches('Mod+Tab', ctrlTab())).toBe(false)
@@ -99,7 +99,7 @@ describe('a Ctrl binding and a Mod binding of the same key, off the Mac', () => 
 
   it('lets a Ctrl binding a person gave win over a Mod binding too', () => {
     platform.mac = false
-    changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+K', 'row.duplicate': 'Ctrl+K' } })
+    void changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+K', 'row.duplicate': 'Ctrl+K' } })
     const k = press({ key: 'k', code: 'KeyK', ctrlKey: true })
     expect(eventMatches('Ctrl+K', k)).toBe(true)
     expect(eventMatches('Mod+K', k)).toBe(false)
@@ -107,10 +107,10 @@ describe('a Ctrl binding and a Mod binding of the same key, off the Mac', () => 
 
   it('lets the Mod binding match again once no binding names Ctrl for that press', () => {
     platform.mac = false
-    changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+Tab', 'app.next-tab': null } })
+    void changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+Tab', 'app.next-tab': null } })
     expect(eventMatches('Mod+Tab', ctrlTab())).toBe(true)
     // Shift is part of the press: Ctrl+Shift+Tab's binding doesn't shadow Mod+Tab.
-    changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+Tab' } })
+    void changeWorkspaceSettings({ shortcuts: { 'row.note': 'Mod+Tab' } })
     expect(eventMatches('Mod+Tab', press({ ...TAB, ctrlKey: true, shiftKey: true }))).toBe(false)
   })
 
@@ -148,7 +148,7 @@ describe('the tab step reads the keys of next-tab and previous-tab', () => {
 
   it('steps by a rebound key and leaves the old one alone', () => {
     platform.mac = true
-    changeWorkspaceSettings({ shortcuts: { 'app.next-tab': 'Ctrl+J' } })
+    void changeWorkspaceSettings({ shortcuts: { 'app.next-tab': 'Ctrl+J' } })
     expect(tabStep(ctrlJ())).toBe(1)
     expect(tabStep(ctrlTab())).toBe(0)
     expect(tabStep(ctrlShiftTab())).toBe(-1)
@@ -156,7 +156,7 @@ describe('the tab step reads the keys of next-tab and previous-tab', () => {
 
   it('steps no more once an action is unbound', () => {
     platform.mac = true
-    changeWorkspaceSettings({ shortcuts: { 'app.previous-tab': null } })
+    void changeWorkspaceSettings({ shortcuts: { 'app.previous-tab': null } })
     expect(tabStep(ctrlShiftTab())).toBe(0)
     expect(tabStep(ctrlTab())).toBe(1)
   })
@@ -176,7 +176,7 @@ describe('the history step reads the keys of Back and Forward', () => {
 
   it('steps back by a rebound key and leaves the old one alone', () => {
     platform.mac = true
-    changeWorkspaceSettings({ shortcuts: { 'go.back': 'Mod+Alt+B' } })
+    void changeWorkspaceSettings({ shortcuts: { 'go.back': 'Mod+Alt+B' } })
     expect(historyStep(cmdB())).toBe(-1)
     expect(historyStep(cmdOpen())).toBe(0)
     expect(historyStep(cmdClose())).toBe(1)
@@ -184,7 +184,7 @@ describe('the history step reads the keys of Back and Forward', () => {
 
   it('steps no more once an action is unbound', () => {
     platform.mac = true
-    changeWorkspaceSettings({ shortcuts: { 'go.forward': null } })
+    void changeWorkspaceSettings({ shortcuts: { 'go.forward': null } })
     expect(historyStep(cmdClose())).toBe(0)
     expect(historyStep(cmdOpen())).toBe(-1)
   })

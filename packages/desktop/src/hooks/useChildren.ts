@@ -87,7 +87,7 @@ export function useChildren(parentId: string | null, enabled = true, options: Ch
     // have been read before the write that bumped this list. An edit made at
     // the key while it read is applied to it (P4, `readList`).
     let current = true
-    readList(parentId, readOptions).then((held) => {
+    void readList(parentId, readOptions).then((held) => {
       if (current) setCached({ parentId, how, held })
     })
     return () => { current = false }

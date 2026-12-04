@@ -39,8 +39,10 @@ import { graphNodeOf } from './useGraphMembership.js'
 // deletes a VALUE rather than the block — but it says so by name, and
 // everything it does not mention it simply gets.
 export interface BlockMenuActions {
-  onPin?: (() => void) | undefined
-  onUnpin?: (() => void) | undefined
+  // Pin or unpin to the sidebar: one of the two, by the block's pin state;
+  // neither for a protected block or the Properties anchor.
+  onPin?: (() => void | Promise<void>) | undefined
+  onUnpin?: (() => void | Promise<void>) | undefined
   /**
    * "Show in graph", read when a list asks: offered only for a block the
    * graph draws (`graphNodeOf`), focusing its node, a tag's block its tag's.
@@ -52,8 +54,9 @@ export interface BlockMenuActions {
   onCopyLink?: (() => void) | undefined
   /** The node's page as it was, version by version (H2, docs/plans/history.md). */
   onShowHistory?: (() => void) | undefined
-  onTurnIntoSearch?: (() => void) | undefined
-  onTurnIntoPlain?: (() => void) | undefined
+  // "Turn into" a search node, and a search node back into a plain block.
+  onTurnIntoSearch?: (() => void | Promise<void>) | undefined
+  onTurnIntoPlain?: (() => void | Promise<void>) | undefined
   // Code blocks (C3): a plain row into one, one back into rows, and its
   // language picker.
   onTurnIntoCode?: (() => void) | undefined

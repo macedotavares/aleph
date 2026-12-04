@@ -39,10 +39,10 @@ export function buildGrid(x: ArrayLike<number>, y: ArrayLike<number>, count: num
   }
   if (count === 0) minX = minY = maxX = maxY = 0
   let side = Math.max(cell, 1e-6)
-  let ix0 = 0
-  let iy0 = 0
-  let cols = 1
-  let rows = 1
+  let ix0: number
+  let iy0: number
+  let cols: number
+  let rows: number
   for (;;) {
     ix0 = Math.floor(minX / side)
     iy0 = Math.floor(minY / side)

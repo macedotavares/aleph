@@ -88,7 +88,7 @@ export function useBlockProperties(blockId: string, enabled = true) {
   useEffect(() => {
     if (!enabled) return
     let cancelled = false
-    localDataService.getBlockProperties(blockId).then((fresh) => {
+    void localDataService.getBlockProperties(blockId).then((fresh) => {
       if (cancelled) return
       primed.delete(blockId)
       const edited = lastRead.current?.blockId === blockId && lastRead.current.version !== version
