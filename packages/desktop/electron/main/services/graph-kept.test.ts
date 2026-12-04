@@ -273,8 +273,11 @@ describe('the kept graph', () => {
     it(`follows the writes: ${name}`, () => {
       const { ctx, check } = session()
       const steps: string[] = []
-      run(ctx, label => steps.push(label))
-      check(`after ${steps.join(', ')}`)
+      // After every step: a step that leaves the kept graph wrong fails here, though a later step repairs it.
+      run(ctx, label => {
+        steps.push(label)
+        check(`after ${steps.join(', ')}`)
+      })
     })
   }
 

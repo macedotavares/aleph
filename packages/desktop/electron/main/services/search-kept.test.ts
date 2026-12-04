@@ -45,6 +45,9 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
+/** Thrown by a case's check to end the case after the step it names. */
+class StoppedAfterStep extends Error {}
+
 const node = (id: string, raw = 'a node') => ({ type: 'free' as const, raw, refBlockId: id })
 
 /** A query of every kind of clause, and where its search node sits; a window of 2 runs most lists past it. */
@@ -243,6 +246,27 @@ describe('a search node\'s kept results', () => {
       const steps: string[] = []
       run(ctx, label => steps.push(label))
       await check(`after ${steps.join(', ')}`)
+      // And after every step before the last. The check reads through promises, which the case's own steps
+      // cannot wait for, so the case runs again on a fresh index for each step, stopped after it, and compared
+      // there: a step that leaves the kept results wrong fails, though a later step repairs them.
+      for (let stopAt = 1; stopAt < steps.length; stopAt++) {
+        db.close()
+        rmSync(dir, { recursive: true, force: true })
+        dir = mkdtempSync(join(tmpdir(), 'aleph-search-kept-'))
+        db = openDatabase(dir)
+        loadWorkspace(db, SOURCE)
+        const again = session()
+        const seen: string[] = []
+        try {
+          run(again.ctx, label => {
+            seen.push(label)
+            if (seen.length === stopAt) throw new StoppedAfterStep()
+          })
+        } catch (err) {
+          if (!(err instanceof StoppedAfterStep)) throw err
+        }
+        await again.check(`after ${seen.join(', ')}`)
+      }
     })
   }
 
