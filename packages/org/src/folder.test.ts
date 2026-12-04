@@ -258,7 +258,7 @@ describe('the folder', () => {
     for (const path of ['home.org', 'calendar/2026.org', 'calendar/2026-12.org', 'library/2026-01.org', 'favorites.org']) {
       expect(namedByLayout(path)).toBe(true)
     }
-    for (const path of ['home 2.org', 'calendar/2026-13.org', 'library/2026.org', 'showoff.org', 'pages/x.org']) {
+    for (const path of ['home 2.org', 'calendar/2026-13.org', 'library/2026.org', 'notes.org', 'pages/x.org']) {
       expect(namedByLayout(path)).toBe(false)
     }
     expect(libraryFile(at(2026, 10, 31, 23), ZONE)).toBe('library/2026-10.org')

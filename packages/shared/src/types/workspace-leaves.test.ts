@@ -3,7 +3,7 @@ import { DEFAULT_WORKSPACE_SETTINGS, settingsEqual, settingsFromLeaves, settings
 
 const settings: WorkspaceSettings = {
   ...DEFAULT_WORKSPACE_SETTINGS,
-  name: 'Showoff',
+  name: 'Studio',
   text: { size: 'large', width: 'standard' },
   previews: { on: true, sites: { 'github.com': true, 'example.com': false } },
   shortcuts: { 'row.add-tag': 'Mod+T' },
