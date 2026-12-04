@@ -9,6 +9,12 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { elementInk, textInk } from './ink.js'
 import { propertyTexts, valueLines } from '../test-support/org-text.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EA11).
+await awayFromMidnight()
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>

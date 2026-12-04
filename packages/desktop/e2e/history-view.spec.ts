@@ -9,6 +9,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EA11).
+await awayFromMidnight()
 
 const STAMP = '[2026-10-08 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -264,10 +270,12 @@ ${drawer('00000000-0000-0000-0000-000000000003')}${year(today)}${sameMonth ? '' 
     await expect(page.locator('.section-title')).toHaveText(dayLabel(before))
     await expect(nav('Previous day')).toBeDisabled()
     await page.locator('.calendar-nav-pick').click()
+    // Yesterday's cell is greyed out whichever month it sits in: the picker opens
+    // on the month of the page it is on, so when yesterday is in the month after
+    // (today is a month's second day) it pages forward first.
     const yesterday = dayAt(-1)
-    if (yesterday.getMonth() === before.getMonth()) {
-      await expect(page.locator('.calendar-date-picker-cell:not(.is-empty)', { hasText: new RegExp(`^${yesterday.getDate()}$`) })).toHaveClass(/is-absent/)
-    }
+    if (yesterday.getMonth() !== before.getMonth()) await page.locator('.calendar-date-picker').getByRole('button', { name: 'Next month' }).click()
+    await expect(page.locator('.calendar-date-picker-cell:not(.is-empty)', { hasText: new RegExp(`^${yesterday.getDate()}$`) })).toHaveClass(/is-absent/)
     await page.keyboard.press('Escape')
 
     // Close: a live page, its title there.
