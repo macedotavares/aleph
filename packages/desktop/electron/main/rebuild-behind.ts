@@ -4,7 +4,7 @@
 // and the workspace's jobs process (EA15b part 8, `./workspace-jobs.ts`,
 // a worker thread until then) builds a fresh one from the files beside it.
 // The session then brings the fresh one up to the files by heading and
-// swaps it in (`workspace-session.ts`).
+// swaps it in (`session/swap.ts`).
 
 import { join } from 'node:path'
 import Sqlite from 'better-sqlite3'

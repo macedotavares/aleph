@@ -7014,6 +7014,239 @@
       "count": 1
     }
   },
+  "packages/desktop/electron/main/session/catch-up.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 9
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 7
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/session/check.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 4
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/session/copies.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
+    }
+  },
+  "packages/desktop/electron/main/session/devices.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 4
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unnecessary-boolean-literal-compare": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    },
+    "@typescript-eslint/prefer-optional-chain": {
+      "count": 2
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 13
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 5
+    }
+  },
+  "packages/desktop/electron/main/session/kept.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/session/outside.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "@typescript-eslint/prefer-optional-chain": {
+      "count": 2
+    },
+    "aleph/catch-explains": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/session/reload.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-template-expression": {
+      "count": 2
+    },
+    "@typescript-eslint/prefer-optional-chain": {
+      "count": 2
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 19
+    },
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 2
+    },
+    "aleph/catch-explains": {
+      "count": 1
+    },
+    "aleph/no-prepare-in-loop": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "no-console": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "packages/desktop/electron/main/session/role.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "@typescript-eslint/prefer-optional-chain": {
+      "count": 1
+    },
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 1
+    },
+    "aleph/catch-explains": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-depth": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/session/save.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 6
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 6
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 21
+    },
+    "aleph/catch-explains": {
+      "count": 3
+    },
+    "complexity": {
+      "count": 5
+    },
+    "max-lines-per-function": {
+      "count": 3
+    },
+    "max-params": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 5
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 5
+    },
+    "sonarjs/no-duplicated-branches": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/session/state.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/session/swap.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 8
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    },
+    "aleph/catch-explains": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 3
+    }
+  },
+  "packages/desktop/electron/main/session/versions.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    }
+  },
+  "packages/desktop/electron/main/session/watch.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 11
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    },
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
   "packages/desktop/electron/main/site-icons.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -7214,66 +7447,36 @@
   },
   "packages/desktop/electron/main/workspace-session.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 53
+      "count": 5
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
-    },
-    "@typescript-eslint/no-unnecessary-boolean-literal-compare": {
-      "count": 1
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unnecessary-template-expression": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 5
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 10
+      "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 66
-    },
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 5
+      "count": 2
     },
     "aleph/catch-explains": {
-      "count": 8
-    },
-    "aleph/no-prepare-in-loop": {
       "count": 1
     },
     "complexity": {
-      "count": 11
-    },
-    "max-depth": {
-      "count": 1
-    },
-    "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 4
-    },
-    "max-params": {
       "count": 2
     },
-    "no-console": {
-      "count": 25
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 11
-    },
-    "sonarjs/no-duplicate-string": {
+    "max-params": {
       "count": 1
     },
-    "sonarjs/no-duplicated-branches": {
+    "no-console": {
+      "count": 4
+    },
+    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

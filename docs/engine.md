@@ -6,6 +6,16 @@ area keeps and the tests that hold them (moved here from `CLAUDE.md`, 2026-11-30
 an area's new rule goes into its section. `CLAUDE.md` gains a line only for a rule
 every session needs.
 
+The session that holds a workspace open is `electron/main/workspace-session.ts`: the lock, the
+status, an open in the jobs process, quit and close. What an open sets going is in
+`electron/main/session/`, one part a file (since 2026-12-04, code health CH3): the writer's role
+(`role.ts`), what starts on the index (`services.ts`, `document.ts`, `kept.ts`, `copies.ts`), the
+flags and the write line (`state.ts`), the save (`save.ts`), a rename's catch-up (`catch-up.ts`),
+History's versions (`versions.ts`), the idle check (`check.ts`), the files changed outside Aleph
+(`outside.ts`), the reload (`reload.ts`), the index swapped (`swap.ts`), the devices' changes
+(`devices.ts`) and the watch (`watch.ts`). They share one context an open makes
+(`context.ts`, `SessionOpen`): a part reads another's through it, and imports none.
+
 ## The folder and its files
 
 The workspace is a folder of `.org` files (EA12a, `docs/plans/ea12-the-folder-of-org-files.md`):
@@ -325,7 +335,7 @@ app data and a rename, several behind a list an open finishes (`workspace-folder
 EA12a). Its texts' blob ids are hashed and their files staged through the thread pool,
 and the save lands in one tick, the renames with their record (`save-flight.ts`,
 EA15b): anything that reads the folder, its record, Aleph's copies or History's
-pending versions lands a save in flight first (`settle` in `workspace-session.ts`),
+pending versions lands a save in flight first (`settle` in `session/save.ts`),
 and a large file is written in one request (`writeWhole`), or, for a Library month
 a rename's catch-up rendered by its pages, from its parts a chunk at a time (A
 rename's catch-up, below). A save that names more than 500 blocks and lists, or reaches more than 8 files, or several whose sizes pass 64 MiB, renders in the jobs process (`save-job.ts`, EA15b part 3): the writer hands over what its triggers recorded (`away`), the job finds the files with the writer's `touchedFiles`, renders each whole with `renderFiles`, 8 at a time, stages them, and the session lands them in one tick as any save. While it runs it is the save in flight; `settle` stops it, gives the writer its record back (`giveBack`) and renders here. Its version is History's to take from Aleph's copies (`historyOwed`). The job reads no file, so its landing asks first whether a file it would write changed outside Aleph meanwhile (`outsideAmong`): with one changed nothing of the flight lands, the writer takes its record back, and the file loads through the reload in place, whose save renders again; a flight `settle` stops asks about the whole folder before it renders, and leaves the edit to the merge its caller takes next (`save-away.test.ts`). A save whose bytes flew through the thread pool asks the same at its landing, whoever lands it (the pool, or `settle`), of the files it would write (`metOutside`): its caller read the folder before the render, and the flight lands some turns later. With one changed nothing of it lands, its edits are the next save's, whole, as after a write that failed, and the save armed there reads the folder first, so the file loads through the reload in place, merged with what Aleph holds; a caller that asked for the landing (a quit, History opening) takes the merge itself (`save-pool.test.ts`). `org-sync/org-writer.test.ts` holds every file of the folder, after each save,
@@ -356,7 +366,7 @@ The rules this area keeps, and the tests that hold them:
   the triggers and `touchedFiles` in `org-writer.ts`; a fact a heading's text
   reads from another block joins `SerializeModel.loadFiles`. Anything that
   reads the folder, its record, Aleph's copies or History's pending versions
-  lands a save in flight first (`settle` in `workspace-session.ts`). A large
+  lands a save in flight first (`settle` in `session/save.ts`). A large
   save reads `touchedFiles` and `renderFiles` in the jobs process, and
   `save-job.test.ts`, with `org-writer.test.ts`'s walk through the job, holds
   it to a full render. A save rendered away from the main process asks, at
@@ -873,7 +883,7 @@ The rules this area keeps, and the tests that hold them:
   fresh build of them as before and the rows held for a redo, and
   `change-sets.test.ts` the check after a rollback (`dropAll`). Something new
   the rollback must undo in memory joins `end(false)` in
-  `workspace-session.ts`.
+  `session/state.ts`.
 
 ## Devices in step
 

@@ -10,7 +10,7 @@
 // alone (`renderFiles`, the idle check's), stages the ones whose text moved,
 // and answers with their blob ids, the trash file's render and what the
 // files leave out. The session lands it in one tick, as any save
-// (`saveAway` in `workspace-session.ts`). No file's text crosses between
+// (`saveAway` in `session/save.ts`). No file's text crosses between
 // the processes.
 //
 // It renders a group of files at a time, stages the group and lets its

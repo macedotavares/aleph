@@ -1,4 +1,4 @@
-// The reload's rebuild (test audit MD15, `workspace-session.ts`'s `rebuild`): when the reload by heading refuses the
+// The reload's rebuild (test audit MD15, `session/reload.ts`'s `rebuild`): when the reload by heading refuses the
 // files changed outside Aleph, the session builds the index again from every file. A file that drops an anchor's heading
 // is one it refuses; the cases make the refusal by a mock of the reload (`refuse.reload`), since the files a loader reads
 // back whole are rarely refused. Three cases hold what the rebuild does: from the files alone, merged

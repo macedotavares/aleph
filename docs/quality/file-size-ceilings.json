@@ -20,7 +20,6 @@
     "packages/desktop/electron/main/services/outline-edit.test.ts": 1848,
     "packages/desktop/electron/main/services/placements.ts": 3044,
     "packages/desktop/electron/main/services/search.ts": 1692,
-    "packages/desktop/electron/main/workspace-session.ts": 3984,
     "packages/desktop/src/App.tsx": 1511,
     "packages/desktop/src/components/GraphView.tsx": 3308,
     "packages/desktop/src/components/Outliner.tsx": 2082,

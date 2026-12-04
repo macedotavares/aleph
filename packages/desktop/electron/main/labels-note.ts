@@ -12,7 +12,7 @@
 // no file.
 //
 // The computer that writes the files writes it, and nobody else
-// (`workspace-session.ts`, `syncLabelsNote`): before the files of each save,
+// (`session/catch-up.ts`, `syncLabelsNote`): before the files of each save,
 // and after the landing that takes a node off the list. It is no part of the
 // copies' records (`aleph_file_state`) or of a device's file: the index
 // decides it, and the writer writes it again from the index whenever the

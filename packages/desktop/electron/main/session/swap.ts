@@ -1,0 +1,200 @@
+// The index let go and taken (a reload's rebuild), and the rebuild behind the window swapped
+// in (EA11).
+// Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
+// its shared names read from the open's context (`./context.ts`).
+import type { Database } from 'better-sqlite3'
+import { auditScope } from '../audit.js'
+import { DB_FILENAME, openDatabase, removeIndex } from '../db/index.js'
+import { loadBroadcast } from '../org-sync/load-files.js'
+import { behindNote } from '../services/labels-behind.js'
+import { reloadByHeading, type WorkspaceTexts } from '../org-sync/reload.js'
+import { OrgWriter } from '../org-sync/org-writer.js'
+import { sendEverything, setChangeSource } from '../ipc/graph-changed.js'
+import { ChangeSets } from '../change-sets.js'
+import { carryLocalState, replaceIndex } from '../open-workspace.js'
+import { LOAD_STAMP } from '../org-sync/load-version.js'
+import { holdsBack, readIndexZone } from '../org-file-state.js'
+import { WorkspaceCopies } from '../workspace-files.js'
+import { TrashFile } from '../workspace-trash.js'
+import { TrashHeldWatch } from '../services/trash-held.js'
+import { type SessionOpen } from './context.js'
+
+/** How long the swap of an index built behind the window waits before it asks again whether a large write has ended (EA15b part 3). */
+const SWAP_RETRY_MS = 100
+
+export function installSwap(s: SessionOpen): void {
+  /** Let go of the index: its timers, triggers, copies' writes and connection. */
+  s.releaseIndex = () => {
+    try {
+      s.settle()
+    } catch (err) {
+      console.error('[org] a save could not land before the index was let go:', err)
+    }
+    s.cancel()
+    // The document takes what the old index's writes left it.
+    s.document?.flush()
+    s.writer.uninstall()
+    s.changes.uninstall()
+    s.trashHeld.uninstall()
+    // Positions and widths still waiting reach their files.
+    s.copies.close()
+    s.db.close()
+  }
+
+  /**
+   * Take `next` as the index: the session's triggers, keepers and copies on
+   * it. `intoIndex`: built from files that may lack this computer's edits,
+   * it takes them from the document (EA13b).
+   */
+  s.takeIndex = (next: Database, intoIndex = false) => {
+    s.db = next
+    // A take mid-apply when the index was rebuilt: its record stays for
+    // the next open; nothing of it reaches this fresh index (part 8c).
+    s.taking = false
+    // Built again: the first save renders the folder whole.
+    s.writer = new OrgWriter(s.db, 'the index was built again', s.renderedBase)
+    s.writer.install()
+    s.changes = new ChangeSets(s.db, s.changesLog)
+    s.changes.install()
+    setChangeSource(s.keeping(s.changes))
+    s.clearKept()
+    s.copies = new WorkspaceCopies(s.db, s.folder, s.copiesRole, s.placesOf(s.db))
+    s.copies.install()
+    s.trashFile = new TrashFile(s.db, s.folder)
+    s.trashHeld = new TrashHeldWatch(s.db)
+    s.trashHeld.install()
+    // The document reads the new index whole: it was built from the files.
+    s.document?.reopened(s.db, intoIndex)
+    if (s.current !== null) s.current.ctx = { ...s.current.ctx, db: s.db }
+  }
+
+  /**
+   * Another version of the load built the index (EA11, §2): it serves, and
+   * a worker builds a fresh one from the files as they read now. Once it is
+   * done, `swapBehind` brings it up to the files and swaps it in.
+   */
+  s.behind = null
+  /** The swap of the index built behind the window, tried again after a large write (EA15b part 3). */
+  s.swapTimer = null
+  s.rebuildBehind = () => {
+    if (s.startRebuild === undefined || s.stopped) return
+    // The files keep a renamed node's old name in its holders until the
+    // catch-up writes them: a load would read it as a label of your own (EA15b part 2c).
+    if (s.writer.labelsBehind()) {
+      s.rebuildOwed = true
+      return
+    }
+    const files = { text: s.lastText(), trash: s.heldTrash(), zone: readIndexZone(s.db) }
+    const started = performance.now()
+    console.log(`[startup] the index was built by ${s.indexLoad}; building it again behind the window for ${LOAD_STAMP}`)
+    const job = s.startRebuild({ dir: s.dir, name: `${DB_FILENAME}.behind`, ...files, behind: [...behindNote(s.db)] })
+    s.behind = job
+    void job.done.then((result) => {
+      if (s.behind !== job) return
+      s.behind = null
+      if (s.stopped || s.indexLoad === LOAD_STAMP) return removeIndex(s.dir, `${DB_FILENAME}.behind`)
+      if (!result.ok) {
+        console.error('[org] the rebuild behind the window failed; the index serves as it is, and the next open tries again:', result.error)
+        return removeIndex(s.dir, `${DB_FILENAME}.behind`)
+      }
+      auditScope('rebuild-behind', () => swapBehind(files, started))
+    })
+  }
+
+  /**
+   * The fresh index takes what the session wrote while it was built, by
+   * heading, each place keeping the id the kept index gave it, and what a
+   * load can't rebuild that changed meanwhile; then it takes the kept
+   * one's place, and every window reads everything again.
+   */
+  const swapBehind = (files: WorkspaceTexts, started: number) => {
+    const name = `${DB_FILENAME}.behind`
+    // A take landing in ticks (part 8c): the built index would miss it.
+    // It goes, and the next open rebuilds behind again.
+    if (s.taking) {
+      console.log('[org] the index built behind the window met a take landing; it goes, and the next open tries again')
+      return removeIndex(s.dir, name)
+    }
+    // A large write of your own in slices (EA15b part 3), changed files
+    // being read in the jobs process (part 4) or a reload in turns (part
+    // 4b): the swap waits for its end.
+    if (s.writing || s.reloading()) {
+      s.swapTimer = setTimeout(() => {
+        s.swapTimer = null
+        if (!s.stopped && s.db.open) auditScope('rebuild-behind', () => swapBehind(files, started))
+      }, SWAP_RETRY_MS)
+      return
+    }
+    // What the session holds reaches the files first.
+    s.settle()
+    if (s.timer !== null) {
+      clearTimeout(s.timer)
+      s.timer = null
+      s.saveOrMerge()
+    } else if (s.dirty) {
+      s.saveOrMerge()
+    }
+    if (s.stopped) return removeIndex(s.dir, name)
+    const swapStart = performance.now()
+    let fresh: Database
+    try {
+      fresh = openDatabase(s.dir, name)
+    } catch (err) {
+      console.error('[org] the index built behind the window would not open; the index serves as it is:', err)
+      return removeIndex(s.dir, name)
+    }
+    try {
+      const liveId = s.db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
+      const caught = reloadByHeading(
+        fresh,
+        files,
+        { text: s.lastText(), trash: s.heldTrash() },
+        {
+          syncTagTemplate: loadBroadcast,
+          placementId: (blockId, parentId) => liveId.get(blockId, parentId) as string | undefined,
+        },
+      )
+      if (!caught.ok) throw new Error(caught.reason)
+      carryLocalState(fresh, s.db)
+      fresh.close()
+    } catch (err) {
+      try {
+        fresh.close()
+      } catch {
+        // Already closed.
+      }
+      console.error('[org] the index built behind the window could not catch up; the index serves as it is:', err)
+      return removeIndex(s.dir, name)
+    }
+    // Built from what the folder's files hold: without the role, or with
+    // files held back, they lack edits the document holds (EA13b).
+    const intoIndex = !s.role.writing || holdsBack(s.db)
+    s.releaseIndex()
+    replaceIndex(s.dir, name)
+    try {
+      s.takeIndex(openDatabase(s.dir), intoIndex)
+    } catch (err) {
+      console.error('[org] the index failed to open after the swap; nothing more is written this session:', err)
+      s.stopped = true
+      return
+    }
+    s.indexLoad = LOAD_STAMP
+    // What the new load's passes changed reaches the files, and the record
+    // names this load from here.
+    s.save()
+    if (!s.versionWaits()) s.history?.commitPending()
+    s.semantic?.reopened()
+    s.searchRuns?.reopened()
+    s.snapshotBuilds.reopened()
+    s.placesTexts.reopened()
+    s.startWatching()
+    s.armMidnight()
+    s.scheduleIdleCheck()
+    console.log(
+      `[org] the index built behind the window took over: ${Math.round(swapStart - started)} ms to build, ` +
+        `${Math.round(performance.now() - swapStart)} ms to catch up and swap`,
+    )
+    sendEverything()
+    s.snapshots.saved()
+  }
+}

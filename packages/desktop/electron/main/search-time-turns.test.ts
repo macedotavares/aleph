@@ -1,4 +1,4 @@
-// The turns of the search nodes bound to a time (test audit MD15, `workspace-session.ts`'s `armMidnight` and its later
+// The turns of the search nodes bound to a time (test audit MD15, `session/kept.ts`'s `armMidnight` and its later
 // turn): a search node whose query reads the
 // clock changes at local midnight with nothing written, so the session names it then and every window reads it again,
 // and the turn is armed for the next midnight. A node whose answer no re-test keeps is named a second after the write

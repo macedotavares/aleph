@@ -170,7 +170,7 @@ const TRIGGERS: ReadonlyArray<readonly [name: string, sql: string]> = [
 /**
  * The session's watch on what the trash holds: a write that may change it
  * marks it, and `settle` brings the held rows up to it before the write's
- * save is asked for (`workspace-session.ts`, `requestOrgSync`).
+ * save is asked for (`session/save.ts`, `requestOrgSync`).
  */
 export class TrashHeldWatch {
   private stale = false
