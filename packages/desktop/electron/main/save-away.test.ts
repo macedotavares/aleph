@@ -13,6 +13,12 @@
 // real one runs it apart, its answer copied as a message between processes
 // is. A save's answer can be held (`hold`), to stand in the time it takes.
 // `ALEPH_SAVE_JOB_BLOCKS=20`: a save naming more than 20 blocks and lists.
+//
+// A case fails on the app's own check of the saves (`divergence()`, `org-write-divergence.log`): the files the saves
+// wrote against a full render of the folder, one serializer on both sides, so a change to what it writes, made alike
+// on both, passes the check (test audit MD11). What the serializer writes is held by the cases that write an expected
+// text: org's round trips (leaner-files, properties-outline, drawer-times) and org-sync's serialize-canonical,
+// bare-link-lines, row-ids-and-times and emacs-roundtrip.
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'

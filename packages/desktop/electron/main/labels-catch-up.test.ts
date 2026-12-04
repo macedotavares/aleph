@@ -7,6 +7,12 @@
 // History's versions, the check at quit and a rebuild from the files wait
 // for it, so none of them reads a file half caught up, where the old name
 // reads as a label of your own.
+//
+// A case fails on the app's own check of the saves (`divergence()`, `org-write-divergence.log`): the files the saves
+// wrote against a full render of the folder, one serializer on both sides, so a change to what it writes, made alike
+// on both, passes the check (test audit MD11). What the serializer writes is held by the cases that write an expected
+// text: org's round trips (leaner-files, properties-outline, drawer-times) and org-sync's serialize-canonical,
+// bare-link-lines, row-ids-and-times and emacs-roundtrip.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

@@ -18,6 +18,13 @@
 // step with 5 ms between two (`ALEPH_SLICE_MS=0`, `ALEPH_SLICE_PAUSE_MS=5`),
 // and a reload of 20 headings or more is long (`ALEPH_LONG_ROWS=20`). The
 // watch's poll finds the files changed, every 5 s of that clock.
+//
+// A case fails on either of the app's own checks it turns on (`divergence()`): the files the saves wrote against a
+// full render of the folder, and each reload by heading against a fresh load of the files (`ALEPH_VERIFY_RELOAD`).
+// They hold the session to the same serializer and the same load, so a change to either, made alike on both sides,
+// passes them (test audit MD11). What the serializer writes is held by the cases that write an expected text (org's
+// round trips, and org-sync's serialize-canonical, bare-link-lines, row-ids-and-times and emacs-roundtrip); what the
+// load builds by load-version.test.ts's digest of every table.
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

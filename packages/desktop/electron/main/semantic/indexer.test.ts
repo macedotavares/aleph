@@ -3,6 +3,15 @@
 // embeds what changed since the last, and only that, and drops what is gone.
 // A pass by change, taking the change sets of the writer's cases and its
 // random walk, leaves the store as a whole pass would.
+//
+// A pass by change and a whole pass both read their documents through
+// semantic-documents.ts (`semanticDocuments` and `listSemanticDocuments`,
+// which build each with `documentOf` and hash it through `documentText`), so a
+// change to what a document says, made alike on both sides, passes the cases
+// and the walk that compare a pass by change with a whole one (test audit
+// MD11). semantic-documents.test.ts's fixed cases hold what a document says
+// with their answers written out, and its pinned digest holds every document
+// the indexer embeds.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
