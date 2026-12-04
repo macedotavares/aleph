@@ -2,7 +2,7 @@
  "counts": {
   "org": 34,
   "shared": 35,
-  "main": 246,
+  "main": 247,
   "renderer": 140,
   "e2e": 253,
   "quality": 10,
@@ -304,7 +304,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "c4276299 2026-10-14",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 2,
     "@typescript-eslint/no-confusing-void-expression": 1,
@@ -374,7 +374,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "8f7f91e2 2026-10-18",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 6,
     "@typescript-eslint/no-unnecessary-condition": 1,
@@ -460,7 +460,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "531d1cbc 2026-10-26",
-   "lastCommit": "d0511dfa 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 9,
     "@typescript-eslint/no-unnecessary-condition": 1
@@ -502,7 +502,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0508c28d 2026-10-02",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 19,
@@ -546,7 +546,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "df3a0f57 2026-09-26",
-   "lastCommit": "aeb010ed 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/no-unnecessary-condition": 2,
@@ -575,7 +575,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f42f484f 2026-09-28",
-   "lastCommit": "aeb010ed 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 6,
     "@typescript-eslint/no-unused-vars": 2
@@ -601,7 +601,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d319029a 2026-10-05",
-   "lastCommit": "d0511dfa 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 8,
     "@typescript-eslint/no-unnecessary-condition": 1
@@ -625,7 +625,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "928e1adc 2026-11-22",
-   "lastCommit": "ffd5bbe4 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@typescript-eslint/no-non-null-assertion": 11,
@@ -649,7 +649,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0a5455e3 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 5,
     "@typescript-eslint/non-nullable-type-assertion-style": 1
@@ -672,7 +672,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "6e514cae 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -717,7 +717,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f13ba741 2026-10-10",
-   "lastCommit": "5deeec49 2026-10-28",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -815,7 +815,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "46f3f0eb 2026-10-17",
-   "lastCommit": "9476999a 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 29,
     "@typescript-eslint/no-unused-vars": 1,
@@ -842,7 +842,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "cdbbb118 2026-10-18",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 1
    },
@@ -864,7 +864,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7632f388 2026-09-24",
-   "lastCommit": "fb45058e 2026-10-28",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -921,7 +921,7 @@
   },
   "packages/desktop/e2e/collapse-all.spec.ts": {
    "area": "e2e",
-   "lines": 141,
+   "lines": 147,
    "tests": 3,
    "titles": [
     "Collapse all folds every row of the page, the deeper ones too, and leaves another page alone",
@@ -929,7 +929,8 @@
     "in the continuous calendar, the days stay open and the rows in them fold"
    ],
    "imports": [
-    "packages/desktop/e2e/workspace.ts"
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -937,7 +938,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "206d5fee 2026-10-18",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "f2d698c9 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/restrict-template-expressions": 7
@@ -966,7 +967,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fb475d7b 2026-10-09",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/no-unused-vars": 2
@@ -994,7 +995,7 @@
    "raisedLimits": 2,
    "fakeClock": false,
    "firstCommit": "bbbc76ae 2026-10-19",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/restrict-template-expressions": 1
@@ -1053,7 +1054,7 @@
   },
   "packages/desktop/e2e/continuous-calendar.spec.ts": {
    "area": "e2e",
-   "lines": 682,
+   "lines": 688,
    "tests": 16,
    "titles": [
     "the setting turns the Calendar into one list of days, newest first, today at the line",
@@ -1074,7 +1075,8 @@
     "Select All covers the caret’s day and no other; with no caret it selects nothing"
    ],
    "imports": [
-    "packages/desktop/e2e/workspace.ts"
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -1082,7 +1084,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fe6cf661 2026-10-16",
-   "lastCommit": "1c733638 2026-12-02",
+   "lastCommit": "f2d698c9 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/consistent-type-definitions": 1,
     "@typescript-eslint/no-non-null-assertion": 29,
@@ -1134,7 +1136,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "8e13eb44 2026-10-07",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 6,
     "@typescript-eslint/restrict-template-expressions": 1
@@ -1212,7 +1214,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "ec832f40 2026-10-06",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 4
    },
@@ -1220,7 +1222,7 @@
   },
   "packages/desktop/e2e/datetree-names.spec.ts": {
    "area": "e2e",
-   "lines": 81,
+   "lines": 87,
    "tests": 2,
    "titles": [
     "a day Aleph makes is headed as Org datetree heads it, and reads as Aleph labels it",
@@ -1228,6 +1230,7 @@
    ],
    "imports": [
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -1236,7 +1239,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "ac7ffb48 2026-10-14",
-   "lastCommit": "fb45058e 2026-10-28",
+   "lastCommit": "f2d698c9 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/no-unused-vars": 2,
@@ -1246,13 +1249,14 @@
   },
   "packages/desktop/e2e/day-bars.spec.ts": {
    "area": "e2e",
-   "lines": 65,
+   "lines": 71,
    "tests": 1,
    "titles": [
     "a day’s bar is as wide as its rows, every level down, on a curve to the busiest day"
    ],
    "imports": [
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -1261,7 +1265,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "cdbff58a 2026-11-13",
-   "lastCommit": "cdbff58a 2026-11-13",
+   "lastCommit": "f2d698c9 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 5,
     "@typescript-eslint/restrict-template-expressions": 4
@@ -1270,13 +1274,14 @@
   },
   "packages/desktop/e2e/day-year.spec.ts": {
    "area": "e2e",
-   "lines": 44,
+   "lines": 50,
    "tests": 1,
    "titles": [
     "a link to a day outside this year shows the year after its label, on screen only"
    ],
    "imports": [
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -1285,7 +1290,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "c0c877a7 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "f2d698c9 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/restrict-template-expressions": 3
    },
@@ -1307,7 +1312,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f0756139 2026-09-28",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 4
    },
@@ -1406,7 +1411,7 @@
   },
   "packages/desktop/e2e/disabled-hover.spec.ts": {
    "area": "e2e",
-   "lines": 71,
+   "lines": 70,
    "tests": 1,
    "titles": [
     "a disabled control keeps its look under the pointer, and an enabled one beside it changes"
@@ -1420,7 +1425,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "6d6fafb2 2026-10-28",
-   "lastCommit": "6d6fafb2 2026-10-28",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -1446,7 +1451,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "45989565 2026-10-05",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 5,
     "@typescript-eslint/no-non-null-assertion": 61,
@@ -1523,7 +1528,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "6aa2d772 2026-11-13",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 1,
@@ -1573,7 +1578,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b6e4d536 2026-11-19",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -1623,7 +1628,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e49a903f 2026-10-13",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -1631,7 +1636,7 @@
   },
   "packages/desktop/e2e/field-defaults.spec.ts": {
    "area": "e2e",
-   "lines": 476,
+   "lines": 482,
    "tests": 10,
    "titles": [
     "a tag typed on a row writes its fields' defaults, and a Created field shows the block's time",
@@ -1648,6 +1653,7 @@
    "imports": [
     "packages/desktop/e2e/ink.ts",
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/desktop/test-support/org-text.ts"
    ],
    "mocks": [],
@@ -1656,7 +1662,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "1c2311d9 2026-10-09",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "f2d698c9 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 3,
@@ -1702,7 +1708,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "4072fef5 2026-10-09",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -1731,7 +1737,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "bf3b0365 2026-11-26",
-   "lastCommit": "8874b5b7 2026-11-26",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 43,
     "@typescript-eslint/require-await": 1,
@@ -1794,7 +1800,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2ce13c40 2026-09-24",
-   "lastCommit": "aeb010ed 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/no-unused-vars": 2
@@ -1843,7 +1849,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "734a9c30 2026-09-26",
-   "lastCommit": "7b62899a 2026-11-24",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 4,
     "@typescript-eslint/no-unused-vars": 2
@@ -1929,7 +1935,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "dcb4c608 2026-10-01",
-   "lastCommit": "0674e357 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 6,
@@ -1963,7 +1969,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "6815ac79 2026-09-27",
-   "lastCommit": "3ff035fc 2026-12-02",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 1,
     "@typescript-eslint/no-confusing-void-expression": 1,
@@ -2016,7 +2022,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "257507ab 2026-11-22",
-   "lastCommit": "ffd5bbe4 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 9,
@@ -2092,7 +2098,7 @@
    "raisedLimits": 1,
    "fakeClock": false,
    "firstCommit": "43df86ce 2026-11-11",
-   "lastCommit": "43df86ce 2026-11-11",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/restrict-template-expressions": 6
    },
@@ -2146,7 +2152,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "4c3dff36 2026-11-13",
-   "lastCommit": "c06e8269 2026-11-27",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -2198,7 +2204,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7d1ee826 2026-10-06",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/restrict-template-expressions": 2
    },
@@ -2225,7 +2231,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "37af8462 2026-09-30",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 3
    },
@@ -2233,7 +2239,7 @@
   },
   "packages/desktop/e2e/graph-values.spec.ts": {
    "area": "e2e",
-   "lines": 106,
+   "lines": 105,
    "tests": 2,
    "titles": [
     "a field's values draw no node, and an option waits for Show options",
@@ -2249,7 +2255,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "14db97f8 2026-11-12",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -2272,7 +2278,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "131bd301 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 8,
     "@typescript-eslint/no-unnecessary-type-assertion": 2
@@ -2303,7 +2309,7 @@
   },
   "packages/desktop/e2e/history-view.spec.ts": {
    "area": "e2e",
-   "lines": 281,
+   "lines": 289,
    "tests": 4,
    "titles": [
     "a page as it was, read-only, and Restore inside it",
@@ -2312,7 +2318,8 @@
     "a past version reaches only its own days, names what it lacks by today’s name, and Close lands on a live page"
    ],
    "imports": [
-    "packages/desktop/e2e/workspace.ts"
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -2320,7 +2327,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0265563c 2026-10-08",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "f2d698c9 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2,
     "@typescript-eslint/restrict-template-expressions": 10
@@ -2353,7 +2360,7 @@
   },
   "packages/desktop/e2e/hoist-return.spec.ts": {
    "area": "e2e",
-   "lines": 101,
+   "lines": 107,
    "tests": 4,
    "titles": [
     "unhoisting returns where the hoist came from > a tagged node hoisted from today goes back to today",
@@ -2363,6 +2370,7 @@
    ],
    "imports": [
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -2371,7 +2379,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "84bfdb3c 2026-09-28",
-   "lastCommit": "e5aafc24 2026-12-03",
+   "lastCommit": "f2d698c9 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/restrict-template-expressions": 1
    },
@@ -2431,7 +2439,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "39938da7 2026-09-26",
-   "lastCommit": "aeb010ed 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 3,
     "@typescript-eslint/no-unused-vars": 2,
@@ -2461,7 +2469,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a2a2dc35 2026-10-06",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 4,
     "@typescript-eslint/no-unused-vars": 1
@@ -2485,7 +2493,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "4c31b99a 2026-11-17",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@typescript-eslint/no-non-null-assertion": 5,
@@ -2542,7 +2550,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "71e516e0 2026-10-05",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 20,
     "@typescript-eslint/no-unnecessary-condition": 1,
@@ -2595,7 +2603,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "578db1bf 2026-10-19",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 3,
@@ -2606,14 +2614,15 @@
   },
   "packages/desktop/e2e/keep-page.spec.ts": {
    "area": "e2e",
-   "lines": 252,
+   "lines": 258,
    "tests": 2,
    "titles": [
     "a page kept from its link: the article as rows in the Library, a copy with its image and no script, shown through the link, one undo",
     "a kept address shows its page through its link, text around the link or none, and today’s version is kept beside it"
    ],
    "imports": [
-    "packages/desktop/e2e/workspace.ts"
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -2621,7 +2630,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "6ad32dc6 2026-11-16",
-   "lastCommit": "41e4f55e 2026-12-03",
+   "lastCommit": "dedd8256 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 7,
     "@typescript-eslint/restrict-template-expressions": 4
@@ -2646,7 +2655,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fe93598c 2026-10-20",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -2683,13 +2692,14 @@
   },
   "packages/desktop/e2e/leaner-files.spec.ts": {
    "area": "e2e",
-   "lines": 62,
+   "lines": 68,
    "tests": 1,
    "titles": [
     "a day's drawer holds its id alone, and a property heading is one link line, through a relaunch"
    ],
    "imports": [
-    "packages/desktop/e2e/workspace.ts"
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -2697,7 +2707,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d6330b76 2026-11-25",
-   "lastCommit": "d6330b76 2026-11-25",
+   "lastCommit": "dedd8256 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/restrict-template-expressions": 2
    },
@@ -2726,7 +2736,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a26a1ff4 2026-09-27",
-   "lastCommit": "41e4f55e 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/no-unused-vars": 2,
@@ -2737,7 +2747,7 @@
   },
   "packages/desktop/e2e/library-out-of-paths.spec.ts": {
    "area": "e2e",
-   "lines": 230,
+   "lines": 229,
    "tests": 7,
    "titles": [
     "a pin opens a node outside the Library with its one place as the path, and one the Library holds with none",
@@ -2757,7 +2767,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e05a11df 2026-10-06",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -2826,7 +2836,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b5618edb 2026-09-27",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unnecessary-condition": 1
    },
@@ -2851,7 +2861,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fd4d071a 2026-10-24",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/restrict-template-expressions": 1
@@ -2885,7 +2895,7 @@
    "raisedLimits": 1,
    "fakeClock": false,
    "firstCommit": "e4c174a6 2026-10-19",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 14,
     "@typescript-eslint/no-unnecessary-condition": 2,
@@ -2915,7 +2925,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "598df1d3 2026-09-26",
-   "lastCommit": "d0511dfa 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unnecessary-condition": 2,
     "@typescript-eslint/prefer-for-of": 1
@@ -3028,7 +3038,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b212e945 2026-09-28",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 3,
     "@typescript-eslint/no-unnecessary-condition": 2,
@@ -3063,7 +3073,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f5db5f4a 2026-11-18",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 5,
     "@typescript-eslint/no-non-null-assertion": 13,
@@ -3134,7 +3144,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "83c7ed08 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -3156,7 +3166,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f1ccf36b 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1
    },
@@ -3225,7 +3235,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "bc723146 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -3233,13 +3243,14 @@
   },
   "packages/desktop/e2e/month-page-drop.spec.ts": {
    "area": "e2e",
-   "lines": 68,
+   "lines": 74,
    "tests": 1,
    "titles": [
     "on a month’s page a row dragged between two days stays in its day"
    ],
    "imports": [
-    "packages/desktop/e2e/workspace.ts"
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -3247,7 +3258,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "062a5a49 2026-10-16",
-   "lastCommit": "fb45058e 2026-10-28",
+   "lastCommit": "dedd8256 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 4,
     "@typescript-eslint/no-unused-vars": 2,
@@ -3281,7 +3292,7 @@
   },
   "packages/desktop/e2e/natural-dates.spec.ts": {
    "area": "e2e",
-   "lines": 81,
+   "lines": 87,
    "tests": 2,
    "titles": [
     "a Date cell takes a date in words",
@@ -3289,6 +3300,7 @@
    ],
    "imports": [
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/desktop/test-support/org-text.ts",
     "packages/shared/src/index.ts"
    ],
@@ -3298,7 +3310,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b848488e 2026-10-09",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "dedd8256 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/no-unused-vars": 2,
@@ -3414,7 +3426,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "809197d2 2026-10-14",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2
    },
@@ -3459,7 +3471,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "9c0bc0fc 2026-11-19",
-   "lastCommit": "de62b807 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/no-unnecessary-condition": 2
@@ -3486,7 +3498,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "24934594 2026-10-06",
-   "lastCommit": "41e4f55e 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2,
     "@typescript-eslint/prefer-for-of": 2
@@ -3509,7 +3521,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0394487d 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 12,
@@ -3586,7 +3598,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7fef80a8 2026-11-11",
-   "lastCommit": "b513904e 2026-11-16",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unnecessary-condition": 2,
     "@typescript-eslint/restrict-template-expressions": 4,
@@ -3612,7 +3624,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "559843db 2026-10-06",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unnecessary-condition": 1
    },
@@ -3691,13 +3703,14 @@
   },
   "packages/desktop/e2e/phone-capture.spec.ts": {
    "area": "e2e",
-   "lines": 97,
+   "lines": 103,
    "tests": 1,
    "titles": [
     "a capture put in captures/ shows under its day with no reload, and the snapshot holds it"
    ],
    "imports": [
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -3706,7 +3719,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "53613ef4 2026-10-21",
-   "lastCommit": "fb45058e 2026-10-28",
+   "lastCommit": "dedd8256 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -3750,7 +3763,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0da6628d 2026-09-28",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unnecessary-condition": 1
    },
@@ -3773,7 +3786,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "cce5a2fb 2026-11-17",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 1,
@@ -3857,7 +3870,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "23f96c91 2026-11-18",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 1,
     "@typescript-eslint/no-confusing-void-expression": 1,
@@ -3882,7 +3895,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "19d7a8aa 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 4,
     "@typescript-eslint/no-unnecessary-condition": 1,
@@ -3908,7 +3921,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "694e4864 2026-09-26",
-   "lastCommit": "943fcd7c 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/no-unused-vars": 2,
@@ -3938,7 +3951,7 @@
   },
   "packages/desktop/e2e/progressive-expand.spec.ts": {
    "area": "e2e",
-   "lines": 387,
+   "lines": 393,
    "tests": 8,
    "titles": [
     "Cmd+Opt+→ reaches a grandchild beside an open properties table",
@@ -3951,7 +3964,8 @@
     "Cmd+↓ opens one more level of the caret's row at each press, and rings once nothing under it is left to open"
    ],
    "imports": [
-    "packages/desktop/e2e/workspace.ts"
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -3959,7 +3973,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f1a14baf 2026-09-27",
-   "lastCommit": "7df066df 2026-12-03",
+   "lastCommit": "dedd8256 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -3969,7 +3983,7 @@
   },
   "packages/desktop/e2e/properties-anchor.spec.ts": {
    "area": "e2e",
-   "lines": 257,
+   "lines": 256,
    "tests": 5,
    "titles": [
     "a row added under Properties > opens onto its settings, and is in the file once named",
@@ -3987,7 +4001,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "61ab90f6 2026-09-24",
-   "lastCommit": "d6330b76 2026-11-25",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -4049,7 +4063,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b598a410 2026-09-24",
-   "lastCommit": "230b7ec7 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 9,
     "@typescript-eslint/no-unused-vars": 1,
@@ -4168,7 +4182,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a7bd70ea 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1
    },
@@ -4193,7 +4207,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "21ba2a9a 2026-10-10",
-   "lastCommit": "41e4f55e 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -4237,7 +4251,7 @@
    "raisedLimits": 2,
    "fakeClock": false,
    "firstCommit": "7a75434e 2026-10-19",
-   "lastCommit": "943fcd7c 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -4398,7 +4412,7 @@
   },
   "packages/desktop/e2e/row-layout.spec.ts": {
    "area": "e2e",
-   "lines": 338,
+   "lines": 336,
    "tests": 7,
    "titles": [
     "a row’s tags follow its text > after the last word, wrapping with it, each on its own, a wrapped tag at the text’s edge, and no line taller",
@@ -4419,7 +4433,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "4c0978dc 2026-09-27",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 37,
@@ -4606,7 +4620,7 @@
    "raisedLimits": 1,
    "fakeClock": false,
    "firstCommit": "7ca54eda 2026-10-04",
-   "lastCommit": "bc70d60f 2026-12-02",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unnecessary-condition": 2,
     "@typescript-eslint/no-unused-vars": 2
@@ -4654,7 +4668,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "3fd77ab0 2026-10-27",
-   "lastCommit": "d0511dfa 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/consistent-type-definitions": 1,
     "@typescript-eslint/no-non-null-assertion": 4,
@@ -4679,7 +4693,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "9e770fdf 2026-09-25",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -4702,7 +4716,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "9ea501fc 2026-11-16",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 17
    },
@@ -4864,7 +4878,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "4624a68f 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/no-unnecessary-condition": 1,
@@ -4900,7 +4914,7 @@
   },
   "packages/desktop/e2e/selection.spec.ts": {
    "area": "e2e",
-   "lines": 422,
+   "lines": 444,
    "tests": 10,
    "titles": [
     "Cmd+click toggles rows; Shift+click takes a range",
@@ -4924,7 +4938,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "977a8a3d 2026-09-25",
-   "lastCommit": "75ad60b0 2026-12-01",
+   "lastCommit": "a05663ef 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 7,
     "@typescript-eslint/no-unnecessary-condition": 1,
@@ -4948,7 +4962,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "222e7077 2026-10-11",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -4969,7 +4983,7 @@
    "raisedLimits": 1,
    "fakeClock": false,
    "firstCommit": "abb2de56 2026-09-30",
-   "lastCommit": "6ae3cee0 2026-10-15",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2
    },
@@ -5043,7 +5057,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a3f4dcc7 2026-10-01",
-   "lastCommit": "2a795b95 2026-11-24",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 1,
     "@typescript-eslint/no-non-null-assertion": 22,
@@ -5069,7 +5083,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "5317659e 2026-11-22",
-   "lastCommit": "2a795b95 2026-11-24",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 2
@@ -5127,7 +5141,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b513904e 2026-11-16",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 6,
@@ -5153,7 +5167,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2bace5a0 2026-10-18",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2
    },
@@ -5161,7 +5175,7 @@
   },
   "packages/desktop/e2e/sidebar-return.spec.ts": {
    "area": "e2e",
-   "lines": 93,
+   "lines": 99,
    "tests": 2,
    "titles": [
     "the Notebook returns to its own view of a node a link opened from the Library",
@@ -5169,6 +5183,7 @@
    ],
    "imports": [
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -5177,7 +5192,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "03e631d6 2026-10-06",
-   "lastCommit": "cf98c20a 2026-12-03",
+   "lastCommit": "f941ca7e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/restrict-template-expressions": 1
    },
@@ -5206,7 +5221,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d306e1df 2026-10-16",
-   "lastCommit": "6f0a2656 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 12,
@@ -5230,13 +5245,13 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "6e514cae 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "packages/desktop/e2e/split-view.spec.ts": {
    "area": "e2e",
-   "lines": 296,
+   "lines": 302,
    "tests": 7,
    "titles": [
     "a row opens to the side; the pane walks on its own; × closes it",
@@ -5249,6 +5264,7 @@
    ],
    "imports": [
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -5257,7 +5273,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d7b05b8b 2026-10-09",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "f941ca7e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 17,
     "@typescript-eslint/no-unused-vars": 2,
@@ -5312,7 +5328,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0d49ff7b 2026-10-09",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 17,
     "@typescript-eslint/no-unsafe-call": 1,
@@ -5322,7 +5338,7 @@
   },
   "packages/desktop/e2e/tag-authoring.spec.ts": {
    "area": "e2e",
-   "lines": 193,
+   "lines": 192,
    "tests": 4,
    "titles": [
     "a new tag, given fields from its page > the Tags outline canonicalises the name, and + Add field makes Fields",
@@ -5340,7 +5356,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "19837cd2 2026-09-24",
-   "lastCommit": "fb45058e 2026-10-28",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -5468,7 +5484,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "35da58ed 2026-09-30",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 7,
     "@typescript-eslint/no-non-null-assertion": 25,
@@ -5518,7 +5534,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7d8362ec 2026-09-24",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2,
     "@typescript-eslint/unbound-method": 1
@@ -5614,7 +5630,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "12dcb1ee 2026-11-13",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/restrict-template-expressions": 5
@@ -5641,7 +5657,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "47ebb28c 2026-09-27",
-   "lastCommit": "fb45058e 2026-10-28",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/no-unused-vars": 2
@@ -5768,7 +5784,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "dd27d34c 2026-10-14",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -5790,7 +5806,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "6daa055f 2026-10-21",
-   "lastCommit": "d0511dfa 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/restrict-template-expressions": 1
    },
@@ -5823,7 +5839,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "aff7bd03 2026-09-26",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/no-unused-vars": 2,
@@ -5880,7 +5896,7 @@
   },
   "packages/desktop/e2e/text-fields.spec.ts": {
    "area": "e2e",
-   "lines": 544,
+   "lines": 610,
    "tests": 10,
    "titles": [
     "the Map's search is a pane of glass: large, floating, a lighter fill and an accent edge on focus",
@@ -5902,11 +5918,11 @@
    ],
    "mocks": [],
    "walk": false,
-   "fixedWaits": 8,
+   "fixedWaits": 10,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "1d6bdd6c 2026-11-21",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "b057fc33 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 3,
     "@typescript-eslint/no-confusing-void-expression": 2,
@@ -5938,7 +5954,7 @@
   },
   "packages/desktop/e2e/theme-switch.spec.ts": {
    "area": "e2e",
-   "lines": 208,
+   "lines": 216,
    "tests": 1,
    "titles": [
     "a theme switch fades the whole window at once over slow, and the native theme follows under its cover"
@@ -5948,11 +5964,11 @@
    ],
    "mocks": [],
    "walk": false,
-   "fixedWaits": 2,
+   "fixedWaits": 3,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b98b871b 2026-11-13",
-   "lastCommit": "33ec4878 2026-12-03",
+   "lastCommit": "0b577e28 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 22
    },
@@ -6047,14 +6063,15 @@
   },
   "packages/desktop/e2e/today-marker.spec.ts": {
    "area": "e2e",
-   "lines": 77,
+   "lines": 83,
    "tests": 1,
    "titles": [
     "today's marker stands centred on its date's line, on the page and on the Calendar's heading"
    ],
    "imports": [
     "packages/desktop/e2e/ink.ts",
-    "packages/desktop/e2e/workspace.ts"
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -6062,7 +6079,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "9a42d4bf 2026-10-28",
-   "lastCommit": "33ec4878 2026-12-03",
+   "lastCommit": "f941ca7e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/restrict-template-expressions": 1
@@ -6094,7 +6111,7 @@
   },
   "packages/desktop/e2e/trash-links-and-paths.spec.ts": {
    "area": "e2e",
-   "lines": 102,
+   "lines": 100,
    "tests": 2,
    "titles": [
     "an entry under a page the Library holds alone starts its path with the Library’s icon, which opens the Library",
@@ -6110,7 +6127,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d35aaf13 2026-11-16",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/restrict-template-expressions": 2
@@ -6134,7 +6151,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "8fefd963 2026-11-16",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 9,
     "@typescript-eslint/restrict-template-expressions": 3
@@ -6143,7 +6160,7 @@
   },
   "packages/desktop/e2e/trash-view.spec.ts": {
    "area": "e2e",
-   "lines": 309,
+   "lines": 315,
    "tests": 6,
    "titles": [
     "a trashed row is listed where it was, and Restore puts it back",
@@ -6155,7 +6172,8 @@
    ],
    "imports": [
     "packages/desktop/e2e/ink.ts",
-    "packages/desktop/e2e/workspace.ts"
+    "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -6163,7 +6181,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2cd87f33 2026-10-09",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "f941ca7e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 3,
     "@typescript-eslint/restrict-template-expressions": 7
@@ -6187,7 +6205,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "bc02bfef 2026-09-30",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "no-irregular-whitespace": 1
    },
@@ -6211,7 +6229,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "4e407c69 2026-10-10",
-   "lastCommit": "fb45058e 2026-10-28",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 7,
     "@typescript-eslint/no-unnecessary-condition": 2,
@@ -6338,7 +6356,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "99deac94 2026-09-28",
-   "lastCommit": "440f42d4 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@typescript-eslint/no-non-null-assertion": 25,
@@ -6364,7 +6382,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "4da6281b 2026-10-07",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -6413,7 +6431,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2505d331 2026-09-30",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -6436,7 +6454,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7a75434e 2026-10-19",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/await-thenable": 1,
     "@typescript-eslint/no-unused-vars": 2
@@ -6459,7 +6477,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fe32f304 2026-10-10",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-empty-function": 1,
     "@typescript-eslint/no-unused-vars": 2
@@ -6488,7 +6506,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "46bb49a8 2026-09-28",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -6574,7 +6592,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "87fb391a 2026-11-24",
-   "lastCommit": "230b7ec7 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-deprecated": 3,
     "@typescript-eslint/no-non-null-assertion": 5,
@@ -6585,7 +6603,7 @@
   },
   "packages/desktop/e2e/view-fade.spec.ts": {
    "area": "e2e",
-   "lines": 298,
+   "lines": 304,
    "tests": 7,
    "titles": [
     "views cross-fade > section switches, Back and Forward arrive whole under a fade",
@@ -6599,6 +6617,7 @@
    "imports": [
     "packages/desktop/e2e/ink.ts",
     "packages/desktop/e2e/workspace.ts",
+    "packages/desktop/test-support/away-from-midnight.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -6607,7 +6626,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "23b2d756 2026-10-05",
-   "lastCommit": "79a80eac 2026-12-03",
+   "lastCommit": "f941ca7e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 12,
     "@typescript-eslint/restrict-template-expressions": 3
@@ -6660,7 +6679,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "11cf9404 2026-11-21",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 7,
     "@typescript-eslint/no-non-null-assertion": 19,
@@ -6703,7 +6722,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "916afd72 2026-10-09",
-   "lastCommit": "440f42d4 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 16,
     "@typescript-eslint/no-unused-vars": 2
@@ -6735,7 +6754,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "db50c30e 2026-10-09",
-   "lastCommit": "33ec4878 2026-12-03",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 4,
@@ -6821,7 +6840,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e0896837 2026-11-16",
-   "lastCommit": "6310e664 2026-12-01",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -6957,7 +6976,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "aab8e996 2026-10-20",
-   "lastCommit": "2a795b95 2026-11-24",
+   "lastCommit": "d87596f7 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 5,
@@ -17459,7 +17478,7 @@
   },
   "packages/desktop/src/hooks/useAutoRenamePills.test.tsx": {
    "area": "renderer",
-   "lines": 206,
+   "lines": 162,
    "tests": 5,
    "titles": [
     "useAutoRenamePills > renames a tracking pill when its target content changes",
@@ -17484,7 +17503,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "492b6d2e 2026-05-19",
-   "lastCommit": "8b7d7a37 2026-12-04",
+   "lastCommit": "7afb265e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 1,
     "@typescript-eslint/no-non-null-assertion": 4,
@@ -18444,7 +18463,7 @@
   },
   "packages/desktop/src/lib/enter-hold.test.ts": {
    "area": "renderer",
-   "lines": 192,
+   "lines": 189,
    "tests": 8,
    "titles": [
     "holdEnterTyping > types what was typed on the row being left into the new row",
@@ -18465,7 +18484,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fd57f1bc 2026-11-25",
-   "lastCommit": "47522f05 2026-11-27",
+   "lastCommit": "86fe45bc 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-deprecated": 9,
@@ -21148,6 +21167,31 @@
    "fakeClock": false,
    "firstCommit": "0743cca5 2026-11-27",
    "lastCommit": "0743cca5 2026-11-27",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/desktop/test-support/away-from-midnight.test.ts": {
+   "area": "main",
+   "lines": 39,
+   "tests": 6,
+   "titles": [
+    "the wait before midnight > is none at noon",
+    "the wait before midnight > is none when exactly the margin is left",
+    "the wait before midnight > runs to five seconds past midnight when less than the margin is left",
+    "the wait before midnight > crosses a month end and a year end the same way",
+    "the wait before midnight > leaves the minutes after midnight alone: the day has just started",
+    "the wait before midnight > names a margin longer than the longest spec"
+   ],
+   "imports": [
+    "packages/desktop/test-support/away-from-midnight.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "f2d698c9 2026-12-04",
+   "lastCommit": "f2d698c9 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
