@@ -222,3 +222,47 @@ test('Backspace in an empty code block makes it a plain row; undo brings the cod
     await ws.close()
   }
 })
+
+// #1307: a load read a link written inside a code block's code, found no
+// heading for its id and made a row of it in the Library. The code is code:
+// the writer reads no link in it, so the load reads none either.
+test('a link in code to an id with no heading makes no Library row, at an open or after a save', async () => {
+  const GONE = '00000000-0000-0000-0000-0000000000ee'
+  const tree = `* Root
+${drawer('00000000-0000-0000-0000-000000000001')}** Home
+${drawer('00000000-0000-0000-0000-000000000008')}*** first
+${drawer('00000000-0000-0000-0000-0000000000c1')}***
+${drawer('00000000-0000-0000-0000-0000000000c2', ':KIND: code\n')}#+begin_src org
+see [[id:${GONE}][Vanished day]]
+#+end_src
+** Library
+${drawer('00000000-0000-0000-0000-000000000002')}*** Kept note
+${drawer('00000000-0000-0000-0000-0000000000c4')}`
+  const ws = await launchWith(tree)
+  let page = ws.page
+  const inLibrary = (p: Page) => p.locator('.app-main .block-editor-input:not([data-code])', { hasText: 'Vanished day' })
+  const heading = (dir: string) => /^\*+ .*Vanished day/m.test(workspaceText(dir))
+  try {
+    await gotoSection(page, 'Library')
+    await expect(page.locator('.app-main .block-editor-input', { hasText: 'Kept note' })).toBeVisible()
+    await expect(inLibrary(page)).toHaveCount(0)
+
+    // A save writes the index's rows: a Library row made at the open would reach the file now.
+    await gotoSection(page, 'Notebook')
+    await row(page, 'first').click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' saved')
+    await expect.poll(() => file(ws.dir)).toContain('*** first saved\n')
+    expect(heading(ws.dir)).toBe(false)
+    expect(file(ws.dir)).toContain('see [[id:' + GONE + '][Vanished day]]')
+
+    // And a second load of the saved files.
+    page = await ws.reopen()
+    await gotoSection(page, 'Library')
+    await expect(page.locator('.app-main .block-editor-input', { hasText: 'Kept note' })).toBeVisible()
+    await expect(inLibrary(page)).toHaveCount(0)
+    expect(heading(ws.dir)).toBe(false)
+  } finally {
+    await ws.close()
+  }
+})

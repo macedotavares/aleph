@@ -156,3 +156,40 @@ test('Shift+Cmd+V of an address makes a clone of the node, in an empty row or be
     await ws.close()
   }
 })
+
+// #1293: a Paste as Clones that lands no row (the node is under the empty
+// row's parent already) leaves the row, with the address in it, and no undo
+// step: Cmd+Z takes the step before.
+test('a refused Shift+Cmd+V of an address into an empty row keeps the row and its address, and leaves no step', async () => {
+  const ws = await launchWith(ORG)
+  try {
+    const { page, app } = ws
+    await gotoSection(page, 'Notebook')
+    // A step of its own to come back to.
+    await caretAtEnd(page, /^plans$/)
+    await page.keyboard.type(' now')
+    await expect.poll(() => home(ws.dir)).toContain('*** plans now\n')
+
+    // `see` is under Home, as the empty row is: its clone cannot land there.
+    const SEE = 'ap000000-0000-4000-a000-000000000002'
+    await clipboard(app, address(SEE))
+    const empty = page.locator('.app-main .outline-item-row .block-editor-input').last()
+    await empty.click()
+    await clickMenu(app, 'Paste as Clones')
+    await expect.poll(async () => (await texts(page)).at(-1)).toBe(address(SEE))
+    await expect.poll(() => home(ws.dir)).toMatch(new RegExp(`\\*\\*\\* plans now\\n\\*\\*\\* ${address(SEE)}\\n$`))
+    expect(org(ws.dir)).not.toContain(`[[ref:${SEE}]`)
+    expect(await texts(page)).toHaveLength(5)
+
+    // The paste left no step: the first Cmd+Z takes the address the window wrote
+    // into the row (the row stays), the second the typing before it. A step that
+    // undid nothing would have taken the first.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => home(ws.dir)).toMatch(/\*\*\* plans now\n\*\*\* ?\n$/)
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => home(ws.dir)).toMatch(/\*\*\* plans\n\*\*\* ?\n$/)
+    expect(await texts(page)).toHaveLength(5)
+  } finally {
+    await ws.close()
+  }
+})
