@@ -2,7 +2,7 @@
  "counts": {
   "org": 34,
   "shared": 44,
-  "main": 250,
+  "main": 251,
   "renderer": 140,
   "e2e": 253,
   "quality": 10,
@@ -7741,7 +7741,7 @@
   },
   "packages/desktop/electron/main/found-job.test.ts": {
    "area": "main",
-   "lines": 107,
+   "lines": 106,
    "tests": 6,
    "titles": [
     "the files changed outside Aleph, read for a reload > answers a file only touched with its record, and one gone as gone",
@@ -7755,6 +7755,7 @@
     "packages/desktop/electron/main/found-job.ts",
     "packages/desktop/electron/main/history/git.ts",
     "packages/desktop/electron/main/org-file-state.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts"
    ],
    "mocks": [],
@@ -7763,7 +7764,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "28cb105e 2026-11-22",
-   "lastCommit": "28cb105e 2026-11-22",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 3,
     "@typescript-eslint/restrict-template-expressions": 4
@@ -7772,7 +7773,7 @@
   },
   "packages/desktop/electron/main/found-reload.test.ts": {
    "area": "main",
-   "lines": 769,
+   "lines": 767,
    "tests": 18,
    "titles": [
     "files changed outside Aleph, read in the jobs process > an outside edit reloads through the job, from its part, and the windows hear it",
@@ -7835,7 +7836,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "28cb105e 2026-11-22",
-   "lastCommit": "27ff14b8 2026-12-04",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-empty-function": 2,
@@ -7985,7 +7986,7 @@
   },
   "packages/desktop/electron/main/history/session-history.test.ts": {
    "area": "main",
-   "lines": 356,
+   "lines": 355,
    "tests": 17,
    "titles": [
     "a session’s history > starts with the file as found, then what the open wrote, and a reopen adds nothing",
@@ -8013,6 +8014,7 @@
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/workspace-index.ts",
     "packages/desktop/electron/main/workspace-session.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
@@ -8028,7 +8030,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "fd630f5b 2026-10-08",
-   "lastCommit": "38db98d1 2026-11-22",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 28,
     "@typescript-eslint/restrict-template-expressions": 1
@@ -8037,7 +8039,7 @@
   },
   "packages/desktop/electron/main/history/version-indexes.test.ts": {
    "area": "main",
-   "lines": 105,
+   "lines": 104,
    "tests": 3,
    "titles": [
     "a version opened for reading > reads the page as it was, with the removed row back as a ghost, and marks",
@@ -8049,6 +8051,7 @@
     "packages/desktop/electron/main/history/workspace-history.ts",
     "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/placements.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
@@ -8064,7 +8067,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0265563c 2026-10-08",
-   "lastCommit": "c44c9121 2026-12-04",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 2
@@ -8073,7 +8076,7 @@
   },
   "packages/desktop/electron/main/history/version-scan.test.ts": {
    "area": "main",
-   "lines": 201,
+   "lines": 200,
    "tests": 6,
    "titles": [
     "a large version > scanned by the job reads as one the commit scans itself",
@@ -8087,6 +8090,7 @@
     "packages/desktop/electron/main/history/git.ts",
     "packages/desktop/electron/main/history/version-scan.ts",
     "packages/desktop/electron/main/history/workspace-history.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
@@ -8096,7 +8100,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "43b9fc6a 2026-11-21",
-   "lastCommit": "23057321 2026-11-28",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 9,
@@ -8108,7 +8112,7 @@
   },
   "packages/desktop/electron/main/history/workspace-history.test.ts": {
    "area": "main",
-   "lines": 785,
+   "lines": 784,
    "tests": 32,
    "titles": [
     "a workspace’s history > starts with the file as it is, then names what each version changed",
@@ -8149,6 +8153,7 @@
     "packages/desktop/electron/main/history/workspace-history.ts",
     "packages/desktop/electron/main/org-file-state.ts",
     "packages/desktop/electron/main/workspace-index.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
@@ -8158,7 +8163,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fd630f5b 2026-10-08",
-   "lastCommit": "a395b8ac 2026-12-04",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 64,
@@ -8385,7 +8390,7 @@
   },
   "packages/desktop/electron/main/labels-catch-up.test.ts": {
    "area": "main",
-   "lines": 452,
+   "lines": 451,
    "tests": 9,
    "titles": [
     "a rename's holders in a session (EA15b part 2c) > writes the node at once and its holders once the writes pause, a few files a step; a write in between goes first",
@@ -8413,6 +8418,7 @@
     "packages/desktop/electron/main/workspace-index.ts",
     "packages/desktop/electron/main/workspace-session.ts",
     "packages/desktop/test-support/org-text.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
@@ -8433,7 +8439,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "8dba3839 2026-11-20",
-   "lastCommit": "d8a9cfec 2026-12-04",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 27,
@@ -8468,7 +8474,7 @@
   },
   "packages/desktop/electron/main/labels-steps.test.ts": {
    "area": "main",
-   "lines": 388,
+   "lines": 387,
    "tests": 8,
    "titles": [
     "a rename's catch-up renders in steps, and one save lands them (EA15b part 2e) > writes nothing for a second of steps, then every holder they rendered at once; the rest when the steps end",
@@ -8490,6 +8496,7 @@
     "packages/desktop/electron/main/workspace-index.ts",
     "packages/desktop/electron/main/workspace-session.ts",
     "packages/desktop/test-support/org-text.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts"
    ],
    "mocks": [
@@ -8509,7 +8516,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "3aa3fa3d 2026-11-21",
-   "lastCommit": "d8a9cfec 2026-12-04",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 13,
     "@typescript-eslint/restrict-template-expressions": 3
@@ -8795,7 +8802,7 @@
   },
   "packages/desktop/electron/main/nothing-for-nothing.test.ts": {
    "area": "main",
-   "lines": 153,
+   "lines": 152,
    "tests": 3,
    "titles": [
     "nothing for nothing > an open on an unchanged workspace and a visit to its day write nothing into the folder and commit no version",
@@ -8810,7 +8817,8 @@
     "packages/desktop/electron/main/org-sync/test-support.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/workspace-index.ts",
-    "packages/desktop/electron/main/workspace-session.ts"
+    "packages/desktop/electron/main/workspace-session.ts",
+    "packages/desktop/test-support/session-waits.ts"
    ],
    "mocks": [
     {
@@ -8829,7 +8837,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "3302b020 2026-10-22",
-   "lastCommit": "f266d762 2026-10-28",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 6,
     "@typescript-eslint/no-unused-vars": 1,
@@ -11260,7 +11268,7 @@
   },
   "packages/desktop/electron/main/save-away.test.ts": {
    "area": "main",
-   "lines": 777,
+   "lines": 776,
    "tests": 13,
    "titles": [
     "a large save renders in the jobs process > a tag off 60 rows lands through the job, in one tick, and the idle check finds every file as the index would write it",
@@ -11296,6 +11304,7 @@
     "packages/desktop/electron/main/workspace-session.ts",
     "packages/desktop/electron/main/workspace-trash.ts",
     "packages/desktop/test-support/org-text.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
@@ -11311,7 +11320,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "7dc536de 2026-11-22",
-   "lastCommit": "d8a9cfec 2026-12-04",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-empty-function": 1,
@@ -11409,7 +11418,7 @@
   },
   "packages/desktop/electron/main/save-pool.test.ts": {
    "area": "main",
-   "lines": 392,
+   "lines": 391,
    "tests": 11,
    "titles": [
     "a save's bytes through the thread pool > land after the call that rendered them, with their record, their copy and its mark in the same tick",
@@ -11435,6 +11444,7 @@
     "packages/desktop/electron/main/workspace-folder.ts",
     "packages/desktop/electron/main/workspace-index.ts",
     "packages/desktop/electron/main/workspace-session.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts"
    ],
    "mocks": [
@@ -11449,7 +11459,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "58ed0a12 2026-11-14",
-   "lastCommit": "28e1251d 2026-12-03",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 17,
     "@typescript-eslint/no-non-null-assertion": 16,
@@ -11457,6 +11467,41 @@
     "@typescript-eslint/unbound-method": 1
    },
    "frozenLintTotal": 35
+  },
+  "packages/desktop/electron/main/search-time-turns.test.ts": {
+   "area": "main",
+   "lines": 101,
+   "tests": 2,
+   "titles": [
+    "the turns of the search nodes bound to a time > names the search nodes that read the clock when the day turns, and again the day after",
+    "the turns of the search nodes bound to a time > names a node whose answer changes with the clock a second after a write, not at once"
+   ],
+   "imports": [
+    "packages/desktop/electron/main/org-sync/test-support.ts",
+    "packages/desktop/electron/main/services/blocks.ts",
+    "packages/desktop/electron/main/services/search.ts",
+    "packages/desktop/electron/main/workspace-session.ts"
+   ],
+   "mocks": [
+    {
+     "module": "electron",
+     "kind": "electron",
+     "file": null
+    },
+    {
+     "module": "./ipc/graph-changed.js",
+     "kind": "own",
+     "file": "packages/desktop/electron/main/ipc/graph-changed.ts"
+    }
+   ],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": true,
+   "firstCommit": "615d5efe 2026-12-04",
+   "lastCommit": "615d5efe 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
   },
   "packages/desktop/electron/main/semantic/answers.test.ts": {
    "area": "main",
@@ -16709,7 +16754,7 @@
   },
   "packages/desktop/electron/main/writer-role.test.ts": {
    "area": "main",
-   "lines": 731,
+   "lines": 729,
    "tests": 15,
    "titles": [
     "which computer writes the files > is the one you use; the other’s edits reach the files through its log",
@@ -16762,7 +16807,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "c7dd180e 2026-11-05",
-   "lastCommit": "27ff14b8 2026-12-04",
+   "lastCommit": "2c008fdd 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 8,
@@ -25820,6 +25865,7 @@
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
     "packages/desktop/electron/main/save-pool.test.ts",
+    "packages/desktop/electron/main/search-time-turns.test.ts",
     "packages/desktop/electron/main/services/calendar-order.test.ts",
     "packages/desktop/electron/main/services/library-filing.test.ts",
     "packages/desktop/electron/main/services/library-home.test.ts",
@@ -26120,6 +26166,7 @@
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
     "packages/desktop/electron/main/save-pool.test.ts",
+    "packages/desktop/electron/main/search-time-turns.test.ts",
     "packages/desktop/electron/main/semantic/indexer.test.ts",
     "packages/desktop/electron/main/semantic/worker.test.ts",
     "packages/desktop/electron/main/services/asset-links.test.ts",
@@ -26999,6 +27046,7 @@
     "packages/desktop/electron/main/org-sync/serialize-canonical.test.ts",
     "packages/desktop/electron/main/org-sync/snapshot.test.ts",
     "packages/desktop/electron/main/org-sync/tag-integrity.test.ts",
+    "packages/desktop/electron/main/search-time-turns.test.ts",
     "packages/desktop/electron/main/services/clippings.test.ts",
     "packages/desktop/electron/main/services/code-blocks.test.ts",
     "packages/desktop/electron/main/services/connection-tools.test.ts",
@@ -27573,6 +27621,7 @@
     "packages/desktop/electron/main/reload-rebuild.test.ts",
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-pool.test.ts",
+    "packages/desktop/electron/main/search-time-turns.test.ts",
     "packages/desktop/electron/main/services/trash-view.test.ts",
     "packages/desktop/electron/main/workspace-files.test.ts",
     "packages/desktop/electron/main/workspace-trash.test.ts",
