@@ -5,6 +5,7 @@ import {
   dropEdit,
   emptyRowText,
   indentRunsEdit,
+  listKey,
   linesEdit,
   outdentRunsEdit,
   pastedOrigins,
@@ -172,6 +173,93 @@ describe('a selection’s Tab and Shift+Tab at the key', () => {
         () => undefined,
         (key) => held.get(key),
         new Set(),
+      ),
+    ).toBeNull()
+  })
+})
+
+// S18 of the test audit: a selection's Tab and Shift+Tab where a row stays or the main process takes over.
+describe('a selection’s Tab and Shift+Tab at its edges', () => {
+  it('Tab leaves a row of the Library where it is, and goes the main process’s way for a target that is not a plain list or already holds the node', () => {
+    const { b, c, lists } = outline()
+    const inLibrary = row('page', LIBRARY_BLOCK_ID, 'a1', { facts: facts(0) })
+    const library = new Map<string, readonly BlockWithPlacement[]>([[LIBRARY_BLOCK_ID, [row('first', LIBRARY_BLOCK_ID, 'a0', { facts: facts(0) }), inLibrary]]])
+    expect(indentRunsEdit([inLibrary], new Set(['p-page']), (key) => library.get(key))).toBeNull()
+    // The row above, of another kind: its rows are the main process's.
+    const quote = { ...row('a', 'home', 'a0', { facts: facts(1) }), block: { ...row('a', 'home', 'a0').block, kind: 'quote' as const } }
+    expect(indentRunsEdit([b], new Set(['p-b']), (key) => (key === 'home' ? [quote, b, c] : lists.get(key)))).toBeNull()
+    // The row above already holds the node among its rows.
+    const held = (key: string) => (key === 'a' ? [row('b', 'a', 'a0', { facts: facts(0) })] : lists.get(key))
+    expect(indentRunsEdit([b], new Set(['p-b']), held)).toBeNull()
+    // A row that stays does not stop the others: the Library's row is skipped and b moves.
+    const mixed = new Map(lists).set(LIBRARY_BLOCK_ID, [inLibrary])
+    const made = need(indentRunsEdit([inLibrary, b], new Set(['p-page', 'p-b']), (key) => mixed.get(key)))
+    expect(made.edit.ops.map((op) => (op.kind === 'move' ? op.placementId : null))).toEqual(['p-b'])
+  })
+
+  it('Shift+Tab leaves a row whose parent is a top row or in the Library where it is, and goes the main process’s way when the outer list is unread, holds the node, or the row is not in its list', () => {
+    const outer = row('outer', 'home', 'a0', { facts: facts(1) })
+    const x = row('x', 'outer', 'a0', { facts: facts(0) })
+    const held = new Map<string, readonly BlockWithPlacement[]>([
+      ['home', [outer]],
+      ['outer', [x]],
+    ])
+    const run = (parent: BlockWithPlacement | undefined, lists: ReadonlyMap<string, readonly BlockWithPlacement[]> = held, rows = [x]) =>
+      outdentRunsEdit(
+        rows,
+        () => parent,
+        (key) => lists.get(key),
+        new Set(),
+      )
+    expect(run(outer)).not.toBeNull()
+    // The outer list is read in both cases, so only the row's place keeps it.
+    const top = { ...outer, placement: { ...outer.placement, parentId: null } }
+    const inLibrary = { ...outer, placement: { ...outer.placement, parentId: LIBRARY_BLOCK_ID } }
+    expect(
+      run(
+        top,
+        new Map([
+          [listKey(null), [top]],
+          ['outer', [x]],
+        ]),
+      ),
+    ).toBeNull()
+    expect(
+      run(
+        inLibrary,
+        new Map([
+          [listKey(LIBRARY_BLOCK_ID), [inLibrary]],
+          ['outer', [x]],
+        ]),
+      ),
+    ).toBeNull()
+    // A parent the outer list does not hold has no place to land after.
+    expect(
+      run(
+        outer,
+        new Map([
+          ['home', [row('other', 'home', 'a5')]],
+          ['outer', [x]],
+        ]),
+      ),
+    ).toBeNull()
+    expect(run(outer, new Map([['outer', [x]]]))).toBeNull()
+    expect(
+      run(
+        outer,
+        new Map([
+          ['home', [outer, row('x', 'home', 'a1')]],
+          ['outer', [x]],
+        ]),
+      ),
+    ).toBeNull()
+    expect(
+      run(
+        outer,
+        new Map([
+          ['home', [outer]],
+          ['outer', []],
+        ]),
       ),
     ).toBeNull()
   })
