@@ -10,16 +10,12 @@ import { useContext, useState } from 'react'
 import { DataVersionContext, DataVersionProvider, OTHER_PAUSE_MS, OWN_PAUSE_MS, useDataVersion, useTopicVersion } from './DataVersion.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { blockRow } from '../../test-support/block-rows.js'
+import { listIn } from '../../test-support/children-service-mock.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setHistoryScope } from '../lib/history-scope.js'
 import { useChildren } from '../hooks/useChildren.js'
 
-vi.mock('../services/local-data-service.js', () => ({
-  localDataService: {
-    getChildren: vi.fn(),
-    getChildrenOf: vi.fn(),
-  },
-}))
+vi.mock('../services/local-data-service.js', async () => (await import('../../test-support/children-service-mock.js')).childrenServiceMock())
 
 const getChildren = vi.mocked(localDataService.getChildren)
 
@@ -28,7 +24,7 @@ const shown = (items: BlockWithPlacement[]) => items.map((i) => (i.block as { co
 
 let store: Record<string, string[]>
 let content: Record<string, string>
-const listOf = (key: string | null) => (store[key ?? 'null'] ?? []).map(row)
+const listOf = (key: string | null) => listIn(store, key, row)
 
 function changeSet(seq: number, names: Partial<Omit<ChangeSet, 'seq'>> = {}): ChangeSet {
   return { seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [], ...names }

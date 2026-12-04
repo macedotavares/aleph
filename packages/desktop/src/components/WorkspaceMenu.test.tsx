@@ -4,16 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { RecentWorkspace } from '@aleph/shared'
 
-const service = vi.hoisted(() => ({
-  getStatus: vi.fn(),
-  open: vi.fn(),
-  create: vi.fn(),
-  listRecent: vi.fn(),
-  forgetRecent: vi.fn(),
-  reveal: vi.fn(),
-  pickExisting: vi.fn(),
-  pickNewFolder: vi.fn(),
-}))
+const service = await vi.hoisted(async () => (await import('../../test-support/workspace-service-mock.js')).workspaceServiceMock())
 vi.mock('../services/workspace-service.js', () => ({ workspaceService: service }))
 
 import { WorkspaceMenu } from './WorkspaceMenu.js'

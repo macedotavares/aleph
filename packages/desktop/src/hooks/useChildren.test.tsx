@@ -9,15 +9,11 @@ import type { BlockWithPlacement } from '@aleph/shared'
 import { DataVersionProvider, OWN_PAUSE_MS, childrenTopic, useDataVersion, useVersionReader, type PrimeOptions } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { blockRow } from '../../test-support/block-rows.js'
+import { listIn } from '../../test-support/children-service-mock.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { useChildren } from './useChildren.js'
 
-vi.mock('../services/local-data-service.js', () => ({
-  localDataService: {
-    getChildren: vi.fn(),
-    getChildrenOf: vi.fn(),
-  },
-}))
+vi.mock('../services/local-data-service.js', async () => (await import('../../test-support/children-service-mock.js')).childrenServiceMock())
 
 const getChildren = vi.mocked(localDataService.getChildren)
 
@@ -33,7 +29,7 @@ function deferred<T>() {
 
 // What the store holds, per parent; the fetches read it when they run.
 let store: Record<string, string[]>
-const listOf = (key: string | null) => (store[key ?? 'null'] ?? []).map(row)
+const listOf = (key: string | null) => listIn(store, key, row)
 
 beforeEach(() => {
   resetHeard()
