@@ -1,7 +1,7 @@
-// The arrows through the Tags page keep up (your report, 2026-10-21: "when
-// moving the cursor with up/down arrow keys quickly and repeatedly, it
-// sometimes hangs on a Fields or Template row and then jumps over the rows
-// it was supposed to have gone through"). Leaving a tag's row refreshed the
+// The arrows through the Tags page keep up (the report of 2026-10-21: moving the
+// cursor with the up and down keys quickly and repeatedly, it sometimes hung
+// on a Fields or Template row and then jumped over the rows it should have
+// gone through). Leaving a tag's row refreshed the
 // whole page though its name hadn't changed, and every row re-read its
 // properties and re-rendered the outline at once: 400 to 600 ms a tag. The
 // arrows read nothing now.

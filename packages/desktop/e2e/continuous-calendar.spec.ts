@@ -27,7 +27,7 @@ function dated(offset: number) {
 
 /**
  * A day's name as its heading reads it: "Friday, 16 October", and a day of
- * another year names its year, "Friday, 1 January 2027" (your answer,
+ * another year names its year, "Friday, 1 January 2027" (the answer,
  * 2026-10-28), so the spec holds on a date whose days cross a new year.
  */
 function dayName(offset: number): string {
@@ -260,7 +260,7 @@ test('a date picked past the week takes its place among the days ahead, in the l
     target.setDate(1)
     target.setMonth(target.getMonth() + 3)
     await expect(page.locator('.day-stream')).toBeVisible()
-    // A day of next year names its year (your answer, 2026-10-28).
+    // A day of next year names its year (the answer, 2026-10-28).
     const year = target.getFullYear() === new Date().getFullYear() ? '' : ` ${target.getFullYear()}`
     await expect.poll(() => dayAtLine(page)).toBe(`${DAYS[target.getDay()]}, 1 ${MONTHS[target.getMonth()]}${year}`)
     await expect(page.locator('.day-stream-ahead', { hasText: /months/ })).toHaveCount(1)
@@ -437,7 +437,7 @@ test('turned on from a day’s page, the list opens on that day; the sidebar’s
 })
 
 test('the wheel climbs through days whose rows load as they mount, never pulled back', async () => {
-  // Your recording of 2026-10-16: scrolling up stalled at a day, each day
+  // A recording of 2026-10-16: scrolling up stalled at a day, each day
   // mounting above the view at its name alone, then its rows, pulling the
   // view back down.
   const days = Array.from({ length: 20 }, (_, i) => ({
@@ -541,7 +541,7 @@ ${drawer('cc000000-0000-4000-a000-000000000002')}******* under two
 })
 
 test('a day mounts at its full height from its first frame, scrolling either way', async () => {
-  // Filed 2026-10-16, from your recording of scrolling up: a day mounted at
+  // Filed 2026-10-16, from a recording of scrolling up: a day mounted at
   // its name alone, then grew as its rows, fields and References arrived,
   // and one growing across the top of the view stepped the view back. The
   // days a few past the mounted ones are read ahead (`useDayPreload`).
@@ -639,7 +639,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** status
   }
 })
 
-// Select All on the continuous calendar (TASKS.md, Outliner, your answer of
+// Select All on the continuous calendar (TASKS.md, Outliner, the answer of
 // 2026-10-18; docs/plans/select-all-windowed.md): it covers the day the
 // caret is in, every row of it, and no other day; with no caret, nothing.
 test('Select All covers the caret’s day and no other; with no caret it selects nothing', async () => {

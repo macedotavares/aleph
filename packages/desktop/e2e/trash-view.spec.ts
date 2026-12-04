@@ -194,7 +194,7 @@ ${drawer(LONG)}`
   }
 })
 
-// Your answers, 2026-11-13, with the Trash open: entries sit under a heading
+// The answers, 2026-11-13, with the Trash open: entries sit under a heading
 // for the day they went, newest first, and keep no time of their own; a path
 // that is a section alone names it beside its icon; no path ends in a
 // chevron; a path's first word sits on its row's text edge, over its first
@@ -259,7 +259,7 @@ ${drawer(DEEP)}`
   }
 })
 
-// A row an undo takes away is gone for good (your answer of 2026-11-13,
+// A row an undo takes away is gone for good (the answer of 2026-11-13,
 // take-away.ts): the row you made, and the row you made under it, leave
 // nothing in the Trash, and Redo makes them again as they were.
 test('a row you made, undone, leaves nothing in the Trash, and Redo makes it again', async () => {

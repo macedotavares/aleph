@@ -159,7 +159,7 @@ test('typing on a pick replaces it: left alone it comes back, and another pick s
   })
 })
 
-// A single field's pick opens its list at a click (your Inbox, 2026-11-18):
+// A single field's pick opens its list at a click (the Inbox, 2026-11-18):
 // the options but the pick, so another replaces it at once.
 test('a click on a single pick opens its list, and Enter on a row swaps it in one undo step', async () => {
   await withDraft(async (ws) => {

@@ -1,6 +1,6 @@
 // A date mention names its day without the year ("Friday, 25 September"),
 // as the file keeps it. On screen, a link to a day outside this year shows
-// the year after the label (Miguel's answer of 2026-10-09): a stylesheet
+// the year after the label (the answer of 2026-10-09): a stylesheet
 // rule per day, as the link tints are, so the row's text stays the label.
 
 import { expect, test } from '@playwright/test'

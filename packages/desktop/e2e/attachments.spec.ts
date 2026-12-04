@@ -125,7 +125,7 @@ test('a pasted image is a chip whose figure opens as it lands and collapses on t
 })
 
 test('after a chip opens its figure, a click on the row’s text puts the caret there', async () => {
-  // Your Inbox, 2026-10-17: the click that opens a figure selects its chip,
+  // The Inbox, 2026-10-17: the click that opens a figure selects its chip,
   // and a selected chip hid the caret, so a click on the text seemed to do
   // nothing until the row was left.
   const ws = await launchWith(`* Root
@@ -603,10 +603,10 @@ test('Settings › Storage counts the attachments, and Clean up trashes the unus
 
 // A file the OS refuses to move stopped the cleanup there, the files after
 // it untried, and the row kept the number it showed, with no word of why
-// (your Inbox, 2026-11-16: 26 unused before and after Clean up; 18 had
+// (the Inbox, 2026-11-16: 26 unused before and after Clean up; 18 had
 // gone). Every file is tried, the folder is counted again, and the row says
 // what went, and in Aleph's words which the system kept it from moving, with
-// Show in Finder for those (your answer the same day). A plain local folder:
+// Show in Finder for those (the answer the same day). A plain local folder:
 // the cleanup knows nothing of where the folder syncs.
 test('Clean up moves every file it can, counts again, and offers Finder for a file the system kept', async () => {
   const ws = await launchWith(ORG)
@@ -679,7 +679,7 @@ test('a selected chip copies its link, cuts out of the row, and pastes back live
     await chip.waitFor()
 
     // The caret sits after the chip: ArrowLeft selects it whole. Copy takes
-    // its link as Org writes it (your Inbox, 2026-11-13: nothing was copied).
+    // its link as Org writes it (the Inbox, 2026-11-13: nothing was copied).
     await page.keyboard.press('ArrowLeft')
     await expect(chip).toHaveAttribute('data-selected', 'true')
     await page.evaluate(() => navigator.clipboard.writeText(''))

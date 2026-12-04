@@ -1,5 +1,5 @@
-// The image viewer zooms and pans (2026-11-17, your word: "allow users to
-// zoom and pan the images in the viewer"; `AttachmentLightbox`, `useZoomPan`,
+// The image viewer zooms and pans (2026-11-17: zoom and pan the images in the
+// viewer; `AttachmentLightbox`, `useZoomPan`,
 // `lib/zoom-pan.ts`): whole at its fit, a long page's picture fitted to the
 // width; Cmd+=, the bar, a double-click and a pinch zoom; a drag and the
 // wheel pan; a click on the image keeps it open, one beside it closes.

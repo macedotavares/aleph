@@ -4,8 +4,8 @@
 // sidebar's; folded stays folded across a reload, a view state of this Mac;
 // folding keeps the rows, so their halos aren't drawn anew (2026-10-16).
 // The workspace and the sections stay put while the lists under them scroll
-// (your Inbox, 2026-10-28). Settings sits across from the bottom group's
-// disclosure, on its line (your word, 2026-11-09).
+// (the Inbox, 2026-10-28). Settings sits across from the bottom group's
+// disclosure, on its line (the word, 2026-11-09).
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
@@ -67,7 +67,7 @@ test('Pinned folds from its head, its title in place, and stays folded across a 
 })
 
 // Folding is motion rule 2's: the body shrinks and grows on the disclosure's
-// tween (your Inbox, 2026-10-18), Pinned's and the bottom group's alike.
+// tween (the Inbox, 2026-10-18), Pinned's and the bottom group's alike.
 test('Pinned and the bottom group fold on a tween, through heights between', async () => {
   const ws = await launchWith(SOURCE)
   const { page } = ws
@@ -116,7 +116,7 @@ test('Pinned and the bottom group fold on a tween, through heights between', asy
 })
 
 // A pinned row's own rows open and close as a row's children do in the
-// outline, on the disclosure's tween (your Inbox, 2026-11-15: they appeared
+// outline, on the disclosure's tween (the Inbox, 2026-11-15: they appeared
 // and went in one frame). Recent's rows are the same row.
 test('a pinned row opens and closes its rows on a tween, through heights between', async () => {
   const ws = await launchWith(SOURCE)
@@ -163,7 +163,7 @@ test('the chevron folds the bottom group with one of its sections in view, which
     await gotoSection(page, 'Properties')
     const library = page.locator('.sidebar-folded .sidebar-item-label', { hasText: 'Library' })
     await expect(library).toBeVisible()
-    // The chevron folds it there too (your Inbox, 2026-11-13: it did nothing).
+    // The chevron folds it there too (the Inbox, 2026-11-13: it did nothing).
     const fold = page.locator('.sidebar-fold-toggle')
     await fold.click()
     await expect(library).toHaveCount(0)

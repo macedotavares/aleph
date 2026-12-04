@@ -95,7 +95,7 @@ test('a page as it was, read-only, and Restore inside it', async () => {
   }
 })
 
-// A row left is a version (your answer, 2026-10-18): two rows edited one
+// A row left is a version (the answer, 2026-10-18): two rows edited one
 // after the other are two versions, there as soon as History opens, with no
 // quit and no thirty seconds of quiet.
 test('each row left is a version of its own, there when History opens', async () => {
@@ -131,7 +131,7 @@ test('each row left is a version of its own, there when History opens', async ()
 
 // A link in a past page opens its node at the same version, and the bar
 // takes that node's versions: Older and Newer step the page in view, where
-// they took you back to the node History opened on (your Inbox, 2026-10-18).
+// they took you back to the node History opened on (the Inbox, 2026-10-18).
 const OTHER = 'h2000000-0000-4000-a000-000000000010'
 const LINKED = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -192,7 +192,7 @@ test('a link followed in a past page: Older and Newer step the page it opened', 
   }
 })
 
-// A past version's days (your answers, 2026-10-18): its path names an
+// A past version's days (the answers, 2026-10-18): its path names an
 // ancestor it doesn't hold by its name today, faded and leading nowhere; on
 // a day's page Previous day, Next day, Today and the picker reach only the
 // days it holds, the rest greyed out, and none is made; Close lands on a

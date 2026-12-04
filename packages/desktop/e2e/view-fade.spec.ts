@@ -142,7 +142,7 @@ test.describe('views cross-fade', () => {
     }
   })
 
-  // Your Inbox of 2026-11-19, with a recording: a clone's page opened with
+  // The Inbox of 2026-11-19, with a recording: a clone's page opened with
   // no flight. A clone row rests as a pill, with no editor, and its bullet
   // recorded nothing for the title to fly in from.
   test("a clone row's hoist flies its title in from the pill", async () => {
@@ -215,7 +215,7 @@ test.describe('views cross-fade', () => {
     }
   })
 
-  // Your Inbox, 2026-11-13, with a recording: the graph flashed over the
+  // The Inbox, 2026-11-13, with a recording: the graph flashed over the
   // sidebar on its way in and on its way out. The fade's pictures draw above
   // the whole window, and the graph is a full-window layer of the main
   // column; they are cut at the sidebar's edge. Read mid-fade, the sidebar's

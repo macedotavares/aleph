@@ -306,20 +306,20 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 // (backlog, Outliner, 2026-11-19). Each node here is in the Library and in
 // no other place, so a link alone to it stays a link, and nothing about the
 // row waits on a read.
-const ZEF = 'lk000000-0000-4000-a000-000000000001'
+const GASPAR = 'lk000000-0000-4000-a000-000000000001'
 const YOL = 'lk000000-0000-4000-a000-000000000002'
 const XAV = 'lk000000-0000-4000-a000-000000000003'
 const LINKS = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Met [[id:${ZEF}][Zeferino]]
+${drawer('00000000-0000-0000-0000-000000000008')}*** Met [[id:${GASPAR}][Gaspar]]
 *** Alpha
 *** [[id:${YOL}][Yolanda]]
 ${drawer('lk000000-0000-4000-a000-000000000012')}*** Bravo
 *** [[id:${XAV}][Xavier]]
 ${drawer('lk000000-0000-4000-a000-000000000013')}*** Charlie
 ** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Zeferino
-${drawer(ZEF)}*** Yolanda
+${drawer('00000000-0000-0000-0000-000000000002')}*** Gaspar
+${drawer(GASPAR)}*** Yolanda
 ${drawer(YOL)}*** Xavier
 ${drawer(XAV)}`
 
@@ -360,13 +360,13 @@ const trimmed = (lines: string[]) => lines.map((l) => l.trim())
 test.describe('a link alone on a row, at its key', () => {
   test('Enter before a link makes the link alone on its row, in the first frame', async () => {
     await withLinks(async (page) => {
-      await caretIn(page, 'Met Zeferino', 4)
+      await caretIn(page, 'Met Gaspar', 4)
       const { first, after } = await firstFrameAndAfter(page, 'Enter')
       const at = trimmed(first).indexOf('Met')
-      expect(trimmed(first).slice(at, at + 2)).toEqual(['Met', 'Zeferino'])
+      expect(trimmed(first).slice(at, at + 2)).toEqual(['Met', 'Gaspar'])
       expect(trimmed(after)).toEqual(trimmed(first))
-      // A link, and stays one: Zeferino is in no other place.
-      const made = page.locator('.app-main .outline-item-row[data-placement-id]', { has: page.locator('.block-editor-input', { hasText: exactly('Zeferino') }) })
+      // A link, and stays one: Gaspar is in no other place.
+      const made = page.locator('.app-main .outline-item-row[data-placement-id]', { has: page.locator('.block-editor-input', { hasText: exactly('Gaspar') }) })
       await expect(made).toHaveCount(1)
       await expect(made.locator('.inline-link')).toHaveCount(1)
       await expect(made).not.toHaveClass(/is-virtual-pill/)
@@ -571,7 +571,7 @@ test.describe('a Duplicate of rows a plain copy leaves, at its key', () => {
   })
 
   // A row its tag makes a task, with its box taken off (a load gives none
-  // to a heading with no keyword), copies with none: your answer of
+  // to a heading with no keyword), copies with none: the answer of
   // 2026-11-23. In the first frame, and so it stays.
   test('Cmd+D copies a row its tag makes a task, its box taken off, with none, in the first frame, in one call', async () => {
     await withCopies(async (page, ws) => {
@@ -654,8 +654,8 @@ const CONFIG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Alpha
 ** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Ana Costa  :pessoa:
-${drawer(ANA)}*** Rui Mota  :pessoa:
+${drawer('00000000-0000-0000-0000-000000000002')}*** Ana Soares  :pessoa:
+${drawer(ANA)}*** Rui Pinho  :pessoa:
 ${drawer(RUI)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** book
 ${drawer(BOOK)}**** Fields
@@ -801,7 +801,7 @@ test.describe('a configuration row at its key', () => {
     })
   })
 
-  // Enter inside a tag's or a field's name (your answer of 2026-11-20): it
+  // Enter inside a tag's or a field's name (the answer of 2026-11-20): it
   // used to rename the row alone, its carriers keeping the old name, and make
   // a second tag of the tail with no Fields.
   test("Enter inside a tag's name rings in the key frame: the name, the rows and the files unchanged", async () => {

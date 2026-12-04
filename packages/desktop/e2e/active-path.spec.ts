@@ -1,4 +1,4 @@
-// The thread to the active row (TASKS.md, Outliner, your answers of
+// The thread to the active row (TASKS.md, Outliner, the answers of
 // 2026-10-08 and 13; design-system D90): from each ancestor's bullet down
 // its guide to the child on the path, curving into that child's bullet,
 // in the accent; nothing for a row selection or with focus elsewhere.
@@ -101,7 +101,7 @@ async function guideBelow(page: Page, list: string, text: string) {
 }
 
 // With the caret in a list's last row, the guide ends at the thread's curve:
-// no grey stub below it (your Inbox, 2026-11-14), in either theme. Off the
+// no grey stub below it (the Inbox, 2026-11-14), in either theme. Off the
 // last row, the guide runs on to the list's bottom.
 for (const theme of ['light', 'dark'] as const) {
   test(`the guide ends at the thread's curve into a list's last row, ${theme}`, async () => {
@@ -140,14 +140,14 @@ for (const theme of ['light', 'dark'] as const) {
 
 // A row's travel (a Tab, a move) is a transform the thread's anchor doesn't
 // follow: the thread to it ended where the row would land, through its
-// bullet on its way (your Inbox, 2026-10-28, "Show year in dates" indented
-// under Inbox). It waits for the row to land, then fades in.
+// bullet on its way (a row indented under its sibling). It waits for the row
+// to land, then fades in.
 const TRAVEL = `* Root
 ${d('00000000-0000-0000-0000-000000000001')}** Home
 ${d('00000000-0000-0000-0000-000000000008')}*** Inbox
 ${d(id(11))}**** An older row
 ${d(id(12))}**** Another
-${d(id(13))}*** Show year in dates
+${d(id(13))}*** Weekly summary
 ${d(id(14))}*** After it
 ${d(id(15))}`
 
@@ -157,7 +157,7 @@ for (const keys of [['Tab'], ['Tab', 'Tab']]) {
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
-      await editor(page, 'Show year in dates').click()
+      await editor(page, 'Weekly summary').click()
       await page.waitForTimeout(300)
       // Each frame: the thread's last part, and how far the row is drawn
       // from where the layout puts it, where the thread ends.
@@ -166,7 +166,7 @@ for (const keys of [['Tab'], ['Tab', 'Tab']]) {
         const start = performance.now()
         const step = () => {
           const row = [...document.querySelectorAll('.outline-item')].find((el) =>
-            el.querySelector(':scope > .outline-item-row .block-editor-input')?.textContent?.startsWith('Show year'))
+            el.querySelector(':scope > .outline-item-row .block-editor-input')?.textContent?.startsWith('Weekly summary'))
           const list = row?.parentElement?.closest('.outline-item-children')
           if (row !== undefined && list !== null && list !== undefined) {
             let shift = 0
@@ -195,7 +195,7 @@ for (const keys of [['Tab'], ['Tab', 'Tab']]) {
   })
 }
 
-// Your answer, 2026-11-13: the thread fades in over `quick` whenever it
+// The answer, 2026-11-13: the thread fades in over `quick` whenever it
 // lands under another parent, by a click or by the arrows alike (↓ past a
 // list's last row into the next list included); within one list it stays
 // put, ↑ and ↓ and a click on a sibling. Focus passes through no row between

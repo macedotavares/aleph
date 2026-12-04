@@ -1,4 +1,4 @@
-// Readier for input (your answer of 2026-10-08): a printable key typed with
+// Readier for input (the answer of 2026-10-08): a printable key typed with
 // nothing focused, or with a sidebar button focused, starts a row at the
 // page's end and lands in it, with the undo mark's wash; `#`, `@`, `?` act
 // in it as typed. Space stays the page's. A page with no + row (a year's)

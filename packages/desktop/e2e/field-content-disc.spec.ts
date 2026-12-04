@@ -11,20 +11,20 @@ import { gotoSection, launchWith, workspaceText } from './workspace.js'
 
 const S = '[2026-10-13 Tue 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${S}\n${extra}:END:\n`
-const NORTHLY = 'hh000000-0000-4000-a000-000000000001'
-const RISHI = 'hh000000-0000-4000-a000-000000000002'
+const CORVEL = 'hh000000-0000-4000-a000-000000000001'
+const TOMAS = 'hh000000-0000-4000-a000-000000000002'
 const LONELY = 'hh000000-0000-4000-a000-000000000003'
 const SECTOR = 'hh000000-0000-4000-a000-000000000010'
 const EMPRESA = 'hh000000-0000-4000-a000-000000000011'
 const CONTACTO = 'hh000000-0000-4000-a000-000000000012'
 const ORG = `* Root
 ${d('00000000-0000-0000-0000-000000000001')}** Home
-${d('00000000-0000-0000-0000-000000000008')}*** Rishi  :pessoa:
-${d(RISHI, `:empresa: [[id:${NORTHLY}][Northly]]\n`)}*** Lonely  :empresa:
+${d('00000000-0000-0000-0000-000000000008')}*** Tomas  :pessoa:
+${d(TOMAS, `:empresa: [[id:${CORVEL}][Corvel]]\n`)}*** Lonely  :empresa:
 ${d(LONELY)}*** Plain row
 ${d('hh000000-0000-4000-a000-000000000004')}** Library
-${d('00000000-0000-0000-0000-000000000002')}*** Northly  :empresa:
-${d(NORTHLY, `:sector: Tech\n:contacto: [[id:${RISHI}][Rishi]]\n`)}** Tags
+${d('00000000-0000-0000-0000-000000000002')}*** Corvel  :empresa:
+${d(CORVEL, `:sector: Tech\n:contacto: [[id:${TOMAS}][Tomas]]\n`)}** Tags
 ${d('00000000-0000-0000-0000-000000000004')}*** empresa
 **** Fields
 ${d('hh000000-0000-4000-a000-000000000020', ':KIND: fields\n')}***** [[ref:${SECTOR}][sector]]
@@ -49,8 +49,8 @@ test('filled fields give the disc, on a row and on a value; empty ones open thei
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    // Folded: Rishi holds a value, Lonely only empty fields.
-    await expect(disc(page, 'Rishi')).toHaveAttribute('data-collapsed', '')
+    // Folded: Tomas holds a value, Lonely only empty fields.
+    await expect(disc(page, 'Tomas')).toHaveAttribute('data-collapsed', '')
     await expect(disc(page, 'Lonely')).not.toHaveAttribute('data-collapsed', '')
     // Lonely's bullet still opens the tray of its empty fields.
     await disc(page, 'Lonely').click()
@@ -60,15 +60,15 @@ test('filled fields give the disc, on a row and on a value; empty ones open thei
     await disc(page, 'Lonely').click()
     await expect(page.locator('.property-tray')).toHaveCount(0)
 
-    // Rishi's value, Northly, holds a sector: folded, it has the disc, and
+    // Tomas's value, Corvel, holds a sector: folded, it has the disc, and
     // it opens onto its own fields.
-    await disc(page, 'Rishi').click()
+    await disc(page, 'Tomas').click()
     await expect(values(page)).toHaveCount(1)
     await expect(values(page).first().locator('.outline-item-bullet').first()).toHaveAttribute('data-collapsed', '')
     await values(page).first().locator('.outline-item-bullet').first().click()
     await expect(page.locator('.property-table')).toHaveCount(2)
-    // Northly's contacto names Rishi back: that Rishi opens no third table.
-    const back = values(page).filter({ hasText: 'Rishi' }).first()
+    // Corvel's contacto names Tomas back: that Tomas opens no third table.
+    const back = values(page).filter({ hasText: 'Tomas' }).first()
     await expect(back.locator('.outline-item-bullet').first()).not.toHaveAttribute('data-collapsed', '')
     await back.locator('.outline-item-bullet').first().click()
     await page.waitForTimeout(400)

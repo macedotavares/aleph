@@ -1,7 +1,7 @@
 // The graph's "Show tags" switch, off on first load (TASKS.md, filed
 // 2026-09-30): the tag rings and their dashed edges are hidden until the
 // switch brings them back, and the choice holds for the session and, with
-// the other switches and the panel, across a relaunch (your Inbox,
+// the other switches and the panel, across a relaunch (the Inbox,
 // 2026-11-16). A hidden
 // node also leaves the forces, and the switch re-settles the visible layout
 // (TASKS.md, 2026-10-01). A tagged block stays in view whatever it links
@@ -136,7 +136,7 @@ test('"Show in graph" on an untagged block turns "Show untagged" on', async () =
   }
 })
 
-// Your Inbox, 2026-10-28: "Graph View: option to exclude day nodes." A day
+// The Graph can leave out day nodes. A day
 // a row links to is a node; Show days leaves it out with its edges, and
 // "Show in graph" on the day brings it back.
 const DAY = 'ee000000-0000-4000-a000-000000000004'

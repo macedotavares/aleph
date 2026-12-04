@@ -4,7 +4,7 @@
 // double click with the same keys opens its row the same way, and the page
 // stays where it was, the row folded or open as it was left. A result in
 // Cmd+F opens the same ways, by its keys or a click, and the bottom of the
-// panel lists the keys (your answer, 2026-11-18).
+// panel lists the keys (the answer, 2026-11-18).
 
 import { centreBelow, inkIn, textInk } from './ink.js'
 import { expect, test } from '@playwright/test'
@@ -155,7 +155,7 @@ test('Shift inside the side pane opens the node in the main view, and the paneâ€
 })
 
 // Pinned's and Recent's entries open elsewhere the same way, and from their
-// menu (your Inbox, 2026-10-28); Unpin stays Pinned's own.
+// menu (the Inbox, 2026-10-28); Unpin stays Pinned's own.
 const PINNED = `${SOURCE}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}*** [[id:${PROJECT}][Project]]
 `

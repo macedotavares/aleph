@@ -78,7 +78,7 @@ test("Tab on a value, a move past its field's ends and Shift+Tab on its first ro
       await expect(row).toHaveAttribute('data-bell', '')
       await expect(row).not.toHaveAttribute('data-bell', '')
     }
-    // Tab on the value (your answer of 2026-10-09: a field's values are a set).
+    // Tab on the value (the answer of 2026-10-09: a field's values are a set).
     await value.locator('.block-editor-input').first().click()
     await page.keyboard.press('Tab')
     await rung(value)
@@ -107,7 +107,7 @@ test("Tab on a value, a move past its field's ends and Shift+Tab on its first ro
 })
 
 test("Shift+Tab on a value in the Properties table rings and stays; ← at its start goes to the field's name", async () => {
-  // Your answer, 2026-10-13: always the bell, in the Properties table too,
+  // The answer, 2026-10-13: always the bell, in the Properties table too,
   // where Shift+Tab used to go back to the field's name.
   const ws = await launchWith(SOURCE)
   try {

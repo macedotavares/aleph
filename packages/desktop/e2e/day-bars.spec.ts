@@ -1,5 +1,5 @@
 // How full each day is, in the calendar picker (TASKS.md, Calendar & dates,
-// your answers of 2026-11-13): a bar under a day's number, 2px tall, as
+// the answers of 2026-11-13): a bar under a day's number, 2px tall, as
 // wide as the rows under the day, every level down, on a curve to the
 // calendar's busiest day; no bar for a day with none; every day's number on
 // one line, bar or none.

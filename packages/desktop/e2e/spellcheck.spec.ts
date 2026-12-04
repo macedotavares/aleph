@@ -1,4 +1,4 @@
-// Spellcheck in what you write (Miguel's design of 2026-10-08): off by
+// Spellcheck in what you write (the design of 2026-10-08): off by
 // default, a switch in Settings › Appearance that reaches every content
 // editor at once (a row, its note, a hoisted title) and is kept on this
 // machine; code stays unchecked.

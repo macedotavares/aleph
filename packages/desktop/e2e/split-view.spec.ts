@@ -40,7 +40,7 @@ test('a row opens to the side; the pane walks on its own; × closes it', async (
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side(page)).toBeVisible()
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
-    // The bar names no page: its title under the bar does (your answer of 2026-11-17).
+    // The bar names no page: its title under the bar does (the answer of 2026-11-17).
     await expect(side(page).locator('.side-pane-title')).toHaveText('')
     await expect(text(side(page), 'A step')).toBeVisible()
     // The page stays where it was, beside it.
@@ -135,7 +135,7 @@ test('a row dragged from the page into the pane lands there, and only the pane u
   }
 })
 
-// Drops from the pane into the page (2026-10-14, your report): an empty day
+// Drops from the pane into the page (2026-10-14, the report): an empty day
 // took the line in its References and the row landed in the referencing
 // row's page; an empty page drew the line over its breadcrumbs; the dropped
 // row morphed in from the pane, and the caret, landing in it out there,
@@ -250,7 +250,7 @@ test('Cmd+Z after a drop from the pane takes back the drop, then the typing befo
   }
 })
 
-// Your Inbox of 2026-11-17: inside the side pane, a page's title offers no
+// The Inbox of 2026-11-17: inside the side pane, a page's title offers no
 // Open to the side, and Open in new tab opens it in the window's tabs; the
 // pane's left edge drags its width, kept on this Mac.
 test("the pane's own menu opens a new tab in the window, offers no Open to the side, and its edge sets its width", async () => {

@@ -20,7 +20,7 @@ const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: 
 
 const LUNCH = 'ad000000-0000-4000-a000-000000000001'
 const TRIP = 'ad000000-0000-4000-a000-000000000002'
-const MARTA = 'ad000000-0000-4000-a000-000000000003'
+const CLARA = 'ad000000-0000-4000-a000-000000000003'
 const RIO = 'ad000000-0000-4000-a000-000000000004'
 const ANA = 'ad000000-0000-4000-a000-000000000005'
 const PESSOA = 'ad000000-0000-4000-a000-0000000000a1'
@@ -33,15 +33,15 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 ${drawer(PESSOA, ':COLOR: teal\n')}`
 
 /**
- * Home links to Marta, tagged, and to Rio, untagged, which live in the
+ * Home links to Clara, tagged, and to Rio, untagged, which live in the
  * Library: a change to them names no row on Home, and only the links' facts
  * read Home again. Ana is tagged, and nothing on screen links to her.
  */
-const ORG = `${HEAD}*** Lunch with [[id:${MARTA}][Marta]]
+const ORG = `${HEAD}*** Lunch with [[id:${CLARA}][Clara]]
 ${drawer(LUNCH)}*** Trip to [[id:${RIO}][Rio]]
 ${drawer(TRIP)}** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Marta  :pessoa:
-${drawer(MARTA)}*** Rio
+${drawer('00000000-0000-0000-0000-000000000002')}*** Clara  :pessoa:
+${drawer(CLARA)}*** Rio
 ${drawer(RIO)}*** Ana  :pessoa:
 ${drawer(ANA)}${TAGS}`
 
@@ -71,11 +71,11 @@ test("a link takes its node's tag colour, a link to an untagged node keeps the a
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await expect(link(page, MARTA)).toBeVisible()
-    expect(await color(page, MARTA)).toBe(await resolve(page, tinted('teal')))
+    await expect(link(page, CLARA)).toBeVisible()
+    expect(await color(page, CLARA)).toBe(await resolve(page, tinted('teal')))
     expect(await color(page, RIO)).toBe(await resolve(page, 'var(--color-accent-strong)'))
     const sheet = await page.locator('style[data-link-tints]').textContent()
-    expect(sheet).toContain(MARTA)
+    expect(sheet).toContain(CLARA)
     // Ana is tagged, and no link on screen points at her.
     expect(sheet).not.toContain(ANA)
   } finally {
@@ -106,21 +106,21 @@ test('trashing the node a link points at takes its tint, and restoring it brings
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await expect(link(page, MARTA)).toBeVisible()
-    expect(await tint(page, MARTA)).not.toBe('')
-    await invoke(page, 'trash_block', { blockId: MARTA })
-    await expect.poll(() => tint(page, MARTA)).toBe('')
-    await invoke(page, 'restore_block', { blockId: MARTA })
-    await expect.poll(() => tint(page, MARTA)).not.toBe('')
+    await expect(link(page, CLARA)).toBeVisible()
+    expect(await tint(page, CLARA)).not.toBe('')
+    await invoke(page, 'trash_block', { blockId: CLARA })
+    await expect.poll(() => tint(page, CLARA)).toBe('')
+    await invoke(page, 'restore_block', { blockId: CLARA })
+    await expect.poll(() => tint(page, CLARA)).not.toBe('')
   } finally {
     await ws.close()
   }
 })
 
-/** Marta first, then 519 plain rows, the last of which links to her: past the first 500 a list's read brings. */
-const LONG = `${HEAD}*** Marta  :pessoa:
-${drawer(MARTA)}${Array.from({ length: 519 }, (_, i) =>
-  `*** ${i === 518 ? `Ask [[id:${MARTA}][Marta]]` : `r${i}`}\n${drawer(`ae000000-0000-4000-a000-${String(i).padStart(12, '0')}`)}`,
+/** Clara first, then 519 plain rows, the last of which links to her: past the first 500 a list's read brings. */
+const LONG = `${HEAD}*** Clara  :pessoa:
+${drawer(CLARA)}${Array.from({ length: 519 }, (_, i) =>
+  `*** ${i === 518 ? `Ask [[id:${CLARA}][Clara]]` : `r${i}`}\n${drawer(`ae000000-0000-4000-a000-${String(i).padStart(12, '0')}`)}`,
 ).join('')}${TAGS}`
 
 test("a link on a row past a long list's first 500 takes its tint once it shows", async () => {
@@ -129,9 +129,9 @@ test("a link on a row past a long list's first 500 takes its tint once it shows"
   try {
     await gotoSection(page, 'Notebook')
     await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 1e9 })
-    await expect(link(page, MARTA)).toBeVisible()
+    await expect(link(page, CLARA)).toBeVisible()
     const teal = await resolve(page, tinted('teal'))
-    await expect.poll(() => color(page, MARTA)).toBe(teal)
+    await expect.poll(() => color(page, CLARA)).toBe(teal)
   } finally {
     await ws.close()
   }

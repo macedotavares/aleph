@@ -337,7 +337,7 @@ test('a composition beside a mark shows as it is composed, and lands on its side
 })
 
 // The Mac's modifier keys in code take JetBrains Mono's drawings, at Plex's
-// column (TASKS.md, Styling, your answer of 2026-10-13): four ⌘ are as wide
+// column (TASKS.md, Styling, the answer of 2026-10-13): four ⌘ are as wide
 // as four letters, as are four ⇧, ⌥ and ⌃.
 test("the modifier keys in code are drawn by the bundled face, at the letters' column", async () => {
   const KEYS = `* Root

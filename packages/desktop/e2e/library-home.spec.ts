@@ -26,7 +26,7 @@ ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Groceries
 *** Milk
 *** Alice  :person:
-${drawer(ALICE)}*** Leads Weekly
+${drawer(ALICE)}*** Sales Weekly
 ** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 `
@@ -79,7 +79,7 @@ async function childRowOf(page: Page, title: string) {
 const diamond = (row: ReturnType<Page['locator']>) => row.locator('.outline-item-bullet[data-glyph="diamond"]')
 
 async function mentionAliceUnderLeads(page: Page) {
-  await childRowOf(page, 'Leads Weekly')
+  await childRowOf(page, 'Sales Weekly')
   await page.keyboard.type('@Alic', { delay: 40 })
   // Until the results arrive, the one entry is "+ Create "Alic"".
   await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Alice')
@@ -111,7 +111,7 @@ test("a tagged node written in the Notebook draws as the node, and a child typed
     const text = org(ws)
     expect(section(text, '** Library', '** Tags')).toContain(`*** Alice  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
     expect(withoutPropertyDrawers(section(text, '** Library', '** Tags'))).toContain('*** Alice  :person:\n**** her own child\n')
-    expect(withoutPropertyDrawers(section(text, '** Home', '** Library'))).toContain(`*** Milk\n*** [[id:${ALICE}][Alice]]\n*** Leads Weekly\n`)
+    expect(withoutPropertyDrawers(section(text, '** Home', '** Library'))).toContain(`*** Milk\n*** [[id:${ALICE}][Alice]]\n*** Sales Weekly\n`)
 
     // The link line keeps her row in Home the node's own after a reload.
     const next = await ws.reopen()
@@ -134,7 +134,7 @@ test('in two places outside the Library, both are clones; a child typed under on
     await gotoSection(page, 'Notebook')
     await mentionAliceUnderLeads(page)
 
-    const leads = page.locator('.outline-item', { has: homeRow(page, 'Leads Weekly') }).first()
+    const leads = page.locator('.outline-item', { has: homeRow(page, 'Sales Weekly') }).first()
     const mention = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.clone-pill') }).first()
     await expect(mention.locator('.clone-pill')).toHaveText(/Alice/)
     await expect(diamond(mention)).toHaveCount(1)
@@ -167,14 +167,14 @@ test('in two places outside the Library, both are clones; a child typed under on
     expect(library).toContain(`*** Alice  :person:\n:PROPERTIES:\n:ID: ${ALICE}\n`)
     expect(library).not.toContain('what she said')
     expect(library).toContain('a note in Home')
-    expect(section(text, '*** Leads Weekly', '** Library')).toContain('what she said')
+    expect(section(text, '*** Sales Weekly', '** Library')).toContain('what she said')
   } finally {
     await ws.close()
   }
 })
 
 test('a node made by a lone @-mention is a link to it, and lives in the Library', async () => {
-  // Your words of 2026-11-19, evening (docs/plans/exact-clones.md, decision 9):
+  // The words of 2026-11-19, evening (docs/plans/exact-clones.md, decision 9):
   // a mention of a node in no other place is a link, and stays one: a row of
   // its own whose text is the link, a click on it opening the node, the node
   // in the Library.
@@ -182,33 +182,33 @@ test('a node made by a lone @-mention is a link to it, and lives in the Library'
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await childRowOf(page, 'Leads Weekly')
-    await page.keyboard.type('@Zeferino', { delay: 40 })
+    await childRowOf(page, 'Sales Weekly')
+    await page.keyboard.type('@Gaspar', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Create')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(400)
     await page.locator('.section-title').click()
     await page.waitForTimeout(1500)
 
-    const leads = page.locator('.outline-item', { has: homeRow(page, 'Leads Weekly') }).first()
-    const made = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input .inline-link', { hasText: /^Zeferino$/ }) })
+    const leads = page.locator('.outline-item', { has: homeRow(page, 'Sales Weekly') }).first()
+    const made = leads.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input .inline-link', { hasText: /^Gaspar$/ }) })
     await expect(made).toHaveCount(1)
     await expect(diamond(made)).toHaveCount(0)
     await expect(made.locator('.is-virtual-pill, .clone-pill')).toHaveCount(0)
     await expect(made).not.toHaveClass(/is-virtual-pill/)
     const text = org(ws)
-    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino\n:PROPERTIES:/m)
-    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[id:[0-9a-f-]+\]\[Zeferino\]\]\n:PROPERTIES:/m)
+    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Gaspar\n:PROPERTIES:/m)
+    expect(section(text, '*** Sales Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[id:[0-9a-f-]+\]\[Gaspar\]\]\n:PROPERTIES:/m)
 
-    // A click on the link opens Zeferino.
+    // A click on the link opens Gaspar.
     await made.locator('.inline-link').click()
-    await expect(page.locator('.hoist-title').last()).toHaveText('Zeferino')
+    await expect(page.locator('.hoist-title').last()).toHaveText('Gaspar')
   } finally {
     await ws.close()
   }
 })
 
-// A field that holds a node is one of its places, as a row is (your answer of
+// A field that holds a node is one of its places, as a row is (the answer of
 // 2026-11-19, docs/plans/exact-clones.md, revised): Alice, one row in Home and
 // Bob's \`knows\`, is a clone on her row. A row nested under it by Tab turns
 // it into a row of its own that mentions her, round, holding that row alone;
@@ -217,8 +217,8 @@ test('a node a field holds is a clone on its one row, and Tab under it makes a r
   const BOB = 'lh000000-0000-4000-a000-000000000041'
   const KNOWS = 'lh000000-0000-4000-a000-000000000042'
   const source = SOURCE.replace(
-    `${drawer(ALICE)}*** Leads Weekly\n`,
-    `${drawer(ALICE)}**** her own child\n*** Leads Weekly\n*** Bob\n:PROPERTIES:\n:ID: ${BOB}\n:CREATED: ${STAMP}\n:knows: [[id:${ALICE}][Alice]]\n:END:\n`,
+    `${drawer(ALICE)}*** Sales Weekly\n`,
+    `${drawer(ALICE)}**** her own child\n*** Sales Weekly\n*** Bob\n:PROPERTIES:\n:ID: ${BOB}\n:CREATED: ${STAMP}\n:knows: [[id:${ALICE}][Alice]]\n:END:\n`,
   ) + `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}*** knows\n:PROPERTIES:\n:ID: ${KNOWS}\n:CREATED: ${STAMP}\n:TYPE: free\n:MULTI: t\n:VALUES: nodes\n:END:\n`
   const ws = await launchWith(source)
   const { page } = ws
@@ -230,7 +230,7 @@ test('a node a field holds is a clone on its one row, and Tab under it makes a r
 
     // An empty row right under hers (Enter at the start of the row after it
     // makes one above it, the caret in it), a row typed there, Tab.
-    await homeRow(page, 'Leads Weekly').locator('.block-editor-input').click()
+    await homeRow(page, 'Sales Weekly').locator('.block-editor-input').click()
     await caretTo(page, 'start')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(400)
@@ -264,8 +264,8 @@ test('a node just made by a lone @-mention takes a # tag at once', async () => {
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await childRowOf(page, 'Leads Weekly')
-    await page.keyboard.type('@Zeferino', { delay: 40 })
+    await childRowOf(page, 'Sales Weekly')
+    await page.keyboard.type('@Gaspar', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Create')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(400)
@@ -274,16 +274,16 @@ test('a node just made by a lone @-mention takes a # tag at once', async () => {
     await page.keyboard.press('Enter')
     await page.waitForTimeout(600)
 
-    // The caret is still in the row, which shows the tag it put on Zeferino.
-    const row = page.locator('.outline-item-row[data-row-key]', { hasText: 'Zeferino' }).last()
+    // The caret is still in the row, which shows the tag it put on Gaspar.
+    const row = page.locator('.outline-item-row[data-row-key]', { hasText: 'Gaspar' }).last()
     await expect(row.locator('.block-tag-name')).toHaveText(['person'])
-    await expect(row.locator('.inline-link, .clone-pill')).toHaveText(/Zeferino/)
+    await expect(row.locator('.inline-link, .clone-pill')).toHaveText(/Gaspar/)
     await page.locator('.section-title').click()
     await page.waitForTimeout(1500)
     const text = org(ws)
-    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Zeferino  :person:\n:PROPERTIES:/m)
+    expect(section(text, '** Library', '** Tags')).toMatch(/^\*\*\* Gaspar  :person:\n:PROPERTIES:/m)
     // The row stays a link to it (exact-clones.md, decision 9).
-    expect(section(text, '*** Leads Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[id:[0-9a-f-]+\]\[Zeferino\]\]\n:PROPERTIES:/m)
+    expect(section(text, '*** Sales Weekly', '** Library')).toMatch(/^\*\*\*\* \[\[id:[0-9a-f-]+\]\[Gaspar\]\]\n:PROPERTIES:/m)
   } finally {
     await ws.close()
   }
@@ -335,7 +335,7 @@ test('References lists the meeting, and no Library entry', async () => {
       .locator('.references-section .references-subsection')
       .filter({ hasText: 'Cloned in' })
       .first()
-    await expect(clonedIn).toContainText('Leads Weekly')
+    await expect(clonedIn).toContainText('Sales Weekly')
     await expect(clonedIn).not.toContainText('Library')
   } finally {
     await ws.close()

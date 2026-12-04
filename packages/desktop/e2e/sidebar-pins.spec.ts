@@ -1,5 +1,5 @@
 // The sidebar's rows are the outline's row (R4, docs/plans/r4-pinned-rows.md;
-// your answers of 2026-11-13 and 2026-11-16): a pin reads with its kind's
+// the answers of 2026-11-13 and 2026-11-16): a pin reads with its kind's
 // glyph and its tags' colour, its name alone; a press on the name opens the
 // node; an open pin lists its rows, or a search's results, and nothing else;
 // its menu is the node's own, Unpin in it and Delete left out; and a pin

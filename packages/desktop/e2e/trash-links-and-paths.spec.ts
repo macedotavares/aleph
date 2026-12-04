@@ -1,11 +1,9 @@
 // A Trash entry under a page the Library holds alone starts its path with
-// the Library's icon, as Home's and the Calendar's start theirs (your word of
-// 2026-11-16, two rows of a parked backlog item whose path began at the item:
-// "why do these two nodes' breadcrumbs begin at a regular node … and not
-// home, library or calendar?"). A link in a trashed row opens its target, a
+// the Library's icon, as Home's and the Calendar's start theirs (the word of
+// 2026-11-16, two rows of a parked backlog item whose path began at the
+// item). A link in a trashed row opens its target, a
 // jump Back returns from; a link to a trashed node goes nowhere and is
-// struck through (your question the same day: "is there a good reason to
-// disable links in trashed rows?").
+// struck through (the question the same day, on disabling links in trashed rows).
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'

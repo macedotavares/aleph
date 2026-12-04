@@ -1,6 +1,6 @@
 // The mention picker must offer identities, never renderings of them.
 //
-// `ACME.org` grew five blocks that pointed at renderings instead of at
+// A workspace file grew five blocks that pointed at renderings instead of at
 // identities — a wrapper of a wrapper, two self-links, and a two-block cycle
 // with no canonical at either end, all four of them labelled with a name the
 // user had @-mentioned. They all came through this one surface: FTS matches a
@@ -24,7 +24,7 @@ test.describe('mentioning a block that has a wrapper', () => {
       await gotoSection(page, 'Library')
       await page.waitForTimeout(500)
 
-      // The meeting row sits right above the wrapper of `lara`, which is
+      // The meeting row sits right above the wrapper of `mira`, which is
       // exactly where a user reaches for the name and gets offered both.
       // Addressed by position: the row's own text is about to change, so a
       // text filter would go stale halfway through the test.
@@ -32,12 +32,12 @@ test.describe('mentioning a block that has a wrapper', () => {
       await expect(meeting).toHaveText('Reunião')
       await meeting.click()
       await page.keyboard.press('End')
-      await page.keyboard.type(' @lara')
+      await page.keyboard.type(' @mira')
       await page.waitForTimeout(900)
 
       const popup = page.locator('.mention-autocomplete').first()
       await expect(popup).toBeVisible()
-      // Two blocks carry the word "lara". Only one of them is a block you can
+      // Two blocks carry the word "mira". Only one of them is a block you can
       // mean — the other is a rendering of it.
       await expect(popup.locator('.suggestion-row')).toHaveCount(1)
 
@@ -46,14 +46,14 @@ test.describe('mentioning a block that has a wrapper', () => {
       await page.waitForTimeout(900)
       await expect(meeting.locator('.inline-link')).toHaveAttribute(
         'data-link-id',
-        CLONE_IDS.LARA,
+        CLONE_IDS.MIRA,
       )
 
       // The org file is the source of truth, so ask it rather than the index.
       await page.locator('.hoist-title, .section-title').first().click()
       await page.waitForTimeout(1200)
       const org = workspaceText(ws.dir)
-      expect(org).toContain(`Reunião [[id:${CLONE_IDS.LARA}][lara]]`)
+      expect(org).toContain(`Reunião [[id:${CLONE_IDS.MIRA}][mira]]`)
       expect(org).not.toContain(`[[id:${CLONE_IDS.WRAPPER}]`)
     } finally {
       await ws.close()

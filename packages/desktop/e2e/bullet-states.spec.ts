@@ -1,5 +1,5 @@
 // A bullet's states are one ladder (D30 and D33, revised 2026-10-11 on
-// Miguel's Inbox of that day): every glyph, plain or tinted, rests and
+// the Inbox of that day): every glyph, plain or tinted, rests and
 // stands at the same steps' lightness, a tinted one in the tint's hue and
 // chroma, and a line glyph (the magnifier) one step up from a solid one. A
 // tinted glyph used to rest one step lighter than a plain one, the tint

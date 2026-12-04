@@ -12,7 +12,7 @@ const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
   `${'*'.repeat(lvl)} ${title}\n:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const ROW = 'fm000000-0000-4000-a000-000000000001'
-const LARDO = 'fm000000-0000-4000-a000-000000000002'
+const HARTWELL = 'fm000000-0000-4000-a000-000000000002'
 const ANA = 'fm000000-0000-4000-a000-000000000003'
 const CLIENT = 'fm000000-0000-4000-a000-000000000010'
 const SOURCE_SEARCH = 'fm000000-0000-4000-a000-000000000011'
@@ -25,8 +25,8 @@ const NOTE = 'fm000000-0000-4000-a000-000000000016'
 const SOURCE =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
   h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, `Rebrand para a [[id:${LARDO}][Lardo]] com [[id:${ANA}][Ana]] e [[id:${ACTIVE}][activo]]  :projeto:`, ROW) +
-  h(3, 'Lardo  :empresa:', LARDO) +
+  h(3, `Rebrand para a [[id:${HARTWELL}][Hartwell]] com [[id:${ANA}][Ana]] e [[id:${ACTIVE}][activo]]  :projeto:`, ROW) +
+  h(3, 'Hartwell  :empresa:', HARTWELL) +
   h(3, 'Ana', ANA) +
   h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
   h(3, 'projeto', 'fm000000-0000-4000-a000-000000000020') +
@@ -53,12 +53,12 @@ test("a pill's menu sets the row's field to its node, and undo takes it back", a
   try {
     const { page } = ws
     await gotoSection(page, 'Notebook')
-    const pill = page.locator(`.inline-link[data-link-id="${LARDO}"]`).first()
+    const pill = page.locator(`.inline-link[data-link-id="${HARTWELL}"]`).first()
     await pill.click({ button: 'right' })
     const entries = page.locator('.block-context-menu-item')
     await expect(entries.filter({ hasText: /^Set as / })).toHaveText(['Set as cliente', 'Set as contacto'])
     await entries.filter({ hasText: 'Set as cliente' }).click()
-    await expect.poll(() => valuesOf(ws, ROW)).toContain(`cliente: [[id:${LARDO}][Lardo]]`)
+    await expect.poll(() => valuesOf(ws, ROW)).toContain(`cliente: [[id:${HARTWELL}][Hartwell]]`)
     // The pill stays.
     await expect(pill).toBeVisible()
 

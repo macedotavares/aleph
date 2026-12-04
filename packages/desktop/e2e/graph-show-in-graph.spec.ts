@@ -47,7 +47,7 @@ test('"Show in graph" centres the node, shows its label and selects it', async (
 })
 
 test('"Show in graph" is offered for a block the graph draws alone; on a tag, its tag', async () => {
-  // Your word, 2026-10-16: "Show in Graph" on a plain row opened a graph
+  // The word, 2026-10-16: "Show in Graph" on a plain row opened a graph
   // with no node for it. A plain row isn't offered it, in the menu or the
   // palette; a linked row is, and a tag's own row shows its tag's node.
   const ANA = 'gs000000-0000-4000-a000-0000000000a1'
@@ -98,7 +98,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** person
 })
 
 test('the graph takes in a write, made while it was hidden or while it shows', async () => {
-  // Your report, 2026-10-16: a row cloned into today showed in the graph
+  // The report, 2026-10-16: a row cloned into today showed in the graph
   // only after a restart. The graph read its data again on its own topic,
   // which Reset layout alone bumped.
   const A = 'gs000000-0000-4000-a000-0000000000b1'

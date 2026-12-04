@@ -1,5 +1,5 @@
 // Web embeds (MD3, docs/plans/media-figures.md; docs/plans/web-link-pill.md,
-// your words of 2026-11-17): a web link's card stands among its row's
+// the words of 2026-11-17): a web link's card stands among its row's
 // figures, the link alone on the row or amid its text, once you show it from
 // the link's toolbar or the row's menu; nothing is read from a site before.
 // Settings › Previews' switch, off as it starts, adds a link's preview
@@ -236,7 +236,7 @@ ${drawer('md300000-0000-4000-a000-000000000013')}`
   }
 })
 
-// Your answers of 2026-11-17: a card comes off by its × or Remove preview,
+// The answers of 2026-11-17: a card comes off by its × or Remove preview,
 // and Show preview brings it back, read again; which cards are open is kept
 // per view, through a reload, and stays as text is typed around the link.
 test('a card closes by its × and comes back by Show preview, read again; open, it is kept through a reload and as you type around its link', async () => {
@@ -292,7 +292,7 @@ ${drawer(ROW)}`
   }
 })
 
-// Your answer of 2026-11-17 (01a1e980-b): a link just pasted or typed, the
+// The answer of 2026-11-17 (01a1e980-b): a link just pasted or typed, the
 // row's whole text, takes its page's title as its label once the card has
 // it, one undo step that stays undone; a link you labelled keeps yours, and
 // an address written before keeps its text.
@@ -335,7 +335,7 @@ ${drawer(OWN)}`
   }
 })
 
-// Your Inbox of 2026-11-17: a link's row offers its own group in the menu,
+// The Inbox of 2026-11-17: a link's row offers its own group in the menu,
 // Keep page…, the preview's switch and Edit link…, together; Keep page…
 // opens its panel under the row, and Cancel closes it.
 test("a link's row groups Keep page, its preview and Edit link label in its menu; Keep page opens its panel", async () => {
@@ -382,7 +382,7 @@ ${drawer(ROW)}`
     await field.fill('The moss guide')
     await field.press('Enter')
     await expect.poll(() => workspaceText(ws.dir)).toContain(`*** [[${origin}/moss][The moss guide]]\n`)
-    // The label and the address together, in one panel (your Inbox of 2026-11-17).
+    // The label and the address together, in one panel (the Inbox of 2026-11-17).
     await row.locator('.block-editor-input').click({ button: 'right' })
     await items.filter({ hasText: 'Edit link…' }).click()
     await page.getByLabel('Link label').fill('Lichens')
@@ -402,7 +402,7 @@ ${drawer(ROW)}`
   }
 })
 
-// Your answer of 2026-11-17 (01a1e996-a): a page behind a sign-in (a 401, or
+// The answer of 2026-11-17 (01a1e996-a): a page behind a sign-in (a 401, or
 // a redirect to another host's sign-in page) shows a plain card: the site and
 // the address, read without your account.
 test('a page behind a sign-in shows a plain card, the site and the address', async () => {
@@ -474,7 +474,7 @@ ${drawer('md300000-0000-4000-a000-000000000052')}`
   }
 })
 
-// Your answers of 2026-11-17 (docs/plans/web-link-pill.md): a link amid text
+// The answers of 2026-11-17 (docs/plans/web-link-pill.md): a link amid text
 // has its card among the row's figures, in the order the row names them,
 // closed until its toolbar shows it, as an image's figure is; a pasted one
 // opens by itself while previews are added automatically, and only then.

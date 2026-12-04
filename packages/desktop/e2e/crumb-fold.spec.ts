@@ -1,4 +1,4 @@
-// A path stays on one line (Miguel, 2026-10-07): crumbs that don't fit fold
+// A path stays on one line (2026-10-07): crumbs that don't fit fold
 // into a `…` after the first, which lists them in a popover, and a pick
 // opens the place (lib/crumb-fold.ts, Crumbs.tsx).
 
@@ -43,7 +43,7 @@ test('a deep path stays on one line, folding its middle into a … that lists it
     const shown = bar(page).locator('.crumb-slot:not(.crumb-slot--folded) .crumb')
     await expect(shown.first()).toHaveText('Notebook')
     await expect(shown.last()).toHaveAttribute('title', LEVELS[5]!)
-    // The path ends at its last crumb: a chevron between crumbs, none after the last (your answer of 2026-11-17).
+    // The path ends at its last crumb: a chevron between crumbs, none after the last (the answer of 2026-11-17).
     await expect(bar(page).locator('.crumb-slot:not(.crumb-slot--folded)').last().locator('.crumb-sep')).toBeHidden()
     await expect(bar(page).locator('.crumb-slot:not(.crumb-slot--folded)').first().locator('.crumb-sep')).toBeVisible()
     const more = bar(page).locator('.crumb-more')

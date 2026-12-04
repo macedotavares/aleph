@@ -1,5 +1,5 @@
 // An `aleph://` address pasted into a row links the node it names (TASKS.md,
-// Outliner, your answers of 2026-10-16 and 18): Cmd+V writes the mention,
+// Outliner, the answers of 2026-10-16 and 18): Cmd+V writes the mention,
 // the node's name its label, or the selected text over a selection; Paste
 // as Clones (Shift+Cmd+V) places a clone of the node where it places rows;
 // Cmd+Z right after either leaves the address as text. A node the address

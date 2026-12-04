@@ -1,5 +1,5 @@
 // A tag's name for reading is the tag icon, then the name (design-system
-// D119; your Inbox of 2026-11-13: # is only the key that starts a tag, and
+// D119; the Inbox of 2026-11-13: # is only the key that starts a tag, and
 // the tag icon stands for a tag everywhere else). The icon sits on the
 // name's line: its ink's centre within 0.75 px of the centre of the name's
 // letters, a name with no ascender or descender, in both themes.

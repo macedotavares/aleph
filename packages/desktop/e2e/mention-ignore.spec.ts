@@ -1,4 +1,4 @@
-// A dismissed @ stays text (Miguel's ask of 2026-10-10): Escape, or the
+// A dismissed @ stays text (the ask of 2026-10-10): Escape, or the
 // menu's Ignore row, closes the mention menu and marks that `@`, so no key
 // after it opens the menu again, across the row's remounts; a new `@` opens
 // it as before.

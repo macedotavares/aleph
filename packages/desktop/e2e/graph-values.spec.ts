@@ -1,7 +1,7 @@
 // The Graph's field values (docs/plans/graph-values.md): a value that lives
 // only in its field draws no node, and its links are drawn from its row; a
 // fixed field's option is hidden as the graph opens, as a tag is, and Show
-// options brings it back with its lines (your answers of 2026-11-12).
+// options brings it back with its lines (the answers of 2026-11-12).
 
 import { expect, test, type Page } from '@playwright/test'
 import { graphCamera, graphNode, graphScene, waitForGraph, waitForSettled } from './graph.js'
@@ -61,9 +61,8 @@ test("a field's values draw no node, and an option waits for Show options", asyn
 })
 
 // A search whose matches the switches all hide finds nothing on screen
-// (your Inbox, 2026-11-15: "terminado", an option, with Show options off,
-// left the view where the earlier letters had framed rows with nothing of
-// it): the view goes back to where it stood before the search moved it,
+// (an option's name typed with Show options off left the view where the
+// earlier letters had framed rows with nothing of it): the view goes back to where it stood before the search moved it,
 // and a line under the field says which switch hides the match. With the
 // switch on, the search goes to it; cleared, the camera stays.
 test('a search whose match a switch hides goes back to where it began and says which switch', async () => {

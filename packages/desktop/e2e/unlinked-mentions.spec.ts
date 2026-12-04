@@ -13,8 +13,8 @@ const ROW = 'um000000-0000-4000-a000-000000000002'
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Lusomar
-${drawer(PAGE)}*** Reunião com a Lusomar sobre a loja online
+${drawer('00000000-0000-0000-0000-000000000008')}*** Marenor
+${drawer(PAGE)}*** Reunião com a Marenor sobre a loja online
 ${drawer(ROW)}`
 
 test('Link this turns a plain mention of the page into a link', async () => {
@@ -23,12 +23,12 @@ test('Link this turns a plain mention of the page into a link', async () => {
   try {
     await gotoSection(page, 'Notebook')
     await page.locator(`.outline-item-row[data-row-block-id="${PAGE}"] .outline-item-bullet`).first().dblclick()
-    await expect(page.locator('.hoist-title')).toHaveText(['Lusomar'])
+    await expect(page.locator('.hoist-title')).toHaveText(['Marenor'])
     const unlinked = page.locator('.references-subsection', { hasText: 'Unlinked mentions' })
     await unlinked.locator('.disclosure-toggle, button').first().click()
     const row = unlinked.locator(`.outline-item-row[data-row-block-id="${ROW}"]`)
     await row.locator('.references-entry-link-button', { hasText: 'Link this' }).click()
-    await expect.poll(() => workspaceText(ws.dir)).toContain(`Reunião com a [[id:${PAGE}][Lusomar]] sobre a loja online`)
+    await expect.poll(() => workspaceText(ws.dir)).toContain(`Reunião com a [[id:${PAGE}][Marenor]] sobre a loja online`)
   } finally {
     await ws.close()
   }

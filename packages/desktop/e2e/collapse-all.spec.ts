@@ -1,4 +1,4 @@
-// Collapse All (TASKS.md, Outliner, your answers of 2026-10-18): the
+// Collapse All (TASKS.md, Outliner, the answers of 2026-10-18): the
 // palette's command, no keys of its own, folds every row of the view in
 // front, mounted or not; a row opened after shows its own rows closed. Rows
 // on another page of the section keep their state, and the continuous

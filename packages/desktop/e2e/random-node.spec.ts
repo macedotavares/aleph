@@ -1,4 +1,4 @@
-// Random node (your answers of 2026-10-08 and 09): a node from the Library,
+// Random node (the answers of 2026-10-08 and 09): a node from the Library,
 // the filed ones, opened by chance from the palette or Cmd+Shift+L, so old
 // notes come back; never the page already open.
 

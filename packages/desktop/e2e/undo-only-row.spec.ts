@@ -16,7 +16,7 @@ const DAY = 'uo000000-0000-4000-a000-000000000003'
 // in the day's references.
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting with Marta
+${drawer('00000000-0000-0000-0000-000000000008')}*** Meeting with Clara
 ${drawer(MEETING, `:when: [[id:${DAY}][2026-10-08]]\n`)}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}*** 2026
 **** 2026-10 October
@@ -30,7 +30,7 @@ test('undoing the only row of a day leaves the caret on its +', async () => {
   const { page } = ws
   try {
     await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
-    const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting with Marta$/ }) }).first()
+    const meeting = page.locator('.outline-item', { has: page.locator('.block-editor-input', { hasText: /^Meeting with Clara$/ }) }).first()
     await meeting.locator('.outline-item-bullet').first().click()
     await meeting.locator('.outline-item-row[data-property-value-id] .outline-item-bullet').first().dblclick()
     const add = page.locator('.outline-item-add-row')

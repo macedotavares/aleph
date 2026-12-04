@@ -1,5 +1,5 @@
 // A calendar year's, month's and day's title has the row's right-click
-// menu (Miguel's answer of 2026-10-08: a day is a block), with what its row
+// menu (the answer of 2026-10-08: a day is a block), with what its row
 // in the calendar offers and no more: pin, History, Show in graph; no move,
 // no kind, no delete. The Calendar's own title, an anchor's, has none.
 

@@ -208,8 +208,8 @@ test('a value deleted from its field goes to the Trash, and undo brings it back'
   }
 })
 
-// A field added from its chip mounts with the caret after its + (your
-// Inbox, 2026-10-27, and answer, 2026-11-14): a paste there is taken at
+// A field added from its chip mounts with the caret after its + (the
+// Inbox, 2026-10-27, and an answer, 2026-11-14): a paste there is taken at
 // once, an image as the field's value, a line of text as its start.
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -296,11 +296,11 @@ test.describe('the candidate list', () => {
   })
 })
 
-// A saved value picked from the list (your Morphine Band page, 2026-11-18):
+// A saved value picked from the list (a band's page, 2026-11-18):
 // the pick replaced the cell's own value and Cmd+Z did nothing, and a long
 // web address picked ran past the table's right edge.
 test.describe('a saved value picked', () => {
-  const ADDRESS = 'https://arquivo.pt/wayback/20261118173000/https://www.morphineband.com/discography/the-night-1999-rykodisc-remastered-edition'
+  const ADDRESS = 'https://arquivo.pt/wayback/20261118173000/https://www.tidewaterquartet.com/discography/the-night-1999-rykodisc-remastered-edition'
   const WITH_ADDRESS = VALUE_EDITING.replace(
     '*** Anchor target',
     `*** Older draft  :task:\n:PROPERTIES:\n:ID: aa000000-0000-4000-a000-000100000019\n:CREATED: [2026-09-23 Wed 09:00]\n:status: ${ADDRESS}\n:END:\n*** Anchor target`,
@@ -311,7 +311,7 @@ test.describe('a saved value picked', () => {
     await openFieldFromTray(page, 'Status')
     await page.keyboard.type('arquivo')
     const popup = page.locator('.mention-autocomplete').first()
-    await expect(popup).toContainText('morphineband')
+    await expect(popup).toContainText('tidewaterquartet')
     await popup.locator('.mention-autocomplete-item').first().dispatchEvent('mousedown')
     await expect(valuesOf(page, 'status').first().locator('.pill-widget')).toBeVisible()
   }
@@ -349,7 +349,7 @@ test.describe('a saved value picked', () => {
     }
   })
 
-  // A value typed in the cell before (your answer of 2026-11-20): the pick
+  // A value typed in the cell before (the answer of 2026-11-20): the pick
   // lists it in the Trash as it stood when the cell was entered, and the
   // letters typed to find the pick make no entry.
   test('lists the value it replaced in the Trash, as it stood when the cell was entered', async () => {
@@ -372,8 +372,8 @@ test.describe('a saved value picked', () => {
       // the edit to end).
       await page.waitForTimeout(1000)
       const popup = page.locator('.mention-autocomplete').first()
-      await expect(popup).toContainText('morphineband')
-      await popup.locator('.mention-autocomplete-item', { hasText: 'morphineband' }).first().dispatchEvent('mousedown')
+      await expect(popup).toContainText('tidewaterquartet')
+      await popup.locator('.mention-autocomplete-item', { hasText: 'tidewaterquartet' }).first().dispatchEvent('mousedown')
       await expect(valuesOf(page, 'status').first().locator('.pill-widget')).toBeVisible()
       await gotoSection(page, 'Trash')
       await expect(page.locator('.trash-entry .block-editor-input', { hasText: /^Joaquim$/ })).toHaveCount(1)
@@ -417,7 +417,7 @@ test.describe('mentions and pills', () => {
       await expect(menu).toBeVisible()
       // §10a case B, closed 2026-09-23 — the menu comes from the block.
       await expect(menu).toContainText('Turn into search node')
-      // Offered only for a block the graph draws (your word, 2026-10-16),
+      // Offered only for a block the graph draws (the word, 2026-10-16),
       // and a value that lives only in its field draws none: its links are
       // drawn from the rows holding it (docs/plans/graph-values.md).
       await expect(menu).not.toContainText('Show in graph')

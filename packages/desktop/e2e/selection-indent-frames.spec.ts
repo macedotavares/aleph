@@ -1,4 +1,4 @@
-// Rows moved together never overlap on the way (your "dois filhos" jump,
+// Rows moved together never overlap on the way (a jump of two children,
 // 2026-10-10). A moved row keeps its `layoutId` and morphs from where it
 // was; motion measured it as it unmounted, and React removes deleted
 // siblings one at a time, so the second of two rows Tab moved together

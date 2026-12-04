@@ -1,5 +1,5 @@
 // A collapsed row's halo is a conic gradient through its tags' colours
-// (backlog 01a1fe5d-4, Miguel's spec): in the order the tags stand on the
+// (backlog 01a1fe5d-4, the spec): in the order the tags stand on the
 // row, evenly spaced from 12 o'clock, the first colour repeated as the last
 // stop so the circle closes with no seam, blended in oklab. One tag keeps a
 // solid disc in its colour, no tag the plain halo. Read from the pixels, in

@@ -1,9 +1,9 @@
-// A row resting as a pill, its own text (design-system D133, your Inbox, your
-// answer and your notes of 2026-11-18). Selected, its cell draws one box
+// A row resting as a pill, its own text (design-system D133, the Inbox, an
+// answer and notes of 2026-11-18). Selected, its cell draws one box
 // around its text and its tags, a 1px ring in its node's colour framing its
 // lines, so it is centred on its bullet and on its text, a field's name in a
-// properties table among them (your Inbox, 2026-11-18), the column's width
-// for a wrapped row and hugging one shorter than its line (your note,
+// properties table among them (the Inbox, 2026-11-18), the column's width
+// for a wrapped row and hugging one shorter than its line (the note,
 // 2026-11-20), clear of the reference count after it. With the caret beside it, no ring: its
 // text breathes from its ink to that colour and back, and right of the pill
 // the caret stands after the tags. A press in the blank after its tags, or
@@ -233,10 +233,10 @@ test('a selected pill row draws one box its width around its text and tags: its 
 })
 
 // A one-line pill row's box sits centred on its bullet and on its text, a
-// field's name in a properties table among them, tagged or not (your Inbox of
-// 2026-11-18, with a screenshot of the field name "estado": the box stood 2px
+// field's name in a properties table among them, tagged or not (the Inbox of
+// 2026-11-18, with a screenshot of a field's name: the box stood 2px
 // low, set to clear a chip's foot no row without a chip has).
-const ESTADO = 'pb000000-0000-4000-a000-0000000000e1'
+const FASE = 'pb000000-0000-4000-a000-0000000000e1'
 const RIO = 'pb000000-0000-4000-a000-0000000000e2'
 const LISBON = 'pb000000-0000-4000-a000-0000000000e3'
 const FIELD_ORG = `* Root
@@ -245,7 +245,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** [[id:${RIO}][Rio de Janeiro
 *** [[id:${LISBON}][Lisbon Harbour]]
 ** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}*** Write the thing  :task:
-${drawer('pb000000-0000-4000-a000-0000000000e4', ':estado: [[id:pb000000-0000-4000-a000-0000000000e5][in progress]]\n')}**** [[id:${RIO}][Rio de Janeiro]]
+${drawer('pb000000-0000-4000-a000-0000000000e4', ':fase: [[id:pb000000-0000-4000-a000-0000000000e5][in progress]]\n')}**** [[id:${RIO}][Rio de Janeiro]]
 ${drawer('pb000000-0000-4000-a000-0000000000e6')}**** [[id:${LISBON}][Lisbon Harbour]]
 ${drawer('pb000000-0000-4000-a000-0000000000e7')}**** A plain row below
 ${drawer('pb000000-0000-4000-a000-0000000000eb')}*** in progress
@@ -254,11 +254,11 @@ ${drawer(RIO)}*** Lisbon Harbour  :viagem:
 ${drawer(LISBON)}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** task
 ${drawer('pb000000-0000-4000-a000-0000000000e8')}**** Fields
-${drawer('pb000000-0000-4000-a000-0000000000e9', ':KIND: fields\n')}***** [[ref:${ESTADO}][estado]]
+${drawer('pb000000-0000-4000-a000-0000000000e9', ':KIND: fields\n')}***** [[ref:${FASE}][fase]]
 *** viagem
 ${drawer('pb000000-0000-4000-a000-0000000000ea', ':COLOR: red\n')}** Properties
-${drawer('00000000-0000-0000-0000-000000000005')}*** estado
-${drawer(ESTADO, ':TYPE: free\n:MULTI: false\n')}`
+${drawer('00000000-0000-0000-0000-000000000005')}*** fase
+${drawer(FASE, ':TYPE: free\n:MULTI: false\n')}`
 
 test("a one-line pill row's box sits centred on its bullet and on its text: a field's name, a row, a tagged row", async () => {
   const ws = await launchWith(FIELD_ORG)
@@ -272,13 +272,13 @@ test("a one-line pill row's box sits centred on its bullet and on its text: a fi
       .locator('.outline-item-bullet')
       .first()
       .dblclick()
-    const field = page.locator('.property-table-key .outline-item-row').filter({ hasText: 'estado' }).first()
+    const field = page.locator('.property-table-key .outline-item-row').filter({ hasText: 'fase' }).first()
     await expect(field).toBeVisible()
     await page.waitForTimeout(400)
     // Each row, the run its text's middle is read from (capitals, or a
     // lowercase word whose ascenders reach as high), and its node's colour.
     const rows = [
-      { name: "the field's name", row: field, text: 'estado', colour: 'var(--accent)' },
+      { name: "the field's name", row: field, text: 'fase', colour: 'var(--accent)' },
       { name: 'a row', row: rowOf(page, RIO), text: 'R', colour: 'var(--accent)' },
       { name: 'a tagged row', row: rowOf(page, LISBON), text: 'L', colour: 'var(--tag-red)' },
     ]
@@ -308,7 +308,7 @@ test("a one-line pill row's box sits centred on its bullet and on its text: a fi
           const onText = middle - (ink.top + ink.bottom) / 2
           expect(Math.abs(onBullet), `${at}: ${onBullet.toFixed(2)}px below the bullet's middle`).toBeLessThanOrEqual(0.75)
           expect(Math.abs(onText), `${at}: ${onText.toFixed(2)}px below the text's middle`).toBeLessThanOrEqual(0.75)
-          // It hugs the row (your note of 2026-11-20): 4px of ground inside
+          // It hugs the row (the note of 2026-11-20): 4px of ground inside
           // the ring after its last word or tag, as before its first (held
           // on the wrapped row above, whose middle line no bullet stands on).
           expect(ring.right, `${at}: the ring's right`).not.toBeNull()

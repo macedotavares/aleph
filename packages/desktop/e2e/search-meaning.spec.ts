@@ -35,7 +35,7 @@ const ORG = `* Root
 :KIND: search
 :QUERY: {"filter":{"kind":"all","children":[]}}
 :END:
-${block(COD, 'Receita de bacalhau com natas')}${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(SHOP, 'Reunião com a Lusomar sobre a loja online')}${block(BREAD, 'Comprar pão e leite')}`
+${block(COD, 'Receita de bacalhau com natas')}${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(SHOP, 'Reunião com a Marenor sobre a loja online')}${block(BREAD, 'Comprar pão e leite')}`
 
 const org = (dir: string) => workspaceText(dir)
 

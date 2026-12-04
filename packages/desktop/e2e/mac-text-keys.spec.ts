@@ -96,7 +96,7 @@ test('Cmd+Backspace deletes to the start of the line; Cmd+Shift+Backspace delete
   }
 })
 
-// Filed 2026-10-24, from your Inbox: at the end of a wrapped row's first
+// Filed 2026-10-24, from the Inbox: at the end of a wrapped row's first
 // line, ↓ jumped to the row below. The end of a line and the start of the
 // next are one place in the text, and measured by the character after it,
 // the caret read as on the second line, the last of a two-line row.

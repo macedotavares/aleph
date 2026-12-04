@@ -1,9 +1,9 @@
 // The theme switch is one cross-fade of the whole window (design-system
-// D116; your Inbox of 2026-11-13, with a recording: the sidebar's material
+// D116; the Inbox of 2026-11-13, with a recording: the sidebar's material
 // changed first, the page 270 to 420 ms later in one frame, and the chips
 // and buttons eased to their colours after it; then, with the next build's,
-// the traffic lights changing after the fade, and "make the crossfade last
-// longer, 300 ms or more"). At once, over 400 ms on an even curve, every
+// the traffic lights changing after the fade, and a call for a longer
+// crossfade, 300 ms or more). At once, over 400 ms on an even curve, every
 // part together: the root pictured before and after, no element running a
 // transition of its own meanwhile, and the native theme (the traffic
 // lights, the sidebar's material) told as the fade starts, the material

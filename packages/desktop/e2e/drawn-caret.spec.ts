@@ -36,7 +36,7 @@ ${drawer('00000000-0000-0000-0000-0000000000c2', ':KIND: code\n')}#+begin_src py
 def greet(name):
     return name
 #+end_src
-*** Weekly leads 2026  :meeting:
+*** Weekly sales 2026  :meeting:
 `
 
 async function paintNativeRed(page: Page) {
@@ -388,7 +388,7 @@ test.describe('the drawn caret', () => {
 
   test('never shows at a row’s start on its way to the column ↑/↓ land on', async () => {
     // A row reached by ↑/↓ takes focus with the selection at its start, and
-    // its caret is placed a frame later (Miguel's recording, 2026-10-05).
+    // its caret is placed a frame later (a recording, 2026-10-05).
     const ws = await launchWith(`* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}*** Row one\n*** Row two\n*** Row three\n`)
     try {
       const { page } = ws
@@ -508,9 +508,9 @@ test.describe('the drawn caret', () => {
       await expectBandTall(page, 'after an inline pill')
 
       // A tagged row, whose text runs inline with its chips.
-      await editor(page, /^Weekly leads/).click()
+      await editor(page, /^Weekly sales/).click()
       await page.evaluate(() => {
-        const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('Weekly leads'))!
+        const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('Weekly sales'))!
         getSelection()!.collapse(el.firstChild!, 3)
       })
       await expectBandTall(page, 'a tagged row')
@@ -571,22 +571,22 @@ test.describe('the drawn caret', () => {
 // drawn at the row's start; the arrows then seemed to do nothing, and so
 // did a click right of the link (TASKS.md, CRITICAL, 2026-10-11).
 test('the caret after a link picked at a row\'s end stands after the link', async () => {
-  const MARTA = 'aa000000-0000-4000-a000-0000000000b1'
+  const CLARA = 'aa000000-0000-4000-a000-0000000000b1'
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Marta
-${drawer(MARTA)}** Calendar
+${drawer('00000000-0000-0000-0000-000000000008')}*** Clara
+${drawer(CLARA)}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}`)
   const { page } = ws
   try {
     await gotoSection(page, 'Calendar')
     await page.locator('.outline-item-add-row').first().click()
-    await page.keyboard.type('text @Marta', { delay: 40 })
-    await expect(page.locator('.mention-autocomplete-item').first()).toContainText('Marta')
+    await page.keyboard.type('text @Clara', { delay: 40 })
+    await expect(page.locator('.mention-autocomplete-item').first()).toContainText('Clara')
     await page.keyboard.press('Enter')
     const editor = page.locator('.block-editor-input', { hasText: /^text/ }).first()
     const link = editor.locator('.inline-link')
-    await expect(link).toHaveText('Marta')
+    await expect(link).toHaveText('Clara')
     const stands = async () => {
       const bar = await drawnCaret(page)
       const box = (await link.boundingBox())!

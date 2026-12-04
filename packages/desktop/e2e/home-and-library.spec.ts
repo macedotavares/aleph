@@ -139,7 +139,7 @@ test('the Library takes no rows by hand: no +, and Enter does nothing', async ()
   }
 })
 
-// The Library keeps its own order (your notes of 2026-11-23, backlog
+// The Library keeps its own order (notes of 2026-11-23, backlog
 // 01a2097d-4f22): a drag over its top level shows no line and lands
 // nothing, so no question about turning the sort off, and its View panel's
 // Sort offers no "Your order". A node dragged out of it lands in a page open
@@ -327,7 +327,7 @@ test('deleting a Library node that is used warns with the count, and leaves plai
     await expect(dialog.locator('.confirm-body')).toContainText('Keep plain copies moves it to the Trash too, and leaves a plain copy in each place: its text and the nodes under it, with no tags or properties.')
     await expect(dialog.locator('.confirm-body')).toContainText('Undo puts everything back.')
     // Delete everywhere is the main button, the one Enter presses; Keep
-    // plain copies sits beside it (your answer, 2026-11-14).
+    // plain copies sits beside it (the answer, 2026-11-14).
     await expect(dialog.getByRole('button', { name: 'Delete everywhere' })).toBeFocused()
     await dialog.getByRole('button', { name: 'Keep plain copies' }).click()
     await page.waitForTimeout(1500)
@@ -364,7 +364,7 @@ test('Delete everywhere takes a used Library node out of every place, and undo p
 })
 
 // The Trash says where an entry was deleted from, which is where Restore
-// puts it back (your answer, 2026-11-15).
+// puts it back (the answer, 2026-11-15).
 test('Delete everywhere leaves the node in the Trash under the page it stood on, and Restore puts it back on each', async () => {
   const ws = await launchWith(SHELF)
   const { page } = ws
@@ -405,7 +405,7 @@ test('Keep plain copies leaves the node in the Trash under the Library, its only
 
 // A tagged row deleted from the only page it stands on goes to the Trash
 // when nothing names it, and stays in the Library with a toast when
-// something does (your answer, 2026-11-14).
+// something does (the answer, 2026-11-14).
 const JOAQUIM = 'ab000000-0000-4000-a000-000000000011'
 const JOANA = 'ab000000-0000-4000-a000-000000000012'
 const PEOPLE = `* Root

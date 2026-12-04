@@ -1,5 +1,5 @@
 // The settings window draws no resize grip at its bottom right corner
-// (backlog 01a200d6, Miguel's word of 2026-11-22). `resize: both` on a box
+// (backlog 01a200d6, the word of 2026-11-22). `resize: both` on a box
 // makes Chromium paint a grip there; the window still resizes by dragging
 // the corner, with the grip's paint hidden. Read from pixels in both themes.
 

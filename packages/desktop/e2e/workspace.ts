@@ -438,21 +438,21 @@ export const VALUE_EDITING = `* Root
 
 export const EDIT_IDS = { STATUS, STAGE, FIELDS, OPTIONS }
 
-const LARA = 'a1000000-0000-4000-a000-0000000000b1'
+const MIRA = 'a1000000-0000-4000-a000-0000000000b1'
 const WRAPPER = 'a1000000-0000-4000-a000-0000000000b2'
 const MEETING = 'a1000000-0000-4000-a000-0000000000b3'
 
 /**
  * A canonical block and a wrapper of it, both carrying the same label.
  *
- * `lara` is the identity. The heading under `Reunião` has a drawer of its own
+ * `mira` is the identity. The heading under `Reunião` has a drawer of its own
  * AND a child, which is what makes it a wrapper block rather than a bare
- * placement: a local rendering of `lara` that owns its own children.
+ * placement: a local rendering of `mira` that owns its own children.
  *
- * Both contain the literal word `lara` — the wrapper inside its link label —
+ * Both contain the literal word `mira` — the wrapper inside its link label —
  * so FTS matches both, and before `services/canonical.ts` the mention picker
  * listed the two as identical rows. Picking the wrapper wrote a link to a
- * rendering. That is how the real workspace grew a "lara" whose two halves
+ * rendering. That is how a workspace grew a "mira" whose two halves
  * pointed at each other with no canonical anywhere.
  */
 export const CANONICAL_AND_WRAPPER = `* Root
@@ -465,9 +465,9 @@ export const CANONICAL_AND_WRAPPER = `* Root
 :ID: 00000000-0000-0000-0000-000000000002
 :CREATED: ${STAMP}
 :END:
-*** lara
+*** mira
 :PROPERTIES:
-:ID: ${LARA}
+:ID: ${MIRA}
 :CREATED: ${STAMP}
 :END:
 *** Reunião
@@ -475,7 +475,7 @@ export const CANONICAL_AND_WRAPPER = `* Root
 :ID: ${MEETING}
 :CREATED: ${STAMP}
 :END:
-**** [[id:${LARA}][lara]]
+**** [[id:${MIRA}][mira]]
 :PROPERTIES:
 :ID: ${WRAPPER}
 :CREATED: ${STAMP}
@@ -483,7 +483,7 @@ export const CANONICAL_AND_WRAPPER = `* Root
 ***** nem sempre sabemos
 `
 
-export const CLONE_IDS = { LARA, WRAPPER, MEETING }
+export const CLONE_IDS = { MIRA, WRAPPER, MEETING }
 
 const ANTONIO = 'a1000000-0000-4000-a000-0000000000c1'
 
@@ -540,7 +540,7 @@ const PILL_STAGE = 'a1000000-0000-4000-a000-0000000000d2'
  */
 // Anchor target has a row in Home as well as its value, so the value is a
 // pill: a node whose one place is the field is the node itself, its text
-// (docs/plans/exact-clones.md, your answer of 2026-11-19).
+// (docs/plans/exact-clones.md, the answer of 2026-11-19).
 export const VALUE_PILLS = `* Root
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000001
@@ -624,7 +624,7 @@ export const PILL_IDS = { DRAFT: PILL_DRAFT, ANCHOR: PILL_ANCHOR, TODO: PILL_TOD
 
 const undoDrawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-28 Mon 09:00]\n${extra}:END:\n`
 
-const U_RAFAEL = 'ee000000-0000-4000-a000-000000000001'
+const U_EDUARDO = 'ee000000-0000-4000-a000-000000000001'
 const U_ROLE = 'ee000000-0000-4000-a000-000000000002'
 const U_NOTES = 'ee000000-0000-4000-a000-000000000003'
 const U_DESIGNER = 'ee000000-0000-4000-a000-000000000004'
@@ -633,7 +633,7 @@ const U_DESIGNER = 'ee000000-0000-4000-a000-000000000004'
  * For undo, gesture by gesture (`undo-gestures.spec.ts`).
  *
  * Home holds a parent with two children, two plain rows and one with a pill.
- * Rafael is a `#pessoa` with a `role`; `notes` is a property bound to nothing.
+ * Eduardo is a `#pessoa` with a `role`; `notes` is a property bound to nothing.
  */
 export const UNDO_HOME = `* Root
 ${undoDrawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -641,9 +641,9 @@ ${undoDrawer('00000000-0000-0000-0000-000000000008')}*** Groceries
 **** milk
 **** eggs
 *** Plans for May
-*** Call [[id:${U_RAFAEL}][Rafael]] tomorrow
-*** Rafael  :pessoa:
-${undoDrawer(U_RAFAEL, `:role: [[id:${U_DESIGNER}][designer]]\n`)}** Library
+*** Call [[id:${U_EDUARDO}][Eduardo]] tomorrow
+*** Eduardo  :pessoa:
+${undoDrawer(U_EDUARDO, `:role: [[id:${U_DESIGNER}][designer]]\n`)}** Library
 ${undoDrawer('00000000-0000-0000-0000-000000000002')}** Tags
 ${undoDrawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 **** Fields
@@ -653,7 +653,7 @@ ${undoDrawer('00000000-0000-0000-0000-000000000005')}*** role
 ${undoDrawer(U_ROLE, ':TYPE: free\n:MULTI: false\n')}*** notes
 ${undoDrawer(U_NOTES, ':TYPE: free\n:MULTI: false\n')}`
 
-export const UNDO_IDS = { RAFAEL: U_RAFAEL, ROLE: U_ROLE, NOTES: U_NOTES, DESIGNER: U_DESIGNER }
+export const UNDO_IDS = { EDUARDO: U_EDUARDO, ROLE: U_ROLE, NOTES: U_NOTES, DESIGNER: U_DESIGNER }
 
 /** `text`, one text as the writer writes it whole, written into the workspace folder `dir` as its files. */
 export function writeWorkspaceText(dir: string, text: string): void {

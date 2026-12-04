@@ -65,7 +65,7 @@ test('a heading written into the file shows in the open window, with no reload, 
   }
 })
 
-// Your answer, 2026-11-13: the toast carries one action, "Show what
+// The answer, 2026-11-13: the toast carries one action, "Show what
 // changed". One place changed: it opens that place in History at the
 // reload's version, its rows marked. Several: a list of them, each with how
 // many of its rows changed, each opening the same way.
@@ -100,7 +100,7 @@ test('Show what changed opens the place in History at the reload’s version, or
     await expect(entries.nth(1)).toContainText('Home')
     await expect(entries.nth(1)).toContainText('1 row')
     // Each entry holds its name, count and path, its highlight around them
-    // all; the entries don't overlap, and the list doesn't scroll (your Inbox,
+    // all; the entries don't overlap, and the list doesn't scroll (the Inbox,
     // 2026-11-13: paths drawn under the next name, a band across two).
     const layout = await page.locator('.toast-menu').evaluate((menu) => {
       const items = [...menu.querySelectorAll('.toast-menu-item')].map((el) => {

@@ -1,9 +1,8 @@
 // A property added under Properties is a property.
 //
-// Reported 2026-09-24: "if i add a new property to the properties outline,
-// there's nothing i can do with it. […] as soon as i click the + there, the
-// node bullet seems to indicate the existence of children but once i click
-// it, it changes to a regular bullet." Reproduced live the same day: the
+// Reported 2026-09-24: a property added to the properties outline had
+// nothing to do with it, and its bullet changed to a regular one once
+// clicked. Reproduced live the same day: the
 // row had no definition behind it, drew the "has hidden settings" bullet
 // from its position alone, opened into nothing, and was never written to
 // the org file. docs/plans/tag-property-creation.md, stage S1.
@@ -90,7 +89,7 @@ test.describe('a row added under Properties', () => {
     }
   })
 
-  // Your answer of 2026-11-13: a row left on a name another one has goes
+  // The answer of 2026-11-13: a row left on a name another one has goes
   // back to the name it had, and its chip goes with it; a tag's row alike.
   for (const { section, made, taken } of [
     { section: 'Properties', made: 'stage', taken: 'status' },
@@ -136,7 +135,7 @@ test.describe('a row added under Properties', () => {
   }
 })
 
-// A tag renamed to a name another tag has joins them once asked (your answer
+// A tag renamed to a name another tag has joins them once asked (the answer
 // of 2026-11-18, the rename of #place to "lugar" that went back): the other
 // tag's rows take this one, which keeps its block and colour and takes the
 // name; one undo splits them again, each tag on its own rows.

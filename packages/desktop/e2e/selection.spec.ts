@@ -276,7 +276,7 @@ test('Delete on a selection takes its empty rows away for good, and one Cmd+Z br
     await row(page, 'Delta').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete 3 blocks' }).click()
     await expect.poll(() => org(ws.dir)).not.toContain('*** Charlie')
-    // The row with text goes to the Trash; the blank one goes for good (your answer of 2026-12-01).
+    // The row with text goes to the Trash; the blank one goes for good (the answer of 2026-12-01).
     await expect.poll(() => trashText(ws.dir)).toContain('Delta')
     expect(trashText(ws.dir)).not.toContain(BLANK)
 
@@ -371,7 +371,7 @@ ${def(PEOPLE)}`)
 })
 
 // A text drag runs past its row's start or end and stays a text selection;
-// one into another row sweeps rows (your Inbox of 2026-10-28, with two
+// one into another row sweeps rows (the Inbox of 2026-10-28, with two
 // recordings: a drag from a title's end, and one from mid-row, leftward).
 const PAGE = `${HEAD}*** A page title
 **** Selecting some words here

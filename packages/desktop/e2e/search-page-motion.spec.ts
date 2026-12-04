@@ -2,9 +2,9 @@
 // the parent shows the row a second time, under it. Opening and closing the
 // parent moves the row's own result only with the rows around it: it never
 // leaves its place to fly in from where the copy under the parent stood
-// (your Inbox of 2026-11-16, Edited today: "expanding collapsed rows make
-// their children (listed also as their siblings in the search results)
-// reappear on screen coming from the top"). Both showed one placement, so
+// (the Inbox of 2026-11-16: expanding a collapsed row made its children,
+// listed also as its siblings in the search results, reappear on screen
+// coming from the top). Both showed one placement, so
 // both carried one motion `layoutId`, and motion took them for one element
 // (lib/row-layout-group.ts, `resultLayoutScope`).
 
