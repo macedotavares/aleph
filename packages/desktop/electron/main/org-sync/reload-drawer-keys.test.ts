@@ -70,7 +70,7 @@ const loaded = (texts: WorkspaceTexts, dir: string): Database => {
  * What the reload leaves apart from a load of the edited text ('' when they agree), and what the edit changed in a load
  * ('' when it changed nothing).
  */
-function reloadedAfter(change: (text: string) => string): { apart: string; changed: string } {
+function reloadedAfter(change: (text: string) => string, probe?: (kept: Database) => void): { apart: string; changed: string } {
   const root = mkdtempSync(join(tmpdir(), 'aleph-drawer-keys-'))
   try {
     const first = loaded(corpus, join(root, 'first'))
@@ -88,6 +88,7 @@ function reloadedAfter(change: (text: string) => string): { apart: string; chang
         now: NOW,
       })
       if (!done.ok) return { apart: `refused: ${done.reason}`, changed: '' }
+      probe?.(kept)
       return { apart: graphDiff(graphOf(kept), graphOf(fresh)), changed: graphDiff(graphOf(unedited), graphOf(fresh)) }
     } finally {
       fresh.close()
@@ -131,4 +132,38 @@ describe('a drawer key changed outside Aleph, reloaded by heading, builds what a
       expect(changed, 'the edit changes what a load builds').not.toBe('')
     })
   }
+})
+
+// A block that is one link and nothing else, typed under a plain row with a drawer of its own: the load turns it into a
+// place of the node it names (`convertSoleLinkWrappers`), and a reload does the same (test audit ME6).
+const WRAPPED_IN = '01a1f600-0000-7a00-a000-000000000041'
+const WRAPPER = '01a1f600-0000-7a00-a000-000000000042'
+
+describe('a block that is one link, typed outside Aleph, reloaded by heading (ME6)', () => {
+  // A bug, macedotavares/aleph-backlog#1332: the reload keeps the block and writes a link line naming it, where a load
+  // makes it a place of the node it names. It passes the day the reload does what the load does.
+  it.fails('becomes a place of its node, as in a load (known: #1332)', () => {
+    const typed = (text: string) => {
+      const lines = text.split('\n')
+      const end = lines.indexOf(':END:', lines.indexOf(`:ID: ${WRAPPED_IN}`))
+      lines.splice(
+        end + 1,
+        0,
+        '** [[id:fd000000-0000-4000-a000-000000000003][A detail]]',
+        ':PROPERTIES:',
+        `:ID: ${WRAPPER}`,
+        ':CREATED: [2026-10-29 Thu 09:00]',
+        ':END:',
+      )
+      return lines.join('\n')
+    }
+    let held = ''
+    const { apart, changed } = reloadedAfter(typed, (kept) => {
+      held = JSON.stringify(kept.prepare('SELECT id FROM blocks WHERE id = ?').all(WRAPPER))
+    })
+    expect(apart).toBe('')
+    expect(changed, 'the edit changes what a load builds').not.toBe('')
+    // The block went: its place is a place of the node it names.
+    expect(held).toBe('[]')
+  })
 })

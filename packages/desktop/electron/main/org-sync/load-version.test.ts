@@ -113,7 +113,10 @@ import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
 // the file nodes, filled by the migration at the upgrade and kept by its
 // triggers, which a load rests and `fillLinks` fills, so a kept index holds
 // what a load builds.
-const RECORDED = { version: 33, digest: '5902da46e2bf9889' }
+// Its digest moved without a raise when the corpus gained a row that is one link and nothing else, a block of its own
+// that a load turns into a place of the node it names (`convertSoleLinkWrappers`, test audit ME6): with that repair
+// switched off the digest differs, which it did not before.
+const RECORDED = { version: 33, digest: '3e675e9f6228e5bf' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
