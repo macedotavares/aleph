@@ -4,7 +4,7 @@
 // GraphView fills it and keeps it current; `paintGraph` (graph-canvas.ts)
 // draws it, and `nodeAt` (graph-hit.ts) reads it for the pointer.
 
-import { LABEL_GAP_EM, LABEL_LINE_EM, LABEL_REF_PX, labelScreenPx, nodeScreenScale } from './graph-labels.js'
+import { LABEL_REF_PX, labelScreenPx, nodeScreenScale } from './graph-labels.js'
 
 export interface GraphCamera {
   k: number
@@ -183,20 +183,3 @@ export function screenMeasures(k: number, nodeSize: number): ScreenMeasures {
   return { s: nodeScreenScale(k) * nodeSize, px, labelScale: px / LABEL_REF_PX }
 }
 
-export interface Box {
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
-/** A label's box on screen, under a node drawn at `sx`, `sy` with screen radius `sr`. */
-export function labelBox(scene: GraphScene, i: number, sx: number, sy: number, sr: number, m: ScreenMeasures): Box {
-  const width = scene.width[i]! * m.labelScale
-  return {
-    left: sx - width / 2,
-    top: sy + sr + LABEL_GAP_EM * m.px,
-    width,
-    height: scene.lines[i]!.length * LABEL_LINE_EM * m.px,
-  }
-}

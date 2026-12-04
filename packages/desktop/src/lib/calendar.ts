@@ -7,7 +7,7 @@ import { DAYS_BLOCK_ID, TAGS_BLOCK_ID, calendarLabel, dateBlockLabel, displayTag
 import { contentToPlainText } from './render-links.js'
 
 // The day's name is `@aleph/shared`'s, so the main process names it the same.
-export { DAY_NAMES, MONTH_NAMES, formatDayLabel } from '@aleph/shared'
+export { MONTH_NAMES } from '@aleph/shared'
 
 /** The calendar level `depth` levels under Calendar: 1 a year, 2 a month, 3 a day. */
 export function calendarLevelAt(depth: number): CalendarLevel | null {
@@ -15,7 +15,7 @@ export function calendarLevelAt(depth: number): CalendarLevel | null {
 }
 
 /** A row's calendar level, from where it sits. `ancestors` run root → parent. */
-export function calendarLevelOf(ancestors: readonly AncestorEntry[]): CalendarLevel | null {
+function calendarLevelOf(ancestors: readonly AncestorEntry[]): CalendarLevel | null {
   const days = ancestors.findIndex((a) => a.blockId === DAYS_BLOCK_ID)
   return days === -1 ? null : calendarLevelAt(ancestors.length - days)
 }

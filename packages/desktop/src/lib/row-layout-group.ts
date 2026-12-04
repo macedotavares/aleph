@@ -48,7 +48,7 @@ const rowLayoutGroup: Group = {
 }
 
 /** The value the shell provides: the group, and no `forceRender`, which `AnimatePresence` would call at every collapse's end. */
-export const ROW_LAYOUT_GROUP: ContextType<typeof LayoutGroupContext> = { group: rowLayoutGroup }
+const ROW_LAYOUT_GROUP: ContextType<typeof LayoutGroupContext> = { group: rowLayoutGroup }
 
 /**
  * The side pane's rows (W3): the same group, so an edit still measures every

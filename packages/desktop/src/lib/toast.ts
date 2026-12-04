@@ -44,7 +44,7 @@ export interface ToastAction {
 }
 
 /** One entry of an action's list: a place, as a search result shows it. */
-export interface ToastMenuEntry {
+interface ToastMenuEntry {
   key: string
   title: string
   ancestors: AncestorEntry[]

@@ -87,7 +87,7 @@ function useSitesOnScreen(): ReadonlySet<string> {
 }
 
 /** One rule per site whose icon shows: its icon in the pill's mark, its colours its own. */
-export function siteIconCss(icons: ReadonlyMap<string, string>, previews: PreviewSettings): string {
+function siteIconCss(icons: ReadonlyMap<string, string>, previews: PreviewSettings): string {
   let css = ''
   for (const [site, icon] of icons) {
     if (!siteIconShows(previews, site)) continue

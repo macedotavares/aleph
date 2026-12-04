@@ -88,7 +88,7 @@ export function usePlaceLine(placeId: string | undefined): string | undefined {
 }
 
 /** "Made in Casa": the place alone; its own page follows the places above it (your answer of 2026-11-17). */
-export function placeLine(chain: Chain): string {
+function placeLine(chain: Chain): string {
   return `Made in ${chain[0]!.name}`
 }
 

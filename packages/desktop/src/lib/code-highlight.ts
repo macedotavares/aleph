@@ -34,8 +34,8 @@ for (const [id, grammar] of Object.entries(GRAMMARS)) hljs.registerLanguage(id, 
 const IDS = CODE_LANGUAGES.map(l => l.id)
 
 /** The eight colours highlight.js's scopes fold into, each a `--code-*` token. */
-export type CodeColor = 'keyword' | 'string' | 'number' | 'comment' | 'title' | 'type' | 'attr' | 'meta'
-export const CODE_COLORS: readonly CodeColor[] = ['keyword', 'string', 'number', 'comment', 'title', 'type', 'attr', 'meta']
+type CodeColor = 'keyword' | 'string' | 'number' | 'comment' | 'title' | 'type' | 'attr' | 'meta'
+const CODE_COLORS: readonly CodeColor[] = ['keyword', 'string', 'number', 'comment', 'title', 'type', 'attr', 'meta']
 
 const SCOPE_COLORS: Record<string, CodeColor> = {
   keyword: 'keyword',

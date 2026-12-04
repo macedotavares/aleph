@@ -65,7 +65,7 @@ const BAR_MIN = 2
  * (about 7px of 20 against a busiest day of 35) and the busiest days still
  * differ; none for a day with no rows.
  */
-export function dayBarWidth(rows: number, busiest: number): number {
+function dayBarWidth(rows: number, busiest: number): number {
   if (rows <= 0) return 0
   const top = Math.max(busiest, rows)
   return BAR_MIN + (BAR_MAX - BAR_MIN) * (Math.log1p(rows) / Math.log1p(top))

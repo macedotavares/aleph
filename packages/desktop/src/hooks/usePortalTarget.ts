@@ -3,7 +3,7 @@ import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 
-export interface PortalTarget {
+interface PortalTarget {
   // The block + a chosen placement, matching the shape <OutlineItem> needs.
   // When the block has multiple placements (clones), the first one returned
   // by getChildren(parent) is used — any is correct since edits are against
@@ -25,7 +25,7 @@ export interface PortalTarget {
  * Exported so a caller can tell a stand-in from a real placement before
  * attempting anything that writes to the placements table.
  */
-export const UNPLACED_PREFIX = 'unplaced:'
+const UNPLACED_PREFIX = 'unplaced:'
 
 export function isUnplacedPlacementId(id: string): boolean {
   return id.startsWith(UNPLACED_PREFIX)

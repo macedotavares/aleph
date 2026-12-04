@@ -9,7 +9,7 @@ import type { BlockWithPlacement, ListAt, ListWindow } from '@aleph/shared'
 // `held-list.test.ts` holds the arithmetic.
 
 /** A run of rows: the index of its first row in the list, and how many it holds. */
-export type Run = readonly [start: number, count: number]
+type Run = readonly [start: number, count: number]
 
 export interface HeldList {
   /** The rows read, run after run, each run in the list's order. */

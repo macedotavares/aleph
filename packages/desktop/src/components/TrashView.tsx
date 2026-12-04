@@ -48,7 +48,7 @@ const dayOf = (at: number): number => {
  * 2026-11-13: entries under the day they went, newest first, and no time
  * of their own).
  */
-export function trashDay(at: number, now = Date.now()): string {
+function trashDay(at: number, now = Date.now()): string {
   const d = new Date(at);
   const days = Math.round((dayOf(now) - dayOf(at)) / 86_400_000);
   if (days === 0) return "Today";

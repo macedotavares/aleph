@@ -8,7 +8,6 @@
 // trailingChips with TypeChip / MultiFlag.
 
 import { useMemo } from 'react'
-import type { ReactNode } from 'react'
 import { calendarLabel, dateBlockLabel, type Block, type BlockKind, type BlockRole, type Placement } from '@aleph/shared'
 import { usePropertyDefinitionTypes } from '../contexts/PropertyDefinitionsContext.js'
 import { applyOverrides, defaultsFor, type Decoration } from '../lib/decoration.js'
@@ -97,4 +96,3 @@ export function useBlockDecoration(input: BlockDecorationInput): {
 // Re-export for callers that want the Decoration type without
 // reaching into the lib directly.
 export type { Decoration } from '../lib/decoration.js'
-export type TrailingChip = ReactNode

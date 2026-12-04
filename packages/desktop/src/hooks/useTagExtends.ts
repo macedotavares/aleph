@@ -32,7 +32,7 @@ export function useWriteFresh<T>(key: string | null, empty: T, load: (key: strin
  * `useWriteFresh`, and whether the value is the one read for this key: until
  * the first read lands it is `empty`, which a caller may not take for "none".
  */
-export function useWriteFreshLoaded<T>(
+function useWriteFreshLoaded<T>(
   key: string | null,
   empty: T,
   load: (key: string) => Promise<T>,

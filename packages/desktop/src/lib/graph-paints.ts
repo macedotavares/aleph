@@ -13,7 +13,7 @@
 import type { TagColorValue } from '@aleph/shared'
 import { tagTintVar } from './tag-tint.js'
 
-export interface TintPaints {
+interface TintPaints {
   /** The full tint: a tag's ring, and every lit colour. */
   tint: string
   /** A tinted block's disc at rest. */

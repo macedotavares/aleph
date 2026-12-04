@@ -108,11 +108,11 @@ const TLD_LIST = [
   // Single-letter Unicode/punycode-style — skip; require ≥2 chars
 ]
 
-export const IANA_TLDS = new Set(TLD_LIST)
+const IANA_TLDS = new Set(TLD_LIST)
 
 // File-extension look-alikes — refuse to treat as URLs even though IANA
 // delegates them. Explicit `https://` still bypasses this check.
-export const BARE_TLD_DENY = new Set([
+const BARE_TLD_DENY = new Set([
   'md',  // Moldova → Markdown wins
   'sh',  // Saint Helena → shell wins
   'py',  // Paraguay → Python wins

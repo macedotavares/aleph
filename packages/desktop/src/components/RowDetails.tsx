@@ -8,7 +8,7 @@ import { contentToPlainText } from '../lib/render-links.js'
 // middle dot, each field's name in the tooltip.
 
 /** A shown field's values as its cell shows them. */
-export function detailTexts(detail: ViewDetail): string[] {
+function detailTexts(detail: ViewDetail): string[] {
   return detail.values
     .map((v) => {
       const date = detail.type === 'date' ? parseDateValue(v) : null

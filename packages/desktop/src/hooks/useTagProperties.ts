@@ -6,7 +6,7 @@ import { useDataVersion, useTopicVersions } from '../contexts/DataVersion.js'
 import { PROPERTY_DEFINITIONS_TOPIC, TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
-export interface TagPropertyWithDef {
+interface TagPropertyWithDef {
   tagProperty: TagSchemaProperty
   definition: PropertyDefinition | null
 }

@@ -26,7 +26,7 @@ export interface TagColors {
   byId: ReadonlyMap<string, string>
 }
 
-export const EMPTY_TAG_COLORS: TagColors = { byName: new Map(), byId: new Map() }
+const EMPTY_TAG_COLORS: TagColors = { byName: new Map(), byId: new Map() }
 
 const TagColorsContext = createContext<TagColors>(EMPTY_TAG_COLORS)
 

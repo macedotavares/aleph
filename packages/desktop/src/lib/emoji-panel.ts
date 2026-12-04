@@ -12,7 +12,7 @@ export const PANEL_COLUMNS = 9
 /** How many recent picks Recent shows: two rows. */
 export const RECENT_KEPT = PANEL_COLUMNS * 2
 /** Fewer matches than this, and the emoji a typo may have meant follow. */
-export const NEAR_ROOM = 40
+const NEAR_ROOM = 40
 
 // The panel's own categories, past emojibase's groups (0 to 9).
 export const RECENT_CATEGORY = 100
@@ -22,7 +22,7 @@ export const NEAR_CATEGORY = 102
 type PanelEmoji = PanelData['emojis'][number]
 
 /** An emoji as the panel holds it: what Frimousse draws, and its names cut for the search. */
-export interface PanelEntry {
+interface PanelEntry {
   readonly item: PanelEmoji
   /** Its label in your language, in English, in the other four, then its keywords. */
   readonly names: ReadonlyArray<readonly string[]>
@@ -192,7 +192,7 @@ export function saveSkinTone(tone: SkinTone): void {
  * is drawn as several glyphs, too wide. Frimousse's own check (MIT),
  * which its data loader runs and Aleph's data skips.
  */
-export function drawsEmoji(emoji: string): boolean {
+function drawsEmoji(emoji: string): boolean {
   const size = 2
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   if (ctx === null) return true

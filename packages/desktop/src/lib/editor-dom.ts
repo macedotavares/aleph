@@ -180,7 +180,7 @@ function buildWebLink(href: string, label: string): HTMLElement {
   return holder.firstChild as HTMLElement
 }
 
-export function isWebLink(node: Node | null): boolean {
+function isWebLink(node: Node | null): boolean {
   return node instanceof HTMLElement && node.classList.contains('web-link') && node.dataset['href'] !== undefined
 }
 
@@ -1500,7 +1500,7 @@ export function releaseCompositionAnchors(): void {
  * its opening mark to just before its closing one. A caret at either end
  * is inside the code.
  */
-export function inlineCodeRanges(el: HTMLElement): Array<{ start: number; end: number }> {
+function inlineCodeRanges(el: HTMLElement): Array<{ start: number; end: number }> {
   const out: Array<{ start: number; end: number }> = []
   let offset = 0
   for (const node of inlineNodes(el)) {
@@ -1905,7 +1905,7 @@ function positionAfter(node: Node): { node: Node; offset: number } {
 // ---------------------------------------------------------------------------
 
 /** Whether `node` is a code block's editor. */
-export function isCodeEditor(node: Node): boolean {
+function isCodeEditor(node: Node): boolean {
   return node instanceof HTMLElement && node.hasAttribute('data-code')
 }
 
@@ -1946,7 +1946,7 @@ export function codeSelection(el: HTMLElement): { start: number; end: number } |
 }
 
 /** Select `start`…`end` of `el`'s code, which `normalizeCode` has put in shape. */
-export function setCodeSelection(el: HTMLElement, start: number, end = start): void {
+function setCodeSelection(el: HTMLElement, start: number, end = start): void {
   const sel = window.getSelection()
   const text = el.firstChild
   if (!sel || text === null || text.nodeType !== Node.TEXT_NODE) return

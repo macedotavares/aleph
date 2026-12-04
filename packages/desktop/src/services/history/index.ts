@@ -12,10 +12,8 @@ export {
   flushTextEdit,
   restartTextEdit,
   untrackTextEdits,
-  endTextEditOn,
 } from './text-edit-coalesce.js'
 export {
-  setRawForRecord,
   recordMovePlacement,
   recordDeleteRendering,
   recordDeleteRenderings,
@@ -34,5 +32,3 @@ export {
   recordSetTaskState,
   recordReifyPlacementToWrapper,
 } from './record.js'
-export type { Command, Batch } from './types.js'
-export { RecordedLocalDataService } from './recorded-data-service.js'

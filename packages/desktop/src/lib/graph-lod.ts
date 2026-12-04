@@ -23,7 +23,7 @@ export const LIVE_NODES_BACK = 360_000
 /** The frames the kept picture's links may take. */
 export const KEPT_FRAMES = 4
 /** The sample's size: every edge and node below it. */
-export const SAMPLE_SIZE = 16_384
+const SAMPLE_SIZE = 16_384
 
 /** What the pixels the links cover may take of a frame on the GPU, in ms. */
 export const TARGET_MS = 6

@@ -40,7 +40,7 @@ export interface RowWindowHandle {
  * the list's length and lookups that answer for the rows held. An entry no
  * window holds keys by its index and shows no block.
  */
-export type WindowEntries =
+type WindowEntries =
   | {
       /** The entries' keys, in order: a row's placement id, a group head's key. */
       keys: readonly string[]

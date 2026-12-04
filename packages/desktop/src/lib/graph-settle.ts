@@ -281,7 +281,7 @@ function partBoxes(nodes: Node[], boxes: LabelBoxes, share: number, moving: bool
 }
 
 /** A node that touched none last tick and moves less than this a tick is asleep: only an awake node near it tests it. */
-export const SLEEP_EPS = 0.01
+const SLEEP_EPS = 0.01
 
 /**
  * The finish past the size today's forces run at (`collideOnly`): d3's

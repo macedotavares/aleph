@@ -8,7 +8,7 @@ import { FIELDS_KIND, TEMPLATE_KIND, generateKeyBetween, type BlockKind, type Bl
 const DRAWN_TEMPLATE = 'unwritten:template:'
 
 /** The id of the Template a tag's rows draw while it has none. */
-export function drawnTemplateId(tagId: string): string {
+function drawnTemplateId(tagId: string): string {
   return `${DRAWN_TEMPLATE}${tagId}`
 }
 

@@ -11,7 +11,7 @@ import { useShownCheck } from '../lib/shown-check.js'
 // and a change to the list's topics reads the chunks held again, together.
 
 /** Entries read at a time: a few screens. */
-export const ENTRIES_CHUNK = 100
+const ENTRIES_CHUNK = 100
 
 /** Chunks held at most: those farthest from the view go first. */
 const HELD_CHUNKS = 20

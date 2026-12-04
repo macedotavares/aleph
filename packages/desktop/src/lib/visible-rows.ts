@@ -135,7 +135,7 @@ export interface KnownRow extends Omit<VisibleRow, 'el' | 'parent'> {
 }
 
 /** A focusable in the order that is no row: the title, an add row. */
-export interface VisibleStop {
+interface VisibleStop {
   kind: 'stop'
   key: string
   el: HTMLElement

@@ -6,7 +6,7 @@ import { useLayoutEffect, useState, type RefObject } from 'react'
 // gone under it while its children are still in view, outermost first.
 
 /** A row the trail names: its block, and the row itself, to scroll back to. */
-export interface TrailRow {
+interface TrailRow {
   blockId: string
   rowKey: string
 }

@@ -2,8 +2,8 @@ import { chromeInset } from './chrome.js'
 
 // How close to the scroller's visible edge a drag has to come before the
 // view scrolls, and how fast it goes at the very edge (px per frame).
-export const EDGE_SCROLL_ZONE = 60
-export const EDGE_SCROLL_MAX = 14
+const EDGE_SCROLL_ZONE = 60
+const EDGE_SCROLL_MAX = 14
 
 /**
  * Pixels to scroll this frame for a pointer at `clientY`: negative near the

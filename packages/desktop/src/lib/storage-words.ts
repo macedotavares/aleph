@@ -28,7 +28,7 @@ export function formatBytes(bytes: number): string {
 }
 
 /** Said when the clean-up's call failed whole, before it could say what it moved. */
-export const CLEAN_UP_FAILED = 'The clean-up didn’t finish. Try again.'
+const CLEAN_UP_FAILED = 'The clean-up didn’t finish. Try again.'
 
 /** What the last clean-up did. */
 export interface CleanedUp {

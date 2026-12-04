@@ -81,7 +81,7 @@ export interface LoadInput {
 }
 
 /** One link direction's textures (cosmos.gl's `ForceLink.create`). */
-export interface LinkData {
+interface LinkData {
   /** Per node's texel: its first link's texel in the links' textures, and its count. */
   first: Float32Array
   /** Per link's texel: the other end's texel. */

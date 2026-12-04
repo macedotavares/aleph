@@ -120,7 +120,7 @@ function ratio(la: number, lb: number): number {
 export type Theme = 'light' | 'dark'
 
 /** `--chrome-s`: 1 is the palette as designed; the designed vividness is 0.25. */
-export function chromeMultiplier(chromeSat: number): number {
+function chromeMultiplier(chromeSat: number): number {
   return chromeSat / DEFAULT_APPEARANCE.chromeSat
 }
 
@@ -131,14 +131,14 @@ export function chromeMultiplier(chromeSat: number): number {
  * the most the light ramp gives before the muted ink on a pressed row falls
  * under 4.5:1. tokens.css holds the same numbers.
  */
-export const LIGHT_DEPTH = 0.075
-export const DARK_DEPTH = 0.05
+const LIGHT_DEPTH = 0.075
+const DARK_DEPTH = 0.05
 
 export function lightDrop(depth: number): number {
   return depth * LIGHT_DEPTH
 }
 
-export function darkDrop(depth: number): number {
+function darkDrop(depth: number): number {
   return depth * DARK_DEPTH
 }
 

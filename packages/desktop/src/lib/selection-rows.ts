@@ -27,7 +27,7 @@ export function topMostSelected(rows: RowsModel, keys: ReadonlySet<string>): Kno
 }
 
 /** `topMostSelected` over rows already read from the model. */
-export function topMostOf<R extends KnownRow>(rows: readonly R[], keys: ReadonlySet<string>): R[] {
+function topMostOf<R extends KnownRow>(rows: readonly R[], keys: ReadonlySet<string>): R[] {
   return rows.filter((row) => {
     if (!keys.has(row.key)) return false
     for (let up = row.parent; up !== null; up = up.parent) {

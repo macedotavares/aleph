@@ -6,7 +6,7 @@
 // draws it, and what only a window needs: URLs, chips, the editor's marks.
 // ---------------------------------------------------------------------------
 
-export function escapeHtml(s: string): string {
+function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
@@ -264,7 +264,7 @@ export function renderLinksHTML(content: string): string {
 }
 
 /** A web link's tooltip: its address, and how it opens. */
-export function webLinkHint(href: string): string {
+function webLinkHint(href: string): string {
   return `${href}\n${AUTO_LINK_HINT}`
 }
 
@@ -303,7 +303,7 @@ export function autoLinkHtml(raw: string): string {
  * (`em-bold`, `em-italic`, `em-underline`, `em-strike`). No markers: they
  * are the file's.
  */
-export function emphasisHtml(em: readonly Emphasis[], inner: string): string {
+function emphasisHtml(em: readonly Emphasis[], inner: string): string {
   if (em.length === 0) return inner
   return `<span class="em ${em.map((e) => `em-${e}`).join(' ')}" data-em="${em.join(' ')}">${inner}</span>`
 }

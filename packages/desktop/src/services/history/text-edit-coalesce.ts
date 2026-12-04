@@ -37,11 +37,11 @@ const lastCommittedAfter = new Map<string, string>()
 // `updateTextEdit` and create a phantom run that oscillates with each undo.
 let suspended = false
 
-export function suspendCoalescing(): void {
+function suspendCoalescing(): void {
   suspended = true
 }
 
-export function resumeCoalescing(): void {
+function resumeCoalescing(): void {
   suspended = false
 }
 

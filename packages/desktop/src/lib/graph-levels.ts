@@ -27,8 +27,8 @@ export interface LayoutLevels {
 }
 
 /** The nodes the first level takes, and how many times as many each level after takes. */
-export const LEVEL_FIRST = 2_000
-export const LEVEL_RATIO = 8
+const LEVEL_FIRST = 2_000
+const LEVEL_RATIO = 8
 
 /**
  * The levels of the shown nodes (`shown[i]` 1), from each node's neighbours

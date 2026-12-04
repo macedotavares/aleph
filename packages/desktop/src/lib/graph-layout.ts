@@ -42,7 +42,7 @@ const ALPHA_MIN = 1e-3
  * The GPU's time a frame gives the layout at first, in the jobs' estimated
  * ms (`guessMs`); the frames move it (`nextBudget`), between these.
  */
-export const LAYOUT_MS = 6
+const LAYOUT_MS = 6
 const BUDGET_LEAST = 1
 /** Frames of jobs the GPU's queue holds at most. */
 const FRAMES_QUEUED = 2
@@ -250,7 +250,7 @@ export interface Passes {
 }
 
 /** cosmos.gl's inner parts, or null where an update moved one. */
-export function passesOf(sim: GraphSimulation): Passes | null {
+function passesOf(sim: GraphSimulation): Passes | null {
   const s = sim as unknown as Record<string, unknown>
   const fn = (o: unknown, name: string) => typeof (o as Record<string, unknown> | undefined)?.[name] === 'function'
   const store = s['store'] as Store | undefined
@@ -303,7 +303,7 @@ interface Prepared {
 }
 
 /** The simulation's prepared load and its random numbers, or null without the patch. */
-export function preparedOf(sim: GraphSimulation): { load: Prepared; random: LayoutRandom } | null {
+function preparedOf(sim: GraphSimulation): { load: Prepared; random: LayoutRandom } | null {
   const s = sim as unknown as { loadPrepared?: unknown; store?: { random?: unknown } }
   const random = s.store?.random
   if (typeof s.loadPrepared !== 'function' || !(random instanceof LayoutRandom)) return null

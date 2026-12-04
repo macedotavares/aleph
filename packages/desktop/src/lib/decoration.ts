@@ -21,12 +21,12 @@
 import type { ReactNode } from 'react'
 import type { BlockRole } from '@aleph/shared'
 
-export type BulletKind =
+type BulletKind =
   | 'block'              // Standard block bullet (round / diamond clone form).
   | 'calendar-readonly'  // Calendar tree bullet — always round, not hoist-clickable.
   | 'anchor'             // Anchor-block visual (root, library, days, tags, properties).
 
-export type BelowSlot =
+type BelowSlot =
   | 'children'    // Recursive child rows.
   | 'properties'  // BlockPropertiesSection.
   | 'references'  // ReferencesSection (when toggled open).

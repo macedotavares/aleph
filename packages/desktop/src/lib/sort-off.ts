@@ -42,7 +42,7 @@ function ask(question: SortOffQuestion): Promise<boolean> {
 }
 
 /** What a sort is by, in words. */
-export async function sortWords(view: BlockView): Promise<string> {
+async function sortWords(view: BlockView): Promise<string> {
   switch (view.sort?.by) {
     case 'text':
       return 'text'

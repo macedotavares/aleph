@@ -417,10 +417,6 @@ export async function triggerPaste(): Promise<void> {
   return window.aleph.triggerPaste()
 }
 
-export async function getOrgPath(): Promise<string> {
-  return window.aleph.getOrgPath()
-}
-
 /** An attachment's bytes into the workspace folder's assets/ (A1). */
 export async function saveAsset(name: string, bytes: ArrayBuffer): Promise<SavedAsset> {
   return window.aleph.saveAsset(name, bytes)

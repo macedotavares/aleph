@@ -44,7 +44,7 @@ import type { ColorChannels, GraphPaints, Rgba } from './graph-paints.js'
 import { NO_PAINT, screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
 
 /** The dim a veil gives what is under it: the edge veil's and the node veil's. */
-export const EDGE_VEIL = 0.7
+const EDGE_VEIL = 0.7
 export const NODE_VEIL = 0.5
 /** Under a search, what isn't a match. */
 export const SEARCH_NODE_ALPHA = 0.18
@@ -64,7 +64,7 @@ export const MATCH_WIDTH = 3
  * Each frame draws the nodes this small as points, then the rest as
  * squares: at a million nodes, points save 4 to 6 ms a frame on this Mac.
  */
-export const POINT_MOST_PX = 6
+const POINT_MOST_PX = 6
 
 /** An edge at rest: its opacity, whatever its paint. */
 export function edgeAlpha(scene: GraphScene, e: number, lit: boolean): number {
@@ -221,11 +221,11 @@ const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n)
  */
 export const GRAPH_BEND = 0.1
 /** The pieces a bent line is drawn in, each a quad of the strip. */
-export const EDGE_PIECES = 8
+const EDGE_PIECES = 8
 /** A bent line's length over its chord's, near enough for its dashes and its gradient. */
 const BENT_LENGTH = 1 + (8 / 3) * GRAPH_BEND * GRAPH_BEND
 /** The strip's vertices: each piece's two ends, one either side of the line. */
-export const EDGE_VERTICES = 2 * (EDGE_PIECES + 1)
+const EDGE_VERTICES = 2 * (EDGE_PIECES + 1)
 
 /**
  * The control point of the quadratic curve a line from (xa, ya) to (xb, yb)

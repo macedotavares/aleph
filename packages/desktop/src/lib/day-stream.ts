@@ -7,7 +7,7 @@
 const DAY_MS = 86_400_000
 
 /** A year of days before the oldest the workspace holds, at first. */
-export const RANGE_MARGIN_DAYS = 365
+const RANGE_MARGIN_DAYS = 365
 
 /**
  * How far ahead every day shows: a week after today (your answer,
@@ -20,7 +20,7 @@ export const FUTURE_DAYS = 7
 export const GROW_DAYS = 365
 
 /** The list grows when the view comes within this many entries of its end. */
-export const GROW_WITHIN = 30
+const GROW_WITHIN = 30
 
 /** Every date from `top` down to `bottom`, newest first; `top` is its first. */
 export interface DayRange {

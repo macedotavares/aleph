@@ -6,7 +6,7 @@ import { useShownCheck } from '../lib/shown-check.js'
 import { keepUnchangedRows } from '../lib/keep-rows.js'
 
 /** A tag's rows its section reads first, and each "Show more…" past them (EA10). */
-export const TAGGED_PAGE = 200
+const TAGGED_PAGE = 200
 
 /**
  * A tag's page: the blocks carrying it, or a tag extending it, newest edit

@@ -7,7 +7,7 @@ import { isModKey } from './keys.js'
 // main process refuses any write that gets through.
 
 /** A key that would edit the outline; typing itself is `beforeinput`'s. */
-export function editsOutline(e: KeyboardEvent): boolean {
+function editsOutline(e: KeyboardEvent): boolean {
   if (isModKey(e)) {
     const key = e.key.toLowerCase()
     // Copy, select all, find, Back and Forward, Settings, and stepping a trail read.

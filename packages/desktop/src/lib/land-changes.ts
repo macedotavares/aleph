@@ -58,7 +58,7 @@ export interface Changes {
 }
 
 /** A list's topic key: a parent's id, or 'null' for the roots. */
-export function listKey(parentId: string | null): string {
+function listKey(parentId: string | null): string {
   return parentId ?? 'null'
 }
 

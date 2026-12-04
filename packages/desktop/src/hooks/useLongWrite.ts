@@ -38,7 +38,7 @@ import { amount, countWords, timeLeft } from '../lib/status-words.js'
 // entry per id, and shows the blocking one before a quiet one.
 
 /** A write shows once it has run this long, with as long to go, ms. */
-export const LONG_WRITE_SHOWS_MS = 300
+const LONG_WRITE_SHOWS_MS = 300
 
 /** From this far into a write, its pill draws a bar and may say the time left, ms. */
 const LONG_WRITE_BAR_MS = 5000
@@ -149,7 +149,7 @@ export function longWriteBar(write: Pick<LongWriteProgress, 'total' | 'ended'> &
 }
 
 /** How long a write has to go at the rate it has kept, ms. */
-export function longWriteLeft(elapsed: number, done: number, total: number): number {
+function longWriteLeft(elapsed: number, done: number, total: number): number {
   return (elapsed * (total - done)) / Math.max(done, 1)
 }
 
@@ -214,7 +214,7 @@ export class LongWriteWatch {
 }
 
 /** A write the window shows: its last progress, and how long it had run then, ms. */
-export interface ShownWrite {
+interface ShownWrite {
   progress: LongWriteProgress
   ran: number
 }

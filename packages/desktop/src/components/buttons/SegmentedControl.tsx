@@ -12,7 +12,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 // paint, and an option that changes size (a text-size step, a count in a
 // label) moves it at once: only a pick slides it.
 //
-export interface Segment<T extends string> {
+interface Segment<T extends string> {
   id: T
   label: string
   /** Drawn before the label; decoration only, so pass it aria-hidden (`Icon` is). */

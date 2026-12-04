@@ -95,7 +95,7 @@ export function SettingsBullet() {
  * long can't be read as a menu, and the search box and arrow keys come
  * with the picker.
  */
-export function ChoiceButton<T>({
+function ChoiceButton<T>({
   label,
   value,
   choices,
@@ -317,7 +317,7 @@ function DefaultRow({
  * #region is part of its Country", every tag the field is on named, and "A
  * block" when it is on none (Miguel's answers of 2026-10-18).
  */
-export function partOfLine(def: Pick<PropertyDefinition, 'name' | 'onTags' | 'tagSettings'>): string {
+function partOfLine(def: Pick<PropertyDefinition, 'name' | 'onTags' | 'tagSettings'>): string {
   const tags = partOfTags(def)
   const holder =
     tags.length === 0 ? 'block' : tags.length === 1 ? tags[0]! : `${tags.slice(0, -1).join(', ')} or ${tags[tags.length - 1]!}`

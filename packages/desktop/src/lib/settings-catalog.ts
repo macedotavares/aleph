@@ -11,7 +11,7 @@ import type { PaletteAction } from './actions.js'
 /** Settings' sections, as its rail lists them. */
 export type SettingsSectionId = 'about' | 'appearance' | 'calendar' | 'connections' | 'features' | 'pdfs' | 'places' | 'previews' | 'shortcuts' | 'sidebar' | 'storage' | 'workspace'
 
-export interface SettingStep<T extends string = string> {
+interface SettingStep<T extends string = string> {
   id: T
   label: string
 }
@@ -41,17 +41,17 @@ export interface ValueSetting extends Row {
   palette: string
 }
 
-export const SIZE_STEPS = [
+const SIZE_STEPS = [
   { id: 'small', label: 'Small' },
   { id: 'default', label: 'Default' },
   { id: 'large', label: 'Large' },
 ] as const
-export const WIDTH_STEPS = [
+const WIDTH_STEPS = [
   { id: 'standard', label: 'Standard' },
   { id: 'wide', label: 'Wide' },
   { id: 'full', label: 'Full' },
 ] as const
-export const THEME_STEPS = [
+const THEME_STEPS = [
   { id: 'system', label: 'Auto' },
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
