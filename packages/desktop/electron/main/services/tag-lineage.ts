@@ -290,6 +290,29 @@ export interface PendingExtends {
 }
 
 /**
+ * The load's tags by the names a drawer gives them (`:EXTENDS:`, `:CHILDREN:`): a name no tag has yet
+ * makes its block under Tags, as a tag in a headline does. Read when it is made, so a pass sees the
+ * tags the passes before it made. A tag in the trash is no tag's parent or child: the writer leaves it out (EA4).
+ */
+export function loadTagByName(db: Database, now: number): (name: string) => string {
+  const tags = db
+    .prepare("SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)")
+    .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
+  const tagIdByName = new Map(tags.map(r => [r.name, r.id]))
+  const insertBlock = db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
+  const insertPlacement = db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)')
+  return (name: string): string => {
+    const found = tagIdByName.get(name)
+    if (found !== undefined) return found
+    const id = newBlockId(now)
+    insertBlock.run(id, name, now, now)
+    insertPlacement.run(randomUUID(), id, TAGS_BLOCK_ID, positionAfterLast(db, TAGS_BLOCK_ID), now)
+    tagIdByName.set(name, id)
+    return id
+  }
+}
+
+/**
  * The loader's half: resolve each tag's `:EXTENDS:` names to tag blocks and
  * fill `tag_extends`. Runs once every tag block is in the index and before
  * any tag is renamed, so a name means what the file says.
@@ -303,32 +326,7 @@ export interface PendingExtends {
  */
 export function loadTagExtends(db: Database, pending: PendingExtends[], now: number): void {
   if (pending.length === 0) return
-  const tagIdByName = new Map(
-    (
-      db
-        .prepare(
-          'SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-            // A tag in the trash is no tag's parent: the writer leaves it out (EA4).
-            "WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)",
-        )
-        .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
-    ).map(r => [r.name, r.id]),
-  )
-  const insertBlock = db.prepare(
-    'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)',
-  )
-  const insertPlacement = db.prepare(
-    'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-  )
-  const resolve = (name: string): string => {
-    const found = tagIdByName.get(name)
-    if (found !== undefined) return found
-    const id = newBlockId(now)
-    insertBlock.run(id, name, now, now)
-    insertPlacement.run(randomUUID(), id, TAGS_BLOCK_ID, positionAfterLast(db, TAGS_BLOCK_ID), now)
-    tagIdByName.set(name, id)
-    return id
-  }
+  const resolve = loadTagByName(db, now)
   const up = new Map<string, string[]>()
   const reaches = (from: string, to: string): boolean =>
     walk(from, t => up.get(t) ?? []).some(m => m.id === to)

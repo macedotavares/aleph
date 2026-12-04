@@ -419,13 +419,24 @@ export class WorkspaceHistory {
   private ask(asked: Asked, writer: HistoryWriter): void {
     if (this.closed || !this.commits()) return
     const item: Waiting = { asked, writer, at: this.now(), done: false, taken: false }
+    this.queue(item, 'history-commit', async () => {
+      const made = await this.drive(this.plan(asked, writer, item.at, join(this.opts.dir, TEXT.background)))
+      if (made !== null) await this.upkeep()
+    }, '[history] a version was not kept:')
+  }
+
+  /**
+   * `item` run on the chain, behind what was asked before it, as `scope`;
+   * nothing when a commit that held the process (a close, a handover) took
+   * it first. `failed` begins the error's line when it throws.
+   */
+  private queue(item: Waiting, scope: string, run: () => Promise<void>, failed: string): void {
     this.waiting.push(item)
     this.chain = this.chain
-      .then(() => auditScope('history-commit', async () => {
+      .then(() => auditScope(scope, async () => {
         if (this.closed || item.done) return
         try {
-          const made = await this.drive(this.plan(asked, writer, item.at, join(this.opts.dir, TEXT.background)))
-          if (made !== null) await this.upkeep()
+          await run()
         } finally {
           item.done = true
           this.waiting = this.waiting.filter(w => w !== item)
@@ -433,7 +444,7 @@ export class WorkspaceHistory {
       }))
       .catch(err => {
         // A commit close or a handover made while this one ran wins the race: no loss.
-        if (!this.closed && !item.taken) console.error('[history] a version was not kept:', err)
+        if (!this.closed && !item.taken) console.error(failed, err)
       })
   }
 
@@ -468,21 +479,10 @@ export class WorkspaceHistory {
       taken: false,
       plan: textDir => this.catchUpPlan(blobs, copyOf, at, textDir),
     }
-    this.waiting.push(item)
-    this.chain = this.chain
-      .then(() => auditScope('history-commit', async () => {
-        if (this.closed || item.done) return
-        try {
-          const made = await this.drive(item.plan!(join(this.opts.dir, TEXT.background)))
-          if (made !== null) await this.upkeep()
-        } finally {
-          item.done = true
-          this.waiting = this.waiting.filter(w => w !== item)
-        }
-      }))
-      .catch(err => {
-        if (!this.closed && !item.taken) console.error('[history] a version was not kept:', err)
-      })
+    this.queue(item, 'history-commit', async () => {
+      const made = await this.drive(item.plan!(join(this.opts.dir, TEXT.background)))
+      if (made !== null) await this.upkeep()
+    }, '[history] a version was not kept:')
   }
 
   /** The catch-up's commit, from HEAD as it stands when it runs; nothing when HEAD holds every blob. */
@@ -652,20 +652,9 @@ export class WorkspaceHistory {
       taken: false,
       plan: () => this.followThen(commit),
     }
-    this.waiting.push(item)
-    this.chain = this.chain
-      .then(() => auditScope('history-read', async () => {
-        if (this.closed || item.done) return
-        try {
-          await this.drive(item.plan!(''))
-        } finally {
-          item.done = true
-          this.waiting = this.waiting.filter(w => w !== item)
-        }
-      }))
-      .catch(err => {
-        if (!this.closed && !item.taken) console.error('[history] the versions could not follow the last writer’s:', err)
-      })
+    this.queue(item, 'history-read', async () => {
+      await this.drive(item.plan!(''))
+    }, '[history] the versions could not follow the last writer’s:')
   }
 
   /** `followPlan`, as a waiting item's plan: it commits nothing. */

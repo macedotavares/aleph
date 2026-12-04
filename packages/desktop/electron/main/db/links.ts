@@ -12,6 +12,7 @@ import { parseSolePlacementHeading } from '@aleph/org'
 import { unescapeOrgLabel } from '@aleph/shared'
 import { registerSearchFunctions } from './search-words.js'
 import { registerGraphFunctions } from './graph-text.js'
+import { restTriggers } from './triggers.js'
 
 /** A link in a text: its kind, what it names, and whether the text is it, whole. */
 export type TextLink = [kind: 'id' | 'ref' | 'file', target: string, sole: 0 | 1]
@@ -109,13 +110,7 @@ export function queryTargets(json: string | null | undefined): string[] {
  * (2026-10-23). Returns what puts the triggers back, as they were.
  */
 export function restLinkTriggers(db: Database): () => void {
-  const triggers = db
-    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'block_links_*'")
-    .all() as Array<{ name: string; sql: string }>
-  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
-  return () => {
-    for (const t of triggers) db.exec(t.sql)
-  }
+  return restTriggers(db, 'block_links_*')
 }
 
 /** Every link the texts and queries hold, in a statement each, as migration v13 filled them. */

@@ -16,6 +16,7 @@ import type { Database } from 'better-sqlite3'
 import { createHash } from 'node:crypto'
 import { TAGS_BLOCK_ID, type FieldAddress } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { restTriggers } from '../db/triggers.js'
 import { AppError } from './context.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 
@@ -297,12 +298,9 @@ export function settleOwedFields(db: Database, chunk: number = OWED_CHUNK): void
  * is held to.
  */
 export function restFieldsOwedTriggers(db: Database): () => void {
-  const triggers = db
-    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'fields_owed_*'")
-    .all() as Array<{ name: string; sql: string }>
-  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
+  const back = restTriggers(db, 'fields_owed_*')
   return () => {
     db.prepare('DELETE FROM fields_owed').run()
-    for (const t of triggers) db.exec(t.sql)
+    back()
   }
 }

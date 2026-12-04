@@ -257,6 +257,11 @@ export class WriterRole {
     return false
   }
 
+  /** What the writers named, as an open reads the folder against it (`openWorkspaceIndex`'s `named`); `leave` when another computer writes the files. */
+  openNamed(leave: boolean): { file(path: string, blob: string | null): boolean; trash(hash: string): boolean; copy(name: string, hash: string): boolean; leave: boolean } {
+    return { file: (path, blob) => this.named(path, blob), trash: hash => this.namedTrash(hash), copy: (name, hash) => this.namedCopy(name, hash), leave }
+  }
+
   /** Whether a writer named the trash file with `hash`. */
   namedTrash(hash: string | null): boolean {
     if (this.mine.writes !== null && this.mine.writes.trash === hash) return true

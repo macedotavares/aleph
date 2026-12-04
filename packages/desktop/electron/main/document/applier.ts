@@ -44,7 +44,7 @@ import { fieldRowId, fieldsOfGoneDefinitions, settleStoredSources } from '../ser
 import { settleTrashHeld } from '../services/trash-held.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
-import type { Loro } from './loro.js'
+import { release, type Loro } from './loro.js'
 import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type OwnValue, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
 import { recordHash, same } from './translator.js'
@@ -126,11 +126,6 @@ export interface Applied {
 }
 
 const LINK = /\[\[id:([^\][]+)\]\]/gu
-
-/** A container's handle let go. */
-function release(v: unknown): void {
-  if (v !== null && typeof v === 'object' && 'free' in v && typeof (v as { free: unknown }).free === 'function') (v as { free(): void }).free()
-}
 
 /** The document's side: each record, list and settings row as its bucket holds it now. */
 export class DocumentSide {

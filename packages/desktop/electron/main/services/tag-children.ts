@@ -11,14 +11,12 @@
 // drawer as `:CHILDREN: name`, after `:EXTENDS:`.
 
 import type { Database } from 'better-sqlite3'
-import { randomUUID } from 'node:crypto'
-import { newBlockId } from '@aleph/shared'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import type { NamedTag } from '@aleph/shared'
 import { addTag } from './blocks.js'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { positionAfterLast } from './positions.js'
+import { loadTagByName } from './tag-lineage.js'
 import { assertTag } from './tag-marks.js'
 
 /** A tag block's `:CHILDREN:` as the file names it, for the load. */
@@ -34,30 +32,9 @@ export interface PendingChildren {
  */
 export function loadTagChildren(db: Database, pending: PendingChildren[], now: number): void {
   if (pending.length === 0) return
-  const tagIdByName = new Map(
-    (
-      db
-        .prepare(
-          'SELECT b.id AS id, b.content AS name FROM placements p JOIN blocks b ON b.id = p.block_id ' +
-            // A tag in the trash is no tag's child: the writer leaves it out (EA4).
-            "WHERE p.parent_id = ? AND b.content != '' AND b.id NOT IN (SELECT block_id FROM trash)",
-        )
-        .all(TAGS_BLOCK_ID) as Array<{ id: string; name: string }>
-    ).map(r => [r.name, r.id]),
-  )
-  const insertBlock = db.prepare('INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)')
-  const insertPlacement = db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)')
+  const resolve = loadTagByName(db, now)
   const insert = db.prepare('INSERT OR REPLACE INTO tag_children (tag_id, child_id) VALUES (?, ?)')
-  for (const { tagId, name } of pending) {
-    let childId = tagIdByName.get(name)
-    if (childId === undefined) {
-      childId = newBlockId(now)
-      insertBlock.run(childId, name, now, now)
-      insertPlacement.run(randomUUID(), childId, TAGS_BLOCK_ID, positionAfterLast(db, TAGS_BLOCK_ID), now)
-      tagIdByName.set(name, childId)
-    }
-    insert.run(tagId, childId)
-  }
+  for (const { tagId, name } of pending) insert.run(tagId, resolve(name))
 }
 
 /** The tag a tag's blocks' new children take, or null. */

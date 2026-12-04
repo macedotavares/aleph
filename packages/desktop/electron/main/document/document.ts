@@ -43,7 +43,7 @@ import { settleMerge, settleMergeSteps, type MergeTouched } from './merge-upkeep
 import { DocumentReader } from './reader.js'
 import { Repairs } from './repairs.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
-import { TAKING_META, importedSpans, type TakingRecord } from './take-import.js'
+import { TAKING_META, importedSpans, unheardLogs, type TakingRecord } from './take-import.js'
 import { deviceNameOf, idsLeft, idsNamed, unheardDevices, type TakeProgress } from './take-line.js'
 import { seedBuckets, seedPlan, Translator, type Beside, type SeedPlan } from './translator.js'
 import { DocumentTriggers, type DocumentChanges } from './triggers.js'
@@ -792,27 +792,15 @@ export class WorkspaceDocument {
     if (this.closed || this.seeding !== null || !this.db.open) return null
     const byBucket = new Map<number, Array<{ device: string; bytes: Uint8Array }>>()
     const heard: Array<[device: string, log: LogFile, h: Heard]> = []
-    for (const device of this.folder.others()) {
-      for (const log of this.folder.logs(device)) {
-        const was = this.store.heard(device, log.day)
-        if (was !== undefined && was.size === log.size && was.mtime === log.mtime) continue
-        let got: ReturnType<DocumentFolder['readLogFrom']>
-        try {
-          got = this.folder.readLogFrom(log.path, was?.offset ?? 0)
-          if (was !== undefined && got.folded !== (was.folded === 1)) got = this.folder.readLogFrom(log.path, 0)
-        } catch (err) {
-          // Gone between the listing and the read, or not yet whole: the next take.
-          console.error(`[document] a log of ${device} could not be read:`, err)
-          continue
-        }
-        for (const [b, bytes] of got.records) {
-          const list = byBucket.get(b)
-          if (list === undefined) byBucket.set(b, [{ device, bytes }])
-          else list.push({ device, bytes })
-          this.hear(device, bytes)
-        }
-        heard.push([device, log, { size: log.size, mtime: log.mtime, offset: got.end, folded: got.folded ? 1 : 0 }])
+    for (const read of unheardLogs(this.folder, this.store)) {
+      const { device } = read
+      for (const [b, bytes] of read.records) {
+        const list = byBucket.get(b)
+        if (list === undefined) byBucket.set(b, [{ device, bytes }])
+        else list.push({ device, bytes })
+        this.hear(device, bytes)
       }
+      heard.push([device, read.log, read.heard])
     }
     if (byBucket.size === 0 && this.waiting.size === 0) {
       for (const [device, log, h] of heard) this.store.setHeard(device, log.day, h)
@@ -1147,16 +1135,7 @@ export class WorkspaceDocument {
     // The take's own writes first, which the document holds already: a
     // block the take brought and the upkeep removes is then known to it.
     this.flush()
-    settleMerge({ db: this.db, requestOrgSync: () => {} }, this.now(), {
-      blocks: [...touched.blocks, ...owed.blocks],
-      made: [...touched.made, ...owed.made],
-      tagged: [...touched.tagged, ...owed.tagged],
-      filled: [...touched.filled, ...owed.filled],
-      placed: [...touched.placed, ...owed.placed],
-      extended: [...touched.extended, ...owed.extended],
-      trashed: [...touched.trashed, ...owed.trashed],
-      bound: [...touched.bound, ...owed.bound],
-    })
+    settleMerge({ db: this.db, requestOrgSync: () => {} }, this.now(), withOwed(touched, owed))
     if (Object.values(owed).some(ids => ids.length > 0)) this.store.setMeta('owed', null)
   }
 
@@ -1176,16 +1155,7 @@ export class WorkspaceDocument {
     name(this.queue, t.echo)
     t.echo = new Map()
     yield* this.readLocal()
-    const steps = settleMergeSteps({ db: this.db, requestOrgSync: () => {} }, this.now(), {
-      blocks: [...touched.blocks, ...owed.blocks],
-      made: [...touched.made, ...owed.made],
-      tagged: [...touched.tagged, ...owed.tagged],
-      filled: [...touched.filled, ...owed.filled],
-      placed: [...touched.placed, ...owed.placed],
-      extended: [...touched.extended, ...owed.extended],
-      trashed: [...touched.trashed, ...owed.trashed],
-      bound: [...touched.bound, ...owed.bound],
-    })
+    const steps = settleMergeSteps({ db: this.db, requestOrgSync: () => {} }, this.now(), withOwed(touched, owed))
     while (this.db.transaction(() => steps.next().done !== true)()) yield
     if (Object.values(owed).some(ids => ids.length > 0)) this.store.setMeta('owed', null)
   }
@@ -1630,6 +1600,20 @@ interface Landing {
 
 /** What a computer's takes wrote while another wrote the files (`MergeTouched`), kept in `document.db`. */
 type Owed = { [K in keyof MergeTouched]: string[] }
+
+/** What a take wrote, with what earlier takes left owed after it, for the upkeep. */
+function withOwed(touched: MergeTouched, owed: Owed): MergeTouched {
+  return {
+    blocks: [...touched.blocks, ...owed.blocks],
+    made: [...touched.made, ...owed.made],
+    tagged: [...touched.tagged, ...owed.tagged],
+    filled: [...touched.filled, ...owed.filled],
+    placed: [...touched.placed, ...owed.placed],
+    extended: [...touched.extended, ...owed.extended],
+    trashed: [...touched.trashed, ...owed.trashed],
+    bound: [...touched.bound, ...owed.bound],
+  }
+}
 
 /** A row's text this device set that another device's edit wrote over unseen. */
 interface LostText {

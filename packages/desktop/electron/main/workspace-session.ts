@@ -419,7 +419,7 @@ export function createWorkspaceSession(
       fresh: builtByJob !== null,
       rebuild: request.rebuild === true,
       ...(s.history === null ? {} : { history: s.history }),
-      named: { file: (path, blob) => s.role.named(path, blob), trash: hash => s.role.namedTrash(hash), copy: (name, hash) => s.role.namedCopy(name, hash), leave: s.anotherWrites },
+      named: s.role.openNamed(s.anotherWrites),
     })
     if (!opened.ok) {
       s.history?.close()

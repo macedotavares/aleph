@@ -21,7 +21,6 @@ import {
   parse,
   parsePreamble,
   parseOrgLink,
-  parsePropertyValues,
   parsePlacementLine,
   resolveDrawerKey,
   buildPropertySlugIndex,
@@ -35,7 +34,6 @@ import {
   TEMPLATE_KIND,
   VALUE_HEADING_KIND,
   createdOfId,
-  slugifyPropertyName,
   type OrgBlock,
   type OrgTagTask,
 } from '@aleph/org'
@@ -60,7 +58,8 @@ import { ensureTagColors } from '../services/tag-colors.js'
 import { loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
-import { fieldRowId, restFieldsOwedTriggers, settleStoredSources } from '../services/tag-fields.js'
+import { restFieldsOwedTriggers, settleStoredSources } from '../services/tag-fields.js'
+import { drawerFieldRow, fieldLookups, groupDrawerValues, type FieldLookups } from '../services/drawer-fields.js'
 import { positionAfterLast } from '../services/positions.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
@@ -540,14 +539,6 @@ export function writeBindings(db: Database, read: TagBindings, now: number, only
 // Pass 3 — the block tree
 // ---------------------------------------------------------------------------
 
-/** What resolves a drawer key to a field, read from the definitions and bindings. */
-export interface FieldLookups {
-  propDefIds: Set<string>
-  propDefNames: Map<string, string>
-  propSlugToIds: Map<string, string[]>
-  tagPropSet: Set<string>
-}
-
 export interface TreeLookups extends FieldLookups {
   /**
    * Filled by the tree pass: each tag heading's `:EXTENDS:` names, in file
@@ -582,23 +573,7 @@ export function readFieldLookups(db: Database): FieldLookups {
         .all() as Array<{ id: string; content: string }>
     ).map(r => [r.id, r.content]),
   )
-  const propSlugToIds = new Map<string, string[]>()
-  for (const [id, name] of propDefNames) {
-    const slug = slugifyPropertyName(name)
-    if (slug === null) continue
-    const list = propSlugToIds.get(slug)
-    if (list) list.push(id)
-    else propSlugToIds.set(slug, [id])
-  }
-  const tagPropSet = new Set(
-    (
-      db.prepare('SELECT tag, property_id FROM tag_properties').all() as Array<{
-        tag: string
-        property_id: string
-      }>
-    ).map(r => `${r.tag}|${r.property_id}`),
-  )
-  return { propDefIds, propDefNames, propSlugToIds, tagPropSet }
+  return fieldLookups(propDefIds, propDefNames, db.prepare('SELECT tag, property_id FROM tag_properties').all() as Array<{ tag: string; property_id: string }>)
 }
 
 /** A heading of the tree pass, as it will be written. */
@@ -1018,30 +993,7 @@ export function* writeTreeSteps(
       if (block.tagChildren !== null) lookups.pendingChildren.push({ tagId: blockId, name: block.tagChildren })
     }
 
-    // Group drawer values by key: Aleph writes one line per value, and a
-    // line typed in Emacs may hold several links. Merging across lines is
-    // what stops a UNIQUE(property_id, position) violation from silently
-    // dropping everything after the first.
-    const grouped: Array<[string, Array<[string, string | null]>]> = []
-    const keyIndex = new Map<string, number>()
-    for (const [key, rawValue] of block.properties) {
-      const parsed = parsePropertyValues(rawValue)
-      const at = keyIndex.get(key)
-      if (at !== undefined) grouped[at]![1].push(...parsed)
-      else {
-        keyIndex.set(key, grouped.length)
-        grouped.push([key, parsed])
-      }
-    }
-
-    for (const [key, parsedRaw] of grouped) {
-      const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
-      const source =
-        propertyId !== null &&
-        block.tags.some(tag => lookups.tagPropSet.has(`${tag}|${propertyId}`))
-          ? 'tag'
-          : 'adhoc'
-
+    for (const [key, parsedRaw] of groupDrawerValues(block.properties)) {
       // Each value the line lists, one listed twice twice: the file holds
       // what the index wrote, and a save after the load writes it back
       // (EA13d; until then a load kept one, and that save dropped the other).
@@ -1051,18 +1003,12 @@ export function* writeTreeSteps(
       // tag (P3), and the writer writes no line for an empty one.
       if (parsedValues.length === 0) continue
 
-      const legacyValue = parsedValues.map(([v, r]) => (r === null ? stripOrgLinks(v) : v)).join(', ')
-      const displayKey =
-        propertyId !== null ? (lookups.propDefNames.get(propertyId) ?? key) : key
-
-      // A defined field's row takes the id its empty field reads under, so
-      // the id holds across a rebuild (../services/tag-fields.ts).
-      const propId = propertyId !== null ? fieldRowId(blockId, propertyId) : randomUUID()
-      insertProp.run(propId, blockId, displayKey, legacyValue, source, propertyId, now, now)
+      const row = drawerFieldRow(lookups, blockId, key, block.tags, parsedValues)
+      insertProp.run(row.id, blockId, row.key, row.value, row.source, row.propertyId, now, now)
       // The INSERT may have been ignored because a row already existed, so
       // read back the id that actually owns this (block, key).
-      const existing = findProp.get(blockId, displayKey) as { id: string } | undefined
-      const actualPropId = existing?.id ?? propId
+      const existing = findProp.get(blockId, row.key) as { id: string } | undefined
+      const actualPropId = existing?.id ?? row.id
 
       parsedValues.forEach(([val, refId], pos) => {
         // Every value needs a backing block, so the UI always has an outline

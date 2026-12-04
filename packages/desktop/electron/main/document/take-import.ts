@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import type { OpeningProgress } from '@aleph/shared'
 import { nameChanges, noNames } from './applier.js'
 import { newPeer } from './device.js'
-import { DocumentFolder, type LogFile } from './folder.js'
+import { DocumentFolder, type DocumentRecord, type LogFile } from './folder.js'
 import { loro, type Loro } from './loro.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
 
@@ -66,6 +66,30 @@ export interface TakeImported {
   bytes: number
 }
 
+/**
+ * The others' logs that changed since a take last heard them, each read from
+ * where that take stopped, or whole when it was folded since; with where the
+ * read reached, for the take to keep as heard. Both takes read through here.
+ */
+export function* unheardLogs(folder: DocumentFolder, store: BucketStore): Generator<{ device: string; log: LogFile; records: DocumentRecord[]; heard: Heard }> {
+  for (const device of folder.others()) {
+    for (const log of folder.logs(device)) {
+      const was = store.heard(device, log.day)
+      if (was !== undefined && was.size === log.size && was.mtime === log.mtime) continue
+      let got: ReturnType<DocumentFolder['readLogFrom']>
+      try {
+        got = folder.readLogFrom(log.path, was?.offset ?? 0)
+        if (was !== undefined && got.folded !== (was.folded === 1)) got = folder.readLogFrom(log.path, 0)
+      } catch (err) {
+        // Gone between the listing and the read, or not yet whole: the next take.
+        console.error(`[document] a log of ${device} could not be read:`, err)
+        continue
+      }
+      yield { device, log, records: got.records, heard: { size: log.size, mtime: log.mtime, offset: got.end, folded: got.folded ? 1 : 0 } }
+    }
+  }
+}
+
 export function runTakeImport(job: TakeImportJob, progress: (p: OpeningProgress) => void): TakeImported {
   const store = new BucketStore(join(job.dir, DOCUMENT_DB), newPeer())
   try {
@@ -78,32 +102,20 @@ export function runTakeImport(job: TakeImportJob, progress: (p: OpeningProgress)
     const peers = new Map<string, string>()
     let records = 0
     let bytes = 0
-    for (const device of folder.others()) {
-      for (const log of folder.logs(device)) {
-        const was = store.heard(device, log.day)
-        if (was !== undefined && was.size === log.size && was.mtime === log.mtime) continue
-        let got: ReturnType<DocumentFolder['readLogFrom']>
-        try {
-          got = folder.readLogFrom(log.path, was?.offset ?? 0)
-          if (was !== undefined && got.folded !== (was.folded === 1)) got = folder.readLogFrom(log.path, 0)
-        } catch (err) {
-          // Gone between the listing and the read, or not yet whole: the next take.
-          console.error(`[document] a log of ${device} could not be read:`, err)
-          continue
-        }
-        for (const [b, update] of got.records) {
-          const list = byBucket.get(b)
-          if (list === undefined) byBucket.set(b, [update])
-          else list.push(update)
-          records++
-          bytes += update.byteLength
-          const meta = loro.decodeImportBlobMeta(update, false)
-          for (const peer of meta.partialEndVersionVector.toJSON().keys()) peers.set(peer, device)
-          meta.partialStartVersionVector.free()
-          meta.partialEndVersionVector.free()
-        }
-        heard.push([device, log, { size: log.size, mtime: log.mtime, offset: got.end, folded: got.folded ? 1 : 0 }])
+    for (const read of unheardLogs(folder, store)) {
+      const { device } = read
+      for (const [b, update] of read.records) {
+        const list = byBucket.get(b)
+        if (list === undefined) byBucket.set(b, [update])
+        else list.push(update)
+        records++
+        bytes += update.byteLength
+        const meta = loro.decodeImportBlobMeta(update, false)
+        for (const peer of meta.partialEndVersionVector.toJSON().keys()) peers.set(peer, device)
+        meta.partialStartVersionVector.free()
+        meta.partialEndVersionVector.free()
       }
+      heard.push([device, read.log, read.heard])
     }
     if (byBucket.size === 0) {
       store.transaction(() => {

@@ -13,7 +13,7 @@
 import { createHash } from 'node:crypto'
 import type { Database, Statement } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, DOCUMENT_ROOTS, LIBRARY_BLOCK_ID, bucketOf, entryOrigin, formatOrgLink, type DocumentEntry, type DocumentField } from '@aleph/shared'
-import { loro, type Loro } from './loro.js'
+import { loro, release, type Loro } from './loro.js'
 import { SETTINGS, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
 import type { DocumentChanges } from './triggers.js'
@@ -53,11 +53,6 @@ function inOrder(v: unknown): unknown {
 /** What is in one list and not the other. */
 function apart(a: readonly string[], b: readonly string[]): string[] {
   return [...a.filter(x => !b.includes(x)), ...b.filter(x => !a.includes(x))]
-}
-
-/** A container's handle let go when the value read is one (EA7: a handle keeps its document alive). */
-function release(v: unknown): void {
-  if (v !== null && typeof v === 'object' && 'free' in v && typeof (v as { free: unknown }).free === 'function') (v as { free(): void }).free()
 }
 
 /** Whether `map` holds `key`, its handle let go. */

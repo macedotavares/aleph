@@ -26,6 +26,7 @@
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { restTriggers } from '../db/triggers.js'
 import { linkOnlyRow } from './clone-rule.js'
 
 /** A row of the log: what a write did, by the triggers' kinds. */
@@ -137,13 +138,10 @@ const resting = new WeakSet<Database>()
 
 /** The log's triggers taken off for a load; the function puts them back. */
 export function restCountTriggers(db: Database): () => void {
-  const triggers = db
-    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'count_changes_*'")
-    .all() as Array<{ name: string; sql: string }>
-  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
+  const back = restTriggers(db, 'count_changes_*')
   resting.add(db)
   return () => {
-    for (const t of triggers) db.exec(t.sql)
+    back()
     resting.delete(db)
   }
 }

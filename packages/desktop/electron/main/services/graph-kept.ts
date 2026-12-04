@@ -59,6 +59,7 @@ import {
   placeGroup,
 } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { restTriggers } from '../db/triggers.js'
 import { fieldHolders, inFieldSql } from './node-places.js'
 import { dayIso } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
@@ -136,13 +137,7 @@ function carriedOf(db: Database): Carried {
 
 /** The log's triggers taken off for a load; the function puts them back. */
 export function restGraphTriggers(db: Database): () => void {
-  const triggers = db
-    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'graph_pending_*'")
-    .all() as Array<{ name: string; sql: string }>
-  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
-  return () => {
-    for (const t of triggers) db.exec(t.sql)
-  }
+  return restTriggers(db, 'graph_pending_*')
 }
 
 /** The writing connections whose graph isn't kept: the Graph off on this computer. */

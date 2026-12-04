@@ -20,6 +20,7 @@
 import type { Database } from 'better-sqlite3'
 import { LIBRARY_BLOCK_ID, type EntriesList, type ListWindow, type MapPin, type ReferenceEntry } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { restTriggers } from '../db/triggers.js'
 import type { Ctx } from './context.js'
 import { ownFieldId } from './own-roles.js'
 
@@ -73,13 +74,7 @@ export function fillPins(db: Database): void {
 
 /** The log's triggers taken off for a load; the function puts them back. */
 export function restPinTriggers(db: Database): () => void {
-  const triggers = db
-    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'pin_changes_*'")
-    .all() as Array<{ name: string; sql: string }>
-  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
-  return () => {
-    for (const t of triggers) db.exec(t.sql)
-  }
+  return restTriggers(db, 'pin_changes_*')
 }
 
 /**
@@ -171,7 +166,7 @@ function move(db: Database, place: string, was: number, now: number): void {
 }
 
 /** "lat,lon" as degrees, or null. */
-function parseGeo(geo: string): { lat: number; lon: number } | null {
+export function parseGeo(geo: string): { lat: number; lon: number } | null {
   const [lat, lon] = geo.split(',').map((n) => Number(n.trim()))
   return Number.isFinite(lat) && Number.isFinite(lon) ? { lat: lat!, lon: lon! } : null
 }

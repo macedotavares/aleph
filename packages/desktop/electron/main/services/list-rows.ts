@@ -10,6 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { restTriggers } from '../db/triggers.js'
 
 /** A list's rows as its page lists them, its tasks among them, and those done. */
 export interface ListRows {
@@ -76,12 +77,9 @@ export function fillListRows(db: Database): void {
 
 /** The counts' triggers taken off for a load; the function puts them back and counts every list. */
 export function restListRowsTriggers(db: Database): () => void {
-  const triggers = db
-    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'list_rows_*'")
-    .all() as Array<{ name: string; sql: string }>
-  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
+  const back = restTriggers(db, 'list_rows_*')
   return () => {
     fillListRows(db)
-    for (const t of triggers) db.exec(t.sql)
+    back()
   }
 }

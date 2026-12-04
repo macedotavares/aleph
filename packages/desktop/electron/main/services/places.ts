@@ -14,6 +14,7 @@ import { inLine } from './write-line.js'
 import { addPropertyValue, addTagProperty, createBlock, getPropertyDefinitions, getTagSchema, updatePropertyDefinition } from './blocks.js'
 import { addOwnTag, ownField, ownFieldId, ownTagName } from './own-roles.js'
 import { fieldRowId } from './tag-fields.js'
+import { parseGeo } from './place-pins.js'
 import { FIELDS_KIND, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND, type AddedPlace, type WorldGrain, type WorldPlace } from '@aleph/shared'
 
 /** How fine a place a note records: a street address, a neighbourhood, a city. */
@@ -56,11 +57,6 @@ export function metersBetween(a: { lat: number; lon: number }, b: { lat: number;
   const dLon = (b.lon - a.lon) * rad
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2
   return 2 * 6_371_000 * Math.asin(Math.sqrt(h))
-}
-
-const parseGeo = (geo: string): { lat: number; lon: number } | null => {
-  const [lat, lon] = geo.split(',').map((n) => Number(n.trim()))
-  return Number.isFinite(lat) && Number.isFinite(lon) ? { lat: lat!, lon: lon! } : null
 }
 
 /** Every place with coordinates and a radius, out of the Trash. */

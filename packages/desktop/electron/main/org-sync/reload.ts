@@ -124,7 +124,6 @@ import {
   writeTagFieldSettings,
   writeTreeSteps,
   type DefinitionHeading,
-  type FieldLookups,
   type LoadOptions,
   type TagBindings,
   type TreeBlock,
@@ -132,6 +131,7 @@ import {
   type TreeScope,
   type TreeStep,
 } from './load.js'
+import type { FieldLookups } from '../services/drawer-fields.js'
 
 /** The org file's text and the trash file's, as one version of the workspace. */
 export interface WorkspaceTexts {

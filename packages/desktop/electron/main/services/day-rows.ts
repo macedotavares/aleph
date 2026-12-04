@@ -9,6 +9,7 @@
 import type { Database } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, monthHeading, readDayHeading, type DayRows } from '@aleph/shared'
 import { statement } from '../db/statements.js'
+import { restTriggers } from '../db/triggers.js'
 import type { Ctx } from './context.js'
 
 /** Past this many logged parents, every day is counted again: one pass over the calendar beats a walk up from each. */
@@ -104,12 +105,9 @@ export function fillDayRows(db: Database): void {
  * every day on the main process (E35: 0.54 s at 500k).
  */
 export function restDayRowsTriggers(db: Database): (count?: boolean) => void {
-  const triggers = db
-    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name GLOB 'day_rows_*'")
-    .all() as Array<{ name: string; sql: string }>
-  for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
+  const back = restTriggers(db, 'day_rows_*')
   return (count = true) => {
-    for (const t of triggers) db.exec(t.sql)
+    back()
     if (count) fillDayRows(db)
     else db.prepare("INSERT OR IGNORE INTO day_rows_pending (id) VALUES ('*')").run()
   }

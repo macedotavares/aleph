@@ -44,11 +44,9 @@ import {
   flattenOrgLabel,
   indexToKey,
   parseFragment,
-  parsePropertyValues,
   parsePlacementLine,
   plainOrgBlock,
   resolveDrawerKey,
-  slugifyPropertyName,
   walkLink,
   type FragmentNode,
 } from '@aleph/org'
@@ -64,7 +62,7 @@ import { namesColumn, normalizeNames } from './names.js'
 import { isInsideItself, movePlacement, removePlacement, stripOrgLinks } from './placements.js'
 import { calendarDepth, duplicateText } from './rows-clipboard.js'
 import { routeUnderTag } from './tag-containers.js'
-import { fieldRowId } from './tag-fields.js'
+import { drawerFieldRow, fieldLookups, groupDrawerValues, type FieldLookups } from './drawer-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { beginTaking, bringBack as bringBackTaken, isEmptied, isHeld, takeAwayMade } from './take-away.js'
 import { applyChildTags } from './tag-children.js'
@@ -93,18 +91,11 @@ interface Slot {
   replace: string | null
 }
 
-/** Drawer keys and the tag bindings, read once per paste, as the loader reads them. */
-interface Lookups {
-  propDefIds: Set<string>
-  propDefNames: Map<string, string>
-  propSlugToIds: Map<string, string[]>
-  tagPropSet: Set<string>
-}
-
 /** What a paste has made so far. */
 interface Run {
   now: number
-  lookups: Lookups
+  /** Drawer keys and the tag bindings, read once per paste, as the loader reads them. */
+  lookups: FieldLookups
   /** Tags to add once the subtrees are in, so seeding sees the template copies already there. */
   tags: Array<[string, string]>
   /** Every block the paste made or placed, for Library filing. */
@@ -697,17 +688,6 @@ function writeFields(
   run: Run,
 ): void {
   const { lookups, now } = run
-  const grouped: Array<[string, Array<[string, string | null]>]> = []
-  const keyIndex = new Map<string, number>()
-  for (const [key, rawValue] of properties) {
-    const parsed = parsePropertyValues(rawValue)
-    const at = keyIndex.get(key)
-    if (at !== undefined) grouped[at]![1].push(...parsed)
-    else {
-      keyIndex.set(key, grouped.length)
-      grouped.push([key, parsed])
-    }
-  }
   const insertProp = statement(db,
     'INSERT OR IGNORE INTO block_properties (id, block_id, key, value, source, property_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
   )
@@ -717,17 +697,13 @@ function writeFields(
     'INSERT OR IGNORE INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   )
   const canonicalTags = tags.map(canonicalTagName)
-  for (const [key, parsedRaw] of grouped) {
-    const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
-    const source = propertyId !== null && canonicalTags.some(t => lookups.tagPropSet.has(`${t}|${propertyId}`)) ? 'tag' : 'adhoc'
+  for (const [key, parsedRaw] of groupDrawerValues(properties)) {
     // Each value the line lists, as a load reads it.
     const values = parsedRaw.map(([v, r]): [string, string | null] => (r !== null && !isLive(db, r) ? [v, null] : [v, r]))
     if (values.length === 0) continue
-    const legacyValue = values.map(([v, r]) => (r === null ? stripOrgLinks(v) : v)).join(', ')
-    const displayKey = propertyId !== null ? (lookups.propDefNames.get(propertyId) ?? key) : key
-    const propId = propertyId !== null ? fieldRowId(blockId, propertyId) : randomUUID()
-    insertProp.run(propId, blockId, displayKey, legacyValue, source, propertyId, now, now)
-    const actualPropId = (findProp.get(blockId, displayKey) as { id: string } | undefined)?.id ?? propId
+    const row = drawerFieldRow(lookups, blockId, key, canonicalTags, values)
+    insertProp.run(row.id, blockId, row.key, row.value, row.source, row.propertyId, now, now)
+    const actualPropId = (findProp.get(blockId, row.key) as { id: string } | undefined)?.id ?? row.id
     values.forEach(([val, refId], pos) => {
       let ref = refId
       let label = val
@@ -845,7 +821,7 @@ function isEmptyRow(db: Database, blockId: string): boolean {
 
 // --- small reads ---------------------------------------------------------------
 
-function readLookups(db: Database): Lookups {
+function readLookups(db: Database): FieldLookups {
   const propDefIds = new Set(statement(db, 'SELECT id FROM property_definitions', { pluck: true }).all() as string[])
   const propDefNames = new Map<string, string>(
     (
@@ -853,20 +829,7 @@ function readLookups(db: Database): Lookups {
         .all() as Array<{ id: string; content: string }>
     ).map(r => [r.id, r.content]),
   )
-  const propSlugToIds = new Map<string, string[]>()
-  for (const [id, name] of propDefNames) {
-    const slug = slugifyPropertyName(name)
-    if (slug === null) continue
-    const list = propSlugToIds.get(slug)
-    if (list) list.push(id)
-    else propSlugToIds.set(slug, [id])
-  }
-  const tagPropSet = new Set(
-    (statement(db, 'SELECT tag, property_id FROM tag_properties').all() as Array<{ tag: string; property_id: string }>).map(
-      r => `${r.tag}|${r.property_id}`,
-    ),
-  )
-  return { propDefIds, propDefNames, propSlugToIds, tagPropSet }
+  return fieldLookups(propDefIds, propDefNames, statement(db, 'SELECT tag, property_id FROM tag_properties').all() as Array<{ tag: string; property_id: string }>)
 }
 
 function blockExists(db: Database, id: string): boolean {

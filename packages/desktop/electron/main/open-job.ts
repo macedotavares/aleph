@@ -117,12 +117,7 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
       zone: job.zone,
       rebuild: job.rebuild,
       ...(history === null ? {} : { history }),
-      named: {
-        file: (path, blob) => role.named(path, blob),
-        trash: hash => role.namedTrash(hash),
-        copy: (name, hash) => role.namedCopy(name, hash),
-        leave: anotherWrites,
-      },
+      named: role.openNamed(anotherWrites),
     })
     if (!opened.ok) {
       throw opened.error instanceof Error ? opened.error : new Error(String(opened.error))
