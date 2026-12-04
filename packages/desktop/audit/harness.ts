@@ -168,7 +168,8 @@ async function launch(userData: string, log: string[], tag = '', env: Record<str
   if (models !== null) throw new Error(`AUDIT_INDEX_MINUTES=0, and the build holds the model (${models}): move it out of the bundle, so search by meaning stays off`)
   const app = await electron.launch({
     executablePath: APP,
-    args: [`--user-data-dir=${userData}`],
+    // The mock keychain: an unsigned test build asks the login keychain for Chromium's "Safe Storage" key at every start.
+    args: [`--user-data-dir=${userData}`, '--use-mock-keychain'],
     env: { ...process.env, ALEPH_BACKGROUND: '1', ALEPH_AUDIT: '1', ...env } as Record<string, string>,
     timeout: OPEN_MS,
   })
