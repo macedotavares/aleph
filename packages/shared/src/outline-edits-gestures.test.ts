@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { applyOutlineOps, emptyRowText, indentRunsEdit, outdentRunsEdit, pastedOrigins, swapEdit, swapNeighbours, tickEdit } from './outline-edits.js'
+import {
+  applyOutlineOps,
+  childEdit,
+  dropEdit,
+  emptyRowText,
+  indentRunsEdit,
+  linesEdit,
+  outdentRunsEdit,
+  pastedOrigins,
+  swapEdit,
+  swapNeighbours,
+  tickEdit,
+} from './outline-edits.js'
 import { facts, outline, ranked, row } from './outline-test-rows.js'
 import type { BlockWithPlacement } from './types/block.js'
 import { LIBRARY_BLOCK_ID } from './constants/index.js'
@@ -257,5 +269,54 @@ describe('a row brought back from the trash', () => {
   it('lands nowhere when the window kept no row for it', () => {
     const { lists } = outline()
     expect(applyOutlineOps(lists, [restore]).has('home')).toBe(false)
+  })
+})
+
+// What the builders leave to the main process (S18 of the test audit), each by its guard: a drop under a clone with
+// no wrapper read, Shift+Enter on a clone in a list a view orders, a paste into a row of another kind, a paste
+// whose rows and ids differ in number, and a row the list does not hold.
+describe('what the builders leave to the main process', () => {
+  const wrapper = { id: 'w', content: '[[id:t][t]]', at: 3 }
+
+  it('leaves a drop under a clone to the main process until its wrapper is read, and drops under it once it is', () => {
+    const { a, b } = outline()
+    const clone = { ...a, isClone: true }
+    expect(dropEdit([b], 'a', clone, [], null)).toBeNull()
+    const made = dropEdit([b], 'a', clone, [], null, wrapper)
+    expect(made?.edit.ops.map((op) => op.kind)).toEqual(['reify', 'move'])
+    // Dropped under a clone that stays as it is, the rows go into its own list.
+    expect(dropEdit([b], 'a', clone, [], null, 'as-is')?.edit.ops.map((op) => op.kind)).toEqual(['move'])
+  })
+
+  it('leaves Shift+Enter on a clone in a list a view orders to the main process, and makes the row where the list is plain', () => {
+    const { a } = outline()
+    const made = { blockId: 'n', placementId: 'p-n', at: 4 }
+    const clone = { ...a, isClone: true }
+    expect(childEdit(ranked(clone, 0), [], made, wrapper)).toBeNull()
+    expect(childEdit(clone, [], made, wrapper)?.edit.ops.map((op) => op.kind)).toEqual(['reify', 'create'])
+    expect(childEdit(clone, [], made)).toBeNull()
+  })
+
+  it('leaves a paste to the main process for a row of another kind, a count of ids that is not the count of lines, and a row not in its list', () => {
+    const { b, c, lists } = outline()
+    const paste = {
+      row: c,
+      list: lists.get('home') ?? [],
+      content: 'c more',
+      before: 'c',
+      contents: ['x'],
+      made: [{ blockId: 'n', placementId: 'p-n' }],
+      at: 5,
+    }
+    expect(linesEdit(paste)).not.toBeNull()
+    expect(linesEdit({ ...paste, row: { ...c, block: { ...c.block, kind: 'search' } } })).toBeNull()
+    expect(linesEdit({ ...paste, made: [] })).toBeNull()
+    expect(linesEdit({ ...paste, row: { ...b, placement: { ...b.placement, id: 'elsewhere' } } })).toBeNull()
+  })
+
+  it('writes only the row’s text for a paste of no lines', () => {
+    const { c, lists } = outline()
+    const made = linesEdit({ row: c, list: lists.get('home') ?? [], content: 'c typed', before: 'c', contents: [], made: [], at: 6 })
+    expect(made?.edit.ops).toEqual([{ kind: 'text', blockId: 'c', content: 'c typed', before: 'c', at: 6 }])
   })
 })
