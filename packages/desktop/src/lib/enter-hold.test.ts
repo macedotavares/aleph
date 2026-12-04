@@ -35,6 +35,15 @@ function press(key: string, mods: Partial<KeyboardEventInit> = {}): boolean {
 
 const tick = () => new Promise<void>((r) => queueMicrotask(r))
 
+/** A focused row being left, its Enter held, and the stand-in for the insertion jsdom's `execCommand` lacks. */
+function begin() {
+  const insert = vi.fn()
+  document.execCommand = insert
+  const left = editor('left')
+  left.focus()
+  return { insert, left, hold: holdEnterTyping(left) }
+}
+
 afterEach(() => {
   document.body.innerHTML = ''
 })
@@ -42,11 +51,7 @@ afterEach(() => {
 describe('holdEnterTyping', () => {
   it('types what was typed on the row being left into the new row', async () => {
     // jsdom has no execCommand: the insertion is what's checked.
-    const insert = vi.fn()
-    document.execCommand = insert
-    const left = editor('left')
-    left.focus()
-    const hold = holdEnterTyping(left)
+    const { insert, left, hold } = begin()
     expect(typeIn(left, 'a')).toBe(true)
     expect(typeIn(left, 'b')).toBe(true)
     const made = editor('made')
@@ -57,11 +62,7 @@ describe('holdEnterTyping', () => {
   })
 
   it('holds a letter typed once focus fell to the page, and the keeper behind it never sees it', async () => {
-    const insert = vi.fn()
-    document.execCommand = insert
-    const left = editor('left')
-    left.focus()
-    const hold = holdEnterTyping(left)
+    const { insert, left, hold } = begin()
     expect(typeIn(left, 'm')).toBe(true)
     // The row being left is mounted again: its editor goes, and focus falls to the page.
     left.remove()
@@ -128,11 +129,7 @@ describe('holdEnterTyping', () => {
   })
 
   it('holds letters typed once the focus keeper put the caret in the row being left mounted again', async () => {
-    const insert = vi.fn()
-    document.execCommand = insert
-    const left = editor('left')
-    left.focus()
-    const hold = holdEnterTyping(left)
+    const { insert, left, hold } = begin()
     expect(typeIn(left, 'm')).toBe(true)
     // The row being left is mounted again, and the keeper's restore puts the
     // caret in its new editor before the new row takes it.
