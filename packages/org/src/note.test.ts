@@ -34,4 +34,14 @@ describe('note lines (O6)', () => {
     expect(noteBodyLines('')).toEqual([])
     expect(noteBodyLines('a\n\n* b')).toEqual(['a', '', ',* b'])
   })
+
+  it('escapes a line only at its start, and reads a comma back only there', () => {
+    expect(escapeNoteLine('f(a,* b)')).toBe('f(a,* b)')
+    expect(escapeNoteLine('see SCHEDULED: <2026-09-28 Mon>')).toBe('see SCHEDULED: <2026-09-28 Mon>')
+    expect(unescapeNoteLine('x,* y')).toBe('x,* y')
+    expect(unescapeNoteLine('a,  SCHEDULED: <2026-09-28 Mon>')).toBe('a,  SCHEDULED: <2026-09-28 Mon>')
+    // An indented planning line is escaped, and reads back as it was.
+    const planning = '  SCHEDULED: <2026-09-28 Mon>'
+    expect(unescapeNoteLine(escapeNoteLine(planning))).toBe(planning)
+  })
 })

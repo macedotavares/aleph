@@ -198,3 +198,19 @@ describe('uniorg reads the block as Org source', () => {
     expect(String(found[0]!['value']).replace(/\n$/u, '')).toBe(code)
   })
 })
+
+describe('the comma escape, at a line’s start alone', () => {
+  it('leaves a comma and a star or `#+` in the middle of a line as they are, both ways', () => {
+    for (const line of ['f(a,*b)', 'x = ",#+"', 'a ,* b', 'print(1) #+ note']) {
+      expect(escapeSrcLine(line), line).toBe(line)
+      expect(unescapeSrcLine(line), line).toBe(line)
+    }
+  })
+
+  it('escapes a line that starts with a star or `#+`, after an indent and commas, and reads it back', () => {
+    for (const line of ['* x', '  #+x', ',* x', ' ,,#+ x']) expect(unescapeSrcLine(escapeSrcLine(line)), line).toBe(line)
+    expect(escapeSrcLine('  ,*x')).toBe('  ,,*x')
+    expect(unescapeSrcLine('  ,,*x')).toBe('  ,*x')
+  })
+})
+

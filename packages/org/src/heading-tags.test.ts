@@ -1,9 +1,9 @@
 // The two-space delimiter, and what belongs to the content.
 //
-// Observed 2026-09-22 in the real workspace: `*** Ethan Sorel   :person:`
-// came back from a load as `Ethan Sorel`, so the first save after tagging a
+// Seen on 2026-09-22: `*** Ada Moreno   :person:`
+// came back from a load as `Ada Moreno`, so the first save after tagging a
 // block whose content ended in a space rewrote the user's heading. SQLite
-// held "Ethan Sorel " and the file no longer did.
+// held "Ada Moreno " and the file no longer did.
 
 import { describe, expect, it } from 'vitest'
 import { parseHeadingTags } from './heading-tags.js'
@@ -15,16 +15,16 @@ describe('parseHeadingTags', () => {
   })
 
   it('consumes exactly the two-space delimiter', () => {
-    expect(parseHeadingTags('Ethan Sorel  :person:')).toEqual({
-      content: 'Ethan Sorel',
+    expect(parseHeadingTags('Ada Moreno  :person:')).toEqual({
+      content: 'Ada Moreno',
       tags: ['person'],
     })
   })
 
   it('keeps a space that belongs to the content', () => {
     // Three spaces: one is content, two are the delimiter.
-    expect(parseHeadingTags('Ethan Sorel   :person:')).toEqual({
-      content: 'Ethan Sorel ',
+    expect(parseHeadingTags('Ada Moreno   :person:')).toEqual({
+      content: 'Ada Moreno ',
       tags: ['person'],
     })
   })
@@ -70,10 +70,19 @@ describe('parseHeadingTags', () => {
   it('round-trips the way the writer re-emits it', () => {
     // The writer emits `${content}  :${tags.join(':')}:`, so a heading whose
     // content ends in spaces must come back byte-for-byte.
-    for (const content of ['Ethan Sorel', 'Ethan Sorel ', 'note  ']) {
+    for (const content of ['Ada Moreno', 'Ada Moreno ', 'note  ']) {
       const line = `${content}  :person:`
       const parsed = parseHeadingTags(line)
       expect(`${parsed.content}  :${parsed.tags.join(':')}:`).toBe(line)
     }
+  })
+
+  it('keeps a colon run inside the text, and a run holding a word that is no tag', () => {
+    // A run before the heading's end is no tags: the text after it stays.
+    expect(parseHeadingTags('see :x: later')).toEqual({ content: 'see :x: later', tags: [] })
+    expect(parseHeadingTags('at :x: and  :y:')).toEqual({ content: 'at :x: and', tags: ['y'] })
+    // A run with a word that is no tag is text, after one space or two.
+    expect(parseHeadingTags('ratio  :1.5:')).toEqual({ content: 'ratio  :1.5:', tags: [] })
+    expect(parseHeadingTags('ratio :1.5:')).toEqual({ content: 'ratio :1.5:', tags: [] })
   })
 })
