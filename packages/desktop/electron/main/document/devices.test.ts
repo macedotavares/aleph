@@ -7,6 +7,14 @@
 // merge leaves say (`repairs.ts`): one place for a row moved two ways, and
 // no row under itself. Each device's document reads as its own index after
 // its writes, whatever its takes changed under its translator.
+//
+// The two devices run one reader (`DocumentReader`), and each side of a
+// comparison is read through it, so a change to what the reader keeps, made
+// alike on both, passes the walks (test audit MC5). What it keeps is held by
+// reader-columns.test.ts, against the index's own columns and tables, and by
+// the crossings here, with their answers written out: "a row's text edited on
+// both" reads the later text, the copy beside it and the copy's note on each
+// device, and the moves read where each row ends.
 
 import { listRowsApart } from '../../../test-support/list-rows.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'

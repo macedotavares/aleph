@@ -4,6 +4,17 @@
 // index read in the document's form, and a seed of the files the walk saved
 // equals it. A rename writes one record. The device's log and the base hold
 // the document: a device reading them builds the same buckets.
+//
+// Both sides of each comparison are read through one reader
+// (`DocumentReader`): the translator fills the document through it, the index
+// is read in the document's form through it (`indexState`), and so is a load
+// of the saved files. A change to what the reader keeps, made alike on both
+// sides, passes every walk here and in devices.test.ts (test audit MC5).
+// reader-columns.test.ts holds what it keeps against the index's own columns
+// and tables, each one it leaves out named with its reason; "the reader's
+// calendar" here holds a day it leaves out and keeps; and the crossings of
+// devices.test.ts that read a row's text and the copy's note on the other
+// device hold what a record carries across, with their answers written out.
 
 import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'

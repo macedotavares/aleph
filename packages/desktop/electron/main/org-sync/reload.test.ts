@@ -1,24 +1,23 @@
-// The reload by heading (EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md):
-// over random edits made outside Aleph, it leaves the index holding what a
-// full load of the new text builds.
+// The reload by heading (EA11, docs/plans/ea11-a-reload-that-takes-what-changed.md): over random edits made outside
+// Aleph, it leaves the index holding what a full load of the new text builds.
 //
-// Each case loads the corpus (`corpus/`), takes the files a save writes as
-// the text the index holds, edits that text as Emacs or a script would, then
-// reloads one index by heading and loads a fresh one, and compares the two.
-// A heading the edit gave no id gets a fresh one in each, so the comparison
-// reads such an id by where it sits and what it says.
+// Each case loads the corpus (`corpus/`), takes the files a save writes as the text the index holds, edits that text as
+// Emacs or a script would, then reloads one index by heading and loads a fresh one, and compares the two. A heading the
+// edit gave no id gets a fresh one in each, so the comparison reads such an id by where it sits and what it says.
 //
-// The fresh load takes the note of what the reloaded index lists as behind
-// (EA15b part 2d, `behindNote`, read after the reload): a reload builds what
-// a load of the new text with the note builds. A node renamed outside Aleph
-// is listed by the reload, and its holders' lines, which still hold the old
-// name, read as following it in both.
+// The fresh load takes the note of what the reloaded index lists as behind (EA15b part 2d, `behindNote`, read after the
+// reload): a reload builds what a load of the new text with the note builds. A node renamed outside Aleph is listed by
+// the reload, and its holders' lines, which still hold the old name, read as following it in both.
 //
-// In steps (EA15b part 4, step 7, docs/plans/ea15-the-budgets.md): a reload
-// of many headings runs its writes a slice a tick (`planReload`,
-// `reloadByFilesLong`). Each walk drives one reload in ten through its
-// plan's steps one at a time, in a transaction held open across them, and
-// holds it to the same comparison.
+// In steps (EA15b part 4, step 7, docs/plans/ea15-the-budgets.md): a reload of many headings runs its writes a slice a
+// tick (`planReload`, `reloadByFilesLong`). Each walk drives one reload in ten through its plan's steps one at a time, in
+// a transaction held open across them, and holds it to the same comparison.
+//
+// Both sides are built by the load's own passes: the reload runs them over both texts and writes what reads otherwise
+// (docs/engine.md, Launch, reload and the kept index), so a change to a pass, made alike on both sides, passes every walk
+// here (test audit MC5). What the load builds is held by load-version.test.ts's digest of every table, kept-index.test.ts
+// (the services against a load), clone-repairs.test.ts, and the files that write an expected text (serialize-canonical,
+// bare-link-lines, row-ids-and-times, emacs-roundtrip).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
