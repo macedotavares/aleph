@@ -8,6 +8,7 @@
 // or `[[https://…]]`), each whole with its label, or a bare address
 // (`https://…`, `http://…`, `www.…`) up to the next space.
 
+import { closingOfLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
 
 /** Where a bare address starts: a scheme or `www.`, with no letter or digit before it. */
@@ -55,19 +56,8 @@ function org(content: string, i: number): number | null {
   if (content[mid + 1] === ']') return mid + 2 // a link with no label
   if (content[mid + 1] !== '[') return null
   // The label may hold links of its own: the closing `]]` is the outer one's.
-  let depth = 1
-  let j = mid + 2
-  while (j < content.length) {
-    if (content.startsWith('[[id:', j) || content.startsWith('[[file:', j)) {
-      depth++
-      j += 5
-    } else if (content[j] === ']' && content[j + 1] === ']') {
-      if (depth === 1) return j + 2
-      depth--
-      j += 2
-    } else j++
-  }
-  return null
+  const close = closingOfLabel(content, mid + 2)
+  return close < 0 ? null : close + 2
 }
 
 /** `content` with every span of `linkSpans` made spaces, so no word of it reads from inside one. */

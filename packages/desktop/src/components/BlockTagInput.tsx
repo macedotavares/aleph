@@ -3,6 +3,7 @@ import { canonicalTagName } from '@aleph/shared'
 import { useSearchTags } from '../hooks/useSearchTags.js'
 import { TagAutocomplete } from './AutocompletePopups.js'
 import { TextInput } from './buttons/TextInput.js'
+import { stepSelection } from '../lib/keys.js'
 
 interface BlockTagInputProps {
   /**
@@ -95,16 +96,7 @@ export function BlockTagInput({ inline = false, targetCount, onApply, onClose }:
         placeholder={inline ? '' : targetCount !== undefined && targetCount > 1 ? `Tag ${targetCount.toLocaleString('en')} nodes…` : 'Add a tag…'}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault()
-            setSelectedIndex(i => Math.min(i + 1, results.length - 1))
-            return
-          }
-          if (e.key === 'ArrowUp') {
-            e.preventDefault()
-            setSelectedIndex(i => Math.max(i - 1, -1))
-            return
-          }
+          if (stepSelection(e, setSelectedIndex, results.length)) return
           if (e.key === 'Enter') {
             e.preventDefault()
             enter(selectedIndex, onApply, createFromValue)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { escapeOrgLabel, formatOrgLink, unescapeOrgLabel } from './org-label.js'
+import { closingOfLabel, escapeOrgLabel, formatOrgLink, unescapeOrgLabel } from './org-label.js'
 
 const Z = '\u200B'
 
@@ -26,5 +26,18 @@ describe('org link labels', () => {
     expect(link).toBe(`[[id:W][Q1 [draft]${Z}]]`)
     expect(link.indexOf(']]')).toBe(link.length - 2)
     expect(formatOrgLink('W', 'x', 'ref')).toBe('[[ref:W][x]]')
+  })
+})
+
+describe('closingOfLabel', () => {
+  const content = '[[id:a][see [[id:b][inner]] now]] after'
+  it('finds the closing ]] of the outer link, counting the link inside its label', () => {
+    expect(closingOfLabel(content, content.indexOf('][') + 2)).toBe(content.indexOf(']] after'))
+  })
+  it('finds the first ]] of a label with no link inside', () => {
+    expect(closingOfLabel('[[file:x.png][pic]] tail', '[[file:x.png]['.length)).toBe('[[file:x.png][pic'.length)
+  })
+  it('is -1 when the label never closes', () => {
+    expect(closingOfLabel('[[id:a][open [[id:b][x]]', '[[id:a]['.length)).toBe(-1)
   })
 })

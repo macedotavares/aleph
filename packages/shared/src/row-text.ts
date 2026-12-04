@@ -15,7 +15,7 @@ import { dateBlockLabel } from './date-value.js'
 import { splitFormula } from './formula/parse.js'
 import type { Emphasis, InlinePiece, OrgCodeMark } from './org-code.js'
 import { readStyled, type InlineSegment } from './org-inline.js'
-import { unescapeOrgLabel } from './org-label.js'
+import { closingOfLabel, unescapeOrgLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
 import { CODE_KIND, FORMULA_KIND } from './types/block.js'
 import { UNTITLED_SEARCH_LABEL } from './types/search.js'
@@ -107,21 +107,8 @@ function tokenize(content: string): Token[] {
     // Walk the label, counting nested links, so the closing `]]` taken is
     // the outer link's.
     const labelStart = idEnd + 2
-    let depth = 1
-    let j = labelStart
-    while (j < content.length) {
-      if (content.startsWith('[[id:', j) || content.startsWith('[[file:', j)) {
-        depth++
-        j += 5
-      } else if (content[j] === ']' && content[j + 1] === ']') {
-        if (depth === 1) break
-        depth--
-        j += 2
-      } else {
-        j++
-      }
-    }
-    if (j >= content.length) {
+    const j = closingOfLabel(content, labelStart)
+    if (j < 0) {
       // Unbalanced — give up and treat from `i` as plain text.
       i++
       continue

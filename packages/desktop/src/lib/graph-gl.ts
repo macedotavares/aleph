@@ -562,6 +562,17 @@ function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Program {
   return { program, uniforms: new Map() }
 }
 
+/** The bound target cleared to transparent, blending set to premultiplied alpha, `places` bound to unit 0. */
+function clearForEdges(gl: WebGL2RenderingContext, places: WebGLTexture): void {
+  gl.clearColor(0, 0, 0, 0)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  gl.enable(gl.BLEND)
+  gl.blendEquation(gl.FUNC_ADD)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  gl.activeTexture(gl.TEXTURE0)
+  gl.bindTexture(gl.TEXTURE_2D, places)
+}
+
 function uniform(gl: WebGL2RenderingContext, p: Program, name: string): WebGLUniformLocation | null {
   let at = p.uniforms.get(name)
   if (at === undefined) {
@@ -1146,13 +1157,7 @@ export class GraphLayer {
 
     gl.viewport(0, 0, width, height)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.enable(gl.BLEND)
-    gl.blendEquation(gl.FUNC_ADD)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, this.places)
+    clearForEdges(gl, this.places)
 
     // 1. The edges: live, within a frame's budget; or the kept picture.
     let more = false
@@ -1582,13 +1587,7 @@ export class GraphLayer {
     const ep = this.edgeProgram
     gl.bindFramebuffer(gl.FRAMEBUFFER, me.frame)
     gl.viewport(0, 0, 512, 512)
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.enable(gl.BLEND)
-    gl.blendEquation(gl.FUNC_ADD)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, me.places)
+    clearForEdges(gl, me.places)
     gl.useProgram(ep.program)
     this.cameraUniforms(ep, { k: 1, x: 0, y: 0 }, { width: 512, height: 512, dpr: 1 })
     gl.uniform1f(uniform(gl, ep, 'uWidth'), 1)

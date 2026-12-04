@@ -32,6 +32,16 @@ import type { OutlineItemProps } from './row-shared'
 import type { useRowShape } from './useRowShape'
 import { COUNTS_IDLE_TOPIC, NO_ROWS, PROTECTED_IDS, addFieldKey } from './row-shared'
 
+/** What a row asks the main process for its counts: renderings, references, whether its placement is a clone, places. */
+function readCounts(blockId: string, placementId: string | null): Promise<[number, number, boolean, number]> {
+  return Promise.all([
+    localDataService.getRenderingCount(blockId),
+    localDataService.getReferenceCount(blockId),
+    placementId === null ? Promise.resolve(false) : localDataService.isClonePlacement(placementId),
+    localDataService.getPlaceCount(blockId),
+  ])
+}
+
 export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<typeof useRowShape>) {
   const {
     ancestorIds,
@@ -372,12 +382,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
   useEffect(() => {
     if (listed !== undefined) return
     let cancelled = false
-    Promise.all([
-      localDataService.getRenderingCount(item.block.id),
-      localDataService.getReferenceCount(item.block.id),
-      placementId === null ? Promise.resolve(false) : localDataService.isClonePlacement(placementId),
-      localDataService.getPlaceCount(item.block.id),
-    ])
+    readCounts(item.block.id, placementId)
       .then(([rendering, refs, clone, places]) => {
         if (cancelled) return
         setLiveRenderingCount(rendering)
@@ -398,13 +403,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
       listed === undefined && countsReadFor.current === `${item.block.id}/${placementId ?? ''}`
         ? `the counts of ${item.block.id} at ${placementId ?? 'its value'}`
         : null,
-    () =>
-      Promise.all([
-        localDataService.getRenderingCount(item.block.id),
-        localDataService.getReferenceCount(item.block.id),
-        placementId === null ? Promise.resolve(false) : localDataService.isClonePlacement(placementId),
-        localDataService.getPlaceCount(item.block.id),
-      ]),
+    () => readCounts(item.block.id, placementId),
     [liveRenderingCount, liveReferenceCount, liveIsClone, livePlaceCount],
   )
 

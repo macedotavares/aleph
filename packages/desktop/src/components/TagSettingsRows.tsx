@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, isCustomTagColor, normalTagColor, type TagColorValue, type TagTaskInfo, type TagTaskSetting, type NamedTag } from '@aleph/shared'
 import { TagName } from './TagName.js'
@@ -223,17 +223,13 @@ function ExtendsRow({ tagId, tag }: { tagId: string; tag: string }) {
       <SettingsBullet />
       <span className="settings-row-label">Extends</span>
       <span className="settings-row-separator" aria-hidden="true">·</span>
-      <button
-        type="button"
-        ref={valueRef}
-        className="settings-row-value settings-row-value--tags"
-        onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
-        onMouseDown={(e) => e.stopPropagation()}
-        aria-haspopup="listbox"
-        aria-label={`Extends: ${parents.length === 0 ? 'None' : parents.map(p => `#${displayTagName(p)}`).join(', ')}`}
+      <TagPickerButton
+        valueRef={valueRef}
+        setOpen={setOpen}
+        label={`Extends: ${parents.length === 0 ? 'None' : parents.map(p => `#${displayTagName(p)}`).join(', ')}`}
       >
         {parents.length === 0 ? 'None' : parents.map(p => <TagChip key={p} tag={p} readOnly />)}
-      </button>
+      </TagPickerButton>
       {open && (
         <PickerPopover
           anchorEl={valueRef.current}
@@ -294,18 +290,14 @@ function ChildrenRow({ tagId }: { tagId: string }) {
       <SettingsBullet />
       <span className="settings-row-label">Children</span>
       <span className="settings-row-separator" aria-hidden="true">·</span>
-      <button
-        type="button"
-        ref={valueRef}
-        className="settings-row-value settings-row-value--tags"
-        onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
-        onMouseDown={(e) => e.stopPropagation()}
-        aria-haspopup="listbox"
-        aria-label={`Children: ${child === null ? 'None' : `#${displayTagName(child.name)}`}`}
+      <TagPickerButton
+        valueRef={valueRef}
+        setOpen={setOpen}
+        label={`Children: ${child === null ? 'None' : `#${displayTagName(child.name)}`}`}
         title="A node made under one of this tag’s nodes takes the tag chosen here."
       >
         {child === null ? 'None' : <TagChip tag={child.name} readOnly />}
-      </button>
+      </TagPickerButton>
       {open && (
         <PickerPopover
           anchorEl={valueRef.current}
@@ -428,3 +420,33 @@ export function TagSettingsRows({ tagId }: { tagId: string }) {
     </div>
   )
 }
+/** The button that shows a row's chosen tags and opens their picker. */
+function TagPickerButton({
+  valueRef,
+  setOpen,
+  label,
+  title,
+  children,
+}: {
+  valueRef: RefObject<HTMLButtonElement>
+  setOpen: (toggle: (open: boolean) => boolean) => void
+  label: string
+  title?: string
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      ref={valueRef}
+      className="settings-row-value settings-row-value--tags"
+      onClick={(e) => { e.stopPropagation(); setOpen(o => !o) }}
+      onMouseDown={(e) => e.stopPropagation()}
+      aria-haspopup="listbox"
+      aria-label={label}
+      title={title}
+    >
+      {children}
+    </button>
+  )
+}
+

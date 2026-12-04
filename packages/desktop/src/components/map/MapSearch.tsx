@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { rankByWords, type MapPin, type MapWorldSearch, type WorldPlace } from '@aleph/shared'
 import { searchWorld } from '../../lib/ipc.js'
 import { TextInput } from '../buttons/TextInput.js'
@@ -32,6 +32,23 @@ function above(pin: MapPin, byId: ReadonlyMap<string, MapPin>): string {
     names.push(place.name)
   }
   return names.join(', ')
+}
+
+/** One place in the results: the highlighted one is the keys' choice, a hover moves it, a click picks it. */
+function ResultRow({ active, onHover, onPick, children }: { active: boolean; onHover: () => void; onPick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={active}
+      className="map-search-row"
+      data-active={active ? 'true' : 'false'}
+      onPointerMove={onHover}
+      onClick={onPick}
+    >
+      {children}
+    </button>
+  )
 }
 
 export function MapSearch({
@@ -144,19 +161,10 @@ export function MapSearch({
         <div id="map-search-results" className="map-search-results overlay-surface" role="listbox" aria-label="Places">
           {yours.length === 0 && <EmptyState size="list" className="map-search-none">None of your places</EmptyState>}
           {yours.map((pin, i) => (
-            <button
-              key={pin.id}
-              type="button"
-              role="option"
-              aria-selected={i === at}
-              className="map-search-row"
-              data-active={i === at ? 'true' : 'false'}
-              onPointerMove={() => setActive(i)}
-              onClick={() => pick({ kind: 'yours', pin })}
-            >
+            <ResultRow key={pin.id} active={i === at} onHover={() => setActive(i)} onPick={() => pick({ kind: 'yours', pin })}>
               <span className="map-search-name">{pin.name}</span>
               {pin.within !== null && <span className="map-search-meta">{above(pin, byId)}</span>}
-            </button>
+            </ResultRow>
           ))}
           {showWorld && (
             <div className="map-search-world" role="group" aria-label="Places in the world">
@@ -181,19 +189,15 @@ export function MapSearch({
                 worldPlaces.map((place, j) => {
                   const i = yours.length + j
                   return (
-                    <button
+                    <ResultRow
                       key={`${place.name}:${place.lat}:${place.lon}`}
-                      type="button"
-                      role="option"
-                      aria-selected={i === at}
-                      className="map-search-row"
-                      data-active={i === at ? 'true' : 'false'}
-                      onPointerMove={() => setActive(i)}
-                      onClick={() => pick({ kind: 'world', place })}
+                      active={i === at}
+                      onHover={() => setActive(i)}
+                      onPick={() => pick({ kind: 'world', place })}
                     >
                       <span className="map-search-name">{place.name}</span>
                       <span className="map-search-meta">{place.where === '' ? place.kind : `${place.kind} · ${place.where}`}</span>
-                    </button>
+                    </ResultRow>
                   )
                 })
               )}

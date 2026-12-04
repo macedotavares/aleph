@@ -159,13 +159,7 @@ export function shapeOf(held: HeldGraph): GraphShape {
     ends.push(s, t)
     kinds.push(k)
   }
-  const m = kinds.length
-  const source = new Int32Array(m)
-  const target = new Int32Array(m)
-  for (let e = 0; e < m; e++) {
-    source[e] = ends[2 * e]!
-    target[e] = ends[2 * e + 1]!
-  }
+  const { source, target } = edgeColumns(ends)
   const { degree, firstNeighbour, neighbours } = adjacency(n, source, target)
   return {
     seq: held.seq,
@@ -183,6 +177,18 @@ export function shapeOf(held: HeldGraph): GraphShape {
     neighbours,
     tags: [...held.tags],
   }
+}
+
+/** The two ends of each edge, from `ends` holding them as source, target, source, target, and so on. */
+export function edgeColumns(ends: readonly number[]): { source: Int32Array; target: Int32Array } {
+  const m = ends.length / 2
+  const source = new Int32Array(m)
+  const target = new Int32Array(m)
+  for (let e = 0; e < m; e++) {
+    source[e] = ends[2 * e]!
+    target[e] = ends[2 * e + 1]!
+  }
+  return { source, target }
 }
 
 /**

@@ -320,137 +320,59 @@ export function defaultsFor(role: BlockRole): Decoration {
     // line in the plain editor, and its page mark is a decoration.
     case 'quote':
     case 'regular':
-      return {
-        bullet: 'block',
-        contentLabel: null,
-        contentCell: null,
-        trailingChips: [],
-        belowSlots: ['children', 'properties', 'references', 'portal'],
-        motion: true,
-        hoistable: true,
-        editors: true,
-        structural: true,
-        pillable: true,
-        draggable: true,
-        notes: true,
-        referenceCount: true,
-        task: true,
-        mentions: true,
-      }
+      return rowOf({ task: true })
+    // Search nodes always reveal their setup panel + result list
+    // under the row, under the Properties its tags bind (2026-10-11);
+    // a portal doesn't apply.
     case 'search':
-      return {
-        bullet: 'block',
-        contentLabel: null,
-        contentCell: null,
-        trailingChips: [],
-        // Search nodes always reveal their setup panel + result list
-        // under the row, under the Properties its tags bind (2026-10-11);
-        // a portal doesn't apply.
-        belowSlots: ['children', 'properties', 'references'],
-        motion: true,
-        hoistable: true,
-        editors: true,
-        structural: true,
-        pillable: true,
-        draggable: true,
-        notes: true,
-        referenceCount: true,
-        task: false,
-        mentions: true,
-      }
+      return rowOf({ belowSlots: ['children', 'properties', 'references'] })
+    // A code block (C3): a row, but its text is code. It never dresses as
+    // a pill (a clone stays a code block, its lines whole), and it takes
+    // no checkbox, since Cmd+Enter leaves it.
     case 'code':
-      // A code block (C3): a row, but its text is code. It never dresses as
-      // a pill (a clone stays a code block, its lines whole), and it takes
-      // no checkbox, since Cmd+Enter leaves it.
-      return {
-        bullet: 'block',
-        contentLabel: null,
-        contentCell: null,
-        trailingChips: [],
-        belowSlots: ['children', 'properties', 'references', 'portal'],
-        motion: true,
-        hoistable: true,
-        editors: true,
-        structural: true,
-        pillable: false,
-        draggable: true,
-        notes: true,
-        referenceCount: true,
-        task: false,
-        mentions: true,
-      }
+      return rowOf({ pillable: false })
+    // Its trailing chips are populated by useBlockDecoration with TypeChip + MultiFlag.
     case 'property-definition':
-      return {
-        bullet: 'block',
-        contentLabel: null,
-        contentCell: null,
-        // Populated by useBlockDecoration with TypeChip + MultiFlag.
-        trailingChips: [],
-        belowSlots: ['children', 'properties', 'references', 'portal'],
-        motion: true,
-        hoistable: true,
-        editors: true,
-        structural: true,
-        pillable: true,
-        draggable: true,
-        notes: true,
-        referenceCount: true,
-        task: false,
-        mentions: true,
-      }
+      return rowOf({})
     // A Date value's own block (DT1) reads as a calendar day does: a label
     // in place of an editor, the value changed through its holder's picker.
+    // The label is populated by useBlockDecoration with the formatted day
+    // when role.depth === 'day', and with the date a Date value's block
+    // holds. For year/month, it stays the raw content (year string or month
+    // name). A day can be tagged, and a tagged block shows its property
+    // table: `belowSlots` is READ now, so it lists what the row does.
     case 'date-value':
     case 'calendar':
-      return {
-        bullet: 'calendar-readonly',
-        // Populated by useBlockDecoration with the formatted day label
-        // when role.depth === 'day', and with the date a Date value's
-        // block holds. For year/month, label stays the raw content (year
-        // string or month name).
-        contentLabel: null,
-        contentCell: null,
-        trailingChips: [],
-        // A day can be tagged, and a tagged block shows its property table.
-        // Listed because `belowSlots` is READ now — it used to be declared
-        // and ignored, and `['children']` was an aspiration about what a
-        // calendar row ought to show, not a description of what it does.
-        belowSlots: ['children', 'properties', 'references', 'portal'],
-        motion: true,
-        hoistable: true,
-        editors: true,
-        structural: true,
-        pillable: true,
-        draggable: true,
-        notes: true,
-        referenceCount: true,
-        task: false,
-        mentions: true,
-      }
+      return rowOf({ bullet: 'calendar-readonly' })
+    // Same as the calendar case: what an anchor does today, not what it was
+    // hoped to do. An anchor cannot be tagged, so the properties slot is
+    // empty in practice — but that is the data saying so, not this table.
+    // Anchors are not user-hoistable away — they are the workspace root
+    // navigation entries.
     case 'anchor':
-      return {
-        bullet: 'anchor',
-        contentLabel: null,
-        contentCell: null,
-        trailingChips: [],
-        // Same as the calendar case: what an anchor does today, not what it
-        // was hoped to do. An anchor cannot be tagged, so the properties
-        // slot is empty in practice — but that is the data saying so, not
-        // this table.
-        belowSlots: ['children', 'properties', 'references', 'portal'],
-        motion: true,
-        // Anchors are not user-hoistable away — they are the workspace
-        // root navigation entries.
-        hoistable: false,
-        editors: true,
-        structural: true,
-        pillable: true,
-        draggable: true,
-        notes: true,
-        referenceCount: true,
-        task: false,
-        mentions: true,
-      }
+      return rowOf({ bullet: 'anchor', hoistable: false })
+  }
+}
+
+/** A row's decoration as most blocks have it, with `over` set on top; its arrays are its own. */
+function rowOf(over: Partial<Decoration>): Decoration {
+  return {
+    bullet: 'block',
+    contentLabel: null,
+    contentCell: null,
+    trailingChips: [],
+    belowSlots: ['children', 'properties', 'references', 'portal'],
+    motion: true,
+    hoistable: true,
+    editors: true,
+    structural: true,
+    pillable: true,
+    draggable: true,
+    notes: true,
+    referenceCount: true,
+    task: false,
+    mentions: true,
+    ...over,
   }
 }
 

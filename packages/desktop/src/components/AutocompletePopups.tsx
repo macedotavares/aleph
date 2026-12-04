@@ -7,11 +7,12 @@ import { createPortal } from 'react-dom'
 import type { Block, BlockWithPlacement } from '@aleph/shared'
 import { contentToPlainText } from '../lib/render-links.js'
 import { float, type FloatBoundary } from '../lib/floating.js'
+import { useSelectedInView } from '../hooks/useSelectedInView.js'
 import { useOverlayLeave } from '../hooks/useOverlayLeave.js'
 import { useDismiss } from '../hooks/useDismiss.js'
 import { getVisibleOffsetRect } from '../lib/editor-dom.js'
 import { formatKeys, type PaletteAction } from '../lib/actions.js'
-import { isModKey } from '../lib/keys.js'
+import { isModKey, stepSelection } from '../lib/keys.js'
 import { formatBlockLabel } from '../lib/calendar.js'
 import { SuggestionRow } from './SuggestionRow.js'
 import type { MentionRow } from '../lib/mention-rows.js'
@@ -249,8 +250,7 @@ export function SelectionMentionAutocomplete({
   onClose: () => void
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const createRef = useRef<HTMLButtonElement | null>(null)
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const { createRef, itemRefs } = useSelectedInView(selectedIndex)
   // The popover rule (D49): a press anywhere outside closes it, a row that
   // keeps the focus from a press included, and so does Escape.
   const surfaceRef = useRef<HTMLDivElement>(null)
@@ -289,14 +289,6 @@ export function SelectionMentionAutocomplete({
   const [removePicked, setRemovePicked] = useState(false)
   useEffect(() => setRemovePicked(false), [address])
 
-  useEffect(() => {
-    if (selectedIndex === -1) {
-      createRef.current?.scrollIntoView({ block: 'nearest' })
-    } else {
-      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
-    }
-  }, [selectedIndex])
-
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (address !== null) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -311,16 +303,7 @@ export function SelectionMentionAutocomplete({
         return
       }
     }
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setSelectedIndex(i => Math.min(i + 1, results.length - 1))
-      return
-    }
-    if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setSelectedIndex(i => Math.max(i - 1, -1))
-      return
-    }
+    if (stepSelection(e, setSelectedIndex, results.length)) return
     if (e.key === 'Enter') {
       e.preventDefault()
       if (isModKey(e) || selectedIndex === -1) {
@@ -398,13 +381,9 @@ export function SelectionMentionAutocomplete({
         return (
           <Fragment key={r.block.id}>
             {nearStart && <div className="global-search-group-label mention-near-label">{NEAR_LABEL}</div>}
-            <button
-              ref={el => { itemRefs.current[i] = el }}
-              className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
-              onMouseDown={(e) => { e.preventDefault(); onSelect(r.block.id) }}
-            >
+            <PopupRow selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { onSelect(r.block.id) }}>
               <SuggestionRow title={text} tags={r.tags} ancestors={r.ancestors} heldIn={r.heldIn} />
-            </button>
+            </PopupRow>
           </Fragment>
         )
       })}
@@ -430,16 +409,7 @@ export function MentionAutocomplete({
   onIgnore?: (() => void) | undefined
   anchorOffset?: number | null
 }) {
-  const createRef = useRef<HTMLButtonElement | null>(null)
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
-
-  useEffect(() => {
-    if (selectedIndex === -1) {
-      createRef.current?.scrollIntoView({ block: 'nearest' })
-    } else {
-      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
-    }
-  }, [selectedIndex])
+  const { createRef, itemRefs } = useSelectedInView(selectedIndex)
 
   const createLabel = query ? `Create "${query}"` : 'Create new block'
 
@@ -479,16 +449,9 @@ export function MentionAutocomplete({
         return (
           <Fragment key={`${r?.block.id ?? `day:${row.label}`}:${row.mainName === undefined ? '' : row.label}`}>
             {nearStart && <div className="global-search-group-label mention-near-label">{NEAR_LABEL}</div>}
-            <button
-              ref={el => { itemRefs.current[i] = el }}
-              className={`mention-autocomplete-item${i === selectedIndex ? ' mention-autocomplete-item--selected' : ''}`}
-              onMouseDown={(e) => {
-                e.preventDefault()
-                onPick(row)
-              }}
-            >
+            <PopupRow selected={i === selectedIndex} rowRef={el => { itemRefs.current[i] = el }} onPick={() => { onPick(row) }}>
               <SuggestionRow title={row.label} aside={row.mainName} tags={r?.tags ?? []} ancestors={r?.ancestors ?? []} heldIn={r?.heldIn} />
-            </button>
+            </PopupRow>
           </Fragment>
         )
       })}
@@ -522,16 +485,7 @@ export function TagAutocomplete({
   onCreate: () => void
   anchorOffset?: number | null
 }) {
-  const createRef = useRef<HTMLButtonElement | null>(null)
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
-
-  useEffect(() => {
-    if (selectedIndex === -1) {
-      createRef.current?.scrollIntoView({ block: 'nearest' })
-    } else {
-      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
-    }
-  }, [selectedIndex])
+  const { createRef, itemRefs } = useSelectedInView(selectedIndex)
 
   const sanitized = canonicalTagName(query)
   const createLabel = sanitized ? <>Create <TagName tag={sanitized} /></> : 'Create new tag'
@@ -629,13 +583,7 @@ export function PropertyValueSuggestAutocomplete({
   create?: { label: string; tag?: string; onCreate: () => void } | null
 }) {
   const outsideBlocks = outside?.blocks ?? []
-  const createRef = useRef<HTMLButtonElement | null>(null)
-  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
-
-  useEffect(() => {
-    if (selectedIndex === -1) createRef.current?.scrollIntoView({ block: 'nearest' })
-    else if (selectedIndex >= 0) itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
-  }, [selectedIndex])
+  const { createRef, itemRefs } = useSelectedInView(selectedIndex)
 
   return (
     <PortaledAutocomplete>

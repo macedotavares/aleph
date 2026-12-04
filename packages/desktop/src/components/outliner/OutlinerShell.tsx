@@ -211,6 +211,18 @@ function ShellCanvasWithDnD({
           cursor and no link preview, and the pointer stays the arrow.
           Window-level mousemove/mouseup still fire because events bubble
           from the shield up to window. */}
+      <Marquee active={active} rect={rect} />
+      <DnDOverlay state={dndOverlay} />
+      <FileDropOverlay target={fileDrop} />
+      {deleteDialog}
+    </div>
+  )
+}
+
+/** The sweep's shield while it runs, and its rectangle. */
+function Marquee({ active, rect }: { active: boolean; rect: { x: number; y: number; w: number; h: number } | null }) {
+  return (
+    <>
       {active && <div className="outliner-marquee-shield" />}
       {rect && (
         <div
@@ -218,10 +230,7 @@ function ShellCanvasWithDnD({
           style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
         />
       )}
-      <DnDOverlay state={dndOverlay} />
-      <FileDropOverlay target={fileDrop} />
-      {deleteDialog}
-    </div>
+    </>
   )
 }
 
@@ -250,13 +259,7 @@ function ShellCanvasNoDnD({
   return (
     <div ref={containerRef} className={className}>
       {children}
-      {active && <div className="outliner-marquee-shield" />}
-      {rect && (
-        <div
-          className="outliner-marquee"
-          style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
-        />
-      )}
+      <Marquee active={active} rect={rect} />
       <FileDropOverlay target={fileDrop} />
       {deleteDialog}
     </div>

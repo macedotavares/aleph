@@ -11,6 +11,7 @@ function escapeHtml(s: string): string {
 }
 
 import {
+  closingOfLabel,
   contentPieces,
   emphasisKey,
   figureKindOf,
@@ -22,6 +23,7 @@ import {
   writeInline,
   type Emphasis,
   type InlinePiece,
+  type LinkPiece,
   type OrgCodeMark,
 } from '@aleph/shared'
 import { isLinkifiableTld } from './tlds.js'
@@ -202,21 +204,8 @@ export function removeFileLink(content: string, path: string): string {
   const head = `[[file:${path}][`
   const start = content.indexOf(head)
   if (start < 0) return content
-  let depth = 1
-  let j = start + head.length
-  while (j < content.length) {
-    if (content.startsWith('[[id:', j) || content.startsWith('[[file:', j)) {
-      depth++
-      j += 5
-    } else if (content[j] === ']' && content[j + 1] === ']') {
-      if (depth === 1) break
-      depth--
-      j += 2
-    } else {
-      j++
-    }
-  }
-  if (j >= content.length) return content
+  const j = closingOfLabel(content, start + head.length)
+  if (j < 0) return content
   return (content.slice(0, start) + content.slice(j + 2)).replace(/  +/g, ' ').trim()
 }
 
@@ -254,7 +243,12 @@ export function parseSoleLink(content: string): { id: string; label: string } | 
 /** Replace [[id:uuid][label]] with styled spans. Plain-text segments
  * additionally have http(s) URLs wrapped as `<span class="auto-link">`. */
 export function renderLinksHTML(content: string): string {
-  return emphasisRuns(linkPieces(content), (p) => {
+  return piecesHtml(linkPieces(content))
+}
+
+/** `pieces` as the HTML the editor and the read-only rows draw: text, code, chips and pills, in runs of one style. */
+export function piecesHtml(pieces: readonly LinkPiece[]): string {
+  return emphasisRuns(pieces, (p) => {
     if (p.kind === 'text') return linkifyTextToHtml(p.text)
     if (p.kind === 'code') return inlineCodeHtml(p.text, p.mark)
     if (p.kind === 'file') return fileChipHtml(p.path, p.label)
@@ -309,7 +303,7 @@ function emphasisHtml(em: readonly Emphasis[], inner: string): string {
 }
 
 /** `items` drawn by `draw`, neighbours with the same styles in one run. */
-export function emphasisRuns<T extends { em: Emphasis[] }>(items: readonly T[], draw: (item: T) => string): string {
+function emphasisRuns<T extends { em: Emphasis[] }>(items: readonly T[], draw: (item: T) => string): string {
   let html = ''
   let k = 0
   while (k < items.length) {
@@ -328,7 +322,7 @@ export function emphasisRuns<T extends { em: Emphasis[] }>(items: readonly T[], 
  * file's chip, carrying the link's id so it is written back as the link
  * (docs/plans/clones-pills-links.md).
  */
-export function linkHtml(id: string, label: string): string {
+function linkHtml(id: string, label: string): string {
   const node = fileNodeOf(id)
   if (node !== undefined) return fileChipHtml(node.path, node.label, id)
   const clipping = isClipping(id) ? ' data-clipping=""' : ''
@@ -375,7 +369,7 @@ export function removeAttachmentLink(content: string, path: string): string {
  * caret stops inside and outside each edge, and a copy holds them.
  * `data-mark` keeps Org's `=verbatim=` for the writer.
  */
-export function inlineCodeHtml(text: string, mark: OrgCodeMark): string {
+function inlineCodeHtml(text: string, mark: OrgCodeMark): string {
   const attr = mark === '=' ? ' data-mark="="' : ''
   return `<code class="inline-code"${attr}><span class="code-mark">\`</span>${escapeHtml(text)}<span class="code-mark">\`</span></code>`
 }

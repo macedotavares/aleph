@@ -16,95 +16,57 @@ export function useRowMove(props: OutlineItemProps, fromShape: ReturnType<typeof
   const ctx = useOutlinerContext()
   const { bump, hiddenIn } = fromStructure
 
-  // A4: Cmd/Ctrl+↑ — swap with previous sibling. No-op at first sibling
-  // — the block stays at its nesting level (Workflowy semantics).
-  const handleMoveUp = useCallback(async () => {
-    // A property value has no placement, and every structural operation
-    // below is expressed in placement terms. `decoration.structural` is
-    // false for such a row so these are unreachable there; the guard says
-    // so to the compiler.
-    const placement = item.placement
-    // No placement, or a listing row (not a tree position; a key cell in the
-    // Properties table lists a definition placed in the anchor): no move
-    // here, the bell (your third look, 2026-10-09).
-    if (placement === null || !decoration.structural) {
-      ringBell()
-      return
-    }
-    if (isProcessing.current) return
-    // Past the row drawn above, stepping over any drawn elsewhere or hidden.
-    const above = swapNeighbours({ ...item, placement }, siblings, 'up', drawnSiblings)
-    if (above === null) {
-      ringBell()
-      return
-    } // first row drawn here — nowhere to move at this level
-    // The Library keeps its pages in the order they were made (EA12).
-    if (parentBlockId === LIBRARY_BLOCK_ID) {
-      ringBell()
-      return
-    }
-    // At the key, from what the window shows (P4): above the row above.
-    const up = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'up', hiddenIn, drawnSiblings) : null
-    if (up !== null && editAtKey({ label: 'move-up', ...up, primaryBlockId: item.block.id })) {
-      ctx.forcePendingFocus(item.block.id)
-      return
-    }
-    // A sorted list can't show the move: it asks to turn the sort off.
-    if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
-    isProcessing.current = true
-    try {
-      const newPos = generateKeyBetween(above.low?.placement.position ?? null, above.high?.placement.position ?? null)
-      await recordMovePlacement(rowKey, parentBlockId, placement.position, parentBlockId, newPos)
-      ctx.forcePendingFocus(item.block.id)
-      bump()
-    } catch {
-      ringBell() // refused by the main process
-    } finally {
-      isProcessing.current = false
-    }
-  }, [siblings, drawnSiblings, rowKey, item, parentBlockId, ctx, bump, decoration.structural, atKeyRow, ringBell, isProcessing])
-
-  // A4: Cmd/Ctrl+↓ — swap with next sibling. No-op at last sibling.
-  const handleMoveDown = useCallback(async () => {
-    // A property value has no placement, and every structural operation
-    // below is expressed in placement terms. `decoration.structural` is
-    // false for such a row so these are unreachable there; the guard says
-    // so to the compiler.
-    const placement = item.placement
-    if (placement === null || !decoration.structural) {
-      ringBell()
-      return
-    } // see handleMoveUp
-    if (isProcessing.current) return
-    // Past the row drawn below, stepping over any drawn elsewhere or hidden.
-    const below = swapNeighbours({ ...item, placement }, siblings, 'down', drawnSiblings)
-    if (below === null) {
-      ringBell()
-      return
-    } // last row drawn here — nowhere to move at this level
-    if (parentBlockId === LIBRARY_BLOCK_ID) {
-      ringBell()
-      return
-    } // see handleMoveUp
-    // At the key, from what the window shows (P4): below the row below.
-    const down = atKeyRow ? swapEdit({ ...item, placement }, siblings, 'down', hiddenIn, drawnSiblings) : null
-    if (down !== null && editAtKey({ label: 'move-down', ...down, primaryBlockId: item.block.id })) {
-      ctx.forcePendingFocus(item.block.id)
-      return
-    }
-    if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
-    isProcessing.current = true
-    try {
-      const newPos = generateKeyBetween(below.low?.placement.position ?? null, below.high?.placement.position ?? null)
-      await recordMovePlacement(rowKey, parentBlockId, placement.position, parentBlockId, newPos)
-      ctx.forcePendingFocus(item.block.id)
-      bump()
-    } catch {
-      ringBell() // refused by the main process
-    } finally {
-      isProcessing.current = false
-    }
-  }, [siblings, drawnSiblings, rowKey, item, parentBlockId, ctx, bump, decoration.structural, atKeyRow, ringBell, isProcessing])
+  // A4: Cmd/Ctrl+↑ and Cmd/Ctrl+↓ — swap with the previous or the next
+  // sibling. No-op at the first or the last — the block stays at its nesting
+  // level (Workflowy semantics).
+  const moveBy = useCallback(
+    async (dir: 'up' | 'down') => {
+      // A property value has no placement, and every structural operation
+      // below is expressed in placement terms. `decoration.structural` is
+      // false for such a row so these are unreachable there; the guard says
+      // so to the compiler.
+      const placement = item.placement
+      // No placement, or a listing row (not a tree position; a key cell in the
+      // Properties table lists a definition placed in the anchor): no move
+      // here, the bell (your third look, 2026-10-09).
+      if (placement === null || !decoration.structural) {
+        ringBell()
+        return
+      }
+      if (isProcessing.current) return
+      // Past the row drawn above or below, stepping over any drawn elsewhere or hidden.
+      const next = swapNeighbours({ ...item, placement }, siblings, dir, drawnSiblings)
+      // Nowhere to move at this level (the first or last row drawn here), or the
+      // Library, which keeps its pages in the order they were made (EA12).
+      if (next === null || parentBlockId === LIBRARY_BLOCK_ID) {
+        ringBell()
+        return
+      }
+      // At the key, from what the window shows (P4): past the row beside it.
+      const edit = atKeyRow ? swapEdit({ ...item, placement }, siblings, dir, hiddenIn, drawnSiblings) : null
+      if (edit !== null && editAtKey({ label: `move-${dir}`, ...edit, primaryBlockId: item.block.id })) {
+        ctx.forcePendingFocus(item.block.id)
+        return
+      }
+      // A sorted list can't show the move: it asks to turn the sort off.
+      if (item.view?.sorted === true && !(await moveIntoSortedList(parentBlockId))) return
+      isProcessing.current = true
+      try {
+        const newPos = generateKeyBetween(next.low?.placement.position ?? null, next.high?.placement.position ?? null)
+        await recordMovePlacement(rowKey, parentBlockId, placement.position, parentBlockId, newPos)
+        ctx.forcePendingFocus(item.block.id)
+        bump()
+      } catch {
+        // why: the main process refused the move; the bell tells the person.
+        ringBell()
+      } finally {
+        isProcessing.current = false
+      }
+    },
+    [siblings, drawnSiblings, rowKey, item, parentBlockId, ctx, bump, decoration.structural, atKeyRow, ringBell, isProcessing, hiddenIn],
+  )
+  const handleMoveUp = useCallback(() => moveBy('up'), [moveBy])
+  const handleMoveDown = useCallback(() => moveBy('down'), [moveBy])
 
   return { handleMoveDown, handleMoveUp }
 }

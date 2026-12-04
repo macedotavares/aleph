@@ -21,6 +21,21 @@ export function typesCharacter(e: { key: string; metaKey: boolean; ctrlKey: bool
   return e.key.length === 1 && !e.metaKey && !e.ctrlKey && (IS_MAC || !e.altKey)
 }
 
+/**
+ * ArrowDown and ArrowUp step a list's selection down and up, from -1 (its Create
+ * row) to the last of `count` results; the key is taken. False for any other key.
+ */
+export function stepSelection(
+  e: { key: string; preventDefault: () => void },
+  setSelectedIndex: (step: (index: number) => number) => void,
+  count: number,
+): boolean {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return false
+  e.preventDefault()
+  setSelectedIndex((i) => (e.key === 'ArrowDown' ? Math.min(i + 1, count - 1) : Math.max(i - 1, -1)))
+  return true
+}
+
 /** The shortcut modifier is held: Cmd on the Mac, Ctrl elsewhere. */
 export function isModKey(e: { metaKey: boolean; ctrlKey: boolean }): boolean {
   return IS_MAC ? e.metaKey : e.ctrlKey

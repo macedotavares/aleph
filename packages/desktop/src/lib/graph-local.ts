@@ -4,7 +4,7 @@
 // a step at a time through what the switches show, and a node with more
 // than `BUSY_MOST` such links is drawn, counted, and walked no further.
 
-import { adjacency, type GraphShape } from './held-graph.js'
+import { adjacency, edgeColumns, type GraphShape } from './held-graph.js'
 
 /** A node with more links than this, of those the switches show, stops the walk (the focus apart). */
 export const BUSY_MOST = 50
@@ -109,13 +109,7 @@ export function localShape(shape: GraphShape, focus: number, depth: number, show
     ends.push(a, b)
     kinds.push(shape.edgeKind[e]!)
   }
-  const m = kinds.length
-  const source = new Int32Array(m)
-  const target = new Int32Array(m)
-  for (let e = 0; e < m; e++) {
-    source[e] = ends[2 * e]!
-    target[e] = ends[2 * e + 1]!
-  }
+  const { source, target } = edgeColumns(ends)
   const { firstNeighbour, neighbours: near } = adjacency(n, source, target)
   return {
     seq: shape.seq,

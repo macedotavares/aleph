@@ -30,6 +30,7 @@ import {
   NavigationProvider,
   useNavigationContext,
   type AppView,
+  type Section,
 } from './contexts/NavigationContext.js'
 import { focusInSidePane, InsideSidePaneProvider, SidePaneProvider, useSidePane, useSidePaneInfo } from './contexts/SidePaneContext.js'
 import { TOOL_NAMES } from './contexts/HelperPaneContext.js'
@@ -273,6 +274,25 @@ function CalendarTodayButton() {
   )
 }
 
+/** A section's button in the sidebar. */
+function SectionButton({ section }: { section: Section }) {
+  const { activeSection, navigateToSection } = useNavigationContext()
+  return (
+    <button
+      className={`sidebar-item${activeSection === section ? ' sidebar-item--active' : ''}`}
+      onClick={() => navigateToSection(section)}
+      // A click switches sections without taking focus, so the
+      // outline's focus keeper can resume on the next arrow key
+      // (docs/plans/keyboard-focus-continuity.md). Tab still
+      // reaches the button.
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <span className="sidebar-item-icon"><SectionIcon section={section} active={activeSection === section} /></span>
+      <span className="sidebar-item-label">{SECTION_LABELS[section]}</span>
+    </button>
+  )
+}
+
 function Sidebar({
   open,
   onResizeStart,
@@ -339,21 +359,7 @@ function Sidebar({
               </div>
             )
           }
-          return (
-            <button
-              key={s}
-              className={`sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`}
-              onClick={() => navigateToSection(s)}
-              // A click switches sections without taking focus, so the
-              // outline's focus keeper can resume on the next arrow key
-              // (docs/plans/keyboard-focus-continuity.md). Tab still
-              // reaches the button.
-              onMouseDown={(e) => e.preventDefault()}
-            >
-              <span className="sidebar-item-icon"><SectionIcon section={s} active={activeSection === s} /></span>
-              <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
-            </button>
-          )
+          return <SectionButton key={s} section={s} />
         })}
       </div>
       {/* The lists scroll under the sections, which stay put (your Inbox,
@@ -391,7 +397,7 @@ function SidebarFolded({
   settingsOpen: boolean
   onToggleSettings: () => void
 }) {
-  const { activeSection, navigateToSection } = useNavigationContext()
+  const { activeSection } = useNavigationContext()
   const [open, setOpen] = useState<boolean>(() => {
     try {
       return localStorage.getItem(FOLDED_KEY) === 'open'
@@ -430,15 +436,7 @@ function SidebarFolded({
       <CollapsibleBody open={shown} className="sidebar-folded-body">
         <div className="sidebar-folded-items">
           {FOLDED_SECTIONS.map((s) => (
-            <button
-              key={s}
-              className={`sidebar-item${activeSection === s ? ' sidebar-item--active' : ''}`}
-              onClick={() => navigateToSection(s)}
-              onMouseDown={(e) => e.preventDefault()}
-            >
-              <span className="sidebar-item-icon"><SectionIcon section={s} active={activeSection === s} /></span>
-              <span className="sidebar-item-label">{SECTION_LABELS[s]}</span>
-            </button>
+            <SectionButton key={s} section={s} />
           ))}
         </div>
       </CollapsibleBody>

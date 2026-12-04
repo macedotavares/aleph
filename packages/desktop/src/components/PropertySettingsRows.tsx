@@ -11,6 +11,7 @@ import { rowKeyFor } from '../lib/row-key.js'
 import { PickerPopover, type PickerItem } from './picker/PickerPopover.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import { TextInput } from './buttons/TextInput.js'
+import { commitOnEnter } from '../lib/commit-on-enter.js'
 import { TagChip } from './TagChip.js'
 import { TagName } from './TagName.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -293,14 +294,7 @@ function DefaultRow({
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          commit()
-          e.currentTarget.blur()
-        }
-        e.stopPropagation()
-      }}
+      onKeyDown={commitOnEnter(commit)}
     />,
   )
 }
@@ -389,14 +383,7 @@ function InverseNameRow({
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            commit()
-            e.currentTarget.blur()
-          }
-          e.stopPropagation()
-        }}
+        onKeyDown={commitOnEnter(commit)}
       />
     </div>
   )
@@ -452,14 +439,7 @@ function TagSettingRow({
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault()
-            commit()
-            e.currentTarget.blur()
-          }
-          e.stopPropagation()
-        }}
+        onKeyDown={commitOnEnter(commit)}
       />
       <span className="settings-row-separator" aria-hidden="true">·</span>
       <ChoiceButton label={switchLabel} value={setting.partOf} choices={choices} onPick={(partOf) => onSet({ partOf })} />

@@ -42,7 +42,7 @@ import {
   type InlinePiece,
   type OrgCodeMark,
 } from '@aleph/shared'
-import { autoLinkHtml, backtickPieces, emphasisRuns, fileChipHtml, inlineCodeHtml, linkHtml, linkPieces, linkifyTextToHtml, splitUrlSegments, webLinkHtml, type LinkPiece } from './render-links.js'
+import { autoLinkHtml, backtickPieces, fileChipHtml, linkPieces, piecesHtml, splitUrlSegments, webLinkHtml, type LinkPiece } from './render-links.js'
 import { fileNodeOf } from './file-nodes.js'
 import { isClipping } from './clipping-ids.js'
 
@@ -115,13 +115,7 @@ export function serializeEditorDOM(root: Node): string {
 export function renderEditorHtml(content: string, opts: { code?: boolean } = {}): string {
   if (opts.code) return codeHtml(content)
   const pieces = linkPieces(content)
-  const html = emphasisRuns(pieces, (p) => {
-    if (p.kind === 'text') return linkifyTextToHtml(p.text)
-    if (p.kind === 'code') return inlineCodeHtml(p.text, p.mark)
-    if (p.kind === 'file') return fileChipHtml(p.path, p.label)
-    if (p.kind === 'web') return webLinkHtml(p.href, p.label)
-    return linkHtml(p.id, p.label)
-  })
+  const html = piecesHtml(pieces)
   // Mirror ensureTrailingTextNode: ZWSP only when the last child is a
   // pill, never when the editor is empty.
   const last = pieces[pieces.length - 1]
@@ -362,10 +356,8 @@ function buildFileChip(path: string, label: string, linkId?: string): HTMLSpanEl
 export function getSelectionRange(
   el: HTMLElement,
 ): { start: number; end: number; label: string } | null {
-  const sel = window.getSelection()
-  if (!sel || sel.rangeCount === 0) return null
-  const range = sel.getRangeAt(0)
-  if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null
+  const range = rangeIn(el)
+  if (range === null) return null
   const startRange = document.createRange()
   startRange.selectNodeContents(el)
   startRange.setEnd(range.startContainer, range.startOffset)
@@ -376,6 +368,13 @@ export function getSelectionRange(
   const end = endRange.toString().length
   const label = range.toString().replace(ZWSP_RE, '')
   return { start, end, label }
+}
+
+/** The selection's range when both of its ends are inside `el`; null otherwise. */
+function rangeIn(el: HTMLElement): Range | null {
+  const sel = window.getSelection()
+  const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null
+  return range !== null && el.contains(range.startContainer) && el.contains(range.endContainer) ? range : null
 }
 
 /** Character offset of the selection start within `el`'s visible text. */
@@ -748,14 +747,19 @@ export function setCursorBesideChip(chip: HTMLElement, side: 'left' | 'right'): 
  * selection in `el`, or it holds no links — the native copy serves there.
  */
 export function serializeSelection(el: HTMLElement): string | null {
+  const holder = selectionHolder(el)
+  if (holder === null || holder.querySelector('.inline-link, .file-chip, .web-link') === null) return null
+  return serializeEditorDOM(holder)
+}
+
+/** A copy of what is selected in `el`, in a div; null when the selection is collapsed or lies outside `el`. */
+function selectionHolder(el: HTMLElement): HTMLElement | null {
   const sel = window.getSelection()
-  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null
-  const range = sel.getRangeAt(0)
-  if (!el.contains(range.commonAncestorContainer)) return null
+  const range = sel && sel.rangeCount > 0 && !sel.isCollapsed ? sel.getRangeAt(0) : null
+  if (range === null || !el.contains(range.commonAncestorContainer)) return null
   const holder = document.createElement('div')
   holder.appendChild(range.cloneContents())
-  if (holder.querySelector('.inline-link, .file-chip, .web-link') === null) return null
-  return serializeEditorDOM(holder)
+  return holder
 }
 
 /** Split the editor DOM at the current cursor position, returning the
@@ -1168,6 +1172,14 @@ export function selectOffsets(el: HTMLElement, start: number, end: number): void
 }
 
 /** The selection in `el` as points, or none. */
+/** The editor read, the selection as offsets `s`, `e` into its text; null with none in it, or (`ranged`) a collapsed one. */
+function readSelection(el: HTMLElement, ranged: boolean) {
+  const read = readEditor(el, selectionPoints(el))
+  const [s, e] = read.offsets
+  if (s === undefined || e === undefined || s < 0 || e < 0 || (ranged && s === e)) return null
+  return { read, s, e }
+}
+
 function selectionPoints(el: HTMLElement): DomPoint[] {
   const sel = window.getSelection()
   if (!sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) return []
@@ -1215,29 +1227,32 @@ export function repairInlineCode(el: HTMLElement, opts: { event?: Event } = {}):
  * False when nothing was done here: the caller's repair then makes the code.
  */
 function closeTypedCode(el: HTMLElement, read: EditorRead, event: Event | undefined): boolean {
+  const hit = typedInText(read, event, (data) => data === '`')
+  if (hit === null) return false
+  const { k, p, at, start } = hit
+  if (!findBacktickSpans(p.text).some((span) => span.end === at)) return false
+  const next = at < p.text.length ? p.text[at] : read.pieces[k + 1]?.kind === 'text' ? (read.pieces[k + 1] as { text: string }).text[0] : undefined
+  if (next !== undefined && /\s/.test(next)) return false
+  rebuildEditor(el, read.pieces.map((q, i) => (i === k ? { ...p, text: `${p.text.slice(0, at)} ${p.text.slice(at)}` } : q)))
+  selectOffsets(el, start + 1, start + 1)
+  keepAutoSpace(el, start + 1)
+  return true
+}
+
+/** A typed character (`insertText` that `accepts`) at a caret inside text piece `p` (index `k`) of `read`: the caret `at` in it, `start` in all. */
+function typedInText(read: EditorRead, event: Event | undefined, accepts: (data: string | null) => boolean) {
   const input = event as InputEvent | undefined
-  if (input?.inputType !== 'insertText' || input.data !== '`') return false
+  if (input?.inputType !== 'insertText' || !accepts(input.data)) return null
   const [start, end] = read.offsets
-  if (start === undefined || start < 0 || start !== end) return false
+  if (start === undefined || start < 0 || start !== end) return null
   let base = 0
   for (let k = 0; k < read.pieces.length; k++) {
     const p = read.pieces[k]!
     const len = visibleLength(p)
-    if (p.kind === 'text' && start > base && start <= base + len) {
-      const at = start - base
-      if (!findBacktickSpans(p.text).some((span) => span.end === at)) return false
-      const next = at < p.text.length ? p.text[at] : read.pieces[k + 1]?.kind === 'text' ? (read.pieces[k + 1] as { text: string }).text[0] : undefined
-      if (next !== undefined && /\s/.test(next)) return false
-      const pieces = read.pieces.slice()
-      pieces[k] = { ...p, text: `${p.text.slice(0, at)} ${p.text.slice(at)}` }
-      rebuildEditor(el, pieces)
-      selectOffsets(el, start + 1, start + 1)
-      keepAutoSpace(el, start + 1)
-      return true
-    }
+    if (p.kind === 'text' && start > base && start <= base + len) return { k, p, at: start - base, start }
     base += len
   }
-  return false
+  return null
 }
 
 /**
@@ -1300,33 +1315,23 @@ function visibleLength(p: ReadPiece): number {
  * file, or pasted, stays as it is.
  */
 function closeTypedEmphasis(el: HTMLElement, read: EditorRead, event: Event | undefined): boolean {
-  const input = event as InputEvent | undefined
-  if (input?.inputType !== 'insertText' || input.data === null || input.data.length !== 1) return false
-  const [start, end] = read.offsets
-  if (start === undefined || start < 0 || start !== end) return false
-  let base = 0
-  for (let k = 0; k < read.pieces.length; k++) {
-    const p = read.pieces[k]!
-    const len = visibleLength(p)
-    if (p.kind === 'text' && start > base && start <= base + len) {
-      const span = emphasisClosedAt(p.text, start - base)
-      if (span === null) return false
-      const m = emphasisMark(span.em).length
-      const parts: ReadPiece[] = [
-        { kind: 'text', text: p.text.slice(0, span.start), em: p.em },
-        { kind: 'text', text: p.text.slice(span.start + m, span.end - m), em: sortEmphasis([...p.em, span.em]) },
-        { kind: 'text', text: '\u200B', em: p.em },
-        { kind: 'text', text: p.text.slice(span.end), em: p.em },
-      ]
-      const kept = parts.filter((q, i) => i === 2 || (q.kind === 'text' && q.text !== ''))
-      const pieces = [...read.pieces.slice(0, k), ...kept, ...read.pieces.slice(k + 1)]
-      const anchor = rebuildEditor(el, pieces, k + kept.indexOf(parts[2]!))
-      placeCaret(anchor)
-      return true
-    }
-    base += len
-  }
-  return false
+  const hit = typedInText(read, event, (data) => data !== null && data.length === 1)
+  if (hit === null) return false
+  const { k, p, at } = hit
+  const span = emphasisClosedAt(p.text, at)
+  if (span === null) return false
+  const m = emphasisMark(span.em).length
+  const parts: ReadPiece[] = [
+    { kind: 'text', text: p.text.slice(0, span.start), em: p.em },
+    { kind: 'text', text: p.text.slice(span.start + m, span.end - m), em: sortEmphasis([...p.em, span.em]) },
+    { kind: 'text', text: '\u200B', em: p.em },
+    { kind: 'text', text: p.text.slice(span.end), em: p.em },
+  ]
+  const kept = parts.filter((q, i) => i === 2 || (q.kind === 'text' && q.text !== ''))
+  const pieces = [...read.pieces.slice(0, k), ...kept, ...read.pieces.slice(k + 1)]
+  const anchor = rebuildEditor(el, pieces, k + kept.indexOf(parts[2]!))
+  placeCaret(anchor)
+  return true
 }
 
 /** The caret just after a typing anchor's zero-width space. */
@@ -1354,9 +1359,9 @@ function placeCaret(anchor: Text | null): void {
  * pills alone, for highlight).
  */
 export function toggleEmphasis(el: HTMLElement, style: Emphasis): 'changed' | 'refused' {
-  const read = readEditor(el, selectionPoints(el))
-  const [s, e] = read.offsets
-  if (s === undefined || e === undefined || s < 0 || e < 0) return 'refused'
+  const reading = readSelection(el, false)
+  if (reading === null) return 'refused'
+  const { read, s, e } = reading
 
   // The text as units: each character, code span and link whole, with its styles.
   type Unit = { piece: ReadPiece; ch: string | null; at: number; len: number; em: Emphasis[] }
@@ -1557,9 +1562,9 @@ export function stepOverCodeMark(el: HTMLElement, key: 'Backspace' | 'Delete'): 
  * link or a chip: a link can't be code.
  */
 export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
-  const read = readEditor(el, selectionPoints(el))
-  const [s, e] = read.offsets
-  if (s === undefined || e === undefined || s < 0 || e < 0) return 'refused'
+  const reading = readSelection(el, false)
+  if (reading === null) return 'refused'
+  const { read, s, e } = reading
   const units = charUnits(read.pieces)
   const chars = units.filter((u): u is CharUnit => u.kind === 'char')
 
@@ -1608,9 +1613,9 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
  * stay. Refused (the bell) with no selection, or one with nothing to clear.
  */
 export function clearFormatting(el: HTMLElement): 'changed' | 'refused' {
-  const read = readEditor(el, selectionPoints(el))
-  const [s, e] = read.offsets
-  if (s === undefined || e === undefined || s < 0 || e < 0 || s === e) return 'refused'
+  const reading = readSelection(el, true)
+  if (reading === null) return 'refused'
+  const { read, s, e } = reading
   const units = charUnits(read.pieces)
   const picked = units.filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
   if (!picked.some((u) => (u.kind === 'char' ? u.code || u.em.length > 0 : u.piece.em.length > 0))) return 'refused'
@@ -1637,12 +1642,8 @@ export function clearFormatting(el: HTMLElement): 'changed' | 'refused' {
  * past the link, or touching none, gives null.
  */
 export function selectWebLinkAround(el: HTMLElement): { href: string; label: string } | null {
-  const sel = window.getSelection()
-  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null
-  const range = sel.getRangeAt(0)
-  if (!el.contains(range.commonAncestorContainer)) return null
-  const holder = document.createElement('div')
-  holder.appendChild(range.cloneContents())
+  const holder = selectionHolder(el)
+  if (holder === null) return null
   const links = holder.querySelectorAll<HTMLElement>('.web-link')
   if (links.length !== 1 || holder.querySelector('.inline-link, .file-chip, .auto-link') !== null) return null
   const link = links[0]!
@@ -1659,9 +1660,9 @@ export function selectWebLinkAround(el: HTMLElement): { href: string; label: str
  * on a selection holding a pill, a chip or code, or only spaces.
  */
 export function linkSelection(el: HTMLElement, href: string): 'changed' | 'refused' {
-  const read = readEditor(el, selectionPoints(el))
-  const [s, e] = read.offsets
-  if (s === undefined || e === undefined || s < 0 || e < 0 || s === e) return 'refused'
+  const reading = readSelection(el, true)
+  if (reading === null) return 'refused'
+  const { read, s, e } = reading
   const units = charUnits(read.pieces)
   const within = units.find((u) => u.kind === 'island' && u.piece.kind === 'web' && u.at <= s && e <= u.at + u.len)
   if (within !== undefined && within.kind === 'island') {
@@ -1693,9 +1694,9 @@ export function linkSelection(el: HTMLElement, href: string): 'changed' | 'refus
 
 /** The web links a selection in `el` touches, as text again, their styles kept. Refused when it touches none. */
 export function unlinkSelection(el: HTMLElement): 'changed' | 'refused' {
-  const read = readEditor(el, selectionPoints(el))
-  const [s, e] = read.offsets
-  if (s === undefined || e === undefined || s < 0 || e < 0) return 'refused'
+  const reading = readSelection(el, false)
+  if (reading === null) return 'refused'
+  const { read, s, e } = reading
   const units = charUnits(read.pieces)
   const touched = (u: Unit) =>
     u.kind === 'island' && u.piece.kind === 'web' && (s === e ? u.at <= s && s <= u.at + u.len : u.at < e && u.at + u.len > s)
@@ -1718,9 +1719,9 @@ export function unlinkSelection(el: HTMLElement): 'changed' | 'refused' {
  * shortcuts judge), and whether all of it is code. Null with no selection.
  */
 export function selectionStyles(el: HTMLElement): { em: Emphasis[]; code: boolean } | null {
-  const read = readEditor(el, selectionPoints(el))
-  const [s, e] = read.offsets
-  if (s === undefined || e === undefined || s < 0 || e < 0 || s === e) return null
+  const reading = readSelection(el, true)
+  if (reading === null) return null
+  const { read, s, e } = reading
   const picked = charUnits(read.pieces).filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
   const blank = (u: Unit) => u.kind === 'char' && /\s/u.test(u.ch)
   while (picked.length > 0 && blank(picked[0]!)) picked.shift()
@@ -1737,9 +1738,9 @@ export function selectionStyles(el: HTMLElement): { em: Emphasis[]; code: boolea
 
 /** The selected text in `el` as it reads: code without its marks, a pill as its label. */
 export function selectedText(el: HTMLElement): string {
-  const read = readEditor(el, selectionPoints(el))
-  const [s, e] = read.offsets
-  if (s === undefined || e === undefined || s < 0 || e < 0) return ''
+  const reading = readSelection(el, false)
+  if (reading === null) return ''
+  const { read, s, e } = reading
   return charUnits(read.pieces)
     .filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
     .map((u) => (u.kind === 'char' ? u.ch : pieceText(u.piece)))
@@ -1930,10 +1931,8 @@ function setCode(el: HTMLElement, code: string): void {
 
 /** The selection in `el`'s code, as offsets; null when it is elsewhere. */
 export function codeSelection(el: HTMLElement): { start: number; end: number } | null {
-  const sel = window.getSelection()
-  if (!sel || sel.rangeCount === 0) return null
-  const range = sel.getRangeAt(0)
-  if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null
+  const range = rangeIn(el)
+  if (range === null) return null
   const offsetOf = (node: Node, offset: number) => {
     if (node === el.firstChild && node.nodeType === Node.TEXT_NODE) return offset
     // Out of shape, or on the editor itself: the text before it.

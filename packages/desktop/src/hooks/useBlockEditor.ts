@@ -1403,33 +1403,23 @@ export function useBlockEditor({
   // canonical syntax when it holds a pill or a chip — pasted into Aleph it
   // comes back live, into Emacs it is real Org. Plain selections keep the
   // native copy.
-  const handleCopy = useCallback(
-    (e: React.ClipboardEvent<HTMLDivElement>) => {
-      const el = divRef.current
-      if (!el) return
-      const serialized = serializeSelection(el)
-      if (serialized === null) return
-      e.preventDefault()
-      e.clipboardData.setData('text/plain', serialized)
-    },
-    [divRef],
-  )
-
   // Cut keeps them too: the clipboard gets what a copy would, and the
   // selection goes through the editor's own input path, so the row saves and
   // undoes it as typing. A plain selection keeps the native cut.
-  const handleCut = useCallback(
-    (e: React.ClipboardEvent<HTMLDivElement>) => {
+  const takeSelection = useCallback(
+    (e: React.ClipboardEvent<HTMLDivElement>, cut: boolean) => {
       const el = divRef.current
       if (!el) return
       const serialized = serializeSelection(el)
       if (serialized === null) return
       e.preventDefault()
       e.clipboardData.setData('text/plain', serialized)
-      document.execCommand('delete')
+      if (cut) document.execCommand('delete')
     },
     [divRef],
   )
+  const handleCopy = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, false) }, [takeSelection])
+  const handleCut = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => { takeSelection(e, true) }, [takeSelection])
 
   // An `aleph://` address pasted alone names a node (TASKS.md, Outliner,
   // your answers of 2026-10-16 and 18). It lands first as the address, as

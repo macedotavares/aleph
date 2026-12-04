@@ -1,8 +1,9 @@
-import { memo, useCallback } from 'react'
+import { memo } from 'react'
 import type { ReferenceEntry, BlockWithPlacement } from '@aleph/shared'
 import { OutlineItem } from './OutlineItem.js'
 import { listingRow } from '../lib/decoration.js'
 import { EntryPath } from './Crumbs.js'
+import { useEntryNavigation } from '../hooks/useEntryNavigation.js'
 import { samePlaces } from '../lib/keep-rows.js'
 import { Button } from './buttons/Button.js'
 
@@ -44,27 +45,7 @@ function ListedBlockEntryRow({
   const parentBlockId = entry.placement.parentId ?? ''
   const ancestorIds = entry.ancestors.map((a) => a.blockId)
 
-  const handleBreadcrumbClick = useCallback(
-    (index: number) => {
-      const target = entry.ancestors[index]
-      if (!target) return
-      const path = entry.ancestors.slice(0, index).map((a) => a.blockId)
-      onNavigateAbsolute(target.blockId, path)
-    },
-    [entry.ancestors, onNavigateAbsolute],
-  )
-
-  // OutlineItem invokes onHoist with `ancestorIds` it expects to be
-  // relative to the current hoist (the outliner concatenates them onto
-  // hoistStack). Reference entries already carry an absolute path, so
-  // route the call through the `fullPath` channel instead — otherwise
-  // the hoist stack double-counts the shared prefix.
-  const handleHoist = useCallback(
-    (blockId: string, _relativeAncestors: string[], fullPath?: string[]) => {
-      onHoist(blockId, [], fullPath ?? _relativeAncestors)
-    },
-    [onHoist],
-  )
+  const { handleBreadcrumbClick, handleHoist } = useEntryNavigation(entry.ancestors, onNavigateAbsolute, onHoist)
 
   // OutlineItem expects BlockWithPlacement[]; ReferenceEntry extends that
   // shape, so we can narrow for the siblings prop without copying.
