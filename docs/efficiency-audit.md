@@ -3766,6 +3766,17 @@ sizes: 162 calls in 41 trips, 2,680 and 2,712 statements, 3,146 renders, no file
 written. They are its ceilings in `audit/budgets.json`, merged in by hand beside the
 others, which a whole `--set` would have rewritten.
 
+The whole catalogue on both workspaces (2026-12-04, 12:35 to 13:25, the audit's app
+on Chromium's mock keychain so no login prompt waits for a click) measured Cancel at 165 calls in
+41 trips, 2,760 and 2,785 statements and 3,350 renders, 678 ms felt, the main process
+held 36 ms and the cancel landed on 3 slices. Statements vary with the slice the cancel
+lands in, so the two ceilings hold the spread of the three runs (2,761 and 2,785). The run
+as a whole failed 35 checks, none of them Cancel's: counts past ceilings set on 2026-11-28
+(the continuous calendar, Enter, the Map, a note beside it, leaving the Graph, the undo's
+files, the kept open, the end of the node many values name) and the whole-table read of
+`blocks` in the tag's delete and its undo. They are #175's class and go to after EA15;
+raising those ceilings is a `ratchet:` commit and the user's call.
+
 **With `suggestd` paused (label `1m-quiet`, 01:06 to 01:18).** The system's
 `suggestd` held 99.6% of a core for 7.5 hours; a probe of a few gestures ran
 with it stopped (`kill -STOP`, resumed after). The felt times next to the full run's:

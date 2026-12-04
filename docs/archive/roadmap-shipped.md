@@ -2320,3 +2320,34 @@ wherever it compares, counts, matches or joins one (`TRUE>1` is FALSE,
 by the author's rule that LibreOffice's default decides. Nothing in the app
 reaches it until FX2.
 
+## Phase 1, EA15 — the budgets, and a run at a million blocks (✅ shipped 2026-12-04)
+
+From the roadmap's queue, where these two paragraphs sat while EA15 built
+(the stage's plan is [`plans/ea15-the-budgets.md`](../plans/ea15-the-budgets.md), its numbers
+are in the roadmap's EA section and [`efficiency-audit.md`](../efficiency-audit.md)):
+
+**EA15 never pauses** (the author's word, 2026-11-21: "at least one worker on
+it at all times, and anything that might interfere waits"). Its next part is
+planned while the current one builds. Work that changes what its parts change
+(the writer and saves, loads and reloads, the trash file's format, migrations
+and `LOAD_VERSION`, the document between devices) waits until EA15b's parts
+are done; other work runs beside it, in its own worktree. While an EA15 worker
+measures, it holds a lock file, and every other worker's builds and test runs
+wait for it to go.
+
+**Paused after part 4b, for the properties refactor** (the author's word,
+2026-11-24, which sets the rule above aside for this stretch). EA15b part 4b's
+last two runs (steps 7b and 8) finish first, since its plan reads the reload
+the refactor rewrites (both done 2026-11-25, `plans/ea15-the-budgets.md`,
+"Part 4b, built"). Then the refactor: one type for writing in a field
+(`plans/one-field-type-for-writing.md`), then fields written as rows in the
+file, the drawer kept for Aleph's own data (backlog, Org file & data
+integrity), then its index stage, a field's values read as places in the
+index (the author's answer, 2026-11-24, evening; built 2026-11-26,
+`plans/values-as-places.md`). Then EA15's remaining parts
+(4c, 6, 7) and EA15c's budgets, measured on the new format. Reason: EA15
+speeds up how the files are read and written, and the refactor rewrites how
+every field value is; budgets measured before it would be measured again
+after. The index stage goes before them for the same reason: it changes what
+every list, count and the Graph read for a value, and either order reaches
+collaboration on the same day.
