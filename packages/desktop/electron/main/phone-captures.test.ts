@@ -19,6 +19,7 @@ import { updateBlock } from './services/blocks.js'
 import { getChildren } from './services/placements.js'
 import { workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
 
 const sent = vi.hoisted(() => [] as Array<{ channel: string; payload: unknown }>)
 vi.mock('electron', () => ({
@@ -120,14 +121,6 @@ const idOf = (s: WorkspaceSession, heading: string) =>
   ctxOf(s).db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().get(heading) as string
 /** What a load of the folder reads: its files joined. */
 const orgText = () => readFolderText(join(root, 'workspace'))
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-async function until(check: () => boolean, ms = 4000): Promise<void> {
-  const end = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > end) throw new Error('timed out')
-    await sleep(25)
-  }
-}
 
 describe('the phone’s captures', () => {
   it('files a capture at the end of its day, with its id and time, and deletes its file', async () => {

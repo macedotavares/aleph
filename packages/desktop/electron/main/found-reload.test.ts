@@ -44,6 +44,7 @@ import type { JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { TRASH_FILE } from './workspace-trash.js'
 import { holderLabels } from '../../test-support/org-text.js'
+import { sleep, waitUntil } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -131,14 +132,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-async function until(check: () => boolean, ms = 8000): Promise<void> {
-  const end = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > end) throw new Error('timed out')
-    await sleep(25)
-  }
-}
+const until = (check: () => boolean, ms = 8000) => waitUntil(check, ms, 25)
 
 /**
  * A host that runs each job in this process, a turn later. A found job's

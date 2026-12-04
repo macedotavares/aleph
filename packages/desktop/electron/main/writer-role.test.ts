@@ -32,6 +32,7 @@ import { WriteLine } from './services/write-line.js'
 import { holderLabels } from '../../test-support/org-text.js'
 import { LABELS_NOTE_FILE } from './labels-note.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { sleep, waitUntil } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -80,14 +81,7 @@ const idsOf = (s: WorkspaceSession, content: string) =>
 const file = () => readFileSync(org, 'utf8')
 /** A write from a window: your gesture on that computer. */
 const typeOn = (s: WorkspaceSession, id: string, text: string) => asWindow(1, () => updateBlock(ctxOf(s), id, text, null))
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-async function until(check: () => boolean, ms = 15_000): Promise<void> {
-  const end = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > end) throw new Error('timed out')
-    await sleep(50)
-  }
-}
+const until = (check: () => boolean, ms = 15000) => waitUntil(check, ms, 50)
 
 /** Two computers, the first of them writing the files, used last. */
 async function two(): Promise<[writer: WorkspaceSession, other: WorkspaceSession]> {

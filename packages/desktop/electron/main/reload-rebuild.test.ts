@@ -16,6 +16,7 @@ import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { sleep, waitUntil } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -80,8 +81,6 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 async function started(): Promise<WorkspaceSession> {
   const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, (r) => {
     heard.push(r)
@@ -93,13 +92,7 @@ async function started(): Promise<WorkspaceSession> {
   return s
 }
 
-async function until(check: () => boolean, ms = 6000): Promise<void> {
-  const end = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > end) throw new Error('timed out')
-    await sleep(25)
-  }
-}
+const until = (check: () => boolean, ms = 6000) => waitUntil(check, ms, 25)
 
 const ctxOf = (s: WorkspaceSession) => {
   const ctx = s.getCtx()
