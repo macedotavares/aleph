@@ -1997,7 +1997,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "421f82fe 2026-10-15",
-   "lastCommit": "3aa49ec8 2026-10-18",
+   "lastCommit": "695d0600 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/restrict-template-expressions": 5
@@ -7344,7 +7344,7 @@
   },
   "packages/desktop/electron/main/document/devices.test.ts": {
    "area": "main",
-   "lines": 1568,
+   "lines": 1580,
    "tests": 45,
    "titles": [
     "the crossings (EA13b, §5) > a row moved two ways keeps the later move",
@@ -7425,7 +7425,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "22a45924 2026-11-05",
-   "lastCommit": "7c3d3a81 2026-12-04",
+   "lastCommit": "bd3e5b1e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 36,
@@ -7438,7 +7438,7 @@
   },
   "packages/desktop/electron/main/document/document.test.ts": {
    "area": "main",
-   "lines": 555,
+   "lines": 570,
    "tests": 17,
    "titles": [
     "the document (EA13a) > seeded, holds what the index holds",
@@ -7488,7 +7488,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "12348220 2026-11-05",
-   "lastCommit": "6bd4684a 2026-12-04",
+   "lastCommit": "bd3e5b1e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-meaningless-void-operator": 3,
@@ -8347,7 +8347,7 @@
   },
   "packages/desktop/electron/main/labels-catch-up.test.ts": {
    "area": "main",
-   "lines": 446,
+   "lines": 452,
    "tests": 9,
    "titles": [
     "a rename's holders in a session (EA15b part 2c) > writes the node at once and its holders once the writes pause, a few files a step; a write in between goes first",
@@ -8395,7 +8395,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "8dba3839 2026-11-20",
-   "lastCommit": "87df6afc 2026-11-25",
+   "lastCommit": "d8a9cfec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 27,
@@ -8430,7 +8430,7 @@
   },
   "packages/desktop/electron/main/labels-steps.test.ts": {
    "area": "main",
-   "lines": 382,
+   "lines": 388,
    "tests": 8,
    "titles": [
     "a rename's catch-up renders in steps, and one save lands them (EA15b part 2e) > writes nothing for a second of steps, then every holder they rendered at once; the rest when the steps end",
@@ -8471,7 +8471,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "3aa3fa3d 2026-11-21",
-   "lastCommit": "832a92f9 2026-12-03",
+   "lastCommit": "d8a9cfec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 13,
     "@typescript-eslint/restrict-template-expressions": 3
@@ -8574,7 +8574,7 @@
   },
   "packages/desktop/electron/main/long-reload-save.test.ts": {
    "area": "main",
-   "lines": 224,
+   "lines": 230,
    "tests": 3,
    "titles": [
     "behind the records of a reload in slices > the save after a reload in slices follows the document",
@@ -8604,7 +8604,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "4a281c74 2026-11-23",
-   "lastCommit": "8c8411c7 2026-11-23",
+   "lastCommit": "d8a9cfec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-dynamic-delete": 1,
     "@typescript-eslint/no-non-null-assertion": 7,
@@ -8615,7 +8615,7 @@
   },
   "packages/desktop/electron/main/long-reload.test.ts": {
    "area": "main",
-   "lines": 515,
+   "lines": 522,
    "tests": 9,
    "titles": [
     "a change of many headings made outside Aleph > lands in slices, the event loop turning between them, and the index is what a load of the folder builds",
@@ -8650,7 +8650,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "01db9177 2026-11-22",
-   "lastCommit": "a3ed56dd 2026-11-24",
+   "lastCommit": "d8a9cfec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-dynamic-delete": 1,
     "@typescript-eslint/no-non-null-assertion": 13,
@@ -8661,7 +8661,7 @@
   },
   "packages/desktop/electron/main/long-write.test.ts": {
    "area": "main",
-   "lines": 597,
+   "lines": 603,
    "tests": 9,
    "titles": [
     "a large write of your own in a session > changes no file while it runs, and one save after it writes it whole",
@@ -8706,7 +8706,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "40e0a18c 2026-11-22",
-   "lastCommit": "32f1139a 2026-12-02",
+   "lastCommit": "d8a9cfec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 12,
@@ -10059,7 +10059,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "06c2920b 2026-10-28",
-   "lastCommit": "e54e0ab7 2026-12-03",
+   "lastCommit": "bd3e5b1e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-non-null-assertion": 63,
@@ -11147,7 +11147,7 @@
   },
   "packages/desktop/electron/main/save-away.test.ts": {
    "area": "main",
-   "lines": 771,
+   "lines": 777,
    "tests": 13,
    "titles": [
     "a large save renders in the jobs process > a tag off 60 rows lands through the job, in one tick, and the idle check finds every file as the index would write it",
@@ -11198,7 +11198,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "7dc536de 2026-11-22",
-   "lastCommit": "832a92f9 2026-12-03",
+   "lastCommit": "d8a9cfec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-empty-function": 1,
@@ -11246,7 +11246,7 @@
   },
   "packages/desktop/electron/main/save-job.test.ts": {
    "area": "main",
-   "lines": 292,
+   "lines": 300,
    "tests": 4,
    "titles": [
     "what the job answers > a file gone answers null, and its year with it",
@@ -11283,7 +11283,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7dc536de 2026-11-22",
-   "lastCommit": "28e1251d 2026-12-03",
+   "lastCommit": "d8a9cfec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 18,
@@ -11377,7 +11377,7 @@
   },
   "packages/desktop/electron/main/semantic/indexer.test.ts": {
    "area": "main",
-   "lines": 526,
+   "lines": 540,
    "tests": 17,
    "titles": [
     "a pass of the semantic index > embeds every block first, and nothing the second time",
@@ -11425,7 +11425,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "abb2de56 2026-09-30",
-   "lastCommit": "781f74d5 2026-12-04",
+   "lastCommit": "bd3e5b1e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-non-null-assertion": 11,
@@ -12316,7 +12316,7 @@
   },
   "packages/desktop/electron/main/services/days-kept.test.ts": {
    "area": "main",
-   "lines": 284,
+   "lines": 293,
    "tests": 8,
    "titles": [
     "the Calendar's kept days > equal a whole read after every write of a ${String(STEPS)}-step walk (seed ${seed.toString(16)}${late ? ', the first read answered late' : ''})",
@@ -12352,7 +12352,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "151afb20 2026-12-02",
-   "lastCommit": "69b869c4 2026-12-03",
+   "lastCommit": "3c27f047 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -12681,7 +12681,7 @@
   },
   "packages/desktop/electron/main/services/graph-kept.test.ts": {
    "area": "main",
-   "lines": 816,
+   "lines": 826,
    "tests": 17,
    "titles": [
     "the kept graph > equals a projection of the whole index after a load",
@@ -12731,7 +12731,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "4aaa73bd 2026-11-08",
-   "lastCommit": "58860654 2026-12-04",
+   "lastCommit": "3c27f047 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-base-to-string": 1,
     "@typescript-eslint/no-confusing-void-expression": 1,
@@ -12770,7 +12770,7 @@
   },
   "packages/desktop/electron/main/services/holders-kept.test.ts": {
    "area": "main",
-   "lines": 508,
+   "lines": 517,
    "tests": 19,
    "titles": [
     "a node's kept holders > equal a whole read after every write of a ${STEPS}-step walk (seed ${seed.toString(16)}${late ? ', each sort answered late' : ''})",
@@ -12824,7 +12824,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "ae745030 2026-11-28",
-   "lastCommit": "68bae43b 2026-12-03",
+   "lastCommit": "3c27f047 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 1,
     "@typescript-eslint/no-confusing-void-expression": 3,
@@ -13228,7 +13228,7 @@
   },
   "packages/desktop/electron/main/services/list-filter.test.ts": {
    "area": "main",
-   "lines": 514,
+   "lines": 522,
    "tests": 12,
    "titles": [
     "a filtered list > shows the rows its query matches under their parents, and leaves the rest out",
@@ -13272,7 +13272,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "013f4985 2026-11-16",
-   "lastCommit": "44996543 2026-12-03",
+   "lastCommit": "3c27f047 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 5,
     "@typescript-eslint/no-non-null-assertion": 25,
@@ -13285,7 +13285,7 @@
   },
   "packages/desktop/electron/main/services/list-kept.test.ts": {
    "area": "main",
-   "lines": 538,
+   "lines": 552,
    "tests": 7,
    "titles": [
     "a long list's kept order > moves a row whose text changed, and a row that joined, with no sort of the whole list",
@@ -13327,7 +13327,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f1f1ba13 2026-10-27",
-   "lastCommit": "9e52434e 2026-12-03",
+   "lastCommit": "bd3e5b1e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@typescript-eslint/no-non-null-assertion": 26,
@@ -13382,12 +13382,13 @@
   },
   "packages/desktop/electron/main/services/list-window.test.ts": {
    "area": "main",
-   "lines": 355,
-   "tests": 4,
+   "lines": 398,
+   "tests": 5,
    "titles": [
     "a list read by window > gives every window as the same slice of the whole read, over the writer's walk",
     "a list read by window > gives every window of the Library under its filter as the same slice of its whole read, over the writer's walk",
     "a list read by window > reads a long list by window in your order and in its view",
+    "a list read by window > lists a tag's rows newest edit first, and leaves out a row in the Trash and a row with no place",
     "a list read by window, over the writer's cases > gives every window as the same slice of its whole read after %s"
    ],
    "imports": [
@@ -13402,7 +13403,9 @@
     "packages/desktop/electron/main/services/list-window.ts",
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/trash-view.ts",
+    "packages/desktop/electron/main/services/trash.ts",
     "packages/desktop/electron/main/services/views.ts",
+    "packages/desktop/test-support/present.ts",
     "packages/desktop/test-support/scenarios.ts",
     "packages/desktop/test-support/writer-workspace.ts",
     "packages/shared/src/index.ts"
@@ -13413,7 +13416,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d6715687 2026-10-27",
-   "lastCommit": "65b7029c 2026-12-03",
+   "lastCommit": "bd3e5b1e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 12,
     "@typescript-eslint/restrict-template-expressions": 17,
@@ -13868,7 +13871,7 @@
   },
   "packages/desktop/electron/main/services/place-pins.test.ts": {
    "area": "main",
-   "lines": 323,
+   "lines": 330,
    "tests": 9,
    "titles": [
     "the Map’s pins > counts a note made at a place and naming it once, and no place as another’s note",
@@ -13903,7 +13906,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e0fba1d5 2026-11-18",
-   "lastCommit": "f58fd647 2026-12-03",
+   "lastCommit": "cd63b1ec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 12,
     "@typescript-eslint/no-unnecessary-type-assertion": 1,
@@ -14371,7 +14374,7 @@
   },
   "packages/desktop/electron/main/services/search-kept.test.ts": {
    "area": "main",
-   "lines": 468,
+   "lines": 478,
    "tests": 9,
    "titles": [
     "a search node's kept results > equal a run of its query once asked, and find rows for most queries",
@@ -14413,7 +14416,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "81b94936 2026-10-26",
-   "lastCommit": "781f74d5 2026-12-04",
+   "lastCommit": "cd63b1ec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@typescript-eslint/no-non-null-assertion": 6,
@@ -14551,7 +14554,7 @@
   },
   "packages/desktop/electron/main/services/semantic-documents.test.ts": {
    "area": "main",
-   "lines": 249,
+   "lines": 265,
    "tests": 11,
    "titles": [
     "semantic documents > read a block, its tags and field values",
@@ -14585,7 +14588,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "ecda348c 2026-09-30",
-   "lastCommit": "ee85be76 2026-12-03",
+   "lastCommit": "bd3e5b1e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 5,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -15553,7 +15556,7 @@
   },
   "packages/desktop/electron/main/services/unlinked-kept.test.ts": {
    "area": "main",
-   "lines": 484,
+   "lines": 494,
    "tests": 21,
    "titles": [
     "a page's kept Unlinked mentions > equal a whole read after every write of a ${STEPS}-step walk (seed ${seed.toString(16)}${late ? ', each read answered late' : ''})",
@@ -15605,7 +15608,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fb6f8ebf 2026-11-28",
-   "lastCommit": "03b6e8f6 2026-12-03",
+   "lastCommit": "cd63b1ec 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 6,
     "@typescript-eslint/no-non-null-assertion": 19,
@@ -26944,6 +26947,7 @@
     "packages/desktop/electron/main/services/library-filing.test.ts",
     "packages/desktop/electron/main/services/list-kept.test.ts",
     "packages/desktop/electron/main/services/list-rows.test.ts",
+    "packages/desktop/electron/main/services/list-window.test.ts",
     "packages/desktop/electron/main/services/node-places.test.ts",
     "packages/desktop/electron/main/services/part-of.test.ts",
     "packages/desktop/electron/main/services/picker-hits.test.ts",
