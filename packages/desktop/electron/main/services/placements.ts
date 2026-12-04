@@ -1090,7 +1090,7 @@ export function movePlacement(
   // canonical template. A failure to resolve the tag is not fatal: the move
   // itself already succeeded.
   if (newParentId !== null) {
-    let resolved: [string, string] | null = null
+    let resolved: [string, string] | null
     try {
       resolved = resolveTagForTemplateBlock(ctx, newParentId)
     } catch {

@@ -9,10 +9,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, it, expect } from 'vitest'
 import type { Database } from 'better-sqlite3'
-import type { PropertyOp, TypedValue } from '@aleph/shared'
+import type { FilterNode, PropertyOp, TypedValue } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { compareValuesSql } from './search.js'
+import { compareValuesSql, translate } from './search.js'
 
 const STAMP = '[2026-05-01 Fri 09:00]'
 const h = (level: number, title: string, id: string, extra = '') =>
@@ -126,5 +126,25 @@ describe('compareValuesSql, over rows', () => {
 
   it('finds a row any of the values holds', () => {
     expect(finds(PAGES, 'eq', [number('9'), number('30')])).toEqual([THIN, THICK])
+  })
+})
+
+// A search node's query is read from its file's `:QUERY:` line with no check on its shape, so a clause can carry an
+// op this version doesn't know: one written by a later version, or by hand. It matches nothing, as a clause whose
+// field is gone does, and the rest of the query still runs.
+describe('a clause with an op this version does not know', () => {
+  // An op a later version could write, which this version's types don't name.
+  const op = 'is-like' as string
+
+  it('matches nothing on a tag', () => {
+    const params: string[] = []
+    expect(translate({ kind: 'tag', op, tags: ['travel'] } as FilterNode, params, { lineage: new Map() })).toBe('1=0')
+    expect(params).toEqual([])
+  })
+
+  it('matches nothing on a field', () => {
+    const params: string[] = []
+    expect(translate({ kind: 'property', propertyId: 'p1', op, values: [] } as FilterNode, params, { lineage: new Map() })).toBe('1=0')
+    expect(params).toEqual([])
   })
 })

@@ -2841,9 +2841,6 @@
     "@typescript-eslint/dot-notation": {
       "count": 1
     },
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 8
     },
@@ -2981,11 +2978,6 @@
     },
     "sonarjs/no-duplicate-string": {
       "count": 2
-    }
-  },
-  "packages/desktop/electron/main/db/query-functions.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/db/relabel.ts": {
@@ -3796,9 +3788,6 @@
   },
   "packages/desktop/electron/main/link-preview.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-floating-promises": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
@@ -5060,9 +5049,6 @@
     "max-params": {
       "count": 2
     },
-    "no-useless-assignment": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 7
     },
@@ -5142,9 +5128,6 @@
     }
   },
   "packages/desktop/electron/main/services/connection-query.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
@@ -5366,9 +5349,6 @@
     },
     "aleph/no-sql-interpolation": {
       "count": 3
-    },
-    "no-useless-assignment": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/services/graph-find.test.ts": {
@@ -5946,9 +5926,6 @@
     "max-params": {
       "count": 4
     },
-    "no-useless-assignment": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 5
     }
@@ -6049,9 +6026,6 @@
     },
     "max-params": {
       "count": 2
-    },
-    "no-useless-assignment": {
-      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -6182,9 +6156,6 @@
     "@typescript-eslint/consistent-generic-constructors": {
       "count": 1
     },
-    "@typescript-eslint/no-base-to-string": {
-      "count": 1
-    },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
@@ -6305,12 +6276,6 @@
     },
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-fallthrough": {
-      "count": 2
-    },
-    "no-useless-assignment": {
-      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 4
@@ -6954,9 +6919,6 @@
       "count": 1
     },
     "max-params": {
-      "count": 1
-    },
-    "no-useless-assignment": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {

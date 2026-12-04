@@ -117,8 +117,14 @@ async function read(url: string, site: string): Promise<LinkPreview | null> {
 function cachedRead(url: string, site: string): Promise<LinkPreview | null> {
   let known = cache.get(url)
   if (known === undefined) {
-    known = read(url, site)
-    known.then(p => {
+    known = read(url, site).catch(() => {
+      // why: a read that throws (a page's entity past Unicode's last code
+      // point) has nothing to show, as a page that can't be reached has;
+      // left rejecting, it stayed in the cache for the session, its
+      // rejection handled nowhere.
+      return null
+    })
+    void known.then(p => {
       if (p === null) cache.delete(url)
     })
     cache.set(url, known)

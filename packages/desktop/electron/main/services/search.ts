@@ -101,14 +101,7 @@ export function resolvePropertyKeys(db: Database, node: FilterNode): void {
       delete node.propertyId
       const key = node.key
       if (key !== undefined && key !== null) {
-        const id = db
-          .prepare(
-            'SELECT pd.id FROM property_definitions pd ' +
-              'CROSS JOIN blocks b ON b.id = pd.id ' +
-              'WHERE b.content = ?',
-          )
-          .pluck()
-          .get(key) as string | undefined
+        const id = db.prepare('SELECT pd.id FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE b.content = ?').pluck().get(key) as string | undefined
         if (id !== undefined) node.propertyId = id
       }
       break
@@ -209,6 +202,8 @@ export function translate(node: FilterNode, params: string[], resolved: Resolved
           })
           return `(${parts.join(' AND ')})`
         }
+        default: // An op this version doesn't know (a query is read unchecked) matches nothing, as a lost field does.
+          return '1=0'
       }
     }
     case 'property': {
@@ -237,6 +232,8 @@ export function translate(node: FilterNode, params: string[], resolved: Resolved
         case 'gt':
         case 'gte':
           return compareValuesSql(propertyId, node.op, values, params)
+        default: // An op this version doesn't know: nothing, as above.
+          return '1=0'
       }
     }
     case 'relation':
@@ -1492,7 +1489,7 @@ export function matchBlocks(
   // alone: asked of the rows fetched, and when that drops some from a full
   // fetch, the fetch asks for that many more.
   if (kept) return (select.all(...bound, limit) as unknown[][]).map(toMatch)
-  let matches: SearchMatch[] = []
+  let matches: SearchMatch[]
   for (let fetched = limit; ; ) {
     const rows = select.all(...bound, fetched) as unknown[][]
     matches = live(ctx, rows)

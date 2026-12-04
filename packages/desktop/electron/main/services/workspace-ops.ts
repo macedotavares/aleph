@@ -108,7 +108,7 @@ export function clearField(ctx: Ctx, blockId: string, defId: string): number {
 export function addFieldValue(ctx: Ctx, blockId: string, field: string, given: FieldValue, named: Map<string, string>, aliases: Readonly<Record<string, string>> = {}): void {
   const def = definitionNamed(ctx, field)
   let value: string
-  let ref: string | null = null
+  let ref: string | null
   if (typeof given !== 'string') {
     // A node: its link, labelled with its name as a picked value is.
     ref = resolveRef(ctx.db, given.ref, named, aliases)

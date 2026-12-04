@@ -1826,7 +1826,7 @@ export function createBlock(
   // alive — adding a new line to a tag's template instantly seeds it
   // on every existing tagged node.
   if (parentId !== null) {
-    let resolved: [string, string] | null = null
+    let resolved: [string, string] | null
     try {
       resolved = resolveTagForTemplateBlock(ctx, parentId)
     } catch {
@@ -2023,7 +2023,7 @@ export function updateBlock(
   // first keystroke into it lands here, which is when the sync
   // should propagate. Idempotent for non-template blocks (resolves
   // to null and does nothing).
-  let resolvedTag: [string, string] | null = null
+  let resolvedTag: [string, string] | null
   try {
     resolvedTag = resolveTagForTemplateBlock(ctx, id)
   } catch {

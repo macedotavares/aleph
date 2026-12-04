@@ -258,7 +258,7 @@ async function mergedMatches(ctx: Ctx, query: string, limit: number, scope?: Rea
   if (found === null) return { ids: [], near: new Map() }
   const near = found.near
   if (query.trim().length < MIN_MEANING_CHARS || ctx.semantic === undefined) return { ids: found.ids.slice(0, limit * 2), near }
-  let hits: SemanticHit[] = []
+  let hits: SemanticHit[]
   try {
     hits = await ctx.semantic.search(query, MEANING_POOL, scope === undefined ? undefined : [...scope])
   } catch {

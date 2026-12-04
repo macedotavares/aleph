@@ -10,7 +10,7 @@ const text = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 
 export function registerQueryFunctions(db: Database): void {
   // A value's text as a clause compares it (`foldValueText`); NULL stays NULL.
-  db.function('aleph_fold', { deterministic: true }, (text: unknown) =>
+  db.function('aleph_fold', { deterministic: true }, (text: string | number | bigint | Buffer | null | undefined) =>
     text === null || text === undefined ? null : foldValueText(String(text)),
   )
   // A node's name as a value shows it (EA15b part 2): a clause reads a

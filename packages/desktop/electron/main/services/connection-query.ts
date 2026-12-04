@@ -96,7 +96,7 @@ class Reader {
     if (!isObject(given)) return this.problem(path, 'kind is needed.')
     const kind = given['kind']
     if (kind === undefined) return this.problem(path, 'kind is needed.')
-    if (!oneOf(KINDS, kind)) return this.problem(path, `“${String(kind)}” is no kind of condition: ${KINDS.join(', ')}.`)
+    if (!oneOf(KINDS, kind)) return this.problem(path, `“${typeof kind === 'string' ? kind : JSON.stringify(kind)}” is no kind of condition: ${KINDS.join(', ')}.`)
     switch (kind) {
       case 'all':
       case 'any': {

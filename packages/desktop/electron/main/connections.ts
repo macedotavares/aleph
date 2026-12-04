@@ -158,7 +158,7 @@ export class Connections {
       if (msg.method === 'list') return JSON.stringify({ id, result: TOOLS })
       if (msg.method === 'guide') return JSON.stringify({ id, result: GUIDE })
       const app = typeof msg.app === 'string' && msg.app.trim() !== '' ? msg.app.trim() : 'An app'
-      const answer = await this.call(app, String(msg.tool ?? ''), (msg.args ?? {}) as Record<string, unknown>)
+      const answer = await this.call(app, typeof msg.tool === 'string' ? msg.tool : '', (msg.args ?? {}) as Record<string, unknown>)
       return JSON.stringify({ id, result: answer.text })
     } catch (err) {
       return JSON.stringify({ id, error: errorText(err) })

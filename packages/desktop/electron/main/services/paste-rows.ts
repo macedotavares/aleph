@@ -504,7 +504,7 @@ function* finishPasteSteps(ctx: Ctx, parentId: string, run: Run, receipt: PasteR
   if (run.touched.length > 0) reconcileLibraryFilingOf(ctx, [...run.touched, ...valueTargets(ctx.db, run.touched)])
   yield done
   // Rows pasted into a tag's Template reach every block the tag is on.
-  let tag: [string, string] | null = null
+  let tag: [string, string] | null
   try {
     tag = resolveTagForTemplateBlock(ctx, parentId)
   } catch {
