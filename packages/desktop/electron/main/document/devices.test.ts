@@ -971,12 +971,18 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
         settled(a)
         a.doc.settle()
       }
+      // A row the writer holds that the files it saved leave out, made before the base: the logs
+      // name nothing of it past the base, so the join finds it in the document alone (MC9).
+      const early = createBlock(a.ctx, 'A row the saved files leave out', null, HOME_BLOCK_ID, 'zz').block.id
+      settled(a)
+      exchange([a, b])
       rebase()
       const base = a.doc.folder.latestBase()!.version
       expect(a.doc.held(), 'no files saved since the base').toBeNull()
       // The files as the writer saved them, the trash file beside them.
       const saved = renderWorkspace(a.ctx.db)
-      const text = saved.text
+      const text = saved.text.replace(/^\*+ A row the saved files leave out\n:PROPERTIES:\n(?:.*\n)*?:END:\n/m, '')
+      expect(text).not.toContain('A row the saved files leave out')
       const trash = renderTrash(a.ctx.db, saved.written).text
       const recordFiles = (db: Ctx['db'], content: string) =>
         recordOrgFiles(db, new Map([['home.org', { blob: blobId(content), size: content.length, mtimeMs: 0 }]]), [], { all: [] }, 'test')
@@ -1008,6 +1014,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
         doc.open()
         doc.settle()
         expect(doc.joined).toBe(joined)
+        expect(db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(early, HOME_BLOCK_ID)).toBeDefined()
         // Nothing of a seed of its own: what it holds is the others'.
         expect(doc.store.takeOutbox()).toEqual([])
         expect(differences(documentState(c.doc.store), documentState(a.doc.store))).toEqual([])
