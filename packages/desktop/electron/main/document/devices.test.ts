@@ -19,7 +19,6 @@ import { blobId, recordOrgFiles } from '../org-file-state.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
-import { throughFolder } from '../org-sync/test-support.js'
 import { TEMPLATE_KIND } from '@aleph/org'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, ensureTagContainer, getBlockProperties, getOrCreateDate, hideBlockField, renameTag, setBlockNote, setTaskState, updateBlock, updatePropertyDefinition } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
@@ -42,7 +41,6 @@ import {
   PERSON,
   PROJECT,
   SHARED,
-  SOURCE,
   STATUS,
   STEP,
   TAGS,
@@ -56,79 +54,13 @@ import {
 import { WorkspaceDocument } from './document.js'
 import { runTakeImport } from './take-import.js'
 import { differences, documentState, indexState, layoutOps, type State } from './test-support.js'
-
-interface Device {
-  ctx: Ctx
-  doc: WorkspaceDocument
-  clock: { now: number }
-  /** Whether it writes the files, which settles what a merge leaves (§6). */
-  role: { writes: boolean }
-  /** Its index folder in app data, where its `document.db` lives (part 8c's import job opens it). */
-  dir?: string
-}
-
-/**
- * Two devices over one folder, each seeded from the walk's workspace as
- * Aleph saves it: a load gives a heading the file names no id for a new
- * one each time (a tag's `Fields`), and a seed is a function of the files
- * Aleph saved. Everything goes after `fn`. Each writes the files unless
- * `writes` says otherwise.
- */
-async function withDevices(fn: (a: Device, b: Device) => void | Promise<void>, writes: readonly [boolean, boolean] = [true, true]): Promise<void> {
-  const root = mkdtempSync(join(tmpdir(), 'aleph-devices-'))
-  const zone = hostTimeZone()
-  const folder = join(root, 'folder')
-  const made: Device[] = []
-  try {
-    const first = openDatabase(join(root, 'source'))
-    loadWorkspace(first, throughFolder(SOURCE, zone), { zone })
-    const text = renderWorkspace(first).text
-    first.close()
-    for (const [i, name] of ['a', 'b'].entries()) {
-      const dir = join(root, name)
-      const db = openDatabase(dir)
-      loadWorkspace(db, text, { zone })
-      const clock = { now: Date.UTC(2026, 10, 5, 12) }
-      const role = { writes: writes[i]! }
-      const doc = new WorkspaceDocument(db, { dir, folder, zone, later: () => {}, now: () => clock.now, writes: () => role.writes })
-      doc.open()
-      doc.settle()
-      doc.store.takeOutbox()
-      made.push({ ctx: { db, requestOrgSync: () => {} }, doc, clock, role, dir })
-    }
-    await fn(made[0]!, made[1]!)
-  } finally {
-    for (const d of made) {
-      d.doc.close()
-      d.ctx.db.close()
-    }
-    rmSync(root, { recursive: true, force: true })
-  }
-}
-
-/** What `d` wrote reaches its document and its log. */
-function settled(d: Device): void {
-  d.doc.changed()
-  d.doc.settle()
-  d.doc.saved()
-}
+import { exchange, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 
 /** `id` moved from under `from` to the end of `to` on `d`, a minute after its last write. */
 function move(d: Device, id: string, from: string, to: string): void {
   d.clock.now += 60_000
   movePlacement(d.ctx, placementOf(d.ctx.db, id, from), to, positionAfterLast(d.ctx.db, to))
   settled(d)
-}
-
-/** Each takes the other's, and what that writes back, until neither writes. */
-function exchange(both: readonly Device[]): void {
-  for (let pass = 0; pass < 6; pass++) {
-    let wrote = false
-    for (const d of both) if (d.doc.take() !== null) wrote = true
-    for (const d of both) settled(d)
-    if (!wrote) return
-  }
-  throw new Error('the devices still write after six passes')
 }
 
 /** The parents `id` stands under outside the Library, in id order. */
@@ -195,12 +127,6 @@ function crossing(a: Device, b: Device, live: () => string[], random: () => numb
   }
 }
 
-/** Both devices read alike: their documents and their indexes. */
-function same(a: Device, b: Device, label: string): void {
-  expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
-  expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
-  for (const d of [a, b]) expect(listRowsApart(d.ctx.db, label)).toBe('')
-}
 
 describe('the crossings (EA13b, §5)', () => {
   it('a row moved two ways keeps the later move', async () => {
