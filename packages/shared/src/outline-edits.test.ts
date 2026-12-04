@@ -536,6 +536,9 @@ describe('a row made under a block whose tags give its rows a tag', () => {
     expect(rowsEdit({ ...slot, under: agenda }, [nested], ids, 9)).toBeNull()
     expect(rowsEdit({ ...slot, under: { ...agenda, facts: { ...agenda.facts, children: 0 }, givesTags: true } }, [nested], ids, 9)).toBeNull()
     const item = { ...agenda, tags: ['item'], task: null, facts: { ...agenda.facts, children: 0, fields: 'none' as const } }
+    // One row with rows of its own among rows without is enough, wherever it stands.
+    expect(rowsEdit({ ...slot, under: agenda }, [leaf, nested], ids, 9)).toBeNull()
+    expect(rowsEdit({ ...slot, under: agenda }, [nested, leaf], ids, 9)).toBeNull()
     const both = rowsEdit({ ...slot, under: item }, [nested], ids, 9)!
     expect([...both.rows!.values()].map((r) => [r.block.content, r.tags])).toEqual([
       ['x', ['item']],
@@ -726,6 +729,26 @@ describe('a Duplicate copied whole at the key', () => {
     const under = { ...row('u', 'p', 'a0', { facts: facts(0) }), tags: ['trip'] }
     const nested = copyEdit(slot, [parent], (id) => (id === 'p' ? [under] : undefined), ids, 1, asWritten)!
     expect([...nested.rows!.values()].map((r) => r.block.task ?? null)).toEqual([null, null])
+  })
+
+  // S18 of the test audit: each of a row's marks the copy would lose, one case each.
+  it('leaves to the main process a row of another kind, a code block, a clipping, a clone below the top, and a Duplicate onto a row it replaces', () => {
+    const plain = row('x', 'home', 'a0', { facts: facts(0) })
+    const marked: BlockWithPlacement[] = [
+      { ...plain, block: { ...plain.block, kind: FIELDS_KIND } },
+      { ...plain, block: { ...plain.block, codeHeader: 'ts' } },
+      { ...plain, block: { ...plain.block, clipPlace: 'a place' } },
+      { ...plain, block: { ...plain.block, clipDocument: 'a document' } },
+    ]
+    expect(copyEdit(slot, [plain], () => undefined, ids, 1, asWritten)).not.toBeNull()
+    for (const one of marked) expect(copyEdit(slot, [one], () => undefined, ids, 1, asWritten)).toBeNull()
+    // A clone among the rows below the top lives elsewhere too; at the top it copies.
+    const parent = row('p', 'home', 'a0', { facts: facts(1) })
+    const clone = { ...row('c', 'p', 'a0', { facts: facts(0) }), isClone: true }
+    expect(copyEdit(slot, [parent], (id) => (id === 'p' ? [clone] : undefined), ids, 1, asWritten)).toBeNull()
+    expect(copyEdit(slot, [{ ...plain, isClone: true }], () => undefined, ids, 1, asWritten)).not.toBeNull()
+    // Onto a row it replaces, the copy is the main process's.
+    expect(copyEdit({ ...slot, replace: row('r', 'home', 'a1') }, [plain], () => undefined, ids, 1, asWritten)).toBeNull()
   })
 
   it('still copies a row whose view only shows fields, with no rows', () => {
