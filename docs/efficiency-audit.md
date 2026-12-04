@@ -3755,6 +3755,17 @@ whole-table reads and one growth check; none is a run-time failure. They are on
 blocks with a tag on 2,500 rows or more: the Cancel gesture did not run on the two
 small ones.
 
+**Cancel's budget (#1228), 2026-12-04.** The gesture no longer waits for a tag on
+2,500 rows. It runs in an app started for it with a row a slice and a second between
+two slices (`ALEPH_SLICE_MS=0`, `ALEPH_SLICE_PAUSE_MS=1000`), cancels at the first
+progress line, and starts the app again as it was. On the two budget workspaces
+(the deletes of 426 and of 1,276 rows) the cancel landed after 3 slices at both, the
+rollback 0 ms and the write's end 1 to 2 ms, 705 and 704 ms felt, the main process held
+21 and 20 ms, its first commit 1 ms after the key. The counts are the same at both
+sizes: 162 calls in 41 trips, 2,680 and 2,712 statements, 3,146 renders, no file
+written. They are its ceilings in `audit/budgets.json`, merged in by hand beside the
+others, which a whole `--set` would have rewritten.
+
 **With `suggestd` paused (label `1m-quiet`, 01:06 to 01:18).** The system's
 `suggestd` held 99.6% of a core for 7.5 hours; a probe of a few gestures ran
 with it stopped (`kill -STOP`, resumed after). The felt times next to the full run's:

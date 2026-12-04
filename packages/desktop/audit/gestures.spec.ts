@@ -328,16 +328,23 @@ test('the gestures', async () => {
       await peer?.took('taken: its undo')
       await peer?.close()
       // Cancel (EA15d part 4, #1228): the same delete again, cancelled as its
-      // line shows. The rollback is the gesture, so there is no set-up inside
-      // the step: its own half second would outlast a delete of 28,000 blocks
-      // (0.8 s). A tag on fewer than 2,500 rows ends before its line can be
-      // cancelled (the line shows from 0.3 s, with 0.3 s or more to go), and is
-      // left out; the plan measured Cancel on 3,003 nodes at 100,000 blocks.
-      if ((ONLY === null || ONLY.has('cancel the tag deleted')) && t.tag.rows >= 2500) {
+      // line shows. A delete is over before its line can be cancelled when it
+      // is short (a tag on fewer than 2,500 rows ends in under 0.6 s), so the
+      // gesture runs in an app of its own: a row a slice with a second
+      // between two, which makes the cancel land at the same place on every
+      // workspace, after the first slice or two, and the count of what it
+      // undoes the same at every size. The rollback is the gesture, so there
+      // is no set-up inside the step. The app is started again as it was after
+      // it, so no other gesture meets the slowed slices.
+      if (ONLY === null || ONLY.has('cancel the tag deleted')) {
+        await s.restart({ ALEPH_SLICE_MS: '0', ALEPH_SLICE_PAUSE_MS: '1000' })
+        const slowTag = s.page
+          .locator('.outline-item-row', { has: s.page.locator('.block-editor-input', { hasText: new RegExp(`^${t.tag.name}$`) }) })
+          .first()
         const cancel = s.page.locator('.toast').getByRole('button', { name: 'Cancel' })
         await gotoSection(s.page, 'Tags')
         await pause(s.page, 1000)
-        await tagRow.click({ button: 'right' })
+        await slowTag.click({ button: 'right' })
         await pause(s.page, 400)
         await s.page.locator('.block-context-menu').getByText('Delete', { exact: false }).first().click()
         await s.page.locator('.confirm-dialog').waitFor({ timeout: 60_000 })
@@ -345,6 +352,7 @@ test('the gestures', async () => {
         await cancel.waitFor({ timeout: 60_000 })
         await step('cancel the tag deleted', () => s.page.keyboard.press('Escape'), { max: 600_000 })
         await pause(s.page, 2000)
+        await s.restart()
       }
     } catch (err) {
       failed.push('a second computer')

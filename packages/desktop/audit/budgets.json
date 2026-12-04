@@ -973,6 +973,19 @@
         "bytes": 0,
         "renders": 0
       }
+    },
+    "cancel the tag deleted": {
+      "ceiling": {
+        "calls": 162,
+        "trips": 41,
+        "statements": 2680,
+        "files": 0,
+        "bytes": 0,
+        "renders": 3146
+      },
+      "grown": {
+        "statements": 2712
+      }
     }
   }
 }

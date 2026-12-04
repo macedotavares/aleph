@@ -116,6 +116,12 @@ export interface Session {
   /** Quit and launch again, the index kept, as a user's relaunch does. */
   relaunch(): Promise<void>
   /**
+   * Quit and launch again with `env` added to the app's environment, measuring
+   * nothing: a gesture that needs the app set up otherwise (Cancel's slowed
+   * slices) brackets itself with two of these.
+   */
+  restart(env?: Record<string, string>): Promise<void>
+  /**
    * A second computer opening the same folder for the first time, with its
    * own app data: its open, the join of the document included, measured as
    * `a second computer joins` (EA15).
@@ -509,6 +515,13 @@ export async function openSession(label: string, source = sourceFolder()): Promi
       }
       if (opts.settle === true || SAVES.some(scope => scope in m.main.scopes)) await meter.settle(`${gesture}, after`, await cpuNow(app))
       return m
+    },
+    async restart(env = {}) {
+      await quitApp(running.app)
+      const next = await launch(userData, run.log, '', env)
+      running.app = next.app
+      running.page = next.page
+      running.cdp = await next.page.context().newCDPSession(next.page)
     },
     async relaunch() {
       await quitApp(running.app)
