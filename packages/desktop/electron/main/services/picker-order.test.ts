@@ -3,13 +3,9 @@
 // rest come newest edit first, as before. A person's name sat under two
 // tasks edited later that mention her.
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
-import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { searchBlocks } from './blocks.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const OLD = '[2026-09-01 Tue 09:00]'
 const NEW = '[2026-10-09 Fri 18:00]'
@@ -31,18 +27,7 @@ ${drawer(RITA, OLD, OLD, ':ALIASES: "Nina D"\n')}** Library
 ${drawer('00000000-0000-0000-0000-000000000002', OLD, OLD)}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-picker-order-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, ORG)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(ORG, fn)
 }
 
 describe('the pickers\' order', () => {

@@ -8,14 +8,11 @@
 // carriers, which showed as the tag twice in the Tags list.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
 import { updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const SERVINGS = 'a1000000-0000-4000-a000-000000000011'
@@ -41,17 +38,7 @@ ${drawer('cc000000-0000-4000-a000-000000000001', ':KIND: fields\n')}***** [[ref:
 ${drawer(TWIN)}${TAIL}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-tagname-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(null, fn)
 }
 
 /** Live tag blocks under the Tags anchor, by name. */

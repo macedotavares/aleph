@@ -5,14 +5,10 @@
 // dropped. Now the relabel returns what it changed, and undo restores that.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
-import { loadWorkspace } from '../org-sync/load.js'
 import { addTag, getBlock, renameTag, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { restoreLabels, settleLabels, takeRelabelReceipt, writtenLabel } from './labels.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -34,18 +30,7 @@ const SOURCE =
   `*** spouse\n${drawer(SPOUSE, ':TYPE: free\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-rename-undo-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 const text = (ctx: Ctx, id: string) => getBlock(ctx, id).content

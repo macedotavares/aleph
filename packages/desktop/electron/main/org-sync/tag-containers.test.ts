@@ -5,14 +5,11 @@
 // tag has its Fields (2026-10-13).
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
 import { addTag, addTagProperty, createBlock, removeTagProperty, syncTagTemplate, updateBlock } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const AUTHOR = 'a1000000-0000-4000-a000-000000000001'
 const RATING = 'a1000000-0000-4000-a000-000000000005'
@@ -81,17 +78,7 @@ const CONTAINERS = `${HEAD}*** album
 ${TAIL}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-tagcont-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(null, fn)
 }
 
 function bindings(ctx: Ctx, tag = 'album'): string[] {

@@ -28,6 +28,7 @@ import { onTheMac } from '../../../test-support/on-the-mac.js'
 import { ESTADO, HOLDERS as NAMED_HOLDERS, HOME, NAMED, namedSource } from '../../../test-support/named-node.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { anyTagTask } from './tag-tasks.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -51,18 +52,7 @@ const SOURCE =
   `*** quando\n${drawer(WHEN, ':TYPE: date\n:MULTI: false\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-value-labels-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 const stored = (ctx: Ctx, holder: string, property: string) =>

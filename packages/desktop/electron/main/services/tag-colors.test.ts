@@ -3,17 +3,13 @@
 // choice reaches the file.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { generateKeyBetween } from '@aleph/shared'
-import { openDatabase } from '../db/index.js'
-import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { addTag, createBlock, deleteTag, renameTag, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { ensureTagColors, listTagColors, setTagColor } from './tag-colors.js'
 import { restoreBlock } from './trash.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const TAGS = '00000000-0000-0000-0000-000000000004'
@@ -30,18 +26,7 @@ const SOURCE =
   `*** book\n:PROPERTIES:\n:ID: ${BOOK}\n:CREATED: ${STAMP}\n:COLOR: teal\n:END:\n`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-tagcolors-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 function colourOf(ctx: Ctx, tag: string): string | undefined {

@@ -11,11 +11,7 @@
 // CLAUDE.md's: the index is rebuildable from the file.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { generateKeyBetween } from '@aleph/shared'
-import { openDatabase } from '../db/index.js'
 import {
   addTag,
   createBlock,
@@ -28,6 +24,7 @@ import { restoreBlock, trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -85,17 +82,7 @@ const SOURCE = `* Root
 `
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-propanchor-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(null, fn)
 }
 
 /** Load `text` into a brand-new database and hand back its definitions. */

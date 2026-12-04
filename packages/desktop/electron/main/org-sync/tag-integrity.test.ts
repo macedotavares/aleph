@@ -17,11 +17,7 @@
 //     rows from a0 on top of existing template content.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { generateKeyBetween } from '@aleph/shared'
-import { openDatabase } from '../db/index.js'
 import {
   addTag,
   addTagProperty,
@@ -38,6 +34,7 @@ import { restoreBlock, trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const TAGS = '00000000-0000-0000-0000-000000000004'
@@ -116,17 +113,7 @@ const SOURCE = `* Root
 `
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-tagintegrity-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(null, fn)
 }
 
 function childNames(ctx: Ctx, parentId: string): string[] {

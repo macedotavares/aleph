@@ -6,16 +6,13 @@
 // "silently corrected" is how every tag lost its bindings twice.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
 import { bindTypedFieldRow, createBlock, getTagContainer, unbindTypedFieldRow } from '../services/blocks.js'
 import { getChildren, movePlacement, removePlacement } from '../services/placements.js'
 import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const AUTHOR = 'a1000000-0000-4000-a000-000000000001'
 const RATING = 'a1000000-0000-4000-a000-000000000005'
@@ -71,17 +68,7 @@ const SOURCE = `* Root
 `
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-fieldsops-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(null, fn)
 }
 
 function bindings(ctx: Ctx): string[] {

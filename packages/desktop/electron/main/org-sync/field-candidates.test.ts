@@ -5,10 +5,6 @@
 // rest, then what the tag already binds (listed greyed, P4).
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
 import {
   bindTypedFieldRow,
   createBlock,
@@ -18,7 +14,7 @@ import {
 } from '../services/blocks.js'
 import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
-import { loadWorkspace } from './load.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const FIELDS = 'cc000000-0000-4000-a000-000000000001'
@@ -103,18 +99,7 @@ const SOURCE = `* Root
 `
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-fieldcandidates-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 function listed(ctx: Ctx, query: string) {
