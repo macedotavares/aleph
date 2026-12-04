@@ -97,6 +97,29 @@ function cycles(db: Ctx['db']): string[] {
     .all() as string[]
 }
 
+/** Each takes the other's, and what that writes back, until neither writes (four passes at most). */
+function takeEachOther(both: readonly Device[]): void {
+  for (let pass = 0; pass < 4; pass++) {
+    let wrote = false
+    for (const d of both) {
+      d.doc.take()
+      d.doc.settle()
+      d.doc.saved()
+    }
+    for (const d of both) if (d.doc.take() !== null) wrote = true
+    for (const d of both) d.doc.settle()
+    if (!wrote) break
+  }
+}
+
+/** After a round: each document reads as its own index, the two documents and the two indexes read alike, and no row stands under itself. */
+function roundHolds(a: Device, b: Device, label: string): void {
+  for (const d of [a, b]) expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `${label}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
+  expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
+  expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
+  expect(cycles(a.ctx.db), label).toEqual([])
+}
+
 /**
  * A crossing made on purpose from a state both devices share: one row moved
  * two ways, the same row moved under one parent on both, one row's text
@@ -738,22 +761,9 @@ describe('another device (EA13b)', () => {
           d.doc.saved()
         }
         // Then each takes the other's, and what that writes back, until neither writes.
-        for (let pass = 0; pass < 4; pass++) {
-          let wrote = false
-          for (const d of both) {
-            d.doc.take()
-            d.doc.settle()
-            d.doc.saved()
-          }
-          for (const d of both) if (d.doc.take() !== null) wrote = true
-          for (const d of both) d.doc.settle()
-          if (!wrote) break
-        }
+        takeEachOther(both)
         const label = `round ${round}`
-        for (const d of both) expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `${label}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
-        expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
-        expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
-        expect(cycles(a.ctx.db), label).toEqual([])
+        roundHolds(a, b, label)
         // The files the writer saves load back as its index (EA13d's probe),
         // by hand with `DEVICES_LOAD=1` until the kinds it finds are closed.
         if (LOAD_EACH_ROUND) expect(loadsAsSaved(a.ctx.db), `${label}, a load of a's files`).toEqual([])
@@ -1492,22 +1502,9 @@ describe('a take through the record while this device writes (EA15b part 7)', ()
         b.doc.settle()
         b.doc.saved()
         // Then each takes the other's, and what that writes back, until neither writes.
-        for (let pass = 0; pass < 4; pass++) {
-          let wrote = false
-          for (const d of both) {
-            d.doc.take()
-            d.doc.settle()
-            d.doc.saved()
-          }
-          for (const d of both) if (d.doc.take() !== null) wrote = true
-          for (const d of both) d.doc.settle()
-          if (!wrote) break
-        }
+        takeEachOther(both)
         const label = `round ${round}`
-        for (const d of both) expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `${label}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
-        expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
-        expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
-        expect(cycles(a.ctx.db), label).toEqual([])
+        roundHolds(a, b, label)
         for (const d of both) expect(listRowsApart(d.ctx.db, label)).toBe('')
       }
       // The walk landed takes, and wrote between their steps.
