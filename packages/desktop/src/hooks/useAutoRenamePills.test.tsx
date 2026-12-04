@@ -50,6 +50,18 @@ function HarnessWithHook(props: {
   )
 }
 
+/** The hook's host rendered with `childHtml` in the block `containingBlockId`, after its first classification pass (a microtask). */
+async function mount(childHtml: string, containingBlockId: string) {
+  const bumpRef = { current: null as ((topics?: string[]) => void) | null }
+  const { container } = render(
+    <DataVersionProvider>
+      <HarnessWithHook containingBlockId={containingBlockId} childHtml={childHtml} bumpRef={bumpRef} />
+    </DataVersionProvider>,
+  )
+  await act(async () => { await Promise.resolve() })
+  return { container, bumpRef }
+}
+
 describe('useAutoRenamePills', () => {
   beforeEach(() => {
     blockContent.clear()
@@ -65,19 +77,7 @@ describe('useAutoRenamePills', () => {
     // classified "labelTracksTarget=true" on first refresh.
     blockContent.set('target-1', 'Lady Gaga')
 
-    const bumpRef = { current: null as ((topics?: string[]) => void) | null }
-    const { container } = render(
-      <DataVersionProvider>
-        <HarnessWithHook
-          containingBlockId="container-1"
-          childHtml='<span class="inline-link" data-link-id="target-1" contenteditable="false">Lady Gaga</span>'
-          bumpRef={bumpRef}
-        />
-      </DataVersionProvider>,
-    )
-
-    // Wait for the initial classification pass (microtask).
-    await act(async () => { await Promise.resolve() })
+    const { container, bumpRef } = await mount('<span class="inline-link" data-link-id="target-1" contenteditable="false">Lady Gaga</span>', 'container-1')
 
     // Now rename the target and bump its topic.
     blockContent.set('target-1', 'Lady Gaga (renamed)')
@@ -95,18 +95,7 @@ describe('useAutoRenamePills', () => {
   it('persists the renamed canonical content back to the containing block', async () => {
     blockContent.set('target-1', 'Lady Gaga')
 
-    const bumpRef = { current: null as ((topics?: string[]) => void) | null }
-    render(
-      <DataVersionProvider>
-        <HarnessWithHook
-          containingBlockId="container-1"
-          childHtml='<span class="inline-link" data-link-id="target-1" contenteditable="false">Lady Gaga</span>'
-          bumpRef={bumpRef}
-        />
-      </DataVersionProvider>,
-    )
-
-    await act(async () => { await Promise.resolve() })
+    const { bumpRef } = await mount('<span class="inline-link" data-link-id="target-1" contenteditable="false">Lady Gaga</span>', 'container-1')
 
     blockContent.set('target-1', 'Lady Gaga (renamed)')
     await act(async () => {
@@ -128,18 +117,7 @@ describe('useAutoRenamePills', () => {
     // classified labelTracksTarget=false. Rename shouldn't propagate.
     blockContent.set('target-1', 'Lady Gaga')
 
-    const bumpRef = { current: null as ((topics?: string[]) => void) | null }
-    const { container } = render(
-      <DataVersionProvider>
-        <HarnessWithHook
-          containingBlockId="container-1"
-          childHtml='<span class="inline-link" data-link-id="target-1" contenteditable="false">my favorite singer</span>'
-          bumpRef={bumpRef}
-        />
-      </DataVersionProvider>,
-    )
-
-    await act(async () => { await Promise.resolve() })
+    const { container, bumpRef } = await mount('<span class="inline-link" data-link-id="target-1" contenteditable="false">my favorite singer</span>', 'container-1')
 
     blockContent.set('target-1', 'Lady Gaga (renamed)')
     await act(async () => {
@@ -157,18 +135,7 @@ describe('useAutoRenamePills', () => {
     // that followed it would take in the text typed after it at each save.
     blockContent.set('container-1', '[[id:container-1][Beatriz]]')
 
-    const bumpRef = { current: null as ((topics?: string[]) => void) | null }
-    const { container } = render(
-      <DataVersionProvider>
-        <HarnessWithHook
-          containingBlockId="container-1"
-          childHtml='<span class="inline-link" data-link-id="container-1" contenteditable="false">Beatriz</span> vai'
-          bumpRef={bumpRef}
-        />
-      </DataVersionProvider>,
-    )
-
-    await act(async () => { await Promise.resolve() })
+    const { container, bumpRef } = await mount('<span class="inline-link" data-link-id="container-1" contenteditable="false">Beatriz</span> vai', 'container-1')
 
     blockContent.set('container-1', '[[id:container-1][Beatriz]] vai')
     await act(async () => {
@@ -185,18 +152,7 @@ describe('useAutoRenamePills', () => {
     blockContent.set('target-1', 'Lady Gaga')
     trashed.add('target-1')
 
-    const bumpRef = { current: null as ((topics?: string[]) => void) | null }
-    const { container } = render(
-      <DataVersionProvider>
-        <HarnessWithHook
-          containingBlockId="container-1"
-          childHtml='<span class="inline-link" data-link-id="target-1" contenteditable="false">Lady Gaga</span>'
-          bumpRef={bumpRef}
-        />
-      </DataVersionProvider>,
-    )
-
-    await act(async () => { await Promise.resolve() })
+    const { container } = await mount('<span class="inline-link" data-link-id="target-1" contenteditable="false">Lady Gaga</span>', 'container-1')
     // give the trash-check promise a tick to resolve
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 
