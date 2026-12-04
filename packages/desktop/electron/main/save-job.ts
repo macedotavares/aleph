@@ -87,7 +87,7 @@ export function runSaveJob(job: SaveJob): SavedAway {
     try {
       db.close()
     } catch {
-      // Read-only, about to go either way.
+      // why: the job's handle is read-only, so a failed close leaves nothing unwritten, and the job's process ends with it.
     }
   }
 }

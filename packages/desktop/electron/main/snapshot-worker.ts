@@ -22,6 +22,7 @@ port.on('message', (message: SnapshotRequest) => {
       try {
         reply({ id: message.id, built: builder.build(db) })
       } catch (err) {
+        // why: the error goes back in the reply, and the main process throws it there.
         reply({ id: message.id, error: err instanceof Error ? err.message : String(err) })
       }
       break
@@ -30,6 +31,7 @@ port.on('message', (message: SnapshotRequest) => {
         builder.write(new Map(message.results), message.sha, message.siteIcons, new Map(message.filters))
         reply({ id: message.id, written: true })
       } catch (err) {
+        // why: the error goes back in the reply, and the main process throws it there.
         reply({ id: message.id, error: err instanceof Error ? err.message : String(err) })
       }
       break

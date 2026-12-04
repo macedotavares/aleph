@@ -81,7 +81,7 @@ function collectQueryTargets(json: string, into: Set<string>): void {
   let query: unknown
   try {
     query = JSON.parse(json)
-  } catch {
+  } catch { // why: a saved search whose JSON won't parse names no block it could find, so it holds no link to keep.
     return
   }
   const walk = (node: unknown): void => {

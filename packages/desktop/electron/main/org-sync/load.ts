@@ -1198,7 +1198,7 @@ export function ensureTagContainers(db: Database, now: number, among?: readonly 
       loose.forEach((row, i) => {
         try {
           key = last === null ? indexToKey(i) : generateKeyBetween(key, null)
-        } catch {
+        } catch { // why: a last key the order can't follow gives way to a key from the row's count, as an empty container numbers its rows; the row is kept either way.
           key = indexToKey(count + i)
         }
         reparent.run(templateId, key, row.placement_id)

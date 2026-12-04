@@ -95,6 +95,7 @@ export function runFoundJob(job: FoundJob): FoundFile[] {
       try {
         base = readFileSync(join(job.copies, file.path), 'utf8')
       } catch {
+        // why: the copy of what Aleph last wrote only lets the file be read in part; with none, part stays null and the reload reads the file whole.
         base = null
       }
     }

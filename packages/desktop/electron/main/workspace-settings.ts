@@ -80,7 +80,8 @@ function readFile(dir: string): WorkspaceSettings {
   if (!existsSync(path)) return readSettingsJson(null)
   try {
     return readSettingsJson(JSON.parse(readFileSync(path, 'utf8')))
-  } catch {
+  } catch (err) {
+    console.error(`[settings] ${path} could not be read; the defaults serve:`, err)
     return readSettingsJson(null)
   }
 }
@@ -226,7 +227,7 @@ export function settingsOfRows(rows: ReadonlyArray<Pick<SettingRow, 'key' | 'val
       const path = JSON.parse(r.key) as unknown
       if (Array.isArray(path) && path.every(p => typeof p === 'string')) leaves.push([path, JSON.parse(r.value) as unknown])
     } catch {
-      // A row another build wrote: its setting is the default.
+      // why: a row another build wrote in a shape this one can't parse leaves its setting at the default, and the row stays in the index as it was.
     }
   }
   return readSettingsJson(settingsFromLeaves(leaves))

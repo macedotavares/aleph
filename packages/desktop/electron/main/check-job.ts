@@ -51,7 +51,7 @@ export function runCheckJob(job: CheckJob, rendered: () => void = () => {}): Che
     try {
       db.close()
     } catch {
-      // Read-only, about to go either way.
+      // why: the check's handle is read-only, so a failed close leaves nothing unwritten, and the job's process ends with it.
     }
   }
 }

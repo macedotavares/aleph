@@ -64,7 +64,7 @@ export function installSave(s: SessionOpen): void {
     try {
       appendFileSync(join(s.dir, 'org-write-divergence.log'), report)
     } catch {
-      // The console has it.
+      // why: the report was printed with console.error just above; the log file is a second copy, and the writer resets either way.
     }
     s.writer.reset('a check found the file and the index apart')
   }
@@ -183,7 +183,7 @@ export function installSave(s: SessionOpen): void {
     try {
       for (const name of readdirSync(s.staging)) if (name.startsWith(`${label}g`)) rmSync(join(s.staging, name), { force: true })
     } catch {
-      // No staging folder yet: nothing was staged.
+      // why: with no staging folder nothing was staged; a copy left behind is a render no landing took, and the index still owes those changes to the next save.
     }
   }
 
@@ -306,6 +306,7 @@ export function installSave(s: SessionOpen): void {
               try {
                 return readFileSync(at, 'utf8')
               } catch {
+                // why: this text only fills the divergence report; the folder is rendered whole after it whatever the report shows.
                 return ''
               }
             }

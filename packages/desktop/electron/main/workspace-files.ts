@@ -218,6 +218,7 @@ export function readText(folder: string, name: string): FoundText {
     const text = readFileSync(join(folder, SETTINGS_DIR, name), 'utf8')
     return { kind: 'text', text, sha256: hashText(text) }
   } catch (error) {
+    // why: the failure is the answer, 'missing' or 'unreadable' with its error, which each caller handles by its kind.
     return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'missing' } : { kind: 'unreadable', error }
   }
 }
@@ -228,6 +229,7 @@ function parsed<R>(copy: Copy<R>, found: FoundText, now: number): Found<R> {
   try {
     rows = copy.parse(JSON.parse(found.text) as unknown, now)
   } catch (error) {
+    // why: the failure is the answer, 'unreadable' with its error, which each caller handles by its kind.
     return { kind: 'unreadable', error }
   }
   if (rows === null) return { kind: 'unreadable', error: new Error('it holds another file’s shape') }
@@ -264,8 +266,9 @@ export function readRecords(db: Database): Map<string, FileRecord> {
       written_at: number
     }>
     return new Map(rows.map(r => [r.name, { sha256: r.sha256, writtenAt: r.written_at }]))
-  } catch {
-    // An index from before the record: none.
+  } catch (err) {
+    // why: an index from before migration 11 has no record, which reads as nothing written; any other failure is printed, since every copy then reads as unknown.
+    if (!(err instanceof Error && err.message.includes('no such table'))) console.error('[org] the record of the .aleph files could not be read:', err)
     return new Map()
   }
 }

@@ -886,7 +886,7 @@ export class Applier {
     try {
       keys = generateNKeysBetween(lo, hi, middle.length)
     } catch {
-      // Neighbours the index holds out of order: the whole list written again.
+      // why: neighbours the index holds out of order have no keys between them; the whole list is written again, which gives every row a fresh key.
       return this.writeWhole(pid, target, byBlock, now, stays) ?? (waiting ? 'waiting' : 'written')
     }
     middle.forEach((e, i) => {

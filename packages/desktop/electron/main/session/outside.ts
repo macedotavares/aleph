@@ -201,7 +201,7 @@ export function installOutside(s: SessionOpen): void {
     try {
       for (const name of readdirSync(s.staging)) if (isFoundCopy(label, name)) rmSync(join(s.staging, name), { force: true })
     } catch {
-      // No staging folder yet: nothing was staged.
+      // why: with no staging folder nothing was staged; a copy left behind is a read of files already on disk, which the next drop or read replaces.
     }
   }
 }

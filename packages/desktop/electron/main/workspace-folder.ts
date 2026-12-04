@@ -451,7 +451,9 @@ export class LastWritten {
   read(path: string): string | null {
     try {
       return readFileSync(join(this.root, path), 'utf8')
-    } catch {
+    } catch (err) {
+      // why: a file Aleph never wrote has no copy; any other failure is printed, since a merge then has no base for the file.
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[org] the copy of what Aleph last wrote to ${path} could not be read:`, err)
       return null
     }
   }
@@ -497,7 +499,9 @@ export class LastWritten {
     try {
       const list = JSON.parse(readFileSync(join(this.root, MARKS), 'utf8')) as unknown
       this.marks = new Set(Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string') : [])
-    } catch {
+    } catch (err) {
+      // why: no list yet means no copy is a render, which only makes the writer render those files whole; a list that won't read or parse is printed.
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[org] the list of rendered copies could not be read:', err)
       this.marks = new Set()
     }
     return this.marks

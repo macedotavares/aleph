@@ -161,7 +161,7 @@ export function installSwap(s: SessionOpen): void {
       try {
         fresh.close()
       } catch {
-        // Already closed.
+        // why: the index built behind the window is closed only to be removed below; the failure that led here is logged next, and the live index serves as it is.
       }
       console.error('[org] the index built behind the window could not catch up; the index serves as it is:', err)
       return removeIndex(s.dir, name)

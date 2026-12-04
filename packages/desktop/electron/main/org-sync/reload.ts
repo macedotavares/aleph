@@ -655,7 +655,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
           try {
             between = generateNKeysBetween(lo?.position ?? null, hi?.position ?? null, is.length - start - end)
             middle = rows.map(r => ({ id: r.row!.id, block: r.block }))
-          } catch {
+          } catch { // why: neighbours out of order have no keys between them; with between null the list is written whole, or its files read whole, just below.
             between = null
           }
           // A list read by its window writes the rows between its two

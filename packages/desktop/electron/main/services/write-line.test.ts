@@ -703,10 +703,17 @@ describe('a service as steps leaves what its call in one go leaves', () => {
     expect(trashCount(trashed.one.db)).toBe(50)
     // Back again, on the two indexes the trashing left: one more twin, each side from its own.
     const before = drawn.n
-    restoreBlocks(trashed.one.ctx, ids)
-    drawn.n = before
-    const line = new WriteLine(hooked().hooks, { sliceMs: 0 })
-    await line.long(trashed.sliced.db, restoreBlocksSteps(trashed.sliced.ctx, ids), plain)
+    // The one that can't come back is skipped, and printed, on each side.
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      restoreBlocks(trashed.one.ctx, ids)
+      drawn.n = before
+      const line = new WriteLine(hooked().hooks, { sliceMs: 0 })
+      await line.long(trashed.sliced.db, restoreBlocksSteps(trashed.sliced.ctx, ids), plain)
+      expect(errors.mock.calls.filter(([what]) => String(what).startsWith('[trash] a block of the batch was skipped'))).toHaveLength(2)
+    } finally {
+      errors.mockRestore()
+    }
     expect(trashCount(trashed.sliced.db)).toBe(0)
     expect(tables(trashed.sliced.db)).toEqual(tables(trashed.one.db))
   })

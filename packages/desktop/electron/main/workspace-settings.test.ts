@@ -5,7 +5,7 @@
 // after a write, what a folder holds kept until a write or a read, and a new
 // folder starting from the open workspace's sections.
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -78,11 +78,17 @@ describe('workspace settings', () => {
       expect(statSync(settingsPath(dir)).ino).toBe(written)
     }))
 
-  it('reads a broken or foreign file as the defaults', () =>
+  it('reads a broken or foreign file as the defaults, and says so for a broken one', () =>
     withFolder((dir) => {
       mkdirSync(join(dir, SETTINGS_DIR))
       writeFileSync(settingsPath(dir), '{"name": "Not', 'utf8')
-      expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
+        expect(errors).toHaveBeenCalledWith(expect.stringContaining('could not be read; the defaults serve'), expect.any(SyntaxError))
+      } finally {
+        errors.mockRestore()
+      }
       writeFileSync(settingsPath(dir), '["a list"]', 'utf8')
       expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
       writeFileSync(settingsPath(dir), '{"name": 3, "emoji": "📚"}', 'utf8')

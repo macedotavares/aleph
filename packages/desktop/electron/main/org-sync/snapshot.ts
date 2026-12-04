@@ -545,6 +545,7 @@ export async function readSnapshotShas(folder: string): Promise<{ orgSha256: str
     const resultsSha256 = field('resultsSha256')
     return orgSha256 === null || resultsSha256 === null ? null : { orgSha256, resultsSha256 }
   } catch {
+    // why: the snapshot is the phone's copy, built from the index; one missing or unreadable reads as none, and the next build writes it whole.
     return null
   }
 }
@@ -580,7 +581,7 @@ export function writeSnapshotStopped(folder: string, stopped: { blocks: number; 
     const found = JSON.parse(readFileSync(path, 'utf8')) as Partial<SnapshotStopped>
     if (found.limit === stopped.limit) return
   } catch {
-    // None yet, or unreadable: written.
+    // why: the read only skips a write that changes nothing; a marker missing or unreadable is written below, and that write throws on its own failure.
   }
   const marker: SnapshotStopped = { version: 1, writtenAt: now, blocks: stopped.blocks, limit: stopped.limit }
   writeCopyText(folder, SNAPSHOT_STOPPED_FILE, `${JSON.stringify(marker)}\n`)
@@ -647,7 +648,7 @@ export class SnapshotWriter {
       this.filters = filtersOf(raw)
       this.resultsSha = raw.resultsSha256
     } catch {
-      // The next run rebuilds the results.
+      // why: the results kept in the snapshot only spare a run its work; with none read, the next run asks every search again.
     }
   }
 

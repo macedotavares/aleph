@@ -452,7 +452,7 @@ export function createWorkspaceSession(
         )}\n`,
       )
     } catch {
-      // A diagnostic only.
+      // why: last-open.json is a diagnostic of the launch's path; without it the workspace opens the same and no user data is lost.
     }
     installServices(s)
     installDocument(s)

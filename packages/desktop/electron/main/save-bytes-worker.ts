@@ -86,6 +86,7 @@ parentPort?.on('message', (req: BytesRequest) => {
         db.close()
       }
     } catch (err) {
+      // why: the error goes back in the answer, and the main process rejects the request's promise with it.
       parentPort!.postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies BytesAnswer)
     }
     return
@@ -104,6 +105,7 @@ parentPort?.on('message', (req: BytesRequest) => {
     }
     parentPort!.postMessage({ id: req.id, made } satisfies BytesAnswer, made.map(m => m[2]))
   } catch (err) {
+    // why: the error goes back in the answer, and the main process rejects the request's promise with it.
     parentPort!.postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies BytesAnswer)
   }
 })

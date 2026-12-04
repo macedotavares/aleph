@@ -227,6 +227,7 @@ export function rebuildNeeded(dir: string, zone: string, rebuild: boolean): bool
   try {
     db = new Sqlite(file, { readonly: true, fileMustExist: true })
   } catch {
+    // why: an index that won't open is rebuilt from the org files, which hold everything a load builds.
     return true
   }
   try {
@@ -240,16 +241,17 @@ export function rebuildNeeded(dir: string, zone: string, rebuild: boolean): bool
     try {
       return readIndexZone(db) !== zone
     } catch {
-      // An index from before the zone was recorded: a migration's to settle.
+      // why: an index from before the zone was recorded has none to read; its migration records one, so it opens in place.
       return false
     }
   } catch {
+    // why: an index this probe can't read is rebuilt from the org files, which hold everything a load builds.
     return true
   } finally {
     try {
       db.close()
     } catch {
-      // Read-only, and about to be opened again either way.
+      // why: the probe's handle is read-only, so a failed close leaves nothing unwritten, and the index is opened again either way.
     }
   }
 }
@@ -281,6 +283,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     if (finishOrgWrite(folder, staging)) console.log('[startup] a save of several files was cut short; its renames are finished')
     listing = listOrgFiles(folder)
   } catch (error) {
+    // why: the error goes back in the result, and every caller logs it or throws it; nothing was written yet.
     return { ok: false, error }
   }
   // A workspace folder holds its home.org: without it nothing is loaded, or written.
@@ -453,6 +456,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   try {
     found = readOrgTexts(folder, [...listing.keys()].filter(namedByLayout))
   } catch (error) {
+    // why: the error goes back in the result, and every caller logs it or throws it; the files were only read.
     return { ok: false, error }
   }
   // The note a rename's catch-up left in the folder (EA15b part 2d): the
@@ -475,13 +479,14 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   try {
     kept?.close()
   } catch {
-    // Closing is only to let the rebuilt index take its name.
+    // why: the old index is closed only so the rebuilt one can take its name; should the name stay taken, the rebuild's replace fails and comes back in the result below, with the org files untouched.
   }
 
   let db: Database
   try {
     db = rebuildInto(dir, opts.content ?? joinFolder(found).text, (d, c) => opts.load(d, c, trash, behind), { ...local, ...seedCopies(local, settled(), copyRules) })
   } catch (error) {
+    // why: the error goes back in the result, and every caller logs it or throws it; the org files are untouched, so the next open builds again.
     return { ok: false, error }
   }
   // What the repair passes changed reaches the files, and the record starts.
@@ -742,7 +747,7 @@ export function buildIndex(
     try {
       db.close()
     } catch {
-      // Already closed.
+      // why: the failed build is closed only to be removed; the next line removes it and the error is rethrown below.
     }
     removeIndex(dir, name)
     throw err

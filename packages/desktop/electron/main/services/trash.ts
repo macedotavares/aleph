@@ -284,7 +284,8 @@ export function restoreBlocksSteps(ctx: Ctx, blockIds: readonly string[]): Write
 function eachAlone(ctx: Ctx, run: () => void): void {
   try {
     ctx.db.transaction(run)()
-  } catch {
-    // Gone for good, or held elsewhere since: the step skips it.
+  } catch (err) {
+    // A block gone for good, or held elsewhere since, is skipped and the batch goes on; printed, since the row then stays where it was.
+    console.error('[trash] a block of the batch was skipped and left as it was:', err)
   }
 }

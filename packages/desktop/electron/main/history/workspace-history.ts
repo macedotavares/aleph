@@ -107,7 +107,8 @@ export function historyBundles(dir: string): string[] {
   let names: string[]
   try {
     names = readdirSync(dir)
-  } catch {
+  } catch (err) { // why: a folder with no history copy yet has no bundles; any other failure is printed, since the versions it holds go unread.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[history] the folder’s copy of the history could not be listed:', err)
     return []
   }
   return names.filter(name => BUNDLE_NAME.test(name)).sort()
@@ -612,7 +613,7 @@ export class WorkspaceHistory {
     if (this.held.has(commit)) return true
     if (this.reading === null) {
       this.reading = auditScope('history-read', () => this.drive(this.versionPlan(commit), this.upkeepGit))
-        .catch(() => false)
+        .catch((err: unknown) => { if (!this.closed) console.error('[history] the version the last writer named could not be checked; the version reads as not held:', err); return false })
         .then(holds => {
           this.lastAnswer.set(commit, holds)
           if (holds) this.held.add(commit)
@@ -1009,8 +1010,7 @@ export class WorkspaceHistory {
   private *reaches(commits: readonly string[]): Generator<GitCall, boolean, string> {
     try {
       return (yield { args: ['rev-list', '-n', '1', ...commits, '--not', '--all'] }).trim() === ''
-    } catch {
-      // A commit the repo has never had.
+    } catch { // why: rev-list fails on a commit the repo has never had, which is the answer asked for: the refs do not reach it.
       return false
     }
   }
@@ -1131,7 +1131,7 @@ export class WorkspaceHistory {
       let out: string
       try {
         out = await git.run(args, input, date)
-      } catch (err) {
+      } catch (err) { // why: a failed git call is thrown into the plan, which handles the calls it expects to fail and throws the rest out of drive.
         if (this.closed) stop()
         step = plan.throw(err)
         continue
@@ -1165,7 +1165,7 @@ export class WorkspaceHistory {
       let out: string
       try {
         out = this.git.runSync(args, input, date)
-      } catch (err) {
+      } catch (err) { // why: a failed git call is thrown into the plan, which handles the calls it expects to fail and throws the rest out of driveSync.
         step = plan.throw(err)
         continue
       }

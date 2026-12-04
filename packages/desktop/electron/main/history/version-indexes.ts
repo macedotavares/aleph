@@ -75,7 +75,7 @@ export class VersionIndexes {
     try {
       open?.ctx.db.close()
     } catch {
-      // Already closed.
+      // why: a version's index lives in memory and is only read; a close that fails loses nothing, and the scope is forgotten either way.
     }
   }
 

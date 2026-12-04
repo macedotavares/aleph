@@ -65,6 +65,7 @@ export const rebuildHere: StartRebuild = job => {
         buildBehind(job)
         resolve({ ok: true })
       } catch (err) {
+        // why: the error goes back in the answer, which the session prints and acts on as it does for the jobs process's.
         resolve({ ok: false, error: err instanceof Error ? err.message : String(err) })
       }
     }),

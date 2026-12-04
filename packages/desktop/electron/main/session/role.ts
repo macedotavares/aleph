@@ -195,7 +195,7 @@ export function installRole(s: SessionOpen): void {
         try {
           blob = blobId(readFileSync(join(s.folder, path), 'utf8'))
         } catch {
-          // Gone since the listing.
+          // why: a file gone since the listing has no blob, so it counts as left out and the next listing reads it again.
         }
         known = { ...stamp, blob }
         leftOutBlobs.set(path, known)

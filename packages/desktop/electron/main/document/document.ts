@@ -147,7 +147,7 @@ export function documentSeeded(dir: string): boolean {
     } finally {
       db.close()
     }
-  } catch {
+  } catch { // why: a probe that only picks where the open runs; a document that won't open here reads as not seeded, and the open that follows reads the store itself.
     return false
   }
 }
@@ -163,7 +163,7 @@ export function joinWaiting(dir: string, folder: string): boolean {
   try {
     if (documentSeeded(dir)) return false
     return new DocumentFolder(folder, 'probe').latestBase() !== null
-  } catch {
+  } catch { // why: a probe; anything unreadable answers false, and the open settles the join in place.
     return false
   }
 }

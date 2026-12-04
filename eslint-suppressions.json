@@ -2816,11 +2816,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/check-job.ts": {
-    "aleph/catch-explains": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/config.ts": {
     "aleph/catch-explains": {
       "count": 1
@@ -3052,9 +3047,6 @@
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     },
-    "aleph/catch-explains": {
-      "count": 1
-    },
     "aleph/no-prepare-in-loop": {
       "count": 1
     },
@@ -3079,9 +3071,6 @@
   },
   "packages/desktop/electron/main/document/device.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "aleph/catch-explains": {
       "count": 1
     }
   },
@@ -3144,9 +3133,6 @@
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
     },
-    "aleph/catch-explains": {
-      "count": 2
-    },
     "aleph/no-prepare-in-loop": {
       "count": 1
     },
@@ -3175,9 +3161,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
-    },
-    "aleph/catch-explains": {
-      "count": 7
     },
     "complexity": {
       "count": 1
@@ -3375,7 +3358,7 @@
       "count": 1
     },
     "aleph/catch-explains": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -3502,9 +3485,6 @@
   "packages/desktop/electron/main/history/version-indexes.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "aleph/catch-explains": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/history/version-scan.test.ts": {
@@ -3573,9 +3553,6 @@
     },
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 6
-    },
-    "aleph/catch-explains": {
-      "count": 5
     },
     "complexity": {
       "count": 2
@@ -4007,9 +3984,6 @@
     "@typescript-eslint/unbound-method": {
       "count": 1
     },
-    "aleph/catch-explains": {
-      "count": 9
-    },
     "aleph/no-sql-interpolation": {
       "count": 1
     },
@@ -4046,9 +4020,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
-    },
-    "aleph/catch-explains": {
-      "count": 1
     },
     "max-params": {
       "count": 1
@@ -4194,9 +4165,6 @@
       "count": 2
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "aleph/catch-explains": {
       "count": 1
     },
     "aleph/no-prepare-in-loop": {
@@ -4384,9 +4352,6 @@
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     },
-    "aleph/catch-explains": {
-      "count": 1
-    },
     "aleph/no-prepare-in-loop": {
       "count": 1
     },
@@ -4437,9 +4402,6 @@
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 4
-    },
-    "aleph/catch-explains": {
-      "count": 1
     },
     "aleph/no-prepare-in-loop": {
       "count": 9
@@ -4514,9 +4476,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
-    },
-    "aleph/catch-explains": {
-      "count": 3
     },
     "aleph/no-sql-interpolation": {
       "count": 1
@@ -4657,9 +4616,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
-    },
-    "aleph/catch-explains": {
-      "count": 4
     }
   },
   "packages/desktop/electron/main/places-worker.ts": {
@@ -4708,9 +4664,6 @@
   "packages/desktop/electron/main/rebuild-behind.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "aleph/catch-explains": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/recents.test.ts": {
@@ -4749,9 +4702,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
-    },
-    "aleph/catch-explains": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/save-bytes.test.ts": {
@@ -4806,9 +4756,6 @@
   },
   "packages/desktop/electron/main/save-job.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
-    "aleph/catch-explains": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
@@ -6792,9 +6739,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "aleph/catch-explains": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -7001,9 +6945,6 @@
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 1
     },
-    "aleph/catch-explains": {
-      "count": 5
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -7091,9 +7032,6 @@
     "@typescript-eslint/prefer-optional-chain": {
       "count": 2
     },
-    "aleph/catch-explains": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -7120,9 +7058,6 @@
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 2
     },
-    "aleph/catch-explains": {
-      "count": 1
-    },
     "aleph/no-prepare-in-loop": {
       "count": 1
     },
@@ -7147,9 +7082,6 @@
       "count": 1
     },
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 1
-    },
-    "aleph/catch-explains": {
       "count": 1
     },
     "complexity": {
@@ -7181,9 +7113,6 @@
     "@typescript-eslint/restrict-template-expressions": {
       "count": 21
     },
-    "aleph/catch-explains": {
-      "count": 3
-    },
     "complexity": {
       "count": 5
     },
@@ -7214,9 +7143,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
-    },
-    "aleph/catch-explains": {
-      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
@@ -7285,9 +7211,6 @@
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "aleph/catch-explains": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/statement-scans.test.ts": {
@@ -7355,9 +7278,6 @@
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     },
-    "aleph/catch-explains": {
-      "count": 3
-    },
     "aleph/no-sql-interpolation": {
       "count": 2
     },
@@ -7381,7 +7301,7 @@
       "count": 3
     },
     "aleph/catch-explains": {
-      "count": 4
+      "count": 2
     },
     "complexity": {
       "count": 1
@@ -7440,9 +7360,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
-    },
-    "aleph/catch-explains": {
-      "count": 3
     }
   },
   "packages/desktop/electron/main/workspace-session.ts": {
@@ -7460,9 +7377,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
-    },
-    "aleph/catch-explains": {
-      "count": 1
     },
     "complexity": {
       "count": 1
@@ -7494,9 +7408,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
-    },
-    "aleph/catch-explains": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/workspace-trash.test.ts": {

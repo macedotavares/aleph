@@ -145,7 +145,7 @@ export class PhoneCaptures {
         if (name === null || isCaptureName(name)) this.soon()
       })
     } catch {
-      // No folder yet: the phone makes it with its first capture, and the poll finds it.
+      // why: with no folder yet, or a watch the system refuses, the session's 5 s poll still reads the folder and asks for the watch again.
       return
     }
     watcher.on('error', err => {
@@ -192,8 +192,9 @@ export class PhoneCaptures {
     let names: string[]
     try {
       names = (await readdir(this.dir)).filter(isCaptureName)
-    } catch {
-      // No folder yet.
+    } catch (err) {
+      // why: with no folder yet the phone has sent nothing; any other failure is printed, and the captures stay in the folder for the next pass.
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[captures] ${PHONE_CAPTURES_DIR}/ could not be listed; the next pass tries again:`, err)
       return []
     }
     // A file that left the folder is forgotten.
@@ -215,7 +216,7 @@ export class PhoneCaptures {
       if (this.stuck.get(name) === stamp) return null
       text = await readFile(path, 'utf8')
     } catch (err) {
-      // Gone since the listing: filed, or taken back.
+      // why: a file gone since the listing was filed or taken back; any other failure goes to didNotRead, which prints it once for each version of the file, and the file stays.
       if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
       this.didNotRead(name, stamp, err)
       return null
@@ -224,6 +225,7 @@ export class PhoneCaptures {
     try {
       raw = JSON.parse(text)
     } catch (err) {
+      // why: didNotRead prints it once for each version of the file, which stays in the folder until it reads.
       this.didNotRead(name, stamp, err)
       return null
     }

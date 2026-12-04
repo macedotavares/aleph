@@ -27,8 +27,9 @@ export function deviceIdentity(dir: string): DeviceIdentity {
   let read: Partial<DeviceIdentity> = {}
   try {
     read = JSON.parse(readFileSync(path, 'utf8')) as Partial<DeviceIdentity>
-  } catch {
-    // Its first open.
+  } catch (err) {
+    // why: at a workspace's first open there is no file yet, and an id is made below; any other failure is printed, since a new id is made then too and the device's logs start under it.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[document] the device file could not be read; a new device id is made:', err)
   }
   const id = typeof read.id === 'string' ? read.id : randomUUID()
   const name = computerName() ?? (typeof read.name === 'string' ? read.name : hostName())

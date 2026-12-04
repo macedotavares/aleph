@@ -184,6 +184,7 @@ export class WriteLine {
         try {
           resolve(go() as Awaited<T>)
         } catch (err) {
+          // why: the error goes to the caller's promise, which answers the call that waited in the line.
           reject(err)
         }
       })
@@ -261,6 +262,7 @@ export class WriteLine {
       try {
         return Promise.resolve(runSteps(steps.steps))
       } catch (err) {
+        // why: the error goes to the caller's promise, as every answer of `long` does.
         return Promise.reject(err)
       }
     }
@@ -480,6 +482,7 @@ export class WriteLine {
           asCaller(() => hooks.changed())
           lastChanged = performance.now() - at
         } catch (err) {
+          // why: fail rolls the write back and hands the error to the call's promise.
           return fail(err)
         }
         sliceRan(start)
@@ -502,6 +505,7 @@ export class WriteLine {
           db.pragma('wal_autocheckpoint = 0')
           db.exec('COMMIT')
         } catch (err) {
+          // why: fail rolls the write back and hands the error to the call's promise.
           return fail(err)
         }
         const now = performance.now()
@@ -549,6 +553,7 @@ export class WriteLine {
       hooks.begin()
       db.exec('BEGIN IMMEDIATE')
     } catch (err) {
+      // why: fail ends the write and hands the error to the call's promise.
       return fail(err)
     }
     // The first slice runs in the call's own task; with the rest asked for, all of it.

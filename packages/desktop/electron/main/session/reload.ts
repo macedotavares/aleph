@@ -438,7 +438,7 @@ export function installReload(s: SessionOpen): void {
     try {
       byHeading = reloadByFiles(s.db, reload, { syncTagTemplate: loadBroadcast, ...(wait ? {} : { long: LONG_ROWS }) })
     } catch (err) {
-      // A file the jobs process read is another by now: no try wrote anything, and the next read takes it.
+      // why: a Stale file waits for the next read, no try having written anything; any other error goes to rebuild, which logs it and builds the index from the files.
       if (err instanceof Stale) return 'wait'
       return rebuild(refused(err))
     }

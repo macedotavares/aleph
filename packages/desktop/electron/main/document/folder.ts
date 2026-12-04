@@ -116,7 +116,9 @@ export class DocumentFolder {
         .filter(d => d.isDirectory() && d.name !== this.device && !d.name.startsWith('.'))
         .map(d => d.name)
         .sort()
-    } catch {
+    } catch (err) {
+      // why: with no devices folder yet no other device has written; any other failure is printed, since their edits go unread.
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[document] the other devices could not be listed:', err)
       return []
     }
   }
@@ -137,7 +139,9 @@ export class DocumentFolder {
         ...(typeof read.used === 'number' ? { used: read.used } : {}),
         ...(isTenure(read.writes) ? { writes: read.writes } : {}),
       }
-    } catch {
+    } catch (err) {
+      // why: a device that wrote no file yet has no facts; a file that won't read or parse is printed, since its tenure goes unheard.
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the facts of device ${device} could not be read:`, err)
       return null
     }
   }
@@ -146,7 +150,9 @@ export class DocumentFolder {
   deviceWrittenAt(device: string): number | null {
     try {
       return Math.floor(statSync(join(this.dirOf(device), 'device.json')).mtimeMs)
-    } catch {
+    } catch (err) {
+      // why: a device that wrote no file yet has no time; any other failure is printed, since the device then reads as never heard from.
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the time of device ${device}'s file could not be read:`, err)
       return null
     }
   }
@@ -158,7 +164,7 @@ export class DocumentFolder {
     try {
       if (readFileSync(path, 'utf8') === text) return
     } catch {
-      // Not written yet.
+      // why: the read only skips a write that changes nothing; a file not written yet, or one that won't read, is written below, and that write throws on its own failure.
     }
     mkdirSync(this.deviceDir, { recursive: true })
     const staged = `${path}.writing`
@@ -193,7 +199,9 @@ export class DocumentFolder {
     let months: string[]
     try {
       months = readdirSync(root).filter(m => /^\d{4}-\d{2}$/u.test(m)).sort()
-    } catch {
+    } catch (err) {
+      // why: a device that wrote no log yet has none to read; any other failure is printed, since its edits go unread.
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the logs of device ${device} could not be listed:`, err)
       return out
     }
     for (const month of months) {
@@ -253,14 +261,17 @@ export class DocumentFolder {
     let versions: string[]
     try {
       versions = readdirSync(this.documentDir).filter(v => !v.endsWith('.partial')).sort()
-    } catch {
+    } catch (err) {
+      // why: a folder no device has seeded yet has no base; any other failure is printed, since the folder then reads as holding none.
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[document] the bases could not be listed:', err)
       return null
     }
     for (const v of versions.reverse()) {
       try {
         return JSON.parse(readFileSync(join(this.documentDir, v, 'manifest.json'), 'utf8')) as BaseManifest
-      } catch {
-        // Not complete: an older one serves.
+      } catch (err) {
+        // why: a base's manifest is written before the base takes its name, so one missing is a sync still arriving and an older base serves; a manifest that won't parse is printed.
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the manifest of base ${v} could not be read:`, err)
       }
     }
     return null

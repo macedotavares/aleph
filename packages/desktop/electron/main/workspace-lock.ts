@@ -26,7 +26,7 @@ function lockFileFor(folder: string, lockDir: string): string {
   try {
     real = realpathSync.native(folder)
   } catch {
-    // A folder that can't be resolved is keyed by the path as given.
+    // why: a folder that can't be resolved is keyed by the path as given, which every opener of that path shares.
   }
   const key = createHash('sha256').update(real).digest('hex').slice(0, 32)
   return join(lockDir, `${key}.lock`)
@@ -39,6 +39,7 @@ function isAlive(pid: number): boolean {
     process.kill(pid, 0)
     return true
   } catch (err) {
+    // why: signal 0 throws ESRCH for a pid that is gone and EPERM for one that runs under another user; the code is the answer.
     return (err as NodeJS.ErrnoException).code === 'EPERM'
   }
 }
@@ -47,6 +48,7 @@ function readOwner(file: string): number {
   try {
     return Number.parseInt(readFileSync(file, 'utf8').trim(), 10)
   } catch {
+    // why: a lock file gone or unreadable names no owner; NaN reads as no live process, so the caller takes the lock over as stale, as it does after a crash.
     return Number.NaN
   }
 }

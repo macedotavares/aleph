@@ -357,6 +357,7 @@ export function buildStamp(): string {
     try {
       stamp = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 16)
     } catch {
+      // why: the stamp only names the build in History's versions; a bundle that can't be read is named 'unknown', and nothing is written from it.
       stamp = 'unknown'
     }
   }
