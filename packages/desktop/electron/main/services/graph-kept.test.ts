@@ -765,6 +765,25 @@ describe('the kept graph', () => {
     expect(db.prepare('SELECT x, y FROM graph_layout WHERE slot = ?').raw().get(last)).toEqual([last + 5, 5 - last])
   })
 
+  // A change to a node many rows link to reads its own rows alone (ME9): the links into it are other
+  // rows', each logged when it changes, so the settle reads them only when whether the node ends a
+  // link may have changed. A tag added to it is such a change, counted by the statements it and its
+  // settle run.
+  it('settles a tag added to a node that rows link to without reading the links into it', () => {
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    settleGraph(db)
+    for (let i = 0; i < 30; i++) createBlock(ctx, `Mention ${String(i)} of [[id:${WRITE}][the thing]]`, null, HOME, `zz${String(i).padStart(2, '0')}`)
+    settleGraph(db)
+    takeGraphDelta(db)
+    const tagged = statementsOf(() => {
+      addTag(ctx, WRITE, 'idea')
+      settleGraph(db)
+    })
+    // 108 statements with the rule, 173 with every block reading its links in, at 30 rows linking.
+    expect(tagged).toBeLessThanOrEqual(130)
+    expect(shapeOf(kept(db))).toEqual(shapeOf(whole(db)))
+  })
+
   it('builds the same graph again from the same index', () => {
     settleGraph(db)
     const before = shapeOf(kept(db))
