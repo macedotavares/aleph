@@ -27,9 +27,10 @@
 // `corner-shape: round`. Adding to ALLOWED_RADII is the wrong fix unless the
 // shape can't be drawn with a token.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { cssRules, filesUnder } from '../../test-support/css-rule.js'
 
 const ROOT = resolve(process.cwd(), 'src')
 const STYLES = join(ROOT, 'styles')
@@ -41,20 +42,8 @@ const TOKENS: Record<string, string> = { '--radius-xs': '7px', '--radius-sm': '1
 
 const stripComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '')
 
-interface Rule { file: string; selector: string; body: string }
-
 /** Every rule of every stylesheet in src/styles, comments off. */
-function rules(): Rule[] {
-  const out: Rule[] = []
-  for (const file of readdirSync(STYLES).filter((f) => f.endsWith('.css')).sort()) {
-    const css = stripComments(readFileSync(join(STYLES, file), 'utf8'))
-    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const selector = m[1]!.split(/\s+/).join(' ').trim()
-      if (selector && !selector.startsWith('@')) out.push({ file, selector, body: m[2]! })
-    }
-  }
-  return out
-}
+const rules = () => cssRules(STYLES)
 
 /** The value a rule gives a property, or null. */
 function valueOf(body: string, prop: string): string | null {
@@ -153,11 +142,7 @@ describe('every corner follows the squircle', () => {
   })
 
   it('--radius-pill appears nowhere', () => {
-    const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
-      const path = join(dir, name)
-      return statSync(path).isDirectory() ? walk(path) : [path]
-    })
-    const files = walk(ROOT).filter((f) => /\.(css|tsx?)$/.test(f) && !/corners\.test\.ts$/.test(f))
+    const files = filesUnder(ROOT).filter((f) => /\.(css|tsx?)$/.test(f) && !/corners\.test\.ts$/.test(f))
     const hits = files.filter((f) => readFileSync(f, 'utf8').includes('--radius-pill')).map((f) => relative(ROOT, f))
     expect(hits, '`--radius-pill` meant a panel in one place and a pill in another: use --radius-lg or --radius-full with `corner-shape: round`.').toEqual([])
   })

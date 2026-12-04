@@ -46,9 +46,10 @@
 // allow-list is the wrong fix unless the component cannot draw it, and then
 // the component grows, not the list.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { cssRules, filesUnder } from '../../test-support/css-rule.js'
 
 const ROOT = resolve(process.cwd(), 'src')
 const STYLES = join(ROOT, 'styles')
@@ -127,14 +128,7 @@ const BOX_PROPS = ['height', 'min-height', 'border', 'border-color', 'border-wid
 
 const FIELD_BASE = ['input', 'input-box', 'input-box-control', 'input--bare', 'input--inline', 'input--word', 'input--large', 'input--dense', 'input--floating']
 
-function walk(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name)
-    return statSync(path).isDirectory() ? walk(path) : [path]
-  })
-}
-
-const sources = walk(ROOT)
+const sources = filesUnder(ROOT)
   .filter((f) => f.endsWith('.tsx') && !/\.test\.tsx$/.test(f))
   .map((f) => ({ file: relative(ROOT, f), text: stripComments(readFileSync(f, 'utf8')) }))
 
@@ -231,19 +225,14 @@ function splitTop(text: string, separators: RegExp): string[] {
 
 function boxRules(isFieldClass: (c: string) => boolean): string[] {
   const found: string[] = []
-  for (const file of readdirSync(STYLES).filter((f) => f.endsWith('.css') && f !== 'primitives.css' && f !== 'tokens.css').sort()) {
-    const css = readFileSync(join(STYLES, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const selector = m[1]!.split(/\s+/).join(' ').trim()
-      if (!selector || selector.startsWith('@')) continue
-      const declared = BOX_PROPS.filter((p) => new RegExp(`(^|;|\\s)${p}\\s*:`).test(m[2]!))
-      if (declared.length === 0) continue
-      for (const part of splitTop(selector, /,/)) {
-        const last = splitTop(part.trim(), /[\s>+~]/).pop() ?? ''
-        const compound = last.replace(/::?[\w-]+(\([^)]*\))?/g, '')
-        const hit = [...compound.matchAll(/\.([\w-]+)/g)].some((c) => isFieldClass(c[1]!))
-        if (hit) found.push(`${file}: ${selector}`)
-      }
+  for (const { file, selector, body } of cssRules(STYLES, (f) => f !== 'primitives.css' && f !== 'tokens.css')) {
+    const declared = BOX_PROPS.filter((p) => new RegExp(`(^|;|\\s)${p}\\s*:`).test(body))
+    if (declared.length === 0) continue
+    for (const part of splitTop(selector, /,/)) {
+      const last = splitTop(part.trim(), /[\s>+~]/).pop() ?? ''
+      const compound = last.replace(/::?[\w-]+(\([^)]*\))?/g, '')
+      const hit = [...compound.matchAll(/\.([\w-]+)/g)].some((c) => isFieldClass(c[1]!))
+      if (hit) found.push(`${file}: ${selector}`)
     }
   }
   return [...new Set(found)]
