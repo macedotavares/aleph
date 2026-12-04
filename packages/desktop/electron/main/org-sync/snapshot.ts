@@ -76,10 +76,10 @@ import { executeSearchQuery, getSearchQuery } from '../services/search.js'
 import { getBlockView, placeInView } from '../services/views.js'
 
 /** How long after the last save the snapshot waits for quiet. */
-export const SNAPSHOT_QUIET_MS = 10_000
+const SNAPSHOT_QUIET_MS = 10_000
 
 /** How long after the first save it hasn't taken it waits at most. */
-export const SNAPSHOT_MAX_WAIT_MS = 60_000
+const SNAPSHOT_MAX_WAIT_MS = 60_000
 
 /** How long a quit waits for the snapshot's searches (the author's answer of 2026-10-21). */
 export const SNAPSHOT_QUIT_WAIT_MS = 2_000
@@ -534,7 +534,7 @@ function filtersOf(snapshot: GraphSnapshot): Map<string, SnapshotFilter> {
  * the top level, written by `writeSnapshot`; a file that holds neither
  * reads as none.
  */
-export async function readSnapshotShas(folder: string): Promise<{ orgSha256: string; resultsSha256: string } | null> {
+async function readSnapshotShas(folder: string): Promise<{ orgSha256: string; resultsSha256: string } | null> {
   try {
     const raw = await readFile(join(folder, SETTINGS_DIR, SNAPSHOT_FILE), 'utf8')
     const field = (name: string): string | null => {

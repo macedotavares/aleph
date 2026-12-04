@@ -135,7 +135,7 @@ export function loadWorkspace(db: Database, content: string, opts: LoadOptions =
  * every soft-deleted block on each reload, which is the historic
  * pill-resurrection bug.
  */
-export function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
+function loadIntoSqlite(db: Database, content: string, opts: LoadOptions = {}): void {
   const now = opts.now ?? Date.now()
   const zone = opts.zone ?? hostTimeZone()
   const grafted = opts.trash === undefined ? null : graftTrash(parse(content, zone), parse(opts.trash, zone))
@@ -625,7 +625,7 @@ export interface TreeBlock {
 }
 
 /** A placement line: another block's place under the heading above. */
-export interface TreeLink {
+interface TreeLink {
   kind: 'link'
   target: string
   parentId: string
@@ -857,7 +857,7 @@ export function writeTagFieldSettings(db: Database, definitions: readonly Defini
   db.prepare('DELETE FROM tag_field_settings WHERE property_id NOT IN (SELECT id FROM property_definitions)').run()
 }
 
-export function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
+function writeTree(db: Database, steps: readonly TreeStep[], now: number, lookups: TreeLookups, scope: TreeScope = EVERYTHING): void {
   const writes = writeTreeSteps(db, steps, now, lookups, scope)
   while (writes.next().done !== true);
 }
@@ -1382,7 +1382,7 @@ export function collapseDuplicatePlacements(db: Database, among?: readonly strin
   ).run(amongParam(among))
 }
 
-export function runRepairPasses(
+function runRepairPasses(
   db: Database,
   now: number,
   trashedSet: Set<string>,

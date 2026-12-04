@@ -38,7 +38,7 @@ export function locateGit(candidates: readonly string[]): string | null {
   return null
 }
 
-export function gitEnvironment(binary: string, gitDir: string, date?: number): NodeJS.ProcessEnv {
+function gitEnvironment(binary: string, gitDir: string, date?: number): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     GIT_DIR: gitDir,
     // Commands git runs itself (a repack runs pack-objects) are this binary.

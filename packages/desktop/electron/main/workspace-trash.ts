@@ -110,7 +110,7 @@ export function unwrittenBeside(db: Database, leftOut: readonly string[], trash:
  * the index holds that the files leave out, holding rows, and the trash file
  * doesn't hold, and each trash row the trash file leaves out.
  */
-export function unwrittenAmong(db: Database, asked: readonly string[], carries: Carried, trash: RenderedTrash): string[] {
+function unwrittenAmong(db: Database, asked: readonly string[], carries: Carried, trash: RenderedTrash): string[] {
   if (asked.length === 0) return []
   const json = JSON.stringify(asked)
   const live = new Set(db.prepare('SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?))').pluck().all(json) as string[])

@@ -41,7 +41,7 @@ import { unwrittenAfter } from './workspace-trash.js'
 /** The files a group renders at most (decision 23). */
 export const SAVE_GROUP_FILES = 8
 /** A group closes once its files' recorded sizes pass this. */
-export const SAVE_GROUP_CHARS = 32 * 1024 * 1024
+const SAVE_GROUP_CHARS = 32 * 1024 * 1024
 
 export interface SaveJob extends SaveAsk {
   kind: 'save'

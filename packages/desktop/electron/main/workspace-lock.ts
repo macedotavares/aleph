@@ -15,7 +15,7 @@ import { mkdirSync, openSync, readFileSync, realpathSync, rmSync, writeSync, clo
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-export const DEFAULT_LOCK_DIR = join(tmpdir(), 'aleph-workspace-locks')
+const DEFAULT_LOCK_DIR = join(tmpdir(), 'aleph-workspace-locks')
 
 export type WorkspaceLock =
   | { held: true; release: () => void }

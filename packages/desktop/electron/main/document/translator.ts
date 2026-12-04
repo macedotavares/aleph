@@ -71,7 +71,7 @@ function holds(map: Loro.LoroMap, key: string): boolean {
 
 /** A block's record set to what the index holds; null takes it away. */
 /** A block's record set to `rec`, key by key where it differs; true when its text was set. */
-export function writeRecord(doc: Loro.LoroDoc, id: string, rec: BlockRecord | null): boolean {
+function writeRecord(doc: Loro.LoroDoc, id: string, rec: BlockRecord | null): boolean {
   const blocks = doc.getMap('blocks')
   try {
     if (rec === null) {
@@ -140,7 +140,7 @@ function writeFields(m: Loro.LoroMap, fields: ReadonlyMap<string, DocumentField>
  * A movable list set to `target`, in order, by the fewest deletes, inserts
  * and moves. A new entry takes what `moved` gives it: where it came from.
  */
-export function setList(list: Loro.LoroMovableList, target: readonly DocumentEntry[], moved: (b: string) => Partial<DocumentEntry> | null): void {
+function setList(list: Loro.LoroMovableList, target: readonly DocumentEntry[], moved: (b: string) => Partial<DocumentEntry> | null): void {
   const want = new Set(target.map(e => e.b))
   const cur = list.toArray() as unknown as DocumentEntry[]
   for (let i = cur.length - 1; i >= 0; i--) {
@@ -196,7 +196,7 @@ export function listOf(doc: Loro.LoroDoc, parent: string, make: boolean): Loro.L
 // --- settings -----------------------------------------------------------------------
 
 /** The rows of `table` belonging to `owner` set to `rows`. */
-export function writeSettings(doc: Loro.LoroDoc, table: SettingsTable, owner: string, rows: readonly SettingsRow[]): void {
+function writeSettings(doc: Loro.LoroDoc, table: SettingsTable, owner: string, rows: readonly SettingsRow[]): void {
   const map = doc.getMap(table.table)
   try {
     const want = new Map(rows.map(r => [r.key, r.value]))

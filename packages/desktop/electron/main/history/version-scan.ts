@@ -37,7 +37,7 @@ export interface Scanned {
 }
 
 /** The bytes of texts a job reads in one call of git, at most: a larger text is read alone. */
-export const SCAN_CALL_BYTES = 64 * 1024 * 1024
+const SCAN_CALL_BYTES = 64 * 1024 * 1024
 
 /** `cat-file --batch`'s answer as each blob's text, by its id: each header names its size in bytes. */
 export function parseBatch(out: string | Buffer): Map<string, string> {

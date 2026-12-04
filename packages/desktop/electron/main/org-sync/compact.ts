@@ -223,7 +223,7 @@ export function settleSearchQueries(db: Database): void {
  * a shown list left equal to the default is the default, and a view left
  * with nothing goes too.
  */
-export function settleViews(db: Database): void {
+function settleViews(db: Database): void {
   const gone = (col: string) =>
     `${col} IS NOT NULL AND (${col} IN (SELECT block_id FROM trash) OR ${col} NOT IN (SELECT id FROM property_definitions))`
   db.prepare(`UPDATE block_views SET sort_by = NULL, sort_property_id = NULL, sort_desc = 0 WHERE ${gone('sort_property_id')} OR (sort_by = 'field' AND sort_property_id IS NULL)`).run()

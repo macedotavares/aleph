@@ -24,7 +24,7 @@ import type { WorkspaceDevice } from '@aleph/shared'
 import type { DeviceFile, DocumentFolder } from './folder.js'
 
 /** A running computer says so this often. */
-export const ROLE_BEAT_MS = 30_000
+const ROLE_BEAT_MS = 30_000
 
 /** A computer silent this long is asleep, quit or offline: it holds nothing. */
 export const ROLE_STALE_MS = 120_000

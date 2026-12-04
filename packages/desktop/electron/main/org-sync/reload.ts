@@ -197,7 +197,7 @@ export type ReloadOptions = Pick<LoadOptions, 'syncTagTemplate'> & {
  * A reload that read some of the folder's files (EA12a): what the others
  * hold is the index's.
  */
-export interface ReadScope {
+interface ReadScope {
   /** The files the texts hold. */
   files: ReadonlySet<string>
   /** Where the index's blocks are written. */
@@ -1388,7 +1388,7 @@ function* settleNamedSteps(
 // ---------------------------------------------------------------------------
 
 /** The files a reload by file read, joined: as the index holds them, and as they load. */
-export interface FilesTexts {
+interface FilesTexts {
   before: string
   after: string
   /** Headings changed on both sides, when `after` merges an edit Aleph holds unsaved. */

@@ -279,7 +279,7 @@ function message(writer: HistoryWriter, build: string, first: boolean, blocks: S
 }
 
 /** Read a commit's message back into its writer and lists. */
-export function parseEntry(commit: string, at: number, body: string): HistoryEntry {
+function parseEntry(commit: string, at: number, body: string): HistoryEntry {
   const field = (name: string) => {
     const line = body.split('\n').find(l => l.startsWith(`${name}: `))
     return line === undefined ? null : line.slice(name.length + 2)

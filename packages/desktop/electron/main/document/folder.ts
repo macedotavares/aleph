@@ -31,7 +31,7 @@ export const PACK_BUCKETS = 64
 export type DocumentRecord = [bucket: number, bytes: Uint8Array]
 
 /** Records as a log or a pack holds them. */
-export function encodeRecords(records: Iterable<DocumentRecord>): Buffer {
+function encodeRecords(records: Iterable<DocumentRecord>): Buffer {
   const parts: Buffer[] = []
   for (const [b, bytes] of records) {
     const head = Buffer.alloc(8)
@@ -43,12 +43,12 @@ export function encodeRecords(records: Iterable<DocumentRecord>): Buffer {
 }
 
 /** The records in `buf` from `at`, up to the first cut short. */
-export function decodeRecords(buf: Buffer, at = 0): DocumentRecord[] {
+function decodeRecords(buf: Buffer, at = 0): DocumentRecord[] {
   return decodeRecordsTo(buf, at).records
 }
 
 /** The records in `buf` from `at`, and where the last whole one ends. */
-export function decodeRecordsTo(buf: Buffer, at = 0): { records: DocumentRecord[]; end: number } {
+function decodeRecordsTo(buf: Buffer, at = 0): { records: DocumentRecord[]; end: number } {
   const records: DocumentRecord[] = []
   while (at + 8 <= buf.length) {
     const b = buf.readUInt32LE(at)

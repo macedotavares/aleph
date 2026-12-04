@@ -59,7 +59,7 @@ import {
 const LAYOUT_DEBOUNCE_MS = 1000
 
 /** A graph node's own place, which a rebuild of the index carries. */
-export interface PositionRow {
+interface PositionRow {
   node_id: string
   x: number
   y: number
@@ -188,7 +188,7 @@ export const WIDTHS: Copy<WidthRow> = {
 }
 
 /** The workspace's settings (EA13c): a row a setting, the file as `workspace-settings.ts` writes it. */
-export const SETTINGS_COPY: Copy<SettingRow> = {
+const SETTINGS_COPY: Copy<SettingRow> = {
   name: 'settings.json',
   parse: (raw, now) => (isObject(raw) ? settingsRows(readSettingsJson(raw), now) : null),
   render: rows => settingsFileText(settingsOfRows(rows)),

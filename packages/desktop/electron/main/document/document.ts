@@ -169,14 +169,14 @@ export function joinWaiting(dir: string, folder: string): boolean {
 }
 
 /** The files the index projects, as the document last saw them: a changed one has it read again. */
-export function filesSignature(db: Database): string {
+function filesSignature(db: Database): string {
   const files = db.prepare('SELECT sha256 FROM org_file_state WHERE id = 1').pluck().get() as string | undefined
   const trash = db.prepare("SELECT sha256 FROM aleph_file_state WHERE name = 'trash.org'").pluck().get() as string | undefined
   return `${files ?? ''}/${trash ?? ''}`
 }
 
 /** The seed's peer, from what it seeds: two computers seeding the same files share it, and different files never do. */
-export function seedPeer(signature: string): bigint {
+function seedPeer(signature: string): bigint {
   const peer = createHash('sha256').update(`aleph-seed/${signature}`).digest().readBigUInt64BE(0)
   return peer === 0n ? 1n : peer
 }

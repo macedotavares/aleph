@@ -83,7 +83,7 @@ const IN = 'IN (SELECT value FROM json_each(?))'
 /** The per-block tables, in the order they are written back. */
 const BLOCK_TABLES = ['block_tags', 'block_properties', 'block_search_queries', 'block_trails', 'block_hidden_fields', 'block_template_declines', 'block_views', 'trash'] as const
 
-export function snapshot(db: Database, blocks: Iterable<string>, parents: Iterable<string>): RowSnapshot {
+function snapshot(db: Database, blocks: Iterable<string>, parents: Iterable<string>): RowSnapshot {
   const b = ids(blocks)
   const p = ids(parents)
   const all = (sql: string, arg: string) => db.prepare(sql).all(arg) as Array<Record<string, unknown>>
@@ -109,7 +109,7 @@ function insertRows(db: Database, table: string, rows: Array<Record<string, unkn
 }
 
 /** Write `snap` back over the rows of `blocks` and the child lists of `parents`. */
-export function applySnapshot(db: Database, blocks: readonly string[], parents: readonly string[], snap: RowSnapshot): void {
+function applySnapshot(db: Database, blocks: readonly string[], parents: readonly string[], snap: RowSnapshot): void {
   const b = ids(blocks)
   const p = ids(parents)
   db.transaction(() => {

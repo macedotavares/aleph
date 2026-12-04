@@ -767,7 +767,7 @@ export function noChanges(): WalkChanges {
 }
 
 /** `into` with `more` added. */
-export function joinChanges(into: WalkChanges, more: WalkChanges): void {
+function joinChanges(into: WalkChanges, more: WalkChanges): void {
   for (const id of more.blocks) into.blocks.add(id)
   for (const id of more.unreached) into.unreached.add(id)
   into.library ||= more.library

@@ -90,9 +90,9 @@ const fromEnv = (name: string, otherwise: number): number => {
 /** The rows from which a write runs in slices. A row costs 0.5 to 1.6 ms at 100,000 blocks. */
 export const LONG_ROWS = fromEnv('ALEPH_LONG_ROWS', 100)
 /** What a slice takes on the main process, its steps and its change set together, ms. */
-export const SLICE_MS = fromEnv('ALEPH_SLICE_MS', 40)
+const SLICE_MS = fromEnv('ALEPH_SLICE_MS', 40)
 /** The least time between two reports of a write's progress, ms: the window counts a write's length from it. */
-export const PROGRESS_MS = LONG_WRITE_PROGRESS_MS
+const PROGRESS_MS = LONG_WRITE_PROGRESS_MS
 /** A wait between two slices, ms, which the tests set to see a write half made. */
 const SLICE_PAUSE_MS = fromEnv('ALEPH_SLICE_PAUSE_MS', 0)
 /** The least a slice's steps get, however long the last change set took, ms. */

@@ -29,7 +29,7 @@ export interface RebuildJob {
   behind?: Array<[string, BehindEntry]>
 }
 
-export type Rebuilt = { ok: true } | { ok: false; error: string }
+type Rebuilt = { ok: true } | { ok: false; error: string }
 
 export interface RebuildBehind {
   done: Promise<Rebuilt>
