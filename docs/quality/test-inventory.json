@@ -1,8 +1,8 @@
 {
  "counts": {
   "org": 34,
-  "shared": 35,
-  "main": 247,
+  "shared": 44,
+  "main": 250,
   "renderer": 140,
   "e2e": 253,
   "quality": 10,
@@ -7056,8 +7056,8 @@
   },
   "packages/desktop/electron/main/change-sets.test.ts": {
    "area": "main",
-   "lines": 680,
-   "tests": 14,
+   "lines": 815,
+   "tests": 18,
    "titles": [
     "a change set names what each write changed > a day's heading written into the table, as a reload of a file edited outside writes it, names the days",
     "a change set names what each write changed > a write drained in slices, then rolled back, leaves the check nothing to miss, and the next write is held as any",
@@ -7072,13 +7072,20 @@
     "a change set names what each write changed > names a search node whose query changed, and a list whose view changed",
     "a change set names what each write changed > names a tag's carriers, and the carriers of the tags extending it, when its fields change",
     "a change set names what each write changed > names a field's carriers when its default or its switch to take the row above's changes",
-    "a random walk over the writer's operations, and the rest of a change set's kinds > ${STEPS} steps, each change set naming what its step changed"
+    "a random walk over the writer's operations, and the rest of a change set's kinds > ${STEPS} steps, each change set naming what its step changed",
+    "a reload by heading's change sets, held to what a window shows > after ${name}, the change set names what the window shows differently",
+    "a reload by heading's change sets, held to what a window shows > after a task ticked, the change set names the lists whose counts changed",
+    "a reload by heading's change sets, held to what a window shows > after the same edits driven a step at a time inside one transaction, the change set of the whole holds",
+    "a reload by heading's change sets, held to what a window shows > after random edits, a few at a time, seed ${String(seed)}"
    ],
    "imports": [
     "packages/desktop/electron/main/change-sets.ts",
     "packages/desktop/electron/main/db/index.ts",
     "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/org-writer.ts",
+    "packages/desktop/electron/main/org-sync/reload.ts",
+    "packages/desktop/electron/main/org-sync/sync.ts",
+    "packages/desktop/electron/main/org-sync/trash-render.ts",
     "packages/desktop/electron/main/services/asset-links.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/calendar-blocks.ts",
@@ -7106,7 +7113,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "550f3400 2026-10-24",
-   "lastCommit": "ee85be76 2026-12-03",
+   "lastCommit": "0b33bb71 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 5,
     "@typescript-eslint/no-non-null-assertion": 23,
@@ -7321,6 +7328,31 @@
    },
    "frozenLintTotal": 6
   },
+  "packages/desktop/electron/main/document/devices-after-a-take.test.ts": {
+   "area": "main",
+   "lines": 93,
+   "tests": 0,
+   "titles": [],
+   "imports": [
+    "packages/desktop/electron/main/db/index.ts",
+    "packages/desktop/electron/main/org-sync/load-files.ts",
+    "packages/desktop/electron/main/org-sync/sync.ts",
+    "packages/desktop/electron/main/org-sync/test-support.ts",
+    "packages/desktop/electron/main/org-sync/trash-render.ts",
+    "packages/desktop/test-support/devices.ts",
+    "packages/desktop/test-support/scenarios.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": true,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "84e3c8df 2026-12-04",
+   "lastCommit": "84e3c8df 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/electron/main/document/devices-cases.test.ts": {
    "area": "main",
    "lines": 33,
@@ -7344,7 +7376,7 @@
   },
   "packages/desktop/electron/main/document/devices.test.ts": {
    "area": "main",
-   "lines": 1606,
+   "lines": 1603,
    "tests": 46,
    "titles": [
     "the crossings (EA13b, §5) > a row moved two ways keeps the later move",
@@ -7427,7 +7459,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "22a45924 2026-11-05",
-   "lastCommit": "fea01b96 2026-12-04",
+   "lastCommit": "aefced82 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 36,
@@ -7740,7 +7772,7 @@
   },
   "packages/desktop/electron/main/found-reload.test.ts": {
    "area": "main",
-   "lines": 775,
+   "lines": 769,
    "tests": 18,
    "titles": [
     "files changed outside Aleph, read in the jobs process > an outside edit reloads through the job, from its part, and the windows hear it",
@@ -7782,6 +7814,7 @@
     "packages/desktop/electron/main/workspace-session.ts",
     "packages/desktop/electron/main/workspace-trash.ts",
     "packages/desktop/test-support/org-text.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
@@ -7798,11 +7831,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 1,
+   "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "28cb105e 2026-11-22",
-   "lastCommit": "cda1143f 2026-12-01",
+   "lastCommit": "27ff14b8 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-empty-function": 2,
@@ -7814,7 +7847,7 @@
   },
   "packages/desktop/electron/main/graph-places.test.ts": {
    "area": "main",
-   "lines": 535,
+   "lines": 528,
    "tests": 21,
    "titles": [
     "a group’s text > is sorted by id, one a line, in whole units, and reads back",
@@ -7852,6 +7885,7 @@
     "packages/desktop/electron/main/workspace-files.ts",
     "packages/desktop/electron/main/workspace-session.ts",
     "packages/desktop/src/lib/held-graph.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -7862,11 +7896,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 2,
+   "fixedWaits": 1,
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "69cf249a 2026-11-12",
-   "lastCommit": "a337ef2f 2026-12-03",
+   "lastCommit": "27ff14b8 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 8,
     "@typescript-eslint/no-unsafe-member-access": 3,
@@ -8521,7 +8555,7 @@
   },
   "packages/desktop/electron/main/live-reload.test.ts": {
    "area": "main",
-   "lines": 417,
+   "lines": 410,
    "tests": 16,
    "titles": [
     "live reload > reloads an edit made outside Aleph with nothing pending, and tells the windows",
@@ -8553,6 +8587,7 @@
     "packages/desktop/electron/main/workspace-folder.ts",
     "packages/desktop/electron/main/workspace-session.ts",
     "packages/desktop/electron/main/workspace-trash.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -8563,11 +8598,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 1,
+   "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e4c174a6 2026-10-19",
-   "lastCommit": "59b582a2 2026-12-03",
+   "lastCommit": "27ff14b8 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 6,
@@ -9535,7 +9570,7 @@
   },
   "packages/desktop/electron/main/org-sync/load-version.test.ts": {
    "area": "main",
-   "lines": 209,
+   "lines": 212,
    "tests": 1,
    "titles": [
     "the load version > holds while what a load of the corpus builds holds"
@@ -9554,7 +9589,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "5e13d051 2026-10-28",
-   "lastCommit": "ce64591c 2026-12-02",
+   "lastCommit": "83ade03d 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/restrict-template-expressions": 4
@@ -9633,7 +9668,7 @@
   },
   "packages/desktop/electron/main/org-sync/org-writer.test.ts": {
    "area": "main",
-   "lines": 1492,
+   "lines": 1475,
    "tests": 36,
    "titles": [
     "a day keeps its drawer with its id alone through a note set and cleared > a note on a day, set and cleared",
@@ -9702,7 +9737,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "762ef237 2026-10-05",
-   "lastCommit": "28e1251d 2026-12-03",
+   "lastCommit": "5ec674da 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/dot-notation": 4,
     "@typescript-eslint/no-non-null-assertion": 58,
@@ -9991,9 +10026,36 @@
    },
    "frozenLintTotal": 15
   },
+  "packages/desktop/electron/main/org-sync/reload-drawer-keys.test.ts": {
+   "area": "main",
+   "lines": 169,
+   "tests": 1,
+   "titles": [
+    "a block that is one link, typed outside Aleph, reloaded by heading (ME6) > becomes a place of its node, as in a load (known: #1332)"
+   ],
+   "imports": [
+    "packages/desktop/electron/main/db/index.ts",
+    "packages/desktop/electron/main/org-sync/load-files.ts",
+    "packages/desktop/electron/main/org-sync/reload.ts",
+    "packages/desktop/electron/main/org-sync/sync.ts",
+    "packages/desktop/electron/main/org-sync/test-support.ts",
+    "packages/desktop/electron/main/org-sync/trash-render.ts",
+    "packages/desktop/electron/main/services/blocks.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "9dd43de5 2026-12-04",
+   "lastCommit": "83ade03d 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/electron/main/org-sync/reload.test.ts": {
    "area": "main",
-   "lines": 2027,
+   "lines": 2016,
    "tests": 44,
    "titles": [
     "a reload by heading builds what a full load of the new text builds > from the text Aleph wrote to the corpus as typed, with the shapes Emacs leaves",
@@ -10063,7 +10125,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "06c2920b 2026-10-28",
-   "lastCommit": "bd3e5b1e 2026-12-04",
+   "lastCommit": "9cd8cbca 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-non-null-assertion": 63,
@@ -10904,7 +10966,7 @@
   },
   "packages/desktop/electron/main/phone-captures.test.ts": {
    "area": "main",
-   "lines": 295,
+   "lines": 288,
    "tests": 11,
    "titles": [
     "the phone’s captures > files a capture at the end of its day, with its id and time, and deletes its file",
@@ -10927,6 +10989,7 @@
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/workspace-index.ts",
     "packages/desktop/electron/main/workspace-session.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -10942,11 +11005,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 1,
+   "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "53613ef4 2026-10-21",
-   "lastCommit": "f266d762 2026-10-28",
+   "lastCommit": "27ff14b8 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/no-unsafe-assignment": 3
@@ -11149,6 +11212,49 @@
    "fakeClock": false,
    "firstCommit": "a337ef2f 2026-12-03",
    "lastCommit": "a337ef2f 2026-12-03",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/desktop/electron/main/reload-rebuild.test.ts": {
+   "area": "main",
+   "lines": 150,
+   "tests": 3,
+   "titles": [
+    "a reload by heading that refuses the files builds the index again > from every file, and the windows hear a reload that names everything",
+    "a reload by heading that refuses the files builds the index again > merged with an edit Aleph holds unsaved, which stays",
+    "a reload by heading that refuses the files builds the index again > leaves the old index in place when the files will not load, and keeps working on it"
+   ],
+   "imports": [
+    "packages/desktop/electron/main/org-sync/sync.ts",
+    "packages/desktop/electron/main/org-sync/test-support.ts",
+    "packages/desktop/electron/main/services/blocks.ts",
+    "packages/desktop/electron/main/workspace-session.ts",
+    "packages/desktop/test-support/session-waits.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [
+    {
+     "module": "electron",
+     "kind": "electron",
+     "file": null
+    },
+    {
+     "module": "./org-sync/reload.js",
+     "kind": "own",
+     "file": "packages/desktop/electron/main/org-sync/reload.ts"
+    },
+    {
+     "module": "./open-workspace.js",
+     "kind": "own",
+     "file": "packages/desktop/electron/main/open-workspace.ts"
+    }
+   ],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "c64f36fb 2026-12-04",
+   "lastCommit": "27ff14b8 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -16289,7 +16395,7 @@
   },
   "packages/desktop/electron/main/workspace-files.test.ts": {
    "area": "main",
-   "lines": 235,
+   "lines": 228,
    "tests": 11,
    "titles": [
     "the copies’ files > reads each shape back from the text it writes",
@@ -16310,7 +16416,8 @@
     "packages/desktop/electron/main/org-sync/test-support.ts",
     "packages/desktop/electron/main/services/asset-widths.ts",
     "packages/desktop/electron/main/workspace-files.ts",
-    "packages/desktop/electron/main/workspace-session.ts"
+    "packages/desktop/electron/main/workspace-session.ts",
+    "packages/desktop/test-support/session-waits.ts"
    ],
    "mocks": [
     {
@@ -16320,11 +16427,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 1,
+   "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "31e2777c 2026-10-20",
-   "lastCommit": "69cf249a 2026-11-12",
+   "lastCommit": "27ff14b8 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -16495,7 +16602,7 @@
   },
   "packages/desktop/electron/main/workspace-trash.test.ts": {
    "area": "main",
-   "lines": 246,
+   "lines": 239,
    "tests": 10,
    "titles": [
     "what a rebuild loads > the folder’s file as recorded; the index’s own when it is missing or unreadable",
@@ -16523,6 +16630,7 @@
     "packages/desktop/electron/main/workspace-files.ts",
     "packages/desktop/electron/main/workspace-session.ts",
     "packages/desktop/electron/main/workspace-trash.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/desktop/test-support/unreadable-files.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
@@ -16540,11 +16648,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 1,
+   "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2ced7a8f 2026-10-22",
-   "lastCommit": "3d7f4df6 2026-12-03",
+   "lastCommit": "27ff14b8 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 12
    },
@@ -16601,7 +16709,7 @@
   },
   "packages/desktop/electron/main/writer-role.test.ts": {
    "area": "main",
-   "lines": 737,
+   "lines": 731,
    "tests": 15,
    "titles": [
     "which computer writes the files > is the one you use; the other’s edits reach the files through its log",
@@ -16638,6 +16746,7 @@
     "packages/desktop/electron/main/workspace-session.ts",
     "packages/desktop/electron/main/workspace-settings.ts",
     "packages/desktop/test-support/org-text.ts",
+    "packages/desktop/test-support/session-waits.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
    ],
@@ -16649,11 +16758,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 1,
+   "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "c7dd180e 2026-11-05",
-   "lastCommit": "6957a57d 2026-12-01",
+   "lastCommit": "27ff14b8 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 8,
@@ -21512,7 +21621,7 @@
   },
   "packages/org/src/cut.test.ts": {
    "area": "org",
-   "lines": 471,
+   "lines": 450,
    "tests": 13,
    "titles": [
     "a file cut by heading > renders back to its text from the node it is named for alone",
@@ -21534,6 +21643,7 @@
     "packages/org/src/serialize-types.ts",
     "packages/org/src/serialize.ts",
     "packages/org/src/types.ts",
+    "packages/org/test-support/org-tests.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -21542,7 +21652,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "1ef6fe39 2026-11-14",
-   "lastCommit": "28e1251d 2026-12-03",
+   "lastCommit": "f18bdc78 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 30,
     "@typescript-eslint/restrict-template-expressions": 14,
@@ -21640,7 +21750,7 @@
   },
   "packages/org/src/folder.test.ts": {
    "area": "org",
-   "lines": 266,
+   "lines": 257,
    "tests": 13,
    "titles": [
     "the folder > cuts the tree into a file per anchor, year, month and Library month",
@@ -21662,6 +21772,7 @@
     "packages/org/src/serialize-types.ts",
     "packages/org/src/serialize.ts",
     "packages/org/src/types.ts",
+    "packages/org/test-support/org-tests.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -21670,7 +21781,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "23226e86 2026-10-28",
-   "lastCommit": "77949332 2026-12-04",
+   "lastCommit": "f18bdc78 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1,
     "@typescript-eslint/restrict-template-expressions": 1
@@ -22149,7 +22260,7 @@
   },
   "packages/org/src/part.test.ts": {
    "area": "org",
-   "lines": 743,
+   "lines": 732,
    "tests": 29,
    "titles": [
     "a changed file read in part (EA15b part 4) > keeps a node’s Properties outline whole with the node, when one value changes",
@@ -22186,6 +22297,7 @@
     "packages/org/src/cut.ts",
     "packages/org/src/parse.ts",
     "packages/org/src/part.ts",
+    "packages/org/test-support/org-tests.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -22194,7 +22306,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0b77ac2d 2026-11-22",
-   "lastCommit": "a75194ce 2026-11-26",
+   "lastCommit": "f18bdc78 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 39,
@@ -22697,6 +22809,30 @@
    },
    "frozenLintTotal": 20
   },
+  "packages/shared/src/document.test.ts": {
+   "area": "shared",
+   "lines": 50,
+   "tests": 5,
+   "titles": [
+    "the document’s buckets > hash an id as FNV-1a does, which the phone computes alike",
+    "the document’s buckets > fall in the document’s 4,096 buckets unless asked for fewer",
+    "the document’s buckets > group the Graph’s places by the bucket’s share of 64 groups",
+    "the entries of a child list > continue the place a move started from: the first origin, the move’s own from, or the parent",
+    "the entries of a child list > rank a move above a place never moved, and of two moves the later, then the greater device"
+   ],
+   "imports": [
+    "packages/shared/src/document.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "f935715d 2026-12-04",
+   "lastCommit": "f935715d 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/shared/src/formula/canonical.test.ts": {
    "area": "shared",
    "lines": 51,
@@ -23011,6 +23147,29 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/shared/src/org-code-typed.test.ts": {
+   "area": "shared",
+   "lines": 37,
+   "tests": 4,
+   "titles": [
+    "the backticks the editor reads as typed > pair up from the left, each pair a span that takes in both marks",
+    "the backticks the editor reads as typed > leave an empty pair, a pair padded with a space and a lone backtick as text",
+    "the backticks the editor reads as typed > leave Org’s own markers as text, which the writer escapes",
+    "the backticks the editor reads as typed > cut a text into its text and its code, the code marked as Org writes it"
+   ],
+   "imports": [
+    "packages/shared/src/org-code.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "c2de63f5 2026-12-04",
+   "lastCommit": "c2de63f5 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/shared/src/org-code.test.ts": {
    "area": "shared",
    "lines": 158,
@@ -23126,6 +23285,29 @@
    "fakeClock": false,
    "firstCommit": "a7ef94e1 2026-10-14",
    "lastCommit": "a7ef94e1 2026-10-14",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/shared/src/origin.test.ts": {
+   "area": "shared",
+   "lines": 29,
+   "tests": 4,
+   "titles": [
+    "where a block came from > reads each origin the drawer holds, with or without the mark of an edit",
+    "where a block came from > says it in words for the tooltip",
+    "where a block came from > adds the app that changed the block since the last edit, with or without an origin",
+    "where a block came from > says nothing for a block typed by hand that no app changed"
+   ],
+   "imports": [
+    "packages/shared/src/origin.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "f935715d 2026-12-04",
+   "lastCommit": "f935715d 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -23405,6 +23587,37 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/shared/src/snapshot-format.test.ts": {
+   "area": "shared",
+   "lines": 166,
+   "tests": 12,
+   "titles": [
+    "a snapshot checked against its format > is named as the phone looks for it, at the versions the doc gives",
+    "a snapshot checked against its format > has no problem when it is one",
+    "a snapshot checked against its format > names what is not an object",
+    "a snapshot checked against its format > names a wrong version, time or checksum",
+    "a snapshot checked against its format > names a root, a pin or a day that names no node, and a day that is no date",
+    "a snapshot checked against its format > names a tag with no id, an icon that is no image and a field that is no field",
+    "a snapshot checked against its format > names a node that is wrong in its title, times, kind or task",
+    "a snapshot checked against its format > names a run that is no run or links to no node, and a list that is no list",
+    "a snapshot checked against its format > names a filter, and the rows it shows, that are wrong",
+    "a snapshot checked against its format > names a field’s values that are wrong or name no field, and lets a loose key stand",
+    "a capture checked against its format > has no problem when it is one",
+    "a capture checked against its format > says what a capture holds when it is not one"
+   ],
+   "imports": [
+    "packages/shared/src/snapshot-format.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "f935715d 2026-12-04",
+   "lastCommit": "f935715d 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/shared/src/system-variables.test.ts": {
    "area": "shared",
    "lines": 29,
@@ -23478,6 +23691,30 @@
    },
    "frozenLintTotal": 4
   },
+  "packages/shared/src/types/assets.test.ts": {
+   "area": "shared",
+   "lines": 44,
+   "tests": 5,
+   "titles": [
+    "an attachment’s name and link > writes a file link with its label escaped as Org does",
+    "an attachment’s name and link > names a pasted file by its moment to the second and the type’s extension",
+    "what a file’s name draws under its row > draws an image in place for each image extension, in any case",
+    "what a file’s name draws under its row > draws a PDF, audio and video as their own figures",
+    "what a file’s name draws under its row > draws nothing for a name with no extension or one that is a chip"
+   ],
+   "imports": [
+    "packages/shared/src/types/assets.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "c5848758 2026-12-04",
+   "lastCommit": "c5848758 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/shared/src/types/capture.test.ts": {
    "area": "shared",
    "lines": 81,
@@ -23533,6 +23770,89 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/shared/src/types/property-capabilities.test.ts": {
+   "area": "shared",
+   "lines": 79,
+   "tests": 7,
+   "titles": [
+    "what each field type allows > lets Free and Number carry options and suggestions, and Free alone take only nodes",
+    "what each field type allows > reads a type no one knows, or none, as Free",
+    "what each field type allows > answers each switch from its column",
+    "what each field type allows > reads a Values word this build does not know as freeform",
+    "what each field type allows > keeps the stored Values choice and binds it only on a type it applies to",
+    "what each field type allows > offers saved suggestions on a type that takes them unless its cells take only nodes",
+    "what each field type allows > lists what points at a value on Free and on fixed options, and keeps only a pick on fixed and nodes"
+   ],
+   "imports": [
+    "packages/shared/src/types/block.ts",
+    "packages/shared/src/types/property-capabilities.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "f935715d 2026-12-04",
+   "lastCommit": "f935715d 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/shared/src/types/search-query.test.ts": {
+   "area": "shared",
+   "lines": 153,
+   "tests": 10,
+   "titles": [
+    "the words of a search that a query’s tree is asked > names the texts its meaning clauses ask for, trimmed, through every kind of group",
+    "the words of a search that a query’s tree is asked > finds a meaning clause anywhere in the tree",
+    "the words of a search that a query’s tree is asked > finds a meaning clause under a not, which no query may hold",
+    "the words of a search that a query’s tree is asked > reads the clock for a time within N days or on today, and a date against now or today",
+    "the words of a search that a query’s tree is asked > is kept by a re-test of the blocks a write changes unless it reads the clock",
+    "the node a search names as this one > knows its two names, each with its label",
+    "the node a search names as this one > names each by its block in a relation, a property’s values and any group around them, and by the missing id where there is none",
+    "the node a search names as this one > leaves a clause with no relation or values as it is",
+    "a tag clause and an empty query > reads a tag clause with no op as has-any, and with no tags as none",
+    "a tag clause and an empty query > has no filter, and the default limit is 200"
+   ],
+   "imports": [
+    "packages/shared/src/types/search.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "deb08ff7 2026-12-04",
+   "lastCommit": "deb08ff7 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/shared/src/types/settings-readers.test.ts": {
+   "area": "shared",
+   "lines": 60,
+   "tests": 7,
+   "titles": [
+    "the sidebar’s settings as stored > fall back to the defaults for what is not an object",
+    "the sidebar’s settings as stored > hand out a copy of the defaults, so a change to it leaves them whole",
+    "the sidebar’s settings as stored > keep a count from 1 to 50 and drop any other",
+    "the sidebar’s settings as stored > keep the sections’ order and what is shown, once each, and put a section left out last, shown",
+    "the Library’s view as stored > is the default for what is not an object, and for a view that is not one",
+    "the Library’s view as stored > is no view when it was turned off, or when no line holds a word",
+    "the Library’s view as stored > keeps each line trimmed and the lines it has no word for as null"
+   ],
+   "imports": [
+    "packages/shared/src/types/library-settings.ts",
+    "packages/shared/src/types/sidebar.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "c5848758 2026-12-04",
+   "lastCommit": "c5848758 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/shared/src/types/tag-color.test.ts": {
    "area": "shared",
    "lines": 37,
@@ -23552,6 +23872,39 @@
    "fakeClock": false,
    "firstCommit": "35da58ed 2026-09-30",
    "lastCommit": "12dcb1ee 2026-11-13",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
+  "packages/shared/src/types/view-drawer.test.ts": {
+   "area": "shared",
+   "lines": 141,
+   "tests": 13,
+   "titles": [
+    "a view’s drawer words > write a sort as its key and direction, and a field’s sort by its drawer key",
+    "a view’s drawer words > read a sort back, in either case, with asc or desc or neither",
+    "a view’s drawer words > read no sort from words that are none",
+    "a view’s drawer words > write and read a group by its field’s drawer key",
+    "a view’s drawer words > read the one filter there is",
+    "a view’s drawer words > write a filter’s query as JSON, and none for a query that filters nothing",
+    "a view’s drawer words > read a filter’s query back, and none from text that is not one",
+    "a view’s drawer words > write what rows show as the path, then each field, or none",
+    "a view’s drawer words > read what rows show back, once for each field and in order, passing over words that are none",
+    "the fields a view shows > are its own list, or the sort’s field when it has none",
+    "the fields a view shows > keep a list equal to the default as the default",
+    "a list with no view > is one with nothing set, an empty list of shown fields included",
+    "a list with no view > is not one once anything is set"
+   ],
+   "imports": [
+    "packages/shared/src/types/search.ts",
+    "packages/shared/src/types/view.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "c382e769 2026-12-04",
+   "lastCommit": "c382e769 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -24508,6 +24861,7 @@
     "packages/desktop/electron/main/db/kept-fills.test.ts",
     "packages/desktop/electron/main/db/links.test.ts",
     "packages/desktop/electron/main/db/search-words.test.ts",
+    "packages/desktop/electron/main/document/devices-after-a-take.test.ts",
     "packages/desktop/electron/main/document/devices.test.ts",
     "packages/desktop/electron/main/document/document.test.ts",
     "packages/desktop/electron/main/document/reader-columns.test.ts",
@@ -24542,6 +24896,7 @@
     "packages/desktop/electron/main/org-sync/property-options-roundtrip.test.ts",
     "packages/desktop/electron/main/org-sync/property-value-modes.test.ts",
     "packages/desktop/electron/main/org-sync/property-values-roundtrip.test.ts",
+    "packages/desktop/electron/main/org-sync/reload-drawer-keys.test.ts",
     "packages/desktop/electron/main/org-sync/reload.test.ts",
     "packages/desktop/electron/main/org-sync/reserved-keys.test.ts",
     "packages/desktop/electron/main/org-sync/row-ids-and-times.test.ts",
@@ -25063,6 +25418,7 @@
   },
   "packages/desktop/electron/main/org-sync/load-files.ts": {
    "tests": [
+    "packages/desktop/electron/main/document/devices-after-a-take.test.ts",
     "packages/desktop/electron/main/labels-catch-up.test.ts",
     "packages/desktop/electron/main/live-reload.test.ts",
     "packages/desktop/electron/main/org-sync/bare-link-lines.test.ts",
@@ -25071,6 +25427,7 @@
     "packages/desktop/electron/main/org-sync/kept-index.test.ts",
     "packages/desktop/electron/main/org-sync/load-version.test.ts",
     "packages/desktop/electron/main/org-sync/properties-outline.test.ts",
+    "packages/desktop/electron/main/org-sync/reload-drawer-keys.test.ts",
     "packages/desktop/electron/main/org-sync/reload.test.ts",
     "packages/desktop/electron/main/rebuild-behind.test.ts",
     "packages/desktop/electron/main/services/tag-deletion.test.ts",
@@ -25273,8 +25630,10 @@
   },
   "packages/desktop/electron/main/org-sync/reload.ts": {
    "tests": [
+    "packages/desktop/electron/main/change-sets.test.ts",
     "packages/desktop/electron/main/home-zone.test.ts",
     "packages/desktop/electron/main/open-workspace.test.ts",
+    "packages/desktop/electron/main/org-sync/reload-drawer-keys.test.ts",
     "packages/desktop/electron/main/org-sync/reload.test.ts",
     "packages/desktop/electron/main/org-sync/value-times.test.ts",
     "packages/desktop/electron/main/statement-scans.test.ts"
@@ -25318,6 +25677,8 @@
   },
   "packages/desktop/electron/main/org-sync/sync.ts": {
    "tests": [
+    "packages/desktop/electron/main/change-sets.test.ts",
+    "packages/desktop/electron/main/document/devices-after-a-take.test.ts",
     "packages/desktop/electron/main/document/devices.test.ts",
     "packages/desktop/electron/main/document/document.test.ts",
     "packages/desktop/electron/main/document/take-progress.test.ts",
@@ -25349,6 +25710,7 @@
     "packages/desktop/electron/main/org-sync/property-options-roundtrip.test.ts",
     "packages/desktop/electron/main/org-sync/property-value-modes.test.ts",
     "packages/desktop/electron/main/org-sync/property-values-roundtrip.test.ts",
+    "packages/desktop/electron/main/org-sync/reload-drawer-keys.test.ts",
     "packages/desktop/electron/main/org-sync/reload.test.ts",
     "packages/desktop/electron/main/org-sync/reserved-keys.test.ts",
     "packages/desktop/electron/main/org-sync/row-ids-and-times.test.ts",
@@ -25366,6 +25728,7 @@
     "packages/desktop/electron/main/org-sync/task-repeat.test.ts",
     "packages/desktop/electron/main/org-sync/trash-render.test.ts",
     "packages/desktop/electron/main/org-sync/value-times.test.ts",
+    "packages/desktop/electron/main/reload-rebuild.test.ts",
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
     "packages/desktop/electron/main/save-pool.test.ts",
@@ -25414,6 +25777,7 @@
   },
   "packages/desktop/electron/main/org-sync/test-support.ts": {
    "tests": [
+    "packages/desktop/electron/main/document/devices-after-a-take.test.ts",
     "packages/desktop/electron/main/document/document.test.ts",
     "packages/desktop/electron/main/document/take-progress.test.ts",
     "packages/desktop/electron/main/first-run.test.ts",
@@ -25442,6 +25806,7 @@
     "packages/desktop/electron/main/org-sync/org-writer.test.ts",
     "packages/desktop/electron/main/org-sync/pipeline-perf.test.ts",
     "packages/desktop/electron/main/org-sync/properties-outline.test.ts",
+    "packages/desktop/electron/main/org-sync/reload-drawer-keys.test.ts",
     "packages/desktop/electron/main/org-sync/reload.test.ts",
     "packages/desktop/electron/main/org-sync/row-ids-and-times.test.ts",
     "packages/desktop/electron/main/org-sync/saved-files-load.test.ts",
@@ -25451,6 +25816,7 @@
     "packages/desktop/electron/main/org-sync/tag-authoring.test.ts",
     "packages/desktop/electron/main/phone-captures.test.ts",
     "packages/desktop/electron/main/rebuild-behind.test.ts",
+    "packages/desktop/electron/main/reload-rebuild.test.ts",
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
     "packages/desktop/electron/main/save-pool.test.ts",
@@ -25481,11 +25847,14 @@
   },
   "packages/desktop/electron/main/org-sync/trash-render.ts": {
    "tests": [
+    "packages/desktop/electron/main/change-sets.test.ts",
+    "packages/desktop/electron/main/document/devices-after-a-take.test.ts",
     "packages/desktop/electron/main/document/devices.test.ts",
     "packages/desktop/electron/main/document/document.test.ts",
     "packages/desktop/electron/main/live-reload.test.ts",
     "packages/desktop/electron/main/org-sync/kept-index.test.ts",
     "packages/desktop/electron/main/org-sync/org-writer.test.ts",
+    "packages/desktop/electron/main/org-sync/reload-drawer-keys.test.ts",
     "packages/desktop/electron/main/org-sync/reload.test.ts",
     "packages/desktop/electron/main/org-sync/saved-files-load.test.ts",
     "packages/desktop/electron/main/org-sync/snapshot.test.ts",
@@ -25726,6 +26095,7 @@
     "packages/desktop/electron/main/org-sync/properties-outline.test.ts",
     "packages/desktop/electron/main/org-sync/property-value-modes.test.ts",
     "packages/desktop/electron/main/org-sync/property-values-roundtrip.test.ts",
+    "packages/desktop/electron/main/org-sync/reload-drawer-keys.test.ts",
     "packages/desktop/electron/main/org-sync/reload.test.ts",
     "packages/desktop/electron/main/org-sync/reserved-keys.test.ts",
     "packages/desktop/electron/main/org-sync/row-ids-and-times.test.ts",
@@ -25746,6 +26116,7 @@
     "packages/desktop/electron/main/phone-captures.test.ts",
     "packages/desktop/electron/main/places.test.ts",
     "packages/desktop/electron/main/rebuild-behind.test.ts",
+    "packages/desktop/electron/main/reload-rebuild.test.ts",
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
     "packages/desktop/electron/main/save-pool.test.ts",
@@ -27199,6 +27570,7 @@
     "packages/desktop/electron/main/org-sync/snapshot.test.ts",
     "packages/desktop/electron/main/phone-captures.test.ts",
     "packages/desktop/electron/main/rebuild-behind.test.ts",
+    "packages/desktop/electron/main/reload-rebuild.test.ts",
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-pool.test.ts",
     "packages/desktop/electron/main/services/trash-view.test.ts",
@@ -28657,6 +29029,13 @@
    "otherImporters": 5,
    "onlyTests": false
   },
+  "packages/shared/src/document.ts": {
+   "tests": [
+    "packages/shared/src/document.test.ts"
+   ],
+   "otherImporters": 1,
+   "onlyTests": false
+  },
   "packages/shared/src/formula/canonical.ts": {
    "tests": [
     "packages/shared/src/formula/canonical.test.ts",
@@ -28746,6 +29125,7 @@
     "packages/desktop/e2e/view-fade.spec.ts",
     "packages/desktop/electron/main/change-sets.test.ts",
     "packages/desktop/electron/main/db/search-words.test.ts",
+    "packages/desktop/electron/main/document/devices-after-a-take.test.ts",
     "packages/desktop/electron/main/document/devices.test.ts",
     "packages/desktop/electron/main/document/document.test.ts",
     "packages/desktop/electron/main/document/take-line.test.ts",
@@ -28785,6 +29165,7 @@
     "packages/desktop/electron/main/org-sync/properties-anchor.test.ts",
     "packages/desktop/electron/main/org-sync/properties-outline.test.ts",
     "packages/desktop/electron/main/org-sync/property-value-modes.test.ts",
+    "packages/desktop/electron/main/org-sync/reload-drawer-keys.test.ts",
     "packages/desktop/electron/main/org-sync/reload.test.ts",
     "packages/desktop/electron/main/org-sync/saved-files-load.test.ts",
     "packages/desktop/electron/main/org-sync/search-criteria.test.ts",
@@ -28801,6 +29182,7 @@
     "packages/desktop/electron/main/org-sync/value-times.test.ts",
     "packages/desktop/electron/main/phone-captures.test.ts",
     "packages/desktop/electron/main/rebuild-behind.test.ts",
+    "packages/desktop/electron/main/reload-rebuild.test.ts",
     "packages/desktop/electron/main/save-away.test.ts",
     "packages/desktop/electron/main/save-job.test.ts",
     "packages/desktop/electron/main/semantic/indexer.test.ts",
@@ -28981,6 +29363,7 @@
   "packages/shared/src/org-code.ts": {
    "tests": [
     "packages/shared/src/formula/stored.test.ts",
+    "packages/shared/src/org-code-typed.test.ts",
     "packages/shared/src/org-code.test.ts",
     "packages/shared/src/org-inline.test.ts",
     "packages/shared/src/row-text.test.ts"
@@ -29015,6 +29398,13 @@
     "packages/shared/src/org-web-link.test.ts"
    ],
    "otherImporters": 3,
+   "onlyTests": false
+  },
+  "packages/shared/src/origin.ts": {
+   "tests": [
+    "packages/shared/src/origin.test.ts"
+   ],
+   "otherImporters": 1,
    "onlyTests": false
   },
   "packages/shared/src/outline-edits.ts": {
@@ -29062,6 +29452,13 @@
    "otherImporters": 3,
    "onlyTests": false
   },
+  "packages/shared/src/snapshot-format.ts": {
+   "tests": [
+    "packages/shared/src/snapshot-format.test.ts"
+   ],
+   "otherImporters": 1,
+   "onlyTests": false
+  },
   "packages/shared/src/system-variables.ts": {
    "tests": [
     "packages/shared/src/system-variables.test.ts"
@@ -29090,10 +29487,18 @@
    "otherImporters": 2,
    "onlyTests": false
   },
+  "packages/shared/src/types/assets.ts": {
+   "tests": [
+    "packages/shared/src/types/assets.test.ts"
+   ],
+   "otherImporters": 1,
+   "onlyTests": false
+  },
   "packages/shared/src/types/block.ts": {
    "tests": [
     "packages/shared/src/outline-edits-gestures.test.ts",
-    "packages/shared/src/outline-edits.test.ts"
+    "packages/shared/src/outline-edits.test.ts",
+    "packages/shared/src/types/property-capabilities.test.ts"
    ],
    "otherImporters": 16,
    "onlyTests": false
@@ -29122,6 +29527,13 @@
    "otherImporters": 2,
    "onlyTests": false
   },
+  "packages/shared/src/types/library-settings.ts": {
+   "tests": [
+    "packages/shared/src/types/settings-readers.test.ts"
+   ],
+   "otherImporters": 2,
+   "onlyTests": false
+  },
   "packages/shared/src/types/link-preview.ts": {
    "tests": [
     "packages/shared/src/types/link-preview.test.ts"
@@ -29136,6 +29548,28 @@
    "otherImporters": 2,
    "onlyTests": false
   },
+  "packages/shared/src/types/property-capabilities.ts": {
+   "tests": [
+    "packages/shared/src/types/property-capabilities.test.ts"
+   ],
+   "otherImporters": 1,
+   "onlyTests": false
+  },
+  "packages/shared/src/types/search.ts": {
+   "tests": [
+    "packages/shared/src/types/search-query.test.ts",
+    "packages/shared/src/types/view-drawer.test.ts"
+   ],
+   "otherImporters": 5,
+   "onlyTests": false
+  },
+  "packages/shared/src/types/sidebar.ts": {
+   "tests": [
+    "packages/shared/src/types/settings-readers.test.ts"
+   ],
+   "otherImporters": 2,
+   "onlyTests": false
+  },
   "packages/shared/src/types/tag-color.ts": {
    "tests": [
     "packages/shared/src/types/tag-color.test.ts"
@@ -29145,6 +29579,7 @@
   },
   "packages/shared/src/types/view.ts": {
    "tests": [
+    "packages/shared/src/types/view-drawer.test.ts",
     "packages/shared/src/types/view.test.ts"
    ],
    "otherImporters": 4,
