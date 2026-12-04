@@ -35,7 +35,9 @@ describe('mergeOrg', () => {
     const ours = BASE.replace('**** first entry', '**** first entry, typed in Aleph')
     const theirs = BASE.replace('**** second entry', '**** second entry, written in Emacs')
     const out = merge(BASE, ours, theirs)
-    expect(out.text).toBe(BASE.replace('**** first entry', '**** first entry, typed in Aleph').replace('**** second entry', '**** second entry, written in Emacs'))
+    expect(out.text).toBe(
+      BASE.replace('**** first entry', '**** first entry, typed in Aleph').replace('**** second entry', '**** second entry, written in Emacs'),
+    )
     expect(out.conflicts).toEqual([])
   })
 
@@ -123,5 +125,78 @@ describe('mergeSequence', () => {
 
   it('puts Aleph’s insertion first when both insert at the same place', () => {
     expect(mergeSequence(['a', 'b'], ['a', 'mine', 'b'], ['a', 'theirs', 'b'])).toEqual(['a', 'mine', 'theirs', 'b'])
+  })
+})
+
+// The sequence rules at their edges (O8 of the test audit): who leads, what each side's deletion does, where
+// the other side's insertions go, and what two empty lists give.
+describe('mergeSequence at its edges', () => {
+  it('leads with Aleph’s order when both sides reordered', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['b', 'a', 'c'], ['c', 'b', 'a'])).toEqual(['b', 'a', 'c'])
+  })
+
+  it('leads with the file’s order when only the file reordered, Aleph’s insertion after its nearest key', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'm', 'b', 'c'], ['c', 'a', 'b'])).toEqual(['c', 'a', 'm', 'b'])
+  })
+
+  it('takes the other side’s deletion, and keeps a key the leading side removed gone', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'b', 'c'], ['a', 'c'])).toEqual(['a', 'c'])
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'c'], ['a', 'b', 'c'])).toEqual(['a', 'c'])
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'c'], ['a', 'c'])).toEqual(['a', 'c'])
+  })
+
+  it('puts the other side’s insertions after their nearest preceding key, and one that begins its list first', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'b', 'c'], ['a', 'x', 'b', 'y', 'c'])).toEqual(['a', 'x', 'b', 'y', 'c'])
+    expect(mergeSequence(['a', 'b'], ['a', 'b'], ['x', 'a', 'b'])).toEqual(['x', 'a', 'b'])
+  })
+
+  it('keeps both sides’ insertions into an empty list, Aleph’s first, and gives an empty list for none', () => {
+    expect(mergeSequence([], ['mine'], ['theirs'])).toEqual(['mine', 'theirs'])
+    expect(mergeSequence([], [], [])).toEqual([])
+    expect(mergeSequence(['a'], [], [])).toEqual([])
+  })
+
+  it('ends the merged list with an insertion that ended the other side’s', () => {
+    expect(mergeSequence(['a', 'b'], ['a', 'm', 'b'], ['a', 'b', 'z'])).toEqual(['a', 'm', 'b', 'z'])
+  })
+})
+
+describe('mergeOrg at its edges', () => {
+  it('takes lines both sides changed to the same lines, with no conflict', () => {
+    const both = BASE.replace('A note under it.', 'A note both wrote.')
+    const out = merge(BASE, both, both)
+    expect(out.text).toBe(both)
+    expect(out.conflicts).toEqual([])
+  })
+
+  it('keeps a block deleted on both sides gone', () => {
+    const gone = BASE.replace(`**** second entry\n${drawer('e2')}`, '')
+    const out = merge(BASE, gone, gone)
+    expect(out.text).toBe(gone)
+    expect(out.conflicts).toEqual([])
+  })
+
+  it('keeps a row new on each side, under different parents', () => {
+    const ours = BASE.replace(drawer('e1'), `${drawer('e1')}***** typed under the first entry\n${drawer('mine')}`)
+    const theirs = BASE.replace('A note under it.\n', 'A note under it.\n***** written under the note\n')
+    const { text } = merge(BASE, ours, theirs)
+    expect(text).toContain(`**** first entry\n${drawer('e1')}***** typed under the first entry\n${drawer('mine')}**** second entry`)
+    expect(text).toContain('A note under it.\n***** written under the note\n*** Person')
+  })
+
+  it('takes a block moved on one side among its new siblings, after the sibling it followed and Aleph’s row at the same place', () => {
+    // The file moves the first entry under the meeting, after the clone line, and Aleph adds a row there too.
+    const theirs = BASE.replace(`**** first entry\n${drawer('e1')}`, '').replace(
+      '**** [[ref:e1][first entry]]\n',
+      `**** [[ref:e1][first entry]]\n**** first entry\n${drawer('e1')}`,
+    )
+    const ours = BASE.replace('**** what we said', '**** typed in Aleph\n' + drawer('mine') + '**** what we said')
+    const { text } = merge(BASE, ours, theirs)
+    expect(text.match(/\*\*\*\* first entry\n/g)).toHaveLength(1)
+    const at = (needle: string) => text.indexOf(needle)
+    // The clone line, then Aleph's row and the moved block at the same place (Aleph's first), then the note's row.
+    expect(at('**** [[ref:e1][first entry]]')).toBeLessThan(at('**** typed in Aleph'))
+    expect(at('**** typed in Aleph')).toBeLessThan(at('**** first entry\n'))
+    expect(at('**** first entry\n')).toBeLessThan(at('**** what we said'))
   })
 })
