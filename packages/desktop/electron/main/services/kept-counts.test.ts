@@ -20,7 +20,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
 import { renderWorkspace } from '../org-sync/sync.js'
-import { addPropertyValue, addTag, deleteTag, hideBlockField, renameTag } from './blocks.js'
+import { addPropertyValue, addTag, deleteTag, hideBlockField, renameTag, updateBlock } from './blocks.js'
 import { promoteAdhocKey, unpromoteAdhocKey } from './adhoc-properties.js'
 import type { Ctx } from './context.js'
 import { settleCounts } from './kept-counts.js'
@@ -255,6 +255,21 @@ describe('the kept counts', () => {
     setTagExtends(ctx, NOTE_TAG, [])
     deleteTag(ctx, 'thought')
     expect(differences('deleted')).toBe('')
+  })
+
+  // A rename on a tag's row reaches its block as it is typed (`updateBlock`),
+  // and its rows when the row is left (`renameTag`, `commitTagName` in the
+  // window): the count kept under the old name follows the first step too,
+  // its rows alone counted once no tag block names it (#1314).
+  it('follow a tag that another extends, its block named first and its rows after, as a rename on its row makes them', () => {
+    const ctx = session()
+    addTag(ctx, STEP, 'note')
+    setTagExtends(ctx, NOTE_TAG, ['task'])
+    expect(differences('extends')).toBe('')
+    updateBlock(ctx, TASK, 'chore', null)
+    expect(differences('the tag’s block named')).toBe('')
+    renameTag(ctx, 'task', 'chore')
+    expect(differences('its rows renamed')).toBe('')
   })
 
   // A write that replaces a row (INSERT OR REPLACE) deletes the old one

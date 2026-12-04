@@ -254,6 +254,10 @@ function settleCarriers(db: Database, changes: readonly Change[]): void {
     ) === 1
   ) {
     refilled = lineageNames(db, tagBlocks)
+    // And a tag's old name, which its rows carry until the rename reaches
+    // them (`renameTag`): counted with its lineage once, its rows alone once
+    // no tag block names it (#1314).
+    for (const tag of statement(db, 'SELECT tag FROM tag_carriers WHERE tag NOT IN (SELECT tag FROM tag_lineage)', { pluck: true }).all() as string[]) refilled.add(tag)
     refillCarriers(db, refilled)
   }
 
