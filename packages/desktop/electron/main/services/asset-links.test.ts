@@ -2,15 +2,11 @@
 // (docs/plans/clones-pills-links.md, the image page).
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
-import { loadWorkspace } from '../org-sync/load.js'
 import { fileNodeFor, relinkAsset } from './asset-links.js'
 import { getBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { trashBlock } from './trash.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -28,18 +24,7 @@ const SOURCE =
   `*** another [[file:assets/beach-2.png][beach-2.png]]\n${drawer(OTHER)}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-asset-links-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 describe('a renamed attachment', () => {

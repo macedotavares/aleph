@@ -6,11 +6,7 @@
 // from the start (2026-10-13).
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { generateKeyBetween } from '@aleph/shared'
-import { openDatabase } from '../db/index.js'
 import { addTag, createBlock, getTagContainer, renameTag, updateBlock } from '../services/blocks.js'
 import { getChildren, movePlacement } from '../services/placements.js'
 import { addTagSlotRow } from '../services/tag-containers.js'
@@ -18,6 +14,7 @@ import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { withoutPropertyDrawers } from './test-support.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const TAGS = '00000000-0000-0000-0000-000000000004'
@@ -107,18 +104,7 @@ const SOURCE = `* Root
 `
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-tagauthoring-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 function names(ctx: Ctx, parentId: string): string[] {

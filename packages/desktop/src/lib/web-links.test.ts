@@ -13,39 +13,19 @@ import {
   selectWebLinkAround,
   serializeEditorDOM,
   setCursorAt,
-  setEditorContent,
   splitAtCursor,
   syncAutoLinks,
   toggleEmphasis,
   unlinkSelection,
 } from './editor-dom.js'
 import { asWebAddress, contentToPlainText, contentToVisibleText, hasWebLink, linkPieces, parseSoleLink, renderLinksHTML } from './render-links.js'
+import { editor, select } from '../../test-support/editor-fixtures.js'
 
 const LINK = '[[https://example.com/a][the site]]'
-
-function editor(content: string): HTMLDivElement {
-  const el = document.createElement('div')
-  el.setAttribute('contenteditable', 'true')
-  document.body.appendChild(el)
-  setEditorContent(el, content)
-  return el
-}
 
 afterEach(() => {
   document.body.replaceChildren()
 })
-
-function select(el: HTMLElement, from: number, to: number): void {
-  setCursorAt(el, from)
-  const start = getSelection()!.getRangeAt(0)
-  setCursorAt(el, to)
-  const end = getSelection()!.getRangeAt(0)
-  const range = document.createRange()
-  range.setStart(start.startContainer, start.startOffset)
-  range.setEnd(end.startContainer, end.startOffset)
-  getSelection()!.removeAllRanges()
-  getSelection()!.addRange(range)
-}
 
 describe('reading a web link', () => {
   it('reads as its label, and a link with none as its address', () => {

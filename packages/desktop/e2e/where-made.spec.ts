@@ -48,7 +48,7 @@ test('a row made with Places on links to where it was made, shown on its page', 
     await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Places' }).click()
     await expect(page.locator('.settings-pane-title')).toHaveText('Places')
-    // Off, the switch alone: what's under it shows once it's on (your Inbox of 2026-11-17).
+    // Off, the switch alone: what's under it shows once it's on (the Inbox of 2026-11-17).
     // The Map's group below stays, whatever Places records (docs/plans/map-section.md).
     const MAP_ROWS = ['Draw streets and detail from the web', 'Search places in the world', 'Kept on this computer']
     const labels = page.locator('.settings-pane .settings-item-label')
@@ -155,7 +155,7 @@ test('Settings says when the system can’t tell where you are, and where to all
     await page.getByLabel('Record where notes are made').click()
     await expect(page.getByText(/couldn’t tell where you are\. Check that location services are on under System Settings/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Open location settings' })).toBeVisible()
-    // A warning (your Inbox of 2026-11-17): its wash, its icon centred on the label's capitals, from the pixels, both themes.
+    // A warning (the Inbox of 2026-11-17): its wash, its icon centred on the label's capitals, from the pixels, both themes.
     const row = page.locator('.settings-item.is-warning')
     await expect(row.locator('.settings-item-label')).toHaveText('Where you are')
     for (const theme of ['light', 'dark']) {

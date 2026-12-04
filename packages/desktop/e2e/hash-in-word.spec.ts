@@ -1,7 +1,7 @@
-// A `#` typed inside a word opens the tag menu too (your answer,
+// A `#` typed inside a word opens the tag menu too (the answer,
 // 2026-10-08): `C#` opens it until the space closes it; a `#` before a
 // digit (`issue#42`), in a URL or in a path stays text. With nothing typed
-// after the `#` (your answer, 2026-11-22): at a word start the menu
+// after the `#` (the answer, 2026-11-22): at a word start the menu
 // highlights its first tag and Enter takes it; inside a word ("C#") it
 // highlights none until ↓, so Enter is the row's Enter.
 
@@ -95,7 +95,7 @@ test('with nothing typed after the #, Enter takes the highlighted tag at a word 
 })
 
 // A row that is one web link takes a tag from a # typed beside its link
-// (your Inbox, 2026-11-22): after it, before it, and with the link selected,
+// (the Inbox, 2026-11-22): after it, before it, and with the link selected,
 // Enter tags the row, the link stays, and no # is left in the text. Before
 // the Enter rule above, an empty # before the link split the row and one
 // after a selected link stayed as text.
@@ -159,7 +159,7 @@ test('a row that is one web link takes a tag from #: after the link, before it, 
 })
 
 // A tag taken from the right of a row's web link leaves the caret drawn there
-// (your Inbox, 2026-11-22: it showed at the row's start, and → seemed stuck,
+// (the Inbox, 2026-11-22: it showed at the row's start, and → seemed stuck,
 // since the caret was at the end already, in an empty text node the browser
 // draws at the line's start).
 test('a tag taken right of a web link leaves the caret drawn right of the link', async () => {

@@ -18,18 +18,18 @@ const STAMP = '[2026-10-20 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const id = (n: number) => `kt000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 const MEET = id(1)
-const CAROL = id(2)
-const DUARTE = id(3)
+const BEA = id(2)
+const GIL = id(3)
 const LUNCH = id(4)
 
-// Carolina and Duarte are the participantes of Kickoff Aurora, and a row
+// Beatriz and Gil are the participantes of Kickoff Safira, and a row
 // about a lunch mentions both: two ways between them.
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Kickoff Aurora
-${drawer(MEET, `:participantes: [[id:${CAROL}][Carolina Pires]]\n:participantes+: [[id:${DUARTE}][Duarte Vaz]]\n`)}*** Carolina Pires
-${drawer(CAROL)}*** Duarte Vaz
-${drawer(DUARTE)}*** Lunch with [[id:${CAROL}][Carolina Pires]] and [[id:${DUARTE}][Duarte Vaz]]
+${drawer('00000000-0000-0000-0000-000000000008')}*** Kickoff Safira
+${drawer(MEET, `:participantes: [[id:${BEA}][Beatriz Lemos]]\n:participantes+: [[id:${GIL}][Gil Moreira]]\n`)}*** Beatriz Lemos
+${drawer(BEA)}*** Gil Moreira
+${drawer(GIL)}*** Lunch with [[id:${BEA}][Beatriz Lemos]] and [[id:${GIL}][Gil Moreira]]
 ${drawer(LUNCH)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
 ${drawer(id(10), ':TYPE: free\n:VALUES: nodes\n:INVERSE: Reuniões\n')}`
@@ -69,7 +69,7 @@ test('Keep keeps a path as a trail on today\'s day, and Dismiss beside it asks a
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await connect(page, 'Carolina Pires', 'Duarte Vaz')
+    await connect(page, 'Beatriz Lemos', 'Gil Moreira')
     await expect(page.locator('.helper-pane .connect-result')).toHaveCount(2)
     const byMeeting = resultThrough(page, MEET)
     const byLunch = resultThrough(page, LUNCH)
@@ -88,10 +88,10 @@ test('Keep keeps a path as a trail on today\'s day, and Dismiss beside it asks a
 
     // The file holds the trail: its question in the drawer, a row per stop.
     await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(
-      `:KIND: trail\n:FROM: [[id:${CAROL}][Carolina Pires]]\n:TO: [[id:${DUARTE}][Duarte Vaz]]\n:END:\n`,
+      `:KIND: trail\n:FROM: [[id:${BEA}][Beatriz Lemos]]\n:TO: [[id:${GIL}][Gil Moreira]]\n:END:\n`,
     )
-    expect(file(ws)).toMatch(/\* Carolina Pires → Duarte Vaz\n/)
-    expect(file(ws)).toContain(`* Reuniões → [[id:${MEET}][Kickoff Aurora]]\n`)
+    expect(file(ws)).toMatch(/\* Beatriz Lemos → Gil Moreira\n/)
+    expect(file(ws)).toContain(`* Reuniões → [[id:${MEET}][Kickoff Safira]]\n`)
 
     // Dismiss takes the lunch's path out; the kept one stays, still Kept.
     const dismiss = byLunch.locator('.connect-result-action', { hasText: 'Dismiss' })
@@ -102,10 +102,10 @@ test('Keep keeps a path as a trail on today\'s day, and Dismiss beside it asks a
 
     // Kept opens the trail: its rows are the path.
     await resultThrough(page, MEET).locator('.connect-result-action').click()
-    await expect(page.locator('.hoist-title')).toHaveText(['Carolina Pires → Duarte Vaz'])
+    await expect(page.locator('.hoist-title')).toHaveText(['Beatriz Lemos → Gil Moreira'])
     // Answer again is folded, so the main view's rows with a hop are the
     // trail's own, the rows the result showed.
-    await expect(trailRowsIn(page)).toHaveText([/from → .*Carolina Pires/, /Reuniões → .*Kickoff Aurora/, /participantes → .*Duarte Vaz/])
+    await expect(trailRowsIn(page)).toHaveText([/from → .*Beatriz Lemos/, /Reuniões → .*Kickoff Safira/, /participantes → .*Gil Moreira/])
     expect(plain(await trailRowsIn(page).allTextContents())).toEqual(shown)
   } finally {
     await ws.close()
@@ -117,11 +117,11 @@ test('Answer again on a trail\'s page marks the kept path, and its Keep replaces
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await connect(page, 'Carolina Pires', 'Duarte Vaz')
+    await connect(page, 'Beatriz Lemos', 'Gil Moreira')
     await resultThrough(page, MEET).locator('.connect-result-action', { hasText: 'Keep' }).click()
     await expect(resultThrough(page, MEET).locator('.connect-result-action')).toHaveText(['Kept'])
     await resultThrough(page, MEET).locator('.connect-result-action').click()
-    await expect(page.locator('.hoist-title')).toHaveText(['Carolina Pires → Duarte Vaz'])
+    await expect(page.locator('.hoist-title')).toHaveText(['Beatriz Lemos → Gil Moreira'])
 
     // Folded until opened; opening it asks.
     const again = page.locator('.trail-again-section')
@@ -145,7 +145,7 @@ test('Answer again on a trail\'s page marks the kept path, and its Keep replaces
     // One Undo puts the meeting's path back.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     await page.keyboard.press('ControlOrMeta+z')
-    await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(`* Reuniões → [[id:${MEET}][Kickoff Aurora]]\n`)
+    await expect.poll(() => file(ws), { timeout: 10_000 }).toContain(`* Reuniões → [[id:${MEET}][Kickoff Safira]]\n`)
     expect(file(ws)).not.toContain(`mentioned in → [[id:${LUNCH}]`)
     await expect(kept.locator('.disclosure-toggle-label').first()).toHaveText('3 stops · kept')
   } finally {
@@ -158,7 +158,7 @@ test('with every path dismissed, the page says no other joins them', async () =>
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await connect(page, 'Carolina Pires', 'Duarte Vaz')
+    await connect(page, 'Beatriz Lemos', 'Gil Moreira')
     await expect(page.locator('.helper-pane .connect-result')).toHaveCount(2)
     await resultThrough(page, LUNCH).locator('.connect-result-action', { hasText: 'Dismiss' }).click()
     await expect(page.locator('.helper-pane .connect-result')).toHaveCount(1)

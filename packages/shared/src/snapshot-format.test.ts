@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest'
+import { captureProblems, CAPTURE_VERSION, SNAPSHOT_FILE, SNAPSHOT_VERSION, snapshotProblems } from './snapshot-format.js'
+
+type Json = Record<string, unknown>
+
+/** A snapshot that is one: two nodes, a link between them, a search with a result, a filter and a field's values. */
+function snapshot(): Json {
+  const time = { created: 1_700_000_000_000, updated: 1_700_000_000_000 }
+  return {
+    version: SNAPSHOT_VERSION,
+    writtenAt: 1_700_000_100_000,
+    orgSha256: 'a'.repeat(64),
+    resultsSha256: 'a'.repeat(64),
+    roots: { home: 'home', library: 'home', calendar: 'home', tags: 'home', pinned: ['page'] },
+    days: { '2026-10-20': 'page' },
+    tags: { task: { id: 'page' } },
+    fields: { f1: { name: 'status', type: 'free', multi: false } },
+    siteIcons: { 'example.org': 'data:image/png;base64,AAAA' },
+    nodes: {
+      home: {
+        title: 'Home',
+        ...time,
+        kind: 'search',
+        rows: [{ id: 'page' }],
+        results: ['page'],
+        filter: { matched: 1, total: 2, shown: { home: ['page'] } },
+        fields: [
+          { field: 'f1', values: [] },
+          { field: 'key:loose', values: [] },
+        ],
+      },
+      page: {
+        title: 'A page',
+        ...time,
+        task: 'todo',
+        runs: [
+          { t: 'text', s: 'see ' },
+          { t: 'link', s: 'Home', id: 'home' },
+        ],
+      },
+    },
+  }
+}
+
+/** The problems of the snapshot after `change` made to a copy of it. */
+function problemsAfter(change: (s: Json) => void): string[] {
+  const s = structuredClone(snapshot())
+  change(s)
+  return snapshotProblems(s)
+}
+
+const node = (s: Json, id: string): Json => {
+  const found = (s['nodes'] as Record<string, Json | undefined>)[id]
+  if (found === undefined) throw new Error(`no node ${id}`)
+  return found
+}
+
+describe('a snapshot checked against its format', () => {
+  it('is named as the phone looks for it, at the versions the doc gives', () => {
+    expect(SNAPSHOT_FILE).toBe('snapshot.json')
+    expect(SNAPSHOT_VERSION).toBe(1)
+    expect(CAPTURE_VERSION).toBe(1)
+  })
+
+  it('has no problem when it is one', () => {
+    expect(snapshotProblems(snapshot())).toEqual([])
+  })
+
+  it('names what is not an object', () => {
+    expect(snapshotProblems(null)).toEqual(['the snapshot is not an object'])
+    expect(snapshotProblems([])).toEqual(['the snapshot is not an object'])
+    expect(problemsAfter((s) => void (s['nodes'] = 3))).toEqual(['nodes is not an object'])
+  })
+
+  it('names a wrong version, time or checksum', () => {
+    expect(problemsAfter((s) => void (s['version'] = 2))).toEqual(['version is 2, not 1'])
+    expect(problemsAfter((s) => void (s['writtenAt'] = '1'))).toEqual(['writtenAt is not a number'])
+    expect(problemsAfter((s) => void (s['orgSha256'] = 1))).toEqual(['orgSha256 is not a string'])
+    expect(problemsAfter((s) => void (s['resultsSha256'] = null))).toEqual(['resultsSha256 is not a string'])
+  })
+
+  it('names a root, a pin or a day that names no node, and a day that is no date', () => {
+    expect(problemsAfter((s) => void ((s['roots'] as Json)['library'] = 'gone'))).toEqual(['roots.library names no node: gone'])
+    expect(problemsAfter((s) => void ((s['roots'] as Json)['pinned'] = ['page', 'gone']))).toEqual(['roots.pinned[1] names no node: gone'])
+    expect(problemsAfter((s) => void ((s['roots'] as Json)['pinned'] = 'page'))).toEqual(['roots.pinned is not a list'])
+    expect(problemsAfter((s) => void (s['roots'] = 'home'))).toEqual(['roots is not an object'])
+    expect(problemsAfter((s) => void (s['days'] = { today: 'page' }))).toEqual(['days has a key that is no date: today'])
+    expect(problemsAfter((s) => void (s['days'] = { '2026-10-20': 'gone' }))).toEqual(['days.2026-10-20 names no node: gone'])
+    expect(problemsAfter((s) => void (s['days'] = []))).toEqual(['days is not an object'])
+  })
+
+  it('names a tag with no id, an icon that is no image and a field that is no field', () => {
+    expect(problemsAfter((s) => void (s['tags'] = { task: {} }))).toEqual(['tags.task has no id'])
+    expect(problemsAfter((s) => void (s['tags'] = 'task'))).toEqual(['tags is not an object'])
+    expect(problemsAfter((s) => void (s['siteIcons'] = { 'example.org': 'https://example.org/i.png' }))).toEqual(['siteIcons.example.org is not an image'])
+    expect(problemsAfter((s) => void (s['siteIcons'] = 'icon'))).toEqual(['siteIcons is not an object'])
+    expect(
+      problemsAfter((s) => {
+        delete s['siteIcons']
+      }),
+    ).toEqual([])
+    expect(problemsAfter((s) => void (s['fields'] = { f1: { name: 'status', type: 'color', multi: false } }))).toEqual(['fields.f1 is not a field'])
+    expect(problemsAfter((s) => void (s['fields'] = { f1: { name: 'status', type: 'free' } }))).toEqual(['fields.f1 is not a field'])
+    expect(problemsAfter((s) => void (s['fields'] = 'f1'))).toEqual(['fields is not an object'])
+  })
+
+  it('names a node that is wrong in its title, times, kind or task', () => {
+    expect(problemsAfter((s) => void (s['nodes'] = { ...(s['nodes'] as Json), page: 'x' }))).toContain('nodes.page is not an object')
+    expect(problemsAfter((s) => void (node(s, 'page')['title'] = 4))).toEqual(['nodes.page.title is not a string'])
+    expect(
+      problemsAfter((s) => {
+        delete node(s, 'page')['updated']
+      }),
+    ).toEqual(['nodes.page has no times'])
+    expect(problemsAfter((s) => void (node(s, 'page')['kind'] = 'chart'))).toEqual(['nodes.page.kind is chart'])
+    expect(problemsAfter((s) => void (node(s, 'page')['task'] = 'doing'))).toEqual(['nodes.page.task is doing'])
+  })
+
+  it('names a run that is no run or links to no node, and a list that is no list', () => {
+    expect(problemsAfter((s) => void (node(s, 'page')['runs'] = 'text'))).toEqual(['nodes.page.runs is not a list'])
+    expect(problemsAfter((s) => void (node(s, 'page')['runs'] = [{ t: 'bold', s: 'x' }]))).toEqual(['nodes.page.runs[0] is not a run'])
+    expect(problemsAfter((s) => void (node(s, 'page')['runs'] = [{ t: 'link', s: 'x', id: 'gone' }]))).toEqual(['nodes.page.runs[0] names no node: gone'])
+    expect(problemsAfter((s) => void (node(s, 'home')['rows'] = 'page'))).toEqual(['nodes.home.rows is not a list'])
+    expect(problemsAfter((s) => void (node(s, 'home')['rows'] = [{ id: 'gone' }]))).toEqual(['nodes.home.rows[0] names no node: gone'])
+    expect(problemsAfter((s) => void (node(s, 'home')['rows'] = ['page']))).toEqual(['nodes.home.rows[0] names no node: undefined'])
+    expect(problemsAfter((s) => void (node(s, 'home')['results'] = 'page'))).toEqual(['nodes.home.results is not a list'])
+    expect(problemsAfter((s) => void (node(s, 'home')['results'] = ['gone']))).toEqual(['nodes.home.results[0] names no node: gone'])
+  })
+
+  it('names a filter, and the rows it shows, that are wrong', () => {
+    expect(problemsAfter((s) => void (node(s, 'home')['filter'] = { matched: 1 }))).toEqual(['nodes.home.filter is not a filter'])
+    expect(problemsAfter((s) => void (node(s, 'home')['filter'] = { matched: 1, total: 2, shown: { gone: [] } }))).toEqual([
+      'nodes.home.filter.shown names no node: gone',
+    ])
+    expect(problemsAfter((s) => void (node(s, 'home')['filter'] = { matched: 1, total: 2, shown: { home: 'page' } }))).toEqual([
+      'nodes.home.filter.shown[home] is not a list',
+    ])
+    expect(problemsAfter((s) => void (node(s, 'home')['filter'] = { matched: 1, total: 2, shown: { home: ['gone'] } }))).toEqual([
+      'nodes.home.filter.shown[home][0] names no node: gone',
+    ])
+  })
+
+  it('names a field’s values that are wrong or name no field, and lets a loose key stand', () => {
+    expect(problemsAfter((s) => void (node(s, 'home')['fields'] = 'f1'))).toEqual(['nodes.home.fields is not a list'])
+    expect(problemsAfter((s) => void (node(s, 'home')['fields'] = [{ field: 'f1' }]))).toEqual(["nodes.home.fields[0] is not a field's values"])
+    expect(problemsAfter((s) => void (node(s, 'home')['fields'] = [{ field: 'f9', values: [] }]))).toEqual(['nodes.home.fields[0] names no field: f9'])
+  })
+})
+
+describe('a capture checked against its format', () => {
+  const capture = {
+    version: CAPTURE_VERSION,
+    day: '2026-10-20',
+    draft: { id: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e', content: 'milk', note: '', tags: [], task: null, createdAt: 1_700_000_000_000 },
+  }
+
+  it('has no problem when it is one', () => {
+    expect(captureProblems(capture)).toEqual([])
+  })
+
+  it('says what a capture holds when it is not one', () => {
+    expect(captureProblems({ ...capture, day: 'today' })[0]).toMatch(/^not a capture: /u)
+    expect(captureProblems({ ...capture, version: 2 })[0]).toMatch(/^not a capture: /u)
+    expect(captureProblems(null)[0]).toMatch(/^not a capture: /u)
+  })
+})

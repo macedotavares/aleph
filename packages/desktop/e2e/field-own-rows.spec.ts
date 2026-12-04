@@ -1,5 +1,5 @@
 // A field's own rows sit under the setting they belong to
-// (docs/plans/one-field-type-for-writing.md, section 7; your words of
+// (docs/plans/one-field-type-for-writing.md, section 7; the words of
 // 2026-11-24: "nest the search node under the type row because the two are
 // closely connected (no need to make that row collapsible. bullets stay the
 // same)", and "both, the Options list under Values too. One rule: a
@@ -385,7 +385,7 @@ async function openOptions(page: Page) {
   await expect(underValues(page).locator('.outline-item-row .block-editor-input')).not.toHaveCount(1)
 }
 
-// Your answer of 2026-11-26: a field's Options list hides while Values isn't
+// The answer of 2026-11-26: a field's Options list hides while Values isn't
 // Fixed options, kept in the file, as its search does while Values isn't
 // Nodes, and comes back under Values as it was.
 test('a field\'s Options hide while Values is Freeform or Nodes, stay in the file, and come back with Fixed options, on its row and on its page', async () => {
@@ -444,7 +444,7 @@ test('a field\'s Options hide while Values is Freeform or Nodes, stay in the fil
   }
 })
 
-// Your answer of 2026-11-26: Enter in a row drawn under Values makes no row.
+// The answer of 2026-11-26: Enter in a row drawn under Values makes no row.
 // It would land below the settings, past the rows between.
 test('Enter in a field\'s search or Options row under Values rings and makes no row; Enter on an option still makes the next', async () => {
   const ws = await launchWith(ORG)

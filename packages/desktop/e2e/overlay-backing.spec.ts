@@ -1,5 +1,5 @@
 // A menu over the sidebar backs the strip it covers opaque while it is open
-// (Miguel's answer of 2026-10-09): Chromium blurs nothing behind a popover
+// (the answer of 2026-10-09): Chromium blurs nothing behind a popover
 // where the window is see-through, and under the sidebar's veil it is, so
 // the workspace picker showed the sidebar sharp (filed 2026-10-02).
 

@@ -35,7 +35,9 @@ describe('mergeOrg', () => {
     const ours = BASE.replace('**** first entry', '**** first entry, typed in Aleph')
     const theirs = BASE.replace('**** second entry', '**** second entry, written in Emacs')
     const out = merge(BASE, ours, theirs)
-    expect(out.text).toBe(BASE.replace('**** first entry', '**** first entry, typed in Aleph').replace('**** second entry', '**** second entry, written in Emacs'))
+    expect(out.text).toBe(
+      BASE.replace('**** first entry', '**** first entry, typed in Aleph').replace('**** second entry', '**** second entry, written in Emacs'),
+    )
     expect(out.conflicts).toEqual([])
   })
 
@@ -123,5 +125,185 @@ describe('mergeSequence', () => {
 
   it('puts Aleph’s insertion first when both insert at the same place', () => {
     expect(mergeSequence(['a', 'b'], ['a', 'mine', 'b'], ['a', 'theirs', 'b'])).toEqual(['a', 'mine', 'theirs', 'b'])
+  })
+})
+
+// The sequence rules at their edges (O8 of the test audit): who leads, what each side's deletion does, where
+// the other side's insertions go, and what two empty lists give.
+describe('mergeSequence at its edges', () => {
+  it('leads with Aleph’s order when both sides reordered', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['b', 'a', 'c'], ['c', 'b', 'a'])).toEqual(['b', 'a', 'c'])
+  })
+
+  it('leads with the file’s order when only the file reordered, Aleph’s insertion after its nearest key', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'm', 'b', 'c'], ['c', 'a', 'b'])).toEqual(['c', 'a', 'm', 'b'])
+  })
+
+  it('takes the other side’s deletion, and keeps a key the leading side removed gone', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'b', 'c'], ['a', 'c'])).toEqual(['a', 'c'])
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'c'], ['a', 'b', 'c'])).toEqual(['a', 'c'])
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'c'], ['a', 'c'])).toEqual(['a', 'c'])
+  })
+
+  it('puts the other side’s insertions after their nearest preceding key, and one that begins its list first', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'b', 'c'], ['a', 'x', 'b', 'y', 'c'])).toEqual(['a', 'x', 'b', 'y', 'c'])
+    expect(mergeSequence(['a', 'b'], ['a', 'b'], ['x', 'a', 'b'])).toEqual(['x', 'a', 'b'])
+  })
+
+  it('keeps both sides’ insertions into an empty list, Aleph’s first, and gives an empty list for none', () => {
+    expect(mergeSequence([], ['mine'], ['theirs'])).toEqual(['mine', 'theirs'])
+    expect(mergeSequence([], [], [])).toEqual([])
+    expect(mergeSequence(['a'], [], [])).toEqual([])
+  })
+
+  it('ends the merged list with an insertion that ended the other side’s', () => {
+    expect(mergeSequence(['a', 'b'], ['a', 'm', 'b'], ['a', 'b', 'z'])).toEqual(['a', 'm', 'b', 'z'])
+  })
+})
+
+describe('mergeOrg at its edges', () => {
+  it('takes lines both sides changed to the same lines, with no conflict', () => {
+    const both = BASE.replace('A note under it.', 'A note both wrote.')
+    const out = merge(BASE, both, both)
+    expect(out.text).toBe(both)
+    expect(out.conflicts).toEqual([])
+  })
+
+  it('keeps a block deleted on both sides gone', () => {
+    const gone = BASE.replace(`**** second entry\n${drawer('e2')}`, '')
+    const out = merge(BASE, gone, gone)
+    expect(out.text).toBe(gone)
+    expect(out.conflicts).toEqual([])
+  })
+
+  it('keeps a row new on each side, under different parents', () => {
+    const ours = BASE.replace(drawer('e1'), `${drawer('e1')}***** typed under the first entry\n${drawer('mine')}`)
+    const theirs = BASE.replace('A note under it.\n', 'A note under it.\n***** written under the note\n')
+    const { text } = merge(BASE, ours, theirs)
+    expect(text).toContain(`**** first entry\n${drawer('e1')}***** typed under the first entry\n${drawer('mine')}**** second entry`)
+    expect(text).toContain('A note under it.\n***** written under the note\n*** Person')
+  })
+
+  it('takes a block moved on one side among its new siblings, after the sibling it followed and Aleph’s row at the same place', () => {
+    // The file moves the first entry under the meeting, after the clone line, and Aleph adds a row there too.
+    const theirs = BASE.replace(`**** first entry\n${drawer('e1')}`, '').replace(
+      '**** [[ref:e1][first entry]]\n',
+      `**** [[ref:e1][first entry]]\n**** first entry\n${drawer('e1')}`,
+    )
+    const ours = BASE.replace('**** what we said', '**** typed in Aleph\n' + drawer('mine') + '**** what we said')
+    const { text } = merge(BASE, ours, theirs)
+    expect(text.match(/\*\*\*\* first entry\n/g)).toHaveLength(1)
+    const at = (needle: string) => text.indexOf(needle)
+    // The clone line, then Aleph's row and the moved block at the same place (Aleph's first), then the note's row.
+    expect(at('**** [[ref:e1][first entry]]')).toBeLessThan(at('**** typed in Aleph'))
+    expect(at('**** typed in Aleph')).toBeLessThan(at('**** first entry\n'))
+    expect(at('**** first entry\n')).toBeLessThan(at('**** what we said'))
+  })
+})
+
+describe('mergeOrg, the paths the cases above leave', () => {
+  const small = (...blocks: string[]) => `* Root\n${drawer('root')}${blocks.join('')}`
+  const block = (level: number, title: string, id: string, body = '') => `${'*'.repeat(level)} ${title}\n${drawer(id)}${body}`
+
+  it('reads a line that begins with an asterisk but is no heading as text of the block above', () => {
+    const base = small(block(2, 'Notes', 'notes', '*emphasised* and more\n'))
+    const theirs = base.replace('*emphasised*', '*stressed*')
+    expect(merge(base, base, theirs).text).toBe(theirs)
+  })
+
+  it('finds a heading’s id after its planning line, and takes a drawer left unclosed for one with no id', () => {
+    const planned = small('** Task\nSCHEDULED: <2026-12-05 Sat>\n:PROPERTIES:\n:ID: task\n:END:\n')
+    const ours = planned.replace('** Task', '** Task, Aleph’s')
+    const theirs = planned.replace('** Task', '** Task, the file’s')
+    // The id is the key, so both renames change the same block: a conflict, and the file's lines kept as a copy.
+    const out = merge(planned, ours, theirs)
+    expect(out.conflicts).toEqual(['task'])
+    const open = small('** Open\n:PROPERTIES:\n:FOO: 1\n')
+    const added = `${open}:BAR: 2\n`
+    expect(merge(open, open, added).text).toBe(added)
+  })
+
+  it('stops a drawer at the next heading, so an id below it is no id of the heading above', () => {
+    const base = small('** Open\n:PROPERTIES:\n', block(2, 'Other', 'other'))
+    const ours = base.replace('** Open', '** Open in Aleph')
+    const theirs = base.replace('** Open', '** Open in Emacs')
+    // Neither heading has an id of its own, so a rename is a block gone and one new, never a conflict.
+    const out = merge(base, ours, theirs)
+    expect(out.conflicts).toEqual([])
+    expect(out.text).toContain('Open in Aleph')
+    expect(out.text).toContain('Open in Emacs')
+    expect(out.text).toContain(drawer('other'))
+  })
+
+  it('keeps a placement line to a node in its list, apart from a reference to it', () => {
+    const base = small(block(2, 'Target', 'target'), '** [[id:target][Target]]\n', '** [[ref:target][Target]]\n')
+    // Aleph takes the reference line away and the file takes the placement line away: both are gone.
+    const ours = base.replace('** [[ref:target][Target]]\n', '')
+    const theirs = base.replace('** [[id:target][Target]]\n', '')
+    const { text } = merge(base, ours, theirs)
+    expect(text).not.toContain('[[ref:target]')
+    expect(text).not.toContain('[[id:target]')
+    expect(text).toContain(drawer('target'))
+  })
+
+  it('keeps two headings with the same words under one parent as two blocks', () => {
+    const base = small('** twice\n', '** twice\nnote\n')
+    const theirs = base.replace('note', 'note, edited')
+    const out = merge(base, base, theirs)
+    expect(out.text).toBe(theirs)
+    expect(out.text.match(/\*\* twice/g)).toHaveLength(2)
+  })
+
+  it('takes a block Aleph deleted when the file left it alone, and keeps one both changed that has no id as Aleph’s', () => {
+    const base = small(block(2, 'Keep', 'keep'), block(2, 'Drop', 'drop'), '** Plain\nfirst line\n')
+    const ours = base.replace(block(2, 'Drop', 'drop'), '').replace('first line', 'Aleph’s line')
+    const theirs = base.replace('first line', 'the file’s line')
+    const out = merge(base, ours, theirs)
+    expect(out.text).not.toContain('Drop')
+    expect(out.text).toContain('Aleph’s line')
+    expect(out.text).not.toContain('the file’s line')
+    expect(out.conflicts).toEqual([])
+  })
+
+  it('keeps Aleph’s lines before the first heading when both sides changed them, with no copy', () => {
+    const base = `#+title: One\n${small(block(2, 'Row', 'row'))}`
+    const ours = base.replace('#+title: One', '#+title: Aleph’s')
+    const theirs = base.replace('#+title: One', '#+title: The file’s')
+    const out = merge(base, ours, theirs)
+    expect(out.text).toBe(ours)
+    expect(out.conflicts).toEqual([])
+  })
+
+  it('puts a block the file moved where Aleph left it, in the file’s order, when its new parent is gone', () => {
+    // The file moves the second block under the first; Aleph deletes the first (and with it the list the move landed in).
+    const base = small(block(2, 'First', 'first'), block(2, 'Second', 'second'), block(2, 'Third', 'third'))
+    const theirs = base.replace(block(2, 'Second', 'second'), '').replace(block(2, 'First', 'first'), block(2, 'First', 'first') + block(3, 'Second', 'second'))
+    const ours = base.replace(block(2, 'First', 'first'), '')
+    const { text } = merge(base, ours, theirs)
+    expect(text.match(/Second/g)).toHaveLength(1)
+    expect(text.indexOf('Third')).toBeLessThan(text.indexOf('Second'))
+    expect(text).not.toContain('** First')
+  })
+
+  it('writes two blocks each moved under the other once, at the end of the file', () => {
+    const base = small(block(2, 'Alpha', 'alpha'), block(2, 'Beta', 'beta'))
+    const ours = base.replace(block(2, 'Beta', 'beta'), '').replace(block(2, 'Alpha', 'alpha'), block(2, 'Alpha', 'alpha') + block(3, 'Beta', 'beta'))
+    const theirs = base.replace(block(2, 'Alpha', 'alpha'), '').replace(block(2, 'Beta', 'beta'), block(2, 'Beta', 'beta') + block(3, 'Alpha', 'alpha'))
+    const { text } = merge(base, ours, theirs)
+    expect(text.match(/Alpha/g)).toHaveLength(1)
+    expect(text.match(/Beta/g)).toHaveLength(1)
+  })
+
+  it('ends the merged text with a newline when either side’s text does, and with none when neither does', () => {
+    const base = small(block(2, 'Row', 'row'))
+    const bare = base.replace(/\n$/, '')
+    expect(merge(base, bare, bare).text.endsWith('\n')).toBe(false)
+    expect(merge(base, bare, base).text.endsWith('\n')).toBe(true)
+    expect(merge(base, base, bare).text.endsWith('\n')).toBe(true)
+  })
+
+  it('puts an insertion whose preceding keys are gone after the nearest one that stays', () => {
+    expect(mergeSequence(['a', 'b', 'c'], ['a', 'c'], ['a', 'b', 'x', 'c'])).toEqual(['a', 'x', 'c'])
+    expect(mergeSequence(['a', 'b', 'c', 'd'], ['a', 'd'], ['a', 'b', 'c', 'x', 'd'])).toEqual(['a', 'x', 'd'])
   })
 })

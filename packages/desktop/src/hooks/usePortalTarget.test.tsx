@@ -7,8 +7,8 @@
 // the same breath, with no way to read what the link pointed at.
 //
 // The blocks it could not find are not broken links. A block used as somebody's
-// property value has no placement anywhere, and in a real workspace those
-// outnumber genuinely unplaced blocks 139 to 2. Both now render.
+// property value has no placement anywhere, and in a workspace those
+// outnumber the blocks with no place at all by far. Both now render.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
@@ -65,7 +65,7 @@ describe('usePortalTarget', () => {
 
   it('resolves a normally placed block to its real placement', async () => {
     block('parent', 'Parent')
-    block('target', 'Varatojo')
+    block('target', 'Monsaraz')
     ancestorsOf.set('target', ['root', 'parent'])
     childrenOf.set('parent', ['target'])
 
@@ -80,14 +80,14 @@ describe('usePortalTarget', () => {
   it('still opens on a block that has no placement at all', async () => {
     // The reported bug: this used to resolve `missing`, and the panel closed
     // itself the moment it appeared.
-    block('target', 'elsa marchesi d')
+    block('target', 'dana okafor d')
     ancestorsOf.set('target', [])
     childrenOf.set(null, [])
 
     const { result } = renderHook(() => usePortalTarget('target'), { wrapper: wrap })
     await waitFor(() => expect(result.current.status).toBe('ready'))
     if (result.current.status !== 'ready') throw new Error('unreachable')
-    expect(result.current.target.item.block.content).toBe('elsa marchesi d')
+    expect(result.current.target.item.block.content).toBe('dana okafor d')
     expect(isUnplacedPlacementId(result.current.target.item.placement.id)).toBe(true)
   })
 

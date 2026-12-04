@@ -28,41 +28,31 @@ import { onTheMac } from '../../../test-support/on-the-mac.js'
 import { ESTADO, HOLDERS as NAMED_HOLDERS, HOME, NAMED, namedSource } from '../../../test-support/named-node.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { anyTagTask } from './tag-tasks.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
-const MARTA = 'vl000000-0000-4000-a000-000000000001'
+const NINA = 'vl000000-0000-4000-a000-000000000001'
 const ME = 'vl000000-0000-4000-a000-000000000002'
 const NOTES = 'vl000000-0000-4000-a000-000000000003'
 const SPOUSE = 'vl000000-0000-4000-a000-000000000004'
 const WHEN = 'vl000000-0000-4000-a000-000000000005'
 const DINNER = 'vl000000-0000-4000-a000-000000000006'
 
-/** Marta, held by a field that says her name and by one with a label of its own; a Date value beside them. */
+/** Nina, held by a field that says her name and by one with a label of its own; a Date value beside them. */
 const SOURCE =
   `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
   `** Library\n${drawer('00000000-0000-0000-0000-000000000002')}` +
-  `*** marta\n${drawer(MARTA)}` +
-  `*** Eu\n${drawer(ME, `:spouse: [[id:${MARTA}][marta]]\n`)}` +
-  `*** Notas\n${drawer(NOTES, `:spouse: [[id:${MARTA}][Mãe]]\n`)}` +
+  `*** nina\n${drawer(NINA)}` +
+  `*** Eu\n${drawer(ME, `:spouse: [[id:${NINA}][nina]]\n`)}` +
+  `*** Notas\n${drawer(NOTES, `:spouse: [[id:${NINA}][Mãe]]\n`)}` +
   `*** Jantar\n${drawer(DINNER, ':quando: 2026-09-25\n')}` +
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
   `*** spouse\n${drawer(SPOUSE, ':TYPE: free\n')}` +
   `*** quando\n${drawer(WHEN, ':TYPE: date\n:MULTI: false\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-value-labels-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 const stored = (ctx: Ctx, holder: string, property: string) =>
@@ -94,11 +84,11 @@ describe('a label that follows its node', () => {
       expect(stored(ctx, ME, SPOUSE)).toBe('')
       expect(stored(ctx, NOTES, SPOUSE)).toBe('Mãe')
       expect(stored(ctx, DINNER, WHEN)).toBe('2026-09-25')
-      expect(shown(ctx, ME)).toBe('marta')
+      expect(shown(ctx, ME)).toBe('nina')
       expect(shown(ctx, NOTES)).toBe('Mãe')
       const out = serializeWorkspace(ctx.db)
-      expect(lineOf(out, ME)).toBe(`[[id:${MARTA}][marta]]`)
-      expect(lineOf(out, NOTES)).toBe(`[[id:${MARTA}][Mãe]]`)
+      expect(lineOf(out, ME)).toBe(`[[id:${NINA}][nina]]`)
+      expect(lineOf(out, NOTES)).toBe(`[[id:${NINA}][Mãe]]`)
     })
   })
 
@@ -109,16 +99,16 @@ describe('a label that follows its node', () => {
       writer.render()
       const changes = new ChangeSets(ctx.db)
       changes.install()
-      updateBlock(ctx, MARTA, 'Marta Pereira', null, { labels: 'keep' })
-      expect(shown(ctx, ME)).toBe('Marta Pereira')
+      updateBlock(ctx, NINA, 'Nina Duarte', null, { labels: 'keep' })
+      expect(shown(ctx, ME)).toBe('Nina Duarte')
       expect(changes.drain()?.fields).toContain(ME)
       // Told once: the next change set names it no more.
       updateBlock(ctx, DINNER, 'Jantar fora', null)
       expect(changes.drain()?.fields ?? []).not.toContain(ME)
       expect(ctx.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(1)
       const out = caughtUp(writer)
-      expect(lineOf(out, ME)).toBe(`[[id:${MARTA}][Marta Pereira]]`)
-      expect(lineOf(out, NOTES)).toBe(`[[id:${MARTA}][Mãe]]`)
+      expect(lineOf(out, ME)).toBe(`[[id:${NINA}][Nina Duarte]]`)
+      expect(lineOf(out, NOTES)).toBe(`[[id:${NINA}][Mãe]]`)
       expect(ctx.db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
     })
   })
@@ -128,14 +118,14 @@ describe('a label that follows its node', () => {
       const writer = new OrgWriter(ctx.db)
       writer.install()
       writer.render()
-      updateBlock(ctx, MARTA, 'Marta', null, { labels: 'later' })
-      updateBlock(ctx, MARTA, 'Marta Pereira', null, { labels: 'later' })
+      updateBlock(ctx, NINA, 'Nina', null, { labels: 'later' })
+      updateBlock(ctx, NINA, 'Nina Duarte', null, { labels: 'later' })
       // Its own heading writes the new text; its holders' lines wait.
       const typing = rendered(writer)
-      expect(typing).not.toContain(`[[id:${MARTA}][Marta Pereira]]`)
-      expect(lineOf(serializeWorkspace(ctx.db), ME)).toBe(`[[id:${MARTA}][marta]]`)
-      settleLabels(ctx, MARTA)
-      expect(lineOf(caughtUp(writer), ME)).toBe(`[[id:${MARTA}][Marta Pereira]]`)
+      expect(typing).not.toContain(`[[id:${NINA}][Nina Duarte]]`)
+      expect(lineOf(serializeWorkspace(ctx.db), ME)).toBe(`[[id:${NINA}][nina]]`)
+      settleLabels(ctx, NINA)
+      expect(lineOf(caughtUp(writer), ME)).toBe(`[[id:${NINA}][Nina Duarte]]`)
     })
   })
 })

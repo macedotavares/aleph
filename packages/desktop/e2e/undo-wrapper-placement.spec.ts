@@ -44,20 +44,20 @@ test('Tab under a clone, then undo: the place is the node\'s own again', async (
 
 const STAMP = '[2026-10-26 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
-const LARA = 'a1000000-0000-4000-a000-0000000000d1'
+const MIRA = 'a1000000-0000-4000-a000-0000000000d1'
 const WRAPPER = 'a1000000-0000-4000-a000-0000000000d2'
 
-/** Lara's wrapper stands on Home, with a row of its own, and on Elsewhere too. */
+/** Mira's wrapper stands on Home, with a row of its own, and on Elsewhere too. */
 const WRAPPER_TWICE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Notes
-**** [[id:${LARA}][Lara]]
+**** [[id:${MIRA}][Mira]]
 ${drawer(WRAPPER)}***** a row of its own
 *** Elsewhere
-**** [[id:${WRAPPER}][Lara]]
+**** [[id:${WRAPPER}][Mira]]
 ** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Lara
-${drawer(LARA)}`
+${drawer('00000000-0000-0000-0000-000000000002')}*** Mira
+${drawer(MIRA)}`
 
 const editorOf = (page: Page, text: string) =>
   page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }).first()
@@ -98,7 +98,7 @@ test('a wrapper that stands elsewhere too stays there when its last row leaves i
 // A row nested under a clone made the clone's place a row of its own (a
 // wrapper); deleting that row turned it back into the clone and sent the
 // wrapper to the trash, the deleted row inside it, so the Trash listed
-// "Marcos Alves", which you never deleted (your Inbox, 2026-11-15).
+// "Dinis Avelar", which was never deleted (the Inbox, 2026-11-15).
 test('a row nested under a clone and deleted leaves the clone as it was, and that row alone in the Trash', async () => {
   const ws = await launchWith(CLONE_ROW)
   try {

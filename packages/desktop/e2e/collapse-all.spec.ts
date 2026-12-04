@@ -1,4 +1,4 @@
-// Collapse All (TASKS.md, Outliner, your answers of 2026-10-18): the
+// Collapse All (TASKS.md, Outliner, the answers of 2026-10-18): the
 // palette's command, no keys of its own, folds every row of the view in
 // front, mounted or not; a row opened after shows its own rows closed. Rows
 // on another page of the section keep their state, and the continuous
@@ -7,6 +7,12 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EA11).
+await awayFromMidnight()
 
 const STAMP = '[2026-10-18 Sun 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`

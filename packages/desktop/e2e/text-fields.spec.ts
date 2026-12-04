@@ -9,7 +9,7 @@
 //
 // Colours are read from pixels (a box's colour doesn't say what a blur and a
 // translucent fill draw), distances are OKLab, and a mark beside text stands
-// within 0.75px of the text's capitals (your note of 2026-10-28).
+// within 0.75px of the text's capitals (the note of 2026-10-28).
 //
 // `FIELD_SHOTS=<folder>` also writes each field's screenshots, at rest and
 // focused, both themes, for a look.
@@ -182,8 +182,27 @@ async function look(page: Page, box: Locator): Promise<Look> {
   return { fill, edge, ring, ground }
 }
 
-/** The corner's diagonal edges read from pixels, by theme and size: equal within 0.75px across fields of one size. */
-const diagonals: { key: string; name: string; at: number; radius: number }[] = []
+/** A field's corner as the pixels draw it: where the diagonal edge stands, with the radius its box computes. */
+interface Corner {
+  key: string
+  name: string
+  at: number
+  radius: number
+}
+
+/** The corner of a focused field in both themes, by theme and size. */
+async function cornersOf(page: Page, field: Field): Promise<Corner[]> {
+  const out: Corner[] = []
+  for (const theme of THEMES) {
+    await setTheme(page, theme)
+    await page.mouse.move(1, 1)
+    await field.input.focus()
+    await page.waitForTimeout(300)
+    const radius = await field.box.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
+    out.push({ key: `${theme}-${field.size}`, name: field.name, at: await diagonalEdge(page, (await field.box.boundingBox())!), radius: parseFloat(radius) })
+  }
+  return out
+}
 
 async function shot(page: Page, field: Field, theme: Theme, state: string): Promise<void> {
   if (SHOTS === undefined) return
@@ -232,7 +251,6 @@ async function checkField(page: Page, field: Field): Promise<void> {
     await page.waitForTimeout(300)
     const focus = await look(page, box)
     await shot(page, field, theme, 'focus')
-    diagonals.push({ key: `${theme}-${field.size}`, name: field.name, at: await diagonalEdge(page, (await box.boundingBox())!), radius: parseFloat(radius) })
     const edgeVsGround = d(focus.edge, rest.ground)
     const edgeVsRestEdge = d(focus.edge, rest.edge)
     const edgeVsFill = d(focus.edge, focus.fill)
@@ -265,6 +283,15 @@ async function checkField(page: Page, field: Field): Promise<void> {
 
 const row = (page: Page, text: string) => page.locator('.block-editor-input', { hasText: text }).first()
 
+/** Open ocean under the Map's search field, so its ground is one colour (map.spec.ts's recipe). */
+async function overOcean(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const map = (document.querySelector('.map-canvas') as HTMLElement & { __map: { jumpTo(o: object): void } }).__map
+    map.jumpTo({ center: [-35, 30], zoom: 3 })
+  })
+  await page.waitForTimeout(1500)
+}
+
 async function withWorkspace(
   org: string,
   body: (ws: Workspace) => Promise<void>,
@@ -286,12 +313,7 @@ test('the Map\'s search is a pane of glass: large, floating, a lighter fill and 
       async ({ page }) => {
         await gotoSection(page, 'Map')
         await page.locator('.map-search-field').waitFor()
-        // Open ocean under the field, so its ground is one colour (map.spec.ts's recipe).
-        await page.evaluate(() => {
-          const map = (document.querySelector('.map-canvas') as HTMLElement & { __map: { jumpTo(o: object): void } }).__map
-          map.jumpTo({ center: [-35, 30], zoom: 3 })
-        })
-        await page.waitForTimeout(1500)
+        await overOcean(page)
         await checkField(page, {
           name: 'map',
           box: page.locator('.map-search-field'),
@@ -524,11 +546,55 @@ test('the corner holds when the keyboard focuses a control: the Graph\'s field a
   })
 })
 
-test('fields of one size cut the same corner, read from the pixels', () => {
-  // Filled by the field tests above, which run first in this file.
-  const groups = new Map<string, { name: string; at: number; radius: number }[]>()
-  for (const g of diagonals) groups.set(g.key, [...(groups.get(g.key) ?? []), g])
-  test.skip(groups.size === 0, 'run with the field tests')
+test('fields of one size cut the same corner, read from the pixels', async () => {
+  // The case measures the corners it compares, in its own apps, so it runs
+  // alone, or after a failure, as it does in the file: the fields of one app
+  // (the Graph's search, the Move to… picker's, Settings' name and the emoji
+  // panel's) and the Map's, the one large field.
+  const corners: Corner[] = []
+  await withWorkspace(ONE_PROPERTY_ONE_TAG, async ({ page }) => {
+    await gotoSection(page, 'Graph')
+    await waitForGraph(page)
+    await page.waitForTimeout(800)
+    corners.push(...(await cornersOf(page, { name: 'graph', box: page.locator('.graph-search-box'), input: page.locator('.graph-search-input'), size: 'regular', search: true })))
+
+    await gotoSection(page, 'Library')
+    await row(page, 'Write the thing').click({ button: 'right' })
+    await page.locator('.block-context-menu-item', { hasText: 'Move to…' }).click()
+    await expect(page.locator('.picker-search')).toBeFocused()
+    corners.push(...(await cornersOf(page, { name: 'picker', box: page.locator('.picker-search-box'), input: page.locator('.picker-search'), size: 'regular', search: true })))
+    await page.keyboard.press('Escape')
+
+    await page.keyboard.press('ControlOrMeta+,')
+    await expect(page.locator('.settings-pane')).toBeVisible()
+    await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Workspace' }).click()
+    const name = page.locator('.settings-workspace-name')
+    await name.waitFor()
+    corners.push(...(await cornersOf(page, { name: 'settings-name', box: name, input: name, size: 'regular', search: false })))
+    await page.locator('.settings-workspace-emoji').click()
+    await expect(page.locator('.emoji-panel.is-drawn')).toBeVisible()
+    await expect(page.locator('.emoji-panel-search')).toBeFocused()
+    corners.push(...(await cornersOf(page, { name: 'emoji', box: page.locator('.emoji-panel-search-box'), input: page.locator('.emoji-panel-search'), size: 'regular', search: true })))
+  })
+  const web = await standIn()
+  try {
+    await withWorkspace(
+      ONE_PROPERTY_ONE_TAG,
+      async ({ page }) => {
+        await gotoSection(page, 'Map')
+        await page.locator('.map-search-field').waitFor()
+        await overOcean(page)
+        corners.push(...(await cornersOf(page, { name: 'map', box: page.locator('.map-search-field'), input: page.locator('.map-search-input'), size: 'large', search: true })))
+      },
+      { ALEPH_MAP_URL: web.url },
+    )
+  } finally {
+    await web.close()
+  }
+
+  const groups = new Map<string, Corner[]>()
+  for (const g of corners) groups.set(g.key, [...(groups.get(g.key) ?? []), g])
+  expect([...groups.keys()].sort(), 'both themes, both sizes').toEqual(['dark-large', 'dark-regular', 'light-large', 'light-regular'])
   for (const [key, fields] of groups) {
     const least = Math.min(...fields.map((f) => f.at))
     const most = Math.max(...fields.map((f) => f.at))

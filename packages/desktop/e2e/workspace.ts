@@ -20,10 +20,7 @@ export { quitApp }
 
 // The one `pnpm package` builds, or `E2E_APP`: a build kept apart, so a
 // run leaves the Aleph in use on its own build, as the probe's `AUDIT_APP`.
-export const APP = process.env['E2E_APP'] ?? resolve(
-  import.meta.dirname,
-  '../release/mac-arm64/Aleph.app/Contents/MacOS/Aleph',
-)
+export const APP = process.env['E2E_APP'] ?? resolve(import.meta.dirname, '../release/mac-arm64/Aleph.app/Contents/MacOS/Aleph')
 
 // The suite drives the app over CDP, which never needed the window on
 // screen: showing it activates the app and takes the screen, the keyboard
@@ -77,9 +74,9 @@ function divergences(userData: string): string {
   if (!existsSync(root)) return ''
   const found = (log: string, says: string) =>
     readdirSync(root)
-      .map(key => join(root, key, log))
+      .map((key) => join(root, key, log))
       .filter(existsSync)
-      .map(file => `${says}:\n${readFileSync(file, 'utf8')}`)
+      .map((file) => `${says}:\n${readFileSync(file, 'utf8')}`)
       .join('')
   return (
     found('org-write-divergence.log', 'a save differed from a full render') +
@@ -122,18 +119,17 @@ export interface Workspace {
  * that counts what the app reads: the window's check reads every list on
  * screen again after each landing.
  */
-export async function launchWith(org: string, { checkChanges = true, env = {} }: { checkChanges?: boolean; env?: Record<string, string> } = {}): Promise<Workspace> {
+export async function launchWith(
+  org: string,
+  { checkChanges = true, env = {} }: { checkChanges?: boolean; env?: Record<string, string> } = {},
+): Promise<Workspace> {
   // `dir` is the workspace folder (docs/plans/workspace-vault.md): its org
   // files, with the test's own user-data directory tucked inside.
   const dir = mkdtempSync(join(tmpdir(), 'aleph-e2e-'))
   const userData = join(dir, 'userdata')
   mkdirSync(userData, { recursive: true })
   writeWorkspaceText(dir, org)
-  writeFileSync(
-    join(userData, 'config.json'),
-    JSON.stringify({ workspaceDir: dir }),
-    'utf8',
-  )
+  writeFileSync(join(userData, 'config.json'), JSON.stringify({ workspaceDir: dir }), 'utf8')
 
   const start = async () => {
     const next = await electron.launch({
@@ -192,6 +188,50 @@ export async function launchWith(org: string, { checkChanges = true, env = {} }:
   return ws
 }
 
+/** A second computer on the workspace of `ws` (`launchPeer`). */
+export interface Peer {
+  app: ElectronApplication
+  page: Page
+  /** Quit the second computer and remove what it kept: its app data and its temp folder. */
+  close: () => Promise<void>
+}
+
+/**
+ * A second session on the folder of `ws`, standing for another computer
+ * (EA13; as the audit harness's `joinPeer` does): its own app data and its
+ * own temp folder, which a copy of Aleph on a workspace holds its lock in
+ * (`workspace-lock.ts`). Its checks are off unless `env` turns them on: the
+ * first session's `close` holds the folder to them.
+ */
+export async function launchPeer(ws: Workspace, { env = {} }: { env?: Record<string, string> } = {}): Promise<Peer> {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-e2e-peer-'))
+  const userData = join(root, 'userdata')
+  const temp = join(root, 'tmp')
+  mkdirSync(userData, { recursive: true })
+  mkdirSync(temp, { recursive: true })
+  writeFileSync(join(userData, 'config.json'), JSON.stringify({ workspaceDir: ws.dir }), 'utf8')
+  try {
+    const app = await electron.launch({
+      executablePath: APP,
+      args: [`--user-data-dir=${userData}`, ...LINUX_SWITCHES],
+      env: { ...BACKGROUND_ENV, ALEPH_VERIFY_ORG_WRITES: '0', ALEPH_VERIFY_CHANGES: '0', ALEPH_VERIFY_RELOAD: '0', TMPDIR: temp, ...env },
+    })
+    const page = await app.firstWindow()
+    await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
+    return {
+      app,
+      page,
+      close: async () => {
+        await quitApp(app)
+        rmSync(root, { recursive: true, force: true })
+      },
+    }
+  } catch (err) {
+    rmSync(root, { recursive: true, force: true })
+    throw err
+  }
+}
+
 /**
  * Open a section by its label.
  *
@@ -244,7 +284,10 @@ async function sectionShows(page: Page, label: string): Promise<void> {
  * `name` is the chip's label, the field's display name ("Status").
  */
 export async function openFieldFromTray(page: Page, name: string): Promise<void> {
-  await page.locator('.property-tray .dashed-add-button', { hasText: new RegExp(`^\\+ ${name}$`) }).first().click()
+  await page
+    .locator('.property-tray .dashed-add-button', { hasText: new RegExp(`^\\+ ${name}$`) })
+    .first()
+    .click()
   await page.waitForTimeout(300)
 }
 
@@ -395,21 +438,21 @@ export const VALUE_EDITING = `* Root
 
 export const EDIT_IDS = { STATUS, STAGE, FIELDS, OPTIONS }
 
-const LARA = 'a1000000-0000-4000-a000-0000000000b1'
+const MIRA = 'a1000000-0000-4000-a000-0000000000b1'
 const WRAPPER = 'a1000000-0000-4000-a000-0000000000b2'
 const MEETING = 'a1000000-0000-4000-a000-0000000000b3'
 
 /**
  * A canonical block and a wrapper of it, both carrying the same label.
  *
- * `lara` is the identity. The heading under `Reunião` has a drawer of its own
+ * `mira` is the identity. The heading under `Reunião` has a drawer of its own
  * AND a child, which is what makes it a wrapper block rather than a bare
- * placement: a local rendering of `lara` that owns its own children.
+ * placement: a local rendering of `mira` that owns its own children.
  *
- * Both contain the literal word `lara` — the wrapper inside its link label —
+ * Both contain the literal word `mira` — the wrapper inside its link label —
  * so FTS matches both, and before `services/canonical.ts` the mention picker
  * listed the two as identical rows. Picking the wrapper wrote a link to a
- * rendering. That is how the real workspace grew a "lara" whose two halves
+ * rendering. That is how a workspace grew a "mira" whose two halves
  * pointed at each other with no canonical anywhere.
  */
 export const CANONICAL_AND_WRAPPER = `* Root
@@ -422,9 +465,9 @@ export const CANONICAL_AND_WRAPPER = `* Root
 :ID: 00000000-0000-0000-0000-000000000002
 :CREATED: ${STAMP}
 :END:
-*** lara
+*** mira
 :PROPERTIES:
-:ID: ${LARA}
+:ID: ${MIRA}
 :CREATED: ${STAMP}
 :END:
 *** Reunião
@@ -432,7 +475,7 @@ export const CANONICAL_AND_WRAPPER = `* Root
 :ID: ${MEETING}
 :CREATED: ${STAMP}
 :END:
-**** [[id:${LARA}][lara]]
+**** [[id:${MIRA}][mira]]
 :PROPERTIES:
 :ID: ${WRAPPER}
 :CREATED: ${STAMP}
@@ -440,7 +483,7 @@ export const CANONICAL_AND_WRAPPER = `* Root
 ***** nem sempre sabemos
 `
 
-export const CLONE_IDS = { LARA, WRAPPER, MEETING }
+export const CLONE_IDS = { MIRA, WRAPPER, MEETING }
 
 const ANTONIO = 'a1000000-0000-4000-a000-0000000000c1'
 
@@ -497,7 +540,7 @@ const PILL_STAGE = 'a1000000-0000-4000-a000-0000000000d2'
  */
 // Anchor target has a row in Home as well as its value, so the value is a
 // pill: a node whose one place is the field is the node itself, its text
-// (docs/plans/exact-clones.md, your answer of 2026-11-19).
+// (docs/plans/exact-clones.md, the answer of 2026-11-19).
 export const VALUE_PILLS = `* Root
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000001
@@ -581,7 +624,7 @@ export const PILL_IDS = { DRAFT: PILL_DRAFT, ANCHOR: PILL_ANCHOR, TODO: PILL_TOD
 
 const undoDrawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-28 Mon 09:00]\n${extra}:END:\n`
 
-const U_RAFAEL = 'ee000000-0000-4000-a000-000000000001'
+const U_EDUARDO = 'ee000000-0000-4000-a000-000000000001'
 const U_ROLE = 'ee000000-0000-4000-a000-000000000002'
 const U_NOTES = 'ee000000-0000-4000-a000-000000000003'
 const U_DESIGNER = 'ee000000-0000-4000-a000-000000000004'
@@ -590,7 +633,7 @@ const U_DESIGNER = 'ee000000-0000-4000-a000-000000000004'
  * For undo, gesture by gesture (`undo-gestures.spec.ts`).
  *
  * Home holds a parent with two children, two plain rows and one with a pill.
- * Rafael is a `#pessoa` with a `role`; `notes` is a property bound to nothing.
+ * Eduardo is a `#pessoa` with a `role`; `notes` is a property bound to nothing.
  */
 export const UNDO_HOME = `* Root
 ${undoDrawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -598,9 +641,9 @@ ${undoDrawer('00000000-0000-0000-0000-000000000008')}*** Groceries
 **** milk
 **** eggs
 *** Plans for May
-*** Call [[id:${U_RAFAEL}][Rafael]] tomorrow
-*** Rafael  :pessoa:
-${undoDrawer(U_RAFAEL, `:role: [[id:${U_DESIGNER}][designer]]\n`)}** Library
+*** Call [[id:${U_EDUARDO}][Eduardo]] tomorrow
+*** Eduardo  :pessoa:
+${undoDrawer(U_EDUARDO, `:role: [[id:${U_DESIGNER}][designer]]\n`)}** Library
 ${undoDrawer('00000000-0000-0000-0000-000000000002')}** Tags
 ${undoDrawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 **** Fields
@@ -610,7 +653,7 @@ ${undoDrawer('00000000-0000-0000-0000-000000000005')}*** role
 ${undoDrawer(U_ROLE, ':TYPE: free\n:MULTI: false\n')}*** notes
 ${undoDrawer(U_NOTES, ':TYPE: free\n:MULTI: false\n')}`
 
-export const UNDO_IDS = { RAFAEL: U_RAFAEL, ROLE: U_ROLE, NOTES: U_NOTES, DESIGNER: U_DESIGNER }
+export const UNDO_IDS = { EDUARDO: U_EDUARDO, ROLE: U_ROLE, NOTES: U_NOTES, DESIGNER: U_DESIGNER }
 
 /** `text`, one text as the writer writes it whole, written into the workspace folder `dir` as its files. */
 export function writeWorkspaceText(dir: string, text: string): void {
@@ -656,7 +699,11 @@ export function fileHolding(dir: string, id: string): string {
  * phone's snapshot names it as `orgSha256`.
  */
 export function workspaceHash(dir: string): string {
-  const blob = (text: string) => createHash('sha1').update(`blob ${Buffer.byteLength(text, 'utf8')}\0`).update(text, 'utf8').digest('hex')
+  const blob = (text: string) =>
+    createHash('sha1')
+      .update(`blob ${Buffer.byteLength(text, 'utf8')}\0`)
+      .update(text, 'utf8')
+      .digest('hex')
   const files = workspaceFiles(dir)
   const hash = createHash('sha256')
   for (const path of [...files.keys()].sort()) hash.update(`${path} ${blob(files.get(path)!)}\n`)
@@ -704,7 +751,8 @@ export async function tapInvokes(app: ElectronApplication, key: string, tap: Inv
       const log: Seen[] = []
       held[key] = log
       const late = (calls: Array<[string, unknown]>) =>
-        delay !== null && calls.some(([channel, args]) => delay.channels.includes(channel) && (delay.argsInclude === null || JSON.stringify(args).includes(delay.argsInclude)))
+        delay !== null &&
+        calls.some(([channel, args]) => delay.channels.includes(channel) && (delay.argsInclude === null || JSON.stringify(args).includes(delay.argsInclude)))
       /** The recorded calls of the list, by their place in it. */
       const note = (calls: Array<[string, unknown]>) => {
         const found: Array<[number, Seen]> = []
@@ -742,14 +790,24 @@ export async function tapInvokes(app: ElectronApplication, key: string, tap: Inv
         const seen = note(calls)
         await wait(calls)
         const no = calls.map(([channel]) => refused(channel))
-        const out = (await many(event, calls.filter((_, i) => !no[i]))) as { answers: Array<{ ok?: boolean; value?: unknown; error?: string }> }
+        const out = (await many(
+          event,
+          calls.filter((_, i) => !no[i]),
+        )) as { answers: Array<{ ok?: boolean; value?: unknown; error?: string }> }
         let next = 0
-        const answers = calls.map(([channel], i) => (no[i] ? { ok: false, error: refusal(channel) } : (out.answers[next++] ?? { ok: false, error: 'no answer' })))
+        const answers = calls.map(([channel], i) =>
+          no[i] ? { ok: false, error: refusal(channel) } : (out.answers[next++] ?? { ok: false, error: 'no answer' }),
+        )
         for (const [i, entry] of seen) entry.rowCounts = shape(answers[i]?.value)
         return { ...out, answers }
       })
     },
-    { key, record: tap.record ?? [], delay: tap.delay === undefined ? null : { channels: tap.delay.channels, ms: tap.delay.ms, argsInclude: tap.delay.argsInclude ?? null }, refuse: tap.refuse === undefined ? null : { channels: tap.refuse.channels, times: tap.refuse.times ?? null } },
+    {
+      key,
+      record: tap.record ?? [],
+      delay: tap.delay === undefined ? null : { channels: tap.delay.channels, ms: tap.delay.ms, argsInclude: tap.delay.argsInclude ?? null },
+      refuse: tap.refuse === undefined ? null : { channels: tap.refuse.channels, times: tap.refuse.times ?? null },
+    },
   )
 }
 

@@ -1,8 +1,6 @@
 // A row's tags follow its text's last word, inline, and wrap with it, each on
-// its own (TASKS.md, Outliner: your Inbox of 2026-10-29, "Number of tags and
-// their widths make the row layout unpredictable and the outlines
-// unbalanced. move the tags to the end of the row text, inline", and your
-// answers of 2026-10-29 and 2026-11-13). While you type they follow the last
+// its own (TASKS.md, Outliner: the Inbox of 2026-10-29, tags at the row text's
+// end, inline, and the answers of 2026-10-29 and 2026-11-13). While you type they follow the last
 // word at every key, in the frame the text changes, and a click into or out
 // of a row moves nothing. A click on the blank after them puts the caret at
 // the text's end; the caret never stands after a tag; ↓ from the text's last
@@ -22,7 +20,7 @@ const STAMP = '[2026-09-25 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Weekly leads 2026  :meeting:
+${drawer('00000000-0000-0000-0000-000000000008')}*** Weekly sales 2026  :meeting:
 ${drawer('aa000000-0000-4000-a000-0000000000f1')}*** A much longer row whose words run past the end of the first line and onto a second one, as notes often do  :meeting:project:
 ${drawer('aa000000-0000-4000-a000-0000000000f2')}*** Many tags  :meeting:project:important:review:discussion:planning:research:writing:travel:reading:
 ${drawer('aa000000-0000-4000-a000-0000000000f3')}***   :idea:
@@ -88,7 +86,7 @@ test.describe('a row’s tags follow its text', () => {
 
       // A row with its tags on one line stands as tall as a plain row.
       const plain = (await rowOf(page, 'A plain row').boundingBox())!.height
-      expect(Math.abs((await rowOf(page, 'Weekly leads').boundingBox())!.height - plain)).toBeLessThanOrEqual(0.5)
+      expect(Math.abs((await rowOf(page, 'Weekly sales').boundingBox())!.height - plain)).toBeLessThanOrEqual(0.5)
       // A task's tags beside its text.
       const task = rowOf(page, 'A short task')
       const taskText = (await textLines(task))[0]!
@@ -100,7 +98,7 @@ test.describe('a row’s tags follow its text', () => {
     }
   })
 
-  // The alignment rule (your note of 2026-10-28): a mark beside text is
+  // The alignment rule (the note of 2026-10-28): a mark beside text is
   // measured by its ink against a run with no ascender or descender. The
   // chip's wash fills its box.
   test('a chip stands centred on its text’s line, in both themes', async () => {
@@ -109,7 +107,7 @@ test.describe('a row’s tags follow its text', () => {
     const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
     try {
       await gotoSection(page, 'Notebook')
-      const row = rowOf(page, 'Weekly leads')
+      const row = rowOf(page, 'Weekly sales')
       for (const theme of ['light', 'dark']) {
         await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
         const digits = await textInk(page, editorOf(row), '2026')
@@ -131,13 +129,13 @@ test.describe('a row’s tags follow its text', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Notebook')
-      const row = rowOf(page, 'Weekly leads')
+      const row = rowOf(page, 'Weekly sales')
       const chip = chips(row).first()
       const resting = (await chip.boundingBox())!
       // Into the row, at its end.
       const lines = await textLines(row)
       await page.mouse.click(lines[0]!.right - 2, lines[0]!.top + 8)
-      await expect.poll(async () => (await caretAtEnd(page))?.text).toBe('Weekly leads 2026')
+      await expect.poll(async () => (await caretAtEnd(page))?.text).toBe('Weekly sales 2026')
       await page.keyboard.press('End')
       expect(await chip.boundingBox()).toEqual(resting)
 
@@ -182,11 +180,11 @@ test.describe('a row’s tags follow its text', () => {
     const { page } = ws
     try {
       await gotoSection(page, 'Notebook')
-      const row = rowOf(page, 'Weekly leads')
+      const row = rowOf(page, 'Weekly sales')
       const chip = (await chips(row).first().boundingBox())!
       const cell = (await row.locator('.block-title-cell').boundingBox())!
       await page.mouse.click(cell.x + cell.width - 6, chip.y + chip.height / 2)
-      await expect.poll(() => caretAtEnd(page)).toEqual({ text: 'Weekly leads 2026', atEnd: true })
+      await expect.poll(() => caretAtEnd(page)).toEqual({ text: 'Weekly sales 2026', atEnd: true })
 
       // Many tags: its tags wrapped below its text; ↓ from the text leaves the row.
       const many = rowOf(page, 'Many tags')
@@ -217,7 +215,7 @@ test.describe('a row’s tags follow its text', () => {
       await expect(editorOf(empty)).toHaveText('Ola')
       await page.keyboard.press('Escape')
 
-      const row = rowOf(page, 'Weekly leads')
+      const row = rowOf(page, 'Weekly sales')
       const lines = await textLines(row)
       const chip = (await chips(row).first().boundingBox())!
       await page.mouse.move(lines[0]!.left + 2, lines[0]!.top + 8)
@@ -236,7 +234,7 @@ test.describe('a row’s tags follow its text', () => {
     }
   })
 
-  // Your Inbox of 2026-11-15: in an empty tagged row the caret stood on the
+  // The Inbox of 2026-11-15: in an empty tagged row the caret stood on the
   // chip's left edge, the chip's space dropped at the line's start; after
   // text it stands a space before it. The drawn caret and the chip's wash are
   // solid, so their boxes are their ink across.
@@ -272,7 +270,7 @@ test.describe('a row’s tags follow its text', () => {
         const c = await caret()
         return chip.x - (c.x + c.width)
       }
-      const typed = rowOf(page, 'Weekly leads')
+      const typed = rowOf(page, 'Weekly sales')
       await editorOf(typed).click()
       await page.keyboard.press('ControlOrMeta+ArrowRight')
       await expect.poll(() => caretAtEnd(page)).toMatchObject({ atEnd: true })
@@ -296,7 +294,7 @@ test.describe('a row’s tags follow its text', () => {
 
   // The text runs inline with its chips, so its editor's box is only its
   // glyphs: read as its line's top, it stood the caret half the leading low,
-  // 1.25px below the chip (your note of 2026-11-15, a screenshot of an
+  // 1.25px below the chip (the note of 2026-11-15, a screenshot of an
   // empty task row).
   test('the caret centres on its chip and its bullet in a tagged row, with text, empty, and a task', async () => {
     const ws = await launchWith(ORG)
@@ -317,7 +315,7 @@ test.describe('a row’s tags follow its text', () => {
         expect(Math.abs(centre(caret) - centre(chip)), `${label}: caret ${centre(caret)}, chip ${centre(chip)}`).toBeLessThanOrEqual(0.75)
         expect(Math.abs(centre(caret) - centre(bullet)), `${label}: caret ${centre(caret)}, bullet ${centre(bullet)}`).toBeLessThanOrEqual(0.75)
       }
-      const typed = rowOf(page, 'Weekly leads')
+      const typed = rowOf(page, 'Weekly sales')
       await editorOf(typed).click()
       await page.keyboard.press('ControlOrMeta+ArrowRight')
       await check(typed, 'with text')

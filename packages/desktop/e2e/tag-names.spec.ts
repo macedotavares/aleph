@@ -1,7 +1,7 @@
 // What typing a tag writes to the org file.
 //
 // Two bugs, fixed 2026-09-27: the space before a typed `#tag` stayed in the
-// text (`*** Ana Costa   :pessoa:`), and a new tag joined its words with `-`,
+// text (`*** Ana Soares   :pessoa:`), and a new tag joined its words with `-`,
 // which Org, Emacs and uniorg read as part of the heading's title.
 
 import { readFileSync } from 'node:fs'

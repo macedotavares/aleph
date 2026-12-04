@@ -45,13 +45,16 @@ const STEPS = Number(process.env['FIELDS_STEPS'] ?? 60)
 /**
  * Rows under Home, some tagged, some holding a field's value: #kind binds
  * stage, #sub binds owner, #lone binds mood, #plain binds nothing, and
- * extra is bound by no tag. The walk makes #sub extend #kind first.
+ * extra is bound by no tag. The walk makes #sub extend #kind first. Two rows
+ * carry #sub and hold a stage, so what happens to #kind's block changes
+ * their field's source.
  */
 function source(): string {
   let rows = ''
   for (let n = 1; n <= ROWS; n++) {
     const tag = n % 6 === 0 ? '' : `  :${TAGS[n % 4]}:`
-    const values = (n % 2 === 0 ? ':stage: one\n' : '') + (n % 3 === 0 ? ':owner: two\n' : '') + (n % 5 === 0 ? ':extra: three\n' : '')
+    // Rows 9 and 17 carry #sub and hold a stage, which #kind binds: once #sub extends #kind, the stage is its tag's, and it changes with #kind's block.
+    const values = (n % 2 === 0 || n === 9 || n === 17 ? ':stage: one\n' : '') + (n % 3 === 0 ? ':owner: two\n' : '') + (n % 5 === 0 ? ':extra: three\n' : '')
     rows += `*** Row ${n}${tag}\n${drawer(id(n), values)}`
   }
   const tag = (name: (typeof TAGS)[number], field: string | null, n: number) =>
@@ -381,14 +384,44 @@ describe('the log of field rows an open settles', () => {
             return `straight: row ${block.slice(-2)} deleted, perhaps`
         }
       }
-      let until = 1 + Math.floor(random() * 5)
+      /**
+       * Step 1 of every seed, one of the three writes the random steps seldom
+       * reach, on a tag block the stage rows of #sub depend on. 0 and 1 settle
+       * once while #kind's block is away, so the log must hear the write that
+       * brings it back: placed under Tags again, out of the Trash. 2 deletes
+       * #sub's block, whose name is then in no table: the log holds it by
+       * name, which is how its carriers are found.
+       */
+      const cycle = (): string => {
+        const way = seed % 3
+        const place = db.prepare('SELECT id, position, created_at FROM placements WHERE block_id = ? AND parent_id = ?').get(TAG_ID.kind, TAGS_ID) as
+          | { id: string; position: string; created_at: number }
+          | undefined
+        if (place === undefined) throw new Error('#kind’s block is not under Tags')
+        if (way === 0) {
+          db.prepare('DELETE FROM placements WHERE id = ?').run(place.id)
+          settleOwedFields(db)
+          db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(place.id, TAG_ID.kind, TAGS_ID, place.position, place.created_at)
+          return 'cycle: #kind’s block taken from Tags and put back'
+        }
+        if (way === 1) {
+          db.prepare('INSERT INTO trash (block_id, trashed_at) VALUES (?, 0)').run(TAG_ID.kind)
+          settleOwedFields(db)
+          db.prepare('DELETE FROM trash WHERE block_id = ?').run(TAG_ID.kind)
+          return 'cycle: #kind’s block trashed and brought back'
+        }
+        db.prepare('DELETE FROM blocks WHERE id = ?').run(TAG_ID.sub)
+        return 'cycle: #sub’s block deleted'
+      }
+      let until = 1
       for (let step = 1; step <= STEPS; step++) {
         const block = id(1 + Math.floor(random() * ROWS))
         const tag = pick(TAGS)
         const field = pick(Object.values(FIELDS))
         let what = ''
         try {
-          if (random() < 0.3) what = straight(block, tag, field, step)
+          if (step === 1) what = cycle()
+          else if (random() < 0.3) what = straight(block, tag, field, step)
           else what = through(block, tag, field, step)
         } catch (err) {
           // A service that refuses (a cycle, a tag in the Trash, a name taken, a block gone) says so; what it wrote before, the log heard.

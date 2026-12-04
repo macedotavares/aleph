@@ -70,7 +70,7 @@ test('a node dragged fast keeps its highlight, and its tooltip waits for the rel
 // about; then, once the drag stopped touching the simulation, it stopped
 // reaching anything else, and a node could be dropped on top of another.
 // The simulation then ran during a drag, and its neighbours wobbled under
-// the pointer the whole time (your report, 2026-11-09). Now a press moves
+// the pointer the whole time (the report, 2026-11-09). Now a press moves
 // nothing, a drag moves its node alone, and the release reaches past it:
 // the neighbourhood settles around the drop, collision keeps nodes off each
 // other, and everything is at rest soon after.
@@ -244,7 +244,7 @@ async function dragAndSave(page: Page, dir: string, nodeId: string): Promise<[nu
   return savedPlaces(dir).get(nodeId)!
 }
 
-// Node places are no undo step (2026-11-12, at your word): Cmd+Z after a
+// Node places are no undo step (2026-11-12, at the word): Cmd+Z after a
 // drag leaves the node where it was let go, and Reset layout asks first,
 // since nothing brings the places back.
 test('a drag is no undo step, and Reset layout asks before it clears the places', async () => {
@@ -408,7 +408,7 @@ test('an open settles new nodes beside placed ones as layout, out of the files u
 })
 
 // A tooltip over a node near the window's edge opens on the side with room
-// (your word of 2026-11-13): it ran 61px past the bottom before.
+// (the word of 2026-11-13): it ran 61px past the bottom before.
 test('a tooltip over a node at the bottom-right corner stays inside the window', async () => {
   const ws = await launchWith(ORG)
   const { page } = ws

@@ -224,7 +224,7 @@ test("a references entry shows the mentioning row's note", async () => {
   })
 })
 
-// A task's note starts where its text starts, past the box (your Inbox,
+// A task's note starts where its text starts, past the box (the Inbox,
 // 2026-10-27): with nothing under the row, and with its children open,
 // where the guide runs down the note's left.
 const TASKS = `* Root

@@ -21,15 +21,15 @@ import type { Page } from 'playwright'
 import { gotoSection, launchWith, openFieldFromTray, UNDO_HOME as SOURCE, UNDO_IDS, type Workspace, workspaceText } from './workspace.js'
 import { writtenValues } from '../test-support/org-text.js'
 
-const { RAFAEL } = UNDO_IDS
+const { EDUARDO } = UNDO_IDS
 
 const HOME = [
   'Groceries',
   '  milk',
   '  eggs',
   'Plans for May',
-  'Call [Rafael] tomorrow',
-  'Rafael #pessoa',
+  'Call [Eduardo] tomorrow',
+  'Eduardo #pessoa',
 ]
 
 // ---- what the screen shows ------------------------------------------------
@@ -821,7 +821,7 @@ test.describe('rows', () => {
       const gone = HOME.filter((l) => l !== '  eggs')
       await expectScreen(page, gone)
       // An empty row goes for good: out of the file, and nothing in the Trash
-      // (your answer of 2026-12-01).
+      // (the answer of 2026-12-01).
       await expect.poll(() => hasEmptyHeading(ws)).toBe(false)
       expect(trashText(ws)).not.toContain(':TRASHED:')
 
@@ -902,7 +902,7 @@ test.describe('rows', () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Plans for May', 'end')
       await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
-      const up = ['Plans for May', 'Groceries', '  milk', '  eggs', 'Call [Rafael] tomorrow', 'Rafael #pessoa']
+      const up = ['Plans for May', 'Groceries', '  milk', '  eggs', 'Call [Eduardo] tomorrow', 'Eduardo #pessoa']
       await expectScreen(page, up)
       await undo(page)
       await expectScreen(page, HOME)
@@ -934,7 +934,7 @@ test.describe('rows', () => {
       await page.mouse.move(x, target.y + 3, { steps: 10 })
       await page.waitForTimeout(150)
       await page.mouse.up()
-      const up = ['Plans for May', 'Groceries', '  milk', '  eggs', 'Call [Rafael] tomorrow', 'Rafael #pessoa']
+      const up = ['Plans for May', 'Groceries', '  milk', '  eggs', 'Call [Eduardo] tomorrow', 'Eduardo #pessoa']
       await expectScreen(page, up)
       await undo(page)
       await expectScreen(page, HOME)
@@ -948,13 +948,13 @@ test.describe('rows', () => {
 
   test('two moves in a row, undone one at a time', async () => {
     await withHome(async (page, ws) => {
-      await caretIn(page, 'Rafael', 'end')
+      await caretIn(page, 'Eduardo', 'end')
       await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
-      await expectScreen(page, ['Groceries', '  milk', '  eggs', 'Plans for May', 'Rafael #pessoa', 'Call [Rafael] tomorrow'])
+      await expectScreen(page, ['Groceries', '  milk', '  eggs', 'Plans for May', 'Eduardo #pessoa', 'Call [Eduardo] tomorrow'])
       await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
-      await expectScreen(page, ['Groceries', '  milk', '  eggs', 'Rafael #pessoa', 'Plans for May', 'Call [Rafael] tomorrow'])
+      await expectScreen(page, ['Groceries', '  milk', '  eggs', 'Eduardo #pessoa', 'Plans for May', 'Call [Eduardo] tomorrow'])
       await undo(page)
-      await expectScreen(page, ['Groceries', '  milk', '  eggs', 'Plans for May', 'Rafael #pessoa', 'Call [Rafael] tomorrow'])
+      await expectScreen(page, ['Groceries', '  milk', '  eggs', 'Plans for May', 'Eduardo #pessoa', 'Call [Eduardo] tomorrow'])
       await undo(page)
       await expectScreen(page, HOME)
       await expectScreen(await afterReload(ws), HOME)
@@ -1004,7 +1004,7 @@ test.describe('rows', () => {
       await page.keyboard.press('Shift+ArrowDown')
       await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(2)
       await page.keyboard.press('Tab')
-      const indented = HOME.map((l) => (l === 'Plans for May' || l === 'Call [Rafael] tomorrow' ? `  ${l}` : l))
+      const indented = HOME.map((l) => (l === 'Plans for May' || l === 'Call [Eduardo] tomorrow' ? `  ${l}` : l))
       await expectScreen(page, indented)
       await undo(page)
       await expectScreen(page, HOME)
@@ -1015,7 +1015,7 @@ test.describe('rows', () => {
 
       await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(2)
       await page.keyboard.press('ControlOrMeta+Shift+ArrowUp')
-      const up = ['Plans for May', 'Call [Rafael] tomorrow', 'Groceries', '  milk', '  eggs', 'Rafael #pessoa']
+      const up = ['Plans for May', 'Call [Eduardo] tomorrow', 'Groceries', '  milk', '  eggs', 'Eduardo #pessoa']
       await expectScreen(page, up)
       await undo(page)
       await expectScreen(page, HOME)
@@ -1031,7 +1031,7 @@ test.describe('rows', () => {
       await page.keyboard.press('Shift+ArrowDown')
       await expect(page.locator('.outline-item-row.is-selected')).toHaveCount(2)
       await page.keyboard.press('Backspace')
-      const gone = HOME.filter((l) => l !== 'Plans for May' && l !== 'Call [Rafael] tomorrow')
+      const gone = HOME.filter((l) => l !== 'Plans for May' && l !== 'Call [Eduardo] tomorrow')
       await expectScreen(page, gone)
       await undo(page)
       await expectScreen(page, HOME)
@@ -1115,17 +1115,17 @@ test.describe('tags', () => {
       await expectScreen(page, HOME)
       await expectScreen(await afterReload(ws), HOME)
       // The rows the tag made went for good: nothing of them in the Trash
-      // (your answer of 2026-11-13, take-away.ts).
+      // (the answer of 2026-11-13, take-away.ts).
       expect(trashText(ws)).not.toMatch(/Goals|Risks/)
     }, withTemplate)
   })
 
   test('a tag taken off with its chip comes back', async () => {
     await withHome(async (page, ws) => {
-      const chip = rowOf(page, 'Rafael').locator('.block-tag', { hasText: 'pessoa' })
+      const chip = rowOf(page, 'Eduardo').locator('.block-tag', { hasText: 'pessoa' })
       await chip.hover()
       await chip.locator('.block-tag-remove').click()
-      const untagged = replace(HOME, 'Rafael #pessoa', 'Rafael')
+      const untagged = replace(HOME, 'Eduardo #pessoa', 'Eduardo')
       await expectScreen(page, untagged)
 
       await undo(page)
@@ -1136,7 +1136,7 @@ test.describe('tags', () => {
       await expectScreen(page, HOME)
 
       await expectScreen(await afterReload(ws), HOME)
-      expect(fileValues(ws, RAFAEL, 'role')).toEqual(['designer'])
+      expect(fileValues(ws, EDUARDO, 'role')).toEqual(['designer'])
     })
   })
 })
@@ -1168,10 +1168,10 @@ test.describe('renaming a tag', () => {
 
 // ---- values ---------------------------------------------------------------
 
-/** Hoist Rafael, whose properties show under the title. */
-async function openRafael(page: Page) {
-  await rowOf(page, 'Rafael').locator('.outline-item-bullet').first().dblclick()
-  await expect(page.locator('.hoist-title')).toHaveText('Rafael')
+/** Hoist Eduardo, whose properties show under the title. */
+async function openEduardo(page: Page) {
+  await rowOf(page, 'Eduardo').locator('.outline-item-bullet').first().dblclick()
+  await expect(page.locator('.hoist-title')).toHaveText('Eduardo')
   await page.waitForTimeout(400)
 }
 
@@ -1197,7 +1197,7 @@ const expectValues = (page: Page, key: string, values: string[]) =>
 test.describe('values', () => {
   test('a value removed from a field comes back', async () => {
     await withHome(async (page, ws) => {
-      await openRafael(page)
+      await openEduardo(page)
       await expectValues(page, 'role', ['designer'])
       await valuesOf(page, 'role').first().locator('.block-editor-input, .pill-widget').first().click()
       await page.keyboard.press('ControlOrMeta+Shift+Backspace')
@@ -1212,13 +1212,13 @@ test.describe('values', () => {
 
       await blur(page)
       await page.waitForTimeout(1500)
-      expect(fileValues(ws, RAFAEL, 'role')).toEqual(['designer'])
+      expect(fileValues(ws, EDUARDO, 'role')).toEqual(['designer'])
     })
   })
 
   test("a value's text edited is put back", async () => {
     await withHome(async (page, ws) => {
-      await openRafael(page)
+      await openEduardo(page)
       const cell = valuesOf(page, 'role').first().locator('.block-editor-input').first()
       await cell.click()
       await page.keyboard.press('Alt+Backspace')
@@ -1240,7 +1240,7 @@ test.describe('values', () => {
       await expectValues(page, 'role', ['designer'])
 
       await page.waitForTimeout(1500)
-      expect(fileValues(ws, RAFAEL, 'role')).toEqual(['designer'])
+      expect(fileValues(ws, EDUARDO, 'role')).toEqual(['designer'])
     })
   })
 
@@ -1376,7 +1376,7 @@ test.describe("a tag's fields", () => {
 
       await page.waitForTimeout(1500)
       expect(fileFields(ws, 'pessoa')).toEqual(['role'])
-      expect(fileValues(ws, RAFAEL, 'role')).toEqual(['designer'])
+      expect(fileValues(ws, EDUARDO, 'role')).toEqual(['designer'])
     })
   })
 })
@@ -1387,19 +1387,19 @@ test.describe('pills and links', () => {
   test('a mention comes off with the text that made it', async () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Plans for May', 'end')
-      await page.keyboard.type(' with @Rafa')
-      // "Call Rafael tomorrow" matches too, and it can rank first: results go
+      await page.keyboard.type(' with @Edua')
+      // "Call Eduardo tomorrow" matches too, and it can rank first: results go
       // by last edit, and since 2026-09-29 rows keep their real times. Step
       // down to the node itself.
       const selectedTitle = page.locator('.mention-autocomplete-item--selected .suggestion-row-title')
       await expect(page.locator('.mention-autocomplete-item').first()).toBeVisible()
-      for (let i = 0; i < 5 && (await selectedTitle.innerText().catch(() => '')).trim() !== 'Rafael'; i++) {
+      for (let i = 0; i < 5 && (await selectedTitle.innerText().catch(() => '')).trim() !== 'Eduardo'; i++) {
         await page.keyboard.press('ArrowDown')
       }
-      await expect(selectedTitle).toHaveText('Rafael')
+      await expect(selectedTitle).toHaveText('Eduardo')
       await page.keyboard.press('Enter')
       await blur(page)
-      const linked = replace(HOME, 'Plans for May', 'Plans for May with [Rafael]')
+      const linked = replace(HOME, 'Plans for May', 'Plans for May with [Eduardo]')
       await expectScreen(page, linked)
 
       await undo(page)
@@ -1415,11 +1415,11 @@ test.describe('pills and links', () => {
 
   test('a deleted pill comes back', async () => {
     await withHome(async (page, ws) => {
-      await caretAfterPill(page, 'Call Rafael tomorrow')
+      await caretAfterPill(page, 'Call Eduardo tomorrow')
       await page.keyboard.press('Backspace')
       await page.keyboard.press('Backspace')
       // The pill goes with one of the spaces beside it.
-      const gone = replace(HOME, 'Call [Rafael] tomorrow', 'Call tomorrow')
+      const gone = replace(HOME, 'Call [Eduardo] tomorrow', 'Call tomorrow')
       await expectScreen(page, gone)
 
       await undo(page)

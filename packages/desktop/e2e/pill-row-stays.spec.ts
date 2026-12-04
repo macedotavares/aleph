@@ -1,4 +1,4 @@
-// A pill-only row stays put when it is left (your report, 2026-10-10): on
+// A pill-only row stays put when it is left (the report, 2026-10-10): on
 // blur the sole-link wrapper becomes a placement of its node, which the
 // main process does by inserting a new placement at the slot. The presence
 // rules used to see that as a row leaving and another arriving, so a
@@ -12,24 +12,24 @@ import type { Page } from 'playwright'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
-const ZEF = 'ps000000-0000-4000-a000-000000000001'
+const GASPAR = 'ps000000-0000-4000-a000-000000000001'
 const ROW = 'ps000000-0000-4000-a000-000000000002'
 const OTHER = 'ps000000-0000-4000-a000-000000000003'
 
-// Zeferino has a row under Later, so the mention made above it becomes a
+// Gaspar has a row under Later, so the mention made above it becomes a
 // placement on blur, a clone; a mention of a node in no other place stays a
 // link (docs/plans/exact-clones.md, decision 9).
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Call
 ${drawer(ROW)}*** Later
-${drawer(OTHER)}**** Zeferino
-${drawer(ZEF)}** Library
+${drawer(OTHER)}**** Gaspar
+${drawer(GASPAR)}** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}`
 
 interface Frame { t: number; pill: { top: number; opacity: string; blockId: string } | null; standins: number }
 
-/** On every frame for `ms`: the row that reads "Zeferino", and any leave stand-in. */
+/** On every frame for `ms`: the row that reads "Gaspar", and any leave stand-in. */
 function sample(page: Page, ms: number) {
   return page.evaluate((ms) => new Promise<Frame[]>((resolve) => {
     const frames: Frame[] = []
@@ -38,7 +38,7 @@ function sample(page: Page, ms: number) {
       const t = performance.now() - start
       const row = [...document.querySelectorAll<HTMLElement>('.outline-item-row')]
         // A clone's row reads its count after the name.
-        .find((r) => /^Zeferino\d*$/.test((r.textContent ?? '').trim()))
+        .find((r) => /^Gaspar\d*$/.test((r.textContent ?? '').trim()))
       const pill = row
         ? {
             top: Math.round(row.getBoundingClientRect().top * 10) / 10,
@@ -64,10 +64,10 @@ test('Enter after a fresh pill-only row leaves the pill where it is', async () =
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
     await page.waitForTimeout(300)
-    await page.keyboard.type('@Zef', { delay: 30 })
-    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Zeferino')
+    await page.keyboard.type('@Gas', { delay: 30 })
+    await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Gaspar')
     await page.keyboard.press('Enter')
-    await expect(page.locator('.block-editor-input .inline-link')).toHaveText('Zeferino')
+    await expect(page.locator('.block-editor-input .inline-link')).toHaveText('Gaspar')
     await page.waitForTimeout(400)
 
     const sampling = sample(page, 700)
@@ -83,8 +83,8 @@ test('Enter after a fresh pill-only row leaves the pill where it is', async () =
     expect(frames.every((f) => f.standins === 0)).toBe(true)
     // And it did become the node's placement: the wrapper went.
     const last = frames[frames.length - 1]!.pill!
-    expect(last.blockId).toBe(ZEF)
-    expect(frames[0]!.pill!.blockId).not.toBe(ZEF)
+    expect(last.blockId).toBe(GASPAR)
+    expect(frames[0]!.pill!.blockId).not.toBe(GASPAR)
     // The new row sits under it, with the caret.
     await expect(page.locator('.block-editor-input:focus')).toHaveText('')
   } finally {

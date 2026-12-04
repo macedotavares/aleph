@@ -6,6 +6,12 @@ import { expect, test } from '@playwright/test'
 import { dayHeading, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EA11).
+await awayFromMidnight()
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`

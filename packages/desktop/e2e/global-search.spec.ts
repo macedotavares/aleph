@@ -1,6 +1,6 @@
 // Cmd+F in the packaged app (docs/plans/s3-search-box.md): one list, what the
 // text holds, a typo and a note included, and what the semantic index finds,
-// merged and ranked (your word, 2026-10-14); one list for the arrow
+// merged and ranked (the word, 2026-10-14); one list for the arrow
 // keys; and Cmd+Enter, a link to the result at the caret of the row being
 // edited.
 
@@ -22,9 +22,9 @@ const MEETING = 'cc000000-0000-4000-a000-000000000003'
 const COD = 'cc000000-0000-4000-a000-000000000004'
 const DRAFT = 'cc000000-0000-4000-a000-000000000005'
 const LONG = 'cc000000-0000-4000-a000-000000000007'
-/** A long row whose match lies past its line's cut: your Inbox's screenshot, 2026-10-27. */
+/** A long row whose match lies past its line's cut. */
 const LONG_TEXT =
-  'Your answers, 2026-10-21, the evening: Aleph stays fast at 1,000,000 blocks, every gesture a quarter second or less; the workspace becomes a folder of .org files, a save writing only the files that changed.'
+  'Notes of the evening, 2026-10-21: the garden stays tidy through the year, every bed weeded in a quarter hour or less; the shed becomes a folder of .org files, a visit tending only the beds that changed.'
 
 const ORG = `* Root
 :PROPERTIES:
@@ -36,7 +36,7 @@ const ORG = `* Root
 :ID: 00000000-0000-0000-0000-000000000002
 :CREATED: ${STAMP}
 :END:
-${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(TIRED_EN, "i'm beat. off to bed")}${block(SHOP, 'Loja online Lusomar')}${block(MEETING, 'Reunião de equipa', 'Decidimos as acções da próxima semana')}${block(COD, 'Receita de bacalhau com natas')}${block(DRAFT, 'Escrever sobre')}${block(LONG, LONG_TEXT)}** Home
+${block(TIRED, 'Estou estoirado, hoje deito-me cedo')}${block(TIRED_EN, "i'm beat. off to bed")}${block(SHOP, 'Loja online Marenor')}${block(MEETING, 'Reunião de equipa', 'Decidimos as acções da próxima semana')}${block(COD, 'Receita de bacalhau com natas')}${block(DRAFT, 'Escrever sobre')}${block(LONG, LONG_TEXT)}** Home
 :PROPERTIES:
 :ID: 00000000-0000-0000-0000-000000000008
 :CREATED: ${STAMP}
@@ -115,15 +115,15 @@ test('meaning finds a note that shares no word with the query', async () => {
 })
 
 test('the list answers a prefix as you type, and a typo, and a word in a note', async () => {
-  await openSearch(ws.page, 'Lu')
-  await expect.poll(() => titles(ws.page)).toContain('Loja online Lusomar')
-  await ws.page.locator('.global-search-input').fill('lusomra')
-  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
+  await openSearch(ws.page, 'Ma')
+  await expect.poll(() => titles(ws.page)).toContain('Loja online Marenor')
+  await ws.page.locator('.global-search-input').fill('marenro')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Marenor')
   await ws.page.locator('.global-search-input').fill('accoes')
   await expect.poll(async () => (await titles(ws.page))[0]).toBe('Reunião de equipa')
 })
 
-// Your answer, 2026-10-13: a result marks the words it shares with what was
+// The answer, 2026-10-13: a result marks the words it shares with what was
 // typed, accents, case and a plural aside; one found by meaning alone, none.
 test('a result marks the words it shares with the query, and a result by meaning alone marks none', async () => {
   const marks = (page: Page) => page.locator('.global-search-item .suggestion-row-hit').allInnerTexts()
@@ -136,7 +136,7 @@ test('a result marks the words it shares with the query, and a result by meaning
   expect(await marks(ws.page)).toEqual([])
 })
 
-// Your Inbox, 2026-10-27: a long row's match lay past its line's cut, and the
+// A long row's match lay past its line's cut, and the
 // result showed none of it.
 test('a long row’s result starts its line a few words before its match, which shows', async () => {
   await openSearch(ws.page, 'a folder of .org files')
@@ -152,7 +152,7 @@ test('a long row’s result starts its line a few words before its match, which 
   expect(mark.x + mark.width).toBeLessThanOrEqual(line.x + line.width)
 })
 
-// Your answer, 2026-10-20: a result listed for its name marks as much of it
+// The answer, 2026-10-20: a result listed for its name marks as much of it
 // as was typed, the last word's start too.
 test('a name the query starts is marked as far as it was typed', async () => {
   await openSearch(ws.page, 'reuni')
@@ -236,10 +236,10 @@ test('Cmd+Enter links the result at the caret of the row being edited, and undo 
   await ws.page.keyboard.type(' a ')
   await openSearch(ws.page, 'loja online')
   await expect(ws.page.locator('.global-search-footer')).toContainText('Insert a link')
-  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Marenor')
   await ws.page.keyboard.press('ControlOrMeta+Enter')
   await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
-  await expect.poll(() => org(ws), { timeout: 10_000 }).toContain(`*** Escrever sobre a [[id:${SHOP}][Loja online Lusomar]]`)
+  await expect.poll(() => org(ws), { timeout: 10_000 }).toContain(`*** Escrever sobre a [[id:${SHOP}][Loja online Marenor]]`)
   await ws.page.keyboard.press('ControlOrMeta+z')
   await expect.poll(() => org(ws), { timeout: 10_000 }).not.toContain(`[[id:${SHOP}]`)
   // Reopened for the afterEach's Escape.
@@ -253,7 +253,7 @@ test('Cmd+Enter links the result into an empty row the + just made', async () =>
   await newRowOnHome(ws.page)
   await openSearch(ws.page, 'loja online')
   await expect(ws.page.locator('.global-search-footer')).toContainText('Insert a link')
-  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Lusomar')
+  await expect.poll(async () => (await titles(ws.page))[0]).toBe('Loja online Marenor')
   await ws.page.keyboard.press('ControlOrMeta+Enter')
   await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
   await expect.poll(() => home(ws), { timeout: 10_000 }).toContain(`[[id:${SHOP}]`)
@@ -287,7 +287,7 @@ test('opening a result from an empty row leaves no empty row behind', async () =
   await ws.page.keyboard.press('ControlOrMeta+f')
 })
 
-// Your Inbox, 2026-10-27: ↑ in the empty field goes back through the
+// ↑ in the empty field goes back through the
 // searches that opened a result, newest first, kept across a relaunch.
 test('↑ in the empty field brings back the recent searches, ↓ the newer ones', async () => {
   const own = await launchWith(ORG)
@@ -301,7 +301,7 @@ test('↑ in the empty field brings back the recent searches, ↓ the newer ones
       await expect(page.locator('.global-search-modal')).toHaveCount(0)
     }
     await opened('bacalhau')
-    await opened('Lusomar')
+    await opened('Marenor')
     // Typed and left: no search to keep.
     await openSearch(page, 'equipa')
     await page.keyboard.press('Escape')
@@ -310,14 +310,14 @@ test('↑ in the empty field brings back the recent searches, ↓ the newer ones
     await page.keyboard.press('ControlOrMeta+f')
     await expect(field()).toHaveValue('')
     await page.keyboard.press('ArrowUp')
-    await expect(field()).toHaveValue('Lusomar')
+    await expect(field()).toHaveValue('Marenor')
     await page.keyboard.press('ArrowUp')
     await expect(field()).toHaveValue('bacalhau')
     // The oldest stays.
     await page.keyboard.press('ArrowUp')
     await expect(field()).toHaveValue('bacalhau')
     await page.keyboard.press('ArrowDown')
-    await expect(field()).toHaveValue('Lusomar')
+    await expect(field()).toHaveValue('Marenor')
     await page.keyboard.press('ArrowDown')
     await expect(field()).toHaveValue('')
 
@@ -330,12 +330,12 @@ test('↑ in the empty field brings back the recent searches, ↓ the newer ones
     await page.keyboard.press('ArrowUp')
     await expect(field()).toHaveValue('bacalhau')
     await page.keyboard.press('ArrowUp')
-    await expect(field()).toHaveValue('Lusomar')
+    await expect(field()).toHaveValue('Marenor')
     // Once typed, the arrows move through the results.
     await page.keyboard.type('x')
-    await expect(field()).toHaveValue('Lusomarx')
+    await expect(field()).toHaveValue('Marenorx')
     await page.keyboard.press('ArrowUp')
-    await expect(field()).toHaveValue('Lusomarx')
+    await expect(field()).toHaveValue('Marenorx')
     await page.keyboard.press('Escape')
   } finally {
     await own.close()

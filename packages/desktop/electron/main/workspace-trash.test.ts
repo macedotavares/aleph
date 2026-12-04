@@ -25,6 +25,7 @@ import { readRecords } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { TRASH_FILE, TrashFile, joinTrash, trashToLoad, writeTrashFile } from './workspace-trash.js'
 import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
+import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 // A file the write can't read, for any user (MD2, docs/test-audit.md).
@@ -169,14 +170,6 @@ describe('the session’s trash file', () => {
 })
 
 describe('in a session', () => {
-  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-  async function until(check: () => boolean, ms = 4000): Promise<void> {
-    const end = Date.now() + ms
-    while (!check()) {
-      if (Date.now() > end) throw new Error('timed out')
-      await sleep(25)
-    }
-  }
   const ws = () => join(root, 'workspace')
   const org = () => join(ws(), 'home.org')
   const trashIn = () => join(ws(), '.aleph', TRASH_FILE)

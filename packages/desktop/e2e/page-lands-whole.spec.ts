@@ -16,7 +16,7 @@ const DONE = 'pw000000-0000-4000-a000-000000000003'
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Kickoff Aurora  :reuniao:
+${drawer('00000000-0000-0000-0000-000000000002')}*** Kickoff Safira  :reuniao:
 ${drawer(KICKOFF, `:status: [[id:${DONE}][done]]\n`)}**** first child of the kickoff
 **** second child of the kickoff
 *** done
@@ -39,7 +39,7 @@ function sampleUpdates(page: Page, ms: number): Promise<Array<{ row: boolean; pr
   return page.evaluate((duration) => new Promise((resolve) => {
     const samples: Array<{ row: boolean; properties: boolean }> = []
     const read = () => {
-      const onPage = document.querySelector('.hoist-title')?.textContent?.includes('Kickoff Aurora') === true
+      const onPage = document.querySelector('.hoist-title')?.textContent?.includes('Kickoff Safira') === true
       const row = onPage && [...document.querySelectorAll('.block-editor-input')]
         .some((el) => el.textContent === 'first child of the kickoff')
       samples.push({ row, properties: document.querySelector('.block-properties-item') !== null })
@@ -75,7 +75,7 @@ test('a node Cmd+F opens lands with its Properties section', async () => {
     await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+f')
     await page.locator('.global-search-input').fill('Kickoff')
-    const result = page.locator('.global-search-item', { hasText: 'Kickoff Aurora' }).first()
+    const result = page.locator('.global-search-item', { hasText: 'Kickoff Safira' }).first()
     await expect(result).toBeVisible()
     const sampling = sampleUpdates(page, 800)
     await result.click()

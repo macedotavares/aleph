@@ -6,29 +6,8 @@
 import { LONG_WRITE_CANCELLED, type PasteReceipt } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
+import { recordingService, type Recorder } from '../../../test-support/recording-service.js'
 import type { LocalDataService } from '../local-data-service.js'
-
-interface Recorder {
-  service: LocalDataService
-  calls: Array<{ method: string; args: unknown[] }>
-}
-
-/** A service that answers every call with nothing, and records it. */
-function recordingService(): Recorder {
-  const calls: Recorder['calls'] = []
-  const service = new Proxy({} as LocalDataService, {
-    get(_, prop) {
-      const method = String(prop)
-      // The step's span for the activity log is no write it replays.
-      if (method === 'recordActivityEvent') return () => Promise.resolve()
-      return (...args: unknown[]) => {
-        calls.push({ method, args })
-        return Promise.resolve(method === 'redoPasteRows' ? PASTE_RECEIPT : undefined)
-      }
-    },
-  })
-  return { service, calls }
-}
 
 const PASTE_RECEIPT: PasteReceipt = { created: [{ blockId: 'copy', placementId: 'p-copy' }], placed: [], restored: [], replaced: null, tagBlocks: [] }
 
@@ -37,7 +16,7 @@ describe('a large write cancelled during an undo or a redo', () => {
 
   beforeEach(() => {
     historyStore.clear()
-    recorder = recordingService()
+    recorder = recordingService((method) => (method === 'redoPasteRows' ? PASTE_RECEIPT : undefined))
     historyStore.setRawService(recorder.service)
   })
 

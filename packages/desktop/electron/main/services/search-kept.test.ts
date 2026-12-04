@@ -3,6 +3,16 @@
 // with a window so small their lists run past it; then the writer's cases and
 // a random walk over its operations. After each step's change set, every
 // node's results as kept equal its query run whole, row for row.
+//
+// The kept results and the run whole both come from the same clauses
+// (`executeSearchQuery`), so a change to what a clause finds, made alike on
+// both sides, passes every case here (test audit MB6). What each clause finds
+// is held by fixed cases with their answers written out: the Shape clause by
+// shape-search.test.ts, the Task clause by task-search.test.ts, the Text
+// clause by text-search.test.ts, a clause naming this node by
+// this-node.test.ts, the Part of clause by part-of.test.ts, and the Tag
+// clause, a tag another extends among them, by tag-inheritance.test.ts's "a
+// child's blocks are the parent's".
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -44,6 +54,9 @@ afterEach(() => {
   db.close()
   rmSync(dir, { recursive: true, force: true })
 })
+
+/** Thrown by a case's check to end the case after the step it names. */
+class StoppedAfterStep extends Error {}
 
 const node = (id: string, raw = 'a node') => ({ type: 'free' as const, raw, refBlockId: id })
 
@@ -243,6 +256,27 @@ describe('a search node\'s kept results', () => {
       const steps: string[] = []
       run(ctx, label => steps.push(label))
       await check(`after ${steps.join(', ')}`)
+      // And after every step before the last. The check reads through promises, which the case's own steps
+      // cannot wait for, so the case runs again on a fresh index for each step, stopped after it, and compared
+      // there: a step that leaves the kept results wrong fails, though a later step repairs them.
+      for (let stopAt = 1; stopAt < steps.length; stopAt++) {
+        db.close()
+        rmSync(dir, { recursive: true, force: true })
+        dir = mkdtempSync(join(tmpdir(), 'aleph-search-kept-'))
+        db = openDatabase(dir)
+        loadWorkspace(db, SOURCE)
+        const again = session()
+        const seen: string[] = []
+        try {
+          run(again.ctx, label => {
+            seen.push(label)
+            if (seen.length === stopAt) throw new StoppedAfterStep()
+          })
+        } catch (err) {
+          if (!(err instanceof StoppedAfterStep)) throw err
+        }
+        await again.check(`after ${seen.join(', ')}`)
+      }
     })
   }
 

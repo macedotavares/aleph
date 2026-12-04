@@ -469,7 +469,7 @@ ${drawer(DEF, ':TYPE: free\n:MULTI: false\n')}`)
   }
 })
 
-// What a list shows (`:SHOW:`, your answers of 2026-10-13 and 14): the field
+// What a list shows (`:SHOW:`, the answers of 2026-10-13 and 14): the field
 // it sorts by on each row by itself, muted at the row's end; View…'s Show
 // adds fields or takes that one off, the whole list in the file once it
 // differs; a search node's Paths puts each result's path above it.
@@ -509,7 +509,7 @@ test("a sorted list shows its field on each row; Show adds one and takes the sor
     await expect(detailsOf(page, 'Bolo')).toHaveText('45')
     await expect(detailsOf(page, 'Arroz')).toHaveText('90')
     // A tagged row's keep the row's right edge, on its first line, its tags
-    // following its text (your answer of 2026-10-29).
+    // following its text (the answer of 2026-10-29).
     const arroz = await page.evaluate(() => {
       const d = [...document.querySelectorAll('.row-details')].find((e) => e.textContent === '90')!
       const row = d.closest('.outline-item-row')!

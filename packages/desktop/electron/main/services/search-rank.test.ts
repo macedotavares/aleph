@@ -35,7 +35,7 @@ describe('one list', () => {
   })
 
   it('lifts the query found whole, its own text most, and lets a tag break a tie', () => {
-    // Your search of 2026-10-15, "porque é que deixei": a long sentence
+    // A query of four words: a long sentence
     // holding its words scored closer in meaning than the tagged node named
     // by them; the phrase puts the node first.
     const sentence = c('sentence', 0.86, 1)

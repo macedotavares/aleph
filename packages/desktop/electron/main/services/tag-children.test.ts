@@ -3,12 +3,7 @@
 // a row moved there doesn't, and the rows already there keep their tags.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { generateKeyBetween } from '@aleph/shared'
-import { openDatabase } from '../db/index.js'
-import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { HANDLERS } from '../ipc/registry.js'
 import type { Ctx } from './context.js'
@@ -16,6 +11,7 @@ import { getBlockTags, getOrCreateTagBlock } from './blocks.js'
 import { pasteRows } from './paste-rows.js'
 import { getChildren, movePlacement } from './placements.js'
 import { getTagChildTag, setTagChildTag } from './tag-children.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-18 Sun 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -34,18 +30,7 @@ const SOURCE =
   `** Tags\n${drawer(TAGS)}*** project\n${drawer(PROJECT_TAG, ':CHILDREN: task\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-tag-children-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 const tagsOf = (ctx: Ctx, id: string) => getBlockTags(ctx, id).map((t) => t.tag)

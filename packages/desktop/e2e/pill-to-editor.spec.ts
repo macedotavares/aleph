@@ -21,7 +21,7 @@ const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: 
 const HOME = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Pessoas
-${drawer('pe000000-0000-4000-a000-000000000001', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["pessoa"]}]}}\n')}*** José Alves  :pessoa:
+${drawer('pe000000-0000-4000-a000-000000000001', ':KIND: search\n:QUERY: {"filter":{"kind":"all","children":[{"kind":"tag","op":"has-any","tags":["pessoa"]}]}}\n')}*** Otavio Sampaio  :pessoa:
 ${drawer('pe000000-0000-4000-a000-000000000002')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 `
@@ -34,13 +34,13 @@ const pessoas = (page: Page) =>
 
 /** Ana's row in Home itself: the last one, below the search node. */
 const anaInHome = (page: Page) =>
-  page.locator('.outline-item-row[data-row-key]', { hasText: 'Ana Costa' }).last()
+  page.locator('.outline-item-row[data-row-key]', { hasText: 'Ana Soares' }).last()
 
 async function addAna(page: Page) {
   await gotoSection(page, 'Notebook')
   await page.locator('.outline-item-add-row').last().click()
   await page.waitForTimeout(400)
-  await page.keyboard.type('Ana Costa #pessoa', { delay: 30 })
+  await page.keyboard.type('Ana Soares #pessoa', { delay: 30 })
   await page.waitForTimeout(400)
   await page.keyboard.press('Enter')
   await page.waitForTimeout(1200)
@@ -132,17 +132,17 @@ test('removing a tag inside a search result leaves the node, and its row, intact
   try {
     await addAna(page)
     await pessoas(page).locator('.outline-item-toggle').first().click()
-    const inSearch = pessoas(page).locator('.outline-item-row[data-row-key]', { hasText: 'Ana Costa' }).first()
+    const inSearch = pessoas(page).locator('.outline-item-row[data-row-key]', { hasText: 'Ana Soares' }).first()
     await removeTagIn(inSearch)
     // The row in Home follows: its text, and no tag.
-    await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Costa\s*$/)
+    await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Soares\s*$/)
     await expect(anaInHome(page).locator('.block-tag')).toHaveCount(0)
     // Moving on lets the search drop it; the node stays in Home.
-    await page.locator('.block-editor-input', { hasText: /^José Alves$/ }).last().click()
-    await expect(pessoas(page).locator('.outline-item-row[data-row-key]', { hasText: 'Ana Costa' })).toHaveCount(0)
-    await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Costa\s*$/)
+    await page.locator('.block-editor-input', { hasText: /^Otavio Sampaio$/ }).last().click()
+    await expect(pessoas(page).locator('.outline-item-row[data-row-key]', { hasText: 'Ana Soares' })).toHaveCount(0)
+    await expect(anaInHome(page).locator('.block-editor-input')).toHaveText(/^Ana Soares\s*$/)
     await page.waitForTimeout(1500)
-    expect(homeOf(ws)).toMatch(/^\*\*\* Ana Costa\s*$/m)
+    expect(homeOf(ws)).toMatch(/^\*\*\* Ana Soares\s*$/m)
   } finally {
     await ws.close()
   }

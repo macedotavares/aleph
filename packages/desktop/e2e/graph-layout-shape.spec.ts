@@ -1,8 +1,8 @@
-// The Graph's layout, held to measures (EA14d, part 1d; your answer of
+// The Graph's layout, held to measures (EA14d, part 1d; the answer of
 // 2026-11-11, docs/plans/ea14-the-graph-at-a-million.md): discs not covered,
 // linked neighbours near, tag groups apart, link lengths even, each at least
 // as good as the layout before EA14d (d3-force's) on the same workspace, the
-// first layout's link lengths at 0.60 at most (your answer of the same day).
+// first layout's link lengths at 0.60 at most (the answer of the same day).
 // cosmos.gl runs the layout, pinned and patched: an update that changes what
 // it lays out fails here.
 

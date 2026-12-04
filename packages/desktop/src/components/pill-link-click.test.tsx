@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render } from '@testing-library/react'
 import { PillWidget } from './PillWidget.js'
 
-const LINK = '[[id:72a2170a-96da-41d5-8fa6-75075fe35014][isto vai ser um clone]]'
+const LINK = '[[id:11111111-aaaa-4bbb-8ccc-222222222222][this will be a clone]]'
 const GRACE = 250
 
 type Props = Parameters<typeof PillWidget>[0]
@@ -65,7 +65,7 @@ describe('clicking inside a clone pill', () => {
 
   it('renders the link, so there is something to click', () => {
     renderPill()
-    expect(link().textContent).toBe('isto vai ser um clone')
+    expect(link().textContent).toBe('this will be a clone')
   })
 
   it('follows the link once the double-click window passes', () => {
@@ -156,7 +156,7 @@ describe('clicking inside a clone pill', () => {
   })
 
   it('selects as before on a pill with no link in it', () => {
-    renderPill({ content: 'Varatojo' })
+    renderPill({ content: 'Monsaraz' })
     measurePill(100, 200)
     expect(document.querySelector('.inline-link')).toBeNull()
     fireEvent.mouseDown(pill(), { clientX: 50 })

@@ -111,7 +111,7 @@ const popup = (page: Page) => page.locator('.mention-autocomplete').first()
 /**
  * The project value's text. A node only this field holds is the node itself
  * in it, its own text, where one held elsewhere too is a pill
- * (docs/plans/exact-clones.md, your answer of 2026-11-19).
+ * (docs/plans/exact-clones.md, the answer of 2026-11-19).
  */
 const valueText = (page: Page, n = 0) =>
   projectCell(page, n).locator('.property-field-values .outline-item-row[data-property-value-id] :is(.block-editor-input, .clone-pill)')
@@ -207,8 +207,8 @@ test('Values · Nodes writes its search to build, lists what it finds, and survi
 /** The id of the search one level under the definition. */
 const searchIdOf = (def: string) => /^\*+ *\n:PROPERTIES:\n:ID: (\S+)\n(?:.*\n)*?:KIND: search\n/m.exec(def)?.[1] ?? null
 
-// Your Inbox, 2026-11-24: the search Nodes adds "sticks when i change the
-// Value back to Freeform". Your answer of 2026-11-25: kept, hidden. It stays
+// The Inbox, 2026-11-24: the search Nodes adds "sticks when i change the
+// Value back to Freeform". The answer of 2026-11-25: kept, hidden. It stays
 // in the file under the field, hidden while Values isn't Nodes, and comes
 // back with its query when Nodes does.
 test('Values off Nodes hides the search Nodes made, and Nodes brings the same one back with its query, on the row and on the page', async () => {
@@ -535,7 +535,7 @@ test('a node outside the search is listed with the tag a pick gives it, and @ op
     // field's list is the picker here, and the name is what follows it.
     await page.keyboard.type('@Re')
     // Only a node whose text starts with what was typed: Car Rental holds
-    // "Re" in its second word, and isn't offered (your answer of 2026-11-13).
+    // "Re" in its second word, and isn't offered (the answer of 2026-11-13).
     const outside = popup(page).locator('.mention-autocomplete-item')
     await expect(outside.locator('.property-name-suggestion-label')).toHaveText(['Rex'])
     await expect(outside.locator('.property-name-suggestion-type')).toHaveText(['+ #project'])

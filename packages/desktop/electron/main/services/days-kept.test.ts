@@ -7,6 +7,15 @@
 // search thread answers. Then what a note reads, what a day made reads, that
 // a day costs the same at 2 years of days and at 40, the clears, the hold of a
 // large write, and the check that runs under ALEPH_VERIFY_CHANGES.
+//
+// The kept list is held to `listCalendarDays`, whose rules the keeper's read
+// of a year shares (the date a heading names, the sort by date), so a change
+// to what the read gives, made alike on both sides, passes the walk (test
+// audit MA8). calendar-order.test.ts's
+// "lists every day in date order with its month and year, for the continuous
+// calendar" holds what it gives with its answer written out: the days in
+// date order, a row under a month that is no day left out, and a day's
+// month and year.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'

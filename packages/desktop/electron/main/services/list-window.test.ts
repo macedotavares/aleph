@@ -8,6 +8,25 @@
 // tag's rows, each References section, each named section, the Trash. And
 // the Library under its filter (docs/plans/library-filter.md): its nodes the
 // filter shows, with Orphans and without.
+//
+// A tag's rows and the Trash are held to a slice of the same read
+// (`readTaggedWindow`, `readTrashWindows`), so a change to what the read
+// gives, made alike on both sides, passes the walk (test audit MA8). What
+// each gives is held by fixed cases with their answers written out. For a
+// tag's rows: "lists a tag's rows newest edit first, and leaves out a row in
+// the Trash and a row with no place" here; library-home.test.ts's listing of
+// a node in two places as a clone, at its Library entry; tag-inheritance's
+// rows of a tag another extends; row-facts.test.ts's facts on each row,
+// held to the reads they replace. For the Trash: trash-view.test.ts's
+// "forgets a block deleted for good, and empties" (its entries in order, one
+// gone) and "leaves out a block with nothing to show", and the entries
+// workspace-trash.test.ts reads from the folder's trash file.
+//
+// A list in its view is read whole and by window through the same order
+// (`viewOrder`): with its descending sort turned around (Table 2.1, row 18
+// of docs/test-audit.md), the walks here pass, and the first three cases of
+// list-kept's "a long list's kept order" and views.test.ts's "sorts by text,
+// either way" fail (ME5, run again in step 12).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -15,6 +34,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { generateKeyBetween, LIBRARY_BLOCK_ID, LIBRARY_RESTING_VIEW, type BlockView, type BlockWithPlacement, type EntriesList, type ListAt, type ReferenceEntry } from '@aleph/shared'
+import { present } from '../../../test-support/present.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { DONE, HOME, PERSON, SOURCE, STATUS, DIRECTOR, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
@@ -27,6 +47,7 @@ import { readEntriesWindows } from './entries-window.js'
 import { ListFilters } from './list-filter.js'
 import { countStretch, readChildrenWindow } from './list-window.js'
 import { getBlockReferences, getChildren, getInverseRelations, getUnlinkedMentions } from './placements.js'
+import { trashBlock } from './trash.js'
 import { readTrashWindows } from './trash-view.js'
 import { setBlockView } from './views.js'
 
@@ -340,6 +361,28 @@ describe('a list read by window', () => {
       if (wrong.length > 0) expect.fail(`${JSON.stringify(view)}:\n  ${wrong.join('\n  ')}`)
     }
   }, 60_000)
+
+  // The tagged window's order and what it leaves out, written out (test audit MA8): the walk holds each window to a
+  // slice of the same read, which a change to the read passes.
+  it("lists a tag's rows newest edit first, and leaves out a row in the Trash and a row with no place", () => {
+    const ctx = ctxOf()
+    const rows = ['Post the letter', 'Buy bread', 'Water the plants', 'Call the plumber', 'Return the book'].map((text, i) => {
+      const id = createBlock(ctx, text, null, HOME, `er${String(i)}`).block.id
+      addTag(ctx, id, 'errand')
+      return id
+    })
+    // Each row's last edit, an hour apart, out of the order they were made in.
+    const edited = db.prepare('UPDATE blocks SET updated_at = ? WHERE id = ?')
+    for (const [i, hour] of [3, 5, 1, 4, 2].entries()) edited.run(Date.UTC(2026, 0, 10, hour), rows[i])
+    trashBlock(ctx, present(rows[3]))
+    db.prepare('DELETE FROM placements WHERE block_id = ?').run(rows[4])
+    const window = readTaggedWindow(ctx, 'errand', 0, 10)
+    expect(window.rows.map((r) => r.block.content)).toEqual(['Buy bread', 'Post the letter', 'Water the plants'])
+    expect(window.length).toBe(3)
+    // A window cut from the top, and one past the rows left out.
+    expect(readTaggedWindow(ctx, 'errand', 0, 2).rows.map((r) => r.block.content)).toEqual(['Buy bread', 'Post the letter'])
+    expect(readTaggedWindow(ctx, 'errand', 2, 1).rows.map((r) => r.block.content)).toEqual(['Water the plants'])
+  })
 })
 
 // The writer's fixed cases (audit W17): after each step of each case, every window of every list, of each tag's

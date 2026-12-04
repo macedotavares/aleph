@@ -1,5 +1,5 @@
 // A page that gives way to another lands whole, and lays the page out once
-// (your Inbox, 2026-11-11: a pinned page's title came 0.35 to 0.88 s before
+// (the Inbox, 2026-11-11: a pinned page's title came 0.35 to 0.88 s before
 // its rows, over the rows of the page before). Every row carries a
 // `layoutId`, so motion measured each leaving row as React removed them one
 // at a time, the page laid out again for each (`lib/row-layout-group.ts`);
@@ -125,7 +125,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** People
 ${searchDrawer(PEOPLE, 'person')}*** Projects
 ${searchDrawer(PROJECTS, 'project')}*** Ana :person:
 *** Rui :person:
-*** Aurora :project:
+*** Safira :project:
 *** Norte :project:
 ** Library
 ${drawer('00000000-0000-0000-0000-000000000002')}** Tags
@@ -154,13 +154,13 @@ test('a pinned search node opens with its results under its title, never the pag
     })
     await pin(page, 'Projects').click()
     await expect(page.locator('.hoist-title')).toHaveText(['Projects'])
-    await expect(pageRow(page, 'Aurora')).toBeAttached()
+    await expect(pageRow(page, 'Safira')).toBeAttached()
 
     const updates = await page.evaluate(() => (window as unknown as { __updates: Array<{ titles: string[]; rows: string[] }> }).__updates)
     const underProjects = updates.filter((u) => u.titles.includes('Projects'))
     expect(underProjects.length).toBeGreaterThan(0)
     expect(underProjects.filter((u) => u.rows.includes('Ana') || u.rows.includes('Rui'))).toEqual([])
-    expect(underProjects.filter((u) => !u.rows.includes('Aurora'))).toEqual([])
+    expect(underProjects.filter((u) => !u.rows.includes('Safira'))).toEqual([])
   } finally {
     await ws.close()
   }

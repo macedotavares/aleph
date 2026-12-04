@@ -194,7 +194,7 @@ test('hidden a while, the map lets go of what it holds, and comes back where it 
 // The sidebar's glass frosts the map behind it. While a view fades, the main
 // column is a picture cut at the sidebar's edge, so the map's backdrop stands
 // in for the map there, and the fade's ends must show what the map shows:
-// your recording of 2026-11-18 went navy for the fade, then grey at its end.
+// a recording of 2026-11-18 went navy for the fade, then grey at its end.
 test('behind the sidebar, a fade out of the map starts on it and a fade into it ends on it', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG, { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } })
   try {
@@ -349,7 +349,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     await expect(pin(page, CASA)).toHaveText('3')
 
     // A click on the map, off every pin, lets Casa go and its reach with it,
-    // its page still open beside the map (your note, 2026-11-18: the outline's
+    // its page still open beside the map (the note, 2026-11-18: the outline's
     // sweep took the release, and Portugal stayed selected).
     const side = (await page.locator('aside.sidebar').boundingBox())!
     await page.mouse.click(side.x + side.width + 80, 560)

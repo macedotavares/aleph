@@ -11,58 +11,16 @@ import {
   repairInlineCode,
   serializeEditorDOM,
   setCursorAt,
-  setEditorContent,
   toggleEmphasis,
 } from './editor-dom.js'
 import { contentToPlainText, contentToVisibleText, joinContent, textToContent } from './render-links.js'
+import { editor, select, type } from '../../test-support/editor-fixtures.js'
 
 const PILL = '[[id:00000000-0000-0000-0000-0000000000a1][Ana]]'
-
-function editor(content: string): HTMLDivElement {
-  const el = document.createElement('div')
-  el.setAttribute('contenteditable', 'true')
-  document.body.appendChild(el)
-  setEditorContent(el, content)
-  return el
-}
 
 afterEach(() => {
   document.body.replaceChildren()
 })
-
-function select(el: HTMLElement, from: number, to: number): void {
-  setCursorAt(el, from)
-  const start = getSelection()!.getRangeAt(0)
-  setCursorAt(el, to)
-  const end = getSelection()!.getRangeAt(0)
-  const range = document.createRange()
-  range.setStart(start.startContainer, start.startOffset)
-  range.setEnd(end.startContainer, end.startOffset)
-  getSelection()!.removeAllRanges()
-  getSelection()!.addRange(range)
-}
-
-/** Type `ch` at the caret as the browser would, then repair as the editor does. */
-function type(el: HTMLElement, ch: string): void {
-  const sel = getSelection()!
-  const range = sel.getRangeAt(0)
-  let node = range.startContainer
-  let offset = range.startOffset
-  if (node.nodeType !== Node.TEXT_NODE) {
-    const t = document.createTextNode('')
-    node.insertBefore(t, node.childNodes[offset] ?? null)
-    node = t
-    offset = 0
-  }
-  const text = node as Text
-  text.insertData(offset, ch)
-  const after = document.createRange()
-  after.setStart(text, offset + ch.length)
-  after.collapse(true)
-  sel.removeAllRanges()
-  sel.addRange(after)
-  repairInlineCode(el, { event: new InputEvent('input', { inputType: 'insertText', data: ch }) })
-}
 
 describe('drawing emphasis', () => {
   it('draws runs, nested and around a pill, and writes them back', () => {

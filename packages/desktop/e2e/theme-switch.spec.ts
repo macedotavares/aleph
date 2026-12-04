@@ -1,9 +1,9 @@
 // The theme switch is one cross-fade of the whole window (design-system
-// D116; your Inbox of 2026-11-13, with a recording: the sidebar's material
+// D116; the Inbox of 2026-11-13, with a recording: the sidebar's material
 // changed first, the page 270 to 420 ms later in one frame, and the chips
 // and buttons eased to their colours after it; then, with the next build's,
-// the traffic lights changing after the fade, and "make the crossfade last
-// longer, 300 ms or more"). At once, over 400 ms on an even curve, every
+// the traffic lights changing after the fade, and a call for a longer
+// crossfade, 300 ms or more). At once, over 400 ms on an even curve, every
 // part together: the root pictured before and after, no element running a
 // transition of its own meanwhile, and the native theme (the traffic
 // lights, the sidebar's material) told as the fade starts, the material
@@ -194,12 +194,20 @@ test('a theme switch fades the whole window at once over slow, and the native th
     const system = await ws.app.evaluate(({ systemPreferences }) =>
       process.platform === 'darwin' && systemPreferences.getUserDefault('AppleInterfaceStyle', 'string') === 'Dark' ? 'dark' : 'light',
     )
+    // Auto starts from the appearance opposite the system's, so it fades
+    // whichever appearance the computer is in: the case ran Dark above, and a
+    // dark system goes through Light first.
+    if (system === 'dark') {
+      await page.getByRole('radio', { name: 'Light' }).click()
+      await settled(ws, 'light')
+      await page.waitForTimeout(300)
+    }
     const autoFrames = await sampleFrames(page)
     await page.getByRole('radio', { name: 'Auto' }).click()
     await settled(ws, 'system')
     const auto = await autoFrames()
     const during = auto.filter((f) => f.rootFade !== null)
-    if (system !== 'dark') expect(during.length).toBeGreaterThan(0)
+    expect(during.length, 'frames of the fade to Auto').toBeGreaterThan(0)
     for (const f of during) expect(f.theme).toBe(system)
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /./)
   } finally {

@@ -9,6 +9,12 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { elementInk, textInk } from './ink.js'
 import { propertyTexts, valueLines } from '../test-support/org-text.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EA11).
+await awayFromMidnight()
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -79,7 +85,7 @@ test("a tag typed on a row writes its fields' defaults, and a Created field show
     await row.locator('.outline-item-bullet').first().click()
     const made = page.locator(`.property-field-system[data-field-property-id="${MADE}"]`)
     await expect(made).toContainText('9 October')
-    // Read only, it stands on its name's baseline (your Inbox of 2026-10-27,
+    // Read only, it stands on its name's baseline (the Inbox of 2026-10-27,
     // "the date is too high": 2.33px above it). Read from the pixels.
     const line = page.locator('.property-table-row', { has: made })
     await page.waitForTimeout(300)
@@ -276,7 +282,7 @@ test('a Date set by a system variable shows it live and writes nothing; a Date d
   }
 })
 
-// Your answer, 2026-10-13: a default set on a field in use offers to fill
+// The answer, 2026-10-13: a default set on a field in use offers to fill
 // the empty fields of the blocks already tagged, in one undo step.
 test('a default set on a field in use offers to fill its empty fields, and one undo takes them back', async () => {
   const tagged = SOURCE
@@ -384,8 +390,8 @@ test('a Date set by Task done shows the tick, and goes empty on an untick', asyn
 })
 
 // A field filled from the row above (docs/plans/field-from-parent.md): a
-// #tarefa written under a meeting whose projecto is CardAvantaj starts with
-// projecto CardAvantaj, one undo step with the tag.
+// #tarefa written under a meeting whose projecto is Brightpath starts with
+// projecto Brightpath, one undo step with the tag.
 const MEETING = id(30)
 const CARD = id(31)
 const PROJECTO = id(32)
@@ -394,10 +400,10 @@ const HOME_ID = '00000000-0000-0000-0000-000000000008'
 const FROM_PARENT =
   h(1, 'Root', '00000000-0000-0000-0000-000000000001') +
   h(2, 'Home', '00000000-0000-0000-0000-000000000008') +
-  h(3, 'Nexent weekly alignment  :reuniao:', MEETING, `:projecto: [[id:${CARD}][CardAvantaj]]\n`) +
+  h(3, 'Harbor weekly alignment  :reuniao:', MEETING, `:projecto: [[id:${CARD}][Brightpath]]\n`) +
   h(4, 'Send the brief', id(33)) +
   h(3, 'Book the room  :tarefa:', BOOK) +
-  h(3, 'CardAvantaj', CARD) +
+  h(3, 'Brightpath', CARD) +
   h(2, 'Tags', '00000000-0000-0000-0000-000000000004') +
   h(3, 'tarefa', id(34)) +
   h(4, 'Fields', id(35), ':KIND: fields\n') +
@@ -419,7 +425,7 @@ test('a task tagged under a meeting takes its projecto, and undo takes it away w
     await page.keyboard.type(' #tare', { delay: 40 })
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('tarefa')
     await page.keyboard.press('Enter')
-    await expect.poll(() => valuesOf(ws, id(33))).toContain(`projecto: [[id:${CARD}][CardAvantaj]]`)
+    await expect.poll(() => valuesOf(ws, id(33))).toContain(`projecto: [[id:${CARD}][Brightpath]]`)
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => valuesOf(ws, id(33))).not.toContain('projecto:')
   } finally {
@@ -427,7 +433,7 @@ test('a task tagged under a meeting takes its projecto, and undo takes it away w
   }
 })
 
-// A task Tabbed under the meeting takes its projecto as it moves (your answer
+// A task Tabbed under the meeting takes its projecto as it moves (the answer
 // of 2026-11-15), the disc landing a moment after (2026-11-16); undo moves it
 // back without it, and redo brings both again.
 test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo brings it back', async () => {
@@ -442,11 +448,11 @@ test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo
     await book.click()
     await page.keyboard.press('End')
     await page.keyboard.press('Tab')
-    // It stands under the meeting, its projecto CardAvantaj.
+    // It stands under the meeting, its projecto Brightpath.
     const parent = () => page.locator(`.outline-item-row[data-row-block-id="${BOOK}"]`).first().getAttribute('data-parent-block-id')
     await expect.poll(parent).toBe(MEETING)
-    await expect.poll(() => valuesOf(ws, BOOK)).toContain(`projecto: [[id:${CARD}][CardAvantaj]]`)
-    // The disc lands with the fill (your answer of 2026-11-16).
+    await expect.poll(() => valuesOf(ws, BOOK)).toContain(`projecto: [[id:${CARD}][Brightpath]]`)
+    // The disc lands with the fill (the answer of 2026-11-16).
     await expect(disc).toHaveAttribute('data-collapsed', '')
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(parent).toBe(HOME_ID)
@@ -454,7 +460,7 @@ test('a task Tabbed under a meeting takes its projecto; undo takes it away, redo
     await expect(disc).not.toHaveAttribute('data-collapsed', '')
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(parent).toBe(MEETING)
-    await expect.poll(() => valuesOf(ws, BOOK)).toContain(`projecto: [[id:${CARD}][CardAvantaj]]`)
+    await expect.poll(() => valuesOf(ws, BOOK)).toContain(`projecto: [[id:${CARD}][Brightpath]]`)
   } finally {
     await ws.close()
   }

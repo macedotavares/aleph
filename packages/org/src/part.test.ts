@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { scanHeadings } from './cut.js'
 import { parse } from './parse.js'
 import { readInPart } from './part.js'
+import { seeded } from '../test-support/org-tests.js'
 
 const row = (stars: number, id: string, text: string, more = '') => `${'*'.repeat(stars)} ${text}\n:PROPERTIES:\n:ID: ${id}\n:END:\n${more}`
 const page = (id: string, rows: number) => row(1, id, `Page ${id}`) + Array.from({ length: rows }, (_, i) => row(2, `${id}-${i}`, `row ${i} of ${id}`) + row(3, `${id}-${i}-a`, 'under it')).join('')
@@ -729,15 +730,3 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
     expect(count.widened).toBeGreaterThan(20)
   })
 })
-
-/** A seeded generator (mulberry32): the same edits at every run. */
-function seeded(seed: number): () => number {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}

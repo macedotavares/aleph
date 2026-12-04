@@ -2,10 +2,10 @@
 // out of their matches: the calendar's years, months and days, whose headings
 // carry weekday and month names (docs/plans/datetree-names.md), and the Date
 // and Number fields' values, a `<2026-09-21 Mon>` or a `12` with no place of
-// its own (Miguel's answer of 2026-10-15). A date comes in through the @
+// its own (the answer of 2026-10-15). A date comes in through the @
 // menu's date row; a Text field's value stays findable, with the node and the
 // field that hold it as its path, so three people aged "13" can be told
-// apart (Miguel's answer of 2026-10-15).
+// apart (the answer of 2026-10-15).
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -45,7 +45,7 @@ const ORG =
   h(3, 'idade', 'pm000000-0000-4000-a000-000000000023', ':TYPE: free\n:MULTI: false\n')
 
 // A row naming a node through a link, and a node whose two words 41 newer
-// rows hold apart (Miguel's Move to… of 2026-10-27).
+// rows hold apart (the Move to… answer of 2026-10-27).
 const MARTA = 'pm000000-0000-4000-a000-000000000030'
 const PEDIDO = 'pm000000-0000-4000-a000-000000000031'
 const ANA = 'pm000000-0000-4000-a000-000000000032'

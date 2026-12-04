@@ -5,6 +5,10 @@ import {
   editsOf,
   foldWord,
   holdsInOrder,
+  holdsRun,
+  isNearMatch,
+  singularForms,
+  startsWithWords,
   matchRanges,
   matchesWords,
   rankByNames,
@@ -185,9 +189,9 @@ describe('where a text shows what was typed', () => {
     expect(marks('a equipa da reunião', 'a reunião')).toEqual(['reunião'])
     expect(marks('a reunião de equipa', 'de')).toEqual(['de'])
     expect(marks('Plan the trip', 'planned trips')).toEqual(['trip'])
-    // Your words of 2026-10-15: the "é" was left out of the highlight.
-    expect(marks('Porque é que deixei de organizar notas em pastas', 'porque é que deixei')).toEqual(['Porque é que deixei'])
-    expect(marks('escrevo mais, porque deixei de ter dúvidas', 'porque é que deixei')).toEqual(['porque', 'deixei'])
+    // A query of four words, the second of one letter: the "é" is part of the highlight.
+    expect(marks('Porque é que troquei de arrumar fotos em caixas', 'porque é que troquei')).toEqual(['Porque é que troquei'])
+    expect(marks('escrevo mais, porque troquei de ter dúvidas', 'porque é que troquei')).toEqual(['porque', 'troquei'])
     // As much of a name as was typed (2026-10-20), accents and case aside.
     expect(marks('Noemi Sandoval', 'noemi san')).toEqual(['Noemi San'])
     expect(marks('Noemi Sandoval', 'n')).toEqual(['N'])
@@ -201,5 +205,124 @@ describe('where a text shows what was typed', () => {
     expect(marks('O projecto', 'projeto')).toEqual(['projecto'])
     expect(marks('Lusomar', 'lusomra', ['lusomar'])).toEqual(['Lusomar'])
     expect(marks('referências Multibanco', 'banco')).toEqual(['banco'])
+  })
+})
+
+// The rule's edges, each held by a case of its own (S6, S8 to S11 of the test
+// audit): the fixture's cases reach few of them.
+describe('the respelling table, written here and in the phone', () => {
+  const pairsOf = (source: string, pair: RegExp) => [...source.matchAll(pair)].map((m) => `${m[1] ?? ''} ${m[2] ?? ''}`)
+  const ts = pairsOf(readFileSync(new URL('./search-words.ts', import.meta.url), 'utf8'), /\['([a-z]+)', '([a-z]*)'\]/g).filter((p) => !/^(oes|aes|ais|eis|ois|uis|ns|ies|es|s) /.test(p))
+  const swift = pairsOf(readFileSync(new URL('../../mobile/Aleph/SearchWords.swift', import.meta.url), 'utf8'), /\("([a-z]+)", "([a-z]*)"\)/g)
+
+  it('holds the same 74 pairs in both copies, in the same order', () => {
+    expect(ts).toHaveLength(74)
+    expect(swift).toEqual(ts)
+  })
+
+  it('gives each word its other spelling, both ways', () => {
+    for (const pair of ts) {
+      const [old, current] = pair.split(' ') as [string, string]
+      expect(wordVariants(old), pair).toContain(current)
+      expect(wordVariants(current), pair).toContain(old)
+    }
+  })
+})
+
+describe('a typo’s neighbours', () => {
+  it('holds a letter dropped, added and replaced, beside a swap', () => {
+    const near = editsOf('cat')
+    expect(near).toEqual(expect.arrayContaining(['at', 'ct', 'ca']))
+    expect(near).toEqual(expect.arrayContaining(['cart', 'cats', 'acat', 'c9at']))
+    expect(near).toEqual(expect.arrayContaining(['cot', 'bat', 'ca7']))
+    expect(near).toContain('act')
+    expect(near).not.toContain('cat')
+  })
+
+  it('takes a digit, and leaves a word with another letter alone', () => {
+    expect(editsOf('a1')).toEqual(expect.arrayContaining(['a', '1a', 'a2', 'b1', 'a1b']))
+    expect(editsOf('cañon')).toEqual([])
+  })
+})
+
+describe('the tiers a list ranks by', () => {
+  it('holds the typed words in order only when they sit side by side, the last begun', () => {
+    expect(holdsRun(['a', 'x', 'b'], ['a', 'b'])).toBe(false)
+    expect(holdsRun(['a', 'bc'], ['a', 'b'])).toBe(true)
+    expect(holdsRun(['ab', 'c'], ['a', 'c'])).toBe(false)
+    expect(holdsRun(['a'], [])).toBe(false)
+  })
+
+  it('names a text from its first words: the earlier typed words whole, the last begun', () => {
+    expect(startsWithWords(['marta', 'miranda'], ['marta', 'mir'])).toBe(true)
+    expect(startsWithWords(['marta', 'miranda'], ['sofie', 'mir'])).toBe(false)
+    expect(startsWithWords(['x', 'marta', 'miranda'], ['marta', 'mir'])).toBe(false)
+    expect(startsWithWords(['marta'], ['marta', 'mir'])).toBe(false)
+  })
+
+  it('finds no match in a name shorter than the query, and throws on none', () => {
+    expect(wordMatchOf(['marta'], typedWords('marta miranda'))).toBeNull()
+    expect(wordMatchOf(['marta', 'miranda'], typedWords('marta miranda'))).toBe(WordMatch.Exactly)
+  })
+
+  it('counts a typo and a word inside another as near, and nothing else', () => {
+    expect(isNearMatch(WordMatch.Typo)).toBe(true)
+    expect(isNearMatch(WordMatch.Inside)).toBe(true)
+    for (const kind of [WordMatch.Exactly, WordMatch.NamedFrom, WordMatch.InOrder, WordMatch.EveryWord]) expect(isNearMatch(kind)).toBe(false)
+  })
+
+  it('lists a near match after the matches, whatever the number of names each item holds', () => {
+    const items = [{ id: 'one', names: [['aporto']] }, { id: 'two', names: [['zz'], ['aportox']] }, { id: 'exact', names: [['porto']] }]
+    const ranked = rankByNames(items, 'porto', (i) => i.names)
+    expect(ranked[0]).toEqual({ item: items[2], match: WordMatch.Exactly })
+    expect(ranked.slice(1).map((r) => r.match)).toEqual([WordMatch.Inside, WordMatch.Inside])
+    expect(ranked.slice(1).map((r) => r.item.id).sort()).toEqual(['one', 'two'])
+  })
+
+  it('keeps the list’s own order between equals', () => {
+    expect(rankByWords(['b x', 'a x', 'c x'], 'x', (n) => n).map((r) => r.item)).toEqual(['b x', 'a x', 'c x'])
+  })
+})
+
+describe('where a text shows what was typed, at its edges', () => {
+  const marks = (text: string, query: string) => matchRanges(text, query).map(([a, b]) => text.slice(a, b))
+
+  it('marks the typed run, and its words again elsewhere', () => {
+    expect(marks('ana maria e ana', 'ana maria')).toEqual(['ana maria', 'ana'])
+  })
+
+  it('takes an accent typed as a mark after the last letter into the match', () => {
+    expect(marks('cafe\u0301 bom', 'cafe')).toEqual(['cafe\u0301'])
+  })
+
+  it('marks the letters typed inside a word that starts with none of them', () => {
+    expect(marks('subtitulo', 'titu')).toEqual(['titu'])
+    expect(marks('subtitulo', 'tit')).toEqual(['tit'])
+  })
+
+  it('marks a word of under three letters only inside the run, beside a longer one', () => {
+    expect(marks('a casa de marta e de ana', 'de marta')).toEqual(['de marta'])
+    expect(marks('rio grande rio', 'rio grande')).toEqual(['rio grande', 'rio'])
+  })
+})
+
+describe('plurals at their edges', () => {
+  it('reads a stem of two letters, and none of one', () => {
+    expect(wordVariants('bens')).toContain('bem')
+    expect(wordVariants('bem')).toContain('bens')
+    expect(singularForms('ens')).toEqual(['ens'])
+  })
+
+  it('takes an ending only where the word ends in it', () => {
+    expect(wordVariants('animal')).toEqual(['animais', 'animals'])
+    expect(wordVariants('alert')).toEqual(['alerts'])
+    expect(wordVariants('sky')).toEqual(['skies', 'skys'])
+    expect(wordVariants('day')).toEqual(['days'])
+  })
+
+  it('reads -uis, and the old spelling of a singular whose plural is in no pair', () => {
+    expect(wordVariants('azuis')).toContain('azul')
+    expect(wordVariants('azul')).toContain('azuis')
+    expect(wordVariants('directores')).toEqual(expect.arrayContaining(['director', 'diretor']))
   })
 })

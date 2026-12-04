@@ -7,29 +7,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, waitFor } from '@testing-library/react'
 import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
 import { useContext, useState } from 'react'
-import { DataVersionContext, DataVersionProvider, useDataVersion, useTopicVersion } from './DataVersion.js'
+import { DataVersionContext, DataVersionProvider, OTHER_PAUSE_MS, OWN_PAUSE_MS, useDataVersion, useTopicVersion } from './DataVersion.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
+import { blockRow } from '../../test-support/block-rows.js'
+import { listIn } from '../../test-support/children-service-mock.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setHistoryScope } from '../lib/history-scope.js'
 import { useChildren } from '../hooks/useChildren.js'
 
-vi.mock('../services/local-data-service.js', () => ({
-  localDataService: {
-    getChildren: vi.fn(),
-    getChildrenOf: vi.fn(),
-  },
-}))
+vi.mock('../services/local-data-service.js', async () => (await import('../../test-support/children-service-mock.js')).childrenServiceMock())
 
 const getChildren = vi.mocked(localDataService.getChildren)
 
-function row(id: string): BlockWithPlacement {
-  return { block: { id, content: content[id] ?? id }, placement: { id: `p-${id}` } } as unknown as BlockWithPlacement
-}
+const row = (id: string): BlockWithPlacement => blockRow(id, { content: content[id] ?? id })
 const shown = (items: BlockWithPlacement[]) => items.map((i) => (i.block as { content: string }).content).join(',')
 
 let store: Record<string, string[]>
 let content: Record<string, string>
-const listOf = (key: string | null) => (store[key ?? 'null'] ?? []).map(row)
+const listOf = (key: string | null) => listIn(store, key, row)
 
 function changeSet(seq: number, names: Partial<Omit<ChangeSet, 'seq'>> = {}): ChangeSet {
   return { seq, from: [], blocks: [], lists: [], places: [], tags: [], tagNames: [], fields: [], refs: [], queries: [], results: [], related: [], globals: [], ...names }
@@ -121,15 +116,19 @@ describe('a change set lands on what the window shows', () => {
   })
 
   it("lands another window's once its writes pause, sooner", async () => {
+    // On a clock the test moves: held through the other window's pause, landed once it has passed, and that pause shorter than a write of this window's.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { fetchLists, seen } = mount()
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
     fetchLists.mockClear()
 
     store = { a: ['y'], b: [] }
-    const at = performance.now()
     act(() => bridgeHear(changeSet(1, { lists: ['a'], from: [2] }), false))
-    await waitFor(() => expect(seen.at(-1)).toBe('y|'), { timeout: 500 })
-    expect(performance.now() - at).toBeLessThan(100)
+    await act(async () => { await vi.advanceTimersByTimeAsync(OTHER_PAUSE_MS - 10) })
+    expect(fetchLists).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(11) })
+    await waitFor(() => expect(seen.at(-1)).toBe('y|'))
+    expect(OTHER_PAUSE_MS).toBeLessThan(OWN_PAUSE_MS)
   })
 
   it("reads alone a row on screen whose block a change set names, puts it in its list, and notifies its topic", async () => {
@@ -185,6 +184,7 @@ describe('a change set lands on what the window shows', () => {
   })
 
   it('holds the bumps made inside an open step, and lands them as one when it closes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
     const seen: string[] = []
     let bump: ReturnType<typeof useDataVersion>['bump'] = () => {}
@@ -213,7 +213,7 @@ describe('a change set lands on what the window shows', () => {
     act(() => bridgeHear(changeSet(2, { lists: ['b'] }), true))
     let caret = false
     await act(async () => { bump(undefined, () => { caret = true }) })
-    await new Promise((r) => setTimeout(r, 150))
+    await act(async () => { await vi.advanceTimersByTimeAsync(OWN_PAUSE_MS + 1) })
     expect(fetchLists).not.toHaveBeenCalled()
     expect(seen.every((x) => x === 'x,y|')).toBe(true)
 
@@ -274,6 +274,7 @@ describe('a change set lands on what the window shows', () => {
   })
 
   it('keeps no change set while a version of History is in view', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { fetchLists, seen, api } = mount()
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
     fetchLists.mockClear()
@@ -282,7 +283,7 @@ describe('a change set lands on what the window shows', () => {
     act(() => bridgeHear(changeSet(1, { lists: ['a'] }), true))
     api.upTo = 1
     await act(async () => { api.bump() })
-    await new Promise((r) => setTimeout(r, 150))
+    await act(async () => { await vi.advanceTimersByTimeAsync(OWN_PAUSE_MS + 1) })
     expect(fetchLists).not.toHaveBeenCalled()
   })
 })
@@ -295,7 +296,7 @@ describe('a change set lands on what the window shows', () => {
 describe('an edit made at the key', () => {
   // Rows with their places, so an edit can move them.
   const placed = (parentId: string, ids: string[]) =>
-    ids.map((id, i) => ({ block: { id, content: id, kind: null }, placement: { id: `p-${id}`, blockId: id, parentId, position: `a${i}` } }) as unknown as BlockWithPlacement)
+    ids.map((id, i) => blockRow(id, { parentId, position: `a${i}` }))
   let lists: Record<string, BlockWithPlacement[]>
 
   function mountEdits(fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => lists[p ?? 'null'] ?? []))) {
@@ -398,7 +399,7 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
   const N = 1_200
   const pos = (i: number) => `a${String(i).padStart(5, '0')}`
   const placedRow = (id: string, i: number) =>
-    ({ block: { id, content: id, kind: null }, placement: { id: `p-${id}`, blockId: id, parentId: 'a', position: pos(i) } }) as unknown as BlockWithPlacement
+    blockRow(id, { parentId: 'a', position: pos(i) })
   let whole: BlockWithPlacement[]
 
   function mountLong() {
@@ -435,7 +436,7 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
     await waitFor(() => expect(api.a!.held.length).toBe(N))
     const made = (id: string, position: string) => ({
       op: { kind: 'create' as const, blockId: id, placementId: `p-${id}`, parentId: 'a', position, content: '', at: 1, task: null },
-      row: { block: { id, content: '', kind: null }, placement: { id: `p-${id}`, blockId: id, parentId: 'a', position } } as unknown as BlockWithPlacement,
+      row: blockRow(id, { content: '', parentId: 'a', position }),
     })
     const inside = made('in', `${pos(10)}V`)
     let seq: number | null = null
@@ -451,9 +452,9 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
   })
 
   it('reads a closed row’s long list ahead as its first rows and its last, and a Tab into it lands at the key, the row last (§4)', async () => {
-    const rows = Array.from({ length: N }, (_, i) => ({ ...placedRow(`c${i}`, i), placement: { id: `p-c${i}`, blockId: `c${i}`, parentId: 'x', position: pos(i) } }) as unknown as BlockWithPlacement)
-    const x = { block: { id: 'x', content: 'x', kind: null }, placement: { id: 'p-x', blockId: 'x', parentId: 'top', position: 'a0' }, facts: { children: N } } as unknown as BlockWithPlacement
-    const y = { block: { id: 'y', content: 'y', kind: null }, placement: { id: 'p-y', blockId: 'y', parentId: 'top', position: 'a1' } } as unknown as BlockWithPlacement
+    const rows = Array.from({ length: N }, (_, i) => blockRow(`c${i}`, { parentId: 'x', position: pos(i) }))
+    const x = blockRow('x', { parentId: 'top', position: 'a0', facts: { children: N } })
+    const y = blockRow('y', { parentId: 'top', position: 'a1' })
     getChildren.mockImplementation(async (id) => (id === 'top' ? [x, y] : id === 'x' ? rows : []))
     const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map((p) => (p === 'top' ? [x, y] : p === 'x' ? rows : [])))
     const api: { top: ReturnType<typeof useChildren> | null; x: ReturnType<typeof useChildren> | null; ctx: ReturnType<typeof useEditApi> | null } = { top: null, x: null, ctx: null }

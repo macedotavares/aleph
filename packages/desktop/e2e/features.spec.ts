@@ -1,4 +1,4 @@
-// Settings › Features (backlog 01a1ee41, your answers of 2026-11-18): the
+// Settings › Features (backlog 01a1ee41, the answers of 2026-11-18): the
 // Graph and the Map, each turned off on this computer, leave no trace: no
 // sidebar row, no Cmd+digit (the others close up), no Go to in the palette,
 // no Show in graph in a row's menu, no Map group in Settings › Places. The

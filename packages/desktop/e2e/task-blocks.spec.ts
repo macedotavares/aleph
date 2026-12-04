@@ -276,7 +276,7 @@ async function caretFrames(page: Page, ms: number, press: () => Promise<void>) {
 
 // A tagged row's text runs inline with its chips, and an empty one keeps
 // its size as its box goes or comes: its caret stood where the text had
-// been, on the chip, until a key moved it (your recording, 2026-11-15).
+// been, on the chip, until a key moved it (a recording, 2026-11-15).
 test('an empty tagged task’s caret moves with its text in the frame its box goes or comes', async () => {
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home

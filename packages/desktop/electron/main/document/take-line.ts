@@ -1,0 +1,142 @@
+// The quiet line for another device's large change (EA15d part 5,
+// docs/plans/ea15d-waiting-screens.md, §4.3). A take whose log passes the
+// job's threshold is imported in the jobs process and then lands in the
+// index in steps; the window shows how far it has got in the toast's pill,
+// and goes on working beside it. This module tells the windows, in the
+// shape a large write of your own does (`LongWriteProgress`, kind `device`,
+// `blocking: false`), under an id the write line hands out.
+//
+// Reading: the import runs in the job, nothing counted yet (`total: 0`).
+// Counting: the landing's steps, `done` of `total` nodes, at most every
+// `LONG_WRITE_PROGRESS_MS`. End: at once, with how it ended. `done`: the
+// whole change landed. `failed`: a step threw, and the record waits for the
+// next poll or the next open. `cancelled`: the session stopped (a switch or
+// a quit) and the next open goes on.
+
+import { LONG_WRITE_PROGRESS_MS, type LongWriteOutcome, type LongWriteProgress } from '@aleph/shared'
+import type { DocumentFolder } from './folder.js'
+import type { BucketStore } from './store.js'
+
+/**
+ * What a test sets to see a landing at its lengths (`e2e/device-take-line.spec.ts`),
+ * as `ALEPH_SLICE_MS` and `ALEPH_SLICE_PAUSE_MS` slow a large write: how long
+ * a step of the landing works, ms (0: one unit of work), and the wait between
+ * two steps, ms. Unset, a step works its usual time and the next follows at once.
+ */
+const envMs = (name: string): number | undefined => {
+  const ms = Number(process.env[name] ?? '')
+  return process.env[name] !== undefined && Number.isFinite(ms) && ms >= 0 ? ms : undefined
+}
+export const TAKE_STEP_MS = envMs('ALEPH_TAKE_TICK_MS')
+const TAKE_PAUSE_MS = envMs('ALEPH_TAKE_PAUSE_MS') ?? 0
+
+/** The next step of a landing: at once, or after the test's pause. */
+export function afterTakeStep(next: () => void): NodeJS.Immediate | NodeJS.Timeout {
+  return TAKE_PAUSE_MS > 0 ? setTimeout(next, TAKE_PAUSE_MS) : setImmediate(next)
+}
+
+/** The other devices whose logs hold bytes this one has not heard, with how many. */
+export function unheardDevices(folder: DocumentFolder, store: BucketStore): Map<string, number> {
+  const waiting = new Map<string, number>()
+  for (const device of folder.others()) {
+    for (const log of folder.logs(device)) {
+      const was = store.heard(device, log.day)
+      if (was?.size === log.size && was.mtime === log.mtime) continue
+      const bytes = Math.max(0, log.size - (was?.offset ?? 0))
+      if (bytes > 0) waiting.set(device, (waiting.get(device) ?? 0) + bytes)
+    }
+  }
+  return waiting
+}
+
+/**
+ * The name of the device whose change a take holds, as Settings › Workspace
+ * shows it: the one device among `devices`. Absent with several, or with a
+ * name not known yet; the window's line then says `your other devices`.
+ */
+export function deviceNameOf(folder: DocumentFolder, devices: Iterable<string>): string | undefined {
+  const [only, ...more] = new Set(devices)
+  const name = only !== undefined && more.length === 0 ? folder.readDevice(only)?.name : undefined
+  return name === undefined || name.trim() === '' ? undefined : name
+}
+
+/** The ids a landing has still to write: its blocks, child lists and settings rows. */
+export function idsLeft(t: { records: ReadonlySet<string>; lists: ReadonlySet<string>; settings: ReadonlyMap<string, ReadonlySet<string>> }): number {
+  return t.records.size + t.lists.size + [...t.settings.values()].reduce((n, owners) => n + owners.size, 0)
+}
+
+/** The ids a take's record names: its blocks, child lists and settings rows. */
+export function idsNamed(record: {
+  records: readonly string[]
+  lists: readonly string[]
+  settings: ReadonlyArray<readonly [string, readonly string[]]>
+}): number {
+  return record.records.length + record.lists.length + record.settings.reduce((n, [, owners]) => n + owners.length, 0)
+}
+
+/** How far a landing has got: `done` of `total` nodes (the ids a take's record names). */
+export interface TakeProgress {
+  done: number
+  total: number
+  from: string | undefined
+}
+
+/** One a session: the take's line to the windows. */
+export class TakeLine {
+  private id: number | null = null
+  private told = -Infinity
+  private last: TakeProgress = { done: 0, total: 0, from: undefined }
+
+  constructor(
+    private readonly send: (p: LongWriteProgress) => void,
+    private readonly nextId: () => number,
+    private readonly clock: () => number = () => performance.now(),
+  ) {}
+
+  /** The import runs in the jobs process: the windows hear a take reading, with no count. */
+  reading(from: string | undefined): void {
+    this.last = { done: 0, total: 0, from }
+    this.id = this.nextId()
+    this.told = this.clock()
+    this.tell(false)
+  }
+
+  /** A step of the landing ran: the count, at most every `LONG_WRITE_PROGRESS_MS`. */
+  counting(progress: TakeProgress | null): void {
+    if (progress === null) return
+    this.last = progress
+    this.id ??= this.nextId()
+    const now = this.clock()
+    if (now - this.told < LONG_WRITE_PROGRESS_MS) return
+    this.told = now
+    this.tell(false)
+  }
+
+  /** The take is over, or the session stopped it: the windows hear its end at once, once. */
+  end(outcome: LongWriteOutcome): void {
+    if (this.id === null) return
+    this.tell(true, outcome)
+    this.id = null
+  }
+
+  private tell(ended: boolean, outcome?: LongWriteOutcome): void {
+    if (this.id === null) return
+    const { done, total, from } = this.last
+    const progress: LongWriteProgress = {
+      id: this.id,
+      kind: 'device',
+      done: ended && outcome === 'done' ? total : done,
+      total,
+      ended,
+      cancellable: false,
+      blocking: false,
+    }
+    if (from !== undefined) progress.from = from
+    if (outcome !== undefined) progress.outcome = outcome
+    try {
+      this.send(progress)
+    } catch (err) {
+      console.error("[document] another device's large change could not report its progress:", err)
+    }
+  }
+}

@@ -14,18 +14,15 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { ruleIn } from '../../test-support/css-rule.js'
 
 const CSS = readFileSync(resolve(import.meta.dirname, 'outliner.css'), 'utf8')
 // primitives.css loads AFTER outliner.css, so what it says about a shared
 // element is what the screen shows.
 const PRIMITIVES = readFileSync(resolve(import.meta.dirname, 'primitives.css'), 'utf8')
 
-/** The body of the first rule whose selector line starts with `selector`. */
-function rule(selector: string, css: string = CSS): string {
-  const start = css.indexOf(`\n${selector} {`)
-  expect(start, `the stylesheet still declares ${selector}`).toBeGreaterThan(-1)
-  return css.slice(start, css.indexOf('\n}', start))
-}
+const rule = (selector: string, css: string = CSS) => ruleIn(css, 'the stylesheet', selector)
+
 
 describe('outline row metrics', () => {
   it('derives the first-line centre from the type scale', () => {

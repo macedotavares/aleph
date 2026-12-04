@@ -106,7 +106,7 @@ test('the first two tags take neutral and purple, on the chip, the bullet and in
     expect(await bullet.evaluate(el => getComputedStyle(el).color)).toBe(await resolve(page, active('var(--tag-neutral)')))
     await page.mouse.move(0, 0)
 
-    // Two tags mix into a colour that is neither, in oklch (your answer of
+    // Two tags mix into a colour that is neither, in oklch (the answer of
     // 2026-11-13: a mix of all of them that reads as a colour).
     const both = await colorOf(page, BOTH_ROW)
     expect(both.bullet).not.toBe(alpha.bullet)
@@ -114,7 +114,7 @@ test('the first two tags take neutral and purple, on the chip, the bullet and in
     expect(both.bullet).toBe(await resolve(page, rest('color-mix(in oklch, var(--tag-neutral), var(--tag-purple))')))
 
     // Yellow and blue make a green, at the strength they have: in oklab
-    // they cancelled to a dim grey-blue (XPTO's, #iniciativa and #reunião).
+    // they cancelled to a dim grey-blue (Zephyr's, #iniciativa and #reunião).
     const mix = await page.evaluate(() => {
       const probe = document.createElement('span')
       probe.style.color = 'oklch(from color-mix(in oklch, var(--tag-yellow), var(--tag-blue)) l c h)'
@@ -150,7 +150,7 @@ test('the Colour row changes the tag, and a reopen keeps it', async () => {
     const value = colourRow.locator('.settings-row-value')
     await expect(value).toHaveAttribute('aria-label', 'Colour: Neutral')
 
-    // The twelve are swatches with no names (your Inbox, 2026-11-13): each
+    // The twelve are swatches with no names (the Inbox, 2026-11-13): each
     // an A in the chip's text colour over the chip's wash.
     await value.click()
     // The twelve, then your own colour and Random.
@@ -200,7 +200,7 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     const colourRow = page.locator('.settings-row').filter({ hasText: 'Colour' }).first()
     const value = colourRow.locator('.settings-row-value')
 
-    // Two rows of seven, each ring with room inside the popover (your notes of 2026-11-16).
+    // Two rows of seven, each ring with room inside the popover (notes of 2026-11-16).
     await value.click()
     const cells = page.locator('.tag-swatches .overlay-scroll > .tag-swatches-item')
     await expect(cells).toHaveCount(14)
@@ -215,7 +215,7 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     }
     for (let i = 1; i < 7; i++) expect(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.w)).toBeGreaterThanOrEqual(6)
 
-    // Your own colour: a hue strip and a strength strip under the grid (your answers of 2026-11-17).
+    // Your own colour: a hue strip and a strength strip under the grid (the answers of 2026-11-17).
     await page.locator('.tag-swatches-item[aria-label="Your own colour"]').click()
     const strips = page.locator('.tag-swatches-picker .color-strip')
     await expect(strips).toHaveCount(2)
@@ -237,7 +237,7 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect(value).toHaveAttribute('aria-label', /^Colour: #[0-9a-f]{6}$/)
 
-    // Your own colour's cell carries a pencil on its corner (your Inbox of
+    // Your own colour's cell carries a pencil on its corner (the Inbox of
     // 2026-11-17): the disc centred on the swatch's corner, the pencil's ink
     // centred in the disc, from the pixels, in both themes.
     await value.click()
@@ -355,7 +355,7 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     expect(edge!.stops![0]).not.toBe(edge!.stops![1])
 
     // The tooltip draws each tag as its chip draws in the outline, its
-    // colour and its wash, the page's own theme's, in both themes (your
+    // colour and its wash, the page's own theme's, in both themes (the
     // Inbox, 2026-11-13: the light theme's deep blue on a dark card; then
     // the names ran together, with no container). The tooltip flips its
     // scheme, so the other theme's differs: the tint resolved inside the card.
@@ -384,8 +384,8 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     }
 
     // A row with two tags lists both, each its chip, 4px apart as a row's
-    // chips are in the outline (your Inbox, 2026-11-13: XPTO showed
-    // #reunião alone of its two). The node keeps its first tag alone, for
+    // chips are in the outline (the Inbox, 2026-11-13: a node showed
+    // one tag of its two). The node keeps its first tag alone, for
     // its colour; the tooltip reads them all.
     const both = await graphNode(page, BOTH_ROW)
     await page.mouse.move(both.sx, both.sy)
@@ -403,7 +403,7 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
 
 // A field's name in a block's Properties table: its bullet takes the colour
 // of the tag that brings the field, and the name keeps its look (TASKS.md,
-// your answers of 2026-10-13). A field two tags bring is the first tag's,
+// the answers of 2026-10-13). A field two tags bring is the first tag's,
 // in the order the block got them.
 const SIZE = 'ab000000-0000-4000-a000-0000000000c1'
 const WEIGHT = 'ab000000-0000-4000-a000-0000000000c2'

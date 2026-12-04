@@ -5,58 +5,43 @@
 // dropped. Now the relabel returns what it changed, and undo restores that.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
-import { loadWorkspace } from '../org-sync/load.js'
 import { addTag, getBlock, renameTag, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { restoreLabels, settleLabels, takeRelabelReceipt, writtenLabel } from './labels.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
-const MARTA = 'ru000000-0000-4000-a000-000000000001'
+const NINA = 'ru000000-0000-4000-a000-000000000001'
 const DINNER = 'ru000000-0000-4000-a000-000000000002'
 const NICK = 'ru000000-0000-4000-a000-000000000003'
 const ME = 'ru000000-0000-4000-a000-000000000004'
 const SPOUSE = 'ru000000-0000-4000-a000-000000000005'
 
-/** "marta", also "Sofi": mentioned by her name, and by her other name; a field holds her. */
+/** "nina", also "Nini": mentioned by her name, and by her other name; a field holds her. */
 const SOURCE =
   `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
   `** Library\n${drawer('00000000-0000-0000-0000-000000000002')}` +
-  `*** marta\n${drawer(MARTA, ':ALIASES: Sofi\n')}` +
-  `*** Jantar com [[id:${MARTA}][marta]] hoje\n${drawer(DINNER)}` +
-  `*** A [[id:${MARTA}][Sofi]] riu-se\n${drawer(NICK)}` +
-  `*** Eu\n${drawer(ME, `:spouse: [[id:${MARTA}][marta]]\n`)}` +
+  `*** nina\n${drawer(NINA, ':ALIASES: Nini\n')}` +
+  `*** Jantar com [[id:${NINA}][nina]] hoje\n${drawer(DINNER)}` +
+  `*** A [[id:${NINA}][Nini]] riu-se\n${drawer(NICK)}` +
+  `*** Eu\n${drawer(ME, `:spouse: [[id:${NINA}][nina]]\n`)}` +
   `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
   `*** spouse\n${drawer(SPOUSE, ':TYPE: free\n')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-rename-undo-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 const text = (ctx: Ctx, id: string) => getBlock(ctx, id).content
-const names = (ctx: Ctx) => ctx.db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(MARTA)
-/** The value's label as the file writes it: a label that follows Marta is stored empty (EA15b part 2). */
+const names = (ctx: Ctx) => ctx.db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(NINA)
+/** The value's label as the file writes it: a label that follows Nina is stored empty (EA15b part 2). */
 const valueLabel = (ctx: Ctx) =>
-  writtenLabel(ctx.db, ctx.db.prepare('SELECT id FROM block_property_values WHERE ref_block_id = ?').pluck().get(MARTA) as string)
+  writtenLabel(ctx.db, ctx.db.prepare('SELECT id FROM block_property_values WHERE ref_block_id = ?').pluck().get(NINA) as string)
 
 /** Undo of a text step, as the history replays it. */
 function undo(ctx: Ctx, before: string, receipt: ReturnType<typeof settleLabels>) {
-  updateBlock(ctx, MARTA, before, null, { labels: 'keep' })
+  updateBlock(ctx, NINA, before, null, { labels: 'keep' })
   if (receipt !== null) restoreLabels(ctx, receipt)
 }
 
@@ -64,38 +49,38 @@ describe('undo of a rename', () => {
   it('typed to one of her other names: every label and the other name come back', () => {
     withCtx(ctx => {
       const before = { dinner: text(ctx, DINNER), nick: text(ctx, NICK), names: names(ctx), value: valueLabel(ctx) }
-      updateBlock(ctx, MARTA, 'Sof', null, { labels: 'later' })
-      updateBlock(ctx, MARTA, 'Sofi', null, { labels: 'later' })
-      const receipt = settleLabels(ctx, MARTA)
-      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][Sofi]] hoje`)
+      updateBlock(ctx, NINA, 'Nin', null, { labels: 'later' })
+      updateBlock(ctx, NINA, 'Nini', null, { labels: 'later' })
+      const receipt = settleLabels(ctx, NINA)
+      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${NINA}][Nini]] hoje`)
       expect(names(ctx)).toBeNull()
-      undo(ctx, 'marta', receipt)
-      expect(text(ctx, MARTA)).toBe('marta')
+      undo(ctx, 'nina', receipt)
+      expect(text(ctx, NINA)).toBe('nina')
       expect({ dinner: text(ctx, DINNER), nick: text(ctx, NICK), names: names(ctx), value: valueLabel(ctx) }).toEqual(before)
     })
   })
 
   it('made in one write: its receipt waits for the step that records it', () => {
     withCtx(ctx => {
-      updateBlock(ctx, MARTA, 'Marta Pereira', null)
-      const receipt = takeRelabelReceipt(ctx.db, MARTA)
-      expect(receipt?.content).toBe('Marta Pereira')
+      updateBlock(ctx, NINA, 'Nina Duarte', null)
+      const receipt = takeRelabelReceipt(ctx.db, NINA)
+      expect(receipt?.content).toBe('Nina Duarte')
       expect(receipt?.texts.map(t => t.id)).toEqual([DINNER])
       // Taken once.
-      expect(takeRelabelReceipt(ctx.db, MARTA)).toBeNull()
-      undo(ctx, 'marta', receipt)
-      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][marta]] hoje`)
-      expect(valueLabel(ctx)).toBe('marta')
+      expect(takeRelabelReceipt(ctx.db, NINA)).toBeNull()
+      undo(ctx, 'nina', receipt)
+      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${NINA}][nina]] hoje`)
+      expect(valueLabel(ctx)).toBe('nina')
     })
   })
 
   it('leaves a text edited since as it is now', () => {
     withCtx(ctx => {
-      updateBlock(ctx, MARTA, 'Marta Pereira', null)
-      const receipt = takeRelabelReceipt(ctx.db, MARTA)
-      updateBlock(ctx, DINNER, `Jantar com [[id:${MARTA}][Marta Pereira]] amanhã`, null)
-      undo(ctx, 'marta', receipt)
-      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][Marta Pereira]] amanhã`)
+      updateBlock(ctx, NINA, 'Nina Duarte', null)
+      const receipt = takeRelabelReceipt(ctx.db, NINA)
+      updateBlock(ctx, DINNER, `Jantar com [[id:${NINA}][Nina Duarte]] amanhã`, null)
+      undo(ctx, 'nina', receipt)
+      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${NINA}][Nina Duarte]] amanhã`)
     })
   })
 })
@@ -109,12 +94,12 @@ describe('a rename and the rows that show the name', () => {
   it("keeps a mention's row's edit time, and its undo too", () => {
     withCtx(ctx => {
       const before = edited(ctx, DINNER)
-      updateBlock(ctx, MARTA, 'Marta Pereira', null)
-      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][Marta Pereira]] hoje`)
+      updateBlock(ctx, NINA, 'Nina Duarte', null)
+      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${NINA}][Nina Duarte]] hoje`)
       expect(edited(ctx, DINNER)).toBe(before)
-      expect(edited(ctx, MARTA)).toBeGreaterThan(before)
-      undo(ctx, 'marta', takeRelabelReceipt(ctx.db, MARTA))
-      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${MARTA}][marta]] hoje`)
+      expect(edited(ctx, NINA)).toBeGreaterThan(before)
+      undo(ctx, 'nina', takeRelabelReceipt(ctx.db, NINA))
+      expect(text(ctx, DINNER)).toBe(`Jantar com [[id:${NINA}][nina]] hoje`)
       expect(edited(ctx, DINNER)).toBe(before)
     })
   })

@@ -111,7 +111,7 @@ test.describe('settings appearance', () => {
   })
 
   test('About shows Aleph’s version, the one the bundle carries, its build count and commit', async () => {
-    // Your answers of 2026-11-14: 0.phase.stage, then the build count and commit.
+    // The answers of 2026-11-14: 0.phase.stage, then the build count and commit.
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page, app } = ws
     try {
@@ -127,7 +127,7 @@ test.describe('settings appearance', () => {
   })
 
   test('the rail’s rows are the app sidebar’s: its icons, its selected row', async () => {
-    // Your Inbox, 2026-10-17: Settings' rail follows the app's sidebar.
+    // The Inbox, 2026-10-17: Settings' rail follows the app's sidebar.
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
     try {
@@ -153,7 +153,7 @@ test.describe('settings appearance', () => {
   })
 
   test('the rail keeps its rows’ width and its lights where they are as it scrolls in a short window', async () => {
-    // Your answers of 2026-11-18: room for the bar at all times, the list's
+    // The answers of 2026-11-18: room for the bar at all times, the list's
     // right edge 3 px wider than its left; the lights stay as it scrolls.
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
     const { page } = ws
@@ -226,7 +226,7 @@ test.describe('settings appearance', () => {
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
       await expect(page.locator('.settings-pane')).toBeVisible()
       await page.waitForTimeout(300)
-      // It froze 236 to 258 ms computing the strip (your word of 2026-11-13).
+      // It froze 236 to 258 ms computing the strip (the word of 2026-11-13).
       const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long)
       expect(long.filter((d) => d >= 100)).toEqual([])
     } finally {
@@ -280,7 +280,7 @@ test.describe('settings appearance', () => {
   })
 
   test('a page keeps its layout once it scrolls: the scrollbar takes no width from it', async () => {
-    // Your Inbox, 2026-11-17: a page long enough to scroll sat 11px narrower
+    // The Inbox, 2026-11-17: a page long enough to scroll sat 11px narrower
     // than a short one, the scrollbar's width, so its controls moved left the
     // moment the bar showed.
     const ws = await launchWith(ONE_PROPERTY_ONE_TAG)

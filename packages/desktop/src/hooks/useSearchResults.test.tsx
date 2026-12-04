@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { BlockWithPlacement, SearchQuery } from '@aleph/shared'
-import { DataVersionProvider, useDataVersion } from '../contexts/DataVersion.js'
+import { DataVersionProvider, OWN_PAUSE_MS, useDataVersion } from '../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC, GRAPH_SETTLED_TOPIC } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { readSearchAhead, searchRunAt, useSearchResults } from './useSearchResults.js'
@@ -48,6 +48,7 @@ function renderSearch(id: string, query: SearchQuery | null = QUERY) {
 
 beforeEach(() => {
   execute.mockClear()
+  vi.useRealTimers()
 })
 
 describe('useSearchResults', () => {
@@ -59,11 +60,15 @@ describe('useSearchResults', () => {
   })
 
   it('reads nothing for a write that names another node, or none', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { result } = renderSearch('unnamed')
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
     act(() => result.current.bump([GRAPH_CHANGED_TOPIC, 'search:another']))
     act(() => result.current.bump([GRAPH_SETTLED_TOPIC]))
-    await new Promise((r) => setTimeout(r, 20))
+    // Past the pause a landing waits for, which would read the node again.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(OWN_PAUSE_MS + 1)
+    })
     expect(execute).toHaveBeenCalledTimes(1)
   })
 

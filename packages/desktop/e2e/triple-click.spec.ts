@@ -1,4 +1,4 @@
-// A triple-click selects the whole row, pills included (your report,
+// A triple-click selects the whole row, pills included (the report,
 // 2026-10-10). Chromium's own third press selects the paragraph, which an
 // atomic pill cuts short: before the pill the selection collapsed to the
 // row's start, after it the tail alone was selected. The row, and the

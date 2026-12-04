@@ -5,7 +5,7 @@ import { localDataService } from '../services/local-data-service.js'
 /** How many results Cmd+F lists, and Connect…'s picker, which reads its list (TQ4). */
 export const SEARCH_ALL_LIMIT = 10
 /** It asks once the typing pauses this long. */
-const PAUSE_MS = 120
+export const PAUSE_MS = 120
 
 /**
  * Cmd+F's one list (docs/plans/s3-search-box.md, "One list"): what the text

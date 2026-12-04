@@ -67,6 +67,8 @@ import { loadFiles } from './load-files.js'
 import { openDatabase } from '../db/index.js'
 import { graphDiff, graphOf, type Graph } from './test-support.js'
 import { writtenValues } from '../../../test-support/org-text.js'
+import { SCENARIOS } from '../../../test-support/scenarios.js'
+import { SOURCE as WRITER_SOURCE } from '../../../test-support/writer-workspace.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -190,6 +192,24 @@ const LIBRARY_VIEW = {
 }
 
 describe('an index opened without a load is the one a rebuild makes', () => {
+  // Each of the writer's fixed cases, on the writer's own workspace (W13): its writes, then the files, then
+  // the index kept and the index a rebuild makes. Two cases are apart today, each filed (the case's name
+  // starts as listed); `it.fails` turns red when one is put right, and the entry goes.
+  const APART = [
+    ['after rows Aleph takes away for good', 1323],
+    ['after a field bound by a typed row and unbound', 1324],
+  ] as const
+  for (const [name, run] of SCENARIOS) {
+    const apart = APART.some(([start]) => name.startsWith(start))
+    ;(apart ? it.fails : it)(`after the writer’s case ${name}`, () => {
+      const { path, kept, rebuilt } = sessionOf(WRITER_SOURCE, ctx => {
+        run(ctx, () => {})
+      })
+      expect(path).toBe('kept')
+      expectSame(kept, rebuilt)
+    })
+  }
+
   // The load's clone repairs (./clone-repairs.ts) are part of what a
   // rebuild makes, so a kept index already carries them.
   it('after a load that turned a sole-link row into a clone and a day clone into a link', () => {

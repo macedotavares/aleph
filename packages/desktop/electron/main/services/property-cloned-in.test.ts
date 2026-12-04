@@ -4,13 +4,9 @@
 // which References lists under Used by tags.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
-import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { batchUnlistedPlacements, getBlockReferences } from './placements.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const TASK = 'ee000000-0000-4000-a000-000000000001'
@@ -40,18 +36,7 @@ const SOURCE =
   heading(3, 'due', DUE, ':TYPE: free\n:MULTI: false\n')
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-cloned-in-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 describe('a property in tags\' Fields, in Cloned in', () => {

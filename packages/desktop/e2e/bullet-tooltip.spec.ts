@@ -1,6 +1,6 @@
 // A bullet's tooltip says when the block was made and last edited
-// (Miguel's design of 2026-10-08: "Created 3 Oct 2026 · Edited 8 Oct,
-// 14:03"), after the tooltip layer's 600 ms rest, from the times every
+// (the design of 2026-10-08: a line of the form Created <date> · Edited
+// <date>, <time>), after the tooltip layer's 600 ms rest, from the times every
 // block keeps across launches (docs/plans/row-ids-and-times.md).
 
 import { expect, test } from '@playwright/test'

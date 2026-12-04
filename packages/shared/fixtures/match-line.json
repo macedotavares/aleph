@@ -3,7 +3,7 @@
   "line": 60,
   "before": 16,
   "phrases": [
-    {"text":"Porque é que deixei de escrever","query":"porque e que deixei","ranges":[[0,19]]},
+    {"text":"Porque é que troquei de escrever","query":"porque e que troquei","ranges":[[0,20]]},
     {"text":"organizar as notas","query":"organizar notas","ranges":[]},
     {"text":"A Lusomar só abre a loja; a lusomar loja abre","query":"lusomar loja","ranges":[[28,40]]},
     {"text":"Reuniões de equipa","query":"reunião de equipa","ranges":[[0,18]]},

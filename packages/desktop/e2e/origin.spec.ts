@@ -1,6 +1,6 @@
 // Where a block came from (docs/plans/mcp-and-api.md, F6). A row from
-// elsewhere shows no mark of it (your answer, 2026-11-18: "i want origin
-// info recorded, but not displayed at all times"): its bullet's tooltip says
+// elsewhere shows no mark of it (the answer of 2026-11-18: the origin is
+// recorded and not shown at all times): its bullet's tooltip says
 // it, and a search by Origin finds it. Text pasted from outside Aleph marks
 // each row the paste alone wrote, whichever way the paste lands: one line
 // into an empty row, lines that split a row, rows with depth. A paste into

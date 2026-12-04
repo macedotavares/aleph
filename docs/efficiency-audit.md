@@ -3536,85 +3536,251 @@ E104's relaunch read the list in 255 and 324 ms on the main process; the same ca
 - The year stylesheet's own cost in the window (`lib/day-years.ts` writes one selector for each of about 27,000 days at a million) was not seen as a long task: the quiet launches show none (0 ms).
 - `execute_search_query` above holds up to 2.4 s at a million in the role cases.
 
-## EA15, the finish-line run at a million (2026-12-03)
+### E111 — At a million, a typed word's first change on screen comes 572 to 664 ms after its key *(open; filed on #172, 2026-12-04)*
 
-Main at 50e0d4f6, on the million grown for it (1,002,272 blocks, History's last
-100 versions), by [the recipe](plans/ea15-million-run.md): pass 1 the catalogue
-with the search model set aside, pass 2 the semantic index's first build with
-the model back. The Mac ran it alone from 17:27 to 20:07, on power. The user had
-left before the apps could be quit: macOS's `suggestd` held a whole core (98%)
-and VS Code 40% when last looked at (16:44), so every time below was taken with
-them running, and those two share the CPU with it.
+Found 2026-12-04 by the finish-line run (`1m-finish-2`, main at 0c48736b). "Type a word" answers 572 ms after its key and "type a word in a node many values name" 664 ms, against the 250 ms bound. The main process held 35 and 41 ms. The report's one large call in each is `execute_search_query` (2 calls, 859 ms and 1,302 ms), the call #172 holds. With `suggestd` paused, "type a word" answered 273 ms after its key and its felt time was 2,981 ms (625 ms in the full run). Comment on #172 with these numbers; no new item.
 
-**Pass 1 stopped at its 36th step.** The app aborted at 17:55:44 (SIGABRT, V8's
-`OOMErrorHandler` in a worker thread, crash report
-`Aleph-2026-12-03-175546.ips`), 40 s into a rename's catch-up that the "type a
-word in a node many values name" step started, during "paste a thousand rows".
-The steps after it did not run: paste a thousand rows, finding, the live reload,
-a phone capture, the idle minutes, the second computer, the tag's delete and
-undo, Cancel, the Map, the Graph and the relaunch on the kept index. Filed as
-macedotavares/aleph-backlog#1304; it is E107 again (heap peak, a large month's
-catch-up), and the landing from a month's parts (E107, 2026-12-03) is its fix. The EA15
-finish line does not hold until pass 1 runs whole.
+### E112 — Tag a row, undo and redo hold the main process 1.2 to 1.4 s at a million *(open; macedotavares/aleph-backlog#1315)*
 
-| Gesture | felt ms | main held ms | Against 250 ms |
+Found 2026-12-04 by the finish-line run. Holds of 1,382, 1,249 and 1,232 ms, with answers at 80, 29 and 26 ms. The hold is one save (`org-save`, 1,367 and 1,232 ms): the read of `placements` for the changed blocks (308 to 311 runs, 355 to 396 ms), the walk up from each block (40 to 43 runs, 336 to 341 ms), the month's created children (122 ms) and the trash check (313 runs, 117 ms). The same gestures hold 63 to 86 ms at 9,847 and 28,397 blocks.
+
+### E113 — A paste of 1,000 rows holds the main process 865 ms at a million and reads 821 MB of live heap *(open; #1316)*
+
+Found 2026-12-04. The answer is 5 ms, the last change 4,079 ms, the hold 865 ms (153 ms in the later work). `labels-catch-up` ran 451 times for 12,293 ms over the gesture. The heap is the highest of the run, 80% of the 1,024 MB line.
+
+### E114 — A live reload and a phone capture hold the main process 1,040 and 347 ms at a million *(open; #1317)*
+
+Found 2026-12-04. The live reload's `watch-reload` scope took 988 ms; the phone capture's `captures-poll` and `captures` 345 and 271 ms. Both settle in 46 and 31 ms in their later work.
+
+### E115 — The tag on the most rows deleted at a million: 151 s felt, a hold of 976 ms *(open; comment on #1234)*
+
+Found 2026-12-04. The first change comes 4 ms after the key. The hold is 976 ms (499 ms in its later work). `delete_tag` took 148,440 ms, of which the `document` scope 120,451 ms over 5,427 runs (45,134 reads of one bucket's snapshot, 21,686 ms), 45,901 deletes from `placements` 75,510 ms, and 2,296 reads of `block_links` 12,164 ms. #1234 names the felt time at 500k; its comment holds the million's numbers.
+
+### E116 — A second computer's takes at a million answer 3.7 s, 512 s and 2.7 s after their key, and its join takes 9.1 minutes *(open; #1318)*
+
+Found 2026-12-04. The takes of a typed word, of the tag deleted and of its undo: answers 3,717, 512,281 and 2,658 ms, holds 155, 2,278 and 260 ms. The join took 543,561 ms: the folder's History came in over 4.5 minutes, the document joined in 37 s, the jobs process built the index in 235.5 s.
+
+### E117 — The Graph takes 60.7 s to settle at a million, and a dragged node 51.2 s *(open; #1319)*
+
+Found 2026-12-04. Both pass their bounds (answers 26 and 24 ms, holds 62 and 87 ms). The main process worked 350 ms and 77 ms; the window had 31 long tasks (3,138 ms) and 56 long frames (4,765 ms) in the Graph's step. The layout runs in the window (EA14d; E27).
+
+### E118 — Row gestures and views reach their last change 0.2 to 3.3 s after the key at a million *(open; #1320)*
+
+Found 2026-12-04. Every row gesture answers within 81 ms; the last change on screen comes at 187 to 3,261 ms (Cmd+Opt+→ 37,729 renders), the views' at 165 to 866 ms. The busy times run 2.0 to 4.0 s. With `suggestd` paused: Notebook 391 ms (399), Tab 540 (1,262), the tick 859 (1,033); so contention explains part of it. Overlaps #43.
+
+### E119 — The Cancel step timed out in the full run at a million and passed alone *(open; #1321)*
+
+Found 2026-12-04. `locator.click: Timeout 30000ms exceeded` in the full run at 00:59:35; alone, 3,451 ms felt, the main process held 41 ms. The log does not name the click. Cancel's budget (#1228) cannot be set from the two small workspaces.
+
+### E120 — The first open of a million with its History logs "a version was not kept: spawnSync git ENOBUFS" *(open; #1322)*
+
+Found 2026-12-04 in every run of the night (pass 1 at 00:03:49, the probes at 01:10:32 and 01:24:53): a synchronous `git` call overflowing its output buffer drops the version the first open makes. Whether the next save makes it is not shown by the log.
+
+## EA15, the finish-line run at a million (2026-12-03 and 04)
+
+[The finish line](plans/ea15-the-budgets.md#the-finish-line-2026-12-03) asked for
+two passes on the million grown for it (1,002,272 blocks, History's last 100
+versions), by [the recipe](plans/ea15-million-run.md): pass 1 the catalogue with
+the search model set aside, pass 2 the semantic index's first build with the
+model back. Pass 1 ran twice. Its second run is whole, and so is pass 2, so
+EA15's measuring is complete, with one exception: the Cancel step failed inside
+the full run (E119) and passed when run alone.
+
+**First attempt, main at 50e0d4f6 (2026-12-03, 17:27 to 20:07).** Pass 1
+aborted at 17:55:44 at its 36th step (SIGABRT, V8's `OOMErrorHandler` in a
+worker thread), 40 s into a rename's catch-up that the typed word in a node many
+values name started, during "paste a thousand rows". Filed as
+macedotavares/aleph-backlog#1304 and fixed as E107 (a month lands from its parts,
+a chunk at a time). Pass 2 ran whole in that attempt, and its numbers stand
+below. The Mac ran that attempt with macOS's `suggestd` holding a whole core
+(98%) and VS Code 40%, which share the CPU with the app.
+
+**Pass 1, second run (main at 0c48736b, with E107's fix, 23:58 to 01:04, 66
+minutes, exit 0, label `1m-finish-2`).** No app quit and no window crashed. It
+holds 86 steps: 59 gestures and 27 `<gesture>, after` steps (a gesture's later
+work). One step failed: Cancel, inside "a second computer" (below). `suggestd`
+was running at 99.6% of a core (7.5 hours of CPU), so these times are taken with
+it, and with the second computer's app open for the second computer's steps.
+
+The bounds are the finish line's: the answer is the key's or press's time to the
+first change on screen (the first commit, as the harness prints it), the hold is
+the main process's longest at once, and a gesture's later work (`, after`) holds
+250 ms or less too. A felt time (to the last change on screen) has no bound and
+is printed in full. Where a gesture has no key (a click, a change from outside)
+its answer is the first commit's time from its start, and the bound reads the
+hold alone for the live reload, the phone capture, the note beside the Map and
+the idle steps.
+
+| Gesture | Answer ms | Felt ms | Hold ms | Against the bounds |
+|---|---|---|---|---|
+| open, index built | - | 343,173 | 2,993 | wait |
+| Notebook | 28 | 399 | 57 | pass |
+| the continuous calendar | 23 | 355 | 29 | pass |
+| a page | 44 | 386 | 19 | pass |
+| a day | 34 | 165 | 26 | pass |
+| Tags | 2 | 610 | 18 | pass |
+| a tag | 12 | 269 | 61 | pass |
+| Properties | 25 | 354 | 34 | pass |
+| the Library | 22 | 866 | 91 | pass |
+| the Trash | 23 | 364 | 24 | pass |
+| Settings | 7 | 214 | 13 | pass |
+| the calendar picker | 11 | 212 | 12 | pass |
+| arrows down, 20 fast | 19 | 537 | 12 | pass |
+| arrows up, 20 fast | 15 | 522 | 27 | pass |
+| open a row | 2 | 187 | 13 | pass |
+| close a row | 1 | 204 | 13 | pass |
+| Cmd+Opt+→ | 18 | 3,261 | 103 | pass |
+| Cmd+Opt+← | 18 | 444 | 13 | pass |
+| Collapse all | 5 | 893 | 13 | pass |
+| Enter, a new row | 14 | 2,103 | 116 | pass |
+| type a word | 572 | 625 | 35 | miss: answer (E111) |
+| Tab | 5 | 1,262 | 152 | pass |
+| Shift+Tab | 22 | 1,282 | 67 | pass |
+| three Tabs, fast | 6 | 1,251 | 78 | pass |
+| three Shift+Tabs, fast | 21 | 1,249 | 72 | pass |
+| the tick | 3 | 1,033 | 34 | pass |
+| a picker, typing | 81 | 762 | 58 | pass |
+| tag a row | 80 | 1,919 | 1,382 | miss: hold (E112) |
+| undo | 29 | 957 | 1,249 | miss: hold (E112) |
+| redo | 26 | 1,242 | 1,232 | miss: hold (E112) |
+| paste three rows | 6 | 2,124 | 55 | pass |
+| a merge | 37 | 532 | 50 | pass |
+| drag a row | 40 | 1,546 | 39 | pass |
+| delete a row | 42 | 1,222 | 45 | pass |
+| restore it | 31 | 2,358 | 73 | pass |
+| a node many values name | 24 | 972 | 39 | pass |
+| the end of a node many values name | 54 | 517 | 181 | pass |
+| type a word in a node many values name | 664 | 1,696 | 41 | miss: answer (E111) |
+| paste a thousand rows | 5 | 4,079 | 865 | miss: hold (E113); 153 ms in its later work |
+| Cmd+F, typing | 2 | 645 | 123 | pass |
+| Move to…, typing | 7 | 670 | 41 | pass |
+| a live reload | - | 5,642 | 1,040 | miss: hold (E114) |
+| a phone capture filed | - | 0 | 347 | miss: hold (E114) |
+| a minute idle | - | 0 | 31 | pass |
+| ten seconds idle, profiled | - | 0 | 36 | pass |
+| a second computer joins | - | 543,561 | 357 | wait |
+| type a word, a second computer open | 8 | 2,476 | 193 | pass |
+| taken: a word | 3,717 | 4,001 | 155 | miss: answer (E116) |
+| delete the tag on the most rows | 4 | 151,332 | 976 | miss: hold, and 499 ms in its later work (E115) |
+| taken: a tag deleted | 512,281 | 514,151 | 2,278 | miss: answer and hold (E116) |
+| undo the tag deleted | 1,162 | 1,277 | 76 | wait (E83) |
+| taken: its undo | 2,658 | 2,694 | 260 | miss: answer and hold (E116) |
+| the Map | 35 | 579 | 81 | pass |
+| a note beside the Map | - | 104 | 97 | pass |
+| the Graph | 26 | 60,671 | 62 | pass; felt 60.7 s (E117) |
+| drag a node in the Graph | 24 | 51,247 | 87 | pass; felt 51.2 s (E117) |
+| the local graph, depth 2 | 138 | 2,366 | 46 | pass |
+| leaving the Graph | 15 | 1,078 | 123 | pass |
+| open, index kept | - | 8,378 | 858 | wait |
+
+Of the 59 gestures, 43 pass, 4 are waits (the finish line holds a wait to its
+time alone) and 12 miss. The finish line says a
+miss does not hold EA15's close, and each is written down here with its finding.
+
+**The misses and where their time went** (from `pnpm efficiency:report 1m-finish-2
+--gesture "<name>"`).
+- *Type a word, and type a word in a node many values name* (E111): the key's
+  answer comes 572 and 664 ms after it. The report's one large call in each is
+  `execute_search_query`, 2 calls and 859 ms in the first and 2 calls and 1,302 ms
+  in the second (#172's). The main process held 35 and 41 ms.
+- *Tag a row, undo, redo* (E112): the hold is one save, the `org-save` scope at
+  1,367 ms for the tag and 1,232 ms for the undo. Its large statements are the
+  read of `placements` for the changed blocks (308 to 311 runs, 355 to 396 ms), the
+  walk up from each (40 to 43 runs, 336 to 341 ms), the month's created children
+  (2 runs, 122 ms) and the trash check (313 runs, 117 ms).
+- *Paste a thousand rows* (E113): 451 runs of `labels-catch-up` took 12,293 ms over
+  the gesture, `apply_outline_edit` 2,949 ms (1,000 inserts into `placements`,
+  1,209 ms). The main process's heap read 821 MB live there.
+- *A live reload* (E114): the `watch-reload` scope took 988 ms (the largest
+  statement 230 ms over `blocks` joined to `placements`), `list_recent_nodes` 160 ms
+  and the phone's snapshot 159 ms. *A phone capture filed*: `captures-poll` 345 ms
+  (3 runs), `captures` 271 ms, a `block_links` check of 380 runs 70 ms and
+  `history-commit` 78 ms.
+- *Delete the tag on the most rows* (E115): `delete_tag` took 148,440 ms; the
+  `document` scope 5,427 runs and 120,451 ms (45,134 reads of one bucket's
+  snapshot, 21,686 ms); 45,901 deletes from `placements`, 75,510 ms; 2,296 reads
+  of `block_links`, 12,164 ms. The window committed 2,435 times.
+- *The second computer's takes* (E116): the take of the typed word answered 3,717
+  ms after its key, with no single cost over 150 ms in the report (`watch-poll`
+  61 runs, 1,177 ms). The take of the tag deleted answered 512,281 ms after and held
+  2,278 ms. The take of the undo answered in 2,658 ms and held 260 ms; its report
+  shows two statements of 45,901 runs (77 and 50 ms) in the `devices` scope.
+- *The Graph and a node dragged in it* (no miss against a bound, felt 60.7 and 51.2
+  s: E117): the main process worked 350 ms (12 calls of `save_graph_places`) and 77
+  ms. The window had 31 long tasks (3,138 ms) and 56 long frames (4,765 ms) in the
+  Graph's step.
+
+**The waits.**
+
+| Wait | Time |
+|---|---|
+| The first open, no index, built | 343,173 ms felt, 514,338 ms busy (5.7 and 8.6 minutes), the main process held 2,993 ms; inside the 30 minutes. The two probes' opens (labels `1m-quiet` and `1m-cancel`) took 340,741 and 343,422 ms felt, and held 2,833 and 2,796 ms. |
+| A second computer's join (kept) | 543,561 ms felt (9.1 minutes), the main process held 357 ms. In its log: the folder's History came in over 4.5 minutes, the document joined in 37 s, and the jobs process built the index in 235.5 s. |
+| The undo of the tag deleted (E83) | 1,162 ms to the first change, 1,277 ms felt, the main process held 76 ms. |
+| The tag on the most rows deleted | 151,332 ms felt, inside the 10 minutes the catalogue waits. Its take on the second computer took 514,151 ms. |
+| The relaunch on the kept index | 8,378 ms felt, the main process held 858 ms. The two quiet relaunches of the probes below: 4,898 and 4,825 ms felt, held 477 and 504 ms. |
+
+**Cancel.** The step failed inside "a second computer" in the full run:
+`locator.click: Timeout 30000ms exceeded` at 00:59:35, 31 s after the second
+computer quit; the run went on to the Map, the Graph and the relaunch (E119, filed).
+Run alone on the same grown million (label `1m-cancel`, 10.7 minutes, 01:19 to 01:30),
+"cancel the tag deleted" took 3,451 ms felt, with the first commit 0 ms after its
+key, and the main process held 41 ms; the delete cancelled at 0 after 19 slices.
+
+**Memory in pass 1.** Read at every step's end (86 steps; the heap after a full
+collection, resident memory per process). The main process is "Browser", the
+window "Tab".
+
+| Process | Highest | At step | Note |
 |---|---|---|---|
-| open, no index, built | 372,571 | 2,936 | 6.2 min; the main process's longest hold 2.9 s |
-| Notebook | 422 | 198 | felt over |
-| the continuous calendar | 360 | 24 | felt over |
-| a page | 1,475 | 19 | felt over |
-| a day | 163 | 28 | within |
-| Tags | 603 | 27 | felt over |
-| a tag | 270 | 74 | felt over, by 20 ms |
-| Properties | 356 | 13 | felt over |
-| the Library | 1,224 | 85 | felt over |
-| the Trash | 358 | 13 | felt over |
-| Settings | 208 | 25 | within |
-| the calendar picker | 207 | 14 | within |
-| arrows down, 20 fast | 538 | 15 | felt over (20 presses) |
-| arrows up, 20 fast | 511 | 12 | felt over (20 presses) |
-| open a row | 191 | 36 | within |
-| close a row | 194 | 12 | within |
-| Cmd+Opt+→ | 3,033 | 121 | felt over |
-| Cmd+Opt+← | 1,044 | 18 | felt over |
-| Collapse all | 886 | 13 | felt over |
-| Enter, a new row | 2,498 | 103 | felt over |
-| type a word | 641 | 35 | felt over |
-| Tab | 1,336 | 156 | felt over |
-| Shift+Tab | 1,336 | 63 | felt over |
-| three Tabs, fast | 1,217 | 77 | felt over |
-| three Shift+Tabs, fast | 1,256 | 75 | felt over |
-| the tick | 982 | 26 | felt over |
-| a picker, typing | 763 | 54 | felt over |
-| tag a row | 1,923 | 1,442 | felt and hold over |
-| undo | 933 | 1,224 | hold over |
-| redo | 1,244 | 1,244 | felt and hold over |
-| paste three rows | 2,106 | 57 | felt over |
-| a merge | 2,030 | 52 | felt over |
-| drag a row | 1,495 | 36 | felt over |
-| delete a row | 1,050 | 45 | felt over |
-| restore it | 2,027 | 56 | felt over |
-| a node many values name | 858 | 47 | felt over |
-| the end of a node many values name | 497 | 142 | felt over |
-| type a word in a node many values name | 1,699 | 42 | felt over |
+| Main process, live heap | 821 MB | paste a thousand rows | 80% of the 1,024 MB line. The next highest, 466.6 MB, is a live reload; the row gestures read about 153 to 156 MB. The heap held 1,006 MB at the paste before collection. |
+| Window, live heap | 203.9 MB | Cmd+Opt+→ | 20% of the line. |
+| Main process, resident | 1,445 MB | paste a thousand rows | 958 MB at tag a row and undo, the other highest. |
+| Window, resident | 1,120.8 MB | the local graph, depth 2 | |
+| GPU process, resident | 145.9 MB | leaving the Graph | |
+| Network Service, resident | 48.1 MB | open, index kept | |
+| Jobs process, resident | 2,267.8 MB | delete the tag on the most rows, after | Seen in 7 steps: 934.7 MB after the paste, 1,460.6 MB at Move to…, 568.5 MB at the live reload, 277.5 MB at the take of the tag deleted. |
+| Semantic index's process | not running | | The model is set aside in pass 1. Pass 2's figure is below. |
 
-The main process's holds stay under 250 ms in all but three steps (tag a row,
-undo, redo: 1.2 to 1.4 s). The felt times for typed and pressed gestures run 0.5
-to 3 s, and the main process holds for 12 to 156 ms of them. Whether that is the
-window's own work or the two other processes sharing the CPU is not settled by
-this run; the rerun of pass 1 on a quiet Mac settles it.
+No process quit. The 1,024 MB line holds in both heaps with the main process's
+paste step at 80% of it. Whether the 1,024 MB line stays as it is, or the highest
+live heaps (821 MB and 203.9 MB) replace it, is the user's call; #159 counts the same
+heap. The first attempt's highest live heaps were main 176.8 MB and window 204 MB,
+read before the paste step it never reached.
 
-**Memory in pass 1.** The highest live heaps at a gesture's end: main 176.8 MB,
-window 204 MB (the 1,024 MB line holds with room). The highest resident memory:
-Browser 779.5 MB, Tab 816.6 MB, GPU 77.3 MB, Network Service 32.6 MB.
+**The budgets on the two small workspaces, main at 0c48736b** (9,847 and 28,397
+blocks, 25.6 and 25.8 minutes, exit 1): 19 failures, all counts above ceilings,
+whole-table reads and one growth check; none is a run-time failure. They are on
+#175 as a comment, with the Cancel budget's (#1228) need of a workspace of 100,000
+blocks with a tag on 2,500 rows or more: the Cancel gesture did not run on the two
+small ones.
 
-**Pass 2, the semantic index.** The first open with the model back: 362,155 ms
-felt, 2,875 ms longest main hold. The first build ran 120.6 minutes (18:05:03
-to 20:06:02, less the 25 s the harness waits for quiet), with 19,787 s of CPU
-in the semantic index's process and 755.8 MB resident at its end. The two quiet
-relaunches on the kept index: 4,835 ms and 3,515 ms felt, the main process held
-552 ms and 272 ms (the first of them 2.2 times the 250 ms line), and nothing
-waited on the index.
+**With `suggestd` paused (label `1m-quiet`, 01:06 to 01:18).** The system's
+`suggestd` held 99.6% of a core for 7.5 hours; a probe of a few gestures ran
+with it stopped (`kill -STOP`, resumed after). The felt times next to the full run's:
+
+| Gesture | Felt ms, `suggestd` paused | Felt ms, full run |
+|---|---|---|
+| Notebook | 391 | 399 |
+| Tab | 540 | 1,262 |
+| the tick | 859 | 1,033 |
+| type a word | 2,981 | 625 |
+
+Tab and the tick came down, Notebook stayed where it was, and "type a word" took
+2,981 ms against 625 ms, with its first commit 273 ms after the key (572 in the full
+run) and the main process held 123 ms (35). Contention explains part of the
+felt times and not all of them. The main process's holds
+stay under 150 ms in most gestures in both runs (the misses above are the
+exceptions). The probe's relaunch on the kept index took 4,898 ms felt, the main
+process held 477 ms.
+
+**Pass 2, the semantic index** (the first attempt, main at 50e0d4f6, whole). The first
+open with the model back: 362,155 ms felt, 2,875 ms longest main hold. The first
+build ran 120.6 minutes (18:05:03 to 20:06:02, less the 25 s the harness waits for
+quiet), with 19,787 s of CPU in the semantic index's process and 755.8 MB resident
+at its end. The two quiet relaunches on the kept index: 4,835 ms and 3,515 ms felt,
+the main process held 552 ms and 272 ms (the first of them 2.2 times the 250 ms
+line), and nothing waited on the index.
 
 ## Where a node stands, measured (2026-11-26)
 

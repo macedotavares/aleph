@@ -97,7 +97,7 @@ test.describe('the Fields picker', () => {
     }
   })
 
-  // Your answer of 2026-11-13: after a pick the caret rests on + Add field,
+  // The answer of 2026-11-13: after a pick the caret rests on + Add field,
   // which takes typing, so four fields still go type, pick, type, pick, and
   // no empty row is left behind.
   test('two fields go in by the keys alone, type, pick, type, pick, with no empty row left', async () => {

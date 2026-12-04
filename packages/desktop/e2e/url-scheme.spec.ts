@@ -1,4 +1,4 @@
-// aleph://id/<uuid> opens a node (your answer of 2026-10-08: the first part
+// aleph://id/<uuid> opens a node (the answer of 2026-10-08: the first part
 // of the API, read-only). macOS hands the link to the running app as an
 // open-url event; the main process gives the window the block, which opens
 // it as a link would. "Copy link" on a row's menu writes such a link.

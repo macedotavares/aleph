@@ -6,6 +6,16 @@
 // a fixed field's options), the graph its log keeps equals a projection of the whole
 // index, node for node and edge for edge, its chunks equal its rows, and a
 // window's copy, opened once and kept by the change sets, equals them.
+//
+// Both sides of that comparison start from `projectGraph`: the keeper's first
+// build runs it, so a change to what it draws, made alike on both sides,
+// passes every case here (test audit MA8). What it draws is held by the
+// fixed cases of graph-data.test.ts, each with its answer written out, read
+// from the graph a load builds: a tag's Fields container and the properties
+// it binds left out, a day's node named as every surface names it, the
+// blocks drawn and a plain row left out, a value's links drawn from its row
+// and no node for the value, and a fixed field's options drawn as nodes of
+// their own kind.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -273,8 +283,11 @@ describe('the kept graph', () => {
     it(`follows the writes: ${name}`, () => {
       const { ctx, check } = session()
       const steps: string[] = []
-      run(ctx, label => steps.push(label))
-      check(`after ${steps.join(', ')}`)
+      // After every step: a step that leaves the kept graph wrong fails here, though a later step repairs it.
+      run(ctx, label => {
+        steps.push(label)
+        check(`after ${steps.join(', ')}`)
+      })
     })
   }
 
@@ -760,6 +773,25 @@ describe('the kept graph', () => {
     expect(few).toBeLessThanOrEqual(40)
     const last = slots[1999] ?? -1
     expect(db.prepare('SELECT x, y FROM graph_layout WHERE slot = ?').raw().get(last)).toEqual([last + 5, 5 - last])
+  })
+
+  // A change to a node many rows link to reads its own rows alone (ME9): the links into it are other
+  // rows', each logged when it changes, so the settle reads them only when whether the node ends a
+  // link may have changed. A tag added to it is such a change, counted by the statements it and its
+  // settle run.
+  it('settles a tag added to a node that rows link to without reading the links into it', () => {
+    const ctx: Ctx = { db, requestOrgSync: () => {} }
+    settleGraph(db)
+    for (let i = 0; i < 30; i++) createBlock(ctx, `Mention ${String(i)} of [[id:${WRITE}][the thing]]`, null, HOME, `zz${String(i).padStart(2, '0')}`)
+    settleGraph(db)
+    takeGraphDelta(db)
+    const tagged = statementsOf(() => {
+      addTag(ctx, WRITE, 'idea')
+      settleGraph(db)
+    })
+    // 108 statements with the rule, 173 with every block reading its links in, at 30 rows linking.
+    expect(tagged).toBeLessThanOrEqual(130)
+    expect(shapeOf(kept(db))).toEqual(shapeOf(whole(db)))
   })
 
   it('builds the same graph again from the same index', () => {

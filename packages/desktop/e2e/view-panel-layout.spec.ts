@@ -1,4 +1,4 @@
-// View…'s one layout (your answer of 2026-11-20, backlog 01a1f1a1): Sort,
+// View…'s one layout (the answer of 2026-11-20, backlog 01a1f1a1): Sort,
 // Group, Show, Completed and Paths on one line that wraps, each label at one
 // distance from its control; Filter's label on a line of its own with its
 // editor under it, from the panel's left edge. Held on a page and on a

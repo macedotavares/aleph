@@ -1,4 +1,4 @@
-// Where an element draws, read from its pixels (your note of 2026-10-28: the
+// Where an element draws, read from its pixels (the note of 2026-10-28: the
 // Today marker sat 3.65px low beside its title, which an element's box
 // couldn't show). A box holds a line's leading, a margin, a glyph's side
 // bearings; the ink is what the eye lines up. Measure a mark beside text by

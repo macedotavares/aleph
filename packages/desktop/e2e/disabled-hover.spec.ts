@@ -1,6 +1,5 @@
-// A control that can't act keeps its look under the pointer (your Inbox,
-// 2026-10-28: "the Today button is disabled but has a hover state ... check
-// for other instances"): Today on today's page, the row menu's Delete where a
+// A control that can't act keeps its look under the pointer (a disabled
+// button had a hover state, and so might others): Today on today's page, the row menu's Delete where a
 // row can't be deleted, and the switcher's row for the open workspace. Each
 // beside an enabled one of its kind, which does change, so the hover is known
 // to reach the window.

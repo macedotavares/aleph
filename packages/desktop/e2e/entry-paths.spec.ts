@@ -1,4 +1,4 @@
-// A listed entry's path (TASKS.md, your answers of 2026-11-13, with the
+// A listed entry's path (TASKS.md, the answers of 2026-11-13, with the
 // Trash open): it sits on its row's text edge, its first crumb over the
 // text's first letter; it ends at its last crumb, no chevron after it; and a
 // path that is a section alone names it beside its icon. In References as in

@@ -36,7 +36,7 @@ ${drawer(id(4))}*** Ver [[id:${PAGE}][as receitas]] para domingo
 ${drawer(id(5))}** Elsewhere
 ${drawer(id(6))}*** Bacalhau à Brás e sardinhas grelhadas: os pratos de peixe da casa
 ${drawer(DISHES)}*** Mais receitas de peixe: bacalhau com grão e sardinhas fritas
-${drawer(NAMING)}*** Reunião com a Lusomar sobre a loja online
+${drawer(NAMING)}*** Reunião com a Marenor sobre a loja online
 ${drawer(id(11))}*** Estou estoirado, hoje deito-me cedo
 ${drawer(id(12))}*** Renovar o seguro do carro antes de março
 ${drawer(id(13))}`
@@ -94,7 +94,7 @@ ${drawer(id(3))}*** Grelhar peixe no verão, com limão
 ${drawer(id(4))}** Elsewhere
 ${drawer(id(6))}*** Jantar de sábado com os vizinhos
 ${drawer(HOLDER, `:prato: [[id:${PAGE}][Receitas de peixe]]\n`)}*** Bacalhau à Brás e sardinhas grelhadas: os pratos de peixe da casa  :receita:
-${drawer(ITEM)}*** Reunião com a Lusomar sobre a loja online
+${drawer(ITEM)}*** Reunião com a Marenor sobre a loja online
 ${drawer(id(11))}*** Estou estoirado, hoje deito-me cedo
 ${drawer(id(12))}*** Renovar o seguro do carro antes de março
 ${drawer(id(13))}** Properties

@@ -39,7 +39,7 @@ test('each section has its title and a View button', async () => {
   }
 })
 
-// Your answer of 2026-10-19: the two sections take a view, as Home and the
+// The answer of 2026-10-19: the two sections take a view, as Home and the
 // Library do. It changes what shows; the file keeps the tags in their order,
 // which picks a new tag's colour.
 const STAMP = '[2026-01-05 Mon 09:00]'

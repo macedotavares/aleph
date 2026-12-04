@@ -2,15 +2,21 @@
 // on the Calendar's heading (design system D109), read from the pixels: its
 // ink's middle against the day's number, which has no ascender or descender.
 // The title's marker sat 3.65px low, centred on the title's box with the
-// margin under it (your note of 2026-10-28). Since 2026-11-14 it sits a
+// margin under it (the note of 2026-10-28). Since 2026-11-14 it sits a
 // quarter of the face's cap height less its x-height below the digits'
-// middle, where the line reads as centred (your Inbox: "1px down"); the
+// middle, where the line reads as centred (the Inbox: 1px down); the
 // Calendar's heading keeps the digits' middle.
 
 
 import { expect, test, type Page } from '@playwright/test'
 import { launchWith } from './workspace.js'
 import { centreBelow, elementInk, textInk } from './ink.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EC7).
+await awayFromMidnight()
 
 /**
  * How far below its digits' middle `el`'s line reads as centred, from its

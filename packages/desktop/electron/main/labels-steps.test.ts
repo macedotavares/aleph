@@ -3,11 +3,16 @@
 // one save lands what they rendered a second after the first of them, at
 // eight files ahead, at their end, or with any other save: a write's, a
 // reload's of a file edited outside Aleph (F10), the quit's.
+//
+// A case fails on the app's own check of the saves (`divergence()`, `org-write-divergence.log`): the files the saves
+// wrote against a full render of the folder, one serializer on both sides, so a change to what it writes, made alike
+// on both, passes the check (test audit MD11). What the serializer writes is held by the cases that write an expected
+// text: org's round trips (leaner-files, properties-outline, drawer-times) and org-sync's serialize-canonical,
+// bare-link-lines, row-ids-and-times and emacs-roundtrip.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
 import { writeFolderText } from './org-sync/test-support.js'
 import { updateBlock } from './services/blocks.js'
@@ -18,6 +23,7 @@ import { HISTORY_REPO } from './history/workspace-history.js'
 import { holderLabels } from '../../test-support/org-text.js'
 import { blobOfBytes } from './org-file-state.js'
 import { LastWritten } from './workspace-folder.js'
+import { GIT } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 /** A file a case makes large, read as 30 MiB (E107); null: every file at its recorded size. */
@@ -38,7 +44,6 @@ vi.mock('./org-sync/org-writer.js', async importOriginal => {
   }
 })
 
-const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
 const NODE = 'cb000000-0000-4000-a000-000000000001'
 const FIELD = 'cb000000-0000-4000-a000-000000000002'
 const OTHER = 'cb000000-0000-4000-a000-000000000004'

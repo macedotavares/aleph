@@ -1,5 +1,5 @@
 // A click on a bullet collapses or expands its row after a 100 ms wait for
-// a second press (Miguel's answers of 2026-10-08 and 2026-10-10; U3b's item 1 had it answer
+// a second press (the answers of 2026-10-08 and 2026-10-10; U3b's item 1 had it answer
 // at once, after a 250 ms wait before, and a double click then caught the
 // row halfway through opening). A double click inside the wait hoists with
 // nothing toggled; a slower one, inside the 250 ms window, hoists after the

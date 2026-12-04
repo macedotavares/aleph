@@ -191,6 +191,15 @@ export class WriteLine {
   }
 
   /**
+   * The number for a report made outside the line: another device's take
+   * (EA15d part 5) tells the windows how far it has got under an id of its
+   * own, which no write of the session's takes.
+   */
+  nextId(): number {
+    return ++this.writes
+  }
+
+  /**
    * Holds the line for a reload from outside that goes in turns (EA15b part
    * 4b, step 7): until `release()`, every call waits as behind a large
    * write, and `drain` runs none. A large write started meanwhile (`long`,
@@ -210,7 +219,7 @@ export class WriteLine {
     let released = false
     const report = (ended: boolean): void => {
       try {
-        this.hooks.progress(ended ? { id, kind, done: 0, total: 0, ended, cancellable: false, outcome: 'done' } : { id, kind, done: 0, total: 0, ended, cancellable: false })
+        this.hooks.progress(ended ? { id, kind, done: 0, total: 0, ended, cancellable: false, blocking: true, outcome: 'done' } : { id, kind, done: 0, total: 0, ended, cancellable: false, blocking: true })
       } catch (err) {
         console.error('[org] a reload in turns could not report its progress:', err)
       }
@@ -344,7 +353,7 @@ export class WriteLine {
       told = at
       // Its reservation tells no end after this write's own.
       if (under !== undefined) under.endTold = outcome !== false
-      const progress = { id, kind: steps.kind, done, total: steps.total }
+      const progress = { id, kind: steps.kind, done, total: steps.total, blocking: true }
       try {
         hooks.progress(outcome === false ? { ...progress, ended: false, cancellable: cancellable() } : { ...progress, ended: true, cancellable: false, outcome })
       } catch (err) {

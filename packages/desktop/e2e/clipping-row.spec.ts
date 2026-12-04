@@ -1,7 +1,7 @@
 // A clipping's row (MD2b, design-system D94): its page arrow after its
 // passage's last word (TASKS.md, Outliner, 2026-10-18), and the guide of
 // what is under it from under its bullet, beside its passage, however many
-// lines the passage runs to (your Inbox, 2026-10-17).
+// lines the passage runs to (the Inbox, 2026-10-17).
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -50,7 +50,7 @@ test('a clipping’s arrow follows its passage’s last word, and its guide star
     const clip = page.locator('.outline-item', { has: page.locator(':scope > .outline-item-row.is-quote-block') }).first()
     const row = clip.locator(':scope > .outline-item-row')
     // The arrow is the pill's, after its last line; the tag follows it on
-    // that line (TASKS.md, Outliner: tags inline, your answers of 2026-10-29
+    // that line (TASKS.md, Outliner: tags inline, the answers of 2026-10-29
     // and 2026-11-13).
     const arrow = row.locator('.pill-widget .pill-widget-after > .quote-page-mark')
     await expect(arrow).toHaveCount(1)
@@ -284,7 +284,7 @@ ${drawer('cr000000-0000-4000-a000-000000000009', ':KIND: quote\n:NOTER_PAGE: 3\n
   }
 })
 
-// A clipping's row works as a clone pill's (TASKS.md, Outliner, your answers
+// A clipping's row works as a clone pill's (TASKS.md, Outliner, the answers
 // of 2026-10-18): the caret beside it, Enter by its side, Shift+Enter a first
 // child, and typing beside it making the row a block that links the
 // clipping, which files in the Library with its PDF. Taking the typing away
@@ -394,7 +394,7 @@ ${drawer('cr000000-0000-4000-a000-000000000013')}`)
   }
 })
 
-// Your answer, 2026-11-13: a clipping's own page lists under References the
+// The answer, 2026-11-13: a clipping's own page lists under References the
 // row holding its PDF, as Clipped from, then the other clippings of the same
 // PDF, in page order.
 test('a clipping’s page lists the row holding its PDF, then the other clippings in page order', async () => {

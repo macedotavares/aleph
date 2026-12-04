@@ -11,6 +11,12 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EB6).
+await awayFromMidnight()
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -77,21 +83,21 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     const panel = page.locator('.web-embed-keep-panel')
     const archive = panel.getByLabel('Send to the Wayback Machine')
     if (!(await archive.isChecked())) await archive.check()
-    // A picture of the whole page, the fourth choice (your answer of 2026-11-17).
+    // A picture of the whole page, the fourth choice (the answer of 2026-11-17).
     const picture = panel.getByLabel('A picture of the page')
     if (!(await picture.isChecked())) await picture.check()
     await expect(panel.locator('.web-embed-keep-size')).toContainText(/\d+ words · ≈/)
     await panel.getByRole('button', { name: 'Keep' }).click()
     // The first send asks; the stand-in archives it.
     await panel.getByRole('button', { name: 'Send', exact: true }).click()
-    // Every chosen part's line from then on, and the page's (your Inbox of 2026-11-17).
+    // Every chosen part's line from then on, and the page's (the Inbox of 2026-11-17).
     await expect(panel.locator('.web-embed-keep-line .web-embed-keep-part-name')).toHaveText(['Article', 'Local copy', 'Picture', 'Wayback Machine', 'Page'])
-    // The archived address opens from its line (your Inbox of 2026-11-17).
+    // The archived address opens from its line (the Inbox of 2026-11-17).
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Wayback Machine' }).locator('.web-embed-keep-open')).toHaveAttribute('title', `${base}/web/2026/${url}`)
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Article' })).toContainText(/done · \d+ rows/)
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Page' })).toContainText('done · kept in the Library')
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Local copy' })).toContainText('MB')
-    // The page is its link's (your answer of 2026-11-17): it shows in a
+    // The page is its link's (the answer of 2026-11-17): it shows in a
     // portal under the row, as a link to a node's does, and the row holds no
     // row for it, on screen or in the file.
     const portal = page.locator('.portal-view')
@@ -120,9 +126,9 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     expect(copy).toContain('data:image/png;base64,')
     expect(copy).not.toContain('<script')
     expect(copy).toContain('Links rot')
-    // What the page's own script drew, as a browser shows it (your answer of 2026-11-17).
+    // What the page's own script drew, as a browser shows it (the answer of 2026-11-17).
     expect(copy).toContain('Drawn by its own script.')
-    // Clear of the banner and the pop-up the script drew, its scroll unlocked (your answer of 2026-11-17).
+    // Clear of the banner and the pop-up the script drew, its scroll unlocked (the answer of 2026-11-17).
     expect(copy).not.toContain('We use cookies')
     expect(copy).not.toContain('Subscribe to our newsletter')
 
@@ -139,7 +145,7 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await expect(field('Address').locator('.property-field-values')).toContainText(url)
     await expect(field('Kept').locator('.property-field-values')).toContainText(/\d/)
     // The copy and the picture in their own fields, each a file chip named by
-    // the page, the picture's figure closed (your word of 2026-11-17)…
+    // the page, the picture's figure closed (the word of 2026-11-17)…
     await expect(field('Local copy').locator('.file-chip')).toHaveText('On keeping pages')
     await expect(field('Picture').locator('.file-chip')).toHaveText('On keeping pages')
     await expect(field('Picture').locator('.attachment-image')).toHaveCount(0)
@@ -151,7 +157,7 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await page.setViewportSize({ width: 1000, height: 800 })
     await field('Address').locator('.auto-link, .web-link').first().click()
     // On the page it keeps, its own Address offers no page: neither Show page
-    // nor Keep page (your answer, 2026-11-18).
+    // nor Keep page (the answer, 2026-11-18).
     await expect(linkBar(page).locator('[data-action="link.preview"]')).toBeVisible()
     await expect(linkBar(page).locator('[data-action="link.page"], [data-action="link.keep"]')).toHaveCount(0)
     await linkBar(page).locator('[data-action="link.preview"]').click()
@@ -173,7 +179,7 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
   }
 })
 
-// docs/plans/web-link-pill.md and docs/plans/keep-page.md, your answers of
+// docs/plans/web-link-pill.md and docs/plans/keep-page.md, the answers of
 // 2026-11-17: once the address has a kept page its toolbar shows it in place,
 // under the row, as Alt+click on the link does; nothing of the page stands
 // under the row, so text typed around the link changes nothing; and keeping

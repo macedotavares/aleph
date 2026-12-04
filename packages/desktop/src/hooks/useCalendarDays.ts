@@ -6,7 +6,7 @@ import { DAYS_TOPIC } from '../lib/land-changes.js'
 import { useShownCheck } from '../lib/shown-check.js'
 
 /** How long a run of writes settles before the days are read again. */
-const REFRESH_MS = 400
+export const REFRESH_MS = 400
 
 /**
  * Every calendar day, in date order, for the continuous calendar (VZ2,

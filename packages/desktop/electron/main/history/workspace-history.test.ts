@@ -17,15 +17,14 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createGit } from './git.js'
 import { HISTORY_REPO, historyBundleDir, WorkspaceHistory, type HistoryOptions } from './workspace-history.js'
 import { blobId } from '../org-file-state.js'
 import { pruneWorkspaceIndexes, workspaceKey } from '../workspace-index.js'
 import { HOME_BLOCK_ID as HOME, ROOT_BLOCK_ID as ROOT, splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
+import { GIT } from '../../../test-support/session-waits.js'
 
-const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:END:\n`
 const V1 = `* Root\n${drawer(ROOT)}** Home\n${drawer(HOME)}*** Ana\n${drawer('ana')}*** Rui\n${drawer('rui')}`
@@ -77,6 +76,43 @@ describe('a workspace’s history', () => {
     expect(existsSync(join(root, 'history-background'))).toBe(false)
     // The close committed what was asked, while the process waited.
     expect(commits(root)).toHaveLength(1)
+  })
+
+  // A close that commits what waits holds the process, and a background
+  // commit may move the branch under it (MC9): the version is planned again
+  // from the branch's new head and lands on top of that commit.
+  it('a commit held at a close plans again from a branch a background commit moved, and keeps both versions', async () => {
+    const moved = join(root, 'moved')
+    const wrapper = join(root, 'git')
+    const real = dirname(GIT)
+    // On the first update of the branch, another commit lands on it first, as a background commit would.
+    writeFileSync(
+      wrapper,
+      `#!/bin/sh
+if [ "$1" = update-ref ] && [ "$2" = refs/heads/main ] && [ ! -e "${moved}" ] && "${GIT}" rev-parse --verify -q refs/heads/main > /dev/null; then
+  : > "${moved}"
+  head=$("${GIT}" rev-parse refs/heads/main)
+  tree=$("${GIT}" rev-parse refs/heads/main^{tree})
+  other=$("${GIT}" commit-tree "$tree" -p "$head" -m "A commit made meanwhile")
+  "${GIT}" update-ref refs/heads/main "$other"
+fi
+GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
+`,
+      { mode: 0o755 },
+    )
+    const h = WorkspaceHistory.open({ ...opts(root), gitPath: wrapper })
+    if (h === null) throw new Error('history is off')
+    h.record(files(V1), 'aleph')
+    await h.settled()
+    clock += 60_000
+    h.saved(files(V2))
+    h.flushSync()
+    h.close()
+    expect(existsSync(moved)).toBe(true)
+    const subjects = commits(root).map(c => c.split('|')[0])
+    expect(subjects).toEqual(['1 node changed', 'A commit made meanwhile', 'History starts'])
+    const head = createGit(GIT, join(root, HISTORY_REPO)).runSync(['show', 'main:home.org'])
+    expect(head).toBe(homeOf(V2))
   })
 
   it('makes no version for a text HEAD already holds', async () => {
@@ -350,6 +386,21 @@ describe('the folder’s copy of the history', () => {
     expect(readdirSync(join(folder, '.aleph'))).toEqual(['history'])
     expect(readdirSync(historyBundleDir(folder))).toEqual(['2026-10.bundle'])
     expect(readdirSync(join(root, 'a'))).toEqual([HISTORY_REPO])
+  })
+
+  // The role given up at a close (EA13c, MC9): what waits is committed and the month's bundle written
+  // while the call holds the process, so the next writer's versions follow this one's.
+  it('hands over at a close: what waits is committed and the bundle written before the call returns', async () => {
+    const h = WorkspaceHistory.open(carried('a'))
+    if (h === null) throw new Error('The history did not open')
+    h.record(files(V1), 'aleph')
+    await h.settled()
+    h.saved(files(V2))
+    h.handOverNow()
+    expect(gitOf('a').runSync(['cat-file', 'blob', 'main:home.org'])).toBe(homeOf(V2))
+    expect(copied()).toEqual([`${mainOf('a')} refs/heads/main`])
+    expect(readdirSync(historyBundleDir(folder))).toEqual(['2026-10.bundle'])
+    h.close()
   })
 
   it('rebuilds a repo with the same versions and texts', async () => {

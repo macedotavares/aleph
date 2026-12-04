@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { StatusEnd } from '../lib/toast.js'
 import { LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteProgress } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { amount, countWords, timeLeft } from '../lib/status-words.js'
@@ -28,6 +29,13 @@ import { amount, countWords, timeLeft } from '../lib/status-words.js'
 // its first slice to its last (`cancellable`). Cancelled, the line says
 // `Putting everything back…` at once while the slice running ends and the
 // write rolls back, then `Cancelled. Nothing changed.`
+//
+// Another device's large change (EA15d part 5, §4.3) is heard the same way,
+// kind `device`, and is the one write that does not block: its line is quiet
+// (`Reading changes from Studio Mac…`, then `Taking in 1,200 of 4,300 nodes
+// from Studio Mac…`, then `Took in 4,300 nodes from Studio Mac`). It has no
+// Cancel, no bar and no time left. The watch holds every write heard, one
+// entry per id, and shows the blocking one before a quiet one.
 
 /** A write shows once it has run this long, with as long to go, ms. */
 export const LONG_WRITE_SHOWS_MS = 300
@@ -38,7 +46,7 @@ const LONG_WRITE_BAR_MS = 5000
 /** The time left is said once more than this is to go, ms: a shorter wait needs no estimate. */
 const LONG_WRITE_LEFT_MS = 15_000
 
-type OwnKind = Exclude<LongWriteKind, 'outside'>
+type OwnKind = Exclude<LongWriteKind, 'outside' | 'device'>
 
 /** What it is doing, while it runs. */
 const DOING: Record<OwnKind, string> = {
@@ -88,8 +96,10 @@ export const LONG_WRITE_CANCELLED_TEXT = 'Cancelled. Nothing changed.'
  * everything back; once it ended, what it did in the past tense, that it was
  * cancelled, or what it couldn't do.
  */
-export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome'>>, ran = 0, cancelling = false): string {
+export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome' | 'from'>>, ran = 0, cancelling = false): string {
   const { kind, done, total } = write
+  // Another device's change: a quiet line, with no Cancel, no time left and no cancelling.
+  if (kind === 'device') return deviceText(write)
   if (write.ended === true) return write.outcome === 'cancelled' ? LONG_WRITE_CANCELLED_TEXT : endedText(kind, total, write.outcome === 'failed')
   if (cancelling) return LONG_WRITE_CANCELLING
   // A reload still reading and comparing: it has no count yet.
@@ -102,8 +112,29 @@ export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | '
   return `${DOING[kind]} ${count}${leftWords}…`
 }
 
+/** Where another device's change is from: its name, or all the others when it holds several or has no name yet. */
+const fromWords = (from: string | undefined): string => `from ${from ?? 'your other devices'}`
+
+/**
+ * A take of another device's change: reading while it has no count, then the
+ * count; its end in the past tense, or that it couldn't finish and will try
+ * again; stopped by a switch or a quit, it says what it was doing as it leaves.
+ */
+function deviceText({ done, total, from, ended, outcome }: Pick<LongWriteProgress, 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome' | 'from'>>): string {
+  const source = fromWords(from)
+  if (ended === true && outcome === 'done') return total === 0 ? `Took in changes ${source}` : `Took in ${amount(total, 'nodes')} ${source}`
+  if (ended === true && outcome === 'failed') return `Couldn’t finish taking in the changes ${source}. Aleph tries again shortly.`
+  return total === 0 ? `Reading changes ${source}…` : `Taking in ${countWords(done, total, 'nodes')} ${source}…`
+}
+
+/** How a write's line leaves, once it ended: the toast's end. A take that stopped leaves as it was; one that took in its change holds as a toast does. */
+export function longWriteEnd(write: Pick<LongWriteProgress, 'kind' | 'outcome'>): StatusEnd {
+  if (write.kind === 'device') return write.outcome === 'failed' ? 'failed' : write.outcome === 'done' ? 'held' : 'done'
+  return write.outcome ?? 'done'
+}
+
 /** What a write did, in the past tense, or what it couldn't do. */
-function endedText(kind: LongWriteKind, total: number, failed: boolean): string {
+function endedText(kind: Exclude<LongWriteKind, 'device'>, total: number, failed: boolean): string {
   // A reload from outside: the files changed already, so a failure leaves them so, and the index as it was.
   if (kind === 'outside') {
     const what = total === 0 ? 'what changed outside Aleph' : `${amount(total, 'nodes')} changed outside Aleph`
@@ -112,9 +143,9 @@ function endedText(kind: LongWriteKind, total: number, failed: boolean): string 
   return failed ? `Couldn’t ${TO_DO[kind]} ${amount(total, 'nodes')}. Nothing changed. ${AGAIN}` : `${DID[kind]} ${amount(total, 'nodes')}`
 }
 
-/** Whether the pill draws its bar: a running write with a count, `ran` (ms) 5 s or more, and not cancelling. */
-export function longWriteBar(write: Pick<LongWriteProgress, 'total' | 'ended'>, ran: number, cancelling = false): boolean {
-  return !write.ended && !cancelling && write.total > 0 && ran >= LONG_WRITE_BAR_MS
+/** Whether the pill draws its bar: a blocking write running with a count, `ran` (ms) 5 s or more, and not cancelling. A quiet take draws none. */
+export function longWriteBar(write: Pick<LongWriteProgress, 'total' | 'ended'> & Partial<Pick<LongWriteProgress, 'blocking'>>, ran: number, cancelling = false): boolean {
+  return write.blocking !== false && !write.ended && !cancelling && write.total > 0 && ran >= LONG_WRITE_BAR_MS
 }
 
 /** How long a write has to go at the rate it has kept, ms. */
@@ -126,12 +157,20 @@ export function longWriteLeft(elapsed: number, done: number, total: number): num
  * Which write shows, heard a progress at a time. A write's start is taken
  * from the first progress heard of it, which the main process sends
  * `LONG_WRITE_PROGRESS_MS` after it began. One heard with no count
- * (`total: 0`, a reload from outside still reading) shows once it has run
- * `LONG_WRITE_SHOWS_MS`, whatever is left: nothing says how much is.
+ * (`total: 0`, a reload from outside still reading, a take still importing)
+ * shows once it has run `LONG_WRITE_SHOWS_MS`, whatever is left: nothing
+ * says how much is.
+ *
+ * Every write heard is held, one entry per id (EA15d part 5). One line shows
+ * at a time: the blocking write's when there is one, else the quiet one's
+ * (another device's take). A write of yours that starts while a take shows
+ * takes the line from it, and the take's returns with its next report if it
+ * still runs. The end of a quiet take while a blocking write shows is not
+ * given: the window stays shut for the write.
  */
 export class LongWriteWatch {
-  private write: { id: number; began: number; shown: boolean } | null = null
-  /** How long the write last heard had run when it was heard, ms. */
+  private readonly writes = new Map<number, { began: number; shown: boolean; last: LongWriteProgress }>()
+  /** How long the write returned by the last `hear` had run when it was heard, ms. */
   ran = 0
 
   /**
@@ -139,22 +178,38 @@ export class LongWriteWatch {
    * The end of one that showed is given once, `ended`, with its last count.
    */
   hear(progress: LongWriteProgress, now: number): LongWriteProgress | null {
-    if (progress.ended) {
-      const showed = this.write?.id === progress.id && this.write.shown
-      if (this.write?.id === progress.id) {
-        this.ran = now - this.write.began
-        this.write = null
-      }
-      return showed ? progress : null
-    }
-    if (this.write?.id !== progress.id) this.write = { id: progress.id, began: now - LONG_WRITE_PROGRESS_MS, shown: false }
-    const write = this.write
+    if (progress.ended) return this.hearEnd(progress, now)
+    let write = this.writes.get(progress.id)
+    if (write === undefined) this.writes.set(progress.id, (write = { began: now - LONG_WRITE_PROGRESS_MS, shown: false, last: progress }))
+    write.last = progress
     const elapsed = now - write.began
-    this.ran = elapsed
     if (!write.shown) {
       write.shown = elapsed >= LONG_WRITE_SHOWS_MS && (progress.total === 0 || longWriteLeft(elapsed, progress.done, progress.total) >= LONG_WRITE_SHOWS_MS)
     }
-    return write.shown ? progress : null
+    return this.showing(now)
+  }
+
+  private hearEnd(progress: LongWriteProgress, now: number): LongWriteProgress | null {
+    const write = this.writes.get(progress.id)
+    this.writes.delete(progress.id)
+    if (!write?.shown) return this.showing(now)
+    // A quiet end under a blocking write waits behind it: the window stays shut.
+    const under = !progress.blocking ? this.showing(now) : null
+    if (under !== null) return under
+    this.ran = now - write.began
+    return progress
+  }
+
+  /** The line to show now among the writes running: the blocking one first. */
+  private showing(now: number): LongWriteProgress | null {
+    let best: { began: number; last: LongWriteProgress } | null = null
+    for (const write of this.writes.values()) {
+      if (!write.shown) continue
+      if (best === null || (write.last.blocking && !best.last.blocking)) best = write
+    }
+    if (best === null) return null
+    this.ran = now - best.began
+    return best.last
   }
 }
 

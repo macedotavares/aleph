@@ -1,6 +1,6 @@
 // What makes the Graph's layout readable, measured on its snapshot at the
 // camera it stands at (EA14d, part 1d; docs/plans/ea14-the-graph-at-a-million.md,
-// your answer of 2026-11-11): discs not covered, a node's linked neighbours
+// the answer of 2026-11-11): discs not covered, a node's linked neighbours
 // near it, tag groups apart, link lengths even. On screen, each disc at the
 // size it's drawn.
 import type { GraphSnapshot } from './graph.js'

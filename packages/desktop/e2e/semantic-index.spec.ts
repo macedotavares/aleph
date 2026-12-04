@@ -30,7 +30,7 @@ const ORG = `* Root
 :ID: 00000000-0000-0000-0000-000000000002
 :CREATED: ${STAMP}
 :END:
-${block(TIRED_EN, "i'm beat. off to bed")}${block(TIRED_PT, 'Estou estoirado, hoje deito-me cedo')}${block(COD, 'Receita de bacalhau com natas')}${block(SHOP, 'Reunião com a Lusomar sobre a loja online')}${block(BREAD, 'Comprar pão e leite')}`
+${block(TIRED_EN, "i'm beat. off to bed")}${block(TIRED_PT, 'Estou estoirado, hoje deito-me cedo')}${block(COD, 'Receita de bacalhau com natas')}${block(SHOP, 'Reunião com a Marenor sobre a loja online')}${block(BREAD, 'Comprar pão e leite')}`
 
 const invoke = <T>(page: Page, channel: string, args: Record<string, unknown> = {}) =>
   page.evaluate(([c, a]) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<unknown> } }).aleph.invoke(c, a), [channel, args] as const) as Promise<T>

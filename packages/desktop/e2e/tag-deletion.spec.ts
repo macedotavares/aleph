@@ -234,9 +234,9 @@ ${drawer(DISCO, ':COLOR: blue\n')}`)
 
 // A field no tag gives any more keeps its value, the trash icon after its
 // name, centred on the row's line with the field's bullet, and its bullet and
-// name in the column of the other fields' (your note of 2026-10-28: the icon
+// name in the column of the other fields' (the note of 2026-10-28: the icon
 // stood 4.75px above the bullet, before it, and pushed the name 21px right;
-// your answer the same day: after the name). Read from the pixels.
+// the answer the same day: after the name). Read from the pixels.
 test("a deleted tag's field is marked after its name, on its line, its name in the fields' column", async () => {
   // A second field, given by no tag, for the column.
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG.replace(':status: [[id:', ':notes: true\n:status: [[id:'))

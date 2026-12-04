@@ -25,48 +25,12 @@ import {
   withFillTokens,
   type Merge,
 } from './outline-edits.js'
+import { facts, outline, ranked, row } from './outline-test-rows.js'
 import type { BlockWithPlacement, RowFacts } from './types/block.js'
 import type { TaskState } from './types/block.js'
 import type { MadeUnder, OutlineOp } from './types/outline-edit.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
-
-const facts = (children: number, total = 0, done = 0): RowFacts => ({ places: 1, children, tasks: { done, total }, fields: 'none', links: {} })
-
-function row(id: string, parentId: string, position: string, more: { facts?: RowFacts; task?: TaskState; hideDone?: boolean; isClone?: boolean } = {}): BlockWithPlacement {
-  return {
-    block: {
-      id,
-      content: id,
-      type: null,
-      kind: null,
-      createdAt: 0,
-      updatedAt: 0,
-      ...(more.task !== undefined ? { task: more.task } : {}),
-      ...(more.hideDone ? { view: { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false } } : {}),
-    },
-    placement: { id: `p-${id}`, blockId: id, parentId, position, createdAt: 0, isReference: false },
-    placementCount: 1,
-    referenceCount: 1,
-    ...(more.facts !== undefined ? { facts: more.facts } : {}),
-    ...(more.isClone !== undefined ? { isClone: more.isClone } : {}),
-  }
-}
-
-// home: a, b (task), c; a: a1; the page's root row shows `home` in `root`.
-function outline() {
-  const a = row('a', 'home', 'a0', { facts: facts(1) })
-  const b = row('b', 'home', 'a1', { task: 'done', facts: facts(0) })
-  const c = row('c', 'home', 'a2', { facts: facts(0) })
-  const a1 = row('a1', 'a', 'a0', { facts: facts(0) })
-  const home = row('home', 'root', 'a0', { facts: facts(3, 1, 1) })
-  const lists = new Map<string, readonly BlockWithPlacement[]>([
-    ['root', [home]],
-    ['home', [a, b, c]],
-    ['a', [a1]],
-  ])
-  return { a, b, c, a1, home, lists }
-}
 
 // A gesture's move under a new parent carries a token, which names the
 // fill from the row above it makes (docs/plans/field-from-parent.md).
@@ -314,7 +278,6 @@ describe('a text’s links', () => {
   })
 })
 
-const ranked = (r: BlockWithPlacement, rank: number): BlockWithPlacement => ({ ...r, view: { rank, group: null, sorted: true } })
 
 describe('a list a view orders', () => {
   it('keeps its rows as they were for a text written: the read places the row', () => {
@@ -573,6 +536,9 @@ describe('a row made under a block whose tags give its rows a tag', () => {
     expect(rowsEdit({ ...slot, under: agenda }, [nested], ids, 9)).toBeNull()
     expect(rowsEdit({ ...slot, under: { ...agenda, facts: { ...agenda.facts, children: 0 }, givesTags: true } }, [nested], ids, 9)).toBeNull()
     const item = { ...agenda, tags: ['item'], task: null, facts: { ...agenda.facts, children: 0, fields: 'none' as const } }
+    // One row with rows of its own among rows without is enough, wherever it stands.
+    expect(rowsEdit({ ...slot, under: agenda }, [leaf, nested], ids, 9)).toBeNull()
+    expect(rowsEdit({ ...slot, under: agenda }, [nested, leaf], ids, 9)).toBeNull()
     const both = rowsEdit({ ...slot, under: item }, [nested], ids, 9)!
     expect([...both.rows!.values()].map((r) => [r.block.content, r.tags])).toEqual([
       ['x', ['item']],
@@ -765,6 +731,26 @@ describe('a Duplicate copied whole at the key', () => {
     expect([...nested.rows!.values()].map((r) => r.block.task ?? null)).toEqual([null, null])
   })
 
+  // S18 of the test audit: each of a row's marks the copy would lose, one case each.
+  it('leaves to the main process a row of another kind, a code block, a clipping, a clone below the top, and a Duplicate onto a row it replaces', () => {
+    const plain = row('x', 'home', 'a0', { facts: facts(0) })
+    const marked: BlockWithPlacement[] = [
+      { ...plain, block: { ...plain.block, kind: FIELDS_KIND } },
+      { ...plain, block: { ...plain.block, codeHeader: 'ts' } },
+      { ...plain, block: { ...plain.block, clipPlace: 'a place' } },
+      { ...plain, block: { ...plain.block, clipDocument: 'a document' } },
+    ]
+    expect(copyEdit(slot, [plain], () => undefined, ids, 1, asWritten)).not.toBeNull()
+    for (const one of marked) expect(copyEdit(slot, [one], () => undefined, ids, 1, asWritten)).toBeNull()
+    // A clone among the rows below the top lives elsewhere too; at the top it copies.
+    const parent = row('p', 'home', 'a0', { facts: facts(1) })
+    const clone = { ...row('c', 'p', 'a0', { facts: facts(0) }), isClone: true }
+    expect(copyEdit(slot, [parent], (id) => (id === 'p' ? [clone] : undefined), ids, 1, asWritten)).toBeNull()
+    expect(copyEdit(slot, [{ ...plain, isClone: true }], () => undefined, ids, 1, asWritten)).not.toBeNull()
+    // Onto a row it replaces, the copy is the main process's.
+    expect(copyEdit({ ...slot, replace: row('r', 'home', 'a1') }, [plain], () => undefined, ids, 1, asWritten)).toBeNull()
+  })
+
   it('still copies a row whose view only shows fields, with no rows', () => {
     const showing = { ...row('v', 'home', 'a0', { facts: facts(0) }), block: { id: 'v', content: 'v', type: null, kind: null, createdAt: 0, updatedAt: 0, view: { sort: null, groupPropertyId: null, hideDone: false, showFields: ['p'], showPath: false } } }
     expect(copyEdit(slot, [showing], () => [], ids, 1, asWritten)).not.toBeNull()
@@ -830,3 +816,4 @@ describe('a drop at the key and the Library', () => {
     expect(dropEdit([other], 'home', null, [note, other], 'p-note')).not.toBeNull()
   })
 })
+

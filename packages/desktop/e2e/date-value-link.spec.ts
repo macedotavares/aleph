@@ -303,7 +303,7 @@ test("a Date value's block draws no node: its row's line reaches the day", async
   }
 })
 
-// A date of another year than this one names its year (your answer,
+// A date of another year than this one names its year (the answer,
 // 2026-10-28): a Date value, the day's title; a crumb under its year's
 // crumb names the day alone.
 const LAST_DECADE = `* Root

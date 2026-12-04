@@ -158,8 +158,8 @@ describe('a day an older build filed in the Library', () => {
   })
 })
 
-// A day cloned before dates became links (2026-09-25), as `showoff.org`'s
-// `25` row in 26 September: the load makes its row a block holding the
+// A day cloned before dates became links (2026-09-25), as a workspace
+// file's `25` row in 26 September: the load makes its row a block holding the
 // day's link, labelled as a date mention is, and the next save writes that
 // block with a drawer, so a second load finds the same row.
 describe('a day clone from before dates were links', () => {

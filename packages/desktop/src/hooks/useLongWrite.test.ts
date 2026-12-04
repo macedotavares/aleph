@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LongWriteKind, LongWriteProgress } from '@aleph/shared'
-import { LONG_WRITE_CANCELLED_TEXT, LONG_WRITE_CANCELLING, LongWriteWatch, longWriteBar, longWriteText } from './useLongWrite.js'
+import { LONG_WRITE_CANCELLED_TEXT, LONG_WRITE_CANCELLING, LongWriteWatch, longWriteBar, longWriteEnd, longWriteText } from './useLongWrite.js'
 
 const at = (id: number, done: number, total: number, ended = false, kind: LongWriteKind = 'untag'): LongWriteProgress => ({
   id,
@@ -8,7 +8,8 @@ const at = (id: number, done: number, total: number, ended = false, kind: LongWr
   done,
   total,
   ended,
-  cancellable: !ended && kind !== 'outside',
+  cancellable: !ended && kind !== 'outside' && kind !== 'device',
+  blocking: kind !== 'device',
 })
 
 describe('the status line of a large write', () => {
@@ -162,5 +163,115 @@ describe('which large write shows', () => {
     expect(watch.hear(at(3, 900, 1000), 10_000)).toBeNull()
     expect(watch.hear(at(3, 905, 1000), 10_300)).toBeNull()
     expect(watch.hear(at(3, 910, 1000), 14_000)).toEqual(at(3, 910, 1000))
+  })
+})
+
+// EA15d part 5 (docs/plans/ea15d-waiting-screens.md, §4.3): another device's
+// large change, a quiet line that blocks nothing.
+describe('the quiet line of another device’s large change', () => {
+  const take = (done: number, total: number, extra: Partial<LongWriteProgress> = {}, id = 7): LongWriteProgress => ({
+    ...at(id, done, total, false, 'device'),
+    from: 'Studio Mac',
+    ...extra,
+  })
+  const taken = (total: number, extra: Partial<LongWriteProgress> = {}): LongWriteProgress => ({
+    ...take(total, total, { ended: true, outcome: 'done' }),
+    ...extra,
+  })
+
+  it('says it is reading while it has no count, then the count, then what it took in, from the device by name', () => {
+    expect(longWriteText(take(0, 0))).toBe('Reading changes from Studio Mac…')
+    expect(longWriteText(take(1200, 4300))).toBe('Taking in 1,200 of 4,300 nodes from Studio Mac…')
+    expect(longWriteText(take(0, 1))).toBe('Taking in 0 of 1 node from Studio Mac…')
+    expect(longWriteText(taken(4300))).toBe('Took in 4,300 nodes from Studio Mac')
+    expect(longWriteText(taken(1))).toBe('Took in 1 node from Studio Mac')
+    expect(longWriteText(taken(0))).toBe('Took in changes from Studio Mac')
+  })
+
+  it('says “your other devices” when the change holds several devices or a name is not known yet', () => {
+    const nameless = (p: LongWriteProgress): LongWriteProgress => {
+      const copy = { ...p }
+      delete copy.from
+      return copy
+    }
+    expect(longWriteText(nameless(take(0, 0)))).toBe('Reading changes from your other devices…')
+    expect(longWriteText(nameless(take(1200, 4300)))).toBe('Taking in 1,200 of 4,300 nodes from your other devices…')
+    expect(longWriteText(nameless(taken(4300)))).toBe('Took in 4,300 nodes from your other devices')
+  })
+
+  it('says it couldn’t finish and will try again; stopped by a switch or a quit, it leaves as it was', () => {
+    expect(longWriteText(take(1200, 4300, { ended: true, outcome: 'failed' }))).toBe(
+      'Couldn’t finish taking in the changes from Studio Mac. Aleph tries again shortly.',
+    )
+    expect(longWriteText(take(1200, 4300, { ended: true, outcome: 'cancelled' }))).toBe('Taking in 1,200 of 4,300 nodes from Studio Mac…')
+    expect(longWriteEnd(taken(4300))).toBe('held')
+    expect(longWriteEnd(take(1, 2, { ended: true, outcome: 'failed' }))).toBe('failed')
+    expect(longWriteEnd(take(1, 2, { ended: true, outcome: 'cancelled' }))).toBe('done')
+    // Your own write's ends are as they were.
+    expect(longWriteEnd(at(1, 5, 5, true))).toBe('done')
+    expect(longWriteEnd({ kind: 'untag', outcome: 'cancelled' })).toBe('cancelled')
+    expect(longWriteEnd({ kind: 'untag', outcome: 'failed' })).toBe('failed')
+  })
+
+  it('draws no bar and no time left, however long it runs', () => {
+    expect(longWriteBar(take(1200, 4300), 9_000)).toBe(false)
+    expect(longWriteText(take(1200, 45_901), 30_000)).toBe('Taking in 1,200 of 45,901 nodes from Studio Mac…')
+  })
+
+  it('draws nothing for a take that ends under 0.3 s, or has less than 0.3 s to go when it could show', () => {
+    const watch = new LongWriteWatch()
+    expect(watch.hear(take(0, 0), 100)).toBeNull()
+    expect(watch.hear(take(10, 100), 200)).toBeNull()
+    expect(watch.hear(taken(100), 250)).toBeNull()
+    // 0.3 s in with 0.1 s to go.
+    expect(watch.hear(take(750, 1000, {}, 8), 1_300)).toBeNull()
+    expect(watch.hear(taken(1000, {}), 1_400)).toBeNull()
+  })
+
+  it('shows from 0.3 s while it reads with no count, keeps its line as the count comes, and gives its end once', () => {
+    const watch = new LongWriteWatch()
+    expect(watch.hear(take(0, 0), 1_100)).toBeNull()
+    expect(watch.hear(take(0, 0), 1_200)).toBeNull()
+    expect(watch.hear(take(0, 0), 1_300)).toEqual(take(0, 0))
+    expect(watch.hear(take(200, 4300), 2_000)).toEqual(take(200, 4300))
+    expect(watch.hear(taken(4300), 3_000)).toEqual(taken(4300))
+    expect(watch.hear(taken(4300), 3_100)).toBeNull()
+  })
+
+  // The window's one pill: a write of yours takes the line from a take, which
+  // never takes it from you.
+  it('shows a blocking write before a take, and the take’s line returns when the write ends', () => {
+    const watch = new LongWriteWatch()
+    for (const t of [1_100, 1_200, 1_300]) watch.hear(take(100, 4300), t)
+    expect(watch.hear(take(900, 4300), 1_400)).toEqual(take(900, 4300))
+    // Your write starts, and shows once it has run 0.3 s: its line replaces the take's.
+    expect(watch.hear(at(1, 10, 1000), 2_000)).toEqual(take(900, 4300))
+    expect(watch.hear(at(1, 20, 1000), 2_100)).toEqual(take(900, 4300))
+    expect(watch.hear(at(1, 40, 1000), 2_200)).toEqual(at(1, 40, 1000))
+    expect(watch.ran).toBe(300)
+    // The take reports meanwhile: the write keeps the line.
+    expect(watch.hear(take(1000, 4300), 2_400)).toEqual(at(1, 40, 1000))
+    // The write ends: its end is said, then the take's line returns with its next report.
+    expect(watch.hear(at(1, 1000, 1000, true), 2_500)).toEqual(at(1, 1000, 1000, true))
+    expect(watch.hear(take(1100, 4300), 2_600)).toEqual(take(1100, 4300))
+  })
+
+  it('keeps a write of yours on the line when a take starts and shows after it', () => {
+    const watch = new LongWriteWatch()
+    for (const t of [1_100, 1_200, 1_300]) watch.hear(at(1, 40, 1000), t)
+    for (const t of [1_400, 1_500, 1_600]) watch.hear(take(100, 4300), t)
+    // The take has run 0.3 s and shows in its own right, but the write holds the line.
+    expect(watch.hear(take(200, 4300), 1_700)).toEqual(at(1, 40, 1000))
+    expect(watch.ran).toBe(700)
+  })
+
+  it('does not give a take’s end while a write of yours shows: the window stays shut for the write', () => {
+    const watch = new LongWriteWatch()
+    for (const t of [1_100, 1_200, 1_300]) watch.hear(take(100, 4300), t)
+    for (const t of [1_400, 1_500, 1_600, 1_700]) watch.hear(at(1, 40, 1000), t)
+    expect(watch.hear(taken(4300), 1_800)).toEqual(at(1, 40, 1000))
+    expect(watch.hear(at(1, 1000, 1000, true), 2_000)).toEqual(at(1, 1000, 1000, true))
+    // And nothing of the take is left to return.
+    expect(watch.hear(at(2, 1, 1000), 3_000)).toBeNull()
   })
 })

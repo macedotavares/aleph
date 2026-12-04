@@ -14,6 +14,7 @@ import { getReferenceCount } from './blocks.js'
 import type { Ctx } from './context.js'
 import { getChildren } from './placements.js'
 import { trashBlock } from './trash.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-09-29 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -34,18 +35,7 @@ const SOURCE =
   `*** [[id:${TWICE}][Leads]]\n`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-refcount-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 describe('a pin is no reference', () => {

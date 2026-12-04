@@ -1,9 +1,8 @@
 // A tag's Fields and Template can be made from inside the app.
 //
-// Reported 2026-09-24: "it's easy enough to create a new tag, simply by
-// adding it to the Tags outline […] however, the same isn't true for adding
-// properties to it. even if i add a "Fields" node, nothing in there allows
-// me to configure its properties." docs/plans/tag-property-creation.md, S3.
+// Reported 2026-09-24: a new tag is easy to make by adding it to the Tags
+// outline, and its properties were not: a "Fields" node added by hand
+// allowed no configuring of them. docs/plans/tag-property-creation.md, S3.
 //
 // Since 2026-10-21 a tag's rows hold its configuration alone
 // (docs/plans/tag-page-config-only.md): Fields and Template each end in their
@@ -83,7 +82,7 @@ test.describe('a new tag, and "Fields" typed under it', () => {
     const { page } = ws
     try {
       await gotoTagsRoot(page)
-      // A new tag: its Fields comes with it (Miguel's answer of 2026-10-13).
+      // A new tag: its Fields comes with it (the answer of 2026-10-13).
       await page.locator('.outline-item-add-row').first().click()
       await page.waitForTimeout(400)
       await page.keyboard.type('film')

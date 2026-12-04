@@ -11,6 +11,12 @@ import type { Page } from 'playwright'
 import { dayHeading, monthHeading } from '@aleph/shared'
 import { pixelsDiffer } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EC7).
+await awayFromMidnight()
 
 const STAMP = '[2026-10-05 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -142,7 +148,7 @@ test.describe('views cross-fade', () => {
     }
   })
 
-  // Your Inbox of 2026-11-19, with a recording: a clone's page opened with
+  // The Inbox of 2026-11-19, with a recording: a clone's page opened with
   // no flight. A clone row rests as a pill, with no editor, and its bullet
   // recorded nothing for the title to fly in from.
   test("a clone row's hoist flies its title in from the pill", async () => {
@@ -215,7 +221,7 @@ test.describe('views cross-fade', () => {
     }
   })
 
-  // Your Inbox, 2026-11-13, with a recording: the graph flashed over the
+  // The Inbox, 2026-11-13, with a recording: the graph flashed over the
   // sidebar on its way in and on its way out. The fade's pictures draw above
   // the whole window, and the graph is a full-window layer of the main
   // column; they are cut at the sidebar's edge. Read mid-fade, the sidebar's

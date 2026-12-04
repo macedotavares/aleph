@@ -8,12 +8,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
+import { NO_VIEW } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { addPropertyValue, addTag, createBlock, deleteTag, getBlockProperties } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { convertToClone, createPlacement, reifyPlacementToWrapper, removePlacement, restoreRemovedRow } from '../services/placements.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
+import { setBlockView } from '../services/views.js'
 import { loadWorkspace } from './load.js'
 import { renderWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
@@ -136,8 +138,7 @@ describe('the trash file', () => {
   // A pill row (First, held by reference under Lunch) that a row was nested
   // under became a row of its own; deleting that row turned it back into
   // the pill, and the row it had become went to the trash with the deleted
-  // row inside it, so the Trash listed "Marcos Alves", which you never
-  // deleted (your Inbox, 2026-11-15).
+  // row inside it, so the Trash listed a name that was never deleted.
   it('keeps only the row you deleted under a pill, which turns back leaving nothing of its own', () => {
     withIndex((ctx, again) => {
       const lunch = createBlock(ctx, 'Lunch', null, HOME, 'zz').block.id
@@ -249,6 +250,26 @@ describe('the trash file', () => {
       expect(loaded.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(TAG)).toBe('teal')
       expect(loaded.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(TAG)).toBeDefined()
       expect(trashBack).toBe(trash)
+    })
+  })
+
+  // A trashed row whose list is sorted, grouped or shown by a field writes the
+  // field's name in its drawer, so the trash file's entry is made again when
+  // the field is renamed or goes (MC10): the entry's reads hold the field.
+  it("writes the view of a deleted row by its field's name and reads the field's definition in", () => {
+    withIndex((ctx, again) => {
+      setBlockView(ctx, SECOND, {
+        ...NO_VIEW,
+        sort: { by: 'field', propertyId: RATING, desc: false },
+      })
+      trashBlock(ctx, SECOND)
+      const main = renderWorkspace(ctx.db)
+      const trash = renderTrash(ctx.db, main.written)
+      expect(trash.text).toMatch(/^:SORT: field rating$/m)
+      expect(trash.reads.has(RATING)).toBe(true)
+      expect(trash.entries.map(e => e.id)).toContain(SECOND)
+      const loaded = again(trash.text, main.text)
+      expect(loaded.prepare('SELECT sort_property_id FROM block_views WHERE block_id = ?').pluck().get(SECOND)).toBe(RATING)
     })
   })
 })

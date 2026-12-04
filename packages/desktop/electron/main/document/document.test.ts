@@ -4,6 +4,21 @@
 // index read in the document's form, and a seed of the files the walk saved
 // equals it. A rename writes one record. The device's log and the base hold
 // the document: a device reading them builds the same buckets.
+//
+// Both sides of each comparison are read through one reader
+// (`DocumentReader`): the translator fills the document through it, the index
+// is read in the document's form through it (`indexState`), and so is a load
+// of the saved files. A change to what the reader keeps, made alike on both
+// sides, passes every walk here and in devices.test.ts (test audit MC5).
+// reader-columns.test.ts holds what it keeps against the index's own columns
+// and tables, each one it leaves out named with its reason; "the reader's
+// calendar" here holds a day it leaves out and keeps; and the cases of
+// devices.test.ts that read what a take carried (a row's text, its note, the
+// copy beside it) hold what a record carries across, with their answers
+// written out. With `note` taken out of the reader's `OWN` (Table 2.1, row 32
+// of docs/test-audit.md), every walk here passed, and three cases of devices'
+// "a take through the record while this device writes" failed (ME5); so do
+// reader-columns' first two cases (step 12).
 
 import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -115,7 +130,7 @@ const SEED_STOPS: ReadonlyArray<[caseStart: string, step: string]> = [
 // `holders` rows under Tasks, and one more, each with the drawer line
 // `line` gives it.
 const PHASE = 'd0c00000-0000-4000-a000-000000000100'
-const INICIATIVA = 'd0c00000-0000-4000-a000-000000000101'
+const STAGE = 'd0c00000-0000-4000-a000-000000000101'
 const holderId = (n: number) => `d0c10000-0000-4000-a000-${String(n).padStart(12, '0')}`
 
 function phaseSource(holders: number, line: (n: number) => string): string {
@@ -129,7 +144,7 @@ function phaseSource(holders: number, line: (n: number) => string): string {
     `*** Tasks\n${drawer('d0c00000-0000-4000-a000-000000000102')}` +
     rows +
     `** Properties\n${drawer('00000000-0000-0000-0000-000000000005')}` +
-    `*** iniciativa\n${drawer(INICIATIVA, ':TYPE: free\n')}`
+    `*** stage\n${drawer(STAGE, ':TYPE: free\n')}`
   )
 }
 
@@ -158,7 +173,7 @@ describe('the document (EA13a)', () => {
         }
         doc.changed()
         doc.settle()
-        if (at.n % 10 === 9) expect(differences(documentState(doc.store), indexState(ctx.db)), `step ${at.n}`).toEqual([])
+        expect(differences(documentState(doc.store), indexState(ctx.db)), `step ${at.n}`).toEqual([])
       }
     })
   }, 300_000)
@@ -179,7 +194,7 @@ describe('the document (EA13a)', () => {
         } catch {
           // A refused operation changes nothing.
         }
-        if (at.n % 50 !== 49) continue
+        if (at.n % 10 !== 9) continue
         await new Promise(resolve => setImmediate(resolve))
         const saved = renderWorkspace(ctx.db)
         const root = mkdtempSync(join(tmpdir(), 'aleph-document-load-'))
@@ -270,13 +285,13 @@ describe('the document (EA13a)', () => {
             settleLabels(ctx, PHASE)
           })
           step('a value naming the node set on one row', () =>
-            addPropertyValue(ctx, { id: fieldRowId(ROW, INICIATIVA), blockId: ROW, propertyId: INICIATIVA }, '', PHASE),
+            addPropertyValue(ctx, { id: fieldRowId(ROW, STAGE), blockId: ROW, propertyId: STAGE }, '', PHASE),
           )
         } finally {
           read.mockRestore()
         }
       },
-      phaseSource(2_000, n => (n < 2_000 ? `:iniciativa: [[id:${PHASE}][Phase 1]]\n` : '')),
+      phaseSource(2_000, n => (n < 2_000 ? `:stage: [[id:${PHASE}][Phase 1]]\n` : '')),
     )
   }, 120_000)
 
@@ -292,7 +307,7 @@ describe('the document (EA13a)', () => {
         doc.settle()
         expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
       },
-      phaseSource(2, n => `:iniciativa: [[id:${PHASE}][${n === 1 ? 'bold task' : 'Phase 1'}]]\n`),
+      phaseSource(2, n => `:stage: [[id:${PHASE}][${n === 1 ? 'bold task' : 'Phase 1'}]]\n`),
     )
   })
 
@@ -307,11 +322,11 @@ describe('the document (EA13a)', () => {
           .get(A) as string
         expect(typeof value).toBe('string')
         expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
-        addPropertyValue(ctx, { id: fieldRowId(B, INICIATIVA), blockId: B, propertyId: INICIATIVA }, '', value)
+        addPropertyValue(ctx, { id: fieldRowId(B, STAGE), blockId: B, propertyId: STAGE }, '', value)
         doc.settle()
         expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
       },
-      phaseSource(1, n => (n === 0 ? ':iniciativa: [[https://example.org][Example]]\n' : '')),
+      phaseSource(1, n => (n === 0 ? ':stage: [[https://example.org][Example]]\n' : '')),
     )
   })
 
@@ -347,7 +362,7 @@ describe('the document (EA13a)', () => {
     // heading, so no times: a load that gave it the load's own made two
     // documents of one file (found in EA13d: a new computer's join rewrote
     // 407 blocks). The load dates it from its holder (`namedTime`).
-    const VALUE = '69629186-a4b0-4fd0-812c-1c58dcbd852c'
+    const VALUE = 'aa000000-0000-4000-a000-000200000001'
     const drawer = (id: string, more = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-05-29 Fri 20:40]\n${more}:END:\n`
     const source = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
@@ -355,8 +370,8 @@ ${drawer('00000000-0000-0000-0000-000000000008')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}** Favorites
 ${drawer('00000000-0000-0000-0000-000000000006')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}** Library
-${drawer('00000000-0000-0000-0000-000000000002')}*** Farol Retail
-${drawer('aa000000-0000-4000-a000-000100000001', `:sector: [[id:${VALUE}][retalho]]\n`)}** Properties
+${drawer('00000000-0000-0000-0000-000000000002')}*** Norte Foods
+${drawer('aa000000-0000-4000-a000-000100000001', `:sector: [[id:${VALUE}][varejo]]\n`)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** sector
 ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')}`
     const zone = hostTimeZone()
@@ -367,7 +382,7 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
       try {
         loadWorkspace(db, source, { zone, now })
         expect(db.prepare('SELECT count(*) FROM placements WHERE block_id = ? OR parent_id = ?').pluck().get(VALUE, VALUE)).toBe(0)
-        expect(new DocumentReader(db).block(VALUE)?.own['text']).toBe('retalho')
+        expect(new DocumentReader(db).block(VALUE)?.own['text']).toBe('varejo')
         const doc = new WorkspaceDocument(db, { dir: join(root, 'index'), folder: join(root, 'folder'), zone, later: () => {}, now: () => now })
         doc.open()
         doc.settle()

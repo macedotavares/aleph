@@ -3,6 +3,22 @@
 // rules that would leave it out. The documents by id, which the index reads
 // (EA9, docs/plans/ea9-semantic-index-by-change.md), are held to the whole
 // read through the writer's cases and its random walk.
+//
+// The documents by id (`semanticDocuments`) and the whole read
+// (`listSemanticDocuments`) build each document with the same code
+// (`documentOf`, `chainOf`, `pathLabel`, `tagsBy`, `fieldsBy`), and a
+// document's text is `documentText` on both, so a change there, made alike
+// on both sides, passes the walk by id (test audit MB6). Each reads the rows,
+// their tags, fields and parents apart, with queries of its own, which the
+// walk by id holds. The seven cases of "semantic documents" hold what a document
+// gives with their answers written out (its heading, note, tags, fields,
+// path, rows, variants and the rules that leave it out), and "is the version
+// the store was made under" pins the digest of every document the indexer
+// embeds. With `documentText`'s path separator changed (Table 2.1, row 26 of
+// docs/test-audit.md), the writer's cases, the walk and the walk by id
+// passed, and "carry the parent and grandparent", the pinned digest and
+// three cases of indexer.test.ts failed (ME5). With the whole read's tags in
+// another order (row 25), the walk by id failed: the tags are read apart.
 
 import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'

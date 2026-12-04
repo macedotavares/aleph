@@ -1,5 +1,5 @@
 // An image row is a node, and it shows as its chip wherever it is
-// (docs/plans/clones-pills-links.md; Miguel's answers of 2026-10-04). A
+// (docs/plans/clones-pills-links.md; the answers of 2026-10-04). A
 // mention of it is the image's chip, with the figure the chip opens; a
 // clone of it is the chip with no pill around it; its page is titled with
 // the file's name, the image under it, and renaming the title renames the
@@ -87,7 +87,7 @@ test('a clone of an image selects as the chip, with no pill around it', async ()
   }
 })
 
-// Miguel's report, 2026-10-06: a click on a clone's chip didn't open or
+// a report, 2026-10-06: a click on a clone's chip didn't open or
 // close its figure; it took double-clicks and leaving the row. The clone's
 // chip only selected the pill.
 test("a click on a clone's chip opens and closes its figure; a double-click renames the file", async () => {
@@ -162,7 +162,7 @@ test("Cmd+. on a selected chip opens the image's page; its title renames the fil
   }
 })
 
-// Miguel's report, 2026-10-06: a fresh @-mention of an image, hoisted at
+// a report, 2026-10-06: a fresh @-mention of an image, hoisted at
 // once, opened a page titled with a chip. Until it loses focus the row is a
 // block of its own holding the link; a row that is one link with nothing
 // under it stands for its node, so its page is the node's.
@@ -199,7 +199,7 @@ test("a fresh mention of an image, hoisted before it leaves its row, opens the i
   }
 })
 
-// Miguel's word, 2026-10-06 ("do what I mean"): a copied chip pasted alone
+// the word, 2026-10-06 ("do what I mean"): a copied chip pasted alone
 // on a row is the image, as a mention of it is: on leaving the row it joins
 // the image's node, where it used to make a second node of the same file.
 test("a copied chip pasted alone on a row joins the image's node", async () => {

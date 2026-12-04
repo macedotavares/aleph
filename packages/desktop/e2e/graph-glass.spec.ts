@@ -1,5 +1,5 @@
 // The Graph's settings panel is frosted from the first frame of its opening
-// (TASKS.md, Graph, 01a200e2; your recording of 2026-11-22: the dots showed
+// (TASKS.md, Graph, 01a200e2; a recording of 2026-11-22: the dots showed
 // sharp behind the panel's rows, and the blur landed 283 ms later). Its
 // backdrop filter frosts nothing inside a view fade's pictures (D45), which
 // carry it into and out of the graph, nor under the first build's fade, an

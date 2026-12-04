@@ -162,7 +162,7 @@ test('a collapsed search node catches up once typing stops, and is current when 
 })
 
 // A node on screen twice, a sidebar pin that is also a row on Home, ran its
-// query twice after each write; it runs once (TASKS.md, Search, your answer
+// query twice after each write; it runs once (TASKS.md, Search, the answer
 // of 2026-10-13). Since EA8 it reads again where a change set names it, open
 // or collapsed: once for each naming, however many places show it. Counted
 // at the main process, where every renderer call arrives on one channel and

@@ -7,13 +7,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { readInPart } from '@aleph/org'
 import { runFoundJob, type FoundJob } from './found-job.js'
 import { createGit } from './history/git.js'
 import { blobId } from './org-file-state.js'
+import { GIT } from '../../test-support/session-waits.js'
 
-const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
 
 const row = (stars: number, id: string, text: string) => `${'*'.repeat(stars)} ${text}\n:PROPERTIES:\n:ID: ${id}\n:END:\n`
 const month = (pages: number) => Array.from({ length: pages }, (_, i) => row(1, `p${i}`, `Page ${i}`) + row(2, `p${i}-a`, `a row of ${i}`)).join('')

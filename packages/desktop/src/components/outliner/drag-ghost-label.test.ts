@@ -23,25 +23,25 @@ function row(html: string): HTMLElement {
 
 describe('drag ghost label', () => {
   it('reads a plain row from its editor', () => {
-    expect(rowLabel(row('<div class="block-editor-input">Varatojo</div>'))).toBe('Varatojo')
+    expect(rowLabel(row('<div class="block-editor-input">Monsaraz</div>'))).toBe('Monsaraz')
   })
 
   it('reads a pill row, which has no editor at all', () => {
     // The reported bug: dragging a clone showed an empty ghost.
     const pill = row(
       '<div class="pill-widget"><span class="caret-slot" data-caret-slot=""></span>' +
-        '<span class="clone-pill">isto vai ser um clone</span></div>',
+        '<span class="clone-pill">this will be a clone</span></div>',
     )
-    expect(rowLabel(pill)).toBe('isto vai ser um clone')
+    expect(rowLabel(pill)).toBe('this will be a clone')
   })
 
   it('ignores the caret slots, which carry no text', () => {
     const pill = row(
       '<div class="pill-widget"><span class="caret-slot" data-caret-slot=""></span>' +
-        '<span class="clone-pill">Varatojo</span>' +
+        '<span class="clone-pill">Monsaraz</span>' +
         '<span class="caret-slot" data-caret-slot=""></span></div>',
     )
-    expect(rowLabel(pill)).toBe('Varatojo')
+    expect(rowLabel(pill)).toBe('Monsaraz')
   })
 
   it('trims the whitespace a contentEditable leaves behind', () => {

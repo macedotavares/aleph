@@ -3,8 +3,8 @@
 //
 // The pane's sections each laid out their own rows from loose classes, so
 // each new one invented a layout: Previews put a site's name, a Show/Don't
-// show segmented control and a "Forget" link in a column, all centred
-// (Miguel's Inbox, 2026-10-14: "should never have happened"). A prose rule
+// show segmented control and a "Forget" link in a column, all centred.
+// A prose rule
 // in a doc is easy to miss when adding a section, so the rule lives here too.
 //
 // If you are here because the test failed: build the section as

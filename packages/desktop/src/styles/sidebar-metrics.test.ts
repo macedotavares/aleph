@@ -17,17 +17,11 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { ruleIn } from '../../test-support/css-rule.js'
 
 const CSS = readFileSync(resolve(import.meta.dirname, 'outliner.css'), 'utf8')
 const PRIMITIVES = readFileSync(resolve(import.meta.dirname, 'primitives.css'), 'utf8')
 const TOKENS = readFileSync(resolve(import.meta.dirname, 'tokens.css'), 'utf8')
-
-/** The body of the first rule in `css` whose selector line starts with `selector`. */
-function ruleIn(css: string, file: string, selector: string): string {
-  const start = css.indexOf(`\n${selector} {`)
-  expect(start, `${file} still declares ${selector}`).toBeGreaterThan(-1)
-  return css.slice(start, css.indexOf('\n}', start))
-}
 
 const rule = (selector: string) => ruleIn(CSS, 'outliner.css', selector)
 

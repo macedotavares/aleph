@@ -122,7 +122,7 @@ test.describe('leaving a row', () => {
 
   // A space at the end of a heading is gone at the next load (the parser
   // trims a line's end), so leaving the row drops it, and the file and the
-  // index stay equal (a3e5d771, your answer of 2026-10-23).
+  // index stay equal (a3e5d771, the answer of 2026-10-23).
   test('a space typed at the end goes when the row is left, in the row and in the file', async () => {
     const ws = await launchWith(SOURCE)
     try {

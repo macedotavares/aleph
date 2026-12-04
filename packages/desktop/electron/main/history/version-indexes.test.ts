@@ -6,17 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { GHOST_PREFIX, hostTimeZone } from '@aleph/shared'
 import { splitText } from '@aleph/org'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getChildren } from '../services/placements.js'
 import { VersionIndexes } from './version-indexes.js'
 import { WorkspaceHistory } from './workspace-history.js'
+import { GIT } from '../../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
-const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 const STAMP = '[2026-10-08 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
 const PAGE = 'v0000000-0000-4000-a000-000000000001'
@@ -77,5 +76,29 @@ describe('a version opened for reading', () => {
     await expect(history.filesAt(`--output=${probe}`)).rejects.toThrow(/./)
     await expect(history.parentOf(`--output=${probe}`)).rejects.toThrow(/./)
     expect(existsSync(probe)).toBe(false)
+  })
+
+  it('keeps the three newest versions open and closes the one opened longest ago', async () => {
+    const history = WorkspaceHistory.open({ gitPath: GIT, dir: root, build: 'b' })
+    if (history === null) throw new Error('The history did not open')
+    // Four versions of the page, each its own commit.
+    history.record(splitText(BEFORE, hostTimeZone()), 'aleph')
+    for (let n = 1; n <= 3; n++) history.record(splitText(AFTER.replace('Kept, edited', `Kept, edit ${String(n)}`), hostTimeZone()), 'aleph')
+    await history.settled()
+    const commits = (await history.versionsOf(PAGE)).map(v => v.commit)
+    expect(commits.length).toBeGreaterThanOrEqual(4)
+    const versions = new VersionIndexes(
+      history,
+      (db, text) => {
+        loadWorkspace(db, text)
+      },
+      'w',
+    )
+    const scopes: string[] = []
+    for (const commit of commits.slice(0, 4)) scopes.push((await versions.openVersion(commit, PAGE)).scope)
+    // The first scope opened is gone, and the three after it stand.
+    expect(() => versions.ctx(scopes[0] ?? '')).toThrow(/That version is no longer open/)
+    for (const scope of scopes.slice(1)) expect(() => versions.ctx(scope)).not.toThrow()
+    versions.closeAll()
   })
 })

@@ -1,6 +1,6 @@
 // A selected pill's fill, and an open chip's (design-system D132): the
 // accent, or the pill's tag colour, toned down (`--pill-fill`), where the
-// whole accent read as jarring (your word, 2026-11-17, with a screenshot of
+// whole accent read as jarring (the word, 2026-11-17, with a screenshot of
 // a selected web link in the dark theme). Read from the pixels, for every
 // inline pill: a web link's and an open file chip's. Each fill reads against
 // its ground, stands well short of the whole colour, and its label keeps

@@ -2,13 +2,17 @@
 // a write whose size a selection or a tag's use sets runs in slices, and the
 // main process tells every window how far it has got. So does a change of
 // many headings made outside Aleph, as its reload lands (part 4, step 7),
-// from its first turn when it goes in turns (part 4b, step 7).
+// from its first turn when it goes in turns (part 4b, step 7). Another
+// device's large change lands the same way, in a quiet line the window works
+// beside (EA15d part 5, docs/plans/ea15d-waiting-screens.md, §4.3).
 
 /**
  * What a large write does to its rows, which the window's status line
- * words. `outside`: the reload of a file changed outside Aleph.
+ * words. `outside`: the reload of a file changed outside Aleph. `device`:
+ * another device's large change, taken in from its log (EA15d part 5); the
+ * only kind that is not yours, and the only one that blocks nothing.
  */
-export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside'
+export type LongWriteKind = 'add' | 'delete' | 'restore' | 'move' | 'untag' | 'tag' | 'change' | 'outside' | 'device'
 
 /** How far a large write has got: `done` of `total`, and whether it ended, committed or refused. */
 export interface LongWriteProgress {
@@ -34,6 +38,18 @@ export interface LongWriteProgress {
    * changed, and holds the third.
    */
   outcome?: LongWriteOutcome
+  /**
+   * Whether the window shuts while it runs (EA15d part 5, §4.3): true for
+   * every kind but `device`, whose line is quiet and leaves the window
+   * editable.
+   */
+  blocking: boolean
+  /**
+   * For a `device` take, the name of the device whose change it is, as
+   * Settings › Workspace shows it; absent when the take holds several
+   * devices' changes or a name is not known yet.
+   */
+  from?: string
 }
 
 /** How a large write ended. */

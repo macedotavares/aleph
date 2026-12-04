@@ -2,7 +2,7 @@
 // answers of 2026-10-18): the last nodes opened, the page in view
 // included, the latest first, sections' anchors and days left out; how
 // many it lists, and which list shows; their rows stand as the outline's
-// do (your Inbox, 2026-10-28).
+// do (the Inbox, 2026-10-28).
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
@@ -86,7 +86,7 @@ test('Settings › Sidebar sets how many Recent lists and hides a list', async (
 
     await page.keyboard.press('ControlOrMeta+,')
     await page.locator('.settings-pane-nav .sidebar-item', { hasText: 'Sidebar' }).click()
-    // The count sits right under Recent's switch, only while it's on (your word of 2026-11-16).
+    // The count sits right under Recent's switch, only while it's on (the word of 2026-11-16).
     const rows = page.locator('.settings-pane .settings-item-label')
     await expect(rows).toHaveText(['Pinned', 'Recent', 'Nodes'])
     await page.getByRole('switch', { name: 'Show Recent' }).click()

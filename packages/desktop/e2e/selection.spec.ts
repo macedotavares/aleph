@@ -276,7 +276,7 @@ test('Delete on a selection takes its empty rows away for good, and one Cmd+Z br
     await row(page, 'Delta').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Delete 3 blocks' }).click()
     await expect.poll(() => org(ws.dir)).not.toContain('*** Charlie')
-    // The row with text goes to the Trash; the blank one goes for good (your answer of 2026-12-01).
+    // The row with text goes to the Trash; the blank one goes for good (the answer of 2026-12-01).
     await expect.poll(() => trashText(ws.dir)).toContain('Delta')
     expect(trashText(ws.dir)).not.toContain(BLANK)
 
@@ -371,7 +371,7 @@ ${def(PEOPLE)}`)
 })
 
 // A text drag runs past its row's start or end and stays a text selection;
-// one into another row sweeps rows (your Inbox of 2026-10-28, with two
+// one into another row sweeps rows (the Inbox of 2026-10-28, with two
 // recordings: a drag from a title's end, and one from mid-row, leftward).
 const PAGE = `${HEAD}*** A page title
 **** Selecting some words here
@@ -385,6 +385,21 @@ test("a text drag past its line's start stays the text's, and one into the next 
     await gotoSection(page, 'Notebook')
     await row(page, 'A page title').locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText(['A page title'])
+    // The title and the rows fly in on their morph after the hoist: a box read
+    // before it ends is mid-slide (docs/testing.md), so every read waits for
+    // `transform: none` on each of them and on what holds them.
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('.app-main .hoist-title, .app-main .outline-item-row')].every((el) => {
+            for (let node: Element | null = el; node !== null; node = node.parentElement) {
+              if (getComputedStyle(node).transform !== 'none') return false
+            }
+            return true
+          }),
+        ),
+      )
+      .toBe(true)
     const selection = () => page.evaluate(() => window.getSelection()?.toString() ?? '')
 
     // From mid-row toward its start, past the text's left edge, on its line.
@@ -398,6 +413,13 @@ test("a text drag past its line's start stays the text's, and one into the next 
     const fromRow = await selection()
     expect(fromRow.length).toBeGreaterThan(3)
     expect('Selecting some words here'.startsWith(fromRow), fromRow).toBe(true)
+
+    // The first drag's selection raises the formatting toolbar a moment later,
+    // over the title's end where the next drag starts, and a press there lands
+    // on its button. A key collapses the selection, and the case waits for the
+    // toolbar to be gone, whether it came up or not.
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.locator('.floating-toolbar')).toHaveCount(0)
 
     // The title from its end, past its left edge: the whole title.
     const title = (await page.locator('.hoist-title [contenteditable="true"], .hoist-title[contenteditable="true"]').first().boundingBox())!

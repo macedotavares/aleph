@@ -838,7 +838,7 @@ the workspace, which joins from it and the logs. The org files are the
 document's projection, written by one computer, the one in use: the others
 write their edits into their logs alone, and the role follows your hands.
 Settings › Workspace lists the computers, with the one that writes the
-files (the Devices group). It also names the zone every time in the files is written in
+files (the Devices group). A large change another computer made lands in steps while you work, and a quiet line at the bottom of the window says so: `Taking in 1,200 of 4,300 nodes from {the computer's name}…`, then `Took in 4,300 nodes from {the computer's name}` for 3 s. It shows once it has run 0.3 s with 0.3 s or more to go, and it shuts nothing: you keep typing, with no Cancel, since the other computer's change is made already (EA15d part 5). It also names the zone every time in the files is written in
 (the Time zone group, read only: changing it is not built). A node's own graph position, image widths and
 the workspace's settings travel in the document too; their files in
 `.aleph/` are its copies. A run of the whole graph's layout travels in its

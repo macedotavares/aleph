@@ -1,6 +1,6 @@
 // The copy review's CSV (scripts/copy-review.cjs, docs/plans/copy-rewrite.md):
 // the export reads back as written, whichever way an app saves it, and the
-// check stops on every cell an app changed outside Miguel's three columns.
+// check stops on every cell an app changed outside the reviewer's three columns.
 // Here in the main project, beside the other tests of scripts (vitest runs
 // only src/ and electron/), as semantic/kernel.test.ts tests its script.
 

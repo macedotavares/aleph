@@ -2,39 +2,24 @@ import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type BlockWithPlacement, type De
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import { recordDeleteTag, recordDissolveLibraryNode, recordReplaceTag, setRawForRecord } from './record.js'
+import { recordingService, type Recorder } from '../../../test-support/recording-service.js'
 import type { LocalDataService } from '../local-data-service.js'
 import type { Command } from './types.js'
 
-interface Recorder {
-  service: LocalDataService
-  calls: { method: string; args: unknown[] }[]
-}
-
-function recordingService(): Recorder {
-  const calls: Recorder['calls'] = []
-  const handler: ProxyHandler<LocalDataService> = {
-    get(_, prop) {
-      const method = String(prop)
-      // The step's span for the activity log is no write it replays.
-      if (method === 'recordActivityEvent') return () => Promise.resolve()
-      return (...args: unknown[]) => {
-        calls.push({ method, args })
-        // Some methods need a non-undefined return shape.
-        if (method === 'addPropertyValue') return Promise.resolve({ id: 'pv-new' })
-        if (method === 'dissolveLibraryNode') return Promise.resolve({ ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] })
-        // A paste put back places its clones again under fresh placements.
-        if (method === 'redoPasteRows') return Promise.resolve({ ...PASTE_RECEIPT, placed: [{ ...PASTE_RECEIPT.placed[0]!, placementId: 'fresh' }] })
-        // A placement made again comes back under a new id, as the main
-        // process mints one.
-        if (method === 'createPlacement') return Promise.resolve({ id: `pl-${calls.length}` })
-        if (method === 'convertToClone') return Promise.resolve({ placement: { id: `pl-${calls.length}` } })
-        // A tag off a run of rows answers the box each lost, in order.
-        if (method === 'removeTagFromBlocks') return Promise.resolve((args[1] as string[]).map((blockId) => [{ blockId, before: 'todo' }]))
-        return Promise.resolve(undefined)
-      }
-    },
-  }
-  return { service: new Proxy({} as LocalDataService, handler), calls }
+/** The answers a replay needs from the service, by call. */
+const answers = (method: string, args: unknown[], calls: Recorder['calls']): unknown => {
+  // Some methods need a non-undefined return shape.
+  if (method === 'addPropertyValue') return { id: 'pv-new' }
+  if (method === 'dissolveLibraryNode') return { ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }
+  // A paste put back places its clones again under fresh placements.
+  if (method === 'redoPasteRows') return { ...PASTE_RECEIPT, placed: [{ ...PASTE_RECEIPT.placed[0]!, placementId: 'fresh' }] }
+  // A placement made again comes back under a new id, as the main
+  // process mints one.
+  if (method === 'createPlacement') return { id: `pl-${calls.length}` }
+  if (method === 'convertToClone') return { placement: { id: `pl-${calls.length}` } }
+  // A tag off a run of rows answers the box each lost, in order.
+  if (method === 'removeTagFromBlocks') return (args[1] as string[]).map((blockId) => [{ blockId, before: 'todo' }])
+  return undefined
 }
 
 const EMPTY_RECEIPT: DissolvedLibraryNode = { blockId: 'n1', copies: [], standIns: [], mentions: [], values: [] }
@@ -56,7 +41,7 @@ describe('historyStore', () => {
 
   beforeEach(() => {
     historyStore.clear()
-    recorder = recordingService()
+    recorder = recordingService(answers)
     historyStore.setRawService(recorder.service)
   })
 
@@ -528,14 +513,14 @@ describe('historyStore', () => {
         // Replay-apply (`undo`) restores `before` to both the service
         // AND the DOM. `before` carries the canonical link syntax.
         historyStore.run(
-          updateCommand('b1', 'see [[id:lg][lady gaga]] today', 'after-edit content'),
+          updateCommand('b1', 'see [[id:lg][old friend]] today', 'after-edit content'),
         )
         await historyStore.undo()
 
         const pill = editor.querySelector('span.inline-link') as HTMLElement | null
         expect(pill).not.toBeNull()
         expect(pill!.dataset.linkId).toBe('lg')
-        expect(pill!.textContent).toBe('lady gaga')
+        expect(pill!.textContent).toBe('old friend')
         // jsdom doesn't reflect the IDL property to the attribute, so
         // check via the property (which is what makes the span atomic
         // in real browsers).

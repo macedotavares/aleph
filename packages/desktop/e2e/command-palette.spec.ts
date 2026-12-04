@@ -50,7 +50,7 @@ test('Cmd+K lists the actions with their keys, and runs one', async () => {
 
 // A row the palette opened under the resting pointer took the selection,
 // so Enter ran it (the backlog, 2026-10-24).
-// Your Inbox of 2026-11-18: with the theme set in Settings, Cmd+K offered
+// The Inbox of 2026-11-18: with the theme set in Settings, Cmd+K offered
 // the theme you were on. It offers the other two.
 test('Cmd+K offers every theme but the one set in Settings', async () => {
   const ws = await launchWith(SOURCE)
@@ -100,7 +100,7 @@ test('Enter runs the best match wherever the pointer rests', async () => {
 })
 
 test('every command with keys is in the palette: a level of the outline expands from it', async () => {
-  // Your Inbox, 2026-10-17: "why not everything that already has a shortcut?"
+  // Every command that has a shortcut is offered in the palette too.
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Project
@@ -181,7 +181,7 @@ test('/ where a word starts offers the row’s actions; inside a word it is text
   }
 })
 
-// Your answer, 2026-11-13: Cmd+K offers every setting. A switch or a choice
+// The answer, 2026-11-13: Cmd+K offers every setting. A switch or a choice
 // sets its value at once, one action per state it can take, its current one
 // left out; a value typed or slid opens Settings at its row, its control
 // focused.

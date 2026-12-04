@@ -3,7 +3,7 @@ import type { WorkspaceDevice } from '@aleph/shared'
 import { deviceLine } from './device-line.js'
 
 const NOW = new Date(2026, 10, 6, 15, 30).getTime()
-const device = (d: Partial<WorkspaceDevice>): WorkspaceDevice => ({ id: 'x', name: 'Miguel’s iMac', kind: 'desktop', self: false, heardAt: NOW, open: false, writes: false, ...d })
+const device = (d: Partial<WorkspaceDevice>): WorkspaceDevice => ({ id: 'x', name: 'Maya’s iMac', kind: 'desktop', self: false, heardAt: NOW, open: false, writes: false, ...d })
 
 describe('what Settings › Workspace says of a device (EA13c)', () => {
   it('names this computer by the platform’s word, and marks the one that writes the files', () => {

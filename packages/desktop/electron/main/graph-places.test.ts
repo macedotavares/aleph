@@ -21,6 +21,7 @@ import { PlacesCopy, parsePlaces, placesFile, placesHere, placesText, placesThre
 import { HeldGraph } from '../../src/lib/held-graph.js'
 import { readRecords, recordFile, WorkspaceCopies } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -350,14 +351,6 @@ describe('the session’s places', () => {
 })
 
 describe('in a session', () => {
-  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-  async function until(check: () => boolean, ms = 4000): Promise<void> {
-    const end = Date.now() + ms
-    while (!check()) {
-      if (Date.now() > end) throw new Error('timed out')
-      await sleep(25)
-    }
-  }
   const ws = () => join(root, 'workspace')
   const groupFile = (i: string) => join(ws(), '.aleph', placesFile(placeGroup(i)))
   function start(): WorkspaceSession {

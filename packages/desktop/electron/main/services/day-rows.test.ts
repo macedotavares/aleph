@@ -6,17 +6,13 @@
 // at the first read (E35).
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { DAYS_BLOCK_ID, dayHeading, monthHeading } from '@aleph/shared'
-import { openDatabase } from '../db/index.js'
-import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { createBlock } from './blocks.js'
 import { movePlacement } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { getDayRows, settleDayRows } from './day-rows.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-11-01 Sun 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -33,18 +29,7 @@ const SOURCE =
   `******* Under it\n${drawer('dr000000-0000-4000-a000-0000000000c2')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-day-rows-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 /** Every day's rows, counted whole: what the kept counts must equal. */

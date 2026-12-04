@@ -4,11 +4,6 @@
 // where one line names it; and a template copy of one is one.
 
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { openDatabase } from '../db/index.js'
-import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { addTag, createBlock, getBlock, getOrCreateDate, updateBlock } from './blocks.js'
@@ -17,6 +12,7 @@ import { setCodeHeader } from './code-blocks.js'
 import { readGraph } from '../../../test-support/graph-read.js'
 import { countBlockMentions, getBlockReferences, getChildren, getUnlinkedMentions } from './placements.js'
 import { setBlockKind } from './search.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -44,18 +40,7 @@ const SOURCE =
   `***** \n${drawer(TEMPLATE_CODE, ':KIND: code\n')}#+begin_src python\nprint(1)\n#+end_src\n`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-code-blocks-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 describe('a code block in the index (C3)', () => {

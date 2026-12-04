@@ -10,6 +10,12 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { dayString, PHONE_CAPTURES_DIR, SNAPSHOT_FILE, type GraphSnapshot, type PhoneCapture } from '@aleph/shared'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EB6).
+await awayFromMidnight()
 
 const STAMP = '[2026-10-20 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`

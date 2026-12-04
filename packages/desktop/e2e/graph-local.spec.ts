@@ -1,6 +1,6 @@
 // The local graph (EA14e, docs/plans/ea14-the-graph-at-a-million.md): the
 // nodes within a few links of a focus, alone, laid out around it, every
-// label readable once it rests (your answers of 2026-11-13). A node with
+// label readable once it rests (the answers of 2026-11-13). A node with
 // more than 50 links stops the walk, drawn with the count of what it leaves
 // out, and a click moves the focus there. Its places are its own: the map's
 // stay as they were, on screen and in the index.

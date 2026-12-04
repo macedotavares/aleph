@@ -23,6 +23,12 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EB6).
+await awayFromMidnight()
 
 const ORG = ONE_PROPERTY_ONE_TAG.replace(
   '*** in progress',
@@ -254,7 +260,7 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
       // The field opens onto its settings and Options.
       await expect(page.getByRole('button', { name: 'Type: Free' })).toBeVisible()
       if (caret) {
-        // The caret in a Template row, as you had it in pessoa's.
+        // The caret in a Template row, as a tag's own page can have it.
         await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: /^Template$/ }) }).first().locator('.block-editor-input').click()
         await page.keyboard.press('End')
       }
@@ -275,7 +281,7 @@ test('on the Tags page Cmd+Opt+← closes one level a press, back to the tags, w
   }
 })
 
-// Your answers of 2026-11-13, with your Home's screenshots: every top-level
+// The answers of 2026-11-13, with your Home's screenshots: every top-level
 // row closed, Tarefas' query panel still open, and Bruno's Properties (a
 // #pessoa row with nothing under it, its empty field's chip) too. Then, after
 // the first fix: Tarefas stayed open, its panel folded to "› Search". Cmd+Opt+←
@@ -353,7 +359,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Top
 `
 
 test('Cmd+↓ opens one more level of the caret\'s row at each press, and rings once nothing under it is left to open', async () => {
-  // Your Inbox of 2026-11-19: Cmd+↓ opened the row's children, and nothing
+  // The Inbox of 2026-11-19: Cmd+↓ opened the row's children, and nothing
   // under them. Each press now opens the next level of that row alone, as
   // Cmd+Opt+→ does across the view.
   const ws = await launchWith(BRANCH)

@@ -7,6 +7,14 @@
 // index, and after each step the job's answer is held to a full render and
 // to what the save's own path gives for the same record, handed back
 // (`giveBack`). The job runs in this process, over a connection of its own.
+//
+// The job's render and the full render are one serializer, so a change to
+// what it writes, made alike on both sides, passes these cases (test audit
+// MD11). What it writes is held by the cases that write an expected text:
+// org's round trips (leaner-files, properties-outline, drawer-times in
+// packages/org), and serialize-canonical, bare-link-lines, row-ids-and-times
+// and emacs-roundtrip in org-sync. org-writer.test.ts's check of every file
+// holds the saves to the same full render, and none of the render itself.
 
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'

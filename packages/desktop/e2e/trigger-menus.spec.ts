@@ -50,7 +50,7 @@ test('a pasted URL with a fragment opens no menu, a typed # at a word start does
   }
 })
 
-// Hit 2026-10-08: a pause after "@Livia Maranda" saved the row, the next key
+// Hit 2026-10-08: a pause after "@Lúcia Calheiros" saved the row, the next key
 // searched again, and the row matched its own query, first and highlighted.
 // Enter linked the row to itself, and the link's label followed the row's
 // text: each save took in what was typed after it, for ever.
@@ -64,7 +64,7 @@ test('the row typed in is no result of its own @ menu, and the text after a ment
     await expect(editor).toHaveCount(1)
     const rowId = await editor.getAttribute('data-block-id')
 
-    await page.keyboard.type('@Livia Maranda')
+    await page.keyboard.type('@Lúcia Calheiros')
     // The row saves in the pause; the space searches again.
     await page.waitForTimeout(1000)
     await page.keyboard.type(' ')
@@ -79,7 +79,7 @@ test('the row typed in is no result of its own @ menu, and the text after a ment
     expect(await pill.getAttribute('data-link-id')).not.toBe(rowId)
     await page.keyboard.type('vai ficar')
     await page.waitForTimeout(1000)
-    await expect(editor).toHaveText(/^Livia Maranda ?vai ficar​?$/)
+    await expect(editor).toHaveText(/^Lúcia Calheiros ?vai ficar​?$/)
   } finally {
     await ws.close()
   }

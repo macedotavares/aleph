@@ -29,6 +29,7 @@ import { TRASH_FILE } from './workspace-trash.js'
 import { hostTimeZone } from '@aleph/shared'
 import { lastWrittenDir } from './workspace-folder.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -95,14 +96,6 @@ const contentsOf = (s: WorkspaceSession) =>
   ctxOf(s).db.prepare('SELECT content FROM blocks').pluck().all() as string[]
 /** An edit made in another editor: the whole file written in place. */
 const editOutside = (from: string, to: string) => writeFileSync(org, readFileSync(org, 'utf8').replace(from, to))
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-async function until(check: () => boolean, ms = 4000): Promise<void> {
-  const end = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > end) throw new Error('timed out')
-    await sleep(25)
-  }
-}
 
 /**
  * A case that holds "nothing reloads" ends with an edit made outside: the windows hear it, so the watch was live

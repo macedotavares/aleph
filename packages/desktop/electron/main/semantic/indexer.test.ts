@@ -3,6 +3,20 @@
 // embeds what changed since the last, and only that, and drops what is gone.
 // A pass by change, taking the change sets of the writer's cases and its
 // random walk, leaves the store as a whole pass would.
+//
+// A pass by change and a whole pass both read their documents through
+// semantic-documents.ts (`semanticDocuments` and `listSemanticDocuments`,
+// which build each with `documentOf` and hash it through `documentText`), so a
+// change to what a document says, made alike on both sides, passes the cases
+// and the walk that compare a pass by change with a whole one (test audit
+// MD11). semantic-documents.test.ts's fixed cases hold what a document says
+// with their answers written out, and its pinned digest holds every document
+// the indexer embeds. With `documentText`'s path separator changed (Table
+// 2.1, row 26 of docs/test-audit.md), the comparisons with a whole pass and
+// the walk passed, and three cases here failed, "reads the row under a typed
+// value again" when the holder renamed, when the value renamed and when its
+// first holder lets it go, with semantic-documents' path case and its pinned
+// digest (ME5).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
@@ -175,6 +189,9 @@ describe('a pass of the semantic index', () => {
   })
 })
 
+/** Thrown by a case's check to end the case after the step it names. */
+class StoppedAfterStep extends Error {}
+
 describe('a pass by change', () => {
   /** The writer's workspace as a session holds it, with a store and an index after a whole pass. */
   async function session(source = WRITER_SOURCE) {
@@ -232,13 +249,39 @@ describe('a pass by change', () => {
   for (const [name, run] of SCENARIOS) {
     it(`leaves the store as a whole pass would: ${name}`, async () => {
       const s = await session()
+      let steps = 0
       try {
-        run(s.ctx, () => s.drain())
+        run(s.ctx, () => {
+          steps++
+          s.drain()
+        })
         s.drain()
         await s.pass()
         expect(s.differences(name)).toBe('')
       } finally {
         s.close()
+      }
+      // And after every step before the last. A pass waits on promises the case's own steps cannot, so the case
+      // runs again for each step, stopped after it, and the pass and the comparison run there: a step that leaves
+      // the store wrong fails, though a later step repairs it.
+      for (let stopAt = 1; stopAt < steps; stopAt++) {
+        const again = await session()
+        try {
+          let seen = 0
+          try {
+            run(again.ctx, () => {
+              again.drain()
+              if (++seen === stopAt) throw new StoppedAfterStep()
+            })
+          } catch (err) {
+            if (!(err instanceof StoppedAfterStep)) throw err
+          }
+          again.drain()
+          await again.pass()
+          expect(again.differences(`${name}, after step ${String(stopAt)}`)).toBe('')
+        } finally {
+          again.close()
+        }
       }
     })
   }

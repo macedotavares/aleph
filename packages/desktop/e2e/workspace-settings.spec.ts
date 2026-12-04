@@ -56,7 +56,7 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     await pickEmoji(page, 'raposa', '🦊')
     await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveText('🦊')
     await expect(page.locator('.settings-workspace-emoji')).toHaveText('🦊')
-    // Its remove button sits inside its box (your Inbox, 2026-10-28), on the
+    // Its remove button sits inside its box (the Inbox, 2026-10-28), on the
     // emoji's line, as far from the box's right as the emoji from its left.
     const emojiBox = (await page.locator('.settings-workspace-emoji').boundingBox())!
     const removeBox = (await page.getByLabel('Remove the emoji').boundingBox())!

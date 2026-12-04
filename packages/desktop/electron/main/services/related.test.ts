@@ -4,7 +4,7 @@
 // nearer one. The ranking itself is the worker's (`rankVector`); a fake
 // index here answers with a fixed order.
 //
-// With Miguel's answers of 2026-11-13 and 2026-11-15: a row inside a tagged
+// With the answers of 2026-11-13 and 2026-11-15: a row inside a tagged
 // item is listed as the item, once; nothing below the floor is listed; and a
 // page of a few words asks for nothing. The cases above are held apart from
 // those three by `LOOSE`, which takes the floor and the gate off. His answer
@@ -206,7 +206,7 @@ describe('related blocks', () => {
     }))
 })
 
-// Miguel's answers of 2026-11-13 and 2026-11-15.
+// The answers of 2026-11-13 and 2026-11-15.
 describe('related blocks, fewer and stronger', () => {
   it('lists a row inside a tagged item as the item, once however many matched', () =>
     withCtx([ITEM_STATUS, ITEM_ANSWER, FAR].map((blockId, i) => ({ blockId, score: 0.95 - i * 0.01 })), async (ctx) => {

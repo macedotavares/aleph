@@ -149,7 +149,7 @@ describe('a workspace written in Lisbon, opened on Cape Verde time', () => {
   it('reads again an index that read the files in another zone, keeping an edit it held unsaved', () => {
     withFolder((root, folder) => {
       const index = join(root, 'index')
-      // Read in Cape Verde time, as the build before this one read showoff on 2026-11-04.
+      // Read in Cape Verde time, as an earlier build read a workspace on 2026-11-04.
       const first = open(index, folder, CAPE_VERDE)
       expect(times(first.db, MEETING).created_at).toBe(MEETING_AT + 2 * 3_600_000)
       // An edit the files don't have yet: Aleph stopped within a second of it.

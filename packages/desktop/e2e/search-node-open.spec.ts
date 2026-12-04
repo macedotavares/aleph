@@ -1,5 +1,5 @@
-// A search node opens whole (your Inbox, 2026-10-27, with a recording of
-// Tarefas opening on Home): its Search panel grew with two of its six
+// A search node opens whole (the Inbox, 2026-10-27, with a recording of
+// a search node opening on Home): its Search panel grew with two of its six
 // clauses, held, and the other four and the result landed in one frame, so
 // the rows below moved twice. The open waits for the panel's query, as it
 // waits for a row's children and its fields, and grows once.

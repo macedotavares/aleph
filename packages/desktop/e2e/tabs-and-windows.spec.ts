@@ -67,7 +67,7 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Notes')
     await expect(page.locator('.hoist-title')).toHaveText('Notes')
 
-    // The active tab's × waits for the pointer, as every tab's does (your answer of 2026-11-17).
+    // The active tab's × waits for the pointer, as every tab's does (the answer of 2026-11-17).
     const active = page.locator('.titlebar-tab.is-active')
     await page.mouse.move(0, 400)
     await expect(active.locator('.titlebar-tab-close')).toBeHidden()
@@ -97,7 +97,7 @@ test('a tab shows as active from the press, while the page fades to it', async (
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
     // The bar's active tab, read at the click and a frame on: the press is
-    // answered at once, where the bar waited for the page (your recording,
+    // answered at once, where the bar waited for the page (a recording,
     // 2026-10-17).
     const home = (await page.locator('.titlebar-tab', { hasText: 'Notebook' }).boundingBox())!
     // The listener is in before the press: a page still busy with the new
@@ -129,7 +129,7 @@ test('a row opened in a new tab keeps the path it has where it stands', async ()
     await expect(page.locator('.hoist-title')).toHaveCount(1)
     await expect(page.locator('.hoist-title')).toHaveText('Project')
     // From its row menu: the step walked to, Home › Project above it, as a
-    // hoist from here would show it (your Inbox, 2026-10-17).
+    // hoist from here would show it (the Inbox, 2026-10-17).
     await text(page, 'A step').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('A step')
@@ -183,7 +183,7 @@ test('a second window sees what the first writes', async () => {
     await page.keyboard.type(' for Friday')
     await expect(text(second, 'Notes for Friday')).toBeVisible({ timeout: 10_000 })
 
-    // The theme is the app's (your answer of 2026-10-09): set in the second
+    // The theme is the app's (the answer of 2026-10-09): set in the second
     // window, the first takes it at once, page and sidebar, and its own
     // Settings say so; set back in the first, the second follows.
     const theme = (p: Page) => p.evaluate(() => document.documentElement.getAttribute('data-theme'))
@@ -202,7 +202,7 @@ test('a second window sees what the first writes', async () => {
   }
 })
 
-// A tab switched back to is as it was left (your Inbox, 2026-10-18): its
+// A tab switched back to is as it was left (the Inbox, 2026-10-18): its
 // scroll, the rows open on it, a row's References open, with a page from
 // another section in the tab between, which unmounts the first.
 const id = (n: number) => `w1000000-0000-4000-a000-0000000001${String(n).padStart(2, '0')}`

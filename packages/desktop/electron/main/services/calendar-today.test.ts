@@ -16,6 +16,7 @@ import { readIndexZone } from '../org-file-state.js'
 import { createBlock } from './blocks.js'
 import { trashBlock } from './trash.js'
 import type { Ctx } from './context.js'
+import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -26,18 +27,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}** Calendar
 ${drawer('00000000-0000-0000-0000-000000000003')}`
 
 function withCtx<T>(fn: (ctx: Ctx) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'aleph-today-'))
-  try {
-    const db = openDatabase(dir)
-    try {
-      loadWorkspace(db, SOURCE)
-      return fn({ db, requestOrgSync: () => {} })
-    } finally {
-      db.close()
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  return withIndex(SOURCE, fn)
 }
 
 const contentOf = (ctx: Ctx, id: string) =>

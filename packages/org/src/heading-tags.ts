@@ -36,8 +36,8 @@ export function parseHeadingTags(text: string): { content: string; tags: string[
         // EXACTLY the two-space delimiter is consumed. Spaces before it are
         // content, and the writer re-emits them: stripping them here rewrote
         // the user's heading on the first load after they saved it, because
-        // SQLite still held "Ethan Sorel " while the file came back
-        // "Ethan Sorel". The run is anchored at the end, so content that
+        // SQLite still held "Ada Moreno " while the file came back
+        // "Ada Moreno". The run is anchored at the end, so content that
         // itself ends in spaces keeps every one of them.
         return { content: trimmed.slice(0, at - 1), tags }
       }

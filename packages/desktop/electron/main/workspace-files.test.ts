@@ -14,6 +14,7 @@ import { loadWorkspace } from './org-sync/load.js'
 import { setAssetWidth } from './services/asset-widths.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { readCopy, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
+import { waitUntil as until } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -198,14 +199,6 @@ describe('the session’s copies', () => {
 })
 
 describe('in a session', () => {
-  const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-  async function until(check: () => boolean, ms = 4000): Promise<void> {
-    const end = Date.now() + ms
-    while (!check()) {
-      if (Date.now() > end) throw new Error('timed out')
-      await sleep(25)
-    }
-  }
   const ws = () => join(root, 'workspace')
   const org = () => join(ws(), 'home.org')
   const copyIn = (name: string) => JSON.parse(readFileSync(join(ws(), '.aleph', name), 'utf8')) as unknown

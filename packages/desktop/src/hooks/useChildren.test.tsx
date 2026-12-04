@@ -6,23 +6,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
-import { DataVersionProvider, childrenTopic, useDataVersion, useVersionReader, type PrimeOptions } from '../contexts/DataVersion.js'
+import { DataVersionProvider, OWN_PAUSE_MS, childrenTopic, useDataVersion, useVersionReader, type PrimeOptions } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
+import { blockRow } from '../../test-support/block-rows.js'
+import { listIn } from '../../test-support/children-service-mock.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { useChildren } from './useChildren.js'
 
-vi.mock('../services/local-data-service.js', () => ({
-  localDataService: {
-    getChildren: vi.fn(),
-    getChildrenOf: vi.fn(),
-  },
-}))
+vi.mock('../services/local-data-service.js', async () => (await import('../../test-support/children-service-mock.js')).childrenServiceMock())
 
 const getChildren = vi.mocked(localDataService.getChildren)
 
-function row(id: string): BlockWithPlacement {
-  return { block: { id }, placement: { id: `p-${id}` } } as unknown as BlockWithPlacement
-}
+const row = (id: string): BlockWithPlacement => blockRow(id)
 const ids = (items: BlockWithPlacement[]) => items.map((i) => i.block.id).join(',')
 
 /** A list fetch the test resolves by hand. */
@@ -34,13 +29,14 @@ function deferred<T>() {
 
 // What the store holds, per parent; the fetches read it when they run.
 let store: Record<string, string[]>
-const listOf = (key: string | null) => (store[key ?? 'null'] ?? []).map(row)
+const listOf = (key: string | null) => listIn(store, key, row)
 
 beforeEach(() => {
   resetHeard()
   store = { a: ['x', 'y'], b: [] }
   getChildren.mockReset()
   getChildren.mockImplementation(async (id) => listOf(id))
+  vi.useRealTimers()
 })
 
 describe('useChildren and the one-commit bump', () => {
@@ -149,6 +145,7 @@ describe('useChildren and the one-commit bump', () => {
   })
 
   it('makes a list that mounts during a bump wait for its rows', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const pending = deferred<BlockWithPlacement[][]>()
     const fetchLists = vi.fn(() => pending.promise)
     let bump: (t?: string[]) => void = () => {}
@@ -168,7 +165,8 @@ describe('useChildren and the one-commit bump', () => {
     act(() => { bump(['children:a', 'children:b']) })
     // A host opens while the lists are on their way (Tab into a collapsed row).
     view.rerender(<DataVersionProvider fetchLists={fetchLists}><Probe open /></DataVersionProvider>)
-    await new Promise((r) => setTimeout(r, 10))
+    // Past the pause a landing waits for, which would read the list alone.
+    await act(async () => { await vi.advanceTimersByTimeAsync(OWN_PAUSE_MS + 1) })
     expect(getChildren).not.toHaveBeenCalledWith('b')
 
     await act(async () => { pending.resolve([listOf('a'), listOf('b')]) })

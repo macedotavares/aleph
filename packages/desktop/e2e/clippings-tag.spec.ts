@@ -1,4 +1,4 @@
-// Settings › PDFs (TASKS.md, App & settings, your answers of 2026-10-16 and
+// Settings › PDFs (TASKS.md, App & settings, the answers of 2026-10-16 and
 // 18): a default tag every clipping takes once it is chosen, kept on the
 // tag in the file as `:CLIPPINGS: on`; the clippings made before keep their
 // tags.

@@ -1,6 +1,6 @@
-// Scrolling up the Trash goes up, all the way (your recording of
-// 2026-11-16: "scrolling up in the trash was glitching out until i gave it a
-// good yank in the scroll wheel"). Its rows read their note and their task
+// Scrolling up the Trash goes up, all the way (a recording of
+// 2026-11-16: scrolling up in the Trash glitched until the wheel was given a
+// good yank). Its rows read their note and their task
 // box for themselves as they mounted and grew a moment later; the
 // browser's scroll anchoring moved the view down for the growth, which
 // carried the row out of the window before it was measured, and it mounted
@@ -9,7 +9,7 @@
 //
 // An entry's Restore and Delete for good wait for the pointer to settle on
 // it, then fade in, so a scroll under a still pointer shows none of them as
-// it passes (D123, your word of 2026-11-16); focus shows them at once.
+// it passes (D123, the word of 2026-11-16); focus shows them at once.
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'

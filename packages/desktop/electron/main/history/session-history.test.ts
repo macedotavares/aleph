@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { splitText } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
 import { writeFolderText } from '../org-sync/test-support.js'
@@ -20,10 +19,10 @@ import { workspaceKey } from '../workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 import { createGit } from './git.js'
 import { HISTORY_REPO, historyBundleDir, historyBundles } from './workspace-history.js'
+import { GIT } from '../../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
-const GIT = fileURLToPath(new URL('../../../node_modules/dugite/git/bin/git', import.meta.url))
 const NOTE = 'hh000000-0000-4000-a000-000000000001'
 const CAPTURE = 'cafe0000-0000-4000-a000-0000000000c1'
 const ORG = `* Root

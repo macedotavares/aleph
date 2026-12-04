@@ -7,7 +7,7 @@ describe('a node’s size from its links', () => {
     for (const d of [3, 20, 200, 2000]) expect(step(d)).toBeCloseTo(10 * Math.log(2), 0)
   })
 
-  it('draws showoff’s nodes apart: one link, Marta, Ximena, Phase 1', () => {
+  it('draws a large workspace’s nodes apart: nodes of 1, 24, 47 and 721 links', () => {
     expect(nodeRadiusFor(1)).toBeCloseTo(8.9, 1)
     expect(nodeRadiusFor(24)).toBeCloseTo(34.2, 1)
     expect(nodeRadiusFor(47)).toBeCloseTo(40.7, 1)

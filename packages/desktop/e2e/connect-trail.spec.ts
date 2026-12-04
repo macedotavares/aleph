@@ -2,7 +2,7 @@
 // menu opens the helper pane on the row (TQ5), its picker for Y offering only
 // the blocks a question from X reaches by what you wrote, and saying so when
 // it reaches nothing (What Connect… offers). Each path shows as the rows
-// Keep writes, "participantes → Duarte Vaz", the stop a link, the first
+// Keep writes, "participantes → Gil Moreira", the stop a link, the first
 // "from"; a link opens its node in the main view and the pane stays, and the
 // answer is no place in Back. Escape and × close its tab; a page opened to
 // the side takes a tab of its own, in front, and Connect's waits behind it
@@ -21,15 +21,15 @@ const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
 const id = (n: number) => `ct000000-0000-4000-a000-0000000000${String(n).padStart(2, '0')}`
 const MEET = id(1)
-const CAROL = id(2)
-const DUARTE = id(3)
+const BEA = id(2)
+const GIL = id(3)
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Kickoff Aurora
-${drawer(MEET, `:participantes: [[id:${CAROL}][Carolina Pires]]\n:participantes+: [[id:${DUARTE}][Duarte Vaz]]\n`)}*** Carolina Pires
-${drawer(CAROL)}*** Duarte Vaz
-${drawer(DUARTE)}*** a lonely row
+${drawer('00000000-0000-0000-0000-000000000008')}*** Kickoff Safira
+${drawer(MEET, `:participantes: [[id:${BEA}][Beatriz Lemos]]\n:participantes+: [[id:${GIL}][Gil Moreira]]\n`)}*** Beatriz Lemos
+${drawer(BEA)}*** Gil Moreira
+${drawer(GIL)}*** a lonely row
 ${drawer(id(4))}*** another lonely row
 ${drawer(id(5))}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
@@ -75,29 +75,29 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     await page.keyboard.press('Escape')
     await expect(pane(page)).toHaveCount(0)
 
-    // Carolina reaches the meeting, and Duarte through it, and nothing else;
+    // Beatriz reaches the meeting, and Gil through it, and nothing else;
     // typing searches those alone. × closes the pane.
-    await openConnect(page, 'Carolina Pires')
+    await openConnect(page, 'Beatriz Lemos')
     await expect(page.locator('.side-pane-bar .helper-pane-title')).toHaveText('Connect')
     await expect(page.locator('.side-pane-bar')).toHaveText('Connect')
     const titles = page.locator('.picker-item .suggestion-row-title')
     await expect(titles).toHaveCount(2)
-    await expect(titles.filter({ hasText: /^Kickoff Aurora$/ })).toHaveCount(1)
-    await expect(titles.filter({ hasText: /^Duarte Vaz$/ })).toHaveCount(1)
+    await expect(titles.filter({ hasText: /^Kickoff Safira$/ })).toHaveCount(1)
+    await expect(titles.filter({ hasText: /^Gil Moreira$/ })).toHaveCount(1)
     await page.keyboard.type('lonely')
     await expect(page.locator('.picker-empty')).toHaveText('No connected nodes match.')
     await page.keyboard.press('Escape')
     await page.locator('.side-pane').getByRole('button', { name: 'Close Connect' }).click()
     await expect(pane(page)).toHaveCount(0)
 
-    await connect(page, 'Carolina Pires', 'Duarte Vaz')
+    await connect(page, 'Beatriz Lemos', 'Gil Moreira')
     const first = pane(page).locator('.connect-result').first()
     await expect(first.locator('.disclosure-toggle-label')).toHaveText('3 stops')
     // The rows Keep writes, each stop a link, and nothing read into a row.
     await expect(first.locator('.block-editor-input')).toHaveText([
-      /^from → Carolina Pires/,
-      /^Reuniões → Kickoff Aurora/,
-      /^participantes → Duarte Vaz/,
+      /^from → Beatriz Lemos/,
+      /^Reuniões → Kickoff Safira/,
+      /^participantes → Gil Moreira/,
     ])
     await expect(first.locator('.inline-link')).toHaveCount(3)
 
@@ -106,7 +106,7 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     // returns to Home.
     await expect(pane(page).locator('.connect-result')).toHaveCount(1)
     await first.locator(`.inline-link[data-link-id="${MEET}"]`).click()
-    await expect(page.locator('.hoist-title')).toHaveText(['Kickoff Aurora'])
+    await expect(page.locator('.hoist-title')).toHaveText(['Kickoff Safira'])
     await expect(pane(page).locator('.connect-result')).toHaveCount(1)
     await page.keyboard.press('ControlOrMeta+[')
     await expect(rowOf(page, 'a lonely row')).toBeVisible()
@@ -115,11 +115,11 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     // A page opened to the side takes a tab of its own, in front; Connect's
     // waits behind it with its answer, and shows when its tab is chosen.
     const side = page.locator('.side-pane')
-    await rowOf(page, 'Duarte Vaz').click({ button: 'right' })
+    await rowOf(page, 'Gil Moreira').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
-    await expect(side.locator('.titlebar-tab .titlebar-tab-title')).toHaveText(['Connect', 'Duarte Vaz'])
-    await expect(side.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Duarte Vaz')
-    await expect(side.locator('.hoist-title', { hasText: 'Duarte Vaz' }).last()).toBeVisible()
+    await expect(side.locator('.titlebar-tab .titlebar-tab-title')).toHaveText(['Connect', 'Gil Moreira'])
+    await expect(side.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Gil Moreira')
+    await expect(side.locator('.hoist-title', { hasText: 'Gil Moreira' }).last()).toBeVisible()
     await expect(pane(page)).toBeHidden()
     await side.locator('.titlebar-tab', { hasText: 'Connect' }).locator('.titlebar-tab-title').click()
     await expect(pane(page).locator('.connect-result')).toHaveCount(1)
@@ -127,7 +127,7 @@ test('Connect… opens the helper pane on a row, and shows each path as the rows
     await side.getByRole('button', { name: 'Close Connect' }).click()
     await expect(pane(page)).toHaveCount(0)
     await expect(side.locator('.titlebar-tabs')).toHaveCount(0)
-    await expect(side.locator('.hoist-title').last()).toHaveText('Duarte Vaz')
+    await expect(side.locator('.hoist-title').last()).toHaveText('Gil Moreira')
   } finally {
     await ws.close()
   }
@@ -152,7 +152,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** Receitas de peixe
 ${drawer(FISH)}**** Dourada no forno com batatas e cebola
 ${drawer(BREAM)}*** Mais receitas de peixe
 ${drawer(MORE_FISH)}**** Dourada assada no forno com batatas e cebola roxa
-${drawer(OTHER_BREAM)}*** Reunião com a Lusomar sobre a loja online
+${drawer(OTHER_BREAM)}*** Reunião com a Marenor sobre a loja online
 ${drawer(MEETING)}*** Renovar o seguro do carro antes de março
 ${drawer(CAR)}*** Para ler: [[id:${FISH}][Receitas de peixe]], [[id:${MORE_FISH}][Mais receitas de peixe]], [[id:${MEETING}][a reunião]] e [[id:${CAR}][o seguro]]
 ${drawer(READING)}`
@@ -222,7 +222,7 @@ test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
   try {
     await gotoSection(page, 'Notebook')
     await indexed(page)
-    await rowOf(page, 'Reunião com a Lusomar sobre a loja online').click({ button: 'right' })
+    await rowOf(page, 'Reunião com a Marenor sobre a loja online').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Connect…' }).click()
     await expect(page.locator('.picker-search')).toBeFocused()
     // A phrase no row holds (TQ4): the text search alone lists nothing, and
@@ -237,23 +237,23 @@ test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
     await expect(titles.first()).toHaveText(/^Dourada (no|assada no) forno com batatas e cebola/)
     const picked = (await titles.first().textContent())!.trim()
     await page.keyboard.press('Enter')
-    await expect(pane(page).locator('.connect-question')).toHaveText(`Reunião com a Lusomar sobre a loja online → ${picked}`)
+    await expect(pane(page).locator('.connect-question')).toHaveText(`Reunião com a Marenor sobre a loja online → ${picked}`)
   } finally {
     await ws.close()
   }
 })
 
 // Four weekly meetings of one project between a person and a dashboard are
-// one way (your answer of 2026-11-14): the answer shows the cheapest, and
+// one way (the answer of 2026-11-14): the answer shows the cheapest, and
 // "and 3 more like it" opens the others under its rows.
 const RUI = id(20)
 const DASH = id(21)
 const WEEKLY = [id(22), id(23), id(24), id(25)]
 const MEETINGS = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Rui Vaz
-${drawer(RUI)}*** Dashboard de frota
-${drawer(DASH)}${WEEKLY.map((w, i) => `*** Weekly Norteline (${i + 1} Feb) on [[id:${DASH}][Dashboard de frota]]  :reunião:\n${drawer(w, `:participantes: [[id:${RUI}][Rui Vaz]]\n`)}`).join('')}** Tags
+${drawer('00000000-0000-0000-0000-000000000008')}*** Ivo Moreira
+${drawer(RUI)}*** Painel de encomendas
+${drawer(DASH)}${WEEKLY.map((w, i) => `*** Weekly Norteline (${i + 1} Feb) on [[id:${DASH}][Painel de encomendas]]  :reunião:\n${drawer(w, `:participantes: [[id:${RUI}][Ivo Moreira]]\n`)}`).join('')}** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** reunião
 ** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** participantes
@@ -264,7 +264,7 @@ test('paths the same way fold under the cheapest, and "and 3 more like it" opens
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await connect(page, 'Rui Vaz', 'Dashboard de frota')
+    await connect(page, 'Ivo Moreira', 'Painel de encomendas')
     // One route: the four meetings are one way.
     const top = pane(page).locator('.connect-result').first()
     const fold = top.locator('.connect-alike > .disclosure-toggle')
@@ -289,9 +289,9 @@ const WHEN_V = id(43)
 const VALUE_ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Kiln session
-${drawer(MEET_V, `:attendees: [[id:${CAROL_V}][Ines Rocha]]\n:finding: [[id:${FACT_V}][Raised the firing curve]]\n:held: [[id:${WHEN_V}][2026-11-20]]\n`)}**** Raised the firing curve
+${drawer(MEET_V, `:attendees: [[id:${CAROL_V}][Lena Barros]]\n:finding: [[id:${FACT_V}][Raised the firing curve]]\n:held: [[id:${WHEN_V}][2026-11-20]]\n`)}**** Raised the firing curve
 ${drawer(FACT_V, ':KIND: value\n')}**** 2026-11-20
-${drawer(WHEN_V, ':KIND: value\n')}*** Ines Rocha
+${drawer(WHEN_V, ':KIND: value\n')}*** Lena Barros
 ${drawer(CAROL_V)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** attendees
 ${drawer(id(50), ':TYPE: free\n:VALUES: nodes\n:INVERSE: Sessions\n')}*** finding
@@ -303,7 +303,7 @@ test('Connect…, with nothing typed, lists a value typed in a field, a Date val
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await openConnect(page, 'Ines Rocha')
+    await openConnect(page, 'Lena Barros')
     const titles = page.locator('.picker-item .suggestion-row-title')
     await expect(titles.filter({ hasText: /^Kiln session$/ })).toHaveCount(1)
     await expect(titles.filter({ hasText: /^Raised the firing curve$/ })).toHaveCount(1)

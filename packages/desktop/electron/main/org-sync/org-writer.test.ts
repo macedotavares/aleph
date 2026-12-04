@@ -180,6 +180,24 @@ function copyAsLink(db: Database): (blockId: string, parentId: string) => boolea
 }
 
 /**
+ * `count` steps of a walk's operations, `check` after each. A statement's native memory goes back when the process
+ * yields, as the app does between requests; a loop that never yields keeps it. A refused operation (a move into its own
+ * subtree, a name taken) changes nothing, or rolls back what it began.
+ */
+async function walkSteps(walk: Pick<ReturnType<typeof walkOps>, 'ops' | 'at' | 'pick'>, check: Check, count: number): Promise<void> {
+  const { ops, at, pick } = walk
+  for (at.n = 0; at.n < count; at.n++) {
+    if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+    try {
+      pick(ops)()
+    } catch {
+      // Refused: nothing changed.
+    }
+    check(`step ${at.n}`)
+  }
+}
+
+/**
  * `fn` on SOURCE's workspace, its times read and written in `zone`, the
  * Mac's unless named. The writer keeps `held` files at most: each file it
  * lets go starts again from its text as the saves left it. With `job`, each
@@ -600,15 +618,7 @@ describe('away from home (docs/plans/home-time-zone.md)', () => {
       await withWorkspace(async (ctx, check) => {
         expect({ indexZone: readIndexZone(ctx.db), clockMinutesBehindUtc: new Date(Date.UTC(2026, 8, 15, 9)).getTimezoneOffset() }).toEqual({ indexZone: 'Europe/Lisbon', clockMinutesBehindUtc: 60 })
         const { ops, at, pick } = walkOps(ctx, seeded(0x5eed))
-        for (at.n = 0; at.n < 500; at.n++) {
-          if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
-          try {
-            pick(ops)()
-          } catch {
-            // A refused operation changes nothing.
-          }
-          check(`step ${at.n}`)
-        }
+        await walkSteps({ ops, at, pick }, check, 500)
       }, 'Europe/Lisbon')
     } finally {
       if (was === undefined) delete process.env['TZ']
@@ -626,15 +636,7 @@ describe('a save by heading (EA15b, docs/plans/ea15-the-budgets.md, part 1)', ()
     await withWorkspace(
       async (ctx, check) => {
         const { ops, at, pick } = walkOps(ctx, seeded(0x15b + seed))
-        for (at.n = 0; at.n < 1000; at.n++) {
-          if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
-          try {
-            pick(ops)()
-          } catch {
-            // A refused operation changes nothing.
-          }
-          check(`step ${at.n}`)
-        }
+        await walkSteps({ ops, at, pick }, check, 1000)
       },
       hostTimeZone(),
       1,
@@ -1295,18 +1297,7 @@ describe('a random walk over the same operations', () => {
   it.each(Array.from({ length: SEEDS }, (_, i) => FIRST_SEED + i))('2,000 steps, each save equal to a full render (seed %i)', async seed => {
     await withWorkspace(async (ctx, check) => {
       const { ops, at, pick, clipboardSteps } = walkOps(ctx, seeded(0x5eed + seed))
-      for (at.n = 0; at.n < 2000; at.n++) {
-        // A statement's native memory goes back when the process yields, as
-        // the app does between requests; a loop that never yields keeps it.
-        if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
-        try {
-          pick(ops)()
-        } catch {
-          // A refused operation (a move into its own subtree, a name taken)
-          // changes nothing, or rolls back what it began.
-        }
-        check(`step ${at.n}`)
-      }
+      await walkSteps({ ops, at, pick }, check, 2000)
       expect(clipboardSteps()).toBeGreaterThan(100)
       // Some checks left a catch-up's steps rendered and not written, for
       // the walk's next write and its save to meet (EA15b part 2e).
@@ -1333,15 +1324,7 @@ describe('a large save, handed over (EA15b part 3)', () => {
     await withWorkspace(
       async (ctx, check) => {
         const { ops, at, pick } = walkOps(ctx, seeded(0x5eed + 1))
-        for (at.n = 0; at.n < 2000; at.n++) {
-          if (at.n % 100 === 0) await new Promise(resolve => setImmediate(resolve))
-          try {
-            pick(ops)()
-          } catch {
-            // A refused operation changes nothing.
-          }
-          check(`step ${at.n}`)
-        }
+        await walkSteps({ ops, at, pick }, check, 2000)
       },
       hostTimeZone(),
       undefined,

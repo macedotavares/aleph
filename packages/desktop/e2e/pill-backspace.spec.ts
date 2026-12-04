@@ -14,13 +14,13 @@ const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:E
 const SOURCE = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** Groceries
-*** Rafael  :pessoa:
+*** Eduardo  :pessoa:
 ${drawer('dc000000-0000-4000-a000-000000000001')}*** Today
 ** Tags
 ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
 `
 
-/** A new row under "Today", holding `before`, a mention of Rafael and `after`. */
+/** A new row under "Today", holding `before`, a mention of Eduardo and `after`. */
 async function mentionRow(page: Page, before: string, after: string) {
   await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
   await page.locator('.block-editor-input', { hasText: /^Today$/ }).first().click()
@@ -29,8 +29,8 @@ async function mentionRow(page: Page, before: string, after: string) {
   // The new row takes the caret once it mounts.
   await page.waitForTimeout(400)
   if (before) await page.keyboard.type(before, { delay: 40 })
-  await page.keyboard.type('@Rafa', { delay: 40 })
-  await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Rafael')
+  await page.keyboard.type('@Edua', { delay: 40 })
+  await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('Eduardo')
   await page.keyboard.press('Enter')
   if (after) await page.keyboard.type(after, { delay: 40 })
 }
@@ -51,17 +51,17 @@ test('Backspace takes the text, then the space, then the pill, then the row', as
   try {
     const { page } = ws
     await mentionRow(page, '', ' more')
-    await expect.poll(() => focused(page)).toEqual({ text: 'Rafael more', pillSelected: false })
+    await expect.poll(() => focused(page)).toEqual({ text: 'Eduardo more', pillSelected: false })
     const rows = page.locator('.outline-item-row[data-row-key]')
     const withMention = await rows.count()
 
     for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace')
-    await expect.poll(() => focused(page)).toEqual({ text: 'Rafael ', pillSelected: false })
+    await expect.poll(() => focused(page)).toEqual({ text: 'Eduardo ', pillSelected: false })
     // The space, which the pill used to skip.
     await page.keyboard.press('Backspace')
-    await expect.poll(() => focused(page)).toEqual({ text: 'Rafael', pillSelected: false })
+    await expect.poll(() => focused(page)).toEqual({ text: 'Eduardo', pillSelected: false })
     await page.keyboard.press('Backspace')
-    await expect.poll(() => focused(page)).toEqual({ text: 'Rafael', pillSelected: true })
+    await expect.poll(() => focused(page)).toEqual({ text: 'Eduardo', pillSelected: true })
     // The pill goes, and the row it was all of goes with it.
     await page.keyboard.press('Backspace')
     await expect(rows).toHaveCount(withMention - 1)
@@ -76,16 +76,16 @@ test('Delete from the start takes a leading space before the pill', async () => 
   try {
     const { page } = ws
     await mentionRow(page, ' ', '')
-    await expect.poll(() => focused(page)).toEqual({ text: ' Rafael', pillSelected: false })
+    await expect.poll(() => focused(page)).toEqual({ text: ' Eduardo', pillSelected: false })
     const rows = page.locator('.outline-item-row[data-row-key]')
     const withMention = await rows.count()
 
     // Cmd+← goes to the start of the line, before the space.
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.keyboard.press('Delete')
-    await expect.poll(() => focused(page)).toEqual({ text: 'Rafael', pillSelected: false })
+    await expect.poll(() => focused(page)).toEqual({ text: 'Eduardo', pillSelected: false })
     await page.keyboard.press('Delete')
-    await expect.poll(() => focused(page)).toEqual({ text: 'Rafael', pillSelected: true })
+    await expect.poll(() => focused(page)).toEqual({ text: 'Eduardo', pillSelected: true })
     await page.keyboard.press('Delete')
     await expect(rows).toHaveCount(withMention - 1)
   } finally {

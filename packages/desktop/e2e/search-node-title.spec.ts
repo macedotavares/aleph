@@ -1,8 +1,8 @@
 // A new search node's title starts empty, with "Untitled search" drawn in
 // grey where it would be. The first key typed replaces the words.
 //
-// Reported 2026-09-25: "the placeholder title "(Untitled Search)" should be
-// grey, and immediately overwritten by whatever the user types after "? "."
+// Reported 2026-09-25: the placeholder title should be grey, and overwritten
+// at once by whatever is typed after "? ".
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

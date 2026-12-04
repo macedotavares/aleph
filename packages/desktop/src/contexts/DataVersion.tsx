@@ -357,10 +357,10 @@ const NEW_ROW_DEPTH = 4
  * A change set no edit of this window takes lands by itself once its writes
  * pause this long: a write fired with no bump still reaches the screen.
  */
-const OWN_PAUSE_MS = 100
+export const OWN_PAUSE_MS = 100
 
 /** Another window's change sets land once its writes pause this long (W1). */
-const OTHER_PAUSE_MS = 50
+export const OTHER_PAUSE_MS = 50
 
 /**
  * What a landing brings: the lists its edit names, read wherever they are,

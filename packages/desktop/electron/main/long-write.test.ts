@@ -11,6 +11,12 @@
 // A slice here is one step, with 5 ms between two (`ALEPH_SLICE_MS=0`,
 // `ALEPH_SLICE_PAUSE_MS=5`): the clock is the test's, so a slice sized by
 // time would never end.
+//
+// A case fails on the app's own check of the saves (`divergence()`, `org-write-divergence.log`): the files the saves
+// wrote against a full render of the folder, one serializer on both sides, so a change to what it writes, made alike
+// on both, passes the check (test audit MD11). What the serializer writes is held by the cases that write an expected
+// text: org's round trips (leaner-files, properties-outline, drawer-times) and org-sync's serialize-canonical,
+// bare-link-lines, row-ids-and-times and emacs-roundtrip.
 
 import { listRowsApart } from '../../test-support/list-rows.js'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

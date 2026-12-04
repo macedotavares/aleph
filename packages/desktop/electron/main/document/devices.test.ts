@@ -7,6 +7,18 @@
 // merge leaves say (`repairs.ts`): one place for a row moved two ways, and
 // no row under itself. Each device's document reads as its own index after
 // its writes, whatever its takes changed under its translator.
+//
+// The two devices run one reader (`DocumentReader`), and each side of a
+// comparison is read through it, so a change to what the reader keeps, made
+// alike on both, passes the walks (test audit MC5). What it keeps is held by
+// reader-columns.test.ts, against the index's own columns and tables, and by
+// the cases here that read what a take carried, with their answers written
+// out: "a row's text edited on both" reads the later text, the copy beside it
+// and the copy's note on each device, the moves read where each row ends,
+// and the three cases of "a take through the record while this device
+// writes" that keep another device's change read the note it wrote. With
+// `note` taken out of the reader's `OWN` (Table 2.1, row 32 of
+// docs/test-audit.md), every walk here passed, and those three failed (ME5).
 
 import { listRowsApart } from '../../../test-support/list-rows.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -19,8 +31,8 @@ import { blobId, recordOrgFiles } from '../org-file-state.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
-import { throughFolder } from '../org-sync/test-support.js'
 import { TEMPLATE_KIND } from '@aleph/org'
+import { keepTrail } from '../services/trail-keep.js'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, ensureTagContainer, getBlockProperties, getOrCreateDate, hideBlockField, renameTag, setBlockNote, setTaskState, updateBlock, updatePropertyDefinition } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
@@ -42,7 +54,6 @@ import {
   PERSON,
   PROJECT,
   SHARED,
-  SOURCE,
   STATUS,
   STEP,
   TAGS,
@@ -56,79 +67,13 @@ import {
 import { WorkspaceDocument } from './document.js'
 import { runTakeImport } from './take-import.js'
 import { differences, documentState, indexState, layoutOps, type State } from './test-support.js'
-
-interface Device {
-  ctx: Ctx
-  doc: WorkspaceDocument
-  clock: { now: number }
-  /** Whether it writes the files, which settles what a merge leaves (§6). */
-  role: { writes: boolean }
-  /** Its index folder in app data, where its `document.db` lives (part 8c's import job opens it). */
-  dir?: string
-}
-
-/**
- * Two devices over one folder, each seeded from the walk's workspace as
- * Aleph saves it: a load gives a heading the file names no id for a new
- * one each time (a tag's `Fields`), and a seed is a function of the files
- * Aleph saved. Everything goes after `fn`. Each writes the files unless
- * `writes` says otherwise.
- */
-async function withDevices(fn: (a: Device, b: Device) => void | Promise<void>, writes: readonly [boolean, boolean] = [true, true]): Promise<void> {
-  const root = mkdtempSync(join(tmpdir(), 'aleph-devices-'))
-  const zone = hostTimeZone()
-  const folder = join(root, 'folder')
-  const made: Device[] = []
-  try {
-    const first = openDatabase(join(root, 'source'))
-    loadWorkspace(first, throughFolder(SOURCE, zone), { zone })
-    const text = renderWorkspace(first).text
-    first.close()
-    for (const [i, name] of ['a', 'b'].entries()) {
-      const dir = join(root, name)
-      const db = openDatabase(dir)
-      loadWorkspace(db, text, { zone })
-      const clock = { now: Date.UTC(2026, 10, 5, 12) }
-      const role = { writes: writes[i]! }
-      const doc = new WorkspaceDocument(db, { dir, folder, zone, later: () => {}, now: () => clock.now, writes: () => role.writes })
-      doc.open()
-      doc.settle()
-      doc.store.takeOutbox()
-      made.push({ ctx: { db, requestOrgSync: () => {} }, doc, clock, role, dir })
-    }
-    await fn(made[0]!, made[1]!)
-  } finally {
-    for (const d of made) {
-      d.doc.close()
-      d.ctx.db.close()
-    }
-    rmSync(root, { recursive: true, force: true })
-  }
-}
-
-/** What `d` wrote reaches its document and its log. */
-function settled(d: Device): void {
-  d.doc.changed()
-  d.doc.settle()
-  d.doc.saved()
-}
+import { exchange, same, settled, withDevices, type Device } from '../../../test-support/devices.js'
 
 /** `id` moved from under `from` to the end of `to` on `d`, a minute after its last write. */
 function move(d: Device, id: string, from: string, to: string): void {
   d.clock.now += 60_000
   movePlacement(d.ctx, placementOf(d.ctx.db, id, from), to, positionAfterLast(d.ctx.db, to))
   settled(d)
-}
-
-/** Each takes the other's, and what that writes back, until neither writes. */
-function exchange(both: readonly Device[]): void {
-  for (let pass = 0; pass < 6; pass++) {
-    let wrote = false
-    for (const d of both) if (d.doc.take() !== null) wrote = true
-    for (const d of both) settled(d)
-    if (!wrote) return
-  }
-  throw new Error('the devices still write after six passes')
 }
 
 /** The parents `id` stands under outside the Library, in id order. */
@@ -150,6 +95,29 @@ function cycles(db: Ctx['db']): string[] {
     )
     .pluck()
     .all() as string[]
+}
+
+/** Each takes the other's, and what that writes back, until neither writes (four passes at most). */
+function takeEachOther(both: readonly Device[]): void {
+  for (let pass = 0; pass < 4; pass++) {
+    let wrote = false
+    for (const d of both) {
+      d.doc.take()
+      d.doc.settle()
+      d.doc.saved()
+    }
+    for (const d of both) if (d.doc.take() !== null) wrote = true
+    for (const d of both) d.doc.settle()
+    if (!wrote) break
+  }
+}
+
+/** After a round: each document reads as its own index, the two documents and the two indexes read alike, and no row stands under itself. */
+function roundHolds(a: Device, b: Device, label: string): void {
+  for (const d of [a, b]) expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `${label}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
+  expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
+  expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
+  expect(cycles(a.ctx.db), label).toEqual([])
 }
 
 /**
@@ -195,12 +163,6 @@ function crossing(a: Device, b: Device, live: () => string[], random: () => numb
   }
 }
 
-/** Both devices read alike: their documents and their indexes. */
-function same(a: Device, b: Device, label: string): void {
-  expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
-  expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
-  for (const d of [a, b]) expect(listRowsApart(d.ctx.db, label)).toBe('')
-}
 
 describe('the crossings (EA13b, §5)', () => {
   it('a row moved two ways keeps the later move', async () => {
@@ -799,22 +761,9 @@ describe('another device (EA13b)', () => {
           d.doc.saved()
         }
         // Then each takes the other's, and what that writes back, until neither writes.
-        for (let pass = 0; pass < 4; pass++) {
-          let wrote = false
-          for (const d of both) {
-            d.doc.take()
-            d.doc.settle()
-            d.doc.saved()
-          }
-          for (const d of both) if (d.doc.take() !== null) wrote = true
-          for (const d of both) d.doc.settle()
-          if (!wrote) break
-        }
+        takeEachOther(both)
         const label = `round ${round}`
-        for (const d of both) expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `${label}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
-        expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
-        expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
-        expect(cycles(a.ctx.db), label).toEqual([])
+        roundHolds(a, b, label)
         // The files the writer saves load back as its index (EA13d's probe),
         // by hand with `DEVICES_LOAD=1` until the kinds it finds are closed.
         if (LOAD_EACH_ROUND) expect(loadsAsSaved(a.ctx.db), `${label}, a load of a's files`).toEqual([])
@@ -849,6 +798,24 @@ describe('another device (EA13b)', () => {
       b.doc.settle()
       expect(b.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(typed)).toBe('Shot on film, in March')
       expect(times(typed)).toEqual({ created_at: minute(made), updated_at: minute(edited) })
+    })
+  })
+
+  // A kept trail's ends keep their labels in the document only where they differ
+  // from their node's (TQ3): the device that takes the trail gives each end its node's label (MC9).
+  it('takes a kept trail with its ends labelled by their nodes', async () => {
+    await withDevices((a, b) => {
+      keepTrail(a.ctx, { from: MENTION, to: PERSON, path: { stops: [MENTION, PERSON], hops: [{ kind: 'link', reason: 'mentions' }] } })
+      settled(a)
+      b.doc.take()
+      b.doc.settle()
+      const ends = (d: Device) => d.ctx.db.prepare('SELECT from_id, from_label, to_id, to_label FROM block_trails').all() as Array<Record<string, string>>
+      const [trail] = ends(b)
+      expect(ends(a)).toHaveLength(1)
+      expect(ends(b)).toEqual(ends(a))
+      expect([trail?.['from_id'], trail?.['to_id']]).toEqual([MENTION, PERSON])
+      expect(trail?.['from_label']).not.toBe('')
+      expect(trail?.['to_label']).not.toBe('')
     })
   })
 
@@ -1033,12 +1000,18 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
         settled(a)
         a.doc.settle()
       }
+      // A row the writer holds that the files it saved leave out, made before the base: the logs
+      // name nothing of it past the base, so the join finds it in the document alone (MC9).
+      const early = createBlock(a.ctx, 'A row the saved files leave out', null, HOME_BLOCK_ID, 'zz').block.id
+      settled(a)
+      exchange([a, b])
       rebase()
       const base = a.doc.folder.latestBase()!.version
       expect(a.doc.held(), 'no files saved since the base').toBeNull()
       // The files as the writer saved them, the trash file beside them.
       const saved = renderWorkspace(a.ctx.db)
-      const text = saved.text
+      const text = saved.text.replace(/^\*+ A row the saved files leave out\n:PROPERTIES:\n(?:.*\n)*?:END:\n/m, '')
+      expect(text).not.toContain('A row the saved files leave out')
       const trash = renderTrash(a.ctx.db, saved.written).text
       const recordFiles = (db: Ctx['db'], content: string) =>
         recordOrgFiles(db, new Map([['home.org', { blob: blobId(content), size: content.length, mtimeMs: 0 }]]), [], { all: [] }, 'test')
@@ -1070,6 +1043,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
         doc.open()
         doc.settle()
         expect(doc.joined).toBe(joined)
+        expect(db.prepare('SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?').get(early, HOME_BLOCK_ID)).toBeDefined()
         // Nothing of a seed of its own: what it holds is the others'.
         expect(doc.store.takeOutbox()).toEqual([])
         expect(differences(documentState(c.doc.store), documentState(a.doc.store))).toEqual([])
@@ -1528,22 +1502,9 @@ describe('a take through the record while this device writes (EA15b part 7)', ()
         b.doc.settle()
         b.doc.saved()
         // Then each takes the other's, and what that writes back, until neither writes.
-        for (let pass = 0; pass < 4; pass++) {
-          let wrote = false
-          for (const d of both) {
-            d.doc.take()
-            d.doc.settle()
-            d.doc.saved()
-          }
-          for (const d of both) if (d.doc.take() !== null) wrote = true
-          for (const d of both) d.doc.settle()
-          if (!wrote) break
-        }
+        takeEachOther(both)
         const label = `round ${round}`
-        for (const d of both) expect(differences(documentState(d.doc.store), indexState(d.ctx.db)), `${label}, ${d === a ? 'a' : 'b'}'s own`).toEqual([])
-        expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
-        expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
-        expect(cycles(a.ctx.db), label).toEqual([])
+        roundHolds(a, b, label)
         for (const d of both) expect(listRowsApart(d.ctx.db, label)).toBe('')
       }
       // The walk landed takes, and wrote between their steps.

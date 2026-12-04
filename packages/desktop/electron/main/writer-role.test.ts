@@ -12,7 +12,6 @@ import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFile
 import { tmpdir } from 'node:os'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createGit } from './history/git.js'
 import { HISTORY_REPO } from './history/workspace-history.js'
 import { workspaceKey } from './workspace-index.js'
@@ -32,6 +31,7 @@ import { WriteLine } from './services/write-line.js'
 import { holderLabels } from '../../test-support/org-text.js'
 import { LABELS_NOTE_FILE } from './labels-note.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { sleep, waitUntil, GIT } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
@@ -80,14 +80,7 @@ const idsOf = (s: WorkspaceSession, content: string) =>
 const file = () => readFileSync(org, 'utf8')
 /** A write from a window: your gesture on that computer. */
 const typeOn = (s: WorkspaceSession, id: string, text: string) => asWindow(1, () => updateBlock(ctxOf(s), id, text, null))
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-async function until(check: () => boolean, ms = 15_000): Promise<void> {
-  const end = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > end) throw new Error('timed out')
-    await sleep(50)
-  }
-}
+const until = (check: () => boolean, ms = 15000) => waitUntil(check, ms, 50)
 
 /** Two computers, the first of them writing the files, used last. */
 async function two(): Promise<[writer: WorkspaceSession, other: WorkspaceSession]> {
@@ -640,7 +633,6 @@ describe("the folder's copies (EA13c)", () => {
 })
 
 describe('one History (EA13c)', () => {
-  const GIT = fileURLToPath(new URL('../../node_modules/dugite/git/bin/git', import.meta.url))
   const repoOf = (name: string) => join(root, `app-${name}`, 'workspaces', workspaceKey(folder), HISTORY_REPO)
   const git = (name: string, args: string[]) => createGit(GIT, repoOf(name)).runSync(args).trim()
   const mainOf = (name: string) => git(name, ['rev-parse', 'main'])

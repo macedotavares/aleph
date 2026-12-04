@@ -13,17 +13,17 @@ import { elementInk } from './ink.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
-const LARDO = 'ie000000-0000-4000-a000-000000000001'
+const HARTWELL = 'ie000000-0000-4000-a000-000000000001'
 const COMPANY = 'ie000000-0000-4000-a000-000000000011'
 const SITE = 'ie000000-0000-4000-a000-000000000013'
 
 const ORG = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Lardo
-${drawer(LARDO)}*** Ana
-${drawer('ie000000-0000-4000-a000-000000000002', `:company: [[id:${LARDO}][Lardo]]\n`)}*** Rui
-${drawer('ie000000-0000-4000-a000-000000000003', `:company: [[id:${LARDO}][Lardo]]\n`)}*** The office
-${drawer('ie000000-0000-4000-a000-000000000004', `:site: [[id:${LARDO}][Lardo]]\n`)}** Properties
+${drawer('00000000-0000-0000-0000-000000000008')}*** Hartwell
+${drawer(HARTWELL)}*** Ana
+${drawer('ie000000-0000-4000-a000-000000000002', `:company: [[id:${HARTWELL}][Hartwell]]\n`)}*** Rui
+${drawer('ie000000-0000-4000-a000-000000000003', `:company: [[id:${HARTWELL}][Hartwell]]\n`)}*** The office
+${drawer('ie000000-0000-4000-a000-000000000004', `:site: [[id:${HARTWELL}][Hartwell]]\n`)}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** company
 ${drawer(COMPANY, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:INVERSE: People\n')}*** site
 ${drawer(SITE, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n')}`
@@ -34,11 +34,11 @@ test('a node lists who points at it under the field’s name, and the name is se
   const org = () => workspaceText(ws.dir)
   try {
     await gotoSection(page, 'Notebook')
-    await page.locator(`.outline-item-row[data-row-block-id="${LARDO}"] .outline-item-bullet`).first().dblclick()
-    await expect(page.locator('.hoist-title')).toHaveText(['Lardo'])
+    await page.locator(`.outline-item-row[data-row-block-id="${HARTWELL}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Hartwell'])
     const people = page.locator('.inverse-relations-section .references-subsection', { hasText: 'People' })
     await expect(people).toBeVisible()
-    // Below the page's content, above References, under a heading of its own (your answer of 2026-11-17).
+    // Below the page's content, above References, under a heading of its own (the answer of 2026-11-17).
     const relations = page.locator('.inverse-relations-section')
     await expect(relations.locator('.references-heading')).toHaveText('Relations')
     const box = (await relations.boundingBox())!
@@ -77,8 +77,8 @@ test('a node lists who points at it under the field’s name, and the name is se
       await page.locator('.breadcrumb-bar .crumb').first().click()
       await page.waitForTimeout(200)
     }
-    await page.locator(`.outline-item-row[data-row-block-id="${LARDO}"] .outline-item-bullet`).first().dblclick()
-    await expect(page.locator('.hoist-title')).toHaveText(['Lardo'])
+    await page.locator(`.outline-item-row[data-row-block-id="${HARTWELL}"] .outline-item-bullet`).first().dblclick()
+    await expect(page.locator('.hoist-title')).toHaveText(['Hartwell'])
     const places = page.locator('.inverse-relations-section .references-subsection', { hasText: 'Places' })
     await expect(places.locator('.block-editor-input', { hasText: /^The office$/ })).toBeVisible()
   } finally {
@@ -263,12 +263,12 @@ test('under a row a group shows 20 of its entries, and Show more… 20 more', as
   // once held the window 340 ms opening Phase 1's row (2026-11-19).
   const holders = Array.from({ length: 25 }, (_, i) => {
     const n = String(i + 1).padStart(2, '0')
-    return `*** Holder ${n}\n${drawer(`ie000000-0000-4000-a000-0000000001${n}`, `:company: [[id:${LARDO}][Lardo]]\n`)}`
+    return `*** Holder ${n}\n${drawer(`ie000000-0000-4000-a000-0000000001${n}`, `:company: [[id:${HARTWELL}][Hartwell]]\n`)}`
   }).join('')
   const org = `* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
-${drawer('00000000-0000-0000-0000-000000000008')}*** Lardo
-${drawer(LARDO)}**** a row of its own, so the row opens
+${drawer('00000000-0000-0000-0000-000000000008')}*** Hartwell
+${drawer(HARTWELL)}**** a row of its own, so the row opens
 ${holders}** Properties
 ${drawer('00000000-0000-0000-0000-000000000005')}*** company
 ${drawer(COMPANY, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:INVERSE: People\n')}`
@@ -276,8 +276,8 @@ ${drawer(COMPANY, ':TYPE: free\n:MULTI: false\n:VALUES: nodes\n:INVERSE: People\
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await page.locator(`.outline-item-row[data-row-block-id="${LARDO}"] .outline-item-toggle`).first().click()
-    // Lardo's row is the one with Relations on Home.
+    await page.locator(`.outline-item-row[data-row-block-id="${HARTWELL}"] .outline-item-toggle`).first().click()
+    // Hartwell's row is the one with Relations on Home.
     const people = page.locator('.inverse-relations-section .references-subsection', { hasText: 'People' })
     await expect(people.locator('.disclosure-toggle-count')).toHaveText('(25)')
     const entries = people.locator('.block-editor-input', { hasText: /^Holder \d\d$/ })

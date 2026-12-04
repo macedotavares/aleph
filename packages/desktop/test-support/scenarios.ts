@@ -26,6 +26,10 @@ import {
   setBlockNote,
   updateBlock,
   updatePropertyDefinition,
+  deletePropertyDefinition,
+  linkUnlinkedMention,
+  putTagBackOnBlocks,
+  removeTagFromBlocks,
   bindTypedFieldRow,
   unbindTypedFieldRow,
 } from '../electron/main/services/blocks.js'
@@ -36,15 +40,18 @@ import { runMigrations, seedIfNeeded } from '../electron/main/db/index.js'
 import { applyRestoreReceipt, restoreVersion } from '../electron/main/history/restore.js'
 import { loadWorkspace } from '../electron/main/org-sync/load.js'
 import { serializeWorkspace } from '../electron/main/org-sync/sync.js'
+import { reifyPlacementToWrapper } from '../electron/main/services/placements.js'
 import { applyOutlineEdit } from '../electron/main/services/outline-edit.js'
 import { moveFilling } from '../electron/main/services/field-from-parent.js'
-import { rebindValue } from '../electron/main/services/value-removal.js'
+import { rebindValue, removeValue, restoreRemovedValue } from '../electron/main/services/value-removal.js'
 import { applyChildTags, setTagChildTag } from '../electron/main/services/tag-children.js'
-import { trashBlock } from '../electron/main/services/trash.js'
+import { restoreBlocks, trashBlock, trashBlocks } from '../electron/main/services/trash.js'
+import { emptyTrash } from '../electron/main/services/trash-view.js'
+import { clearGraphPositions } from '../electron/main/services/graph-kept.js'
 import { fillFieldDefault } from '../electron/main/services/field-defaults.js'
 import { fileCapture } from '../electron/main/services/quick-capture.js'
 import { setOwnTagRole } from '../electron/main/services/own-roles.js'
-import { restoreTaskFields, setTagTask } from '../electron/main/services/tag-tasks.js'
+import { restoreTaskFields, setTagTask, undoTagTask } from '../electron/main/services/tag-tasks.js'
 import { undoRepeat } from '../electron/main/services/task-repeat.js'
 import { clearTemplateMarks, replaceTag, restoreTemplateMarks } from '../electron/main/services/tag-replace.js'
 import { noteCopyTakenOut, restoreTemplateDeclines } from '../electron/main/services/template-declines.js'
@@ -62,6 +69,7 @@ import {
   HOME,
   MENTION,
   NOTE_TAG,
+  PERSON,
   PROJECT,
   STATUS,
   STEP,
@@ -373,5 +381,87 @@ const GAP_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check
   ],
 ]
 
-/** The writer's cases, then the gaps'. */
-export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS] as const
+// The calls that change many rows at once, and the ones undoing them (audit W26): each walk holds the saves, the
+// change sets, the kept lists, the Graph, the document and the devices to them after each step.
+const MANY_ROWS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Check) => void]> = [
+  [
+    'after rows trashed in one call, some brought back in one call, and the trash emptied (audit W26)',
+    (ctx, check) => {
+      const rows = ['one', 'two', 'three'].map((text, i) => createBlock(ctx, `Row ${text}`, null, HOME, `zz${String(i)}`).block.id)
+      check('three rows made')
+      trashBlocks(ctx, rows)
+      check('three rows trashed in one call')
+      restoreBlocks(ctx, rows.slice(0, 2))
+      check('two brought back in one call')
+      trashBlocks(ctx, rows.slice(0, 2))
+      check('the two trashed again in one call')
+      emptyTrash(ctx)
+      check('the trash emptied')
+    },
+  ],
+  [
+    'after a tag taken off many rows in one call and put back on them in one call (audit W26)',
+    (ctx, check) => {
+      const rows = ['one', 'two', 'three'].map((text, i) => createBlock(ctx, `Row ${text}`, null, HOME, `zz${String(i)}`).block.id)
+      for (const id of rows) addTag(ctx, id, 'idea')
+      check('a tag on three rows')
+      const taken = removeTagFromBlocks(ctx, 'idea', rows)
+      check('the tag taken off all three in one call')
+      putTagBackOnBlocks(
+        ctx,
+        'idea',
+        rows.map((blockId, i) => ({ blockId, ...(taken[i] === undefined ? {} : { boxes: taken[i] }) })),
+      )
+      check('the tag put back on all three in one call')
+    },
+  ],
+  [
+    'after a tag’s checkbox setting undone from its receipt (audit W26)',
+    (ctx, check) => {
+      const set = setTagTask(ctx, TASK, { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
+      check('the checkbox mapped onto a field')
+      undoTagTask(ctx, TASK, set)
+      check('the setting undone')
+      const cleared = setTagTask(ctx, TASK, null)
+      check('the setting cleared')
+      undoTagTask(ctx, TASK, cleared)
+      check('the clearing undone')
+    },
+  ],
+  [
+    'after a value removed and brought back, and a field deleted (audit W26)',
+    (ctx, check) => {
+      const status = getBlockProperties(ctx, WRITE).find((p) => p.propertyId === STATUS)
+      if (status === undefined) throw new Error('no status row')
+      addPropertyValue(ctx, status, 'Done', DONE)
+      const done = getBlockProperties(ctx, WRITE).find((p) => p.propertyId === STATUS)?.values[0]
+      if (done === undefined) throw new Error('the value was not made')
+      const removed = removeValue(ctx, done.id, true)
+      check('a value removed')
+      restoreRemovedValue(ctx, status, done.value, done.refBlockId, removed.trashed ?? '')
+      check('the removal undone')
+      const due = createPropertyDefinition(ctx, 'due', 'free', false)
+      check('a field made')
+      deletePropertyDefinition(ctx, due.id)
+      check('the field deleted')
+    },
+  ],
+  [
+    'after a mention linked, a place made a wrapper, and the Graph’s places cleared (audit W26)',
+    (ctx, check) => {
+      updateBlock(ctx, STEP, 'Lunch with Ana soon', null)
+      check('a row naming Ana')
+      linkUnlinkedMention(ctx, STEP, PERSON)
+      check('the mention linked')
+      // A wrapper with nothing under it is read back as a place of its node, so one row goes under it.
+      const wrapper = reifyPlacementToWrapper(ctx, placementOf(ctx.db, DETAIL, HOME))
+      createBlock(ctx, 'Under the wrapper', null, wrapper.block.id, 'a0')
+      check('a place made a wrapper, with a row under it')
+      clearGraphPositions(ctx)
+      check('the Graph’s places cleared')
+    },
+  ],
+]
+
+/** The writer's cases, then the gaps' and the many-row calls'. */
+export const SCENARIOS = [...BASE_SCENARIOS, ...GAP_SCENARIOS, ...MANY_ROWS] as const

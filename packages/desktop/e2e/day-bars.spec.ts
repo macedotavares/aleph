@@ -1,5 +1,5 @@
 // How full each day is, in the calendar picker (TASKS.md, Calendar & dates,
-// your answers of 2026-11-13): a bar under a day's number, 2px tall, as
+// the answers of 2026-11-13): a bar under a day's number, 2px tall, as
 // wide as the rows under the day, every level down, on a curve to the
 // calendar's busiest day; no bar for a day with none; every day's number on
 // one line, bar or none.
@@ -7,6 +7,12 @@
 import { expect, test } from '@playwright/test'
 import { dayHeading, monthHeading } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
+import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+
+// A run that crosses midnight between the runner's clock and the app's would
+// name two days: the spec waits out the minutes around midnight first
+// (test-support/away-from-midnight.ts, docs/test-audit.md, EA11).
+await awayFromMidnight()
 
 const STAMP = '[2026-01-01 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`

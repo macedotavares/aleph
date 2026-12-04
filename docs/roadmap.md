@@ -608,6 +608,24 @@ the finish's collision rebuilt a quadtree at every pass and the colours
 were strings on every node, both fixed; at a million a run's read-back
 waits behind the GPU (E27), left open. EA14 shipped 2026-11-13.
 
+**Measured at a million, 2026-12-03 and 04** (EA15's finish-line run, the
+catalogue on 1,002,272 blocks with History's last 100 versions; the ledger's
+section [EA15, the finish-line run at a million](efficiency-audit.md#ea15-the-finish-line-run-at-a-million-2026-12-03-and-04)
+holds the tables). Pass 1 ran whole at main 0c48736b in 66 minutes (its first
+attempt aborted out of memory in a rename's catch-up, E107, since fixed), and
+pass 2's semantic build ended whole in 120.6 minutes (755.8 MB resident), so
+the measuring is complete. The one step that failed was Cancel, inside the full
+run (it passes alone, 3,451 ms felt). Of 59 gestures, 43 meet the quarter-second
+bounds, 4 are waits (the first open 343 s felt, a second computer's join 9.1
+minutes, the relaunch on the kept index 8.4 s, the undo of the tag deleted 1.2
+s) and 12 miss: the typed words' first change at 572 and 664 ms, the main
+process's holds in tag a row, undo and redo (1.2 to 1.4 s), a paste of 1,000
+rows (865 ms), a live reload (1,040 ms), a phone capture (347 ms), the tag on the most rows
+deleted (976 ms) and the second computer's three takes. The Graph passes its bounds and takes 60.7 s to its last change. The
+main process's live heap peaked at 821 MB (the 1,024 MB line), the window's at
+203.9 MB. The misses are E111 to E120 in the ledger and issues #1315 to #1322,
+with comments on #172, #175 and #1234.
+
 ### CH — Code health
 
 Planned 2026-11-30 in [`plans/code-health.md`](./plans/code-health.md), from a

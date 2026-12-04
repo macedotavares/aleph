@@ -13,9 +13,9 @@ const WORD = /[\p{L}\p{N}]+/gu
 /**
  * Where `text` holds the whole of a query of two words or more, its words
  * in order, accents, case and a plural aside, and nothing between them but
- * what is no word ("Porque é que deixei" in "Porque é que deixei de…"):
+ * what is no word ("Porque é que troquei" in "Porque é que troquei de…"):
  * [start, end) offsets of each run, in order. A one-word query is no
- * phrase; its word is its match (TASKS.md, Search, 2026-10-15).
+ * phrase; its word is its match (the search rule, docs/plans/s5-one-search.md).
  */
 export function phraseRanges(text: string, query: string): Array<[number, number]> {
   const wanted = [...query.matchAll(WORD)].map(m => m[0])

@@ -1,0 +1,94 @@
+// Two devices over one folder, for the tests that cross them (devices.test.ts,
+// devices-cases.test.ts): each with its own index, document and app data,
+// seeded from the same files.
+
+import { expect } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { hostTimeZone } from '@aleph/shared'
+import { openDatabase } from '../electron/main/db/index.js'
+import { loadWorkspace } from '../electron/main/org-sync/load.js'
+import { renderWorkspace } from '../electron/main/org-sync/sync.js'
+import { throughFolder } from '../electron/main/org-sync/test-support.js'
+import type { Ctx } from '../electron/main/services/context.js'
+import { WorkspaceDocument } from '../electron/main/document/document.js'
+import { differences, documentState, indexState } from '../electron/main/document/test-support.js'
+import { SOURCE } from './writer-workspace.js'
+import { listRowsApart } from './list-rows.js'
+
+export interface Device {
+  ctx: Ctx
+  doc: WorkspaceDocument
+  clock: { now: number }
+  /** Whether it writes the files, which settles what a merge leaves (§6). */
+  role: { writes: boolean }
+  /** Its index folder in app data, where its `document.db` lives (part 8c's import job opens it). */
+  dir?: string
+}
+
+/**
+ * Two devices over one folder, each seeded from the walk's workspace as
+ * Aleph saves it: a load gives a heading the file names no id for a new
+ * one each time (a tag's `Fields`), and a seed is a function of the files
+ * Aleph saved. Everything goes after `fn`. Each writes the files unless
+ * `writes` says otherwise.
+ */
+export async function withDevices(fn: (a: Device, b: Device) => void | Promise<void>, writes: readonly [boolean, boolean] = [true, true]): Promise<void> {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-devices-'))
+  const zone = hostTimeZone()
+  const folder = join(root, 'folder')
+  const made: Device[] = []
+  try {
+    const first = openDatabase(join(root, 'source'))
+    loadWorkspace(first, throughFolder(SOURCE, zone), { zone })
+    const text = renderWorkspace(first).text
+    first.close()
+    for (const [i, name] of ['a', 'b'].entries()) {
+      const dir = join(root, name)
+      const db = openDatabase(dir)
+      loadWorkspace(db, text, { zone })
+      const clock = { now: Date.UTC(2026, 10, 5, 12) }
+      const role = { writes: writes[i] ?? true }
+      const doc = new WorkspaceDocument(db, { dir, folder, zone, later: () => {}, now: () => clock.now, writes: () => role.writes })
+      doc.open()
+      doc.settle()
+      doc.store.takeOutbox()
+      made.push({ ctx: { db, requestOrgSync: () => {} }, doc, clock, role, dir })
+    }
+    const [left, right] = made
+    if (left === undefined || right === undefined) throw new Error('the two devices did not open')
+    await fn(left, right)
+  } finally {
+    for (const d of made) {
+      d.doc.close()
+      d.ctx.db.close()
+    }
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+/** What `d` wrote reaches its document and its log. */
+export function settled(d: Device): void {
+  d.doc.changed()
+  d.doc.settle()
+  d.doc.saved()
+}
+
+/** Each takes the other's, and what that writes back, until neither writes. */
+export function exchange(both: readonly Device[]): void {
+  for (let pass = 0; pass < 6; pass++) {
+    let wrote = false
+    for (const d of both) if (d.doc.take() !== null) wrote = true
+    for (const d of both) settled(d)
+    if (!wrote) return
+  }
+  throw new Error('the devices still write after six passes')
+}
+
+/** Both devices read alike: their documents and their indexes. */
+export function same(a: Device, b: Device, label: string): void {
+  expect(differences(documentState(b.doc.store), documentState(a.doc.store)), label).toEqual([])
+  expect(differences(indexState(b.ctx.db), indexState(a.ctx.db)), label).toEqual([])
+  for (const d of [a, b]) expect(listRowsApart(d.ctx.db, label)).toBe('')
+}
