@@ -79,6 +79,43 @@ describe('a workspace’s history', () => {
     expect(commits(root)).toHaveLength(1)
   })
 
+  // A close that commits what waits holds the process, and a background
+  // commit may move the branch under it (MC9): the version is planned again
+  // from the branch's new head and lands on top of that commit.
+  it('a commit held at a close plans again from a branch a background commit moved, and keeps both versions', async () => {
+    const moved = join(root, 'moved')
+    const wrapper = join(root, 'git')
+    const real = dirname(GIT)
+    // On the first update of the branch, another commit lands on it first, as a background commit would.
+    writeFileSync(
+      wrapper,
+      `#!/bin/sh
+if [ "$1" = update-ref ] && [ "$2" = refs/heads/main ] && [ ! -e "${moved}" ] && "${GIT}" rev-parse --verify -q refs/heads/main > /dev/null; then
+  : > "${moved}"
+  head=$("${GIT}" rev-parse refs/heads/main)
+  tree=$("${GIT}" rev-parse refs/heads/main^{tree})
+  other=$("${GIT}" commit-tree "$tree" -p "$head" -m "A commit made meanwhile")
+  "${GIT}" update-ref refs/heads/main "$other"
+fi
+GIT_EXEC_PATH="${real}" PATH="${real}:$PATH" exec "${GIT}" "$@"
+`,
+      { mode: 0o755 },
+    )
+    const h = WorkspaceHistory.open({ ...opts(root), gitPath: wrapper })
+    if (h === null) throw new Error('history is off')
+    h.record(files(V1), 'aleph')
+    await h.settled()
+    clock += 60_000
+    h.saved(files(V2))
+    h.flushSync()
+    h.close()
+    expect(existsSync(moved)).toBe(true)
+    const subjects = commits(root).map(c => c.split('|')[0])
+    expect(subjects).toEqual(['1 node changed', 'A commit made meanwhile', 'History starts'])
+    const head = createGit(GIT, join(root, HISTORY_REPO)).runSync(['show', 'main:home.org'])
+    expect(head).toBe(homeOf(V2))
+  })
+
   it('makes no version for a text HEAD already holds', async () => {
     const h = WorkspaceHistory.open(opts(root))!
     h.record(files(V1), 'aleph')
