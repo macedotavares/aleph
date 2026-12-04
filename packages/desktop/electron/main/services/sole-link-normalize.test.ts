@@ -1,4 +1,4 @@
-// Xavier's trailing space (TASKS.md, 2026-10-02): content that differs from
+// A trailing space after a link: content that differs from
 // one link only by whitespace wore a clone's look while behaving as a
 // wrapper. updateBlock stores such content trimmed; anything more than the
 // link keeps its spacing.
