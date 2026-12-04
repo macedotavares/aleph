@@ -86,7 +86,7 @@ import {
   type OrgBlock,
   type PartRead,
 } from '@aleph/org'
-import { generateNKeysBetween } from '@aleph/shared'
+import { CODE_KIND, generateNKeysBetween } from '@aleph/shared'
 import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/blocks.js'
@@ -1298,11 +1298,11 @@ function linksIn(db: Database, ids: readonly string[]): string[] {
 }
 
 /**
- * Passes 5 and 6 over `candidates`: a block a live text links to, with no
- * heading, gets a row labelled as its first link reads and a Library entry;
- * one only a value names gets a row alone (`settleUnheadedBlocks`). A row
- * the load made so, that nothing names any more, goes. Returns the rows made.
- * As steps: `STUBS_STEP` rows made a step (EA15b part 4b).
+ * Passes 5 and 6 over `candidates`: a block a live text links to (code links
+ * none, C3, #1307), with no heading, gets a row labelled as its first link
+ * reads and a Library entry; one only a value names gets a row alone
+ * (`settleUnheadedBlocks`). A row the load made so, that nothing names any
+ * more, goes. Returns the rows made, `STUBS_STEP` a step (EA15b part 4b).
  */
 function* settleNamedSteps(
   db: Database,
@@ -1314,7 +1314,7 @@ function* settleNamedSteps(
 ): Generator<void, string[], void> {
   const made: string[] = []
   const linkers = db.prepare(
-    "SELECT l.source_id FROM block_links l WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash)",
+    "SELECT l.source_id FROM block_links l JOIN blocks b ON b.id = l.source_id WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block' AND l.source_id NOT IN (SELECT block_id FROM trash) AND (b.kind IS NULL OR b.kind != ?)",
   ).pluck()
   const content = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
   const valueLabel = db.prepare('SELECT value FROM block_property_values WHERE ref_block_id = ? ORDER BY rowid LIMIT 1').pluck()
@@ -1329,7 +1329,7 @@ function* settleNamedSteps(
   // leave out, read too.
   const firstLink = (id: string): { label: string; at: number } | null => {
     let best: { label: string; at: number } | null = null
-    const sources = linkers.all(id) as string[]
+    const sources = linkers.all(id, CODE_KIND) as string[]
     let asks = 0
     if (scope !== undefined) {
       for (const source of sources) {
@@ -1351,7 +1351,7 @@ function* settleNamedSteps(
   }
   /** Whether a live text links `id` with a label. */
   const labelled = (id: string): boolean =>
-    (linkers.all(id) as string[]).some(source => extractInlineLinks((content.get(source) as string | undefined) ?? '').some(([uuid]) => uuid === id))
+    (linkers.all(id, CODE_KIND) as string[]).some(source => extractInlineLinks((content.get(source) as string | undefined) ?? '').some(([uuid]) => uuid === id))
   const linked: Array<{ id: string; label: string; at: number }> = []
   const valued: Array<{ id: string; label: string }> = []
   for (const id of new Set(candidates)) {

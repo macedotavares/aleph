@@ -233,7 +233,10 @@ is dated the same at every read (`namedTime` in `org-sync/load.ts`): by its
 id, to the minute; when its id holds no time, by the earliest holder of a
 value naming it, which it can't be older than; else by the load. The save
 after the load writes its heading with that time. Two loads of one older
-file so make one document (EA13d).
+file so make one document (EA13d). A code block's code names nothing (C3):
+the writer, a load and a reload read no link there, so a link written in
+code to an id with no heading (an empty day the files leave out, a block
+deleted for good) makes no row (#1307, `code-block-links.test.ts`).
 
 A year of the
 Calendar takes its id from its date (`yearBlockId`), and since EA13 a

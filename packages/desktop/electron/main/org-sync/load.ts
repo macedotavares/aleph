@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant } from '@aleph/shared'
+import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -1280,17 +1280,17 @@ export function settleUnheadedBlocks(
   //    can point at a uuid with no heading; without a backing row the pill
   //    clicks through to nothing.
   //
-  //    Inline-link targets become Library citizens — they were first-class
-  //    blocks the user mentioned. Property-value-only targets get a row but no
-  //    placement: a value block lives solely as that reference and should not
-  //    acquire a Library home implicitly. A target in `trashedSet` gets a row
-  //    so existing pills still render their label, but never a placement, so
-  //    every "NOT IN trash" filter keeps hiding it.
+  //    Inline-link targets become Library citizens: blocks the user
+  //    mentioned, a code block's code aside (C3, #1307). Property-value-only
+  //    targets get a row but no placement: a value block lives solely as that
+  //    reference and should not acquire a Library home implicitly. A target in
+  //    `trashedSet` gets a row so existing pills still render their label, but
+  //    never a placement, so every "NOT IN trash" filter keeps hiding it.
   {
     const contentLinked = new Map<string, string>()
     for (const row of db
-      .prepare('SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash)')
-      .all() as Array<{ content: string }>) {
+      .prepare('SELECT content FROM blocks WHERE id NOT IN (SELECT block_id FROM trash) AND (kind IS NULL OR kind != ?)')
+      .all(CODE_KIND) as Array<{ content: string }>) {
       for (const [uuid, label] of extractInlineLinks(row.content)) {
         if (!contentLinked.has(uuid)) contentLinked.set(uuid, label)
       }
