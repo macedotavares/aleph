@@ -21,6 +21,12 @@
 // "forgets a block deleted for good, and empties" (its entries in order, one
 // gone) and "leaves out a block with nothing to show", and the entries
 // workspace-trash.test.ts reads from the folder's trash file.
+//
+// A list in its view is read whole and by window through the same order
+// (`viewOrder`): with its descending sort turned around (Table 2.1, row 18
+// of docs/test-audit.md), the walks here pass, and the first three cases of
+// list-kept's "a long list's kept order" and views.test.ts's "sorts by text,
+// either way" fail (ME5, run again in step 12).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'

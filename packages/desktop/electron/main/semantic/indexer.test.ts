@@ -11,7 +11,12 @@
 // and the walk that compare a pass by change with a whole one (test audit
 // MD11). semantic-documents.test.ts's fixed cases hold what a document says
 // with their answers written out, and its pinned digest holds every document
-// the indexer embeds.
+// the indexer embeds. With `documentText`'s path separator changed (Table
+// 2.1, row 26 of docs/test-audit.md), the comparisons with a whole pass and
+// the walk passed, and three cases here failed, "reads the row under a typed
+// value again" when the holder renamed, when the value renamed and when its
+// first holder lets it go, with semantic-documents' path case and its pinned
+// digest (ME5).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'

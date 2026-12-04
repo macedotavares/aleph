@@ -14,7 +14,11 @@
 // gives with their answers written out (its heading, note, tags, fields,
 // path, rows, variants and the rules that leave it out), and "is the version
 // the store was made under" pins the digest of every document the indexer
-// embeds.
+// embeds. With `documentText`'s path separator changed (Table 2.1, row 26 of
+// docs/test-audit.md), the writer's cases, the walk and the walk by id
+// passed, and "carry the parent and grandparent", the pinned digest and
+// three cases of indexer.test.ts failed (ME5). With the whole read's tags in
+// another order (row 25), the walk by id failed: the tags are read apart.
 
 import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'

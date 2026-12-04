@@ -17,7 +17,8 @@
 // (docs/engine.md, Launch, reload and the kept index), so a change to a pass, made alike on both sides, passes every walk
 // here (test audit MC5). What the load builds is held by load-version.test.ts's digest of every table, kept-index.test.ts
 // (the services against a load), clone-repairs.test.ts, and the files that write an expected text (serialize-canonical,
-// bare-link-lines, row-ids-and-times, emacs-roundtrip).
+// bare-link-lines, row-ids-and-times, emacs-roundtrip). With `convertSoleLinkWrappers` switched off (Table 2.1, row 9 of
+// docs/test-audit.md), every walk here passed, and two cases of clone-repairs and kept-index's case for a row that is one link failed (ME5).
 
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'

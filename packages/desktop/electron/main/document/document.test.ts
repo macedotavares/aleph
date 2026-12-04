@@ -12,9 +12,13 @@
 // sides, passes every walk here and in devices.test.ts (test audit MC5).
 // reader-columns.test.ts holds what it keeps against the index's own columns
 // and tables, each one it leaves out named with its reason; "the reader's
-// calendar" here holds a day it leaves out and keeps; and the crossings of
-// devices.test.ts that read a row's text and the copy's note on the other
-// device hold what a record carries across, with their answers written out.
+// calendar" here holds a day it leaves out and keeps; and the cases of
+// devices.test.ts that read what a take carried (a row's text, its note, the
+// copy beside it) hold what a record carries across, with their answers
+// written out. With `note` taken out of the reader's `OWN` (Table 2.1, row 32
+// of docs/test-audit.md), every walk here passed, and three cases of devices'
+// "a take through the record while this device writes" failed (ME5); so do
+// reader-columns' first two cases (step 12).
 
 import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'

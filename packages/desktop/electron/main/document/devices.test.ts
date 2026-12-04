@@ -12,9 +12,13 @@
 // comparison is read through it, so a change to what the reader keeps, made
 // alike on both, passes the walks (test audit MC5). What it keeps is held by
 // reader-columns.test.ts, against the index's own columns and tables, and by
-// the crossings here, with their answers written out: "a row's text edited on
-// both" reads the later text, the copy beside it and the copy's note on each
-// device, and the moves read where each row ends.
+// the cases here that read what a take carried, with their answers written
+// out: "a row's text edited on both" reads the later text, the copy beside it
+// and the copy's note on each device, the moves read where each row ends,
+// and the three cases of "a take through the record while this device
+// writes" that keep another device's change read the note it wrote. With
+// `note` taken out of the reader's `OWN` (Table 2.1, row 32 of
+// docs/test-audit.md), every walk here passed, and those three failed (ME5).
 
 import { listRowsApart } from '../../../test-support/list-rows.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'

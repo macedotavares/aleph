@@ -16,7 +16,11 @@
 // a renamed node's value moved past the others), and views.test.ts's
 // "places rows by group in its options order, then by the sort, the done
 // task left out", "sorts by text, either way, and the rows with no text
-// last" and "groups rows with no value last".
+// last" and "groups rows with no value last". With `viewOrder`'s descending
+// sort turned around (Table 2.1, row 18 of docs/test-audit.md), the walks
+// here pass, and the first three cases of "a long list's kept order" (the
+// third written since, for ME2) and views' "sorts by text, either way" fail
+// (ME5, run again in step 12).
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
