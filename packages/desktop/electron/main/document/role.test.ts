@@ -379,4 +379,17 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
       ['The other laptop', false, false, false, T - 3_600_000],
     ])
   })
+
+  it('knows the trash file another computer named, by its hash (MC9)', () => {
+    const at = (device: string) => new DocumentFolder(join(root, 'folder'), device)
+    const here = at('here')
+    here.writeDevice({ name: 'This computer', kind: 'desktop' })
+    at('imac').writeDevice({ name: 'The iMac', kind: 'desktop', seen: T - 20_000, used: T - 60_000, writes: tenure(T - 600_000, { trash: 'hash-imac' }) })
+    const role = new WriterRole(here, 'This computer', { flush: () => {}, handOver: () => 'done', kept: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}), held: () => null }, () => T)
+    // Its file is read when the role looks for another writer.
+    expect(role.anotherWrites()).toBe(true)
+    expect(role.namedTrash('hash-imac')).toBe(true)
+    expect(role.namedTrash('hash-other')).toBe(false)
+  })
 })
+
