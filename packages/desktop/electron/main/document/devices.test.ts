@@ -32,6 +32,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
 import { TEMPLATE_KIND } from '@aleph/org'
+import { keepTrail } from '../services/trail-keep.js'
 import { addPropertyValue, addTag, addTagProperty, createBlock, createPropertyDefinition, deleteTag, ensureTagContainer, getBlockProperties, getOrCreateDate, hideBlockField, renameTag, setBlockNote, setTaskState, updateBlock, updatePropertyDefinition } from '../services/blocks.js'
 import type { Ctx } from '../services/context.js'
 import { createPlacement, movePlacement } from '../services/placements.js'
@@ -787,6 +788,24 @@ describe('another device (EA13b)', () => {
       b.doc.settle()
       expect(b.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(typed)).toBe('Shot on film, in March')
       expect(times(typed)).toEqual({ created_at: minute(made), updated_at: minute(edited) })
+    })
+  })
+
+  // A kept trail's ends keep their labels in the document only where they differ
+  // from their node's (TQ3): the device that takes the trail gives each end its node's label (MC9).
+  it('takes a kept trail with its ends labelled by their nodes', async () => {
+    await withDevices((a, b) => {
+      keepTrail(a.ctx, { from: MENTION, to: PERSON, path: { stops: [MENTION, PERSON], hops: [{ kind: 'link', reason: 'mentions' }] } })
+      settled(a)
+      b.doc.take()
+      b.doc.settle()
+      const ends = (d: Device) => d.ctx.db.prepare('SELECT from_id, from_label, to_id, to_label FROM block_trails').all() as Array<Record<string, string>>
+      const [trail] = ends(b)
+      expect(ends(a)).toHaveLength(1)
+      expect(ends(b)).toEqual(ends(a))
+      expect([trail?.['from_id'], trail?.['to_id']]).toEqual([MENTION, PERSON])
+      expect(trail?.['from_label']).not.toBe('')
+      expect(trail?.['to_label']).not.toBe('')
     })
   })
 
