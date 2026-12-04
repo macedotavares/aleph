@@ -129,7 +129,7 @@ export function holderPartOfSql(holder: string, def: string): string {
  * heading its tag gives the field, or the field's own; "Parts" for a
  * part-of field with none; null where it stays in References.
  */
-export function holderSections(db: Database, refs: ReadonlyArray<{ blockId: string; propertyId: string }>): Array<string | null> {
+function holderSections(db: Database, refs: ReadonlyArray<{ blockId: string; propertyId: string }>): Array<string | null> {
   if (refs.length === 0) return []
   const rows = db
     .prepare(

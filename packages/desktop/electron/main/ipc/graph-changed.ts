@@ -32,7 +32,7 @@ export const WORKSPACE_RELOADED_CHANNEL = 'aleph:workspace-reloaded'
 export const WORKSPACE_LEFT_OUT_CHANNEL = 'aleph:workspace-left-out'
 
 /** A large write's progress (EA15b part 3, `../services/write-line.ts`); the preload listens on the same name. */
-export const LONG_WRITE_CHANNEL = 'aleph:long-write'
+const LONG_WRITE_CHANNEL = 'aleph:long-write'
 
 /** The session's record of what its writes changed: the one open now. */
 export interface ChangeSource {

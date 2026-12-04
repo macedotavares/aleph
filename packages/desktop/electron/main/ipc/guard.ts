@@ -13,7 +13,7 @@ type InvokeListener = Parameters<typeof ipcMain.handle>[1]
 type MessageListener = Parameters<typeof ipcMain.on>[1]
 
 /** The refusal a call from outside Aleph's page gets. */
-export function refusal(channel: string): Error {
+function refusal(channel: string): Error {
   return new Error(`${channel} answers Aleph's own page alone`)
 }
 

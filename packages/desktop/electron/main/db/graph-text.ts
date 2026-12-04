@@ -9,7 +9,7 @@ import { calendarIso, calendarLabel, readDayHeading } from '@aleph/shared'
 import { extractInlineLinkTargets, isPureMentionBlock } from '../services/graph-links.js'
 
 /** What the graph's rule reads of a text, as one string: equal for two texts it reads alike. */
-export function graphText(text: string): string {
+function graphText(text: string): string {
   const day = readDayHeading(text)
   return [
     isPureMentionBlock(text) ? 1 : 0,

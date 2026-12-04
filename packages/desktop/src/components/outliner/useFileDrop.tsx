@@ -195,7 +195,7 @@ export function useFileDrop({
         // outline's bottom.
         let parentId: string
         let lower: string | null = null // position bound below the insert
-        let upper: string | null = null // position bound above the insert
+        let upper: string | null // position bound above the insert
         if (t.kind === 'gap') {
           parentId = t.parentBlockId
           const siblings = await localDataService.getChildren(parentId)

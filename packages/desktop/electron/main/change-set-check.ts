@@ -43,9 +43,9 @@ type Row = Record<string, unknown>
 export type Tables = Map<string, Map<string, Row>>
 
 /** A name a change set must hold, with the table whose row asked for it. */
-export type Expected = [kind: RawKind, id: string, table: string]
+type Expected = [kind: RawKind, id: string, table: string]
 
-export function readTables(db: Database): Tables {
+function readTables(db: Database): Tables {
   const tables: Tables = new Map()
   for (const [table, keys] of Object.entries(TABLES)) {
     const rows = new Map<string, Row>()
@@ -142,7 +142,7 @@ function placeCounts(tables: Tables): Map<string, number> {
 }
 
 /** What a change set must name for the rows that changed between two readings. */
-export function expectedNames(before: Tables, after: Tables): Expected[] {
+function expectedNames(before: Tables, after: Tables): Expected[] {
   const out: Expected[] = []
   const push = (table: string, names: Array<[RawKind, string]>) => {
     for (const [kind, id] of names) out.push([kind, id, table])
@@ -187,7 +187,7 @@ export function expectedNames(before: Tables, after: Tables): Expected[] {
 }
 
 /** The names `expected` holds that `recorded` lacks. */
-export function missedNames(expected: readonly Expected[], recorded: RawChanges): Expected[] {
+function missedNames(expected: readonly Expected[], recorded: RawChanges): Expected[] {
   const seen = new Set<string>()
   const out: Expected[] = []
   for (const name of expected) {
@@ -234,7 +234,7 @@ export class ChangeSetCheck {
     try {
       appendFileSync(this.log, report)
     } catch {
-      // The console has it.
+      // why: the console has it.
     }
   }
 }

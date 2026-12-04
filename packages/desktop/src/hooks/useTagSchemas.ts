@@ -34,7 +34,7 @@ export function useTagSchemas(tags: string[], inherited = false): {
     }
     let cancelled = false
     setLoading(true)
-    readSchemas(uniqueTags, inherited).then((read) => {
+    void readSchemas(uniqueTags, inherited).then((read) => {
       if (cancelled) return
       setSchemas(read)
       setLoading(false)

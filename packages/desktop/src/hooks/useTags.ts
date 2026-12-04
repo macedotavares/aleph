@@ -34,7 +34,7 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
       return
     }
     setTagsLoaded(false)
-    localDataService.getBlockTags(blockId).then((ts) => {
+    void localDataService.getBlockTags(blockId).then((ts) => {
       setTags(ts.map((t) => t.tag))
       setTagsLoaded(true)
     })

@@ -67,12 +67,4 @@ export function openDatabase(dir: string, name: string = DB_FILENAME): Db {
 }
 
 export { INDEX_VERSION, IndexVersionMismatch, runMigrations } from './migrations/index.js'
-export {
-  seedIfNeeded,
-  ROOT_BLOCK_ID,
-  LIBRARY_BLOCK_ID,
-  DAYS_BLOCK_ID,
-  TAGS_BLOCK_ID,
-  PROPERTIES_BLOCK_ID,
-  FAVORITES_BLOCK_ID,
-} from './seed.js'
+export { seedIfNeeded, LIBRARY_BLOCK_ID } from './seed.js'

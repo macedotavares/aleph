@@ -85,7 +85,7 @@ function clauseToFilter(
   c: ClauseDraft,
   keyById: (id: string) => string | undefined,
 ): FilterNode | null {
-  let inner: FilterNode | null = null
+  let inner: FilterNode | null
   if (c.kind === 'tag') {
     // A list op with no tags yet says nothing; the presence ops need none.
     const takesTags = c.op === 'has-any' || c.op === 'has-all'
@@ -493,7 +493,7 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
       return
     }
     let cancelled = false
-    localDataService.getTagsWithProperties(positivePropertyIds).then((tags) => {
+    void localDataService.getTagsWithProperties(positivePropertyIds).then((tags) => {
       if (cancelled) return
       setAllowedTags(new Set(tags))
     })
@@ -731,7 +731,9 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
                 className={`search-setup-combinator${
                   draft.combinator === 'all' ? ' is-active' : ''
                 }`}
-                onClick={() => setCombinator('all')}
+                onClick={() => {
+                  void setCombinator('all')
+                }}
               >
                 all
               </button>
@@ -739,7 +741,9 @@ export function SearchSetupPanel({ blockId, placementId, source, bare = false }:
                 className={`search-setup-combinator${
                   draft.combinator === 'any' ? ' is-active' : ''
                 }`}
-                onClick={() => setCombinator('any')}
+                onClick={() => {
+                  void setCombinator('any')
+                }}
               >
                 any
               </button>

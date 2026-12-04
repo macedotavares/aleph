@@ -7,7 +7,7 @@
 // under the nearest shallower one. That is the loader's parent-stack rule
 // (`load.ts`), kept here, pure, so a paste and a load read nesting alike.
 
-import { CODE_KIND } from '@aleph/shared'
+import { CODE_KIND, parseOutlineText, pasteIsOrg, textToContent, type OutlineNode } from '@aleph/shared'
 import { parse, parsePreamble } from './parse.js'
 import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import type { OrgBlock } from './types.js'
@@ -125,4 +125,26 @@ export function plainOrgBlock(content: string, level: number, task: OrgBlock['ta
     trashedAt: null,
     trashedFrom: [],
   }
+}
+
+/**
+ * Text from outside Aleph as headings: Org when it is Org (its lines before
+ * the first heading read as an outline above it), else indented text and
+ * Markdown, each line a heading under the line it is indented under. Times
+ * read in `zone`. The renderer's plain paste and the main process's paste of
+ * rows read text alike.
+ */
+export function textFragmentRoots(text: string, zone: string): FragmentNode[] {
+  if (pasteIsOrg(text)) {
+    const { roots, preamble } = parseFragment(text, zone)
+    return [...outlineRoots(parseOutlineText(preamble), 1), ...roots]
+  }
+  return outlineRoots(parseOutlineText(text), 1)
+}
+
+function outlineRoots(nodes: OutlineNode[], level: number): FragmentNode[] {
+  return nodes.map(n => ({
+    block: plainOrgBlock(textToContent(n.text), level, n.task),
+    children: outlineRoots(n.children, level + 1),
+  }))
 }

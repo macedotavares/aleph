@@ -28,7 +28,7 @@ import type { AuditFile, AuditIpcCall, AuditMain, AuditSql, AuditTally } from '@
 import { size } from './audit-size.js'
 import { partialIndexes, planOf, wholeScans } from './db/whole-scans.js'
 
-export const AUDIT = process.env['ALEPH_AUDIT'] === '1'
+const AUDIT = process.env['ALEPH_AUDIT'] === '1'
 
 /**
  * Background jobs that tick with nothing pressed: their work is counted, and
@@ -346,6 +346,7 @@ function patchFiles(): void {
       const st = statOf(to as fs.PathLike, { throwIfNoEntry: false })
       return st?.isFile() === true ? st.size : 0
     } catch {
+      // why: a file the audit can't read the size of landed nothing it can count.
       return 0
     }
   }

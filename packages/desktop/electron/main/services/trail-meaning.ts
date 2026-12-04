@@ -12,7 +12,7 @@ import { compare, markCrowded, push, type TrailGraph } from './trail-graph.js'
 import { nearest, pairKey } from './trail-search.js'
 
 /** How a meaning hop reads, both ways. */
-export const MEANING_REASON = 'close in meaning'
+const MEANING_REASON = 'close in meaning'
 
 /** One meaning hop found: two blocks and their cosine. */
 export interface MeaningPair {
@@ -35,7 +35,10 @@ export async function addMeaningHops(
 ): Promise<{ indexing: boolean }> {
   const semantic = ctx.semantic
   if (semantic === undefined) return { indexing: false }
-  const status = await semantic.status().catch(() => null)
+  const status = await semantic.status().catch(() => {
+    // why: a worker that can't be asked (no model, or it stopped) is not indexing.
+    return null
+  })
   const indexing = status !== null && (status.indexing || status.indexed < status.total)
 
   const contentOf = ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck()
@@ -43,7 +46,10 @@ export async function addMeaningHops(
   const left = nearest(graph, from, tunables.side, keep)
   const right = nearest(graph, to, tunables.side, keep)
   const ranked = (ids: string[]) => ids.map((blockId) => ({ blockId, levels: subtreeLevels(ctx, blockId, RELATED_CONFIG.subtreeMaxDepth) }))
-  const scores = await semantic.similarity(ranked(left), ranked(right), RELATED_CONFIG.subtreeDecay).catch(() => null)
+  const scores = await semantic.similarity(ranked(left), ranked(right), RELATED_CONFIG.subtreeDecay).catch(() => {
+    // why: a worker that can't be asked (no model, or it stopped) scores nothing: the trail goes by links alone.
+    return null
+  })
   if (scores === null) return { indexing }
 
   const cost = (score: number) => TRAIL_CONFIG.cost.meaning + tunables.scale * (1 - score)

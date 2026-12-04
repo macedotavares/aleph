@@ -128,7 +128,7 @@ class GraphCopy {
         for (const [seq, delta, all] of waiting) this.take(seq, delta, all)
         this.flush()
       })
-      .catch(err => {
+      .catch((err: unknown) => {
         if (!this.closed) this.fail(err)
       })
   }

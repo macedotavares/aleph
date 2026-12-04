@@ -23,11 +23,11 @@ import { GUIDE, TOOLS, runTool, type ToolAnswer } from './services/connection-to
 
 /** The socket the MCP's command speaks to, and the tools and the guide it gives while Aleph is closed. */
 export const SOCKET_FILE = 'connections.sock'
-export const TOOLS_FILE = 'connections-tools.json'
-export const GUIDE_FILE = 'connections-guide.txt'
+const TOOLS_FILE = 'connections-tools.json'
+const GUIDE_FILE = 'connections-guide.txt'
 /** The API's port on localhost. `ALEPH_API_PORT` stands in for it under test, as `ALEPH_PLACES_URL` does for the places' lookup. */
-export const API_PORT = 7316
-export function apiPort(): number {
+const API_PORT = 7316
+function apiPort(): number {
   const own = Number(process.env['ALEPH_API_PORT'])
   return Number.isInteger(own) && own > 0 && own < 65536 ? own : API_PORT
 }
@@ -158,9 +158,10 @@ export class Connections {
       if (msg.method === 'list') return JSON.stringify({ id, result: TOOLS })
       if (msg.method === 'guide') return JSON.stringify({ id, result: GUIDE })
       const app = typeof msg.app === 'string' && msg.app.trim() !== '' ? msg.app.trim() : 'An app'
-      const answer = await this.call(app, String(msg.tool ?? ''), (msg.args ?? {}) as Record<string, unknown>)
+      const answer = await this.call(app, typeof msg.tool === 'string' ? msg.tool : '', (msg.args ?? {}) as Record<string, unknown>)
       return JSON.stringify({ id, result: answer.text })
     } catch (err) {
+      // why: the error goes back to the app that asked, as its answer.
       return JSON.stringify({ id, error: errorText(err) })
     }
   }
@@ -215,6 +216,7 @@ export class Connections {
         try {
           args = body.trim() === '' ? {} : (JSON.parse(body) as Record<string, unknown>)
         } catch {
+          // why: a body that isn't JSON is the caller's mistake, answered with a 400.
           return reply(400, { error: 'The body is no JSON.' })
         }
         this.call(app, match[1]!, args).then(

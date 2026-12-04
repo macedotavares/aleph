@@ -22,15 +22,7 @@ import {
   TAGS_BLOCK_ID,
 } from '@aleph/org'
 
-export {
-  DAYS_BLOCK_ID,
-  FAVORITES_BLOCK_ID,
-  HOME_BLOCK_ID,
-  LIBRARY_BLOCK_ID,
-  PROPERTIES_BLOCK_ID,
-  ROOT_BLOCK_ID,
-  TAGS_BLOCK_ID,
-}
+export { LIBRARY_BLOCK_ID }
 
 /**
  * The heading text an anchor gets when it is CREATED.

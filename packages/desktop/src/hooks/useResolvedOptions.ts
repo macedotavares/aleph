@@ -44,7 +44,7 @@ export function useResolvedOptions(propertyDefId: string | null, type: Primitive
         setLoading(false)
         setReadFor(propertyDefId)
       })
-      .catch(err => {
+      .catch((err: unknown) => {
         if (cancelled) return
         console.error('[property-options] resolve failed', err)
         setOptions([])

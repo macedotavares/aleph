@@ -88,7 +88,7 @@ const replacing = new Map<string, ValueRef>()
 /** The focus keeper's turn to bring the caret back is 60 ms; a cell it has not reached by now is not getting it. */
 const LEAVE_AFTER_MS = 250
 
-interface PropertyValueOutlineItemProps {
+export interface PropertyValueOutlineItemProps {
   value: PropertyValue
   propertyId: string
   /** The block whose field this value is in. */
@@ -108,8 +108,8 @@ interface PropertyValueOutlineItemProps {
   siblingValues: PropertyValue[]
   selfIndex: number
   onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
-  onRemoveValue: (valueId: string, propertyId: string) => void
-  onReorderValues: (propertyId: string, valueIds: string[]) => void
+  onRemoveValue: (valueId: string, propertyId: string) => Promise<void>
+  onReorderValues: (propertyId: string, valueIds: string[]) => Promise<void>
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   ancestorIds: string[]
   /** This row removed the field's last value; the field decides where the caret goes. */
@@ -237,7 +237,7 @@ function PropertyValueRow({
       const neighbour = prev ?? siblingValues[selfIndex + 1]
       const target = neighbour ? siblingValueFocusable(value.id, neighbour.id) : null
       if (!neighbour) onLastValueRemoved?.()
-      onRemoveValue(value.id, propertyId)
+      void onRemoveValue(value.id, propertyId)
       bump()
       if (target) requestAnimationFrame(() => focusRowEdge(target, prev ? 'right' : 'left'))
     } finally {
@@ -311,7 +311,7 @@ function PropertyValueRow({
         const newVal = await onAddValue(propertyId, tail, newBlock.block.id)
         const newOrder = [...siblingValues.map(v => v.id)]
         newOrder.splice(selfIndex + 1, 0, newVal.id)
-        onReorderValues(propertyId, newOrder)
+        void onReorderValues(propertyId, newOrder)
         ctx.requestFocus(newBlock.block.id)
         bump()
       } finally {
@@ -359,14 +359,14 @@ function PropertyValueRow({
     if (selfIndex <= 0) { ringRowBell(document.activeElement); return }
     const ids = siblingValues.map(v => v.id)
     ;[ids[selfIndex - 1], ids[selfIndex]] = [ids[selfIndex]!, ids[selfIndex - 1]!]
-    onReorderValues(propertyId, ids)
+    void onReorderValues(propertyId, ids)
   }, [selfIndex, siblingValues, propertyId, onReorderValues])
 
   const handleMoveDown = useCallback(() => {
     if (selfIndex >= siblingValues.length - 1) { ringRowBell(document.activeElement); return }
     const ids = siblingValues.map(v => v.id)
     ;[ids[selfIndex], ids[selfIndex + 1]] = [ids[selfIndex + 1]!, ids[selfIndex]!]
-    onReorderValues(propertyId, ids)
+    void onReorderValues(propertyId, ids)
   }, [selfIndex, siblingValues, propertyId, onReorderValues])
 
   // Blur policy. The tree auto-trashes an empty block and converts a sole
@@ -388,7 +388,7 @@ function PropertyValueRow({
         const option = await optionNamedBy(propertyDefId, propertyType, propertyValuesMode, content)
         if (option) await pickValue(value.id, from, option)
         else if (from) await restoreValue(value.id, from)
-        else if (row.tags.length === 0) onRemoveValue(value.id, propertyId)
+        else if (row.tags.length === 0) void onRemoveValue(value.id, propertyId)
         bump()
       } finally {
         requestAnimationFrame(() => { isProcessing.current = false })
@@ -400,7 +400,7 @@ function PropertyValueRow({
     if (content.length === 0 && row.tags.length === 0) {
       isProcessing.current = true
       try {
-        onRemoveValue(value.id, propertyId)
+        void onRemoveValue(value.id, propertyId)
         bump()
       } finally {
         requestAnimationFrame(() => { isProcessing.current = false })
@@ -437,7 +437,7 @@ function PropertyValueRow({
     const leave = () => {
       if (inCell()) return
       const { remove, propertyId: pid, bump: bumpNow } = leaveRef.current
-      remove(valueId, pid)
+      void remove(valueId, pid)
       bumpNow()
     }
     const a = document.activeElement

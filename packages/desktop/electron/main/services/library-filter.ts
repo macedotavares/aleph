@@ -32,7 +32,7 @@ const CHILD_OF_LIBRARY: FilterNode = { kind: 'relation', relation: 'child-of', t
  * The user's filter joined with "a child of the Library". The query stays
  * flat, so a clause by meaning sits where `meaningCut` reads it.
  */
-export function libraryQuery(filter: FilterNode): FilterNode {
+function libraryQuery(filter: FilterNode): FilterNode {
   if (filter.kind === 'all') return { kind: 'all', children: [...filter.children, CHILD_OF_LIBRARY] }
   return { kind: 'all', children: [filter, CHILD_OF_LIBRARY] }
 }

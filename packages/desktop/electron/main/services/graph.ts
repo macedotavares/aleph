@@ -169,7 +169,7 @@ export function foldedInto(id: string, folded: (id: string) => boolean, valuesOf
  * The fixed fields' options among some rows: each untagged one placed (not
  * by reference) under an `Options` container, or under a row placed so.
  */
-export const OPTION_SQL = `
+const OPTION_SQL = `
   SELECT p.block_id AS id FROM placements p JOIN blocks c ON c.id = p.parent_id
    WHERE p.is_reference = 0 AND c.kind = '${OPTIONS_KIND}'
   UNION
@@ -182,7 +182,7 @@ export const OPTION_SQL = `
  * The calendar's days by id, each with its heading: the rows three levels
  * under Calendar.
  */
-export function calendarDayHeadings(db: Database): Map<string, string> {
+function calendarDayHeadings(db: Database): Map<string, string> {
   const out = new Map<string, string>()
   for (const { id, heading } of db
     .prepare(
@@ -199,7 +199,7 @@ export function calendarDayHeadings(db: Database): Map<string, string> {
 }
 
 /** The days by date: each date's days, a date two days share (a copy an edit outside Aleph made) naming both. */
-export function daysByDate(days: ReadonlyMap<string, string>): Map<string, string[]> {
+function daysByDate(days: ReadonlyMap<string, string>): Map<string, string[]> {
   const out = new Map<string, string[]>()
   for (const [id, heading] of days) {
     const iso = dayIso(heading)

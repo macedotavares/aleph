@@ -86,7 +86,7 @@ export interface UsePillModeEditorProps {
   // through to `delegateKeyDown`. The caller is responsible for
   // focusing the newly-created sibling — the hook only chooses the
   // head/tail split based on caret side.
-  onEnter?: (head: string, tail: string) => void
+  onEnter?: (head: string, tail: string) => void | Promise<void>
   // Fallback for non-pill keystrokes (Tab, ArrowUp/Down, etc.) — and
   // for printable chars with modifier (Cmd+B, etc.). Typically the
   // consumer's `useBlockEditor` handler.
@@ -407,10 +407,10 @@ export function usePillModeEditor({
           // Empty sibling above; consumer's onEnter focuses it (now
           // unified behavior across all row kinds — Enter at offset 0
           // always moves focus to the new empty row).
-          onEnter('', blockContent)
+          void onEnter('', blockContent)
         } else {
           // Empty sibling below; same — consumer focuses the new row.
-          onEnter(blockContent, '')
+          void onEnter(blockContent, '')
         }
         return
       }

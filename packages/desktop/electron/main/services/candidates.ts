@@ -14,7 +14,7 @@ import { statement } from '../db/statements.js'
  * rows carry fills a page in a few hundred rows of the walk, a rare one in a
  * few lookups.
  */
-export function lookupCap(db: Database, limit: number): number {
+function lookupCap(db: Database, limit: number): number {
   // The highest rowid stands for the count of blocks, without reading them.
   const blocks = (statement(db, 'SELECT MAX(rowid) FROM blocks', { pluck: true }).get() as number | null) ?? 0
   return Math.floor(Math.sqrt(limit * blocks))

@@ -92,7 +92,7 @@ export function settleDayRows(db: Database): void {
  * seek down from it, which measured faster than one statement over the
  * whole calendar (2.7 ms against 21 ms at 8,052 blocks, 255 days).
  */
-export function fillDayRows(db: Database): void {
+function fillDayRows(db: Database): void {
   statement(db, 'DELETE FROM day_rows').run()
   for (const day of statement(db, ALL_DAYS, { pluck: true }).all() as string[]) recount(db, day)
   statement(db, 'DELETE FROM day_rows_pending').run()

@@ -300,7 +300,7 @@ interface ReferenceSubsectionProps {
   total: number
   defaultExpanded: boolean
   /** Absent when the subsection has no paging — the tagged list loads whole. */
-  onLoadMore?: (() => void) | undefined
+  onLoadMore?: (() => void | Promise<void>) | undefined
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
   onToggle?: (expanded: boolean) => void
@@ -482,7 +482,7 @@ interface ClonedInSubsectionProps {
   index: number
   entries: ClonedInEntry[]
   total: number
-  onLoadMore: () => void
+  onLoadMore: () => void | Promise<void>
   onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
   onNavigateAbsolute: (blockId: string, fullPath: string[]) => void
 }

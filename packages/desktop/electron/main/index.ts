@@ -324,7 +324,7 @@ function bootstrap(): void {
     try {
       writeFileSync(crashLogPath, msg)
     } catch {
-      // Nothing useful to do if even the crash log cannot be written.
+      // why: nothing useful to do if even the crash log cannot be written.
     }
   })
 

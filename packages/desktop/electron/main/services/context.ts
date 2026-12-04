@@ -125,7 +125,7 @@ export interface Ctx {
 }
 
 /** This computer among the workspace's devices, as a service reads it. */
-export interface DevicesView {
+interface DevicesView {
   name: string
   /** The device whose take last changed `id`'s text, and when that edit was made; null when none did lately. */
   textFrom(id: string): { by: string; at: number } | null

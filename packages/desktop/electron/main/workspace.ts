@@ -27,7 +27,7 @@ import { STARTUP_ERROR_LOG } from './startup-log.js'
 import { pruneWorkspaceIndexes } from './workspace-index.js'
 import { homeTimeZone, seedWorkspaceSettings } from './workspace-settings.js'
 
-export type { WorkspaceStatus, WorkspaceStatusKind } from '@aleph/shared'
+export type { WorkspaceStatus } from '@aleph/shared'
 
 /** Whether `dir` is a workspace folder: one holding `home.org`. */
 function holdsHome(dir: string): boolean {

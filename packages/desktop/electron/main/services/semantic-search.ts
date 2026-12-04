@@ -128,7 +128,7 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
       try {
         if (child.pid !== undefined) setPriority(child.pid, NICE)
       } catch {
-        // A priority is a courtesy; the index works without it.
+        // why: a priority is a courtesy; the index works without it.
       }
     })
     child.on('message', (reply: WorkerReply) => {
@@ -225,6 +225,7 @@ export function startSemanticIndex(options: SemanticIndexOptions): SemanticIndex
         const reply = await ask({ type: 'status' })
         return reply.type === 'status' ? reply.status : idle(failure)
       } catch (err) {
+        // why: a worker that won't answer reads as idle, its failure the reason shown.
         return idle(err instanceof Error ? err.message : String(err))
       }
     },

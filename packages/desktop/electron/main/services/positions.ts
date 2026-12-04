@@ -23,7 +23,7 @@ export function positionAfterLast(db: Database, parentId: string): string {
   try {
     return generateKeyBetween(last, null)
   } catch {
-    // A key fractional-indexing refuses to parse. Counting siblings still
+    // why: a key fractional-indexing refuses to parse. Counting siblings still
     // lands after the loader's own keys, which are the common case.
     return indexToKey(siblingCount(db, parentId))
   }
@@ -38,6 +38,7 @@ export function positionBeforeFirst(db: Database, parentId: string): string {
   try {
     return generateKeyBetween(null, first)
   } catch {
+    // why: a key fractional-indexing refuses to parse; the row goes first.
     return indexToKey(0)
   }
 }

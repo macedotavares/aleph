@@ -31,7 +31,7 @@ function copyOf(db: Database, blockId: string): { source: string; tag: string } 
  * The node a copy of `tag`'s Template rows belongs to, from `from` up: the
  * nearest block at or above it that carries the tag or a tag that extends it.
  */
-export function templateTargetOf(db: Database, tag: string, from: string | null): string | null {
+function templateTargetOf(db: Database, tag: string, from: string | null): string | null {
   if (from === null) return null
   return (
     (statement(
@@ -63,39 +63,34 @@ function parentsOf(db: Database, blockId: string): string[] {
   return statement(db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL', { pluck: true }).all(blockId) as string[]
 }
 
+/** A copy's source, and the node each of its parents gives it to (`templateTargetOf`); null for a block that is no copy. */
+function copyTargets(db: Database, blockId: string): { source: string; targets: string[] } | null {
+  const copy = copyOf(db, blockId)
+  if (copy === null) return null
+  const targets = parentsOf(db, blockId).flatMap((parent) => templateTargetOf(db, copy.tag, parent) ?? [])
+  return { source: copy.source, targets }
+}
+
 /** A copy you delete: the node it came with keeps its row out. Before the delete, while it stands there. */
 export function noteCopyTakenOut(ctx: Ctx, blockId: string): void {
-  const copy = copyOf(ctx.db, blockId)
+  const copy = copyTargets(ctx.db, blockId)
   if (copy === null) return
-  for (const parent of parentsOf(ctx.db, blockId)) {
-    const target = templateTargetOf(ctx.db, copy.tag, parent)
-    if (target !== null) decline(ctx.db, target, copy.source)
-  }
+  for (const target of copy.targets) decline(ctx.db, target, copy.source)
 }
 
 /** Whether a node the copy stands under keeps its row out: a copy you took out of it. */
 export function isCopyDeclined(ctx: Ctx, blockId: string): boolean {
-  const copy = copyOf(ctx.db, blockId)
+  const copy = copyTargets(ctx.db, blockId)
   if (copy === null) return false
-  for (const parent of parentsOf(ctx.db, blockId)) {
-    const target = templateTargetOf(ctx.db, copy.tag, parent)
-    if (
-      target !== null &&
-      statement(ctx.db, 'SELECT 1 FROM block_template_declines WHERE block_id = ? AND source_id = ?').get(target, copy.source) !== undefined
-    )
-      return true
-  }
-  return false
+  const declined = statement(ctx.db, 'SELECT 1 FROM block_template_declines WHERE block_id = ? AND source_id = ?')
+  return copy.targets.some((target) => declined.get(target, copy.source) !== undefined)
 }
 
 /** A copy back where it stood, by an undo or a restore: the node takes its row again. */
 export function noteCopyBroughtBack(ctx: Ctx, blockId: string): void {
-  const copy = copyOf(ctx.db, blockId)
+  const copy = copyTargets(ctx.db, blockId)
   if (copy === null) return
-  for (const parent of parentsOf(ctx.db, blockId)) {
-    const target = templateTargetOf(ctx.db, copy.tag, parent)
-    if (target !== null) undecline(ctx.db, target, copy.source)
-  }
+  for (const target of copy.targets) undecline(ctx.db, target, copy.source)
 }
 
 /**

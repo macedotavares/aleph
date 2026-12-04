@@ -63,6 +63,7 @@ async function run(id: number, filter: FilterNode, limit: number, meaning: Meani
     const compiled = await compileQuery(ctx, filter, { meaning })
     reply({ id, matches: compiled === null ? [] : matchBlocks(ctx, compiled, new Set(), limit, { kept: true }) })
   } catch (err) {
+    // why: the error goes back to the asker in the reply.
     reply({ id, error: err instanceof Error ? err.message : String(err) })
   }
 }
@@ -71,6 +72,7 @@ function order(id: number, parentId: string, view: BlockView, only: readonly str
   try {
     port.postMessage({ id, order: sortWhole({ db, requestOrgSync: () => {} }, parentId, view, only) } satisfies SearchRunReply)
   } catch (err) {
+    // why: the error goes back to the asker in the reply.
     port.postMessage({ id, error: err instanceof Error ? err.message : String(err) } satisfies SearchRunReply)
   }
 }
@@ -79,6 +81,7 @@ function holders(id: number, nodeId: string): void {
   try {
     port.postMessage({ id, holders: holderColumns({ db, requestOrgSync: () => {} }, nodeId) } satisfies SearchRunReply)
   } catch (err) {
+    // why: the error goes back to the asker in the reply.
     port.postMessage({ id, error: err instanceof Error ? err.message : String(err) } satisfies SearchRunReply)
   }
 }
@@ -87,6 +90,7 @@ function unlinked(id: number, pageId: string, rule: UnlinkedRule): void {
   try {
     port.postMessage({ id, unlinked: unlinkedColumns({ db, requestOrgSync: () => {} }, pageId, rule) } satisfies SearchRunReply)
   } catch (err) {
+    // why: the error goes back to the asker in the reply.
     port.postMessage({ id, error: err instanceof Error ? err.message : String(err) } satisfies SearchRunReply)
   }
 }

@@ -45,7 +45,7 @@ export function useSearchBlocksRead(
     let cancelled = false
     if (query.length === 0) {
       // The keystroke has landed; the list fills when the read answers.
-      localDataService.recentBlocks().then((found) => {
+      void localDataService.recentBlocks().then((found) => {
         if (!cancelled) setState({ results: keep(found), answeredFor: '' })
       })
       return () => {
@@ -53,7 +53,7 @@ export function useSearchBlocksRead(
       }
     }
     const timer = setTimeout(() => {
-      localDataService.searchBlocks(query).then((found) => {
+      void localDataService.searchBlocks(query).then((found) => {
         if (cancelled) return
         setState({ results: keep(found), answeredFor: query })
       })

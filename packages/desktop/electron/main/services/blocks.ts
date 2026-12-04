@@ -212,7 +212,7 @@ export function findOrCreateTagBlock(ctx: Ctx, tag: string, now: number): string
  * affordance and the always-on-top ordering. The marker propagates down the
  * recursive copy so a template tree two levels deep stays fully marked.
  */
-export function deepCopySubtree(
+function deepCopySubtree(
   ctx: Ctx,
   sourceBlockId: string,
   targetBlockId: string,
@@ -558,7 +558,7 @@ export function putTagBackSteps(ctx: Ctx, tag: string, items: readonly TagBackIt
       db.transaction(run)()
       return true
     } catch {
-      return false
+      return false // why: a part that throws is rolled back alone, and the rest of the undo goes on (above).
     }
   }
   function* steps(): Generator<number, void, void> {
@@ -700,7 +700,7 @@ export function getTagUsage(ctx: Ctx, tag: string): TagUsage {
     try {
       parsed = JSON.parse(raw)
     } catch {
-      // A query we cannot parse is a query we cannot claim names this tag.
+      // why: a query we cannot parse is a query we cannot claim names this tag.
       continue
     }
     if (filterNamesField(parsed, 'tag', 'tags', tag)) {
@@ -888,7 +888,7 @@ export function rewriteFilterField(
  * a tag has nothing to rewrite it TO, so the delete path counts instead and
  * reports the number in its confirmation — see `getTagUsage`.
  */
-export function filterNamesField(
+function filterNamesField(
   value: unknown,
   kind: string,
   field: string,
@@ -971,7 +971,7 @@ function stringifyStable(value: unknown): string {
  * searches pointing at the thing the user renamed, or the search silently
  * stops matching.
  */
-export function rewriteSavedQueries(
+function rewriteSavedQueries(
   db: Database,
   kind: string,
   field: string,
@@ -987,7 +987,7 @@ export function rewriteSavedQueries(
     try {
       value = JSON.parse(jsonText)
     } catch {
-      // Malformed JSON: leave it. setBlockKind clears such rows itself.
+      // why: malformed JSON: leave it. setBlockKind clears such rows itself.
       continue
     }
     if (rewriteFilterField(value, kind, field, old, next)) {
@@ -1254,7 +1254,7 @@ const PICKER_SCOPE = 'text names' as const
  * a typo would find. Their names read off the index on `block_tags(tag)`
  * one at a time, as a tag needs no block under Tags to be carried.
  */
-export function tagsNamed(db: Database, query: string): string[] {
+function tagsNamed(db: Database, query: string): string[] {
   const names = statement(
     db,
     `WITH RECURSIVE names(tag) AS (
@@ -1826,11 +1826,11 @@ export function createBlock(
   // alive — adding a new line to a tag's template instantly seeds it
   // on every existing tagged node.
   if (parentId !== null) {
-    let resolved: [string, string] | null = null
+    let resolved: [string, string] | null
     try {
       resolved = resolveTagForTemplateBlock(ctx, parentId)
     } catch {
-      // The Rust matched only on `Ok(Some(_))`; an error walking the
+      // why: the Rust matched only on `Ok(Some(_))`; an error walking the
       // chain leaves the template untouched rather than failing the
       // create.
       resolved = null
@@ -2023,11 +2023,11 @@ export function updateBlock(
   // first keystroke into it lands here, which is when the sync
   // should propagate. Idempotent for non-template blocks (resolves
   // to null and does nothing).
-  let resolvedTag: [string, string] | null = null
+  let resolvedTag: [string, string] | null
   try {
     resolvedTag = resolveTagForTemplateBlock(ctx, id)
   } catch {
-    resolvedTag = null
+    resolvedTag = null // why: as createBlock reads it: an error walking the chain leaves the templates alone.
   }
   if (resolvedTag !== null) {
     // Skip when the source is still empty — same rule as

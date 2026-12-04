@@ -21,18 +21,16 @@ import {
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROOT_BLOCK_ID,
-  ROWS_CLIPBOARD_VERSION,
   TAGS_BLOCK_ID,
   TRAIL_KIND,
   canonicalTagName,
   generateNKeysBetween,
-  parseOutlineText,
   pasteIsOrg,
+  readRowsClipboardPayload,
   textToContent,
   unescapeOrgLabel,
   type CopyOp,
   type DuplicateRowsRequest,
-  type OutlineNode,
   type PasteReceipt,
   type PasteRowsRequest,
   type PastedRows,
@@ -45,8 +43,8 @@ import {
   indexToKey,
   parseFragment,
   parsePlacementLine,
-  plainOrgBlock,
   resolveDrawerKey,
+  textFragmentRoots,
   walkLink,
   type FragmentNode,
 } from '@aleph/org'
@@ -138,7 +136,7 @@ export function pasteRows(ctx: Ctx, request: PasteRowsRequest): PastedRows {
  * the lines of any other. From `LONG_ROWS` on it runs in slices.
  */
 export function pasteSize(request: PasteRowsRequest): number {
-  const payload = readPayload(request.payload)
+  const payload = readRowsClipboardPayload(request.payload)
   if (payload !== null) return payload.rows.length
   if (pasteIsOrg(request.text)) return request.text.match(/^\*+ /gmu)?.length ?? 0
   return request.text.split('\n').filter((line) => line.trim() !== '').length
@@ -327,9 +325,9 @@ export function redoPasteRowsSteps(ctx: Ctx, receipt: PasteReceipt): WriteSteps<
 
 /** What a paste brings: Aleph's payload when the clipboard held it, and the headings it makes rows of. */
 function pastedRoots(request: PasteRowsRequest): { payload: RowsClipboardPayload | null; roots: FragmentNode[] } {
-  const payload = readPayload(request.payload)
+  const payload = readRowsClipboardPayload(request.payload)
   // The clipboard's times are the Mac's (docs/plans/home-time-zone.md).
-  const roots = payload !== null ? parseFragment(payload.org, hostTimeZone()).roots : textRoots(request.text)
+  const roots = payload !== null ? parseFragment(payload.org, hostTimeZone()).roots : textFragmentRoots(request.text, hostTimeZone())
   return { payload, roots }
 }
 
@@ -495,11 +493,11 @@ function* finishPasteSteps(ctx: Ctx, parentId: string, run: Run, receipt: PasteR
   if (run.touched.length > 0) reconcileLibraryFilingOf(ctx, [...run.touched, ...valueTargets(ctx.db, run.touched)])
   yield done
   // Rows pasted into a tag's Template reach every block the tag is on.
-  let tag: [string, string] | null = null
+  let tag: [string, string] | null
   try {
     tag = resolveTagForTemplateBlock(ctx, parentId)
   } catch {
-    tag = null // As createBlock reads it: an error walking the chain leaves templates alone.
+    tag = null // why: as createBlock reads it: an error walking the chain leaves templates alone.
   }
   if (tag !== null) syncTagTemplate(ctx, tag[1], run.now)
 }
@@ -727,35 +725,6 @@ function writeFields(
       now,
     )
   }
-}
-
-// --- reading the paste -------------------------------------------------------------
-
-function readPayload(json: string | null): RowsClipboardPayload | null {
-  if (json === null || json === '') return null
-  try {
-    const payload = JSON.parse(json) as RowsClipboardPayload
-    if (payload.version !== ROWS_CLIPBOARD_VERSION || typeof payload.org !== 'string') return null
-    return payload
-  } catch {
-    return null
-  }
-}
-
-/** Text from outside Aleph as headings: Org when it is Org, else indented text and Markdown. */
-function textRoots(text: string): FragmentNode[] {
-  if (pasteIsOrg(text)) {
-    const { roots, preamble } = parseFragment(text, hostTimeZone())
-    return [...outlineRoots(parseOutlineText(preamble), 1), ...roots]
-  }
-  return outlineRoots(parseOutlineText(text), 1)
-}
-
-function outlineRoots(nodes: OutlineNode[], level: number): FragmentNode[] {
-  return nodes.map(n => ({
-    block: plainOrgBlock(textToContent(n.text), level, n.task),
-    children: outlineRoots(n.children, level + 1),
-  }))
 }
 
 // --- where it lands --------------------------------------------------------------

@@ -145,7 +145,7 @@ export function listCounts(ctx: Ctx, blockIds: readonly string[]): Record<string
  * takes no tint, and the window knows the row links to it, so a restore
  * reads the row's list again.
  */
-export function batchLinkFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Record<string, string[] | null>> {
+function batchLinkFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Record<string, string[] | null>> {
   const out = new Map<string, Record<string, string[] | null>>()
   if (blockIds.length === 0) return out
   const links = statement(
@@ -204,7 +204,7 @@ export function linkTags(ctx: Ctx, ids: readonly string[]): Record<string, strin
  * that changed it since your last edit (F6), and the place it was made in
  * (docs/plans/where-made.md).
  */
-export function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt'>> {
+function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt'>> {
   const out = new Map<string, Pick<RowFacts, 'origin' | 'changedBy' | 'madeAt'>>()
   if (blockIds.length === 0) return out
   for (const [id, origin, changedBy, madeAt] of statement(
@@ -222,7 +222,7 @@ export function batchOriginFacts(ctx: Ctx, blockIds: readonly string[]): Map<str
   return out
 }
 
-export function batchDateFacts(ctx: Ctx, blockIds: readonly string[]): { repeats: Set<string>; dated: Set<string> } {
+function batchDateFacts(ctx: Ctx, blockIds: readonly string[]): { repeats: Set<string>; dated: Set<string> } {
   const out = new Set<string>()
   const dated = new Set<string>()
   if (blockIds.length === 0) return { repeats: out, dated }

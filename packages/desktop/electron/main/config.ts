@@ -26,7 +26,8 @@ function readRaw(appDataDir: string): Record<string, unknown> | null {
   if (!existsSync(path)) return null
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
-  } catch {
+  } catch (err) {
+    console.warn('[config] the config can’t be read, so the setup screen opens:', err instanceof Error ? err.message : err)
     // A corrupt config must not block startup — the user is sent to the
     // setup screen instead, and their org file is untouched.
     return null

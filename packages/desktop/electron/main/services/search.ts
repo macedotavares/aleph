@@ -77,7 +77,7 @@ function resolvedValue(value: TypedValue): string {
  * no rows rather than silently dropping the constraint and returning
  * everything.
  */
-export function resolvePropertyKeys(db: Database, node: FilterNode): void {
+function resolvePropertyKeys(db: Database, node: FilterNode): void {
   switch (node.kind) {
     case 'all':
     case 'any':
@@ -101,14 +101,7 @@ export function resolvePropertyKeys(db: Database, node: FilterNode): void {
       delete node.propertyId
       const key = node.key
       if (key !== undefined && key !== null) {
-        const id = db
-          .prepare(
-            'SELECT pd.id FROM property_definitions pd ' +
-              'CROSS JOIN blocks b ON b.id = pd.id ' +
-              'WHERE b.content = ?',
-          )
-          .pluck()
-          .get(key) as string | undefined
+        const id = db.prepare('SELECT pd.id FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE b.content = ?').pluck().get(key) as string | undefined
         if (id !== undefined) node.propertyId = id
       }
       break
@@ -209,6 +202,8 @@ export function translate(node: FilterNode, params: string[], resolved: Resolved
           })
           return `(${parts.join(' AND ')})`
         }
+        default: // An op this version doesn't know (a query is read unchecked) matches nothing, as a lost field does.
+          return '1=0'
       }
     }
     case 'property': {
@@ -237,6 +232,8 @@ export function translate(node: FilterNode, params: string[], resolved: Resolved
         case 'gt':
         case 'gte':
           return compareValuesSql(propertyId, node.op, values, params)
+        default: // An op this version doesn't know: nothing, as above.
+          return '1=0'
       }
     }
     case 'relation':
@@ -275,7 +272,7 @@ export function translate(node: FilterNode, params: string[], resolved: Resolved
 // ---------------------------------------------------------------------------
 
 /** Each tag a query's tag clauses name, with every tag that extends it. */
-export type TagLineage = ReadonlyMap<string, readonly string[]>
+type TagLineage = ReadonlyMap<string, readonly string[]>
 
 /** What a query's clauses resolved to before its SQL is written, and what the SQL is for. */
 export interface Resolved {
@@ -899,7 +896,7 @@ function timeComparisonSql(column: string, node: Extract<FilterNode, { kind: 'ti
  * An empty value list collapses to `1=0`
  * (has-any) / `1=1` (has-all) — consistent with set semantics.
  */
-export function hasValuesSql(
+function hasValuesSql(
   propertyId: string,
   values: TypedValue[],
   params: string[],
@@ -1241,7 +1238,7 @@ export function getSearchQuery(ctx: Ctx, blockId: string): SearchQuery | null {
     // a loosely-shaped object here. Ported as-is.
     return JSON.parse(json) as SearchQuery
   } catch {
-    // Treat unparseable JSON as no query rather than failing — a
+    // why: treat unparseable JSON as no query rather than failing — a
     // future schema change shouldn't soft-brick existing search nodes.
     return null
   }
@@ -1415,7 +1412,7 @@ export interface SearchMatch {
 }
 
 /** Whether `a` comes before `b` in a query's order. */
-export function comesBefore(a: SearchMatch, b: SearchMatch): boolean {
+function comesBefore(a: SearchMatch, b: SearchMatch): boolean {
   return a.updatedAt !== b.updatedAt ? a.updatedAt > b.updatedAt : a.rowid > b.rowid
 }
 
@@ -1492,7 +1489,7 @@ export function matchBlocks(
   // alone: asked of the rows fetched, and when that drops some from a full
   // fetch, the fetch asks for that many more.
   if (kept) return (select.all(...bound, limit) as unknown[][]).map(toMatch)
-  let matches: SearchMatch[] = []
+  let matches: SearchMatch[]
   for (let fetched = limit; ; ) {
     const rows = select.all(...bound, fetched) as unknown[][]
     matches = live(ctx, rows)
@@ -1523,7 +1520,7 @@ export function retestBlocks(ctx: Ctx, compiled: CompiledQuery, ids: readonly st
  * (Library wins, a pin in Favorites last, otherwise the oldest), with what
  * shapes its box.
  */
-export function searchRows(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
+function searchRows(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
   if (ids.length === 0) return []
   // Raw mode: the SELECT list repeats column names across `b` and `p`
   // (`id`, `created_at`), which an object-keyed row would collapse.
@@ -1603,7 +1600,7 @@ export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery)
   const read = before
     .then(() => new Promise<void>((resolve) => setImmediate(resolve)))
     .then(() => inLine(ctx, () => executeSearchQuery(ctx, blockId, query)))
-  lastRead.set(ctx.db, read.catch(() => {}))
+  lastRead.set(ctx.db, read.catch(() => { /* why: the next read waits on this one however it ends; its caller has the rejection. */ }))
   return read
 }
 

@@ -175,4 +175,13 @@ describe('a link’s preview', () => {
     web({ [url]: { body: html('<title>Back</title>') } })
     expect((await linkPreview(url))?.title).toBe('Back')
   })
+
+  it('is null for a page whose read fails, and reads it again next time', async () => {
+    const url = fresh()
+    // A code point past Unicode's last: decoding the title throws.
+    web({ [url]: { body: html('<title>Issue &#99999999;</title>') } })
+    expect(await linkPreview(url)).toBeNull()
+    web({ [url]: { body: html('<title>Back</title>') } })
+    expect((await linkPreview(url))?.title).toBe('Back')
+  })
 })

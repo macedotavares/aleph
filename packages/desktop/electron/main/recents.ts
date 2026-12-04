@@ -18,6 +18,7 @@ export function canonicalPath(path: string): string {
   try {
     return realpathSync.native(abs)
   } catch {
+    // why: a folder that is gone keeps the path as given.
     return abs
   }
 }

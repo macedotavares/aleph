@@ -71,8 +71,9 @@ function read(appDataDir: string): Preferences {
       map: readMapSettings(raw['map']),
       features: readFeatures(raw['features']),
     }
-  } catch {
+  } catch (err) {
     // A corrupt file falls back to the defaults; the next change rewrites it.
+    console.warn('[preferences] the file can’t be read, so the defaults stand:', err instanceof Error ? err.message : err)
     return { ...DEFAULTS }
   }
 }

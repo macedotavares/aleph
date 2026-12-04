@@ -39,7 +39,7 @@ export function useSearchQuery(blockId: string) {
     }
     let cancelled = false
     setState((s) => ({ ...s, loading: true }))
-    localDataService.getSearchQuery(blockId).then((q) => {
+    void localDataService.getSearchQuery(blockId).then((q) => {
       if (cancelled) return
       setState({ id: blockId, query: q ?? { filter: null }, loading: false })
     })

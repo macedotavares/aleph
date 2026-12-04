@@ -164,3 +164,20 @@ export interface PastedRows {
   refused: number
   receipt: PasteReceipt
 }
+
+/**
+ * Aleph's own rows, read back from the flavour's JSON: null for anything
+ * else, a version this one can't read among them. The renderer and the
+ * main process read the clipboard alike.
+ */
+export function readRowsClipboardPayload(json: string | null): RowsClipboardPayload | null {
+  if (json === null || json === '') return null
+  try {
+    // Anything can stand on the clipboard: each field is checked before the whole is trusted.
+    const payload = JSON.parse(json) as Partial<Record<keyof RowsClipboardPayload, unknown>>
+    return payload.version === ROWS_CLIPBOARD_VERSION && typeof payload.org === 'string' ? (payload as RowsClipboardPayload) : null
+  } catch {
+    // why: clipboard text that isn't Aleph's own rows is pasted as text.
+    return null
+  }
+}

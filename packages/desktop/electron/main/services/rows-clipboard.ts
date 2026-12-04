@@ -214,7 +214,7 @@ export function calendarDepth(db: Database, blockId: string): number | null {
 
 /** A day's label, as a mention of it reads ("Wednesday, 7 October"), from its heading. */
 function dayLabel(db: Database, dayId: string): string {
-  const heading = String(db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(dayId) ?? '')
+  const heading = (db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(dayId) as string | undefined) ?? ''
   return calendarLabel('day', heading) ?? heading
 }
 

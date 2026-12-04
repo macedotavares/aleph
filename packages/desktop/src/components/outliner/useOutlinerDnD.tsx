@@ -331,7 +331,7 @@ export function useOutlinerDnD({
       desiredDepth = Math.max(0, Math.min(maxDepth, desiredDepth))
 
       let newParentId: string
-      let newParentPlacementId: string | null = null
+      let newParentPlacementId: string | null
       let insertBeforePlacementId: string | null
       let indicatorY: number
       let indicatorLeft: number

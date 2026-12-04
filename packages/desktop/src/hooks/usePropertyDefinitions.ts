@@ -15,7 +15,7 @@ export function usePropertyDefinitions() {
   const { bump } = useDataVersion()
 
   const refresh = useCallback(() => {
-    localDataService.getPropertyDefinitions().then(setDefinitions)
+    void localDataService.getPropertyDefinitions().then(setDefinitions)
   }, [])
 
   useEffect(() => { refresh() }, [refresh, version])

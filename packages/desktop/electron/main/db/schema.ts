@@ -21,7 +21,7 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
  * row `r`: `date`, `link`, `number`, or nothing. A code block holds none.
  * The content-kind triggers below run it on every write, the load included.
  */
-export function contentKindSql(r: string): string {
+function contentKindSql(r: string): string {
   const c = `${r}.content`
   const t = `trim(${c})`
   const dayLinks = DAYS.map(d => `${c} GLOB '*][[]${d}, *'`).join(' OR ')

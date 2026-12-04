@@ -14,7 +14,7 @@ import { cheapestPath, findPaths, pairKey, type FoundPath, type TagsOf } from '.
 import { statement } from '../db/statements.js'
 
 /** The hops walked lately: one page after another in the activity log. */
-export function walkedHops(ctx: Ctx): Set<string> {
+function walkedHops(ctx: Ctx): Set<string> {
   const views = ctx.activity?.recentViews(TRAIL_CONFIG.walkedViews) ?? []
   const out = new Set<string>()
   for (let i = 0; i + 1 < views.length; i++) {

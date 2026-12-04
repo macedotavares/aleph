@@ -394,6 +394,7 @@ const UNCHECKED: Record<string, Handler> = {
     try {
       return blocks.getBlock(c, a(x, 'id'))
     } catch {
+      // why: a block gone from the workspace since has no path to show today.
       return null
     }
   },

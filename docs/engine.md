@@ -847,6 +847,13 @@ rule reaches joins it. A Duplicate of rows a plain copy leaves (tags, fields,
 dates, a view) goes as one copy op (`copyEdit`, `CopyOp`), which the main process
 runs through the paste's own code (`copyRowsAt` in `paste-rows.ts`) with the
 window's ids, positions and time (`docs/plans/every-paste-at-the-key.md`).
+A paste is read by one reader on both sides (since 2026-12-04, CH3 step 3): Aleph's
+own rows by `readRowsClipboardPayload` (`@aleph/shared`'s `rows-clipboard.ts`), null
+for anything else, another version among them, and text by `textFragmentRoots`
+(`@aleph/org`'s `fragment.ts`): Org headings as the file reads them, the lines before
+the first as rows ahead of them, and any other text as an outline by its indent and
+list marks. The window's plain paste (`lib/plain-paste.ts`) and the main process's
+(`services/paste-rows.ts`) both call them.
 A list some of whose rows are drawn elsewhere or hidden (a field's search and
 Options under its Values setting, `lib/definition-rows.ts`) gives a row its
 whole list as siblings, for positions, and the rows drawn beside it
@@ -862,6 +869,10 @@ The rules this area keeps, and the tests that hold them:
   through the rules in `@aleph/shared`'s `outline-edits.ts`. A rule returns
   null for anything it can't make exactly; a gesture or a write path a rule
   reaches joins the test.
+- **One paste reader** (`fragment.test.ts`, `rows-clipboard.test.ts`,
+  `plain-paste.test.ts`, `paste-rows.test.ts`): the window and the main process
+  read a paste with `readRowsClipboardPayload` and `textFragmentRoots`, never a
+  copy of their own.
 
 ## A large write of your own
 

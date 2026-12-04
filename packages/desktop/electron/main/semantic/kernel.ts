@@ -7,7 +7,7 @@
 import { DOT_I8, DOT_I8_RELAXED } from './kernel-bytes.js'
 
 /** A WebAssembly memory: TypeScript declares the API with the DOM, which the main process's lib leaves out. */
-export interface KernelMemory {
+interface KernelMemory {
   readonly buffer: ArrayBuffer
   grow(pages: number): number
 }

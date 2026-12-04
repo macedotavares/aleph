@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { BlockProperty, PropertyValue, SavedAsset } from '@aleph/shared'
+import type { BlockProperty, SavedAsset } from '@aleph/shared'
 import { dateValueLabel, formatOrgFileLink, generateKeyBetween, hasFigure, resolveSystemVariable } from '@aleph/shared'
 import { useBlock } from '../hooks/useBlock.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { focusRowEdge, rowFocusable, useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { PropertyValueOutlineItem } from './PropertyValueOutlineItem.js'
+import { PropertyValueOutlineItem, type PropertyValueOutlineItemProps } from './PropertyValueOutlineItem.js'
 import { AddBlockRow } from './AddBlockRow.js'
 import { BlockRowShell } from './BlockRowShell.js'
 import { BlockBullet } from './BlockBullet.js'
@@ -15,17 +15,15 @@ import { fieldFocusKey } from '../lib/property-keys.js'
 import { DatePickerTrigger } from './buttons/DatePickerTrigger.js'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 
-interface PropertyFieldProps {
+/** The handlers and the path the field hands on to each value's row as they are. */
+type PassedToValues = 'onAddValue' | 'onRemoveValue' | 'onReorderValues' | 'onHoist' | 'ancestorIds'
+
+interface PropertyFieldProps extends Pick<PropertyValueOutlineItemProps, PassedToValues> {
   property: BlockProperty
   /** The rendering this field sits in, for its + row's focus key. */
   placementId?: string | undefined
   /** The property definition's note, shown in the empty cell as help text. */
   helpText?: string | undefined
-  onAddValue: (propertyId: string, value: string, refBlockId: string | null) => Promise<PropertyValue>
-  onRemoveValue: (valueId: string, propertyId: string) => void
-  onReorderValues: (propertyId: string, valueIds: string[]) => void
-  onHoist: (blockId: string, ancestorIds: string[], fullPath?: string[]) => void
-  ancestorIds: string[]
   /** Back along the table row to the field's name: ← at a value's start, and ← or Shift+Tab on the + row. */
   onToName?: (() => void) | undefined
   /** The field mounts with the caret on its + row: a tray chip opened it. */

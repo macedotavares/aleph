@@ -8,7 +8,7 @@
 import type { Database } from 'better-sqlite3'
 
 /** The tables no gesture may read whole. */
-export const LARGE_TABLES: ReadonlySet<string> = new Set(['blocks', 'placements', 'block_properties', 'block_property_values'])
+const LARGE_TABLES: ReadonlySet<string> = new Set(['blocks', 'placements', 'block_properties', 'block_property_values'])
 
 /**
  * A walk of blocks in the order they changed, by `idx_blocks_updated_at`:
@@ -28,6 +28,7 @@ export function planOf(db: Database, sql: string, args: readonly unknown[]): str
   try {
     return (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>).map(r => r.detail)
   } catch {
+    // why: a statement whose tables are gone has no plan to read.
     return []
   }
 }

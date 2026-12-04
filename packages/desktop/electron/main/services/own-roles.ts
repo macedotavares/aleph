@@ -12,7 +12,7 @@ import { addTag, createPropertyDefinition } from './blocks.js'
 import { nowMs, type Ctx } from './context.js'
 
 /** The live tag carrying `role`, the first under Tags when two do (an edit outside Aleph); null when none does. */
-export function ownTagBlock(ctx: Ctx, role: OwnTagRole): { id: string; name: string } | null {
+function ownTagBlock(ctx: Ctx, role: OwnTagRole): { id: string; name: string } | null {
   const row = statement(
     ctx.db,
     'SELECT b.id AS id, b.content AS name FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? ' +

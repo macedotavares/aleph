@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hostTimeZone } from '@aleph/shared'
-import { parseFragment } from './fragment.js'
+import { parseFragment, textFragmentRoots } from './fragment.js'
 import { serializeSubtree } from './serialize.js'
 import { emptySerializeData, placementKey } from './serialize-types.js'
 
@@ -127,5 +127,27 @@ describe('serializeSubtree', () => {
       childAsLink: () => false,
     })
     expect(text).toContain(`*** [[id:${A}][Meeting]]\n`)
+  })
+})
+
+describe('textFragmentRoots', () => {
+  const levels = (nodes: ReturnType<typeof textFragmentRoots>): unknown[] =>
+    nodes.map(n => [n.block.level, n.block.content, n.block.task, levels(n.children)])
+
+  it('reads a plain outline as rows, its depth as levels and its task boxes as tasks', () => {
+    const roots = textFragmentRoots('- Packing\n  - [ ] tent\n  - [x] stove\n- Route\n', ZONE)
+    expect(levels(roots)).toEqual([
+      [1, 'Packing', null, [
+        [2, 'tent', 'todo', []],
+        [2, 'stove', 'done', []],
+      ]],
+      [1, 'Route', null, []],
+    ])
+  })
+
+  it('reads Org headings as the file would, the lines before the first as rows ahead of them', () => {
+    const roots = textFragmentRoots('A line before\n** Trip\n*** Tickets\n', ZONE)
+    expect(shape(roots)).toEqual(['A line before', ['Trip', ['Tickets']]])
+    expect(roots.map(n => n.block.level)).toEqual([1, 2])
   })
 })

@@ -36,7 +36,7 @@ export function encodeVector(v: Float32Array): EncodedVector {
   return { q8, scale, f16: Float16Array.from(v) }
 }
 
-export interface StoredVector {
+interface StoredVector {
   blockId: string
   /** The hash of the document text it was made from. */
   hash: string

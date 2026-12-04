@@ -62,6 +62,7 @@ export function readShowFields(json: string | null): string[] | null {
     const ids: unknown = JSON.parse(json)
     return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : null
   } catch {
+    // why: a column that isn't JSON reads as the default.
     return null
   }
 }
@@ -83,7 +84,7 @@ function toView(r: ViewRow): BlockView | null {
 const VIEW_COLUMNS = 'block_id, sort_by, sort_property_id, sort_desc, group_property_id, hide_done, show_fields, show_path, where_query'
 
 /** A view's row in `block_views`, its shown list settled; null when nothing is left. */
-export function viewRowValues(view: BlockView): {
+function viewRowValues(view: BlockView): {
   sortBy: string | null
   sortPropertyId: string | null
   sortDesc: number

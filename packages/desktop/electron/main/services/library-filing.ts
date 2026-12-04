@@ -499,7 +499,7 @@ export function creationKey(
     if (at !== null && (low === null || low < at) && (high === null || at < high)) return at
     return generateKeyBetween(low, high)
   } catch {
-    // Keys out of order, which only a list `sortLibrary` hasn't settled has.
+    // why: keys out of order, which only a list `sortLibrary` hasn't settled has.
     return positionAfterLast(db, LIBRARY_BLOCK_ID)
   }
 }

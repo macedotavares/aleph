@@ -1126,7 +1126,7 @@ async function applyCommand(
       // The rows on screen show the text they take back.
       const rows = cmd.receipt[dir === 'undo' ? 'before' : 'after']['blocks'] ?? []
       mirrorBlockTexts(
-        rows.map((r) => ({ id: String(r['id']), content: String(r['content'] ?? '') })),
+        rows.map((r) => ({ id: String(r['id']), content: typeof r['content'] === 'string' ? r['content'] : '' })),
         (id, content) => historyStore.rebaseText(id, content),
       )
       return

@@ -237,7 +237,10 @@ export async function getRelated(ctx: Ctx, blockId: string, config: RelatedTunab
   const semantic = ctx.semantic
   if (semantic === undefined) return none
   if (ANCHOR_BLOCK_IDS.has(blockId) || isCalendarBlock(ctx.db, blockId)) return none
-  const status = await semantic.status().catch(() => null)
+  const status = await semantic.status().catch(() => {
+    // why: a worker that can't be asked (no model, or it stopped) is not indexing.
+    return null
+  })
   const indexing = status !== null && (status.indexing || status.indexed < status.total)
 
   const levels = subtreeLevels(ctx, blockId, config.subtreeMaxDepth)
@@ -250,7 +253,10 @@ export async function getRelated(ctx: Ctx, blockId: string, config: RelatedTunab
   // The nearest are often the page's own rows, so the read reaches past
   // them: the candidates are the nearest that aren't tied, up to candidateK.
   const reach = Math.min(config.candidateK + tied.size, 5000)
-  const hits = await semantic.related(blockId, levels, config.subtreeDecay, reach).catch(() => [])
+  const hits = await semantic.related(blockId, levels, config.subtreeDecay, reach).catch(() => {
+    // why: a worker that can't be asked (no model, or it stopped) finds nothing near in meaning.
+    return []
+  })
   const contentOf = ctx.db.prepare(`SELECT content FROM blocks WHERE id = ? AND id ${live}`).pluck()
   const candidates: Array<{ id: string; score: number }> = []
   const climbed = new Map<string, string>()

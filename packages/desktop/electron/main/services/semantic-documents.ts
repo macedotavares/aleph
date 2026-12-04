@@ -67,7 +67,6 @@ export interface SemanticDocument {
  *   holds its whole outline (where a model's window starts to matter).
  */
 export type DocumentVariant = 'text' | 'path' | 'fields' | 'full' | 'subtree'
-export const DOCUMENT_VARIANTS: readonly DocumentVariant[] = ['text', 'path', 'fields', 'full', 'subtree']
 
 /**
  * - `anchor`: Home, the Library, Calendar and the other fixed sections.
@@ -81,10 +80,7 @@ export const DOCUMENT_VARIANTS: readonly DocumentVariant[] = ['text', 'path', 'f
  *   children ("Ingredientes", "Riscos"): its rows say what it holds. A
  *   tagged block ("Mike", #pessoa) is a node, whatever its length.
  */
-export type ExclusionRule = 'anchor' | 'calendar' | 'container' | 'schema' | 'no-letters' | 'bare-container'
-export const EXCLUSION_RULES: readonly ExclusionRule[] = [
-  'anchor', 'calendar', 'container', 'schema', 'no-letters', 'bare-container',
-]
+type ExclusionRule = 'anchor' | 'calendar' | 'container' | 'schema' | 'no-letters' | 'bare-container'
 
 const STRUCTURE_KINDS = new Set(['fields', 'template', 'options'])
 const LETTER = /\p{L}/u

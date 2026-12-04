@@ -8,7 +8,7 @@
 
 import type { Database } from 'better-sqlite3'
 
-export const ARCHIVE_SCHEMA = `
+const ARCHIVE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS tiles (
   z INTEGER NOT NULL,
   x INTEGER NOT NULL,

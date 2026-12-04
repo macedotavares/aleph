@@ -115,7 +115,7 @@ export function dropCalendarBlocksFromLibrary(db: Database, among?: readonly str
  * `2026-09-24 …`, docs/plans/datetree-names.md), as a number. Null for a row
  * that is none of those, content written at that level, which keeps its place.
  */
-export function calendarOrder(depth: number, content: string): number | null {
+function calendarOrder(depth: number, content: string): number | null {
   if (depth === 1) return readYearHeading(content)
   if (depth === 2) {
     const month = readMonthHeading(content)

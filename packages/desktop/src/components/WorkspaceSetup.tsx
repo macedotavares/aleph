@@ -69,7 +69,9 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
                     ? 'workspace-setup-btn'
                     : 'workspace-setup-btn workspace-setup-btn--primary'
                 }
-                onClick={createNew}
+                onClick={() => {
+                  void createNew()
+                }}
                 disabled={busy}
               >
                 <Icon name="folder_add" size={24} />
@@ -79,7 +81,9 @@ export function WorkspaceSetup({ status }: WorkspaceSetupProps) {
                 </span>
               </button>
 
-              <button className="workspace-setup-btn" onClick={openExisting} disabled={busy}>
+              <button className="workspace-setup-btn" onClick={() => {
+                void openExisting()
+              }} disabled={busy}>
                 <Icon name="folder_open" size={24} />
                 <span>
                   <span className="workspace-setup-btn-title">Open existing workspace</span>

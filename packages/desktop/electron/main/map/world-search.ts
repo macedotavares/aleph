@@ -7,7 +7,7 @@
 import type { WorldGrain, WorldPlace } from '@aleph/shared'
 
 /** Photon's address; a test's stand-in replaces it (`ALEPH_PHOTON_URL`). */
-export function photonBase(): string {
+function photonBase(): string {
   return process.env['ALEPH_PHOTON_URL'] ?? 'https://photon.komoot.io'
 }
 

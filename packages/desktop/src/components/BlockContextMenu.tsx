@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { formatKeys } from '../lib/actions.js'
 import { ContextMenu } from './ContextMenu.js'
+import type { BlockMenuActions } from '../hooks/useBlockMenuActions.js'
 
 /** An entry a surface adds to a row's menu (`OutlineItem`'s `menuExtras`). */
 export interface MenuExtra {
@@ -10,7 +11,10 @@ export interface MenuExtra {
   onSelect: () => void
 }
 
-interface BlockContextMenuProps {
+/** The entries the block decides for itself (`useBlockMenuActions`), typed there. */
+type FromTheBlock = 'onPin' | 'onUnpin' | 'onCopyLink' | 'onShowHistory' | 'onTurnIntoSearch' | 'onTurnIntoPlain' | 'onTurnIntoCode' | 'onTurnIntoText' | 'onPickLanguage'
+
+interface BlockContextMenuProps extends Pick<BlockMenuActions, FromTheBlock> {
   x: number
   y: number
   onClose: () => void
@@ -41,17 +45,6 @@ interface BlockContextMenuProps {
   // What Delete does here, when it leaves the block alone ("Remove from
   // search"). Defaults to "Delete block".
   deleteLabel?: string | undefined
-  // "Turn into" submenu entries. Currently the only entry is Search node;
-  // future block kinds can extend the array.
-  onTurnIntoSearch?: (() => void) | undefined
-  // Already a search node — toggle back to a plain block.
-  onTurnIntoPlain?: (() => void) | undefined
-  // A row on a tag page that can become the tag's Fields or Template.
-  // Code blocks (C3): a plain row into one; a code block's language, and
-  // the block back into rows.
-  onTurnIntoCode?: (() => void) | undefined
-  onTurnIntoText?: (() => void) | undefined
-  onPickLanguage?: (() => void) | undefined
   // Opens the block in a new tab (W1, docs/plans/tabs-and-windows.md).
   onOpenInNewTab?: (() => void) | undefined
   // Opens the block in the split's side pane (W3).
@@ -61,19 +54,12 @@ interface BlockContextMenuProps {
   // How the list under the block shows (V1, docs/plans/views.md): sort,
   // filter, group. Where the rendering shows the block's children.
   onView?: (() => void) | undefined
-  // Pin or unpin to the sidebar. Mutually exclusive — caller passes
-  // whichever matches the current pin state. Hidden for anchor blocks.
-  onPin?: (() => void) | undefined
-  onUnpin?: (() => void) | undefined
   // Open the Graph view focused on this block. Hidden for anchor blocks
   // and transient placeholder rows that have no persistent identity.
   onShowInGraph?: (() => void) | undefined
   // Connect…: the paths from this block to one picked next (TQ1,
   // docs/plans/trail-queries.md). Hidden for anchor blocks and selections.
   onConnect?: (() => void) | undefined
-  onShowHistory?: (() => void) | undefined
-  /** The block's aleph://id/<uuid> link to the clipboard (packages/shared/src/url-scheme.ts). */
-  onCopyLink?: (() => void) | undefined
   /** Duplicate: the row, or the selection's rows when `batchCount` says so (Cmd+D). */
   onDuplicate?: (() => void) | undefined
   // Open the `move to…` picker. Hidden for rows with no placement of their
@@ -129,8 +115,8 @@ type EntryProps = Omit<BlockContextMenuProps, 'x' | 'y' | 'onClose'>
  */
 export function blockMenuEntries(p: EntryProps): Array<BlockMenuEntry | 'divider'> {
   const out: Array<BlockMenuEntry | 'divider'> = []
-  const add = (id: string, label: string, run: (() => void) | undefined, extra: Partial<BlockMenuEntry> = {}) => {
-    if (run && p.offers?.(id) !== false) out.push({ id, label, run, ...extra })
+  const add = (id: string, label: string, run: (() => void | Promise<void>) | undefined, extra: Partial<BlockMenuEntry> = {}) => {
+    if (run && p.offers?.(id) !== false) out.push({ id, label, run: () => void run(), ...extra })
   }
   const group = (fill: () => void) => {
     const at = out.length
