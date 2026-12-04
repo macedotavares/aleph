@@ -6,8 +6,8 @@
 // words in 19.
 //
 // A query found whole as a phrase lifts a result further, a block's own
-// text most, and a tag breaks a tie (TASKS.md, Search, 2026-10-15: "porque
-// é que deixei" put a sentence holding its words before the tagged node
+// text most, and a tag breaks a tie (a query such as "porque
+// é que troquei" put a sentence holding its words before the tagged node
 // named by them). Queries of one word take no phrase lift: their phrase is
 // their word, which the word lift counts already.
 

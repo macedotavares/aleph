@@ -49,11 +49,11 @@ describe('the share of the query a text holds', () => {
 
 describe('the query found whole', () => {
   it('is a run of its words in order, accents, case and a plural aside', () => {
-    const title = 'Porque é que deixei de organizar notas em pastas'
-    expect(phraseRanges(title, 'porque é que deixei').map(([s, e]) => title.slice(s, e))).toEqual(['Porque é que deixei'])
-    expect(phraseRanges(title, 'porque e que deixei')).toHaveLength(1)
-    expect(phraseRanges('organizar as notas', 'organizar notas')).toEqual([])
+    const title = 'Porque é que troquei de arrumar fotos em caixas'
+    expect(phraseRanges(title, 'porque é que troquei').map(([s, e]) => title.slice(s, e))).toEqual(['Porque é que troquei'])
+    expect(phraseRanges(title, 'porque e que troquei')).toHaveLength(1)
+    expect(phraseRanges('arrumar as fotos', 'arrumar fotos')).toEqual([])
     // A one-word query is no phrase: its word is its match.
-    expect(phraseRanges(title, 'pastas')).toEqual([])
+    expect(phraseRanges(title, 'caixas')).toEqual([])
   })
 })

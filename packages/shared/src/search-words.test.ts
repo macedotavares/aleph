@@ -185,9 +185,9 @@ describe('where a text shows what was typed', () => {
     expect(marks('a equipa da reunião', 'a reunião')).toEqual(['reunião'])
     expect(marks('a reunião de equipa', 'de')).toEqual(['de'])
     expect(marks('Plan the trip', 'planned trips')).toEqual(['trip'])
-    // Your words of 2026-10-15: the "é" was left out of the highlight.
-    expect(marks('Porque é que deixei de organizar notas em pastas', 'porque é que deixei')).toEqual(['Porque é que deixei'])
-    expect(marks('escrevo mais, porque deixei de ter dúvidas', 'porque é que deixei')).toEqual(['porque', 'deixei'])
+    // A query of four words, the second of one letter: the "é" is part of the highlight.
+    expect(marks('Porque é que troquei de arrumar fotos em caixas', 'porque é que troquei')).toEqual(['Porque é que troquei'])
+    expect(marks('escrevo mais, porque troquei de ter dúvidas', 'porque é que troquei')).toEqual(['porque', 'troquei'])
     // As much of a name as was typed (2026-10-20), accents and case aside.
     expect(marks('Noemi Sandoval', 'noemi san')).toEqual(['Noemi San'])
     expect(marks('Noemi Sandoval', 'n')).toEqual(['N'])
