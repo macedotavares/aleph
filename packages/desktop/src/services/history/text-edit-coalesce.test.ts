@@ -12,20 +12,17 @@ import {
   untrackTextEdits,
   updateTextEdit,
 } from './text-edit-coalesce.js'
-import type { LocalDataService } from '../local-data-service.js'
-
-function fakeService(): LocalDataService {
-  // Only methods that the typed Commands ever invoke need to be real fns;
-  // the rest stay as no-ops cast through `any` so we don't hand-stub 30+ methods.
-  return new Proxy({} as LocalDataService, {
-    get: () => vi.fn().mockResolvedValue(undefined),
-  })
-}
+import { recordingService, type Recorder } from '../../../test-support/recording-service.js'
 
 describe('text-edit coalescing', () => {
+  let recorder: Recorder
+  /** The text each write to a block put there, in order: [block, text]. */
+  const writes = () => recorder.calls.filter((c) => c.method === 'updateBlock').map((c) => [c.args[0], c.args[1]])
+
   beforeEach(() => {
     historyStore.clear()
-    historyStore.setRawService(fakeService())
+    recorder = recordingService()
+    historyStore.setRawService(recorder.service)
   })
 
   afterEach(() => {
@@ -38,19 +35,13 @@ describe('text-edit coalescing', () => {
     updateTextEdit('block-1', 'hello world')
     flushTextEdit()
 
-    const undoSpy = vi.spyOn(historyStore as any, 'replay')
+    // One step: the undo writes the text the focus began with, the redo the text it ended with.
     await historyStore.undo()
-    expect(undoSpy).toHaveBeenCalledTimes(1)
-    const args = undoSpy.mock.calls[0] as unknown as [Array<Record<string, unknown>>, string]
-    const [commands, dir] = args
-    expect(dir).toBe('undo')
-    expect(commands).toHaveLength(1)
-    expect(commands[0]).toMatchObject({
-      kind: 'updateBlock',
-      blockId: 'block-1',
-      before: 'hello',
-      after: 'hello world',
-    })
+    expect(writes()).toEqual([['block-1', 'hello']])
+    await historyStore.redo()
+    expect(writes()).toEqual([['block-1', 'hello'], ['block-1', 'hello world']])
+    await historyStore.undo()
+    expect(writes()).toHaveLength(3)
   })
 
   it('drops a no-op run where before === after on flush', async () => {
@@ -58,9 +49,8 @@ describe('text-edit coalescing', () => {
     updateTextEdit('block-1', 'hello')
     flushTextEdit()
 
-    const replay = vi.spyOn(historyStore as any, 'replay')
     await historyStore.undo()
-    expect(replay).not.toHaveBeenCalled()
+    expect(recorder.calls).toEqual([])
   })
 
   it("keeps an untracked block's typing out of history", async () => {
@@ -70,12 +60,11 @@ describe('text-edit coalescing', () => {
     updateTextEdit('draft-1', 'Nope')
     flushTextEdit()
 
-    const replay = vi.spyOn(historyStore as any, 'replay')
     await historyStore.undo()
-    expect(replay).not.toHaveBeenCalled()
+    expect(recorder.calls).toEqual([])
   })
 
-  it('commits the prior block when focus moves to a new block', () => {
+  it('commits the prior block when focus moves to a new block', async () => {
     beginTextEdit('block-1', 'a')
     updateTextEdit('block-1', 'ab')
     // Switching focus mid-typing should commit the first run before opening
@@ -84,14 +73,16 @@ describe('text-edit coalescing', () => {
     updateTextEdit('block-2', 'xy')
     flushTextEdit()
 
-    // The store should have two batches: one for block-1, one for block-2.
-    const past = (historyStore as any).past as { commands: { blockId: string }[] }[]
-    expect(past).toHaveLength(2)
-    expect(past[0]!.commands[0]!.blockId).toBe('block-1')
-    expect(past[1]!.commands[0]!.blockId).toBe('block-2')
+    // Two steps: one for block-1, one for block-2, undone newest first.
+    await historyStore.undo()
+    await historyStore.undo()
+    expect(writes()).toEqual([['block-2', 'x'], ['block-1', 'a']])
+    await historyStore.redo()
+    await historyStore.redo()
+    expect(writes().slice(2)).toEqual([['block-1', 'ab'], ['block-2', 'xy']])
   })
 
-  it('commits a run when input arrives for another block', () => {
+  it('commits a run when input arrives for another block', async () => {
     // A merge sets the row above's text and fires input there while this
     // row's run is still open.
     beginTextEdit('block-1', 'a')
@@ -99,23 +90,28 @@ describe('text-edit coalescing', () => {
     updateTextEdit('block-2', 'xy')
     flushTextEdit()
 
-    const past = (historyStore as any).past as { commands: { blockId: string; after: string }[] }[]
-    expect(past).toHaveLength(1)
-    expect(past[0]!.commands[0]).toMatchObject({ blockId: 'block-1', after: 'ab' })
+    // One step, for block-1 alone, which block-2's input left out.
+    await historyStore.undo()
+    await historyStore.undo()
+    expect(writes()).toEqual([['block-1', 'a']])
+    await historyStore.redo()
+    expect(writes().at(-1)).toEqual(['block-1', 'ab'])
   })
 
-  it('settles a run from the row as it stands, before a key acts on it', () => {
+  it('settles a run from the row as it stands, before a key acts on it', async () => {
     // The pill a mention inserts fires no input: the run still reads the query.
     beginTextEdit('block-1', 'Plans')
     updateTextEdit('block-1', 'Plans @To')
     settleTextEdit('block-1', 'Plans [[id:r][Tomas]]')
 
-    const past = (historyStore as any).past as { commands: { before: string; after: string }[] }[]
-    expect(past).toHaveLength(1)
-    expect(past[0]!.commands[0]).toMatchObject({ before: 'Plans', after: 'Plans [[id:r][Tomas]]' })
+    await historyStore.undo()
+    await historyStore.undo()
+    expect(writes()).toEqual([['block-1', 'Plans']])
+    await historyStore.redo()
+    expect(writes().at(-1)).toEqual(['block-1', 'Plans [[id:r][Tomas]]'])
   })
 
-  it('measures typing after an undo from the text the undo put back', () => {
+  it('measures typing after an undo from the text the undo put back', async () => {
     beginTextEdit('block-1', 'Plans for May')
     updateTextEdit('block-1', 'Plans for ')
     flushTextEdit()
@@ -124,48 +120,58 @@ describe('text-edit coalescing', () => {
     updateTextEdit('block-1', 'Plans for May 2027')
     flushTextEdit()
 
-    const past = (historyStore as any).past as { commands: { before: string; after: string }[] }[]
-    expect(past[past.length - 1]!.commands[0]).toMatchObject({ before: 'Plans for May', after: 'Plans for May 2027' })
+    // The newest step goes back to the text the undo put back, not to the shortened one before it.
+    await historyStore.undo()
+    expect(writes()).toEqual([['block-1', 'Plans for May']])
+    await historyStore.redo()
+    expect(writes().at(-1)).toEqual(['block-1', 'Plans for May 2027'])
   })
 
-  it("empties a run opened by a step's own text, and keeps a run holding typing", () => {
+  it("empties a run opened by a step's own text, and keeps a run holding typing", async () => {
     // A merge shows the joined text ahead of its write; the write rebases.
     updateTextEdit('block-1', 'milkeggs')
     rebaseTextEdit('block-1', 'milkeggs')
     flushTextEdit()
-    expect((historyStore as any).past).toHaveLength(0)
+    await historyStore.undo()
+    expect(recorder.calls).toEqual([])
 
     beginTextEdit('block-2', 'a')
     updateTextEdit('block-2', 'abc')
     rebaseTextEdit('block-2', 'ab')
     flushTextEdit()
-    expect((historyStore as any).past[0].commands[0]).toMatchObject({ before: 'a', after: 'abc' })
+    await historyStore.undo()
+    expect(writes()).toEqual([['block-2', 'a']])
+    await historyStore.redo()
+    expect(writes().at(-1)).toEqual(['block-2', 'abc'])
   })
 
-  it('undoes a node a mention made together with the typing', () => {
+  it('undoes a node a mention made together with the typing', async () => {
     beginTextEdit('block-1', 'Plans')
     attachToTextEdit('block-1', { kind: 'createBlock', blockId: 'node-1' })
     updateTextEdit('block-1', 'Plans [[id:node-1][Lisbon]]')
     flushTextEdit()
 
-    const past = (historyStore as any).past as { commands: { kind: string }[] }[]
-    expect(past).toHaveLength(1)
-    expect(past[0]!.commands.map((c) => c.kind)).toEqual(['createBlock', 'updateBlock'])
+    // One step: the undo writes the text back and takes the node away, the redo makes it again.
+    await historyStore.undo()
+    expect(recorder.calls.map((c) => [c.method, c.args[0]])).toEqual([['updateBlock', 'block-1'], ['takeAwayMade', 'node-1']])
+    await historyStore.undo()
+    expect(recorder.calls).toHaveLength(2)
+    await historyStore.redo()
+    expect(recorder.calls.filter((c) => c.method === 'restoreBlock').map((c) => c.args[0])).toEqual(['node-1'])
+    expect(writes().at(-1)).toEqual(['block-1', 'Plans [[id:node-1][Lisbon]]'])
   })
 
   describe('a step ends where a Mac text field ends one', () => {
     /** The text each undo puts back, newest first. */
     async function undoneTo(): Promise<string[]> {
       const seen: string[] = []
-      const spy = vi.spyOn(historyStore as any, 'replay')
       while (true) {
-        const before = spy.mock.calls.length
+        const before = recorder.calls.length
         await historyStore.undo()
-        if (spy.mock.calls.length === before) break
-        const commands = spy.mock.calls.at(-1)![0] as Array<{ kind: string; before?: string }>
-        seen.push(commands.map(c => c.before ?? '').join('|'))
+        const put = recorder.calls.slice(before).filter(c => c.method === 'updateBlock').map(c => String(c.args[1]))
+        if (put.length === 0) break
+        seen.push(put.join('|'))
       }
-      spy.mockRestore()
       return seen
     }
 
