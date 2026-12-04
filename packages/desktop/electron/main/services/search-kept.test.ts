@@ -3,6 +3,16 @@
 // with a window so small their lists run past it; then the writer's cases and
 // a random walk over its operations. After each step's change set, every
 // node's results as kept equal its query run whole, row for row.
+//
+// The kept results and the run whole both come from the same clauses
+// (`executeSearchQuery`), so a change to what a clause finds, made alike on
+// both sides, passes every case here (test audit MB6). What each clause finds
+// is held by fixed cases with their answers written out: the Shape clause by
+// shape-search.test.ts, the Task clause by task-search.test.ts, the Text
+// clause by text-search.test.ts, a clause naming this node by
+// this-node.test.ts, the Part of clause by part-of.test.ts, and the Tag
+// clause, a tag another extends among them, by tag-inheritance.test.ts's "a
+// child's blocks are the parent's".
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'

@@ -3,6 +3,18 @@
 // rules that would leave it out. The documents by id, which the index reads
 // (EA9, docs/plans/ea9-semantic-index-by-change.md), are held to the whole
 // read through the writer's cases and its random walk.
+//
+// The documents by id (`semanticDocuments`) and the whole read
+// (`listSemanticDocuments`) build each document with the same code
+// (`documentOf`, `chainOf`, `pathLabel`, `tagsBy`, `fieldsBy`), and a
+// document's text is `documentText` on both, so a change there, made alike
+// on both sides, passes the walk by id (test audit MB6). Each reads the rows,
+// their tags, fields and parents apart, with queries of its own, which the
+// walk by id holds. The seven cases of "semantic documents" hold what a document
+// gives with their answers written out (its heading, note, tags, fields,
+// path, rows, variants and the rules that leave it out), and "is the version
+// the store was made under" pins the digest of every document the indexer
+// embeds.
 
 import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'

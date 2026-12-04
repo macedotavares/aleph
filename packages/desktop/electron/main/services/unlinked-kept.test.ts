@@ -7,6 +7,16 @@
 // as the search thread answers, the walk's writes made while it was out.
 // Then each kind of write a kept list must follow, one at a time, and a page
 // whose name 20,000 rows say read as it reads at 1,000.
+//
+// The keeper fills itself with `readUnlinked`, the read the walk holds it to,
+// so a change to what the read gives, made alike on both sides, passes the
+// walk (test audit MB6). unlinked-mentions.test.ts holds what it gives with
+// its answers written out: a row that says the page's name listed, a field
+// of that name left out, a row filed in the Library listed once, none on a
+// tag's or a field's page, and rows with a link or an address beside a plain
+// mention. So do the cases of "a kept list follows" here: a row that comes
+// to say the name comes first; a row linked, a row whose name moves into an
+// address, a row trashed and a row made a code block each leave.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'

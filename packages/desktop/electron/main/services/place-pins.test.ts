@@ -2,6 +2,13 @@
 // place with its notes, made there or naming it, each note once, kept as
 // they change. Held to a count from scratch after each write of a walk, and
 // read by the map and a place's Made here.
+//
+// The count from scratch is `fillPins`, of the same module as the keeper, so a
+// change to what it counts, made alike on both sides, passes the walk (test
+// audit MB6). The first four cases hold it with their answers written out:
+// a note made at a place and naming it counted once, no place counted as
+// another's note, a place standing where the lookup puts it, a place's Made
+// here newest first, and the places each change set names.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import Database from 'better-sqlite3'
