@@ -1,5 +1,5 @@
 // Cross-check: does the hand-ported scanner agree with `uniorg-parse` on the
-// real workspace corpus?
+// committed corpus?
 //
 // This is where uniorg earns its place. It is not used in the production read
 // path — Aleph's format is a strict subset of org with four measured
@@ -10,11 +10,12 @@
 // Because uniorg is used only here and in scripts/spike-parse.mjs, it is a
 // DEV dependency and is never bundled into the distributed app.
 //
-// The corpus files are gitignored (they are the user's real notes), so this
-// suite skips cleanly when they are absent.
+// The corpus is the one the load's tests read, committed with the repository,
+// so this suite runs on every checkout. The shapes Aleph reads otherwise, by
+// design, are set apart in `withoutOtherShapes` and named where they differ.
 
 import { describe, it, expect } from 'vitest'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { unified } from 'unified'
 import uniorgParse from 'uniorg-parse'
@@ -26,13 +27,64 @@ import { RESERVED_KEYS } from './types.js'
 const ZONE = hostTimeZone()
 const parse = (text: string) => parseIn(text, ZONE)
 
-const REPO = resolve(import.meta.dirname, '../../..')
+// The corpus the load's own tests read (a folder of files and a trash file,
+// every kind of heading Aleph writes), committed with the repository.
+const CORPUS_DIR = resolve(import.meta.dirname, '../../desktop/electron/main/org-sync/corpus')
 const CORPUS = [
-  'ACME.org',
-  'workspace.org',
-  'ACME.org.bak.org',
-  'ACME.org.bak2.org',
-].map(f => resolve(REPO, f))
+  'workspace/home.org',
+  'workspace/tags.org',
+  'workspace/properties.org',
+  'workspace/favorites.org',
+  'workspace/calendar/2026-09.org',
+  'workspace/calendar/2026-10.org',
+  'workspace/calendar/2026-11.org',
+  'workspace/library/2026-09.org',
+  'workspace/library/2026-10.org',
+  'trash.org',
+].map((f) => resolve(CORPUS_DIR, f))
+
+/**
+ * The text without the shapes Aleph reads otherwise, by design, which the
+ * cross-check holds apart: a quote block and a code block, whose lines are
+ * content that uniorg reads as headings and drawers, and a node's Properties
+ * outline (`:KIND: properties`), whose headings are fields and values.
+ * Everything else is what the two readers share.
+ */
+function withoutOtherShapes(src: string): string {
+  const lines = src.split('\n')
+  const out: string[] = []
+  let endOfBlock: RegExp | null = null
+  let skipLevel = 0
+  lines.forEach((line, i) => {
+    if (endOfBlock !== null) {
+      if (endOfBlock.test(line)) endOfBlock = null
+      return
+    }
+    const begin = /^[ \t]*#\+begin_(quote|src)\b/iu.exec(line)
+    if (begin !== null) {
+      endOfBlock = new RegExp(`^[ \\t]*#\\+end_${begin[1] ?? ''}\\b`, 'iu')
+      return
+    }
+    const level = (/^(\*+) /u.exec(line)?.[1] ?? '').length
+    if (skipLevel > 0) {
+      if (level === 0 || level > skipLevel) return
+      skipLevel = 0
+    }
+    if (level > 0 && propertiesDrawerOf(lines, i)) {
+      skipLevel = level
+      return
+    }
+    out.push(line)
+  })
+  return out.join('\n')
+}
+
+/** Whether the heading at `i` has a drawer that marks it a node's Properties outline. */
+function propertiesDrawerOf(lines: readonly string[], i: number): boolean {
+  if (lines[i + 1]?.trim() !== ':PROPERTIES:') return false
+  for (let j = i + 2; j < lines.length && lines[j]?.trim() !== ':END:'; j++) if (/^:KIND:\s+properties\s*$/u.test(lines[j] ?? '')) return true
+  return false
+}
 
 interface UniHeading {
   level: number
@@ -72,30 +124,34 @@ function viaUniorg(src: string): UniHeading[] {
   return out
 }
 
-const present = CORPUS.filter(f => existsSync(f))
-
-describe.skipIf(present.length === 0)('uniorg cross-check on the real corpus', () => {
-  for (const file of present) {
-    const name = file.split('/').pop()!
+describe('uniorg cross-check on the committed corpus', () => {
+  for (const file of CORPUS) {
+    const name = file.slice(CORPUS_DIR.length + 1)
 
     it(`${name}: heading levels and content agree`, () => {
-      const src = readFileSync(file, 'utf8')
+      const src = withoutOtherShapes(readFileSync(file, 'utf8'))
       const mine = parse(src)
       const theirs = viaUniorg(src)
+      const apart: string[] = []
 
       expect(mine.length).toBe(theirs.length)
       for (let i = 0; i < mine.length; i++) {
         const m = mine[i]!
         const u = theirs[i]!
         expect(m.level, `${name} heading ${i} level`).toBe(u.level)
-        // ONE deliberate divergence, and only this one: where a heading's
+        // A heading with no text, only a run of tags: Aleph reads the tags, Org the run as the text.
+        if (m.content === '' && m.tags.length > 0) {
+          if (u.raw !== `:${m.tags.join(':')}:` || u.tags.length > 0) apart.push(`${name} heading ${String(i)}`)
+          continue
+        }
+        // One more deliberate divergence, and only this: where a heading's
         // content ends in whitespace before the two-space tag delimiter,
         // uniorg trims it (org convention treats a title as trimmed) and
         // Aleph keeps it.
         //
         // Aleph keeps it because the content is real and is stored
-        // elsewhere: `livro ` in ACME.org appears both as `**** livro   :book:`
-        // and as a clone label `[[id:…][livro ]]`. Trimming on read makes the
+        // elsewhere: `novel ` in a workspace appears both as `**** novel   :book:`
+        // and as a clone label `[[id:…][novel ]]`. Trimming on read makes the
         // heading and its own clone labels disagree, and makes the file
         // change on every load — which is the no-data-loss standard this
         // project holds itself to.
@@ -103,19 +159,15 @@ describe.skipIf(present.length === 0)('uniorg cross-check on the real corpus', (
         // The assertion is still exact in both directions apart from that:
         // the trimmed forms must match, and Aleph's may differ ONLY by
         // trailing whitespace. Anything else is a real disagreement.
-        expect(m.content.replace(/\s+$/u, ''), `${name} heading ${i} content`).toBe(
-          u.raw.replace(/\s+$/u, ''),
-        )
-        expect(
-          m.content.startsWith(u.raw.replace(/\s+$/u, '')),
-          `${name} heading ${i}: Aleph's content may only ADD trailing whitespace`,
-        ).toBe(true)
+        expect(m.content.replace(/\s+$/u, ''), `${name} heading ${i} content`).toBe(u.raw.replace(/\s+$/u, ''))
+        expect(m.content.startsWith(u.raw.replace(/\s+$/u, '')), `${name} heading ${i}: Aleph's content may only ADD trailing whitespace`).toBe(true)
         expect(m.tags, `${name} heading ${i} tags`).toEqual(u.tags)
       }
+      expect(apart).toEqual([])
     })
 
     it(`${name}: drawer key/value pairs agree`, () => {
-      const src = readFileSync(file, 'utf8')
+      const src = withoutOtherShapes(readFileSync(file, 'utf8'))
       const mine = parse(src)
       const theirs = viaUniorg(src)
 
@@ -135,7 +187,8 @@ describe.skipIf(present.length === 0)('uniorg cross-check on the real corpus', (
         // went stale the moment `:VALUES:` was added, and the failure looked
         // like a parser disagreement rather than a list nobody updated.
         // `ID` is handled separately above, so it is filtered already.
-        const uniUser = fromUni.filter(([k]) => !RESERVED_KEYS.includes(k))
+        // Org's `:key+:` adds to the value of `:key:`; Aleph reads both as one key.
+        const uniUser = fromUni.map(([k, v]) => [k.replace(/\+$/u, ''), v] as [string, string]).filter(([k]) => !RESERVED_KEYS.includes(k))
         expect(mineUser, `${name} block ${i} user properties`).toEqual(uniUser)
 
         if (m.id !== null) {
