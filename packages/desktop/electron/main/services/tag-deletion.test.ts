@@ -41,15 +41,13 @@ import { restoreTemplateDeclines } from './template-declines.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { emptyTrash } from './trash-view.js'
 import { restoreBlock } from './trash.js'
+import { everyTable, fixClockAndDrawBytes } from '../../../test-support/twin-writes.js'
 import { WriteLine, type WriteSteps } from './write-line.js'
 
 // The ids a write makes are drawn in the same order on a twin: one counter
 // behind both makers, set to the same number before each of the runs held equal.
 const drawn = vi.hoisted(() => ({ n: 0 }))
-vi.mock('node:crypto', async (original) => {
-  const real = await original<typeof import('node:crypto')>()
-  return { ...real, randomUUID: () => `d0000000-0000-4000-a000-${(++drawn.n).toString(16).padStart(12, '0')}` }
-})
+vi.mock('node:crypto', async (original) => (await import('../../../test-support/twin-writes.js')).withDrawnIds(await original<typeof import('node:crypto')>(), drawn))
 
 const TAGS_BLOCK_ID = '00000000-0000-0000-0000-000000000004'
 
@@ -346,16 +344,7 @@ describe("a tag's delete undone and redone in one call each", () => {
     settleDayRows(of)
     settleCounts(of)
     settleGraph(of)
-    const all = of.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as Array<{ name: string; sql: string }>
-    const virtual = all.filter((t) => t.sql.startsWith('CREATE VIRTUAL')).map((t) => t.name)
-    const out: Record<string, string[]> = {}
-    for (const { name } of all) {
-      // A full-text index keeps its rows in tables of its own, whose layout follows the order of its writes.
-      if (virtual.some((v) => name === v || name.startsWith(`${v}_`)) || name === 'pin_changes' || name === 'fields_owed') continue
-      out[name] = (of.prepare(`SELECT * FROM "${name}"`).all() as object[]).map((r) => JSON.stringify(r)).sort()
-    }
-    for (const name of virtual) out[name] = (of.prepare(`SELECT rowid, * FROM "${name}"`).all() as object[]).map((r) => JSON.stringify(r)).sort()
-    return out
+    return everyTable(of, ['pin_changes', 'fields_owed'])
   }
 
   /** `steps` through a write line, a slice a step, as a session runs a large write. */
@@ -408,18 +397,7 @@ describe("a tag's delete undone and redone in one call each", () => {
 
   beforeEach(() => {
     // One clock for a write and its undo: a row's times are the call's.
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(2026, 10, 21, 9, 0, 0))
-    // A block's id takes its last bytes from the same counter (`newBlockId`).
-    vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((bytes) => {
-      const view = bytes as unknown as Uint8Array
-      let n = ++drawn.n
-      for (let i = view.length - 1; i >= 0; i--) {
-        view[i] = n % 256
-        n = Math.floor(n / 256)
-      }
-      return bytes
-    })
+    fixClockAndDrawBytes(drawn)
   })
 
   afterEach(() => {

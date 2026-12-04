@@ -44,15 +44,13 @@ import { isHeld, keptTaking, markTaking, refusedTaking } from './take-away.js'
 import { setTagTask, undoTagTask, undoTagTaskSteps } from './tag-tasks.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { restoreBlocks, restoreBlocksSteps, trashBlocks, trashBlocksSteps } from './trash.js'
+import { everyTable, fixClockAndDrawBytes } from '../../../test-support/twin-writes.js'
 import { WriteLine, runSteps, type WriteLineHooks, type WriteSteps } from './write-line.js'
 
 // The ids a write makes are drawn in the same order on a twin: one counter
 // behind both makers, set to the same number before each of the two runs.
 const drawn = vi.hoisted(() => ({ n: 0 }))
-vi.mock('node:crypto', async (original) => {
-  const real = await original<typeof import('node:crypto')>()
-  return { ...real, randomUUID: () => `d0000000-0000-4000-a000-${(++drawn.n).toString(16).padStart(12, '0')}` }
-})
+vi.mock('node:crypto', async (original) => (await import('../../../test-support/twin-writes.js')).withDrawnIds(await original<typeof import('node:crypto')>(), drawn))
 
 const STAMP = '[2026-11-01 Sun 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -69,16 +67,7 @@ const SOURCE =
 function tables(db: Database): Record<string, string[]> {
   settleDayRows(db)
   settleCounts(db)
-  const all = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as Array<{ name: string; sql: string }>
-  const virtual = all.filter((t) => t.sql.startsWith('CREATE VIRTUAL')).map((t) => t.name)
-  const out: Record<string, string[]> = {}
-  for (const { name } of all) {
-    // A full-text index keeps its rows in tables of its own, whose layout follows the order of its writes.
-    if (virtual.some((v) => name === v || name.startsWith(`${v}_`))) continue
-    out[name] = (db.prepare(`SELECT * FROM "${name}"`).all() as object[]).map((r) => JSON.stringify(r)).sort()
-  }
-  for (const name of virtual) out[name] = (db.prepare(`SELECT rowid, * FROM "${name}"`).all() as object[]).map((r) => JSON.stringify(r)).sort()
-  return out
+  return everyTable(db)
 }
 
 interface Opened {
@@ -118,18 +107,7 @@ function twinOf(of: Opened): Opened {
 
 beforeEach(() => {
   // One clock for a write and its twin: a row's times are the call's.
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(2026, 10, 21, 9, 0, 0))
-  // A block's id takes its last bytes from the same counter (`newBlockId`).
-  vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((bytes) => {
-    const view = bytes as unknown as Uint8Array
-    let n = ++drawn.n
-    for (let i = view.length - 1; i >= 0; i--) {
-      view[i] = n % 256
-      n = Math.floor(n / 256)
-    }
-    return bytes
-  })
+  fixClockAndDrawBytes(drawn)
 })
 
 afterEach(() => {
