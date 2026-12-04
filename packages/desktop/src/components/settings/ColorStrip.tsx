@@ -61,7 +61,7 @@ export function ColorStrip({
     try {
       ctx = canvas?.getContext('2d') ?? null
     } catch {
-      // jsdom has no canvas; the keyboard tests drive the control without it.
+      // why: jsdom has no canvas; the keyboard tests drive the control without it.
     }
     if (!canvas || !ctx) return
     const image = ctx.createImageData(COLS, 1)

@@ -43,7 +43,7 @@ export function useAutoRenamePills(
     const persistContainingContent = () => {
       if (!containingBlockId) return
       const canonical = serializeEditorDOM(el)
-      void rawLocalDataService.updateBlock(containingBlockId, canonical, null).then(() => bump()).catch(() => {})
+      void rawLocalDataService.updateBlock(containingBlockId, canonical, null).then(() => bump()).catch((e: unknown) => { console.error('[pills] saving a renamed pill failed', e) })
     }
 
     const refreshPillsFor = (id: string) => {
@@ -57,7 +57,7 @@ export function useAutoRenamePills(
             if (trashed) pill.dataset.trashed = 'true'
             else delete pill.dataset.trashed
           })
-      }).catch(() => {})
+      }).catch(() => { /* why: a pill keeps its styling when the trash status can't be read. */ })
       // A link to the row it sits in keeps its label, as the main process
       // keeps it (`rewriteMentionLabels`). Following the row's own text fed
       // the label into the text it follows, and each save grew both, for
@@ -127,7 +127,7 @@ export function useAutoRenamePills(
           }
         })
         if (renamedAny) persistContainingContent()
-      }).catch(() => {})
+      }).catch(() => { /* why: a pill keeps its label when its target can't be read. */ })
     }
 
     const syncSubscriptions = () => {

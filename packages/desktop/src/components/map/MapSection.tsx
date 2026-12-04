@@ -72,7 +72,7 @@ function readCamera(): { center: [number, number]; zoom: number } | null {
       return { center: [raw.lng, raw.lat], zoom: raw.zoom }
     }
   } catch {
-    // A camera that can't be read opens as a first open does.
+    // why: a camera that can't be read opens as a first open does.
   }
   return null
 }
@@ -82,7 +82,7 @@ function saveCamera(map: MapLibreMap): void {
   try {
     localStorage.setItem(CAMERA_KEY, JSON.stringify({ lng, lat, zoom: map.getZoom() }))
   } catch {
-    // The next open starts as a first open does.
+    // why: the next open starts as a first open does.
   }
 }
 
@@ -387,6 +387,7 @@ export default function MapSection({ shown }: { shown: boolean }) {
       setMarked(null)
       select(added.id)
     } catch (err) {
+      // why: the toast below tells the person.
       showToast(errorWords(err, 'The place couldn’t be added.'))
     } finally {
       setAdding(false)

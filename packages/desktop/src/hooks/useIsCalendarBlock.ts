@@ -15,7 +15,7 @@ export function useIsCalendarBlock(blockId: string | null): boolean | undefined 
     localDataService.isCalendarBlock(blockId).then((value) => {
       known.set(blockId, value)
       if (!cancelled) setAnswered((n) => n + 1)
-    }).catch(() => {})
+    }).catch(() => { /* why: no answer is kept, so the next mount asks again. */ })
     return () => { cancelled = true }
   }, [blockId])
   return blockId === null ? undefined : known.get(blockId)

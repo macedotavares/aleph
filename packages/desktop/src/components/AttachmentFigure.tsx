@@ -53,7 +53,7 @@ function PdfFirstPage({ path, label }: { path: string; label: string }) {
   }, [])
   useEffect(() => {
     if (width === 0 || !canvasRef.current) return
-    void drawFirstPage(assetUrl(path), canvasRef.current, width).catch(() => {})
+    void drawFirstPage(assetUrl(path), canvasRef.current, width).catch(() => { /* why: a page that won't draw leaves the frame empty; the file is still there to open. */ })
   }, [path, width])
   // Its frame takes the page's shape at once, so the figure opens at its
   // height (the ratio was read before it opened).

@@ -17,7 +17,7 @@ export function pageSheet(): CSSStyleSheet {
     try {
       for (const rule of source.cssRules) text += rule.cssText + '\n'
     } catch {
-      // A sheet from another origin can't be read; the app has none.
+      // why: a sheet from another origin can't be read; the app has none.
     }
   }
   const sheet = new CSSStyleSheet()

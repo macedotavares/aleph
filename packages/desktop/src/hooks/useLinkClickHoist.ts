@@ -51,7 +51,7 @@ export function useLinkClickHoist(
         if (openElsewhere(linkId, e)) return
         onNavigate(linkId)
       } catch {
-        // Target block was trashed (or otherwise unreachable). Mark the
+        // why: target block was trashed (or otherwise unreachable). Mark the
         // pill so the styling reflects its dangling state, and bail out.
         target.dataset.trashed = 'true'
       }

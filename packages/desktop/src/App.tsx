@@ -395,7 +395,7 @@ function SidebarFolded({
   const [open, setOpen] = useState<boolean>(() => {
     try {
       return localStorage.getItem(FOLDED_KEY) === 'open'
-    } catch {
+    } catch { // why: storage can throw in a private window; the rail opens shut.
       return false
     }
   })
@@ -403,7 +403,7 @@ function SidebarFolded({
     try {
       localStorage.setItem(FOLDED_KEY, next ? 'open' : 'shut')
     } catch {
-      // A view state only.
+      // why: a view state only.
     }
   }
   const toggle = () => {
@@ -1036,7 +1036,7 @@ function SidePane() {
       const kept = parseInt(localStorage.getItem(SIDE_PANE_WIDTH_KEY) ?? '', 10)
       if (Number.isFinite(kept)) setSidePaneWidth(clampSidePane(kept))
     } catch {
-      // No storage: the stylesheet's width.
+      // why: no storage: the stylesheet's width.
     }
   }, [])
   // Its left edge drags its width, straight to the root's property while the
@@ -1055,7 +1055,7 @@ function SidePane() {
       document.removeEventListener('mouseup', onUp)
       document.body.style.removeProperty('cursor')
       document.body.style.removeProperty('user-select')
-      try { localStorage.setItem(SIDE_PANE_WIDTH_KEY, String(Math.round(latest))) } catch {}
+      try { localStorage.setItem(SIDE_PANE_WIDTH_KEY, String(Math.round(latest))) } catch { /* why: a width that can't be kept falls back to the stylesheet's at the next launch. */ }
     }
     document.addEventListener('mousemove', onMove)
     document.addEventListener('mouseup', onUp)
@@ -1224,7 +1224,7 @@ function readStoredWidth(): number {
     const n = parseInt(raw, 10)
     if (!Number.isFinite(n)) return SIDEBAR_DEFAULT_WIDTH
     return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, n))
-  } catch {
+  } catch { // why: unreadable storage opens at the default width.
     return SIDEBAR_DEFAULT_WIDTH
   }
 }
@@ -1443,7 +1443,7 @@ function AppShell({ workspacePath }: { workspacePath: string | null }) {
   // Persist the final width on every settled change. We capture it in
   // the mouseup handler too, but this also covers programmatic changes.
   useEffect(() => {
-    try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth)) } catch {}
+    try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth)) } catch { /* why: a width that can't be kept falls back to the default at the next launch. */ }
   }, [sidebarWidth])
 
   return (

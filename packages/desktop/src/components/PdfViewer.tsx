@@ -171,7 +171,7 @@ function Thumb({ url, page, current, onClick }: { url: string; page: number; cur
     const observer = new IntersectionObserver(entries => {
       if (drawn.current || !entries.some(e => e.isIntersecting)) return
       drawn.current = true
-      void drawPage(url, page, canvas, THUMB_WIDTH).catch(() => {})
+      void drawPage(url, page, canvas, THUMB_WIDTH).catch(() => { /* why: a thumbnail that won't draw stays blank; the page opens in the viewer. */ })
       observer.disconnect()
     })
     observer.observe(el)
@@ -257,7 +257,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       .then(list => {
         if (!cancelled) setClippings(list)
       })
-      .catch(() => {})
+      .catch((e: unknown) => { console.error('[pdf] the clippings of a file could not be listed', e) })
     return () => {
       cancelled = true
     }
@@ -290,7 +290,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
       viewer.currentScaleValue = 'page-width'
       const at = openAt.current
       const pdf = docRef.current
-      if (at && pdf) void scrollTo(viewer, pdf, at.place).catch(() => {})
+      if (at && pdf) void scrollTo(viewer, pdf, at.place).catch(() => { /* why: a page that can't be scrolled to leaves the document where it opened. */ })
     }
     const onPage = (e: { pageNumber: number }) => {
       setCurrentPage(e.pageNumber)
@@ -320,7 +320,7 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
         viewer.setDocument(pdf)
         linkService.setDocument(pdf, null)
       })
-      .catch(() => {})
+      .catch((e: unknown) => { console.error('[pdf] the document could not be opened', e) })
     return () => {
       cancelled = true
       eventBus.off('pagesinit', onPagesInit)
@@ -510,7 +510,8 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
     let made
     try {
       made = await localDataService.clipPassage(hostId, selected.text, formatNoterPage(selected.place), path)
-    } catch {
+    } catch (e) {
+      console.error('[pdf] a passage could not be clipped', e)
       return
     }
     // The host opens to show it: its list mounts with the landing.

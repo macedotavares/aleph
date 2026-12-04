@@ -38,13 +38,13 @@ export async function commitTagName(blockId: string, typed: string, atFocus: str
   } catch (err) {
     if (before === '') return null
     if (before !== canonical && TAG_NAME_TAKEN.test(String(err))) {
-      const rows = (await localDataService.getTagUsage(canonical).catch(() => null))?.blockCount ?? 0
+      const rows = (await localDataService.getTagUsage(canonical).catch(() => /* why: no usage count, so the join is asked with none. */ null))?.blockCount ?? 0
       if (await askTagJoin({ from: before, into: canonical, rows })) {
         await joinOnRename(blockId, before, canonical)
         return displayTagName(canonical)
       }
     }
-    // Back to the name it had, as if never typed: the typing leaves no step.
+    // why: back to the name it had, as if never typed: the typing leaves no step.
     await rawLocalDataService.updateBlock(blockId, before, null)
     historyStore.dropTyping(blockId)
     return displayTagName(before)

@@ -128,7 +128,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       document.documentElement.dataset['history'] = 'open'
       // Every list reads again, from the version.
       refreshEverything()
-      if (opened.exists) await jumpToBlock(s.node, 'link').catch(() => {})
+      if (opened.exists) await jumpToBlock(s.node, 'link').catch(() => { /* why: a jump that fails leaves the version open where it is. */ })
     },
     [refreshEverything, jumpToBlock],
   )
@@ -154,15 +154,15 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       delete document.documentElement.dataset['history']
       setState(null)
       stateRef.current = null
-      await localDataService.historyClose().catch(() => {})
+      await localDataService.historyClose().catch((e: unknown) => { console.error('[history] closing the history failed', e) })
       refreshEverything()
       // A live page, always: the page in view, else the node the history
       // opened on, else Home. A node the past held and today doesn't has
       // no page, and the jump to it went nowhere, leaving the past page's
       // view on screen with nothing behind it (2026-10-18).
       const target = blockId ?? s?.node ?? null
-      if (target !== null && (await jumpToBlock(target, 'link').catch(() => false))) return
-      if (s !== null && s.node !== target && (await jumpToBlock(s.node, 'link').catch(() => false))) return
+      if (target !== null && (await jumpToBlock(target, 'link').catch(() => /* why: no page to jump to; the next line tries another. */ false))) return
+      if (s !== null && s.node !== target && (await jumpToBlock(s.node, 'link').catch(() => /* why: no page to jump to; the line below goes Home. */ false))) return
       navigateToSection('home')
     },
     [refreshEverything, jumpToBlock, navigateToSection],
@@ -203,7 +203,7 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
       const next = { ...now, node, versions, index: at }
       stateRef.current = next
       setState(next)
-    }).catch(() => {})
+    }).catch(() => { /* why: the list keeps what it shows. */ })
     return () => { cancelled = true }
   }, [view])
 

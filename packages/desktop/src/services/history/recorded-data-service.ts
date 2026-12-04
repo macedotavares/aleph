@@ -437,7 +437,7 @@ export class RecordedLocalDataService implements LocalDataService {
       before = prev.content
       beforeKind = prev.kind
     } catch {
-      // Block missing — let the raw call raise the real error.
+      // why: block missing — let the raw call raise the real error.
     }
     const result = await this.raw.updateBlock(id, content, blockType, opts)
     rebaseTextEdit(id, content)
@@ -489,7 +489,7 @@ export class RecordedLocalDataService implements LocalDataService {
     try {
       const prev = await this.raw.getBlock(sourceBlockId)
       beforeContent = prev.content
-    } catch {}
+    } catch { /* why: a block that can't be read has no before; the raw call below raises the real error. */ }
     const result = await this.raw.linkUnlinkedMention(sourceBlockId, targetBlockId)
     rebaseTextEdit(sourceBlockId, result.content)
     push({
@@ -609,7 +609,7 @@ export class RecordedLocalDataService implements LocalDataService {
       const prev = await this.raw.getBlock(blockId)
       before = prev.kind
       beforeHeader = prev.codeHeader ?? null
-    } catch {}
+    } catch { /* why: a block that can't be read has no before; the raw call below raises the real error. */ }
     await this.raw.setBlockKind(blockId, kind)
     // A code block's header goes with its kind (C3), so undo brings it back.
     push(
@@ -631,7 +631,7 @@ export class RecordedLocalDataService implements LocalDataService {
     let before: string[] = []
     try {
       before = (await this.raw.getBlock(id)).aliases ?? []
-    } catch {}
+    } catch { /* why: a block that can't be read has no before; the raw call below raises the real error. */ }
     const after = await this.raw.setOtherNames(id, names, renamed)
     if (JSON.stringify(before) !== JSON.stringify(after)) push({ kind: 'setOtherNames', blockId: id, before, after, renamed }, id)
     return after
@@ -652,7 +652,7 @@ export class RecordedLocalDataService implements LocalDataService {
     let before: string | null = null
     try {
       before = (await this.raw.getBlock(blockId)).codeHeader ?? null
-    } catch {}
+    } catch { /* why: a block that can't be read has no before; the raw call below raises the real error. */ }
     await this.raw.setCodeHeader(blockId, header)
     push({ kind: 'setCodeHeader', blockId, before, after: header }, blockId)
   }
@@ -676,7 +676,7 @@ export class RecordedLocalDataService implements LocalDataService {
     let before: SearchQuery | null = null
     try {
       before = await this.raw.getSearchQuery(blockId)
-    } catch {}
+    } catch { /* why: a block that can't be read has no before; the raw call below raises the real error. */ }
     await this.raw.setSearchQuery(blockId, query)
     push({ kind: 'setSearchQuery', blockId, before, after: query }, blockId)
   }

@@ -830,7 +830,7 @@ async function showTextInEditors(changed: ReadonlySet<string>, every: boolean, s
   if (editors.length === 0) return
   const seen = new Map(editors.map((el) => [el, serializeEditorDOM(el)] as const))
   const ids = [...new Set(editors.map((el) => el.dataset['blockId']!))]
-  const blocks = await Promise.all(ids.map((id) => ipc.getBlock(id).catch(() => null)))
+  const blocks = await Promise.all(ids.map((id) => ipc.getBlock(id).catch(() => /* why: a block that can't be read keeps what the editor shows. */ null)))
   const texts = new Map(blocks.flatMap((b) => (b === null ? [] : [[b.id, b.content] as const])))
   for (const el of editors) {
     const text = texts.get(el.dataset['blockId']!)

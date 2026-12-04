@@ -11,14 +11,14 @@ const DEFAULT_STORAGE_KEY = 'aleph:collapsed-blocks'
 if (typeof localStorage !== 'undefined') {
   try {
     localStorage.removeItem(DEFAULT_STORAGE_KEY)
-  } catch { /* ignore storage errors */ }
+  } catch { /* why: storage can throw in a private window; the default key has nothing to forget. */ }
 }
 
 function loadCollapsed(storageKey: string): Set<string> {
   try {
     const raw = localStorage.getItem(storageKey)
     if (raw) return new Set(JSON.parse(raw) as string[])
-  } catch { /* ignore corrupt data */ }
+  } catch { /* why: corrupt or unreadable data opens everything expanded. */ }
   return new Set()
 }
 

@@ -51,6 +51,7 @@ function readPayload(json: string | null): RowsClipboardPayload | null {
   try {
     return JSON.parse(json) as RowsClipboardPayload
   } catch {
+    // why: text that isn't a rows payload is pasted as plain text.
     return null
   }
 }

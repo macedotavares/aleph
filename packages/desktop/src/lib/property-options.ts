@@ -71,7 +71,7 @@ async function searchResults(src: BlockWithPlacement): Promise<BlockWithPlacemen
     const query = await localDataService.getSearchQuery(src.block.id)
     if (!query) return []
     return await localDataService.executeSearchQuery(src.block.id, query)
-  } catch { return [] }
+  } catch { /* why: a search that can't run offers no options. */ return [] }
 }
 
 async function optionsOf(src: BlockWithPlacement): Promise<BlockWithPlacement[]> {

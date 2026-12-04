@@ -413,7 +413,7 @@ function PropertyValueRow({
         await localDataService.rebindPropertyValueRef(value.id, soleLink.id, soleLink.label)
         bump()
       } catch {
-        // Target may be missing or trashed — leave the value as-is.
+        // why: target may be missing or trashed — leave the value as-is.
       }
     }
   }, [blockId, value.id, propertyId, propertyDefId, optionsConstrained, renaming, onRemoveValue, bump])

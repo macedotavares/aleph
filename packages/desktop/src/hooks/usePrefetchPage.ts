@@ -48,7 +48,7 @@ export function usePrefetchPage(): (blockId: string, options?: { arrive?: boolea
     // thread) lets the page open, and its rows land when it answers.
     if (search !== null) {
       await Promise.race([
-        readSearchAhead(blockId, search, searchRunAt(searchAt, scopeAt)).catch(() => null),
+        readSearchAhead(blockId, search, searchRunAt(searchAt, scopeAt)).catch(() => /* why: a search that fails prefetches no rows; the page opens and runs it itself. */ null),
         new Promise((resolve) => setTimeout(resolve, RESULTS_WAIT_MS)),
       ])
     }

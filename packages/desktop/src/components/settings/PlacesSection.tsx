@@ -81,6 +81,7 @@ export function PlacesSection() {
         refresh()
       }
     } catch (err) {
+      // why: the toast below tells the person.
       showToast(errorWords(err, 'The location wasn’t named.'))
     } finally {
       setBusy(false)

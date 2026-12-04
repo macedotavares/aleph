@@ -26,7 +26,7 @@ export function useCalendarDays(): { days: readonly CalendarDay[] | null; refres
       const list = await localDataService.listCalendarDays()
       if (alive.current) setDays((prev) => (prev !== null && sameDays(prev, list) ? prev : list))
     } catch {
-      // The list keeps the days it shows.
+      // why: the list keeps the days it shows.
     }
   }, [])
   const first = useRef(true)

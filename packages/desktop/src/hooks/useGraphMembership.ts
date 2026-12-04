@@ -25,7 +25,7 @@ export async function refreshGraphMembership(ids: readonly string[]): Promise<vo
     version += 1
     for (const l of listeners) l()
   } catch {
-    // Unread, the entry stays offered, as it was before.
+    // why: unread, the entry stays offered, as it was before.
   }
 }
 

@@ -736,7 +736,7 @@ export class GpuLayout {
       try {
         this.sim?.destroy()
       } catch {
-        // The context went with it.
+        // why: the context went with it.
       }
     }
     this.fences = []
@@ -758,7 +758,7 @@ export class GpuLayout {
     try {
       old?.destroy()
     } catch {
-      // Gone with a lost context.
+      // why: gone with a lost context.
     }
     const making = (async () => {
       const [{ GraphSimulation }, { webgl2Adapter }] = await Promise.all([import('@cosmos.gl/graph'), import('@luma.gl/webgl')])
@@ -775,7 +775,7 @@ export class GpuLayout {
           try {
             sim.destroy()
           } catch {
-            // Nothing to let go.
+            // why: nothing to let go.
           }
           return null
         }

@@ -430,7 +430,7 @@ class HistoryStore {
     const report = startedAt === undefined
       ? { kind: 'history' as const, at: now, step, phase: 'start' as const }
       : { kind: 'history' as const, at: startedAt, step, phase: 'end' as const, ms: now - startedAt }
-    void this.rawService?.recordActivityEvent?.(report)?.catch(() => {})
+    void this.rawService?.recordActivityEvent?.(report)?.catch(() => { /* why: an activity report that can't be sent is dropped; reporting never raises. */ })
     return now
   }
 
@@ -976,21 +976,21 @@ async function applyCommand(
     case 'addTag': {
       if (dir === 'undo') {
         // The values its fields' defaults wrote (FD4) go first.
-        for (const id of cmd.receipt?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => {})
+        for (const id of cmd.receipt?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
         await svc.removeTag(cmd.blockId, cmd.tag)
         // What the tag made goes with it: the Template's rows for good, as
         // an undo takes a made row (take-away.ts), then the tag's block if
         // it was new, for good while nothing holds it, else to the trash.
         // Each alone, so one gone already doesn't keep the rest.
-        for (const id of cmd.receipt?.seeded ?? []) await svc.takeAwayMade(id).catch(() => {})
+        for (const id of cmd.receipt?.seeded ?? []) await svc.takeAwayMade(id).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
         // The rows the block kept out before the tag came on, kept out again.
         if ((cmd.receipt?.undeclined?.length ?? 0) > 0) await svc.restoreTemplateDeclines(cmd.blockId, cmd.receipt!.undeclined!)
-        if (cmd.receipt?.tagBlockCreated) await svc.takeAwayMade(cmd.receipt.tagBlockCreated).catch(() => {})
+        if (cmd.receipt?.tagBlockCreated) await svc.takeAwayMade(cmd.receipt.tagBlockCreated).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
       } else {
         // The tag the undo took away comes back first, with its id and its
         // colour, so the tag is made again as it was.
         const made = cmd.receipt?.tagBlockCreated ?? null
-        if (made !== null) await svc.restoreBlock(made).catch(() => {})
+        if (made !== null) await svc.restoreBlock(made).catch(() => { /* why: a block that can't be restored is made again by the addTag below. */ })
         cmd.receipt = await svc.addTag(cmd.blockId, cmd.tag)
         if (made !== null && cmd.receipt !== undefined && cmd.receipt !== null) cmd.receipt = { ...cmd.receipt, tagBlockCreated: made }
       }
@@ -1001,11 +1001,11 @@ async function applyCommand(
         // Only the tag comes back. Taking it off kept the Template's rows;
         // any the tag seeds again, because they were deleted before, go.
         const added = await svc.addTag(cmd.blockId, cmd.tag)
-        for (const id of added?.seeded ?? []) await svc.takeAwayMade(id).catch(() => {})
+        for (const id of added?.seeded ?? []) await svc.takeAwayMade(id).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
         // And the rows the block kept out stay out: the tag came back, as it was.
         if ((added?.undeclined?.length ?? 0) > 0) await svc.restoreTemplateDeclines(cmd.blockId, added!.undeclined!)
         // Nor any default: the fields kept their values when it came off.
-        for (const id of added?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => {})
+        for (const id of added?.defaulted ?? []) await svc.removePropertyValue(id).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
         // The box the tag took, back as it was: re-tagging gives an
         // unticked one (T9).
         if (cmd.boxes && cmd.boxes.length > 0) {
@@ -1044,7 +1044,7 @@ async function applyCommand(
     case 'setTagExtends': {
       if (dir === 'undo') {
         await svc.setTagExtends(cmd.tagId, cmd.before)
-        for (const id of cmd.seeded) await svc.takeAwayMade(id).catch(() => {})
+        for (const id of cmd.seeded) await svc.takeAwayMade(id).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
         // The boxes the change gave or took, as they were (T9).
         if (cmd.tasks) await svc.undoTagTask(null, cmd.tasks)
       } else {
@@ -1065,7 +1065,7 @@ async function applyCommand(
     }
     case 'fillFieldDefault': {
       if (dir === 'undo') {
-        for (const id of cmd.written) await svc.removePropertyValue(id).catch(() => {})
+        for (const id of cmd.written) await svc.removePropertyValue(id).catch(() => { /* why: each alone, so one gone already doesn't keep the rest. */ })
       } else {
         cmd.written = await svc.fillFieldDefault(cmd.propertyId)
       }
@@ -1281,7 +1281,7 @@ async function applyCommand(
         if (cmd.removed != null) await svc.restoreRemovedRow(cmd.removed)
         else await svc.restoreBlock(cmd.containerBlockId)
         if (cmd.newPlacementWasCreated) {
-          try { await svc.removePlacement(cmd.newPlacementId) } catch {}
+          try { await svc.removePlacement(cmd.newPlacementId) } catch { /* why: a placement gone already needs no peeling. */ }
         }
       } else {
         // Replay forward via the raw API. The placement it adds may be a new

@@ -43,5 +43,7 @@ export function useRecordActivity(): boolean | null {
 export function setRecordActivity(on: boolean): void {
   held = on
   tell()
-  void localDataService.setRecordActivity(on).catch(() => {})
+  void localDataService.setRecordActivity(on).catch((e: unknown) => {
+    console.error('[activity] switching the activity record failed', e)
+  })
 }

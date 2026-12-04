@@ -26,7 +26,7 @@ export function useRecentNodes(limit: number): BlockWithPlacement[] {
       localDataService
         .listRecentNodes(limit)
         .then((rows) => { if (!cancelled) setItems(rows) })
-        .catch(() => {})
+        .catch(() => { /* why: the list keeps what it shows. */ })
     }, SETTLE_MS)
     return () => {
       cancelled = true

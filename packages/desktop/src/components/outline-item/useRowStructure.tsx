@@ -321,7 +321,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
         // X", one row to the user: it neither leaves nor arrives.
         bump(undefined, undefined, { swapped: [[rowKey, newPlacementId]] })
       } catch {
-        // Canonical missing/trashed — leave the wrapper alone rather than
+        // why: canonical missing/trashed — leave the wrapper alone rather than
         // throwing in an effect.
       }
     })()
@@ -387,7 +387,7 @@ export function useRowStructure(props: OutlineItemProps, fromShape: ReturnType<t
         countsReadFor.current = `${item.block.id}/${placementId ?? ''}`
       })
       .catch(() => {
-        // Block missing — leave snapshots as-is; the row is on its way out.
+        // why: block missing — leave snapshots as-is; the row is on its way out.
       })
     return () => {
       cancelled = true

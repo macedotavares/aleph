@@ -678,7 +678,7 @@ export function useRowGestures(
         item.block.id,
       )
     } catch {
-      // A move the main process refuses (a tag's Fields or Template keeps
+      // why: a move the main process refuses (a tag's Fields or Template keeps
       // its rows): heard, and refused.
       ringBell()
     } finally {
@@ -793,7 +793,7 @@ export function useRowGestures(
       ctx.forcePendingFocus(item.block.id, caretCol)
       bump()
     } catch {
-      // Refused by the main process (Template content stays in Template, a
+      // why: refused by the main process (Template content stays in Template, a
       // definition stays in Properties): the bell.
       ringBell()
     } finally {

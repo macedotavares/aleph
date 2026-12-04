@@ -58,6 +58,7 @@ export function beginChipRename(
         if (thumb) thumb.src = assetUrl(saved.relPath)
         onDone({ from, to: saved.relPath, fileName: saved.fileName })
       } catch {
+        // why: a rename that fails puts the old name back.
         restore()
       }
     })()

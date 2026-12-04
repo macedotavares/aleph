@@ -868,7 +868,7 @@ export function useSelectionActions(
           if (next === state) continue
           // A block that can't be a task (an anchor, a calendar day) is
           // refused by the main process and stays as it was.
-          await recordSetTaskState(blockId, state, next).catch(() => {})
+          await recordSetTaskState(blockId, state, next).catch(() => { /* why: the main process refuses a state for this block, and it stays as it was. */ })
         }
       }, null)
       bump()
@@ -1425,7 +1425,7 @@ export function useOutlinerShortcuts(
       let count: number
       try {
         count = await localDataService.countRowsUnder(blockIds)
-      } catch {
+      } catch { // why: a count that can't be read opens the rows without the guard.
         open()
         return
       }
@@ -1536,7 +1536,7 @@ export function useOutlinerShortcuts(
         try {
           for (const key of await localDataService.placementsUnder(pageId, stored)) keys.add(key)
         } catch {
-          // The rows on screen fold all the same.
+          // why: the rows on screen fold all the same.
         }
       }
       const updates = [...keys].filter((key) => !keep.has(key)).map((key) => ({ key, collapsed: true }))

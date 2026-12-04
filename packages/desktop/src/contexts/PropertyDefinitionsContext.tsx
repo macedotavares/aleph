@@ -101,7 +101,7 @@ export function PropertyDefinitionsProvider({ children }: { children: ReactNode 
         setModes(nextModes)
       })
       .catch(() => {
-        // A failed fetch leaves the previous map in place. Clearing it would
+        // why: a failed fetch leaves the previous map in place. Clearing it would
         // strip every definition row of its affordances on a transient error.
       })
     return () => { cancelled = true }

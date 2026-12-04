@@ -56,7 +56,7 @@ export function useWriteFreshLoaded<T>(
         setValue(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
         setLoadedFor(key)
       })
-      .catch(() => {})
+      .catch(() => { /* why: the value stays as it was. */ })
     return () => { cancelled = true }
     // `empty` and `load` are module constants at every call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps

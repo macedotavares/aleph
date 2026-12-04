@@ -64,7 +64,7 @@ function useUnheldLinks(tagBlocks: ReadonlyMap<string, string>): void {
           if (!cancelled) noteLinkTags(read)
         })
         .catch(() => {
-          // The links keep the tints they have.
+          // why: the links keep the tints they have.
         })
         .finally(() => {
           for (const id of ids) asking.delete(id)

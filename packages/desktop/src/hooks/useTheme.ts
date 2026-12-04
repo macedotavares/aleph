@@ -11,7 +11,7 @@ function readStored(): ThemePreference {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (isThemePreference(raw)) return raw
   } catch {
-    // A private window and cleared site data both throw here. The preference
+    // why: a private window and cleared site data both throw here. The preference
     // is a convenience, so falling back to the system setting is correct.
   }
   return 'system'
@@ -72,14 +72,14 @@ function apply(pref: ThemePreference, animate = false): void {
     const transition = startViewTransition.call(document, () => {
       root.setAttribute('data-theme', scheme)
     })
-    await transition.ready.catch(() => {})
+    await transition.ready.catch(() => { /* why: a skipped transition rejects here, and the theme is set already. */ })
     if (material && switching === run) {
       root.classList.add('theme-cover')
       const fade = parseFloat(getComputedStyle(root).getPropertyValue('--motion-theme')) || 400
       await new Promise((resolve) => window.setTimeout(resolve, fade / 2))
     }
     if (switching === run) await setNativeTheme(pref)
-    await transition.finished.catch(() => {})
+    await transition.finished.catch(() => { /* why: a skipped transition rejects here, and the theme is set already. */ })
     if (switching !== run) return
     switching = null
     if (next === null) root.removeAttribute('data-theme')
@@ -91,7 +91,7 @@ function store(pref: ThemePreference): void {
   try {
     localStorage.setItem(STORAGE_KEY, pref)
   } catch {
-    // Not being able to remember the choice is survivable; not applying it
+    // why: not being able to remember the choice is survivable; not applying it
     // is not, so the caller applied it already.
   }
 }

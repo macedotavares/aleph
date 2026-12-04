@@ -144,7 +144,7 @@ export function SidePaneProvider({ children }: { children: React.ReactNode }) {
     try {
       place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
     } catch {
-      return null // In the trash, or gone.
+      return null // why: in the trash, or gone.
     }
     return blockView(blockId, place.stack, place.stack.length === 0 ? 0 : place.pathFrom)
   }, [])

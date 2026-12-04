@@ -196,8 +196,7 @@ export function useBlockReferences(blockId: string, currentParentId: string | nu
     // answer; the other lists wait for it a moment at most
     // (`UNLINKED_GRACE_MS`), and it lands alone when it comes later.
     const unlinkedRead = localDataService.getUnlinkedMentions(blockId, limits.unlinked, 0)
-    // Its failure is the landing's to meet, below, or no one's.
-    unlinkedRead.catch(() => {})
+    unlinkedRead.catch(() => { /* why: the landing below meets this failure when it waits on the read. */ })
     localDataService
       .getBlockReferences(blockId, limits.mentions, 0, limits.clones, 0, limits.property, 0, currentParentId)
       .then(async (refs) => [refs, await within(unlinkedRead, UNLINKED_GRACE_MS)] as const)

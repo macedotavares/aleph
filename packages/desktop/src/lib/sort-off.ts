@@ -52,7 +52,7 @@ export async function sortWords(view: BlockView): Promise<string> {
       return 'date edited'
     case 'field': {
       const id = view.sort.propertyId
-      const name = id === null ? '' : (await localDataService.getBlock(id).catch(() => null))?.content ?? ''
+      const name = id === null ? '' : (await localDataService.getBlock(id).catch(() => /* why: a property that is gone has no name; the label says "a property". */ null))?.content ?? ''
       return name.trim() || 'a property'
     }
     default:

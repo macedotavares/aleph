@@ -172,6 +172,7 @@ function readParts(): KeepParts {
     const raw = JSON.parse(localStorage.getItem(PARTS_KEY) ?? 'null') as Partial<KeepParts> | null
     return { article: raw?.article ?? true, copy: raw?.copy ?? true, picture: raw?.picture ?? false, archive: raw?.archive ?? false }
   } catch {
+    // why: unreadable storage gives the default parts.
     return { article: true, copy: true, picture: false, archive: false }
   }
 }
@@ -213,7 +214,7 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
     try {
       localStorage.setItem(PARTS_KEY, JSON.stringify(next))
     } catch {
-      // Out of reach: the choice holds while the panel is open.
+      // why: out of reach: the choice holds while the panel is open.
     }
   }
   const keep = async (sure = false) => {
@@ -222,6 +223,7 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
     try {
       archiveYes = localStorage.getItem(ARCHIVE_YES) === 'yes'
     } catch {
+      // why: unreadable storage means the archive was not agreed to; it asks.
       archiveYes = false
     }
     if (parts.archive && !archiveYes && !sure) return setAskArchive(true)
@@ -256,7 +258,7 @@ export function KeepPage({ url, title, onCancel, onKept }: { url: string; title:
           {askArchive ? (
             <div className="web-embed-keep-ask">
               <span>Send this address to the Wayback Machine?</span>
-              <Button onClick={() => { try { localStorage.setItem(ARCHIVE_YES, 'yes') } catch { /* asked again next time */ } void keep(true) }}>Send</Button>
+              <Button onClick={() => { try { localStorage.setItem(ARCHIVE_YES, 'yes') } catch { /* why: asked again next time */ } void keep(true) }}>Send</Button>
               <Button variant="ghost" onClick={() => setAskArchive(false)}>Don’t send</Button>
             </div>
           ) : (

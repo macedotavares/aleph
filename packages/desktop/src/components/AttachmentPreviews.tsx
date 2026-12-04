@@ -55,7 +55,7 @@ function prepare(path: string): Promise<unknown> {
   const url = assetUrl(path)
   switch (figureKindOf(path)) {
     case 'pdf':
-      return firstPageRatio(url).catch(() => null)
+      return firstPageRatio(url).catch(() => /* why: no ratio read, so the figure opens at its default shape. */ null)
     case 'video':
       return preloadVideo(url)
     case 'audio':
@@ -73,7 +73,7 @@ function preloadImage(url: string): Promise<void> {
     img.src = url
     img
       .decode()
-      .catch(() => {})
+      .catch(() => { /* why: an image that won't decode shows the broken image it would have shown anyway. */ })
       .finally(resolve)
   })
 }
@@ -109,7 +109,7 @@ export function AttachmentPreviews({
     for (const path of toPrepareKey.split('\n')) {
       void (async () => {
         const [width] = await Promise.all([
-          localDataService.getAssetWidth(blockId, path).catch(() => null),
+          localDataService.getAssetWidth(blockId, path).catch(() => /* why: no kept width, so the figure opens at its natural size. */ null),
           prepare(path),
         ])
         if (!cancelled) setPrepared(prev => (prev.has(path) ? prev : new Map(prev).set(path, width)))

@@ -46,6 +46,6 @@ export async function maybeCollapseWrapper(
     const swapped: BumpOptions = { swapped: [[parentPlacementId, newPlacementId]] }
     bumpFn(undefined, undefined, swapped)
   } catch {
-    // Stale parent / canonical trashed — leave the wrapper as-is.
+    // why: stale parent / canonical trashed — leave the wrapper as-is.
   }
 }

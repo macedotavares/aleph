@@ -152,6 +152,7 @@ export function readRecentEmoji(): string[] {
     const raw: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
     return Array.isArray(raw) ? raw.filter((e): e is string => typeof e === 'string' && e !== '').slice(0, RECENT_KEPT) : []
   } catch {
+    // why: unreadable storage means no recent picks.
     return []
   }
 }
@@ -162,7 +163,7 @@ export function rememberEmoji(emoji: string): void {
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(next))
   } catch {
-    // Out of reach: the pick goes unremembered.
+    // why: out of reach: the pick goes unremembered.
   }
 }
 
@@ -172,6 +173,7 @@ export function readSkinTone(): SkinTone {
     const t = localStorage.getItem(TONE_KEY)
     return SKIN_TONES.find((s) => s === t) ?? 'none'
   } catch {
+    // why: unreadable storage means no tone was picked.
     return 'none'
   }
 }
@@ -180,7 +182,7 @@ export function saveSkinTone(tone: SkinTone): void {
   try {
     localStorage.setItem(TONE_KEY, tone)
   } catch {
-    // Out of reach: the tone holds while the app runs.
+    // why: out of reach: the tone holds while the app runs.
   }
 }
 

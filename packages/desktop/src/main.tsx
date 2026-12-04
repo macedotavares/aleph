@@ -77,7 +77,7 @@ if (capture) {
 const facesLoaded = Promise.race([
   Promise.all(['400 15px "Geist Variable"', '600 15px "Geist Variable"', '400 15px "Geist Mono Variable"'].map((face) => document.fonts.load(face))),
   new Promise((resolve) => setTimeout(resolve, 200)),
-]).catch(() => {})
+]).catch(() => { /* why: a face that doesn't load draws in the system's face; the first render is not held. */ })
 
 void facesLoaded.then(() => {
   ReactDOM.createRoot(document.getElementById('root')!).render(

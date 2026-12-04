@@ -194,7 +194,7 @@ function PinnedRows({ items }: { items: BlockWithPlacement[] }) {
         after === undefined ? null : (byPlacement.get(after)?.placement.position ?? null),
       )
     } catch {
-      // Two pins sharing a key leave no place between them: it goes back.
+      // why: two pins sharing a key leave no place between them: it goes back.
       setHeld(null)
       return
     }

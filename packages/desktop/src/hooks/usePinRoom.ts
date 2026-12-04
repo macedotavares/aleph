@@ -49,7 +49,7 @@ export function usePinRoom(map: MapLibreMap, markers: readonly RoomMarker[]): vo
         if (map.getLayer(LAYER) !== undefined) map.removeLayer(LAYER)
         if (map.getSource(SOURCE) !== undefined) map.removeSource(SOURCE)
       } catch {
-        // Nothing to take off a removed map.
+        // why: nothing to take off a removed map.
       }
     }
   }, [map])

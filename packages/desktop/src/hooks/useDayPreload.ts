@@ -110,7 +110,7 @@ export function useDayPreload(): (days: readonly CalendarDay[], unmounted: reado
     running.current = true
     read(days)
       .catch(() => {
-        // A read ahead that fails leaves each day to read for itself.
+        // why: a read ahead that fails leaves each day to read for itself.
       })
       .finally(() => {
         running.current = false

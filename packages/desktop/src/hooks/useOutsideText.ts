@@ -54,7 +54,7 @@ export function useOutsideText({ blockId, ref, shown, busy, onTaken }: {
           return
         }
         if (action === 'keep-copy') {
-          void rawLocalDataService.keepDeviceText(id, text).catch(() => {})
+          void rawLocalDataService.keepDeviceText(id, text).catch((e: unknown) => { console.error('[outside text] keeping the text of the device failed', e) })
           return
         }
         if (action === 'skip') return

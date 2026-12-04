@@ -134,6 +134,7 @@ export function usePortalTarget(linkId: string): PortalTargetState {
           },
         })
       } catch {
+        // why: a target that can't be read shows as missing.
         if (cancelled) return
         setState({ status: 'missing' })
       }

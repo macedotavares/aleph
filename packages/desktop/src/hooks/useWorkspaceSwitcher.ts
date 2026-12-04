@@ -46,6 +46,7 @@ export function useWorkspaceSwitcher() {
       setBusy(true)
       await act(path)
     } catch (e) {
+      // why: the error is shown to the person.
       setBusy(false)
       setError(errorWords(e, failed))
     }
@@ -69,6 +70,7 @@ export function useWorkspaceSwitcher() {
       await workspaceService.forgetRecent(path)
       setRecents(list => list.filter(r => r.path !== path))
     } catch (e) {
+      // why: the error is shown to the person.
       setError(errorWords(e, FAILED.forget))
     }
   }, [])
@@ -79,6 +81,7 @@ export function useWorkspaceSwitcher() {
     try {
       await act()
     } catch (e) {
+      // why: the error is shown to the person.
       setError(errorWords(e, failed))
     }
   }, [])

@@ -232,7 +232,7 @@ export function useBlockEditor({
     void rawLocalDataService.settleLabels(blockId).then((receipt) => {
       const named = receipt?.content ?? content
       if (named !== null) attachRelabel(blockId, named, receipt)
-    }).catch(() => {})
+    }).catch((e: unknown) => { console.error('[labels] settling labels failed', e) })
   }, [blockId, divRef])
   // Saves sent and not yet answered, and what each answered stored, for the
   // text a write elsewhere gives the editor (`useOutsideText`).
@@ -928,7 +928,7 @@ export function useBlockEditor({
     flushTextEdit()
     // Leaving the row cuts a version of the history, after the save above,
     // which IPC keeps first (docs/plans/history.md, When it commits).
-    void rawLocalDataService.historyCut().catch(() => {})
+    void rawLocalDataService.historyCut().catch((e: unknown) => { console.error('[history] cutting a version failed', e) })
     // A menu open on the row closes with it. Nothing else could once the
     // row has lost the keys: Escape reaches the editor alone. A click on a
     // suggestion keeps the focus here (its button prevents the mousedown),
@@ -1686,7 +1686,7 @@ async function nodeName(id: string): Promise<string | null> {
     if (await localDataService.isBlockTrashed(id)) return null
     const name = contentToPlainText((await localDataService.getBlock(id)).content).trim()
     return name === '' ? null : name
-  } catch {
+  } catch { // why: a node that is gone or unreadable has no name to show.
     return null
   }
 }

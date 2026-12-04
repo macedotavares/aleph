@@ -25,7 +25,7 @@ export function useDayYearCss(): string {
         .listCalendarDays()
         .then((list) => { if (!cancelled) setDays(list) })
         .catch(() => {
-          // The links keep the years they show.
+          // why: the links keep the years they show.
         })
     }
     if (first.current) {

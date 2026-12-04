@@ -304,7 +304,7 @@ export function useRowPointer(
           bump(undefined, undefined, { swapped: [[rowKey, newPlacementId]] })
           return
         } catch {
-          // Referenced block may not exist or is trashed — skip conversion silently.
+          // why: referenced block may not exist or is trashed — skip conversion silently.
         }
       }
       // A file a node already holds, alone on the row (a copied chip pasted
@@ -319,7 +319,7 @@ export function useRowPointer(
             bump(undefined, undefined, { swapped: [[rowKey, newPlacementId]] })
             return
           } catch {
-            // Refused (the parent holds the node already…): the row keeps the file.
+            // why: refused (the parent holds the node already…): the row keeps the file.
           }
         }
       }

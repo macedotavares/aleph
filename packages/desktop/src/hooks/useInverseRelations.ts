@@ -62,7 +62,7 @@ export function useInverseRelations(blockId: string, enabled = true, atPage = fa
       // A section and an entry as they were keep their objects, so only
       // what changed renders again (EA6).
       setSections((prev) => keepSections(prev, next))
-    }).catch(() => {})
+    }).catch(() => { /* why: the sections keep what they show. */ })
     return () => { current = false }
   }, [blockId, enabled, definitions, own, count, atPage])
   const entries = sections.flatMap((rel) => rel.entries)

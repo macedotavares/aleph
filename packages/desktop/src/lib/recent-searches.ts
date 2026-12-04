@@ -13,6 +13,7 @@ export function readRecentSearches(workspace: string): string[] {
     const raw: unknown = JSON.parse(localStorage.getItem(keyOf(workspace)) ?? '[]')
     return Array.isArray(raw) ? raw.filter((q): q is string => typeof q === 'string' && q.trim() !== '').slice(0, LIMIT) : []
   } catch {
+    // why: unreadable storage means no recent searches.
     return []
   }
 }
@@ -25,6 +26,6 @@ export function rememberSearch(workspace: string, query: string): void {
   try {
     localStorage.setItem(keyOf(workspace), JSON.stringify(next))
   } catch {
-    // Out of reach: the search goes unremembered.
+    // why: out of reach: the search goes unremembered.
   }
 }

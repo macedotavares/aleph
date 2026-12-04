@@ -26,7 +26,7 @@ export function useMapPins(): MapPin[] | null {
           const known = new Set(prev.map((p) => p.id))
           return [...kept, ...got.filter((p) => !known.has(p.id))]
         })
-      }).catch(() => {})
+      }).catch(() => { /* why: the pins keep what they show. */ })
     }
     take(async () => ({ named: 'all', pins: await localDataService.getMapPins() }))
     const off = onPinChanges((named) => take(async () => ({ named, pins: await localDataService.getMapPins(named === 'all' ? undefined : named) })))

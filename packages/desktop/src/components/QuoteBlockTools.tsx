@@ -45,6 +45,7 @@ export function QuoteBlockTools({ blockId, clipPlace, clipDocument, ancestorIds,
       try {
         above.push({ id, content: (await localDataService.getBlock(id)).content })
       } catch {
+        // why: an ancestor that is gone has no text to quote; the others still do.
         continue
       }
     }

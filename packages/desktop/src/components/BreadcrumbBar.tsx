@@ -45,7 +45,7 @@ function useTodayBlock(blockId: string | null): Block | null {
     let cancelled = false
     void localDataService.historyTodayBlock(blockId).then((b) => {
       if (!cancelled) setToday(b)
-    }).catch(() => {})
+    }).catch(() => { /* why: no version of today, so the bar keeps what it shows. */ })
     return () => { cancelled = true }
   }, [blockId])
   return blockId === null ? null : today

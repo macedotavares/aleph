@@ -14,7 +14,7 @@ function started(): Worker | null {
   try {
     worker = new Worker(new URL('./graph-load.worker.ts', import.meta.url), { type: 'module' })
   } catch {
-    // A bundle without threads (audit/graph's): on this one.
+    // why: a bundle without threads (audit/graph's): on this one.
     return null
   }
   worker.onmessage = (event: MessageEvent<{ seq: number; data: LoadData }>) => {

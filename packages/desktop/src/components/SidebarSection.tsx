@@ -30,6 +30,7 @@ function readFolded(id: string): boolean {
   try {
     return localStorage.getItem(foldedKey(id)) === 'true'
   } catch {
+    // why: storage can throw in a private window; the section opens unfolded.
     return false
   }
 }
@@ -43,7 +44,7 @@ export function SidebarSection({ id, title, children }: { id: string; title: str
         if (f) localStorage.removeItem(foldedKey(id))
         else localStorage.setItem(foldedKey(id), 'true')
       } catch {
-        // A view state only.
+        // why: a view state only.
       }
       return !f
     })

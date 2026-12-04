@@ -248,7 +248,7 @@ export function verifiesChanges(): boolean {
 
 /** What the window's check found it showed wrongly, for the e2e harness (EA6). */
 export function reportChangeMiss(text: string): void {
-  void window.aleph?.reportChangeMiss?.(text)?.catch(() => {})
+  void window.aleph?.reportChangeMiss?.(text)?.catch(() => { /* why: a report to the e2e harness has no one to tell if it fails. */ })
 }
 
 /** What each write in the main process changed (EA6). Returns the unsubscribe. */
@@ -321,7 +321,7 @@ export function takeOpenUrl(): Promise<string | null> {
 export async function windowId(): Promise<number | null> {
   try {
     return await window.aleph.windowId()
-  } catch {
+  } catch { // why: no bridge (a test) means no window id.
     return null
   }
 }
@@ -389,7 +389,7 @@ export function onOpenSettings(callback: () => void): () => void {
   try {
     return window.aleph.onOpenSettings(callback)
   } catch {
-    // No bridge under test; the renderer's own listener still serves Cmd+,.
+    // why: no bridge under test; the renderer's own listener still serves Cmd+,.
     return () => {}
   }
 }
@@ -399,7 +399,7 @@ export function onSelectAll(callback: () => void): () => void {
   try {
     return window.aleph.onSelectAll(callback)
   } catch {
-    return () => {} // No bridge under test.
+    return () => {} // why: no bridge under test.
   }
 }
 
@@ -408,7 +408,7 @@ export function onPasteAsClones(callback: () => void): () => void {
   try {
     return window.aleph.onPasteAsClones(callback)
   } catch {
-    return () => {} // No bridge under test.
+    return () => {} // why: no bridge under test.
   }
 }
 
@@ -529,7 +529,7 @@ export async function setPreviewsOn(on: boolean): Promise<WorkspaceSettings | nu
 export async function linkPreview(url: string): Promise<LinkPreview | null> {
   try {
     return await window.aleph.linkPreview(url)
-  } catch {
+  } catch { // why: a preview that can't be fetched shows none.
     return null
   }
 }
@@ -706,7 +706,7 @@ export function workspaceSettingsSync(): WorkspaceSettings {
   if (typeof window.aleph?.workspaceSettingsSync !== 'function') return { ...DEFAULT_WORKSPACE_SETTINGS }
   try {
     return window.aleph.workspaceSettingsSync()
-  } catch {
+  } catch { // why: unreadable settings give the defaults.
     return { ...DEFAULT_WORKSPACE_SETTINGS }
   }
 }
@@ -720,7 +720,7 @@ export async function getWorkspaceSettings(): Promise<WorkspaceSettings | null> 
   if (typeof window.aleph?.getWorkspaceSettings !== 'function') return null
   try {
     return await window.aleph.getWorkspaceSettings()
-  } catch {
+  } catch { // why: unreadable settings give none.
     return null
   }
 }
@@ -738,7 +738,7 @@ export function onWorkspaceSettingsChanged(callback: (settings: WorkspaceSetting
 export async function getKeymap(): Promise<Keymap> {
   try {
     return await window.aleph.getKeymap()
-  } catch {
+  } catch { // why: no readable keymap means the defaults apply.
     return {}
   }
 }
@@ -765,7 +765,7 @@ export async function beginTheme(preference: ThemePreference): Promise<{ scheme:
   try {
     if (typeof window.aleph?.beginTheme === 'function') return await window.aleph.beginTheme(preference)
   } catch {
-    // Fall through to the page's own answer.
+    // why: fall through to the page's own answer.
   }
   const dark = preference === 'dark' || (preference === 'system' && (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false))
   return { scheme: dark ? 'dark' : 'light', material: false }
@@ -775,7 +775,7 @@ export async function setNativeTheme(preference: ThemePreference): Promise<void>
   try {
     await window.aleph.setTheme(preference)
   } catch {
-    // Older preload, or no bridge at all under test.
+    // why: older preload, or no bridge at all under test.
   }
 }
 

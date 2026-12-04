@@ -53,7 +53,7 @@ export function useBlockNote(blockId: string) {
     if (stored !== null) updateNoteEdit(blockId, stored)
     flushTextEdit()
     // Leaving the note cuts a version of the history, as leaving a row does.
-    void rawLocalDataService.historyCut().catch(() => {})
+    void rawLocalDataService.historyCut().catch((e: unknown) => { console.error('[history] cutting a version failed', e) })
   }, [blockId, flush])
 
   return { begin, change, end }

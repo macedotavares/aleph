@@ -480,7 +480,7 @@ export function NavigationProvider({
     try {
       place = jumpPlace(await localDataService.getBlockBreadcrumbs(blockId))
     } catch {
-      return false // In the trash, or gone: nowhere to open it.
+      return false // why: in the trash, or gone: nowhere to open it.
     }
     // The page's children and properties, read before it opens, so its
     // outline and Properties section land together, as on a hoist.
@@ -623,6 +623,7 @@ export function NavigationProvider({
     try {
       stack = (await localDataService.getBlockBreadcrumbs(blockId)).ancestors
     } catch {
+      // why: a block in the trash, or gone, has no page to open.
       return
     }
     const opens = blockView(blockId, stack, stack.length === 0 ? 0 : jumpPathFrom(stack))

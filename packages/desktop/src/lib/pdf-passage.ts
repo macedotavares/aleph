@@ -34,6 +34,7 @@ export function findPassage(text: string, passage: string): [number, number] | n
     try {
       re = new RegExp(pattern, 'u')
     } catch {
+      // why: a pattern the regex engine rejects matches nothing.
       return null
     }
     const m = re.exec(haystack)

@@ -71,7 +71,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
       if (gone || s.dir === null) return
       workspace.current = s.dir
       recent.current = readRecentSearches(s.dir)
-    }).catch(() => {})
+    }).catch(() => { /* why: no workspace folder means no recent searches; the box opens empty. */ })
     return () => { gone = true }
   }, [])
 

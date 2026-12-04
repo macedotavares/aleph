@@ -29,7 +29,7 @@ export function useRelatedBlocks(blockId: string): RelatedBlocks {
         const entries = keepUnchangedRows(prev.entries, next.entries)
         return entries === prev.entries && prev.indexing === next.indexing ? prev : { ...next, entries }
       })
-    }).catch(() => {})
+    }).catch(() => { /* why: the list keeps what it shows. */ })
     return () => {
       current = false
     }

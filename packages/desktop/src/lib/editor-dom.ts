@@ -427,7 +427,7 @@ export function getVisibleOffsetRect(el: HTMLElement, offset: number): DOMRect |
     const rect = range.getBoundingClientRect()
     return rect.width || rect.height ? rect : null
   } catch {
-    // Offset out of range after a concurrent edit — caller falls back.
+    // why: offset out of range after a concurrent edit — caller falls back.
     return null
   }
 }

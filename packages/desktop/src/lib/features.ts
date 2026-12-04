@@ -15,6 +15,7 @@ function cached(): Features {
     const raw = localStorage.getItem(CACHE)
     return raw === null ? FEATURES_DEFAULT : readFeatures(JSON.parse(raw))
   } catch {
+    // why: an unreadable cache starts from the defaults.
     return FEATURES_DEFAULT
   }
 }
@@ -28,7 +29,7 @@ function take(next: Features): void {
   try {
     localStorage.setItem(CACHE, JSON.stringify(next))
   } catch {
-    // A window with no storage keeps the copy in memory.
+    // why: a window with no storage keeps the copy in memory.
   }
   for (const l of listeners) l()
 }

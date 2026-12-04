@@ -52,6 +52,7 @@ async function draw(url: string): Promise<string | null> {
     ctx.drawImage(canvas, 0, 0)
     return square.toDataURL('image/png')
   } catch {
+    // why: a picture that can't be cut gives no thumbnail.
     return null
   }
 }
