@@ -1,7 +1,7 @@
 // The graph's frames, zooming and hovering in a big graph.
 //
-// The SVG graph repainted every element on a zoom frame, and on
-// showoff.org a zoom ran at a p95 of 34 ms at 1× and 84 ms at 16× (the
+// The SVG graph repainted every element on a zoom frame, and on a
+// large workspace's graph a zoom ran at a p95 of 34 ms at 1× and 84 ms at 16× (the
 // baseline of 2026-10-15, docs/plans/graph-canvas.md). Its hover fades once
 // put a GPU layer on every element and ran Chromium out of tile memory
 // (2026-09-30); this spec was the layer count's guard. The graph is drawn
