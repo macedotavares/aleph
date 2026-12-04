@@ -2,10 +2,10 @@
 // pauses, and a slower answer never replaces a newer one.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { BlockWithPlacement } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
-import { useSearchAll } from './useSearchAll.js'
+import { PAUSE_MS, useSearchAll } from './useSearchAll.js'
 
 vi.mock('../services/local-data-service.js', () => ({
   localDataService: { searchAll: vi.fn() },
@@ -14,7 +14,10 @@ vi.mock('../services/local-data-service.js', () => ({
 const search = vi.mocked(localDataService.searchAll)
 const row = (id: string) => ({ block: { id } }) as unknown as BlockWithPlacement
 
-beforeEach(() => search.mockReset())
+beforeEach(() => {
+  search.mockReset()
+  vi.useRealTimers()
+})
 
 describe('useSearchAll', () => {
   it('is waiting from the first render of a query until its answer', async () => {
@@ -25,8 +28,9 @@ describe('useSearchAll', () => {
   })
 
   it('asks nothing for an empty box', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { result } = renderHook(() => useSearchAll('  '))
-    await new Promise((r) => setTimeout(r, 200))
+    await act(async () => { await vi.advanceTimersByTimeAsync(PAUSE_MS + 1) })
     expect(search).not.toHaveBeenCalled()
     expect(result.current).toEqual({ results: [], pending: false })
   })

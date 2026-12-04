@@ -9,7 +9,7 @@ import type { CalendarDay, ChangeSet } from '@aleph/shared'
 import { dayBlockId, monthBlockId, yearBlockId } from '@aleph/shared'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
-import { useCalendarDays } from './useCalendarDays.js'
+import { REFRESH_MS, useCalendarDays } from './useCalendarDays.js'
 import { useDayYearCss } from './useDayYearCss.js'
 
 const { listCalendarDays, getChildren, getChildrenOf } = vi.hoisted(() => ({
@@ -77,10 +77,12 @@ beforeEach(() => {
   getChildren.mockResolvedValue([])
   getChildrenOf.mockResolvedValue([])
   resetHeard()
+  vi.useRealTimers()
 })
 
 describe('the Calendar days land by their own global alone', () => {
   it('a note on a day, or a row that links to the day alone, reads no days again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     mount()
     await waitFor(() => {
       expect(listCalendarDays).toHaveBeenCalledTimes(2)
@@ -91,7 +93,10 @@ describe('the Calendar days land by their own global alone', () => {
     act(() => {
       bridgeHear(changeSet(2, { places: [DAY] }), false)
     })
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    // Past the refresh the hook schedules for itself, which would read them again.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(REFRESH_MS + 1)
+    })
     expect(listCalendarDays).toHaveBeenCalledTimes(2)
   })
 

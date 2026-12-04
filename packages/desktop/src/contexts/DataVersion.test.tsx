@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, waitFor } from '@testing-library/react'
 import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
 import { useContext, useState } from 'react'
-import { DataVersionContext, DataVersionProvider, useDataVersion, useTopicVersion } from './DataVersion.js'
+import { DataVersionContext, DataVersionProvider, OTHER_PAUSE_MS, OWN_PAUSE_MS, useDataVersion, useTopicVersion } from './DataVersion.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
 import { setHistoryScope } from '../lib/history-scope.js'
@@ -121,15 +121,19 @@ describe('a change set lands on what the window shows', () => {
   })
 
   it("lands another window's once its writes pause, sooner", async () => {
+    // On a clock the test moves: held through the other window's pause, landed once it has passed, and that pause shorter than a write of this window's.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { fetchLists, seen } = mount()
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
     fetchLists.mockClear()
 
     store = { a: ['y'], b: [] }
-    const at = performance.now()
     act(() => bridgeHear(changeSet(1, { lists: ['a'], from: [2] }), false))
-    await waitFor(() => expect(seen.at(-1)).toBe('y|'), { timeout: 500 })
-    expect(performance.now() - at).toBeLessThan(100)
+    await act(async () => { await vi.advanceTimersByTimeAsync(OTHER_PAUSE_MS - 10) })
+    expect(fetchLists).not.toHaveBeenCalled()
+    await act(async () => { await vi.advanceTimersByTimeAsync(11) })
+    await waitFor(() => expect(seen.at(-1)).toBe('y|'))
+    expect(OTHER_PAUSE_MS).toBeLessThan(OWN_PAUSE_MS)
   })
 
   it("reads alone a row on screen whose block a change set names, puts it in its list, and notifies its topic", async () => {
@@ -185,6 +189,7 @@ describe('a change set lands on what the window shows', () => {
   })
 
   it('holds the bumps made inside an open step, and lands them as one when it closes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const fetchLists = vi.fn(async (parentIds: (string | null)[]) => parentIds.map(listOf))
     const seen: string[] = []
     let bump: ReturnType<typeof useDataVersion>['bump'] = () => {}
@@ -213,7 +218,7 @@ describe('a change set lands on what the window shows', () => {
     act(() => bridgeHear(changeSet(2, { lists: ['b'] }), true))
     let caret = false
     await act(async () => { bump(undefined, () => { caret = true }) })
-    await new Promise((r) => setTimeout(r, 150))
+    await act(async () => { await vi.advanceTimersByTimeAsync(OWN_PAUSE_MS + 1) })
     expect(fetchLists).not.toHaveBeenCalled()
     expect(seen.every((x) => x === 'x,y|')).toBe(true)
 
@@ -274,6 +279,7 @@ describe('a change set lands on what the window shows', () => {
   })
 
   it('keeps no change set while a version of History is in view', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { fetchLists, seen, api } = mount()
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
     fetchLists.mockClear()
@@ -282,7 +288,7 @@ describe('a change set lands on what the window shows', () => {
     act(() => bridgeHear(changeSet(1, { lists: ['a'] }), true))
     api.upTo = 1
     await act(async () => { api.bump() })
-    await new Promise((r) => setTimeout(r, 150))
+    await act(async () => { await vi.advanceTimersByTimeAsync(OWN_PAUSE_MS + 1) })
     expect(fetchLists).not.toHaveBeenCalled()
   })
 })
