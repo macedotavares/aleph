@@ -43,6 +43,9 @@ import { loadWorkspace } from './org-sync/load.js'
 import { OrgWriter } from './org-sync/org-writer.js'
 import { ChangeSets, type ChangeSetBody } from './change-sets.js'
 import { TrashHeldWatch } from './services/trash-held.js'
+import { planReload, reloadByHeading, type Reloaded, type WorkspaceTexts } from './org-sync/reload.js'
+import { renderWorkspace } from './org-sync/sync.js'
+import { renderTrash } from './org-sync/trash-render.js'
 import type { Ctx } from './services/context.js'
 import {
   addTag,
@@ -57,6 +60,7 @@ import {
   removeTag,
   removeTagProperty,
   renameTag,
+  syncTagTemplate,
   setBlockNote,
   setTaskState,
   updateBlock,
@@ -677,4 +681,135 @@ describe("a random walk over the writer's operations, and the rest of a change s
       check(`step ${at.n}`)
     }
   }, 300_000)
+})
+
+// --- A reload of files edited outside, held to what a window shows (test audit W20) ---
+
+/** The text and the trash file the index holds, as a save writes them. */
+function savedTexts(): WorkspaceTexts {
+  const { text, written } = renderWorkspace(db)
+  return { text, trash: renderTrash(db, written).text }
+}
+
+/** A heading's level. */
+const stars = (lines: string[], at: number) => /^\*+/u.exec(lines[at] ?? '')?.[0].length ?? 1
+
+/** `text` with the subtree of the heading holding `id` changed by `change`, which gets the lines, the heading's line and the line after its subtree. */
+function editing(text: string, id: string, change: (lines: string[], at: number, end: number) => void): string {
+  const lines = text.split('\n')
+  const idAt = lines.indexOf(`:ID: ${id}`)
+  if (idAt === -1) throw new Error(`no heading holds ${id}`)
+  let at = idAt
+  while (!/^\*+ /u.test(lines[at] ?? '')) at--
+  const level = stars(lines, at)
+  let end = at + 1
+  while (end < lines.length && !(/^\*+ /u.test(lines[end] ?? '') && stars(lines, end) <= level)) end++
+  change(lines, at, end)
+  return lines.join('\n')
+}
+
+/** A line set in the drawer of the heading holding `id`: replacing the one with that key, or added last. */
+function withLine(text: string, id: string, key: string, line: string | null): string {
+  return editing(text, id, (lines, at) => {
+    const close = lines.indexOf(':END:', at)
+    const own = lines.findIndex((l, i) => i > at && i < close && l.startsWith(`${key} `))
+    lines.splice(own === -1 ? close : own, own === -1 ? 0 : 1, ...(line === null ? [] : [line]))
+  })
+}
+
+/** Edits as Emacs makes them, each of the writer's workspace, by name. */
+const RELOAD_EDITS: ReadonlyArray<readonly [string, (text: string) => string]> = [
+  ['a row retitled', (t) => editing(t, STEP, (lines, at) => void (lines[at] = `${lines[at] ?? ''} edited`))],
+  [
+    'a row added under a project',
+    (t) => editing(t, PROJECT, (lines, at, end) => void lines.splice(end, 0, `${'*'.repeat(stars(lines, at) + 1)} A row typed in Emacs`)),
+  ],
+  ['a row removed with the row under it', (t) => editing(t, STEP, (lines, at, end) => void lines.splice(at, end - at))],
+  ['a row copied with its ids', (t) => editing(t, STEP, (lines, at, end) => void lines.splice(end, 0, ...lines.slice(at, end)))],
+  ['a tag typed on a heading', (t) => editing(t, PERSON, (lines, at) => void (lines[at] = `${lines[at] ?? ''}  :note:`))],
+  ['a field’s value changed', (t) => withLine(t, WRITE, ':status:', `:status: [[id:${DONE}][Done]]`)],
+  ['a note typed under a row', (t) => editing(t, STEP, (lines, at) => void lines.splice(lines.indexOf(':END:', at) + 1, 0, 'A line typed in Emacs.'))],
+  ['a search node’s query changed', (t) => withLine(t, SEARCH, ':QUERY:', `:QUERY: {"filter":{"kind":"relation","relation":"child-of","target":"${PERSON}"}}`)],
+  ['a list’s view set', (t) => withLine(t, PROJECT, ':SORT:', ':SORT: text desc')],
+  ['a tag’s colour changed', (t) => withLine(t, TASK, ':COLOR:', ':COLOR: red')],
+  ['a tag no longer extending', (t) => withLine(t, NOTE_TAG, ':EXTENDS:', null)],
+  ['a field renamed', (t) => editing(t, STATUS, (lines, at) => void (lines[at] = '** state'.replace('**', '*'.repeat(stars(lines, at)))))],
+  ['a row added to a day', (t) => editing(t, DAY, (lines, at, end) => void lines.splice(end, 0, `${'*'.repeat(stars(lines, at) + 1)} Another thing happened`))],
+  [
+    'a link line added under Home',
+    (t) => editing(t, HOME, (lines, at, end) => void lines.splice(end, 0, `${'*'.repeat(stars(lines, at) + 1)} [[id:${MENTION}][Lunch]]`)),
+  ],
+]
+
+/** A task ticked outside: the reload deletes and writes the row again, and its change set names no list, so the parents' counts stay as they were in a window. */
+const TICKED = (t: string) => editing(t, WRITE, (lines, at) => void (lines[at] = (lines[at] ?? '').replace('TODO', 'DONE')))
+
+describe("a reload by heading's change sets, held to what a window shows", () => {
+  /** Reload `edit` of the saved text into the session's index and run the check on the reload's change set. */
+  function reloaded(edit: (text: string) => string, inSteps = false): ChangeSetBody[] {
+    const { ctx, changes, misses } = session()
+    const { check, sent } = checking(ctx, changes, misses)
+    const before = savedTexts()
+    const after: WorkspaceTexts = { text: edit(before.text), trash: before.trash }
+    const opts = {
+      syncTagTemplate: (d: Database, tag: string, at: number) => {
+        syncTagTemplate({ db: d, requestOrgSync: () => {} }, tag, at)
+      },
+    }
+    let done: Reloaded
+    if (inSteps) {
+      const plan = planReload(db, before, after, opts)
+      if (!('steps' in plan)) done = plan
+      else {
+        db.pragma('foreign_keys = OFF')
+        db.exec('BEGIN IMMEDIATE')
+        // A reload's steps are one change to a window: it hears of them once they all ran, the way a take's landing is told.
+        let step = plan.steps.next()
+        while (step.done !== true) step = plan.steps.next()
+        db.exec('COMMIT')
+        db.pragma('foreign_keys = ON')
+        done = step.value
+      }
+    } else done = reloadByHeading(db, before, after, opts)
+    expect(done.ok, 'the reload took the edit').toBe(true)
+    check('the reload')
+    return sent
+  }
+
+  for (const [name, edit] of RELOAD_EDITS) {
+    it(`after ${name}, the change set names what the window shows differently`, () => {
+      expect(reloaded(edit).length).toBeGreaterThan(0)
+    })
+  }
+
+  // A bug, macedotavares/aleph-backlog#1327: a task ticked in a file changes its parents' counts, and the change set leaves them out.
+  it.fails('after a task ticked, the change set names the lists whose counts changed', () => {
+    expect(reloaded(TICKED).length).toBeGreaterThan(0)
+  })
+
+  it('after the same edits driven a step at a time inside one transaction, the change set of the whole holds', () => {
+    const names = ['a row retitled', 'a row added under a project', 'a tag typed on a heading', 'a field’s value changed', 'a list’s view set']
+    const chosen = RELOAD_EDITS.filter(([name]) => names.includes(name))
+    expect(chosen).toHaveLength(names.length)
+    reloaded((t) => chosen.reduce((text, [, edit]) => edit(text), t), true)
+  })
+
+  for (let seed = 1; seed <= 12; seed++) {
+    it(`after random edits, a few at a time, seed ${String(seed)}`, () => {
+      const random = seeded(seed)
+      const sent = reloaded((t) => {
+        let text = t
+        for (let n = 0; n < 3; n++) {
+          const edit = RELOAD_EDITS[Math.floor(random() * RELOAD_EDITS.length)]?.[1]
+          try {
+            if (edit !== undefined) text = edit(text)
+          } catch {
+            // The row the edit names is gone from the text.
+          }
+        }
+        return text
+      })
+      expect(sent.length).toBeGreaterThan(0)
+    })
+  }
 })
