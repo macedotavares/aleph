@@ -14,18 +14,15 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { ruleIn } from '../../test-support/css-rule.js'
 
 const CSS = readFileSync(resolve(import.meta.dirname, 'outliner.css'), 'utf8')
 const GRAPH = readFileSync(resolve(import.meta.dirname, 'graph.css'), 'utf8')
 const PRIMITIVES = readFileSync(resolve(import.meta.dirname, 'primitives.css'), 'utf8')
 const PDF = readFileSync(resolve(import.meta.dirname, 'pdf-viewer.css'), 'utf8')
 
-/** The body of the first rule whose selector line starts with `selector`. */
-function rule(source: string, selector: string): string {
-  const start = source.indexOf(`\n${selector} {`)
-  expect(start, `still declares ${selector}`).toBeGreaterThan(-1)
-  return source.slice(start, source.indexOf('\n}', start))
-}
+const rule = (source: string, selector: string) => ruleIn(source, 'the stylesheet', selector)
+
 
 describe('window chrome metrics', () => {
   it('derives both chrome lengths from the titlebar height', () => {
