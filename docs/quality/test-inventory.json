@@ -1,8 +1,8 @@
 {
  "counts": {
-  "org": 31,
-  "shared": 34,
-  "main": 242,
+  "org": 34,
+  "shared": 35,
+  "main": 246,
   "renderer": 140,
   "e2e": 253,
   "quality": 10,
@@ -7261,10 +7261,11 @@
   },
   "packages/desktop/electron/main/db/search-words.test.ts": {
    "area": "main",
-   "lines": 285,
-   "tests": 8,
+   "lines": 322,
+   "tests": 9,
    "titles": [
     "the one full-text index > holds every row as the rule cuts it after a load",
+    "the one full-text index > finds, after a load, the rows a list written by hand names",
     "the one full-text index > follows every write, by its triggers and its bulk path",
     "the one full-text index > keeps its dictionary of the rows' words",
     "the one full-text index, after a row is deleted, changes kind or comes back from the Trash (ME1, W18) > takes the words of a block deleted for good out of the index and its dictionary",
@@ -7293,7 +7294,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "3e6de3e0 2026-10-27",
-   "lastCommit": "d3dd44bd 2026-12-03",
+   "lastCommit": "0928b8ad 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@typescript-eslint/no-non-null-assertion": 2,
@@ -7301,9 +7302,30 @@
    },
    "frozenLintTotal": 6
   },
+  "packages/desktop/electron/main/document/devices-cases.test.ts": {
+   "area": "main",
+   "lines": 33,
+   "tests": 1,
+   "titles": [
+    "the writer’s fixed cases, across two devices > after ${name}, the second device reads as the first"
+   ],
+   "imports": [
+    "packages/desktop/test-support/devices.ts",
+    "packages/desktop/test-support/scenarios.ts"
+   ],
+   "mocks": [],
+   "walk": true,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "7c3d3a81 2026-12-04",
+   "lastCommit": "7c3d3a81 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/electron/main/document/devices.test.ts": {
    "area": "main",
-   "lines": 1642,
+   "lines": 1568,
    "tests": 45,
    "titles": [
     "the crossings (EA13b, §5) > a row moved two ways keeps the later move",
@@ -7360,7 +7382,6 @@
     "packages/desktop/electron/main/org-file-state.ts",
     "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
-    "packages/desktop/electron/main/org-sync/test-support.ts",
     "packages/desktop/electron/main/org-sync/trash-render.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
@@ -7373,6 +7394,7 @@
     "packages/desktop/electron/main/services/text-copy.ts",
     "packages/desktop/electron/main/services/trash-view.ts",
     "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/devices.ts",
     "packages/desktop/test-support/list-rows.ts",
     "packages/desktop/test-support/writer-workspace.ts",
     "packages/org/src/index.ts",
@@ -7384,7 +7406,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "22a45924 2026-11-05",
-   "lastCommit": "962adb6d 2026-11-30",
+   "lastCommit": "7c3d3a81 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 36,
@@ -7447,7 +7469,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "12348220 2026-11-05",
-   "lastCommit": "1d2423b0 2026-12-04",
+   "lastCommit": "6bd4684a 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-meaningless-void-operator": 3,
@@ -7484,8 +7506,8 @@
   },
   "packages/desktop/electron/main/document/role.test.ts": {
    "area": "main",
-   "lines": 382,
-   "tests": 21,
+   "lines": 395,
+   "tests": 22,
    "titles": [
     "decideRole > takes the role alone, with nothing to check",
     "decideRole > keeps it while no fresh computer was used later, an open with no gesture included",
@@ -7507,7 +7529,8 @@
     "two computers over one folder > leaves the role to the later of two that met for the first time each holding it",
     "two computers over one folder > beats while open beside another, and writes its file no more often than that when nothing changes",
     "two computers over one folder > writes nothing into its file while alone in the folder, and all it holds once another comes",
-    "the devices Settings › Workspace lists (EA13c) > lists this computer first, then the others by when they were last heard from, marking the one that writes the files"
+    "the devices Settings › Workspace lists (EA13c) > lists this computer first, then the others by when they were last heard from, marking the one that writes the files",
+    "the devices Settings › Workspace lists (EA13c) > knows the trash file another computer named, by its hash (MC9)"
    ],
    "imports": [
     "packages/desktop/electron/main/document/folder.ts",
@@ -7519,7 +7542,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "c7dd180e 2026-11-05",
-   "lastCommit": "1d2423b0 2026-12-04",
+   "lastCommit": "5c28bbd3 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 3
@@ -7831,6 +7854,27 @@
    },
    "frozenLintTotal": 16
   },
+  "packages/desktop/electron/main/history/git.test.ts": {
+   "area": "main",
+   "lines": 34,
+   "tests": 2,
+   "titles": [
+    "finding git > takes the first place that holds a file, in the order given",
+    "finding git > finds none where no place holds one, and for no places"
+   ],
+   "imports": [
+    "packages/desktop/electron/main/history/git.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "c44c9121 2026-12-04",
+   "lastCommit": "c44c9121 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/electron/main/history/restore.test.ts": {
    "area": "main",
    "lines": 316,
@@ -7937,11 +7981,12 @@
   },
   "packages/desktop/electron/main/history/version-indexes.test.ts": {
    "area": "main",
-   "lines": 81,
-   "tests": 2,
+   "lines": 105,
+   "tests": 3,
    "titles": [
     "a version opened for reading > reads the page as it was, with the removed row back as a ghost, and marks",
-    "a version opened for reading > hands git a full commit id alone: an option, or any other text, is refused"
+    "a version opened for reading > hands git a full commit id alone: an option, or any other text, is refused",
+    "a version opened for reading > keeps the three newest versions open and closes the one opened longest ago"
    ],
    "imports": [
     "packages/desktop/electron/main/history/version-indexes.ts",
@@ -7963,7 +8008,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0265563c 2026-10-08",
-   "lastCommit": "d1f19ede 2026-12-03",
+   "lastCommit": "c44c9121 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-non-null-assertion": 2
@@ -8007,8 +8052,8 @@
   },
   "packages/desktop/electron/main/history/workspace-history.test.ts": {
    "area": "main",
-   "lines": 733,
-   "tests": 30,
+   "lines": 748,
+   "tests": 31,
    "titles": [
     "a workspace’s history > starts with the file as it is, then names what each version changed",
     "a workspace’s history > a close mid-commit stops the commit and leaves no folder of texts",
@@ -8024,6 +8069,7 @@
     "a workspace’s history > commits in git’s own time while the snapshot’s queries hold the event loop (E1)",
     "surviving the recents > the prune forgets the index and keeps the history",
     "the folder’s copy of the history > is written at close, after the last commit, built in app data and renamed in",
+    "the folder’s copy of the history > hands over at a close: what waits is committed and the bundle written before the call returns",
     "the folder’s copy of the history > rebuilds a repo with the same versions and texts",
     "the folder’s copy of the history > is not written again while the refs are the ones last bundled",
     "the folder’s copy of the history > moves the branch forward to a copy that went on from it",
@@ -8055,7 +8101,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "fd630f5b 2026-10-08",
-   "lastCommit": "7195092f 2026-12-01",
+   "lastCommit": "a6b9cee2 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 64,
@@ -9233,7 +9279,7 @@
   },
   "packages/desktop/electron/main/org-sync/field-candidates.test.ts": {
    "area": "main",
-   "lines": 186,
+   "lines": 171,
    "tests": 6,
    "titles": [
     "searchFieldCandidates > on an empty query, ranks by use on the tag’s blocks, and lists the bound last",
@@ -9244,11 +9290,10 @@
     "bindTypedFieldRow with a picked definition > ignores the row’s text when a definition is picked"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
-    "packages/desktop/electron/main/services/trash.ts"
+    "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -9256,7 +9301,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2ce13c40 2026-09-24",
-   "lastCommit": "2ce13c40 2026-09-24",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1
    },
@@ -9264,7 +9309,7 @@
   },
   "packages/desktop/electron/main/org-sync/fields-are-schema.test.ts": {
    "area": "main",
-   "lines": 299,
+   "lines": 286,
    "tests": 12,
    "titles": [
     "editing the Fields outline edits the schema > deleting the row unbinds the property",
@@ -9281,13 +9326,13 @@
     "typing a row in Fields creates the field > does not leave the typed placeholder behind"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
     "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
     "packages/desktop/electron/main/services/placements.ts",
-    "packages/desktop/electron/main/services/trash.ts"
+    "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -9295,7 +9340,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "7e041999 2026-09-23",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 5,
     "@typescript-eslint/no-unnecessary-type-assertion": 1
@@ -9333,7 +9378,7 @@
   },
   "packages/desktop/electron/main/org-sync/kept-index.test.ts": {
    "area": "main",
-   "lines": 955,
+   "lines": 975,
    "tests": 45,
    "titles": [
     "an index opened without a load is the one a rebuild makes > after a load that turned a sole-link row into a clone and a day clone into a link",
@@ -9418,15 +9463,17 @@
     "packages/desktop/electron/main/workspace-files.ts",
     "packages/desktop/test-support/list-rows.ts",
     "packages/desktop/test-support/org-text.ts",
+    "packages/desktop/test-support/scenarios.ts",
+    "packages/desktop/test-support/writer-workspace.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
-   "walk": false,
+   "walk": true,
    "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "c4338711 2026-09-30",
-   "lastCommit": "64b644b4 2026-12-02",
+   "lastCommit": "58860654 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 5,
     "@typescript-eslint/no-non-null-assertion": 12,
@@ -9719,7 +9766,7 @@
   },
   "packages/desktop/electron/main/org-sync/properties-anchor.test.ts": {
    "area": "main",
-   "lines": 372,
+   "lines": 359,
    "tests": 19,
    "titles": [
     "a row added under Properties > is a definition the moment it exists",
@@ -9743,13 +9790,13 @@
     "the file is stable > is byte-stable across a flush-reload-flush cycle after edits"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
     "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -9758,7 +9805,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "61ab90f6 2026-09-24",
-   "lastCommit": "c6724460 2026-12-02",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -10268,6 +10315,27 @@
    },
    "frozenLintTotal": 5
   },
+  "packages/desktop/electron/main/org-sync/snapshot-thread.test.ts": {
+   "area": "main",
+   "lines": 46,
+   "tests": 2,
+   "titles": [
+    "a snapshot thread that dies > answers each build none, is started again three times, and then builds on the main process",
+    "a snapshot thread that dies > builds nothing once stopped"
+   ],
+   "imports": [
+    "packages/desktop/electron/main/org-sync/snapshot-builds.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "13af4d40 2026-12-04",
+   "lastCommit": "13af4d40 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/desktop/electron/main/org-sync/snapshot.test.ts": {
    "area": "main",
    "lines": 935,
@@ -10445,7 +10513,7 @@
   },
   "packages/desktop/electron/main/org-sync/tag-authoring.test.ts": {
    "area": "main",
-   "lines": 286,
+   "lines": 272,
    "tests": 11,
    "titles": [
     "+ Add field / + Add template content (C1) > a tag the file gives no Fields takes them at load",
@@ -10461,7 +10529,6 @@
     "the file is stable > is byte-stable after authoring through every path"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
     "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/org-sync/test-support.ts",
@@ -10469,6 +10536,7 @@
     "packages/desktop/electron/main/services/context.ts",
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/tag-containers.ts",
+    "packages/desktop/test-support/with-index.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -10477,7 +10545,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "19837cd2 2026-09-24",
-   "lastCommit": "13a595ff 2026-11-17",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 9,
     "@typescript-eslint/no-unnecessary-type-assertion": 1
@@ -10518,7 +10586,7 @@
   },
   "packages/desktop/electron/main/org-sync/tag-containers.test.ts": {
    "area": "main",
-   "lines": 331,
+   "lines": 318,
    "tests": 14,
    "titles": [
     "a tag typed in Emacs > takes its Fields, and a heading under it goes into Template",
@@ -10537,11 +10605,11 @@
     "binding a property through the service > removes the clone as well as the row, so it stays removed"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
     "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/services/blocks.ts",
-    "packages/desktop/electron/main/services/context.ts"
+    "packages/desktop/electron/main/services/context.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -10549,7 +10617,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e72e65f6 2026-09-22",
-   "lastCommit": "1d2423b0 2026-12-04",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 1
    },
@@ -10557,18 +10625,18 @@
   },
   "packages/desktop/electron/main/org-sync/tag-display-name.test.ts": {
    "area": "main",
-   "lines": 83,
+   "lines": 70,
    "tests": 2,
    "titles": [
     "a tag block keeps its Org name > stores the Org form when the row saves its displayed text",
     "a tag block keeps its Org name > keeps a name that folds to nothing as typed"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
     "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/services/blocks.ts",
-    "packages/desktop/electron/main/services/context.ts"
+    "packages/desktop/electron/main/services/context.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -10576,7 +10644,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0010c086 2026-09-28",
-   "lastCommit": "9cd0773e 2026-10-13",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unused-vars": 2
    },
@@ -10584,7 +10652,7 @@
   },
   "packages/desktop/electron/main/org-sync/tag-integrity.test.ts": {
    "area": "main",
-   "lines": 349,
+   "lines": 336,
    "tests": 15,
    "titles": [
     "#tag seeds only template content > copies the Template container’s children, never the containers",
@@ -10604,7 +10672,6 @@
     "the load pass sweeps only plain rows into Template > is byte-stable across a flush-reload-flush cycle"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
     "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/services/blocks.ts",
@@ -10612,6 +10679,7 @@
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/search.ts",
     "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -10620,7 +10688,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "b534b98d 2026-09-24",
-   "lastCommit": "c6724460 2026-12-02",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@typescript-eslint/no-non-null-assertion": 1
@@ -10629,7 +10697,7 @@
   },
   "packages/desktop/electron/main/org-sync/tag-library-clone.test.ts": {
    "area": "main",
-   "lines": 112,
+   "lines": 97,
    "tests": 3,
    "titles": [
     "tagging clones into the Library > a block inside a day node gets its Library placement on tagging",
@@ -10637,11 +10705,10 @@
     "tagging clones into the Library > the calendar’s own year, month and day blocks never go to the Library"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
-    "packages/desktop/electron/main/services/library-filing.ts"
+    "packages/desktop/electron/main/services/library-filing.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -10649,7 +10716,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "2deabec2 2026-09-25",
-   "lastCommit": "ac7ffb48 2026-10-14",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -11291,7 +11358,7 @@
   },
   "packages/desktop/electron/main/semantic/indexer.test.ts": {
    "area": "main",
-   "lines": 497,
+   "lines": 526,
    "tests": 17,
    "titles": [
     "a pass of the semantic index > embeds every block first, and nothing the second time",
@@ -11339,7 +11406,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "abb2de56 2026-09-30",
-   "lastCommit": "ee85be76 2026-12-03",
+   "lastCommit": "781f74d5 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-non-null-assertion": 11,
@@ -11608,7 +11675,7 @@
   },
   "packages/desktop/electron/main/services/asset-links.test.ts": {
    "area": "main",
-   "lines": 86,
+   "lines": 71,
    "tests": 4,
    "titles": [
     "a renamed attachment > moves every link to it, its name with it, and keeps a label of its own",
@@ -11617,12 +11684,11 @@
     "the node a pasted file link joins > is none once that node is in the trash"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/asset-links.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
-    "packages/desktop/electron/main/services/trash.ts"
+    "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -11630,7 +11696,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a2a2dc35 2026-10-06",
-   "lastCommit": "d31ca90a 2026-10-06",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -11837,7 +11903,7 @@
   },
   "packages/desktop/electron/main/services/calendar-today.test.ts": {
    "area": "main",
-   "lines": 175,
+   "lines": 165,
    "tests": 8,
    "titles": [
     "today's node > is the local date %s",
@@ -11857,6 +11923,7 @@
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
     "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -11865,7 +11932,7 @@
    "raisedLimits": 0,
    "fakeClock": true,
    "firstCommit": "03b93cb0 2026-10-07",
-   "lastCommit": "0597fb30 2026-12-03",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 1
    },
@@ -11920,7 +11987,7 @@
   },
   "packages/desktop/electron/main/services/clippings.test.ts": {
    "area": "main",
-   "lines": 199,
+   "lines": 184,
    "tests": 10,
    "titles": [
     "where a clipping lands among its siblings > goes last under a row with no clipping yet",
@@ -11935,8 +12002,6 @@
     "a clipping in the index > keeps its place through a Duplicate, and loses it when it stops being a quote"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/clippings.ts",
@@ -11945,7 +12010,8 @@
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/search.ts",
     "packages/desktop/electron/main/services/tag-clippings.ts",
-    "packages/desktop/electron/main/services/trash.ts"
+    "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -11953,7 +12019,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "916d5b9b 2026-10-15",
-   "lastCommit": "fe37df0a 2026-12-03",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 3
    },
@@ -11961,7 +12027,7 @@
   },
   "packages/desktop/electron/main/services/code-blocks.test.ts": {
    "area": "main",
-   "lines": 180,
+   "lines": 165,
    "tests": 11,
    "titles": [
     "a code block in the index (C3) > is no calendar year, month or day: they keep no kind",
@@ -11977,8 +12043,6 @@
     "a code block's kind and header > never writes a line break into a plain row's heading"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/canonical.ts",
@@ -11986,7 +12050,8 @@
     "packages/desktop/electron/main/services/context.ts",
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/search.ts",
-    "packages/desktop/test-support/graph-read.ts"
+    "packages/desktop/test-support/graph-read.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -11994,7 +12059,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "af586e78 2026-10-06",
-   "lastCommit": "facf6c15 2026-11-19",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-non-null-assertion": 1
@@ -12201,7 +12266,7 @@
   },
   "packages/desktop/electron/main/services/day-rows.test.ts": {
    "area": "main",
-   "lines": 149,
+   "lines": 134,
    "tests": 3,
    "titles": [
     "each day’s rows, kept > counts every row under a day once a load is read, and the month’s days and the busiest day",
@@ -12209,13 +12274,12 @@
     "each day’s rows, kept > counts nothing for a day in the trash, and its rows again once it is back"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
     "packages/desktop/electron/main/services/day-rows.ts",
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -12224,7 +12288,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "cdbff58a 2026-11-13",
-   "lastCommit": "61dcd38a 2026-11-19",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/restrict-template-expressions": 4
@@ -12598,8 +12662,8 @@
   },
   "packages/desktop/electron/main/services/graph-kept.test.ts": {
    "area": "main",
-   "lines": 794,
-   "tests": 16,
+   "lines": 816,
+   "tests": 17,
    "titles": [
     "the kept graph > equals a projection of the whole index after a load",
     "the kept graph > is built whole at the first settle of an index made before it",
@@ -12615,6 +12679,7 @@
     "the kept graph > a drop’s statements do not grow with its neighbours",
     "the kept graph > an open’s settle saves the new nodes it places as layout, no own place, its statements the same for 20 as for 2,000",
     "the kept graph > a run’s statements do not grow with its places",
+    "the kept graph > settles a tag added to a node that rows link to without reading the links into it",
     "the kept graph > builds the same graph again from the same index",
     "the kept graph > is kept no more while off, and built again, each node where it was, when it comes back"
    ],
@@ -12647,7 +12712,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "4aaa73bd 2026-11-08",
-   "lastCommit": "ee85be76 2026-12-03",
+   "lastCommit": "58860654 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-base-to-string": 1,
     "@typescript-eslint/no-confusing-void-expression": 1,
@@ -13512,7 +13577,7 @@
   },
   "packages/desktop/electron/main/services/outline-edit.test.ts": {
    "area": "main",
-   "lines": 1849,
+   "lines": 1848,
    "tests": 12,
    "titles": [
     "a gesture made at the key > lands in the window as the main process holds it, over the random walk",
@@ -13552,6 +13617,7 @@
     "packages/desktop/src/lib/definition-rows.ts",
     "packages/desktop/test-support/let-go.ts",
     "packages/desktop/test-support/list-rows.ts",
+    "packages/desktop/test-support/walk-links.ts",
     "packages/desktop/test-support/writer-workspace.ts",
     "packages/org/src/index.ts",
     "packages/shared/src/index.ts"
@@ -13562,7 +13628,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a1c6885d 2026-10-26",
-   "lastCommit": "8eb90846 2026-12-03",
+   "lastCommit": "a9ca209e 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/consistent-generic-constructors": 2,
     "@typescript-eslint/no-non-null-assertion": 91,
@@ -13733,7 +13799,7 @@
   },
   "packages/desktop/electron/main/services/picker-order.test.ts": {
    "area": "main",
-   "lines": 68,
+   "lines": 53,
    "tests": 3,
    "titles": [
     "the pickers' order > leads with the block named what was typed, then the newest edits",
@@ -13741,10 +13807,9 @@
     "the pickers' order > keeps the newest edit first where nothing is named what was typed"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/blocks.ts",
-    "packages/desktop/electron/main/services/context.ts"
+    "packages/desktop/electron/main/services/context.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -13752,7 +13817,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f1ccf36b 2026-10-10",
-   "lastCommit": "86a32183 2026-12-04",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3
    },
@@ -13951,17 +14016,16 @@
   },
   "packages/desktop/electron/main/services/property-cloned-in.test.ts": {
    "area": "main",
-   "lines": 78,
+   "lines": 63,
    "tests": 2,
    "titles": [
     "a property in tags' Fields, in Cloned in > leaves out the Fields containers and keeps a place elsewhere",
     "a property in tags' Fields, in Cloned in > keeps the Fields places in a row's reference count, since References lists them under Used by tags"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/context.ts",
-    "packages/desktop/electron/main/services/placements.ts"
+    "packages/desktop/electron/main/services/placements.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -13969,7 +14033,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "bfbf46aa 2026-11-25",
-   "lastCommit": "4b75a710 2026-11-25",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -14077,7 +14141,7 @@
   },
   "packages/desktop/electron/main/services/reference-count.test.ts": {
    "area": "main",
-   "lines": 109,
+   "lines": 99,
    "tests": 3,
    "titles": [
     "a pin is no reference > a pinned node in one place counts that place alone, live and in its row",
@@ -14091,6 +14155,7 @@
     "packages/desktop/electron/main/services/context.ts",
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -14099,7 +14164,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "ee5f9a2d 2026-09-30",
-   "lastCommit": "dd27d34c 2026-10-14",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -14187,7 +14252,7 @@
   },
   "packages/desktop/electron/main/services/rename-undo.test.ts": {
    "area": "main",
-   "lines": 131,
+   "lines": 116,
    "tests": 5,
    "titles": [
     "undo of a rename > typed to one of her other names: every label and the other name come back",
@@ -14197,11 +14262,10 @@
     "a rename and the rows that show the name > keeps a tag's carriers' edit time"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
-    "packages/desktop/electron/main/services/labels.ts"
+    "packages/desktop/electron/main/services/labels.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -14209,7 +14273,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "9725f128 2026-10-06",
-   "lastCommit": "86a32183 2026-12-04",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -14288,7 +14352,7 @@
   },
   "packages/desktop/electron/main/services/search-kept.test.ts": {
    "area": "main",
-   "lines": 444,
+   "lines": 468,
    "tests": 9,
    "titles": [
     "a search node's kept results > equal a run of its query once asked, and find rows for most queries",
@@ -14330,7 +14394,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "81b94936 2026-10-26",
-   "lastCommit": "ee85be76 2026-12-03",
+   "lastCommit": "781f74d5 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3,
     "@typescript-eslint/no-non-null-assertion": 6,
@@ -14658,7 +14722,7 @@
   },
   "packages/desktop/electron/main/services/sole-place.test.ts": {
    "area": "main",
-   "lines": 108,
+   "lines": 93,
    "tests": 3,
    "titles": [
     "a jump through a node's one place > names the place outside the Library and the pins, for a node outside the Library",
@@ -14666,10 +14730,9 @@
     "a jump through a node's one place > stops a path at the nearest node the Library holds"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/context.ts",
-    "packages/desktop/electron/main/services/placements.ts"
+    "packages/desktop/electron/main/services/placements.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -14677,7 +14740,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "445adbe1 2026-10-10",
-   "lastCommit": "86a32183 2026-12-04",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 3
    },
@@ -14685,7 +14748,7 @@
   },
   "packages/desktop/electron/main/services/tag-children.test.ts": {
    "area": "main",
-   "lines": 97,
+   "lines": 82,
    "tests": 4,
    "titles": [
     "a tag’s default tag for children > loads from :CHILDREN:, its tag made when none has the name, and writes back after the extends",
@@ -14694,15 +14757,14 @@
     "a tag’s default tag for children > is set and cleared by the tag’s own choice, a tag made for it on the way"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
     "packages/desktop/electron/main/ipc/registry.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
     "packages/desktop/electron/main/services/paste-rows.ts",
     "packages/desktop/electron/main/services/placements.ts",
     "packages/desktop/electron/main/services/tag-children.ts",
+    "packages/desktop/test-support/with-index.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -14711,7 +14773,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "30ab920c 2026-10-18",
-   "lastCommit": "6194a94f 2026-12-03",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 1,
     "@typescript-eslint/no-non-null-assertion": 5
@@ -14720,7 +14782,7 @@
   },
   "packages/desktop/electron/main/services/tag-colors.test.ts": {
    "area": "main",
-   "lines": 143,
+   "lines": 128,
    "tests": 8,
    "titles": [
     "a tag takes a colour when it comes to exist > through addTag of a new tag; an existing tag keeps its own",
@@ -14733,13 +14795,12 @@
     "setTagColor > refuses a name outside the twelve, and a block that is not a tag"
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/org-sync/sync.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
     "packages/desktop/electron/main/services/tag-colors.ts",
     "packages/desktop/electron/main/services/trash.ts",
+    "packages/desktop/test-support/with-index.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -14748,7 +14809,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "35da58ed 2026-09-30",
-   "lastCommit": "12dcb1ee 2026-11-13",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 2,
     "@typescript-eslint/no-unsafe-assignment": 1
@@ -14757,7 +14818,7 @@
   },
   "packages/desktop/electron/main/services/tag-deletion.test.ts": {
    "area": "main",
-   "lines": 548,
+   "lines": 526,
    "tests": 13,
    "titles": [
     "deleteTag > strips the tag from every block, so the loader cannot resurrect it",
@@ -14791,6 +14852,7 @@
     "packages/desktop/electron/main/services/trash-view.ts",
     "packages/desktop/electron/main/services/trash.ts",
     "packages/desktop/electron/main/services/write-line.ts",
+    "packages/desktop/test-support/twin-writes.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -14803,9 +14865,9 @@
    "walk": false,
    "fixedWaits": 0,
    "raisedLimits": 0,
-   "fakeClock": true,
+   "fakeClock": false,
    "firstCommit": "7d8362ec 2026-09-24",
-   "lastCommit": "ab55c30a 2026-11-27",
+   "lastCommit": "ea7430ad 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/no-non-null-assertion": 5,
@@ -15535,7 +15597,7 @@
   },
   "packages/desktop/electron/main/services/unlinked-mentions.test.ts": {
    "area": "main",
-   "lines": 210,
+   "lines": 195,
    "tests": 9,
    "titles": [
     "unlinked mentions > list a row that names the node, and no field of that name",
@@ -15549,11 +15611,10 @@
     "a row with no link or address takes the index match (EA15b part 10, E88) > lists the rows the test of each row lists, for \"${name}\""
    ],
    "imports": [
-    "packages/desktop/electron/main/db/index.ts",
-    "packages/desktop/electron/main/org-sync/load.ts",
     "packages/desktop/electron/main/services/blocks.ts",
     "packages/desktop/electron/main/services/context.ts",
-    "packages/desktop/electron/main/services/placements.ts"
+    "packages/desktop/electron/main/services/placements.ts",
+    "packages/desktop/test-support/with-index.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -15561,7 +15622,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "3a998f00 2026-09-30",
-   "lastCommit": "86a32183 2026-12-04",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2,
     "@typescript-eslint/restrict-template-expressions": 1
@@ -15601,7 +15662,7 @@
   },
   "packages/desktop/electron/main/services/value-labels.test.ts": {
    "area": "main",
-   "lines": 439,
+   "lines": 429,
    "tests": 7,
    "titles": [
     "a label that follows its node > is stored empty and read from the node; a label of your own and a date keep their text",
@@ -15633,6 +15694,7 @@
     "packages/desktop/test-support/named-node.ts",
     "packages/desktop/test-support/on-the-mac.ts",
     "packages/desktop/test-support/org-text.ts",
+    "packages/desktop/test-support/with-index.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -15641,7 +15703,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "ae3e067d 2026-11-19",
-   "lastCommit": "86a32183 2026-12-04",
+   "lastCommit": "3bc07a63 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-meaningless-void-operator": 1,
     "@typescript-eslint/no-non-null-assertion": 13,
@@ -15936,7 +15998,7 @@
   },
   "packages/desktop/electron/main/services/write-line.test.ts": {
    "area": "main",
-   "lines": 973,
+   "lines": 951,
    "tests": 26,
    "titles": [
     "a large write in slices > lets the event loop turn between its slices, and leaves the index the call in one go leaves",
@@ -15984,6 +16046,7 @@
     "packages/desktop/electron/main/services/trash-held.ts",
     "packages/desktop/electron/main/services/trash.ts",
     "packages/desktop/electron/main/services/write-line.ts",
+    "packages/desktop/test-support/twin-writes.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -15996,9 +16059,9 @@
    "walk": false,
    "fixedWaits": 0,
    "raisedLimits": 0,
-   "fakeClock": true,
+   "fakeClock": false,
    "firstCommit": "40e0a18c 2026-11-22",
-   "lastCommit": "e5098a9e 2026-12-04",
+   "lastCommit": "ea7430ad 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 6,
     "@typescript-eslint/no-meaningless-void-operator": 2,
@@ -17280,7 +17343,7 @@
   },
   "packages/desktop/src/contexts/DataVersion.test.tsx": {
    "area": "renderer",
-   "lines": 485,
+   "lines": 490,
    "tests": 18,
    "titles": [
     "a change set lands on what the window shows > lands with the edit that made it, in one commit, after its caret",
@@ -17308,6 +17371,7 @@
     "packages/desktop/src/lib/history-scope.ts",
     "packages/desktop/src/services/data-version-bridge.ts",
     "packages/desktop/src/services/local-data-service.ts",
+    "packages/desktop/test-support/block-rows.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -17318,11 +17382,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 7,
+   "fixedWaits": 5,
    "raisedLimits": 0,
-   "fakeClock": false,
+   "fakeClock": true,
    "firstCommit": "a5e39e87 2026-10-24",
-   "lastCommit": "766f817b 2026-10-27",
+   "lastCommit": "3806e47c 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 8,
     "@typescript-eslint/no-confusing-void-expression": 49,
@@ -17477,7 +17541,7 @@
   },
   "packages/desktop/src/hooks/useCalendarDays.test.tsx": {
    "area": "renderer",
-   "lines": 124,
+   "lines": 129,
    "tests": 3,
    "titles": [
     "the Calendar days land by their own global alone > a note on a day, or a row that links to the day alone, reads no days again",
@@ -17499,17 +17563,17 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 1,
+   "fixedWaits": 0,
    "raisedLimits": 0,
-   "fakeClock": false,
+   "fakeClock": true,
    "firstCommit": "0e8a371e 2026-12-02",
-   "lastCommit": "0e8a371e 2026-12-02",
+   "lastCommit": "8daa3c82 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "packages/desktop/src/hooks/useChildren.test.tsx": {
    "area": "renderer",
-   "lines": 301,
+   "lines": 303,
    "tests": 10,
    "titles": [
     "useChildren and the one-commit bump > hands two lists over in one render",
@@ -17528,6 +17592,7 @@
     "packages/desktop/src/hooks/useChildren.ts",
     "packages/desktop/src/services/data-version-bridge.ts",
     "packages/desktop/src/services/local-data-service.ts",
+    "packages/desktop/test-support/block-rows.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -17538,11 +17603,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 5,
+   "fixedWaits": 4,
    "raisedLimits": 0,
-   "fakeClock": false,
+   "fakeClock": true,
    "firstCommit": "5d24bbbc 2026-09-29",
-   "lastCommit": "438ef17a 2026-10-26",
+   "lastCommit": "3806e47c 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 7,
     "@typescript-eslint/no-confusing-void-expression": 16,
@@ -17687,7 +17752,7 @@
   },
   "packages/desktop/src/hooks/useSearchAll.test.tsx": {
    "area": "renderer",
-   "lines": 56,
+   "lines": 61,
    "tests": 4,
    "titles": [
     "useSearchAll > is waiting from the first render of a query until its answer",
@@ -17698,6 +17763,7 @@
    "imports": [
     "packages/desktop/src/hooks/useSearchAll.ts",
     "packages/desktop/src/services/local-data-service.ts",
+    "packages/desktop/test-support/block-rows.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [
@@ -17708,11 +17774,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 2,
+   "fixedWaits": 1,
    "raisedLimits": 0,
-   "fakeClock": false,
+   "fakeClock": true,
    "firstCommit": "3421b755 2026-10-14",
-   "lastCommit": "3421b755 2026-10-14",
+   "lastCommit": "3806e47c 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 4,
     "@typescript-eslint/unbound-method": 1
@@ -17721,7 +17787,7 @@
   },
   "packages/desktop/src/hooks/useSearchResults.test.tsx": {
    "area": "renderer",
-   "lines": 185,
+   "lines": 190,
    "tests": 8,
    "titles": [
     "useSearchResults > reads again where a change set names the node",
@@ -17748,11 +17814,11 @@
     }
    ],
    "walk": false,
-   "fixedWaits": 3,
+   "fixedWaits": 2,
    "raisedLimits": 0,
-   "fakeClock": false,
+   "fakeClock": true,
    "firstCommit": "3fba0b9c 2026-09-26",
-   "lastCommit": "9d47243f 2026-12-03",
+   "lastCommit": "8daa3c82 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-confusing-void-expression": 10,
     "@typescript-eslint/require-await": 2,
@@ -18961,7 +19027,7 @@
   },
   "packages/desktop/src/lib/inline-code.test.ts": {
    "area": "renderer",
-   "lines": 424,
+   "lines": 396,
    "tests": 35,
    "titles": [
     "drawing inline code > draws ~code~ between two hidden backticks, on both seed paths",
@@ -19002,7 +19068,8 @@
    ],
    "imports": [
     "packages/desktop/src/lib/editor-dom.ts",
-    "packages/desktop/src/lib/render-links.ts"
+    "packages/desktop/src/lib/render-links.ts",
+    "packages/desktop/test-support/editor-fixtures.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -19010,7 +19077,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "71e516e0 2026-10-05",
-   "lastCommit": "d6e29e23 2026-11-27",
+   "lastCommit": "804af239 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 31,
     "@typescript-eslint/no-unnecessary-type-conversion": 1
@@ -19019,7 +19086,7 @@
   },
   "packages/desktop/src/lib/inline-emphasis.test.ts": {
    "area": "renderer",
-   "lines": 270,
+   "lines": 228,
    "tests": 21,
    "titles": [
     "drawing emphasis > draws runs, nested and around a pill, and writes them back",
@@ -19046,7 +19113,8 @@
    ],
    "imports": [
     "packages/desktop/src/lib/editor-dom.ts",
-    "packages/desktop/src/lib/render-links.ts"
+    "packages/desktop/src/lib/render-links.ts",
+    "packages/desktop/test-support/editor-fixtures.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -19054,7 +19122,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a5677a82 2026-10-09",
-   "lastCommit": "b21434df 2026-10-12",
+   "lastCommit": "804af239 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 11
    },
@@ -20151,7 +20219,7 @@
   },
   "packages/desktop/src/lib/web-links.test.ts": {
    "area": "renderer",
-   "lines": 203,
+   "lines": 183,
    "tests": 18,
    "titles": [
     "reading a web link > reads as its label, and a link with none as its address",
@@ -20175,7 +20243,8 @@
    ],
    "imports": [
     "packages/desktop/src/lib/editor-dom.ts",
-    "packages/desktop/src/lib/render-links.ts"
+    "packages/desktop/src/lib/render-links.ts",
+    "packages/desktop/test-support/editor-fixtures.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -20183,7 +20252,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a7ef94e1 2026-10-14",
-   "lastCommit": "427b3bbc 2026-11-17",
+   "lastCommit": "804af239 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 8,
     "no-unsanitized/property": 1
@@ -20301,7 +20370,7 @@
   },
   "packages/desktop/src/services/history/history-cancel.test.ts": {
    "area": "renderer",
-   "lines": 127,
+   "lines": 106,
    "tests": 4,
    "titles": [
     "a large write cancelled during an undo or a redo > keeps an undo cancelled on the undo stack: the next undo replays it, and there is nothing to redo",
@@ -20312,6 +20381,7 @@
    "imports": [
     "packages/desktop/src/services/history/history-store.ts",
     "packages/desktop/src/services/local-data-service.ts",
+    "packages/desktop/test-support/recording-service.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -20320,7 +20390,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "32f1139a 2026-12-02",
-   "lastCommit": "32f1139a 2026-12-02",
+   "lastCommit": "a7b1cb75 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -20361,7 +20431,7 @@
   },
   "packages/desktop/src/services/history/history-store.test.ts": {
    "area": "renderer",
-   "lines": 917,
+   "lines": 902,
    "tests": 46,
    "titles": [
     "historyStore > a placement made again keeps its id > removePlacement: undo, redo, undo each act on the live placement",
@@ -20416,6 +20486,7 @@
     "packages/desktop/src/services/history/record.ts",
     "packages/desktop/src/services/history/types.ts",
     "packages/desktop/src/services/local-data-service.ts",
+    "packages/desktop/test-support/recording-service.ts",
     "packages/shared/src/index.ts"
    ],
    "mocks": [],
@@ -20424,7 +20495,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "eb161624 2026-05-05",
-   "lastCommit": "8b7d7a37 2026-12-04",
+   "lastCommit": "a7b1cb75 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 4,
     "@typescript-eslint/no-confusing-void-expression": 1,
@@ -20597,7 +20668,7 @@
   },
   "packages/desktop/src/services/history/text-edit-coalesce.test.ts": {
    "area": "renderer",
-   "lines": 260,
+   "lines": 266,
    "tests": 15,
    "titles": [
     "text-edit coalescing > coalesces an entire focus session into one updateBlock command",
@@ -20619,7 +20690,7 @@
    "imports": [
     "packages/desktop/src/services/history/history-store.ts",
     "packages/desktop/src/services/history/text-edit-coalesce.ts",
-    "packages/desktop/src/services/local-data-service.ts"
+    "packages/desktop/test-support/recording-service.ts"
    ],
    "mocks": [],
    "walk": false,
@@ -20627,7 +20698,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "eb161624 2026-05-05",
-   "lastCommit": "8b7d7a37 2026-12-04",
+   "lastCommit": "a7b1cb75 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 10,
     "@typescript-eslint/no-explicit-any": 11,
@@ -20821,7 +20892,7 @@
   },
   "packages/desktop/src/styles/chrome-metrics.test.ts": {
    "area": "renderer",
-   "lines": 137,
+   "lines": 134,
    "tests": 13,
    "titles": [
     "window chrome metrics > derives both chrome lengths from the titlebar height",
@@ -20838,14 +20909,16 @@
     "window chrome metrics > keeps the top right clear of the window’s controls off the Mac",
     "window chrome metrics > makes room for traffic lights on the Mac alone"
    ],
-   "imports": [],
+   "imports": [
+    "packages/desktop/test-support/css-rule.ts"
+   ],
    "mocks": [],
    "walk": false,
    "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "f879e819 2026-09-22",
-   "lastCommit": "42067470 2026-12-01",
+   "lastCommit": "da61d266 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -20900,7 +20973,7 @@
   },
   "packages/desktop/src/styles/row-metrics.test.ts": {
    "area": "renderer",
-   "lines": 81,
+   "lines": 78,
    "tests": 6,
    "titles": [
     "outline row metrics > derives the first-line centre from the type scale",
@@ -20910,20 +20983,22 @@
     "outline row metrics > derives the badge offset in the rule that actually wins",
     "outline row metrics > sizes the badge and the tag pills alike"
    ],
-   "imports": [],
+   "imports": [
+    "packages/desktop/test-support/css-rule.ts"
+   ],
    "mocks": [],
    "walk": false,
    "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "d72fad12 2026-09-14",
-   "lastCommit": "495467a6 2026-10-05",
+   "lastCommit": "da61d266 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
   "packages/desktop/src/styles/sidebar-metrics.test.ts": {
    "area": "renderer",
-   "lines": 75,
+   "lines": 69,
    "tests": 4,
    "titles": [
     "sidebar row metrics > takes the action button's box out of the row's height",
@@ -20931,14 +21006,16 @@
     "sidebar row metrics > gives every sidebar row the same padding, so only content can differ",
     "sidebar row metrics > does not let the active state change the box"
    ],
-   "imports": [],
+   "imports": [
+    "packages/desktop/test-support/css-rule.ts"
+   ],
    "mocks": [],
    "walk": false,
    "fixedWaits": 0,
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0474f86b 2026-09-15",
-   "lastCommit": "92da2902 2026-11-22",
+   "lastCommit": "da61d266 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -21164,6 +21241,31 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/desktop/test-support/walk-links.test.ts": {
+   "area": "main",
+   "lines": 85,
+   "tests": 5,
+   "titles": [
+    "what a gesture means, read from the lists before it > Tab puts the row last under the row above",
+    "what a gesture means, read from the lists before it > Shift+Tab puts the row right after its parent, under the grandparent",
+    "what a gesture means, read from the lists before it > Enter makes the row right after its row, above it, or first among its rows",
+    "what a gesture means, read from the lists before it > a drop puts the rows in order before the row it names, or last",
+    "what a gesture means, read from the lists before it > leaves a wrapper case to the walk’s own checks"
+   ],
+   "imports": [
+    "packages/desktop/test-support/walk-links.ts",
+    "packages/shared/src/index.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "a9ca209e 2026-12-04",
+   "lastCommit": "a9ca209e 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/embeddings/src/models.test.ts": {
    "area": "other",
    "lines": 29,
@@ -21316,6 +21418,36 @@
    },
    "frozenLintTotal": 1
   },
+  "packages/org/src/cut-drop.test.ts": {
+   "area": "org",
+   "lines": 113,
+   "tests": 10,
+   "titles": [
+    "what a cut drops > keeps every subtree a cut has not dropped",
+    "what a cut drops > drops a heading’s subtree alone: its own and every heading under it, no other",
+    "what a cut drops > drops a block’s subtrees and the subtrees above them, leaving the others",
+    "what a cut drops > drops every subtree at once for a file that renders whole",
+    "what a cut drops > names the level-1 heading of a block, and none for a block held twice or not at all",
+    "several cuts asked as one > holds a subtree where the cut that has it holds it",
+    "several cuts asked as one > gives a subtree’s text at the level asked, from the cut that holds it",
+    "one of the folder’s files, scanned by the node its top names > gives the headings to the node the top’s drawer names, which owns the top’s lines",
+    "one of the folder’s files, scanned by the node its top names > gives the headings to the parent for a file with no such drawer, a Library month",
+    "one of the folder’s files, scanned by the node its top names > takes a text with no headings as its top alone"
+   ],
+   "imports": [
+    "packages/org/src/cut.ts",
+    "packages/org/src/sections.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "b1f3529c 2026-12-04",
+   "lastCommit": "b1f3529c 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/org/src/cut.test.ts": {
    "area": "org",
    "lines": 471,
@@ -21356,6 +21488,28 @@
     "sonarjs/no-identical-conditions": 1
    },
    "frozenLintTotal": 46
+  },
+  "packages/org/src/drawer-key-names.test.ts": {
+   "area": "org",
+   "lines": 130,
+   "tests": 3,
+   "titles": [
+    "the drawer keys a field cannot take as its own > give a field named after one of Aleph’s keys, in any case, the start of its id",
+    "the drawer keys a field cannot take as its own > give a field named after one of Org’s keys, in any case, the start of its id",
+    "the drawer keys a field cannot take as its own > leave a field named otherwise as its plain slug"
+   ],
+   "imports": [
+    "packages/org/src/slugify.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "98db4de4 2026-12-04",
+   "lastCommit": "98db4de4 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
   },
   "packages/org/src/drawer-keys.test.ts": {
    "area": "org",
@@ -21524,8 +21678,8 @@
   },
   "packages/org/src/heading-tags.test.ts": {
    "area": "org",
-   "lines": 79,
-   "tests": 10,
+   "lines": 88,
+   "tests": 11,
    "titles": [
     "parseHeadingTags > reads Org's @, # and % in a tag",
     "parseHeadingTags > consumes exactly the two-space delimiter",
@@ -21536,7 +21690,8 @@
     "parseHeadingTags > reads two tags after two spaces",
     "parseHeadingTags > reads a tag with accented letters",
     "parseHeadingTags > leaves a colon run with a space inside it as content",
-    "parseHeadingTags > round-trips the way the writer re-emits it"
+    "parseHeadingTags > round-trips the way the writer re-emits it",
+    "parseHeadingTags > keeps a colon run inside the text, and a run holding a word that is no tag"
    ],
    "imports": [
     "packages/org/src/heading-tags.ts"
@@ -21547,7 +21702,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "dc7a4abe 2026-09-22",
-   "lastCommit": "f9ae6851 2026-12-03",
+   "lastCommit": "98db4de4 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -21800,8 +21955,8 @@
   },
   "packages/org/src/merge.test.ts": {
    "area": "org",
-   "lines": 127,
-   "tests": 14,
+   "lines": 202,
+   "tests": 24,
    "titles": [
     "mergeOrg > gives back the text when nothing changed, line for line",
     "mergeOrg > takes a side that alone changed a block",
@@ -21816,7 +21971,17 @@
     "mergeOrg > takes a change to the text before the first heading",
     "mergeSequence > keeps both sides’ insertions and deletions",
     "mergeSequence > takes a reorder made on one side",
-    "mergeSequence > puts Aleph’s insertion first when both insert at the same place"
+    "mergeSequence > puts Aleph’s insertion first when both insert at the same place",
+    "mergeSequence at its edges > leads with Aleph’s order when both sides reordered",
+    "mergeSequence at its edges > leads with the file’s order when only the file reordered, Aleph’s insertion after its nearest key",
+    "mergeSequence at its edges > takes the other side’s deletion, and keeps a key the leading side removed gone",
+    "mergeSequence at its edges > puts the other side’s insertions after their nearest preceding key, and one that begins its list first",
+    "mergeSequence at its edges > keeps both sides’ insertions into an empty list, Aleph’s first, and gives an empty list for none",
+    "mergeSequence at its edges > ends the merged list with an insertion that ended the other side’s",
+    "mergeOrg at its edges > takes lines both sides changed to the same lines, with no conflict",
+    "mergeOrg at its edges > keeps a block deleted on both sides gone",
+    "mergeOrg at its edges > keeps a row new on each side, under different parents",
+    "mergeOrg at its edges > takes a block moved on one side among its new siblings, after the sibling it followed and Aleph’s row at the same place"
    ],
    "imports": [
     "packages/org/src/merge.ts"
@@ -21827,7 +21992,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "e4c174a6 2026-10-19",
-   "lastCommit": "e4c174a6 2026-10-19",
+   "lastCommit": "5a8d1086 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-unnecessary-template-expression": 2,
     "@typescript-eslint/restrict-template-expressions": 1
@@ -21836,13 +22001,14 @@
   },
   "packages/org/src/note.test.ts": {
    "area": "org",
-   "lines": 37,
-   "tests": 4,
+   "lines": 47,
+   "tests": 5,
    "titles": [
     "note lines (O6) > escapes exactly the lines the parser would read as structure",
     "note lines (O6) > unescapes what it escaped, and nothing else",
     "note lines (O6) > normalises the way the parser reads a note back",
-    "note lines (O6) > writes an empty note as no lines"
+    "note lines (O6) > writes an empty note as no lines",
+    "note lines (O6) > escapes a line only at its start, and reads a comma back only there"
    ],
    "imports": [
     "packages/org/src/note.ts"
@@ -21853,7 +22019,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "df3a0f57 2026-09-26",
-   "lastCommit": "3002eaf5 2026-09-28",
+   "lastCommit": "98db4de4 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -22087,8 +22253,8 @@
   },
   "packages/org/src/src-block.test.ts": {
    "area": "org",
-   "lines": 200,
-   "tests": 17,
+   "lines": 216,
+   "tests": 19,
    "titles": [
     "the comma escape (org-escape-code-in-string) > escapes a line whose first text is * or #+, after any commas",
     "the comma escape (org-escape-code-in-string) > unescapes what it escaped, and nothing else",
@@ -22106,7 +22272,9 @@
     "what Emacs writes under a code heading > ends an unclosed block at the next heading",
     "what Emacs writes under a code heading > leaves a source block under any other heading as note text",
     "a heading with no text and tags > reads the tags, as Org does",
-    "uniorg reads the block as Org source > agrees on the language and the code, escapes undone"
+    "uniorg reads the block as Org source > agrees on the language and the code, escapes undone",
+    "the comma escape, at a line’s start alone > leaves a comma and a star or `#+` in the middle of a line as they are, both ways",
+    "the comma escape, at a line’s start alone > escapes a line that starts with a star or `#+`, after an indent and commas, and reads it back"
    ],
    "imports": [
     "packages/org/src/parse.ts",
@@ -22122,7 +22290,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "af586e78 2026-10-06",
-   "lastCommit": "b13235b1 2026-11-04",
+   "lastCommit": "98db4de4 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 2
    },
@@ -22217,6 +22385,35 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/org/src/timestamp-edges.test.ts": {
+   "area": "org",
+   "lines": 84,
+   "tests": 10,
+   "titles": [
+    "a created time that cannot exist > is none, in Org’s form: a month 0 or 13, a day 0 or 32, 30 February, 24:00, minute 60",
+    "a created time that cannot exist > is none, in ISO form with no offset: the same limits, and 60 seconds",
+    "a created time that cannot exist > is none for text that is no time at all",
+    "a created time that cannot exist > reads a leap day, and a time at the day’s last minute",
+    "an ISO time > with no offset reads in the zone, with seconds and milliseconds kept",
+    "an ISO time > with an offset is that moment, whatever the zone",
+    "Org’s timestamp read leniently > takes a day name in any language, and no time",
+    "Org’s timestamp read leniently > refuses a time or a date that cannot exist, and text outside brackets",
+    "a creation read from an id > is the minute the id holds, for an id that holds a time",
+    "a creation read from an id > is none for an id that holds no time, never the start of 1970"
+   ],
+   "imports": [
+    "packages/org/src/timestamp.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "98db4de4 2026-12-04",
+   "lastCommit": "98db4de4 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/org/src/trash.test.ts": {
    "area": "org",
    "lines": 256,
@@ -22260,11 +22457,11 @@
   },
   "packages/org/src/uniorg-crosscheck.test.ts": {
    "area": "org",
-   "lines": 149,
+   "lines": 202,
    "tests": 2,
    "titles": [
-    "uniorg cross-check on the real corpus > ${name}: heading levels and content agree",
-    "uniorg cross-check on the real corpus > ${name}: drawer key/value pairs agree"
+    "uniorg cross-check on the committed corpus > ${name}: heading levels and content agree",
+    "uniorg cross-check on the committed corpus > ${name}: drawer key/value pairs agree"
    ],
    "imports": [
     "packages/org/src/parse.ts",
@@ -22277,7 +22474,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "62bc0904 2026-09-11",
-   "lastCommit": "b13235b1 2026-11-04",
+   "lastCommit": "4d83da83 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/no-non-null-assertion": 5,
     "@typescript-eslint/no-unnecessary-condition": 5,
@@ -22859,9 +23056,53 @@
    "frozenLint": {},
    "frozenLintTotal": 0
   },
+  "packages/shared/src/outline-edits-gestures.test.ts": {
+   "area": "shared",
+   "lines": 322,
+   "tests": 22,
+   "titles": [
+    "a tick at the key > writes the box from before to after, and nothing else",
+    "a tick at the key > leaves to the main process a tick that changes nothing, a row of another kind, a row with no facts and a repeating task",
+    "an empty row’s text, and the marks of a paste > is empty when nothing but spaces and the editor’s zero-width marks are in it",
+    "an empty row’s text, and the marks of a paste > marks the row pasted into when it was empty, and each row made but the last unless the tail was empty",
+    "Cmd+Shift+arrows at the key > names the row drawn beside it, and the rows its new place falls between",
+    "Cmd+Shift+arrows at the key > moves the row between its new neighbours, in its own list",
+    "Cmd+Shift+arrows at the key > goes the main process’s way at the list’s end, in a list a view orders and in the Library",
+    "a selection’s Tab and Shift+Tab at the key > Tab puts each top-most selected row last under the nearest row above it that is not selected, in order",
+    "a selection’s Tab and Shift+Tab at the key > Tab goes the main process’s way when the row above is a clone or its list is unread",
+    "a selection’s Tab and Shift+Tab at the key > Shift+Tab puts each selected row right after its parent, in order",
+    "a selection’s Tab and Shift+Tab at the key > Shift+Tab goes the main process’s way out of a list a view orders, and for a run that empties a wrapper",
+    "a note, a tick and an unwrap landed on the lists > lands a note on every row that shows the block in your order, and leaves a list a view orders to its read",
+    "a note, a tick and an unwrap landed on the lists > lands a tick on the row and counts it in its parent: a done task adds to done, an undone one takes it away",
+    "a note, a tick and an unwrap landed on the lists > takes a done task out of the list of a parent whose view hides them",
+    "a note, a tick and an unwrap landed on the lists > turns a wrapper back into a clone of its node, where a list shows it, counted in its parent",
+    "a row brought back from the trash > lands at its position in its parent’s list and is counted there",
+    "a row brought back from the trash > is counted but not shown, a done task under a parent whose view hides them",
+    "a row brought back from the trash > lands nowhere when the window kept no row for it",
+    "what the builders leave to the main process > leaves a drop under a clone to the main process until its wrapper is read, and drops under it once it is",
+    "what the builders leave to the main process > leaves Shift+Enter on a clone in a list a view orders to the main process, and makes the row where the list is plain",
+    "what the builders leave to the main process > leaves a paste to the main process for a row of another kind, a count of ids that is not the count of lines, and a row not in its list",
+    "what the builders leave to the main process > writes only the row’s text for a paste of no lines"
+   ],
+   "imports": [
+    "packages/shared/src/constants/index.ts",
+    "packages/shared/src/outline-edits.ts",
+    "packages/shared/src/outline-test-rows.ts",
+    "packages/shared/src/types/block.ts"
+   ],
+   "mocks": [],
+   "walk": false,
+   "fixedWaits": 0,
+   "raisedLimits": 0,
+   "fakeClock": false,
+   "firstCommit": "3b7953ea 2026-12-04",
+   "lastCommit": "f4436bf9 2026-12-04",
+   "frozenLint": {},
+   "frozenLintTotal": 0
+  },
   "packages/shared/src/outline-edits.test.ts": {
    "area": "shared",
-   "lines": 832,
+   "lines": 796,
    "tests": 61,
    "titles": [
     "a move’s fill token > goes on each move under a new parent, and on nothing else",
@@ -22929,6 +23170,7 @@
    "imports": [
     "packages/shared/src/constants/index.ts",
     "packages/shared/src/outline-edits.ts",
+    "packages/shared/src/outline-test-rows.ts",
     "packages/shared/src/types/block.ts",
     "packages/shared/src/types/outline-edit.ts"
    ],
@@ -22938,7 +23180,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "a1c6885d 2026-10-26",
-   "lastCommit": "3c5b5e60 2026-11-26",
+   "lastCommit": "3b7953ea 2026-12-04",
    "frozenLint": {
     "@typescript-eslint/array-type": 1,
     "@typescript-eslint/no-non-null-assertion": 156,
@@ -23028,8 +23270,8 @@
   },
   "packages/shared/src/search-words.test.ts": {
    "area": "shared",
-   "lines": 205,
-   "tests": 21,
+   "lines": 328,
+   "tests": 38,
    "titles": [
     "the search rule (S5) > cuts a text into its words as the fixture says",
     "the search rule (S5) > finds what the fixture says it finds",
@@ -23051,7 +23293,24 @@
     "where a text shows what was typed > marks as much of each word as was typed",
     "where a text shows what was typed > marks the typed words found in order as one run, short words with them",
     "where a text shows what was typed > marks what the marks marked before the rule (2026-10-13, 15 and 20)",
-    "where a text shows what was typed > marks a plural, a respelling and a typo whole, and a word inside another"
+    "where a text shows what was typed > marks a plural, a respelling and a typo whole, and a word inside another",
+    "the respelling table, written here and in the phone > holds the same 74 pairs in both copies, in the same order",
+    "the respelling table, written here and in the phone > gives each word its other spelling, both ways",
+    "a typo’s neighbours > holds a letter dropped, added and replaced, beside a swap",
+    "a typo’s neighbours > takes a digit, and leaves a word with another letter alone",
+    "the tiers a list ranks by > holds the typed words in order only when they sit side by side, the last begun",
+    "the tiers a list ranks by > names a text from its first words: the earlier typed words whole, the last begun",
+    "the tiers a list ranks by > finds no match in a name shorter than the query, and throws on none",
+    "the tiers a list ranks by > counts a typo and a word inside another as near, and nothing else",
+    "the tiers a list ranks by > lists a near match after the matches, whatever the number of names each item holds",
+    "the tiers a list ranks by > keeps the list’s own order between equals",
+    "where a text shows what was typed, at its edges > marks the typed run, and its words again elsewhere",
+    "where a text shows what was typed, at its edges > takes an accent typed as a mark after the last letter into the match",
+    "where a text shows what was typed, at its edges > marks the letters typed inside a word that starts with none of them",
+    "where a text shows what was typed, at its edges > marks a word of under three letters only inside the run, beside a longer one",
+    "plurals at their edges > reads a stem of two letters, and none of one",
+    "plurals at their edges > takes an ending only where the word ends in it",
+    "plurals at their edges > reads -uis, and the old spelling of a singular whose plural is in no pair"
    ],
    "imports": [
     "packages/shared/src/search-words.ts"
@@ -23062,7 +23321,7 @@
    "raisedLimits": 0,
    "fakeClock": false,
    "firstCommit": "0f92208e 2026-10-27",
-   "lastCommit": "cac2f7ca 2026-12-04",
+   "lastCommit": "3b7953ea 2026-12-04",
    "frozenLint": {},
    "frozenLintTotal": 0
   },
@@ -24190,8 +24449,6 @@
     "packages/desktop/electron/main/org-sync/date-links.test.ts",
     "packages/desktop/electron/main/org-sync/datetime.test.ts",
     "packages/desktop/electron/main/org-sync/emacs-roundtrip.test.ts",
-    "packages/desktop/electron/main/org-sync/field-candidates.test.ts",
-    "packages/desktop/electron/main/org-sync/fields-are-schema.test.ts",
     "packages/desktop/electron/main/org-sync/folder.test.ts",
     "packages/desktop/electron/main/org-sync/kept-index.test.ts",
     "packages/desktop/electron/main/org-sync/link-label-brackets.test.ts",
@@ -24201,7 +24458,6 @@
     "packages/desktop/electron/main/org-sync/org-writer.test.ts",
     "packages/desktop/electron/main/org-sync/pipeline-perf.test.ts",
     "packages/desktop/electron/main/org-sync/position-keys.test.ts",
-    "packages/desktop/electron/main/org-sync/properties-anchor.test.ts",
     "packages/desktop/electron/main/org-sync/properties-outline.test.ts",
     "packages/desktop/electron/main/org-sync/property-options-roundtrip.test.ts",
     "packages/desktop/electron/main/org-sync/property-value-modes.test.ts",
@@ -24217,12 +24473,7 @@
     "packages/desktop/electron/main/org-sync/snapshot.test.ts",
     "packages/desktop/electron/main/org-sync/statements-once.test.ts",
     "packages/desktop/electron/main/org-sync/step-pages.test.ts",
-    "packages/desktop/electron/main/org-sync/tag-authoring.test.ts",
     "packages/desktop/electron/main/org-sync/tag-colours.test.ts",
-    "packages/desktop/electron/main/org-sync/tag-containers.test.ts",
-    "packages/desktop/electron/main/org-sync/tag-display-name.test.ts",
-    "packages/desktop/electron/main/org-sync/tag-integrity.test.ts",
-    "packages/desktop/electron/main/org-sync/tag-library-clone.test.ts",
     "packages/desktop/electron/main/org-sync/tags-and-properties.test.ts",
     "packages/desktop/electron/main/org-sync/task-repeat.test.ts",
     "packages/desktop/electron/main/org-sync/trash-render.test.ts",
@@ -24233,7 +24484,6 @@
     "packages/desktop/electron/main/semantic/indexer.test.ts",
     "packages/desktop/electron/main/semantic/worker.test.ts",
     "packages/desktop/electron/main/services/ancestor-paths.test.ts",
-    "packages/desktop/electron/main/services/asset-links.test.ts",
     "packages/desktop/electron/main/services/asset-storage.test.ts",
     "packages/desktop/electron/main/services/asset-widths.test.ts",
     "packages/desktop/electron/main/services/blocks-reads.test.ts",
@@ -24241,15 +24491,12 @@
     "packages/desktop/electron/main/services/calendar-order.test.ts",
     "packages/desktop/electron/main/services/calendar-today.test.ts",
     "packages/desktop/electron/main/services/canonical.test.ts",
-    "packages/desktop/electron/main/services/clippings.test.ts",
-    "packages/desktop/electron/main/services/code-blocks.test.ts",
     "packages/desktop/electron/main/services/connection-query.test.ts",
     "packages/desktop/electron/main/services/connection-tools.test.ts",
     "packages/desktop/electron/main/services/content-kind-sql.test.ts",
     "packages/desktop/electron/main/services/content-kind.test.ts",
     "packages/desktop/electron/main/services/count-rows-under.test.ts",
     "packages/desktop/electron/main/services/date-values.test.ts",
-    "packages/desktop/electron/main/services/day-rows.test.ts",
     "packages/desktop/electron/main/services/days-kept.test.ts",
     "packages/desktop/electron/main/services/field-defaults.test.ts",
     "packages/desktop/electron/main/services/field-from-parent.test.ts",
@@ -24283,20 +24530,17 @@
     "packages/desktop/electron/main/services/paste-rows.test.ts",
     "packages/desktop/electron/main/services/picker-hits.test.ts",
     "packages/desktop/electron/main/services/picker-matches.test.ts",
-    "packages/desktop/electron/main/services/picker-order.test.ts",
     "packages/desktop/electron/main/services/pin-never-home.test.ts",
     "packages/desktop/electron/main/services/place-pins.test.ts",
     "packages/desktop/electron/main/services/placement-cycle.test.ts",
     "packages/desktop/electron/main/services/placements.test.ts",
     "packages/desktop/electron/main/services/places.test.ts",
-    "packages/desktop/electron/main/services/property-cloned-in.test.ts",
     "packages/desktop/electron/main/services/property-references.test.ts",
     "packages/desktop/electron/main/services/quick-capture.test.ts",
     "packages/desktop/electron/main/services/recent-blocks.test.ts",
     "packages/desktop/electron/main/services/reference-count.test.ts",
     "packages/desktop/electron/main/services/related.test.ts",
     "packages/desktop/electron/main/services/removed-rows.test.ts",
-    "packages/desktop/electron/main/services/rename-undo.test.ts",
     "packages/desktop/electron/main/services/row-facts.test.ts",
     "packages/desktop/electron/main/services/search-candidates.test.ts",
     "packages/desktop/electron/main/services/search-kept.test.ts",
@@ -24307,9 +24551,6 @@
     "packages/desktop/electron/main/services/shape-search.test.ts",
     "packages/desktop/electron/main/services/sidebar.test.ts",
     "packages/desktop/electron/main/services/sole-link-normalize.test.ts",
-    "packages/desktop/electron/main/services/sole-place.test.ts",
-    "packages/desktop/electron/main/services/tag-children.test.ts",
-    "packages/desktop/electron/main/services/tag-colors.test.ts",
     "packages/desktop/electron/main/services/tag-deletion.test.ts",
     "packages/desktop/electron/main/services/tag-fields.test.ts",
     "packages/desktop/electron/main/services/tag-inheritance.test.ts",
@@ -24326,7 +24567,6 @@
     "packages/desktop/electron/main/services/trail-search.test.ts",
     "packages/desktop/electron/main/services/trash.test.ts",
     "packages/desktop/electron/main/services/unlinked-kept.test.ts",
-    "packages/desktop/electron/main/services/unlinked-mentions.test.ts",
     "packages/desktop/electron/main/services/value-children.test.ts",
     "packages/desktop/electron/main/services/value-labels.test.ts",
     "packages/desktop/electron/main/services/value-parity.test.ts",
@@ -24510,6 +24750,7 @@
    "tests": [
     "packages/desktop/electron/main/found-job.test.ts",
     "packages/desktop/electron/main/found-reload.test.ts",
+    "packages/desktop/electron/main/history/git.test.ts",
     "packages/desktop/electron/main/history/session-history.test.ts",
     "packages/desktop/electron/main/history/version-scan.test.ts",
     "packages/desktop/electron/main/history/workspace-history.test.ts",
@@ -24792,7 +25033,6 @@
     "packages/desktop/electron/main/org-sync/date-links.test.ts",
     "packages/desktop/electron/main/org-sync/datetime.test.ts",
     "packages/desktop/electron/main/org-sync/emacs-roundtrip.test.ts",
-    "packages/desktop/electron/main/org-sync/field-candidates.test.ts",
     "packages/desktop/electron/main/org-sync/fields-are-schema.test.ts",
     "packages/desktop/electron/main/org-sync/kept-index.test.ts",
     "packages/desktop/electron/main/org-sync/link-label-brackets.test.ts",
@@ -24822,7 +25062,6 @@
     "packages/desktop/electron/main/org-sync/tag-containers.test.ts",
     "packages/desktop/electron/main/org-sync/tag-display-name.test.ts",
     "packages/desktop/electron/main/org-sync/tag-integrity.test.ts",
-    "packages/desktop/electron/main/org-sync/tag-library-clone.test.ts",
     "packages/desktop/electron/main/org-sync/tags-and-properties.test.ts",
     "packages/desktop/electron/main/org-sync/task-repeat.test.ts",
     "packages/desktop/electron/main/org-sync/trash-render.test.ts",
@@ -24832,20 +25071,16 @@
     "packages/desktop/electron/main/semantic/indexer.test.ts",
     "packages/desktop/electron/main/semantic/worker.test.ts",
     "packages/desktop/electron/main/services/ancestor-paths.test.ts",
-    "packages/desktop/electron/main/services/asset-links.test.ts",
     "packages/desktop/electron/main/services/asset-storage.test.ts",
     "packages/desktop/electron/main/services/asset-widths.test.ts",
     "packages/desktop/electron/main/services/blocks-reads.test.ts",
     "packages/desktop/electron/main/services/calendar-order.test.ts",
     "packages/desktop/electron/main/services/calendar-today.test.ts",
-    "packages/desktop/electron/main/services/clippings.test.ts",
-    "packages/desktop/electron/main/services/code-blocks.test.ts",
     "packages/desktop/electron/main/services/connection-query.test.ts",
     "packages/desktop/electron/main/services/connection-tools.test.ts",
     "packages/desktop/electron/main/services/content-kind.test.ts",
     "packages/desktop/electron/main/services/count-rows-under.test.ts",
     "packages/desktop/electron/main/services/date-values.test.ts",
-    "packages/desktop/electron/main/services/day-rows.test.ts",
     "packages/desktop/electron/main/services/days-kept.test.ts",
     "packages/desktop/electron/main/services/field-defaults.test.ts",
     "packages/desktop/electron/main/services/field-from-parent.test.ts",
@@ -24878,19 +25113,16 @@
     "packages/desktop/electron/main/services/paste-rows.test.ts",
     "packages/desktop/electron/main/services/picker-hits.test.ts",
     "packages/desktop/electron/main/services/picker-matches.test.ts",
-    "packages/desktop/electron/main/services/picker-order.test.ts",
     "packages/desktop/electron/main/services/pin-never-home.test.ts",
     "packages/desktop/electron/main/services/place-pins.test.ts",
     "packages/desktop/electron/main/services/placement-cycle.test.ts",
     "packages/desktop/electron/main/services/places.test.ts",
-    "packages/desktop/electron/main/services/property-cloned-in.test.ts",
     "packages/desktop/electron/main/services/property-references.test.ts",
     "packages/desktop/electron/main/services/quick-capture.test.ts",
     "packages/desktop/electron/main/services/recent-blocks.test.ts",
     "packages/desktop/electron/main/services/reference-count.test.ts",
     "packages/desktop/electron/main/services/related.test.ts",
     "packages/desktop/electron/main/services/removed-rows.test.ts",
-    "packages/desktop/electron/main/services/rename-undo.test.ts",
     "packages/desktop/electron/main/services/row-facts.test.ts",
     "packages/desktop/electron/main/services/search-candidates.test.ts",
     "packages/desktop/electron/main/services/search-kept.test.ts",
@@ -24901,9 +25133,6 @@
     "packages/desktop/electron/main/services/shape-search.test.ts",
     "packages/desktop/electron/main/services/sidebar.test.ts",
     "packages/desktop/electron/main/services/sole-link-normalize.test.ts",
-    "packages/desktop/electron/main/services/sole-place.test.ts",
-    "packages/desktop/electron/main/services/tag-children.test.ts",
-    "packages/desktop/electron/main/services/tag-colors.test.ts",
     "packages/desktop/electron/main/services/tag-deletion.test.ts",
     "packages/desktop/electron/main/services/tag-fields.test.ts",
     "packages/desktop/electron/main/services/tag-inheritance.test.ts",
@@ -24920,7 +25149,6 @@
     "packages/desktop/electron/main/services/trail-search.test.ts",
     "packages/desktop/electron/main/services/trash.test.ts",
     "packages/desktop/electron/main/services/unlinked-kept.test.ts",
-    "packages/desktop/electron/main/services/unlinked-mentions.test.ts",
     "packages/desktop/electron/main/services/value-children.test.ts",
     "packages/desktop/electron/main/services/value-labels.test.ts",
     "packages/desktop/electron/main/services/value-parity.test.ts",
@@ -24986,6 +25214,7 @@
   },
   "packages/desktop/electron/main/org-sync/snapshot-builds.ts": {
    "tests": [
+    "packages/desktop/electron/main/org-sync/snapshot-thread.test.ts",
     "packages/desktop/electron/main/org-sync/snapshot.test.ts"
    ],
    "otherImporters": 4,
@@ -25105,7 +25334,6 @@
   },
   "packages/desktop/electron/main/org-sync/test-support.ts": {
    "tests": [
-    "packages/desktop/electron/main/document/devices.test.ts",
     "packages/desktop/electron/main/document/document.test.ts",
     "packages/desktop/electron/main/document/take-progress.test.ts",
     "packages/desktop/electron/main/first-run.test.ts",
@@ -27956,8 +28184,7 @@
     "packages/desktop/src/services/history/history-store.test.ts",
     "packages/desktop/src/services/history/paste-step.test.ts",
     "packages/desktop/src/services/history/record.test.ts",
-    "packages/desktop/src/services/history/recorded-data-service.test.ts",
-    "packages/desktop/src/services/history/text-edit-coalesce.test.ts"
+    "packages/desktop/src/services/history/recorded-data-service.test.ts"
    ],
    "otherImporters": 129,
    "onlyTests": false
@@ -28015,6 +28242,7 @@
   },
   "packages/org/src/cut.ts": {
    "tests": [
+    "packages/org/src/cut-drop.test.ts",
     "packages/org/src/cut.test.ts",
     "packages/org/src/part.test.ts"
    ],
@@ -28171,6 +28399,7 @@
   },
   "packages/org/src/sections.ts": {
    "tests": [
+    "packages/org/src/cut-drop.test.ts",
     "packages/org/src/sections.test.ts",
     "packages/org/src/version-page.test.ts"
    ],
@@ -28227,6 +28456,7 @@
   },
   "packages/org/src/slugify.ts": {
    "tests": [
+    "packages/org/src/drawer-key-names.test.ts",
     "packages/org/src/leaf.test.ts"
    ],
    "otherImporters": 1,
@@ -28256,7 +28486,8 @@
   "packages/org/src/timestamp.ts": {
    "tests": [
     "packages/org/src/home-zone.test.ts",
-    "packages/org/src/leaf.test.ts"
+    "packages/org/src/leaf.test.ts",
+    "packages/org/src/timestamp-edges.test.ts"
    ],
    "otherImporters": 4,
    "onlyTests": false
@@ -28322,6 +28553,7 @@
   },
   "packages/shared/src/constants/index.ts": {
    "tests": [
+    "packages/shared/src/outline-edits-gestures.test.ts",
     "packages/shared/src/outline-edits.test.ts",
     "packages/shared/src/types/view.test.ts"
    ],
@@ -28611,6 +28843,7 @@
     "packages/desktop/src/services/property-picks.test.ts",
     "packages/desktop/test-support/audit-budgets.test.ts",
     "packages/desktop/test-support/grow-workspace.test.ts",
+    "packages/desktop/test-support/walk-links.test.ts",
     "packages/org/src/aliases.test.ts",
     "packages/org/src/children-tag.test.ts",
     "packages/org/src/clippings-tag.test.ts",
@@ -28702,10 +28935,19 @@
   },
   "packages/shared/src/outline-edits.ts": {
    "tests": [
+    "packages/shared/src/outline-edits-gestures.test.ts",
     "packages/shared/src/outline-edits.test.ts"
    ],
    "otherImporters": 1,
    "onlyTests": false
+  },
+  "packages/shared/src/outline-test-rows.ts": {
+   "tests": [
+    "packages/shared/src/outline-edits-gestures.test.ts",
+    "packages/shared/src/outline-edits.test.ts"
+   ],
+   "otherImporters": 0,
+   "onlyTests": true
   },
   "packages/shared/src/passage-text.ts": {
    "tests": [
@@ -28766,9 +29008,10 @@
   },
   "packages/shared/src/types/block.ts": {
    "tests": [
+    "packages/shared/src/outline-edits-gestures.test.ts",
     "packages/shared/src/outline-edits.test.ts"
    ],
-   "otherImporters": 15,
+   "otherImporters": 16,
    "onlyTests": false
   },
   "packages/shared/src/types/capture.ts": {
