@@ -7,6 +7,16 @@
 // the walk's writes made while it was out. The Library read under its
 // filter (docs/plans/library-filter.md), with Orphans and without, is cut
 // from its kept order and equals the same read sorted whole.
+//
+// The keeper and the whole read sort by the same view (`getChildren` with
+// its view, `viewOrder`), so a change to the order they give, made alike on
+// both sides, passes the walk (test audit MA8). The order is held by fixed
+// cases with their answers written out: the first two of "a long list's
+// kept order" here (a row renamed to sort last, a new row first; the rows of
+// a renamed node's value moved past the others), and views.test.ts's
+// "places rows by group in its options order, then by the sort, the done
+// task left out", "sorts by text, either way, and the rows with no text
+// last" and "groups rows with no value last".
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'

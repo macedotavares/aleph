@@ -5,6 +5,14 @@
 // change set, which a window reads again. A window under the filter reads
 // its shown rows alone, says where the others sit, and counts a row's rows
 // as the filter shows them.
+//
+// The walks hold the kept rows to a fresh `ListFilters`, the same code, so a
+// change to what a filter shows, made alike on both sides, passes them (test
+// audit MA8). The fixed cases hold it with their answers written out: "shows
+// the rows its query matches under their parents, and leaves the rest out",
+// "keeps the row you type in until you leave it", "keeps the Library's
+// nodes its query matches, and leaves their rows whole", "keeps a node typed
+// out of it until it's left", and the counts of a filtered list.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'

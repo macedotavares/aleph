@@ -7,6 +7,15 @@
 // while it was out. Then each kind of write a kept list must follow, one at
 // a time, and a window of a node 20,000 values name held to what it costs at
 // 1,000.
+//
+// The walk holds the keeper to `readHolders`, and the keeper sorts and reads
+// its entries with the same code (`compareHolders`, `holdersAmong`), so a
+// change to what the read gives, made alike on both sides, passes the walk
+// (test audit MA8). The cases of "a kept list follows" hold what it gives
+// with their answers written out: the holder edited last comes first, a
+// holder trashed leaves the list, a value bound to another node leaves it, a
+// tagged holder is listed under its tag's section and an untagged one under
+// none, and a value block that mentions the node holds it as no direct value.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'

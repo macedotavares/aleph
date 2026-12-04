@@ -6,6 +6,16 @@
 // a fixed field's options), the graph its log keeps equals a projection of the whole
 // index, node for node and edge for edge, its chunks equal its rows, and a
 // window's copy, opened once and kept by the change sets, equals them.
+//
+// Both sides of that comparison start from `projectGraph`: the keeper's first
+// build runs it, so a change to what it draws, made alike on both sides,
+// passes every case here (test audit MA8). What it draws is held by the
+// fixed cases of graph-data.test.ts, each with its answer written out, read
+// from the graph a load builds: a tag's Fields container and the properties
+// it binds left out, a day's node named as every surface names it, the
+// blocks drawn and a plain row left out, a value's links drawn from its row
+// and no node for the value, and a fixed field's options drawn as nodes of
+// their own kind.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
