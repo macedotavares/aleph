@@ -70,6 +70,7 @@ import {
   type MadeUnder,
 } from '@aleph/shared'
 import { letGo } from '../../../test-support/let-go.js'
+import { NODE_LINK, NODE_LINK_ALL, SOLE_LINK, byPosition, insideLink, meaningApart, touchesLinkOnly, type Meant } from '../../../test-support/walk-links.js'
 import { DIRECTOR, DONE, FILM, HOME, PERSON, PROJECT, SOURCE, STATUS, STEP, TASK, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { headingAsLoaded, normalizeNote } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
@@ -520,17 +521,6 @@ function copied(row: BlockWithPlacement, lists: Map<string, BlockWithPlacement[]
   }
 }
 
-/** A list's rows in the order of their positions, as the window reads ahead a list a view orders. */
-function byPosition(rows: readonly BlockWithPlacement[]): BlockWithPlacement[] {
-  return [...rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : 1))
-}
-
-/** Whether offset `i` of `text` falls inside a link's markup, where no caret stands. */
-function insideLink(text: string, i: number): boolean {
-  for (const m of text.matchAll(/\[\[[^\]]*\](\[[^\]]*\])?\]/g)) if (i > m.index! && i < m.index! + m[0].length) return true
-  return false
-}
-
 /** The ancestors of a parent, up its first placement, to tell an outline row from a configuration one. */
 function ancestorsOf(id: string): string[] {
   const out: string[] = []
@@ -572,28 +562,6 @@ function outlineRow(row: BlockWithPlacement): boolean {
     .get(parent, DAYS_BLOCK_ID, DAYS_BLOCK_ID)
   if (yearOrMonth !== undefined || parent === DAYS_BLOCK_ID) return false
   return db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(parent) === undefined
-}
-
-/** A link to a node with its label, anywhere in a text. */
-const NODE_LINK = /\[\[id:[^\]]+\]\[[^\]]*\]\]/
-const NODE_LINK_ALL = /\[\[id:[^\]]+\]\[[^\]]*\]\]/g
-/** A text that is one link to a node, whole: a link alone on its row. */
-const SOLE_LINK = /^\[\[(?:id|ref):[^\]]+\](\[[^\]]*\])?\]$/
-
-/**
- * Whether an edit makes or takes away a link alone on a row, or writes a
- * row's text into one or out of one: a place its node gains or loses
- * (docs/plans/exact-clones.md).
- */
-function touchesLinkOnly(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>): boolean {
-  const sole = (text: string) => SOLE_LINK.test(text.trim())
-  const rows = [...before.values()].flat()
-  return edit.ops.some(
-    (op) =>
-      (op.kind === 'create' && sole(op.content)) ||
-      (op.kind === 'text' && op.content !== op.before && (sole(op.before) || sole(op.content))) ||
-      (op.kind === 'trash' && sole(rows.find((r) => r.placement.id === op.placementId)?.block.content ?? '')),
-  )
 }
 
 /** What the index holds, counted: a read ahead that writes and rolls back leaves it as it was. */
@@ -688,6 +656,11 @@ describe('a gesture made at the key', () => {
     let duplicated = 0
     // The gestures that made or took away a link alone on a row, by kind.
     const linkOnly = { enter: 0, paste: 0, duplicate: 0, merge: 0, remove: 0 }
+    // Each kind of gesture the window's builders took, and the ones they left to the main process (a builder
+    // returning null, the window's own refusals): a guard made stricter sends more of a kind that way.
+    const builtAtKey: Record<string, number> = {}
+    const leftToMain: Record<string, number> = {}
+    const held: Record<string, number> = {}
     // The gestures that made rows under a block whose tags give its rows a
     // tag, by kind, and those whose tag seeded its Template's rows.
     const underTags = { enter: 0, shiftEnter: 0, paste: 0, rows: 0, duplicate: 0 }
@@ -843,9 +816,12 @@ describe('a gesture made at the key', () => {
       }
       let takes: MadeUnder | null = null
       let gestureKind = ''
+      let meant: Meant | null = null
       for (let tries = 0; tries < 20 && made_ === null && rows.length > 0; tries++) {
         overrides = new Map()
         takes = null
+        gestureKind = ''
+        meant = null
         const row = leanTags
           ? tagRows[Math.floor(meeting() * tagRows.length)]!
           : towardClone
@@ -876,6 +852,7 @@ describe('a gesture made at the key', () => {
           const tail = where === 'above' ? content : content.slice(cut).replace(/^\s+/u, '')
           if (where === 'above' && content === '') continue
           gestureKind = 'enter'
+          meant = { gesture: 'enter', row, list, where, children: where === 'first' ? (before.get(listKey(row.block.id)) ?? null) : null }
           takes = readUnder(under)
           made_ = splitEdit({
             row,
@@ -969,6 +946,7 @@ describe('a gesture made at the key', () => {
             // A tag's row ticks the main process's way (`tickAtKey`).
             if (isSchemaBlock(db, row.block.id)) continue
             const next = pick([null, 'todo', 'done'] as const)
+            gestureKind = 'tick'
             made_ = tickEdit(row, next, 1_800_000_000_000 + step)
           } else if (kind === 'paste') {
             takes = readUnder(row.placement.parentId!)
@@ -1002,6 +980,7 @@ describe('a gesture made at the key', () => {
             gestureKind = 'remove'
             made_ = removeEdit(row)
           } else {
+            gestureKind = kind
             made_ = swapEdit(row, list, kind, hiddenOf)
           }
         } else if (gesture < 0.6) {
@@ -1011,6 +990,7 @@ describe('a gesture made at the key', () => {
           const run = list.slice(at, at + 1 + Math.floor(random() * 3)).filter(outlineRow)
           const held = (key: string) => before.get(key)
           const kind = pick(['indent', 'outdent', 'drop'] as const)
+          gestureKind = `run-${kind}`
           if (kind === 'indent') {
             made_ = indentRunsEdit(run, new Set(run.map((r) => r.placement.id)), held, hiddenOf)
           } else if (kind === 'outdent') {
@@ -1026,14 +1006,17 @@ describe('a gesture made at the key', () => {
             if (run.some((r) => childTagsUnder(ctx, parentRow.block.id).length < 0 || r.block.id === parentRow.block.id)) continue
             const targetRows = before.get(listKey(parentRow.block.id)) ?? []
             const insertBefore = targetRows.length > 0 && random() < 0.5 ? pick(targetRows).placement.id : null
+            meant = { gesture: 'drop', run, into: parentRow.block.id, staying: targetRows.filter((r) => !run.some((x) => x.placement.id === r.placement.id)), before: insertBefore }
             made_ = dropEdit(run, parentRow.block.id, parentRow, targetRows, insertBefore, parentRow.isClone === true ? wrapperFor(parentRow) : undefined, hiddenOf)
           }
           if (made_ !== null && movesInsideItself(before, made_.edit.ops)) made_ = null
         } else if (gesture < 0.7) {
           const target = list[list.findIndex((r) => r.placement.id === row.placement.id) - 1]
           if (target === undefined) continue
+          gestureKind = 'tab'
           // Half the time the target is closed: the window holds no list of it.
           const targetRows = random() < 0.5 ? (before.get(listKey(target.block.id)) ?? []) : null
+          meant = { gesture: 'tab', row, into: target.block.id, intoRows: targetRows }
           made_ = indentEdit(row, target, targetRows, target.isClone === true ? wrapperFor(target) : undefined, hiddenOf)
           // Into a list a view orders, last in your order, as read ahead.
           if (made_ === null && !isNoView(target.block.view) && (target.block.kind ?? null) === null && target.isClone !== true) {
@@ -1046,6 +1029,8 @@ describe('a gesture made at the key', () => {
           const parentRows = [...before.values()].flat().filter((r) => r.block.id === parentId && outlineRow(r))
           if (parentRows.length === 0) continue
           const parentRow = pick(parentRows)
+          gestureKind = 'shift-tab'
+          meant = { gesture: 'shift-tab', row, parentRow, grandRows: before.get(listKey(parentRow.placement.parentId))! }
           // A wrapper that stands elsewhere too stays as it is when emptied
           // (`convertToClone`), and so does one whose node is in no other
           // place, read ahead (`wrapperStays`): a link to it stays a link.
@@ -1077,7 +1062,14 @@ describe('a gesture made at the key', () => {
         // The window's own checks, on every list it holds (`landEdit`).
         if (made_ !== null && movesInsideItself(before, made_.edit.ops)) made_ = null
         if (made_ !== null && movesDoneOutOfSight(before, made_.edit.ops, new Map([...rowsMovedBy(before, made_.edit.ops), ...(made_.rows ?? [])]))) made_ = null
+        if (gestureKind !== '') {
+          const counts = made_ === null ? leftToMain : builtAtKey
+          counts[gestureKind] = (counts[gestureKind] ?? 0) + 1
+        }
       }
+      const apart = meant !== null && made_ !== null ? meaningApart(meant, made_.edit) : null
+      if (meant !== null && apart === '') held[meant.gesture] = (held[meant.gesture] ?? 0) + 1
+      else if (apart !== null) refusals.push(`step ${String(step)}: ${apart}`)
       if (made_ === null) continue
       // Sent as the window sends it (`editAtKey`): a token on each move under a new parent.
       const edit = withFillTokens(made_.edit, randomUUID)
@@ -1142,6 +1134,13 @@ describe('a gesture made at the key', () => {
     // The walk made gestures enough to hold the rule, and the window
     // foresaw every refusal.
     expect(refusals).toEqual([])
+    // And each gesture's ops mean what it says (S1), met often enough to hold it.
+    for (const g of ['tab', 'shift-tab', 'enter', 'drop']) expect(held[g] ?? 0, `${g} read against its meaning`).toBeGreaterThan(3)
+    // Each kind of gesture the window leaves to the main process (a builder returning null, or the window's own
+    // refusal) stays under a ceiling, so a guard made stricter, which sends more of a kind that way and makes each
+    // a frame late or more, fails here: the counts at the seed, with room (S2).
+    const LEFT_AT_MOST: Record<string, number> = { up: 7, down: 19, tick: 79, merge: 146, enter: 110, shiftEnter: 33, paste: 20, rows: 58, duplicate: 11, remove: 9, tab: 15, 'shift-tab': 28, 'run-indent': 7, 'run-outdent': 7, 'run-drop': 7 }
+    for (const [kind, most] of Object.entries(LEFT_AT_MOST)) expect(leftToMain[kind] ?? 0, `${kind} left to the main process, of ${String((builtAtKey[kind] ?? 0) + (leftToMain[kind] ?? 0))} made`).toBeLessThanOrEqual(most)
     expect(made).toBeGreaterThan(500)
     // Clones above met often enough to hold the clone rule's wrapper, and
     // rows made often enough to hold Enter's.
@@ -1839,11 +1838,11 @@ describe('a configuration row at the key', () => {
       expect(differences(window, everyList(ctx), leave, touchedBy(key.edit), new Set(holders.map(listKey))), `step ${step}: ${JSON.stringify(key.edit)}`).toEqual([])
       made[label] = (made[label] ?? 0) + 1
     }
-    console.log('configuration walk', JSON.stringify({ refused, made, leftBySort }))
+    const counts = JSON.stringify({ refused, made, leftBySort })
     expect(failures).toEqual([])
-    // Each refusal and each row made met often enough to hold its rule.
-    for (const k of ['definition indent', 'definition outdent', 'slot indent', 'slot outdent', 'in-fields outdent', 'in-template outdent', 'tag split', 'definition split']) expect(refused[k] ?? 0, k).toBeGreaterThan(2)
-    for (const k of ['tag', 'in-fields', 'slot fields', 'slot template']) expect(made[k] ?? 0, k).toBeGreaterThan(2)
-    expect(leftBySort).toBeGreaterThan(2)
+    // Each refusal and each row made met often enough to hold its rule (9, 10, 9, 15, 54, 43, 6 and 8 refused; 6, 5, 56 and 6 made; 10 left to the sort, at the seed).
+    for (const k of ['definition indent', 'definition outdent', 'slot indent', 'slot outdent', 'in-fields outdent', 'in-template outdent', 'tag split', 'definition split']) expect(refused[k] ?? 0, `${k}, of ${counts}`).toBeGreaterThan(2)
+    for (const k of ['tag', 'in-fields', 'slot fields', 'slot template']) expect(made[k] ?? 0, `${k}, of ${counts}`).toBeGreaterThan(2)
+    expect(leftBySort, counts).toBeGreaterThan(2)
   }, 300_000)
 })
