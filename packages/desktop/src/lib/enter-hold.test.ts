@@ -44,6 +44,18 @@ function begin() {
   return { insert, left, hold: holdEnterTyping(left) }
 }
 
+/** As `begin`, the insertion noting the text and the element holding focus when it lands. */
+function beginRecording() {
+  const into: Array<{ text: string; at: Element | null }> = []
+  document.execCommand = ((_: string, __: boolean, text: string) => {
+    into.push({ text, at: document.activeElement })
+    return true
+  }) as typeof document.execCommand
+  const left = editor('left')
+  left.focus()
+  return { into, left, hold: holdEnterTyping(left) }
+}
+
 afterEach(() => {
   document.body.innerHTML = ''
 })
@@ -93,14 +105,7 @@ describe('holdEnterTyping', () => {
 
   it('puts the letters typed on the page back into the row being left when the Enter is refused', () => {
     // The insertion lands where focus is at the call: the row being left.
-    const into: Array<{ text: string; at: Element | null }> = []
-    document.execCommand = ((_: string, __: boolean, text: string) => {
-      into.push({ text, at: document.activeElement })
-      return true
-    }) as typeof document.execCommand
-    const left = editor('left')
-    left.focus()
-    const hold = holdEnterTyping(left)
+    const { into, left, hold } = beginRecording()
     expect(typeIn(left, 'm')).toBe(true)
     left.blur()
     expect(document.activeElement).toBe(document.body)
@@ -111,14 +116,7 @@ describe('holdEnterTyping', () => {
   })
 
   it('puts them into the row being left mounted again, when its first editor is gone', () => {
-    const into: Array<{ text: string; at: Element | null }> = []
-    document.execCommand = ((_: string, __: boolean, text: string) => {
-      into.push({ text, at: document.activeElement })
-      return true
-    }) as typeof document.execCommand
-    const left = editor('left')
-    left.focus()
-    const hold = holdEnterTyping(left)
+    const { into, left, hold } = beginRecording()
     left.remove()
     left.blur()
     const again = editor('left')
@@ -149,14 +147,7 @@ describe('holdEnterTyping', () => {
   })
 
   it('puts them back into the editor the keeper restored when the Enter is refused', () => {
-    const into: Array<{ text: string; at: Element | null }> = []
-    document.execCommand = ((_: string, __: boolean, text: string) => {
-      into.push({ text, at: document.activeElement })
-      return true
-    }) as typeof document.execCommand
-    const left = editor('left')
-    left.focus()
-    const hold = holdEnterTyping(left)
+    const { into, left, hold } = beginRecording()
     left.remove()
     left.blur()
     const again = editor('left')

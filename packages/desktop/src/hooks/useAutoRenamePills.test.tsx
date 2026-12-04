@@ -62,6 +62,21 @@ async function mount(childHtml: string, containingBlockId: string) {
   return { container, bumpRef }
 }
 
+/** The markup of a pill linking `target`, labelled `label`. */
+const pillHtml = (target: string, label: string) => `<span class="inline-link" data-link-id="${target}" contenteditable="false">${label}</span>`
+
+/** A pill linking `target` in `container`. */
+const pillOf = (container: HTMLElement, target: string) => container.querySelector(`span.inline-link[data-link-id="${target}"]`) as HTMLElement
+
+/** The topic `target`'s rename is announced on, fired and flushed. */
+async function announceRename(bumpRef: { current: ((topics?: string[]) => void) | null }, target: string) {
+  await act(async () => {
+    bumpRef.current?.([`block:${target}`])
+    // Flush the promise inside refreshPillsFor.
+    await new Promise((r) => setTimeout(r, 0))
+  })
+}
+
 describe('useAutoRenamePills', () => {
   beforeEach(() => {
     blockContent.clear()
@@ -77,17 +92,13 @@ describe('useAutoRenamePills', () => {
     // classified "labelTracksTarget=true" on first refresh.
     blockContent.set('target-1', 'Lady Gaga')
 
-    const { container, bumpRef } = await mount('<span class="inline-link" data-link-id="target-1" contenteditable="false">Lady Gaga</span>', 'container-1')
+    const { container, bumpRef } = await mount(pillHtml('target-1', 'Lady Gaga'), 'container-1')
 
     // Now rename the target and bump its topic.
     blockContent.set('target-1', 'Lady Gaga (renamed)')
-    await act(async () => {
-      bumpRef.current!([`block:target-1`])
-      // Flush the promise inside refreshPillsFor.
-      await new Promise((r) => setTimeout(r, 0))
-    })
+    await announceRename(bumpRef, 'target-1')
 
-    const pill = container.querySelector('span.inline-link[data-link-id="target-1"]') as HTMLElement
+    const pill = pillOf(container, 'target-1')
     expect(pill).not.toBeNull()
     expect(pill.textContent).toBe('Lady Gaga (renamed)')
   })
@@ -95,13 +106,10 @@ describe('useAutoRenamePills', () => {
   it('persists the renamed canonical content back to the containing block', async () => {
     blockContent.set('target-1', 'Lady Gaga')
 
-    const { bumpRef } = await mount('<span class="inline-link" data-link-id="target-1" contenteditable="false">Lady Gaga</span>', 'container-1')
+    const { bumpRef } = await mount(pillHtml('target-1', 'Lady Gaga'), 'container-1')
 
     blockContent.set('target-1', 'Lady Gaga (renamed)')
-    await act(async () => {
-      bumpRef.current!([`block:target-1`])
-      await new Promise((r) => setTimeout(r, 0))
-    })
+    await announceRename(bumpRef, 'target-1')
 
     // The hook must have serialized the renamed DOM back to canonical
     // form and persisted it via rawLocalDataService.updateBlock under
@@ -117,15 +125,12 @@ describe('useAutoRenamePills', () => {
     // classified labelTracksTarget=false. Rename shouldn't propagate.
     blockContent.set('target-1', 'Lady Gaga')
 
-    const { container, bumpRef } = await mount('<span class="inline-link" data-link-id="target-1" contenteditable="false">my favorite singer</span>', 'container-1')
+    const { container, bumpRef } = await mount(pillHtml('target-1', 'my favorite singer'), 'container-1')
 
     blockContent.set('target-1', 'Lady Gaga (renamed)')
-    await act(async () => {
-      bumpRef.current!([`block:target-1`])
-      await new Promise((r) => setTimeout(r, 0))
-    })
+    await announceRename(bumpRef, 'target-1')
 
-    const pill = container.querySelector('span.inline-link[data-link-id="target-1"]') as HTMLElement
+    const pill = pillOf(container, 'target-1')
     expect(pill.textContent).toBe('my favorite singer')
     expect(updateCalls).toEqual([])
   })
@@ -135,15 +140,12 @@ describe('useAutoRenamePills', () => {
     // that followed it would take in the text typed after it at each save.
     blockContent.set('container-1', '[[id:container-1][Beatriz]]')
 
-    const { container, bumpRef } = await mount('<span class="inline-link" data-link-id="container-1" contenteditable="false">Beatriz</span> vai', 'container-1')
+    const { container, bumpRef } = await mount(`${pillHtml('container-1', 'Beatriz')} vai`, 'container-1')
 
     blockContent.set('container-1', '[[id:container-1][Beatriz]] vai')
-    await act(async () => {
-      bumpRef.current!([`block:container-1`])
-      await new Promise((r) => setTimeout(r, 0))
-    })
+    await announceRename(bumpRef, 'container-1')
 
-    const pill = container.querySelector('span.inline-link[data-link-id="container-1"]') as HTMLElement
+    const pill = pillOf(container, 'container-1')
     expect(pill.textContent).toBe('Beatriz')
     expect(updateCalls).toEqual([])
   })
@@ -152,11 +154,11 @@ describe('useAutoRenamePills', () => {
     blockContent.set('target-1', 'Lady Gaga')
     trashed.add('target-1')
 
-    const { container } = await mount('<span class="inline-link" data-link-id="target-1" contenteditable="false">Lady Gaga</span>', 'container-1')
+    const { container } = await mount(pillHtml('target-1', 'Lady Gaga'), 'container-1')
     // give the trash-check promise a tick to resolve
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 
-    const pill = container.querySelector('span.inline-link[data-link-id="target-1"]') as HTMLElement
+    const pill = pillOf(container, 'target-1')
     expect(pill.dataset.trashed).toBe('true')
   })
 })
