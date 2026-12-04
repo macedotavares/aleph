@@ -194,12 +194,20 @@ test('a theme switch fades the whole window at once over slow, and the native th
     const system = await ws.app.evaluate(({ systemPreferences }) =>
       process.platform === 'darwin' && systemPreferences.getUserDefault('AppleInterfaceStyle', 'string') === 'Dark' ? 'dark' : 'light',
     )
+    // Auto starts from the appearance opposite the system's, so it fades
+    // whichever appearance the computer is in: the case ran Dark above, and a
+    // dark system goes through Light first.
+    if (system === 'dark') {
+      await page.getByRole('radio', { name: 'Light' }).click()
+      await settled(ws, 'light')
+      await page.waitForTimeout(300)
+    }
     const autoFrames = await sampleFrames(page)
     await page.getByRole('radio', { name: 'Auto' }).click()
     await settled(ws, 'system')
     const auto = await autoFrames()
     const during = auto.filter((f) => f.rootFade !== null)
-    if (system !== 'dark') expect(during.length).toBeGreaterThan(0)
+    expect(during.length, 'frames of the fade to Auto').toBeGreaterThan(0)
     for (const f of during) expect(f.theme).toBe(system)
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /./)
   } finally {
