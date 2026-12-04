@@ -25,48 +25,12 @@ import {
   withFillTokens,
   type Merge,
 } from './outline-edits.js'
+import { facts, outline, ranked, row } from './outline-test-rows.js'
 import type { BlockWithPlacement, RowFacts } from './types/block.js'
 import type { TaskState } from './types/block.js'
 import type { MadeUnder, OutlineOp } from './types/outline-edit.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
-
-const facts = (children: number, total = 0, done = 0): RowFacts => ({ places: 1, children, tasks: { done, total }, fields: 'none', links: {} })
-
-function row(id: string, parentId: string, position: string, more: { facts?: RowFacts; task?: TaskState; hideDone?: boolean; isClone?: boolean } = {}): BlockWithPlacement {
-  return {
-    block: {
-      id,
-      content: id,
-      type: null,
-      kind: null,
-      createdAt: 0,
-      updatedAt: 0,
-      ...(more.task !== undefined ? { task: more.task } : {}),
-      ...(more.hideDone ? { view: { sort: null, groupPropertyId: null, hideDone: true, showFields: null, showPath: false } } : {}),
-    },
-    placement: { id: `p-${id}`, blockId: id, parentId, position, createdAt: 0, isReference: false },
-    placementCount: 1,
-    referenceCount: 1,
-    ...(more.facts !== undefined ? { facts: more.facts } : {}),
-    ...(more.isClone !== undefined ? { isClone: more.isClone } : {}),
-  }
-}
-
-// home: a, b (task), c; a: a1; the page's root row shows `home` in `root`.
-function outline() {
-  const a = row('a', 'home', 'a0', { facts: facts(1) })
-  const b = row('b', 'home', 'a1', { task: 'done', facts: facts(0) })
-  const c = row('c', 'home', 'a2', { facts: facts(0) })
-  const a1 = row('a1', 'a', 'a0', { facts: facts(0) })
-  const home = row('home', 'root', 'a0', { facts: facts(3, 1, 1) })
-  const lists = new Map<string, readonly BlockWithPlacement[]>([
-    ['root', [home]],
-    ['home', [a, b, c]],
-    ['a', [a1]],
-  ])
-  return { a, b, c, a1, home, lists }
-}
 
 // A gesture's move under a new parent carries a token, which names the
 // fill from the row above it makes (docs/plans/field-from-parent.md).
@@ -314,7 +278,6 @@ describe('a text’s links', () => {
   })
 })
 
-const ranked = (r: BlockWithPlacement, rank: number): BlockWithPlacement => ({ ...r, view: { rank, group: null, sorted: true } })
 
 describe('a list a view orders', () => {
   it('keeps its rows as they were for a text written: the read places the row', () => {
@@ -830,3 +793,4 @@ describe('a drop at the key and the Library', () => {
     expect(dropEdit([other], 'home', null, [note, other], 'p-note')).not.toBeNull()
   })
 })
+
