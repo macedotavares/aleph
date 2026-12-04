@@ -133,6 +133,43 @@ describe('the one full-text index', () => {
       expect(byIndex(ctx, 'sw000000', 'text names note')).toEqual([])
     }))
 
+  // The walk compares the table with the rule read in code, and both cut words and
+  // read a word's other forms through the same functions, so a change to how words
+  // are cut would move them together. These answers are written by hand: each query's
+  // rows by their text, in the fixture the load builds (S12).
+  it('finds, after a load, the rows a list written by hand names', () => {
+    withCtx((ctx) => {
+      const MARTA_ROW = 'Marta Miranda'
+      const REQUEST = `pedido da [[id:${MARTA}][Marta Miranda]]`
+      const MEETING = 'Reuniões de equipa'
+      const contents = (query: string, scope: SearchScope) =>
+        byIndex(ctx, query, scope)
+          .map((rowid) => ctx.db.prepare('SELECT content FROM blocks WHERE rowid = ?').pluck().get(rowid) as string)
+          .sort()
+      const names: SearchScope = 'text names'
+      const withNote: SearchScope = 'text names note'
+      // A word, whole or begun, and every row holding it, a link by its label.
+      expect(contents('marta', names)).toEqual([REQUEST, MARTA_ROW].sort())
+      expect(contents('sof', names)).toEqual([REQUEST, MARTA_ROW].sort())
+      expect(contents('pedido da marta', names)).toEqual([REQUEST])
+      // Another name of a row is a name it answers to.
+      expect(contents('sofi', names)).toEqual([REQUEST, MARTA_ROW].sort())
+      // Accents and case are folded, and a plural answers to its singular.
+      expect(contents('reuniao', names)).toEqual([MEETING])
+      expect(contents('REUNIOES', names)).toEqual([MEETING])
+      expect(contents('reunião de equipa', names)).toEqual([MEETING])
+      // The note counts in its scope alone, and so does its respelled word.
+      expect(contents('lusomar', names)).toEqual([])
+      expect(contents('lusomar', withNote)).toEqual([MEETING])
+      expect(contents('projeto', withNote)).toEqual([MEETING])
+      expect(contents('projeto', names)).toEqual([])
+      // A link's address is no word of its row.
+      expect(contents('sw000000', withNote)).toEqual([])
+      // Nothing answers to a word no row holds.
+      expect(contents('zz', withNote)).toEqual([])
+    })
+  })
+
   it('follows every write, by its triggers and its bulk path', () =>
     withCtx((ctx) => {
       const rand = mulberry(20261027)
