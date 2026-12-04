@@ -78,4 +78,28 @@ describe('a version opened for reading', () => {
     await expect(history.parentOf(`--output=${probe}`)).rejects.toThrow(/./)
     expect(existsSync(probe)).toBe(false)
   })
+
+  it('keeps the three newest versions open and closes the one opened longest ago', async () => {
+    const history = WorkspaceHistory.open({ gitPath: GIT, dir: root, build: 'b' })
+    if (history === null) throw new Error('The history did not open')
+    // Four versions of the page, each its own commit.
+    history.record(splitText(BEFORE, hostTimeZone()), 'aleph')
+    for (let n = 1; n <= 3; n++) history.record(splitText(AFTER.replace('Kept, edited', `Kept, edit ${String(n)}`), hostTimeZone()), 'aleph')
+    await history.settled()
+    const commits = (await history.versionsOf(PAGE)).map(v => v.commit)
+    expect(commits.length).toBeGreaterThanOrEqual(4)
+    const versions = new VersionIndexes(
+      history,
+      (db, text) => {
+        loadWorkspace(db, text)
+      },
+      'w',
+    )
+    const scopes: string[] = []
+    for (const commit of commits.slice(0, 4)) scopes.push((await versions.openVersion(commit, PAGE)).scope)
+    // The first scope opened is gone, and the three after it stand.
+    expect(() => versions.ctx(scopes[0] ?? '')).toThrow(/That version is no longer open/)
+    for (const scope of scopes.slice(1)) expect(() => versions.ctx(scope)).not.toThrow()
+    versions.closeAll()
+  })
 })
