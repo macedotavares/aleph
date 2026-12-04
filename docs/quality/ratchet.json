@@ -3,11 +3,11 @@
   "counters": {
     "angleAny": {},
     "asAny": {
-      "desktop/test": 14
+      "desktop/test": 3
     },
     "asUnknownAs": {
       "desktop/source": 38,
-      "desktop/test": 212,
+      "desktop/test": 198,
       "desktop/tooling": 48,
       "org/test": 5,
       "shared/source": 1,
@@ -16,7 +16,7 @@
       "site/test": 2
     },
     "eslintDisable": {
-      "desktop/source": 10
+      "desktop/source": 7
     },
     "fixme": {},
     "only": {
@@ -25,11 +25,10 @@
       "desktop/tooling": 12
     },
     "skip": {
-      "desktop/test": 1,
       "site/test": 2
     },
     "suppressionWithoutReason": {
-      "desktop/source": 10,
+      "desktop/source": 7,
       "desktop/tooling": 1
     },
     "todo": {
