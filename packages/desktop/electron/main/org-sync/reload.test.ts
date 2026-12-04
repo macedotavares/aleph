@@ -591,6 +591,36 @@ function compare(change: (before: WorkspaceTexts) => WorkspaceTexts, renamed = f
   }
 }
 
+/**
+ * `EDITS[name]` made to the text at six seeds, each reloaded and compared by `compare`: how many seeds it changed
+ * something at, and the first two differences spelled out.
+ */
+function oneEditAtSixSeeds(name: string, compare: (change: (before: WorkspaceTexts) => WorkspaceTexts) => string): { applied: number; failures: string } {
+  const failures: string[] = []
+  const applied: string[] = []
+  for (let seed = 1; seed <= 6; seed++) {
+    let what: string | null = null
+    const diff = compare(before => {
+      const r = rng(seed)
+      const pick = <T,>(xs: readonly T[]): T => {
+        if (xs.length === 0) throw new Error('nothing to pick')
+        return xs[Math.floor(r() * xs.length)]!
+      }
+      const lines = before.text.split('\n')
+      const trash = before.trash.split('\n')
+      try {
+        what = EDITS[name]!(lines, pick, seed, trash)
+      } catch {
+        what = null
+      }
+      return { text: lines.join('\n'), trash: trash.join('\n') }
+    })
+    if (what !== null) applied.push(what)
+    if (what !== null && diff !== '') failures.push(`seed ${seed}, ${what}:\n${diff}`)
+  }
+  return { applied: applied.length, failures: failures.slice(0, 2).join('\n\n') }
+}
+
 describe('a reload by heading builds what a full load of the new text builds', () => {
   it('from the text Aleph wrote to the corpus as typed, with the shapes Emacs leaves', () => {
     expect(compare(() => corpus)).toBe('')
@@ -598,31 +628,10 @@ describe('a reload by heading builds what a full load of the new text builds', (
 
   for (const name of Object.keys(EDITS)) {
     it(`after one edit: ${name}`, () => {
-      const failures: string[] = []
-      const applied: string[] = []
-      for (let seed = 1; seed <= 6; seed++) {
-        let what: string | null = null
-        const diff = compare(before => {
-          const r = rng(seed)
-          const pick = <T,>(xs: readonly T[]): T => {
-            if (xs.length === 0) throw new Error('nothing to pick')
-            return xs[Math.floor(r() * xs.length)]!
-          }
-          const lines = before.text.split('\n')
-          const trash = before.trash.split('\n')
-          try {
-            what = EDITS[name]!(lines, pick, seed, trash)
-          } catch {
-            what = null
-          }
-          return { text: lines.join('\n'), trash: trash.join('\n') }
-        })
-        if (what !== null) applied.push(what)
-        if (what !== null && diff !== '') failures.push(`seed ${seed}, ${what}:\n${diff}`)
-      }
+      const ran = oneEditAtSixSeeds(name, compare)
       // An edit that found nothing to change proves nothing.
-      expect(applied.length).toBeGreaterThan(0)
-      expect(failures.slice(0, 2).join('\n\n')).toBe('')
+      expect(ran.applied).toBeGreaterThan(0)
+      expect(ran.failures).toBe('')
     }, 60_000)
   }
 
@@ -1256,30 +1265,10 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
 
   for (const name of Object.keys(EDITS)) {
     it(`after one edit: ${name}`, () => {
-      const failures: string[] = []
-      const applied: string[] = []
-      for (let seed = 1; seed <= 6; seed++) {
-        let what: string | null = null
-        const diff = compareByFiles(before => {
-          const r = rng(seed)
-          const pick = <T,>(xs: readonly T[]): T => {
-            if (xs.length === 0) throw new Error('nothing to pick')
-            return xs[Math.floor(r() * xs.length)]!
-          }
-          const lines = before.text.split('\n')
-          const trash = before.trash.split('\n')
-          try {
-            what = EDITS[name]!(lines, pick, seed, trash)
-          } catch {
-            what = null
-          }
-          return { text: lines.join('\n'), trash: trash.join('\n') }
-        })
-        if (what !== null) applied.push(what)
-        if (what !== null && diff !== '') failures.push(`seed ${seed}, ${what}:\n${diff}`)
-      }
-      expect(applied.length).toBeGreaterThan(0)
-      expect(failures.slice(0, 2).join('\n\n')).toBe('')
+      const ran = oneEditAtSixSeeds(name, compareByFiles)
+      // An edit that found nothing to change proves nothing.
+      expect(ran.applied).toBeGreaterThan(0)
+      expect(ran.failures).toBe('')
     }, 60_000)
   }
 
