@@ -21,7 +21,7 @@ import { appendFileSync, mkdirSync, readFileSync, readdirSync, rmSync, watch, wr
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { changedSections, flattenOrgLabel, joinFolder, mergeOrg, namedByLayout, scanSections, splitText, type PartRead } from '@aleph/org'
-import type { OpeningProgress, ReloadPlace, WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
+import type { LongWriteOutcome, OpeningProgress, ReloadPlace, WorkspaceReload, WorkspaceStatus } from '@aleph/shared'
 import { buildAncestorPaths } from './services/placements.js'
 import { DB_FILENAME, openDatabase, removeIndex } from './db/index.js'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
@@ -50,6 +50,7 @@ import { FilesCarry } from './org-sync/files-carry.js'
 import type { Ctx } from './services/context.js'
 import type { SemanticIndex } from './services/semantic-search.js'
 import { graphOwed, keepGraph, settleGraph, takeGraphDelta } from './services/graph-kept.js'
+import { TAKE_STEP_MS, TakeLine, afterTakeStep } from './document/take-line.js'
 import { asDevice, changeSeq, inWindow, notifyGraphChanged, sendChangeSet, sendEverything, sendLists, sendLongWrite, sendMeaning, sendSearchResults, setChangeSource } from './ipc/graph-changed.js'
 import { LONG_ROWS, WriteLine } from './services/write-line.js'
 import { forgetTagLineage } from './services/tag-lineage.js'
@@ -3147,10 +3148,8 @@ export function createWorkspaceSession(
     const takeFromDevices = (): void => {
       const ctx = current?.ctx
       if (stopped || document === null || ctx === undefined || ctx.db !== db || !db.open) return
-      // One take at a time, and none while a large write of your own runs
-      // (EA15b part 3), changed files are read in the jobs process (part 4)
-      // or a reload runs in turns (part 4b), whose landing reloads the
-      // index: the next poll takes it.
+      // One take at a time, and none while a large write of your own runs (EA15b part 3), changed files are
+      // read in the jobs process (part 4) or a reload runs in turns (part 4b), whose landing reloads the index: the next poll takes it.
       if (taking || writing || reloading()) return
       // A take the jobs process imported that nobody applied (a crash, a
       // quit mid-landing): applied now, in ticks.
@@ -3187,16 +3186,25 @@ export function createWorkspaceSession(
       if (applied.tables.includes('workspace_settings')) settingsTaken(folder)
     }
 
+    /** Another device's large change, as the windows' quiet line hears it (EA15d part 5): it never blocks the window. A take that ends without landing lets go of the document, and the line ends as `outcome` says. */
+    const takeLine = new TakeLine(sendLongWrite, () => line.nextId())
+    const endTake = (outcome: LongWriteOutcome): void => {
+      takeLine.end(outcome)
+      taking = false
+      document?.unpark()
+      afterTaking()
+    }
+
     /**
-     * A large change's import, handed to the jobs process (part 8c): the
-     * session parks its document work — one process writes `document.db` at
-     * a time — and the saves wait, the index keeping every edit meanwhile.
+     * A large change's import, handed to the jobs process (part 8c): the session parks its
+     * document work (one process writes `document.db` at a time) and the saves wait, the index keeping every edit.
      */
     const startTakeJob = (): void => {
       if (jobs === undefined || document === null) return
       taking = true
       document.park()
       const ask = document.takeImportAsk()
+      takeLine.reading(ask.from)
       console.log("[document] another device's large change is imported in the jobs process")
       const run = jobs.run({ kind: 'take', dir, folder, deviceId: ask.deviceId, waiting: ask.waiting })
       takeRun = run
@@ -3205,12 +3213,9 @@ export function createWorkspaceSession(
         takeRun = null
         if (stopped || current?.ctx.db !== db || !db.open) return
         if (!result.ok || result.take?.imported !== true) {
-          if (result.ok === false && result.error !== 'stopped') {
-            console.error("[document] another device's large change could not be imported:", result.error)
-          }
-          taking = false
-          document?.unpark()
-          afterTaking()
+          const failed = result.ok === false && result.error !== 'stopped'
+          if (failed) console.error("[document] another device's large change could not be imported:", result.error)
+          endTake(failed ? 'failed' : 'cancelled')
           return
         }
         console.log(`[document] the jobs process imported another device's change (${result.take.records} records, ${result.take.bytes} bytes); the index takes it in ticks`)
@@ -3225,32 +3230,27 @@ export function createWorkspaceSession(
       document.park()
       const started = performance.now()
       if (!document.beginTakeApply()) {
-        taking = false
-        document.unpark()
-        afterTaking()
+        endTake('cancelled')
         return
       }
       const tick = (): void => {
-        // A switch or a quit mid-apply: the record stays, and the next open
-        // applies the rest.
+        // A switch or a quit mid-apply: the record stays, and the next open applies the rest.
         if (stopped || current?.ctx.db !== db || !db.open) return
         auditScope('take-apply', () => {
           let step: ReturnType<WorkspaceDocument['takeStep']>
           try {
-            step = document!.takeStep()
+            step = document!.takeStep(undefined, TAKE_STEP_MS)
           } catch (err) {
             console.error("[document] another device's large change could not be applied; the next open takes it up:", err)
-            taking = false
-            document!.unpark()
-            afterTaking()
+            endTake('failed')
             return
           }
-          // What the step wrote, told to the semantic index now: the change
-          // set of a call of yours made while the take lands then names that
-          // call's rows alone, and the landing's own names one step's (part 7).
+          // What the step wrote, told to the semantic index now: the change set of a call of yours made
+          // while the take lands then names that call's rows alone, the landing's own one step's (part 7).
           const body = changes.drain()
           if (body !== null) semantic?.changed(body)
-          if (!step.done) return void setImmediate(tick)
+          takeLine.counting(document!.takeProgress())
+          if (!step.done) return void afterTakeStep(tick)
           landTake(step.applied, started)
         })
       }
@@ -3266,6 +3266,7 @@ export function createWorkspaceSession(
       const body = changes.drain()
       if (body !== null) semantic?.changed(body)
       clearKept()
+      takeLine.end('done')
       taking = false
       document?.unpark()
       copies.checkPlaces()
@@ -3302,6 +3303,7 @@ export function createWorkspaceSession(
       // idle check's job reads only (part 8d).
       takeRun?.stop()
       takeRun = null
+      takeLine.end('cancelled')
       checkRun?.stop()
       checkRun = null
       // The read of changed files there goes too: whoever holds the process reads them here (EA15b part 4).

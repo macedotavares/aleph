@@ -198,7 +198,7 @@ describe('a large write in slices', () => {
     expect(seen.begun).toBe(1)
     expect(seen.ended).toEqual([true])
     expect(seen.changed).toBe(301)
-    expect(seen.progress.at(-1)).toEqual({ id: 1, kind: 'add', done: 300, total: 300, ended: true, cancellable: false, outcome: 'done' })
+    expect(seen.progress.at(-1)).toEqual({ id: 1, kind: 'add', done: 300, total: 300, ended: true, cancellable: false, blocking: true, outcome: 'done' })
   })
 
   it('takes its word from what most of its ops do: a paste where the caret is, a text and a row a line after it, adds', () => {
@@ -223,12 +223,12 @@ describe('a large write in slices', () => {
     await line.long(db, outlineEditSteps(ctx, making(8)), plain)
     const running = seen.progress.filter((p) => !p.ended)
     // Its last word before the end is its count at its total, at once, with no cancel from there (EA15d part 4).
-    expect(running.at(-1)).toEqual({ id: 1, kind: 'add', done: 8, total: 8, ended: false, cancellable: false })
+    expect(running.at(-1)).toEqual({ id: 1, kind: 'add', done: 8, total: 8, ended: false, cancellable: false, blocking: true })
     const midway = running.slice(0, -1)
     expect(midway.length).toBeGreaterThan(0)
     for (const p of midway) expect(p.done > 0 && p.done < 8 && p.total === 8 && p.kind === 'add' && p.cancellable).toBe(true)
     expect(midway.map((p) => p.done)).toEqual([...midway.map((p) => p.done)].sort((a, b) => a - b))
-    expect(seen.progress.filter((p) => p.ended)).toEqual([{ id: 1, kind: 'add', done: 8, total: 8, ended: true, cancellable: false, outcome: 'done' }])
+    expect(seen.progress.filter((p) => p.ended)).toEqual([{ id: 1, kind: 'add', done: 8, total: 8, ended: true, cancellable: false, blocking: true, outcome: 'done' }])
   })
 
   it('makes every call wait its turn, in the order made, a second large write among them', async () => {
@@ -404,14 +404,14 @@ describe('a large write in slices', () => {
     expect(order).toEqual([])
     expect(db.inTransaction).toBe(false)
     // The window heard of it, with no count yet, once: a report every 100 ms at most.
-    expect(seen.progress).toEqual([{ id: held.id, kind: 'outside', done: 0, total: 0, ended: false, cancellable: false }])
+    expect(seen.progress).toEqual([{ id: held.id, kind: 'outside', done: 0, total: 0, ended: false, cancellable: false, blocking: true }])
     // A write under the reservation starts at once, in its caller's task, and reports under its id.
     const answer = line.long(db, { ...outlineEditSteps(ctx, making(120)), id: held.id }, plain)
     expect(db.inTransaction).toBe(true)
     await answer
     expect(seen.begun).toBe(1)
     expect(seen.ended).toEqual([true])
-    expect(seen.progress.at(-1)).toEqual({ id: held.id, kind: 'add', done: 120, total: 120, ended: true, cancellable: false, outcome: 'done' })
+    expect(seen.progress.at(-1)).toEqual({ id: held.id, kind: 'add', done: 120, total: 120, ended: true, cancellable: false, blocking: true, outcome: 'done' })
     // The line is held still: the call waits on, past the write's end.
     await turned()
     await turned()
@@ -431,7 +431,7 @@ describe('a large write in slices', () => {
     expect(second.id).toBeGreaterThan(held.id)
     await second.pause()
     second.release()
-    expect(seen.progress.at(-1)).toEqual({ id: second.id, kind: 'outside', done: 0, total: 0, ended: true, cancellable: false, outcome: 'done' })
+    expect(seen.progress.at(-1)).toEqual({ id: second.id, kind: 'outside', done: 0, total: 0, ended: true, cancellable: false, blocking: true, outcome: 'done' })
     await turned()
     expect(line.busy).toBe(false)
     expect(line.turn(() => 7)).toBe(7)

@@ -44,6 +44,7 @@ import { DocumentReader } from './reader.js'
 import { Repairs } from './repairs.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
 import { TAKING_META, importedSpans, type TakingRecord } from './take-import.js'
+import { deviceNameOf, idsLeft, idsNamed, unheardDevices, type TakeProgress } from './take-line.js'
 import { seedBuckets, seedPlan, Translator, type Beside, type SeedPlan } from './translator.js'
 import { DocumentTriggers, type DocumentChanges } from './triggers.js'
 import type { Held } from './role.js'
@@ -859,20 +860,18 @@ export class WorkspaceDocument {
   /** Bytes of the others' logs this device hasn't taken: the gate on a take's size. */
   takeBytesWaiting(): number {
     if (this.closed || this.seeding !== null || !this.db.open) return 0
-    let bytes = 0
-    for (const device of this.folder.others()) {
-      for (const log of this.folder.logs(device)) {
-        const was = this.store.heard(device, log.day)
-        if (was !== undefined && was.size === log.size && was.mtime === log.mtime) continue
-        bytes += Math.max(0, log.size - (was?.offset ?? 0))
-      }
-    }
-    return bytes
+    return [...unheardDevices(this.folder, this.store).values()].reduce((sum, bytes) => sum + bytes, 0)
   }
 
-  /** What the import job takes beside the paths: whose log to leave alone, and the lists still waiting. */
-  takeImportAsk(): { deviceId: string; waiting: string[] } {
-    return { deviceId: this.identity.id, waiting: [...this.waiting] }
+  /** How far the take landing has got, in the ids its record named, for the window's quiet line (EA15d part 5); null while none lands. */
+  takeProgress(): TakeProgress | null {
+    const t = this.takeApply
+    return t === null ? null : { done: idsNamed(t.record) - idsLeft(t), total: idsNamed(t.record), from: deviceNameOf(this.folder, t.record.peers.map(([, device]) => device)) }
+  }
+
+  /** What the import job takes beside the paths: whose log to leave alone, and the lists still waiting; and the one device whose change it brings, for the window's quiet line (EA15d part 5). */
+  takeImportAsk(): { deviceId: string; waiting: string[]; from: string | undefined } {
+    return { deviceId: this.identity.id, waiting: [...this.waiting], from: deviceNameOf(this.folder, unheardDevices(this.folder, this.store).keys()) }
   }
 
   /** Whether a take the jobs process imported waits to be applied (a crash leaves one too). */
