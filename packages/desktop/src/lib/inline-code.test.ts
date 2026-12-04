@@ -12,47 +12,19 @@ import {
   repairInlineCode,
   serializeEditorDOM,
   setCursorAt,
-  setEditorContent,
   splitAtCursor,
   stepOverCodeMark,
   toggleInlineCode,
 } from './editor-dom.js'
 import { contentToPlainText, contentToVisibleText, joinContent, renderLinksHTML, textToContent } from './render-links.js'
+import { caretAt, editor, select } from '../../test-support/editor-fixtures.js'
 
 const Z = '​'
 const PILL = '[[id:00000000-0000-0000-0000-0000000000a1][Ana]]'
 
-function editor(content: string): HTMLDivElement {
-  const el = document.createElement('div')
-  el.setAttribute('contenteditable', 'true')
-  document.body.appendChild(el)
-  setEditorContent(el, content)
-  return el
-}
-
 afterEach(() => {
   document.body.replaceChildren()
 })
-
-function caretAt(node: Node, offset: number): void {
-  const range = document.createRange()
-  range.setStart(node, offset)
-  range.collapse(true)
-  getSelection()!.removeAllRanges()
-  getSelection()!.addRange(range)
-}
-
-function select(el: HTMLElement, from: number, to: number): void {
-  setCursorAt(el, from)
-  const start = getSelection()!.getRangeAt(0)
-  setCursorAt(el, to)
-  const end = getSelection()!.getRangeAt(0)
-  const range = document.createRange()
-  range.setStart(start.startContainer, start.startOffset)
-  range.setEnd(end.startContainer, end.startOffset)
-  getSelection()!.removeAllRanges()
-  getSelection()!.addRange(range)
-}
 
 const code = (el: HTMLElement) => el.querySelector('code.inline-code')!
 const marks = (el: HTMLElement) => el.querySelectorAll('.code-mark')
