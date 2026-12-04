@@ -20,6 +20,7 @@ port.on('message', (message: PlacesRequest) => {
       try {
         port.postMessage({ id: message.id, texts: renderPlaceGroups(db, message.groups) } satisfies PlacesReply)
       } catch (err) {
+        // why: the error goes back to the asker in the reply.
         port.postMessage({ id: message.id, error: err instanceof Error ? err.message : String(err) } satisfies PlacesReply)
       }
       break

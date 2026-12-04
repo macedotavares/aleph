@@ -226,6 +226,7 @@ export function refreshCaptureKey(): void {
     try {
       registered = globalShortcut.register(accelerator, openCapture)
     } catch {
+      // why: Electron throws on a shortcut it can't read; it is reported as not registered.
       registered = false
     }
     if (registered) held = accelerator
@@ -241,6 +242,7 @@ function readDraft(): CaptureDraft | null {
     const draft: unknown = JSON.parse(readFileSync(file, 'utf8'))
     return isCaptureDraft(draft) ? draft : null
   } catch {
+    // why: no draft (the file is gone, or isn't one) opens an empty capture.
     return null
   }
 }

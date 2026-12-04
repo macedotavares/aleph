@@ -39,6 +39,7 @@ function load(appDataDir: string): Kept {
     const path = join(appDataDir, FILE)
     kept = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Kept) : {}
   } catch {
+    // why: a kept file that can't be read starts empty; the icons are fetched again.
     kept = {}
   }
   return kept
@@ -50,7 +51,7 @@ function save(appDataDir: string, all: Kept): void {
     writeFileSync(`${path}.tmp`, JSON.stringify(all))
     renameSync(`${path}.tmp`, path)
   } catch {
-    // Read again next launch.
+    // why: read again next launch.
   }
 }
 
@@ -75,6 +76,7 @@ async function fetchBytes(url: string, limit: number, accept: string): Promise<{
     }
     return { bytes: Buffer.concat(chunks), type: (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase(), url: res.url || url }
   } catch {
+    // why: a site that can't be reached (offline, timed out, refused) has no icon.
     return null
   } finally {
     clearTimeout(timer)
@@ -93,6 +95,7 @@ export function iconLinks(html: string, base: string): string[] {
     try {
       url = new URL(href.replace(/&amp;/g, '&'), base).toString()
     } catch {
+      // why: an href that won't parse is no icon.
       continue
     }
     const sizes = /\bsizes\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1] ?? ''

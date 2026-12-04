@@ -342,6 +342,7 @@ port.on('message', (event) => {
       try {
         reply({ type: 'search', id: message.id, hits: related(message.blockId, message.levels, message.decay, message.limit) })
       } catch (err) {
+        // why: the error goes back to the asker in the reply.
         reply({ type: 'error', id: message.id, message: String(err) })
       }
       return
@@ -349,6 +350,7 @@ port.on('message', (event) => {
       try {
         reply({ type: 'similarity', id: message.id, scores: scorePairs((id) => index.get(id), message.rows, message.cols, message.decay) })
       } catch (err) {
+        // why: the error goes back to the asker in the reply.
         reply({ type: 'error', id: message.id, message: String(err) })
       }
       return

@@ -106,6 +106,7 @@ export function previewOutlineEdit(ctx: Ctx, edit: OutlineEdit, parentIds: Array
       for (const op of ahead.ops) applyOp(quiet, op)
       return getChildrenOf(quiet, parentIds)
     } catch {
+      // why: an edit that throws is one refused, which previews as null (above).
       return null
     } finally {
       ctx.db.exec('ROLLBACK TO outline_preview')

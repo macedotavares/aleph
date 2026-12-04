@@ -85,6 +85,7 @@ export function queryTargets(json: string | null | undefined): string[] {
   try {
     parsed = JSON.parse(json)
   } catch {
+    // why: a query that isn't JSON names no blocks.
     return []
   }
   const out = new Set<string>()

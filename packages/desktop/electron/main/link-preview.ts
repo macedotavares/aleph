@@ -48,6 +48,7 @@ async function fetchBytes(url: string, limit: number, accept: string): Promise<{
     }
     return { bytes: Buffer.concat(chunks), type: res.headers.get('content-type') ?? '' }
   } catch {
+    // why: a page that can't be reached (offline, timed out, refused) has no preview.
     return null
   } finally {
     clearTimeout(timer)
@@ -99,6 +100,7 @@ async function read(url: string, site: string): Promise<LinkPreview | null> {
       const got = await fetchBytes(new URL(imageUrl, url).toString(), IMAGE_LIMIT, 'image/*')
       if (got !== null && got !== 'signIn' && /^image\//i.test(got.type)) image = `data:${got.type.split(';')[0]};base64,${got.bytes.toString('base64')}`
     } catch {
+      // why: an image that can't be fetched leaves the preview without one.
       image = null
     }
   }

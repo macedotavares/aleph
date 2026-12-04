@@ -508,7 +508,7 @@ function* finishPasteSteps(ctx: Ctx, parentId: string, run: Run, receipt: PasteR
   try {
     tag = resolveTagForTemplateBlock(ctx, parentId)
   } catch {
-    tag = null // As createBlock reads it: an error walking the chain leaves templates alone.
+    tag = null // why: as createBlock reads it: an error walking the chain leaves templates alone.
   }
   if (tag !== null) syncTagTemplate(ctx, tag[1], run.now)
 }

@@ -41,6 +41,7 @@ export function readWindowState(dir: string): WindowState | null {
     if (s.width <= 0 || s.height <= 0) return null
     return { x: s.x, y: s.y, width: s.width, height: s.height, maximized: s.maximized === true }
   } catch {
+    // why: no state to read opens the window at its default place.
     return null
   }
 }
@@ -53,7 +54,7 @@ export function writeWindowState(dir: string, state: WindowState): void {
     writeFileSync(tmp, JSON.stringify(state), 'utf8')
     renameSync(tmp, target)
   } catch {
-    // A window that can't remember its place still opens; nothing to report.
+    // why: a window that can't remember its place still opens; nothing to report.
   }
 }
 

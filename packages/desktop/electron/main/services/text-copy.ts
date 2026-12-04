@@ -51,7 +51,7 @@ export function keepTextCopy(ctx: Ctx, blockId: string, text: string, note: stri
     try {
       position = generateKeyBetween(place.position, next)
     } catch {
-      // A key fractional-indexing refuses to parse: the copy ends the list.
+      // why: a key fractional-indexing refuses to parse: the copy ends the list.
       position = positionAfterLast(db, parent)
     }
   }

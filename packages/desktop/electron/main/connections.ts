@@ -161,6 +161,7 @@ export class Connections {
       const answer = await this.call(app, typeof msg.tool === 'string' ? msg.tool : '', (msg.args ?? {}) as Record<string, unknown>)
       return JSON.stringify({ id, result: answer.text })
     } catch (err) {
+      // why: the error goes back to the app that asked, as its answer.
       return JSON.stringify({ id, error: errorText(err) })
     }
   }
@@ -215,6 +216,7 @@ export class Connections {
         try {
           args = body.trim() === '' ? {} : (JSON.parse(body) as Record<string, unknown>)
         } catch {
+          // why: a body that isn't JSON is the caller's mistake, answered with a 400.
           return reply(400, { error: 'The body is no JSON.' })
         }
         this.call(app, match[1]!, args).then(

@@ -169,7 +169,10 @@ const DRAWN = `(() => {
 
 /** Loads `url` in `win`, read as it stands after `LOAD_MS`. */
 async function load(win: BrowserWindow, url: string): Promise<void> {
-  await Promise.race([win.loadURL(url).catch(() => undefined), new Promise((resolve) => setTimeout(resolve, LOAD_MS))])
+  const loaded = win.loadURL(url).catch(() => {
+    // why: a page that fails to load is read as it stands, as one still loading at `LOAD_MS` is.
+  })
+  await Promise.race([loaded, new Promise((resolve) => setTimeout(resolve, LOAD_MS))])
 }
 
 /** A page loaded in a hidden window with its scripts running, drawn, `use` run on it, the window closed after. */
@@ -277,7 +280,7 @@ export function estimateKeep(url: string): Promise<KeepEstimate> {
           const res = await net.fetch(src, { method: 'HEAD' })
           bytes += Number(res.headers.get('content-length') ?? 0) * 1.37 // a data URL's base64
         } catch {
-          // An image the web won't size counts nothing.
+          // why: an image the web won't size counts nothing.
         }
       }),
     )

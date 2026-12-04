@@ -86,6 +86,7 @@ export function pieceOf(url: string): PieceKey | null {
   try {
     parsed = new URL(url)
   } catch {
+    // why: an address that won't parse is none of the map's pieces.
     return null
   }
   const path = decodeURIComponent(parsed.pathname).replace(/^\//, '')
@@ -159,7 +160,11 @@ export class MapPieces {
     const fromKept = this.keptArchive.read(key)
     if (fromKept !== null) {
       this.markUsed(key)
-      if (this.now() - fromKept.fetchedAt > STALE_MS && this.options.detail() === 'web') void this.fromWeb(key).catch(() => null)
+      if (this.now() - fromKept.fetchedAt > STALE_MS && this.options.detail() === 'web') {
+        void this.fromWeb(key).catch(() => {
+          // why: a refresh that fails leaves the kept piece, refreshed again the next time it's read.
+        })
+      }
       return { data: await unpack(fromKept), type: typeOf(key) }
     }
     if (this.options.detail() !== 'web') return null
@@ -170,7 +175,13 @@ export class MapPieces {
     } catch (err) {
       if (err instanceof NetworkDown) this.setOffline(true)
       else console.warn('[map] a piece could not be fetched:', keyName(key), err instanceof Error ? err.message : err)
-      const coarse = key.kind === 'tile' ? await this.coarse(key).catch(() => null) : null
+      const coarse =
+        key.kind === 'tile'
+          ? await this.coarse(key).catch((cut: unknown) => {
+              console.warn('[map] a coarser piece could not be cut:', keyName(key), cut instanceof Error ? cut.message : cut)
+              return null
+            })
+          : null
       return coarse === null ? null : { data: coarse, type: typeOf(key), coarse: true }
     }
   }
@@ -244,7 +255,11 @@ export class MapPieces {
       return body
     })
     this.inFlight.set(name, run)
-    void run.finally(() => this.inFlight.delete(name)).catch(() => undefined)
+    void run
+      .finally(() => this.inFlight.delete(name))
+      .catch(() => {
+        // why: whoever awaits `run` has its rejection; this copy of it only clears the entry.
+      })
     return run
   }
 

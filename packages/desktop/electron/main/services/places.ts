@@ -203,7 +203,10 @@ async function centresFor(ctx: Ctx, grains: ReadonlyArray<readonly [Grain, strin
     }
     known = false
     if (grain === 'address') continue
-    const point = await centre(reading, grain).catch(() => null)
+    const point = await centre(reading, grain).catch(() => {
+      // why: a centre the lookup can't give (offline, or refused) leaves the place without a point.
+      return null
+    })
     if (point !== null) at.set(grain, point)
   }
   return at

@@ -261,6 +261,7 @@ export function registerIpc(deps: IpcDeps): void {
       try {
         return Promise.resolve(inTurn(() => asWindow(event.sender.id, () => invokeChannel(channel, given), isGesture(channel, given ?? {}))))
       } catch (err) {
+        // why: the throw is kept as a rejection, settled with the other calls below.
         return Promise.reject(err)
       }
     })
@@ -605,6 +606,7 @@ export function registerIpc(deps: IpcDeps): void {
           blocks = article.blocks
           tell({ part: 'article', state: 'done', detail: `${article.blocks.length} rows` })
         } catch (err) {
+          // why: `fail` tells the window which part failed and why; the other parts go on.
           fail('article', err)
         }
       })())
@@ -617,6 +619,7 @@ export function registerIpc(deps: IpcDeps): void {
           copy = saveAsset(dir, named('.html'), html).relPath
           tell({ part: 'copy', state: 'done', detail: `${(html.length / 1_000_000).toFixed(1)} MB` })
         } catch (err) {
+          // why: `fail` tells the window which part failed and why; the other parts go on.
           fail('copy', err)
         }
       })())
@@ -629,6 +632,7 @@ export function registerIpc(deps: IpcDeps): void {
           picture = saveAsset(dir, named(' (picture).webp'), webp).relPath
           tell({ part: 'picture', state: 'done', detail: `${(webp.length / 1_000_000).toFixed(1)} MB` })
         } catch (err) {
+          // why: `fail` tells the window which part failed and why; the other parts go on.
           fail('picture', err)
         }
       })())
@@ -642,6 +646,7 @@ export function registerIpc(deps: IpcDeps): void {
             archived.push(at)
             tell({ part: 'archive', state: 'done', detail: at })
           } catch (err) {
+            // why: `fail` tells the window which part failed and why; the other parts go on.
             fail('archive', err)
           }
         }
@@ -667,7 +672,10 @@ export function registerIpc(deps: IpcDeps): void {
       const ctx = deps.getCtx()
       const reading = deps.places?.current() ?? null
       if (ctx === null || reading === null) throw AppError.invalidInput('Aleph doesn’t know where this computer is yet.')
-      const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace, lookupCentre).catch(() => null)
+      const around = await placeFor(ctx, reading, 'neighbourhood', lookupPlace, lookupCentre).catch(() => {
+        // why: no neighbourhood (offline, or the lookup refused) names the place without one.
+        return null
+      })
       return inLine(ctx, () => namePlaceHere(ctx, name, reading, 150, around))
     }),
   )

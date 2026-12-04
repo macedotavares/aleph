@@ -27,6 +27,7 @@ export function readNames(column: string | null | undefined): string[] {
     const parsed: unknown = JSON.parse(column)
     return Array.isArray(parsed) ? parsed.filter((n): n is string => typeof n === 'string') : []
   } catch {
+    // why: a column that isn't JSON holds no names.
     return []
   }
 }

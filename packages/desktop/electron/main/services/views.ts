@@ -62,6 +62,7 @@ export function readShowFields(json: string | null): string[] | null {
     const ids: unknown = JSON.parse(json)
     return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : null
   } catch {
+    // why: a column that isn't JSON reads as the default.
     return null
   }
 }

@@ -26,6 +26,7 @@ export function isAppPage(url: string, page: string | null = appPage): boolean {
     at = new URL(url)
     own = new URL(page)
   } catch {
+    // why: an address that won't parse is no page of ours.
     return false
   }
   if (own.protocol === 'file:') return at.protocol === 'file:' && at.host === own.host && at.pathname === own.pathname

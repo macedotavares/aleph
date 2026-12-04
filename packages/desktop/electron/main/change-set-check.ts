@@ -234,7 +234,7 @@ export class ChangeSetCheck {
     try {
       appendFileSync(this.log, report)
     } catch {
-      // The console has it.
+      // why: the console has it.
     }
   }
 }

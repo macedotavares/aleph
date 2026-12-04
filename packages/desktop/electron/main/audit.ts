@@ -346,6 +346,7 @@ function patchFiles(): void {
       const st = statOf(to as fs.PathLike, { throwIfNoEntry: false })
       return st?.isFile() === true ? st.size : 0
     } catch {
+      // why: a file the audit can't read the size of landed nothing it can count.
       return 0
     }
   }

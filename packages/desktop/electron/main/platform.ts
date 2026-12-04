@@ -65,7 +65,7 @@ export function computerName(): string | null {
     const name = execFileSync('/usr/sbin/scutil', ['--get', 'ComputerName'], { encoding: 'utf8', timeout: 2000 }).trim()
     return name === '' ? hostName() : name
   } catch {
-    // Not read now (a busy Mac's first open timed out on it, EA13d).
+    // why: not read now (a busy Mac's first open timed out on it, EA13d).
     return null
   }
 }

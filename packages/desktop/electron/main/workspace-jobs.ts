@@ -111,6 +111,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
     try {
       child = fork()
     } catch (err) {
+      // why: the failure settles the job: its caller gets the error.
       item.settle({ ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) })
       return
     }
@@ -142,6 +143,7 @@ export function startWorkspaceJobs(workerPath: string, fork: JobFork = () => ele
     try {
       child = fork()
     } catch (err) {
+      // why: the failure settles the job: its caller gets the error.
       running = null
       item.settle({ ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) })
       return next()

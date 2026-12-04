@@ -558,7 +558,7 @@ export function putTagBackSteps(ctx: Ctx, tag: string, items: readonly TagBackIt
       db.transaction(run)()
       return true
     } catch {
-      return false
+      return false // why: a part that throws is rolled back alone, and the rest of the undo goes on (above).
     }
   }
   function* steps(): Generator<number, void, void> {
@@ -700,7 +700,7 @@ export function getTagUsage(ctx: Ctx, tag: string): TagUsage {
     try {
       parsed = JSON.parse(raw)
     } catch {
-      // A query we cannot parse is a query we cannot claim names this tag.
+      // why: a query we cannot parse is a query we cannot claim names this tag.
       continue
     }
     if (filterNamesField(parsed, 'tag', 'tags', tag)) {
@@ -987,7 +987,7 @@ export function rewriteSavedQueries(
     try {
       value = JSON.parse(jsonText)
     } catch {
-      // Malformed JSON: leave it. setBlockKind clears such rows itself.
+      // why: malformed JSON: leave it. setBlockKind clears such rows itself.
       continue
     }
     if (rewriteFilterField(value, kind, field, old, next)) {
@@ -1830,7 +1830,7 @@ export function createBlock(
     try {
       resolved = resolveTagForTemplateBlock(ctx, parentId)
     } catch {
-      // The Rust matched only on `Ok(Some(_))`; an error walking the
+      // why: the Rust matched only on `Ok(Some(_))`; an error walking the
       // chain leaves the template untouched rather than failing the
       // create.
       resolved = null
@@ -2027,7 +2027,7 @@ export function updateBlock(
   try {
     resolvedTag = resolveTagForTemplateBlock(ctx, id)
   } catch {
-    resolvedTag = null
+    resolvedTag = null // why: as createBlock reads it: an error walking the chain leaves the templates alone.
   }
   if (resolvedTag !== null) {
     // Skip when the source is still empty — same rule as

@@ -69,6 +69,7 @@ export function parsePlaces(text: string): Place[] | null {
   try {
     raw = JSON.parse(text)
   } catch {
+    // why: not JSON is not a places file; the caller says so and keeps the index's places.
     return null
   }
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
@@ -434,6 +435,7 @@ export class PlacesCopy {
       const s = statSync(join(this.folder, SETTINGS_DIR, placesFile(g)))
       return `${s.size}:${s.mtimeMs}`
     } catch {
+      // why: no file to read is the state the reconcile compares as missing.
       return 'missing'
     }
   }

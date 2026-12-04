@@ -99,6 +99,7 @@ function keysAfter(children: Child[], after: string | null, n: number): string[]
   try {
     return generateNKeysBetween(after, next, n)
   } catch {
+    // why: keys the fractional index can't read; the caller renumbers the list.
     return null
   }
 }

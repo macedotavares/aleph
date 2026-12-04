@@ -40,6 +40,7 @@ port.once('message', (event) => {
   try {
     reply({ type: 'done', result: run(job) })
   } catch (err) {
+    // why: the error is the job's answer, sent to the host, which reports it.
     reply({ type: 'done', result: { ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) } })
   }
   // The process waits to be killed: the host ends it once the answer lands,

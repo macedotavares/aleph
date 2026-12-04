@@ -38,7 +38,7 @@ function summariseValue(value: unknown): string {
     const json = JSON.stringify(value) ?? String(value)
     return json.length > MAX_VALUE ? `${json.slice(0, MAX_VALUE)}…` : json
   } catch {
-    // A cyclic or otherwise unserialisable argument must not replace the
+    // why: a cyclic or otherwise unserialisable argument must not replace the
     // error being reported with one of its own.
     return '[unserialisable]'
   }

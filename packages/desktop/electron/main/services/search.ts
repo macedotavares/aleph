@@ -1238,7 +1238,7 @@ export function getSearchQuery(ctx: Ctx, blockId: string): SearchQuery | null {
     // a loosely-shaped object here. Ported as-is.
     return JSON.parse(json) as SearchQuery
   } catch {
-    // Treat unparseable JSON as no query rather than failing — a
+    // why: treat unparseable JSON as no query rather than failing — a
     // future schema change shouldn't soft-brick existing search nodes.
     return null
   }
@@ -1600,7 +1600,7 @@ export function readSearchResults(ctx: Ctx, blockId: string, query: SearchQuery)
   const read = before
     .then(() => new Promise<void>((resolve) => setImmediate(resolve)))
     .then(() => inLine(ctx, () => executeSearchQuery(ctx, blockId, query)))
-  lastRead.set(ctx.db, read.catch(() => {}))
+  lastRead.set(ctx.db, read.catch(() => { /* why: the next read waits on this one however it ends; its caller has the rejection. */ }))
   return read
 }
 

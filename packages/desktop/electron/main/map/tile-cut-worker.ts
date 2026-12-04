@@ -40,6 +40,7 @@ parentPort?.on('message', (req: CutRequest) => {
     const data = cutter.cut(req.z, req.x, req.y)
     parentPort!.postMessage({ id: req.id, data } satisfies CutAnswer, [data.buffer as ArrayBuffer])
   } catch (err) {
+    // why: the error goes back to the asker in the reply.
     parentPort!.postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies CutAnswer)
   }
 })

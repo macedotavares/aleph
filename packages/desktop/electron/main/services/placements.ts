@@ -147,7 +147,7 @@ function countOr(ctx: Ctx, fallback: number, sql: string, ...params: unknown[]):
   try {
     return pluckGet<number>(ctx, sql, ...params) ?? fallback
   } catch {
-    return fallback
+    return fallback // why: the Rust's `.unwrap_or(0)`: a fixed statement fails only when the index does, which the call's other statements throw on.
   }
 }
 
@@ -1094,7 +1094,7 @@ export function movePlacement(
     try {
       resolved = resolveTagForTemplateBlock(ctx, newParentId)
     } catch {
-      resolved = null
+      resolved = null // why: as createBlock reads it: an error walking the chain leaves the templates alone.
     }
     if (resolved !== null) {
       const tag = resolved[1]
@@ -1819,8 +1819,8 @@ export function pickCanonicalPlacement(ctx: Ctx, blockId: string): Placement | n
          LIMIT 1`,
       blockId,
     )
-  } catch {
-    return null
+  } catch (err) {
+    console.warn('[placements] a canonical placement could not be read:', blockId, err instanceof Error ? err.message : err)
   }
   if (row === undefined) return null
   const r = row as [string, string, string | null, string, number, number]
@@ -1887,7 +1887,7 @@ export function buildAncestorPaths(
       const found = new Map(parentsOf.all(JSON.stringify(ask)) as Array<[string, string]>)
       for (const id of ask) parentMap.set(id, found.get(id) ?? firstLiveFieldHolder(ctx.db, id) ?? undefined)
     } catch {
-      // Callers degrade to a shorter breadcrumb.
+      // why: callers degrade to a shorter breadcrumb.
       for (const id of ask) if (!parentMap.has(id)) parentMap.set(id, undefined)
     }
   }
