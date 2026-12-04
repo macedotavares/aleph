@@ -158,7 +158,7 @@ describe('the document (EA13a)', () => {
         }
         doc.changed()
         doc.settle()
-        if (at.n % 10 === 9) expect(differences(documentState(doc.store), indexState(ctx.db)), `step ${at.n}`).toEqual([])
+        expect(differences(documentState(doc.store), indexState(ctx.db)), `step ${at.n}`).toEqual([])
       }
     })
   }, 300_000)
@@ -179,7 +179,7 @@ describe('the document (EA13a)', () => {
         } catch {
           // A refused operation changes nothing.
         }
-        if (at.n % 50 !== 49) continue
+        if (at.n % 10 !== 9) continue
         await new Promise(resolve => setImmediate(resolve))
         const saved = renderWorkspace(ctx.db)
         const root = mkdtempSync(join(tmpdir(), 'aleph-document-load-'))
