@@ -1,13 +1,16 @@
-// The turn at midnight (test audit MD15, `workspace-session.ts`'s `armMidnight`): a search node whose query reads the
+// The turns of the search nodes bound to a time (test audit MD15, `workspace-session.ts`'s `armMidnight` and its later
+// turn): a search node whose query reads the
 // clock changes at local midnight with nothing written, so the session names it then and every window reads it again,
-// and the turn is armed for the next midnight. search-kept.test.ts holds which nodes the keeper names; this holds the
-// session's timer and what it sends.
+// and the turn is armed for the next midnight. A node whose answer no re-test keeps is named a second after the write
+// that touched it. search-kept.test.ts holds which nodes the keeper names; this holds the session's timers and what
+// they send.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeFolderText } from './org-sync/test-support.js'
+import { createBlock } from './services/blocks.js'
 import { executeSearchQuery } from './services/search.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 
@@ -60,7 +63,7 @@ afterEach(() => {
 
 const DAY = 24 * 60 * 60 * 1000
 
-describe('the turn at midnight', () => {
+describe('the turns of the search nodes bound to a time', () => {
   it('names the search nodes that read the clock when the day turns, and again the day after', async () => {
     const ctx = session?.getCtx()
     if (ctx === null || ctx === undefined) throw new Error('the session holds no index')
@@ -80,5 +83,19 @@ describe('the turn at midnight', () => {
     // The turn arms itself for the next midnight.
     vi.advanceTimersByTime(DAY)
     expect(sent.results).toEqual([[THIS_WEEK], [THIS_WEEK]])
+  })
+
+  // A query whose answer changes with the clock is not kept by a re-test of the rows a write changes: its node is named
+  // once writing pauses, a second after the last change set (`later`), in a change set of its own.
+  it('names a node whose answer changes with the clock a second after a write, not at once', async () => {
+    const ctx = session?.getCtx()
+    if (ctx === null || ctx === undefined) throw new Error('the session holds no index')
+    const query = JSON.parse(String(ctx.db.prepare('SELECT query_json FROM block_search_queries WHERE block_id = ?').pluck().get(THIS_WEEK))) as never
+    await executeSearchQuery(ctx, THIS_WEEK, query)
+    createBlock(ctx, 'Made just now', null, '00000000-0000-0000-0000-000000000008', 'zz')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(sent.results).toEqual([])
+    await vi.advanceTimersByTimeAsync(600)
+    expect(sent.results).toEqual([[THIS_WEEK]])
   })
 })
