@@ -59,6 +59,17 @@ export const HIDDEN_WINDOW = process.platform === 'darwin' ? '1' : '0'
  */
 const LINUX_SWITCHES = process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : []
 
+/**
+ * The packaged build encrypts cookies with a Keychain item (the
+ * `enableCookieEncryption` fuse, 2026-12-03). Each ad-hoc build is a new
+ * binary, so macOS asks before it opens the item, the prompt never shows in a
+ * hidden window, and every network request of the main process waits behind
+ * it: the places' lookup, the page keeper, the Map and the web embeds all
+ * hung. The mock keychain keeps the cookie store off the real one.
+ */
+const MAC_SWITCHES = process.platform === 'darwin' ? ['--use-mock-keychain'] : []
+const PLATFORM_SWITCHES = [...LINUX_SWITCHES, ...MAC_SWITCHES]
+
 const BACKGROUND_ENV = {
   ...process.env,
   ALEPH_BACKGROUND: HIDDEN_WINDOW,
@@ -134,7 +145,7 @@ export async function launchWith(
   const start = async () => {
     const next = await electron.launch({
       executablePath: APP,
-      args: [`--user-data-dir=${userData}`, ...LINUX_SWITCHES],
+      args: [`--user-data-dir=${userData}`, ...PLATFORM_SWITCHES],
       // A test's own variables after the harness's: a stand-in for a web service.
       env: { ...(checkChanges ? BACKGROUND_ENV : { ...BACKGROUND_ENV, ALEPH_VERIFY_CHANGES: '0' }), ...env },
     })
@@ -213,7 +224,7 @@ export async function launchPeer(ws: Workspace, { env = {} }: { env?: Record<str
   try {
     const app = await electron.launch({
       executablePath: APP,
-      args: [`--user-data-dir=${userData}`, ...LINUX_SWITCHES],
+      args: [`--user-data-dir=${userData}`, ...PLATFORM_SWITCHES],
       env: { ...BACKGROUND_ENV, ALEPH_VERIFY_ORG_WRITES: '0', ALEPH_VERIFY_CHANGES: '0', ALEPH_VERIFY_RELOAD: '0', TMPDIR: temp, ...env },
     })
     const page = await app.firstWindow()
