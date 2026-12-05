@@ -1629,10 +1629,9 @@ interface LostText {
 const SETTINGS_TABLES = new Set(SETTINGS.map(t => t.table))
 
 /**
- * Whether a row of the index names a field or a tag in the trash: a field
- * bound to one, a binding, a tag extending one or taking it for its
- * children, a task setting, a view's sort, group or shown fields, a hidden
- * mark. The index keeps it for an undo and the files leave it out (EA4), so
+ * Whether a row of the index names a field or a tag in the trash: a
+ * binding, a tag extending one or taking it for its children, a task
+ * setting, a view's sort, group or shown fields, a hidden mark. The index keeps it for an undo and the files leave it out (EA4), so
  * until the next open rebuilds without it a load of the files builds another
  * index, and the files vouch for no join that reads past the base (EA13d).
  */

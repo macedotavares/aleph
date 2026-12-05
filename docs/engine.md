@@ -59,7 +59,9 @@ Each failure is logged once, and its end once. No save writes an unread file
 (`holdUnread` in `session/save.ts`): it leaves the landing and waits in
 `org_files_ahead`, as a computer that doesn't write the files holds its own, and once
 it reads again the writer renders it, after the reload that merges by heading what
-changed in it outside Aleph (`releaseHeld`). A load of the whole folder refuses a
+changed in it outside Aleph (`releaseHeld`). The saves' checks against a full render
+and the idle check's full render leave an unread file out (#1361, `checkFull` in
+`session/check.ts`): its record names the file as last read, so it is no divergence. A load of the whole folder refuses a
 place or a file it can't read (`wholeListing`): a rebuild, the reload's rebuild and
 the scripts. A held file found changed at an open is taken as an edit the files lack:
 History keeps the index's version, and the index is built again from the files.
@@ -141,6 +143,8 @@ done or todo, and a row's value of a field gone stays as a field of its own
 by the same name. Its writes reach the record through the triggers, as any
 write's. Every foreign key to a block or a field is in `GONE_KEYS` or
 `KEPT_FOR_STUBS` (`trash-view.test.ts`): a new one joins them (2026-11-30).
+
+A field whose definition is in the trash stays that definition's field: in the session, in the files and after a load (backlog #1366, 2026-12-05). Its holders' property headings link the definition, labelled with the field's name, as a live one's do (`setDrawer`, the row's own key giving the name); the trash file holds the definition, and a load binds the heading's key to it (`fieldOfKey`, `services/drawer-fields.ts`). A key names a definition in the trash by its id alone; a slug, a hidden mark, a view and a tag's binding name live definitions only. The field shows on no row while its definition is in the trash (`getBlockProperties`) and comes back with its values on Restore, before a relaunch and after one. Until then the writer named such a field by its drawer key and a load read it as a field of its own: `prop@<id>` for a name with no slug, the slug for another, and a live field of the same slug took its values. A heading whose link names a definition neither file holds (the trash file missing at a rebuild, a definition taken out by hand) stays a field of its own keyed `prop@<id>`, which keeps the id for a trash file that arrives later. `test-support/scenarios.ts`'s case for #1366, `properties-outline.test.ts`'s field in the trash and `reload-drawer-keys.test.ts`'s two moves hold it.
 
 An empty row never enters the trash (2026-12-01, `docs/plans/empty-rows-skip-the-trash.md`). An empty row's text passes `emptyRowText`, and nothing is on it or under it but rows already in the trash (`bareRow`). `trashBlock` removes such a row for good (`takeAwayEmpty` in `take-away.ts`), moving those trashed rows out to where it stood. The session holds its rows by block id, with no cap, and `restoreBlock` makes it again first (`bringBackEmptied`), so every undo and redo path works unchanged. A large write that rolls back puts the store back as it was (`markTaking`, `refusedTaking`). `removed-rows.test.ts` holds it. A step records its writes in the order they run, and its undo takes them back in reverse: a write to a row the step then takes away is undone once the row is back. Recorded after the take, its undo meets no row, and the replay skips it (`skippedOnReplay`); Paste as Clones of an address into an empty row lost the address that way until 2026-12-03 (`recordAddressAsClone`, `address-as-clone.test.ts`). A paste aimed at an empty row takes the row only once a row has landed after it (`placeRootsSteps`): a paste whose every row is refused leaves the row, and the address the window writes back into it, and records no step (`paste-rows.test.ts`, `paste-step.test.ts`).
 
@@ -507,8 +511,8 @@ naming it (`gatherHolders`, `Catching.fields`). The rename moves every holder's
 `block_properties.key` in the index at once, which the writer's triggers don't
 count as a change to the holder's file while the definition is live
 (`whenChanged`): a live definition's heading reads its name from the definition.
-A definition into or out of the trash changes its holders' headings at once
-(`touchedFiles`): one the file leaves out is named by its key alone. The heading's
+A definition into or out of the trash leaves its holders' headings as they were:
+a heading links a definition in the trash as it links a live one (backlog #1366), and the save renders none of them. The heading's
 `:PROPERTY:` names the definition by its id throughout, so a read of a holder still
 behind takes no old name, and the label note keeps nothing a load needs for it.
 
@@ -890,9 +894,8 @@ the first as rows ahead of them, and any other text as an outline by its indent 
 list marks. The window's plain paste (`lib/plain-paste.ts`) and the main process's
 (`services/paste-rows.ts`) both call them. A pasted drawer's keys resolve through
 the load's own reader (`readFieldLookups`, `services/drawer-fields.ts`, backlog
-#1346), which leaves out the definitions in the trash, as a load does (EA4): a
-pasted `prop@<id>` key whose definition is in the trash becomes a field of its
-own, named after that definition.
+#1346), as a load reads them: a live definition by any of its keys, one in the
+trash by its id alone (`fieldOfKey`, #1366).
 A list some of whose rows are drawn elsewhere or hidden (a field's search and
 Options under its Values setting, `lib/definition-rows.ts`) gives a row its
 whole list as siblings, for positions, and the rows drawn beside it

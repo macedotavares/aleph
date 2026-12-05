@@ -92,7 +92,7 @@ interface Slot {
 /** What a paste has made so far. */
 interface Run {
   now: number
-  /** Drawer keys and the tag bindings, read once per paste through the loader's own reader: a definition in the trash names no field. */
+  /** Drawer keys and the tag bindings, read once per paste through the loader's own reader: a definition in the trash names a field by its id alone, as a load reads it. */
   lookups: FieldLookups
   /** Tags to add once the subtrees are in, so seeding sees the template copies already there. */
   tags: Array<[string, string]>
@@ -699,9 +699,7 @@ function writeFields(
     // Each value the line lists, as a load reads it.
     const values = parsedRaw.map(([v, r]): [string, string | null] => (r !== null && !isLive(db, r) ? [v, null] : [v, r]))
     if (values.length === 0) continue
-    // A key naming a definition in the trash becomes a field of its own, named after that definition.
-    const named = trashedFieldName(db, key) ?? key
-    const row = drawerFieldRow(lookups, blockId, named, canonicalTags, values)
+    const row = drawerFieldRow(lookups, blockId, key, canonicalTags, values)
     insertProp.run(row.id, blockId, row.key, row.value, row.source, row.propertyId, now, now)
     const actualPropId = (findProp.get(blockId, row.key) as { id: string } | undefined)?.id ?? row.id
     values.forEach(([val, refId], pos) => {
@@ -791,17 +789,6 @@ function isEmptyRow(db: Database, blockId: string): boolean {
 }
 
 // --- small reads ---------------------------------------------------------------
-
-/** The name of the definition a `prop@<id>` key names, when that definition is in the trash; null otherwise. */
-function trashedFieldName(db: Database, key: string): string | null {
-  if (!key.startsWith('prop@')) return null
-  const named = statement(
-    db,
-    'SELECT b.content FROM blocks b JOIN property_definitions d ON d.id = b.id WHERE b.id = ? AND b.id IN (SELECT block_id FROM trash)',
-    { pluck: true },
-  ).get(key.slice('prop@'.length)) as string | undefined
-  return named ?? null
-}
 
 function blockExists(db: Database, id: string): boolean {
   return statement(db, 'SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined

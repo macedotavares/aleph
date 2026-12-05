@@ -12,6 +12,7 @@ import { newBlockId, type WorkspaceOp } from '@aleph/shared'
 import {
   addPropertyValue,
   addTag,
+  addTagProperty,
   createBlock,
   createLinkTarget,
   getBlockProperties,
@@ -58,6 +59,7 @@ import { noteCopyTakenOut, restoreTemplateDeclines } from '../electron/main/serv
 import { positionAfterLast } from '../electron/main/services/positions.js'
 import { addTagSlotRow } from '../electron/main/services/tag-containers.js'
 import { fieldRowId } from '../electron/main/services/tag-fields.js'
+import { setBlockView } from '../electron/main/services/views.js'
 import { deleteRendering } from '../electron/main/services/delete-rendering.js'
 import { makeKeptPage } from '../electron/main/services/keep-page.js'
 import { namePlaceHere, setPlaceQuiet, stampMadeAt } from '../electron/main/services/places.js'
@@ -459,6 +461,36 @@ const MANY_ROWS: ReadonlyArray<readonly [name: string, run: (ctx: Ctx, check: Ch
       check('a place made a wrapper, with a row under it')
       clearGraphPositions(ctx)
       check('the Graph’s places cleared')
+    },
+  ],
+  [
+    'after fields holding values go to the Trash, a field is made again under one’s name, and that one comes back (backlog #1366)',
+    (ctx, check) => {
+      // A name with no slug, which the files once named `prop@<id>`; a name #task binds, which a list sorts by.
+      // Each value names a node: a value of its own text loads back as a block with an id (saved-files-load).
+      const star = createPropertyDefinition(ctx, '⭐', 'free', false).id
+      const venue = createPropertyDefinition(ctx, 'Venue', 'free', false).id
+      addTagProperty(ctx, 'task', venue)
+      addPropertyValue(ctx, { id: fieldRowId(STEP, star), blockId: STEP, propertyId: star }, 'Done', DONE)
+      addPropertyValue(ctx, { id: fieldRowId(WRITE, venue), blockId: WRITE, propertyId: venue }, 'Todo', TODO)
+      addPropertyValue(ctx, { id: fieldRowId(PROJECT, venue), blockId: PROJECT, propertyId: venue }, 'Done', DONE)
+      setBlockView(ctx, HOME, {
+        sort: { by: 'field', propertyId: venue, desc: false },
+        groupPropertyId: null,
+        hideDone: false,
+        showFields: [star],
+        showPath: false,
+      })
+      check('two fields holding values, a list sorted by one and showing the other')
+      deletePropertyDefinition(ctx, star)
+      trashBlock(ctx, venue)
+      check('both fields in the Trash')
+      const again = createPropertyDefinition(ctx, 'Venue', 'free', false).id
+      addPropertyValue(ctx, { id: fieldRowId(PERSON, again), blockId: PERSON, propertyId: again }, 'Todo', TODO)
+      check('a field made again under the name of one in the Trash')
+      trashBlock(ctx, again)
+      restoreBlocks(ctx, [venue])
+      check('the new one in the Trash, the first one back')
     },
   ],
 ]

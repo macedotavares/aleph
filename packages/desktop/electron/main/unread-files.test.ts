@@ -153,4 +153,27 @@ describe('a file or a folder the reload cannot read (#1345)', () => {
     expect(contentOf(s, SECOND)).toBe('A second page, added in Emacs')
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
   })
+
+  it('the idle check’s full render leaves a held month out: no divergence is reported for it (#1361)', { timeout: 60_000 }, async () => {
+    const s = await started()
+    const error = vi.spyOn(console, 'error')
+    const outside = readFileSync(month, 'utf8').replace('A page of October', 'A page, edited in Emacs')
+    refuseReads(month)
+    writeFileSync(month, outside)
+    await waitUntil(() => unreadLines(error, MONTH).length > 0, 8000)
+    updateBlock(ctxOf(s), PAGE, 'A page typed in Aleph', null)
+    updateBlock(ctxOf(s), NOTE, 'A note typed in Aleph', null)
+    await waitUntil(() => readFileSync(org, 'utf8').includes('A note typed in Aleph'), 8000)
+    expect(ahead(s)).toEqual([MONTH])
+    // Home's record made to name another text, as a save gone astray leaves it: the idle check finds it apart
+    // and takes the full render, which renders the held month too.
+    ctxOf(s).db.prepare('UPDATE org_files SET blob = ? WHERE path = ?').run('0'.repeat(40), 'home.org')
+    const divergences = (path: string) => lines(error).filter((line) => line.includes(`the save of ${path} differs`))
+    await waitUntil(() => divergences('home.org').length > 0, 40_000)
+    expect(divergences(MONTH)).toEqual([])
+    // The month stays held back, its file as Emacs left it.
+    expect(ahead(s)).toEqual([MONTH])
+    readEverything()
+    expect(readFileSync(month, 'utf8')).toBe(outside)
+  })
 })

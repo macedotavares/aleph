@@ -458,8 +458,9 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
         }
         // The kept index stands with the trash file as this Mac left it: one
         // another writer changed is loaded, joined by this Mac's newer
-        // entries. A row naming a definition or a tag in the trash is one no
-        // load keeps: the index is rebuilt, once.
+        // entries. A binding, an Extends, a child tag or a task setting naming
+        // a definition or a tag in the trash is one no load keeps
+        // (`namesTrashedSchema`): the index is rebuilt, once.
         if (serves && (trashLeft || trashFileStands(trashRecord(kept), trashFile)) && !namesTrashedSchema(kept)) {
           // A year, month or day the files leave out stays, with its id: a
           // page, an undo step or Recent may name it (`keepCalendarBlocks`).

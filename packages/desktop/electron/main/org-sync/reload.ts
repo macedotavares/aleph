@@ -130,7 +130,7 @@ import {
   type TreeScope,
   type TreeStep,
 } from './load.js'
-import { readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
+import { fieldOfKey, readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
 
 /** The org file's text and the trash file's, as one version of the workspace. */
 export interface WorkspaceTexts {
@@ -348,21 +348,22 @@ function bindingsByTag(b: TagBindings): Map<string, string> {
   return new Map([...out].map(([tag, entries]) => [tag, entries.join('\n')]))
 }
 
-/** Whether two readings of the definitions name every key alike. */
+/** Whether two readings of the definitions name every key alike: the live ones, and those in the trash a field's id key names (backlog #1366). */
 function sameFields(x: FieldLookups, y: FieldLookups): boolean {
-  if (x.propDefNames.size !== y.propDefNames.size) return false
-  for (const [id, name] of x.propDefNames) if (y.propDefNames.get(id) !== name) return false
-  return true
+  return sameNames(x.propDefNames, y.propDefNames) && sameNames(x.trashedDefNames, y.trashedDefNames)
+}
+
+/** Whether two maps of names by id hold the same pairs. */
+function sameNames(x: ReadonlyMap<string, string>, y: ReadonlyMap<string, string>): boolean {
+  return x.size === y.size && [...x].every(([id, name]) => y.get(id) === name)
 }
 
 /** Whether a heading's drawer keys (its values, hidden fields and view) name other fields under `y`. */
 function keysReadDifferently(h: OrgBlock, x: FieldLookups, y: FieldLookups): boolean {
-  const keys = [...h.properties.map(([k]) => k), ...h.hiddenKeys]
-  const name = (l: FieldLookups, key: string) => {
-    const id = resolveDrawerKey(key, l.propDefIds, l.propSlugToIds)
-    return id === null ? null : `${id} ${l.propDefNames.get(id)}`
-  }
-  if (keys.some(k => name(x, k) !== name(y, k))) return true
+  const named = (l: FieldLookups, id: string | null) => (id === null ? null : `${id} ${l.propDefNames.get(id) ?? l.trashedDefNames.get(id) ?? ''}`)
+  // A value's key names a live definition, or one in the trash by its id (`fieldOfKey`); a hidden mark names a live one alone.
+  if (h.properties.some(([k]) => named(x, fieldOfKey(x, k)) !== named(y, fieldOfKey(y, k)))) return true
+  if (h.hiddenKeys.some(k => named(x, resolveDrawerKey(k, x.propDefIds, x.propSlugToIds)) !== named(y, resolveDrawerKey(k, y.propDefIds, y.propSlugToIds)))) return true
   if (h.viewSort === null && h.viewGroup === null && h.viewShow === null) return false
   const view = (l: FieldLookups) => JSON.stringify(readDrawerView(h, key => resolveDrawerKey(key, l.propDefIds, l.propSlugToIds)))
   return view(x) !== view(y)

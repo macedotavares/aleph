@@ -9,6 +9,7 @@ import { FilesCarry } from '../org-sync/files-carry.js'
 import { blobId, leftOut, readOrgFileRecords } from '../org-file-state.js'
 import { unwrittenBeside } from '../workspace-trash.js'
 import { labelsDeferred } from '../services/labels.js'
+import { isUnread } from '../workspace-folder.js'
 import { type SessionOpen } from './context.js'
 
 /** How long after a save, with no write since, the idle check renders the files it wrote (EA12a). */
@@ -38,15 +39,20 @@ export function installCheck(s: SessionOpen): void {
     if (apart.length > 0) checkFull()
   }
 
-  /** A full render, compared with what each file was last given; the trash file's too. */
+  /**
+   * A full render, compared with what each file was last given; the trash
+   * file's too. A file the folder couldn't read is left out, as the saves'
+   * checks leave it (#1345, #1361): its record is the file as last read, and
+   * the index holds what Aleph keeps back for it until it reads again.
+   */
   const checkFull = () => {
     const full = renderFolder(s.db)
     const trash = s.trashFile.check(full.written)
     s.lastTrash = trash
     const records = readOrgFileRecords(s.db)
     const changes = new Map<string, string | null>()
-    for (const [path, text] of full.files) if (records.get(path)?.blob !== blobId(text)) changes.set(path, text)
-    for (const path of records.keys()) if (!full.files.has(path)) changes.set(path, null)
+    for (const [path, text] of full.files) if (!isUnread(s.unread, path) && records.get(path)?.blob !== blobId(text)) changes.set(path, text)
+    for (const path of records.keys()) if (!full.files.has(path) && !isUnread(s.unread, path)) changes.set(path, null)
     if (changes.size === 0) return
     for (const [path, text] of changes) s.divergence(path, s.last.read(path) ?? '', text ?? '')
     s.commitNow(changes, trash, { all: unwrittenBeside(s.db, leftOut(s.db, full.written), trash) })

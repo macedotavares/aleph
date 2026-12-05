@@ -896,19 +896,17 @@ export class SerializeModel {
     const properties: PropertyValues[] = []
     for (const r of this.propRowsOf.get(holder) ?? []) {
       if (r.values.length === 0) continue
-      // A live definition's heading names it by its link (`[[id:<definition>][name]]`,
-      // docs/plans/leaner-files.md). A null
-      // property_id is an ad-hoc key, written back VERBATIM as the title, not
-      // slugified, not validated; a definition the index no longer holds
-      // live keeps the drawer key it had, which names nothing, as one.
-      const name = r.propertyId === null ? undefined : g.propDefNames.get(r.propertyId)
+      // A field naming a definition writes its link (`[[id:<definition>][name]]`, docs/plans/leaner-files.md): a live
+      // one's name from the definition, one in the trash by the row's own key, which is its name (a rename moves every
+      // holder's key at once). The trash file holds that definition, and a load binds the field to it again (backlog
+      // #1366). A null property_id is an ad-hoc key, written back verbatim as its title: no slug, no check.
       const values = r.values.map(([value, refId]): readonly [string, string | null] => {
         const line = refId !== null ? this.ownLine(refId) : null
         if (line !== null) return [line, refId]
         return refId !== null ? [`[[id:${refId}][${escapeOrgLabel(flattenOrgLabel(value))}]]`, refId] : [value, null]
       })
-      if (r.propertyId !== null && name !== undefined) properties.push({ property: r.propertyId, name, values })
-      else properties.push({ property: null, name: r.propertyId === null ? r.key : propertyDrawerKey(r.propertyId, r.key, g.slugIndex), values })
+      if (r.propertyId !== null) properties.push({ property: r.propertyId, name: g.propDefNames.get(r.propertyId) ?? r.key, values })
+      else properties.push({ property: null, name: r.key, values })
     }
     if (properties.length > 0) this.data.propertyValues.set(holder, properties)
     else this.data.propertyValues.delete(holder)
