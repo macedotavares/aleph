@@ -71,6 +71,11 @@ const loaded = (texts: WorkspaceTexts, dir: string): Database => {
  * ('' when it changed nothing).
  */
 function reloadedAfter(change: (text: string) => string, probe?: (kept: Database) => void): { apart: string; changed: string } {
+  return reloadedAfterTexts((texts) => ({ text: change(texts.text), trash: texts.trash }), probe)
+}
+
+/** `reloadedAfter`, with an edit that may change the trash file too. */
+function reloadedAfterTexts(change: (texts: WorkspaceTexts) => WorkspaceTexts, probe?: (kept: Database) => void): { apart: string; changed: string } {
   const root = mkdtempSync(join(tmpdir(), 'aleph-drawer-keys-'))
   try {
     const first = loaded(corpus, join(root, 'first'))
@@ -78,7 +83,7 @@ function reloadedAfter(change: (text: string) => string, probe?: (kept: Database
     first.close()
     const kept = loaded(before, join(root, 'kept'))
     const unedited = loaded(before, join(root, 'unedited'))
-    const after: WorkspaceTexts = { text: change(before.text), trash: before.trash }
+    const after = change(before)
     const fresh = loaded(after, join(root, 'fresh'))
     try {
       const done = reloadByHeading(kept, before, after, {
@@ -165,5 +170,43 @@ describe('a block that is one link, typed outside Aleph, reloaded by heading (ME
     expect(changed, 'the edit changes what a load builds').not.toBe('')
     // The block went: its place is a place of the node it names.
     expect(held).toBe('[]')
+  })
+})
+
+// A field's definition moved into or out of the trash outside Aleph (backlog #1366): a holder's property heading links
+// it either way, and the field stays its definition's while the trash file holds it.
+const VENUE = 'fb000000-0000-4000-a000-0000000000a1'
+
+/** `texts` with the definition heading holding `id` moved from the org file into the trash file, as a trash on another computer writes it. */
+function intoTrash(texts: WorkspaceTexts, id: string): WorkspaceTexts {
+  const lines = texts.text.split('\n')
+  const at = lines.indexOf(`:ID: ${id}`)
+  let start = at
+  while (!/^\*+ /u.test(lines[start] ?? '* ')) start--
+  let end = lines.indexOf(':END:', at) + 1
+  while (end < lines.length && !/^\*+ /u.test(lines[end] ?? '')) end++
+  const heading = lines.slice(start, end)
+  heading.splice(heading.indexOf(':END:'), 0, ':TRASHED: [2026-10-29 Thu 09:00]', ':TRASHED_FROM: [[id:00000000-0000-0000-0000-000000000005][Properties]]')
+  heading[0] = (heading[0] ?? '').replace(/^\*+/u, '*')
+  lines.splice(start, end - start)
+  return { text: lines.join('\n'), trash: `${texts.trash.replace(/\n*$/u, '\n')}${heading.join('\n')}\n` }
+}
+
+describe('a field’s definition moved into or out of the trash outside Aleph, reloaded by heading, builds what a full load builds (backlog #1366)', () => {
+  it('a definition put in the trash file, as a trash on another computer leaves it', () => {
+    const { apart, changed } = reloadedAfterTexts((texts) => intoTrash(texts, RATING))
+    expect(apart).toBe('')
+    expect(changed, 'the edit changes what a load builds').not.toBe('')
+  })
+  it('a definition taken out of the trash file by hand, its holder still linking it', () => {
+    const { apart, changed } = reloadedAfterTexts((texts) => ({
+      text: texts.text,
+      trash: texts.trash
+        .split(/(?=^\* )/mu)
+        .filter((entry) => !entry.includes(`:ID: ${VENUE}\n`))
+        .join(''),
+    }))
+    expect(apart).toBe('')
+    expect(changed, 'the edit changes what a load builds').not.toBe('')
   })
 })

@@ -24,9 +24,9 @@
 // and binding naming it), a tag block (its colour, its Extends, its task
 // setting, its carriers), a `Fields`, `Template` or `Options` container. The
 // load settles those through passes this does not repeat, so an index that
-// left one out is rebuilt (`needsRebuild`), and so is one whose rows still
-// name a definition or a tag in the trash, which a load never keeps
-// (`namesTrashedSchema`).
+// left one out is rebuilt (`needsRebuild`), and so is one whose bindings,
+// Extends, child tags or task settings still name a definition or a tag in
+// the trash, which a load never keeps (`namesTrashedSchema`).
 //
 // Delete for good (`compactUnwritten`) settles what a cascade would, since
 // the foreign keys are off for the stubs: what a field, a tag or an option
@@ -87,18 +87,19 @@ export function needsRebuild(db: Database, ids: readonly string[]): boolean {
 }
 
 /**
- * Whether a row names a definition or a tag in the trash: a field bound to
- * one, a binding, a tag extending one or taking it for its children, a task
- * setting mapped onto one. The writer leaves each out of both files, so a
- * load reads it as ad hoc or gone, and the open rebuilds once (EA4).
+ * Whether a row names a definition or a tag in the trash: a binding, a tag
+ * extending one or taking it for its children, a task setting mapped onto
+ * one. The writer leaves each out of both files, so a load reads it as gone,
+ * and the open rebuilds once (EA4). A field bound to a definition in the
+ * trash is a load's own: its heading links the definition and the trash file
+ * holds it (backlog #1366).
  */
 export function namesTrashedSchema(db: Database): boolean {
   const trashed = 'IN (SELECT block_id FROM trash)'
   return (
     db
       .prepare(
-        `SELECT EXISTS (SELECT 1 FROM block_properties WHERE property_id ${trashed}) ` +
-          `OR EXISTS (SELECT 1 FROM tag_properties WHERE property_id ${trashed}) ` +
+        `SELECT EXISTS (SELECT 1 FROM tag_properties WHERE property_id ${trashed}) ` +
           `OR EXISTS (SELECT 1 FROM tag_extends WHERE parent_id ${trashed}) ` +
           `OR EXISTS (SELECT 1 FROM tag_children WHERE child_id ${trashed}) ` +
           `OR EXISTS (SELECT 1 FROM tag_tasks WHERE field_id ${trashed} OR done_id ${trashed} OR todo_id ${trashed})`,

@@ -2528,12 +2528,13 @@ shows only once the list is known empty.
 - A trashed block with no place left (a field's own value block), or with
   nothing in it, is not listed: nothing of it can be shown. The trash file
   leaves it out, and the next open drops it.
-- A row, a definition or a tag in the trash is a reference no load keeps:
-  a field keyed by a trashed definition reads as ad hoc after the next
-  open, and a tag's Extends or task setting leaves it out. An open whose
-  index still holds such a reference rebuilds, once. Restoring a field after
-  that brings back its declaration and its bindings; its rows' values bind
-  to it again at the next full load (File › Rebuild Index).
+- A field whose definition is in the trash stays its definition's: it
+  shows on no row, after a relaunch too, and comes back with its values
+  when the definition is restored. A definition or a tag in the trash that
+  a tag's binding, Extends, child tag or task setting names is a reference
+  no load keeps: the load leaves it out, and an open whose index still
+  holds such a reference rebuilds, once. Restoring a field brings back its
+  declaration and its bindings.
 
 What Delete does depends on the row:
 

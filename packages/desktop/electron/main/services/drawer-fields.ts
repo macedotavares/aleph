@@ -16,20 +16,28 @@ export interface FieldLookups {
   propDefNames: Map<string, string>
   propSlugToIds: Map<string, string[]>
   tagPropSet: Set<string>
+  /** The definitions in the trash, their names by id: a field's key names one by its id alone (`fieldOfKey`, backlog #1366). */
+  trashedDefNames: Map<string, string>
 }
 
 /** The lookups from the definitions' ids, their names by id, and the bindings, as their reader found them. */
-export function fieldLookups(propDefIds: Set<string>, propDefNames: Map<string, string>, bindings: Array<{ tag: string; property_id: string }>): FieldLookups {
+export function fieldLookups(
+  propDefIds: Set<string>,
+  propDefNames: Map<string, string>,
+  bindings: Array<{ tag: string; property_id: string }>,
+  trashedDefNames: Map<string, string>,
+): FieldLookups {
   const propSlugToIds = buildPropertySlugIndex([...propDefNames].map(([id, name]) => ({ id, name })))
   const tagPropSet = new Set(bindings.map((r) => `${r.tag}|${r.property_id}`))
-  return { propDefIds, propDefNames, propSlugToIds, tagPropSet }
+  return { propDefIds, propDefNames, propSlugToIds, tagPropSet, trashedDefNames }
 }
 
 /**
  * The definitions and the bindings, as a drawer key resolves against them.
  * Read once for the tree pass, which would otherwise be N+1. A definition in
- * the trash names no field: the writer keys its rows by their own names, so a
- * load keeps no reference into the trash (EA4).
+ * the trash names a field by its id alone (`fieldOfKey`): its holders' headings
+ * link it and the trash file holds it (backlog #1366). A slug, a hidden mark, a
+ * view and a tag's binding resolve against the live definitions only (EA4).
  */
 export function readFieldLookups(db: Database): FieldLookups {
   const propDefIds = new Set(
@@ -45,7 +53,29 @@ export function readFieldLookups(db: Database): FieldLookups {
         .all() as Array<{ id: string; content: string }>
     ).map((r) => [r.id, r.content]),
   )
-  return fieldLookups(propDefIds, propDefNames, db.prepare('SELECT tag, property_id FROM tag_properties').all() as Array<{ tag: string; property_id: string }>)
+  const trashedDefNames = new Map<string, string>(
+    (
+      db
+        .prepare(
+          'SELECT pd.id AS id, b.content AS content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE pd.id IN (SELECT block_id FROM trash)',
+        )
+        .all() as Array<{ id: string; content: string }>
+    ).map((r) => [r.id, r.content]),
+  )
+  return fieldLookups(
+    propDefIds,
+    propDefNames,
+    db.prepare('SELECT tag, property_id FROM tag_properties').all() as Array<{ tag: string; property_id: string }>,
+    trashedDefNames,
+  )
+}
+
+/** The definition a field's key names: a live one by any of its keys, one in the trash by its id alone (backlog #1366). */
+export function fieldOfKey(lookups: FieldLookups, key: string): string | null {
+  const live = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
+  if (live !== null || !key.startsWith('prop@')) return live
+  const id = key.slice('prop@'.length)
+  return lookups.trashedDefNames.has(id) ? id : null
 }
 
 /**
@@ -87,10 +117,10 @@ export function drawerFieldRow(
   tags: readonly string[],
   values: ReadonlyArray<[string, string | null]>,
 ): DrawerFieldRow {
-  const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
+  const propertyId = fieldOfKey(lookups, key)
   const source = propertyId !== null && tags.some((tag) => lookups.tagPropSet.has(`${tag}|${propertyId}`)) ? 'tag' : 'adhoc'
   const value = values.map(([v, r]) => (r === null ? stripOrgLinks(v) : v)).join(', ')
-  const name = propertyId !== null ? (lookups.propDefNames.get(propertyId) ?? key) : key
+  const name = propertyId === null ? key : (lookups.propDefNames.get(propertyId) ?? lookups.trashedDefNames.get(propertyId) ?? key)
   const id = propertyId !== null ? fieldRowId(blockId, propertyId) : randomUUID()
   return { id, key: name, value, source, propertyId }
 }

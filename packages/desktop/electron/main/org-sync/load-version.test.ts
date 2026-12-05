@@ -116,7 +116,9 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // Its digest moved without a raise when the corpus gained a row that is one link and nothing else, a block of its own
 // that a load turns into a place of the node it names (`convertSoleLinkWrappers`, test audit ME6): with that repair
 // switched off the digest differs, which it did not before.
-const RECORDED = { version: 33, digest: '3e675e9f6228e5bf' }
+// Version 34 binds a field whose definition is in the trash to it, by the id its property heading links (backlog
+// #1366), where 33 read it as a field of its own named by its key; the first screening's "Venue".
+const RECORDED = { version: 34, digest: 'af48c810986f63ce' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 

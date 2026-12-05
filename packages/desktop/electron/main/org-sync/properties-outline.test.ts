@@ -13,8 +13,11 @@ import { hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
 import { renderWorkspace } from './sync.js'
+import { renderTrash } from './trash-render.js'
 import { corpusText } from './test-support.js'
-import { getBlockProperties, getRenderingCount } from '../services/blocks.js'
+import { addPropertyValue, createPropertyDefinition, getBlockProperties, getRenderingCount } from '../services/blocks.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
+import { fieldRowId } from '../services/tag-fields.js'
 import { writtenLabel } from '../services/labels.js'
 
 const NOW = Date.UTC(2026, 10, 24, 12)
@@ -244,5 +247,60 @@ describe('a line naming a value’s node, typed under a row', () => {
     expect(bareValue.index).toEqual(labelledValue.index)
     expect(bareValue.index.values).toBe(2)
     expect(minted(bareValue.rendered)).toBe(minted(labelledValue.rendered))
+  })
+})
+
+describe('a field whose definition is in the trash (backlog #1366)', () => {
+  // The writer named such a field by its drawer key and a load read it as a field of its own: `prop@<id>` for a
+  // name with no slug, the slug for another, and a live field of the same slug took its values.
+  const STAMP = '[2026-11-24 Tue 09:00]'
+  const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+  const FIRST = '01a00000-0000-7000-8000-0000000000f1'
+  const SECOND = '01a00000-0000-7000-8000-0000000000f2'
+  const SOURCE =
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
+    `*** A first row\n${drawer(FIRST)}*** A second row\n${drawer(SECOND)}** Library\n${drawer('00000000-0000-0000-0000-000000000002')}`
+  const fieldsOf = (db: Database, row: string) =>
+    db.prepare('SELECT key, property_id, source FROM block_properties WHERE block_id = ? ORDER BY key').raw().all(row)
+  const shown = (db: Database, row: string) => getBlockProperties({ db, requestOrgSync: () => {} }, row).map((p) => [p.key, p.propertyId])
+
+  it('loads from the saved files as the session holds it: its definition’s, on no row until it comes back', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-trashed-field-'))
+    const zone = hostTimeZone()
+    try {
+      const db = openDatabase(join(root, 'session'))
+      try {
+        loadFiles(db, SOURCE, { zone, now: NOW })
+        const ctx = { db, requestOrgSync: () => {} }
+        const star = createPropertyDefinition(ctx, '⭐', 'free', false).id
+        const venue = createPropertyDefinition(ctx, 'Venue', 'free', false).id
+        addPropertyValue(ctx, { id: fieldRowId(FIRST, star), blockId: FIRST, propertyId: star }, 'five', null)
+        addPropertyValue(ctx, { id: fieldRowId(FIRST, venue), blockId: FIRST, propertyId: venue }, 'Cinema Nova', null)
+        trashBlock(ctx, star)
+        trashBlock(ctx, venue)
+        const again = createPropertyDefinition(ctx, 'Venue', 'free', false).id
+        addPropertyValue(ctx, { id: fieldRowId(SECOND, again), blockId: SECOND, propertyId: again }, 'Teatro Sul', null)
+        const { text, written } = renderWorkspace(db)
+        const trash = renderTrash(db, written).text
+        expect(text).toContain(`[[id:${star}][⭐]]`)
+        expect(text).toContain(`[[id:${venue}][Venue]]`)
+        const loaded = openDatabase(join(root, 'loaded'))
+        try {
+          loadFiles(loaded, text, { zone, trash, now: NOW })
+          for (const row of [FIRST, SECOND]) expect(fieldsOf(loaded, row)).toEqual(fieldsOf(db, row))
+          expect(fieldsOf(loaded, FIRST)).toEqual([['Venue', venue, 'adhoc'], ['⭐', star, 'adhoc']])
+          expect(shown(loaded, FIRST)).toEqual([])
+          expect(shown(loaded, SECOND)).toEqual([['Venue', again]])
+          restoreBlock({ db: loaded, requestOrgSync: () => {} }, star)
+          expect(shown(loaded, FIRST)).toEqual([['⭐', star]])
+        } finally {
+          loaded.close()
+        }
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

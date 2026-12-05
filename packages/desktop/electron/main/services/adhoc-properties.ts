@@ -95,8 +95,9 @@ export function unpromoteAdhocKey(ctx: Ctx, receipt: PromotedAdhocKey): void {
 
 /**
  * A definition back from the trash takes back the keys a load would give it
- * (21830861): an open while it was in the trash read its rows' values as ad
- * hoc, keyed by the name the file writes them under. Each such row becomes
+ * (21830861): a key typed outside Aleph, or written by its slug before
+ * backlog #1366, that a load read as ad hoc while it was in the trash. Each
+ * such row becomes
  * the field's again, as a load reads it: keyed by the definition's name, a
  * tag's where a tag of the block binds it. A block that holds a row of the
  * field already takes the values into it, after its own.

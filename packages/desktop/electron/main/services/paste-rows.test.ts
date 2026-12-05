@@ -266,6 +266,7 @@ describe('a paste of text from outside', () => {
 describe('a pasted drawer', () => {
   // A paste resolved a drawer's keys against every definition, the ones in the trash among them, where a load leaves
   // those out (EA4): the pasted row's fields read differently from a load of the files it saved (backlog #1346).
+  // Since backlog #1366 a key naming a definition in the trash by its id binds it, as a load does.
   it('reads its fields as a load of the saved files reads them', () => {
     withCtx(ctx => {
       const trashedDue = createPropertyDefinition(ctx, 'Due', 'free', false).id
@@ -279,7 +280,7 @@ describe('a pasted drawer', () => {
         db.prepare('SELECT key, property_id FROM block_properties WHERE block_id = ? ORDER BY key').raw().all(row) as Array<[string, string | null]>
       expect(fields(ctx.db)).toEqual([
         ['Due', due],
-        ['Mood', null],
+        ['Mood', mood],
       ])
       const saved = renderWorkspace(ctx.db)
       const trash = renderTrash(ctx.db, saved.written).text
