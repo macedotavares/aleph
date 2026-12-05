@@ -7,7 +7,7 @@
 // document, and the backlog script runs beside a running Aleph.
 
 import { randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { computerName, hostName } from '../platform.js'
 
@@ -20,7 +20,8 @@ export interface DeviceIdentity {
 /**
  * This device for the workspace whose index lives in `dir`: read, or made
  * at its first open. Its name is read again at each open, so it follows the
- * computer's renames, and a read that fails keeps the last one.
+ * computer's renames, and a read that fails keeps the last one. The file is
+ * written whole, through a staged file renamed into place.
  */
 export function deviceIdentity(dir: string): DeviceIdentity {
   const path = join(dir, 'device.json')
@@ -33,7 +34,12 @@ export function deviceIdentity(dir: string): DeviceIdentity {
   }
   const id = typeof read.id === 'string' ? read.id : randomUUID()
   const name = computerName() ?? (typeof read.name === 'string' ? read.name : hostName())
-  if (id !== read.id || name !== read.name) writeFileSync(path, `${JSON.stringify({ id, name }, null, 2)}\n`)
+  if (id !== read.id || name !== read.name) {
+    // Through a staged file renamed into place: a write cut short leaves the id the file held.
+    const staged = `${path}.writing`
+    writeFileSync(staged, `${JSON.stringify({ id, name }, null, 2)}\n`)
+    renameSync(staged, path)
+  }
   return { id, name }
 }
 
