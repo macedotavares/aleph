@@ -1006,8 +1006,11 @@ come before its packs; joined then, the packs still to come read as empty, and
 the join took every block they hold out of the new computer's index, Home
 among them, and its first open wrote the files without them. The newest whole
 base is joined, even while a newer one arrives. A base still arriving reads as
-none: the computer seeds its own document, which merges with the others' once
-their logs come. A manifest from before the sizes reads as not whole, and the
+none: the computer seeds its own document. That merges with the others' only
+when it seeded the files they seeded: a seed reaches no log, so each computer's
+edits build on a seed the other lacks and wait there as pending, and neither
+takes the other's writes (known: #1378, `devices-seeded-apart.test.ts`). A
+manifest from before the sizes reads as not whole, and the
 writer writes a new base at its next upkeep. A pack the manifest names that is
 missing is an error (`readPack` throws), so a join never reads on past it.
 A write the org files don't hold reaches the log once the writes pause.
