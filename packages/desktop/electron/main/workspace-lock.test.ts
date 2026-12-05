@@ -1,8 +1,24 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { acquireWorkspaceLock } from './workspace-lock.js'
+import { acquireWorkspaceLock, type WorkspaceLock } from './workspace-lock.js'
+
+// A hook run before each write of the lock's text, which does nothing unless a test sets it.
+const writes = vi.hoisted(() => ({ hook: null as ((data: unknown) => void) | null }))
+
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>()
+  const writeSync = ((...args: Parameters<typeof fs.writeSync>) => {
+    writes.hook?.(args[1])
+    return (fs.writeSync as (...a: unknown[]) => number)(...args)
+  }) as typeof fs.writeSync
+  const writeFileSync: typeof fs.writeFileSync = (path, data, options) => {
+    writes.hook?.(data)
+    fs.writeFileSync(path, data, options)
+  }
+  return { ...fs, default: { ...fs, writeSync, writeFileSync }, writeSync, writeFileSync }
+})
 
 function withDirs<T>(fn: (org: string, lockDir: string) => T): T {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-workspace-lock-'))
@@ -61,6 +77,28 @@ describe('the workspace lock', () => {
       writeFileSync(lockFile(lockDir), `${process.ppid}\n`)
       if (lock.held) lock.release()
       expect(readdirSync(lockDir)).toHaveLength(1)
+    })
+  })
+
+  // Another copy of Aleph opening the same folder in the moment between the lock's making and its pid's writing: a lock
+  // made empty read as no owner, was taken over as stale, and both copies held it (backlog #1346).
+  it('is held by one of two openers racing for it', () => {
+    withDirs((org, lockDir) => {
+      let other: WorkspaceLock | null = null
+      let raced = false
+      writes.hook = (data) => {
+        if (data !== `${String(process.pid)}\n` || raced) return
+        raced = true
+        // The other opener, a live process of its own: our parent, the test runner.
+        other = acquireWorkspaceLock(org, lockDir, process.ppid)
+      }
+      try {
+        const mine = acquireWorkspaceLock(org, lockDir)
+        expect(other).not.toBeNull()
+        expect([mine.held, (other as WorkspaceLock | null)?.held].filter(Boolean)).toHaveLength(1)
+      } finally {
+        writes.hook = null
+      }
     })
   })
 })

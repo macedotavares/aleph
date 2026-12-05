@@ -8,10 +8,14 @@
 // another machine and lock it out.
 //
 // The lock file holds the owner's pid. A lock whose pid is gone (a crash, or
-// `app.exit`, which skips the quit handlers) is stale and taken over.
+// `app.exit`, which skips the quit handlers) is stale and taken over. The
+// lock is made already holding its pid: a staged file holding it, linked to
+// the lock's path, which fails when the lock exists. A lock made empty and
+// written after read as no owner to another opener in between, which took
+// it over as stale, and both held it (backlog #1346).
 
 import { createHash } from 'node:crypto'
-import { mkdirSync, openSync, readFileSync, realpathSync, rmSync, writeSync, closeSync } from 'node:fs'
+import { linkSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -53,26 +57,29 @@ function readOwner(file: string): number {
   }
 }
 
-export function acquireWorkspaceLock(folder: string, lockDir = DEFAULT_LOCK_DIR): WorkspaceLock {
+/** The workspace lock for `folder`, held by `pid`, this process by default. */
+export function acquireWorkspaceLock(folder: string, lockDir = DEFAULT_LOCK_DIR, pid = process.pid): WorkspaceLock {
   mkdirSync(lockDir, { recursive: true })
   const file = lockFileFor(folder, lockDir)
   for (let attempt = 0; attempt < 2; attempt++) {
+    const staged = `${file}.${String(pid)}.tmp`
     try {
-      const fd = openSync(file, 'wx')
-      writeSync(fd, `${process.pid}\n`)
-      closeSync(fd)
+      writeFileSync(staged, `${String(pid)}\n`)
+      linkSync(staged, file)
       return {
         held: true,
         release: () => {
-          if (readOwner(file) === process.pid) rmSync(file, { force: true })
+          if (readOwner(file) === pid) rmSync(file, { force: true })
         },
       }
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err
       const owner = readOwner(file)
-      if (owner === process.pid) return { held: true, release: () => rmSync(file, { force: true }) }
+      if (owner === pid) return { held: true, release: () => rmSync(file, { force: true }) }
       if (isAlive(owner)) return { held: false, ownerPid: owner }
       rmSync(file, { force: true })
+    } finally {
+      rmSync(staged, { force: true })
     }
   }
   return { held: false, ownerPid: readOwner(file) }
