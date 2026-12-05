@@ -888,7 +888,11 @@ for anything else, another version among them, and text by `textFragmentRoots`
 (`@aleph/org`'s `fragment.ts`): Org headings as the file reads them, the lines before
 the first as rows ahead of them, and any other text as an outline by its indent and
 list marks. The window's plain paste (`lib/plain-paste.ts`) and the main process's
-(`services/paste-rows.ts`) both call them.
+(`services/paste-rows.ts`) both call them. A pasted drawer's keys resolve through
+the load's own reader (`readFieldLookups`, `services/drawer-fields.ts`, backlog
+#1346), which leaves out the definitions in the trash, as a load does (EA4): a
+pasted `prop@<id>` key whose definition is in the trash becomes a field of its
+own, named after that definition.
 A list some of whose rows are drawn elsewhere or hidden (a field's search and
 Options under its Values setting, `lib/definition-rows.ts`) gives a row its
 whole list as siblings, for positions, and the rows drawn beside it
@@ -907,7 +911,9 @@ The rules this area keeps, and the tests that hold them:
 - **One paste reader** (`fragment.test.ts`, `rows-clipboard.test.ts`,
   `plain-paste.test.ts`, `paste-rows.test.ts`): the window and the main process
   read a paste with `readRowsClipboardPayload` and `textFragmentRoots`, never a
-  copy of their own.
+  copy of their own. A paste resolves a drawer's keys with the load's
+  `readFieldLookups` (`paste-rows.test.ts`'s pasted drawer, held to a load of
+  the saved files).
 
 ## A large write of your own
 

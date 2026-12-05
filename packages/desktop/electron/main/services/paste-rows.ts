@@ -60,7 +60,7 @@ import { namesColumn, normalizeNames } from './names.js'
 import { isInsideItself, movePlacement, removePlacement, stripOrgLinks } from './placements.js'
 import { calendarDepth, duplicateText } from './rows-clipboard.js'
 import { routeUnderTag } from './tag-containers.js'
-import { drawerFieldRow, fieldLookups, groupDrawerValues, type FieldLookups } from './drawer-fields.js'
+import { drawerFieldRow, groupDrawerValues, readFieldLookups, type FieldLookups } from './drawer-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { beginTaking, bringBack as bringBackTaken, isEmptied, isHeld, takeAwayMade } from './take-away.js'
 import { applyChildTags } from './tag-children.js'
@@ -92,7 +92,7 @@ interface Slot {
 /** What a paste has made so far. */
 interface Run {
   now: number
-  /** Drawer keys and the tag bindings, read once per paste, as the loader reads them. */
+  /** Drawer keys and the tag bindings, read once per paste through the loader's own reader: a definition in the trash names no field. */
   lookups: FieldLookups
   /** Tags to add once the subtrees are in, so seeding sees the template copies already there. */
   tags: Array<[string, string]>
@@ -352,7 +352,7 @@ export function copyRowsAt(ctx: Ctx, op: CopyOp): void {
   const payload = duplicateText(ctx, op.sources.map((s) => ({ placementId: s.placementId, blockId: s.blockId })))
   if (payload.rows.length !== op.sources.length) throw AppError.invalidInput('A row the copy names copies as nothing')
   const roots = parseFragment(payload.org, hostTimeZone()).roots
-  const run: Run = { now: op.at, lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [], origin: null, keepBoxes: true, ids: [...op.made] }
+  const run: Run = { now: op.at, lookups: readFieldLookups(db), tags: [], touched: [], refused: 0, headings: [], origin: null, keepBoxes: true, ids: [...op.made] }
   const receipt = emptyReceipt()
   for (const node of roots) {
     const row = insertNode(ctx, node, op.parentId, '', run)
@@ -397,7 +397,7 @@ function* placeRootsSteps(
 ): Generator<number, PastedRows, void> {
   const { db } = ctx
   const slot = resolveSlot(ctx, target)
-  const run: Run = { now: nowMs(), lookups: readLookups(db), tags: [], touched: [], refused: 0, headings: [], origin, keepBoxes: payload !== null }
+  const run: Run = { now: nowMs(), lookups: readFieldLookups(db), tags: [], touched: [], refused: 0, headings: [], origin, keepBoxes: payload !== null }
   const receipt = emptyReceipt()
 
   // A cut moves rows within the workspace it was cut in; anywhere else it is a copy.
@@ -699,7 +699,9 @@ function writeFields(
     // Each value the line lists, as a load reads it.
     const values = parsedRaw.map(([v, r]): [string, string | null] => (r !== null && !isLive(db, r) ? [v, null] : [v, r]))
     if (values.length === 0) continue
-    const row = drawerFieldRow(lookups, blockId, key, canonicalTags, values)
+    // A key naming a definition in the trash becomes a field of its own, named after that definition.
+    const named = trashedFieldName(db, key) ?? key
+    const row = drawerFieldRow(lookups, blockId, named, canonicalTags, values)
     insertProp.run(row.id, blockId, row.key, row.value, row.source, row.propertyId, now, now)
     const actualPropId = (findProp.get(blockId, row.key) as { id: string } | undefined)?.id ?? row.id
     values.forEach(([val, refId], pos) => {
@@ -790,15 +792,15 @@ function isEmptyRow(db: Database, blockId: string): boolean {
 
 // --- small reads ---------------------------------------------------------------
 
-function readLookups(db: Database): FieldLookups {
-  const propDefIds = new Set(statement(db, 'SELECT id FROM property_definitions', { pluck: true }).all() as string[])
-  const propDefNames = new Map<string, string>(
-    (
-      statement(db, 'SELECT pd.id AS id, b.content AS content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id')
-        .all() as Array<{ id: string; content: string }>
-    ).map(r => [r.id, r.content]),
-  )
-  return fieldLookups(propDefIds, propDefNames, statement(db, 'SELECT tag, property_id FROM tag_properties').all() as Array<{ tag: string; property_id: string }>)
+/** The name of the definition a `prop@<id>` key names, when that definition is in the trash; null otherwise. */
+function trashedFieldName(db: Database, key: string): string | null {
+  if (!key.startsWith('prop@')) return null
+  const named = statement(
+    db,
+    'SELECT b.content FROM blocks b JOIN property_definitions d ON d.id = b.id WHERE b.id = ? AND b.id IN (SELECT block_id FROM trash)',
+    { pluck: true },
+  ).get(key.slice('prop@'.length)) as string | undefined
+  return named ?? null
 }
 
 function blockExists(db: Database, id: string): boolean {

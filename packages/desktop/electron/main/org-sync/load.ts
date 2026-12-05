@@ -59,7 +59,7 @@ import { loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { restFieldsOwedTriggers, settleStoredSources } from '../services/tag-fields.js'
-import { drawerFieldRow, fieldLookups, groupDrawerValues, type FieldLookups } from '../services/drawer-fields.js'
+import { drawerFieldRow, groupDrawerValues, readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
 import { positionAfterLast } from '../services/positions.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
@@ -549,31 +549,6 @@ export interface TreeLookups extends FieldLookups {
   pendingTagTasks: Array<{ tagId: string; task: OrgTagTask }>
   /** Each tag block's `:CHILDREN:`, resolved once every tag is loaded. */
   pendingChildren: PendingChildren[]
-}
-
-/**
- * The definitions and the bindings, as a drawer key resolves against them.
- * Read once for the tree pass, which would otherwise be N+1. A definition in
- * the trash names no field: the writer keys its rows by their own names, so a
- * load keeps no reference into the trash (EA4).
- */
-export function readFieldLookups(db: Database): FieldLookups {
-  const propDefIds = new Set(
-    (db.prepare('SELECT id FROM property_definitions WHERE id NOT IN (SELECT block_id FROM trash)').all() as Array<{ id: string }>).map(
-      r => r.id,
-    ),
-  )
-  const propDefNames = new Map<string, string>(
-    (
-      db
-        .prepare(
-          'SELECT pd.id AS id, b.content AS content FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
-            'WHERE pd.id NOT IN (SELECT block_id FROM trash)',
-        )
-        .all() as Array<{ id: string; content: string }>
-    ).map(r => [r.id, r.content]),
-  )
-  return fieldLookups(propDefIds, propDefNames, db.prepare('SELECT tag, property_id FROM tag_properties').all() as Array<{ tag: string; property_id: string }>)
 }
 
 /** A heading of the tree pass, as it will be written. */

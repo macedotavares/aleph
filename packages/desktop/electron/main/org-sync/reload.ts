@@ -115,7 +115,6 @@ import {
   makeStub,
   readBindings,
   readDefinitions,
-  readFieldLookups,
   readTree,
   trashTemplateGhosts,
   writeBindings,
@@ -131,7 +130,7 @@ import {
   type TreeScope,
   type TreeStep,
 } from './load.js'
-import type { FieldLookups } from '../services/drawer-fields.js'
+import { readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
 
 /** The org file's text and the trash file's, as one version of the workspace. */
 export interface WorkspaceTexts {

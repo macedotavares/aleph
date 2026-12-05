@@ -13,7 +13,10 @@ import type { Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { duplicateRows, pasteRows, redoPasteRows, undoPasteRows } from './paste-rows.js'
 import { copyRows } from './rows-clipboard.js'
-import { addTag, createBlock, ensureTagContainer, findOrCreateTagBlock, setTaskState } from './blocks.js'
+import { addTag, createBlock, createPropertyDefinition, ensureTagContainer, findOrCreateTagBlock, setTaskState } from './blocks.js'
+import { trashBlock } from './trash.js'
+import { renderWorkspace } from '../org-sync/sync.js'
+import { renderTrash } from '../org-sync/trash-render.js'
 import { setTagTask } from './tag-tasks.js'
 import { getBlockView, setBlockView } from './views.js'
 import { present } from '../../../test-support/present.js'
@@ -256,6 +259,42 @@ describe('a paste of text from outside', () => {
       const milk = pasted.rows[0]!.blockId
       expect(contents(ctx, milk)).toEqual(['call ~Ana~'])
       expect(ctx.db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(milk)).toBe('todo')
+    })
+  })
+})
+
+describe('a pasted drawer', () => {
+  // A paste resolved a drawer's keys against every definition, the ones in the trash among them, where a load leaves
+  // those out (EA4): the pasted row's fields read differently from a load of the files it saved (backlog #1346).
+  it('reads its fields as a load of the saved files reads them', () => {
+    withCtx(ctx => {
+      const trashedDue = createPropertyDefinition(ctx, 'Due', 'free', false).id
+      trashBlock(ctx, trashedDue)
+      const due = createPropertyDefinition(ctx, 'Due', 'free', false).id
+      const mood = createPropertyDefinition(ctx, 'Mood', 'free', false).id
+      trashBlock(ctx, mood)
+      const pasted = paste(ctx, null, endOfPlans, `* A pasted row\n:PROPERTIES:\n:due: soon\n:prop@${mood}: calm\n:END:\n`)
+      const row = pasted.rows[0]?.blockId
+      const fields = (db: Ctx['db']) =>
+        db.prepare('SELECT key, property_id FROM block_properties WHERE block_id = ? ORDER BY key').raw().all(row) as Array<[string, string | null]>
+      expect(fields(ctx.db)).toEqual([
+        ['Due', due],
+        ['Mood', null],
+      ])
+      const saved = renderWorkspace(ctx.db)
+      const trash = renderTrash(ctx.db, saved.written).text
+      const dir = mkdtempSync(join(tmpdir(), 'aleph-paste-rows-load-'))
+      try {
+        const loaded = openDatabase(dir)
+        try {
+          loadWorkspace(loaded, saved.text, { trash })
+          expect(fields(loaded)).toEqual(fields(ctx.db))
+        } finally {
+          loaded.close()
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
     })
   })
 })
