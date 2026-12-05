@@ -974,6 +974,18 @@ past it, else every block. That holds while a load of the files a writer
 saved reads as its index in the document's form, which `document.test.ts`
 holds over random walks: a state the index keeps and the files can't
 joins the reader's projection, or `namesTrashed` (EA13d).
+A base is joined only whole (`DocumentFolder.baseState`, backlog #1346): its
+manifest names each pack's size in bytes (`sizes`), and a base counts as whole
+once every pack is there at that size, since sync tools land a file whole
+through a rename. Sync brings `.aleph/document/` file by file, so a manifest can
+come before its packs; joined then, the packs still to come read as empty, and
+the join took every block they hold out of the new computer's index, Home
+among them, and its first open wrote the files without them. The newest whole
+base is joined, even while a newer one arrives. A base still arriving reads as
+none: the computer seeds its own document, which merges with the others' once
+their logs come. A manifest from before the sizes reads as not whole, and the
+writer writes a new base at its next upkeep. A pack the manifest names that is
+missing is an error (`readPack` throws), so a join never reads on past it.
 A write the org files don't hold reaches the log once the writes pause.
 `devices.test.ts` holds two devices alike after each crossing of a walk,
 each device's document to its own index, and a third joining late, and
@@ -1006,7 +1018,9 @@ The rules this area keeps, and the tests that hold them:
   during a read in the jobs process); only a gesture moves it
   (`isGesture`, `activity-channels.test.ts`). A computer new
   to a workspace joins its document from the base and the logs, never seeding
-  its own (`WorkspaceDocument.join`).
+  its own (`WorkspaceDocument.join`). A base is joined only whole
+  (`baseState`, `document/folder.test.ts`, `devices-joining.test.ts`); a pack
+  the manifest names that is missing is an error.
 
 ## Launch, reload and the kept index
 

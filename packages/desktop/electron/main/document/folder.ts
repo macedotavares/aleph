@@ -3,7 +3,7 @@
 //
 //   .aleph/devices/<device>/device.json          its name, its kind, its part in the role (§6)
 //   .aleph/devices/<device>/log/2026-11/05.loro  its updates of a day
-//   .aleph/document/<version>/manifest.json      the base: the version it holds
+//   .aleph/document/<version>/manifest.json      the base: the version it holds, and each pack's size
 //   .aleph/document/<version>/pack-00.loro …     … and the whole document, 64 packs
 //
 // Every file has one writer: a device writes only into its own folder, and
@@ -80,7 +80,16 @@ export interface BaseManifest {
   by: string
   /** Each device's last day of log the base holds, `YYYY-MM/DD`. */
   logs: Record<string, string>
+  /** Each pack's size in bytes, by its number: a base is whole once every pack is there at its size. */
+  sizes: number[]
 }
+
+/**
+ * The bases in the folder as a computer about to join finds them: the newest
+ * whole one; else one still arriving, with how many of its packs are there
+ * whole and how many it names (null while its manifest has not come); else none.
+ */
+export type BaseState = { kind: 'whole'; manifest: BaseManifest } | { kind: 'arriving'; here: number; total: number | null } | { kind: 'none' }
 
 /** A device's log file, by its day. */
 export interface LogFile {
@@ -256,25 +265,63 @@ export class DocumentFolder {
 
   // --- the base -----------------------------------------------------------------
 
-  /** The newest base whose manifest is written, or null. */
+  /** The newest whole base, or null: a base whose packs have not all arrived reads as none. */
   latestBase(): BaseManifest | null {
+    const state = this.baseState()
+    return state.kind === 'whole' ? state.manifest : null
+  }
+
+  /**
+   * The bases as they stand (`BaseState`), newest first. A base is whole when
+   * its manifest reads, names a size for each of its packs, and each pack is
+   * there at that size: sync tools land a file whole through a rename, so a
+   * pack at its size is the pack written. A manifest with no sizes, from
+   * before they were written, reads as not whole; the writer writes a new
+   * base at its next upkeep.
+   */
+  baseState(): BaseState {
     let versions: string[]
     try {
-      versions = readdirSync(this.documentDir).filter(v => !v.endsWith('.partial')).sort()
+      versions = readdirSync(this.documentDir).filter(v => !v.endsWith('.partial') && !v.startsWith('.')).sort().reverse()
     } catch (err) {
       // why: a folder no device has seeded yet has no base; any other failure is printed, since the folder then reads as holding none.
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[document] the bases could not be listed:', err)
-      return null
+      return { kind: 'none' }
     }
-    for (const v of versions.reverse()) {
+    let arriving: BaseState | null = null
+    for (const v of versions) {
+      const found = this.baseFound(v)
+      if (found.kind === 'whole') return found
+      arriving ??= found
+    }
+    return arriving ?? { kind: 'none' }
+  }
+
+  /** One base, whole or still arriving. */
+  private baseFound(version: string): Exclude<BaseState, { kind: 'none' }> {
+    let manifest: BaseManifest | null = null
+    try {
+      manifest = JSON.parse(readFileSync(join(this.documentDir, version, 'manifest.json'), 'utf8')) as BaseManifest
+    } catch (err) {
+      // why: a base's manifest is written before the base takes its name, so one missing is a sync still arriving; a manifest that won't parse is printed.
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the manifest of base ${version} could not be read:`, err)
+    }
+    const sizes = manifest !== null && Array.isArray(manifest.sizes) && manifest.sizes.length === manifest.packs ? manifest.sizes : null
+    let here = 0
+    for (let p = 0; p < (manifest?.packs ?? 0); p++) {
       try {
-        return JSON.parse(readFileSync(join(this.documentDir, v, 'manifest.json'), 'utf8')) as BaseManifest
+        if (statSync(this.packPath(version, p)).size === sizes?.[p]) here++
       } catch (err) {
-        // why: a base's manifest is written before the base takes its name, so one missing is a sync still arriving and an older base serves; a manifest that won't parse is printed.
-        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the manifest of base ${v} could not be read:`, err)
+        // why: a pack missing is one still arriving; any other failure is printed, since the base then reads as not whole.
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] pack ${String(p)} of base ${version} could not be read:`, err)
       }
     }
-    return null
+    if (manifest !== null && sizes !== null && here === manifest.packs) return { kind: 'whole', manifest }
+    return { kind: 'arriving', here, total: manifest?.packs ?? null }
+  }
+
+  private packPath(version: string, pack: number): string {
+    return join(this.documentDir, version, `pack-${String(pack).padStart(2, '0')}.loro`)
   }
 
   /** A base being written: its packs go into a folder of their own until its manifest completes it. */
@@ -284,8 +331,11 @@ export class DocumentFolder {
     mkdirSync(dir, { recursive: true })
   }
 
-  writePack(version: string, pack: number, records: readonly DocumentRecord[]): void {
-    writeFileSync(join(this.documentDir, `${version}.partial`, `pack-${String(pack).padStart(2, '0')}.loro`), encodeRecords(records))
+  /** One pack of a base being written; its size in bytes, which the manifest names. */
+  writePack(version: string, pack: number, records: readonly DocumentRecord[]): number {
+    const bytes = encodeRecords(records)
+    writeFileSync(this.packPath(`${version}.partial`, pack), bytes)
+    return bytes.length
   }
 
   /** A base begun and left unfinished, gone. */
@@ -310,10 +360,16 @@ export class DocumentFolder {
     return out
   }
 
-  /** One pack of a base's: the snapshots of its 64 buckets, each followed by what it held still waiting for an operation it builds on; none when the pack is missing. */
+  /**
+   * One pack of a base's: the snapshots of its 64 buckets, each followed by
+   * what it held still waiting for an operation it builds on. A pack the
+   * manifest names that is missing throws: a join reading on would take the
+   * base for whole and leave out every block the pack holds.
+   */
   readPack(manifest: BaseManifest, pack: number): DocumentRecord[] {
-    const path = join(this.documentDir, manifest.version, `pack-${String(pack).padStart(2, '0')}.loro`)
-    return existsSync(path) ? decodeRecords(readFileSync(path)) : []
+    const path = this.packPath(manifest.version, pack)
+    if (!existsSync(path)) throw new Error(`pack ${String(pack)} of base ${manifest.version} is missing`)
+    return decodeRecords(readFileSync(path))
   }
 }
 

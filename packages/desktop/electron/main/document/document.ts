@@ -153,16 +153,14 @@ export function documentSeeded(dir: string): boolean {
 }
 
 /**
- * Whether the workspace's document waits for a join (§8): this computer's
- * isn't seeded while the folder holds a base another wrote. The session
- * hands such an open to the jobs process (EA15b part 8b), read here without
- * opening the session's stores; anything unreadable answers false, and the
- * open settles it in place.
+ * Whether the workspace's document waits for a join (§8): this computer's isn't seeded while the folder holds a base
+ * another wrote, whole or still arriving. The session hands such an open to the jobs process (EA15b part 8b), read
+ * here without opening the session's stores; anything unreadable answers false, and the open settles it in place.
  */
 export function joinWaiting(dir: string, folder: string): boolean {
   try {
     if (documentSeeded(dir)) return false
-    return new DocumentFolder(folder, 'probe').latestBase() !== null
+    return new DocumentFolder(folder, 'probe').baseState().kind !== 'none'
   } catch { // why: a probe; anything unreadable answers false, and the open settles the join in place.
     return false
   }
@@ -202,8 +200,8 @@ export class WorkspaceDocument {
   private scheduled = false
   /** The seed's plan while it runs, and the next bucket it takes. */
   private seeding: { plan: SeedPlan; next: number; peer: bigint } | null = null
-  /** The base being written, the next pack, and each device's last day of log it holds. */
-  private basing: { version: string; next: number; logs: Record<string, string> } | null = null
+  /** The base being written, the next pack, each device's last day of log it holds, and the packs' sizes so far. */
+  private basing: { version: string; next: number; logs: Record<string, string>; sizes: number[] } | null = null
   private closed = false
   /** When the folder's upkeep last ran, and on which day. */
   private upkept: { at: number; day: string } | null = null
@@ -1500,7 +1498,7 @@ export class WorkspaceDocument {
     const version = `${stamp}-${this.identity.id.slice(0, 8)}`
     const logs = Object.fromEntries(Object.entries(this.heardVersion()).map(([device, [day]]) => [device, day]))
     logs[this.identity.id] ??= this.folder.logFile(at, this.opts.zone).day
-    this.basing = { version, next: 0, logs }
+    this.basing = { version, next: 0, logs, sizes: [] }
     this.folder.beginBase(version)
     this.schedule()
   }
@@ -1521,7 +1519,7 @@ export class WorkspaceDocument {
       records.push([bucket, whole.snapshot])
       if (whole.pending !== undefined) records.push([bucket, whole.pending])
     }
-    this.folder.writePack(b.version, pack, records)
+    b.sizes.push(this.folder.writePack(b.version, pack, records))
     b.next++
     if (b.next * PACK_BUCKETS < this.store.n) return
     this.basing = null
@@ -1532,6 +1530,7 @@ export class WorkspaceDocument {
       made: this.now(),
       by: this.identity.id,
       logs: b.logs,
+      sizes: b.sizes,
     })
     this.holdBase(b.version)
   }
