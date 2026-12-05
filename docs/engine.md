@@ -512,7 +512,7 @@ naming it (`gatherHolders`, `Catching.fields`). The rename moves every holder's
 count as a change to the holder's file while the definition is live
 (`whenChanged`): a live definition's heading reads its name from the definition.
 A definition into or out of the trash leaves its holders' headings as they were:
-a heading links a definition in the trash as it links a live one (backlog #1366). The heading's
+a heading links a definition in the trash as it links a live one (backlog #1366), and the save renders none of them. The heading's
 `:PROPERTY:` names the definition by its id throughout, so a read of a holder still
 behind takes no old name, and the label note keeps nothing a load needs for it.
 

@@ -1352,8 +1352,8 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
   // name it in `:HIDDEN:` or a view. A renamed one's holders' property
   // headings write its name and catch up by steps, as a value's label does
   // (v44, `gatherHolders`): the heading's link names it by its id
-  // throughout, whatever its label says (docs/plans/leaner-files.md). One into or out of the trash changes its holders' headings
-  // at once: a definition the file leaves out is named by its key alone.
+  // throughout, whatever its label says (docs/plans/leaner-files.md). One into or out of the trash leaves its holders'
+  // headings as they were (backlog #1366); one gone for good reaches them through its rows (`fieldsOfGoneDefinitions`).
   const keys = keysBefore === null || blocks.size > 0 ? definitionKeys(db) : keysBefore
   let definitions = false
   if (keysBefore !== null && keys !== keysBefore) {
@@ -1369,18 +1369,6 @@ export function touchedFiles(db: Database, recorded: Recorded, keysBefore: Map<s
         )
         .pluck()
         .all({ named }) as string[]) {
-        blocks.add(id)
-      }
-    }
-    const shown = moved.filter(id => keysBefore.has(id) !== keys.has(id))
-    if (shown.length > 0) {
-      for (const id of db
-        .prepare(
-          'SELECT DISTINCT bp.block_id FROM block_properties bp WHERE bp.property_id IN (SELECT value FROM json_each(?)) ' +
-            'AND EXISTS (SELECT 1 FROM block_property_values v WHERE v.property_id = bp.id)',
-        )
-        .pluck()
-        .all(json(shown)) as string[]) {
         blocks.add(id)
       }
     }
