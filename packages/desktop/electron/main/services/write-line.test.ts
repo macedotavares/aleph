@@ -555,6 +555,27 @@ describe('a large write in slices', () => {
     await expect(answer).resolves.toMatchObject({ receipts: { length: 120 } })
   })
 
+  // A step's throw went to the answer's promise, and the transaction around it committed the steps before it: a
+  // refused write half kept (backlog #1346).
+  it('a step that throws inside a transaction already open rolls the transaction back', async () => {
+    const { db, ctx } = index()
+    const { hooks } = hooked()
+    const line = new WriteLine(hooks, { sliceMs: 0 })
+    let answer: Promise<unknown> | undefined
+    const outer = () => {
+      db.transaction(() => {
+        answer = line.long(db, refused(outlineEditSteps(ctx, making(120)), 60), plain)
+      })()
+    }
+    try {
+      expect(outer).toThrow('refused')
+      expect(underHome(db)).toBe(1)
+      expect(db.inTransaction).toBe(false)
+    } finally {
+      await answer?.catch(() => undefined)
+    }
+  })
+
   it('starts nothing while the session is not ready, and starts at resume()', async () => {
     const { db, ctx } = index()
     const { seen, hooks } = hooked()

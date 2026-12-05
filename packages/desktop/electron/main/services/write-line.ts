@@ -253,19 +253,14 @@ export class WriteLine {
   /**
    * Runs `steps` in one transaction, a slice a tick; the promise is the
    * call's answer. `asCaller` wraps each slice in the window whose call it
-   * is. Inside a transaction already open it runs in one go. It waits for
+   * is. Inside a transaction already open it runs in one go, and a step's
+   * throw is thrown there, so that transaction rolls back. It waits for
    * the session to be ready, and for a large write running before it.
    * Under a reservation (`reserve`) it starts at once, as when nothing runs.
    */
   long<T>(db: Database, steps: WriteSteps<T>, asCaller: <R>(fn: () => R) => R): Promise<T> {
-    if (this.running === null && db.inTransaction) {
-      try {
-        return Promise.resolve(runSteps(steps.steps))
-      } catch (err) {
-        // why: the error goes to the caller's promise, as every answer of `long` does.
-        return Promise.reject(err)
-      }
-    }
+    // A step's throw goes to the transaction around it, which rolls back: a refused write is never half kept.
+    if (this.running === null && db.inTransaction) return Promise.resolve(runSteps(steps.steps))
     return new Promise<T>((resolve, reject) => {
       const start = () => this.start(db, steps, asCaller, resolve, reject)
       /** Started now, or held for the session: a save in flight lands first, a take ends first. */
