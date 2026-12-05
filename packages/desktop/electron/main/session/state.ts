@@ -10,8 +10,9 @@ import { WriteLine } from '../services/write-line.js'
 import { forgetTagLineage } from '../services/tag-lineage.js'
 import { keptTaking, markTaking, refusedTaking } from '../services/take-away.js'
 import { EncodedText, markIndexDirty } from '../org-file-state.js'
+import { readAheadIfAny } from '../open-workspace.js'
 import { PhoneCaptures } from '../phone-captures.js'
-import { type SessionOpen } from './context.js'
+import { type SessionOpen, UNREAD_FIRST_MS } from './context.js'
 
 /**
  * From how many bytes of rendered text a save's ids and writes go through
@@ -230,6 +231,11 @@ export function installState(s: SessionOpen): void {
   s.watchPoll = null
   /** The phone's captures (M2), filed as they arrive: watched while the file is. */
   s.captures = new PhoneCaptures(s.folder, (file) => s.fileFromPhone(file))
+  /** What the open couldn't read (#1345), each read again once its first wait is out. */
+  const now = Date.now()
+  s.unread = new Map([...s.opened.unread].map(([key, code]) => [key, { code, wait: UNREAD_FIRST_MS, next: now + UNREAD_FIRST_MS }]))
+  /** The files the index holds back: those it couldn't write are written once they read (`releaseHeld`). */
+  s.held = new Set(readAheadIfAny(s.opened.db))
 
   s.cancel = () => {
     // A take's import in the jobs process goes with the session's timers;

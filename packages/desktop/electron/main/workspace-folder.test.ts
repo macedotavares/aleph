@@ -4,12 +4,18 @@
 // found changed (`changedFiles`), each read as bytes and hashed once
 // (EA15b part 4, E49).
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blobId, type OrgFileRecord } from './org-file-state.js'
-import { LastWritten, changedFiles, recordOf, stageTextsSync, stamped } from './workspace-folder.js'
+import { LastWritten, changedFiles, listOrgFiles, listWholeFolder, recordOf, stageTextsSync, stamped } from './workspace-folder.js'
+import { readEverything, refuseList, refuseReads, refuseStat } from '../../test-support/unreadable-files.js'
+
+// A place or a file that won't read for any user (`unreadable-files.ts`), for the unread cases (#1345).
+vi.mock('node:fs', async (original) =>
+  (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+)
 
 let dir: string
 
@@ -18,6 +24,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  readEverything()
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -154,7 +161,7 @@ describe('the files found changed, read as bytes and hashed once (E49)', () => {
       expect(found.has('home.org')).toBe(false)
       // Recorded by its text's blob, the file touched again is no change.
       const same: string[] = []
-      expect(changedFiles(dir, new Map([['home.org', stamped(dir, 'home.org', blobs.get('home.org')!)]]), every, new Map([['home.org', { size: bytes.length, mtimeMs: 0 }]]), path => same.push(path)).size).toBe(0)
+      expect(changedFiles(dir, new Map([['home.org', stamped(dir, 'home.org', blobs.get('home.org')!)]]), every, { files: new Map([['home.org', { size: bytes.length, mtimeMs: 0 }]]), unread: new Map() }, path => same.push(path)).size).toBe(0)
       expect(same).toEqual(['home.org'])
     }
   })
@@ -166,5 +173,69 @@ describe('the files found changed, read as bytes and hashed once (E49)', () => {
     expect(copies.read('home.org')).toBe(text)
     expect(copies.read('tags.org')).toBe('* Tags\n')
     expect(copies.rendered('home.org')).toBeNull()
+  })
+})
+
+describe('a place or a file the listing can’t read (#1345)', () => {
+  const MONTH = 'library/2026-10.org'
+  const every = () => true
+  /** home.org and a Library month, written and recorded, as a save leaves them. */
+  function folder(): Map<string, OrgFileRecord> {
+    mkdirSync(join(dir, 'library'))
+    writeFileSync(join(dir, 'home.org'), '* Home\n')
+    writeFileSync(join(dir, MONTH), '* A page of October\n')
+    return new Map([
+      ['home.org', recordOf(dir, 'home.org', '* Home\n')],
+      [MONTH, recordOf(dir, MONTH, '* A page of October\n')],
+    ])
+  }
+
+  it('names a place that won’t list unread, and a missing one not at all', () => {
+    folder()
+    refuseList(join(dir, 'library'))
+    const listing = listOrgFiles(dir)
+    expect(listing.unread).toEqual(new Map([['library', 'EACCES']]))
+    expect([...listing.files.keys()]).toEqual(['home.org'])
+  })
+
+  it('leaves a recorded file under a place that won’t list out of the result, and names the place', () => {
+    const records = folder()
+    refuseList(join(dir, 'library'))
+    const unread = new Map<string, string>()
+    expect(changedFiles(dir, records, every, undefined, undefined, undefined, undefined, unread)).toEqual(new Map())
+    expect(unread).toEqual(new Map([['library', 'EACCES']]))
+  })
+
+  it('leaves a recorded file whose read fails out of the result, with its code; a removed one is still gone', () => {
+    const records = folder()
+    writeFileSync(join(dir, MONTH), '* A page, edited in Emacs\n')
+    utimesSync(join(dir, MONTH), new Date(Date.now() + 5000), new Date(Date.now() + 5000))
+    refuseReads(join(dir, MONTH), 'EIO')
+    rmSync(join(dir, 'home.org'))
+    const unread = new Map<string, string>()
+    expect(changedFiles(dir, records, every, undefined, undefined, undefined, undefined, unread)).toEqual(new Map([['home.org', null]]))
+    expect(unread).toEqual(new Map([[MONTH, 'EIO']]))
+  })
+
+  it('names a listed file whose size and time won’t read unread, and keeps it out of the result', () => {
+    const records = folder()
+    refuseStat(join(dir, MONTH))
+    const listing = listOrgFiles(dir)
+    expect(listing.unread).toEqual(new Map([[MONTH, 'EIO']]))
+    const unread = new Map<string, string>()
+    expect(changedFiles(dir, records, every, listing, undefined, undefined, undefined, unread)).toEqual(new Map())
+    expect(unread).toEqual(new Map([[MONTH, 'EIO']]))
+  })
+
+  it('refuses a listing of the whole folder while a place won’t list', () => {
+    folder()
+    refuseList(join(dir, 'library'))
+    let thrown: unknown = null
+    try {
+      listWholeFolder(dir)
+    } catch (err) {
+      thrown = err
+    }
+    expect(thrown).toMatchObject({ code: 'EACCES' })
   })
 })

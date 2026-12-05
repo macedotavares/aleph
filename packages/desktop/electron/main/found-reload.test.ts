@@ -44,14 +44,16 @@ import { createWorkspaceSession, type WorkspaceSession } from './workspace-sessi
 import { TRASH_FILE } from './workspace-trash.js'
 import { holderLabels } from '../../test-support/org-text.js'
 import { sleep, waitUntil, GIT } from '../../test-support/session-waits.js'
+import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 
 /** On, a session started gets a watch that hears nothing: only its poll, every 5 s, finds a change. */
 const watching = vi.hoisted(() => ({ off: false }))
+/** And a file whose reads fail for any user (`unreadable-files.ts`), for the unread case (#1345). */
 vi.mock('node:fs', async original => {
   const fs = await original<typeof import('node:fs')>()
-  return {
+  return (await import('../../test-support/unreadable-files.js')).withUnreadable({
     ...fs,
     watch: (...args: Parameters<typeof fs.watch>) =>
       watching.off
@@ -62,7 +64,7 @@ vi.mock('node:fs', async original => {
             close() {},
           } as unknown as ReturnType<typeof fs.watch>)
         : fs.watch(...args),
-  }
+  })
 })
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
@@ -124,6 +126,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  readEverything()
   for (const s of open.splice(0)) s.close()
   watching.off = false
   vi.restoreAllMocks()
@@ -605,6 +608,27 @@ describe('files changed outside Aleph, read in the jobs process', () => {
     expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
     expect(stagedLeft()).toEqual([])
     expect(error.mock.calls.filter(call => APART.test(String(call[0])))).toEqual([])
+  })
+
+  // #1345 (docs/plans/unread-files.md): a file the job can't read is unread, with the read's code. Its page stays,
+  // nothing reads it again until its wait is out, and it loads once it reads.
+  it('a file the job can’t read keeps its rows, is not asked again at once, and loads once it reads', { timeout: 30_000 }, async () => {
+    const jobs = hostHere()
+    const s = await started(jobs.host)
+    const edited = readFileSync(month, 'utf8').replace('A page of October', 'A page, edited in Emacs')
+    refuseReads(month)
+    writeFileSync(month, edited)
+    await until(() => jobs.answers.length === 1)
+    expect(jobs.answers[0]).toMatchObject([{ path: MONTH, state: 'unread', code: 'EACCES' }])
+    await sleep(2_000)
+    expect(jobs.answers).toHaveLength(1)
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(heard).toHaveLength(0)
+    readEverything()
+    await until(() => contentOf(s, PAGE) === 'A page, edited in Emacs', 15_000)
+    expect(jobs.answers.at(-1)).toMatchObject([{ path: MONTH, state: 'found' }])
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+    expect(stagedLeft()).toEqual([])
   })
 
   // EA15b part 4c, decision 6. The Library's October holds eight pages of

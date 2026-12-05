@@ -46,6 +46,24 @@ of one is refused, as a new heading or other names for one are (#1308,
 `calendar-stays.test.ts`). The folder is Root, which no file holds: a load makes it
 from Home's creation. Files the layout doesn't name are left out of the load.
 
+A place or a file Aleph can't read is unread (#1345, `workspace-folder.ts`):
+`calendar/`, `library/` or the folder that won't list, a listed file whose size and
+time won't read, or a file whose size or time moved that won't read, with any error
+but a missing one (`EACCES`, `EIO`, an iCloud file that couldn't download). Only a
+missing file is gone. An unread file keeps its rows, its record and Aleph's copy of
+it: an open keeps the index's rows of it, and a reload leaves them alone. Every pass
+tries it again: the watch, the 5 s poll and each save list the folder, and a file
+whose read failed is read again after 5 s, then after twice the wait each time it
+fails again, up to a minute (`listFolder`, `noteUnread` in `session/outside.ts`).
+Each failure is logged once, and its end once. No save writes an unread file
+(`holdUnread` in `session/save.ts`): it leaves the landing and waits in
+`org_files_ahead`, as a computer that doesn't write the files holds its own, and once
+it reads again the writer renders it, after the reload that merges by heading what
+changed in it outside Aleph (`releaseHeld`). A load of the whole folder refuses a
+place or a file it can't read (`wholeListing`): a rebuild, the reload's rebuild and
+the scripts. A held file found changed at an open is taken as an edit the files lack:
+History keeps the index's version, and the index is built again from the files.
+
 A heading with no drawer whose whole text is one link is a placement line
 (`CLAUDE.md`, rule 2): `[[id:…]]` places its node, `[[ref:…]]` places it as
 a reference, and a tag's `Fields` binding is one. Aleph writes each with its
@@ -374,7 +392,9 @@ The rules this area keeps, and the tests that hold them:
   changed outside Aleph (`save-away.test.ts`). A save that flew through the
   thread pool asks the same at its landing, whoever lands it (`metOutside`,
   `save-pool.test.ts`), and the idle check's job asks the folder again
-  before the render that heals (`idle-check.test.ts`).
+  before the render that heals (`idle-check.test.ts`). A file the last pass
+  couldn't read is the exception to the full render: no save writes it, and
+  it is held until it reads again (`holdUnread`, `unread-files.test.ts`).
 
 ## A rename's catch-up
 
@@ -1044,6 +1064,13 @@ The rules this area keeps, and the tests that hold them:
   read is asked for with its rows (`open`); a list written between two
   neighbours from files read in part holds every row the index places
   between them where a row that stays is placed again (`runAsks`).
+- **A file the reload can't read** (`unread-files.test.ts`,
+  `workspace-folder.test.ts`, `found-job.test.ts`, `found-reload.test.ts`'s
+  unread case, `open-workspace.test.ts`'s unread cases): only a missing file
+  is gone. A new place that lists or reads the folder's files takes any other
+  failure as unread, keeps the rows and joins `noteUnread`. A new path that
+  writes the folder's org files leaves out the unread ones (`holdUnread`,
+  `writeWorkspaceFiles`' `unread`).
 
 ## The window's own page
 

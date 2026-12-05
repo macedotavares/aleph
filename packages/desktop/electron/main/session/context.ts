@@ -29,7 +29,7 @@ import type { RebuildBehind, StartRebuild } from '../rebuild-behind.js'
 import type { RunningJob, WorkspaceJobs } from '../workspace-jobs.js'
 import { type FoundFile } from '../found-job.js'
 import { EncodedText, readOrgFileRecords, type OrgFileRecord, type Unwritten } from '../org-file-state.js'
-import { LastWritten, listOrgFiles, type FolderChanges, type OrgFileStamp } from '../workspace-folder.js'
+import { LastWritten, type FolderChanges, type FolderListing, type OrgFileStamp } from '../workspace-folder.js'
 import type { SaveBytes } from '../save-bytes.js'
 import { WorkspaceCopies } from '../workspace-files.js'
 import { TrashFile } from '../workspace-trash.js'
@@ -88,6 +88,22 @@ export const WATCH_SETTLE_MS = 300
 
 /** How many quiet stretches a file that doesn't end its last line gets to finish. */
 export const WATCH_WAITS = 3
+
+/**
+ * A file the folder couldn't read is read again after this long, then after
+ * twice the wait each time it fails again, up to `UNREAD_MAX_MS` (#1345,
+ * docs/plans/unread-files.md). A place that won't list is tried at every
+ * listing: a listing costs little.
+ */
+export const UNREAD_FIRST_MS = 5_000
+export const UNREAD_MAX_MS = 60_000
+
+/** A place or a file the folder couldn't read: the error's code, the wait before the next read, and when that read is due. */
+export interface UnreadEntry {
+  code: string
+  wait: number
+  next: number
+}
 
 /** Hears the index reloaded from the file. Given by the app, which tells the windows. */
 export type ReloadListener = (reload: WorkspaceReload) => void
@@ -302,6 +318,10 @@ export interface SessionOpen {
   watchPoll: NodeJS.Timeout | null
   captures: PhoneCaptures
   cancel: () => void
+  /** What the folder couldn't read, by a place or a file's path (#1345). */
+  unread: Map<string, UnreadEntry>
+  /** The files a save held back since they couldn't be read: written once they read (`releaseHeld`). */
+  held: Set<string>
   // `./save.ts`
   divergence: (path: string, saved: string, full: string) => void
   commitNow: (changes: FolderChanges, trash: RenderedTrash, unwritten: Unwritten) => void
@@ -325,30 +345,33 @@ export interface SessionOpen {
   checkSaved: () => void
   scheduleIdleCheck: () => void
   // `./outside.ts`
-  outside: (listing?: Map<string, OrgFileStamp>, blobs?: Map<string, string>, found?: Map<string, Uint8Array>) => Map<string, string | null>
+  listFolder: () => FolderListing
+  noteUnread: (found: ReadonlyMap<string, string>, scope: ReadonlySet<string> | null) => void
+  releaseHeld: () => void
+  outside: (listing?: FolderListing, blobs?: Map<string, string>, found?: Map<string, Uint8Array>) => Map<string, string | null>
   outsideAmong: (paths: readonly string[]) => number
   takeNamed: (
     changed: ReadonlyMap<string, Found | null>,
     named: (path: string, blob: string | null) => boolean,
     namedTrash: (hash: string) => boolean,
   ) => string[]
-  foundHere: (listing?: ReturnType<typeof listOrgFiles>) => Map<string, Found | null>
-  foundAway: (files: readonly FoundFile[]) => Map<string, Found | null>
+  foundHere: (listing?: FolderListing) => Map<string, Found | null>
+  foundAway: (files: readonly FoundFile[], listing?: FolderListing) => Map<string, Found | null>
   keepFound: (files: ReadonlyMap<string, Found | null>) => void
   textsOf: (files: ReadonlyMap<string, Found | null>) => Map<string, string | null>
-  movedIn: (listing: ReadonlyMap<string, OrgFileStamp>) => { paths: string[]; bytes: number }
+  movedIn: (listing: FolderListing) => { paths: string[]; bytes: number }
   dropFound: (label: string) => void
   // `./reload.ts`
   reloadFiles: (
     final: boolean,
-    listing: ReturnType<typeof listOrgFiles> | undefined,
+    listing: FolderListing | undefined,
     wait: boolean,
     away?: { files: readonly FoundFile[]; ms: number },
   ) => ReloadResult | Promise<ReloadResult | null>
-  reloadFromFile: (final: boolean, listing?: ReturnType<typeof listOrgFiles>) => ReloadResult
+  reloadFromFile: (final: boolean, listing?: FolderListing) => ReloadResult
   heldTrash: (written?: () => Carried) => string
   lastText: () => string
-  saveOrMerge: (wait?: boolean, listing?: ReturnType<typeof listOrgFiles>) => void
+  saveOrMerge: (wait?: boolean, listing?: FolderListing) => void
   // `./swap.ts`
   releaseIndex: () => void
   takeIndex: (next: Database, intoIndex?: boolean) => void
@@ -365,6 +388,6 @@ export interface SessionOpen {
   startWatching: () => void
   watchSoon: (waited: number) => void
   stopReading: () => void
-  readAway: (listing: ReturnType<typeof listOrgFiles>, moved: readonly string[], waited: number) => void
+  readAway: (listing: FolderListing, moved: readonly string[], waited: number) => void
   afterReading: (again: boolean) => void
 }

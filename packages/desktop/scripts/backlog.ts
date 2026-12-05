@@ -66,7 +66,7 @@ import { joinFolder, namedByLayout, scanSections } from '@aleph/org'
 import { openDatabase } from '../electron/main/db/index.js'
 import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
-import { listOrgFiles, readOrgTexts, writeOrgFiles } from '../electron/main/workspace-folder.js'
+import { listWholeFolder, readOrgTexts, writeOrgFiles } from '../electron/main/workspace-folder.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type WorkspaceOp } from '@aleph/shared'
 import { applyOp, resolveRef } from '../electron/main/services/workspace-ops.js'
@@ -120,7 +120,7 @@ const same = (a: Files, b: Files) => a.trash === b.trash && changes(a, b).size =
 
 /** The workspace in `folder`: the org files a load reads, and the trash file. */
 export function readFiles(folder: string): Files {
-  const org = readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))
+  const org = readOrgTexts(folder, [...listWholeFolder(folder).keys()].filter(namedByLayout))
   return { org, trash: readTrash(folder), zone: homeTimeZone(folder) }
 }
 

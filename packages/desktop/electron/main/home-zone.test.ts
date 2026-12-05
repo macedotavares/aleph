@@ -18,7 +18,7 @@ import { reloadByHeading } from './org-sync/reload.js'
 import { renderFiles } from './org-sync/file-scope.js'
 import { renderFolder } from './org-sync/sync.js'
 import { writeFolderText } from './org-sync/test-support.js'
-import { listOrgFiles, readOrgTexts } from './workspace-folder.js'
+import { listWholeFolder, readOrgTexts } from './workspace-folder.js'
 import { homeTimeZone, settingsPath, writeWorkspaceSettings } from './workspace-settings.js'
 
 const LISBON = 'Europe/Lisbon'
@@ -101,7 +101,7 @@ function open(index: string, folder: string, zone: string) {
 
 /** The folder's org files, by path. */
 function filesOf(folder: string): Map<string, string> {
-  return readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))
+  return readOrgTexts(folder, [...listWholeFolder(folder).keys()].filter(namedByLayout))
 }
 
 const times = (db: ReturnType<typeof open>['db'], id: string) =>

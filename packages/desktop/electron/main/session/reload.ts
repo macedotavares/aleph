@@ -25,7 +25,7 @@ import { openWorkspaceIndex } from '../open-workspace.js'
 import { type FoundFile } from '../found-job.js'
 import { LOAD_STAMP } from '../org-sync/load-version.js'
 import { readIndexZone, readOrgFileRecords, recordFound, type OrgFileRecord } from '../org-file-state.js'
-import { listOrgFiles, readOrgTexts, stampsOf, withChanges } from '../workspace-folder.js'
+import { listWholeFolder, readOrgTexts, stampsOf, withChanges, type FolderListing } from '../workspace-folder.js'
 import { recordFile } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord, trashToLoad } from '../workspace-trash.js'
 import { renderTrash, type Carried } from '../org-sync/trash-render.js'
@@ -109,7 +109,7 @@ export function installReload(s: SessionOpen): void {
    */
   s.reloadFiles = (
     final: boolean,
-    listing: ReturnType<typeof listOrgFiles> | undefined,
+    listing: FolderListing | undefined,
     wait: boolean,
     away?: { files: readonly FoundFile[]; ms: number },
   ): ReloadResult | Promise<ReloadResult | null> => {
@@ -121,7 +121,7 @@ export function installReload(s: SessionOpen): void {
     const baseRead = new Map<string, string>()
     // Each changed file's blob id and bytes come from its one read: its
     // record, its copy, the role's file and History take them (EA15b part 4, E49).
-    const changed = away === undefined ? s.foundHere(listing) : s.foundAway(away.files)
+    const changed = away === undefined ? s.foundHere(listing) : s.foundAway(away.files, listing)
     if (changed.size === 0) return 'unchanged'
     // The devices' files first: a writer that another computer's file
     // says has lost the role finds out before it reads a file (EA13b, §6).
@@ -518,7 +518,7 @@ export function installReload(s: SessionOpen): void {
   }
 
   /** A reload that holds the process: a save that lands on return, a catch-up's landing, History opening. It runs in one go. */
-  s.reloadFromFile = (final: boolean, listing?: ReturnType<typeof listOrgFiles>): ReloadResult => {
+  s.reloadFromFile = (final: boolean, listing?: FolderListing): ReloadResult => {
     const result = s.reloadFiles(final, listing, true)
     if (result instanceof Promise) throw new Error('a reload that holds the process ran in slices')
     return result
@@ -587,7 +587,7 @@ export function installReload(s: SessionOpen): void {
       const fresh = openDatabase(scratch)
       try {
         const found = readTrashFile(s.folder)
-        const files = readOrgTexts(s.folder, [...listOrgFiles(s.folder).keys()].filter(namedByLayout))
+        const files = readOrgTexts(s.folder, [...listWholeFolder(s.folder).keys()].filter(namedByLayout))
         loadFiles(fresh, joinFolder(files).text, { zone: readIndexZone(s.db), trash: found.kind === 'text' ? found.text : '' })
         const ours = renderWorkspace(s.db)
         const theirs = renderWorkspace(fresh)
@@ -624,7 +624,7 @@ export function installReload(s: SessionOpen): void {
    * slices, and its landing arms the save that takes the edit this one
    * was for (`landReload`). `listing`: the folder as its caller listed it.
    */
-  s.saveOrMerge = (wait = true, listing?: ReturnType<typeof listOrgFiles>) => {
+  s.saveOrMerge = (wait = true, listing?: FolderListing) => {
     const result = wait ? s.reloadFromFile(false) : s.reloadFiles(false, listing, false)
     if (result instanceof Promise) {
       void result.then(

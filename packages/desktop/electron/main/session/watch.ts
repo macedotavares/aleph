@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
 import { NEVER_IN_PART } from '../org-sync/reload.js'
 import { readOrgFileRecords } from '../org-file-state.js'
-import { lastWrittenDir, listOrgFiles, listedByFolder } from '../workspace-folder.js'
+import { lastWrittenDir, listedByFolder, type FolderListing } from '../workspace-folder.js'
 import { HISTORY_REPO } from '../history/workspace-history.js'
 import { type SessionOpen, WATCH_WAITS, type ReloadResult, WATCH_SETTLE_MS } from './context.js'
 
@@ -61,14 +61,12 @@ export function installWatch(s: SessionOpen): void {
           // The writer's versions, as its bundles land (EA13c).
           if (!s.role.writing && !s.role.handingOver) s.history?.takeBundles()
           if (s.watchTimer !== null || s.stopped || !s.db.open || s.flight !== null || s.reloading()) return
-          const records = readOrgFileRecords(s.db)
-          const found = listOrgFiles(s.folder)
-          s.noticeLeftOut(s.leftOutBut(found))
-          const listing = [...found].filter(([path]) => namedByLayout(path))
-          const moved =
-            listing.length !== records.size ||
-            listing.some(([path, stamp]) => records.get(path)?.size !== stamp.size || records.get(path)?.mtimeMs !== stamp.mtimeMs)
-          if (moved) s.watchSoon(0)
+          // A file that couldn't be read is read again once its wait is out, and no sooner (#1345).
+          const found = s.listFolder()
+          s.noticeLeftOut(s.leftOutBut(found.files))
+          if (s.movedIn(found).paths.length > 0) s.watchSoon(0)
+          // A file held back that reads again is written, though nothing else changed.
+          if (s.held.size > 0) s.releaseHeld()
         }),
       WATCH_POLL_MS,
     )
@@ -90,8 +88,8 @@ export function installWatch(s: SessionOpen): void {
           // (part 4b), whose tries read the files as they were found: the reload waits for it.
           if (s.flight !== null || s.taking || s.writing || s.slicing !== null) return s.watchSoon(waited)
           try {
-            const listing = listOrgFiles(s.folder)
-            s.noticeLeftOut(s.leftOutBut(listing))
+            const listing = s.listFolder()
+            s.noticeLeftOut(s.leftOutBut(listing.files))
             // Large files are read in the jobs process, by the computer that
             // writes the files (EA15b part 4); one whose read failed there is read here.
             const here = s.readHere
@@ -146,7 +144,7 @@ export function installWatch(s: SessionOpen): void {
    * watch reads again; a job that fails leaves the next read to this
    * process.
    */
-  s.readAway = (listing: ReturnType<typeof listOrgFiles>, moved: readonly string[], waited: number): void => {
+  s.readAway = (listing: FolderListing, moved: readonly string[], waited: number): void => {
     if (s.jobs === undefined) return
     // A save still landing lands first: the files, their record and Aleph's copies hold it.
     s.settle()

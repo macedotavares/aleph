@@ -436,7 +436,7 @@ export function createWorkspaceSession(
     // and this is how a launch on the user's machine says which path it took.
     console.log(`[startup] ${folder}: index ${opened.path} in ${opened.ms} ms`)
     if (opened.leftOut.length > 0) console.log(`[startup] left out of the load, which the layout doesn't name: ${opened.leftOut.join(', ')}`)
-    if (opened.leftOut.length > 0) noticeLeftOut(s.leftOutBut(listOrgFiles(folder)))
+    if (opened.leftOut.length > 0) noticeLeftOut(s.leftOutBut(listOrgFiles(folder).files))
     try {
       writeFileSync(
         join(dir, 'last-open.json'),

@@ -8,7 +8,7 @@ import { namedByLayout } from '@aleph/org'
 import { DocumentFolder } from '../document/folder.js'
 import { WriterRole, type RoleHooks } from '../document/role.js'
 import { blobId, readOrgFileRecords, takeAhead } from '../org-file-state.js'
-import { listOrgFiles, type OrgFileStamp } from '../workspace-folder.js'
+import { type OrgFileStamp } from '../workspace-folder.js'
 import { readTrashFile } from '../workspace-trash.js'
 import { type SessionOpen, ORG_FLUSH_DEBOUNCE_MS } from './context.js'
 
@@ -45,7 +45,7 @@ export function installRole(s: SessionOpen): void {
           if (s.flight === null && s.timer === null && (toSave || s.saveOwed)) {
             s.saveOwed = false
             if (toSave) {
-              const moved = s.movedIn(listOrgFiles(s.folder)).paths
+              const moved = s.movedIn(s.listFolder()).paths
               const reach = moved.length === 0 || s.writer.ahead() ? null : s.writer.reaching()
               if (moved.length > 0 && (reach === null || moved.some((path) => reach.has(path)))) handing.toLog = true
               else s.save('aleph', false)

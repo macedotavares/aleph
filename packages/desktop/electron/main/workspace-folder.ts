@@ -51,24 +51,88 @@ export function listedByFolder(path: string): boolean {
   return (PLACES as readonly string[]).includes(place) && orgName(path.slice(at + 1))
 }
 
-/** The `.org` files at the root of `dir` and in its `calendar/` and `library/`, each with its size and time. */
-export function listOrgFiles(dir: string): Map<string, OrgFileStamp> {
-  const out = new Map<string, OrgFileStamp>()
-  for (const place of PLACES) {
-    let entries
-    try {
-      entries = readdirSync(join(dir, place), { withFileTypes: true })
-    } catch {
-      continue
-    }
-    for (const e of entries) {
-      if (!e.isFile() || !orgName(e.name)) continue
-      const path = place === '' ? e.name : `${place}/${e.name}`
-      const stat = statSync(join(dir, path), { throwIfNoEntry: false })
-      if (stat !== undefined) out.set(path, { size: stat.size, mtimeMs: stat.mtimeMs })
-    }
+/**
+ * A listing of the folder (#1345, docs/plans/unread-files.md): the files it
+ * read, each with its size and time, and what it couldn't read, by a place
+ * (`''`, `calendar`, `library`) or a file's path, with the error's code. Only
+ * a missing place or file is left out of both: any other failure is unread,
+ * never gone.
+ */
+export interface FolderListing {
+  files: Map<string, OrgFileStamp>
+  unread: Map<string, string>
+}
+
+/** The place a path inside the folder lies in: `''` for the root, else its folder. */
+const placeOf = (path: string): string => {
+  const at = path.lastIndexOf('/')
+  return at === -1 ? '' : path.slice(0, at)
+}
+
+/** Whether `path` is unread: named in `unread` itself, or lying in a place that is. */
+export function isUnread(unread: ReadonlyMap<string, unknown>, path: string): boolean {
+  return unread.has(path) || unread.has(placeOf(path))
+}
+
+/** The error a reader of the whole folder throws for what it can't read: `key` a place or a file. */
+export function unreadError(dir: string, key: string, code: string): Error {
+  const what = key === '' ? 'the workspace folder' : (PLACES as readonly string[]).includes(key) ? `${key}/` : key
+  return Object.assign(new Error(`${code}: ${what} could not be read`), { code, path: join(dir, key) })
+}
+
+/**
+ * The files of `listing`, for a reader of the whole folder: it throws for
+ * the first place that won't list, or the first file passing `only` whose
+ * size and time won't read (`unreadError`), since a load that left one out
+ * would build an index without its rows.
+ */
+export function wholeListing(dir: string, listing: FolderListing, only: (path: string) => boolean = () => true): Map<string, OrgFileStamp> {
+  for (const [key, code] of listing.unread) {
+    if ((PLACES as readonly string[]).includes(key) || only(key)) throw unreadError(dir, key, code)
   }
+  return listing.files
+}
+
+/** The `.org` files of the whole folder, for a reader that loads them all: it throws for anything it can't read (`wholeListing`). */
+export function listWholeFolder(dir: string): Map<string, OrgFileStamp> {
+  return wholeListing(dir, listOrgFiles(dir))
+}
+
+/** The `.org` files at the root of `dir` and in its `calendar/` and `library/`, each with its size and time, and what won't read. */
+export function listOrgFiles(dir: string): FolderListing {
+  const out: FolderListing = { files: new Map(), unread: new Map() }
+  for (const place of PLACES) listPlace(dir, place, out)
   return out
+}
+
+/** The `.org` files of one place into `out`; a place that won't list is unread, one that is missing holds none. */
+function listPlace(dir: string, place: string, out: FolderListing): void {
+  let entries
+  try {
+    entries = readdirSync(join(dir, place), { withFileTypes: true })
+  } catch (err) {
+    // why: a missing place holds no files; any other failure is the place unread, so its files keep their rows.
+    const code = (err as NodeJS.ErrnoException).code ?? 'unknown'
+    if (code !== 'ENOENT') out.unread.set(place, code)
+    return
+  }
+  for (const e of entries) {
+    if (!e.isFile() || !orgName(e.name)) continue
+    stampInto(dir, place === '' ? e.name : `${place}/${e.name}`, out)
+  }
+}
+
+/** A listed file's size and time into `out`; one gone since the listing is left out, one whose stat fails otherwise is unread. */
+function stampInto(dir: string, path: string, out: FolderListing): void {
+  let stat
+  try {
+    stat = statSync(join(dir, path), { throwIfNoEntry: false })
+  } catch (err) {
+    // why: a stat that fails with anything but a missing file is the file unread, so its rows stay.
+    out.unread.set(path, (err as NodeJS.ErrnoException).code ?? 'unknown')
+    return
+  }
+  if (stat !== undefined) out.files.set(path, { size: stat.size, mtimeMs: stat.mtimeMs })
 }
 
 /** The size and time of each of `paths` the folder holds: a listing of those files alone. */
@@ -99,27 +163,35 @@ export function readOrgTexts(dir: string, paths: Iterable<string>): Map<string, 
  * one only touched makes no text. `blobs` takes each changed text's blob id,
  * and `found` its bytes, where they are the text's own. Bytes that are no
  * UTF-8 take the blob of the text they read as, and give no bytes.
+ *
+ * Only a missing file is gone (#1345): a place or a file the listing
+ * couldn't read, or a file whose read fails otherwise, is left out of the
+ * result and named in `unread` with its error's code.
  */
 export function changedFiles(
   dir: string,
   records: ReadonlyMap<string, OrgFileRecord>,
   only: (path: string) => boolean,
-  listing: ReadonlyMap<string, OrgFileStamp> = listOrgFiles(dir),
+  listing: FolderListing = listOrgFiles(dir),
   same?: (path: string, record: OrgFileRecord) => void,
   blobs?: Map<string, string>,
   found?: Map<string, Uint8Array>,
+  unread?: Map<string, string>,
 ): Map<string, string | null> {
   const changed = new Map<string, string | null>()
-  for (const [path, stamp] of listing) {
+  for (const [key, code] of listing.unread) if ((PLACES as readonly string[]).includes(key) || only(key)) unread?.set(key, code)
+  for (const [path, stamp] of listing.files) {
     if (!only(path)) continue
     const r = records.get(path)
     if (r !== undefined && r.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
     let bytes: Buffer
     try {
       bytes = readFileSync(join(dir, path))
-    } catch {
-      // Gone between the listing and the read.
-      if (r !== undefined) changed.set(path, null)
+    } catch (err) {
+      // why: gone between the listing and the read is a removal; any other failure is the file unread, kept out of the result so its rows stay.
+      const code = (err as NodeJS.ErrnoException).code ?? 'unknown'
+      if (code !== 'ENOENT') unread?.set(path, code)
+      else if (r !== undefined) changed.set(path, null)
       continue
     }
     let blob = blobOfBytes(bytes)
@@ -138,7 +210,7 @@ export function changedFiles(
     blobs?.set(path, blob)
     if (whole) found?.set(path, bytes)
   }
-  for (const path of records.keys()) if (!listing.has(path)) changed.set(path, null)
+  for (const path of records.keys()) if (!listing.files.has(path) && !isUnread(listing.unread, path)) changed.set(path, null)
   return changed
 }
 

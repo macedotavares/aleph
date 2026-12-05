@@ -19,7 +19,7 @@ import { loadFiles } from './load-files.js'
 import { LOAD_VERSION } from './load-version.js'
 import { createdOfId, joinFolder } from '@aleph/org'
 import { wallTime } from '@aleph/shared'
-import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
+import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 
 // Version 8's digest moved with migration v24 (EA14b): a load builds the kept
 // graph, and an index version 8 loaded before builds the same at its first
@@ -181,7 +181,7 @@ describe('the load version', () => {
   it('holds while what a load of the corpus builds holds', () => {
     const corpus = join(import.meta.dirname, 'corpus')
     const folder = join(corpus, 'workspace')
-    const files = readOrgTexts(folder, listOrgFiles(folder).keys())
+    const files = readOrgTexts(folder, listWholeFolder(folder).keys())
     const text = joinFolder(files).text
     const trash = readFileSync(join(corpus, 'trash.org'), 'utf8')
     const known = new Set([...text.matchAll(UUID), ...trash.matchAll(UUID)].map(m => m[0]))

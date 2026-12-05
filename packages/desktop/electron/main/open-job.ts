@@ -151,7 +151,7 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
           progress({ phase: 'write' })
           const onDisk = new Map([...readOrgFileRecords(opened.db)].map(([path, r]) => [path, { blob: r.blob }]))
           if (anotherWrites) holdWorkspaceFiles(opened.db, job.folder, job.dir, LOAD_STAMP, Date.now(), onDisk)
-          else writeWorkspaceFiles(opened.db, job.folder, job.dir, LOAD_STAMP, Date.now(), onDisk, false)
+          else writeWorkspaceFiles(opened.db, job.folder, job.dir, LOAD_STAMP, Date.now(), onDisk, false, undefined, false, opened.unread)
           // The log takes what the join left it, and the document has seen
           // the files the index now projects.
           document.saved()

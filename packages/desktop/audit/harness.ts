@@ -14,7 +14,7 @@
 
 import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { HOME_FILE, joinFolder, namedByLayout } from '@aleph/org'
-import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
+import { listWholeFolder, readOrgTexts } from '../electron/main/workspace-folder.js'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type CDPSession, type ElectronApplication, type Page } from 'playwright'
@@ -466,7 +466,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
     removeCopy(error)
   }
   if (!existsSync(join(dir, HOME_FILE))) removeCopy(new Error(`no ${HOME_FILE} in ${source}: not a workspace folder`))
-  const files = () => readOrgTexts(dir, [...listOrgFiles(dir).keys()].filter(namedByLayout))
+  const files = () => readOrgTexts(dir, [...listWholeFolder(dir).keys()].filter(namedByLayout))
   const userData = join(root, 'userdata')
   mkdirSync(userData, { recursive: true })
   writeFileSync(join(userData, 'config.json'), JSON.stringify({ workspaceDir: dir }))

@@ -13,7 +13,7 @@ import type { Database } from 'better-sqlite3'
 import type { BlockWithPlacement, GraphSnapshot, SnapshotNode } from '@aleph/shared'
 import { hostTimeZone, LIBRARY_RESTING_VIEW, snapshotProblems } from '@aleph/shared'
 import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
-import { listOrgFiles, readOrgTexts } from '../workspace-folder.js'
+import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import {
   addPropertyValue,
@@ -46,7 +46,7 @@ import { readFolderText, saveFolder, writeFolderText } from './test-support.js'
 
 /** The hash of the folder's files as they stand: what the index records of them. */
 const folderHashOf = (folder: string) =>
-  folderHash(new Map([...readOrgTexts(folder, listOrgFiles(folder).keys())].map(([path, text]) => [path, { blob: blobId(text) }])))
+  folderHash(new Map([...readOrgTexts(folder, listWholeFolder(folder).keys())].map(([path, text]) => [path, { blob: blobId(text) }])))
 import { renderTrash } from './trash-render.js'
 import { writeTrashFile } from '../workspace-trash.js'
 

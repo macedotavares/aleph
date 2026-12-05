@@ -8,21 +8,100 @@ import { join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
 import { partStands } from '../org-sync/reload.js'
 import { isFoundCopy, type FoundFile } from '../found-job.js'
-import { blobId, blobOfBytes, readOrgFileRecords, recordFound, type OrgFileRecord } from '../org-file-state.js'
-import { changedFiles, listOrgFiles, stamped, stampsOf, type OrgFileStamp } from '../workspace-folder.js'
+import { blobId, blobOfBytes, readOrgFileRecords, recordFound, takeAhead, type OrgFileRecord } from '../org-file-state.js'
+import { changedFiles, isUnread, listOrgFiles, stamped, stampsOf, type FolderListing } from '../workspace-folder.js'
 import { recordFile } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord } from '../workspace-trash.js'
-import { type SessionOpen, type Found, Stale } from './context.js'
+import { type SessionOpen, type Found, ORG_FLUSH_DEBOUNCE_MS, Stale, UNREAD_FIRST_MS, UNREAD_MAX_MS } from './context.js'
+
+/** How a log line names a place or a file the folder couldn't read. */
+const unreadName = (key: string): string => (key === '' ? 'the workspace folder' : key.endsWith('.org') ? key : `${key}/`)
 
 export function installOutside(s: SessionOpen): void {
+  /**
+   * The folder listed (#1345, docs/plans/unread-files.md): a file that
+   * couldn't be read, whose next read is not due yet, is named unread with
+   * its code, and left out of the files, so no pass reads it before then. A
+   * place that won't list is tried at every listing.
+   */
+  s.listFolder = (): FolderListing => {
+    const listing = listOrgFiles(s.folder)
+    const now = Date.now()
+    for (const [key, entry] of s.unread) {
+      if (now >= entry.next || !listing.files.has(key)) continue
+      listing.files.delete(key)
+      listing.unread.set(key, entry.code)
+    }
+    return listing
+  }
+
+  /**
+   * What a pass couldn't read (`found`, by a place or a file, with its
+   * code), taken: each logged once as it starts failing, or as its code
+   * changes (an error), and once as it reads again (a warning); a read
+   * again that fails doubles its wait, up to `UNREAD_MAX_MS`. `scope` names what the pass read: with
+   * null, the whole folder, so an entry it didn't find reads again. Then a
+   * file held back that reads now is written (`releaseHeld`).
+   */
+  s.noteUnread = (found: ReadonlyMap<string, string>, scope: ReadonlySet<string> | null): void => {
+    const now = Date.now()
+    for (const [key, code] of found) {
+      const was = s.unread.get(key)
+      if (was?.code !== code) {
+        console.error(`[org] ${unreadName(key)} could not be read (${code}): its rows stay as they are, no save writes it, and it is read again`)
+        s.unread.set(key, { code, wait: UNREAD_FIRST_MS, next: now + UNREAD_FIRST_MS })
+      } else if (now >= was.next) {
+        const wait = Math.min(was.wait * 2, UNREAD_MAX_MS)
+        s.unread.set(key, { code, wait, next: now + wait })
+      }
+    }
+    for (const key of [...s.unread.keys()]) {
+      if (found.has(key) || (scope !== null && !scope.has(key))) continue
+      s.unread.delete(key)
+      console.warn(`[org] ${unreadName(key)} reads again`)
+    }
+    s.releaseHeld()
+  }
+
+  /**
+   * The files a save held back since they couldn't be read, and that read
+   * now: the writer renders them at the next save, after the reload that
+   * goes before it merges by heading what changed in them outside Aleph
+   * with what the index holds (#1345). While this computer writes the files.
+   */
+  s.releaseHeld = (): void => {
+    if (!s.role.writing || s.held.size === 0) return
+    const free = [...s.held].filter((path) => !isUnread(s.unread, path))
+    if (free.length === 0) return
+    for (const path of free) s.held.delete(path)
+    takeAhead(s.db, free)
+    s.writer.touch(free)
+    s.markDirty()
+    s.armSave(ORG_FLUSH_DEBOUNCE_MS)
+  }
+
   /**
    * The files changed outside Aleph since it last wrote them, read: a text
    * for each one changed or new, null for each gone. A file only touched
    * is recorded again, and read no more. `blobs` and `found` take each
    * changed text's blob id and bytes, hashed once as they were read (E49).
+   * What couldn't be read is left out, and noted (`noteUnread`).
    */
-  s.outside = (listing = listOrgFiles(s.folder), blobs?: Map<string, string>, found?: Map<string, Uint8Array>): Map<string, string | null> =>
-    changedFiles(s.folder, readOrgFileRecords(s.db), namedByLayout, listing, (path, r) => recordFound(s.db, new Map([[path, r]]), []), blobs, found)
+  s.outside = (listing = s.listFolder(), blobs?: Map<string, string>, found?: Map<string, Uint8Array>): Map<string, string | null> => {
+    const unread = new Map<string, string>()
+    const changed = changedFiles(
+      s.folder,
+      readOrgFileRecords(s.db),
+      namedByLayout,
+      listing,
+      (path, r) => recordFound(s.db, new Map([[path, r]]), []),
+      blobs,
+      found,
+      unread,
+    )
+    s.noteUnread(unread, null)
+    return changed
+  }
 
   /**
    * How many of `paths` changed outside Aleph since it last wrote them:
@@ -31,14 +110,29 @@ export function installOutside(s: SessionOpen): void {
    * files it would write (EA15b part 3).
    */
   s.outsideAmong = (paths: readonly string[]): number => {
-    if (paths.length === 0) return 0
+    // A file that couldn't be read is no save's to write: its landing leaves it out (`holdUnread`).
+    const readable = paths.filter((path) => !isUnread(s.unread, path))
+    if (readable.length === 0) return 0
     const all = readOrgFileRecords(s.db)
     const records = new Map<string, OrgFileRecord>()
-    for (const path of paths) {
+    for (const path of readable) {
       const record = all.get(path)
       if (record !== undefined) records.set(path, record)
     }
-    return changedFiles(s.folder, records, namedByLayout, stampsOf(s.folder, paths), (path, r) => recordFound(s.db, new Map([[path, r]]), [])).size
+    const unread = new Map<string, string>()
+    const listing: FolderListing = { files: stampsOf(s.folder, readable), unread: new Map() }
+    const met = changedFiles(
+      s.folder,
+      records,
+      namedByLayout,
+      listing,
+      (path, r) => recordFound(s.db, new Map([[path, r]]), []),
+      undefined,
+      undefined,
+      unread,
+    ).size
+    s.noteUnread(unread, new Set(readable))
+    return met
   }
 
   /**
@@ -85,7 +179,7 @@ export function installOutside(s: SessionOpen): void {
    * text in hand, its blob hashed once from its bytes, and its size and
    * time as they stand after the read; null for one gone.
    */
-  s.foundHere = (listing?: ReturnType<typeof listOrgFiles>): Map<string, Found | null> => {
+  s.foundHere = (listing?: FolderListing): Map<string, Found | null> => {
     const blobs = new Map<string, string>()
     const bytes = new Map<string, Uint8Array>()
     const out = new Map<string, Found | null>()
@@ -102,12 +196,21 @@ export function installOutside(s: SessionOpen): void {
    * is left to the next read, its staged copy removed. A changed one
    * holds no text: `text()` reads the folder's file where the reload
    * needs it whole, and throws `Stale` when it is no longer the file read.
+   * One the job couldn't read is unread (#1345): left out, and noted, with
+   * what `listing`, the folder as the watch listed it, couldn't read.
    */
-  s.foundAway = (files: readonly FoundFile[]): Map<string, Found | null> => {
+  s.foundAway = (files: readonly FoundFile[], listing?: FolderListing): Map<string, Found | null> => {
     const out = new Map<string, Found | null>()
     const records = readOrgFileRecords(s.db)
+    const unread = new Map<string, string>()
+    // A place, or a file the layout names.
+    for (const [key, code] of listing?.unread ?? []) if (!key.endsWith('.org') || namedByLayout(key)) unread.set(key, code)
     let moved = false
     for (const file of files) {
+      if (file.state === 'unread') {
+        unread.set(file.path, file.code)
+        continue
+      }
       if (file.state === 'same') {
         recordFound(s.db, new Map([[file.path, file.record]]), [])
         continue
@@ -147,6 +250,7 @@ export function installOutside(s: SessionOpen): void {
         stored: file.stored,
       })
     }
+    s.noteUnread(unread, listing === undefined ? new Set(files.map((file) => file.path)) : null)
     // What moved since is the watch's to read next.
     if (moved) s.watchSoon(0)
     return out
@@ -178,21 +282,22 @@ export function installOutside(s: SessionOpen): void {
 
   /**
    * The files of `listing` whose size or time is not the one recorded,
-   * with the recorded ones it lacks, as `changedFiles` picks the files it
+   * with the recorded ones it lacks and could read, as `changedFiles` picks the files it
    * reads, and their sizes together.
    */
-  s.movedIn = (listing: ReadonlyMap<string, OrgFileStamp>): { paths: string[]; bytes: number } => {
+  s.movedIn = (listing: FolderListing): { paths: string[]; bytes: number } => {
     const records = readOrgFileRecords(s.db)
     const paths: string[] = []
     let bytes = 0
-    for (const [path, stamp] of listing) {
+    for (const [path, stamp] of listing.files) {
       if (!namedByLayout(path)) continue
       const r = records.get(path)
       if (r !== undefined && r.size === stamp.size && r.mtimeMs === stamp.mtimeMs) continue
       paths.push(path)
       bytes += stamp.size
     }
-    for (const path of records.keys()) if (!listing.has(path)) paths.push(path)
+    // A recorded file the listing couldn't read is no change (#1345).
+    for (const path of records.keys()) if (!listing.files.has(path) && !isUnread(listing.unread, path)) paths.push(path)
     return { paths, bytes }
   }
 

@@ -269,12 +269,33 @@ export function holdsBack(db: Database): boolean {
   return db.prepare('SELECT 1 FROM org_files_ahead LIMIT 1').pluck().get() !== undefined
 }
 
-/** The files held back, taken: the writer renders them at its next save. */
-export function takeAhead(db: Database): string[] {
+/**
+ * Files a save left unwritten since the folder couldn't read them (#1345,
+ * docs/plans/unread-files.md), held back as a computer that doesn't write
+ * the files holds its own: the writer renders them once they read. The paths
+ * newly held.
+ */
+export function holdBack(db: Database, paths: Iterable<string>): string[] {
+  return db.transaction(() => {
+    const insert = db.prepare('INSERT OR IGNORE INTO org_files_ahead (path) VALUES (?)')
+    const held: string[] = []
+    for (const path of paths) if (insert.run(path).changes > 0) held.push(path)
+    return held
+  })()
+}
+
+/** The files held back, taken: the writer renders them at its next save. With `only`, those of them alone. */
+export function takeAhead(db: Database, only?: readonly string[]): string[] {
   return db.transaction(() => {
     const paths = db.prepare('SELECT path FROM org_files_ahead ORDER BY path').pluck().all() as string[]
-    db.prepare('DELETE FROM org_files_ahead').run()
-    return paths
+    if (only === undefined) {
+      db.prepare('DELETE FROM org_files_ahead').run()
+      return paths
+    }
+    const forget = db.prepare('DELETE FROM org_files_ahead WHERE path = ?')
+    const taken = paths.filter((path) => only.includes(path))
+    for (const path of taken) forget.run(path)
+    return taken
   })()
 }
 

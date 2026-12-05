@@ -23,7 +23,7 @@ import { constants, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, re
 import { freemem, homedir, loadavg } from 'node:os'
 import { join, relative, resolve, sep } from 'node:path'
 import { HOME_FILE, namedByLayout } from '@aleph/org'
-import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
+import { listWholeFolder, readOrgTexts } from '../electron/main/workspace-folder.js'
 import { modelIn } from './model.js'
 import {
   budgetsFrom,
@@ -78,7 +78,7 @@ for (let i = 0; i < args.length; i++) {
 
 /** A folder's blocks, as the probe counts them: an `:ID:` line a block. */
 function blocksIn(dir: string): number {
-  const texts = readOrgTexts(dir, [...listOrgFiles(dir).keys()].filter(namedByLayout))
+  const texts = readOrgTexts(dir, [...listWholeFolder(dir).keys()].filter(namedByLayout))
   return [...texts.values()].reduce((n, text) => n + text.split('\n:ID: ').length - 1, 0)
 }
 

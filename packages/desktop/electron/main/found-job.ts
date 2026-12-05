@@ -39,6 +39,8 @@ export interface FoundJob {
 
 export type FoundFile =
   | { path: string; state: 'gone' }
+  /** A read that failed with anything but a missing file (#1345): the file keeps its rows, and is read again later. */
+  | { path: string; state: 'unread'; code: string }
   | { path: string; state: 'same'; record: OrgFileRecord }
   | {
       path: string
@@ -73,8 +75,11 @@ export function runFoundJob(job: FoundJob): FoundFile[] {
       // older than the text, and the next listing reads the file again.
       stat = statSync(at)
       bytes = readFileSync(at)
-    } catch {
-      if (file.blob !== null) out.push({ path: file.path, state: 'gone' })
+    } catch (err) {
+      // why: only a missing file is gone, and only a recorded one has rows to drop; any other failure is the file unread (#1345), which keeps its rows.
+      const code = (err as NodeJS.ErrnoException).code
+      if (code !== 'ENOENT') out.push({ path: file.path, state: 'unread', code: code ?? 'unknown' })
+      else if (file.blob !== null) out.push({ path: file.path, state: 'gone' })
       continue
     }
     let blob = blobOfBytes(bytes)

@@ -8,7 +8,7 @@ import type { Database } from 'better-sqlite3'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
 import { hostTimeZone, parseOrgDate } from '@aleph/shared'
 import { leftOut, readOrgFileRecords, recordOrgFiles } from '../org-file-state.js'
-import { listOrgFiles, orgWriteStaging, readOrgTexts, writeOrgFiles } from '../workspace-folder.js'
+import { listWholeFolder, orgWriteStaging, readOrgTexts, writeOrgFiles } from '../workspace-folder.js'
 import { openDatabase } from '../db/index.js'
 import { searchBlocks } from '../services/blocks.js'
 import { readCalendarBlocks } from '../services/calendar-blocks.js'
@@ -49,7 +49,7 @@ export function corpusText(): string {
 
 /** The one text a load of `folder` reads: its files, joined. */
 export function readFolderText(folder: string): string {
-  return joinFolder(readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))).text
+  return joinFolder(readOrgTexts(folder, [...listWholeFolder(folder).keys()].filter(namedByLayout))).text
 }
 
 /**

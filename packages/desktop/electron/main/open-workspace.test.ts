@@ -4,7 +4,7 @@
 // each of the trash file's (docs/plans/ea4-trash-from-the-index.md).
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
@@ -25,7 +25,7 @@ import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { LastWritten, lastWrittenDir, type FolderChanges, type FolderTexts } from './workspace-folder.js'
 import { LABELS_NOTE_FILE, renderLabelsNote, writeLabelsNote } from './labels-note.js'
 import { holderLabels } from '../../test-support/org-text.js'
-import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
+import { readEverything, refuseList, refuseReads } from '../../test-support/unreadable-files.js'
 
 // A file the open can't read, for any user (MD2, docs/test-audit.md).
 vi.mock('node:fs', async (original) =>
@@ -609,6 +609,55 @@ describe('opening a workspace', () => {
     withDirs((dir, org) => {
       refuseReads(org)
       expect(openWorkspaceIndex(dir, dirname(org), options())).toMatchObject({ ok: false, error: { code: 'EACCES', path: org } })
+    })
+  })
+
+  // #1345 (docs/plans/unread-files.md): a file the kept index records that won't read is unread, never gone. The
+  // index keeps its rows, the open names it, and the file is left as it is.
+  it('keeps the index’s rows of a recorded file it can’t read, and names it unread', () => {
+    withDirs((dir, org) => {
+      open(dir, org, options()).db.close()
+      const edited = readFileSync(org, 'utf8').replace('A note worth keeping', 'Edited in Emacs')
+      writeFileSync(org, edited)
+      refuseReads(org)
+      const opened = openWorkspaceIndex(dir, dirname(org), options())
+      if (!opened.ok) throw opened.error
+      expect(opened.path).toBe('kept')
+      expect(contentOf(opened.db, NOTE)).toBe('A note worth keeping')
+      expect(opened.unread).toEqual(new Map([['home.org', 'EACCES']]))
+      opened.db.close()
+      readEverything()
+      expect(readFileSync(org, 'utf8')).toBe(edited)
+    })
+  })
+
+  it('refuses a rebuild while a place of the folder won’t list', () => {
+    withDirs((dir, org) => {
+      mkdirSync(join(dirname(org), 'calendar'))
+      refuseList(join(dirname(org), 'calendar'))
+      expect(openWorkspaceIndex(dir, dirname(org), options({ rebuild: true }))).toMatchObject({ ok: false, error: { code: 'EACCES' } })
+    })
+  })
+
+  it('holds back an edit the file lacks when the file won’t read, and writes nothing over it', () => {
+    withDirs((dir, org) => {
+      const first = open(dir, org, options()).db
+      updateBlock(marking(first), NOTE, 'Typed a second before the crash', null)
+      first.close()
+      // The same text written again: its time moves, so the open reads it.
+      const same = readFileSync(org, 'utf8')
+      writeFileSync(org, same)
+      const later = new Date(statSync(org).mtimeMs + 5000)
+      utimesSync(org, later, later)
+      refuseReads(org)
+      const opened = openWorkspaceIndex(dir, dirname(org), options())
+      if (!opened.ok) throw opened.error
+      expect(opened.path).toBe('recovered')
+      expect(opened.db.prepare('SELECT path FROM org_files_ahead').pluck().all()).toEqual(['home.org'])
+      opened.db.close()
+      readEverything()
+      expect(readFileSync(org, 'utf8')).toBe(same)
+      expect(readFileSync(org, 'utf8')).not.toContain('Typed a second before the crash')
     })
   })
 })

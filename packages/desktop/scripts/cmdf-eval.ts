@@ -27,7 +27,7 @@ import type { Ctx } from '../electron/main/services/context.js'
 import { searchAll, searchMatches } from '../electron/main/services/global-search.js'
 import { documentText, listSemanticDocuments } from '../electron/main/services/semantic-documents.js'
 import type { SemanticIndex } from '../electron/main/services/semantic-search.js'
-import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
+import { listWholeFolder, readOrgTexts } from '../electron/main/workspace-folder.js'
 
 const HERE = import.meta.dirname
 const MODEL_DIR = resolve(HERE, '../build/models', APP_MODEL.id)
@@ -258,7 +258,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'aleph-cmdf-'))
 const db = openDatabase(scratch)
 try {
   // The one text a load of the folder reads: its files, joined, as an open builds the index from them.
-  loadWorkspace(db, joinFolder(readOrgTexts(folder, [...listOrgFiles(folder).keys()].filter(namedByLayout))).text)
+  loadWorkspace(db, joinFolder(readOrgTexts(folder, [...listWholeFolder(folder).keys()].filter(namedByLayout))).text)
   const runs = await runSearches(db, graded)
   const lines = Object.keys(STRATEGIES).map((name) => score(name, runs))
   mkdirSync(out, { recursive: true })

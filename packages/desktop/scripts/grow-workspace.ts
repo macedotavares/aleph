@@ -51,7 +51,7 @@ import { pathToFileURL } from 'node:url'
 import { formatOrgTimestamp, HOME_FILE, joinFolder, namedByLayout, splitText } from '@aleph/org'
 import { hostTimeZone, newBlockId } from '@aleph/shared'
 import { historyBundleDir, historyBundles, monthBundle } from '../electron/main/history/workspace-history.js'
-import { listOrgFiles, readOrgTexts } from '../electron/main/workspace-folder.js'
+import { listWholeFolder, readOrgTexts } from '../electron/main/workspace-folder.js'
 
 /** The page `--long-list` adds: `audit/long-lists.spec.ts` opens it by this id. */
 const LONG_LIST = '5b5b5b5b-0000-4000-8000-000000000001'
@@ -171,7 +171,7 @@ interface Options {
 function growFolder(opts: Options): number {
   const { from, out: outDir, longList } = opts
   /** The text a load of `files` reads, cut into them again once grown: the folder's files. */
-  const sourceText = joinFolder(readOrgTexts(from, [...listOrgFiles(from).keys()].filter(namedByLayout))).text
+  const sourceText = joinFolder(readOrgTexts(from, [...listWholeFolder(from).keys()].filter(namedByLayout))).text
   const grown = grow(sourceText.split('\n'), { blocks: opts.blocks })
   mkdirSync(outDir, { recursive: true })
   const grownFiles = splitText(grown.lines.join('\n'), hostTimeZone())

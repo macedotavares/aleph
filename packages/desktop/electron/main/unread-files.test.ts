@@ -1,0 +1,156 @@
+// A file or a folder the reload can't read keeps its rows (macedotavares/aleph-backlog#1345,
+// docs/plans/unread-files.md). Only a missing file is gone: one whose read fails with any other error, or a place
+// (`calendar/`, `library/`) that won't list, is unread. Its rows, its record and Aleph's copy stay; the failure is
+// logged once, and its end once; the session reads it again on later passes with a growing wait; and no save
+// writes over it, holding it back in `org_files_ahead` until it reads, when the reload merges what changed outside
+// with what Aleph held, by heading.
+//
+// On `live-reload.test.ts`'s harness (the session in this process, its real watch and poll), with `found-reload.test.ts`'s
+// workspace: two notes on Home and a Library page in October. The failures are the mock's (`unreadable-files.ts`),
+// which fails for root too.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
+import type { WorkspaceReload } from '@aleph/shared'
+import { readOrgFileRecords } from './org-file-state.js'
+import { serializeWorkspace } from './org-sync/sync.js'
+import { readFolderText, writeFolderText } from './org-sync/test-support.js'
+import { updateBlock } from './services/blocks.js'
+import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
+import { sleep, waitUntil } from '../../test-support/session-waits.js'
+import { readAttempts, readEverything, refuseList, refuseReads } from '../../test-support/unreadable-files.js'
+
+vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+vi.mock('node:fs', async (original) => (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()))
+
+const NOTE = 'aa000000-0000-4000-a000-000000000001'
+const OTHER = 'aa000000-0000-4000-a000-000000000002'
+const PAGE = 'aa000000-0000-4000-a000-000000000003'
+const SECOND = 'aa000000-0000-4000-a000-000000000004'
+const MONTH = 'library/2026-10.org'
+const drawer = (id: string, created = '[2026-10-05 Mon 09:00]') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${created}\n:END:\n`
+/** Two notes on Home, and a Library page made in October: two files a change can land in. */
+const ORG =
+  `* Root\n${drawer(ROOT_BLOCK_ID)}** Home\n${drawer(HOME_BLOCK_ID)}*** A note worth keeping\n${drawer(NOTE)}*** Another note\n${drawer(OTHER)}` +
+  `** Library\n${drawer(LIBRARY_BLOCK_ID)}*** A page of October\n${drawer(PAGE)}`
+
+let root: string
+let folder: string
+let org: string
+let month: string
+let session: WorkspaceSession | null = null
+let heard: WorkspaceReload[] = []
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'aleph-unread-files-'))
+  folder = join(root, 'workspace')
+  mkdirSync(folder, { recursive: true })
+  writeFolderText(folder, ORG)
+  org = join(folder, 'home.org')
+  month = join(folder, MONTH)
+  heard = []
+})
+
+afterEach(() => {
+  readEverything()
+  session?.close()
+  session = null
+  vi.restoreAllMocks()
+  rmSync(root, { recursive: true, force: true })
+})
+
+/** A session over the folder, opened, its watch started: macOS can drop an event that close to it. */
+async function started(): Promise<WorkspaceSession> {
+  const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, (r) => void heard.push(r))
+  s.open({ path: org, dir: folder, status: 'ready' })
+  session = s
+  await waitUntil(() => s.getCtx() !== null)
+  await sleep(250)
+  return s
+}
+
+const ctxOf = (s: WorkspaceSession) => {
+  const ctx = s.getCtx()
+  if (ctx === null) throw new Error('the session has no index open')
+  return ctx
+}
+const contentOf = (s: WorkspaceSession, id: string) => ctxOf(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
+const ahead = (s: WorkspaceSession) => ctxOf(s).db.prepare('SELECT path FROM org_files_ahead ORDER BY path').pluck().all() as string[]
+const lines = (log: { mock: { calls: unknown[][] } }) => log.mock.calls.map((call) => String(call[0]))
+/** The lines that say `what` could not be read. */
+const unreadLines = (log: { mock: { calls: unknown[][] } }, what: string) =>
+  lines(log).filter((line) => line.includes(what) && line.includes('could not be read'))
+/** The lines that say `what` reads again. */
+const readsAgain = (log: { mock: { calls: unknown[][] } }, what: string) => lines(log).filter((line) => line.includes(what) && line.includes('reads again'))
+
+describe('a file or a folder the reload cannot read (#1345)', () => {
+  it('a month that won’t read keeps its page, is read again with a growing wait, and loads once it reads', { timeout: 40_000 }, async () => {
+    const s = await started()
+    const error = vi.spyOn(console, 'error')
+    const warn = vi.spyOn(console, 'warn')
+    const recorded = readOrgFileRecords(ctxOf(s).db).get(MONTH)
+    expect(recorded).toBeDefined()
+    const edited = readFileSync(month, 'utf8').replace('A page of October', 'A page, edited in Emacs')
+    refuseReads(month)
+    writeFileSync(month, edited)
+    await waitUntil(() => unreadLines(error, MONTH).length > 0, 8000)
+    await sleep(12_000)
+    // The page stands as the index held it, the month's record as it was.
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(readOrgFileRecords(ctxOf(s).db).get(MONTH)?.blob).toBe(recorded?.blob)
+    expect(heard).toHaveLength(0)
+    // Logged once; read again after 5 s, then after 10.
+    expect(unreadLines(error, MONTH)).toHaveLength(1)
+    expect(readAttempts(month)).toBeGreaterThanOrEqual(2)
+    expect(readAttempts(month)).toBeLessThanOrEqual(3)
+    readEverything()
+    await waitUntil(() => contentOf(s, PAGE) === 'A page, edited in Emacs', 15_000)
+    expect(readsAgain(warn, MONTH)).toHaveLength(1)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a Library folder that won’t list keeps its pages while Home reloads, and reloads nothing once it lists', { timeout: 20_000 }, async () => {
+    const s = await started()
+    const error = vi.spyOn(console, 'error')
+    const recorded = readOrgFileRecords(ctxOf(s).db).get(MONTH)
+    expect(recorded).toBeDefined()
+    refuseList(join(folder, 'library'))
+    writeFileSync(org, readFileSync(org, 'utf8').replace('Another note', 'Another note, from Emacs'))
+    await waitUntil(() => heard.length > 0, 8000)
+    expect(contentOf(s, OTHER)).toBe('Another note, from Emacs')
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(readOrgFileRecords(ctxOf(s).db).get(MONTH)).toEqual(recorded)
+    expect(unreadLines(error, 'library/')).toHaveLength(1)
+    readEverything()
+    await sleep(6000)
+    expect(heard).toHaveLength(1)
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a save holds back a month that won’t read, and writes it once it reads, merged with what changed outside', { timeout: 40_000 }, async () => {
+    const s = await started()
+    const error = vi.spyOn(console, 'error')
+    const outside = `${readFileSync(month, 'utf8')}* A second page, added in Emacs\n${drawer(SECOND, '[2026-10-06 Tue 09:00]')}`
+    refuseReads(month)
+    writeFileSync(month, outside)
+    await waitUntil(() => unreadLines(error, MONTH).length > 0, 8000)
+    updateBlock(ctxOf(s), PAGE, 'A page typed in Aleph', null)
+    updateBlock(ctxOf(s), NOTE, 'A note typed in Aleph', null)
+    await waitUntil(() => readFileSync(org, 'utf8').includes('A note typed in Aleph'), 8000)
+    // Home is written; the month waits, held back.
+    expect(ahead(s)).toEqual([MONTH])
+    readEverything()
+    expect(readFileSync(month, 'utf8')).toBe(outside)
+    await waitUntil(() => {
+      const text = readFileSync(month, 'utf8')
+      return text.includes('* A page typed in Aleph\n') && text.includes('* A second page, added in Emacs\n')
+    }, 15_000)
+    await waitUntil(() => ahead(s).length === 0, 4000)
+    expect(contentOf(s, SECOND)).toBe('A second page, added in Emacs')
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+})

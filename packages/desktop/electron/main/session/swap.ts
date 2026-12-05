@@ -84,6 +84,11 @@ export function installSwap(s: SessionOpen): void {
       s.rebuildOwed = true
       return
     }
+    // A file held back since it couldn't be read: Aleph's copy of it lacks the edit the index holds (#1345).
+    if (s.role.writing && s.held.size > 0) {
+      s.rebuildOwed = true
+      return
+    }
     const files = { text: s.lastText(), trash: s.heldTrash(), zone: readIndexZone(s.db) }
     const started = performance.now()
     console.log(`[startup] the index was built by ${s.indexLoad}; building it again behind the window for ${LOAD_STAMP}`)

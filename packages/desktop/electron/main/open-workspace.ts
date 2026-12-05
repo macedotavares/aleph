@@ -59,6 +59,7 @@ import {
   readIndexZone,
   readOrgFileRecords,
   readOrgFileState,
+  holdBack,
   recordAhead,
   recordFound,
   recordOrgFiles,
@@ -91,14 +92,18 @@ import {
   LastWritten,
   changedFiles,
   finishOrgWrite,
+  isUnread,
   lastWrittenDir,
   listOrgFiles,
   orgWriteStaging,
   readOrgTexts,
   recordOf,
+  unreadError,
+  wholeListing,
   withChanges,
   writeOrgFiles,
   type FolderChanges,
+  type FolderListing,
   type FolderTexts,
 } from './workspace-folder.js'
 
@@ -131,6 +136,12 @@ export type OpenedWorkspace =
        * its document holds.
        */
       heldBack?: boolean
+      /**
+       * What the open couldn't read (#1345, docs/plans/unread-files.md): a
+       * place or a file, with the error's code. Its rows stay as the index
+       * holds them, nothing writes it, and the session reads it again.
+       */
+      unread: ReadonlyMap<string, string>
     }
   | { ok: false; error: unknown }
 
@@ -263,6 +274,8 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   const staging = orgWriteStaging(dir)
   const copies = new LastWritten(lastWrittenDir(dir))
   let left: string[] = []
+  /** What the open couldn't read: a place or a file, with its error's code (#1345). */
+  const unread = new Map<string, string>()
   const done = (db: Database, path: LaunchPath, builtBy?: string, heldBack?: boolean): OpenedWorkspace => ({
     ok: true,
     db,
@@ -271,13 +284,14 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     ...(builtBy === undefined ? {} : { builtBy }),
     leftOut: left,
     ...(heldBack === true ? { heldBack } : {}),
+    unread,
   })
   /** The open's write of the files: none while another computer writes them (EA13b), which holds them back. */
   const hold = opts.named?.leave === true
   /** How the JSON copies are taken (EA13c): a version a computer named is its write. */
   const copyRules: CopyRules | undefined = opts.named === undefined ? undefined : { named: opts.named.copy, leave: hold }
 
-  let listing: ReturnType<typeof listOrgFiles>
+  let listing: FolderListing
   try {
     // A save of several files cut short lands first.
     if (finishOrgWrite(folder, staging)) console.log('[startup] a save of several files was cut short; its renames are finished')
@@ -286,9 +300,12 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     // why: the error goes back in the result, and every caller logs it or throws it; nothing was written yet.
     return { ok: false, error }
   }
+  // A folder that won't list is no workspace this open can read.
+  const rootCode = listing.unread.get('')
+  if (rootCode !== undefined) return { ok: false, error: unreadError(folder, '', rootCode) }
   // A workspace folder holds its home.org: without it nothing is loaded, or written.
-  if (!listing.has(HOME_FILE)) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
-  left = [...listing.keys()].filter(p => !namedByLayout(p)).sort()
+  if (!listing.files.has(HOME_FILE)) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
+  left = [...listing.files.keys()].filter(p => !namedByLayout(p)).sort()
   // The folder's copies, read once for the open's rules (V2), the Graph's
   // places by group (EA14d, part 5), and its trash (EA4). A fresh open
   // (part 8) skips the passes that read them, so they are read on need.
@@ -322,8 +339,15 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
     try {
       let state = readOrgFileState(kept)
       const records = readOrgFileRecords(kept)
-      // The files whose text differs from what the index recorded, read.
-      const changed = changedFiles(folder, records, namedByLayout, listing)
+      // The files whose text differs from what the index recorded, read; those that won't read are unread (#1345).
+      const changed = changedFiles(folder, records, namedByLayout, listing, undefined, undefined, undefined, unread)
+      for (const [key, code] of unread) {
+        console.error(
+          `[startup] ${key === '' ? 'the workspace folder' : key} could not be read (${code}): its rows stay as the index holds them, and the session reads it again`,
+        )
+      }
+      // A file held back that changed outside Aleph: the index holds an edit the files lack, and the file wins through a rebuild.
+      const heldChanged = !hold && changed.size > 0 && readAheadIfAny(kept).some(path => changed.has(path))
       // Those another computer wrote, recorded as written; with another
       // writing now, those changed outside Aleph left to it (EA13b).
       let trashLeft = false
@@ -348,7 +372,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
       }
       // What Aleph last wrote to each file, kept beside the index: a file
       // still as Aleph wrote it gives its copy when the copy is missing.
-      for (const path of records.keys()) if (!changed.has(path) && !copies.has(path)) copies.copyFrom(folder, path)
+      for (const path of records.keys()) if (!changed.has(path) && !copies.has(path) && !isUnread(unread, path)) copies.copyFrom(folder, path)
       // The history has Aleph's last write before anything after it, unless
       // a rename's holders were left behind in it (a quit or a crash
       // mid-catch-up): the session's catch-up ends in that version (EA15b part 2c).
@@ -365,7 +389,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
         // made outside (LR1, Miguel's answer of 2026-10-19). An index holding
         // an edit the files lack (Aleph stopped within a second of it) has its
         // version kept in the history first.
-        if (state.dirty) {
+        if (state.dirty || heldChanged) {
           const held = renderFolder(kept).files
           const ours = new Map<string, string | null>([...held].filter(([p, text]) => records.get(p)?.blob !== blobId(text)))
           for (const p of records.keys()) if (!held.has(p)) ours.set(p, null)
@@ -376,13 +400,13 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
         // A clean index this load built takes them by heading (EA11): from
         // what Aleph last wrote, which it holds, to the files, and writes back
         // what the passes changed. Otherwise it is built again, below.
-        if (opts.reload !== undefined && !state.dirty && serves) {
+        if (opts.reload !== undefined && !state.dirty && serves && !heldChanged) {
           const last = copies.readAll(records.keys())
           const found = withChanges(last, changed)
           const before = { text: joinFolder(last).text, trash: renderTrash(kept, renderFolder(kept).written).text }
           const trash = trashToLoad(trashFile, trashRecord(kept), () => ownTrash(kept!))
           if (opts.reload(kept, before, { text: joinFolder(found).text, trash }).ok) {
-            writeWorkspaceFiles(kept, folder, dir, version, now(), found, true, trashFile)
+            writeWorkspaceFiles(kept, folder, dir, version, now(), found, true, trashFile, false, unread)
             trashFile = readTrashFile(folder)
             state = readOrgFileState(kept)
             matches = true
@@ -402,7 +426,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
         // written them since Aleph did: writing the index loses nothing.
         if (state.dirty) {
           if (hold) holdWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)))
-          else writeWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)), false)
+          else writeWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)), false, undefined, false, unread)
           trashFile = readTrashFile(folder)
           path = 'recovered'
         }
@@ -422,7 +446,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
             settleSearchQueries(kept)
             if (compactUnwritten(kept, unwritten, now()).length > 0) {
               if (hold) holdWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)))
-              else writeWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)), false)
+              else writeWorkspaceFiles(kept, folder, dir, version, now(), blobs(readOrgFileRecords(kept)), false, undefined, false, unread)
             } else if (unwritten.length > 0) {
               kept.prepare('DELETE FROM org_unwritten').run()
             }
@@ -454,7 +478,8 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   // Every file is read: a rebuild loads them all.
   let found: Map<string, string>
   try {
-    found = readOrgTexts(folder, [...listing.keys()].filter(namedByLayout))
+    // A place or a file that won't read refuses the rebuild (#1345): an index built without it would drop its rows.
+    found = readOrgTexts(folder, [...wholeListing(folder, listing, namedByLayout).keys()].filter(namedByLayout))
   } catch (error) {
     // why: the error goes back in the result, and every caller logs it or throws it; the files were only read.
     return { ok: false, error }
@@ -532,7 +557,10 @@ function ownTrash(db: Database): ReturnType<typeof renderTrash> {
  * over: the open loaded it. `markCopies`, with `whole`, marks every copy as
  * the writer's render: the rebuild's write, whose copies are a full render
  * of the index the session opens, so its first save into a file starts from
- * them and renders no file whole (EA15b part 2d).
+ * them and renders no file whole (EA15b part 2d). `unread` names what the
+ * open couldn't read (#1345): such a file is neither written nor recorded,
+ * keeps Aleph's copy, and is held back (`org_files_ahead`) when the index
+ * renders it otherwise.
  */
 export function writeWorkspaceFiles(
   db: Database,
@@ -544,28 +572,40 @@ export function writeWorkspaceFiles(
   whole: boolean,
   found?: FoundText,
   markCopies = false,
+  unread: ReadonlyMap<string, string> = new Map(),
 ): void {
   const { files, written } = renderFolder(db)
   const trash = renderTrash(db, written)
   if (!writeTrashFile(db, folder, trash, now, found?.kind === 'text' ? found.sha256 : undefined)) {
     console.error(`[workspace] .aleph/${TRASH_FILE} changed outside Aleph while it opened: left as it is, for the next open to join`)
   }
+  const out = (path: string) => isUnread(unread, path)
+  /** The files the open may write: those it read. */
+  const shown = new Map([...files].filter(([path]) => !out(path)))
   const blob = (v: string | { blob: string }) => (typeof v === 'string' ? blobId(v) : v.blob)
-  const changes = new Map<string, string | null>()
-  for (const [path, text] of files) {
+  const differs = (path: string, text: string) => {
     const was = onDisk.get(path)
-    if (was === undefined || blob(was) !== blobId(text)) changes.set(path, text)
+    return was === undefined || blob(was) !== blobId(text)
   }
-  for (const path of onDisk.keys()) if (!files.has(path) && namedByLayout(path)) changes.set(path, null)
+  const changes = new Map<string, string | null>()
+  for (const [path, text] of shown) if (differs(path, text)) changes.set(path, text)
+  for (const path of onDisk.keys()) if (!files.has(path) && namedByLayout(path) && !out(path)) changes.set(path, null)
   const { wrote, gone } = writeOrgFiles(folder, orgWriteStaging(indexDir), changes)
   // Every file the index writes is recorded, the ones it left as they were too.
-  for (const [path, text] of files) if (!wrote.has(path)) wrote.set(path, recordOf(folder, path, text))
-  const stale = [...readOrgFileRecords(db).keys()].filter(path => !files.has(path))
+  for (const [path, text] of shown) if (!wrote.has(path)) wrote.set(path, recordOf(folder, path, text))
+  const stale = [...readOrgFileRecords(db).keys()].filter(path => !files.has(path) && !out(path))
   recordOrgFiles(db, wrote, [...gone, ...stale], { all: unwrittenBeside(db, leftOut(db, written), trash) }, loadVersion, now)
+  // An unread file the index renders otherwise waits for the session, which writes it once it reads.
+  const unreadPaths = [...new Set([...files.keys(), ...onDisk.keys()])].filter(out)
+  const held = unreadPaths.filter(path => {
+    const text = files.get(path)
+    return text === undefined ? namedByLayout(path) : differs(path, text)
+  })
+  if (held.length > 0) holdBack(db, held)
   const copies = new LastWritten(lastWrittenDir(indexDir))
   if (whole) {
-    copies.replaceAll(files)
-    if (markCopies) copies.markRendered(files.keys())
+    copies.replaceAll(new Map([...shown, ...copies.readAll(unreadPaths)]))
+    if (markCopies) copies.markRendered(shown.keys())
   } else copies.write(changes)
 }
 
@@ -675,7 +715,7 @@ function readSettingsIfAny(db: Database): LocalState['settings'] {
 }
 
 /** The files an index held back, when it is one that keeps them (EA13b). */
-function readAheadIfAny(db: Database): string[] {
+export function readAheadIfAny(db: Database): string[] {
   const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'org_files_ahead'").pluck().get() !== undefined
   return has ? (db.prepare('SELECT path FROM org_files_ahead').pluck().all() as string[]) : []
 }

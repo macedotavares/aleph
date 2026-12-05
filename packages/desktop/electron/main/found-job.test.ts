@@ -3,7 +3,7 @@
 // The git is the one the app ships, from dugite's download, as
 // `history/version-scan.test.ts` runs it.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,7 +12,12 @@ import { runFoundJob, type FoundJob } from './found-job.js'
 import { createGit } from './history/git.js'
 import { blobId } from './org-file-state.js'
 import { GIT } from '../../test-support/session-waits.js'
+import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
 
+// A file whose reads fail for any user (`unreadable-files.ts`), for the unread case (#1345).
+vi.mock('node:fs', async (original) =>
+  (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
+)
 
 const row = (stars: number, id: string, text: string) => `${'*'.repeat(stars)} ${text}\n:PROPERTIES:\n:ID: ${id}\n:END:\n`
 const month = (pages: number) => Array.from({ length: pages }, (_, i) => row(1, `p${i}`, `Page ${i}`) + row(2, `p${i}-a`, `a row of ${i}`)).join('')
@@ -27,6 +32,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  readEverything()
   rmSync(root, { recursive: true, force: true })
 })
 
@@ -42,6 +48,26 @@ describe('the files changed outside Aleph, read for a reload', () => {
     const found = runFoundJob({ ...job, files: [{ path: 'library/2026-10.org', blob: blobId(text), inPart: true }, { path: 'library/2026-09.org', blob: 'x', inPart: true }] })
     expect(found.map(f => f.state)).toEqual(['same', 'gone'])
     expect(found[0]).toMatchObject({ record: { blob: blobId(text), size: Buffer.byteLength(text) } })
+  })
+
+  // #1345: only a missing file is gone. A read that fails otherwise answers unread, with its code.
+  it('answers a recorded file it can’t read as unread with the read’s code, and one removed as gone', () => {
+    const text = month(3)
+    put('library/2026-10.org', text, text)
+    put('library/2026-09.org', text, text)
+    refuseReads(join(root, 'folder', 'library/2026-10.org'), 'EIO')
+    rmSync(join(root, 'folder', 'library/2026-09.org'))
+    const found = runFoundJob({
+      ...job,
+      files: [
+        { path: 'library/2026-10.org', blob: 'x', inPart: true },
+        { path: 'library/2026-09.org', blob: 'x', inPart: true },
+      ],
+    })
+    expect(found).toEqual([
+      { path: 'library/2026-10.org', state: 'unread', code: 'EIO' },
+      { path: 'library/2026-09.org', state: 'gone' },
+    ])
   })
 
   it('cuts a changed file against Aleph’s copy, stages its bytes, and keeps no text', () => {

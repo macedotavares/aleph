@@ -15,6 +15,7 @@ import {
   EncodedText,
   blobId,
   forgetOrgFiles,
+  holdBack,
   markIndexDirty,
   readIndexZone,
   readOrgFileRecords,
@@ -22,7 +23,7 @@ import {
   recordOrgFiles,
   type Unwritten,
 } from '../org-file-state.js'
-import { landOrgFiles, listOrgFiles, stageTextsSync, unstage, withChanges, writeOrgFiles, type FolderChanges, type StagedTexts } from '../workspace-folder.js'
+import { isUnread, landOrgFiles, stageTextsSync, unstage, withChanges, writeOrgFiles, type FolderChanges, type StagedTexts } from '../workspace-folder.js'
 import { SaveFlight, onThread, type Landing, type SavedText } from '../save-flight.js'
 import { TextParts } from '../org-sync/text-parts.js'
 import { trashRecord, unwrittenAfter } from '../workspace-trash.js'
@@ -149,6 +150,35 @@ export function installSave(s: SessionOpen): void {
     }
   }
 
+  /**
+   * A landing with the files the folder couldn't read taken out (#1345,
+   * docs/plans/unread-files.md): no save writes one. Their staged texts go,
+   * their copies are no render of the folder, and they are held back in
+   * `org_files_ahead`, as a computer that doesn't write the files holds its
+   * own, for the writer to render once they read (`releaseHeld`).
+   */
+  const holdUnread = (landing: Landing): Landing => {
+    if (s.unread.size === 0) return landing
+    const paths = [...landing.changes.keys()].filter((path) => isUnread(s.unread, path))
+    if (paths.length === 0) return landing
+    const changes = new Map(landing.changes)
+    const blobs = new Map(landing.blobs)
+    let staged = landing.staged
+    if (staged !== null) staged = { files: new Map(staged.files), copies: new Map(staged.copies) }
+    for (const path of paths) {
+      changes.delete(path)
+      blobs.delete(path)
+      for (const file of [staged?.files.get(path), staged?.copies.get(path)]) if (file !== undefined) rmSync(file, { force: true })
+      staged?.files.delete(path)
+      staged?.copies.delete(path)
+      s.held.add(path)
+    }
+    s.last.unmark(paths)
+    const fresh = holdBack(s.db, paths)
+    if (fresh.length > 0) console.warn(`[org] not written, since it could not be read: ${fresh.join(', ')}; each is written once it reads again`)
+    return { changes, blobs, staged }
+  }
+
   /** `commit` from texts in hand, holding the process: the idle check's full render. */
   s.commitNow = (changes: FolderChanges, trash: RenderedTrash, unwritten: Unwritten) => {
     const texts = new Map([...changes].map(([path, text]) => [path, text === null ? null : new EncodedText(text)]))
@@ -159,7 +189,9 @@ export function installSave(s: SessionOpen): void {
       blobs.set(path, text.blobNow())
       bytes.set(path, text.bytes)
     }
-    commit(texts, blobs, stageTextsSync(s.staging, `c${++s.flights}`, bytes), trash, unwritten, 'aleph', !s.dirty, [])
+    // A file the folder couldn't read is no write's (#1345).
+    const kept = holdUnread({ changes: texts, blobs, staged: stageTextsSync(s.staging, `c${++s.flights}`, bytes) })
+    commit(kept.changes, kept.blobs, kept.staged ?? { files: new Map(), copies: new Map() }, trash, unwritten, 'aleph', !s.dirty, [])
   }
 
   /**
@@ -177,6 +209,19 @@ export function installSave(s: SessionOpen): void {
     if (whole) for (const path of records.keys()) if (!files.has(path)) changes.set(path, null)
     return changes
   }
+
+  /**
+   * The files a save leaves apart from a full render (`full`), by the blob
+   * `blob` says each holds after it, among `paths` and the render's own. A
+   * file the folder couldn't read is held back, never written (#1345): its
+   * record is the folder's, and it is no divergence.
+   */
+  const apartFrom = (paths: readonly string[], full: ReadonlyMap<string, string>, blob: (path: string) => string | null): string[] =>
+    [...new Set([...paths, ...full.keys()])].filter((path) => {
+      if (isUnread(s.unread, path)) return false
+      const text = full.get(path)
+      return blob(path) !== (text === undefined ? null : blobId(text))
+    })
 
   /** What a large save's job staged and no landing took, removed: the files its label names. */
   const dropStaged = (label: string) => {
@@ -295,10 +340,7 @@ export function installSave(s: SessionOpen): void {
           const records = readOrgFileRecords(on)
           const rendered = new Map(files.map((file) => [file.path, file.blob]))
           const blob = (path: string) => (rendered.has(path) ? rendered.get(path)! : (records.get(path)?.blob ?? null))
-          const apart = [...new Set([...records.keys(), ...rendered.keys(), ...full.files.keys()])].filter((path) => {
-            const text = full.files.get(path)
-            return blob(path) !== (text === undefined ? null : blobId(text))
-          })
+          const apart = apartFrom([...records.keys(), ...rendered.keys()], full.files, blob)
           if (apart.length > 0) {
             const savedText = (path: string): string => {
               const at = staged.files.get(path)
@@ -394,10 +436,7 @@ export function installSave(s: SessionOpen): void {
         const text = changes.get(path)!
         return text === null ? null : blobId(text)
       }
-      const apart = [...new Set([...records.keys(), ...changes.keys(), ...full.files.keys()])].filter((path) => {
-        const text = full.files.get(path)
-        return blob(path) !== (text === undefined ? null : blobId(text))
-      })
+      const apart = apartFrom([...records.keys(), ...changes.keys()], full.files, blob)
       if (apart.length > 0) {
         for (const path of apart) s.divergence(path, (changes.has(path) ? changes.get(path) : s.last.read(path)) ?? '', full.files.get(path) ?? '')
         out = { ...out, files: full.files, whole: true, carries: full.written, asked: null, touched: { ...out.touched, globals: true } }
@@ -493,7 +532,7 @@ export function installSave(s: SessionOpen): void {
    * they are.
    */
   const landSave = (
-    { changes, blobs, staged }: Landing,
+    given: Landing,
     at: {
       trash: RenderedTrash
       unwritten: Unwritten
@@ -509,12 +548,14 @@ export function installSave(s: SessionOpen): void {
   ) => {
     s.flight = null
     const landing = performance.now()
+    // A file the folder couldn't read is no save's to write (#1345): the writer holds it back.
+    const { changes, blobs, staged } = s.role.writing ? holdUnread(given) : given
     // A file a reload found outside whose render is the text found needs
     // no write, and its copy, the file as found, is the writer's render
     // again: the next save starts from it (EA15b part 4, E50). One the
     // save writes has its copy placed and marked below, as any.
     if (s.foundOutside.size > 0 && s.role.writing) {
-      const alike = [...at.rendered].filter((path) => s.foundOutside.has(path) && !changes.has(path))
+      const alike = [...at.rendered].filter((path) => s.foundOutside.has(path) && !changes.has(path) && !isUnread(s.unread, path))
       if (alike.length > 0) s.last.markRendered(alike)
       for (const path of at.rendered) s.foundOutside.delete(path)
     }
@@ -681,7 +722,7 @@ export function installSave(s: SessionOpen): void {
             // Large files changed outside Aleph are read in the jobs process,
             // as the watch reads them (EA15b part 4b, E59): the reload that
             // lands them takes the edit this save was for.
-            const listing = listOrgFiles(s.folder)
+            const listing = s.listFolder()
             if (s.jobs !== undefined && s.role.writing && !s.readHere) {
               const moved = s.movedIn(listing)
               if (moved.paths.length > 0 && moved.bytes >= s.foundJobBytes) return s.readAway(listing, moved.paths, 0)
@@ -746,8 +787,14 @@ export function installSave(s: SessionOpen): void {
       }
       // The trash file follows the merge, for that rebuild to load.
       s.trashFile.write(s.trashFile.render(full.written, { blocks: [], parents: [], globals: true }))
-      s.last.unmark(changes.keys())
-      writeOrgFiles(s.folder, s.staging, changes)
+      // A file the folder couldn't read is never written over (#1345); History keeps the merge whole.
+      const writable = new Map([...changes].filter(([path]) => !isUnread(s.unread, path)))
+      s.last.unmark(writable.keys())
+      writeOrgFiles(s.folder, s.staging, writable)
+      if (writable.size < changes.size) {
+        const left = [...changes.keys()].filter((path) => !writable.has(path))
+        console.warn(`[org] not written at the close, since it could not be read: ${left.join(', ')}; History keeps the merge`)
+      }
       s.history?.recordSync(changes, 'aleph')
       // The record goes, so the next open rebuilds from the files.
       forgetOrgFiles(s.db)
