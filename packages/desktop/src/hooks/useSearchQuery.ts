@@ -39,10 +39,18 @@ export function useSearchQuery(blockId: string) {
     }
     let cancelled = false
     setState((s) => ({ ...s, loading: true }))
-    void localDataService.getSearchQuery(blockId).then((q) => {
-      if (cancelled) return
-      setState({ id: blockId, query: q ?? { filter: null }, loading: false })
-    })
+    localDataService.getSearchQuery(blockId).then(
+      (q) => {
+        if (cancelled) return
+        setState({ id: blockId, query: q ?? { filter: null }, loading: false })
+      },
+      (e: unknown) => {
+        console.error(`[search] reading the query of ${blockId} failed`, e)
+        if (cancelled) return
+        // The query it showed, if it was this node's: never the node before.
+        setState((s) => ({ id: blockId, query: s.id === blockId ? s.query : null, loading: false }))
+      },
+    )
     return () => {
       cancelled = true
     }

@@ -34,10 +34,18 @@ export function useTags(blockId: string | null, initialTags?: string[]) {
       return
     }
     setTagsLoaded(false)
-    void localDataService.getBlockTags(blockId).then((ts) => {
-      setTags(ts.map((t) => t.tag))
-      setTagsLoaded(true)
-    })
+    localDataService.getBlockTags(blockId).then(
+      (ts) => {
+        setTags(ts.map((t) => t.tag))
+        setTagsLoaded(true)
+      },
+      (e: unknown) => {
+        // Still not loaded, on purpose: a row whose tags are unknown skips
+        // its blur's cleanup (useRowPointer), so it is never trashed as an
+        // empty row it may not be.
+        console.error(`[tags] reading the tags of ${blockId} failed`, e)
+      },
+    )
     // initialTags is only consulted on the first effect run; subsequent
     // mounts of the same hook for a different blockId will hit the fetch
     // path, which is correct.

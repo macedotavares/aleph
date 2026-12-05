@@ -34,11 +34,19 @@ export function useTagSchemas(tags: string[], inherited = false): {
     }
     let cancelled = false
     setLoading(true)
-    void readSchemas(uniqueTags, inherited).then((read) => {
-      if (cancelled) return
-      setSchemas(read)
-      setLoading(false)
-    })
+    readSchemas(uniqueTags, inherited).then(
+      (read) => {
+        if (cancelled) return
+        setSchemas(read)
+        setLoading(false)
+      },
+      (e: unknown) => {
+        console.error(`[fields] reading the fields of the tags ${tagsKey} failed`, e)
+        // The fields it showed stay: dropping them would take every tag's
+        // fields off the page for one read that failed.
+        if (!cancelled) setLoading(false)
+      },
+    )
     return () => {
       cancelled = true
     }
