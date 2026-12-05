@@ -14,6 +14,7 @@ import { loadWorkspace } from './org-sync/load.js'
 import { setAssetWidth } from './services/asset-widths.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { readCopy, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
+import { readWorkspaceSettings, writeWorkspaceSettings } from './workspace-settings.js'
 import { waitUntil as until } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -225,4 +226,27 @@ describe('in a session', () => {
     session = null
     expect(copyIn(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 140 } })
   })
+
+  // The open read its zone through a settings write made before the session kept its settings in the index: a file
+  // that didn't read was written over with the defaults, and the open's reconcile then took them (backlog #1346).
+  for (const how of ['broken', 'deleted'] as const) {
+    it(`a relaunch with the settings file ${how} keeps the settings and writes them back`, () => {
+      const s = start()
+      writeWorkspaceSettings(ws(), { name: 'A made-up garden', emoji: '🌵' })
+      s.close()
+      session = null
+      const file = join(ws(), '.aleph', 'settings.json')
+      expect(copyIn('settings.json')).toMatchObject({ name: 'A made-up garden', emoji: '🌵' })
+      if (how === 'broken') writeFileSync(file, '{"name": "A made-up gar')
+      else rmSync(file)
+      const said = vi.spyOn(console, 'log')
+      const again = start()
+      // The kept index serves: the open's zone is the one the index was read in.
+      expect(said.mock.calls.some(([line]) => String(line).includes(': index kept in'))).toBe(true)
+      expect(readWorkspaceSettings(ws())).toMatchObject({ name: 'A made-up garden', emoji: '🌵' })
+      again.close()
+      session = null
+      expect(copyIn('settings.json')).toMatchObject({ name: 'A made-up garden', emoji: '🌵' })
+    })
+  }
 })

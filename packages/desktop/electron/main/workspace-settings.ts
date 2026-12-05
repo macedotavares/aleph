@@ -8,7 +8,9 @@
 //
 // Each section is read on its own: one that isn't understood reads as its
 // default and leaves the others, and a missing, half-written or foreign file
-// reads as the defaults. A section at its default isn't written. The file is
+// reads as the defaults. A write with no session open never replaces a file
+// it could not read: only a missing file counts as gone (backlog #1346). A
+// section at its default isn't written. The file is
 // stable sorted text, written to a temporary file renamed over the old one,
 // so a sync never reads half of it. What a folder holds is kept once read,
 // so a link's preview asks no disk; a write, a window's boot and its focus
@@ -19,7 +21,8 @@
 // document between your devices keeps: the session registers its store
 // (`keepSettingsIn`), and reads and writes go there. The file is then their
 // copy in the folder, written by the computer that writes the files
-// (`workspace-files.ts`).
+// (`workspace-files.ts`). The open reads its zone before it registers the
+// store, without a write (`fileZone`), and records one only after.
 
 import type { Database } from 'better-sqlite3'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -74,16 +77,29 @@ export function readSettingsJson(raw: unknown): WorkspaceSettings {
   }
 }
 
-/** What the folder's file holds now. */
-function readFile(dir: string): WorkspaceSettings {
-  const path = settingsPath(dir)
-  if (!existsSync(path)) return readSettingsJson(null)
+/** What the folder's file holds now: its settings, no file, or a file that doesn't read (half a sync, a disk's fault). */
+type SettingsFile = { kind: 'read'; settings: WorkspaceSettings } | { kind: 'missing' } | { kind: 'unreadable'; err: unknown }
+
+function readSettingsFile(dir: string): SettingsFile {
   try {
-    return readSettingsJson(JSON.parse(readFileSync(path, 'utf8')))
+    return { kind: 'read', settings: readSettingsJson(JSON.parse(readFileSync(settingsPath(dir), 'utf8'))) }
   } catch (err) {
-    console.error(`[settings] ${path} could not be read; the defaults serve:`, err)
-    return readSettingsJson(null)
+    // why: only a missing file is gone; any other failure is told apart, so no write replaces what it couldn't read.
+    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'missing' } : { kind: 'unreadable', err }
   }
+}
+
+/** The file's settings, or the defaults where it holds none that read. */
+function readFile(dir: string): WorkspaceSettings {
+  const file = readSettingsFile(dir)
+  if (file.kind === 'unreadable') console.error(`[settings] ${settingsPath(dir)} could not be read; the defaults serve:`, file.err)
+  return file.kind === 'read' ? file.settings : readSettingsJson(null)
+}
+
+/** The zone the folder's file records, read and never written; null where it records none or doesn't read. */
+export function fileZone(dir: string): string | null {
+  const file = readSettingsFile(dir)
+  return file.kind === 'read' ? file.settings.timeZone : null
 }
 
 /** Each folder's settings, as last read or written. */
@@ -152,7 +168,9 @@ export function settingsFileText(settings: WorkspaceSettings): string {
 /**
  * `change` made over the settings the folder holds now, and written; the
  * settings as they now stand. Each section `change` gives is taken whole and
- * read as the file's are. A change that changes nothing writes nothing.
+ * read as the file's are. A change that changes nothing writes nothing. With
+ * no session open, a file that doesn't read is left as it is, and the change
+ * is answered over the defaults.
  */
 export function updateWorkspaceSettings(
   dir: string,
@@ -167,9 +185,14 @@ export function updateWorkspaceSettings(
     return next
   }
   const path = settingsPath(dir)
-  const now = readFile(dir)
+  const file = readSettingsFile(dir)
+  const now = file.kind === 'read' ? file.settings : readSettingsJson(null)
   const next = readSettingsJson({ ...now, ...change(now) })
-  if (!existsSync(path) || !settingsEqual(now, next)) {
+  if (file.kind === 'unreadable') {
+    console.error(`[settings] ${path} could not be read; nothing is written over it`)
+    return next
+  }
+  if (file.kind === 'missing' || !settingsEqual(now, next)) {
     mkdirSync(join(dir, SETTINGS_DIR), { recursive: true })
     const tmp = `${path}.${process.pid}.tmp`
     writeFileSync(tmp, settingsFileText(next), 'utf8')
@@ -187,10 +210,11 @@ export function writeWorkspaceSettings(dir: string, patch: Partial<WorkspaceSett
 /**
  * The zone the workspace's files write every time in (docs/plans/home-time-zone.md):
  * the one its settings record, or, for a folder that records none (one made
- * in Emacs, the first open on a new Mac), the Mac's, recorded now.
+ * in Emacs, the first open on a new Mac), `fallback`, recorded now: the Mac's
+ * by default, the zone the open settled on for a session.
  */
-export function homeTimeZone(dir: string): string {
-  return updateWorkspaceSettings(dir, (now) => (now.timeZone === null ? { timeZone: hostTimeZone() } : {})).timeZone!
+export function homeTimeZone(dir: string, fallback: string = hostTimeZone()): string {
+  return updateWorkspaceSettings(dir, (now) => (now.timeZone === null ? { timeZone: fallback } : {})).timeZone ?? fallback
 }
 
 /**

@@ -267,6 +267,32 @@ export function rebuildNeeded(dir: string, zone: string, rebuild: boolean): bool
   }
 }
 
+/**
+ * The zone the kept index in `dir` was read in, read without a write (the
+ * index opened read-only, as `rebuildNeeded` opens it); null with no index,
+ * one that won't open or read, or one that records none. The open takes its
+ * zone from here when the folder's settings file records none that reads
+ * (backlog #1346).
+ */
+export function keptIndexZone(dir: string): string | null {
+  const file = join(dir, DB_FILENAME)
+  if (statSync(file, { throwIfNoEntry: false }) === undefined) return null
+  let db: Database | null = null
+  try {
+    db = new Sqlite(file, { readonly: true, fileMustExist: true })
+    return (db.prepare('SELECT zone FROM index_zone WHERE id = 1').pluck().get() as string | undefined) ?? null
+  } catch {
+    // why: an index that won't open or read has no zone to offer; the open falls back to the Mac's, and the index's own checks decide whether it serves.
+    return null
+  } finally {
+    try {
+      db?.close()
+    } catch {
+      // why: the handle is read-only, so a failed close leaves nothing unwritten.
+    }
+  }
+}
+
 /** Open the index in `dir` for the workspace folder `folder`. */
 export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOptions): OpenedWorkspace {
   const start = performance.now()

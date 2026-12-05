@@ -12,8 +12,8 @@ import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
 import { formatOrgTimestamp } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
-import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState } from './org-file-state.js'
-import { openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
+import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState, recordIndexZone } from './org-file-state.js'
+import { keptIndexZone, openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
 import { reloadByHeading } from './org-sync/reload.js'
 import type { Ctx } from './services/context.js'
 import { createBlock, getOrCreateDate, updateBlock } from './services/blocks.js'
@@ -834,6 +834,18 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
       open(dir, org, options()).db.close()
       open(dir, org, options({ rebuild: true })).db.close()
       expect(existsSync(join(dirname(org), '.aleph'))).toBe(false)
+    })
+  })
+})
+
+describe('the zone the kept index was read in (backlog #1346)', () => {
+  it('reads the zone an index recorded, without writing it, and none with no index', () => {
+    withDirs((dir) => {
+      expect(keptIndexZone(dir)).toBeNull()
+      const db = openDatabase(dir)
+      recordIndexZone(db, 'Asia/Tokyo')
+      db.close()
+      expect(keptIndexZone(dir)).toBe('Asia/Tokyo')
     })
   })
 })

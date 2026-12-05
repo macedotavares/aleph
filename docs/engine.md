@@ -91,6 +91,16 @@ files writes their copies, naming each version in its `device.json`: an open or 
 takes a named version as read, and a change nobody named as an edit by hand
 (`workspace-files.ts`, `CopyRules`).
 
+The open reads the workspace's zone without a write (backlog #1346): the zone
+the settings file records, else the one the kept index was read in
+(`keptIndexZone`), else the Mac's. A folder that records none has it recorded
+once the session keeps its settings in the index. Before, the open recorded the
+zone through a write made before the session registered its store, and a file
+that was unreadable or missing then was written over with the defaults, which
+the open's reconcile took over the index's rows: every setting reset. A
+settings write with no session open never replaces a file it could not read;
+only a missing file counts as gone, as for the org files (#1345).
+
 The rules this area keeps, and the tests that hold them:
 
 - **Tests for what a load can't rebuild.**
@@ -104,6 +114,11 @@ The rules this area keeps, and the tests that hold them:
   and writes no row (`statement-scans.test.ts`). `open-settle.test.ts`
   holds the turns: a relaunch owing more than a turn shows the opening
   state, then serves an index the settle of every row leaves alone.
+- **The settings at an open** (`workspace-files.test.ts`'s relaunch cases,
+  `workspace-settings.test.ts`, `open-workspace.test.ts`'s `keptIndexZone`):
+  the open reads its zone without a write. A settings file that is
+  unreadable or missing leaves the index's settings, and the copy writes them
+  back. A write with no session open leaves a file it could not read as it was.
 
 ## The trash
 

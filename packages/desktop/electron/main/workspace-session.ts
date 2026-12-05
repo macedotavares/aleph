@@ -26,7 +26,7 @@ import type { Database } from 'better-sqlite3'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
-import type { OpeningProgress, WorkspaceStatus } from '@aleph/shared'
+import { hostTimeZone, type OpeningProgress, type WorkspaceStatus } from '@aleph/shared'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
 import { reloadByHeading } from './org-sync/reload.js'
@@ -35,9 +35,9 @@ import { sendEverything, setChangeSource } from './ipc/graph-changed.js'
 import { joinWaiting } from './document/document.js'
 import { deviceIdentity, thisComputerWord } from './document/device.js'
 import { listDevices } from './document/role.js'
-import { homeTimeZone, keepSettingsIn, settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
+import { fileZone, homeTimeZone, keepSettingsIn, settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
 import { acquireWorkspaceLock } from './workspace-lock.js'
-import { openWorkspaceIndex, rebuildNeeded } from './open-workspace.js'
+import { keptIndexZone, openWorkspaceIndex, rebuildNeeded } from './open-workspace.js'
 import { owedWaiting, startOwedSettle } from './open-settle.js'
 import { writeStartupError } from './startup-log.js'
 import type { OpenedByJob } from './open-job.js'
@@ -271,7 +271,9 @@ export function createWorkspaceSession(
     const dir = workspaceIndexDir(appDataDir, folder)
     // The zone the files write every time in, wherever the Mac is
     // (docs/plans/home-time-zone.md). An index read in another is read again.
-    const zone = homeTimeZone(folder)
+    // Read without a write: the file's, else the kept index's, else the Mac's.
+    // A folder recording none has it recorded once the index keeps the settings.
+    const zone = fileZone(folder) ?? keptIndexZone(dir) ?? hostTimeZone()
 
     // What the jobs process's open found, when this is its continuation.
     const builtByJob = jobOpened
@@ -482,6 +484,8 @@ export function createWorkspaceSession(
         if (!s.writing) s.copies.checkSettings()
       },
     })
+    // A folder whose settings record no zone records the one the open read in, now in the index.
+    homeTimeZone(folder, zone)
 
     current = {
       ctx: {

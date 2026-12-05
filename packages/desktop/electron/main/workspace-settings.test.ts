@@ -139,6 +139,24 @@ describe('workspace settings', () => {
       expect(workspaceSettings(dir).spellcheck).toBe(false)
     }))
 
+  it('a write with no session open leaves a file that doesn’t read as it was', () => {
+    withFolder((dir) => {
+      mkdirSync(join(dir, SETTINGS_DIR))
+      // A sync caught halfway: the file holds settings this write can't read.
+      const half = '{"name": "A made-up garden", "emoji": "🌵", "spellch'
+      writeFileSync(settingsPath(dir), half, 'utf8')
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        expect(writeWorkspaceSettings(dir, { spellcheck: true })).toEqual({ ...DEFAULT_WORKSPACE_SETTINGS, spellcheck: true })
+        expect(errors).toHaveBeenCalledWith(expect.stringContaining('could not be read; nothing is written over it'))
+      } finally {
+        errors.mockRestore()
+      }
+      expect(readFileSync(settingsPath(dir), 'utf8')).toBe(half)
+      expect(readdirSync(join(dir, SETTINGS_DIR))).toEqual(['settings.json'])
+    })
+  })
+
   it('leaves no temporary file behind', () =>
     withFolder((dir) => {
       writeWorkspaceSettings(dir, { name: 'Notas' })
