@@ -59,7 +59,9 @@ Each failure is logged once, and its end once. No save writes an unread file
 (`holdUnread` in `session/save.ts`): it leaves the landing and waits in
 `org_files_ahead`, as a computer that doesn't write the files holds its own, and once
 it reads again the writer renders it, after the reload that merges by heading what
-changed in it outside Aleph (`releaseHeld`). A load of the whole folder refuses a
+changed in it outside Aleph (`releaseHeld`). The saves' checks against a full render
+and the idle check's full render leave an unread file out (#1361, `checkFull` in
+`session/check.ts`): its record names the file as last read, so it is no divergence. A load of the whole folder refuses a
 place or a file it can't read (`wholeListing`): a rebuild, the reload's rebuild and
 the scripts. A held file found changed at an open is taken as an edit the files lack:
 History keeps the index's version, and the index is built again from the files.
