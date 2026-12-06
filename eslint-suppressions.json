@@ -7903,7 +7903,7 @@
       "count": 12
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 9
@@ -7915,10 +7915,10 @@
       "count": 6
     },
     "aleph/catch-explains": {
-      "count": 7
+      "count": 3
     },
     "complexity": {
-      "count": 6
+      "count": 5
     },
     "max-lines": {
       "count": 1
@@ -7926,11 +7926,8 @@
     "max-lines-per-function": {
       "count": 5
     },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/desktop/src/components/PageViewButton.tsx": {
@@ -9551,6 +9548,23 @@
   },
   "packages/desktop/src/hooks/useHistoryScroll.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/hooks/useHoistNavigation.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "aleph/catch-explains": {
+      "count": 4
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

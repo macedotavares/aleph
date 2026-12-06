@@ -22,7 +22,7 @@
     "packages/desktop/electron/main/services/search.ts": 1689,
     "packages/desktop/src/App.tsx": 1509,
     "packages/desktop/src/components/GraphView.tsx": 3308,
-    "packages/desktop/src/components/Outliner.tsx": 2082,
+    "packages/desktop/src/components/Outliner.tsx": 1833,
     "packages/desktop/src/components/PropertyValueOutlineItem.tsx": 1159,
     "packages/desktop/src/components/SearchClauseRow.tsx": 1275,
     "packages/desktop/src/components/outliner/canvasHooks.ts": 1889,
