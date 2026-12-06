@@ -1664,8 +1664,8 @@ describe('a configuration row at the key', () => {
     const ctx = ctxOf()
     // 0xc10e since 2026-12-01, when an empty row's delete went for good: the
     // walk's path moved, and 0xc0f1 fell short of the tag-split count. (0xc10c
-    // finds a difference in the lists after a refused move, at the commit
-    // before it as well.)
+    // too, and found a difference after a refused move until backlog #155: a
+    // row of a tag's second Template moved into the first.)
     const random = seeded(0xc10e)
     const { ops, at, pick } = walkOps(ctx, random)
     const kindOf = (id: string | null) => (id === null ? null : ((db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(id) as string | null | undefined) ?? null))

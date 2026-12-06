@@ -1237,7 +1237,9 @@ it on the Tags page: Fields ends in "+ Add field" and Template in "+ Add
 template content", and while the tag has no Template one is drawn, written
 to the file by its first row. A list with no rows stays open. Enter on
 Fields or Template makes a row inside it; Enter at the end of the tag's own
-row rings, as Shift+Tab out of either list does. A row dragged, pasted or
+row rings, as Shift+Tab out of either list does, out of a second Template
+too (a restore beside one made meanwhile, or two computers, can leave a tag
+two; since 2026-12-06, backlog #155). A row dragged, pasted or
 Tabbed onto the tag goes into its Template. No row becomes a container by
 its name or a menu.
 

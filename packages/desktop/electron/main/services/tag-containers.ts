@@ -37,18 +37,23 @@ function tagName(ctx: Ctx, tagBlockId: string): string | null {
 
 /**
  * Whether `blockId` is one of a live tag's containers of `kinds`, placed on
- * it. The file writes a tag's fields and template as its containers' rows,
- * and a load reads them only on a tag (EA13d): a container off its tag, or
- * its Fields in the trash while the tag isn't, loses them at the next load.
+ * it, or on the tag `on` when given. The file writes a tag's fields and
+ * template as its containers' rows, and a load reads them only on a tag
+ * (EA13d): a container off its tag, or its Fields in the trash while the tag
+ * isn't, loses them at the next load. Every container of a kind counts, not
+ * only the first (`getTagContainer`): a tag can hold two Templates, one
+ * restored beside one made meanwhile, or one from each of two computers.
  */
-export function isTagContainerOnTag(ctx: Ctx, blockId: string, kinds: readonly string[]): boolean {
+export function isTagContainerOnTag(ctx: Ctx, blockId: string, kinds: readonly string[], on?: string): boolean {
+  const onTag = on === undefined ? [] : [on]
   return (
     statement(
       ctx.db,
       'SELECT 1 FROM blocks c JOIN placements p ON p.block_id = c.id JOIN placements t ON t.block_id = p.parent_id ' +
         `WHERE c.id = ? AND c.kind IN (${kinds.map(() => '?').join(', ')}) AND t.parent_id = ? ` +
-        'AND p.parent_id NOT IN (SELECT block_id FROM trash)',
-    ).get(blockId, ...kinds, TAGS_BLOCK_ID) !== undefined
+        'AND p.parent_id NOT IN (SELECT block_id FROM trash)' +
+        (on === undefined ? '' : ' AND p.parent_id = ?'),
+    ).get(blockId, ...kinds, TAGS_BLOCK_ID, ...onTag) !== undefined
   )
 }
 

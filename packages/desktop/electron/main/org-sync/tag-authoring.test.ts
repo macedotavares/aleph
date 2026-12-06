@@ -232,6 +232,29 @@ describe('moves onto a tag', () => {
       expect(() => movePlacement(ctx, unnamed, BOOK, 'zz')).toThrow(/stay in its Fields or Template/)
     })
   })
+
+  // A tag can hold a second Template: a restore brings one back beside the
+  // one made meanwhile, and a file edited outside Aleph or two computers
+  // each making one leave the same. The window rings at Shift+Tab on a row
+  // of either; the move refused it only from the first, and the row went
+  // into the first Template (backlog #155, the configuration walk at 0xc10c).
+  it('refuses Shift+Tab out of a second Template too, writing nothing', () => {
+    const second = 'cc000000-0000-4000-a000-000000000004'
+    const row = 'cc000000-0000-4000-a000-000000000005'
+    const text = SOURCE.replace(
+      '*** recipe\n',
+      `**** Template\n:PROPERTIES:\n:ID: ${second}\n:CREATED: ${STAMP}\n:KIND: template\n:END:\n` +
+        `***** Index\n:PROPERTIES:\n:ID: ${row}\n:CREATED: ${STAMP}\n:END:\n` +
+        '*** recipe\n',
+    )
+    withIndex(text, (ctx) => {
+      expect(kindOf(ctx, second)).toBe('template')
+      const placementId = getChildren(ctx, second).find((c) => c.block.id === row)?.placement.id ?? ''
+      expect(() => movePlacement(ctx, placementId, BOOK, 'zz')).toThrow(/stay in its Fields or Template/)
+      expect(names(ctx, second)).toEqual(['Index'])
+      expect(names(ctx, TEMPLATE)).toEqual(['Fields'])
+    })
+  })
 })
 
 describe('tag names (C4)', () => {
