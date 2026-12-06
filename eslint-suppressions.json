@@ -7743,10 +7743,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 137
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
+      "count": 116
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -7773,7 +7770,7 @@
       "count": 6
     },
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "max-lines": {
       "count": 1
@@ -8418,6 +8415,17 @@
       "count": 4
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/components/graph-view/run.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 21
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },

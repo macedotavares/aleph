@@ -817,6 +817,26 @@ calls between them, and a run's older place never lands after a later drop's.
 Each batch is written in a constant number of statements (`saveLayout`,
 `writeLayoutRows`).
 
+The window's Graph builds its scene in one effect that runs outside React
+(`GraphView.tsx`, `docs/plans/split-graphview.md`), around one run record,
+`GraphRun` (`components/graph-view/run.ts`). `createRun` makes it from the
+shape: the scene and its constants (the canvases, `n`, `m`, the radii, the
+ranks, the edge flags, the hover's grid, `applyVisibility`), the parts the
+concerns share (the paints, the GPU's layer and layout, the labels'
+measures, d3's drag and zoom), the state more than one concern reads or
+writes (the camera, the selection, the hover, what moves the places, the
+badge's progress), the refs and calls the component hands in, and a slot
+for each function another concern calls. Each concern is one installer,
+`installX(run): () => void`, and they run in the build's order: the frames,
+the labels, the drag, click and hover, the camera, the focus, the whole
+graph's layout, a neighbourhood's layout, the probes' snapshot. An
+installer writes its slots onto the run before any of its statements runs,
+calls the others' through `run.`, and returns its cleanup; the cleanups run
+in reverse. A concern destructures the run's constants once, and reads the
+state through `run.` at every access: a copy goes stale the moment another
+concern moves it. A section still waiting for its installer sits in the
+effect in that order, and reads the run the same way.
+
 The rules this area keeps, and the tests that hold them:
 
 - **The Graph** (`graph-kept.test.ts` holds the kept graph to a whole
@@ -831,6 +851,9 @@ The rules this area keeps, and the tests that hold them:
   (`graph-kept.test.ts`, `graph-saves.test.ts`, `e2e/graph-drag.spec.ts`).
   A run's save writes a constant number of statements a call
   (`graph-kept.test.ts`) and goes up a batch at a time (`graph-saves.test.ts`).
+- **The window's build** (the graph specs, `e2e/graph-*.spec.ts`, on a
+  build): a name two of its concerns share lives on `GraphRun`, typed, in its
+  group, and is read through `run.`; only the run's constants are copied out.
 
 ## The semantic index
 
