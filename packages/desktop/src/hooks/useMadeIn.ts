@@ -1,0 +1,23 @@
+import { useEffect, useState } from 'react'
+import { useTopicVersion } from '../contexts/DataVersion.js'
+import { getMadeIn } from '../lib/ipc.js'
+
+/**
+ * The places a node was made in (docs/plans/where-made.md), finest first,
+ * read again when the node changes; none for a node that recorded none.
+ */
+export function useMadeIn(blockId: string): Array<{ id: string; name: string }> {
+  const version = useTopicVersion(`block:${blockId}`)
+  const [places, setPlaces] = useState<Array<{ id: string; name: string }>>([])
+  useEffect(() => {
+    let live = true
+    void getMadeIn(blockId).then(
+      (p) => live && setPlaces(p),
+      () => live && setPlaces([]),
+    )
+    return () => {
+      live = false
+    }
+  }, [blockId, version])
+  return places
+}

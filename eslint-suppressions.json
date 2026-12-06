@@ -7891,7 +7891,7 @@
       "count": 2
     },
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 23
+      "count": 16
     },
     "@typescript-eslint/no-deprecated": {
       "count": 2
@@ -7912,22 +7912,22 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 6
-    },
-    "aleph/catch-explains": {
       "count": 3
     },
+    "aleph/catch-explains": {
+      "count": 2
+    },
     "complexity": {
-      "count": 5
+      "count": 4
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     },
     "sonarjs/cognitive-complexity": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/desktop/src/components/PageViewButton.tsx": {
@@ -8734,6 +8734,23 @@
       "count": 1
     }
   },
+  "packages/desktop/src/components/outliner/CalendarTitle.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 5
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "packages/desktop/src/components/outliner/DnDOverlay.tsx": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -9384,6 +9401,11 @@
       "count": 2
     }
   },
+  "packages/desktop/src/hooks/useCalendarDayNav.ts": {
+    "aleph/catch-explains": {
+      "count": 1
+    }
+  },
   "packages/desktop/src/hooks/useCalendarDays.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -9614,6 +9636,11 @@
   "packages/desktop/src/hooks/useLongWrite.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
+    }
+  },
+  "packages/desktop/src/hooks/useMadeIn.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
     }
   },
   "packages/desktop/src/hooks/useMapPins.ts": {

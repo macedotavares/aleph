@@ -4,10 +4,10 @@ import { RANK } from '../lib/visible-rows.js'
 import { definitionRows, useOwnRowsArrive } from '../lib/definition-rows.js'
 import { usePropertyDefinitionMode } from '../contexts/PropertyDefinitionsContext.js'
 import React, { Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useHistory, useHistoryInView } from '../contexts/HistoryContext.js'
+import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
 import { AnimatePresence, LayoutGroupContext, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, calendarLabel, dateBlockLabel, readMonthHeading, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, MONTH_NAMES, NO_VIEW, TAGS_BLOCK_ID, isRestingView, TRAIL_KIND, canonicalTagName, displayTagName, type BlockWithPlacement } from '@aleph/shared'
+import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, dateBlockLabel, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TRAIL_KIND, canonicalTagName, displayTagName, type BlockWithPlacement } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
 import { resultLayoutScope } from '../lib/row-layout-group.js'
 import { morphOrigin } from '../lib/hoist-morph.js'
@@ -21,9 +21,8 @@ import { useSearchQuery } from '../hooks/useSearchQuery.js'
 import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
-import type { CalendarDay, SearchQuery } from '@aleph/shared'
-import { useDataVersion, useTopicVersion } from '../contexts/DataVersion.js'
-import { getMadeIn } from '../lib/ipc.js'
+import type { SearchQuery } from '@aleph/shared'
+import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useAutoLinkClick } from '../hooks/useAutoLinkClick.js'
 import { useLinkClickHoist } from '../hooks/useLinkClickHoist.js'
@@ -58,9 +57,7 @@ import { useAttachFiles } from '../hooks/useAttachFiles.js'
 import { useTypingStepBreaks } from '../hooks/useTypingStepBreaks.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
 import { GroupHead } from './GroupHead.js'
-import { ViewChip } from './ViewChip.js'
 import { PageViewButton } from './PageViewButton.js'
-import { TodayMarker } from './TodayMarker.js'
 import { entryRowKeys, viewEntries, type ViewEntry } from '../lib/view-rows.js'
 import { HOLD_PAST_VIEW, READ_PAST_VIEW, WINDOW_FROM } from '../lib/row-window.js'
 import { indexed, indexOf, isWhole, rowAt, runAt } from '../lib/held-list.js'
@@ -72,6 +69,8 @@ import { isDrawnTemplate, withTagSlots } from '../lib/tag-slots.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
 import { RowWindow } from './outliner/RowWindow.js'
 import type { OnHoist } from './outliner/types.js'
+import { CalendarTitle } from './outliner/CalendarTitle.js'
+import { MadeInLine, PageViewLine, SectionTitle } from './outliner/PageLines.js'
 import { anchorComposition, caretInInlineCode, clearFormatting, charInInlineCode, deleteTagQuery, holdCaretBesideIsland, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, selectAllContents, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
 import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { holdEnterTyping } from '../lib/enter-hold.js'
@@ -99,12 +98,8 @@ import { useCodeBlock } from '../hooks/useCodeBlock.js'
 import { useDeleteRendering } from '../hooks/useDeleteRendering.js'
 import { useRowUnder } from '../hooks/useRowUnder.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
-import { CalendarDatePicker } from './CalendarDatePicker.js'
-import { dayHeadingDate } from '../lib/calendar.js'
 import '../styles/outliner.css'
-import { Icon } from './Icon.js'
 import { useSpellcheck } from '../lib/spellcheck.js'
-import { Button } from './buttons/Button.js'
 import { EmptyState } from './EmptyState.js'
 
 
@@ -1392,311 +1387,6 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
 // so a re-render of the page around it (the graph's settle) doesn't run
 // through every row (VZ1, stage 1, docs/plans/virtualization.md).
 const OutlinerInner = memo(OutlinerInnerBody)
-
-/** The date a day's page is for, from its heading; null off a day. */
-function useDayDate(dayId: string | null): Date | null {
-  const { block: day } = useBlock(dayId ?? '')
-  const heading = dayId !== null && day ? day.content : null
-  return useMemo(() => (heading === null ? null : dayHeadingDate(heading)), [heading])
-}
-
-interface CalendarTitleProps {
-  hoistedBlockId: string
-  hoistStack: string[]
-  rootId: string
-  onNavigateToDate?: (path: { dayId: string; monthId: string; yearId: string }) => void
-}
-
-/** Format the calendar title for the hoisted block. */
-/**
- * A section's title: its name, with the View button at its top right and the
- * view's chip under it, as a hoisted page's title has them (V1,
- * docs/plans/views.md). Every section's list takes a view like any other,
- * written on the anchor's drawer: Home's and the Library's (TASKS.md,
- * 2026-10-11: "No View options in Library, Home, or Calendar nodes"), and
- * Tags' and Properties' since 2026-10-20, where a tag's and a property's own
- * page still keep the schema's order.
- */
-/**
- * Where the page's node was made (docs/plans/where-made.md), under its
- * title: "Made in Casa", the place alone, opening its page, where the places
- * above it are followed by its field (your answer of 2026-11-17). Nothing for
- * a node that recorded none. Its words change in place.
- */
-function MadeInLine({ blockId }: { blockId: string }) {
-  const version = useTopicVersion(`block:${blockId}`)
-  const [places, setPlaces] = useState<Array<{ id: string; name: string }>>([])
-  const { jumpToBlock } = useNavigationContext()
-  useEffect(() => {
-    let live = true
-    void getMadeIn(blockId).then((p) => live && setPlaces(p), () => live && setPlaces([]))
-    return () => {
-      live = false
-    }
-  }, [blockId, version])
-  const place = places[0]
-  if (place === undefined) return null
-  return (
-    <div className="page-made-in">
-      Made in{' '}
-      <button type="button" className="page-made-in-place" onClick={() => void jumpToBlock(place.id, 'link')}>
-        {place.name}
-      </button>
-    </div>
-  )
-}
-
-function SectionTitle({ title, blockId }: { title: string; blockId: string }) {
-  const { block } = useBlock(blockId)
-  return (
-    <div className="section-title-wrapper">
-      <div className="section-title">{title}</div>
-      <PageViewButton blockId={blockId} view={block?.view} />
-    </div>
-  )
-}
-
-/**
- * How the page's list shows (V1): the view's chip on a line of its own right
- * above the list, under the page's Properties or a search node's setup, as
- * on a row. Under the title it read as the Properties' and met the title's
- * tags (2026-10-11). Its own component, so a change to the block re-renders
- * the line alone.
- */
-function PageViewLine({ blockId }: { blockId: string }) {
-  const { block } = useBlock(blockId)
-  const orphansOnly = useOrphansOnly(blockId)
-  if ((block?.view === undefined || isRestingView(blockId, block.view)) && !orphansOnly) return null
-  return (
-    <div className="hoist-title-view">
-      <ViewChip blockId={blockId} view={block?.view ?? NO_VIEW} />
-    </div>
-  )
-}
-
-/** A date as the calendar's days are keyed: \`2026-10-18\`. */
-function isoDate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-function CalendarTitle({ hoistedBlockId, hoistStack, rootId, onNavigateToDate }: CalendarTitleProps) {
-  const { block: hoistedBlock } = useBlock(hoistedBlockId)
-  const addFirstChild = useAddFirstChild(hoistedBlockId)
-  // Determine depth in calendar hierarchy
-  const calendarDepth = hoistedBlockId === rootId ? 0 : hoistStack.filter(id => id !== rootId).length + 1
-
-  const isDay = calendarDepth === 3
-  const currentDate = useDayDate(isDay ? hoistedBlockId : null)
-
-  const navigateByOffset = useCallback(async (offsetDays: number) => {
-    if (!currentDate || !onNavigateToDate) return
-    const target = new Date(currentDate)
-    target.setDate(target.getDate() + offsetDays)
-    const path = await localDataService.getOrCreateDate(
-      target.getFullYear(),
-      target.getMonth() + 1,
-      target.getDate(),
-    )
-    onNavigateToDate(path)
-  }, [currentDate, onNavigateToDate])
-
-  const navigateToToday = useCallback(async () => {
-    if (!onNavigateToDate) return
-    const path = await localDataService.getOrCreateToday()
-    onNavigateToDate(path)
-  }, [onNavigateToDate])
-
-  const navigateToDate = useCallback(async (year: number, month: number, day: number) => {
-    if (!onNavigateToDate) return
-    const path = await localDataService.getOrCreateDate(year, month, day)
-    onNavigateToDate(path)
-  }, [onNavigateToDate])
-
-  // In a past version the buttons and the picker reach only the days it
-  // holds, read from it, so nothing is made: getting a day made one in the
-  // version's copy, a page that exists nowhere, its history one version long
-  // (your answer, 2026-10-18). The days it lacks are greyed out.
-  const inPast = useHistoryInView()
-  const [pastDays, setPastDays] = useState<Map<string, CalendarDay> | null>(null)
-  useEffect(() => {
-    if (!inPast) return
-    let cancelled = false
-    void localDataService.listCalendarDays().then((days) => {
-      if (!cancelled) setPastDays(new Map(days.map((d) => [d.iso, d])))
-    }).catch(() => {})
-    return () => { cancelled = true }
-  }, [inPast])
-  const pastIsos = useMemo(() => (pastDays === null ? [] : [...pastDays.keys()].sort()), [pastDays])
-  const currentIso = currentDate ? isoDate(currentDate) : null
-  const pastPrev = currentIso === null ? undefined : pastIsos.filter((iso) => iso < currentIso).at(-1)
-  const pastNext = currentIso === null ? undefined : pastIsos.find((iso) => iso > currentIso)
-  const pastToday = pastDays?.has(isoDate(new Date())) === true
-  const goToPastDay = useCallback((iso: string | undefined) => {
-    const day = iso === undefined ? undefined : pastDays?.get(iso)
-    if (day === undefined || !onNavigateToDate) return
-    onNavigateToDate({ dayId: day.blockId, monthId: day.monthId, yearId: day.yearId })
-  }, [pastDays, onNavigateToDate])
-
-  // Anchor + open-state for the date-picker popover. We capture the button's
-  // bounding rect at click-time so the picker can position itself relative
-  // to it without taking a ref through to the popover.
-  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null)
-  const pickerButtonRef = useRef<HTMLButtonElement>(null)
-  const handleTogglePicker = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
-    // Read the rect now — React nulls `currentTarget` once the handler
-    // returns, and the functional updater below may run after that.
-    const rect = e.currentTarget.getBoundingClientRect()
-    setPickerAnchor((prev) => (prev ? null : rect))
-  }, [])
-  const closePicker = useCallback(() => setPickerAnchor(null), [])
-
-  // A year's, a month's or a day's title has the row's menu (Miguel's
-  // answer of 2026-10-08: a day is a block), with what its row in the
-  // calendar offers and no more: no move, no kind, no name of its own, no
-  // delete. The Calendar's own title is an anchor's and has none.
-  const titleRef = useRef<HTMLDivElement>(null)
-  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null)
-  const closeMenu = useCallback(() => setMenuPos(null), [])
-  const hasMenu = calendarDepth >= 1
-  const handleTitleContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!hasMenu) return
-    e.preventDefault()
-    e.stopPropagation()
-    setMenuPos({ x: e.clientX, y: e.clientY })
-  }, [hasMenu])
-
-  // The header takes its full height from the first frame: its line and the
-  // day's buttons need only the depth, and the words land when the blocks
-  // do. Left out until then, it mounted a commit after the rows the hoist
-  // had primed and pushed them down 86 px (measured 2026-09-29).
-  const now = new Date()
-  const isViewingToday = calendarDepth === 3
-    && !!currentDate
-    && currentDate.getFullYear() === now.getFullYear()
-    && currentDate.getMonth() === now.getMonth()
-    && currentDate.getDate() === now.getDate()
-
-  let titleText: string
-  if (calendarDepth === 0) {
-    titleText = 'Calendar'
-  } else if (!hoistedBlock) {
-    titleText = ''
-  } else if (calendarDepth === 1) {
-    titleText = hoistedBlock.content
-  } else if (calendarDepth === 2) {
-    // "September 2026", from the month's heading.
-    const month = readMonthHeading(hoistedBlock.content)
-    titleText = month === null ? hoistedBlock.content : `${MONTH_NAMES[month.m - 1]} ${month.y}`
-  } else if (calendarDepth === 3) {
-    const formatted = calendarLabel('day', hoistedBlock.content) ?? hoistedBlock.content
-    // The date alone; a marker beside it says it is today (`TodayMarker`).
-    titleText = formatted
-  } else {
-    titleText = 'Calendar'
-  }
-
-  // Show navigation at every calendar level. Day view gets prev/next day
-  // around the Today button; higher levels (root/year/month) just get Today.
-  const showNav = onNavigateToDate && calendarDepth >= 0 && calendarDepth <= 3
-
-  return (
-    <div>
-      {/* A no-break space holds the line while the blocks load. A day's
-          page shows its list: the View button, and the view's chip above
-          the list (PageViewLine), as a hoisted page has them (V1; TASKS.md,
-          2026-10-11). */}
-      <div className={`section-title-wrapper${isViewingToday ? ' is-today' : ''}`}>
-        <div ref={titleRef} className="section-title" onContextMenu={handleTitleContextMenu}>{titleText || '\u00a0'}</div>
-        {isViewingToday && <TodayMarker />}
-        {isDay && (
-          <PageViewButton blockId={hoistedBlockId} view={hoistedBlock?.view} />
-        )}
-      </div>
-      {hasMenu && (
-        <BlockMenu
-          at={menuPos}
-          onClose={closeMenu}
-          anchorRef={titleRef}
-          blockId={hoistedBlockId}
-          blockKind={null}
-          movablePlacement={null}
-          protectedBlock={false}
-          kindFixed
-          namesFixed
-          // A day's page shows its list: "View…" sets how (V1).
-          listView={isDay}
-          canDelete={false}
-          onDelete={() => {}}
-          editorRef={titleRef}
-        />
-      )}
-      {/* A day's note (O6), added from its row's menu in the month. */}
-      {hoistedBlock?.note && (
-        <BlockNote
-          blockId={hoistedBlockId}
-          note={hoistedBlock.note}
-          focusRequest={0}
-          onEmptied={() => {}}
-          // Only a day holds rows of its own; a year or a month holds the calendar.
-          onEnter={isDay ? () => { void addFirstChild() } : undefined}
-          variant="title"
-        />
-      )}
-      {showNav && (
-        <div className="calendar-nav">
-          {isDay && (
-            <Button
-              className="calendar-nav-btn"
-              disabled={inPast && pastPrev === undefined}
-              onClick={() => (inPast ? goToPastDay(pastPrev) : void navigateByOffset(-1))}
-            >
-              Previous day
-            </Button>
-          )}
-          <Button
-            className="calendar-nav-btn calendar-nav-today"
-            onClick={() => (inPast ? goToPastDay(isoDate(new Date())) : void navigateToToday())}
-            disabled={isViewingToday || (inPast && !pastToday)}
-          >
-            Today
-          </Button>
-          {isDay && (
-            <Button
-              className="calendar-nav-btn"
-              disabled={inPast && pastNext === undefined}
-              onClick={() => (inPast ? goToPastDay(pastNext) : void navigateByOffset(1))}
-            >
-              Next day
-            </Button>
-          )}
-          <Button
-            ref={pickerButtonRef}
-            className="calendar-nav-btn calendar-nav-icon calendar-nav-pick"
-            onClick={handleTogglePicker}
-            aria-label="Pick a date"
-            title="Pick a date"
-          >
-            <Icon name="calendar_ltr" size={16} />
-          </Button>
-        </div>
-      )}
-      {pickerAnchor && (
-        <CalendarDatePicker
-          anchorRect={pickerAnchor}
-          selected={currentDate}
-          {...(inPast ? { isDayOpen: (y: number, m: number, d: number) => pastDays?.has(isoDate(new Date(y, m - 1, d))) === true } : {})}
-          onPick={(y, m, d) => {
-            closePicker()
-            if (inPast) goToPastDay(isoDate(new Date(y, m - 1, d)))
-            else void navigateToDate(y, m, d)
-          }}
-          onClose={closePicker}
-          triggerRef={pickerButtonRef}
-        />
-      )}
-    </div>
-  )
-}
 
 // Marquee selection, selection actions, and outliner keyboard shortcuts
 // now live in `components/outliner/canvasHooks.ts`. They're invoked by
