@@ -839,15 +839,28 @@ measures, d3's drag and zoom), the state more than one concern reads or
 writes (the camera, the selection, the hover, what moves the places, the
 badge's progress), the refs and calls the component hands in, and a slot
 for each function another concern calls. Each concern is one installer,
-`installX(run): () => void`, and they run in the build's order: the frames,
-the labels, the drag, click and hover, the camera, the focus, the whole
-graph's layout, a neighbourhood's layout, the probes' snapshot. An
-installer writes its slots onto the run before any of its statements runs,
-calls the others' through `run.`, and returns its cleanup; the cleanups run
-in reverse. A concern destructures the run's constants once, and reads the
-state through `run.` at every access: a copy goes stale the moment another
-concern moves it. A section still waiting for its installer sits in the
-effect in that order, and reads the run the same way.
+`installX(run): () => void`, in a file of its own under
+`components/graph-view/`, and they run in the build's order:
+`installFrames` (`frames.ts`: frames, paints, tints, the WebGL context, the
+canvas's size and the observers), `installLabels` (`labels.ts`: the
+measures, the names forgotten, where each label shows), `installDrag`
+(`drag.ts`: the drag, saving places), `installHover` (`hover.ts`: click and
+double click, hover, the tooltip, the Alt preview, the pointer),
+`installCamera` (`camera.ts`: bounds, fit, the zoom's floor, d3-zoom, the
+wheel, presses on the background), `installFocus` (`focus.ts`: Show in
+graph, the local graph's return and framing, the search's highlight),
+`installLayoutWhole` (`layout-whole.ts`: the GPU's runs, the badge's
+progress, levels, the finish), `installLayoutLocal` (`layout-local.ts`: a
+drag's hold, a neighbourhood's settle, a local graph's open and the map's,
+tuning, a switch's reflow, the rest while hidden) and `installSnapshot`
+(`snapshot.ts`: the probes' snapshot, the picture a scene leaves). The
+same folder holds `run.ts`, and the card and the tooltip
+(`GraphControls.tsx`, `GraphTooltip.tsx`). The effect creates the run,
+installs each concern in that order, and returns their cleanups in
+reverse. An installer writes its slots onto the run before any of its
+statements runs, and calls the others' through `run.`. A concern
+destructures the run's constants once, and reads the state through `run.`
+at every access: a copy goes stale the moment another concern moves it.
 
 The rules this area keeps, and the tests that hold them:
 

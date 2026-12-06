@@ -1,5 +1,12 @@
 # Splitting `GraphView.tsx` (CH3 step 4, backlog #78)
 
+**Shipped 2026-12-06**, step 4 from `f25d7ede` to the commit that adds this
+line (seam 20, `graph-view/layout-local.ts`). The second pass named below
+(The numbers the split moves), lifting each installer's inner functions to
+the module's top level to bring `max-lines-per-function` down, is not done.
+It is the next step: it cuts the split's rise of that count, 206 to 215 in
+all files, measured.
+
 The fifth of CH3's large files, in the hotspot order of
 [`../code-health-audit.md`](../code-health-audit.md) (The sizing):
 [`GraphView.tsx`](../packages/desktop/src/components/GraphView.tsx), 3,308

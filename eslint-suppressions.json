@@ -7739,9 +7739,6 @@
     "@typescript-eslint/no-meaningless-void-operator": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 15
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -7749,10 +7746,7 @@
       "count": 2
     },
     "max-lines-per-function": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/desktop/src/components/GroupHead.tsx": {
@@ -8481,6 +8475,17 @@
       "count": 2
     },
     "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/components/graph-view/layout-local.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 14
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

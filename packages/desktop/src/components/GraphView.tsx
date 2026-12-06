@@ -9,23 +9,9 @@ import { useGraphSettings, useGraphSettingsApplied } from '../hooks/useGraphSett
 import { useLocalGraph, useLocalShape } from '../hooks/useLocalGraph.js'
 import { useShowInGraph } from '../hooks/useShowInGraph.js'
 import { useTagColors } from '../hooks/useTagColors.js'
-import { settleNodes } from '../lib/graph-settle.js'
-import { settleAway } from '../lib/graph-settle-worker.js'
 import type { LocalWhy } from '../lib/graph-local.js'
 import { tokenMs } from '../lib/css-tokens.js'
-import { prefersReducedMotion } from '../lib/motion.js'
-import { cosmosForces, settleForces } from '../lib/graph-tuning.js'
 import { seedPlaces, type MapScene, type ShownScene } from '../lib/graph-seeds.js'
-import {
-  finishMs,
-  FIRST_RUN,
-  LEVELS_FROM,
-  LOCAL_CHARGE,
-  LOCAL_MOST,
-  REFLOW_RUN,
-  runMs,
-  TUNE_RUN,
-} from '../lib/graph-runs.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
 import { GraphControls } from './graph-view/GraphControls.js'
 import { GraphTooltip } from './graph-view/GraphTooltip.js'
@@ -36,6 +22,7 @@ import { installFrames } from './graph-view/frames.js'
 import { installFocus } from './graph-view/focus.js'
 import { installHover } from './graph-view/hover.js'
 import { installLabels } from './graph-view/labels.js'
+import { installLayoutLocal } from './graph-view/layout-local.js'
 import { installLayoutWhole } from './graph-view/layout-whole.js'
 import { installSnapshot } from './graph-view/snapshot.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
@@ -243,10 +230,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     })
     if (made === null) return
     const run: GraphRun = made
-    // The run's constants, once. Its state is read through `run.` at every
-    // access, and a section calls another's functions through the run's slots.
-    const { shape, localView, why, n, m, scene, eachNeighbour, placesMoved } = run
-    const { layer, layout, saved, roomy } = run
 
     // Frames, paints, tints, the WebGL context, the canvas's size and the observers (graph-view/frames.ts).
     const uninstallFrames = installFrames(run)
@@ -269,246 +252,8 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     // The whole graph's layout: the GPU's runs, the badge's progress, levels and the finish (graph-view/layout-whole.ts).
     const uninstallLayoutWhole = installLayoutWhole(run)
 
-    // A drag takes hold: a run of the whole graph's stops where it stands,
-    // its places read back; a neighbourhood's settle stops where its last
-    // tick put the nodes.
-    function holdLayout() {
-      if (run.moving === 'whole') layout.hold()
-      else if (run.moving === 'local') stopLocal()
-    }
-    run.holdLayout = holdLayout
-
-    function stopLocal() {
-      run.stopSettle?.()
-      run.stopSettle = null
-      run.settleHeld = null
-      run.settleFree = null
-      run.settleTick = null
-      if (run.moving === 'local') run.moving = null
-    }
-    run.stopLocal = stopLocal
-    // A neighbourhood's settle (lib/graph-settle.ts): the `freed` nodes,
-    // each drawn back to where it stands by its weight, among the shown
-    // nodes within the repulsion's reach and their neighbours, held.
-    function localRun(freed: Map<number, number>, alpha: number, fast = false) {
-      if (run.moving === 'whole') return
-      stopLocal()
-      if (freed.size === 0) {
-        if (run.restAt !== null) run.endMoving()
-        return
-      }
-      run.beginMoving()
-      const t = tuningRef.current
-      const forces = settleForces(t)
-      const free = [...freed.keys()]
-      const linked = new Set<number>()
-      for (const i of free) eachNeighbour(i, j => linked.add(j))
-      const nodes = settleNodes(scene.x, scene.y, scene.hidden, free, forces.distanceMax, linked)
-      const at = new Map<number, number>()
-      nodes.forEach((i, k) => at.set(i, k))
-      // The shown links among them, and each node's shown links in the
-      // whole graph, by which d3's link force shares a pull.
-      const links: number[] = []
-      const degree = new Int32Array(nodes.length)
-      for (let e = 0; e < m; e++) {
-        const a = scene.source[e]!
-        const b = scene.target[e]!
-        if (scene.hidden[a] !== 0 || scene.hidden[b] !== 0) continue
-        const ka = at.get(a)
-        const kb = at.get(b)
-        if (ka !== undefined) degree[ka]!++
-        if (kb !== undefined) degree[kb]!++
-        if (ka !== undefined && kb !== undefined) links.push(ka, kb)
-      }
-      const isFree = new Uint8Array(nodes.length)
-      for (const i of free) isFree[at.get(i)!] = 1
-      const x = Float64Array.from(nodes, i => scene.x[i]!)
-      const y = Float64Array.from(nodes, i => scene.y[i]!)
-      run.settleHeld = nodes
-      run.settleFree = isFree
-      run.moving = 'local'
-      run.stopSettle = settleAway(
-        {
-          x,
-          y,
-          r: Float64Array.from(nodes, i => scene.r[i]! * t.nodeSize),
-          free: isFree,
-          anchorX: x.slice(),
-          anchorY: y.slice(),
-          anchorK: Float64Array.from(nodes, i => freed.get(i) ?? 0),
-          links: Int32Array.from(links),
-          degree,
-          forces: roomy ? { ...forces, charge: forces.charge * LOCAL_CHARGE } : forces,
-          alpha,
-          fast,
-          ...(roomy ? { boxes: run.boxesOf(nodes) } : {}),
-        },
-        tick => {
-          run.settleTick = tick
-          run.requestFrame()
-        },
-      )
-    }
-    run.localRun = localRun
-    function applySettleTick() {
-      const tick = run.settleTick!
-      run.settleTick = null
-      run.finishProgress = tick.progress
-      const nodes = run.settleHeld
-      const free = run.settleFree
-      if (nodes === null || free === null) return
-      for (let k = 0; k < nodes.length; k++) {
-        if (free[k] === 0) continue
-        scene.x[nodes[k]!] = tick.x[k]!
-        scene.y[nodes[k]!] = tick.y[k]!
-      }
-      placesMoved()
-      layer.placesChanged()
-      run.ticked = true
-      if (tick.done) {
-        run.stopSettle = null
-        run.settleHeld = null
-        run.settleFree = null
-        run.endMoving()
-      }
-    }
-    run.applySettleTick = applySettleTick
-
-    // A local graph opens (EA14e): a new focus lays its neighbourhood out
-    // fresh around it, and a depth or a switch re-settles it gently, from
-    // where its nodes stand; a write settles only what's new, beside the
-    // rest. The focus holds still. Its labels are read first, for the room
-    // they take, and the travel starts once the last picture has faded.
-    function openLocal(focus: number) {
-      const free: number[] = []
-      for (let i = 0; i < n; i++) {
-        if (i !== focus && (why !== 'keep' || seeded!.placed[i] === 0)) free.push(i)
-      }
-      if (free.length === 0) return
-      const frames = why !== 'keep' || free.length === n - 1
-      const reads = roomy ? names.want(shape.slots) : Promise.resolve()
-      const wait = Math.max(0, pictureEndsRef.current - performance.now())
-      void Promise.all([reads, new Promise(done => window.setTimeout(done, wait))]).then(() => {
-        if (!run.alive) return
-        if (roomy) for (let i = 0; i < n; i++) run.measureNode(i)
-        // The camera moves with the travel, once the picture has gone.
-        run.framing = frames
-        const layoutRun = why === 'reflow' ? REFLOW_RUN : FIRST_RUN
-        if (n <= LOCAL_MOST) {
-          localRun(new Map(free.map(i => [i, 0])), layoutRun.alpha, prefersReducedMotion())
-          return
-        }
-        const freed = new Uint8Array(n)
-        for (const i of free) freed[i] = 1
-        run.planPhases([runMs(n, layoutRun), finishMs(n)], why === 'fresh')
-        run.wholeRun(layoutRun, i => freed[i] === 0)
-      })
-      run.requestFrame()
-    }
-
-    // An open that finds nodes with no place: a few beside placed ones
-    // settle there, as layout (E84, `movementSavedAs`); many, or a graph
-    // with none placed, lay out whole.
-    if (localView !== null) openLocal(localView.focus)
-    else {
-      const unplaced: number[] = []
-      for (let i = 0; i < n; i++) {
-        if (saved[i] === 0 && scene.hidden[i] === 0) unplaced.push(i)
-      }
-      if (unplaced.length > 0 && run.savedCount > 0 && unplaced.length <= LOCAL_MOST) {
-        localRun(new Map(unplaced.map(i => [i, 0])), FIRST_RUN.alpha)
-      } else if (unplaced.length > LEVELS_FROM && run.savedCount === 0) {
-        run.firstInLevels()
-      } else if (unplaced.length > 0) {
-        run.planPhases([runMs(unplaced.length, FIRST_RUN), finishMs(unplaced.length)], true)
-        run.wholeRun(FIRST_RUN, i => saved[i] !== 0)
-      } else if (run.savedCount < n) {
-        // Only hidden nodes are new: they're saved where they were seeded,
-        // as a layout's places, which a whole layout's hidden nodes can be.
-        run.beginMoving()
-        run.wholeMovement = true
-        run.endMoving()
-      }
-    }
-
-    // The tuning sliders, applied to the drawing and the labels.
-    function applyTuning() {
-      const t = tuningRef.current
-      scene.fadeZoom = t.fadeZoom
-      scene.nodeSize = t.nodeSize
-      scene.linkWidth = t.linkWidth
-      run.placeLabels()
-    }
-
-    // A force slider moves: the layout re-settles under it in real time,
-    // staying warm while the slider keeps moving, and cooling shortly after
-    // the last change; its end saves what it found. A run under way takes
-    // the new forces.
-    let tuneTimer = 0
-    function tuneLive() {
-      // A local graph re-settles under the slider on its own thread, the focus held.
-      if (roomy) {
-        const free: number[] = []
-        for (let i = 0; i < n; i++) if (i !== localView!.focus) free.push(i)
-        localRun(new Map(free.map(i => [i, 0])), TUNE_RUN.alpha)
-        return
-      }
-      if (run.moving === 'whole' && !layout.held) layout.setForces(cosmosForces(tuningRef.current, TUNE_RUN.decay))
-      else {
-        run.planPhases([runMs(shownCount(), TUNE_RUN), finishMs(shownCount())])
-        run.wholeRun(TUNE_RUN, i => i === run.dragging)
-      }
-      layout.warm(0.3)
-      if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
-      tuneTimer = window.setTimeout(() => {
-        tuneTimer = 0
-        layout.warm(0)
-      }, 600)
-    }
-    applyTuningRef.current = (live?: boolean) => {
-      applyTuning()
-      if (live) tuneLive()
-    }
-    applyTuning()
-
-    // A flipped switch re-arranges the graph, one settling run: what was
-    // shown or hidden changes the forces, so the shape that fits them is a
-    // different shape.
-    function reflow() {
-      if (run.rerun) return
-      run.planPhases([runMs(shownCount(), REFLOW_RUN), finishMs(shownCount())])
-      run.wholeRun(REFLOW_RUN, i => i === run.dragging)
-    }
-    function shownCount(): number {
-      let count = 0
-      for (let i = 0; i < n; i++) if (scene.hidden[i] === 0) count++
-      return count
-    }
-    run.shownCount = shownCount
-    reflowRef.current = reflow
-
-    // Hidden, the Graph rests (E3, docs/efficiency-audit.md): no frame is
-    // painted, so a run of the whole graph's takes no steps, and a
-    // neighbourhood's last tick waits. It ran on after the view hid, at
-    // 100,000 blocks for minutes. Shown again, the layout goes on from
-    // there, and a frame paints what changed meanwhile.
-    function rest(hidden: boolean) {
-      run.resting = hidden
-      if (hidden) {
-        // A run of the whole graph's holds, its places read into the scene.
-        if (run.moving === 'whole') layout.hold()
-        if (run.frame !== 0) {
-          cancelAnimationFrame(run.frame)
-          run.frame = 0
-        }
-        return
-      }
-      if (run.moving === 'whole' && run.dragging === -1) layout.release()
-      // A colour that changed while hidden: resolved before the first frame.
-      if (run.paintsStale) run.repaint()
-      run.requestFrame()
-    }
-    restRef.current = rest
+    // A drag's hold, a neighbourhood's settle, a local graph's open and the map's, tuning, reflow and the rest (graph-view/layout-local.ts).
+    const uninstallLayoutLocal = installLayoutLocal(run)
 
     // The probes' snapshot and the picture this scene leaves (graph-view/snapshot.ts).
     const uninstallSnapshot = installSnapshot(run)
@@ -517,11 +262,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     return () => {
       uninstallSnapshot()
       run.alive = false
-      stopLocal()
-      applyTuningRef.current = null
-      reflowRef.current = null
-      restRef.current = null
-      if (tuneTimer !== 0) window.clearTimeout(tuneTimer)
+      uninstallLayoutLocal()
       uninstallLayoutWhole()
       uninstallFocus()
       uninstallCamera()
