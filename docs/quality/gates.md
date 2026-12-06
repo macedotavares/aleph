@@ -319,7 +319,7 @@ memory; the names held, and what differed is below).
 | --- | --- | --- | --- |
 | `PreToolUse` | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash` | `pre-tool-use.mjs` | refuses what would loosen a gate |
 | `PostToolUse` | `Edit\|Write\|MultiEdit` | `post-edit.mjs` | ESLint, the Prettier check and the size ceiling on the file just written |
-| `Stop` | none | `stop-gate.mjs` | the ratchet and the commit hook's checks on what changed since HEAD; keeps the session going until they pass |
+| `Stop` | none | `stop-gate.mjs` | the ratchet (with `--skip-rises`, since 2026-12-06: a rise is judged at the commit, by its message, and an uncommitted one in a shared tree stopped sessions that had not made it) and the commit hook's checks on what changed since HEAD; keeps the session going until they pass |
 
 **The contract, as the reference states it.** A hook is `{"type": "command",
 "command": …, "timeout": <seconds>}` inside a matcher group; a matcher of letters,
