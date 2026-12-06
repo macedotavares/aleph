@@ -7737,16 +7737,16 @@
       "count": 1
     },
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 13
+      "count": 8
     },
     "@typescript-eslint/no-meaningless-void-operator": {
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 144
+      "count": 137
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -7767,16 +7767,13 @@
       "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 8
+      "count": 5
     },
     "@typescript-eslint/unbound-method": {
       "count": 6
     },
-    "aleph/catch-explains": {
-      "count": 2
-    },
     "complexity": {
-      "count": 4
+      "count": 3
     },
     "max-lines": {
       "count": 1
@@ -7785,7 +7782,7 @@
       "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 6
+      "count": 5
     },
     "sonarjs/no-duplicated-branches": {
       "count": 1
@@ -8413,6 +8410,14 @@
   },
   "packages/desktop/src/components/editor-seed.test.tsx": {
     "aleph/no-dangerously-set-inner-html": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/components/graph-view/GraphControls.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 4
+    },
+    "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
   },
@@ -9575,6 +9580,27 @@
       "count": 1
     }
   },
+  "packages/desktop/src/hooks/useGraphFind.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    }
+  },
+  "packages/desktop/src/hooks/useGraphPointerCards.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    }
+  },
+  "packages/desktop/src/hooks/useGraphSettings.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "aleph/catch-explains": {
+      "count": 2
+    }
+  },
   "packages/desktop/src/hooks/useHeldWindow.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -9649,6 +9675,11 @@
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
+    }
+  },
+  "packages/desktop/src/hooks/useLocalGraph.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "packages/desktop/src/hooks/useLongWrite.test.ts": {
@@ -9874,6 +9905,11 @@
   "packages/desktop/src/hooks/useSettingsActions.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    }
+  },
+  "packages/desktop/src/hooks/useShowInGraph.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
     }
   },
   "packages/desktop/src/hooks/useStaysInLibraryToast.ts": {

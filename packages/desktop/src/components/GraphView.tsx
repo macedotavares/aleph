@@ -1,21 +1,20 @@
-import { displayTagName, GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG } from '@aleph/shared'
-import { pointerTooltipAt } from '../lib/pointer-tooltip.js'
-import { TextInput } from './buttons/TextInput.js'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG } from '@aleph/shared'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
 import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
-import type { GraphNodeKind } from '@aleph/shared'
 import { useGraphData } from '../hooks/useGraphData.js'
 import type { GraphShape } from '../lib/held-graph.js'
 import { useNavigationContext } from '../contexts/NavigationContext.js'
-import { useDataVersion } from '../contexts/DataVersion.js'
-import { localDataService } from '../services/local-data-service.js'
-import { TagChip } from './TagChip.js'
+import { useGraphCalls } from '../hooks/useGraphCalls.js'
+import { useGraphFind } from '../hooks/useGraphFind.js'
+import { useGraphPointerCards } from '../hooks/useGraphPointerCards.js'
+import { useGraphSettings, useGraphSettingsApplied, persistedGraphState } from '../hooks/useGraphSettings.js'
+import { useLocalGraph, useLocalShape } from '../hooks/useLocalGraph.js'
+import { useShowInGraph } from '../hooks/useShowInGraph.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { auditFrame } from '../lib/audit.js'
 import { chromeInset } from '../lib/chrome.js'
-import { tagTintVar } from '../lib/tag-tint.js'
 import {
   GRAPH_ZOOM_MAX,
   GRAPH_ZOOM_MIN,
@@ -41,11 +40,11 @@ import { buildGridAway } from '../lib/graph-grid-worker.js'
 import { GpuLayout } from '../lib/graph-layout.js'
 import { settleNodes, type LabelBoxes } from '../lib/graph-settle.js'
 import { loosenedBy as dropLoosens } from '../lib/graph-drop.js'
-import { movementSavedAs, placesSaved, placesSaver, SAVE_BATCH, type SavedAs } from '../lib/graph-saves.js'
+import { movementSavedAs, placesSaved, SAVE_BATCH, type SavedAs } from '../lib/graph-saves.js'
 import { settleAway, type SettleTick } from '../lib/graph-settle-worker.js'
 import { placeLevel, type LayoutLevels } from '../lib/graph-levels.js'
 import { levelsAway } from '../lib/graph-levels-worker.js'
-import { LOCAL_DEPTH, LOCAL_DEPTHS, localShape, type LocalDepth, type LocalShape } from '../lib/graph-local.js'
+import type { LocalWhy } from '../lib/graph-local.js'
 import { tokenMs } from '../lib/css-tokens.js'
 import { nodeAt, type NearPlaces } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
@@ -62,8 +61,8 @@ import {
   type RaisedState,
 } from '../lib/graph-scene.js'
 import type { GraphSnapshot } from '../lib/graph-snapshot.js'
-import { hiddenBy, hidingSwitches, isMuted, loadSwitches, SWITCH_ORDER, SWITCHES_KEY, tagName, type GraphSwitches, type Visibility } from '../lib/graph-switches.js'
-import { cosmosForces, loadTuning, settleForces, TUNING_KEY, TUNING_SLIDERS, type GraphTuning } from '../lib/graph-tuning.js'
+import { hiddenBy, isMuted, tagName } from '../lib/graph-switches.js'
+import { cosmosForces, settleForces } from '../lib/graph-tuning.js'
 import { seedPlaces, slotHash, type MapScene, type ShownScene } from '../lib/graph-seeds.js'
 import {
   FINISH,
@@ -84,13 +83,10 @@ import {
   TUNE_RUN,
 } from '../lib/graph-runs.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
+import { GraphControls } from './graph-view/GraphControls.js'
+import { GraphTooltip } from './graph-view/GraphTooltip.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import '../styles/graph.css'
-import { Icon } from './Icon.js'
-import { Switch } from './buttons/Switch.js'
-import { SegmentedControl } from './buttons/SegmentedControl.js'
-import { TagIcon } from './BulletShape.js'
-import { Button } from './buttons/Button.js'
 import { EmptyState } from './EmptyState.js'
 
 // The graph is drawn on two canvases (docs/plans/graph-canvas.md;
@@ -107,22 +103,6 @@ import { EmptyState } from './EmptyState.js'
 const reducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Why a local graph is built: a new focus, a new depth or switch, or a write. */
-type LocalWhy = 'fresh' | 'reflow' | 'keep'
-
-/** The window's places go up in one line, a batch at a time (E105, `placesSaver`). */
-const saveInTurns = placesSaver((places) => localDataService.saveGraphPlaces(places))
-
-interface TooltipState {
-  kind: GraphNodeKind
-  tag: string | null
-  /** A block's every tag, in its row's order; the node keeps its first alone, for its colour. */
-  tags: string[]
-  label: string
-  pageX: number
-  pageY: number
-}
-
 /** A value moving from `from` to `to` over `duration` ms since `start`. */
 interface Tween {
   from: number
@@ -136,31 +116,6 @@ interface DragSubject {
   x: number
   y: number
   i: number
-}
-
-// GraphView is unmounted when the user navigates away from the section, so
-// plain component state evaporates on every visit. The panel's state, the
-// search query and the camera are kept at module scope, so coming back to
-// the section restores them for the session. The four switches and the
-// panel open or closed are kept on this computer too (localStorage, beside
-// the tuning), so a relaunch, rebuilt or not, brings them back as you left
-// them (your Inbox, 2026-11-16); the search, the camera and the local
-// graph start fresh at each launch.
-const persistedGraphState = {
-  ...loadSwitches(),
-  searchQuery: '',
-  camera: null as { k: number; x: number; y: number } | null,
-  tuning: loadTuning(),
-  // The local graph (EA14e): on or off, its focus by id and slot, its depth,
-  // and its own camera; `camera` stays the map's.
-  local: { on: false, focus: null as LocalFocus | null, depth: LOCAL_DEPTH as LocalDepth },
-  localCamera: null as { k: number; x: number; y: number } | null,
-}
-
-/** The local graph's focus: its node's id, and the slot the window holds it by. */
-interface LocalFocus {
-  id: string
-  slot: number
 }
 
 interface GraphViewProps {
@@ -204,7 +159,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
   }, [shown])
   const { jumpToBlock, navigateToTag } = useNavigationContext()
-  const { bump } = useDataVersion()
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const glCanvasRef = useRef<HTMLCanvasElement>(null)
@@ -231,111 +185,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   useEffect(() => {
     tagColorsRef.current = tagColors
   }, [tagColors])
-  const [tooltip, setTooltip] = useState<TooltipState | null>(null)
-  // The tooltip's position while it's up is a raw pointermove — possibly
-  // hundreds of events/sec — and re-rendering the whole GraphView for each
-  // one is what made hover glitch and flicker (TASKS.md, 2026-09-30).
-  // `tooltip` state only carries *content* and the position it mounted at;
-  // every move after that writes straight to this ref's element, the same
-  // "imperative tick" the layout already uses below.
-  const tooltipElRef = useRef<HTMLDivElement>(null)
-  const moveTooltip = useCallback((x: number, y: number) => {
-    const el = tooltipElRef.current
-    if (!el) return
-    // On the side with room near the window's edges (lib/pointer-tooltip.ts).
-    const at = pointerTooltipAt(x, y, { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight })
-    el.style.left = `${at.left}px`
-    el.style.top = `${at.top}px`
-  }, [])
-  // Placed once it holds its words and has its size, before the frame paints.
-  useLayoutEffect(() => {
-    if (tooltip !== null) moveTooltip(tooltip.pageX, tooltip.pageY)
-  }, [tooltip, moveTooltip])
+  const { tooltip, setTooltip, tooltipElRef, moveTooltip, preview, setPreview, cancelPreviewHide, schedulePreviewHide, showPreview } = useGraphPointerCards()
   // Opening a node from the graph is a jump: the node where it lives, with
   // no path (docs/plans/library-out-of-paths.md, §1). A value with no place
   // of its own opens under the block that holds it.
   const openBlock = useCallback((id: string) => {
     void jumpToBlock(id, 'graph-node')
   }, [jumpToBlock])
-  // Alt+hover preview of a block node's first level (GraphNodePreview). It
-  // stays up while the pointer is on the node or on the preview itself, so
-  // the user can let go of Alt and move into it.
-  const [preview, setPreview] = useState<{ blockId: string; x: number; y: number } | null>(null)
-  const previewHideTimer = useRef<number | null>(null)
-  const cancelPreviewHide = useCallback(() => {
-    if (previewHideTimer.current !== null) {
-      window.clearTimeout(previewHideTimer.current)
-      previewHideTimer.current = null
-    }
-  }, [])
-  const schedulePreviewHide = useCallback(() => {
-    cancelPreviewHide()
-    previewHideTimer.current = window.setTimeout(() => {
-      previewHideTimer.current = null
-      setPreview(null)
-    }, 250)
-  }, [cancelPreviewHide])
-  const showPreview = useCallback((blockId: string, x: number, y: number) => {
-    cancelPreviewHide()
-    setTooltip(null)
-    setPreview(prev => (prev?.blockId === blockId ? prev : { blockId, x, y }))
-  }, [cancelPreviewHide])
-  useEffect(() => {
-    if (preview === null) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreview(null) }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [preview])
-  useEffect(() => cancelPreviewHide, [cancelPreviewHide])
-  const [panelOpen, setPanelOpen] = useState(() => persistedGraphState.panelOpen)
-  const [showTags, setShowTags] = useState(() => persistedGraphState.showTags)
-  const [showOptions, setShowOptions] = useState(() => persistedGraphState.showOptions)
-  const [showUntagged, setShowUntagged] = useState(() => persistedGraphState.showUntagged)
-  const [showDays, setShowDays] = useState(() => persistedGraphState.showDays)
-  const [searchQuery, setSearchQuery] = useState(() => persistedGraphState.searchQuery)
-  // The tuning sliders (module comment above). The
-  // build effect reads the values through the ref and exposes the two
-  // imperative appliers.
-  const [tuning, setTuning] = useState<GraphTuning>(() => persistedGraphState.tuning)
-  const tuningRef = useRef(tuning)
-  // True while the change being applied came from a force slider, so the
-  // layout re-settles under it live.
-  const forceTuneRef = useRef(false)
-  const applyTuningRef = useRef<((live?: boolean) => void) | null>(null)
-  // Re-arranges the layout for a flipped switch (set by the build effect).
-  const reflowRef = useRef<(() => void) | null>(null)
-  const reflowOnToggle = useRef(false)
-  // The switches, for the build effect, which runs outside React.
-  const visibilityRef = useRef<Visibility>({ showTags, showOptions, showUntagged, showDays })
-
-  // Mirror panel state into the module-level cache so the next mount of
-  // this component restores what the user left behind, and the switches
-  // into localStorage for the next launch (module comment above). Camera
-  // transform is mirrored from inside the d3-zoom handler in the build effect.
-  useEffect(() => {
-    const switches: GraphSwitches = { panelOpen, showTags, showOptions, showUntagged, showDays }
-    Object.assign(persistedGraphState, switches)
-    try {
-      localStorage.setItem(SWITCHES_KEY, JSON.stringify(switches))
-    } catch {
-      // Nowhere to keep them; the session still has them.
-    }
-  }, [panelOpen, showTags, showOptions, showUntagged, showDays])
-  useEffect(() => { persistedGraphState.searchQuery = searchQuery }, [searchQuery])
-
-  // The local graph (EA14e, docs/plans/ea14-the-graph-at-a-million.md): the
-  // switch, its focus and its depth. The build effect reads what it needs
-  // through refs, and says through them what it shows.
-  const [localOn, setLocalOn] = useState(() => persistedGraphState.local.on)
-  const [localFocus, setLocalFocus] = useState<LocalFocus | null>(() => persistedGraphState.local.focus)
-  const [localDepth, setLocalDepth] = useState<LocalDepth>(() => persistedGraphState.local.depth)
-  useEffect(() => {
-    persistedGraphState.local = { on: localOn, focus: localFocus, depth: localDepth }
-  }, [localOn, localFocus, localDepth])
-  const localOnRef = useRef(localOn)
-  localOnRef.current = localOn
-  const localFocusRef = useRef(localFocus)
-  localFocusRef.current = localFocus
   // Why the next local graph is built (`LocalWhy`): a write's, unless a gesture says otherwise.
   const localWhyRef = useRef<LocalWhy>('keep')
   // The picture a scene leaves as the next is built, faded out over `quick`
@@ -357,100 +213,13 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const selectionRef = useRef<(() => number | null) | null>(null)
   // The last focus: selected on the map as the local graph leaves, and centred if off screen.
   const returnToRef = useRef<number | null>(null)
-  /** The local graph around `next`: from the map, or from another focus. */
-  const focusOn = useCallback((next: LocalFocus) => {
-    const now = localFocusRef.current
-    if (sceneLocalRef.current && now?.slot === next.slot && now.id === next.id) return
-    // Entering, the local graph starts where the map's camera stands.
-    if (!sceneLocalRef.current) persistedGraphState.localCamera = persistedGraphState.camera
-    localWhyRef.current = 'fresh'
-    pictureRef.current = 'quick'
-    setLocalOn(true)
-    setLocalFocus(next)
-  }, [])
-  const focusOnSlot = useCallback((slot: number) => {
-    void names.want([slot]).then(() => {
-      const id = names.id(slot)
-      if (id !== undefined) focusOn({ id, slot })
-    })
-  }, [names, focusOn])
-  // A click on a node with the switch on (the build effect's).
-  const focusOnSlotRef = useRef(focusOnSlot)
-  focusOnSlotRef.current = focusOnSlot
-  const turnLocal = (on: boolean) => {
-    if (on) {
-      const slot = selectionRef.current?.() ?? null
-      if (slot !== null) focusOnSlot(slot)
-      else setLocalOn(true)
-      return
-    }
-    if (sceneLocalRef.current) {
-      pictureRef.current = 'slow'
-      returnToRef.current = localFocus?.slot ?? null
-    }
-    setLocalOn(false)
-    setLocalFocus(null)
-  }
-  const pickDepth = (depth: LocalDepth) => {
-    if (depth === localDepth) return
-    if (sceneLocalRef.current) {
-      localWhyRef.current = 'reflow'
-      pictureRef.current = 'quick'
-    }
-    setLocalDepth(depth)
-  }
-  // The focus's name, for the card's line.
-  const [focusLabel, setFocusLabel] = useState<string | null>(null)
-  useEffect(() => {
-    if (localFocus === null) {
-      setFocusLabel(null)
-      return
-    }
-    let current = true
-    const { slot } = localFocus
-    void names.want([slot]).then(() => {
-      if (current) setFocusLabel(names.label(slot) ?? null)
-    })
-    return () => {
-      current = false
-    }
-  }, [localFocus, names, data])
-  // A switch flipped: the map reflows in place; a local graph walks again and re-settles.
-  const switchFlipped = () => {
-    reflowOnToggle.current = true
-    if (sceneLocalRef.current) {
-      localWhyRef.current = 'reflow'
-      pictureRef.current = 'quick'
-    }
-  }
+  const settings = useGraphSettings({ sceneLocalRef, localWhyRef, pictureRef })
+  const { showTags, showOptions, setShowOptions, showUntagged, setShowUntagged, showDays, setShowDays } = settings
+  const { searchQuery, tuningRef, applyTuningRef, reflowRef, visibilityRef, askingReset, setAskingReset, handleResetLayout } = settings
+  const localGraph = useLocalGraph({ names, data, sceneLocalRef, localWhyRef, pictureRef, selectionRef, returnToRef })
+  const { localOn, localFocus, setLocalFocus, localDepth, localOnRef, focusOn, focusOnSlotRef } = localGraph
+  useGraphSettingsApplied({ settings, applySwitchesRef })
 
-  // A switch applies to the scene without re-running the build effect: the
-  // scene is expensive to rebuild.
-  useEffect(() => {
-    visibilityRef.current = { showTags, showOptions, showUntagged, showDays }
-    applySwitchesRef.current?.()
-    // Only a switch the user flipped re-arranges; "Show in graph" turning
-    // one on quietly must not re-lay the graph out under them.
-    if (reflowOnToggle.current) {
-      reflowOnToggle.current = false
-      reflowRef.current?.()
-    }
-  }, [showTags, showOptions, showUntagged, showDays])
-  useEffect(() => {
-    tuningRef.current = tuning
-    persistedGraphState.tuning = tuning
-    try {
-      localStorage.setItem(TUNING_KEY, JSON.stringify(tuning))
-    } catch {
-      // Nowhere to keep it; the session still has the values.
-    }
-    applyTuningRef.current?.(forceTuneRef.current)
-    forceTuneRef.current = false
-  }, [tuning])
-
-  // Node places are no undo step (2026-11-12, at your word): Reset layout
-  // asks first, since nothing brings the places back.
-  const [askingReset, setAskingReset] = useState(false)
   // A whole layout under way, for the badge: how far it has come in percent,
   // once it has run `LAYING_OUT_AFTER_MS`; null otherwise (EA14d, part 4).
   const [layingOut, setLayingOut] = useState<number | null>(null)
@@ -466,113 +235,22 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     const timer = window.setTimeout(() => setLayingOutShown(null), tokenMs('--motion-quick'))
     return () => window.clearTimeout(timer)
   }, [layingOut])
-  const handleResetLayout = async () => {
-    setAskingReset(false)
-    await localDataService.clearGraphPositions()
-    bump(['graph'])
-  }
   const handleZoomToFit = () => {
     fitToViewportRef.current?.()
   }
 
-  // The local graph's shape (lib/graph-local.ts): walked again as the graph,
-  // the focus, the depth or a switch changes. Null while the map shows: the
-  // switch off, no focus picked, or the focus's node gone.
-  const local = useMemo<LocalShape | null>(() => {
-    if (!localOn || localFocus === null || !data) return null
-    const i = localFocus.slot < data.indexOf.length ? data.indexOf[localFocus.slot]! : -1
-    if (i < 0) return null
-    const v = { showTags, showOptions, showUntagged, showDays }
-    return localShape(data, i, localDepth, j => !hiddenBy(data, j, v))
-  }, [localOn, localFocus, localDepth, data, showTags, showOptions, showUntagged, showDays])
+  const local = useLocalShape({ data, names, localOn, localFocus, setLocalFocus, localDepth, showTags, showOptions, showUntagged, showDays })
   // What the scene is built from: the local graph's shape, or the whole graph's.
   const graph: GraphShape | null = local ?? data
-  // A focus whose node went, or whose slot another node took, leaves the
-  // local graph for the map, the switch still on.
-  useEffect(() => {
-    if (!localOn || localFocus === null || !data) return
-    const { slot, id } = localFocus
-    if (slot >= data.indexOf.length || data.indexOf[slot]! < 0) {
-      setLocalFocus(null)
-      return
-    }
-    let current = true
-    void names.want([slot]).then(() => {
-      const now = names.id(slot)
-      if (current && now !== undefined && now !== id) setLocalFocus(null)
-    })
-    return () => {
-      current = false
-    }
-  }, [data, localOn, localFocus, names])
 
   // Where each node starts (`seedPlaces`, lib/graph-seeds.ts).
   const seeded = useMemo(() => {
     if (!graph) return null
     return seedPlaces(graph, lastSceneRef.current, mapSceneRef.current, tuningRef.current.linkDistance)
-  }, [graph])
+  }, [graph, tuningRef])
 
-  // "Find a node" (EA14c): the main process finds the nodes by the one
-  // search rule (services/graph-find.ts), asked again as the graph changes;
-  // the window lights those the switches show, by slot, and keeps the last
-  // answer's until the next lands. A hidden node would take the camera to
-  // nothing.
-  const [found, setFound] = useState<ReadonlySet<number>>(() => new Set())
-  useEffect(() => {
-    if (searchQuery.trim().length === 0) {
-      setFound(new Set())
-      return
-    }
-    let current = true
-    void localDataService.findGraphNodes(searchQuery).then((answer) => {
-      if (current) setFound(new Set(answer.slots))
-    })
-    return () => {
-      current = false
-    }
-  }, [searchQuery, data])
-  const searching = searchQuery.trim().length > 0
-  // In a local graph, of its nodes: the walk took only what the switches show, and the focus.
-  const searchMatches = useMemo<Set<number>>(() => {
-    const out = new Set<number>()
-    if (!searching || !graph) return out
-    const v = { showTags, showOptions, showUntagged, showDays }
-    for (const slot of found) {
-      const i = slot < graph.indexOf.length ? graph.indexOf[slot]! : -1
-      if (i >= 0 && (isLocal(graph) || !hiddenBy(graph, i, v))) out.add(i)
-    }
-    return out
-  }, [found, searching, graph, showTags, showOptions, showUntagged, showDays])
-  // What a search finds that the switches all hide, and which switches: the
-  // card says so under the field, and the view stays off them (your Inbox,
-  // 2026-11-15). A local graph's walk took only what the switches show.
-  const searchHidden = useMemo<{ slots: number[]; switches: string[] } | null>(() => {
-    if (!searching || !graph || isLocal(graph) || searchMatches.size > 0) return null
-    const v = { showTags, showOptions, showUntagged, showDays }
-    const slots: number[] = []
-    const switches = new Set<string>()
-    for (const slot of found) {
-      const i = slot < graph.indexOf.length ? graph.indexOf[slot]! : -1
-      if (i < 0) continue
-      slots.push(slot)
-      for (const s of hidingSwitches(graph, i, v)) switches.add(s)
-    }
-    return slots.length === 0 ? null : { slots, switches: SWITCH_ORDER.filter((s) => switches.has(s)) }
-  }, [found, searching, graph, searchMatches, showTags, showOptions, showUntagged, showDays])
-  // The one hidden match's name, read by slot as the focus's is.
-  const [hiddenLabel, setHiddenLabel] = useState<string | null>(null)
-  const hiddenSlot = searchHidden !== null && searchHidden.slots.length === 1 ? searchHidden.slots[0]! : null
-  useEffect(() => {
-    setHiddenLabel(null)
-    if (hiddenSlot === null) return
-    let current = true
-    void names.want([hiddenSlot]).then(() => {
-      if (current) setHiddenLabel(names.label(hiddenSlot) ?? null)
-    })
-    return () => {
-      current = false
-    }
-  }, [hiddenSlot, names, data])
+  const { searching, searchMatches, searchHidden, hiddenLabel } = useGraphFind({ searchQuery, data, graph, names, showTags, showOptions, showUntagged, showDays })
+  const { saveInTurns, getBlockTags, graphNames } = useGraphCalls()
 
   // Build / rebuild the scene and its layout when data changes. The
   // canvas is painted imperatively, a frame at a time, so React never pays
@@ -1240,7 +918,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       const tag = tagName(shape, i)
       const tags = isTag(i) || tag === null
         ? Promise.resolve(tag === null ? [] : [tag])
-        : idOf(i).then(id => (id === undefined ? [tag] : localDataService.getBlockTags(id).then(ts => ts.map(t => t.tag), () => [tag])))
+        : idOf(i).then(id => (id === undefined ? [tag] : getBlockTags(id).then(ts => ts.map(t => t.tag), () => [tag])))
       void Promise.all([names.want([slot]), tags]).then(([, all]) => {
         if (!alive || hovered?.i !== i || hovered.previewing || dragging !== -1) return
         setTooltip({
@@ -2612,7 +2290,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       }
       for (const slot of wanted) probeStale.delete(slot)
       for (let at = 0; at < wanted.length; at += 5_000) {
-        const answer = await localDataService.graphNames(wanted.slice(at, at + 5_000))
+        const answer = await graphNames(wanted.slice(at, at + 5_000))
         answer.slots.forEach((slot, j) => {
           const id = answer.ids[j] ?? null
           if (id !== null) probeNames.set(slot, { id, label: answer.labels[j] ?? '' })
@@ -2699,7 +2377,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       glCanvas.removeEventListener('webglcontextrestored', onContextRestored)
       layer.dispose()
     }
-  }, [graph, seeded, names, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick])
+  }, [graph, seeded, names, openBlock, navigateToTag, showPreview, schedulePreviewHide, moveTooltip, buildTick, setTooltip, tuningRef, visibilityRef, applyTuningRef, reflowRef, localOnRef, focusOnSlotRef, saveInTurns, getBlockTags, graphNames])
 
   // A colour picked while the graph is open tints the scene again, the
   // layout untouched. The build effect tints what it makes itself, so a
@@ -2708,49 +2386,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     applyTintsRef.current?.()
   }, [tagColors, graph])
 
-  // "Show in graph" names its node by id, and the window holds the graph by
-  // slot (EA14d, part 3): the main process says the node's slot, then the
-  // focus applies to the scene the shape built. Applied again whenever the
-  // graph changes, to the freshly built scene.
-  const [focus, setFocus] = useState<{ shape: GraphShape; i: number } | null>(null)
-  // "Show in graph" asks to see one block, so the switch hiding it turns on.
-  // Once per focus while mounted: a rebuild re-applies the focus, and a
-  // switch turned back off after that stays off.
-  const revealedFocusRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (!focusBlockId || !data) {
-      setFocus(null)
-      return
-    }
-    let current = true
-    void localDataService.graphSlots([focusBlockId]).then(answer => {
-      if (!current) return
-      const slot = answer.slots[0] ?? null
-      const i = slot === null || slot >= data.indexOf.length ? -1 : data.indexOf[slot]!
-      // With the local graph's switch on, "Show in graph" moves its focus
-      // to the row's node, once (EA14e); the focus shows whatever the
-      // switches say.
-      if (localOnRef.current) {
-        setFocus(null)
-        if (i < 0 || revealedFocusRef.current === focusBlockId) return
-        revealedFocusRef.current = focusBlockId
-        focusOn({ id: focusBlockId, slot: slot! })
-        return
-      }
-      setFocus({ shape: data, i })
-      if (i < 0 || revealedFocusRef.current === focusBlockId) return
-      revealedFocusRef.current = focusBlockId
-      if (isMuted(data, i)) setShowUntagged(true)
-      if (data.kind[i] === GRAPH_NODE_DAY) setShowDays(true)
-      if (data.kind[i] === GRAPH_NODE_OPTION) setShowOptions(true)
-    })
-    return () => {
-      current = false
-    }
-  }, [focusBlockId, data, focusOn])
-  useEffect(() => {
-    applyFocusRef.current?.(focus !== null && focus.shape === graph ? focus.i : -1)
-  }, [focus, graph])
+  useShowInGraph({ focusBlockId, data, graph, localOnRef, focusOn, setShowUntagged, setShowDays, setShowOptions, applyFocusRef })
 
   // Apply / clear search highlight when matches or the graph change.
   useEffect(() => {
@@ -2769,15 +2405,6 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     return <div className="graph-view graph-view--loading">Loading graph…</div>
   }
 
-  // The tooltip's tag glyph and name take the tag's colour through the same
-  // seam as the chip: `--tag-tint` on the element, today's ink as the
-  // fallback. On the tooltip's inverted surface the var resolves to the
-  // other theme's palette (primitives.css flips its colour scheme).
-  const tintOf = (tag: string | null): CSSProperties | undefined => {
-    const colour = tag === null ? undefined : tagColors.get(tag)
-    return colour ? ({ '--tag-tint': tagTintVar(colour) } as CSSProperties) : undefined
-  }
-  const tooltipTint = tintOf(tooltip?.tag ?? null)
 
   if (data && data.slots.length === 0) {
     return (
@@ -2799,149 +2426,14 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           )}
         </div>
       )}
-      <div className={`graph-controls ${panelOpen ? 'graph-controls--open' : 'graph-controls--collapsed'}`}>
-        <button
-          type="button"
-          className="graph-controls-header"
-          onClick={() => setPanelOpen(o => !o)}
-          aria-expanded={panelOpen}
-        >
-          <span className="graph-controls-title">Graph</span>
-          <Icon name={panelOpen ? 'chevron_up' : 'chevron_down'} size={16} className="graph-controls-chevron" />
-        </button>
-        {panelOpen && (
-          <div className="graph-controls-body">
-            <div className="graph-control-row graph-control-row--stacked">
-              <span className="graph-control-label">Search</span>
-              <TextInput
-                search
-                clearable
-                boxClassName="graph-search-box"
-                className="graph-search-input"
-                placeholder="Find a node…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-            {searchHidden !== null && (
-              <div className="graph-search-hidden">
-                {searchHidden.slots.length === 1 ? (
-                  <><span className="graph-search-hidden-name">{hiddenLabel ?? 'The match'}</span> is hidden</>
-                ) : (
-                  `${searchHidden.slots.length} matches are hidden`
-                )}
-                {`: ${searchHidden.switches.join(' and ')} ${searchHidden.switches.length === 1 ? 'is' : 'are'} off`}
-              </div>
-            )}
-            <label className="graph-control-row">
-              <span className="graph-control-label">Local graph</span>
-              <Switch checked={localOn} onChange={turnLocal} />
-            </label>
-            {localOn && (
-              <>
-                <div className="graph-local-focus">
-                  {local !== null && focusLabel !== null ? (
-                    <>
-                      Around <span className="graph-local-focus-name">{focusLabel}</span>
-                    </>
-                  ) : (
-                    'Click a node to focus on it'
-                  )}
-                </div>
-                <div className="graph-control-row graph-control-row--still">
-                  <span className="graph-control-label">Depth</span>
-                  <SegmentedControl
-                    label="Depth"
-                    segments={LOCAL_DEPTHS.map(d => ({ id: String(d), label: String(d) }))}
-                    value={String(localDepth)}
-                    onChange={id => pickDepth(Number(id) as LocalDepth)}
-                  />
-                </div>
-              </>
-            )}
-            <label className="graph-control-row">
-              <span className="graph-control-label">Show tags</span>
-              <Switch checked={showTags} onChange={(on) => {
-                switchFlipped()
-                setShowTags(on)
-              }} />
-            </label>
-            <label className="graph-control-row">
-              <span className="graph-control-label">Show options</span>
-              <Switch checked={showOptions} onChange={(on) => {
-                switchFlipped()
-                setShowOptions(on)
-              }} />
-            </label>
-            <label className="graph-control-row">
-              <span className="graph-control-label">Show untagged</span>
-              <Switch checked={showUntagged} onChange={(on) => {
-                switchFlipped()
-                setShowUntagged(on)
-              }} />
-            </label>
-            <label className="graph-control-row">
-              <span className="graph-control-label">Show days</span>
-              <Switch checked={showDays} onChange={(on) => {
-                switchFlipped()
-                setShowDays(on)
-              }} />
-            </label>
-            <details className="graph-tuning">
-              <summary className="graph-tuning-summary">
-                <Icon name="chevron_right" size={12} className="graph-tuning-chevron" />
-                Tuning
-              </summary>
-              <div className="graph-tuning-body">
-                {TUNING_SLIDERS.map(({ key, label, min, max, step, force }) => (
-                  <label key={key} className="graph-tuning-row">
-                    <span className="graph-tuning-label">
-                      {label}
-                      <span className="graph-tuning-value">
-                        {key === 'linkDistance' ? tuning[key] : tuning[key].toFixed(2)}
-                      </span>
-                    </span>
-                    <input
-                      type="range"
-                      className="graph-tuning-slider"
-                      min={min}
-                      max={max}
-                      step={step}
-                      value={tuning[key]}
-                      onChange={(e) => {
-                        const value = Number(e.target.value)
-                        if (force) forceTuneRef.current = true
-                        setTuning(t => ({ ...t, [key]: value }))
-                      }}
-                    />
-                  </label>
-                ))}
-              </div>
-            </details>
-            <div className="graph-controls-actions">
-              <Button
-                variant="ghost"
-                className="graph-controls-action"
-                onClick={handleZoomToFit}
-              >
-                <Icon name="zoom_fit" size={16} />
-                Zoom to fit
-              </Button>
-              {/* A local graph's places are kept for the session alone: nothing to reset. */}
-              {local === null && (
-                <Button
-                  variant="ghost"
-                  className="graph-controls-action graph-controls-action--danger"
-                  onClick={() => setAskingReset(true)}
-                >
-                  <Icon name="arrow_counterclockwise" size={16} />
-                  Reset layout
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+      <GraphControls
+        settings={settings}
+        localGraph={localGraph}
+        local={local}
+        searchHidden={searchHidden}
+        hiddenLabel={hiddenLabel}
+        handleZoomToFit={handleZoomToFit}
+      />
       <canvas ref={glCanvasRef} className="graph-gl" aria-hidden="true" />
       <canvas
         ref={canvasRef}
@@ -2974,34 +2466,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
           }}
         />
       )}
-      {tooltip && (
-        <div
-          ref={tooltipElRef}
-          className="graph-tooltip"
-          style={{ left: tooltip.pageX + 14, top: tooltip.pageY + 14 }}
-        >
-          <div className="graph-tooltip-label" style={tooltip.kind === 'tag' ? tooltipTint : undefined}>
-            {tooltip.kind === 'tag' && tooltip.tag ? (
-              <>
-                <TagIcon className="graph-tooltip-tag-icon" />
-                {displayTagName(tooltip.tag)}
-              </>
-            ) : (
-              tooltip.label
-            )}
-          </div>
-          {/* Each tag as its chip draws it in the outline, the outline's gap
-              between them (your word of 2026-11-13: the names ran together). */}
-          {tooltip.kind === 'block' && tooltip.tags.length > 0 && (
-            <div className="graph-tooltip-tags">
-              {tooltip.tags.map((tag) => <TagChip key={tag} tag={tag} readOnly />)}
-            </div>
-          )}
-          {tooltip.kind === 'tag' && (
-            <div className="graph-tooltip-tag">Tag</div>
-          )}
-        </div>
-      )}
+      {tooltip && <GraphTooltip tooltip={tooltip} tooltipElRef={tooltipElRef} tagColors={tagColors} />}
     </div>
   )
 }

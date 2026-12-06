@@ -13,6 +13,15 @@ export const LOCAL_DEPTHS = [1, 2, 3] as const
 export type LocalDepth = (typeof LOCAL_DEPTHS)[number]
 export const LOCAL_DEPTH: LocalDepth = 2
 
+/** The local graph's focus: its node's id, and the slot the window holds it by. */
+export interface LocalFocus {
+  id: string
+  slot: number
+}
+
+/** Why a local graph is built: a new focus, a new depth or switch, or a write. */
+export type LocalWhy = 'fresh' | 'reflow' | 'keep'
+
 /**
  * A neighbourhood as a shape of its own: its nodes in slot order, as the
  * whole shape's are, each with its slot, so its label and id are read by
