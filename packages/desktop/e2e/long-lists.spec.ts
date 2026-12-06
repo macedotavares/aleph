@@ -158,6 +158,47 @@ test('a row far down a long page, wanted on screen, is read around and scrolled 
   }
 })
 
+// The same read, asked by a gesture: a key typed with nothing focused on a
+// long page held from its top starts a row at the list's end, which no
+// window holds, and gives it the caret. The list changed under the read,
+// so it is asked again until the row lands (`WANTED_AGAIN_MS`).
+test('a key typed with nothing focused at the top of a long page lands the caret in a row at its end, read around and scrolled to', async () => {
+  const N = 1_200
+  let org = ROOT + HOME
+  for (let i = 1; i <= N; i++) org += `*** Row ${String(i)}\n${drawer(rowId(i))}`
+  const ws = await launchWith(org)
+  try {
+    const { page } = ws
+    await gotoSection(page, 'Notebook')
+    await expect(editor(page, 'Row 1')).toBeVisible()
+    await expect(editor(page, `Row ${String(N)}`)).toHaveCount(0)
+    await page.evaluate(() => {
+      ;(document.activeElement as HTMLElement | null)?.blur()
+    })
+    await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true)
+    // The focus asks for its row as `requestFocus` does for one no window holds.
+    const wanted = () => page.evaluate(() => (window as Window & { __wanted?: number }).__wanted ?? 0)
+    await page
+      .locator('.outliner[data-page-id]')
+      .first()
+      .evaluate((el) => {
+        const w = window as Window & { __wanted?: number }
+        w.__wanted = 0
+        el.addEventListener('aleph:row-wanted', () => {
+          w.__wanted = (w.__wanted ?? 0) + 1
+        })
+      })
+    await page.keyboard.type('made far down', { delay: 30 })
+    const made = page.locator('.block-editor-input:focus')
+    await expect(made).toHaveText('made far down')
+    await expect(made).toBeInViewport()
+    expect(await wanted()).toBeGreaterThan(0)
+    await expect.poll(() => readOrg(ws)).toMatch(new RegExp(`\\*\\*\\* Row ${String(N)}\\n[^*]*\\*\\*\\* made far down\\n`))
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a long list open inside a row shows its first 500 rows, then 500 more at each press until it is whole', async () => {
   const N = 1_200
   let org = ROOT + HOME + `*** A long list\n${drawer(rowId(1))}`
