@@ -1019,7 +1019,12 @@ reads as not whole. Of the whole bases, the newest of the oldest lineage is the 
 a computer joins (`baseState`), a base's `finishBase` keeps any whole base of an
 older lineage, and the writer's upkeep counts its own lineage's bases
 (`latestBase(lineage)`). A store with a seed and no time reads its time as 0; one
-with no seed (joined before lineages) has none and writes no base. A pack the manifest names that is
+with no seed (joined before lineages) has none and writes no base. A computer whose
+lineage is newer than another's in the folder (its `device.json`, or the base) is
+apart: `decideRole` never gives it the role, past `ROLE_WAIT_MS` too, a writer that
+finds itself apart drops it, and the writer never yields to an apart computer, so
+no computer writes the files from an index that lacks the others' edits
+(`role.test.ts`, `writer-role.test.ts`). A pack the manifest names that is
 missing is an error (`readPack` throws), so a join never reads on past it.
 A write the org files don't hold reaches the log once the writes pause.
 `devices.test.ts` holds two devices alike after each crossing of a walk,

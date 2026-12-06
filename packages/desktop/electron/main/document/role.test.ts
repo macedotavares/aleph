@@ -56,7 +56,17 @@ describe('decideRole', () => {
     const phone = state({ kind: 'phone', used: T })
     const closed = state({ seen: 0, used: T, writes: tenure(T - 5000, { yielded: T - 1000 }) })
     const mine = state({ used: T - 9000, writes: tenure(T - 60_000) })
-    expect(decideRole('a', mine, new Map([['p', phone], ['c', closed]]), T)).toEqual({ do: 'write' })
+    expect(
+      decideRole(
+        'a',
+        mine,
+        new Map([
+          ['p', phone],
+          ['c', closed],
+        ]),
+        T,
+      ),
+    ).toEqual({ do: 'write' })
     expect(decideRole('a', state(), new Map([['c', closed]]), T)).toEqual({ do: 'take', from: 'c' })
   })
 
@@ -69,6 +79,43 @@ describe('decideRole', () => {
   it('reads one order for two used at the same moment: the smaller id', () => {
     expect(decideRole('a', state({ used: T }), new Map([['b', state({ used: T })]]), T)).toEqual({ do: 'take', from: null })
     expect(decideRole('b', state({ used: T }), new Map([['a', state({ used: T })]]), T)).toEqual({ do: 'none' })
+  })
+
+  describe("a document apart from the workspace's (#1378)", () => {
+    const OLD = { seed: '11', at: T - 3_600_000 }
+    const NEW = { seed: '22', at: T - 60_000 }
+
+    it("a computer whose document is newer than another's in the folder never takes the role, past ROLE_WAIT_MS too", () => {
+      const writer = state({ used: T - 9000, writes: tenure(T - 600_000, { yielded: T - 300_000 }), lineage: OLD })
+      const apart = state({ used: T - 1000, lineage: NEW })
+      expect(decideRole('b', apart, new Map([['a', writer]]), T, OLD)).toEqual({ do: 'none' })
+      // The writer long gone quiet: still none.
+      const gone = { ...writer, seen: T - 10 * ROLE_WAIT_MS }
+      expect(decideRole('b', apart, new Map([['a', gone]]), T + 10 * ROLE_WAIT_MS, OLD)).toEqual({ do: 'none' })
+      // Alone with the older lineage's base.
+      expect(decideRole('b', apart, new Map(), T, OLD)).toEqual({ do: 'none' })
+    })
+
+    it('a writer that finds its own document apart drops the role', () => {
+      const holder = state({ used: T - 1000, writes: tenure(T - 60_000), lineage: NEW })
+      expect(decideRole('b', holder, new Map([['a', state({ lineage: OLD })]]), T, OLD)).toEqual({ do: 'drop' })
+    })
+
+    it('the writer keeps the role from a computer used later whose document is apart', () => {
+      const writer = state({ used: T - 9000, writes: tenure(T - 600_000), lineage: OLD })
+      const apart = state({ used: T - 1000, lineage: NEW })
+      expect(decideRole('a', writer, new Map([['b', apart]]), T, OLD)).toEqual({ do: 'write' })
+      // And a computer of the workspace's lineage that isn't due it reads the apart one as no claim.
+      const idle = state({ used: T - 9000, lineage: OLD })
+      expect(decideRole('c', idle, new Map([['b', apart]]), T, OLD)).toEqual({ do: 'take', from: null })
+    })
+
+    it('two computers on one lineage pass the role as before', () => {
+      const holder = state({ used: T - 9000, writes: tenure(T - 60_000), lineage: OLD })
+      const other = state({ used: T - 1000, lineage: OLD })
+      expect(decideRole('a', holder, new Map([['b', other]]), T, OLD)).toEqual({ do: 'yield', to: 'b' })
+      expect(decideRole('b', other, new Map([['a', holder]]), T, OLD)).toEqual({ do: 'wait', on: 'a' })
+    })
   })
 })
 
@@ -104,10 +151,12 @@ describe('two computers over one folder', () => {
       },
       kept: () => log.push('kept'),
       ready: () => here.ready,
-      took: from => log.push(`took ${from === null ? 'nothing' : Object.keys(from.files).join(',') || 'none'}`),
+      took: (from) => log.push(`took ${from === null ? 'nothing' : Object.keys(from.files).join(',') || 'none'}`),
       left: () => log.push('left'),
       heard: () => ({}),
       held: () => null,
+      lineage: () => null,
+      baseLineage: () => null,
     }
     // Its device file, as its document's open writes it.
     const folder = new DocumentFolder(join(root, 'folder'), id)
@@ -220,11 +269,11 @@ describe('two computers over one folder', () => {
         clock.now += 1000
         a.role.tick()
       }
-      expect(writes.mock.contexts.filter(f => (f as DocumentFolder).device === 'a').length).toBeLessThanOrEqual(1)
+      expect(writes.mock.contexts.filter((f) => (f as DocumentFolder).device === 'a').length).toBeLessThanOrEqual(1)
       writes.mockClear()
       pass(60_000, a)
       expect(a.role.holding).toBe(true)
-      expect(writes.mock.contexts.filter(f => (f as DocumentFolder).device === 'a').length).toBeLessThanOrEqual(2)
+      expect(writes.mock.contexts.filter((f) => (f as DocumentFolder).device === 'a').length).toBeLessThanOrEqual(2)
     } finally {
       writes.mockRestore()
     }
@@ -315,7 +364,7 @@ describe('two computers over one folder', () => {
     expect(a.role.writing).toBe(false)
     expect(a.log.at(-1)).toBe('left')
     // It keeps that file named, and the writer reads its tenure as one beside its own.
-    expect(b.role.alongside().map(t => t.files)).toEqual([{ 'calendar/2026-11.org': 'blob-cut-off' }])
+    expect(b.role.alongside().map((t) => t.files)).toEqual([{ 'calendar/2026-11.org': 'blob-cut-off' }])
     expect(b.role.namedBlob('blob-cut-off')).toBe(true)
   })
 
@@ -385,13 +434,35 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
     // Open and writing, a beat ago.
     at('imac').writeDevice({ name: 'Maya’s iMac', kind: 'desktop', seen: T - 20_000, used: T - 60_000, writes: tenure(T - 600_000) })
     // Closed: its file's time says when.
-    at('laptop').writeDevice({ name: 'The other laptop', kind: 'desktop', seen: 0, used: T - 3_600_000, writes: tenure(T - 7_200_000, { yielded: T - 3_600_000 }) })
+    at('laptop').writeDevice({
+      name: 'The other laptop',
+      kind: 'desktop',
+      seen: 0,
+      used: T - 3_600_000,
+      writes: tenure(T - 7_200_000, { yielded: T - 3_600_000 }),
+    })
     utimesSync(join(root, 'folder', '.aleph', 'devices', 'laptop', 'device.json'), new Date(T - 3_600_000), new Date(T - 3_600_000))
     // Asleep past two minutes, still holding a tenure: it writes nothing now.
     at('sleeper').writeDevice({ name: 'Asleep', kind: 'desktop', seen: T - ROLE_STALE_MS - 1, used: 0, writes: tenure(T - 900_000) })
-    const role = new WriterRole(here, 'Maya’s MacBook Air', { flush: () => {}, handOver: () => 'done', kept: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}), held: () => null }, () => T)
+    const role = new WriterRole(
+      here,
+      'Maya’s MacBook Air',
+      {
+        flush: () => {},
+        handOver: () => 'done',
+        kept: () => {},
+        ready: () => true,
+        took: () => {},
+        left: () => {},
+        heard: () => ({}),
+        held: () => null,
+        lineage: () => null,
+        baseLineage: () => null,
+      },
+      () => T,
+    )
     const list = listDevices(role, here, 'Maya’s MacBook Air', T)
-    expect(list.map(d => [d.name, d.self, d.open, d.writes, d.heardAt])).toEqual([
+    expect(list.map((d) => [d.name, d.self, d.open, d.writes, d.heardAt])).toEqual([
       ['Maya’s MacBook Air', true, true, false, T],
       ['Maya’s iMac', false, true, true, T - 20_000],
       ['Asleep', false, false, false, T - ROLE_STALE_MS - 1],
@@ -404,11 +475,26 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
     const here = at('here')
     here.writeDevice({ name: 'This computer', kind: 'desktop' })
     at('imac').writeDevice({ name: 'The iMac', kind: 'desktop', seen: T - 20_000, used: T - 60_000, writes: tenure(T - 600_000, { trash: 'hash-imac' }) })
-    const role = new WriterRole(here, 'This computer', { flush: () => {}, handOver: () => 'done', kept: () => {}, ready: () => true, took: () => {}, left: () => {}, heard: () => ({}), held: () => null }, () => T)
+    const role = new WriterRole(
+      here,
+      'This computer',
+      {
+        flush: () => {},
+        handOver: () => 'done',
+        kept: () => {},
+        ready: () => true,
+        took: () => {},
+        left: () => {},
+        heard: () => ({}),
+        held: () => null,
+        lineage: () => null,
+        baseLineage: () => null,
+      },
+      () => T,
+    )
     // Its file is read when the role looks for another writer.
     expect(role.anotherWrites()).toBe(true)
     expect(role.namedTrash('hash-imac')).toBe(true)
     expect(role.namedTrash('hash-other')).toBe(false)
   })
 })
-

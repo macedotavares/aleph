@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
 import { DocumentFolder } from '../document/folder.js'
+import { lineageOf } from '../document/lineage.js'
 import { WriterRole, type RoleHooks } from '../document/role.js'
 import { blobId, readOrgFileRecords, takeAhead } from '../org-file-state.js'
 import { type OrgFileStamp } from '../workspace-folder.js'
@@ -171,6 +172,11 @@ export function installRole(s: SessionOpen): void {
     },
     heard: () => s.document?.heardVersion() ?? {},
     held: () => s.document?.held() ?? null,
+    lineage: () => s.document?.lineage() ?? null,
+    baseLineage: () => {
+      const b = s.document?.folder.baseState()
+      return b?.kind === 'whole' ? lineageOf(b.manifest) : null
+    },
   }
   s.role = new WriterRole(new DocumentFolder(s.folder, s.identity.id), s.identity.name, roleHooks)
   /** Another computer writes the files as this one opens: the open writes none of them. */

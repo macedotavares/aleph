@@ -727,3 +727,29 @@ describe('one History (EA13c)', () => {
     expect([...kept('a'), ...kept('b')].filter(r => !met.has(r))).toEqual([])
   }, 90_000)
 })
+
+describe('a computer that seeded its own document apart (#1378)', () => {
+  it('never gives the files to a computer that seeded apart (#1378)', async () => {
+    // The second computer must seed at once, with no wait on a base (the wait reads this from #1365's step on).
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '0')
+    try {
+      const a = await computer('a')
+      typeOn(a, NOTE, 'Typed on the first')
+      await until(() => file().includes('Typed on the first'))
+      const documentDir = join(folder, '.aleph', 'document')
+      await until(() => existsSync(documentDir) && readdirSync(documentDir).some(v => existsSync(join(documentDir, v, 'manifest.json'))), 30_000)
+      // The base has not reached the second computer: it seeds apart, from other files under another peer.
+      renameSync(documentDir, join(root, 'held-base'))
+      const b = await computer('b')
+      updateBlock(ctxOf(a), OTHER, 'Written on the first after the second came', null)
+      await until(() => file().includes('Written on the first after the second came'))
+      typeOn(b, NOTE, 'Typed on the second')
+      // Two watch polls and two role ticks.
+      await sleep(12_000)
+      expect(b.writesFiles()).toBe(false)
+      expect(file()).toContain('Written on the first after the second came')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  }, 90_000)
+})
