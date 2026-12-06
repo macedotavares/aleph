@@ -7743,10 +7743,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 165
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
+      "count": 144
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 2
@@ -7776,7 +7773,7 @@
       "count": 6
     },
     "aleph/catch-explains": {
-      "count": 4
+      "count": 2
     },
     "complexity": {
       "count": 4
@@ -7788,7 +7785,7 @@
       "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 7
+      "count": 6
     },
     "sonarjs/no-duplicated-branches": {
       "count": 1
@@ -10540,11 +10537,24 @@
       "count": 4
     }
   },
+  "packages/desktop/src/lib/graph-runs.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
   "packages/desktop/src/lib/graph-scene.ts": {
     "@typescript-eslint/array-type": {
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/lib/graph-seeds.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 17
+    },
+    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
@@ -10583,6 +10593,25 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
+    }
+  },
+  "packages/desktop/src/lib/graph-switches.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "aleph/catch-explains": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/lib/graph-tuning.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "aleph/catch-explains": {
+      "count": 1
     }
   },
   "packages/desktop/src/lib/held-graph.ts": {

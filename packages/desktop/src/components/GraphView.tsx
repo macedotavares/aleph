@@ -5,7 +5,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { drag as d3Drag, type D3DragEvent } from 'd3-drag'
 import { select } from 'd3-selection'
 import { zoom as d3Zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3-zoom'
-import { nodeRadiusFor } from '../lib/graph-node-size.js'
 import type { GraphNodeKind } from '@aleph/shared'
 import { useGraphData } from '../hooks/useGraphData.js'
 import type { GraphShape } from '../lib/held-graph.js'
@@ -24,7 +23,6 @@ import {
   LABEL_LINE_EM,
   LABEL_MAX_LINES,
   LABEL_MAX_WIDTH_PX,
-  LABEL_MIN_ZOOM,
   LABEL_REF_PX,
   labelFullZoom,
   labelNeeds,
@@ -40,14 +38,14 @@ import { labelPlacementAway } from '../lib/graph-label-worker.js'
 import { paintOverlay } from '../lib/graph-canvas.js'
 import { GraphLayer } from '../lib/graph-gl.js'
 import { buildGridAway } from '../lib/graph-grid-worker.js'
-import { GpuLayout, type LayoutForces } from '../lib/graph-layout.js'
-import { settleNodes, type LabelBoxes, type SettleForces } from '../lib/graph-settle.js'
+import { GpuLayout } from '../lib/graph-layout.js'
+import { settleNodes, type LabelBoxes } from '../lib/graph-settle.js'
 import { loosenedBy as dropLoosens } from '../lib/graph-drop.js'
 import { movementSavedAs, placesSaved, placesSaver, SAVE_BATCH, type SavedAs } from '../lib/graph-saves.js'
 import { settleAway, type SettleTick } from '../lib/graph-settle-worker.js'
 import { placeLevel, type LayoutLevels } from '../lib/graph-levels.js'
 import { levelsAway } from '../lib/graph-levels-worker.js'
-import { LOCAL_DEPTH, LOCAL_DEPTHS, localShape, seedLocal, type LocalDepth, type LocalShape } from '../lib/graph-local.js'
+import { LOCAL_DEPTH, LOCAL_DEPTHS, localShape, type LocalDepth, type LocalShape } from '../lib/graph-local.js'
 import { tokenMs } from '../lib/css-tokens.js'
 import { nodeAt, type NearPlaces } from '../lib/graph-hit.js'
 import { ColorChannels, cubicBezier, resolveGraphPaints, type GraphPaints } from '../lib/graph-paints.js'
@@ -64,6 +62,27 @@ import {
   type RaisedState,
 } from '../lib/graph-scene.js'
 import type { GraphSnapshot } from '../lib/graph-snapshot.js'
+import { hiddenBy, hidingSwitches, isMuted, loadSwitches, SWITCH_ORDER, SWITCHES_KEY, tagName, type GraphSwitches, type Visibility } from '../lib/graph-switches.js'
+import { cosmosForces, loadTuning, settleForces, TUNING_KEY, TUNING_SLIDERS, type GraphTuning } from '../lib/graph-tuning.js'
+import { seedPlaces, slotHash, type MapScene, type ShownScene } from '../lib/graph-seeds.js'
+import {
+  FINISH,
+  finishMs,
+  FIRST_RUN,
+  isLocal,
+  LABEL_ROOM,
+  LAYING_OUT_AFTER_MS,
+  LEVEL_RUN,
+  LEVELS_FROM,
+  LOCAL_CHARGE,
+  LOCAL_MOST,
+  NAMED_FROM_MS,
+  nodeRadius,
+  REFLOW_RUN,
+  ROOM_MOST,
+  runMs,
+  TUNE_RUN,
+} from '../lib/graph-runs.js'
 import { GraphNodePreview } from './GraphNodePreview.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import '../styles/graph.css'
@@ -85,190 +104,14 @@ import { EmptyState } from './EmptyState.js'
 // while a node's size and its label's follow their own, slower curves, and
 // each label fades in at the zoom from which it has room.
 
-/** A node's seed (EA14d, part 3: by its slot, the window holding no id): murmur3's finaliser. */
-function slotHash(slot: number): number {
-  let h = (slot ^ 0x9e3779b9) >>> 0
-  h ^= h >>> 16
-  h = Math.imul(h, 0x85ebca6b)
-  h ^= h >>> 13
-  h = Math.imul(h, 0xc2b2ae35)
-  h ^= h >>> 16
-  return h >>> 0
-}
-
-/** A block with no tag: a calendar day too. */
-const isMuted = (shape: GraphShape, i: number): boolean => shape.kind[i] !== GRAPH_NODE_TAG && shape.tag[i]! < 0
-
-/** The node's tag's name: a block's first tag, a tag node's own; null for none. */
-const tagName = (shape: GraphShape, i: number): string | null => (shape.tag[i]! < 0 ? null : (shape.tags[shape.tag[i]!] ?? null))
-
-/** What the switches hide. */
-/** The card's switches. */
-interface Visibility {
-  showTags: boolean
-  showOptions: boolean
-  showUntagged: boolean
-  showDays: boolean
-}
-
-function hiddenBy(shape: GraphShape, i: number, v: Visibility): boolean {
-  const kind = shape.kind[i]
-  return (
-    (!v.showTags && kind === GRAPH_NODE_TAG) ||
-    (!v.showOptions && kind === GRAPH_NODE_OPTION) ||
-    (!v.showUntagged && isMuted(shape, i)) ||
-    (!v.showDays && kind === GRAPH_NODE_DAY)
-  )
-}
-
-/** The switches that hide node `i`, by their names on the card, in the card's order. */
-function hidingSwitches(shape: GraphShape, i: number, v: Visibility): string[] {
-  const kind = shape.kind[i]
-  const out: string[] = []
-  if (!v.showTags && kind === GRAPH_NODE_TAG) out.push('Show tags')
-  if (!v.showOptions && kind === GRAPH_NODE_OPTION) out.push('Show options')
-  if (!v.showUntagged && isMuted(shape, i)) out.push('Show untagged')
-  if (!v.showDays && kind === GRAPH_NODE_DAY) out.push('Show days')
-  return out
-}
-
-const SWITCH_ORDER = ['Show tags', 'Show options', 'Show untagged', 'Show days']
-
 const reducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-
-/** A local graph's shape (EA14e), where the map's is the whole graph's. */
-const isLocal = (shape: GraphShape): shape is LocalShape => 'focus' in shape
-
-/**
- * The local graph's room for labels (EA14e, your answer of 2026-11-13: every
- * label readable at any depth): its settle keeps each node apart from the
- * others with its label as one box (`LabelBoxes`), as the label stands on
- * screen at zoom 1, this many times over: a label fades in from where it
- * has room to a fifth further in (`labelOpacity`), so each is fully in from
- * zoom 1.
- */
-const LABEL_ROOM = 1.2
-/** Past this many nodes a local graph's labels come in by zoom, as the map's do: a screen holds no more. */
-const ROOM_MOST = 400
-/** The repulsion in a local graph with room for its labels, of the map's: the boxes keep the nodes apart, and the neighbourhood packs. */
-const LOCAL_CHARGE = 0.3
 
 /** Why a local graph is built: a new focus, a new depth or switch, or a write. */
 type LocalWhy = 'fresh' | 'reflow' | 'keep'
 
-/** A node's radius, by its links alone, tagged or not (`lib/graph-node-size.ts`). */
-function nodeRadius(shape: GraphShape, i: number): number {
-  return nodeRadiusFor(shape.degree[i]!)
-}
-
-// A node with no place and no placed neighbour starts on a disc sized to the
-// graph, by its slot's hash: the first layout spreads it from there (EA14d).
-// The disc a window's size gave a million nodes no room.
-function seedPosition(hash: number, count: number): { x: number; y: number } {
-  const angle = ((hash & 0xffff) / 0xffff) * Math.PI * 2
-  const radius = Math.sqrt(((hash >>> 16) & 0xffff) / 0xffff) * Math.max(200, Math.sqrt(count) * 18)
-  return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius }
-}
-
-// The layout (EA14d, docs/plans/ea14-the-graph-at-a-million.md). cosmos.gl
-// on the GPU moves the whole graph (lib/graph-layout.ts): a first layout, a
-// flipped switch, a force slider. Today's d3-force settles a neighbourhood
-// on a thread of its own (lib/graph-settle.ts): a drag's release, and an
-// open that finds a few nodes new beside placed ones.
-/** New nodes a neighbourhood's settle places at an open; past it, the whole graph's layout. */
-const LOCAL_MOST = 2_000
-/** How warm each run starts, and its steps from an alpha of 1 to cosmos.gl's floor. */
-const FIRST_RUN = { alpha: 1, decay: 300 }
-const REFLOW_RUN = { alpha: 0.6, decay: 200 }
-const TUNE_RUN = { alpha: 0.3, decay: 150 }
 /** The window's places go up in one line, a batch at a time (E105, `placesSaver`). */
 const saveInTurns = placesSaver((places) => localDataService.saveGraphPlaces(places))
-
-/**
- * The tuning's forces in cosmos.gl's terms, tuned to measures (part 1d, your
- * answer of 2026-11-11; docs/plans/ea14-the-graph-at-a-million.md): at
- * today's sliders, cosmos.gl's repulsion 32 spreads showoff's graph as wide
- * as today's layout, its linked neighbours nearer than today's; each link's
- * rest length is the same, where cosmos.gl's default varies it by up to a
- * fifth. Then a finish parts the discs it leaves piled up (`FINISH`).
- */
-function cosmosForces(t: GraphTuning, decay: number): LayoutForces {
-  return {
-    linkDistance: t.linkDistance,
-    linkSpring: t.linkForce / 0.4,
-    repulsion: (t.repelForce / 7.3) * 32,
-    gravity: 0.1 + t.centreForce,
-    centre: 0,
-    friction: 0.85,
-    decay,
-    collision: 1,
-    padding: 3,
-    linkVariation: [1, 1],
-  }
-}
-
-/**
- * The whole graph's run ends with a finish on a thread of its own: cosmos.gl
- * gives the arrangement, and today's d3-force settles it, a run from full
- * warmth. cosmos.gl's repulsion is approximate at close range and its
- * collision sees a few nodes a cell, so discs pile up where nodes are dense
- * (42% of showoff's covered by another, where today's layout covers 1.5%);
- * finished, the layout beats today's on every measure (docs/plans/
- * ea14-the-graph-at-a-million.md, part 1d), in 0.6 s at showoff's size.
- * Today's forces cost about a second a tick at 100,000 nodes: past
- * `fullMost` the finish is the collision alone, a hundred ticks, its pairs
- * found by a grid (lib/graph-settle.ts): 2.1 s at 100,000 nodes, 28 s at a
- * million (EA14d, part 6), where d3's quadtree took 30 s and five minutes.
- */
-const FINISH = { alpha: 1, fullMost: 50_000, ticks: 100, pad: 1 }
-
-/**
- * The first layout in levels (EA14d, part 4; lib/graph-levels.ts), past this
- * many shown nodes and none placed: a summary of a few thousand first, each
- * level after about eight times as many. Below it a first layout is one run,
- * as showoff's is, where the forces were tuned (part 1d). At 100,000 nodes
- * the shape shows at 1.5 s where one run took 10.4 s, and the runs end at
- * 7.0 s, its linked neighbours nearer and its tag groups further apart.
- */
-const LEVELS_FROM = 20_000
-/** A level after the first: warm enough to spread its new nodes, its 90 steps a third of a first layout's. */
-const LEVEL_RUN = { alpha: 0.5, decay: 100 }
-
-/**
- * A whole layout's phases timed in advance, for the badge's progress: a run
- * of cosmos.gl's, four steps a frame where they're cheap, 0.65 µs a node a
- * step where they aren't (EA14d, part 4, at 100,000 and a million); the
- * finish, 0.28 µs a node a tick (the collision alone, 0.21 at 100,000 and
- * 0.28 at a million, part 6), 3.4 today's forces (showoff's, 74 ticks from
- * full warmth).
- */
-function runMs(count: number, run: { alpha: number; decay: number }): number {
-  const steps = (run.decay * Math.log(Math.max(run.alpha, 0.0011) / 1e-3)) / Math.log(1e3)
-  return steps * Math.max(1000 / 60 / 4, count * 0.00065)
-}
-function finishMs(count: number): number {
-  return count <= FINISH.fullMost ? 74 * count * 0.0034 : FINISH.ticks * count * 0.00028
-}
-/** The badge names the whole layout once it has run this long. */
-const LAYING_OUT_AFTER_MS = 300
-/**
- * A first layout is named; another whole layout only when it's expected to
- * take this long: a reflow at showoff's size moves for about 1.4 s, its
- * nodes travelling, and a badge flashing at each switch would be noise.
- */
-const NAMED_FROM_MS = 3_000
-
-/** The tuning's forces for a neighbourhood's settle: today's d3-force. */
-function settleForces(t: GraphTuning): SettleForces {
-  return {
-    linkDistance: t.linkDistance,
-    linkStrength: t.linkForce,
-    charge: -30 * t.repelForce,
-    distanceMax: Math.max(400, t.linkDistance * 2),
-    collidePad: 3,
-  }
-}
 
 interface TooltipState {
   kind: GraphNodeKind
@@ -303,87 +146,6 @@ interface DragSubject {
 // the tuning), so a relaunch, rebuilt or not, brings them back as you left
 // them (your Inbox, 2026-11-16); the search, the camera and the local
 // graph start fresh at each launch.
-interface GraphSwitches {
-  panelOpen: boolean
-  showTags: boolean
-  showOptions: boolean
-  showUntagged: boolean
-  showDays: boolean
-}
-const DEFAULT_SWITCHES: GraphSwitches = {
-  panelOpen: true,
-  // Off on first load (TASKS.md, 2026-09-30): the graph opens on the nodes
-  // and their links, and the tag rings come in when asked for.
-  showTags: false,
-  // A fixed field's options, off as the tags are (your answer, 2026-11-12,
-  // docs/plans/graph-values.md): terminado joins every done row.
-  showOptions: false,
-  showUntagged: true,
-  // The calendar's days, on until you leave them out (your Inbox, 2026-10-28).
-  showDays: true,
-}
-const SWITCHES_KEY = 'graph-switches'
-function loadSwitches(): GraphSwitches {
-  const switches = { ...DEFAULT_SWITCHES }
-  try {
-    const raw = JSON.parse(globalThis.localStorage?.getItem(SWITCHES_KEY) ?? 'null') as Record<string, unknown> | null
-    if (raw) {
-      for (const key of Object.keys(switches) as Array<keyof GraphSwitches>) {
-        const value = raw[key]
-        if (typeof value === 'boolean') switches[key] = value
-      }
-    }
-  } catch {
-    // Unreadable or unavailable; the defaults stand.
-  }
-  return switches
-}
-// The tuning sliders (TASKS.md, 2026-10-01): the graph's constants, exposed
-// Obsidian-style while their values are being chosen, and probably removed
-// once they settle. `fadeZoom` is the zoom below which no label shows; the
-// rest are the layout's forces and the drawing's sizes. The defaults are
-// today's behaviour, and the values persist locally so a tuning session
-// survives a relaunch.
-interface GraphTuning {
-  fadeZoom: number
-  nodeSize: number
-  linkWidth: number
-  centreForce: number
-  repelForce: number
-  linkForce: number
-  linkDistance: number
-}
-const DEFAULT_TUNING: GraphTuning = {
-  fadeZoom: LABEL_MIN_ZOOM,
-  nodeSize: 1,
-  linkWidth: 1,
-  centreForce: 0,
-  repelForce: 7.3,
-  linkForce: 0.4,
-  linkDistance: 70,
-}
-const TUNING_KEY = 'graph-tuning'
-function loadTuning(): GraphTuning {
-  try {
-    const raw = globalThis.localStorage?.getItem(TUNING_KEY)
-    if (raw) return { ...DEFAULT_TUNING, ...(JSON.parse(raw) as Partial<GraphTuning>) }
-  } catch {
-    // Unreadable or unavailable; the defaults stand.
-  }
-  return { ...DEFAULT_TUNING }
-}
-// `force`: the slider changes the layout, so moving it re-settles the
-// layout live; the others change only the drawing and apply on the spot.
-const TUNING_SLIDERS: Array<{ key: keyof GraphTuning; label: string; min: number; max: number; step: number; force: boolean }> = [
-  { key: 'fadeZoom', label: 'Text fade threshold', min: 0.2, max: 3, step: 0.05, force: false },
-  { key: 'nodeSize', label: 'Node size', min: 0.5, max: 3, step: 0.05, force: true },
-  { key: 'linkWidth', label: 'Link thickness', min: 0.5, max: 3, step: 0.05, force: false },
-  { key: 'centreForce', label: 'Centre force', min: 0, max: 1, step: 0.01, force: true },
-  { key: 'repelForce', label: 'Repel force', min: 0, max: 20, step: 0.25, force: true },
-  { key: 'linkForce', label: 'Link force', min: 0, max: 1, step: 0.01, force: true },
-  { key: 'linkDistance', label: 'Link distance', min: 30, max: 400, step: 2, force: true },
-]
-
 const persistedGraphState = {
   ...loadSwitches(),
   searchQuery: '',
@@ -585,12 +347,12 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   const pictureCanvasRef = useRef<HTMLCanvasElement>(null)
   // The places of the scene built last, by slot, as they stand: where a
   // local graph's nodes start.
-  const lastSceneRef = useRef<{ indexOf: Int32Array; x: Float64Array; y: Float64Array } | null>(null)
+  const lastSceneRef = useRef<ShownScene | null>(null)
   // Whether the scene showing is a local graph's.
   const sceneLocalRef = useRef(false)
   // The map's last scene: its shape, its places as they stand, and which of
   // them are saved, for the map's return on the same shape.
-  const mapSceneRef = useRef<{ shape: GraphShape; x: Float64Array; y: Float64Array; saved: Uint8Array } | null>(null)
+  const mapSceneRef = useRef<MapScene | null>(null)
   // The selected node's slot in the scene showing, null for none (the build effect's).
   const selectionRef = useRef<(() => number | null) | null>(null)
   // The last focus: selected on the map as the local graph leaves, and centred if off screen.
@@ -744,73 +506,10 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
     }
   }, [data, localOn, localFocus, names])
 
-  // Where each node starts: its saved place; else beside its placed
-  // neighbours, so a node new to the graph lands by its cluster, where the
-  // neighbourhood's settle (every placed node held) has the warmth to
-  // finish it; else on the seed's disc. A local graph's nodes start where
-  // the scene showing has them (`seedLocal`): on the map as it opens, in
-  // the last local graph after.
+  // Where each node starts (`seedPlaces`, lib/graph-seeds.ts).
   const seeded = useMemo(() => {
     if (!graph) return null
-    if (isLocal(graph)) {
-      const last = lastSceneRef.current
-      const seeds = seedLocal(
-        graph,
-        slot => {
-          const i = last !== null && slot < last.indexOf.length ? last.indexOf[slot]! : -1
-          return i < 0 ? null : [last!.x[i]!, last!.y[i]!]
-        },
-        slotHash,
-        tuningRef.current.linkDistance,
-      )
-      return { x: seeds.x, y: seeds.y, placed: seeds.known }
-    }
-    const data = graph
-    const n = data.slots.length
-    const x = new Float64Array(n)
-    const y = new Float64Array(n)
-    const placed = new Uint8Array(n)
-    // The map back from a local graph, on the shape it left (EA14e): its
-    // scene's places, which its layout saved since the shape was made. A
-    // shape keeps the places it was made with, and a part that moves only
-    // places makes none.
-    const left = mapSceneRef.current?.shape === data ? mapSceneRef.current : null
-    for (let i = 0; i < n; i++) {
-      if (left !== null && left.saved[i] !== 0) {
-        placed[i] = 1
-        x[i] = left.x[i]!
-        y[i] = left.y[i]!
-      } else if (!Number.isNaN(data.x[i]!) && !Number.isNaN(data.y[i]!)) {
-        placed[i] = 1
-        x[i] = data.x[i]!
-        y[i] = data.y[i]!
-      }
-    }
-    for (let i = 0; i < n; i++) {
-      if (placed[i] !== 0) continue
-      // At the centroid of its placed neighbours, with a little jitter so
-      // several new nodes linked to one neighbour don't stack.
-      let sx = 0
-      let sy = 0
-      let count = 0
-      for (let k = data.firstNeighbour[i]!; k < data.firstNeighbour[i + 1]!; k++) {
-        const j = data.neighbours[k]!
-        if (placed[j] === 0) continue
-        sx += data.x[j]!
-        sy += data.y[j]!
-        count++
-      }
-      const hash = slotHash(data.slots[i]!)
-      if (count > 0) {
-        x[i] = sx / count + ((hash & 0xff) / 0xff - 0.5) * 40
-        y[i] = sy / count + (((hash >>> 8) & 0xff) / 0xff - 0.5) * 40
-        continue
-      }
-      const seed = seedPosition(hash, n)
-      x[i] = seed.x
-      y[i] = seed.y
-    }
-    return { x, y, placed }
+    return seedPlaces(graph, lastSceneRef.current, mapSceneRef.current, tuningRef.current.linkDistance)
   }, [graph])
 
   // "Find a node" (EA14c): the main process finds the nodes by the one
