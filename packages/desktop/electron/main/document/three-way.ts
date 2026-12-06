@@ -15,7 +15,7 @@ export interface MergedRecord {
 }
 
 /** Whether two records hold the same, tags in any order. */
-const sameRecord = (a: BlockRecord | null, b: BlockRecord | null): boolean =>
+export const sameRecord = (a: BlockRecord | null, b: BlockRecord | null): boolean =>
   a === null || b === null
     ? a === b
     : same(a.own, b.own) && same([...a.tags].sort(), [...b.tags].sort()) && same(Object.fromEntries(a.fields), Object.fromEntries(b.fields))

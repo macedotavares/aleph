@@ -77,8 +77,8 @@ export class BucketStore {
 
   constructor(
     path: string,
-    /** This process's peer: each start takes its own (§1). */
-    readonly peer: bigint,
+    /** This process's peer: each start takes its own (§1), and a rejoin another (`forget`). */
+    public peer: bigint,
     readonly n: number = DOCUMENT_BUCKETS,
   ) {
     this.db = new Database(path)
@@ -199,6 +199,17 @@ export class BucketStore {
   }
 
   /**
+   * Every cached bucket freed with no fold, and a new peer from now: another
+   * connection wrote every bucket anew (a rejoin, #1378), which hold none of
+   * this peer's operations, and the others may hold them still.
+   */
+  forget(peer: bigint): void {
+    for (const doc of this.cache.values()) doc.free()
+    this.cache.clear()
+    this.peer = peer
+  }
+
+  /**
    * A bucket's whole state: its snapshot, the stored one when nothing is past
    * it, and the operations still waiting for one they build on, which the
    * snapshot leaves out.
@@ -250,6 +261,28 @@ export class BucketStore {
       const rows = statement(this.db, 'SELECT bucket, bytes FROM outbox ORDER BY seq', { raw: true }).all() as Array<[number, Buffer]>
       if (rows.length > 0) statement(this.db, 'DELETE FROM outbox').run()
       return rows.map(([b, bytes]) => [b, new Uint8Array(bytes)] as [number, Uint8Array])
+    })
+  }
+
+  /** The outbox written anew: what a rejoin made again, for the log (#1378). */
+  replaceOutbox(records: ReadonlyArray<readonly [bucket: number, update: Uint8Array]>): void {
+    this.transaction(() => {
+      statement(this.db, 'DELETE FROM outbox').run()
+      for (const [b, bytes] of records) statement(this.db, 'INSERT INTO outbox (bucket, bytes) VALUES (?, ?)').run(b, bytes)
+    })
+  }
+
+  /** Every log of another device this device read, and how far. */
+  allHeard(): Array<[device: string, day: string, h: Heard]> {
+    const rows = statement(this.db, 'SELECT device, day, size, mtime, offset, folded FROM heard ORDER BY device, day').all() as Array<{ device: string; day: string } & Heard>
+    return rows.map(({ device, day, ...h }) => [device, day, h])
+  }
+
+  /** How far this device read the others' logs, written anew: a rejoin read them all again (#1378). */
+  replaceHeard(rows: ReadonlyArray<readonly [device: string, day: string, h: Heard]>): void {
+    this.transaction(() => {
+      statement(this.db, 'DELETE FROM heard').run()
+      for (const [device, day, h] of rows) this.setHeard(device, day, h)
     })
   }
 

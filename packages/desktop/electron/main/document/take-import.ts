@@ -15,11 +15,12 @@
 // had between keeping an update and applying it.
 
 import { join } from 'node:path'
-import type { OpeningProgress } from '@aleph/shared'
+import type { DocumentEntry, OpeningProgress } from '@aleph/shared'
 import { nameChanges, noNames } from './applier.js'
 import { newPeer } from './device.js'
 import { DocumentFolder, type DocumentRecord, type LogFile } from './folder.js'
 import { loro, type Loro } from './loro.js'
+import type { SettingsRow } from './reader.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
 
 /** The record's key in the document's meta: a take imported and not yet applied. */
@@ -44,6 +45,23 @@ export interface TakingRecord {
   based?: Array<[bucket: number, frontiers: Array<[peer: string, counter: number]>]>
   /** The device whose log brought each peer's operations. */
   peers: Array<[peer: string, device: string]>
+  /**
+   * A computer that seeded apart joining the workspace's document again
+   * (#1378, `rejoin.ts`): the base it joined, and the device that wrote it,
+   * which the quiet line names; the old values of what the record names,
+   * against which a write of yours during the landing is merged; and the
+   * texts both sides changed, for `keepLost`.
+   */
+  rejoin?: {
+    version: string
+    by: string
+    was: {
+      records: Array<[id: string, record: { own: Record<string, unknown>; tags: string[]; fields: Record<string, unknown> } | null]>
+      lists: Array<[parent: string, entries: DocumentEntry[]]>
+      settings: Array<[table: string, owner: string, rows: SettingsRow[]]>
+    }
+    lost: Array<{ id: string; mine: string; mineAt: number; by: string; theirsAt: number }>
+  }
 }
 
 export interface TakeImportJob {
@@ -56,6 +74,8 @@ export interface TakeImportJob {
   deviceId: string
   /** The lists left waiting for a block an earlier import never brought: applied again with this one. */
   waiting: string[]
+  /** A rejoin (#1378): the version of the base of an older lineage this computer joins again (`runRejoinImport`). */
+  rejoin?: string
 }
 
 /** What the import found, for the session's landing. */

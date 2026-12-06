@@ -1,13 +1,14 @@
 // A computer new to the workspace that finds no `.aleph/document/` while another device's folder is there
-// (backlog #1368). With no base to join, it seeds its own document from the files it loaded. A seed's peer comes from
-// the files' signature, so two computers that seed the same files make the same operations; `withDevices` seeds both
-// of its devices that way. Here the files changed between the first computer's seed and the new one's, as they do in
-// a workspace in use, so the two seeds differ. Neither computer then takes the other's writes: each one's edits build
-// on its own seed, which no log carries, so the other holds them pending (known: #1378). `it.fails` turns red when that
-// is put right, and the test becomes a plain one.
+// (backlog #1368, #1378). With no base to join, it seeds its own document from the files it loaded. A seed's peer comes
+// from the files' signature, so two computers that seed the same files make the same operations; `withDevices` seeds
+// both of its devices that way. Here the files changed between the first computer's seed and the new one's, as they do
+// in a workspace in use, so the two seeds differ: each one's edits build on its own seed, which no log carries, so the
+// other holds them pending. The new computer's document is newer: it is apart (`lineage.ts`), takes no role, and once
+// the first computer's base is whole again it joins it, its own edits since its seed made again (`rejoin.ts`). These
+// tests hold the fix of #1378.
 
 import { describe, expect, it } from 'vitest'
-import { rmSync } from 'node:fs'
+import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { hostTimeZone } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
@@ -15,36 +16,66 @@ import { blobId, recordOrgFiles } from '../org-file-state.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { renderTrash } from '../org-sync/trash-render.js'
-import { updateBlock } from '../services/blocks.js'
+import { createBlock, updateBlock } from '../services/blocks.js'
+import { positionAfterLast } from '../services/positions.js'
 import { WorkspaceDocument } from './document.js'
+import { oldestLineage } from './lineage.js'
+import { loro } from './loro.js'
+import { runRejoinImport } from './rejoin.js'
+import { decideRole } from './role.js'
 import { differences, indexState } from './test-support.js'
 import { exchange, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { PERSON, PROJECT, STEP } from '../../../test-support/writer-workspace.js'
 import { listRowsApart } from '../../../test-support/list-rows.js'
 
 const content = (d: Device, id: string) => d.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
+const withContent = (d: Device, text: string) => d.ctx.db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get(text) as number
+const childrenOf = (d: Device, parent: string) =>
+  d.ctx.db
+    .prepare('SELECT b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? ORDER BY p.position')
+    .pluck()
+    .all(parent) as string[]
 
-/** The first computer writes and saves; the new one loads those files with no base there, seeds, and each writes once. */
-async function seededApart(check: (a: Device, c: Device) => void): Promise<void> {
+const FIRST = 'Written on the first, after the new one came'
+const SECOND = 'Written on the new computer'
+
+interface Apart {
+  a: Device
+  c: Device & { dir: string }
+  /** The first computer's base, put back where the new computer finds it. */
+  putBack: () => string
+}
+
+/**
+ * The first computer writes and saves; the new one loads those files with no base there, seeds a minute later, and
+ * each writes once (the first PERSON, the new one STEP) and the two exchange. Then `check`.
+ */
+async function seededApart(check: (x: Apart) => void): Promise<void> {
   await withDevices(
     (a) => {
       // A write after the first computer's seed: the files change, and so would a seed of them.
       updateBlock(a.ctx, PROJECT, 'Written after the first seed', null)
       settled(a)
-      expect(a.doc.folder.latestBase(), 'the first computer wrote a base').not.toBeNull()
+      const base = a.doc.folder.latestBase()
+      expect(base, 'the first computer wrote a base').not.toBeNull()
+      const version = base?.version ?? ''
       const saved = renderWorkspace(a.ctx.db)
       const trash = renderTrash(a.ctx.db, saved.written).text
       // The base has not arrived on the new computer: sync brought the devices' folders first.
-      rmSync(join(a.doc.folder.folder, '.aleph', 'document'), { recursive: true, force: true })
+      const documentDir = join(a.doc.folder.folder, '.aleph', 'document')
+      const aside = join(a.doc.folder.folder, '..', 'held-base')
+      cpSync(documentDir, aside, { recursive: true })
+      rmSync(documentDir, { recursive: true, force: true })
       const dir = join(a.doc.folder.folder, '..', 'c')
       const db = openDatabase(dir)
       const zone = hostTimeZone()
       loadWorkspace(db, saved.text, { zone, trash })
       // The files it loaded, recorded as an open records them: what its seed's peer comes from.
       recordOrgFiles(db, new Map([['home.org', { blob: blobId(saved.text), size: saved.text.length, mtimeMs: 0 }]]), [], { all: [] }, 'test')
-      const clock = { now: a.clock.now }
+      // Its seed is later than the first computer's: its document is the newer.
+      const clock = { now: a.clock.now + 60_000 }
       const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => clock.now, writes: () => false })
-      const c: Device = { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes: false } }
+      const c = { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes: false }, dir }
       try {
         doc.open()
         doc.settle()
@@ -52,12 +83,19 @@ async function seededApart(check: (a: Device, c: Device) => void): Promise<void>
         expect(doc.store.meta('seed'), 'a seed apart from the first computer’s').not.toBe(a.doc.store.meta('seed'))
         expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'its index, from the files').toEqual([])
         // A write on each after the new computer came, each taking the other's.
-        updateBlock(a.ctx, PERSON, 'Written on the first, after the new one came', null)
+        updateBlock(a.ctx, PERSON, FIRST, null, { at: a.clock.now })
         settled(a)
-        updateBlock(c.ctx, STEP, 'Written on the new computer', null)
+        updateBlock(c.ctx, STEP, SECOND, null, { at: c.clock.now })
         settled(c)
         exchange([a, c])
-        check(a, c)
+        check({
+          a,
+          c,
+          putBack: () => {
+            cpSync(aside, documentDir, { recursive: true })
+            return version
+          },
+        })
       } finally {
         doc.close()
         db.close()
@@ -67,24 +105,133 @@ async function seededApart(check: (a: Device, c: Device) => void): Promise<void>
   )
 }
 
+/** The rejoin as the session runs it with no jobs host: the import, then the landing a part a step. */
+function rejoinThroughRecord(c: Apart['c'], version: string, between?: () => void): void {
+  const ran = runRejoinImport({ kind: 'take', dir: c.dir, folder: c.doc.folder.folder, deviceId: c.doc.identity.id, waiting: [], rejoin: version }, () => {})
+  expect(ran.imported, 'the rejoin imported').toBe(true)
+  expect(c.doc.beginTakeApply()).toBe(true)
+  between?.()
+  for (let i = 0; i < 100_000 && !c.doc.takeStep(1, 0).done; i++) {
+    // A part a step.
+  }
+  settled(c)
+}
+
 describe('a computer new to the workspace that finds no base, seeding apart from the others', () => {
   it('seeds apart from the first computer, from the files it loaded, and each keeps its own write', async () => {
-    await seededApart((a, c) => {
-      expect(content(a, PERSON)).toBe('Written on the first, after the new one came')
-      expect(content(c, STEP)).toBe('Written on the new computer')
+    await seededApart(({ a, c }) => {
+      expect(content(a, PERSON)).toBe(FIRST)
+      expect(content(c, STEP)).toBe(SECOND)
     })
   }, 120_000)
 
-  it.fails(
-    "takes the others' writes, and they take its own (known: #1378)",
-    async () => {
-      await seededApart((a, c) => {
-        expect(content(c, PERSON), "the first computer's write, on the new one").toBe('Written on the first, after the new one came')
-        expect(content(a, STEP), "the new computer's write, on the first").toBe('Written on the new computer')
-        expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'the two indexes').toEqual([])
-        for (const d of [a, c]) expect(listRowsApart(d.ctx.db, 'after')).toBe('')
+  it('is apart while the base is away: it takes no role, and has no base to join', async () => {
+    await seededApart(({ a, c }) => {
+      const mine = c.doc.lineage()
+      const theirs = a.doc.lineage()
+      expect(mine).not.toBeNull()
+      expect(theirs).not.toBeNull()
+      const now = c.clock.now
+      const state = { kind: 'desktop' as const, seen: now, used: now, writes: null }
+      expect(
+        decideRole(
+          c.doc.identity.id,
+          { ...state, lineage: mine },
+          new Map([[a.doc.identity.id, { ...state, used: now - 9000, lineage: theirs }]]),
+          now,
+          oldestLineage([mine, theirs]),
+        ),
+      ).toEqual({
+        do: 'none',
       })
-    },
-    120_000,
-  )
+      expect(c.doc.rejoinDue()).toBeNull()
+    })
+  }, 120_000)
+
+  it("takes the others' writes, and they take its own, once the base is back (#1378)", async () => {
+    await seededApart(({ a, c, putBack }) => {
+      const version = putBack()
+      expect(c.doc.rejoinDue()?.version).toBe(version)
+      expect(a.doc.rejoinDue(), 'the first computer is of the older lineage').toBeNull()
+      rejoinThroughRecord(c, version)
+      expect(c.doc.joined).toBe('rejoined')
+      expect(c.doc.lineage()).toEqual(a.doc.lineage())
+      exchange([a, c])
+      expect(content(c, PERSON), "the first computer's write, on the new one").toBe(FIRST)
+      expect(content(a, STEP), "the new computer's write, on the first").toBe(SECOND)
+      expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'the two indexes').toEqual([])
+      for (const d of [a, c]) expect(listRowsApart(d.ctx.db, 'after')).toBe('')
+    })
+  }, 120_000)
+
+  it("keeps its own edits since its seed and the first computer's", async () => {
+    await seededApart(({ a, c, putBack }) => {
+      createBlock(a.ctx, 'A child made on the first', null, PROJECT, positionAfterLast(a.ctx.db, PROJECT))
+      settled(a)
+      createBlock(c.ctx, 'A child made on the new one', null, PROJECT, positionAfterLast(c.ctx.db, PROJECT))
+      settled(c)
+      exchange([a, c])
+      rejoinThroughRecord(c, putBack())
+      exchange([a, c])
+      for (const d of [a, c]) {
+        expect(childrenOf(d, PROJECT)).toEqual(expect.arrayContaining(['A child made on the first', 'A child made on the new one']))
+        expect(content(d, PERSON)).toBe(FIRST)
+        expect(content(d, STEP)).toBe(SECOND)
+        expect(listRowsApart(d.ctx.db, 'after')).toBe('')
+      }
+      expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'the two indexes').toEqual([])
+    })
+  }, 120_000)
+
+  it('keeps both texts when both changed one row, the later in the row and the other beside it', async () => {
+    await seededApart(({ a, c, putBack }) => {
+      // The new computer's edit of PERSON a minute after the first's.
+      updateBlock(c.ctx, PERSON, 'Changed on the new one, a minute later', null, { at: c.clock.now + 60_000 })
+      settled(c)
+      rejoinThroughRecord(c, putBack())
+      exchange([a, c])
+      for (const d of [a, c]) {
+        expect(content(d, PERSON)).toBe('Changed on the new one, a minute later')
+        expect(withContent(d, FIRST), "the first computer's text, kept beside the row").toBe(1)
+      }
+      expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'the two indexes').toEqual([])
+    })
+  }, 120_000)
+
+  it('keeps a row typed while the rejoin lands, and the first computer’s text beside it', async () => {
+    await seededApart(({ a, c, putBack }) => {
+      rejoinThroughRecord(c, putBack(), () => {
+        updateBlock(c.ctx, PERSON, 'Typed on the new one while it lands', null, { at: c.clock.now + 60_000 })
+      })
+      expect(content(c, PERSON)).toBe('Typed on the new one while it lands')
+      expect(withContent(c, FIRST), "the first computer's text, kept beside the row").toBe(1)
+      exchange([a, c])
+      expect(content(a, PERSON)).toBe('Typed on the new one while it lands')
+      expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'the two indexes').toEqual([])
+      for (const d of [a, c]) expect(listRowsApart(d.ctx.db, 'after')).toBe('')
+    })
+  }, 120_000)
+
+  it('retires its old log, and the first computer takes the edit it made again', async () => {
+    await seededApart(({ a, c, putBack }) => {
+      const before = new Set([c.doc.store.meta('seed'), c.doc.store.peer.toString()])
+      rejoinThroughRecord(c, putBack())
+      const logs = c.doc.folder.logs()
+      expect(logs).toHaveLength(1)
+      for (const log of logs) {
+        for (const [, bytes] of c.doc.folder.readLog(log.path).records) {
+          const meta = loro.decodeImportBlobMeta(bytes, false)
+          const peers = [...meta.partialEndVersionVector.toJSON().keys()]
+          meta.partialStartVersionVector.free()
+          meta.partialEndVersionVector.free()
+          expect(
+            peers.filter((p) => before.has(p)),
+            'a peer of its document from before the rejoin',
+          ).toEqual([])
+        }
+      }
+      exchange([a, c])
+      expect(content(a, STEP)).toBe(SECOND)
+    })
+  }, 120_000)
 })

@@ -5,15 +5,24 @@
 import { auditScope } from '../audit.js'
 import type { LongWriteOutcome } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
-import { TAKE_STEP_MS, TakeLine, afterTakeStep } from '../document/take-line.js'
+import { TAKE_STEP_MS, TakeLine, afterTakeStep, deviceNameOf } from '../document/take-line.js'
 import { asDevice, sendEverything, sendLongWrite } from '../ipc/graph-changed.js'
 import type { Applied } from '../document/applier.js'
 import { WorkspaceDocument } from '../document/document.js'
+import type { BaseManifest } from '../document/folder.js'
+import { runRejoinImport } from '../document/rejoin.js'
+import type { TakeImportJob } from '../document/take-import.js'
 import { settingsTaken } from '../workspace-settings.js'
 import { type SessionOpen, DOCUMENT_BACKLOG } from './context.js'
 
 /** After a change in the devices' folder, how long the watch waits for the rest of it (EA13b). */
 const DEVICES_SETTLE_MS = 200
+
+/** What a take wrote into the index, as its log line says it. */
+function written(applied: Applied): string {
+  const waiting = applied.waiting.length > 0 ? `, ${applied.waiting.length} lists waiting` : ''
+  return `${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${waiting}`
+}
 
 export function installDevices(s: SessionOpen): void {
   /**
@@ -67,6 +76,12 @@ export function installDevices(s: SessionOpen): void {
     if (s.document.pendingTake()) return applyTake()
     // A writer handing the role over takes no other device's log meanwhile: its last writes land, then the role passes (E103).
     if (s.role.handingOver) return
+    // A computer whose document is apart joins the workspace's again once its base is whole (#1378).
+    const rejoin = s.document.rejoinDue()
+    if (rejoin !== null) {
+      startRejoin(rejoin)
+      return
+    }
     if (s.jobs !== undefined && s.document.takeBytesWaiting() >= s.takeJobBytes) return startTakeJob()
     // A one-pass take first reads into the document everything this device
     // wrote and the translator has yet to read, in its own task: behind
@@ -87,10 +102,7 @@ export function installDevices(s: SessionOpen): void {
       asDevice(s.requestOrgSync)
     }
     if (applied === null || (applied.blocks.length === 0 && applied.lists === 0 && applied.settings === 0)) return
-    console.log(
-      `[document] took another device's writes in ${Math.round(performance.now() - start)} ms` +
-        ` (${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${applied.waiting.length > 0 ? `, ${applied.waiting.length} lists waiting` : ''})`,
-    )
+    console.log(`[document] took another device's writes in ${Math.round(performance.now() - start)} ms (${written(applied)})`)
     // The windows hear it as another device's (EA13b): a row being typed in follows it as a reload's.
     asDevice(s.requestOrgSync)
     // And the settings it brought (EA13c).
@@ -117,7 +129,40 @@ export function installDevices(s: SessionOpen): void {
     const ask = s.document.takeImportAsk()
     s.takeLine.reading(ask.from)
     console.log("[document] another device's large change is imported in the jobs process")
-    const run = s.jobs.run({ kind: 'take', dir: s.dir, folder: s.folder, deviceId: ask.deviceId, waiting: ask.waiting })
+    runTakeJob({ kind: 'take', dir: s.dir, folder: s.folder, deviceId: ask.deviceId, waiting: ask.waiting })
+  }
+
+  /**
+   * A computer whose document is apart joins the workspace's again (#1378,
+   * `rejoin.ts`), as a large take: imported in the jobs process, or here with
+   * none, then landed in steps on the quiet line, naming the base's writer.
+   */
+  const startRejoin = (base: BaseManifest): void => {
+    if (s.document === null) return
+    s.taking = true
+    s.document.park()
+    s.takeLine.reading(deviceNameOf(s.document.folder, [base.by]))
+    const job: TakeImportJob = { kind: 'take', dir: s.dir, folder: s.folder, deviceId: s.document.identity.id, waiting: [], rejoin: base.version }
+    if (s.jobs !== undefined) {
+      runTakeJob(job)
+      return
+    }
+    let imported: boolean
+    try {
+      imported = runRejoinImport(job, () => {}).imported
+    } catch (err) {
+      console.error("[document] the workspace's document could not be joined again:", err)
+      endTake('failed')
+      return
+    }
+    if (imported) applyTake()
+    else endTake('cancelled')
+  }
+
+  /** A take's import run in the jobs process, then landed. */
+  const runTakeJob = (job: TakeImportJob): void => {
+    if (s.jobs === undefined) return
+    const run = s.jobs.run(job)
     s.takeRun = run
     void run.done.then((result) => {
       if (s.takeRun !== run) return
@@ -184,10 +229,7 @@ export function installDevices(s: SessionOpen): void {
     s.document?.unpark()
     s.copies.checkPlaces()
     if (applied !== null) {
-      console.log(
-        `[document] took another device's large change in ticks in ${Math.round(performance.now() - started)} ms` +
-          ` (${applied.blocks.length} blocks, ${applied.lists} lists and ${applied.settings} settings written${applied.waiting.length > 0 ? `, ${applied.waiting.length} lists waiting` : ''})`,
-      )
+      console.log(`[document] took another device's large change in ticks in ${Math.round(performance.now() - started)} ms (${written(applied)})`)
       if (applied.tables.includes('workspace_settings')) settingsTaken(s.folder)
     }
     asDevice(s.requestOrgSync)

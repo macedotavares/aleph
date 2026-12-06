@@ -5,11 +5,12 @@
 // file text: the job does, and the continuation finds a kept index.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { globSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { DocumentFolder } from './document/folder.js'
+import { runRejoinImport } from './document/rejoin.js'
 import { runTakeImport } from './document/take-import.js'
 import { runOpenJob } from './open-job.js'
 import { workspaceIndexDir } from './workspace-index.js'
@@ -74,7 +75,15 @@ function hostHere(runs: Array<(job: WorkspaceJob, progress: (p: JobProgress) => 
           }
           try {
             if (job.kind === 'open') settle({ ok: true, opened: runOpenJob(job, p => onProgress?.(p)) })
-            else if (job.kind === 'take') settle({ ok: true, take: runTakeImport(job, p => onProgress?.(p)) })
+            else if (job.kind === 'take') {
+              const run = job.rejoin === undefined ? runTakeImport : runRejoinImport
+              settle({
+                ok: true,
+                take: run(job, p => {
+                  onProgress?.(p)
+                }),
+              })
+            }
             else throw new Error(`no ${job.kind} jobs in this test`)
           } catch (err) {
             settle({ ok: false, error: err instanceof Error ? err.message : String(err) })
@@ -256,11 +265,17 @@ describe('the first open through the jobs process', () => {
       session = a
       a.open(status())
       await ready(a)
-      const aCtx = a.getCtx()!
+      const aCtx = a.getCtx()
+      if (aCtx === null) throw new Error('computer A has no workspace open')
       const made = createBlock(aCtx, 'Written on the first computer', null, HOME, positionAfterLast(aCtx.db, HOME)).block.id
       a.flush()
       const docFolder = new DocumentFolder(folder, 'probe')
-      await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+      await vi.waitFor(
+        () => {
+          expect(docFolder.latestBase()).not.toBeNull()
+        },
+        { timeout: 10_000 },
+      )
       a.close()
       session = null
       const c = hostHere()
@@ -400,4 +415,46 @@ describe('the first open through the jobs process', () => {
     expect(statuses.at(-1)).toMatchObject({ status: 'unreadable', failedIn: 'join' })
     expect(statuses.at(-1)?.progress).toBeUndefined()
   })
+
+  it('a computer that seeded apart joins again through the take job, and the window hears it as a device take (#1378)', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '0')
+    try {
+      // Computer A opens, writes, and leaves a base in the folder.
+      const a = sessionOn(hostHere().host, [])
+      a.open(status())
+      await ready(a)
+      const aCtx = a.getCtx()!
+      createBlock(aCtx, 'Written on the first computer', null, HOME, positionAfterLast(aCtx.db, HOME))
+      a.flush()
+      const docFolder = new DocumentFolder(folder, 'probe')
+      await vi.waitFor(() => expect(docFolder.latestBase()).not.toBeNull(), { timeout: 10_000 })
+      // The base has not reached computer C: it seeds its own document.
+      const documentDir = join(folder, '.aleph', 'document')
+      renameSync(documentDir, join(root, 'held-base'))
+      const c = hostHere()
+      const sC = sessionOn(c.host, [], [], join(root, 'app-c'))
+      session = sC
+      sC.open(status())
+      await ready(sC)
+      expect(c.ran.some(j => j.kind === 'take')).toBe(false)
+      // The base arrives, then A writes again: C hears A's log and joins A's document.
+      renameSync(join(root, 'held-base'), documentDir)
+      createBlock(aCtx, 'Written on the first after the second came', null, HOME, positionAfterLast(aCtx.db, HOME))
+      a.flush()
+      const cCtx = sC.getCtx()
+      if (cCtx === null) throw new Error('computer C has no workspace open')
+      const cDb = cCtx.db
+      await vi.waitFor(
+        () => {
+          expect(cDb.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Written on the first after the second came')).toBe(1)
+        },
+        { timeout: 20_000 },
+      )
+      expect(c.ran.some(j => j.kind === 'take' && j.rejoin !== undefined)).toBe(true)
+      expect(cDb.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get('Written on the first computer')).toBe(1)
+      a.close()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  }, 60_000)
 })

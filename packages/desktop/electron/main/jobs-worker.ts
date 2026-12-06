@@ -4,6 +4,7 @@
 // what it needs from the disk itself.
 
 import { runCheckJob } from './check-job.js'
+import { runRejoinImport } from './document/rejoin.js'
 import { runTakeImport } from './document/take-import.js'
 import { runFoundJob } from './found-job.js'
 import { runVersionScan } from './history/version-scan.js'
@@ -23,7 +24,7 @@ function run(job: WorkspaceJob): JobResult {
     case 'open':
       return { ok: true, opened: runOpenJob(job, progress => reply({ type: 'progress', progress })) }
     case 'take':
-      return { ok: true, take: runTakeImport(job, progress => reply({ type: 'progress', progress })) }
+      return { ok: true, take: (job.rejoin === undefined ? runTakeImport : runRejoinImport)(job, progress => reply({ type: 'progress', progress })) }
     case 'check':
       return { ok: true, check: runCheckJob(job) }
     case 'scan':

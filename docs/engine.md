@@ -1006,10 +1006,32 @@ come before its packs; joined then, the packs still to come read as empty, and
 the join took every block they hold out of the new computer's index, Home
 among them, and its first open wrote the files without them. The newest whole
 base is joined, even while a newer one arrives. A base still arriving reads as
-none: the computer seeds its own document. That merges with the others' only
-when it seeded the files they seeded: a seed reaches no log, so each computer's
-edits build on a seed the other lacks and wait there as pending, and neither
-takes the other's writes (known: #1378, `devices-seeded-apart.test.ts`). A
+none: the computer seeds its own document. A seed reaches no log, so each
+computer's edits build on a seed the other lacks and wait there as pending,
+and the two would never take each other's writes; their lineages tell them
+apart (below). A computer whose document is apart joins the workspace's again
+once a whole base of the older lineage is in the folder (backlog #1378,
+`rejoinDue`, `document/rejoin.ts`), as a take: the take job with a `rejoin`
+field, in the jobs process (in the session's with no jobs host), builds the
+joined document (the base, then the other devices' logs) beside its own in
+`document.rejoin.db`; for every record, child list and settings row its own
+document changed since its seed (the seed peer's operations are the common
+state, `forkAt` its frontiers), it merges three ways (`document/three-way.ts`):
+a key it changed takes its value, any other keeps the joined one, a list keeps
+the joined order less what it removed plus what it added after the entry it
+followed, and a text both changed keeps the joined text with both handed to
+`keepLost`. The merged values are new operations of this computer, in its
+outbox. What then differs from its old document, bucket by bucket, is named in
+a take's record with the old value of each (`TakingRecord.rejoin`), and one
+transaction of `document.db` replaces every bucket, the outbox, the heard
+offsets and the lineage. The session lands the record as a large take, on the
+quiet line naming the base's writer; a write of yours to a name still to land
+is merged three ways against that old value (`Beside.was`), so it keeps your
+edit and the other computer's. The store takes a new peer (`forget`): the
+others may hold the old peer's operations still. Its old log retires once the
+landing ends (`retireLogs`: past days removed, today's written again empty and
+folded, so the others read it whole again), again from `writeLog` if a stop cut
+it off (`apartLogs`). A
 manifest from before the sizes reads as not whole, and the
 writer writes a new base at its next upkeep. A document names its lineage
 (`document/lineage.ts`, backlog #1378): the seed's peer and when the seed was made,

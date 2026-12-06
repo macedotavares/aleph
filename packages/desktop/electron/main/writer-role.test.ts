@@ -8,7 +8,7 @@
 // files, and once the network is back both one's edits and the other's stand.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { dirname, join } from 'node:path'
@@ -729,7 +729,7 @@ describe('one History (EA13c)', () => {
 })
 
 describe('a computer that seeded its own document apart (#1378)', () => {
-  it('never gives the files to a computer that seeded apart (#1378)', async () => {
+  it('never gives the files to a computer that seeded apart, and gives them once it has joined the first one’s document (#1378)', async () => {
     // The second computer must seed at once, with no wait on a base (the wait reads this from #1365's step on).
     vi.stubEnv('ALEPH_BASE_WAIT_MS', '0')
     try {
@@ -748,8 +748,15 @@ describe('a computer that seeded its own document apart (#1378)', () => {
       await sleep(12_000)
       expect(b.writesFiles()).toBe(false)
       expect(file()).toContain('Written on the first after the second came')
+      // The base arrives: the second joins the first's document, its edit made again, and takes the files at its gesture.
+      // (The second may have written a base of its own while it seeded: the first's, of the older lineage, is the one joined.)
+      cpSync(join(root, 'held-base'), documentDir, { recursive: true })
+      await until(() => contentOf(b, OTHER) === 'Written on the first after the second came', 30_000)
+      await until(() => contentOf(a, NOTE) === 'Typed on the second', 30_000)
+      await until(() => b.writesFiles(), 30_000)
+      await until(() => file().includes('Typed on the second') && file().includes('Written on the first after the second came'), 30_000)
     } finally {
       vi.unstubAllEnvs()
     }
-  }, 90_000)
+  }, 150_000)
 })

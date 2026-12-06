@@ -14,9 +14,10 @@ import { createHash } from 'node:crypto'
 import type { Database, Statement } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, DOCUMENT_ROOTS, LIBRARY_BLOCK_ID, bucketOf, entryOrigin, formatOrgLink, type DocumentEntry, type DocumentField } from '@aleph/shared'
 import { loro, release, type Loro } from './loro.js'
-import { same } from './doc-read.js'
+import { listIn, recordIn, rowsIn, same } from './doc-read.js'
 import { SETTINGS, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
+import { mergeList, mergeRecord, mergeRows } from './three-way.js'
 import type { DocumentChanges } from './triggers.js'
 
 /**
@@ -36,13 +37,13 @@ function inOrder(v: unknown): unknown {
   return Object.fromEntries(
     Object.keys(v)
       .sort()
-      .map(k => [k, inOrder((v as Record<string, unknown>)[k])]),
+      .map((k) => [k, inOrder((v as Record<string, unknown>)[k])]),
   )
 }
 
 /** What is in one list and not the other. */
 function apart(a: readonly string[], b: readonly string[]): string[] {
-  return [...a.filter(x => !b.includes(x)), ...b.filter(x => !a.includes(x))]
+  return [...a.filter((x) => !b.includes(x)), ...b.filter((x) => !a.includes(x))]
 }
 
 /** Whether `map` holds `key`, its handle let go. */
@@ -56,7 +57,7 @@ function holds(map: Loro.LoroMap, key: string): boolean {
 
 /** A block's record set to what the index holds; null takes it away. */
 /** A block's record set to `rec`, key by key where it differs; true when its text was set. */
-function writeRecord(doc: Loro.LoroDoc, id: string, rec: BlockRecord | null): boolean {
+export function writeRecord(doc: Loro.LoroDoc, id: string, rec: BlockRecord | null): boolean {
   const blocks = doc.getMap('blocks')
   try {
     if (rec === null) {
@@ -125,8 +126,8 @@ function writeFields(m: Loro.LoroMap, fields: ReadonlyMap<string, DocumentField>
  * A movable list set to `target`, in order, by the fewest deletes, inserts
  * and moves. A new entry takes what `moved` gives it: where it came from.
  */
-function setList(list: Loro.LoroMovableList, target: readonly DocumentEntry[], moved: (b: string) => Partial<DocumentEntry> | null): void {
-  const want = new Set(target.map(e => e.b))
+export function setList(list: Loro.LoroMovableList, target: readonly DocumentEntry[], moved: (b: string) => Partial<DocumentEntry> | null): void {
+  const want = new Set(target.map((e) => e.b))
   const cur = list.toArray() as unknown as DocumentEntry[]
   for (let i = cur.length - 1; i >= 0; i--) {
     if (!want.has(cur[i]!.b)) {
@@ -145,7 +146,7 @@ function setList(list: Loro.LoroMovableList, target: readonly DocumentEntry[], m
   }
   let prev = -1
   for (const e of target) {
-    const j = cur.findIndex(c => c.b === e.b)
+    const j = cur.findIndex((c) => c.b === e.b)
     if (j === -1) {
       const entry: DocumentEntry = { ...e, ...moved(e.b) }
       list.insert(prev + 1, entry as unknown as Loro.Value)
@@ -181,10 +182,10 @@ export function listOf(doc: Loro.LoroDoc, parent: string, make: boolean): Loro.L
 // --- settings -----------------------------------------------------------------------
 
 /** The rows of `table` belonging to `owner` set to `rows`. */
-function writeSettings(doc: Loro.LoroDoc, table: SettingsTable, owner: string, rows: readonly SettingsRow[]): void {
+export function writeSettings(doc: Loro.LoroDoc, table: SettingsTable, owner: string, rows: readonly SettingsRow[]): void {
   const map = doc.getMap(table.table)
   try {
-    const want = new Map(rows.map(r => [r.key, r.value]))
+    const want = new Map(rows.map((r) => [r.key, r.value]))
     if (table.key.length === 1 || table.owner === null) {
       // The owner's row is its one key: the bucket's other keys aren't read,
       // which at a million graph nodes are some 240 a bucket (EA14d, part 5).
@@ -225,6 +226,52 @@ export interface Beside {
   before(b: number): Loro.LoroDoc | null
   /** `b`'s copy from before the import took edits. */
   wrote(b: number): void
+  /** A rejoin landing (#1378): the index's value, when the rejoin began, of a name the take has still to write. */
+  was?: {
+    record(id: string): BlockRecord | null | undefined
+    list(parent: string): DocumentEntry[] | undefined
+    rows(table: string, owner: string): SettingsRow[] | undefined
+  }
+  /** A text both sides changed, for the landing's `keepLost`: this device's, and when the other's was made. */
+  lost?(id: string, mine: string, theirsAt: number): void
+}
+
+/**
+ * A rejoin landing (#1378): each record, list and settings row the take has
+ * still to write into the index, merged three ways (`three-way.ts`) against
+ * the index's value when the rejoin began, so a write of yours keeps your
+ * edit and the other computer's; written into the bucket itself.
+ */
+function againstWas(
+  beside: Beside,
+  was: NonNullable<Beside['was']>,
+  read: { records: Map<string, BlockRecord | null>; lists: Map<string, DocumentEntry[]>; settings: Array<[SettingsTable, string, SettingsRow[]]> },
+  docOf: (id: string) => Loro.LoroDoc,
+): void {
+  for (const [id, rec] of read.records) {
+    const before = beside.pending('record', id) ? was.record(id) : undefined
+    if (before !== undefined) read.records.set(id, againstWasRecord(beside, { id, before, rec }, recordIn(docOf(id), id)))
+  }
+  for (const [parent, target] of read.lists) {
+    const before = beside.pending('list', parent) ? was.list(parent) : undefined
+    if (before !== undefined) read.lists.set(parent, mergeList(before, target, listIn(docOf(parent), parent)))
+  }
+  for (const entry of read.settings) {
+    const [table, owner, rows] = entry
+    const before = beside.pending('settings', owner, table.table) ? was.rows(table.table, owner) : undefined
+    if (before !== undefined) entry[2] = mergeRows(before, rows, rowsIn(docOf(owner), table, owner))
+  }
+}
+
+/** One record of a rejoin landing merged three ways; a text both sides changed goes to `lost`. */
+function againstWasRecord(
+  beside: Beside,
+  r: { id: string; before: BlockRecord | null; rec: BlockRecord | null },
+  bucket: BlockRecord | null,
+): BlockRecord | null {
+  const merged = mergeRecord(r.before, r.rec, bucket)
+  if (merged.text !== undefined) beside.lost?.(r.id, merged.text.mine, Number(bucket?.own['updated'] ?? 0))
+  return merged.value
 }
 
 export class Translator {
@@ -266,13 +313,19 @@ export class Translator {
     this.children = db.prepare('SELECT block_id FROM placements WHERE parent_id = ?').pluck()
     this.carriers = db.prepare('SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag = ?').pluck()
     this.clonesUnder = db
-      .prepare('SELECT p.block_id FROM placements p WHERE p.parent_id = ? AND EXISTS (SELECT 1 FROM placements q WHERE q.block_id = p.block_id AND q.id != p.id)')
+      .prepare(
+        'SELECT p.block_id FROM placements p WHERE p.parent_id = ? AND EXISTS (SELECT 1 FROM placements q WHERE q.block_id = p.block_id AND q.id != p.id)',
+      )
       .pluck()
-    this.linkingTag = db.prepare("SELECT 'tag_extends', tag_id FROM tag_extends WHERE parent_id = ? UNION SELECT 'tag_children', tag_id FROM tag_children WHERE child_id = ?").raw()
+    this.linkingTag = db
+      .prepare("SELECT 'tag_extends', tag_id FROM tag_extends WHERE parent_id = ? UNION SELECT 'tag_children', tag_id FROM tag_children WHERE child_id = ?")
+      .raw()
     this.linked = db.prepare("SELECT DISTINCT target FROM block_links WHERE source_kind = 'block' AND source_id = ?").pluck()
     this.trailsNaming = db.prepare('SELECT block_id FROM block_trails WHERE (from_id = ? AND from_label = ?) OR (to_id = ? AND to_label = ?)').pluck()
     this.ownLabelled = db
-      .prepare("SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value != ''")
+      .prepare(
+        "SELECT DISTINCT bp.block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE v.ref_block_id = ? AND v.value != ''",
+      )
       .pluck()
   }
 
@@ -303,7 +356,7 @@ export class Translator {
       tagNames.add(name)
       for (const id of this.carriers.all(name, name) as string[]) blocks.add(id)
     }
-    const listed = new Set([...get('list')].filter(p => p !== LIBRARY_BLOCK_ID))
+    const listed = new Set([...get('list')].filter((p) => p !== LIBRARY_BLOCK_ID))
     // A parent whose list changed, or one of whose rows went in or out of
     // the trash: its record may be written or not now (a value's line with a
     // child under it, a day with its first row or its last).
@@ -407,7 +460,7 @@ export class Translator {
     for (const table of SETTINGS) {
       const of =
         table.table === 'tag_properties'
-          ? [...tagNames].flatMap(name => reader.tagOwners(name))
+          ? [...tagNames].flatMap((name) => reader.tagOwners(name))
           : table.table === 'block_trails'
             ? [...trails]
             : [...(owners.get(table.table) ?? get(`s:${table.table}`))]
@@ -429,6 +482,7 @@ export class Translator {
       return slot
     }
     const docFor = (id: string, what: 'record' | 'list' | 'settings', table?: string) => touched.get(slotFor(id, what, table))!.doc
+    if (beside?.was !== undefined) againstWas(beside, beside.was, { records, lists, settings }, (id) => this.store.doc(bucketOf(id, this.store.n)))
     // A text this device sets is its own until another device is known to have seen it (§5).
     const texted = new Map<number, string[]>()
     for (const [id, rec] of records) {
@@ -438,7 +492,7 @@ export class Translator {
       if (ids === undefined) texted.set(slot, [id])
       else ids.push(id)
     }
-    this.writeLists(lists, parent => docFor(parent, 'list'))
+    this.writeLists(lists, (parent) => docFor(parent, 'list'))
     for (const [table, owner, rows] of settings) writeSettings(docFor(owner, 'settings', table.table), table, owner, rows)
 
     // The commits, and what each bucket keeps.
@@ -490,7 +544,7 @@ export class Translator {
     for (const [parent, target] of lists) {
       const list = listOf(docFor(parent), parent, target.length > 0)
       if (list === undefined) continue
-      const want = new Set(target.map(e => e.b))
+      const want = new Set(target.map((e) => e.b))
       for (const e of list.toArray() as unknown as DocumentEntry[]) if (!want.has(e.b)) left.set(e.b, { parent, origin: entryOrigin(e, parent) })
       plans.push({ parent, list, target })
     }
@@ -498,7 +552,7 @@ export class Translator {
     const moved = new Map<string, { to: string; origin: string }>()
     for (const { parent, list, target } of plans) {
       try {
-        setList(list, target, b => {
+        setList(list, target, (b) => {
           const from = left.get(b)
           if (from === undefined) return null
           moved.set(b, { to: parent, origin: from.origin })
@@ -515,7 +569,7 @@ export class Translator {
         if (list === undefined) continue
         try {
           const entries = list.toArray() as unknown as DocumentEntry[]
-          const i = entries.findIndex(e => e.b === b)
+          const i = entries.findIndex((e) => e.b === b)
           const e = entries[i]
           if (e?.from !== undefined && entryOrigin(e, parent) === origin) list.set(i, (e.r === 1 ? { b, r: 1 } : { b }) as unknown as Loro.Value)
         } finally {
@@ -587,9 +641,9 @@ export function seedPlan(db: Database, reader: DocumentReader, n: number): SeedP
   for (const table of SETTINGS) {
     const where = table.where === undefined ? '' : ` WHERE ${table.where}`
     let owners: string[]
-    if (table.owner === null) owners = (db.prepare(`SELECT 1 FROM ${table.table}${where} LIMIT 1`).get() === undefined ? [] : [DOCUMENT_ROOTS])
+    if (table.owner === null) owners = db.prepare(`SELECT 1 FROM ${table.table}${where} LIMIT 1`).get() === undefined ? [] : [DOCUMENT_ROOTS]
     else owners = db.prepare(`SELECT DISTINCT ${table.owner} FROM ${table.table}${where}`).pluck().all() as string[]
-    if (table.table === 'tag_properties') owners = owners.map(name => reader.tagId(name))
+    if (table.table === 'tag_properties') owners = owners.map((name) => reader.tagId(name))
     for (const owner of [...new Set(owners)].sort()) add(plan.settings, owner, [table, owner] as [SettingsTable, string])
   }
   plan.buckets = [...new Set([...plan.blocks.keys(), ...plan.lists.keys(), ...plan.settings.keys()])].sort((a, b) => a - b)

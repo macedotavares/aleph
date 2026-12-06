@@ -38,7 +38,9 @@ import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, DocumentSide, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
 import { DocumentFolder, PACK_BUCKETS, type BaseManifest, type DocumentRecord, type LogFile } from './folder.js'
+import { foldRecords } from './fold-log.js'
 import { importBase } from './join-buckets.js'
+import { besideRejoin, rejoinBase, wasOf, type RejoinWas } from './rejoin.js'
 import type { Lineage } from './lineage.js'
 import { loro, type Loro } from './loro.js'
 import { settleMerge, settleMergeSteps, type MergeTouched } from './merge-upkeep.js'
@@ -214,7 +216,7 @@ export class WorkspaceDocument {
   /** The rows whose text a take changed lately: the peer whose edit it was, and when that was made. */
   private readonly textsTaken = new Map<string, { peer: Loro.PeerID; at: number }>()
   /** How this session's join read the index, for the tests and the measure: what the logs changed past the base, or every block. */
-  joined: 'past the base' | 'whole' | null = null
+  joined: 'past the base' | 'whole' | 'rejoined' | null = null
   /** A large take's import runs in the jobs process (EA15b part 8c): nothing here writes the store until it lands. */
   private parked = false
   /** A take the jobs process imported, landing in the index in steps. */
@@ -676,6 +678,7 @@ export class WorkspaceDocument {
   private beside(): Beside | undefined {
     const t = this.takeApply
     if (t === null || (t.records.size === 0 && t.lists.size === 0 && t.settings.size === 0)) return undefined
+    if (t.rejoin !== null) return besideRejoin(t, t.rejoin, (lost) => void t.lost.push({ ...lost, mineAt: this.now() }))
     return {
       pending: (what, id, table) =>
         what === 'record' ? t.records.has(id) : what === 'list' ? t.lists.has(id) : (t.settings.get(table ?? '')?.has(id) ?? false),
@@ -745,6 +748,7 @@ export class WorkspaceDocument {
   }
 
   private writeLog(): void {
+    if (this.store.meta('apartLogs') === '1') this.retireOwnLogs()
     const records = this.store.takeOutbox()
     if (records.length === 0) return
     try {
@@ -831,7 +835,8 @@ export class WorkspaceDocument {
   /** How far the take landing has got, in the ids its record named, for the window's quiet line (EA15d part 5); null while none lands. */
   takeProgress(): TakeProgress | null {
     const t = this.takeApply
-    return t === null ? null : { done: idsNamed(t.record) - idsLeft(t), total: idsNamed(t.record), from: deviceNameOf(this.folder, t.record.peers.map(([, device]) => device)) }
+    const by = t?.record.rejoin === undefined ? t?.record.peers.map(([, device]) => device) : [t.record.rejoin.by]
+    return t === null ? null : { done: idsNamed(t.record) - idsLeft(t), total: idsNamed(t.record), from: deviceNameOf(this.folder, by ?? []) }
   }
 
   /** What the import job takes beside the paths: whose log to leave alone, and the lists still waiting; and the one device whose change it brings, for the window's quiet line (EA15d part 5). */
@@ -853,8 +858,14 @@ export class WorkspaceDocument {
     if (this.closed || !this.db.open || this.seeding !== null || this.takeApply !== null) return false
     const raw = this.store.meta(TAKING_META)
     if (raw === null) return false
-    this.store.drop()
     const record = JSON.parse(raw) as TakingRecord
+    // A rejoin wrote every bucket anew (#1378): nothing cached here is folded back, and what was waiting is moot.
+    if (record.rejoin === undefined) this.store.drop()
+    else {
+      this.store.forget(newPeer())
+      this.waiting.clear()
+      this.textsTaken.clear()
+    }
     for (const [peer, device] of record.peers) this.peers.set(peer as Loro.PeerID, device)
     const t: Landing = {
       record,
@@ -870,7 +881,8 @@ export class WorkspaceDocument {
       sources: new Set(),
       trashHeld: false,
       agg: { blocks: [], lists: 0, settings: 0, waiting: [], made: [], tagged: [], filled: [], placed: [], tables: [], unheld: [] },
-      lost: [],
+      lost: [...(record.rejoin?.lost ?? [])],
+      rejoin: record.rejoin === undefined ? null : wasOf(record.rejoin, deviceNameOf(this.folder, [record.rejoin.by]) ?? 'another device'),
       part: TAKE_PART,
       steps: null,
     }
@@ -980,6 +992,27 @@ export class WorkspaceDocument {
     this.waiting = new Set(t.agg.waiting)
     this.store.setMeta(TAKING_META, null)
     this.store.trim()
+    if (t.record.rejoin !== undefined) this.rejoined(t.record.rejoin.version, idsNamed(t.record))
+  }
+
+  /** A rejoin landed (#1378): the old log retired, the lineage named, and said. */
+  private rejoined(version: string, names: number): void {
+    this.retireOwnLogs()
+    this.publishLineage()
+    this.joined = 'rejoined'
+    console.warn(`[document] joined the workspace's document again from base ${version}: ${String(names)} names written`)
+  }
+
+  /** This device's log from before a rejoin retired (`DocumentFolder.retireLogs`); a stop before the end has `writeLog` run it again. */
+  private retireOwnLogs(): void {
+    this.folder.retireLogs(this.now(), this.opts.zone)
+    this.store.setMeta('apartLogs', null)
+  }
+
+  /** The base of an older lineage this computer joins again, once whole (#1378, `rejoin.ts`); null with none due. */
+  rejoinDue(): BaseManifest | null {
+    if (this.closed || !this.db.open || this.seeding !== null || this.parked || this.takeApply !== null || this.pendingTake()) return null
+    return rejoinBase(this.folder, this.lineage())
   }
 
   /** What this device wrote and the document has yet to read, `TICK_PART` ids a unit. */
@@ -1404,37 +1437,10 @@ export class WorkspaceDocument {
       if (log.day >= today || this.folded.has(log.day)) continue
       if (!this.folder.isFolded(log.path)) {
         const { records } = this.folder.readLog(log.path)
-        if (records.length > 0) this.folder.writeFolded(log.path, this.fold(records))
+        if (records.length > 0) this.folder.writeFolded(log.path, foldRecords(this.store, records))
       }
       this.folded.add(log.day)
     }
-  }
-
-  /** A day's records, one update a bucket: the range of each peer's operations the day's updates hold, from the bucket. */
-  private fold(records: readonly DocumentRecord[]): DocumentRecord[] {
-    const spans = new Map<number, Map<string, [number, number]>>()
-    for (const [b, bytes] of records) {
-      const meta = loro.decodeImportBlobMeta(bytes, false)
-      const start = meta.partialStartVersionVector.toJSON()
-      const end = meta.partialEndVersionVector.toJSON()
-      meta.partialStartVersionVector.free()
-      meta.partialEndVersionVector.free()
-      let byPeer = spans.get(b)
-      if (byPeer === undefined) spans.set(b, (byPeer = new Map()))
-      for (const [peer, to] of end) {
-        const from = start.get(peer) ?? 0
-        const had = byPeer.get(peer)
-        byPeer.set(peer, had === undefined ? [from, to] : [Math.min(had[0], from), Math.max(had[1], to)])
-      }
-    }
-    const out: DocumentRecord[] = []
-    for (const [b, byPeer] of spans) {
-      const doc = this.store.doc(b)
-      const ranges = [...byPeer].map(([peer, [from, to]]) => ({ id: { peer: peer as Loro.PeerID, counter: from }, len: to - from }))
-      out.push([b, doc.export({ mode: 'updates-in-range', spans: ranges })])
-    }
-    this.store.trim()
-    return out
   }
 
   // --- the base ----------------------------------------------------------------
@@ -1579,6 +1585,8 @@ interface Landing {
   trashHeld: boolean
   agg: Applied
   lost: LostText[]
+  /** A rejoin's old values of what it has still to write (#1378, `Beside.was`); null for a take. */
+  rejoin: RejoinWas | null
   /** The ids a part applies. */
   part: number
   steps: Generator<void, void, void> | null
