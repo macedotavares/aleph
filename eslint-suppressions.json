@@ -7733,17 +7733,14 @@
     }
   },
   "packages/desktop/src/components/GraphView.tsx": {
-    "@typescript-eslint/array-type": {
-      "count": 1
-    },
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 8
+      "count": 6
     },
     "@typescript-eslint/no-meaningless-void-operator": {
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 94
+      "count": 79
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -7770,7 +7767,7 @@
       "count": 6
     },
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines": {
       "count": 1
@@ -7779,10 +7776,7 @@
       "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 5
-    },
-    "sonarjs/no-duplicated-branches": {
-      "count": 1
+      "count": 3
     }
   },
   "packages/desktop/src/components/GroupHead.tsx": {
@@ -8415,6 +8409,29 @@
       "count": 4
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/components/graph-view/frames.ts": {
+    "@typescript-eslint/array-type": {
+      "count": 1
+    },
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 15
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-duplicated-branches": {
       "count": 1
     }
   },

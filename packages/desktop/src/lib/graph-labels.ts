@@ -322,6 +322,11 @@ function cellKey(ix: number, iy: number): number {
   return (ix + 1_048_576) * 2_097_152 + (iy + 1_048_576)
 }
 
+/** A placement reads the labels that can show by this many times the camera's zoom (`labelNeeds`). */
+export const NAMES_AHEAD = 2
+/** A zoom in past this factor of what the last reads cover asks for the labels again. */
+export const NAMES_AGAIN = 1.5
+
 /**
  * The sites whose labels a placement has yet to read (EA14d, part 3,
  * docs/plans/ea14-the-graph-at-a-million.md): the Graph reads labels by
