@@ -164,6 +164,7 @@ interface PropRowFact {
 export interface Globals {
   propDefs: PropertyDef[]
   propDefNames: Map<string, string>
+  trashedDefIds: Set<string> // The definitions in the trash, which the trash file holds (backlog #1366, #1384).
   slugIndex: Map<string, string[]>
   tagProps: SerializeData['tagProps']
   requiredByContainer: Map<string, string[]>
@@ -896,16 +897,16 @@ export class SerializeModel {
     const properties: PropertyValues[] = []
     for (const r of this.propRowsOf.get(holder) ?? []) {
       if (r.values.length === 0) continue
-      // A field naming a definition writes its link (`[[id:<definition>][name]]`, docs/plans/leaner-files.md): a live
-      // one's name from the definition, one in the trash by the row's own key, which is its name (a rename moves every
-      // holder's key at once). The trash file holds that definition, and a load binds the field to it again (backlog
-      // #1366). A null property_id is an ad-hoc key, written back verbatim as its title: no slug, no check.
+      // A field naming a definition a file holds writes its link (`[[id:<definition>][name]]`, leaner-files.md): a live
+      // one's name from the definition, one in the trash (which the trash file holds) by the row's key, its name, and a
+      // load binds it again (#1366). Any other row is an ad-hoc key, written verbatim as its title, no slug, no check: a
+      // link to a definition neither file holds (one deleted for good) would load keyed `prop@<id>` (backlog #1384).
       const values = r.values.map(([value, refId]): readonly [string, string | null] => {
         const line = refId !== null ? this.ownLine(refId) : null
         if (line !== null) return [line, refId]
         return refId !== null ? [`[[id:${refId}][${escapeOrgLabel(flattenOrgLabel(value))}]]`, refId] : [value, null]
       })
-      if (r.propertyId !== null) properties.push({ property: r.propertyId, name: g.propDefNames.get(r.propertyId) ?? r.key, values })
+      if (r.propertyId !== null && (g.propDefNames.has(r.propertyId) || g.trashedDefIds.has(r.propertyId))) properties.push({ property: r.propertyId, name: g.propDefNames.get(r.propertyId) ?? r.key, values })
       else properties.push({ property: null, name: r.key, values })
     }
     if (properties.length > 0) this.data.propertyValues.set(holder, properties)
@@ -1187,7 +1188,6 @@ function readTagSettings(
 /** Definitions, tag bindings and settings, Required marks and the preamble. */
 export function readGlobals(db: Database): Globals {
   const propDefs = readPropertyDefs(db, 'live')
-
   const propDefNames = new Map(propDefs.map(d => [d.id, d.name]))
   const slugIndex = buildPropertySlugIndex(propDefs.map(d => ({ id: d.id, name: d.name })))
 
@@ -1259,6 +1259,7 @@ export function readGlobals(db: Database): Globals {
   return {
     propDefs,
     propDefNames,
+    trashedDefIds: new Set(statement(db, 'SELECT pd.id FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id WHERE pd.id IN (SELECT block_id FROM trash)', { pluck: true }).all() as string[]),
     slugIndex,
     tagProps,
     requiredByContainer,
@@ -1267,8 +1268,7 @@ export function readGlobals(db: Database): Globals {
     tagTasks,
     tagClippings,
     tagChildren,
-    preamble:
-      (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
+    preamble: (db.prepare('SELECT text FROM org_preamble WHERE id = 1').get() as { text: string } | undefined)?.text ?? '',
     zone: readIndexZone(db),
   }
 }

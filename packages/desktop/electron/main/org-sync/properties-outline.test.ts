@@ -17,6 +17,7 @@ import { renderTrash } from './trash-render.js'
 import { corpusText } from './test-support.js'
 import { addPropertyValue, createPropertyDefinition, getBlockProperties, getRenderingCount } from '../services/blocks.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
+import { deleteForGood } from '../services/trash-view.js'
 import { fieldRowId } from '../services/tag-fields.js'
 import { writtenLabel } from '../services/labels.js'
 
@@ -293,6 +294,43 @@ describe('a field whose definition is in the trash (backlog #1366)', () => {
           expect(shown(loaded, SECOND)).toEqual([['Venue', again]])
           restoreBlock({ db: loaded, requestOrgSync: () => {} }, star)
           expect(shown(loaded, FIRST)).toEqual([['⭐', star]])
+        } finally {
+          loaded.close()
+        }
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('writes a field whose definition neither file holds by its name, and a load reads it so, with its value (backlog #1384)', () => {
+    // An index from before the delete for good set its holders' rows loose kept them bound to a definition whose
+    // block is gone. The writer linked it, and a load read the link as a field of its own keyed `prop@<id>`.
+    const root = mkdtempSync(join(tmpdir(), 'aleph-gone-field-'))
+    const zone = hostTimeZone()
+    try {
+      const db = openDatabase(join(root, 'session'))
+      try {
+        loadFiles(db, SOURCE, { zone, now: NOW })
+        const ctx = { db, requestOrgSync: () => {} }
+        const venue = createPropertyDefinition(ctx, 'Venue', 'free', false).id
+        addPropertyValue(ctx, { id: fieldRowId(FIRST, venue), blockId: FIRST, propertyId: venue }, 'Cinema Nova', null)
+        trashBlock(ctx, venue)
+        deleteForGood(ctx, [venue])
+        db.pragma('foreign_keys = OFF')
+        db.prepare("INSERT OR IGNORE INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'free', 0, 0, 0)").run(venue)
+        db.prepare('UPDATE block_properties SET property_id = ? WHERE block_id = ?').run(venue, FIRST)
+        db.pragma('foreign_keys = ON')
+        const { text, written } = renderWorkspace(db)
+        const trash = renderTrash(db, written).text
+        expect(text).not.toContain(`[[id:${venue}]`)
+        const loaded = openDatabase(join(root, 'loaded'))
+        try {
+          loadFiles(loaded, text, { zone, trash, now: NOW })
+          expect(fieldsOf(loaded, FIRST)).toEqual([['Venue', null, 'adhoc']])
+          expect(shown(loaded, FIRST).map(([key]) => key)).toEqual(['Venue'])
         } finally {
           loaded.close()
         }
