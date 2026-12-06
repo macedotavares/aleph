@@ -61,10 +61,10 @@ export function installWatch(s: SessionOpen): void {
           // The writer's versions, as its bundles land (EA13c).
           if (!s.role.writing && !s.role.handingOver) s.history?.takeBundles()
           if (s.watchTimer !== null || s.stopped || !s.db.open || s.flight !== null || s.reloading()) return
-          // A file that couldn't be read is read again once its wait is out, and no sooner (#1345).
+          // A file that couldn't be read is read again once its wait is out, and no sooner (#1345), or iCloud's placeholders changed (#1363).
           const found = s.listFolder()
           s.noticeLeftOut(s.leftOutBut(found.files))
-          if (s.movedIn(found).paths.length > 0) s.watchSoon(0)
+          if (s.movedIn(found).paths.length > 0 || s.cloudNews(found)) s.watchSoon(0)
           // A file held back that reads again is written, though nothing else changed.
           if (s.held.size > 0) s.releaseHeld()
         }),

@@ -24,14 +24,16 @@ import { firstRunOrg } from './first-run.js'
 import { canonicalPath, describeRecents, forgetRecent, pushRecent } from './recents.js'
 import { AppError } from './services/context.js'
 import { STARTUP_ERROR_LOG } from './startup-log.js'
+import { cloudPlaceholder } from './workspace-folder.js'
 import { pruneWorkspaceIndexes } from './workspace-index.js'
 import { homeTimeZone, seedWorkspaceSettings } from './workspace-settings.js'
 
 export type { WorkspaceStatus } from '@aleph/shared'
 
-/** Whether `dir` is a workspace folder: one holding `home.org`. */
+/** Whether `dir` is a workspace folder: one holding `home.org`. iCloud's placeholder of it counts, a file iCloud keeps online only (#1363). */
 function holdsHome(dir: string): boolean {
-  return statSync(join(dir, HOME_FILE), { throwIfNoEntry: false })?.isFile() === true
+  const isFile = (name: string) => statSync(join(dir, name), { throwIfNoEntry: false })?.isFile() === true
+  return isFile(HOME_FILE) || isFile(cloudPlaceholder(HOME_FILE))
 }
 
 /**

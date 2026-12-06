@@ -49,8 +49,17 @@ from Home's creation. Files the layout doesn't name are left out of the load.
 A place or a file Aleph can't read is unread (#1345, `workspace-folder.ts`):
 `calendar/`, `library/` or the folder that won't list, a listed file whose size and
 time won't read, or a file whose size or time moved that won't read, with any error
-but a missing one (`EACCES`, `EIO`, an iCloud file that couldn't download). Only a
-missing file is gone. An unread file keeps its rows, its record and Aleph's copy of
+but a missing one (`EACCES`, `EIO`, an iCloud file that couldn't download). A file
+iCloud keeps online only is unread too (#1363, `listPlace`): on macOS 13 a hidden
+`.<name>.icloud` stands where the file was, and the listing names the file unread with
+`CLOUD_ONLY` while the file itself is not there. Aleph asks iCloud for it
+(`askCloudForFile` in `platform.ts`) at its first note and at each retry, the listing
+judges it at every pass, and the 5 s poll reloads when one appears, comes due or goes
+(`cloudNews`). The window hears of it once it has stood a minute (`CLOUD_NOTICE_MS`).
+A rebuild asks for it too, and the open job's rebuild waits up to two minutes for it
+(`waitForCloud`) before it refuses. A placeholder of `home.org` holds a workspace's
+`home.org`. On macOS 14 and later a file kept online only keeps its name, and a read
+downloads it. Only a missing file is gone. An unread file keeps its rows, its record and Aleph's copy of
 it: an open keeps the index's rows of it, and a reload leaves them alone. Every pass
 tries it again: the watch, the 5 s poll and each save list the folder, and a file
 whose read failed is read again after 5 s, then after twice the wait each time it
@@ -1182,11 +1191,14 @@ The rules this area keeps, and the tests that hold them:
 - **A file the reload can't read** (`unread-files.test.ts`,
   `unread-notice.test.ts`,
   `workspace-folder.test.ts`, `found-job.test.ts`, `found-reload.test.ts`'s
-  unread case, `open-workspace.test.ts`'s unread cases): only a missing file
+  unread case, `open-workspace.test.ts`'s unread cases, `platform.test.ts`'s
+  iCloud cases, `workspace.test.ts`'s placeholder case,
+  `e2e/icloud-placeholder.spec.ts`): only a missing file
   is gone. A new place that lists or reads the folder's files takes any other
   failure as unread, keeps the rows and joins `noteUnread`, which tells the window. A new path that
   writes the folder's org files leaves out the unread ones (`holdUnread`,
-  `writeWorkspaceFiles`' `unread`).
+  `writeWorkspaceFiles`' `unread`). A new reader of the folder's names takes an
+  iCloud placeholder as its file, unread.
 
 ## The window's own page
 

@@ -863,7 +863,10 @@ beside it as a copy; a row moved two ways keeps the later move, and a move
 that would make a cycle goes back. History is one: the computer that writes
 the files commits the versions, and the others read its bundles in. A file
 changed outside Aleph is read in as an edit (LR1), and never written over;
-iCloud's conflict copies are left out of the load and named (§3.2). A save
+iCloud's conflict copies are left out of the load and named (§3.2). A file
+iCloud keeps online only (macOS 13's placeholder) keeps its nodes: Aleph asks
+iCloud for it, writes nothing for it until it arrives, and says so after a
+minute (#1363). A save
 writes the files that changed, a month of work at most (EA12a), and iCloud
 takes a fresh edit ahead of its backlog: 4 to 9 s to reach the cloud on
 this Mac's connection, measured at 3 and 9 MB.

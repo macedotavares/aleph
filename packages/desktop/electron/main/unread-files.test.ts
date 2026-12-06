@@ -10,7 +10,7 @@
 // which fails for root too.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
@@ -22,9 +22,13 @@ import { updateBlock } from './services/blocks.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil } from '../../test-support/session-waits.js'
 import { readAttempts, readEverything, refuseList, refuseReads } from '../../test-support/unreadable-files.js'
+import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
+import { askCloudForFile } from './platform.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 vi.mock('node:fs', async (original) => (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()))
+// No test can reach iCloud (#1363): a case brings an evicted file back itself.
+vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const OTHER = 'aa000000-0000-4000-a000-000000000002'
@@ -56,6 +60,7 @@ beforeEach(() => {
 
 afterEach(() => {
   readEverything()
+  vi.mocked(askCloudForFile).mockReset()
   session?.close()
   session = null
   vi.restoreAllMocks()
@@ -239,5 +244,78 @@ describe('the window hears of a file it can’t read (#1362)', () => {
     expect(hear.mock.calls).toEqual([[[{ path: MONTH, code: 'EACCES' }]]])
     expect(s.takeUnread()).toEqual([{ path: MONTH, code: 'EACCES' }])
     expect(s.takeUnread()).toEqual([])
+  })
+})
+
+describe('a file iCloud keeps online only (#1363)', () => {
+  it('keeps its page while iCloud keeps the month, asks for it, and reads it once it is back', { timeout: 40_000 }, async () => {
+    const s = await started()
+    const error = vi.spyOn(console, 'error')
+    const warn = vi.spyOn(console, 'warn')
+    const recorded = readOrgFileRecords(ctxOf(s).db).get(MONTH)
+    expect(recorded).toBeDefined()
+    const edited = readFileSync(month, 'utf8').replace('A page of October', 'A page, edited on another Mac')
+    evict(month)
+    await waitUntil(() => unreadLines(error, MONTH).some((line) => line.includes('CLOUD_ONLY')), 8000)
+    expect(askCloudForFile).toHaveBeenCalledWith(month)
+    await sleep(6000)
+    // The page stands as the index held it, the month's record as it was.
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(readOrgFileRecords(ctxOf(s).db).get(MONTH)).toEqual(recorded)
+    expect(heard).toHaveLength(0)
+    download(month, edited)
+    await waitUntil(() => contentOf(s, PAGE) === 'A page, edited on another Mac', 15_000)
+    expect(readsAgain(warn, MONTH)).toHaveLength(1)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('a save holds back the month while iCloud keeps it, and writes it once it is back', { timeout: 40_000 }, async () => {
+    const s = await started()
+    const error = vi.spyOn(console, 'error')
+    evict(month)
+    await waitUntil(() => unreadLines(error, MONTH).some((line) => line.includes('CLOUD_ONLY')), 8000)
+    updateBlock(ctxOf(s), PAGE, 'A page typed in Aleph', null)
+    updateBlock(ctxOf(s), NOTE, 'A note typed in Aleph', null)
+    await waitUntil(() => readFileSync(org, 'utf8').includes('A note typed in Aleph'), 8000)
+    // Home is written; the month waits, held back, and nothing is written beside its placeholder.
+    expect(ahead(s)).toEqual([MONTH])
+    expect(existsSync(month)).toBe(false)
+    expect(existsSync(placeholderOf(month))).toBe(true)
+    download(month)
+    await waitUntil(() => existsSync(month) && readFileSync(month, 'utf8').includes('* A page typed in Aleph\n'), 15_000)
+    await waitUntil(() => ahead(s).length === 0, 4000)
+    expect(serializeWorkspace(ctxOf(s).db)).toBe(readFolderText(folder))
+  })
+
+  it('tells the window only once the month has stayed with iCloud a minute, and once', { timeout: 150_000 }, async () => {
+    const hear = vi.fn<(files: UnreadFile[]) => boolean>(() => true)
+    await startedHearing(hear)
+    const warn = vi.spyOn(console, 'warn')
+    const evicted = Date.now()
+    evict(month)
+    await sleep(15_000)
+    expect(hear).not.toHaveBeenCalled()
+    await waitUntil(() => hear.mock.calls.length > 0, 90_000)
+    expect(hear.mock.calls).toEqual([[[{ path: MONTH, code: 'CLOUD_ONLY' }]]])
+    expect(Date.now() - evicted).toBeGreaterThanOrEqual(60_000)
+    download(month)
+    await waitUntil(() => readsAgain(warn, MONTH).length > 0, 15_000)
+    expect(hear).toHaveBeenCalledTimes(1)
+  })
+
+  it('an open that finds the month with iCloud keeps its page, asks for it, and tells no window yet', { timeout: 40_000 }, async () => {
+    const first = await startedHearing(() => true)
+    first.close()
+    session = null
+    evict(month)
+    const hear = vi.fn<(files: UnreadFile[]) => boolean>(() => true)
+    const s = await startedHearing(hear)
+    const warn = vi.spyOn(console, 'warn')
+    expect(contentOf(s, PAGE)).toBe('A page of October')
+    expect(askCloudForFile).toHaveBeenCalledWith(month)
+    expect(hear).not.toHaveBeenCalled()
+    expect(s.takeUnread()).toEqual([])
+    download(month)
+    await waitUntil(() => readsAgain(warn, MONTH).length > 0, 15_000)
   })
 })

@@ -168,3 +168,29 @@ describe('the system’s appearance and its file manager', () => {
     expect(showOne).toHaveBeenCalledOnce()
   })
 })
+
+describe('asking iCloud for a file (#1363)', () => {
+  afterEach(() => {
+    vi.doUnmock('node:child_process')
+    vi.doUnmock('node:os')
+    vi.resetModules()
+  })
+
+  it('asks iCloud for the file through osascript’s bridge on a Mac', async () => {
+    const mac = await loadOn('darwin')
+    mac.askCloudForFile('/w/library/2026-10.org')
+    expect(mac.execFile).toHaveBeenCalledWith(
+      '/usr/bin/osascript',
+      ['-l', 'JavaScript', '-e', expect.stringContaining('startDownloadingUbiquitousItemAtURLError'), '/w/library/2026-10.org'],
+      expect.any(Function),
+    )
+  })
+
+  it('asks no process elsewhere', async () => {
+    for (const platform of ['linux', 'win32'] as const) {
+      const other = await loadOn(platform)
+      other.askCloudForFile('/w/library/2026-10.org')
+      expect(other.execFile).not.toHaveBeenCalled()
+    }
+  })
+})

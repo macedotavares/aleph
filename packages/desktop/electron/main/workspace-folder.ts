@@ -6,7 +6,9 @@
 // months in `calendar/`, the Library's months in `library/`. A listing reads
 // the `.org` files in those three places, each with its size and time and
 // no text: an open, and the session's watch, compare them with what the
-// index recorded and read only the files that differ.
+// index recorded and read only the files that differ. A file iCloud keeps
+// online only (macOS 13's hidden `.<name>.icloud` in its place) is listed
+// unread (#1363, docs/plans/icloud-placeholders.md).
 //
 // A write lands each new text by a rename. The text is written first in
 // app data, on the same disk, so nothing temporary sits in the synced
@@ -24,7 +26,9 @@ import { isUtf8 } from 'node:buffer'
 import { mkdir, open } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { CALENDAR_DIR, LIBRARY_DIR } from '@aleph/org'
+import { CLOUD_ONLY_CODE } from '@aleph/shared'
 import { blobId, blobOfBytes, type OrgFileRecord } from './org-file-state.js'
+import { askCloudForFile } from './platform.js'
 
 /** The folder's texts, by each file's path inside it. */
 export type FolderTexts = ReadonlyMap<string, string>
@@ -44,6 +48,18 @@ const PLACES = ['', CALENDAR_DIR, LIBRARY_DIR] as const
 /** Whether a name is one a listing reads: a visible `.org` file. */
 const orgName = (name: string) => !name.startsWith('.') && name.toLowerCase().endsWith('.org')
 
+/** The `.org` name a hidden `.<name>.icloud` stands for (#1363): macOS 13's iCloud placeholder of a file it keeps online only. Null for any other name. */
+function cloudPlaceholderOf(name: string): string | null {
+  const held = /^\.(.+)\.icloud$/u.exec(name)?.[1]
+  return held !== undefined && orgName(held) ? held : null
+}
+
+/** Where iCloud's placeholder of the folder's `path` lies, inside the folder. */
+export function cloudPlaceholder(path: string): string {
+  const at = path.lastIndexOf('/')
+  return `${path.slice(0, at + 1)}.${path.slice(at + 1)}.icloud`
+}
+
 /** Whether `path`, inside the folder, is a file `listOrgFiles` would list: what a watch reads the names of. */
 export function listedByFolder(path: string): boolean {
   const at = path.lastIndexOf('/')
@@ -56,7 +72,8 @@ export function listedByFolder(path: string): boolean {
  * read, each with its size and time, and what it couldn't read, by a place
  * (`''`, `calendar`, `library`) or a file's path, with the error's code. Only
  * a missing place or file is left out of both: any other failure is unread,
- * never gone.
+ * never gone. A file iCloud keeps online only is unread with `CLOUD_ONLY`
+ * (#1363).
  */
 export interface FolderListing {
   files: Map<string, OrgFileStamp>
@@ -105,7 +122,11 @@ export function listOrgFiles(dir: string): FolderListing {
   return out
 }
 
-/** The `.org` files of one place into `out`; a place that won't list is unread, one that is missing holds none. */
+/**
+ * The `.org` files of one place into `out`; a place that won't list is
+ * unread, one that is missing holds none. A file whose iCloud placeholder
+ * stands in its place is unread with `CLOUD_ONLY` (#1363).
+ */
 function listPlace(dir: string, place: string, out: FolderListing): void {
   let entries
   try {
@@ -116,10 +137,45 @@ function listPlace(dir: string, place: string, out: FolderListing): void {
     if (code !== 'ENOENT') out.unread.set(place, code)
     return
   }
+  const at = (name: string): string => (place === '' ? name : `${place}/${name}`)
+  const placeholders: string[] = []
   for (const e of entries) {
-    if (!e.isFile() || !orgName(e.name)) continue
-    stampInto(dir, place === '' ? e.name : `${place}/${e.name}`, out)
+    if (!e.isFile()) continue
+    const held = cloudPlaceholderOf(e.name)
+    if (held !== null) placeholders.push(at(held))
+    else if (orgName(e.name)) stampInto(dir, at(e.name), out)
   }
+  // A placeholder stands for its file only while the file itself isn't listed: iCloud removes it once the file is down.
+  for (const path of placeholders) if (!out.files.has(path) && !out.unread.has(path)) out.unread.set(path, CLOUD_ONLY_CODE)
+}
+
+/** How often a rebuild that waits for iCloud lists the folder again (#1363). */
+const CLOUD_POLL_MS = 500
+
+/**
+ * `listing`, once iCloud has downloaded the files it keeps online only
+ * (#1363): each one `only` passes is asked for (`askCloudForFile`), then the
+ * folder is listed again every `CLOUD_POLL_MS` until none is left or `ms`
+ * is out, holding the process. With `ms` 0 it asks, and returns the listing
+ * as it was. The open job's rebuild waits; a rebuild elsewhere asks and
+ * refuses (`wholeListing`).
+ */
+export function waitForCloud(dir: string, listing: FolderListing, ms: number, only: (path: string) => boolean): FolderListing {
+  const cloudOnly = (l: FolderListing): string[] =>
+    [...l.unread].filter(([key, code]) => code === CLOUD_ONLY_CODE && only(key)).map(([key]) => key)
+  const asked = cloudOnly(listing)
+  if (asked.length === 0) return listing
+  for (const path of asked) askCloudForFile(join(dir, path))
+  const waits = ms > 0 ? ` and waits up to ${String(Math.round(ms / 1000))} s` : ''
+  console.warn(`[org] iCloud keeps ${asked.join(', ')} online only; Aleph asked for ${asked.length === 1 ? 'it' : 'them'}${waits}`)
+  const until = Date.now() + ms
+  let now = listing
+  while (Date.now() < until) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, CLOUD_POLL_MS)
+    now = listOrgFiles(dir)
+    if (cloudOnly(now).length === 0) break
+  }
+  return now
 }
 
 /** A listed file's size and time into `out`; one gone since the listing is left out, one whose stat fails otherwise is unread. */

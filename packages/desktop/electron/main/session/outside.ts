@@ -6,13 +6,15 @@ import { isUtf8 } from 'node:buffer'
 import { readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
+import { CLOUD_ONLY_CODE } from '@aleph/shared'
+import { askCloudForFile } from '../platform.js'
 import { partStands } from '../org-sync/reload.js'
 import { isFoundCopy, type FoundFile } from '../found-job.js'
 import { blobId, blobOfBytes, readOrgFileRecords, recordFound, takeAhead, type OrgFileRecord } from '../org-file-state.js'
 import { changedFiles, isUnread, listOrgFiles, stamped, stampsOf, type FolderListing } from '../workspace-folder.js'
 import { recordFile } from '../workspace-files.js'
 import { TRASH_FILE, readTrashFile, trashFileStands, trashRecord } from '../workspace-trash.js'
-import { type SessionOpen, type Found, ORG_FLUSH_DEBOUNCE_MS, Stale, UNREAD_FIRST_MS, UNREAD_MAX_MS } from './context.js'
+import { type SessionOpen, type Found, CLOUD_NOTICE_MS, ORG_FLUSH_DEBOUNCE_MS, Stale, UNREAD_FIRST_MS, UNREAD_MAX_MS } from './context.js'
 
 /** How a log line names a place or a file the folder couldn't read. */
 const unreadName = (key: string): string => (key === '' ? 'the workspace folder' : key.endsWith('.org') ? key : `${key}/`)
@@ -22,18 +24,28 @@ export function installOutside(s: SessionOpen): void {
    * The folder listed (#1345, docs/plans/unread-files.md): a file that
    * couldn't be read, whose next read is not due yet, is named unread with
    * its code, and left out of the files, so no pass reads it before then. A
-   * place that won't list is tried at every listing.
+   * place that won't list is tried at every listing. So is a file iCloud
+   * keeps online only (#1363): the listing reads its placeholder itself.
    */
   s.listFolder = (): FolderListing => {
     const listing = listOrgFiles(s.folder)
     const now = Date.now()
     for (const [key, entry] of s.unread) {
-      if (now >= entry.next || !listing.files.has(key)) continue
+      if (entry.code === CLOUD_ONLY_CODE || now >= entry.next || !listing.files.has(key)) continue
       listing.files.delete(key)
       listing.unread.set(key, entry.code)
     }
     return listing
   }
+
+  /** iCloud asked for a file it keeps online only (#1363): at its first note, and at each retry that comes due. */
+  const askIfCloud = (key: string, code: string): void => {
+    if (code === CLOUD_ONLY_CODE) askCloudForFile(join(s.folder, key))
+  }
+
+  /** What the window hears of `found`: a file iCloud keeps online only once it has stood `CLOUD_NOTICE_MS`, anything else at once (#1363). */
+  const tellable = (found: ReadonlyMap<string, string>, now: number): Map<string, string> =>
+    new Map([...found].filter(([key, code]) => code !== CLOUD_ONLY_CODE || now - (s.unread.get(key)?.since ?? now) >= CLOUD_NOTICE_MS))
 
   /**
    * What a pass couldn't read (`found`, by a place or a file, with its
@@ -42,7 +54,8 @@ export function installOutside(s: SessionOpen): void {
    * again that fails doubles its wait, up to `UNREAD_MAX_MS`. `scope` names what the pass read: with
    * null, the whole folder, so an entry it didn't find reads again. Then a
    * file held back that reads now is written (`releaseHeld`). The windows are told of each file
-   * once a session (#1362, `../unread-notice.ts`).
+   * once a session (#1362, `../unread-notice.ts`); of a file iCloud keeps online only, asked for at
+   * each try, once it has stood `CLOUD_NOTICE_MS` (#1363).
    */
   s.noteUnread = (found: ReadonlyMap<string, string>, scope: ReadonlySet<string> | null): void => {
     const now = Date.now()
@@ -50,10 +63,12 @@ export function installOutside(s: SessionOpen): void {
       const was = s.unread.get(key)
       if (was?.code !== code) {
         console.error(`[org] ${unreadName(key)} could not be read (${code}): its rows stay as they are, no save writes it, and it is read again`)
-        s.unread.set(key, { code, wait: UNREAD_FIRST_MS, next: now + UNREAD_FIRST_MS })
+        s.unread.set(key, { code, wait: UNREAD_FIRST_MS, next: now + UNREAD_FIRST_MS, since: now })
+        askIfCloud(key, code)
       } else if (now >= was.next) {
         const wait = Math.min(was.wait * 2, UNREAD_MAX_MS)
-        s.unread.set(key, { code, wait, next: now + wait })
+        s.unread.set(key, { code, wait, next: now + wait, since: was.since })
+        askIfCloud(key, code)
       }
     }
     for (const key of [...s.unread.keys()]) {
@@ -61,7 +76,7 @@ export function installOutside(s: SessionOpen): void {
       s.unread.delete(key)
       console.warn(`[org] ${unreadName(key)} reads again`)
     }
-    s.noticeUnread(found)
+    s.noticeUnread(tellable(found, now))
     s.releaseHeld()
   }
 
@@ -301,6 +316,22 @@ export function installOutside(s: SessionOpen): void {
     // A recorded file the listing couldn't read is no change (#1345).
     for (const path of records.keys()) if (!listing.files.has(path) && !isUnread(listing.unread, path)) paths.push(path)
     return { paths, bytes }
+  }
+
+  /**
+   * Whether `listing` says something of iCloud's placeholders the session
+   * hasn't noted (#1363): one new, one whose retry is due, or one the session
+   * holds that is gone. The poll then reloads, and the reload notes it.
+   */
+  s.cloudNews = (listing: FolderListing): boolean => {
+    const now = Date.now()
+    for (const [key, code] of listing.unread) {
+      if (code !== CLOUD_ONLY_CODE || !namedByLayout(key)) continue
+      const was = s.unread.get(key)
+      if (was?.code !== CLOUD_ONLY_CODE || now >= was.next) return true
+    }
+    for (const [key, entry] of s.unread) if (entry.code === CLOUD_ONLY_CODE && !listing.unread.has(key)) return true
+    return false
   }
 
   /** The copies a read in the jobs process staged that no reload took, removed: the files its label names. */

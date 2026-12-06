@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { evict } from '../../test-support/icloud-placeholders.js'
 
 const { showItemInFolder } = vi.hoisted(() => ({ showItemInFolder: vi.fn() }))
 
@@ -52,6 +53,14 @@ describe('statusForDir', () => {
       mkdirSync(other)
       writeFileSync(join(other, 'Notes.org'), '', 'utf8')
       expect(statusForDir(other).status).toBe('missing')
+    })
+  })
+
+  it('is ready with iCloud’s placeholder of its home.org (#1363)', () => {
+    withRoot(root => {
+      const dir = makeWorkspace(root, 'Notes')
+      evict(join(dir, 'home.org'))
+      expect(statusForDir(dir)).toEqual({ path: join(dir, 'home.org'), dir, status: 'ready' })
     })
   })
 

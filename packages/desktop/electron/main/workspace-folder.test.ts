@@ -7,10 +7,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { namedByLayout } from '@aleph/org'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blobId, type OrgFileRecord } from './org-file-state.js'
 import { LastWritten, changedFiles, listOrgFiles, listWholeFolder, recordOf, stageTextsSync, stamped } from './workspace-folder.js'
 import { readEverything, refuseList, refuseReads, refuseStat } from '../../test-support/unreadable-files.js'
+import { evict } from '../../test-support/icloud-placeholders.js'
 
 // A place or a file that won't read for any user (`unreadable-files.ts`), for the unread cases (#1345).
 vi.mock('node:fs', async (original) =>
@@ -237,5 +239,66 @@ describe('a place or a file the listing can’t read (#1345)', () => {
       thrown = err
     }
     expect(thrown).toMatchObject({ code: 'EACCES' })
+  })
+})
+
+describe('a file iCloud keeps online only (#1363)', () => {
+  const MONTH = 'library/2026-10.org'
+  /** home.org and a Library month, written and recorded, as a save leaves them. */
+  function folder(): Map<string, OrgFileRecord> {
+    mkdirSync(join(dir, 'library'))
+    writeFileSync(join(dir, 'home.org'), '* Home\n')
+    writeFileSync(join(dir, MONTH), '* A page of October\n')
+    return new Map([
+      ['home.org', recordOf(dir, 'home.org', '* Home\n')],
+      [MONTH, recordOf(dir, MONTH, '* A page of October\n')],
+    ])
+  }
+
+  it('names the file a placeholder stands for unread, and lists it not at all', () => {
+    folder()
+    evict(join(dir, MONTH))
+    const listing = listOrgFiles(dir)
+    expect(listing.unread).toEqual(new Map([[MONTH, 'CLOUD_ONLY']]))
+    expect(listing.files.has('home.org')).toBe(true)
+    expect(listing.files.has(MONTH)).toBe(false)
+  })
+
+  it('lists the file itself while both stand, and ignores its placeholder', () => {
+    folder()
+    writeFileSync(join(dir, 'library', '.2026-10.org.icloud'), 'bplist00')
+    const listing = listOrgFiles(dir)
+    expect(listing.files.has(MONTH)).toBe(true)
+    expect(listing.unread).toEqual(new Map())
+  })
+
+  it('takes no placeholder of a name the layout doesn’t list', () => {
+    folder()
+    writeFileSync(join(dir, 'library', '.notes.txt.icloud'), 'bplist00')
+    writeFileSync(join(dir, '.home.org.icloud.tmp'), 'bplist00')
+    mkdirSync(join(dir, 'other'))
+    writeFileSync(join(dir, 'other', '.2026-10.org.icloud'), 'bplist00')
+    expect(listOrgFiles(dir).unread).toEqual(new Map())
+  })
+
+  it('keeps a recorded file under a placeholder out of the result, and names it unread', () => {
+    const records = folder()
+    evict(join(dir, MONTH))
+    const unread = new Map<string, string>()
+    const changed = changedFiles(dir, records, namedByLayout, listOrgFiles(dir), undefined, undefined, undefined, unread)
+    expect(changed.has(MONTH)).toBe(false)
+    expect(unread).toEqual(new Map([[MONTH, 'CLOUD_ONLY']]))
+  })
+
+  it('refuses a listing of the whole folder while a placeholder stands', () => {
+    folder()
+    evict(join(dir, MONTH))
+    let thrown: unknown = null
+    try {
+      listWholeFolder(dir)
+    } catch (err) {
+      thrown = err
+    }
+    expect(thrown).toMatchObject({ code: 'CLOUD_ONLY' })
   })
 })

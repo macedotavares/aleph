@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { NodeVersion, ReloadPlace, UnreadFile, WorkspaceReload } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, type NodeVersion, type ReloadPlace, type UnreadFile, type WorkspaceReload } from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { showToast, type ToastAction } from '../lib/toast.js'
@@ -23,14 +23,16 @@ const unreadName = (path: string): string =>
 
 /**
  * The toast's words for files and folders the session couldn't read (#1362): each named, up to three, with the
- * reason when every one was refused by permission. The nodes they hold stay, and Aleph tries again by itself.
+ * reason when every one was refused by permission, or every one is a file iCloud keeps online only (#1363). The
+ * nodes they hold stay, and Aleph tries again by itself.
  */
 export function unreadToastText(files: readonly UnreadFile[]): string {
   const names = files.map(file => unreadName(file.path))
   const named = names.length <= 3 ? names.join(', ') : `${names.slice(0, 2).join(', ')} and ${String(names.length - 2)} more`
   const one = files.length === 1
   const refused = files.every(file => file.code === 'EACCES')
-  const reason = refused ? ` It has no permission to open ${one ? 'it' : 'them'}.` : ''
+  const cloud = files.every(file => file.code === CLOUD_ONLY_CODE)
+  const reason = refused ? ` It has no permission to open ${one ? 'it' : 'them'}.` : cloud ? ` iCloud keeps ${one ? 'it' : 'them'} online only.` : ''
   return `Aleph couldn’t read ${named}.${reason} ${one ? 'Its' : 'Their'} nodes stay as they were, and Aleph tries again by itself.`
 }
 

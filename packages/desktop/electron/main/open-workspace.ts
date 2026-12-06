@@ -33,6 +33,7 @@ import type { Database } from 'better-sqlite3'
 import { existsSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { HOME_FILE, LIBRARY_BLOCK_ID, joinFolder, namedByLayout } from '@aleph/org'
+import { CLOUD_ONLY_CODE } from '@aleph/shared'
 import { DB_FILENAME, INDEX_VERSION, IndexVersionMismatch, indexFiles, openDatabase, removeIndex } from './db/index.js'
 import { BASELINE_VERSION } from './db/schema.js'
 import {
@@ -99,6 +100,7 @@ import {
   readOrgTexts,
   recordOf,
   unreadError,
+  waitForCloud,
   wholeListing,
   withChanges,
   writeOrgFiles,
@@ -168,6 +170,12 @@ export interface OpenOptions {
   zone: string
   /** Rebuild whatever the record says: the Rebuild Index command, and a reload (LR1). */
   rebuild?: boolean
+  /**
+   * How long a rebuild waits for iCloud to download the files it keeps online
+   * only (#1363, `waitForCloud`): the open job's, which holds no window. None
+   * elsewhere: a rebuild asks for them and refuses while they are away.
+   */
+  cloudWaitMs?: number
   /**
    * An index another version of the load built opens as it is, for the
    * caller to rebuild behind the window (EA11, §2); without it, it is
@@ -329,8 +337,8 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   // A folder that won't list is no workspace this open can read.
   const rootCode = listing.unread.get('')
   if (rootCode !== undefined) return { ok: false, error: unreadError(folder, '', rootCode) }
-  // A workspace folder holds its home.org: without it nothing is loaded, or written.
-  if (!listing.files.has(HOME_FILE)) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
+  // A workspace folder holds its home.org, or iCloud's placeholder of it (#1363): without it nothing is loaded, or written.
+  if (!listing.files.has(HOME_FILE) && listing.unread.get(HOME_FILE) !== CLOUD_ONLY_CODE) return { ok: false, error: new Error(`${folder} holds no ${HOME_FILE}`) }
   left = [...listing.files.keys()].filter(p => !namedByLayout(p)).sort()
   // The folder's copies, read once for the open's rules (V2), the Graph's
   // places by group (EA14d, part 5), and its trash (EA4). A fresh open
@@ -505,7 +513,9 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
   // Every file is read: a rebuild loads them all.
   let found: Map<string, string>
   try {
-    // A place or a file that won't read refuses the rebuild (#1345): an index built without it would drop its rows.
+    // A file iCloud keeps online only is asked for, and the open job waits for it (#1363); a place or a file that still won't
+    // read refuses the rebuild (#1345): an index built without it would drop its rows.
+    listing = waitForCloud(folder, listing, opts.cloudWaitMs ?? 0, namedByLayout)
     found = readOrgTexts(folder, [...wholeListing(folder, listing, namedByLayout).keys()].filter(namedByLayout))
   } catch (error) {
     // why: the error goes back in the result, and every caller logs it or throws it; the files were only read.

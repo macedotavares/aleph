@@ -105,6 +105,18 @@ describe('the unread toast’s words (#1362)', () => {
     expect(unreadToastText([file('a.org', 'EACCES'), file('b.org', 'EIO')])).toBe(`Aleph couldn’t read a.org, b.org. Their nodes ${stay}`)
   })
 
+  it('gives iCloud as the reason when every file is one iCloud keeps online only (#1363)', () => {
+    expect(unreadToastText([file('library/2026-10.org', 'CLOUD_ONLY')])).toBe(
+      'Aleph couldn’t read library/2026-10.org. iCloud keeps it online only. Its nodes stay as they were, and Aleph tries again by itself.',
+    )
+    expect(unreadToastText([file('library/2026-10.org', 'CLOUD_ONLY'), file('calendar/2026-09.org', 'CLOUD_ONLY')])).toBe(
+      'Aleph couldn’t read library/2026-10.org, calendar/2026-09.org. iCloud keeps them online only. Their nodes stay as they were, and Aleph tries again by itself.',
+    )
+    expect(unreadToastText([file('library/2026-10.org', 'CLOUD_ONLY'), file('calendar/2026-09.org', 'EIO')])).toBe(
+      'Aleph couldn’t read library/2026-10.org, calendar/2026-09.org. Their nodes stay as they were, and Aleph tries again by itself.',
+    )
+  })
+
   it('shows as a failure toast when the session reports a file', () => {
     renderHook(useWorkspaceReloadToast)
     heard.unread?.([file('a.org', 'EACCES')])

@@ -128,3 +128,21 @@ export function revealFiles(paths: readonly string[], showOne: (path: string) =>
     if (error !== null) showOne(first)
   })
 }
+
+/** iCloud's call that downloads a file it keeps online only (#1363), reached through osascript's bridge as Finder's is. */
+const DOWNLOAD_FROM_ICLOUD =
+  'function run(argv) { ObjC.import("Foundation"); return $.NSFileManager.defaultManager.startDownloadingUbiquitousItemAtURLError($.NSURL.fileURLWithPath(argv[0]), null) ? "asked" : "refused" }'
+
+/**
+ * Asks iCloud to download `file`, which it keeps online only: on macOS 13 a
+ * hidden `.<name>.icloud` stands in its place until something asks (#1363,
+ * docs/plans/icloud-placeholders.md). It returns at once; the file lands
+ * later, and the next listing finds it. A folder outside iCloud refuses,
+ * which says nothing. Nothing elsewhere.
+ */
+export function askCloudForFile(file: string): void {
+  if (!IS_MAC) return
+  execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', DOWNLOAD_FROM_ICLOUD, file], (error) => {
+    if (error !== null) console.warn(`[org] iCloud could not be asked for ${file}:`, error.message)
+  })
+}

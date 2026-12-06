@@ -114,6 +114,9 @@ export interface UnreadFile {
   code: string
 }
 
+/** The code of a file iCloud keeps online only (#1363): macOS 13's hidden `.<name>.icloud` stands where the file was. */
+export const CLOUD_ONLY_CODE = 'CLOUD_ONLY'
+
 /** A row a reload changed rows under, or whose text it changed: an item for a new Status line, a day for a new row in it. */
 export interface ReloadPlace {
   blockId: string

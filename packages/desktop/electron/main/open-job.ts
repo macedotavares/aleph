@@ -21,6 +21,9 @@ import { LOAD_STAMP } from './org-sync/load-version.js'
 import { readOrgFileRecords } from './org-file-state.js'
 import { LastWritten, lastWrittenDir } from './workspace-folder.js'
 
+/** How long the job's rebuild waits for iCloud to download the files it keeps online only (#1363): the two minutes the open gives a base arriving (`base-wait.ts`). */
+const CLOUD_WAIT_MS = 120_000
+
 /** The open to run: the workspace, and what the session knows that the disk doesn't. */
 export interface OpenJob {
   kind: 'open'
@@ -118,6 +121,7 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
       loadVersion: LOAD_STAMP,
       zone: job.zone,
       rebuild: job.rebuild,
+      cloudWaitMs: CLOUD_WAIT_MS,
       ...(history === null ? {} : { history }),
       named: role.openNamed(anotherWrites),
     })
