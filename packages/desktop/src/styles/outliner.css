@@ -3354,6 +3354,36 @@ span.file-chip-thumb {
   animation: aleph-fade-in var(--motion-base) var(--ease-out);
 }
 
+/* The offer to open now while the card waits for the workspace's base
+   (#1378, D145 revised): its space closed until 5 s, then opened on the row
+   spring, the title moving with it, and its content faded in over `base`.
+   With reduced motion the tokens make the space whole at once and the fade
+   quick. */
+.workspace-opening-skip {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--motion-travel) var(--ease-spring);
+}
+
+.workspace-opening-skip.is-shown {
+  grid-template-rows: 1fr;
+}
+
+.workspace-opening-skip > .workspace-opening-skip-inner {
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+
+.workspace-opening-skip.is-shown > .workspace-opening-skip-inner {
+  opacity: 1;
+}
+
+.workspace-opening .workspace-opening-skip-help {
+  margin-top: var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
 .workspace-setup-error {
   margin-top: 16px;
   padding: 10px 12px;

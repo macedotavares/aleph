@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import type { WorkspaceStatus } from '@aleph/shared'
 import { workspaceName } from '@aleph/shared'
 import { OPENING_BAR_MS, OPENING_COUNT_MS, OPENING_LONG_MS, OPENING_SLOW_MS, useOpeningClock } from '../hooks/useOpeningClock.js'
-import { OPENING_LONG, counted, lineKey, openingLine } from '../lib/opening-words.js'
+import { skipBaseWait } from '../lib/base-wait.js'
+import { BASE_WAIT_HELP, BASE_WAIT_SKIP, OPENING_LONG, counted, lineKey, openingLine } from '../lib/opening-words.js'
+import { Button } from './buttons/Button.js'
 import { ProgressBar } from './ProgressBar.js'
 
 /**
@@ -21,10 +24,20 @@ import { ProgressBar } from './ProgressBar.js'
  * of one width. Ready: the workspace replaces the card, with no exit; a
  * failure replaces it with `WorkspaceSetup`'s card at once. Reduced motion:
  * `base` falls to `quick`, and each fade stays.
+ *
+ * The wait for the workspace's base (phase `base`, #1378): the skip block is
+ * there from the phase's first status, its space closed. Skip, from 5 s: its
+ * space opens on the row spring (`travel`), the title moving with it, and its
+ * sentence and button fade in over `base`. Pressed: the button is disabled at
+ * once. The long sentence stays out of this phase: the button is the way on.
+ * Ended (the base whole, the skip answered, or the limit run out): the next
+ * phase's line, or the workspace, replaces it with no exit. Reduced motion:
+ * the space is whole in its first frame, and the fade runs at `quick`.
  */
 export function WorkspaceOpening({ status }: { status: WorkspaceStatus }) {
   const name = status.dir !== null ? workspaceName(status.dir) : 'your workspace'
   const progress = status.progress
+  const waiting = progress?.phase === 'base'
   const clock = useOpeningClock(lineKey(progress))
   const line = openingLine(progress, {
     count: clock.ran >= OPENING_COUNT_MS,
@@ -38,7 +51,30 @@ export function WorkspaceOpening({ status }: { status: WorkspaceStatus }) {
         {counted(progress) && clock.ran >= OPENING_BAR_MS && (
           <ProgressBar done={progress.done} total={progress.total} label={line} className="workspace-opening-progress" />
         )}
-        {clock.still >= OPENING_LONG_MS && <p className="workspace-setup-sub workspace-opening-long">{OPENING_LONG}</p>}
+        {waiting && <BaseWaitSkip shown={clock.ran >= OPENING_BAR_MS} />}
+        {!waiting && clock.still >= OPENING_LONG_MS && <p className="workspace-setup-sub workspace-opening-long">{OPENING_LONG}</p>}
+      </div>
+    </div>
+  )
+}
+
+/** The offer to open now while the card waits for the workspace's base (#1378): its space opens once `shown`. */
+function BaseWaitSkip({ shown }: { shown: boolean }) {
+  const [pressed, setPressed] = useState(false)
+  const skip = () => {
+    setPressed(true)
+    skipBaseWait().catch((err: unknown) => {
+      console.error('[open] the skip of the wait for the base did not reach the main process:', err)
+      setPressed(false)
+    })
+  }
+  return (
+    <div className={`workspace-opening-skip${shown ? ' is-shown' : ''}`}>
+      <div className="workspace-opening-skip-inner">
+        <p className="workspace-setup-sub workspace-opening-skip-help">{BASE_WAIT_HELP}</p>
+        <Button variant="default" size="regular" onClick={skip} disabled={pressed} tabIndex={shown ? 0 : -1}>
+          {BASE_WAIT_SKIP}
+        </Button>
       </div>
     </div>
   )

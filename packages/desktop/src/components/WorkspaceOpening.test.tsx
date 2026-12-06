@@ -4,9 +4,17 @@
 // stylesheet's (`.workspace-opening`'s delay), and the e2e spec holds them.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import type { OpeningProgress, WorkspaceStatus } from '@aleph/shared'
 import { WorkspaceOpening } from './WorkspaceOpening.js'
+
+const skipped = vi.hoisted(() => ({ calls: 0 }))
+vi.mock('../lib/base-wait.js', () => ({
+  skipBaseWait: () => {
+    skipped.calls++
+    return Promise.resolve()
+  },
+}))
 
 const opening = (progress?: OpeningProgress): WorkspaceStatus => ({
   path: '/u/Notes/home.org',
@@ -102,5 +110,57 @@ describe('the opening card', () => {
     render(<WorkspaceOpening status={{ path: null, dir: null, status: 'opening' }} />)
     expect(document.querySelector('.workspace-setup-title')?.textContent).toBe('Opening your workspace…')
     expect(line()).toBe('Getting the workspace ready…')
+  })
+
+  describe('while it waits for the workspace’s base (#1378)', () => {
+    const skip = (): Element | null => document.querySelector('.workspace-opening-skip')
+    const button = (): HTMLButtonElement | null => document.querySelector('.workspace-opening-skip button')
+
+    it('holds the skip block closed before 5 s and opens it from 5 s, with its sentence and its button', () => {
+      render(<WorkspaceOpening status={opening({ phase: 'base', done: 63, total: 64, unit: 'files' })} />)
+      expect(skip()).not.toBeNull()
+      expect(skip()?.classList.contains('is-shown')).toBe(false)
+      expect(button()?.tabIndex).toBe(-1)
+      wait(4_900)
+      expect(skip()?.classList.contains('is-shown')).toBe(false)
+      wait(100)
+      expect(skip()?.classList.contains('is-shown')).toBe(true)
+      expect(document.querySelector('.workspace-opening-skip-help')?.textContent).toBe(
+        'Aleph adds your other devices’ changes when they arrive, and keeps what you write here.',
+      )
+      expect(button()?.textContent).toBe('Open now')
+      expect(button()?.tabIndex).toBe(0)
+      expect(line()).toBe('Waiting for your other devices’ changes to sync: 63 of 64 files…')
+    })
+
+    it('has no skip block in any other phase', () => {
+      const { rerender } = render(<WorkspaceOpening status={opening({ phase: 'load' })} />)
+      wait(6_000)
+      expect(skip()).toBeNull()
+      rerender(<WorkspaceOpening status={opening({ phase: 'base' })} />)
+      expect(skip()?.classList.contains('is-shown')).toBe(true)
+      rerender(<WorkspaceOpening status={opening({ phase: 'join' })} />)
+      expect(skip()).toBeNull()
+    })
+
+    it('asks once on the press and disables the button at once', () => {
+      skipped.calls = 0
+      render(<WorkspaceOpening status={opening({ phase: 'base' })} />)
+      wait(5_000)
+      const b = button()
+      if (b === null) throw new Error('no button')
+      fireEvent.click(b)
+      expect(skipped.calls).toBe(1)
+      expect(b.disabled).toBe(true)
+      fireEvent.click(b)
+      expect(skipped.calls).toBe(1)
+    })
+
+    it('says no “taking longer” sentence while it waits, however long', () => {
+      render(<WorkspaceOpening status={opening({ phase: 'base' })} />)
+      wait(60_000)
+      expect(long()).toBeNull()
+      expect(line()).toBe('Waiting for your other devices’ changes to sync… 1 min')
+    })
   })
 })
