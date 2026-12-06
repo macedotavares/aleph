@@ -19,7 +19,8 @@ import { isTagContainerOnTag } from './tag-containers.js'
 import { joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
 import { settleTrashHeld } from './trash-held.js'
-import { bringBackEmptied, takeAwayEmpty } from './take-away.js'
+import { takeAwayEmpty } from './take-away.js'
+import { bringBackEmptied } from './taken-rows.js'
 import { statement } from '../db/statements.js'
 import { fieldCount } from './node-places.js'
 import { runSteps, type WriteSteps } from './write-line.js'
@@ -121,7 +122,7 @@ export function cascadeTrashTemplateCopies(ctx: Ctx, sourceId: string, now: numb
 
 export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
   // An empty row a delete took away for good comes back first: it is in no trash.
-  if (bringBackEmptied(ctx, blockId)) return { joinedInto: null }
+  if (bringBackEmptied(ctx, blockId, 'deleted')) return { joinedInto: null }
   const trashedAt = statement(ctx.db, 'SELECT trashed_at FROM trash WHERE block_id = ? AND root_id IS NULL', { pluck: true })
     .get(blockId) as number | undefined
   if (trashedAt === undefined) throw AppError.notFound(blockId)

@@ -20,6 +20,7 @@ import type { Ctx } from './context.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
 import { convertToClone, createPlacement, getChildren, removePlacement, restoreRemovedRow } from './placements.js'
 import { isBlockTrashed, restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
+import { redoPasteRows, undoPasteRows } from './paste-rows.js'
 
 let dir: string
 let db: Database
@@ -71,6 +72,38 @@ describe('a row of one link, swapped for its node', () => {
     // The file writes it as it did. (The node the swap gave a second place
     // stays filed in the Library, as before this undo went for good.)
     expect(headingOf(renderWorkspace(db).text, row.block.id)).toBe(heading)
+  })
+
+  // The receipt the window keeps for the undo carried 5 of the row's
+  // columns: a row captured on the phone, made by an app or made at a place
+  // came back without where it came from (backlog #156). The main process
+  // keeps the whole row, as it keeps an empty row's.
+  it('comes back with every column on its undo, where it came from and where it was made too', () => {
+    const row = createBlock(ctx, `[[id:${PERSON}][Ana]]`, null, PROJECT, 'zz')
+    db.prepare(
+      "UPDATE blocks SET origin = 'phone', changed_by = 'an app', made_at = ?, geo = '41.15,-8.61', radius = 150, place_quiet = 1, role = 'a role' WHERE id = ?",
+    ).run(HOME, row.block.id)
+    const before = rowOf(row.block.id)
+
+    const swapped = convertToClone(ctx, row.placement.id, PERSON)
+    const receipt = swapped.removed
+    expect(receipt?.block.id).toBe(row.block.id)
+    expect(rowOf(row.block.id)).toEqual({ block: undefined, placements: [] })
+
+    if (receipt !== null) restoreRemovedRow(ctx, receipt)
+    removePlacement(ctx, swapped.placement.id)
+    expect(rowOf(row.block.id)).toEqual(before)
+  })
+
+  // Held for its swap's undo alone: to the paste's guards, which bring back
+  // a row a delete took, it is gone, and a redo made it again beside its
+  // node, at its node's position.
+  it('stays gone to the redo of a paste that made it', () => {
+    const row = createBlock(ctx, `[[id:${PERSON}][Ana]]`, null, PROJECT, 'zz')
+    convertToClone(ctx, row.placement.id, PERSON)
+    redoPasteRows(ctx, { created: [{ blockId: row.block.id, placementId: row.placement.id }], placed: [], restored: [], replaced: null, tagBlocks: [] })
+    expect(rowOf(row.block.id)).toEqual({ block: undefined, placements: [] })
+    expect(getChildren(ctx, PROJECT).filter((r) => r.placement.position === 'zz').map((r) => r.block.id)).toEqual([PERSON])
   })
 
   it('stays a row when it carries a note, a tag or a field', () => {
@@ -197,5 +230,23 @@ describe('an empty row you delete', () => {
     restoreBlock(ctx, row.block.id)
     expect((rowOf(row.block.id).block as { content: string }).content).toBe('now written')
     expect(inTrash(row.block.id)).toBe(0)
+  })
+
+  // The store kept the row a rolled-back delete took, and the paste's guards
+  // read the row, still there, as gone: the undo of the paste that made it
+  // left it in the outline (backlog #157). A preview, which always rolls
+  // back, and an edit refused at a later op leave the same.
+  it('leaves no row a rolled-back delete took reading as gone to a paste\'s undo', () => {
+    const row = createBlock(ctx, '', null, HOME, 'zz')
+    expect(() =>
+      db.transaction(() => {
+        trashBlock(ctx, row.block.id)
+        throw new Error('refused')
+      })(),
+    ).toThrow('refused')
+    expect(rowOf(row.block.id).block).toBeDefined()
+
+    undoPasteRows(ctx, { created: [{ blockId: row.block.id, placementId: row.placement.id }], placed: [], restored: [], replaced: null, tagBlocks: [] })
+    expect(rowOf(row.block.id)).toEqual({ block: undefined, placements: [] })
   })
 })

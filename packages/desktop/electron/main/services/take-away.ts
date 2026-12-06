@@ -4,9 +4,9 @@
 // its id, its place, its text, tags, fields and rows. History keeps any
 // version saved in between.
 //
-// The rows the made blocks own (`OWNED`: the blocks, their places, tags,
-// fields and their values, views, queries, trails, widths and graph
-// positions) are read, then deleted; the tables kept from them (links,
+// The rows the made blocks own (`OWNED` in `taken-rows.ts`: the blocks,
+// their places, tags, fields and their values, views, queries, trails,
+// widths and graph positions) are read, then deleted; the tables kept from them (links,
 // counts, the graph, search words, the days' counts) follow by their
 // triggers, as for any write. The main process holds what it took for the
 // session, by block id, and a redo's restore (`bringBack`) inserts it again.
@@ -24,7 +24,8 @@
 // 2026-12-01, docs/plans/empty-rows-skip-the-trash.md): `trashBlock` asks
 // `takeAwayEmpty` first, and a row with no text and nothing on it or under it
 // but rows already in the trash is deleted, held for the session apart from
-// the capped `held` map below, and made again by `restoreBlock`
+// the capped `held` map below (`taken-rows.ts`, which a row of one link
+// swapped for its node joins), and made again by `restoreBlock`
 // (`bringBackEmptied`), so every undo and redo path works as it did.
 
 import type { Database } from 'better-sqlite3'
@@ -36,54 +37,19 @@ import { bareRow, bareRowButTrashed, moveTrashedRowsOut } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { noteCopyBroughtBack } from './template-declines.js'
 import { reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
+import {
+  deleteTaken,
+  emptiedAsTheyStand,
+  inIndex,
+  insertTaken,
+  putEmptiedBack,
+  readTaken,
+  takeAwayForGood,
+  type EmptiedRow,
+  type Row,
+  type TakenRows,
+} from './taken-rows.js'
 
-type Value = string | number | bigint | null | Buffer
-type Row = Record<string, Value>
-
-/** What an undo took away for good: each table's rows, in the order they go back. */
-interface TakenRows {
-  root: string
-  tables: Array<[table: string, rows: Row[]]>
-}
-
-/**
- * The tables a block's own rows live in, in the order they go back, and how
- * a subtree's rows are found in each (`@ids`: its blocks). Every table of
- * the index is here, in `KEPT_FROM`, or in `ELSEWHERE`
- * (`take-away.test.ts`), so a new one can't be left out unseen.
- */
-export const OWNED: ReadonlyArray<readonly [table: string, where: string]> = [
-  ['blocks', 'id IN (SELECT value FROM json_each(@ids))'],
-  ['placements', 'block_id IN (SELECT value FROM json_each(@ids))'],
-  ['block_tags', 'block_id IN (SELECT value FROM json_each(@ids))'],
-  ['block_properties', 'block_id IN (SELECT value FROM json_each(@ids))'],
-  [
-    'block_property_values',
-    'property_id IN (SELECT id FROM block_properties WHERE block_id IN (SELECT value FROM json_each(@ids)))',
-  ],
-  ['block_hidden_fields', 'block_id IN (SELECT value FROM json_each(@ids))'],
-  ['block_template_declines', 'block_id IN (SELECT value FROM json_each(@ids)) OR source_id IN (SELECT value FROM json_each(@ids))'],
-  ['block_views', 'block_id IN (SELECT value FROM json_each(@ids))'],
-  ['block_search_queries', 'block_id IN (SELECT value FROM json_each(@ids))'],
-  ['block_trails', 'block_id IN (SELECT value FROM json_each(@ids))'],
-  ['asset_widths', 'block_id IN (SELECT value FROM json_each(@ids))'],
-  ['graph_node_positions', 'node_id IN (SELECT value FROM json_each(@ids))'],
-]
-
-/** Tables their triggers or a settle keep from the owned ones: they follow the deletes and the inserts. */
-export const KEPT_FROM = new Set([
-  'block_links', 'block_places', 'count_changes', 'tag_carriers', 'day_rows', 'day_rows_pending',
-  'fields_owed', 'file_nodes', 'graph_chunks', 'graph_dates', 'graph_days', 'graph_edges', 'graph_folded', 'graph_free', 'graph_layout',
-  'graph_nodes', 'graph_pending', 'graph_tags', 'search_words', 'search_dictionary', 'notes_fts',
-  'labels_behind', 'labels_behind_names', 'list_rows', 'org_unwritten', 'place_notes', 'place_pins', 'pin_changes', 'value_fields',
-])
-
-/** Tables no made row owns a row of: a tag's or a field's own (refused), the trash (refused), the workspace's. */
-export const ELSEWHERE = new Set([
-  'property_definitions', 'tag_children', 'tag_clippings', 'tag_colors', 'tag_extends', 'tag_field_settings', 'tag_properties',
-  'tag_tasks', 'trash', 'aleph_file_state', 'index_zone', 'org_file_state', 'org_files', 'org_files_ahead',
-  'org_preamble', 'search_fts_paused', 'workspace_settings',
-])
 
 /**
  * How many rows the session holds for a redo. Past it the oldest steps' rows
@@ -119,7 +85,7 @@ const marks = new WeakMap<Database, { rows: Map<string, TakenRows>; of: Map<stri
  * in the index, so `refusedTaking` puts what is held back as it was too.
  */
 export function markTaking(db: Database): void {
-  marks.set(db, { rows: new Map(heldOf(db)), of: new Map(stepsOf(db).of), emptied: new Map(emptiedOf(db)) })
+  marks.set(db, { rows: new Map(heldOf(db)), of: new Map(stepsOf(db).of), emptied: emptiedAsTheyStand(db) })
 }
 
 /** The write committed: what it took and brought back stands. */
@@ -138,7 +104,7 @@ export function refusedTaking(db: Database): void {
   if (mark === undefined) return
   marks.delete(db)
   held.set(db, mark.rows)
-  emptied.set(db, mark.emptied)
+  putEmptiedBack(db, mark.emptied)
   stepsOf(db).of = mark.of
 }
 
@@ -148,29 +114,19 @@ function heldOf(db: Database): Map<string, TakenRows> {
   return map
 }
 
-/** An empty row a delete took away for good, and the trashed rows it moved out from under it. */
-interface EmptiedRow {
-  taken: TakenRows
-  held: Array<{ placementId: string; position: string }>
-}
 
-/** By block id, for the session: no cap (one row each), each let go when it comes back. */
-const emptied = new WeakMap<Database, Map<string, EmptiedRow>>()
-
-function emptiedOf(db: Database): Map<string, EmptiedRow> {
-  let map = emptied.get(db)
-  if (map === undefined) emptied.set(db, (map = new Map()))
-  return map
-}
-
-/** Whether the session holds an empty row a delete took away for good. */
-export function isEmptied(db: Database, blockId: string): boolean {
-  return emptied.get(db)?.has(blockId) ?? false
-}
-
-/** Whether the session holds rows an undo took from `blockId`. */
+/**
+ * Whether the session holds rows an undo took from `blockId`. An entry for
+ * a row the index holds again is stale, as in `taken-rows.ts`: the write
+ * that took it was rolled back, and it goes (backlog #157).
+ */
 export function isHeld(db: Database, blockId: string): boolean {
-  return held.get(db)?.has(blockId) ?? false
+  const map = held.get(db)
+  if (map?.has(blockId) !== true) return false
+  if (!inIndex(db, blockId)) return true
+  map.delete(blockId)
+  steps.get(db)?.of.delete(blockId)
+  return false
 }
 
 /**
@@ -296,19 +252,6 @@ function freshTag(db: Database, root: string, ids: readonly string[]): boolean {
   )
 }
 
-/**
- * The subtree's own rows, read in the order they were made (by rowid), the
- * order a redo inserts them in again. Unordered, a lookup by `@ids` reads
- * them in id order, which holds random bits: the redo then made a row after
- * its own child, and the same steps built another index at every run.
- */
-function read(db: Database, root: string, ids: readonly string[]): TakenRows {
-  const json = JSON.stringify(ids)
-  return {
-    root,
-    tables: OWNED.map(([table, where]) => [table, statement(db, `SELECT * FROM "${table}" WHERE ${where} ORDER BY rowid`).all({ ids: json }) as Row[]]),
-  }
-}
 
 /**
  * A row an undo takes away, with what it made under it: for good when
@@ -326,7 +269,7 @@ export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
     return 'trashed'
   }
   const ids = [...own, ...(copies ?? [])]
-  const taken = read(db, blockId, ids)
+  const taken = readTaken(db, blockId, ids)
   // A tag's colour is its own row; it goes and comes back with it, after its block.
   if (tag) taken.tables.push(['tag_colors', statement(db, 'SELECT * FROM tag_colors WHERE tag_id = ?').all(blockId) as Row[]])
   // The nodes its fields held, filed while a field held them beside a row
@@ -334,7 +277,7 @@ export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
   const named = valueTargets(db, ids)
   db.transaction(() => {
     if (tag) statement(db, 'DELETE FROM tag_colors WHERE tag_id = ?').run(blockId)
-    for (const [table, where] of [...OWNED].reverse()) statement(db, `DELETE FROM "${table}" WHERE ${where}`).run({ ids: JSON.stringify(ids) })
+    deleteTaken(db, ids)
     reconcileLibraryFilingOf(ctx, named.filter((id) => !ids.includes(id)))
   })()
   const map = heldOf(db)
@@ -352,17 +295,6 @@ export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
   return 'taken'
 }
 
-/** Each table's rows inserted again, in the order they were read. */
-function insertTaken(db: Database, taken: TakenRows): void {
-  db.transaction(() => {
-    for (const [table, rows] of taken.tables) {
-      for (const row of rows) {
-        const columns = Object.keys(row)
-        statement(db, `INSERT INTO "${table}" (${columns.map((c) => `"${c}"`).join(', ')}) VALUES (${columns.map((c) => `@${c}`).join(', ')})`).run(row)
-      }
-    }
-  })()
-}
 
 /** A row an undo took away, back: made again from what the session holds, or restored from the trash. */
 export function bringBack(ctx: Ctx, blockId: string): RestoredBlock {
@@ -398,25 +330,7 @@ export function takeAwayEmpty(ctx: Ctx, blockId: string): boolean {
     if (aside === null || aside.placement.parentId === null) return false
     heldRows = moveTrashedRowsOut(ctx, blockId, aside.placement.parentId, aside.placement.position)
   }
-  const ids = JSON.stringify([blockId])
-  const taken = read(db, blockId, [blockId])
-  for (const [table, where] of [...OWNED].reverse()) statement(db, `DELETE FROM "${table}" WHERE ${where}`).run({ ids })
-  emptiedOf(db).set(blockId, { taken, held: heldRows })
-  ctx.requestOrgSync()
+  takeAwayForGood(ctx, blockId, heldRows, 'deleted')
   return true
 }
 
-/** An empty row a delete took away, made again with its id, place and times; false when none is held. */
-export function bringBackEmptied(ctx: Ctx, blockId: string): boolean {
-  const map = emptied.get(ctx.db)
-  const row = map?.get(blockId)
-  if (row === undefined) return false
-  map!.delete(blockId)
-  // Still in the index: the write that took it was rolled back.
-  if (statement(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?').get(blockId) !== undefined) return false
-  insertTaken(ctx.db, row.taken)
-  const move = statement(ctx.db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
-  for (const h of row.held) move.run(blockId, h.position, h.placementId)
-  ctx.requestOrgSync()
-  return true
-}

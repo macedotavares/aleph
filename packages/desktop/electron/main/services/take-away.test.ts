@@ -16,7 +16,8 @@ import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { addPropertyValue, addTag, createBlock, removeTag, setBlockNote, updateBlock } from './blocks.js'
 import { settleDayRows } from './day-rows.js'
-import { ELSEWHERE, KEPT_FROM, OWNED, bringBack, isHeld, takeAwayMade } from './take-away.js'
+import { bringBack, isHeld, takeAwayMade } from './take-away.js'
+import { ELSEWHERE, KEPT_FROM, OWNED } from './taken-rows.js'
 import { trashBlock } from './trash.js'
 import { undoPasteRows, redoPasteRows, duplicateRows, pasteRows } from './paste-rows.js'
 import { applyOutlineEdit } from './outline-edit.js'
@@ -305,6 +306,24 @@ describe('a made row an undo takes away', () => {
       const heldOf = (rows: Made) => rows.filter((r) => isHeld(ctx.db, r.blockId)).length
       expect(heldOf(first)).toBe(300)
       expect(heldOf(second)).toBe(200)
+    })
+  })
+
+  // A refused write kept what it took for a redo, and the paste's guard read
+  // the row, still there, as held: the paste's undo left it (backlog #157).
+  it('holds nothing a rolled-back undo took, so the paste\'s undo still takes the row', () => {
+    withCtx((ctx) => {
+      const row = createBlock(ctx, 'pasted', null, HOME, 'zz')
+      expect(() =>
+        ctx.db.transaction(() => {
+          takeAwayMade(ctx, row.block.id)
+          throw new Error('refused')
+        })(),
+      ).toThrow('refused')
+      expect(isHeld(ctx.db, row.block.id)).toBe(false)
+      undoPasteRows(ctx, { created: [{ blockId: row.block.id, placementId: row.placement.id }], placed: [], restored: [], replaced: null, tagBlocks: [] })
+      expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(row.block.id)).toBeUndefined()
+      expect(isHeld(ctx.db, row.block.id)).toBe(true)
     })
   })
 

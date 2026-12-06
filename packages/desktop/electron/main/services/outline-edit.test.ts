@@ -595,20 +595,11 @@ describe('a gesture made at the key', () => {
   it('lands in the window as the main process holds it, over the random walk', async () => {
     const ctx = ctxOf()
     // 0x9ab4 since 2026-12-01, when an empty row's delete went for good
-    // (docs/plans/empty-rows-skip-the-trash.md): the rows the walk deletes
-    // and restores are fewer, its path moved, and 0x9ab3 fell short of a
-    // link-alone count; this one clears every count. Before it, 0x9ab3 since
-    // 2026-11-20, and still since a row made under a block
-    // whose tags give its rows a tag lands at the key (P4, child tags), with a
-    // sixth of the other steps leaning toward such rows (`towardTags`, its own
-    // picks): it clears every count. Before that, a gesture that makes or takes away a link
-    // alone on a row lands at the key, and a fifth of the steps lean toward
-    // rows holding a link (`towardLink`); 0x9aa6 to 0x9ab2 each fell short of
-    // the fills or the moves into a list a view orders, and this one clears
-    // every count. Before it, 0x9aa6 and 900 steps since 2026-11-19, when a
-    // calendar day kept no kind and a field became one of its node's places
-    // (docs/plans/exact-clones.md, revised); the walk makes an unwrap now and
-    // then (`towardUnwrap`).
+    // (docs/plans/empty-rows-skip-the-trash.md) and 0x9ab3 fell short of a
+    // link-alone count; 0x9ab3 since 2026-11-20 (P4, `towardTags`); 0x9aa6
+    // to 0x9ab2 fell short of the fills or the view-ordered moves once a link
+    // alone landed at the key (`towardLink`); 900 steps and `towardUnwrap`
+    // since 2026-11-19 (docs/plans/exact-clones.md, revised).
     const random = seeded(0x9ab4)
     // The per-tag field settings change nothing a gesture reads.
     const { ops, at, pick } = walkOps(ctx, random, { tagSettings: false })
@@ -666,6 +657,11 @@ describe('a gesture made at the key', () => {
     const underTags = { enter: 0, shiftEnter: 0, paste: 0, rows: 0, duplicate: 0 }
     let templated = 0
     const refusals: string[] = []
+    // A row whose Shift+Tab out of its wrapper the window leaves to the main
+    // process stays, as the walk applies nothing left there: met at every
+    // try and step after, it held the walk for good (half the seeds tried,
+    // 0x9ab4 once backlog #157 moved its path). It is met once.
+    const leftUnwraps = new Set<string>()
     for (let step = 0; step < 900; step++) {
       // better-sqlite3 frees a statement's memory only once the process
       // yields and its handles are collected (`letGo`): with a yield alone
@@ -781,7 +777,7 @@ describe('a gesture made at the key', () => {
       // rows stop being clones, and the walk Tabs under fewer of them.
       const soleUnderWrappers = rows.filter((r) => {
         const parent = rows.find((p) => p.block.id === r.placement.parentId)
-        return parent !== undefined && before.get(listKey(parent.block.id))?.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(parent.block.content.trim())
+        return !leftUnwraps.has(r.placement.id) && parent !== undefined && before.get(listKey(parent.block.id))?.length === 1 && /^\[\[id:[^\]]+\](\[[^\]]*\])?\]$/.test(parent.block.content.trim())
       })
       const towardUnwrap = !towardClone && soleUnderWrappers.length > 0 && unwrapping() < 0.25
       // A fifth of the steps, a row whose text holds a link to a node, half
@@ -1065,6 +1061,10 @@ describe('a gesture made at the key', () => {
         if (gestureKind !== '') {
           const counts = made_ === null ? leftToMain : builtAtKey
           counts[gestureKind] = (counts[gestureKind] ?? 0) + 1
+        }
+        if (made_ === null && towardUnwrap && gestureKind === 'shift-tab') {
+          leftUnwraps.add(row.placement.id)
+          break
         }
       }
       const apart = meant !== null && made_ !== null ? meaningApart(meant, made_.edit) : null
