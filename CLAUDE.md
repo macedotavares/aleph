@@ -50,7 +50,13 @@ start, a caution the moment it hits a trap, a hand-off when it stops with
 something half done or pushes something the other machine must act on, a
 report as soon as a cloud run's branch is pushed, and a reply the moment it
 acts on another's note. The setup, the commands and the rules are in the issue
-itself, which is the one source (`docs/backlog.md`, The session board).
+itself, which is the one source (`docs/backlog.md`, The session board). Since
+2026-12-06 a hook does the reading (`.claude/hooks/session-board.mjs`, on the
+Mac and in the cloud): the open notes appear in the session at its start, and
+the new or changed ones at every prompt, before every `git push` and during
+long runs. A session acts on what the hook shows and posts as before. Sessions
+on the Mac can also message each other directly (the global CLAUDE.md,
+Working as a team).
 
 **Picking something up is announced** (the user's word, 2026-12-02): the
 moment a session, or a sub-agent it briefs, starts an item, the item's issue

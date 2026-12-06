@@ -319,6 +319,7 @@ memory; the names held, and what differed is below).
 | --- | --- | --- | --- |
 | `PreToolUse` | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash` | `pre-tool-use.mjs` | refuses what would loosen a gate |
 | `PostToolUse` | `Edit\|Write\|MultiEdit` | `post-edit.mjs` | ESLint, the Prettier check and the size ceiling on the file just written |
+| `SessionStart`, `UserPromptSubmit`, `PreToolUse` (Bash, only a `git push`), `PostToolUse` (every tool, at most every 45 s) | `startup\|resume\|clear\|compact` for the first, none or `Bash` or `*` for the rest | `session-board.mjs` | not a gate: puts the session board's open notes in front of the session, all of them at its start and the new or changed ones after (since 2026-12-06, so the board's read-before-each-task rule no longer depends on a session remembering it) |
 | `Stop` | none | `stop-gate.mjs` | the ratchet (with `--skip-rises`, since 2026-12-06: a rise is judged at the commit, by its message, and an uncommitted one in a shared tree stopped sessions that had not made it) and the commit hook's checks on what changed since HEAD; keeps the session going until they pass |
 
 **The contract, as the reference states it.** A hook is `{"type": "command",
