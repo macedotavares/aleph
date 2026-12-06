@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { DB_FILENAME, INDEX_VERSION, openDatabase } from './db/index.js'
 import { formatOrgTimestamp } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, hostTimeZone } from '@aleph/shared'
 import { loadWorkspace } from './org-sync/load.js'
 import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState, recordIndexZone } from './org-file-state.js'
 import { keptIndexZone, openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
@@ -19,6 +19,7 @@ import type { Ctx } from './services/context.js'
 import { createBlock, getOrCreateDate, updateBlock } from './services/blocks.js'
 import { trashBlock } from './services/trash.js'
 import { WorkspaceCopies } from './workspace-files.js'
+import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
 import { PlacesCopy, placesFile, placesHere } from './graph-places.js'
 import { placeGroup } from '@aleph/shared'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -893,6 +894,27 @@ describe('the folder’s copies at an open (V2), and the trash file (EA4)', () =
       expect(drawnAt(reloaded, DRAWN)).toEqual([50, 60])
       reloaded.close()
     })
+  })
+
+  it('a settings file whose keys name no setting: Rebuild Index keeps the index’s settings, and the next write puts them back (backlog #1367)', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      withDirs((dir, org) => {
+        const first = open(dir, org, options()).db
+        writeSettingsToIndex(first, { ...DEFAULT_WORKSPACE_SETTINGS, name: 'A made-up garden', emoji: '🌵' }, 0)
+        save(first, org)
+        first.close()
+        putCopy(org, 'settings.json', { colour: 'teal' })
+        const rebuilt = open(dir, org, options({ rebuild: true })).db
+        expect(settingsFromIndex(rebuilt)).toMatchObject({ name: 'A made-up garden', emoji: '🌵' })
+        expect(errors.mock.calls.some(call => String(call[0]).includes('.aleph/settings.json could not be read'))).toBe(true)
+        save(rebuilt, org)
+        expect(copyOf(org, 'settings.json')).toEqual({ name: 'A made-up garden', emoji: '🌵' })
+        rebuilt.close()
+      })
+    } finally {
+      errors.mockRestore()
+    }
   })
 
   it('writes nothing into the folder for copies with nothing in them', () => {

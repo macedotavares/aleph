@@ -13,8 +13,9 @@ import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { setAssetWidth } from './services/asset-widths.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { readCopy, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
-import { readWorkspaceSettings, writeWorkspaceSettings } from './workspace-settings.js'
+import { readCopies, readCopy, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
+import { readWorkspaceSettings, settingsFromIndex, writeSettingsToIndex, writeWorkspaceSettings } from './workspace-settings.js'
+import { DEFAULT_WORKSPACE_SETTINGS } from '@aleph/shared'
 import { waitUntil as until } from '../../test-support/session-waits.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -112,6 +113,23 @@ describe('the copies’ files', () => {
     expect(read(WIDTHS)).toMatchObject({ kind: 'read', rows: [] })
   })
 
+  it('reads a settings file whose keys name no setting as another file’s (backlog #1367)', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const settingsOf = (text: string) => {
+      put('settings.json', text)
+      return readCopies(root, 5).settings
+    }
+    expect(settingsOf('{"colour": "teal", "zoom": 2}\n').kind).toBe('unreadable')
+    // The widths file's text, where the settings go.
+    expect(settingsOf(`{"${A}": {"assets/a.png": 300}}\n`).kind).toBe('unreadable')
+    expect(settingsOf('{}\n')).toMatchObject({ kind: 'read', rows: [] })
+    // A setting's key whose value doesn't read is an edit by hand: that setting at its default.
+    expect(settingsOf('{"name": 3}\n')).toMatchObject({ kind: 'read', rows: [] })
+    // A key Aleph doesn't know beside a setting's is left out, and the setting read.
+    expect(settingsOf('{"colour": "teal", "spellcheck": true}\n')).toMatchObject({ kind: 'read', rows: [{ key: '["spellcheck"]', value: 'true' }] })
+    expect(errors.mock.calls.filter(([line]) => String(line).includes('.aleph/settings.json could not be read'))).toHaveLength(2)
+  })
+
   it('writes through a temporary file renamed over the old one, and leaves nothing beside it', () => {
     writeCopyText(root, WIDTHS.name, '{}\n')
     writeCopyText(root, WIDTHS.name, WIDTHS.render([{ block_id: A, path: 'assets/a.png', width: 2, updated_at: 0 }]))
@@ -186,6 +204,22 @@ describe('the session’s copies', () => {
     expect(json(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 2 } })
   })
 
+  it('a settings change after the file was filled with keys that name no setting keeps every setting, and writes them back (backlog #1367)', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const db = index()
+    const copies = new WorkspaceCopies(db, root)
+    copies.install()
+    writeSettingsToIndex(db, { ...DEFAULT_WORKSPACE_SETTINGS, name: 'A made-up garden', emoji: '🌵' }, 0)
+    copies.flushLayout(100)
+    put('settings.json', '{"colour": "teal"}\n')
+    writeSettingsToIndex(db, { ...settingsFromIndex(db), spellcheck: true }, 200)
+    copies.flushLayout(300)
+    expect(settingsFromIndex(db)).toMatchObject({ name: 'A made-up garden', emoji: '🌵', spellcheck: true })
+    expect(json('settings.json')).toEqual({ name: 'A made-up garden', emoji: '🌵', spellcheck: true })
+    expect(errors).toHaveBeenCalledWith(expect.stringContaining('settings.json could not be read; the index’s copy replaces it'), expect.any(Error))
+    copies.close()
+  })
+
   it('stops hearing once closed', async () => {
     const db = index()
     const copies = new WorkspaceCopies(db, root)
@@ -229,7 +263,8 @@ describe('in a session', () => {
 
   // The open read its zone through a settings write made before the session kept its settings in the index: a file
   // that didn't read was written over with the defaults, and the open's reconcile then took them (backlog #1346).
-  for (const how of ['broken', 'deleted'] as const) {
+  // A file whose keys name no setting read as every setting at its default, which the reconcile took too (backlog #1367).
+  for (const how of ['broken', 'deleted', 'holding only keys Aleph doesn’t know'] as const) {
     it(`a relaunch with the settings file ${how} keeps the settings and writes them back`, () => {
       const s = start()
       writeWorkspaceSettings(ws(), { name: 'A made-up garden', emoji: '🌵' })
@@ -238,7 +273,9 @@ describe('in a session', () => {
       const file = join(ws(), '.aleph', 'settings.json')
       expect(copyIn('settings.json')).toMatchObject({ name: 'A made-up garden', emoji: '🌵' })
       if (how === 'broken') writeFileSync(file, '{"name": "A made-up gar')
-      else rmSync(file)
+      else if (how === 'deleted') rmSync(file)
+      // Backlog #1367: another app's file, or a sync's, in its place.
+      else writeFileSync(file, '{"colour": "teal"}\n')
       const said = vi.spyOn(console, 'log')
       const again = start()
       // The kept index serves: the open's zone is the one the index was read in.

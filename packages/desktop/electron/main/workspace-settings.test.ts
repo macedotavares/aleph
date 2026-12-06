@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR_SETTINGS, DEFAULT_WORKSPACE_SETTINGS } from '@aleph/shared'
 import {
+  fileZone,
+  homeTimeZone,
   readWorkspaceSettings,
   seedWorkspaceSettings,
   settingsPath,
@@ -78,19 +80,23 @@ describe('workspace settings', () => {
       expect(statSync(settingsPath(dir)).ino).toBe(written)
     }))
 
-  it('reads a broken or foreign file as the defaults, and says so for a broken one', () =>
+  it('reads a broken or foreign file as the defaults, and says so', () =>
     withFolder((dir) => {
       mkdirSync(join(dir, SETTINGS_DIR))
-      writeFileSync(settingsPath(dir), '{"name": "Not', 'utf8')
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
+        writeFileSync(settingsPath(dir), '{"name": "Not', 'utf8')
         expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
-        expect(errors).toHaveBeenCalledWith(expect.stringContaining('could not be read; the defaults serve'), expect.any(SyntaxError))
+        expect(errors).toHaveBeenLastCalledWith(expect.stringContaining('could not be read; the defaults serve'), expect.any(SyntaxError))
+        writeFileSync(settingsPath(dir), '["a list"]', 'utf8')
+        expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
+        expect(errors).toHaveBeenLastCalledWith(
+          expect.stringContaining('could not be read; the defaults serve'),
+          expect.objectContaining({ message: 'it holds another file’s shape' }),
+        )
       } finally {
         errors.mockRestore()
       }
-      writeFileSync(settingsPath(dir), '["a list"]', 'utf8')
-      expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
       writeFileSync(settingsPath(dir), '{"name": 3, "emoji": "📚"}', 'utf8')
       expect(readWorkspaceSettings(dir)).toEqual({ ...DEFAULT_WORKSPACE_SETTINGS, emoji: '📚' })
     }))
@@ -153,6 +159,27 @@ describe('workspace settings', () => {
         errors.mockRestore()
       }
       expect(readFileSync(settingsPath(dir), 'utf8')).toBe(half)
+      expect(readdirSync(join(dir, SETTINGS_DIR))).toEqual(['settings.json'])
+    })
+  })
+
+  it('a write with no session open leaves another file’s settings file as it was (backlog #1367)', () => {
+    withFolder((dir) => {
+      mkdirSync(join(dir, SETTINGS_DIR))
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        for (const other of ['{"colour": "teal", "zoom": 2}\n', '["a list"]\n', '"a line of text"\n']) {
+          writeFileSync(settingsPath(dir), other, 'utf8')
+          expect(fileZone(dir)).toBeNull()
+          expect(readWorkspaceSettings(dir)).toEqual(DEFAULT_WORKSPACE_SETTINGS)
+          expect(writeWorkspaceSettings(dir, { spellcheck: true })).toEqual({ ...DEFAULT_WORKSPACE_SETTINGS, spellcheck: true })
+          expect(homeTimeZone(dir, 'Asia/Tokyo')).toBe('Asia/Tokyo')
+          expect(readFileSync(settingsPath(dir), 'utf8')).toBe(other)
+        }
+        expect(errors).toHaveBeenCalledWith(expect.stringContaining('could not be read; nothing is written over it'))
+      } finally {
+        errors.mockRestore()
+      }
       expect(readdirSync(join(dir, SETTINGS_DIR))).toEqual(['settings.json'])
     })
   })

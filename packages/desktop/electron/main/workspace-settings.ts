@@ -8,10 +8,12 @@
 //
 // Each section is read on its own: one that isn't understood reads as its
 // default and leaves the others, and a missing, half-written or foreign file
-// reads as the defaults. A write with no session open never replaces a file
-// it could not read: only a missing file counts as gone (backlog #1346). A
-// section at its default isn't written. The file is
-// stable sorted text, written to a temporary file renamed over the old one,
+// reads as the defaults. A foreign file is JSON that is no object, or an
+// object with keys none of which names a setting (`readSettingsFileJson`,
+// backlog #1367); `{}` is the defaults. A write with no session open never
+// replaces a file it could not read or found foreign: only a missing file
+// counts as gone (backlog #1346). A section at its default isn't written.
+// The file is stable sorted text, written to a temporary file renamed over the old one,
 // so a sync never reads half of it. What a folder holds is kept once read,
 // so a link's preview asks no disk; a write, a window's boot and its focus
 // read the file again.
@@ -77,16 +79,35 @@ export function readSettingsJson(raw: unknown): WorkspaceSettings {
   }
 }
 
-/** What the folder's file holds now: its settings, no file, or a file that doesn't read (half a sync, a disk's fault). */
+/** The keys a settings file holds its settings under. */
+const SETTING_KEYS: ReadonlySet<string> = new Set(Object.keys(DEFAULT_WORKSPACE_SETTINGS))
+
+/**
+ * The settings a settings file's JSON holds, or null where the file is another
+ * file's (V2's rule for the copies, backlog #1367): JSON that is no object, or
+ * an object with keys none of which names a setting. `{}` holds the defaults,
+ * and a setting's key whose value doesn't read is that setting at its default.
+ */
+export function readSettingsFileJson(raw: unknown): WorkspaceSettings | null {
+  if (!isRecord(raw)) return null
+  const keys = Object.keys(raw)
+  return keys.length > 0 && !keys.some(key => SETTING_KEYS.has(key)) ? null : readSettingsJson(raw)
+}
+
+/** What the folder's file holds now: its settings, no file, or a file that doesn't read (half a sync, a disk's fault) or is another file's. */
 type SettingsFile = { kind: 'read'; settings: WorkspaceSettings } | { kind: 'missing' } | { kind: 'unreadable'; err: unknown }
 
 function readSettingsFile(dir: string): SettingsFile {
+  let raw: unknown
   try {
-    return { kind: 'read', settings: readSettingsJson(JSON.parse(readFileSync(settingsPath(dir), 'utf8'))) }
+    raw = JSON.parse(readFileSync(settingsPath(dir), 'utf8'))
   } catch (err) {
     // why: only a missing file is gone; any other failure is told apart, so no write replaces what it couldn't read.
     return (err as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'missing' } : { kind: 'unreadable', err }
   }
+  const settings = readSettingsFileJson(raw)
+  // Another file's, which no write replaces either.
+  return settings === null ? { kind: 'unreadable', err: new Error('it holds another file’s shape') } : { kind: 'read', settings }
 }
 
 /** The file's settings, or the defaults where it holds none that read. */

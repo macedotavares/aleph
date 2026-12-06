@@ -88,6 +88,28 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
   }
 })
 
+test('a settings file another app filled with keys Aleph doesn’t know leaves the name and emoji at a relaunch, and gets them back', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  let { page } = ws
+  const file = join(ws.dir, '.aleph', 'settings.json')
+  try {
+    await openWorkspacePage(page)
+    await page.getByLabel('Workspace name').fill('Notas de casa')
+    await page.getByLabel('Workspace name').press('Enter')
+    await pickEmoji(page, 'raposa', '🦊')
+    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8')) as object).toMatchObject({ name: 'Notas de casa', emoji: '🦊' })
+    // Backlog #1367: a file holding none of the settings' keys, as another app or a sync's conflict leaves one.
+    writeFileSync(file, '{"colour": "teal"}\n', 'utf8')
+    page = await ws.relaunch()
+    await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText('Notas de casa')
+    await expect(trigger(page).locator('.sidebar-workspace-trigger-emoji')).toHaveText('🦊')
+    // The window's first read of the settings writes the index's copy back.
+    await expect.poll(() => JSON.parse(readFileSync(file, 'utf8')) as object).toMatchObject({ name: 'Notas de casa', emoji: '🦊' })
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a folder opened with no settings starts from the open workspace’s, and each keeps its own after', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws

@@ -30,6 +30,8 @@
 // same way first. A read leaves out what the file can't hold: an id that
 // isn't a UUID, a number that isn't finite. A file with entries and none of
 // them readable is another file's, and unreadable.
+// The settings file's entries are its keys: one with keys and none of them
+// naming a setting is another file's (`readSettingsFileJson`, backlog #1367).
 // The open reads them as it reads the org file, synchronously, so a file
 // iCloud evicted downloads as it is read.
 //
@@ -48,7 +50,7 @@ import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
 import {
   SETTINGS_DIR,
-  readSettingsJson,
+  readSettingsFileJson,
   settingsFileText,
   settingsOfRows,
   settingsRows,
@@ -190,7 +192,10 @@ export const WIDTHS: Copy<WidthRow> = {
 /** The workspace's settings (EA13c): a row a setting, the file as `workspace-settings.ts` writes it. */
 const SETTINGS_COPY: Copy<SettingRow> = {
   name: 'settings.json',
-  parse: (raw, now) => (isObject(raw) ? settingsRows(readSettingsJson(raw), now) : null),
+  parse(raw, now) {
+    const settings = readSettingsFileJson(raw)
+    return settings === null ? null : settingsRows(settings, now)
+  },
   render: rows => settingsFileText(settingsOfRows(rows)),
   rows: db => db.prepare('SELECT key, value, updated_at FROM workspace_settings').all() as SettingRow[],
   key: r => r.key,
