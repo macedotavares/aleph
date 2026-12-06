@@ -21,7 +21,7 @@
     "packages/desktop/electron/main/services/placements.ts": 3044,
     "packages/desktop/electron/main/services/search.ts": 1689,
     "packages/desktop/src/App.tsx": 1509,
-    "packages/desktop/src/components/GraphView.tsx": 1991,
+    "packages/desktop/src/components/GraphView.tsx": 1718,
     "packages/desktop/src/components/PropertyValueOutlineItem.tsx": 1159,
     "packages/desktop/src/components/SearchClauseRow.tsx": 1275,
     "packages/desktop/src/components/outliner/canvasHooks.ts": 1889,

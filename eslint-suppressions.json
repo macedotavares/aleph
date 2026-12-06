@@ -7734,13 +7734,13 @@
   },
   "packages/desktop/src/components/GraphView.tsx": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 6
+      "count": 4
     },
     "@typescript-eslint/no-meaningless-void-operator": {
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 79
+      "count": 58
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -7751,9 +7751,6 @@
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 21
     },
-    "@typescript-eslint/prefer-for-of": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 2
     },
@@ -7761,7 +7758,7 @@
       "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 4
+      "count": 2
     },
     "@typescript-eslint/unbound-method": {
       "count": 6
@@ -8432,6 +8429,23 @@
       "count": 2
     },
     "sonarjs/no-duplicated-branches": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/components/graph-view/labels.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 21
+    },
+    "@typescript-eslint/prefer-for-of": {
+      "count": 1
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },
