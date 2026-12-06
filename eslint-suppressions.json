@@ -7743,7 +7743,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 116
+      "count": 94
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -7764,7 +7764,7 @@
       "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/unbound-method": {
       "count": 6
@@ -8423,6 +8423,17 @@
       "count": 21
     },
     "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/components/graph-view/snapshot.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 22
+    },
+    "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     },
     "max-lines-per-function": {
