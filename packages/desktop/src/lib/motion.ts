@@ -42,6 +42,9 @@ export const SPRING = {
 const reducedMotion =
   typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
 
+/** Whether the system asks for reduced motion, read at each call. */
+export const prefersReducedMotion = (): boolean => reducedMotion?.matches === true
+
 /** A tween for what fades or grows in place. Under reduced motion a fade
  *  stays, at `quick` (motion rule 7), which is what the CSS tokens do. Read
  *  at render, so a change of the setting reaches the next animation. */

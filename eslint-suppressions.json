@@ -7740,25 +7740,16 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 49
+      "count": 42
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
-    },
-    "@typescript-eslint/unbound-method": {
-      "count": 4
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
     },
     "max-lines-per-function": {
       "count": 2
@@ -8423,6 +8414,20 @@
   "packages/desktop/src/components/graph-view/drag.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/components/graph-view/focus.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    },
+    "@typescript-eslint/prefer-nullish-coalescing": {
+      "count": 1
+    },
+    "@typescript-eslint/unbound-method": {
+      "count": 4
     },
     "max-lines-per-function": {
       "count": 1
