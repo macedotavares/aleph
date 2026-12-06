@@ -1,6 +1,26 @@
-import { describe, expect, it } from 'vitest'
-import type { NodeVersion, ReloadPlace, WorkspaceReload } from '@aleph/shared'
-import { leftOutToastText, reloadToastActions, reloadToastText, reloadVersion } from './useWorkspaceReloadToast.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderHook } from '@testing-library/react'
+import type { NodeVersion, ReloadPlace, UnreadFile, WorkspaceReload } from '@aleph/shared'
+import { currentToast, dismissToast } from '../lib/toast.js'
+import { leftOutToastText, reloadToastActions, reloadToastText, reloadVersion, unreadToastText, useWorkspaceReloadToast } from './useWorkspaceReloadToast.js'
+
+const heard = vi.hoisted(() => ({ unread: null as ((files: UnreadFile[]) => void) | null }))
+vi.mock('../services/local-data-service.js', () => ({
+  localDataService: {
+    onWorkspaceReloaded: vi.fn(() => () => {}),
+    onWorkspaceLeftOut: vi.fn(() => () => {}),
+    onWorkspaceUnread: vi.fn((callback: (files: UnreadFile[]) => void) => {
+      heard.unread = callback
+      return () => {}
+    }),
+  },
+}))
+vi.mock('../contexts/HistoryContext.js', () => ({ useHistory: () => ({ openHistory: vi.fn() }) }))
+
+afterEach(() => {
+  const left = currentToast()
+  if (left !== null) dismissToast(left.id)
+})
 
 const v = (writer: NodeVersion['writer'], at: number, changed: number): NodeVersion => ({ commit: `${writer}${at}`, at, writer, changed, self: false, first: false })
 const place = (blockId: string, rows: number): ReloadPlace => ({ blockId, label: blockId, ancestors: [], rows })
@@ -56,5 +76,38 @@ describe('the reload toast’s words', () => {
     expect(leftOutToastText(['a.org', 'b.org', 'c.org'])).toBe('Left out of the workspace: a.org, b.org, c.org')
     expect(leftOutToastText(['a.org', 'b.org', 'c.org', 'd.org'])).toBe('Left out of the workspace: a.org, b.org and 2 more')
     expect(leftOutToastText(['a.org', 'b.org', 'c.org', 'd.org', 'e.org'])).toBe('Left out of the workspace: a.org, b.org and 3 more')
+  })
+})
+
+describe('the unread toast’s words (#1362)', () => {
+  const file = (path: string, code = 'EIO'): UnreadFile => ({ path, code })
+  const stay = 'stay as they were, and Aleph tries again by itself.'
+
+  it('names one file, and says its nodes stay', () => {
+    expect(unreadToastText([file('library/2026-10.org')])).toBe(`Aleph couldn’t read library/2026-10.org. Its nodes ${stay}`)
+  })
+
+  it('names up to three files, and two with a count past that', () => {
+    expect(unreadToastText([file('a.org'), file('b.org'), file('c.org')])).toBe(`Aleph couldn’t read a.org, b.org, c.org. Their nodes ${stay}`)
+    expect(unreadToastText([file('a.org'), file('b.org'), file('c.org'), file('d.org')])).toBe(`Aleph couldn’t read a.org, b.org and 2 more. Their nodes ${stay}`)
+    expect(unreadToastText([file('a.org'), file('b.org'), file('c.org'), file('d.org'), file('e.org')])).toBe(`Aleph couldn’t read a.org, b.org and 3 more. Their nodes ${stay}`)
+  })
+
+  it('names the workspace folder, and the Calendar and the Library as folders', () => {
+    expect(unreadToastText([file('')])).toBe(`Aleph couldn’t read the workspace folder. Its nodes ${stay}`)
+    expect(unreadToastText([file('calendar')])).toBe(`Aleph couldn’t read the Calendar folder. Its nodes ${stay}`)
+    expect(unreadToastText([file('library')])).toBe(`Aleph couldn’t read the Library folder. Its nodes ${stay}`)
+  })
+
+  it('gives the reason only when every code is a refused permission', () => {
+    expect(unreadToastText([file('a.org', 'EACCES')])).toBe(`Aleph couldn’t read a.org. It has no permission to open it. Its nodes ${stay}`)
+    expect(unreadToastText([file('a.org', 'EACCES'), file('b.org', 'EACCES')])).toBe(`Aleph couldn’t read a.org, b.org. It has no permission to open them. Their nodes ${stay}`)
+    expect(unreadToastText([file('a.org', 'EACCES'), file('b.org', 'EIO')])).toBe(`Aleph couldn’t read a.org, b.org. Their nodes ${stay}`)
+  })
+
+  it('shows as a failure toast when the session reports a file', () => {
+    renderHook(useWorkspaceReloadToast)
+    heard.unread?.([file('a.org', 'EACCES')])
+    expect(currentToast()).toMatchObject({ text: unreadToastText([file('a.org', 'EACCES')]), actions: [], failed: true })
   })
 })

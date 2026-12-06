@@ -108,6 +108,12 @@ export interface WorkspaceReload {
   versioned: boolean
 }
 
+/** A file or folder the session couldn't read (#1362): `path` as `s.unread` holds it ('' is the workspace folder), and the system's error code. */
+export interface UnreadFile {
+  path: string
+  code: string
+}
+
 /** A row a reload changed rows under, or whose text it changed: an item for a new Status line, a day for a new row in it. */
 export interface ReloadPlace {
   blockId: string

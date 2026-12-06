@@ -364,6 +364,10 @@ worktree of its own, so its build never takes the other's unfinished code
   sticky element (the trail's crumbs) that moves the page first, and the
   press can land on what slid under it. Click such an element by
   `page.mouse.click` at its `boundingBox()` centre, as a person does.
+- A spec that seeds an unreadable file with `chmodSync(file, 0)` is not
+  defined as root, as the cloud runs, since root reads through the mode; it
+  leaves out the test with an `if` where the ratchet counts every `test.skip`
+  (`e2e/unread-toast.spec.ts`).
 - Marks beside text are held within 0.75 px from pixels
   (`packages/desktop/e2e/ink.ts`), in both themes.
 - A spec or a probe quits the app with `quitApp(app)`

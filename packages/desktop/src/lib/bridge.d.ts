@@ -29,6 +29,7 @@ import type {
   SavedAsset,
   ThemePreference,
   TrashedAssets,
+  UnreadFile,
   WorkspaceReload,
   WorkspaceSettings,
   WorkspaceStatus,
@@ -55,6 +56,8 @@ declare global {
       cancelLongWrite?(id: number): Promise<boolean>
       onWorkspaceLeftOut?(callback: (files: string[]) => void): () => void
       takeLeftOutFiles?(): Promise<string[]>
+      onWorkspaceUnread?(callback: (files: UnreadFile[]) => void): () => void
+      takeUnreadFiles?(): Promise<UnreadFile[]>
       onNewTab(callback: () => void): () => void
       onOpenBlock(callback: (blockId: string) => void): () => void
       takeOpenUrl(): Promise<string | null>

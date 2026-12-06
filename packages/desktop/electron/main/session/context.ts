@@ -216,6 +216,8 @@ export interface SessionOpen {
   readonly startSaveBytes: (() => SaveBytes) | undefined
   readonly current: OpenWorkspace | null
   readonly noticeLeftOut: (paths: Iterable<string>) => void
+  /** Tells the windows the files the session couldn't read, each once a session (#1362). */
+  readonly noticeUnread: (found: ReadonlyMap<string, string>) => void
   // What `open` has in hand before its parts.
   readonly folder: string
   readonly dir: string

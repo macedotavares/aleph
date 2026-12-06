@@ -11,7 +11,7 @@
 import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { addWorldPlace, namePlaceHere, placeFor } from '../services/places.js'
 import { searchWorld } from '../map/world-search.js'
-import type { WorldPlace } from '@aleph/shared'
+import type { UnreadFile, WorldPlace } from '@aleph/shared'
 import { keepGraph } from '../services/graph-kept.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
@@ -85,6 +85,8 @@ export interface IpcDeps {
   skipBaseWait: () => void
   /** The files the load left out that no window has heard of yet (EA12a). */
   takeLeftOut?: () => string[]
+  /** The files the session couldn't read that no window has heard of yet (#1362). */
+  takeUnread?: () => UnreadFile[]
   /** The open workspace's folder; null while none is open. */
   getWorkspaceDir: () => string | null
   getOrgPath: () => string
@@ -383,6 +385,7 @@ export function registerIpc(deps: IpcDeps): void {
     deps.skipBaseWait()
   })
   handleFromApp('aleph:take_left_out_files', () => deps.takeLeftOut?.() ?? [])
+  handleFromApp('aleph:take_unread_files', () => deps.takeUnread?.() ?? [])
   // A folder with no settings yet starts from the open workspace's (V2).
   handleFromApp('aleph:open_workspace_dir', (_e, dir: string) =>
     openWorkspaceDir(deps.appDataDir, dir, deps.switchWorkspace, openDir()),

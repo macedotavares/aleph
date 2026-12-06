@@ -102,3 +102,12 @@ describe('a status line in the toast', () => {
     expect(cancelled?.bar).toBeUndefined()
   })
 })
+
+describe('a failure toast', () => {
+  it('carries failed when asked, and a plain toast does not', () => {
+    showToast('x', [], { failed: true })
+    expect(currentToast()).toMatchObject({ text: 'x', actions: [], failed: true })
+    showToast('x')
+    expect(currentToast()).not.toHaveProperty('failed')
+  })
+})

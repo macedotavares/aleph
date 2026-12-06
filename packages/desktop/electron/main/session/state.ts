@@ -234,6 +234,7 @@ export function installState(s: SessionOpen): void {
   /** What the open couldn't read (#1345), each read again once its first wait is out. */
   const now = Date.now()
   s.unread = new Map([...s.opened.unread].map(([key, code]) => [key, { code, wait: UNREAD_FIRST_MS, next: now + UNREAD_FIRST_MS }]))
+  s.noticeUnread(s.opened.unread)
   /** The files the index holds back: those it couldn't write are written once they read (`releaseHeld`). */
   s.held = new Set(readAheadIfAny(s.opened.db))
 

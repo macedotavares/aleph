@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
-import type { WorkspaceReload } from '@aleph/shared'
+import type { UnreadFile, WorkspaceReload } from '@aleph/shared'
 import { readOrgFileRecords } from './org-file-state.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -65,6 +65,33 @@ afterEach(() => {
 /** A session over the folder, opened, its watch started: macOS can drop an event that close to it. */
 async function started(): Promise<WorkspaceSession> {
   const s = createWorkspaceSession(join(root, 'app'), 'build-1', undefined, (r) => void heard.push(r))
+  s.open({ path: org, dir: folder, status: 'ready' })
+  session = s
+  await waitUntil(() => s.getCtx() !== null)
+  await sleep(250)
+  return s
+}
+
+/** As `started`, with the listener that hears the unread files (#1362) as the session's last parameter. */
+async function startedHearing(hear: (files: UnreadFile[]) => boolean, dir = root): Promise<WorkspaceSession> {
+  const s = createWorkspaceSession(
+    join(dir, 'app'),
+    'build-1',
+    undefined,
+    (r) => void heard.push(r),
+    undefined,
+    null,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    hear,
+  )
   s.open({ path: org, dir: folder, status: 'ready' })
   session = s
   await waitUntil(() => s.getCtx() !== null)
@@ -175,5 +202,42 @@ describe('a file or a folder the reload cannot read (#1345)', () => {
     expect(ahead(s)).toEqual([MONTH])
     readEverything()
     expect(readFileSync(month, 'utf8')).toBe(outside)
+  })
+})
+
+describe('the window hears of a file it can’t read (#1362)', () => {
+  it('hears once for a month that keeps failing, and says nothing when it fails again after a read', { timeout: 60_000 }, async () => {
+    const hear = vi.fn<(files: UnreadFile[]) => boolean>(() => true)
+    const s = await startedHearing(hear)
+    const warn = vi.spyOn(console, 'warn')
+    const original = readFileSync(month, 'utf8')
+    const edit = (text: string) => original.replace('A page of October', text)
+    refuseReads(month)
+    writeFileSync(month, edit('A page edited once'))
+    await waitUntil(() => hear.mock.calls.length > 0, 10_000)
+    expect(hear.mock.calls).toEqual([[[{ path: MONTH, code: 'EACCES' }]]])
+    await sleep(12_000)
+    expect(readAttempts(month)).toBeGreaterThanOrEqual(2)
+    expect(hear).toHaveBeenCalledTimes(1)
+    readEverything()
+    await waitUntil(() => readsAgain(warn, MONTH).length > 0, 15_000)
+    refuseReads(month)
+    writeFileSync(month, edit('A page edited twice'))
+    await sleep(14_000)
+    expect(hear).toHaveBeenCalledTimes(1)
+    expect(s.getCtx()).not.toBeNull()
+  })
+
+  it('keeps what an open could not read for the first window to ask', { timeout: 40_000 }, async () => {
+    const first = await startedHearing(() => true)
+    first.close()
+    session = null
+    writeFileSync(month, readFileSync(month, 'utf8').replace('A page of October', 'A page edited'))
+    refuseReads(month)
+    const hear = vi.fn<(files: UnreadFile[]) => boolean>(() => false)
+    const s = await startedHearing(hear)
+    expect(hear.mock.calls).toEqual([[[{ path: MONTH, code: 'EACCES' }]]])
+    expect(s.takeUnread()).toEqual([{ path: MONTH, code: 'EACCES' }])
+    expect(s.takeUnread()).toEqual([])
   })
 })

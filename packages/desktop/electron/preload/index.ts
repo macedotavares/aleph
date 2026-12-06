@@ -6,7 +6,7 @@
 // Everything typed lives in `src/lib/ipc.ts` on the renderer side.
 
 import { contextBridge, ipcRenderer } from 'electron'
-import type { ChangeSet, TrashedAssets } from '@aleph/shared'
+import type { ChangeSet, TrashedAssets, UnreadFile } from '@aleph/shared'
 
 const api = {
   /** The efficiency audit's switch, `ALEPH_AUDIT=1`: the window counts its renders too (`src/lib/audit.ts`). */
@@ -90,6 +90,22 @@ const api = {
   },
   /** The files left out that no window has heard of yet: the open's, before any window started. */
   takeLeftOutFiles: (): Promise<string[]> => ipcRenderer.invoke('aleph:take_left_out_files'),
+
+  /**
+   * Hear the files and folders the session couldn't read (#1362,
+   * `main/unread-notice.ts`). Returns the unsubscribe.
+   */
+  onWorkspaceUnread(callback: (files: UnreadFile[]) => void): () => void {
+    const listener = (_e: unknown, files: UnreadFile[]) => {
+      callback(files)
+    }
+    ipcRenderer.on('aleph:workspace-unread', listener)
+    return () => {
+      ipcRenderer.removeListener('aleph:workspace-unread', listener)
+    }
+  },
+  /** The unread files no window has heard of yet: the open's, before any window started. */
+  takeUnreadFiles: (): Promise<UnreadFile[]> => ipcRenderer.invoke('aleph:take_unread_files'),
 
   /** Tabs and windows (W1): the app menu's New Tab and Close Tab, this window's id, closing it. */
   onNewTab(callback: () => void): () => void {

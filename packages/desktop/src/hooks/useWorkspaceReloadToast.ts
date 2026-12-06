@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { NodeVersion, ReloadPlace, WorkspaceReload } from '@aleph/shared'
+import type { NodeVersion, ReloadPlace, UnreadFile, WorkspaceReload } from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { showToast, type ToastAction } from '../lib/toast.js'
@@ -15,6 +15,23 @@ export function reloadToastText(reload: WorkspaceReload): string {
 export function leftOutToastText(files: readonly string[]): string {
   const named = files.length <= 3 ? files.join(', ') : `${files.slice(0, 2).join(', ')} and ${files.length - 2} more`
   return `Left out of the workspace: ${named}`
+}
+
+/** What the person sees in Finder of an unread entry: its path, or the folder it names. */
+const unreadName = (path: string): string =>
+  path === '' ? 'the workspace folder' : path === 'calendar' ? 'the Calendar folder' : path === 'library' ? 'the Library folder' : path
+
+/**
+ * The toast's words for files and folders the session couldn't read (#1362): each named, up to three, with the
+ * reason when every one was refused by permission. The nodes they hold stay, and Aleph tries again by itself.
+ */
+export function unreadToastText(files: readonly UnreadFile[]): string {
+  const names = files.map(file => unreadName(file.path))
+  const named = names.length <= 3 ? names.join(', ') : `${names.slice(0, 2).join(', ')} and ${String(names.length - 2)} more`
+  const one = files.length === 1
+  const refused = files.every(file => file.code === 'EACCES')
+  const reason = refused ? ` It has no permission to open ${one ? 'it' : 'them'}.` : ''
+  return `Aleph couldn’t read ${named}.${reason} ${one ? 'Its' : 'Their'} nodes stay as they were, and Aleph tries again by itself.`
 }
 
 /** How far before the reload its History version may be dated: it is committed as the reload starts. */
@@ -66,7 +83,8 @@ export function reloadToastActions(reload: WorkspaceReload, open: (place: Reload
 /**
  * Says each reload from the file in the window's toast, once the window has
  * read again, with what it changed a click away; and each file the load
- * leaves out, once a session.
+ * leaves out, once a session; and each file or folder it can't read, once a
+ * session, as a failure.
  */
 export function useWorkspaceReloadToast(): void {
   const { openHistory } = useHistory()
@@ -75,4 +93,5 @@ export function useWorkspaceReloadToast(): void {
     showToast(reloadToastText(reload), reloadToastActions(reload, open))
   }), [openHistory])
   useEffect(() => localDataService.onWorkspaceLeftOut(files => showToast(leftOutToastText(files))), [])
+  useEffect(() => localDataService.onWorkspaceUnread(files => showToast(unreadToastText(files), [], { failed: true })), [])
 }

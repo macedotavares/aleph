@@ -31,6 +31,9 @@ export const WORKSPACE_RELOADED_CHANNEL = 'aleph:workspace-reloaded'
 /** Files in the folder the load leaves out (EA12a); the preload listens on the same name. */
 export const WORKSPACE_LEFT_OUT_CHANNEL = 'aleph:workspace-left-out'
 
+/** Files and folders the session couldn't read (#1362); the preload listens on the same name. */
+export const WORKSPACE_UNREAD_CHANNEL = 'aleph:workspace-unread'
+
 /** A large write's progress (EA15b part 3, `../services/write-line.ts`); the preload listens on the same name. */
 const LONG_WRITE_CHANNEL = 'aleph:long-write'
 

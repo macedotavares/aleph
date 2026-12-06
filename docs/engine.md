@@ -59,7 +59,10 @@ Each failure is logged once, and its end once. No save writes an unread file
 (`holdUnread` in `session/save.ts`): it leaves the landing and waits in
 `org_files_ahead`, as a computer that doesn't write the files holds its own, and once
 it reads again the writer renders it, after the reload that merges by heading what
-changed in it outside Aleph (`releaseHeld`). The saves' checks against a full render
+changed in it outside Aleph (`releaseHeld`). The window says so once a session for each
+file (#1362): the first failure goes through `createUnreadNotices` (`unread-notice.ts`)
+to every window as a failure toast, a window that starts later asks for what it missed
+(`takeUnread`), and a file that reads again and fails again says nothing more. The saves' checks against a full render
 and the idle check's full render leave an unread file out (#1361, `checkFull` in
 `session/check.ts`): its record names the file as last read, so it is no divergence. A load of the whole folder refuses a
 place or a file it can't read (`wholeListing`): a rebuild, the reload's rebuild and
@@ -1177,10 +1180,11 @@ The rules this area keeps, and the tests that hold them:
   neighbours from files read in part holds every row the index places
   between them where a row that stays is placed again (`runAsks`).
 - **A file the reload can't read** (`unread-files.test.ts`,
+  `unread-notice.test.ts`,
   `workspace-folder.test.ts`, `found-job.test.ts`, `found-reload.test.ts`'s
   unread case, `open-workspace.test.ts`'s unread cases): only a missing file
   is gone. A new place that lists or reads the folder's files takes any other
-  failure as unread, keeps the rows and joins `noteUnread`. A new path that
+  failure as unread, keeps the rows and joins `noteUnread`, which tells the window. A new path that
   writes the folder's org files leaves out the unread ones (`holdUnread`,
   `writeWorkspaceFiles`' `unread`).
 

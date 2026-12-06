@@ -1,4 +1,4 @@
-import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp } from '@aleph/shared'
+import type { ChildPlace, ChildrenWindowRead, MadeUnder, ClearedTemplateMark, ConvertedToClone, EntriesWindowRead, RemovedValue, RemovedRow, ReboundValue, RebindText, ListWindow, Clipping, MoveFill, OutlineEdit, OutlineEditAnswer, OwnTagRole, InverseRelation, MapPin, KeepTrailRequest, KeptTrail, RelatedBlocks, ReplacedTag, RestoredBlock, ReplaceTrailPathRequest, ReplacedTrailPath, TrailAnswer, TrailRecord, WorkspaceReload, LongWriteProgress, DayRows, WorkspaceOp, UnreadFile } from '@aleph/shared'
 import type {
   CaptureDraft,
   HiddenBlockField,
@@ -79,6 +79,7 @@ import type {
   DateRepeatChange,
 } from '@aleph/shared'
 import * as ipc from '../lib/ipc.js'
+import { onWorkspaceUnread } from '../lib/workspace-unread.js'
 import type { UpdateBlockOpts } from '../lib/ipc.js'
 import { serializeEditorDOM } from '../lib/editor-dom.js'
 import { OUTSIDE_TEXT_EVENT, type OutsideSource, type OutsideText } from '../lib/outside-text.js'
@@ -332,6 +333,8 @@ export interface LocalDataService {
    * unsubscribe.
    */
   onWorkspaceLeftOut(callback: (files: string[]) => void): () => void
+  /** Hear the files and folders the session couldn't read (#1362): the ones no window had heard of as this one started, then each new one. */
+  onWorkspaceUnread(callback: (files: UnreadFile[]) => void): () => void
   /**
    * Hear how far a large write of your own has got, and its end (EA15b part
    * 3): every window hears every write. Returns the unsubscribe.
@@ -653,6 +656,7 @@ class ElectronLocalDataService implements LocalDataService {
     return () => { reloadListeners.delete(callback) }
   }
   onWorkspaceLeftOut(callback: (files: string[]) => void) { return ipc.onWorkspaceLeftOut(callback) }
+  onWorkspaceUnread(callback: (files: UnreadFile[]) => void) { return onWorkspaceUnread(callback) }
   onLongWrite(callback: (progress: LongWriteProgress) => void) { return ipc.onLongWrite(callback) }
   cancelLongWrite(id: number) { return ipc.cancelLongWrite(id) }
   async restoreFromTrash(blockId: string) { await this.restoreBlock(blockId) }

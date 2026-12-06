@@ -1,4 +1,4 @@
-import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, LongWriteProgress, WorkspaceOp } from '@aleph/shared'
+import type { ChildrenWindowRead, ClearedTemplateMark, EntriesWindowRead, Clipping, KeepTrailRequest, MoveFill, OutlineEdit, OwnTagRole, RebindText, RemovedRow, ReplaceTrailPathRequest, WorkspaceReload, LongWriteProgress, WorkspaceOp, UnreadFile } from '@aleph/shared'
 import type {
   HiddenBlockField,
   RestoreReceipt,
@@ -136,6 +136,7 @@ export class RecordedLocalDataService implements LocalDataService {
   readTrashWindows(windows: ReadonlyArray<readonly [number, number]>) { return this.raw.readTrashWindows(windows) }
   onWorkspaceReloaded(callback: (reload: WorkspaceReload) => void) { return this.raw.onWorkspaceReloaded(callback) }
   onWorkspaceLeftOut(callback: (files: string[]) => void) { return this.raw.onWorkspaceLeftOut(callback) }
+  onWorkspaceUnread(callback: (files: UnreadFile[]) => void) { return this.raw.onWorkspaceUnread(callback) }
   onLongWrite(callback: (progress: LongWriteProgress) => void) { return this.raw.onLongWrite(callback) }
   // A cancel writes nothing it keeps: the write it stops leaves no step (EA15d part 4).
   cancelLongWrite(id: number) { return this.raw.cancelLongWrite(id) }

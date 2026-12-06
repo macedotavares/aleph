@@ -26,7 +26,7 @@ import type { Database } from 'better-sqlite3'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
-import { hostTimeZone, type OpeningProgress, type WorkspaceStatus } from '@aleph/shared'
+import { hostTimeZone, type OpeningProgress, type UnreadFile, type WorkspaceStatus } from '@aleph/shared'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
 import { reloadByHeading } from './org-sync/reload.js'
@@ -45,6 +45,7 @@ import type { OpenedByJob } from './open-job.js'
 import type { StartRebuild } from './rebuild-behind.js'
 import type { RunningJob, WorkspaceJobs } from './workspace-jobs.js'
 import { LOAD_STAMP } from './org-sync/load-version.js'
+import { createUnreadNotices, type UnreadListener } from './unread-notice.js'
 import { LastWritten, lastWrittenDir, listOrgFiles, orgWriteStaging } from './workspace-folder.js'
 import type { SaveBytes } from './save-bytes.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'
@@ -87,6 +88,7 @@ const BASE_POLL_MS = 1000
  * which tells the windows; true when a window heard them.
  */
 export type LeftOutListener = (files: string[]) => boolean
+export type { UnreadListener }
 
 export interface WorkspaceSession {
   /** Null while no workspace is open: the setup screen runs without one. */
@@ -115,6 +117,11 @@ export interface WorkspaceSession {
    * session: a window asks as it starts, since the open's come before it.
    */
   takeLeftOut(): string[]
+  /**
+   * The files and folders the session couldn't read that no window has heard
+   * of yet, each once a session (#1362): a window asks as it starts.
+   */
+  takeUnread(): UnreadFile[]
   /** Whether this computer writes the folder's files now (EA13b, `document/role.ts`). */
   writesFiles(): boolean
   /** The person's skip of the wait for the workspace's base: the open goes on now (#1378, `./base-wait.ts`). */
@@ -158,6 +165,8 @@ export function createWorkspaceSession(
   onStatus: (status: WorkspaceStatus) => void = () => {},
   /** The save thread; without it the main process makes a save's bytes (tests). */
   startSaveBytes?: () => SaveBytes,
+  /** Hears the files the session couldn't read; the app tells the windows. */
+  onUnread: UnreadListener = () => false,
 ): WorkspaceSession {
   let status: WorkspaceStatus = { path: null, dir: null, status: 'not_configured' }
   let current: OpenWorkspace | null = null
@@ -174,6 +183,8 @@ export function createWorkspaceSession(
   let toldLeftOut = new Set<string>()
   /** The ones no window has heard of yet, for the next to ask (`takeLeftOut`). */
   let pendingLeftOut: string[] = []
+  /** The files the session couldn't read, each told once a session (#1362). */
+  const unreadNotices = createUnreadNotices(onUnread)
   /** The wait for the workspace's base, while it runs: the window's skip ends it. */
   let baseWait: BaseWait | null = null
 
@@ -328,6 +339,7 @@ export function createWorkspaceSession(
     status = next
     toldLeftOut = new Set()
     pendingLeftOut = []
+    unreadNotices.reset()
     if (next.status !== 'ready' || next.path === null) return
     const homePath = next.path
     // The workspace folder (docs/plans/workspace-vault.md), its files the
@@ -443,6 +455,7 @@ export function createWorkspaceSession(
       jobs,
       startSaveBytes,
       noticeLeftOut,
+      noticeUnread: unreadNotices.note,
       get current() {
         return current
       },
@@ -759,6 +772,7 @@ export function createWorkspaceSession(
       pendingLeftOut = []
       return files
     },
+    takeUnread: unreadNotices.take,
     writesFiles: () => current?.role.writing ?? false,
     skipBaseWait: () => {
       baseWait?.skip()

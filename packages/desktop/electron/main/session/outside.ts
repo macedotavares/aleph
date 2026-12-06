@@ -41,7 +41,8 @@ export function installOutside(s: SessionOpen): void {
    * changes (an error), and once as it reads again (a warning); a read
    * again that fails doubles its wait, up to `UNREAD_MAX_MS`. `scope` names what the pass read: with
    * null, the whole folder, so an entry it didn't find reads again. Then a
-   * file held back that reads now is written (`releaseHeld`).
+   * file held back that reads now is written (`releaseHeld`). The windows are told of each file
+   * once a session (#1362, `../unread-notice.ts`).
    */
   s.noteUnread = (found: ReadonlyMap<string, string>, scope: ReadonlySet<string> | null): void => {
     const now = Date.now()
@@ -60,6 +61,7 @@ export function installOutside(s: SessionOpen): void {
       s.unread.delete(key)
       console.warn(`[org] ${unreadName(key)} reads again`)
     }
+    s.noticeUnread(found)
     s.releaseHeld()
   }
 

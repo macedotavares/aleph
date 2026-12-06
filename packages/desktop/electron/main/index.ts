@@ -12,7 +12,7 @@ import { startTileCuts } from './map/tile-cuts.js'
 import { MAP_SCHEME } from '@aleph/shared'
 import { IS_MAC, QUITS_WITH_LAST_WINDOW, WINDOW_MATERIAL, windowControls } from './platform.js'
 import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, screen, session as electronSession, shell } from 'electron'
-import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL } from './ipc/graph-changed.js'
+import { WORKSPACE_LEFT_OUT_CHANNEL, WORKSPACE_RELOADED_CHANNEL, WORKSPACE_UNREAD_CHANNEL } from './ipc/graph-changed.js'
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -32,6 +32,7 @@ import {
   type StartPlaces,
   type StartSnapshots,
   type StartSemanticIndex,
+  type UnreadListener,
   type WorkspaceSession,
 } from './workspace-session.js'
 import { APP_MODEL } from '@aleph/embeddings'
@@ -312,6 +313,20 @@ const tellWindowsLeftOut: LeftOutListener = (files) => {
   return told
 }
 
+/**
+ * Files and folders the session couldn't read (#1362): every window that has
+ * loaded says so in its toast. With none, the next window asks as it starts.
+ */
+const tellWindowsUnread: UnreadListener = (files) => {
+  let told = false
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.webContents.isLoading()) continue
+    win.webContents.send(WORKSPACE_UNREAD_CHANNEL, files)
+    told = true
+  }
+  return told
+}
+
 function bootstrap(): void {
   const appDataDir = app.getPath('userData')
 
@@ -437,6 +452,7 @@ function bootstrap(): void {
     },
     // The save thread: a large save's bytes, made off this process (EA15b part 2d).
     () => startSaveBytes(path.join(__dirname, 'save-bytes-worker.js')),
+    tellWindowsUnread,
   )
   session = current
 
@@ -449,6 +465,7 @@ function bootstrap(): void {
       current.skipBaseWait()
     },
     takeLeftOut: () => current.takeLeftOut(),
+    takeUnread: () => current.takeUnread(),
     getWorkspaceDir: () => current.getStatus().dir,
     getOrgPath: () => current.getOrgPath(),
     switchWorkspace: (dir: string) => reopenWorkspace(s => s.open(statusForDir(dir))),

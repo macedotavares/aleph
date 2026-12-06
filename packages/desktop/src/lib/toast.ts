@@ -11,6 +11,8 @@
 // A status (a large write of your own, `components/LongWriteGate.tsx`) says
 // what Aleph is doing while it does it: it holds until `clearStatus`, its
 // text and its bar changed in place meanwhile, then leaves as any toast does.
+// A plain toast may be a failure too (`showToast`'s `failed`): a file Aleph can't
+// read says so, and holds as a failed status does.
 // One whose work failed says so and holds `TOAST_FAILURE_HOLD_MS` before it
 // leaves (EA15d, docs/plans/ea15d-waiting-screens.md, decision 9). A status
 // can carry an action, a large write's `Cancel` (EA15d part 4): it runs on
@@ -93,9 +95,9 @@ const tell = () => {
   for (const listener of listeners) listener()
 }
 
-/** Shows `text`, with `actions` when it asks something; its id, for `dismissToast`. */
-export function showToast(text: string, actions: readonly ToastAction[] = []): number {
-  current = { id: nextId++, text, actions }
+/** Shows `text`, with `actions` when it asks something, and as a failure when `options.failed` says so; its id, for `dismissToast`. */
+export function showToast(text: string, actions: readonly ToastAction[] = [], options?: { failed?: true }): number {
+  current = { id: nextId++, text, actions, ...(options?.failed === true ? { failed: true } : {}) }
   tell()
   return current.id
 }
