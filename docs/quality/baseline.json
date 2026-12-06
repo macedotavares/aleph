@@ -2949,8 +2949,7 @@
         "api/(root)": 4,
         "api/src": 3,
         "desktop/(root)": 4,
-        "desktop/electron": 2,
-        "desktop/src": 85,
+        "desktop/electron": 4,
         "site/src": 4
       },
       "byPackage": {
@@ -2971,7 +2970,7 @@
         "enumMembers": {},
         "exports": {
           "api": 1,
-          "desktop": 65,
+          "desktop": 1,
           "site": 2
         },
         "files": {
@@ -2984,7 +2983,7 @@
         "subpaths": {},
         "types": {
           "api": 1,
-          "desktop": 21,
+          "desktop": 2,
           "site": 2
         },
         "unlisted": {},
@@ -2999,14 +2998,14 @@
         "devDependencies": 3,
         "duplicates": 1,
         "enumMembers": 0,
-        "exports": 68,
+        "exports": 4,
         "files": 1,
         "namespaceMembers": 0,
         "nsExports": 0,
         "nsTypes": 0,
         "optionalPeerDependencies": 0,
         "subpaths": 0,
-        "types": 24,
+        "types": 5,
         "unlisted": 0,
         "unresolved": 0
       },
@@ -3032,71 +3031,7 @@
         "enumMembers": [],
         "exports": [
           "packages/api/src/trpc.ts:27 protectedProcedure",
-          "packages/desktop/src/components/CalendarDatePicker.tsx:68 dayBarWidth",
-          "packages/desktop/src/components/PropertySettingsRows.tsx:98 ChoiceButton",
-          "packages/desktop/src/components/PropertySettingsRows.tsx:320 partOfLine",
-          "packages/desktop/src/components/RowDetails.tsx:11 detailTexts",
-          "packages/desktop/src/components/SiteIcons.tsx:90 siteIconCss",
-          "packages/desktop/src/components/TrashView.tsx:51 trashDay",
-          "packages/desktop/src/contexts/TagColorsContext.tsx:29 EMPTY_TAG_COLORS",
-          "packages/desktop/src/hooks/useBlocksByTag.ts:9 TAGGED_PAGE",
-          "packages/desktop/src/hooks/useListWindow.ts:14 ENTRIES_CHUNK",
-          "packages/desktop/src/hooks/useLongWrite.ts:41 LONG_WRITE_SHOWS_MS",
-          "packages/desktop/src/hooks/useLongWrite.ts:152 longWriteLeft",
-          "packages/desktop/src/hooks/usePortalTarget.ts:28 UNPLACED_PREFIX",
-          "packages/desktop/src/hooks/useTagExtends.ts:35 useWriteFreshLoaded",
-          "packages/desktop/src/lib/appearance-color.ts:123 chromeMultiplier",
-          "packages/desktop/src/lib/appearance-color.ts:134 LIGHT_DEPTH",
-          "packages/desktop/src/lib/appearance-color.ts:135 DARK_DEPTH",
-          "packages/desktop/src/lib/appearance-color.ts:141 darkDrop",
-          "packages/desktop/src/lib/calendar.ts:10 DAY_NAMES",
-          "packages/desktop/src/lib/calendar.ts:10 formatDayLabel",
-          "packages/desktop/src/lib/calendar.ts:18 calendarLevelOf",
-          "packages/desktop/src/lib/code-highlight.ts:38 CODE_COLORS",
-          "packages/desktop/src/lib/day-stream.ts:10 RANGE_MARGIN_DAYS",
-          "packages/desktop/src/lib/day-stream.ts:23 GROW_WITHIN",
-          "packages/desktop/src/lib/edge-scroll.ts:5 EDGE_SCROLL_ZONE",
-          "packages/desktop/src/lib/edge-scroll.ts:6 EDGE_SCROLL_MAX",
-          "packages/desktop/src/lib/editor-dom.ts:183 isWebLink",
-          "packages/desktop/src/lib/editor-dom.ts:1503 inlineCodeRanges",
-          "packages/desktop/src/lib/editor-dom.ts:1908 isCodeEditor",
-          "packages/desktop/src/lib/editor-dom.ts:1949 setCodeSelection",
-          "packages/desktop/src/lib/emoji-panel.ts:15 NEAR_ROOM",
-          "packages/desktop/src/lib/emoji-panel.ts:193 drawsEmoji",
-          "packages/desktop/src/lib/freeze-outline.ts:10 editsOutline",
-          "packages/desktop/src/lib/graph-gl.ts:47 EDGE_VEIL",
-          "packages/desktop/src/lib/graph-gl.ts:67 POINT_MOST_PX",
-          "packages/desktop/src/lib/graph-gl.ts:224 EDGE_PIECES",
-          "packages/desktop/src/lib/graph-gl.ts:228 EDGE_VERTICES",
-          "packages/desktop/src/lib/graph-layout.ts:45 LAYOUT_MS",
-          "packages/desktop/src/lib/graph-layout.ts:253 passesOf",
-          "packages/desktop/src/lib/graph-layout.ts:306 preparedOf",
-          "packages/desktop/src/lib/graph-levels.ts:30 LEVEL_FIRST",
-          "packages/desktop/src/lib/graph-levels.ts:31 LEVEL_RATIO",
-          "packages/desktop/src/lib/graph-lod.ts:26 SAMPLE_SIZE",
-          "packages/desktop/src/lib/graph-scene.ts:194 labelBox",
-          "packages/desktop/src/lib/graph-settle.ts:284 SLEEP_EPS",
-          "packages/desktop/src/lib/ipc.ts:420 getOrgPath",
-          "packages/desktop/src/lib/land-changes.ts:61 listKey",
-          "packages/desktop/src/lib/place-lines.ts:91 placeLine",
-          "packages/desktop/src/lib/render-links.ts:9 escapeHtml",
-          "packages/desktop/src/lib/render-links.ts:267 webLinkHint",
-          "packages/desktop/src/lib/render-links.ts:306 emphasisHtml",
-          "packages/desktop/src/lib/row-layout-group.ts:51 ROW_LAYOUT_GROUP",
-          "packages/desktop/src/lib/selection-rows.ts:30 topMostOf",
-          "packages/desktop/src/lib/settings-catalog.ts:44 SIZE_STEPS",
-          "packages/desktop/src/lib/settings-catalog.ts:49 WIDTH_STEPS",
-          "packages/desktop/src/lib/settings-catalog.ts:54 THEME_STEPS",
-          "packages/desktop/src/lib/sort-off.ts:45 sortWords",
-          "packages/desktop/src/lib/storage-words.ts:31 CLEAN_UP_FAILED",
-          "packages/desktop/src/lib/tag-slots.ts:11 drawnTemplateId",
-          "packages/desktop/src/lib/tlds.ts:111 IANA_TLDS",
-          "packages/desktop/src/lib/tlds.ts:115 BARE_TLD_DENY",
-          "packages/desktop/src/services/history/index.ts:15 endTextEditOn",
-          "packages/desktop/src/services/history/index.ts:18 setRawForRecord",
-          "packages/desktop/src/services/history/index.ts:38 RecordedLocalDataService",
-          "packages/desktop/src/services/history/text-edit-coalesce.ts:40 suspendCoalescing",
-          "packages/desktop/src/services/history/text-edit-coalesce.ts:44 resumeCoalescing",
+          "packages/desktop/electron/main/services/drawer-fields.ts:24 fieldLookups",
           "packages/site/src/lib/graph-layout.ts:65 radiusOf",
           "packages/site/src/lib/graph-layout.ts:174 crossings"
         ],
@@ -3110,27 +3045,8 @@
         "subpaths": [],
         "types": [
           "packages/api/src/routers/_app.ts:8 AppRouter",
+          "packages/desktop/electron/main/session/context.ts:102 UnreadEntry",
           "packages/desktop/electron/main/workspace-session.ts:73 OpenRequest",
-          "packages/desktop/src/components/buttons/SegmentedControl.tsx:15 Segment",
-          "packages/desktop/src/components/outliner/RowWindow.tsx:43 WindowEntries",
-          "packages/desktop/src/hooks/useBlockDecoration.tsx:100 TrailingChip",
-          "packages/desktop/src/hooks/useLongWrite.ts:217 ShownWrite",
-          "packages/desktop/src/hooks/usePortalTarget.ts:6 PortalTarget",
-          "packages/desktop/src/hooks/useStickyTrail.ts:9 TrailRow",
-          "packages/desktop/src/hooks/useTagProperties.ts:9 TagPropertyWithDef",
-          "packages/desktop/src/lib/code-highlight.ts:37 CodeColor",
-          "packages/desktop/src/lib/decoration.ts:24 BulletKind",
-          "packages/desktop/src/lib/decoration.ts:29 BelowSlot",
-          "packages/desktop/src/lib/emoji-panel.ts:25 PanelEntry",
-          "packages/desktop/src/lib/graph-load.ts:84 LinkData",
-          "packages/desktop/src/lib/graph-paints.ts:16 TintPaints",
-          "packages/desktop/src/lib/graph-scene.ts:186 Box",
-          "packages/desktop/src/lib/held-list.ts:12 Run",
-          "packages/desktop/src/lib/settings-catalog.ts:14 SettingStep",
-          "packages/desktop/src/lib/toast.ts:47 ToastMenuEntry",
-          "packages/desktop/src/lib/visible-rows.ts:138 VisibleStop",
-          "packages/desktop/src/services/history/index.ts:37 Batch",
-          "packages/desktop/src/services/history/index.ts:37 Command",
           "packages/site/src/lib/graph-layout.ts:21 PlacedNode",
           "packages/site/src/lib/outline.ts:4 FieldData"
         ],
@@ -3139,64 +3055,32 @@
       },
       "worst15FilesByUnusedExports": [
         {
-          "count": 5,
-          "file": "packages/desktop/src/services/history/index.ts"
-        },
-        {
-          "count": 4,
-          "file": "packages/desktop/src/lib/appearance-color.ts"
-        },
-        {
-          "count": 4,
-          "file": "packages/desktop/src/lib/editor-dom.ts"
-        },
-        {
-          "count": 4,
-          "file": "packages/desktop/src/lib/graph-gl.ts"
-        },
-        {
-          "count": 4,
-          "file": "packages/desktop/src/lib/settings-catalog.ts"
-        },
-        {
-          "count": 3,
-          "file": "packages/desktop/src/hooks/useLongWrite.ts"
-        },
-        {
-          "count": 3,
-          "file": "packages/desktop/src/lib/calendar.ts"
-        },
-        {
-          "count": 3,
-          "file": "packages/desktop/src/lib/emoji-panel.ts"
-        },
-        {
-          "count": 3,
-          "file": "packages/desktop/src/lib/graph-layout.ts"
-        },
-        {
-          "count": 3,
-          "file": "packages/desktop/src/lib/render-links.ts"
-        },
-        {
           "count": 3,
           "file": "packages/site/src/lib/graph-layout.ts"
         },
         {
-          "count": 2,
-          "file": "packages/desktop/src/components/PropertySettingsRows.tsx"
+          "count": 1,
+          "file": "packages/api/src/routers/_app.ts"
         },
         {
-          "count": 2,
-          "file": "packages/desktop/src/hooks/usePortalTarget.ts"
+          "count": 1,
+          "file": "packages/api/src/trpc.ts"
         },
         {
-          "count": 2,
-          "file": "packages/desktop/src/lib/code-highlight.ts"
+          "count": 1,
+          "file": "packages/desktop/electron/main/services/drawer-fields.ts"
         },
         {
-          "count": 2,
-          "file": "packages/desktop/src/lib/day-stream.ts"
+          "count": 1,
+          "file": "packages/desktop/electron/main/session/context.ts"
+        },
+        {
+          "count": 1,
+          "file": "packages/desktop/electron/main/workspace-session.ts"
+        },
+        {
+          "count": 1,
+          "file": "packages/site/src/lib/outline.ts"
         }
       ]
     },
@@ -6545,9 +6429,9 @@
     ],
     "06-dead-code": [
       {
-        "file": "packages/desktop/src/services/history/index.ts",
+        "file": "packages/site/src/lib/graph-layout.ts",
         "line": 1,
-        "value": 5,
+        "value": 3,
         "what": "file with most unused exports and types"
       }
     ],

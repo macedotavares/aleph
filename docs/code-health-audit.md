@@ -15,7 +15,7 @@ Tools and versions: eslint 10.16.0, knip 6.50.0, jscpd 5.4.3, dependency-cruiser
 | 3 | Type safety | api 91.16%, desktop-main 98.56%, desktop-renderer 99%, embeddings 98.16%, org 98.25%, shared 98.85%, site 98.4%; 3 `as any`, 294 `as unknown as` | lowest type coverage (program) `packages/api/tsconfig.json`: api 91.16%<br>most untyped identifiers (strict) `packages/desktop/src/components/GraphView.tsx:1`: 216<br>most non-null assertions `packages/desktop/src/components/GraphView.tsx:1`: 165 |
 | 4 | Lint | 8,555 violations of strict-type-checked, 42 rules | rule with most violations (@typescript-eslint/no-non-null-assertion), first site `packages/desktop/audit/budget-check.ts:75`: 4,451<br>file with most violations `packages/desktop/src/components/GraphView.tsx:100`: 230 |
 | 5 | Duplication | 0.56% of source lines, 93 clones (2.37%, 809 clones with tests) | largest clone (source) `packages/org/src/fragment.ts:88`: 32 |
-| 6 | Dead code | 1 unused files, 68 unused exports, 24 unused types, 5 unused dependencies | file with most unused exports and types `packages/desktop/src/services/history/index.ts:1`: 5 |
+| 6 | Dead code | 1 unused files, 4 unused exports, 5 unused types, 5 unused dependencies | file with most unused exports and types `packages/site/src/lib/graph-layout.ts:1`: 3 |
 | 7 | Architecture | 104 imports against the layering rules (85 components import the data service), 122 import cycles | rule with most violations (no-circular), first edge `packages/desktop/electron/main/change-set-check.ts`: 164<br>longest import cycle `packages/desktop/electron/main/db/index.ts:1`: 12 |
 | 8 | Dependencies | 90 direct; 101 known advisories (16 production); 6 with install scripts; 11 published in the 30 days before the lockfile | project with most direct dependencies `packages/desktop/package.json:1`: 62<br>critical advisory in proxy-addr, reached from packages/api `packages/api/package.json:1`: proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet |
 | 9 | Security | 2 semgrep findings; 0 gitleaks hits; 1 IPC channels with no schema; 356 SQL call sites built by interpolation | semgrep finding `packages/desktop/src/components/PillWidget.tsx:535`: WARNING react-dangerouslysetinnerhtml<br>SQL built by interpolation (first of the count) `packages/desktop/electron/main/change-set-check.ts:52`: 356 |
@@ -303,8 +303,8 @@ knip with `knip.json`, the dead-code gate's own configuration (the end-to-end sp
 | Kind | Total | api | desktop | site |
 | --- | --- | --- | --- | --- |
 | files | 1 | 1 | 0 | 0 |
-| exports | 68 | 1 | 65 | 2 |
-| types | 24 | 1 | 21 | 2 |
+| exports | 4 | 1 | 1 | 2 |
+| types | 5 | 1 | 2 | 2 |
 | dependencies | 5 | 2 | 3 | 0 |
 | devDependencies | 3 | 2 | 1 | 0 |
 | duplicates | 1 | 0 | 1 | 0 |
@@ -321,16 +321,13 @@ The 10 files with the most unused exports and types:
 
 | File | Unused |
 | --- | --- |
-| `packages/desktop/src/services/history/index.ts` | 5 |
-| `packages/desktop/src/lib/appearance-color.ts` | 4 |
-| `packages/desktop/src/lib/editor-dom.ts` | 4 |
-| `packages/desktop/src/lib/graph-gl.ts` | 4 |
-| `packages/desktop/src/lib/settings-catalog.ts` | 4 |
-| `packages/desktop/src/hooks/useLongWrite.ts` | 3 |
-| `packages/desktop/src/lib/calendar.ts` | 3 |
-| `packages/desktop/src/lib/emoji-panel.ts` | 3 |
-| `packages/desktop/src/lib/graph-layout.ts` | 3 |
-| `packages/desktop/src/lib/render-links.ts` | 3 |
+| `packages/site/src/lib/graph-layout.ts` | 3 |
+| `packages/api/src/routers/_app.ts` | 1 |
+| `packages/api/src/trpc.ts` | 1 |
+| `packages/desktop/electron/main/services/drawer-fields.ts` | 1 |
+| `packages/desktop/electron/main/session/context.ts` | 1 |
+| `packages/desktop/electron/main/workspace-session.ts` | 1 |
+| `packages/site/src/lib/outline.ts` | 1 |
 
 ## 7. Architecture
 
