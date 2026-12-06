@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { LongWriteKind, LongWriteProgress } from '@aleph/shared'
-import { LONG_WRITE_CANCELLED_TEXT, LONG_WRITE_CANCELLING, LongWriteWatch, longWriteBar, longWriteEnd, longWriteText } from './useLongWrite.js'
+import {
+  DEVICE_HELD_TEXT,
+  LONG_WRITE_CANCELLED_TEXT,
+  LONG_WRITE_CANCELLING,
+  LongWriteWatch,
+  longWriteBar,
+  longWriteEnd,
+  longWriteText,
+} from './useLongWrite.js'
 
 const at = (id: number, done: number, total: number, ended = false, kind: LongWriteKind = 'untag'): LongWriteProgress => ({
   id,
@@ -186,6 +194,18 @@ describe('the quiet line of another device’s large change', () => {
     expect(longWriteText(taken(4300))).toBe('Took in 4,300 nodes from Studio Mac')
     expect(longWriteText(taken(1))).toBe('Took in 1 node from Studio Mac')
     expect(longWriteText(taken(0))).toBe('Took in changes from Studio Mac')
+  })
+
+  it('says what you write stays on this computer while it waits for the base, with no count and no end time (#1378)', () => {
+    const held = take(0, 0, { held: true })
+    delete held.from
+    expect(longWriteText(held)).toBe('Keeping what you write on this computer until your other devices’ changes arrive…')
+    expect(DEVICE_HELD_TEXT).toBe(longWriteText(held))
+    // The take from the base follows under the same id: the line changes in place.
+    expect(longWriteText(take(0, 0))).toBe('Reading changes from Studio Mac…')
+    // No take after it: it leaves as it was.
+    expect(longWriteText({ ...held, ended: true, outcome: 'cancelled' })).toBe(DEVICE_HELD_TEXT)
+    expect(longWriteEnd({ kind: 'device', outcome: 'cancelled' })).toBe('done')
   })
 
   it('says “your other devices” when the change holds several devices or a name is not known yet', () => {

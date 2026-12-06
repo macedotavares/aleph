@@ -34,7 +34,10 @@ import { amount, countWords, timeLeft } from '../lib/status-words.js'
 // kind `device`, and is the one write that does not block: its line is quiet
 // (`Reading changes from Studio Mac…`, then `Taking in 1,200 of 4,300 nodes
 // from Studio Mac…`, then `Took in 4,300 nodes from Studio Mac`). It has no
-// Cancel, no bar and no time left. The watch holds every write heard, one
+// Cancel, no bar and no time left. A computer that keeps what you write away
+// from the files until the workspace's base arrives (#1378) shows the same
+// quiet line, `held`, with no end time, until the take from the base follows
+// it under the same id. The watch holds every write heard, one
 // entry per id, and shows the blocking one before a quiet one.
 
 /** A write shows once it has run this long, with as long to go, ms. */
@@ -96,7 +99,7 @@ export const LONG_WRITE_CANCELLED_TEXT = 'Cancelled. Nothing changed.'
  * everything back; once it ended, what it did in the past tense, that it was
  * cancelled, or what it couldn't do.
  */
-export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome' | 'from'>>, ran = 0, cancelling = false): string {
+export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome' | 'from' | 'held'>>, ran = 0, cancelling = false): string {
   const { kind, done, total } = write
   // Another device's change: a quiet line, with no Cancel, no time left and no cancelling.
   if (kind === 'device') return deviceText(write)
@@ -112,15 +115,20 @@ export function longWriteText(write: Pick<LongWriteProgress, 'kind' | 'done' | '
   return `${DOING[kind]} ${count}${leftWords}…`
 }
 
+/** While this computer keeps what you write away from the files, waiting for the workspace's base (#1378). */
+export const DEVICE_HELD_TEXT = 'Keeping what you write on this computer until your other devices’ changes arrive…'
+
 /** Where another device's change is from: its name, or all the others when it holds several or has no name yet. */
 const fromWords = (from: string | undefined): string => `from ${from ?? 'your other devices'}`
 
 /**
- * A take of another device's change: reading while it has no count, then the
+ * A take of another device's change: while this computer keeps what you write
+ * away from the files for the workspace's base (`held`), that; reading while it has no count, then the
  * count; its end in the past tense, or that it couldn't finish and will try
  * again; stopped by a switch or a quit, it says what it was doing as it leaves.
  */
-function deviceText({ done, total, from, ended, outcome }: Pick<LongWriteProgress, 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome' | 'from'>>): string {
+function deviceText({ done, total, from, ended, outcome, held }: Pick<LongWriteProgress, 'done' | 'total'> & Partial<Pick<LongWriteProgress, 'ended' | 'outcome' | 'from' | 'held'>>): string {
+  if (held === true) return DEVICE_HELD_TEXT
   const source = fromWords(from)
   if (ended === true && outcome === 'done') return total === 0 ? `Took in changes ${source}` : `Took in ${amount(total, 'nodes')} ${source}`
   if (ended === true && outcome === 'failed') return `Couldn’t finish taking in the changes ${source}. Aleph tries again shortly.`

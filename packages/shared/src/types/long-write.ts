@@ -50,6 +50,12 @@ export interface LongWriteProgress {
    * devices' changes or a name is not known yet.
    */
   from?: string
+  /**
+   * For a `device` line: this computer keeps what you write away from the
+   * files until the workspace's base arrives (#1378), a state with no end
+   * time that a take from the base follows under the same id.
+   */
+  held?: boolean
 }
 
 /** How a large write ended. */

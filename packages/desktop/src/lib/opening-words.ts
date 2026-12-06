@@ -13,6 +13,7 @@ const DOING = new Map<string, string>([
   ['join', 'Reading your other devices’ changes'],
   ['write', 'Writing your other devices’ changes into the files'],
   ['settle', 'Finishing your last changes'],
+  ['base', 'Waiting for your other devices’ changes to sync'],
 ])
 
 /** Before any phase is heard, or one the card has no words for. */
@@ -29,6 +30,13 @@ const STOPPED = new Map<string, string>([
 
 /** Under the line, once nothing has changed for a minute (the plan's decision 5). */
 export const OPENING_LONG = 'This is taking longer than usual. Quitting is safe: Aleph picks up where it stopped at the next open.'
+
+/**
+ * The wait for the workspace's base (#1378): the button that opens the
+ * workspace now, and the sentence beside it.
+ */
+export const BASE_WAIT_SKIP = 'Open now'
+export const BASE_WAIT_HELP = 'Aleph adds your other devices’ changes when they arrive, and keeps what you write here.'
 
 /** A phase's report that carries a count. */
 type CountedProgress = OpeningProgress & { done: number; total: number; unit: CountUnit }

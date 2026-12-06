@@ -88,6 +88,36 @@ describe('what a take tells the windows', () => {
     expect(heard).toEqual([expect.objectContaining({ id: 41, done: 0, total: 80, ended: false })])
   })
 
+  it('holds with no count and no end, told again at each call, and the take from the base follows under its id (#1378)', () => {
+    const { take, heard, clock } = line()
+    take.holding()
+    expect(heard).toEqual([{ id: 41, kind: 'device', done: 0, total: 0, ended: false, cancellable: false, blocking: false, held: true }])
+    clock.now += 5_000
+    take.holding()
+    expect(heard).toHaveLength(2)
+    expect(heard[1]).toMatchObject({ id: 41, held: true, ended: false })
+    take.reading('Studio Mac')
+    expect(heard[2]).toEqual({ id: 41, kind: 'device', done: 0, total: 0, ended: false, cancellable: false, blocking: false, from: 'Studio Mac' })
+    take.end('done')
+    expect(heard.at(-1)).toMatchObject({ id: 41, ended: true, outcome: 'done' })
+    expect(heard.at(-1)).not.toHaveProperty('held')
+  })
+
+  it('ends a hold no take followed as stopped, and holds nothing while a take runs (#1378)', () => {
+    const { take, heard } = line()
+    take.holding()
+    take.release()
+    expect(heard.at(-1)).toMatchObject({ id: 41, ended: true, outcome: 'cancelled', held: true })
+    take.release()
+    expect(heard).toHaveLength(2)
+    take.reading('Studio Mac')
+    take.holding()
+    take.release()
+    expect(heard).toHaveLength(3)
+    expect(heard.at(-1)).toMatchObject({ id: 42 })
+    expect(heard.at(-1)).not.toHaveProperty('held')
+  })
+
   it('counts the ids a record names', () => {
     expect(
       idsNamed({

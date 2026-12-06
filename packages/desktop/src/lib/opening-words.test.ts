@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OPENING_LONG, counted, lineKey, openingLine, stoppedWhile } from './opening-words.js'
+import { BASE_WAIT_HELP, BASE_WAIT_SKIP, OPENING_LONG, counted, lineKey, openingLine, stoppedWhile } from './opening-words.js'
 
 // The opening card's strings (EA15d, docs/plans/ea15d-waiting-screens.md, §4.1).
 
@@ -38,6 +38,22 @@ describe('the opening card’s line (EA15d)', () => {
     expect(openingLine({ phase: 'settle', done: 12_000, total: 45_901, unit: 'nodes' }, { count: true, soFar: 16_400 })).toBe(
       'Finishing your last changes: 12,000 of 45,901 nodes… 16 s',
     )
+  })
+
+  it('waits for the other devices’ changes, alone, with the base’s files counted, and with the seconds (#1378)', () => {
+    expect(openingLine({ phase: 'base' }, withCount)).toBe('Waiting for your other devices’ changes to sync…')
+    expect(openingLine({ phase: 'base', done: 12, total: 64, unit: 'files' }, withCount)).toBe(
+      'Waiting for your other devices’ changes to sync: 12 of 64 files…',
+    )
+    expect(openingLine({ phase: 'base', done: 63, total: 64, unit: 'files' }, { count: true, soFar: 20_000 })).toBe(
+      'Waiting for your other devices’ changes to sync: 63 of 64 files… 20 s',
+    )
+    expect(openingLine({ phase: 'base' }, { count: true, soFar: 15_000 })).toBe('Waiting for your other devices’ changes to sync… 15 s')
+  })
+
+  it('offers to open now while it waits for the base, and says what happens then (#1378)', () => {
+    expect(BASE_WAIT_SKIP).toBe('Open now')
+    expect(BASE_WAIT_HELP).toBe('Aleph adds your other devices’ changes when they arrive, and keeps what you write here.')
   })
 
   it('says quitting is safe, once nothing has changed for a minute', () => {

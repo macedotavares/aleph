@@ -12,6 +12,11 @@
 // whole change landed. `failed`: a step threw, and the record waits for the
 // next poll or the next open. `cancelled`: the session stopped (a switch or
 // a quit) and the next open goes on.
+//
+// Held (#1378): a computer whose document is apart keeps what you write away
+// from the files until the workspace's base arrives. The line says so, with
+// no end time, and the rejoin's take follows it under the same id; a held
+// line that no take follows ends as cancelled.
 
 import { LONG_WRITE_PROGRESS_MS, type LongWriteOutcome, type LongWriteProgress } from '@aleph/shared'
 import type { DocumentFolder } from './folder.js'
@@ -86,6 +91,8 @@ export class TakeLine {
   private id: number | null = null
   private told = -Infinity
   private last: TakeProgress = { done: 0, total: 0, from: undefined }
+  /** The line says this computer keeps what you write away from the files (#1378). */
+  private held = false
 
   constructor(
     private readonly send: (p: LongWriteProgress) => void,
@@ -96,9 +103,29 @@ export class TakeLine {
   /** The import runs in the jobs process: the windows hear a take reading, with no count. */
   reading(from: string | undefined): void {
     this.last = { done: 0, total: 0, from }
-    this.id = this.nextId()
+    // The take that follows a held line keeps its id: the line changes in place.
+    if (!this.held) this.id = this.nextId()
+    this.held = false
     this.told = this.clock()
     this.tell(false)
+  }
+
+  /**
+   * This computer keeps what you write away from the files until the
+   * workspace's base arrives: told again at every call, so a window opened
+   * since hears it. Nothing while a take runs.
+   */
+  holding(): void {
+    if (this.id !== null && !this.held) return
+    this.id ??= this.nextId()
+    this.held = true
+    this.last = { done: 0, total: 0, from: undefined }
+    this.tell(false)
+  }
+
+  /** The held line ends with no take after it: the computer is apart no more. */
+  release(): void {
+    if (this.held) this.end('cancelled')
   }
 
   /** A step of the landing ran: the count, at most every `LONG_WRITE_PROGRESS_MS`. */
@@ -117,6 +144,7 @@ export class TakeLine {
     if (this.id === null) return
     this.tell(true, outcome)
     this.id = null
+    this.held = false
   }
 
   private tell(ended: boolean, outcome?: LongWriteOutcome): void {
@@ -132,6 +160,7 @@ export class TakeLine {
       blocking: false,
     }
     if (from !== undefined) progress.from = from
+    if (this.held) progress.held = true
     if (outcome !== undefined) progress.outcome = outcome
     try {
       this.send(progress)

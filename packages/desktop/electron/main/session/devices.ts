@@ -76,12 +76,7 @@ export function installDevices(s: SessionOpen): void {
     if (s.document.pendingTake()) return applyTake()
     // A writer handing the role over takes no other device's log meanwhile: its last writes land, then the role passes (E103).
     if (s.role.handingOver) return
-    // A computer whose document is apart joins the workspace's again once its base is whole (#1378).
-    const rejoin = s.document.rejoinDue()
-    if (rejoin !== null) {
-      startRejoin(rejoin)
-      return
-    }
+    if (rejoinOrHold(s.document)) return
     if (s.jobs !== undefined && s.document.takeBytesWaiting() >= s.takeJobBytes) return startTakeJob()
     // A one-pass take first reads into the document everything this device
     // wrote and the translator has yet to read, in its own task: behind
@@ -107,6 +102,22 @@ export function installDevices(s: SessionOpen): void {
     asDevice(s.requestOrgSync)
     // And the settings it brought (EA13c).
     if (applied.tables.includes('workspace_settings')) settingsTaken(s.folder)
+  }
+
+  /**
+   * A computer whose document is apart joins the workspace's again once its
+   * base is whole (#1378): true when the rejoin started. Until then what you
+   * write stays on this computer, and the quiet line says so.
+   */
+  const rejoinOrHold = (document: WorkspaceDocument): boolean => {
+    const rejoin = document.rejoinDue()
+    if (rejoin !== null) {
+      startRejoin(rejoin)
+      return true
+    }
+    if (s.role.apart) s.takeLine.holding()
+    else s.takeLine.release()
+    return false
   }
 
   /** Another device's large change, as the windows' quiet line hears it (EA15d part 5): it never blocks the window. A take that ends without landing lets go of the document, and the line ends as `outcome` says. */
