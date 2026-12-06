@@ -146,7 +146,8 @@ and the channels each test names. Coverage is `pnpm test:guarded <files>
 
 The copy guide lives at `docs/voice-and-words.md` (since 2026-11-18): the
 voice, the words, the mechanics and the patterns for every string a person
-reads. Read it **before** writing or changing any such string: helper text,
+reads. Read it **before** writing or changing any such string, and write it
+with the UX copy skill the guide names (since 2026-12-06): helper text,
 a placeholder, an empty state, a status line, a toast, a dialog, an error
 that reaches the screen, a tooltip, a first-run tip, a label. The strings
 themselves are listed in `docs/copy-audit.md`, and the rewrite that brings

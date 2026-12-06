@@ -10,8 +10,12 @@ descendant) joined the Words on 2026-11-24, at his word. The questions still ope
 the strings to this guide is planned in
 [plans/copy-rewrite.md](./plans/copy-rewrite.md).
 
-Where the `ux-writing` skill's advice or examples disagree with this guide,
-this guide wins.
+Every string is written with the UX copy skill, `ux-writing`
+(`~/.claude/skills/ux-writing` on the Mac), with this guide beside it
+(Miguel's word, 2026-12-06). Where the skill's advice or examples disagree
+with this guide, this guide wins. The cloud's container has no copy of the
+skill: a cloud session that needs a string hands it to a session on the Mac,
+on the board, and drafts none.
 
 ## Voice: calm and precise
 
