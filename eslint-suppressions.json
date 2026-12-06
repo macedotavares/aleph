@@ -2990,18 +2990,12 @@
   },
   "packages/desktop/electron/main/document/applier.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 24
+      "count": 23
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-argument": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
@@ -3088,7 +3082,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
-      "count": 7
+      "count": 6
     },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
@@ -3115,7 +3109,7 @@
       "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 9
+      "count": 8
     }
   },
   "packages/desktop/electron/main/document/folder.ts": {
@@ -4830,9 +4824,6 @@
   },
   "packages/desktop/electron/main/services/assets.ts": {
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 1
-    },
-    "aleph/no-prepare-in-loop": {
       "count": 1
     },
     "no-control-regex": {
@@ -6793,7 +6784,7 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 13
+      "count": 9
     },
     "complexity": {
       "count": 1
