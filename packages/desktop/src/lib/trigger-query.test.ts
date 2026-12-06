@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { enterTakesTag, findTriggerQuery, firstTagIndex } from './trigger-query.js'
+import { getCursorOffset, setCursorAt } from './editor-dom.js'
+import { enterTakesTag, findTriggerQuery, firstTagIndex, takeOutQuery } from './trigger-query.js'
 
 describe('findTriggerQuery', () => {
   it('opens the tag menu on a # that starts a word', () => {
@@ -91,5 +92,31 @@ describe('the tag menu\'s Enter (your answer, 2026-11-22)', () => {
     expect(enterTakesTag('', -1)).toBe(false)
     expect(enterTakesTag('pe', -1)).toBe(true)
     expect(enterTakesTag('  ', -1)).toBe(false)
+  })
+})
+
+describe('takeOutQuery', () => {
+  const editor = (text: string, caret: number) => {
+    const el = document.createElement('div')
+    el.contentEditable = 'true'
+    el.textContent = text
+    document.body.appendChild(el)
+    setCursorAt(el, caret)
+    return el
+  }
+
+  it('takes the typed query out, its space with it at the end, the caret where it began', () => {
+    const el = editor('plan #wor', 9)
+    expect(takeOutQuery(el, 5)).toBe(true)
+    expect(el.textContent).toBe('plan')
+    expect(getCursorOffset(el)).toBe(4)
+    el.remove()
+  })
+
+  it('leaves the text as it is with no query open', () => {
+    const el = editor('plan #wor', 9)
+    expect(takeOutQuery(el, -1)).toBe(false)
+    expect(el.textContent).toBe('plan #wor')
+    el.remove()
   })
 })

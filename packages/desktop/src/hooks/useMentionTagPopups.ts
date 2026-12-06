@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchBlocks } from './useSearchBlocks.js'
-import { useSearchTags } from './useSearchTags.js'
+import { useTagMatches } from './useTagMatches.js'
 import { isModKey } from '../lib/keys.js'
 import { firstMentionRow, mentionRows, type MentionRow } from '../lib/mention-rows.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -8,7 +8,7 @@ import { noteLinkTags } from '../lib/link-tags.js'
 import { matchActions, type PaletteAction } from '../lib/actions.js'
 import { readActions } from '../lib/action-registry.js'
 import { refreshGraphMembership, useGraphMembershipVersion } from './useGraphMembership.js'
-import { enterTakesTag, firstTagIndex } from '../lib/trigger-query.js'
+import { enterTakesTag } from '../lib/trigger-query.js'
 
 // The `@`-mention and `#`-tag popups: their results, their selection, and the
 // keys they capture.
@@ -146,13 +146,7 @@ export function useMentionTagPopups({
     [removeSlashQuery],
   )
 
-  const { tags: tagResults, enter: enterTag } = useSearchTags(tagQuery)
-  const [selectedTagIndex, setSelectedTagIndex] = useState(-1)
-  useEffect(() => {
-    setSelectedTagIndex(firstTagIndex(tagResults.length, tagQuery, tagWordStart))
-    // The query's own changes reach here as new results.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tagResults, tagWordStart])
+  const { tagResults, enterTag, selectedTagIndex, setSelectedTagIndex } = useTagMatches(tagQuery, tagWordStart)
 
   const handlePopupKeys = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>): boolean => {
@@ -230,6 +224,7 @@ export function useMentionTagPopups({
       tagQuery,
       tagResults,
       selectedTagIndex,
+      setSelectedTagIndex,
       enterTag,
       applyTagAndAdd,
       createTagFromQuery,

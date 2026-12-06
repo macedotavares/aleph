@@ -2,13 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
-import { attachRelabel, beginTextEdit, flushTextEdit, historyStore, recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
+import { beginTextEdit, flushTextEdit, historyStore, recordAddressAsClone, settleTextEdit, updateTextEdit } from '../services/history/index.js'
 import {
-  anchorComposition,
   applyCodeEdit,
   caretInInlineCode,
   charInInlineCode,
-  deleteTagQuery, holdCaretBesideIsland,
   deleteVisibleRange,
   insertFileChipAtCursor,
   ensureTrailingTextNode,
@@ -20,7 +18,6 @@ import {
   codeSelection,
   normalizeCode,
   elementEndOffsets,
-  releaseCompositionAnchors,
   repairInlineCode,
   serializeEditorDOM,
   setCursorAt,
@@ -40,7 +37,7 @@ import {
 } from '../lib/editor-dom.js'
 import { asWebAddress, contentToPlainText, hasWebLink, joinContent, textToContent } from '../lib/render-links.js'
 import { typedTaskPrefix } from '../lib/task.js'
-import { findTriggerQuery } from '../lib/trigger-query.js'
+import { findTriggerQuery, takeOutQuery } from '../lib/trigger-query.js'
 import { ignoreTrigger, isTriggerIgnored } from '../lib/ignored-triggers.js'
 import { pasteLines, startsRow } from '../lib/paste-lines.js'
 import { isRowHeld } from '../lib/row-hold.js'
@@ -58,6 +55,9 @@ import { deleteLinkBeforeCaret } from '../lib/link-backspace.js'
 import { useKeyboardRowSelection } from './useKeyboardRowSelection.js'
 import { useTypingStepBreaks } from './useTypingStepBreaks.js'
 import { useOutsideText } from './useOutsideText.js'
+import { useDeferredLabels } from './useDeferredLabels.js'
+import { useSaveOnUnmount } from './useSaveOnUnmount.js'
+import { useCompositionRepair } from './useCompositionRepair.js'
 
 interface UseBlockEditorProps {
   blockId: string
@@ -218,22 +218,9 @@ export function useBlockEditor({
   // two (`commitTagName`, your answer of 2026-11-18), so the row keeps it
   // until answered. A field's goes back at once.
   const refusedTag = useRef(false)
-  // A typing save deferred a rename's labels, and the edit hasn't ended.
-  const labelsDeferred = useRef(false)
-  // The edit ended: the labels the typing deferred follow, once. Sent after
-  // the last save, which the main process takes first.
-  // What they changed joins the step that wrote the name, for undo to put
-  // back (docs/plans/clones-pills-links.md).
-  const settleLabels = useCallback(() => {
-    if (!labelsDeferred.current) return
-    labelsDeferred.current = false
-    const el = divRef.current
-    const content = el ? serializeEditorDOM(el) : null
-    void rawLocalDataService.settleLabels(blockId).then((receipt) => {
-      const named = receipt?.content ?? content
-      if (named !== null) attachRelabel(blockId, named, receipt)
-    }).catch((e: unknown) => { console.error('[labels] settling labels failed', e) })
-  }, [blockId, divRef])
+  // A typing save deferred a rename's labels, and the edit hasn't ended:
+  // `settleLabels` sends them once it does (`useDeferredLabels`).
+  const { labelsDeferred, settleLabels } = useDeferredLabels(blockId, divRef)
   // Saves sent and not yet answered, and what each answered stored, for the
   // text a write elsewhere gives the editor (`useOutsideText`).
   const savesInFlight = useRef(0)
@@ -266,7 +253,7 @@ export function useBlockEditor({
       bump(undefined, undefined, { travel: false })
       return true
     },
-    [blockId, bump],
+    [blockId, bump, labelsDeferred],
   )
   // A save still waiting on its timer, written now: for a key that acts on
   // the row in the main process (a paste of rows, Duplicate), which must
@@ -568,31 +555,9 @@ export function useBlockEditor({
     return () => ctx.unregisterBlock(blockId)
   }, [blockId, ctx, divRef])
 
-  // A pending save goes out on unmount, and the typing run with it. Leaving
-  // a section by the sidebar keeps the focus where it is (its mousedown is
-  // prevented), so the row never blurs: cancelling the save here lost what
-  // was typed in the last 300 ms, from the file too (TASKS.md, 2026-09-30).
-  const saveContentRef = useRef(saveContent)
-  saveContentRef.current = saveContent
-  const settleLabelsRef = useRef(settleLabels)
-  settleLabelsRef.current = settleLabels
-  useEffect(() => {
-    return () => {
-      if (saveTimer.current) {
-        clearTimeout(saveTimer.current)
-        saveTimer.current = null
-        const content = pendingSave.current
-        pendingSave.current = null
-        if (content !== null) {
-          void saveContentRef.current(content)
-          settleTextEdit(blockId, content)
-        }
-      }
-      // The edit ends with the row.
-      settleLabelsRef.current()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // A pending save goes out on unmount, and the typing run with it; the
+  // edit ends with the row.
+  useSaveOnUnmount(blockId, { saveTimer, pendingSave, save: saveContent, settleLabels })
 
   const closeMention = useCallback(() => {
     setMentionQuery(null)
@@ -627,11 +592,7 @@ export function useBlockEditor({
   // query was never text.
   const removeSlashQuery = useCallback(() => {
     const el = divRef.current
-    if (!el) return
-    const anchor = slashAnchorRef.current
-    if (anchor === -1) return
-    setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
-    holdCaretBesideIsland(el)
+    if (!el || !takeOutQuery(el, slashAnchorRef.current)) return
     closeSlash()
     if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
     const content = serializeEditorDOM(el)
@@ -645,11 +606,7 @@ export function useBlockEditor({
     (tag: string) => {
       void tag // tag is used by caller; we only strip the trigger text here
       const el = divRef.current
-      if (!el) return
-      const anchor = tagAnchorRef.current
-      if (anchor === -1) return
-      setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
-      holdCaretBesideIsland(el)
+      if (!el || !takeOutQuery(el, tagAnchorRef.current)) return
       closeTag()
       if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
       // The query was never text: the typing run reads the row without it.
@@ -759,32 +716,10 @@ export function useBlockEditor({
     }
   }, [divRef, blockId, code, mentions, closeTypingRun, saveContent])
 
-  // A composition (an accent's dead key, an input method) beside a code
-  // span's hidden mark starts on an anchor of its own, so what is being
-  // composed shows, and the repair waits for it to end (C2,
-  // `anchorComposition`, `repairInlineCode`). The content was read right
-  // already; only the DOM moves.
-  useEffect(() => {
-    const el = divRef.current
-    if (!el) return
-    // A code block has no marks: its composition is the browser's own, and
-    // its end may finish typing "```" on a plain row (C3).
-    const onCompositionStart = () => {
-      if (!codeRef.current) anchorComposition(el)
-    }
-    const onCompositionEnd = () => {
-      if (codeRef.current) return
-      releaseCompositionAnchors()
-      if (codePrefixRef.current()) return
-      if (repairInlineCode(el)) linkifyAfterInput(el)
-    }
-    el.addEventListener('compositionstart', onCompositionStart)
-    el.addEventListener('compositionend', onCompositionEnd)
-    return () => {
-      el.removeEventListener('compositionstart', onCompositionStart)
-      el.removeEventListener('compositionend', onCompositionEnd)
-    }
-  }, [divRef])
+  // A composition beside a code span's hidden mark shows, and the repair
+  // waits for its end (C2); a code block's is the browser's own, and its end
+  // may finish typing "```" on a plain row (C3).
+  useCompositionRepair(divRef, codeRef, codePrefixRef)
 
   const closeSelectionMention = useCallback(() => {
     isSelectionMentionOpenRef.current = false

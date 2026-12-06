@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useRef, type MutableRefObject, type RefObject } from 'react'
+import { canonicalTagName, displayTagName } from '@aleph/shared'
+import { useDataVersion } from '../contexts/DataVersion.js'
+import {
+  caretInInlineCode,
+  charInInlineCode,
+  clearFormatting,
+  deleteVisibleRange,
+  elementEndOffsets,
+  getCursorOffset,
+  linkifyAfterInput,
+  repairInlineCode,
+  serializeEditorDOM,
+  setCursorAt,
+  setEditorContent,
+  syncAutoLinks,
+} from '../lib/editor-dom.js'
+import { ringRowBell } from '../lib/row-bell.js'
+import { typedTaskPrefix } from '../lib/task.js'
+import { TEXT_COMMAND_EVENT, type TextCommandDetail } from '../lib/text-commands.js'
+import { findTriggerQuery, takeOutQuery } from '../lib/trigger-query.js'
+import { beginTextEdit, flushTextEdit, settleTextEdit, updateTextEdit } from '../services/history/index.js'
+import { rawLocalDataService } from '../services/local-data-service.js'
+import { commitTagName } from '../services/tag-names.js'
+import { useAutoRenamePills } from './useAutoRenamePills.js'
+import { useDeferredLabels } from './useDeferredLabels.js'
+import { useCompositionRepair } from './useCompositionRepair.js'
+import type { useBlock } from './useBlock.js'
+import { useOutsideText } from './useOutsideText.js'
+import { useSaveOnUnmount } from './useSaveOnUnmount.js'
+import type { useTags } from './useTags.js'
+import type { useTitleTagMenu } from './useTitleTagMenu.js'
+import { useTypingStepBreaks } from './useTypingStepBreaks.js'
+
+interface TitleEditorArgs {
+  ref: RefObject<HTMLDivElement>
+  blockId: string
+  block: ReturnType<typeof useBlock>['block']
+  /** The title is a tag's name (`displayTagName`, `commitTagName`). */
+  isTagTitle: boolean
+  /** The title's `#` menu (`useTitleTagMenu`). */
+  tagMenu: ReturnType<typeof useTitleTagMenu>
+  /** A task's prefix typed first makes the title a task (`typedTaskPrefix`); null while it can't. */
+  taskPrefixRef: MutableRefObject<(() => void) | null>
+  addTag: ReturnType<typeof useTags>['addTag']
+  promptRequired: (tag: string | null) => void
+}
+
+/**
+ * The hoisted title's text (docs/plans/split-outliner.md, seam 3): painted
+ * once at load, saved on a timer and on unmount, the typing's history steps,
+ * a write elsewhere taken in, the `#` menu opened by typing and its pick, the
+ * composition listeners, Clear formatting, focus and blur.
+ */
+export function useTitleEditor({ ref, blockId, block, isTagTitle, tagMenu, taskPrefixRef, addTag, promptRequired }: TitleEditorArgs) {
+  const { tagQuery, setTagQuery, setTagWordStart, tagAnchorRef, closeTag } = tagMenu
+  const { bump } = useDataVersion()
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // What the pending save will write, for the unmount below to write it.
+  const pendingSave = useRef<string | null>(null)
+  const initialized = useRef(false)
+  const textAtFocus = useRef('')
+
+  // Paint initial content exactly once, when the block first loads.
+  // After that the DOM owns the content — same pattern as useBlockEditor.
+  useEffect(() => {
+    if (initialized.current) return
+    if (!block || !ref.current) return
+    setEditorContent(ref.current, isTagTitle ? displayTagName(block.content) : block.content)
+    initialized.current = true
+  }, [block, isTagTitle, ref])
+
+  // A typing save deferred a rename's labels, and the edit hasn't ended
+  // (docs/plans/other-names.md); the row editor's rule, `useBlockEditor`.
+  const { labelsDeferred, settleLabels } = useDeferredLabels(blockId, ref)
+
+  // Saves sent and not yet answered, and what each answered stored, for the
+  // text a write elsewhere gives the title (`useOutsideText`).
+  const savesInFlight = useRef(0)
+  const outsideStored = useRef<(c: string) => void>(() => {})
+  const saveContent = useCallback(
+    async (content: string) => {
+      // Use raw service so the typing autosave doesn't push a history entry
+      // per debounce tick — the coalescer pushes one updateBlock command
+      // when the typing run flushes (idle / blur / structural / pre-undo).
+      // A rename's labels wait for the edit to end.
+      labelsDeferred.current = true
+      savesInFlight.current++
+      try {
+        const stored = await rawLocalDataService.updateBlock(blockId, content, null, { labelsLater: true })
+        outsideStored.current(stored.content)
+      } finally {
+        savesInFlight.current--
+      }
+      bump()
+    },
+    [blockId, bump, labelsDeferred],
+  )
+
+  // A pending save goes out on unmount, and the typing run with it: leaving
+  // by the sidebar or Cmd+1/2/3 never blurs the title (the row editor's
+  // rule, `useBlockEditor`). The edit ends with the title.
+  useSaveOnUnmount(blockId, { saveTimer, pendingSave, save: saveContent, settleLabels })
+
+  useAutoRenamePills(ref, blockId)
+
+  // A write elsewhere changed the page's block (its row in the other pane,
+  // a reload, another device): the title takes the text once the writes
+  // pause, through the row editor's own hook (R12).
+  const outside = useOutsideText({
+    blockId,
+    ref,
+    shown: isTagTitle ? displayTagName : undefined,
+    busy: () => saveTimer.current !== null || savesInFlight.current > 0 || tagAnchorRef.current !== -1,
+    onTaken: (text) => {
+      textAtFocus.current = text
+    },
+  })
+  outsideStored.current = outside.stored
+
+  const handleInput = useCallback(
+    (e: React.FormEvent<HTMLDivElement>) => {
+      const el = ref.current
+      if (!el) return
+      // Code spans back in shape, and backticks just closed made code, as in
+      // a row (C2).
+      repairInlineCode(el, { event: e.nativeEvent })
+      // Detect # query at the caret. Visible text is what the user sees and
+      // typed (pills resolve to their labels); offsets line up with the
+      // editor-dom helpers used to strip the trigger text on apply.
+      let visible = el.textContent ?? ''
+      let cursor = getCursorOffset(el)
+      const makeTask = taskPrefixRef.current
+      const prefix = makeTask ? typedTaskPrefix(visible, cursor) : 0
+      if (prefix > 0 && makeTask) {
+        deleteVisibleRange(el, 0, prefix)
+        setCursorAt(el, 0)
+        settleTextEdit(blockId, serializeEditorDOM(el))
+        makeTask()
+        visible = el.textContent ?? ''
+        cursor = 0
+      }
+      // A paste is text, whatever it holds; the menu opens on typing alone,
+      // and only where a word starts (`findTriggerQuery`).
+      const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste'
+      let trigger = pasted ? null : findTriggerQuery(visible, cursor, elementEndOffsets(el))
+      // Inside code, typing stays text: no menu (C2).
+      if (trigger && (charInInlineCode(el, trigger.index) || caretInInlineCode(el, cursor))) trigger = null
+      if (trigger?.kind === 'tag') {
+        setTagQuery(trigger.query)
+        setTagWordStart(trigger.wordStart)
+        tagAnchorRef.current = trigger.index
+      } else if (tagAnchorRef.current !== -1) {
+        closeTag()
+      }
+      // A URL becomes a link once its word is done, as in a row.
+      linkifyAfterInput(el, { event: e.nativeEvent })
+      const serialized = serializeEditorDOM(el)
+      updateTextEdit(blockId, serialized, null)
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      pendingSave.current = serialized
+      saveTimer.current = setTimeout(() => {
+        saveTimer.current = null
+        pendingSave.current = null
+        saveContent(serialized)
+      }, 300)
+    },
+    [blockId, saveContent, closeTag, ref, taskPrefixRef, setTagQuery, setTagWordStart, tagAnchorRef],
+  )
+
+  // A composition beside a code span's hidden mark starts on an anchor of
+  // its own, so it shows; the repair waits for its end (C2).
+  useCompositionRepair(ref)
+
+  // A change of format (emphasis, inline code, Clear formatting), a step of
+  // its own, as on the row. A tag's name is a word, never styled: it rings,
+  // as a change the selection refuses does.
+  const formatStep = useCallback(
+    (el: HTMLDivElement, change: (el: HTMLDivElement) => 'changed' | 'refused') => {
+      if (isTagTitle) {
+        ringRowBell(el)
+        return
+      }
+      // The typing before it is a step of its own.
+      settleTextEdit(blockId, serializeEditorDOM(el))
+      if (change(el) === 'refused') {
+        ringRowBell(el)
+        return
+      }
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current)
+        saveTimer.current = null
+      }
+      const content = serializeEditorDOM(el)
+      updateTextEdit(blockId, content, null)
+      settleTextEdit(blockId, content)
+      void saveContent(content)
+    },
+    [blockId, isTagTitle, saveContent],
+  )
+
+  // Clear formatting from the selection toolbar or the palette
+  // (docs/plans/selection-toolbar.md), a step of its own, as the shortcuts
+  // are. A tag's name takes no styles, and a title no links.
+  useEffect(() => {
+    const el = ref.current
+    if (!el || isTagTitle) return
+    el.setAttribute('data-formats', '')
+    const onCommand = (e: Event) => {
+      if ((e as CustomEvent<TextCommandDetail>).detail.command !== 'clear') {
+        ringRowBell(el)
+        return
+      }
+      formatStep(el, clearFormatting)
+    }
+    el.addEventListener(TEXT_COMMAND_EVENT, onCommand)
+    return () => {
+      el.removeEventListener(TEXT_COMMAND_EVENT, onCommand)
+      el.removeAttribute('data-formats')
+    }
+  }, [isTagTitle, formatStep, ref])
+
+  const handleFocus = useCallback(() => {
+    const el = ref.current
+    const before = el ? serializeEditorDOM(el) : ''
+    textAtFocus.current = before
+    beginTextEdit(blockId, before, null)
+  }, [blockId, ref])
+  // Where a step of typing ends in the title, as in a row.
+  useTypingStepBreaks(ref, blockId, () => tagQuery !== null)
+
+  const handleBlur = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    syncAutoLinks(el, null)
+    const content = serializeEditorDOM(el)
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+      void saveContent(content)
+    }
+    settleLabels()
+    flushTextEdit()
+    // Leaving the title cuts a version of the history, as leaving a row does.
+    void rawLocalDataService.historyCut().catch(() => {})
+    // The tag menu closes with the title: Escape reaches the editor alone.
+    if (tagAnchorRef.current !== -1) closeTag()
+    // Sent after the pending save, and IPC keeps the order, so the stored
+    // name ends in its Org form.
+    if (isTagTitle && content.trim() !== '') {
+      void commitTagName(blockId, content, textAtFocus.current).then((shown) => {
+        if (shown === null) return
+        if (ref.current && serializeEditorDOM(ref.current) !== shown) setEditorContent(ref.current, shown)
+        bump()
+      })
+    }
+  }, [saveContent, settleLabels, isTagTitle, blockId, bump, closeTag, ref, tagAnchorRef])
+
+  // Strip the `#query` text from the title and persist + apply the tag.
+  const applyTagAndAdd = useCallback(
+    async (tag: string) => {
+      const el = ref.current
+      if (!el || !takeOutQuery(el, tagAnchorRef.current)) return
+      closeTag()
+      if (saveTimer.current) {
+        clearTimeout(saveTimer.current)
+        saveTimer.current = null
+      }
+      const content = serializeEditorDOM(el)
+      // The query was never text. What was typed before the `#` is a step of
+      // its own, before the tag's.
+      settleTextEdit(blockId, content)
+      await saveContent(content)
+      promptRequired(await addTag(tag))
+    },
+    [blockId, closeTag, saveContent, addTag, promptRequired, ref, tagAnchorRef],
+  )
+
+  const createTagFromQuery = useCallback(() => {
+    if (tagQuery === null) return
+    const tag = canonicalTagName(tagQuery)
+    if (!tag) return
+    void applyTagAndAdd(tag)
+  }, [tagQuery, applyTagAndAdd])
+
+  return { formatStep, handleInput, handleFocus, handleBlur, applyTagAndAdd, createTagFromQuery }
+}

@@ -757,48 +757,6 @@
   },
   {
     "type": "dependency",
-    "from": "packages/desktop/src/components/Outliner.tsx",
-    "to": "packages/desktop/src/services/history/index.ts",
-    "unresolvedTo": "../services/history/index.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-not-services"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/desktop/src/components/Outliner.tsx",
-    "to": "packages/desktop/src/services/local-data-service.ts",
-    "unresolvedTo": "../services/local-data-service.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-not-services"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "packages/desktop/src/components/Outliner.tsx",
-    "to": "packages/desktop/src/services/tag-names.ts",
-    "unresolvedTo": "../services/tag-names.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "components-not-services"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "packages/desktop/src/components/outliner/canvasHooks.ts",
     "to": "packages/desktop/src/services/history/index.ts",
     "unresolvedTo": "../../services/history/index.js",

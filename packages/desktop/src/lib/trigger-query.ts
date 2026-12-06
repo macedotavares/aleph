@@ -11,6 +11,8 @@
 // word starts too, so `a/b`, `9/10` and a URL stay text; its query may span
 // words ("turn into"), but not a second `/`: `/etc/hosts` is a path.
 
+import { deleteTagQuery, getCursorOffset, holdCaretBesideIsland, setCursorAt } from './editor-dom.js'
+
 export interface TriggerQuery {
   kind: 'tag' | 'mention' | 'slash'
   /** Where the trigger character sits in the text. */
@@ -96,4 +98,17 @@ export function firstTagIndex(results: number, query: string | null, wordStart: 
  */
 export function enterTakesTag(query: string, selected: number): boolean {
   return query.trim() !== '' || selected >= 0
+}
+
+/**
+ * Takes a menu's typed query (`#tag`, `/action`) out of the editor once the
+ * menu picks: the query was never text. The caret lands where it began,
+ * shown beside a pill or a link there. False when no query is open (`anchor`
+ * is -1), for the row editor and the hoisted title.
+ */
+export function takeOutQuery(el: HTMLElement, anchor: number): boolean {
+  if (anchor === -1) return false
+  setCursorAt(el, deleteTagQuery(el, anchor, getCursorOffset(el)))
+  holdCaretBesideIsland(el)
+  return true
 }

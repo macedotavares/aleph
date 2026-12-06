@@ -7887,41 +7887,17 @@
     }
   },
   "packages/desktop/src/components/Outliner.tsx": {
-    "@eslint-community/eslint-comments/require-description": {
-      "count": 2
-    },
-    "@typescript-eslint/no-confusing-void-expression": {
-      "count": 14
-    },
-    "@typescript-eslint/no-deprecated": {
-      "count": 2
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
     "@typescript-eslint/no-misused-promises": {
-      "count": 12
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 8
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    },
-    "aleph/catch-explains": {
-      "count": 2
+      "count": 11
     },
     "complexity": {
-      "count": 3
-    },
-    "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/desktop/src/components/PageViewButton.tsx": {
@@ -8756,6 +8732,35 @@
       "count": 6
     }
   },
+  "packages/desktop/src/components/outliner/HoistTitle.tsx": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 9
+    },
+    "@typescript-eslint/no-deprecated": {
+      "count": 2
+    },
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 5
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "packages/desktop/src/components/outliner/OutlinerInner.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -9301,7 +9306,7 @@
   },
   "packages/desktop/src/hooks/useBlockEditor.ts": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
@@ -9671,7 +9676,7 @@
   },
   "packages/desktop/src/hooks/useMentionTagPopups.ts": {
     "@eslint-community/eslint-comments/require-description": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
@@ -9935,6 +9940,33 @@
     },
     "sonarjs/no-duplicate-string": {
       "count": 1
+    }
+  },
+  "packages/desktop/src/hooks/useTitleEditor.ts": {
+    "@typescript-eslint/no-floating-promises": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    },
+    "aleph/catch-explains": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/hooks/useTitleKeys.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/hooks/useTitleRowMenu.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 2
     }
   },
   "packages/desktop/src/hooks/useWorkspaceReloadToast.test.ts": {
