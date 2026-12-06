@@ -38,6 +38,8 @@ import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, DocumentSide, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
 import { DocumentFolder, PACK_BUCKETS, type BaseManifest, type DocumentRecord, type LogFile } from './folder.js'
+import { importBase } from './join-buckets.js'
+import type { Lineage } from './lineage.js'
 import { loro, type Loro } from './loro.js'
 import { settleMerge, settleMergeSteps, type MergeTouched } from './merge-upkeep.js'
 import { DocumentReader } from './reader.js'
@@ -217,6 +219,8 @@ export class WorkspaceDocument {
   private parked = false
   /** A take the jobs process imported, landing in the index in steps. */
   private takeApply: Landing | null = null
+  /** Whether the log said once that this document, joined before lineages, writes no base. */
+  private lineageless = false
 
   constructor(
     private db: Database,
@@ -247,7 +251,8 @@ export class WorkspaceDocument {
     this.triggers.install()
     try {
       // Its part in the role (`role.ts`) kept as it stands.
-      this.folder.writeDevice({ ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: 'desktop' })
+      const l = this.lineage()
+      this.folder.writeDevice({ ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: 'desktop', ...(l === null ? {} : { seed: l.seed, seededAt: l.at }) })
     } catch (err) {
       console.error('[document] the device file could not be written:', err)
     }
@@ -283,58 +288,13 @@ export class WorkspaceDocument {
    */
   private join(base: BaseManifest): void {
     const start = performance.now()
-    let buckets = 0
-    for (let pack = 0; pack < base.packs; pack++) {
-      const records = this.folder.readPack(base, pack)
-      this.store.transaction(() => {
-        // A bucket's snapshot, then what it held still waiting for an operation it builds on.
-        const replaced = new Set<number>()
-        for (const [b, bytes] of records) {
-          if (!replaced.has(b)) {
-            this.store.replace(b, bytes)
-            replaced.add(b)
-          } else {
-            this.store.doc(b).import(bytes)
-            this.store.keepTaken(b, [bytes])
-          }
-        }
-        buckets += replaced.size
-      })
-    }
-    // Each bucket's version as the base holds it, where a log changes it.
-    const based = new Map<number, Loro.OpId[]>()
-    let records = 0
-    for (const device of [this.identity.id, ...this.folder.others()]) {
-      for (const log of this.folder.logs(device)) {
-        let got: ReturnType<DocumentFolder['readLogFrom']>
-        try {
-          got = this.folder.readLogFrom(log.path, 0)
-        } catch (err) {
-          // Not yet whole: the next take reads it.
-          console.error(`[document] a log of ${device} could not be read as this computer joined:`, err)
-          continue
-        }
-        const byBucket = new Map<number, Uint8Array[]>()
-        for (const [b, bytes] of got.records) {
-          const list = byBucket.get(b)
-          if (list === undefined) byBucket.set(b, [bytes])
-          else list.push(bytes)
-          if (device !== this.identity.id) this.hear(device, bytes)
-        }
-        this.store.transaction(() => {
-          for (const [b, updates] of byBucket) {
-            const doc = this.store.doc(b)
-            if (!based.has(b)) based.set(b, doc.frontiers())
-            doc.importBatch(updates)
-            this.store.keepTaken(b, updates)
-          }
-        })
-        records += got.records.length
-        if (device !== this.identity.id) this.store.setHeard(device, log.day, { size: log.size, mtime: log.mtime, offset: got.end, folded: got.folded ? 1 : 0 })
-      }
-      this.store.trim()
-    }
+    const { based, buckets, records } = importBase(this.store, this.folder, base, [this.identity.id, ...this.folder.others()], (device, bytes) => {
+      this.hear(device, bytes)
+    })
     this.store.setMeta('seeded', '1')
+    this.store.setMeta('seed', base.seed)
+    this.store.setMeta('seededAt', String(base.seededAt))
+    this.publishLineage()
     const named = this.filesHeldWith(base.version)
     this.holdBase(base.version)
     if (named) this.sinceBase(based)
@@ -648,8 +608,27 @@ export class WorkspaceDocument {
     this.seeding = null
     this.store.setMeta('seeded', '1')
     this.store.setMeta('seed', s.peer.toString())
+    this.store.setMeta('seededAt', String(this.now()))
     this.store.setMeta('files', filesSignature(this.db))
+    this.publishLineage()
     if (this.writes()) this.startBase()
+  }
+
+  /** The document's lineage (`lineage.ts`, #1378): its seed's peer and when it was made; null for one joined before lineages. */
+  lineage(): Lineage | null {
+    const seed = this.store.meta('seed')
+    return seed === null ? null : { seed, at: Number(this.store.meta('seededAt') ?? 0) }
+  }
+
+  /** The lineage named in the device file, for the other computers' role and rejoin. */
+  publishLineage(): void {
+    const l = this.lineage()
+    if (l === null) return
+    try {
+      this.folder.writeDevice({ ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: 'desktop', seed: l.seed, seededAt: l.at })
+    } catch (err) {
+      console.error('[document] the device file could not be written:', err)
+    }
   }
 
   /**
@@ -1467,7 +1446,7 @@ export class WorkspaceDocument {
    */
   private keepBase(): void {
     if (this.seeding !== null || this.basing !== null) return
-    const base = this.folder.latestBase()
+    const base = this.folder.latestBase(this.lineage() ?? undefined)
     if (this.writes()) {
       let past = 0
       for (const device of [this.identity.id, ...this.folder.others()]) {
@@ -1493,6 +1472,11 @@ export class WorkspaceDocument {
 
   /** The base begun, naming how far it holds each device's log: as far as the index has taken it. */
   private startBase(): void {
+    if (this.lineage() === null) {
+      if (!this.lineageless) console.warn('[document] this document has no lineage; it writes no base')
+      this.lineageless = true
+      return
+    }
     const at = this.now()
     const stamp = new Date(at).toISOString().replace(/[-:]/gu, '').replace(/\.\d+Z$/u, 'Z')
     const version = `${stamp}-${this.identity.id.slice(0, 8)}`
@@ -1523,6 +1507,7 @@ export class WorkspaceDocument {
     b.next++
     if (b.next * PACK_BUCKETS < this.store.n) return
     this.basing = null
+    const lineage = this.lineage() ?? { seed: '', at: 0 }
     this.folder.finishBase({
       version: b.version,
       buckets: this.store.n,
@@ -1531,6 +1516,8 @@ export class WorkspaceDocument {
       by: this.identity.id,
       logs: b.logs,
       sizes: b.sizes,
+      seed: lineage.seed,
+      seededAt: lineage.at,
     })
     this.holdBase(b.version)
   }

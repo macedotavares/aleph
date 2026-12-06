@@ -1011,7 +1011,15 @@ when it seeded the files they seeded: a seed reaches no log, so each computer's
 edits build on a seed the other lacks and wait there as pending, and neither
 takes the other's writes (known: #1378, `devices-seeded-apart.test.ts`). A
 manifest from before the sizes reads as not whole, and the
-writer writes a new base at its next upkeep. A pack the manifest names that is
+writer writes a new base at its next upkeep. A document names its lineage
+(`document/lineage.ts`, backlog #1378): the seed's peer and when the seed was made,
+`seed` and `seededAt` in its store's meta, its base's manifest and its `device.json`.
+A seed records its own, a join copies the base's. A manifest that names no lineage
+reads as not whole. Of the whole bases, the newest of the oldest lineage is the one
+a computer joins (`baseState`), a base's `finishBase` keeps any whole base of an
+older lineage, and the writer's upkeep counts its own lineage's bases
+(`latestBase(lineage)`). A store with a seed and no time reads its time as 0; one
+with no seed (joined before lineages) has none and writes no base. A pack the manifest names that is
 missing is an error (`readPack` throws), so a join never reads on past it.
 A write the org files don't hold reaches the log once the writes pause.
 `devices.test.ts` holds two devices alike after each crossing of a walk,

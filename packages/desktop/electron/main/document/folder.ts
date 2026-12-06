@@ -3,7 +3,7 @@
 //
 //   .aleph/devices/<device>/device.json          its name, its kind, its part in the role (§6)
 //   .aleph/devices/<device>/log/2026-11/05.loro  its updates of a day
-//   .aleph/document/<version>/manifest.json      the base: the version it holds, and each pack's size
+//   .aleph/document/<version>/manifest.json      the base: the version it holds, its lineage, and each pack's size
 //   .aleph/document/<version>/pack-00.loro …     … and the whole document, 64 packs
 //
 // Every file has one writer: a device writes only into its own folder, and
@@ -17,6 +17,7 @@
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { wallTime } from '@aleph/shared'
+import { olderLineage, type Lineage } from './lineage.js'
 import type { Tenure } from './role.js'
 
 const ALEPH_DIR = '.aleph'
@@ -69,6 +70,9 @@ export interface DeviceFile {
   seen?: number
   used?: number
   writes?: Tenure | null
+  /** The lineage of its document (`lineage.ts`, #1378): its seed's peer, and when that seed was made. */
+  seed?: string
+  seededAt?: number
 }
 
 /** The base's manifest. */
@@ -82,6 +86,9 @@ export interface BaseManifest {
   logs: Record<string, string>
   /** Each pack's size in bytes, by its number: a base is whole once every pack is there at its size. */
   sizes: number[]
+  /** The lineage the base holds (`lineage.ts`, #1378): its seed's peer, and when that seed was made. */
+  seed: string
+  seededAt: number
 }
 
 /**
@@ -147,6 +154,8 @@ export class DocumentFolder {
         ...(typeof read.seen === 'number' ? { seen: read.seen } : {}),
         ...(typeof read.used === 'number' ? { used: read.used } : {}),
         ...(isTenure(read.writes) ? { writes: read.writes } : {}),
+        ...(typeof read.seed === 'string' ? { seed: read.seed } : {}),
+        ...(typeof read.seededAt === 'number' ? { seededAt: read.seededAt } : {}),
       }
     } catch (err) {
       // why: a device that wrote no file yet has no facts; a file that won't read or parse is printed, since its tenure goes unheard.
@@ -263,38 +272,70 @@ export class DocumentFolder {
     rmSync(path, { force: true })
   }
 
+  /**
+   * This device's logs retired once it joined another lineage (#1378): the
+   * days before the one `at` falls on removed, and that day's written again
+   * empty and folded, so another device reads it whole again from its start
+   * and finds only what comes after.
+   */
+  retireLogs(at: number, zone: string): void {
+    const today = this.logFile(at, zone)
+    for (const log of this.logs()) if (log.day < today.day) this.removeLog(log.path)
+    if (existsSync(today.path)) this.writeFolded(today.path, [])
+  }
+
   // --- the base -----------------------------------------------------------------
 
-  /** The newest whole base, or null: a base whose packs have not all arrived reads as none. */
-  latestBase(): BaseManifest | null {
-    const state = this.baseState()
-    return state.kind === 'whole' ? state.manifest : null
+  /**
+   * The base a computer joins (`baseState`'s whole one), or null: a base whose
+   * packs have not all arrived reads as none. With `lineage`, that lineage's
+   * newest whole base: the writer's upkeep counts its own.
+   */
+  latestBase(lineage?: Lineage): BaseManifest | null {
+    if (lineage === undefined) {
+      const state = this.baseState()
+      return state.kind === 'whole' ? state.manifest : null
+    }
+    for (const v of this.versions()) {
+      const found = this.baseFound(v)
+      if (found.kind === 'whole' && found.manifest.seed === lineage.seed) return found.manifest
+    }
+    return null
   }
 
   /**
-   * The bases as they stand (`BaseState`), newest first. A base is whole when
-   * its manifest reads, names a size for each of its packs, and each pack is
-   * there at that size: sync tools land a file whole through a rename, so a
-   * pack at its size is the pack written. A manifest with no sizes, from
-   * before they were written, reads as not whole; the writer writes a new
-   * base at its next upkeep.
+   * The bases as they stand (`BaseState`). A base is whole when its manifest
+   * reads, names its lineage and a size for each of its packs, and each pack
+   * is there at that size: sync tools land a file whole through a rename, so
+   * a pack at its size is the pack written. A manifest with no sizes or no
+   * lineage, from before they were written, reads as not whole; the writer
+   * writes a new base at its next upkeep. Of the whole ones, the newest of
+   * the oldest lineage (#1378): the workspace's, which a computer seeded
+   * apart joins.
    */
   baseState(): BaseState {
-    let versions: string[]
+    let whole: BaseManifest | null = null
+    let arriving: BaseState | null = null
+    for (const v of this.versions()) {
+      const found = this.baseFound(v)
+      if (found.kind === 'whole') {
+        // Newest first: a version replaces the one held only when its lineage is older.
+        if (whole === null || olderBase(found.manifest, whole)) whole = found.manifest
+      } else arriving ??= found
+    }
+    if (whole !== null) return { kind: 'whole', manifest: whole }
+    return arriving ?? { kind: 'none' }
+  }
+
+  /** The bases' versions, newest first, partials left out. */
+  private versions(): string[] {
     try {
-      versions = readdirSync(this.documentDir).filter(v => !v.endsWith('.partial') && !v.startsWith('.')).sort().reverse()
+      return readdirSync(this.documentDir).filter(v => !v.endsWith('.partial') && !v.startsWith('.')).sort().reverse()
     } catch (err) {
       // why: a folder no device has seeded yet has no base; any other failure is printed, since the folder then reads as holding none.
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error('[document] the bases could not be listed:', err)
-      return { kind: 'none' }
+      return []
     }
-    let arriving: BaseState | null = null
-    for (const v of versions) {
-      const found = this.baseFound(v)
-      if (found.kind === 'whole') return found
-      arriving ??= found
-    }
-    return arriving ?? { kind: 'none' }
   }
 
   /** One base, whole or still arriving. */
@@ -316,7 +357,7 @@ export class DocumentFolder {
         if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] pack ${String(p)} of base ${version} could not be read:`, err)
       }
     }
-    if (manifest !== null && sizes !== null && here === manifest.packs) return { kind: 'whole', manifest }
+    if (manifest !== null && sizes !== null && namesLineage(manifest) && here === manifest.packs) return { kind: 'whole', manifest }
     return { kind: 'arriving', here, total: manifest?.packs ?? null }
   }
 
@@ -343,13 +384,22 @@ export class DocumentFolder {
     rmSync(join(this.documentDir, `${version}.partial`), { recursive: true, force: true })
   }
 
-  /** The base complete: its manifest written, it takes its name, and the older ones go. */
+  /**
+   * The base complete: its manifest written, it takes its name, and the
+   * others go, partials too, but for a whole base of an older lineage
+   * (#1378): the workspace's, which a computer seeded apart joins.
+   */
   finishBase(manifest: BaseManifest): void {
     const partial = join(this.documentDir, `${manifest.version}.partial`)
     writeFileSync(join(partial, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
     renameSync(partial, join(this.documentDir, manifest.version))
     for (const v of readdirSync(this.documentDir)) {
-      if (v !== manifest.version) rmSync(join(this.documentDir, v), { recursive: true, force: true })
+      if (v === manifest.version) continue
+      if (!v.endsWith('.partial') && !v.startsWith('.')) {
+        const found = this.baseFound(v)
+        if (found.kind === 'whole' && olderBase(found.manifest, manifest)) continue
+      }
+      rmSync(join(this.documentDir, v), { recursive: true, force: true })
     }
   }
 
@@ -371,6 +421,16 @@ export class DocumentFolder {
     if (!existsSync(path)) throw new Error(`pack ${String(pack)} of base ${manifest.version} is missing`)
     return decodeRecords(readFileSync(path))
   }
+}
+
+/** Whether a manifest names its lineage (#1378): one from before lineages reads as not whole. */
+function namesLineage(m: BaseManifest): boolean {
+  return typeof m.seed === 'string' && typeof m.seededAt === 'number'
+}
+
+/** Whether base `a`'s lineage was seeded before base `b`'s. */
+function olderBase(a: BaseManifest, b: BaseManifest): boolean {
+  return olderLineage({ seed: a.seed, at: a.seededAt }, { seed: b.seed, at: b.seededAt })
 }
 
 /** A tenure as a device's file holds it, checked: a file another build wrote may hold anything. */

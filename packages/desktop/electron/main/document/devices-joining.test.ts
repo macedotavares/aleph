@@ -51,3 +51,22 @@ describe('a computer new to the workspace, while the base arrives', () => {
     )
   })
 })
+
+describe("a document's lineage (#1378)", () => {
+  it("a computer that seeds records its seed and when, and one that joins records the base's, in the store and the device file", async () => {
+    await withDevices((a, b) => {
+      const seed = a.doc.store.meta('seed')
+      expect(seed).not.toBeNull()
+      expect(a.doc.store.meta('seededAt')).toBe(String(a.clock.now))
+      expect(a.doc.lineage()).toEqual({ seed, at: a.clock.now })
+      const base = a.doc.folder.latestBase()
+      expect(base).toMatchObject({ seed, seededAt: a.clock.now })
+      expect(a.doc.folder.readDevice(a.doc.identity.id)).toMatchObject({ seed, seededAt: a.clock.now })
+      // The second joined the first's base.
+      expect(b.doc.joined).not.toBeNull()
+      expect(b.doc.store.meta('seed')).toBe(seed)
+      expect(b.doc.store.meta('seededAt')).toBe(String(a.clock.now))
+      expect(b.doc.folder.readDevice(b.doc.identity.id)).toMatchObject({ seed, seededAt: a.clock.now })
+    })
+  })
+})

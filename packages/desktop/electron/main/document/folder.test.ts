@@ -2,7 +2,7 @@
 // manifest names is there at the size the manifest gives it; a base whose packs are still arriving reads as none.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DocumentFolder, type BaseManifest } from './folder.js'
@@ -24,12 +24,12 @@ afterEach(() => {
 const documentDir = () => join(root, '.aleph', 'document')
 const packPath = (version: string, pack: number) => join(documentDir(), version, `pack-${String(pack).padStart(2, '0')}.loro`)
 
-/** A base of 64 packs written as the writer writes one, each pack holding a bucket of its own. */
-function writeBase(version: string): BaseManifest {
+/** A base of 64 packs written as the writer writes one, each pack holding a bucket of its own, of the lineage `seed` seeded at `seededAt`. */
+function writeBase(version: string, seed = '11', seededAt = 1000): BaseManifest {
   folder.beginBase(version)
   const sizes: number[] = []
   for (let p = 0; p < PACKS; p++) sizes.push(folder.writePack(version, p, [[p * PACKS, new Uint8Array([1, 2, 3, p])]]))
-  const manifest: BaseManifest = { version, buckets: PACKS * PACKS, packs: PACKS, made: 0, by: 'device-a', logs: {}, sizes }
+  const manifest: BaseManifest = { version, buckets: PACKS * PACKS, packs: PACKS, made: 0, by: 'device-a', logs: {}, sizes, seed, seededAt }
   folder.finishBase(manifest)
   return manifest
 }
@@ -79,9 +79,76 @@ describe('baseState', () => {
     expect(folder.baseState()).toEqual({ kind: 'whole', manifest: older })
   })
 
+  it('reads a manifest that names no lineage as arriving (#1378)', () => {
+    const manifest = writeBase('20261101T000000Z-aaaaaaaa')
+    writeFileSync(join(documentDir(), manifest.version, 'manifest.json'), JSON.stringify({ ...manifest, seed: undefined, seededAt: undefined }))
+    expect(folder.baseState()).toEqual({ kind: 'arriving', here: 64, total: 64 })
+    expect(folder.latestBase()).toBeNull()
+  })
+
+  it("picks the older lineage's base, even where the newer lineage's version is newer (#1378)", () => {
+    const older = writeBase('20261101T000000Z-aaaaaaaa', '11', 1000)
+    // A computer that seeded apart later wrote a base of its own, in a version that sorts after.
+    const newer = writeBase('20261201T000000Z-bbbbbbbb', '22', 2000)
+    expect(readdirSync(documentDir()).sort()).toEqual([older.version, newer.version])
+    expect(folder.baseState()).toEqual({ kind: 'whole', manifest: older })
+    expect(folder.latestBase()).toEqual(older)
+    expect(folder.latestBase({ seed: '22', at: 2000 })).toEqual(newer)
+  })
+
+  it("names a lineage's newest whole base (#1378)", () => {
+    const first = writeBase('20261101T000000Z-aaaaaaaa', '11', 1000)
+    expect(folder.latestBase({ seed: '11', at: 1000 })).toEqual(first)
+    const second = writeBase('20261201T000000Z-aaaaaaaa', '11', 1000)
+    expect(folder.latestBase({ seed: '11', at: 1000 })).toEqual(second)
+    expect(folder.latestBase({ seed: '33', at: 0 })).toBeNull()
+  })
+
   it('reads a folder with no document as none', () => {
     expect(folder.baseState()).toEqual({ kind: 'none' })
     expect(folder.latestBase()).toBeNull()
+  })
+})
+
+describe('finishBase', () => {
+  it("keeps an older lineage's whole base, and removes its own older version and a partial (#1378)", () => {
+    const theirs = writeBase('20261101T000000Z-aaaaaaaa', '11', 1000)
+    const mineBefore = writeBase('20261102T000000Z-bbbbbbbb', '22', 2000)
+    folder.beginBase('20261103T000000Z-cccccccc')
+    const mine = writeBase('20261104T000000Z-bbbbbbbb', '22', 2000)
+    expect(existsSync(join(documentDir(), mineBefore.version))).toBe(false)
+    expect(readdirSync(documentDir()).sort()).toEqual([theirs.version, mine.version])
+  })
+
+  it("of the oldest lineage, removes a newer lineage's base", () => {
+    const newer = writeBase('20261101T000000Z-bbbbbbbb', '22', 2000)
+    const older = writeBase('20261102T000000Z-aaaaaaaa', '11', 1000)
+    expect(existsSync(join(documentDir(), newer.version))).toBe(false)
+    expect(readdirSync(documentDir())).toEqual([older.version])
+  })
+})
+
+describe('the device file', () => {
+  it('reads the lineage a device names (#1378)', () => {
+    folder.writeDevice({ name: 'Mac', kind: 'desktop', seed: '42', seededAt: 7 })
+    expect(folder.readDevice('device-a')).toEqual({ name: 'Mac', kind: 'desktop', seed: '42', seededAt: 7 })
+    folder.writeDevice({ name: 'Mac', kind: 'desktop' })
+    expect(folder.readDevice('device-a')).toEqual({ name: 'Mac', kind: 'desktop' })
+  })
+})
+
+describe('retireLogs', () => {
+  it("removes a past day's log and leaves today's folded with no records (#1378)", () => {
+    const zone = 'UTC'
+    const yesterday = Date.UTC(2026, 10, 4, 12)
+    const today = Date.UTC(2026, 10, 5, 12)
+    folder.append([[1, new Uint8Array([1])]], yesterday, zone)
+    folder.append([[2, new Uint8Array([2])]], today, zone)
+    expect(folder.logs().map((l) => l.day)).toEqual(['2026-11/04', '2026-11/05'])
+    folder.retireLogs(today, zone)
+    expect(folder.logs().map((l) => l.day)).toEqual(['2026-11/05'])
+    const log = folder.logFile(today, zone)
+    expect(folder.readLog(log.path)).toEqual({ folded: true, records: [] })
   })
 })
 
