@@ -78,6 +78,7 @@ declare global {
       triggerPaste(): Promise<void>
       getOrgPath(): Promise<string>
       getWorkspaceStatus(): Promise<{ path: string | null; dir: string | null; status: string }>
+      skipBaseWait(): Promise<void>
       openWorkspaceDir(dir: string): Promise<void>
       createWorkspace(dir: string): Promise<void>
       listRecentWorkspaces(): Promise<RecentWorkspace[]>

@@ -445,6 +445,9 @@ function bootstrap(): void {
     appDataDir,
     preferences,
     getWorkspaceStatus: () => current.getStatus(),
+    skipBaseWait: () => {
+      current.skipBaseWait()
+    },
     takeLeftOut: () => current.takeLeftOut(),
     getWorkspaceDir: () => current.getStatus().dir,
     getOrgPath: () => current.getOrgPath(),

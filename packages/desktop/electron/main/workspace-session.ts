@@ -39,6 +39,7 @@ import { fileZone, homeTimeZone, keepSettingsIn, settingsFromIndex, writeSetting
 import { acquireWorkspaceLock } from './workspace-lock.js'
 import { keptIndexZone, openWorkspaceIndex, rebuildNeeded } from './open-workspace.js'
 import { owedWaiting, startOwedSettle } from './open-settle.js'
+import { type BaseWait, baseComing, baseWaitLimit, openedBoth, startBaseWait } from './base-wait.js'
 import { writeStartupError } from './startup-log.js'
 import type { OpenedByJob } from './open-job.js'
 import type { StartRebuild } from './rebuild-behind.js'
@@ -73,7 +74,12 @@ export type { StartSemanticIndex, StartSearchRuns, StartSnapshots, StartPlaces, 
 export interface OpenRequest {
   /** Build the index again from the file, whatever its record says. */
   rebuild?: boolean
+  /** The open after the wait for the workspace's base (`./base-wait.ts`): it waits no more, and may join in the jobs process. */
+  waitedForBase?: boolean
 }
+
+/** How often the wait for the workspace's base reads the folder, ms. */
+const BASE_POLL_MS = 1000
 
 /**
  * Hears the files in the folder that the layout doesn't name, which the load
@@ -111,6 +117,8 @@ export interface WorkspaceSession {
   takeLeftOut(): string[]
   /** Whether this computer writes the folder's files now (EA13b, `document/role.ts`). */
   writesFiles(): boolean
+  /** The person's skip of the wait for the workspace's base: the open goes on now (#1378, `./base-wait.ts`). */
+  skipBaseWait(): void
 }
 
 export function createWorkspaceSession(
@@ -166,6 +174,8 @@ export function createWorkspaceSession(
   let toldLeftOut = new Set<string>()
   /** The ones no window has heard of yet, for the next to ask (`takeLeftOut`). */
   let pendingLeftOut: string[] = []
+  /** The wait for the workspace's base, while it runs: the window's skip ends it. */
+  let baseWait: BaseWait | null = null
 
   /** Tell the files in `paths` the layout doesn't name that no window has heard of. */
   const noticeLeftOut = (paths: Iterable<string>) => {
@@ -208,12 +218,6 @@ export function createWorkspaceSession(
     opening = { token, run, lock, folder, ...first }
     status = { path: next.path, dir: next.dir, status: 'opening' }
     onStatus(statusNow())
-    /** The lock handed to the continuation, let go when it was not consumed (a throw before the lock step). */
-    const letHeldGo = () => {
-      if (heldLock === null) return
-      heldLock.release()
-      heldLock = null
-    }
     void run.done.then(result => {
       if (opening?.token !== token) return
       const o = opening
@@ -230,6 +234,82 @@ export function createWorkspaceSession(
       }
       letHeldGo()
       onStatus(statusNow())
+    })
+    return true
+  }
+
+  /** The lock handed to a continuation, let go when the open did not take it. */
+  function letHeldGo(): void {
+    if (heldLock === null) return
+    heldLock.release()
+    heldLock = null
+  }
+
+  /**
+   * A computer new to the workspace waits for the workspace's base (#1365,
+   * #1378, docs/plans/seeded-apart-rejoin.md, step 5): a base whole is joined
+   * in the jobs process at once; a base arriving, or another computer's folder
+   * with none yet, holds the open on the opening state until the base is
+   * whole, the person skips, or the limit runs out. The continuation re-enters
+   * `open` with the lock and `waitedForBase`. A switch or a quit stops the
+   * wait (`close`), which lets the lock go. True when the open goes on later.
+   */
+  function waitForBaseFirst(
+    next: WorkspaceStatus,
+    at: { folder: string; dir: string; lock: { release: () => void }; builtByJob: OpenedByJob | null },
+  ): boolean {
+    const { folder, dir, lock } = at
+    const limitMs = baseWaitLimit()
+    mkdirSync(dir, { recursive: true })
+    const device = deviceIdentity(dir).id
+    const coming = baseComing(dir, folder, device)
+    if (coming.kind === 'none' || (coming.kind !== 'whole' && limitMs === 0)) return false
+    const goOn = () => {
+      heldLock = { folder, release: lock.release }
+      // What the job before the wait built, which the open after it reads (`builtByJob`).
+      jobOpened = at.builtByJob
+      try {
+        open(next, { waitedForBase: true })
+      } catch (err) {
+        console.error('[startup] the workspace failed to open after the wait for its base:', err)
+      }
+      // Not consumed (a throw before the lock step): let it go.
+      letHeldGo()
+      jobOpened = null
+      onStatus(statusNow())
+    }
+    if (coming.kind === 'whole') {
+      goOn()
+      return true
+    }
+    const token = {}
+    // Its first report comes before the window hears of the opening.
+    let first: OpeningProgress = { phase: 'base' }
+    const wait = startBaseWait({
+      dir,
+      folder,
+      device,
+      limitMs,
+      pollMs: BASE_POLL_MS,
+      heard: progress => {
+        if (opening === null) {
+          first = progress
+          return
+        }
+        if (opening.token !== token) return
+        opening.progress = progress
+        onStatus(statusNow())
+      },
+    })
+    baseWait = wait
+    opening = { token, run: wait.run, lock, folder, progress: first }
+    status = { path: next.path, dir: next.dir, status: 'opening' }
+    onStatus(statusNow())
+    void wait.run.done.then(result => {
+      if (baseWait === wait) baseWait = null
+      if (opening?.token !== token || !result.ok) return
+      opening = null
+      goOn()
     })
     return true
   }
@@ -284,7 +364,7 @@ export function createWorkspaceSession(
     // the window shows the opening state with how far the job has got, and
     // the continuation re-enters here once it lands, where it finds a kept
     // index and a joined document.
-    if (jobs !== undefined && handed === null && (rebuildNeeded(dir, zone, request.rebuild === true) || joinWaiting(dir, folder))) {
+    if (jobs !== undefined && (handed === null || request.waitedForBase === true) && (rebuildNeeded(dir, zone, request.rebuild === true) || joinWaiting(dir, folder))) {
       console.log(`[startup] ${folder}: the index can only be rebuilt; the jobs process builds it`)
       const token = {}
       const run = jobs.run(
@@ -314,9 +394,10 @@ export function createWorkspaceSession(
         const opened = result.opened ?? null
         if (opened !== null) console.log(`[startup] the jobs process built the index in ${opened.ms} ms (${opened.path})`)
         heldLock = { folder, release: o.lock.release }
-        jobOpened = opened
+        // A join after the wait for the base: what the job before the wait built rides along.
+        jobOpened = openedBoth(builtByJob, opened)
         try {
-          open(next, {})
+          open(next, request.waitedForBase === true ? { waitedForBase: true } : {})
         } catch (err) {
           console.error('[startup] the workspace failed to open on the index the jobs process built:', err)
         }
@@ -330,6 +411,7 @@ export function createWorkspaceSession(
       })
       return
     }
+    if (request.waitedForBase !== true && waitForBaseFirst(next, { folder, dir, lock, builtByJob })) return
     if (handed === null && request.rebuild !== true && settleOwedFirst(next, folder, dir, lock)) return
     // The trash file's text rides along (EA4); a past version, read for
     // History, has none. And the note a rename's catch-up left in the
@@ -678,5 +760,8 @@ export function createWorkspaceSession(
       return files
     },
     writesFiles: () => current?.role.writing ?? false,
+    skipBaseWait: () => {
+      baseWait?.skip()
+    },
   }
 }

@@ -188,6 +188,7 @@ const api = {
   getOrgPath: (): Promise<string> => ipcRenderer.invoke('aleph:get_org_path'),
   getWorkspaceStatus: (): Promise<{ path: string | null; dir: string | null; status: string }> =>
     ipcRenderer.invoke('aleph:get_workspace_status'),
+  skipBaseWait: (): Promise<void> => ipcRenderer.invoke('aleph:skip_base_wait'),
   openWorkspaceDir: (dir: string): Promise<void> =>
     ipcRenderer.invoke('aleph:open_workspace_dir', dir),
   createWorkspace: (dir: string): Promise<void> =>

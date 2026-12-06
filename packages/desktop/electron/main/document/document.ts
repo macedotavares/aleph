@@ -157,14 +157,14 @@ export function documentSeeded(dir: string): boolean {
 }
 
 /**
- * Whether the workspace's document waits for a join (§8): this computer's isn't seeded while the folder holds a base
- * another wrote, whole or still arriving. The session hands such an open to the jobs process (EA15b part 8b), read
+ * Whether the workspace's document waits for a join (§8): this computer's isn't seeded while the folder holds a whole
+ * base another wrote (one arriving is waited for first, `base-wait.ts`). The session hands such an open to the jobs process (EA15b part 8b), read
  * here without opening the session's stores; anything unreadable answers false, and the open settles it in place.
  */
 export function joinWaiting(dir: string, folder: string): boolean {
   try {
     if (documentSeeded(dir)) return false
-    return new DocumentFolder(folder, 'probe').baseState().kind !== 'none'
+    return new DocumentFolder(folder, 'probe').baseState().kind === 'whole'
   } catch { // why: a probe; anything unreadable answers false, and the open settles the join in place.
     return false
   }

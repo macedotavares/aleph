@@ -81,6 +81,8 @@ export interface IpcDeps {
   getCtx: () => Ctx | null
   appDataDir: string
   getWorkspaceStatus: () => WorkspaceStatus
+  /** The person's skip of the opening card's wait for the workspace's base (#1378). */
+  skipBaseWait: () => void
   /** The files the load left out that no window has heard of yet (EA12a). */
   takeLeftOut?: () => string[]
   /** The open workspace's folder; null while none is open. */
@@ -377,6 +379,9 @@ export function registerIpc(deps: IpcDeps): void {
 
   handleFromApp('aleph:get_org_path', () => deps.getOrgPath())
   handleFromApp('aleph:get_workspace_status', () => deps.getWorkspaceStatus())
+  handleFromApp('aleph:skip_base_wait', () => {
+    deps.skipBaseWait()
+  })
   handleFromApp('aleph:take_left_out_files', () => deps.takeLeftOut?.() ?? [])
   // A folder with no settings yet starts from the open workspace's (V2).
   handleFromApp('aleph:open_workspace_dir', (_e, dir: string) =>

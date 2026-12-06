@@ -5,7 +5,7 @@
 // file text: the job does, and the continuation finds a kept index.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { globSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { globSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WorkspaceStatus } from '@aleph/shared'
@@ -417,6 +417,7 @@ describe('the first open through the jobs process', () => {
   })
 
   it('a computer that seeded apart joins again through the take job, and the window hears it as a device take (#1378)', async () => {
+    // The base held away: the second computer must not wait on it, and seeds its own document.
     vi.stubEnv('ALEPH_BASE_WAIT_MS', '0')
     try {
       // Computer A opens, writes, and leaves a base in the folder.
@@ -457,4 +458,132 @@ describe('the first open through the jobs process', () => {
       vi.unstubAllEnvs()
     }
   }, 60_000)
+})
+
+describe('a computer new to the folder waits for the base (#1365, #1378)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  const probe = () => new DocumentFolder(folder, 'probe')
+  /** The seed each device's file names, by device. */
+  const seeds = () => new Map(probe().others().map(d => [d, probe().readDevice(d)?.seed]))
+
+  /** Computer A opens the folder, writes, leaves a whole base, and closes. Its base. */
+  async function firstWithBase(): Promise<{ seed: string; version: string; device: string }> {
+    const a = sessionOn(hostHere().host, [], [], join(root, 'app-a'))
+    a.open(status())
+    await ready(a)
+    const ctx = a.getCtx()
+    if (ctx === null) throw new Error('computer A has no workspace open')
+    createBlock(ctx, 'Written on the first computer', null, HOME, positionAfterLast(ctx.db, HOME))
+    a.flush()
+    await vi.waitFor(
+      () => {
+        expect(probe().latestBase()).not.toBeNull()
+      },
+      { timeout: 10_000 },
+    )
+    a.close()
+    const base = probe().latestBase()
+    const [device] = probe().others()
+    if (base === null || device === undefined) throw new Error('computer A left no base')
+    return { seed: base.seed, version: base.version, device }
+  }
+
+  /** Computer B, with its own app data, opening the folder; the statuses it told. */
+  function second(): { b: WorkspaceSession; statuses: WorkspaceStatus[] } {
+    const statuses: WorkspaceStatus[] = []
+    const b = sessionOn(hostHere().host, statuses, [], join(root, 'app-b'))
+    session = b
+    b.open(status())
+    return { b, statuses }
+  }
+
+  /** B's own seed, once its device file names one. */
+  async function seedOfB(a: string): Promise<string | undefined> {
+    let seed: string | undefined
+    await vi.waitFor(
+      () => {
+        const other = [...seeds()].find(([d]) => d !== a)
+        expect(other?.[1]).toBeDefined()
+        seed = other?.[1]
+      },
+      { timeout: 10_000 },
+    )
+    return seed
+  }
+
+  const baseHeard = (statuses: WorkspaceStatus[]) => statuses.some(s => s.progress?.phase === 'base')
+
+  it('waits on the opening state while a base arrives, and joins it in the job once whole', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '10000')
+    const a = await firstWithBase()
+    const pack = join(folder, '.aleph', 'document', a.version, 'pack-05.loro')
+    renameSync(pack, join(root, 'pack-05.loro'))
+    const { b, statuses } = second()
+    await vi.waitFor(
+      () => {
+        expect(b.getStatus()).toMatchObject({ status: 'opening', progress: { phase: 'base', done: 63, total: 64, unit: 'files' } })
+      },
+      { timeout: 5000 },
+    )
+    renameSync(join(root, 'pack-05.loro'), pack)
+    await ready(b)
+    const join_ = statuses.findIndex(s => s.progress?.phase === 'join')
+    expect(join_, 'the join ran in the job').toBeGreaterThan(statuses.findIndex(s => s.progress?.phase === 'base'))
+    expect(await seedOfB(a.device), 'B joined A’s document').toBe(a.seed)
+  }, 30_000)
+
+  it('skipped, it starts its own document at once', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '60000')
+    const a = await firstWithBase()
+    renameSync(join(folder, '.aleph', 'document'), join(root, 'held-base'))
+    const { b } = second()
+    await vi.waitFor(
+      () => {
+        expect(b.getStatus()).toMatchObject({ status: 'opening', progress: { phase: 'base' } })
+      },
+      { timeout: 5000 },
+    )
+    b.skipBaseWait()
+    await ready(b)
+    const seed = await seedOfB(a.device)
+    expect(seed, 'B seeded its own document').not.toBe(a.seed)
+  }, 30_000)
+
+  it('runs out at its limit', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '1500')
+    await firstWithBase()
+    renameSync(join(folder, '.aleph', 'document'), join(root, 'held-base'))
+    const started = performance.now()
+    const { b, statuses } = second()
+    await ready(b)
+    expect(baseHeard(statuses)).toBe(true)
+    expect(performance.now() - started).toBeGreaterThanOrEqual(1400)
+  }, 30_000)
+
+  it('a computer whose document is seeded never waits', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '60000')
+    const a = await firstWithBase()
+    const first = second()
+    await ready(first.b)
+    expect(await seedOfB(a.device)).toBe(a.seed)
+    first.b.close()
+    // The base away again: a computer with no document of its own would wait for it.
+    renameSync(join(folder, '.aleph', 'document'), join(root, 'held-base'))
+    const { b, statuses } = second()
+    await ready(b)
+    expect(baseHeard(statuses)).toBe(false)
+  }, 30_000)
+
+  it('a phone’s folder alone is no sign of a base', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '60000')
+    const phone = join(folder, '.aleph', 'devices', 'phone-1')
+    mkdirSync(phone, { recursive: true })
+    writeFileSync(join(phone, 'device.json'), JSON.stringify({ name: 'A phone', kind: 'phone' }))
+    const { b, statuses } = second()
+    await ready(b)
+    expect(baseHeard(statuses)).toBe(false)
+  })
 })

@@ -33,7 +33,9 @@ export type CountUnit = 'nodes' | 'files' | 'changes'
 /**
  * How far an `opening` workspace's job has got (EA15d, §4.1): its phase, and
  * a count where the phase has one whose loop is the phase's work, in `unit`.
- * The opening card's words are the window's (`status-words.ts`).
+ * Phase `base` is the wait for the workspace's base (#1378), counted in the
+ * base's files while they arrive. The opening card's words are the window's
+ * (`status-words.ts`).
  */
 export interface OpeningProgress {
   phase: string
