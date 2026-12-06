@@ -7740,10 +7740,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 42
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
+      "count": 15
     },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
@@ -8482,6 +8479,17 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/components/graph-view/layout-whole.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 27
+    },
+    "@typescript-eslint/prefer-nullish-coalescing": {
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 1
