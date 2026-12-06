@@ -7891,7 +7891,7 @@
       "count": 2
     },
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 16
+      "count": 14
     },
     "@typescript-eslint/no-deprecated": {
       "count": 2
@@ -7902,32 +7902,26 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 12
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 9
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 1
+      "count": 8
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 3
+      "count": 2
     },
     "aleph/catch-explains": {
       "count": 2
     },
     "complexity": {
-      "count": 4
+      "count": 3
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     },
     "sonarjs/cognitive-complexity": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/desktop/src/components/PageViewButton.tsx": {
@@ -8762,6 +8756,17 @@
       "count": 6
     }
   },
+  "packages/desktop/src/components/outliner/OutlinerInner.tsx": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "packages/desktop/src/components/outliner/RowWindow.tsx": {
     "@eslint-community/eslint-comments/require-description": {
       "count": 2
@@ -9568,6 +9573,17 @@
       "count": 1
     }
   },
+  "packages/desktop/src/hooks/useHeldWindow.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    }
+  },
   "packages/desktop/src/hooks/useHistoryScroll.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -9680,6 +9696,22 @@
       "count": 2
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/hooks/usePageAdd.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
+      "count": 1
+    },
+    "@typescript-eslint/prefer-nullish-coalescing": {
+      "count": 1
+    }
+  },
+  "packages/desktop/src/hooks/usePageRows.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

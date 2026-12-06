@@ -1,27 +1,21 @@
-import { HiddenRows, useRowList, useRowStop } from '../contexts/RowsModelContext.js'
-import { useSelectionContext } from '../contexts/SelectionContext.js'
+import { useRowList, useRowStop } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
 import { definitionRows, useOwnRowsArrive } from '../lib/definition-rows.js'
 import { usePropertyDefinitionMode } from '../contexts/PropertyDefinitionsContext.js'
-import React, { Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { HistoryBar } from './HistoryBar.js'
-import { AnimatePresence, LayoutGroupContext, motion } from 'motion/react'
-import { formatOrgFileLink, generateKeyBetween, isSchemaContainerKind, noterPage, QUOTE_KIND, dateBlockLabel, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TRAIL_KIND, canonicalTagName, displayTagName, type BlockWithPlacement } from '@aleph/shared'
+import { AnimatePresence, motion } from 'motion/react'
+import { isSchemaContainerKind, noterPage, QUOTE_KIND, dateBlockLabel, ANCHOR_BLOCK_IDS, DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID, TRAIL_KIND, canonicalTagName, displayTagName } from '@aleph/shared'
 import { tween } from '../lib/motion.js'
-import { resultLayoutScope } from '../lib/row-layout-group.js'
 import { morphOrigin } from '../lib/hoist-morph.js'
-import { listEnd, useChildren } from '../hooks/useChildren.js'
-import { ListFilterContext } from '../contexts/ListFilterContext.js'
+import { useChildren } from '../hooks/useChildren.js'
 import { useBlock } from '../hooks/useBlock.js'
 import { useOutsideText } from '../hooks/useOutsideText.js'
 import { useBlockDecoration } from '../hooks/useBlockDecoration.js'
 import { useHoistNavigation } from '../hooks/useHoistNavigation.js'
-import { useSearchQuery } from '../hooks/useSearchQuery.js'
-import { useSearchResults } from '../hooks/useSearchResults.js'
 import { BlockPropertiesSection } from './BlockPropertiesSection.js'
 import { SearchSetupPanel } from './SearchSetupPanel.js'
-import type { SearchQuery } from '@aleph/shared'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { localDataService, rawLocalDataService } from '../services/local-data-service.js'
 import { useAutoLinkClick } from '../hooks/useAutoLinkClick.js'
@@ -35,12 +29,8 @@ import { TrailAgainSection } from './TrailAgainSection.js'
 import { OutlineItem } from './OutlineItem.js'
 import { PropertySettingsRows } from './PropertySettingsRows.js'
 import { TagSettingsRows } from './TagSettingsRows.js'
-import { InheritedFieldRows } from './InheritedFieldRows.js'
-import { useInheritedTagFields } from '../hooks/useTagExtends.js'
 import { useIsTagBlock } from '../hooks/useTagColors.js'
-import type { SavedAsset } from '@aleph/shared'
-import { AddBlockRow } from './AddBlockRow.js'
-import { LibraryFilterContext, useOrphansOnly, type LibraryFilterState, type LibraryFilterValue } from './LibraryFilter.js'
+import { LibraryFilterContext, type LibraryFilterState, type LibraryFilterValue } from './LibraryFilter.js'
 import { BlockTitleText } from './BlockTitleText.js'
 import { BlockNote } from './BlockNote.js'
 import { OtherNamesEditor } from './OtherNamesEditor.js'
@@ -56,23 +46,15 @@ import { useAddFirstChild } from '../hooks/useAddFirstChild.js'
 import { useAttachFiles } from '../hooks/useAttachFiles.js'
 import { useTypingStepBreaks } from '../hooks/useTypingStepBreaks.js'
 import { BreadcrumbBar } from './BreadcrumbBar.js'
-import { GroupHead } from './GroupHead.js'
 import { PageViewButton } from './PageViewButton.js'
-import { entryRowKeys, viewEntries, type ViewEntry } from '../lib/view-rows.js'
-import { HOLD_PAST_VIEW, READ_PAST_VIEW, WINDOW_FROM } from '../lib/row-window.js'
-import { indexed, indexOf, isWhole, rowAt, runAt } from '../lib/held-list.js'
-import { entryRowFacts } from '../lib/row-facts.js'
-import type { RowFacts } from '../lib/visible-rows.js'
 import { ReferencesSection } from './ReferencesSection.js'
-import { ReadOnlyRows, ROW_WANTED_EVENT, useOutlinerContext } from '../contexts/OutlinerContext.js'
-import { isDrawnTemplate, withTagSlots } from '../lib/tag-slots.js'
+import { useOutlinerContext } from '../contexts/OutlinerContext.js'
 import { OutlinerShell } from './outliner/OutlinerShell.js'
-import { RowWindow } from './outliner/RowWindow.js'
+import { OutlinerInner } from './outliner/OutlinerInner.js'
 import type { OnHoist } from './outliner/types.js'
 import { CalendarTitle } from './outliner/CalendarTitle.js'
 import { MadeInLine, PageViewLine, SectionTitle } from './outliner/PageLines.js'
 import { anchorComposition, caretInInlineCode, clearFormatting, charInInlineCode, deleteTagQuery, holdCaretBesideIsland, deleteVisibleRange, elementEndOffsets, getCursorOffset, linkifyAfterInput, releaseCompositionAnchors, repairInlineCode, selectAllContents, serializeEditorDOM, setCursorAt, setCursorAtEnd, setEditorContent, stepOverCodeMark, syncAutoLinks, toggleEmphasis, toggleInlineCode } from '../lib/editor-dom.js'
-import { typeHeldKeysInto } from '../lib/held-keys.js'
 import { holdEnterTyping } from '../lib/enter-hold.js'
 import { emphasisShortcut, isModKey } from '../lib/keys.js'
 import { ringRowBell } from '../lib/row-bell.js'
@@ -100,7 +82,6 @@ import { useRowUnder } from '../hooks/useRowUnder.js'
 import { useRowsClipboard } from '../hooks/useRowsClipboard.js'
 import '../styles/outliner.css'
 import { useSpellcheck } from '../lib/spellcheck.js'
-import { EmptyState } from './EmptyState.js'
 
 
 // A forwardRef, so `AnimatePresence mode="popLayout"` can reach the outgoing
@@ -1022,371 +1003,6 @@ interface OutlinerProps {
   /** The day the view names, for the list to land on; null for none. */
   landingDayId?: string | null | undefined
 }
-
-interface OutlinerInnerProps {
-  hoistedBlockId: string
-  // Full ancestor chain above the hoisted block, root → parent order. Used
-  // to derive each top-level child's `ancestorIds` so `getBlockRole` can
-  // detect calendar / anchor roles by ancestor membership — without this,
-  // hoisting to e.g. a month leaves DAYS_BLOCK_ID off the children's
-  // ancestor chain and day blocks render with their raw `"1"` content
-  // instead of the formatted `"Friday, 1 June"` label.
-  hoistStack: string[]
-  onHoist: OnHoist
-  /** The page is Calendar's, a year's or a month's: its rows are the calendar's own. */
-  listsCalendar: boolean
-}
-
-/** A search page's result: its row and the rows under it take layout ids of their own (`resultLayoutScope`). */
-function ResultLayout({ resultKey, children }: { resultKey: string; children: React.ReactNode }) {
-  const outer = useContext(LayoutGroupContext)
-  const scope = useMemo(() => resultLayoutScope(outer, resultKey), [outer, resultKey])
-  return <LayoutGroupContext.Provider value={scope}>{children}</LayoutGroupContext.Provider>
-}
-
-/** How long a read around a wanted row waits for a list that changed under it to land, before it asks again (EA10, §4). */
-const WANTED_AGAIN_MS = 300
-
-function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar }: OutlinerInnerProps) {
-  const { block: hoistedBlock } = useBlock(hoistedBlockId)
-  const isSearchKind = hoistedBlock?.kind === 'search'
-  // The Library root (O7) can list only its orphans: its read leaves the
-  // rest out, as a long list reads by window (EA10).
-  const isLibraryRoot = hoistedBlockId === LIBRARY_BLOCK_ID
-  const orphansOnly = useOrphansOnly(hoistedBlockId)
-  // A page whose view filters shows the rows its filter matches, each under
-  // its parents (docs/plans/view-filter.md); a search node lists by its query.
-  const filtered = !isSearchKind && hoistedBlock?.view?.where != null ? hoistedBlockId : null
-  // The Library's Show and its filter read together: the orphans the filter matches.
-  const { items: storedItems, loading: storedLoading, held, want, readAround } = useChildren(
-    hoistedBlockId,
-    true,
-    orphansOnly || filtered !== null ? { ...(orphansOnly ? { orphansOnly } : {}), ...(filtered !== null ? { within: filtered } : {}) } : undefined,
-  )
-  // For search-kind hoisted blocks, swap stored children for the dynamic
-  // search results. The hooks always run (stable hook order); we just pick
-  // which list to render. `useSearchQuery` is fed the empty string for
-  // non-search nodes so it short-circuits.
-  const { query: searchQuery } = useSearchQuery(isSearchKind ? hoistedBlockId : '')
-  const safeQuery: SearchQuery | null = isSearchKind ? searchQuery : null
-  const ctx = useOutlinerContext()
-  // A hoisted search node is the whole page: its results hold while the
-  // user works anywhere on it.
-  const { items: searchItems } = useSearchResults(hoistedBlockId, safeQuery, { holdWithin: ctx.containerRef })
-  // A tag's page ends its rows in its Template, drawn while it has none
-  // (docs/plans/tag-page-config-only.md), once its rows have loaded.
-  const onTagPage = hoistStack[hoistStack.length - 1] === TAGS_BLOCK_ID
-  const tagItems = useMemo(
-    () => (onTagPage && !storedLoading ? withTagSlots(hoistedBlockId, storedItems) : storedItems),
-    [onTagPage, storedLoading, hoistedBlockId, storedItems],
-  )
-  const pageItems = isSearchKind ? searchItems : tagItems
-  // A definition's page draws its own rows under its settings, under the
-  // title (`TitleSettingsRows`), and hides its search while Values isn't
-  // Nodes: the list leaves them out (`lib/definition-rows.ts`).
-  const definitionMode = usePropertyDefinitionMode(isSearchKind ? null : hoistedBlockId)
-  const ownRows = useMemo(() => definitionRows(definitionMode, pageItems, true), [definitionMode, pageItems])
-  const items = ownRows.listed
-  // The rows the list leaves out, for a long list's window, which draws by index.
-  const drawnElsewhere = useMemo(() => {
-    if (items === pageItems) return null
-    const listed = new Set(items)
-    return new Set(pageItems.filter((row) => !listed.has(row)).map((row) => row.block.id))
-  }, [items, pageItems])
-  const loading = isSearchKind ? false : storedLoading
-  // A long list held in part (EA10): the page's rows go through the window
-  // by the list's length, and the scroll reads the rows it reaches.
-  const partial = !isSearchKind && !onTagPage && !isWhole(held)
-  const { bump } = useDataVersion()
-
-  // The list's last row's position: a long list's read from its end when no
-  // window holds it (EA10).
-  const lastPosition = useCallback(async (): Promise<string | null> => {
-    if (!partial) return pageItems[pageItems.length - 1]?.placement.position ?? null
-    return listEnd(hoistedBlockId, heldRef.current)
-  }, [partial, pageItems, hoistedBlockId])
-  const heldRef = useRef(held)
-  heldRef.current = held
-
-  const handleAppendChild = useCallback(async () => {
-    const lastPos = await lastPosition()
-    const newItem = await localDataService.createBlock(
-      '',
-      null,
-      hoistedBlockId,
-      generateKeyBetween(lastPos, null),
-    )
-    bump()
-    ctx.requestFocus(newItem.block.id)
-  }, [hoistedBlockId, lastPosition, bump, ctx])
-
-  // Files attached on the outline's + row — right-click's "Attach file…",
-  // or a drop — land as one row per file at the end, the shape a drop on
-  // empty space makes (A2, docs/plans/attachments.md).
-  const handleAttachFiles = useCallback(async (saved: SavedAsset[]) => {
-    let last = await lastPosition()
-    for (const f of saved) {
-      const key = generateKeyBetween(last, null)
-      await localDataService.createBlock(formatOrgFileLink(f.relPath, f.fileName), null, hoistedBlockId, key)
-      last = key
-    }
-    bump()
-  }, [hoistedBlockId, lastPosition, bump])
-
-  // A key typed on the + of an empty outline starts its first row with it.
-  // The keys are held until that row's editor has focus.
-  const typeFirstChild = useCallback((char: string) => {
-    void typeHeldKeysInto(
-      (editor) => editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined,
-      handleAppendChild,
-      char,
-    )
-  }, [handleAppendChild])
-
-
-// What a nested `OutlineItem` gets from its parent, the hoisted view has
-  // to supply itself — otherwise a row behaves differently purely because
-  // the user hoisted into its container. Two cases carry a tag: the hoisted
-  // block IS a tag, or its parent is (hoisted into `Fields` / `Template`).
-  const hoistParentId = hoistStack[hoistStack.length - 1] ?? null
-  const { block: hoistParentBlock } = useBlock(
-    hoistStack[hoistStack.length - 2] === TAGS_BLOCK_ID ? (hoistParentId ?? '') : '',
-  )
-  const tagContext =
-    hoistParentId === TAGS_BLOCK_ID
-      ? (hoistedBlock?.content ?? null)
-      : (hoistParentBlock?.content ?? null)
-  const inheritedFields = useInheritedTagFields(hoistedBlock?.kind === FIELDS_KIND ? tagContext : null)
-
-  // Calendar children (years/months/days) are not user-creatable; suppress
-  // the affordance so the user can't manufacture stray calendar entries.
-  // Search-kind children are computed from the filter, so the "+" doesn't
-  // belong there either — adding rows to a search view would write blocks
-  // that the next refilter wouldn't recognize. The Library files itself
-  // (O7): new rows go to the Notebook.
-  const showAddRow = !listsCalendar && !isSearchKind && !isLibraryRoot
-  // A tag holds Fields and Template and nothing else, so its page offers
-  // those two places to add a row in place of the bare +.
-  const isTagPage = hoistParentId === TAGS_BLOCK_ID && hoistStack.length > 0
-
-  // Readier for input (your answer of 2026-10-08): a printable key typed
-  // with nothing focused starts a row at the page's end, where the + row
-  // would. The focus keeper (`useFocusKeeper`) asks the page for the start
-  // through this event on the shell's container; a page that offers no +
-  // row (a tag's, a search node's, the Library's, a year's or a month's,
-  // a past version) offers nothing, and the key stays the page's.
-  const offersStart = showAddRow && !isTagPage && !ctx.readOnly
-  useEffect(() => {
-    const container = ctx.containerRef.current
-    if (!container || !offersStart) return
-    const offer = (e: Event) => {
-      const detail = (e as CustomEvent<{ start?: () => Promise<void> }>).detail
-      if (detail.start === undefined) detail.start = handleAppendChild
-    }
-    container.addEventListener('aleph:start-row', offer)
-    return () => container.removeEventListener('aleph:start-row', offer)
-  }, [ctx.containerRef, offersStart, handleAppendChild])
-
-
-  // The page's rows in the view's order, for the visible-rows model
-  // (`lib/visible-rows.ts`); an empty outline's add row is a stop after them.
-  const entries = useMemo(() => viewEntries(items), [items])
-  // A long page renders its top level through a window (VZ1, stage 3,
-  // `RowWindow`): the same entries, the rows around the view mounted. A
-  // tag page interleaves its add rows with its entries, and holds a few.
-  const windowed = !isTagPage && (partial || entries.length >= WINDOW_FROM)
-  // On a windowed page, what each entry's row would register, so a
-  // selection reaches the rows the window leaves out
-  // (docs/plans/select-all-windowed.md).
-  const ancestorKey = hoistStack.join('/')
-  const entryFacts = useMemo(() => {
-    if (!windowed) return null
-    const ancestorIds = [...(ancestorKey === '' ? [] : ancestorKey.split('/')), hoistedBlockId]
-    const facts = new Map<string, RowFacts>()
-    for (const entry of entries) {
-      if (entry.kind !== 'row') continue
-      facts.set(entry.item.placement.id, entryRowFacts(entry.item, hoistedBlockId, ancestorIds, hoistedBlock?.kind ?? null))
-    }
-    return facts
-  }, [windowed, entries, hoistedBlockId, ancestorKey, hoistedBlock?.kind])
-  // A long list held in part reads the rest when a selection of every row
-  // asks (EA10, §4), so Select All, and what it does next, reaches them all.
-  const fillAll = useMemo(
-    () => (partial ? () => want(0, held.length - 1, [[0, Number.MAX_SAFE_INTEGER]]) : null),
-    [partial, held.length, want],
-  )
-  useRowList([RANK.children], entryRowKeys(entries, hoistedBlockId), entryFacts, fillAll)
-  const addStopKey = `stop:add:${hoistedBlockId}`
-  // Hoisted into a tag's Fields, the + takes typing whatever the list holds:
-  // a field's pick sends the caret there (2026-11-13). With rows above it,
-  // it is no stop for the arrows passing by.
-  const fieldsPage = hoistedBlock?.kind === FIELDS_KIND
-  useRowList([RANK.add], showAddRow && !isTagPage && items.length === 0 ? [addStopKey] : [])
-  const windowKeys = useMemo(
-    () => entries.map((e) => (e.kind === 'row' ? e.item.placement.id : `group:${e.group.key}`)),
-    [entries],
-  )
-  const windowBlockIds = useMemo(() => entries.map((e) => (e.kind === 'row' ? e.item.block.id : null)), [entries])
-  // A long list held in part (EA10): the window's entries are the list's
-  // indexes, each the row held there or a gap at a row's height until its
-  // window lands; a group's head rides on its first row.
-  const lookups = useMemo(() => ({
-    count: held.length,
-    keyAt: (index: number) => rowAt(held, index)?.placement.id ?? `#${index}`,
-    indexOfKey: (key: string) => indexOf(held, key),
-    indexOfBlock: (blockId: string) => {
-      for (const [index, row] of indexed(held)) if (row.block.id === blockId) return index
-      return -1
-    },
-  }), [held])
-  // The rows the scroll reaches are read, a margin past the view, and those
-  // far from it and from a pinned row (the caret's, the dragged) let go.
-  const pins = ctx.pins
-  // While rows are selected, none is let go: the selection acts on them all.
-  const { selectedIds } = useSelectionContext()
-  const selectingRef = useRef(false)
-  selectingRef.current = selectedIds.size > 0
-  const onShown = useCallback((first: number, last: number) => {
-    if (!partial) return
-    const pinned = [...pins.keys()].map((key) => indexOf(heldRef.current, key)).filter((i) => i >= 0)
-    const keep: Array<[number, number]> = selectingRef.current
-      ? [[0, Number.MAX_SAFE_INTEGER]]
-      : [[first - HOLD_PAST_VIEW, last + HOLD_PAST_VIEW], ...pinned.map((i): [number, number] => [i - READ_PAST_VIEW, i + READ_PAST_VIEW])]
-    void want(first - READ_PAST_VIEW, last + READ_PAST_VIEW, keep)
-  }, [partial, pins, want])
-
-  // A row of a long list no window holds, wanted on screen (a focus after
-  // a move, a reveal): the rows around it are read, and the window, which
-  // waits for it, scrolls to it once they land (EA10, §4).
-  useEffect(() => {
-    const container = ctx.containerRef.current
-    if (container === null || !partial) return
-    const onWanted = (e: Event) => {
-      const blockId = (e as CustomEvent<{ blockId?: unknown }>).detail?.blockId
-      if (typeof blockId !== 'string') return
-      // A list that changed while it was read lands on its own; a row still
-      // missing after it is read around again, inside the window's wait.
-      let tries = 0
-      const ask = () => {
-        void readAround(blockId).then((found) => {
-          if (found === 'moving' && ++tries < 3) setTimeout(ask, WANTED_AGAIN_MS)
-        })
-      }
-      ask()
-    }
-    container.addEventListener(ROW_WANTED_EVENT, onWanted)
-    return () => container.removeEventListener(ROW_WANTED_EVENT, onWanted)
-  }, [ctx.containerRef, partial, readAround])
-
-  // After every hook: a list still loading shows nothing yet.
-  if (loading && items.length === 0) return null
-  const renderRow = (row: BlockWithPlacement, index: number, prev: BlockWithPlacement | null | undefined, siblings: readonly BlockWithPlacement[] = items, drawn?: BlockWithPlacement[]) => {
-    const shown = (
-      <OutlineItem
-        item={row}
-        parentBlockId={hoistedBlockId}
-        parentKind={hoistedBlock?.kind ?? null}
-        tagContext={tagContext}
-        grandparentBlockId={null}
-        siblings={siblings as BlockWithPlacement[]}
-        selfIndex={index}
-        viewPrev={prev}
-        {...(drawn !== undefined ? { drawnSiblings: drawn } : {})}
-        ancestorIds={[...hoistStack, hoistedBlockId]}
-        onHoist={onHoist}
-      />
-    )
-    // A result shows its block where the block stands, which the rows
-    // under another result can show too.
-    return isSearchKind ? <ResultLayout resultKey={row.block.id}>{shown}</ResultLayout> : shown
-  }
-  // A held row of a long list, by its index: its run as its siblings, in your
-  // order, where its gestures find the rows beside it; the run's rows held
-  // in a view's order give the row shown above it.
-  const renderHeld = (index: number) => {
-    const run = runAt(held, index)
-    const row = run?.rows[index - run.start]
-    if (run === undefined || row === undefined) return <div className="outline-window-gap" />
-    if (drawnElsewhere?.has(row.block.id) === true) return null
-    const yours = row.view === undefined ? run.rows : [...run.rows].sort((a, b) => (a.placement.position < b.placement.position ? -1 : a.placement.position > b.placement.position ? 1 : 0))
-    const shownAbove = row.view === undefined || row.view.headed === true ? (row.view === undefined ? undefined : null) : (run.rows[index - run.start - 1] ?? undefined)
-    return (
-      <Fragment key={row.block.id}>
-        {row.view?.headed === true && row.view.group !== null && (
-          <GroupHead group={row.view.group} parentBlockId={hoistedBlockId} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
-        )}
-        {renderRow(row, yours.indexOf(row), shownAbove, yours)}
-      </Fragment>
-    )
-  }
-  // One rendering of an entry, windowed or not (rule §10).
-  const renderEntry = (entry: ViewEntry) => entry.kind === 'group' ? (
-    // A list with a view shows in its order, a group's head before its
-    // first row (V1, docs/plans/views.md).
-    <GroupHead
-      key={`group:${entry.group.key}`}
-      group={entry.group}
-      parentBlockId={hoistedBlockId}
-      ancestorIds={[...hoistStack, hoistedBlockId]}
-      onHoist={onHoist}
-    />
-  ) : isDrawnTemplate(entry.item.block.id) ? (
-    // A tag's Template drawn from no block reads read-only, and is no row
-    // to select: only its + row acts (docs/plans/tag-page-config-only.md).
-    <ReadOnlyRows key={entry.item.block.id}>
-      <HiddenRows>{renderRow(entry.item, entry.index, entry.prev)}</HiddenRows>
-    </ReadOnlyRows>
-  ) : items !== pageItems ? (
-    // A definition's page draws some of its rows under its settings: each
-    // row keeps the whole list as its siblings, the row drawn above it
-    // its row above.
-    <Fragment key={entry.item.block.id}>
-      {renderRow(entry.item, pageItems.indexOf(entry.item), entry.prev !== undefined ? entry.prev : (items[entry.index - 1] ?? null), pageItems, items)}
-    </Fragment>
-  ) : (
-    <Fragment key={entry.item.block.id}>{renderRow(entry.item, entry.index, entry.prev)}</Fragment>
-  )
-
-  return (
-    <ListFilterContext.Provider value={filtered}>
-      {orphansOnly && filtered === null && items.length === 0 && (
-        <EmptyState className="outliner-empty">No orphans. Every node in the Library appears outside it, or something links to it.</EmptyState>
-      )}
-      {orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
-        <EmptyState className="outliner-empty">No orphans match the filter. Clear it to see them all.</EmptyState>
-      )}
-      {!orphansOnly && filtered !== null && !storedLoading && items.length === 0 && (
-        <EmptyState className="outliner-empty">No nodes match the filter. Clear it to see them all.</EmptyState>
-      )}
-      {hoistedBlock?.kind === FIELDS_KIND && (
-        // Hoisted into a tag's Fields: the fields it inherits come first
-        // here too (T7).
-        <InheritedFieldRows fields={inheritedFields} ancestorIds={[...hoistStack, hoistedBlockId]} onHoist={onHoist} />
-      )}
-      {partial ? (
-        <RowWindow {...lookups} render={renderHeld} onShown={onShown} />
-      ) : windowed ? (
-        <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(entries[i]!)} />
-      ) : (
-        entries.map(renderEntry)
-      )}
-      {showAddRow && !isTagPage && (
-        // With no rows, the + is where the caret goes from the title: an
-        // arrow stop that takes the first keystroke.
-        items.length === 0
-          ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} arrowStop stopKey={addStopKey} {...(fieldsPage ? { focusKey: addStopKey } : {})} onAttachFiles={handleAttachFiles} makesRow />
-          : fieldsPage
-            ? <AddBlockRow onAdd={handleAppendChild} onType={typeFirstChild} focusKey={addStopKey} onAttachFiles={handleAttachFiles} makesRow />
-            : <AddBlockRow onAdd={handleAppendChild} onAttachFiles={handleAttachFiles} makesRow />
-      )}
-    </ListFilterContext.Provider>
-  )
-}
-
-// The list under the title renders again only when its own props change,
-// so a re-render of the page around it (the graph's settle) doesn't run
-// through every row (VZ1, stage 1, docs/plans/virtualization.md).
-const OutlinerInner = memo(OutlinerInnerBody)
 
 // Marquee selection, selection actions, and outliner keyboard shortcuts
 // now live in `components/outliner/canvasHooks.ts`. They're invoked by
