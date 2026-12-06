@@ -69,6 +69,40 @@ it('counts a PDF a clipping names as used, with no link to it left', () => {
   }
 })
 
+// The Mac's disk finds a file by a name in either Unicode form and either
+// case: a link written `Café` (composed) opens a file the disk holds as
+// `Café` (decomposed, as Finder and some sync tools write names), and
+// `Notes.PDF` opens `notes.pdf`. The list compared the bytes, called the file
+// unused while a row still opened it, and Clean up took it (backlog #1353).
+it('counts a file as used when a link names it in another Unicode form or case', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+  try {
+    const assets = join(root, 'assets')
+    mkdirSync(assets)
+    const composed = 'Café menu.pdf'
+    const decomposed = 'Café menu.pdf'
+    writeFileSync(join(assets, decomposed), Buffer.alloc(30))
+    writeFileSync(join(assets, 'notes.pdf'), Buffer.alloc(20))
+    writeFileSync(join(assets, 'orphan.png'), Buffer.alloc(40))
+    const db = openDatabase(root)
+    try {
+      loadWorkspace(
+        db,
+        `* Root\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000001\n:CREATED: ${STAMP}\n:END:\n` +
+          `** Library\n:PROPERTIES:\n:ID: 00000000-0000-0000-0000-000000000002\n:CREATED: ${STAMP}\n:END:\n` +
+          `*** [[file:assets/${composed}][${composed}]]\n:PROPERTIES:\n:ID: aa000000-0000-4000-a000-000000000003\n:CREATED: ${STAMP}\n:END:\n` +
+          `*** a passage kept\n:PROPERTIES:\n:ID: aa000000-0000-4000-a000-000000000004\n:CREATED: ${STAMP}\n` +
+          `:KIND: quote\n:NOTER_PAGE: 3\n:NOTER_DOCUMENT: assets/Notes.PDF\n:END:\n`,
+      )
+      expect(assetStorageStats(root, db).unused).toEqual([{ name: 'orphan.png', bytes: 40 }])
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 describe('without the folder', () => {
   it('is zero of everything', () => {
     const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))

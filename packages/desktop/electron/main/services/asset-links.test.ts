@@ -49,6 +49,30 @@ describe('a renamed attachment', () => {
       expect(ctx.db.prepare('SELECT path FROM asset_widths WHERE block_id = ?').pluck().get(ROW)).toBe('assets/praia.png')
     })
   })
+
+  // A clipping names its PDF by `:NOTER_DOCUMENT:`, and the row it was
+  // clipped under does too: a rename moved the links and left both on the
+  // old name, so the source arrow opened a file no longer there, in a blank
+  // viewer titled with the old name (backlog #1353).
+  it("moves a clipping's PDF with it, and its host's", () => {
+    const host = 'al000000-0000-4000-a000-000000000005'
+    const clip = 'al000000-0000-4000-a000-000000000006'
+    const elsewhere = 'al000000-0000-4000-a000-000000000007'
+    withIndex(
+      SOURCE +
+        `*** [[file:assets/notes.pdf][notes.pdf]]\n${drawer(host, ':NOTER_DOCUMENT: assets/notes.pdf\n')}` +
+        `**** a passage kept\n${drawer(clip, ':KIND: quote\n:NOTER_PAGE: 3\n:NOTER_DOCUMENT: assets/notes.pdf\n')}` +
+        `*** another passage\n${drawer(elsewhere, ':KIND: quote\n:NOTER_PAGE: 1\n:NOTER_DOCUMENT: assets/notes-2.pdf\n')}`,
+      ctx => {
+        relinkAsset(ctx, 'assets/notes.pdf', 'assets/reading.pdf')
+        const documentOf = (id: string) => ctx.db.prepare('SELECT clip_document FROM blocks WHERE id = ?').pluck().get(id)
+        expect(documentOf(clip)).toBe('assets/reading.pdf')
+        expect(documentOf(host)).toBe('assets/reading.pdf')
+        expect(documentOf(elsewhere)).toBe('assets/notes-2.pdf')
+        expect(getBlock(ctx, clip).clipDocument).toBe('assets/reading.pdf')
+      },
+    )
+  })
 })
 
 // A copied chip pasted alone on a row joins the node holding its file
