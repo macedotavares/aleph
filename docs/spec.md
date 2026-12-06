@@ -834,7 +834,12 @@ devices share holds the truth between them: Loro, the workspace cut into
 buckets in app data, and writes what it changed into a log of its own in
 the folder's `.aleph/devices/`; the others take each log as it grows, and a
 base in `.aleph/document/` holds the whole document for a computer new to
-the workspace, which joins from it and the logs. The org files are the
+the workspace, which joins from it and the logs. A computer new to the
+workspace whose base has not arrived waits for it on the opening card, up to
+two minutes, with `Open now` to open from its own files at once (#1365,
+#1378). A computer that opened so starts its own document, keeps what you
+write on it, says so in the quiet line, and joins the shared document once
+the base arrives, what was typed on it kept. The org files are the
 document's projection, written by one computer, the one in use: the others
 write their edits into their logs alone, and the role follows your hands.
 Settings › Workspace lists the computers, with the one that writes the

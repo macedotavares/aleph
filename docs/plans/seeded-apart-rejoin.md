@@ -872,3 +872,46 @@ others' document.**
    iCloud placeholders shows bases that never arrive, the line becomes worth its words.
 6. *From scratch.* The from-scratch design is the same plan: the line would be a state of
    the existing take line, built on it, with no change to the plan's code.
+
+## Built (2026-12-06)
+
+Shipped on main in nine commits, each with its tests:
+
+| Step | Commit | What |
+|---|---|---|
+| 1 | `7b277d70` | A document names its lineage in its store, its base and its device file; `baseState` joins the newest base of the oldest lineage, `finishBase` keeps older lineages' whole bases, the old logs can retire (`retireLogs`) |
+| 2 | `7603d6d7` | The role never passes to a computer apart, a holder that finds itself apart drops it, and the writer never yields to one |
+| 3 | `ba5fe15d` | The three-way merges of a record, a child list and a settings row (`three-way.ts`), the document read apart from the store (`doc-read.ts`) |
+| 4 | `28a84bbf` | The rejoin: built in the jobs process (`rejoin.ts`), landed as a take, a write during the landing merged against the old value (`Beside.was`), the store on a new peer, the old log retired |
+| 5 | `f9658518` | The wait for the base on the opening card (`base-wait.ts`), its skip channel, and a whole base joined in the jobs process at once |
+| 6 | `6c325355` | The card's words and the quiet line's held state (Q1, answered yes on 2026-12-06), written with the ux-writing skill |
+| 7 | `87530103` | The card's skip block, its motion and its tests |
+| 8 | `51ef0517` | `e2e/opening-base.spec.ts` and `e2e/seeded-apart-rejoin.spec.ts`, beside `opening-card.spec.ts` and `device-take-line.spec.ts` |
+| 9 | this commit | The docs |
+
+Where the build left the plan:
+
+- The rejoin's job is dispatched in `jobs-worker.ts` and the tests' host
+  (`job.rejoin` picks `runRejoinImport`): an import of `rejoin.ts` from
+  `take-import.ts` would close a cycle.
+- `same` moved to `doc-read.ts`; the document's fold of a log moved to
+  `fold-log.ts`, to keep `document.ts` within its ceiling.
+- After a rejoin the store takes a new peer (`BucketStore.forget`), which the
+  plan left out: the others may still hold the old peer's operations, and the
+  same peer and counter would collide with them.
+- `Beside.lost` takes the row's id, its own text and the other's time.
+- The wait leaves out this computer's own device folder, and a limit of 0
+  waits not at all; the first job's result rides to the open after the wait
+  (`openedBoth`), so a first open keeps its `fresh` and its semantic rebuild.
+- The held line (Q1) is a state of `TakeLine` (`holding`, `release`, `held`
+  on the device line), told at each poll so a window opened since hears it.
+- Two computers that seed the same files make the same seed: a second
+  computer is apart only when the files changed after the first one's seed.
+  The specs tell a joined document from one seeded apart by `seededAt`.
+
+Seen and left for follow-ups: while a computer seeds, its lineage is null,
+so it can take the role for a moment and write a base of its own
+(`seeded-apart-rejoin.spec.ts` logs one); the computer that kept its
+document holds the other's old operations pending for good; a base whose
+packs iCloud keeps as placeholders reads as arriving for good; #1368
+measures the rejoin at 100k and a million blocks.

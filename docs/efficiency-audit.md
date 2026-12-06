@@ -3576,6 +3576,10 @@ Found 2026-12-04. `locator.click: Timeout 30000ms exceeded` in the full run at 0
 
 Found 2026-12-04 in every run of the night (pass 1 at 00:03:49, the probes at 01:10:32 and 01:24:53): a synchronous `git` call overflowing its output buffer drops the version the first open makes. Whether the next save makes it is not shown by the log.
 
+### E121 — A computer that seeded apart joins again in one pass over every bucket, and the open's wait reads the folder each second *(open, unmeasured at scale; #1368 measures it)*
+
+Added 2026-12-06 with #1378 ([plan](plans/seeded-apart-rejoin.md)). The rejoin (`document/rejoin.ts`) builds the joined document in the jobs process: the base's packs and the other devices' logs read into a second store, then one pass over all 4,096 buckets, each forked at the seed's frontiers, its own changes merged three ways into the joined one, and the differing names collected. Its landing in the index is in proportion to what differs from the old document, a part a step through the take line, as any large take. The poll adds reads while a computer waits or is apart: the wait for the base reads `baseState` and the device files once a second for at most two minutes (`base-wait.ts`), and the session's `rejoinDue` reads `baseState` once a role tick (0.41 ms measured on the live folder, 2026-12-06). Neither the rejoin at 100k and a million blocks nor its landing is measured yet: #1368 measures them.
+
 ## EA15, the finish-line run at a million (2026-12-03 and 04)
 
 [The finish line](plans/ea15-the-budgets.md#the-finish-line-2026-12-03) asked for
