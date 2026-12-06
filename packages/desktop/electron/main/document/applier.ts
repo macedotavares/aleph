@@ -28,7 +28,6 @@ import {
   formatOrgLink,
   generateNKeysBetween,
   type DocumentEntry,
-  type DocumentField,
   type DocumentValue,
 } from '@aleph/shared'
 import { createdOfId } from '@aleph/org'
@@ -44,10 +43,11 @@ import { fieldRowId, fieldsOfGoneDefinitions, settleStoredSources } from '../ser
 import { settleTrashHeld } from '../services/trash-held.js'
 import { applyLibraryView } from '../services/views.js'
 import { settingsFromIndex } from '../workspace-settings.js'
-import { release, type Loro } from './loro.js'
-import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type OwnValue, type SettingsRow, type SettingsTable } from './reader.js'
+import { listIn, recordIn, rowsIn, same } from './doc-read.js'
+import type { Loro } from './loro.js'
+import { NOT_KEPT, OWN, SETTINGS, SETTINGS_BY_TABLE, ownerOf, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
 import type { BucketStore, Projection } from './store.js'
-import { recordHash, same } from './translator.js'
+import { recordHash } from './translator.js'
 
 /** What an import changed in the document: the records, the child lists and the settings rows, by the block each belongs to. */
 export interface DocumentNames {
@@ -140,36 +140,12 @@ export class DocumentSide {
 
   /** A block's record, or null when its bucket holds none. */
   record(id: string): BlockRecord | null {
-    const blocks = this.doc(id).getMap('blocks')
-    let json: Record<string, unknown> | undefined
-    try {
-      const m = blocks.get(id) as Loro.LoroMap | undefined
-      if (m === undefined) return null
-      json = m.toJSON() as Record<string, unknown>
-      release(m)
-    } finally {
-      blocks.free()
-    }
-    const { tags, fields, ...own } = json!
-    return {
-      own: own as Record<string, OwnValue>,
-      tags: Object.keys((tags as object | undefined) ?? {}).sort(),
-      fields: new Map(Object.entries((fields as Record<string, DocumentField> | undefined) ?? {})),
-    }
+    return recordIn(this.doc(id), id)
   }
 
   /** A parent's child list, in order. */
   list(parent: string): DocumentEntry[] {
-    const lists = this.doc(parent).getMap('lists')
-    try {
-      const l = lists.get(parent) as Loro.LoroMovableList | undefined
-      if (l === undefined) return []
-      const out = l.toArray() as unknown as DocumentEntry[]
-      release(l)
-      return out
-    } finally {
-      lists.free()
-    }
+    return listIn(this.doc(parent), parent)
   }
 
   /** What the document holds for each block, as the translator reads it against the index. */
@@ -181,15 +157,7 @@ export class DocumentSide {
 
   /** The rows of `table` that belong to `owner`, by their key. */
   settings(table: SettingsTable, owner: string): SettingsRow[] {
-    const map = this.doc(owner).getMap(table.table)
-    try {
-      const mine = (k: string) => (table.key.length === 1 || table.owner === null ? k === owner : k.startsWith(`${owner}/`))
-      const out: SettingsRow[] = []
-      for (const k of map.keys()) if (mine(k)) out.push({ key: k, value: map.get(k) as Record<string, string | number> })
-      return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-    } finally {
-      map.free()
-    }
+    return rowsIn(this.doc(owner), table, owner)
   }
 }
 
