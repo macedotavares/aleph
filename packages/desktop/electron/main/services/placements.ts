@@ -54,7 +54,6 @@ import { tagCarrierCounts } from './kept-counts.js'
 import { madeHereCount, madeHerePlacements } from './place-pins.js'
 import { resolveTagForTemplateBlock, syncTagTemplate,
   fieldsParentOfPlacement,
-  getTagContainer,
   reconcileTagFields,
 } from './blocks.js'
 import { assertCalendarStays, assertNotIntoCalendar, isCalendarBlock } from './calendar-blocks.js'
@@ -997,14 +996,15 @@ export function movePlacement(
   // A row of the tag's own Fields or Template is refused (Shift+Tab out of
   // either rings): a tag holds its configuration alone, and out of Template
   // the row would only go back to its end
-  // (docs/plans/tag-page-config-only.md).
+  // (docs/plans/tag-page-config-only.md). Any Fields or Template on the
+  // tag, as the window reads a row (`configRowOf`): from a second one the
+  // move went through, into the first (backlog #155).
   if (
     requestedParentId !== null &&
     before.parent_id !== requestedParentId &&
     before.parent_id !== null &&
     isTagBlock(ctx, requestedParentId) &&
-    (getTagContainer(ctx, requestedParentId, TEMPLATE_KIND) === before.parent_id ||
-      getTagContainer(ctx, requestedParentId, FIELDS_KIND) === before.parent_id)
+    isTagContainerOnTag(ctx, before.parent_id, [FIELDS_KIND, TEMPLATE_KIND], requestedParentId)
   ) {
     throw AppError.invalidInput('A tag’s rows stay in its Fields or Template.')
   }

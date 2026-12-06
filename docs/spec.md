@@ -639,7 +639,10 @@ stored, flushed, undone and indexed like any text. Undo removes the link
 and leaves the bytes; nothing deletes from `assets/` but Settings ›
 Storage's "Clean up…", which lists what no block names — a trashed
 block's files still count, since a restore must bring a working image
-back — and moves it to the OS trash after a confirm. Each file is tried
+back, and so does a PDF a clipping names by `:NOTER_DOCUMENT:`; a name
+counts in either Unicode form and either case, as the Mac's disk finds a
+file (since 2026-12-06, backlog #1353) — and moves it to the OS trash after
+a confirm. Each file is tried
 on its own; the row says "Moving 26 files to Finder’s Trash…" while it runs,
 then counts the folder again and says how many went (since 2026-11-16: a
 refused file stopped the run, and the row kept its old number). A file the
@@ -668,7 +671,9 @@ that holds pills or chips puts their canonical syntax on the clipboard
   default app. A double-click, or the row
   menu's "Rename file…", edits the chip's label in place — stem selected,
   extension kept — renaming the file in `assets/` and every link to it,
-  in any block (a mention's label too), the resized width following; a
+  in any block (a mention's label too), the resized width and the
+  clippings' `:NOTER_DOCUMENT:` following (since 2026-12-06: the source
+  arrow opened the old name, blank, backlog #1353); a
   name already taken takes the next free one, and one undo names the file
   back with its links.
 - **A file node** is a row whose whole text is one file link: an image
@@ -1237,7 +1242,9 @@ it on the Tags page: Fields ends in "+ Add field" and Template in "+ Add
 template content", and while the tag has no Template one is drawn, written
 to the file by its first row. A list with no rows stays open. Enter on
 Fields or Template makes a row inside it; Enter at the end of the tag's own
-row rings, as Shift+Tab out of either list does. A row dragged, pasted or
+row rings, as Shift+Tab out of either list does, out of a second Template
+too (a restore beside one made meanwhile, or two computers, can leave a tag
+two; since 2026-12-06, backlog #155). A row dragged, pasted or
 Tabbed onto the tag goes into its Template. No row becomes a container by
 its name or a menu.
 

@@ -95,20 +95,23 @@ export function resolveAssetPath(workspaceDir: string, relPath: string): string 
   return resolved
 }
 
-/** Every `assets/…` path the workspace names: block content and property
- *  values both carry `[[file:…]]` links (a value may be a literal line), and
- *  a clipping names its PDF by `:NOTER_DOCUMENT:` alone, so a PDF whose row
- *  is gone is still its clippings' (TASKS.md, 2026-10-18). */
+/** A path as the Mac's disk finds it: either Unicode form, either case
+ *  (backlog #1353). On a disk that tells them apart, a file one of them
+ *  names is kept with the others: the cleanup errs on keeping. */
+function foundAs(path: string): string {
+  return path.normalize('NFC').toLowerCase()
+}
+
+/** Every `assets/…` path the workspace names, as the disk finds it: block
+ *  content and property values both carry `[[file:…]]` links (a value may be
+ *  a literal line), and a clipping names its PDF by `:NOTER_DOCUMENT:`
+ *  alone, so a PDF whose row is gone is still its clippings' (TASKS.md,
+ *  2026-10-18). */
 function usedAssetPaths(db: Database): Set<string> {
   // Every file a block's text or a value's links, by the links table (EA5).
-  const used = new Set(db.prepare("SELECT DISTINCT target FROM block_links WHERE kind = 'file'").pluck().all() as string[])
-  for (const path of db
-    .prepare('SELECT DISTINCT clip_document FROM blocks WHERE clip_document IS NOT NULL')
-    .pluck()
-    .all() as string[]) {
-    used.add(path)
-  }
-  return used
+  const named = db.prepare("SELECT DISTINCT target FROM block_links WHERE kind = 'file'").pluck().all() as string[]
+  const clipped = db.prepare('SELECT DISTINCT clip_document FROM blocks WHERE clip_document IS NOT NULL').pluck().all() as string[]
+  return new Set([...named, ...clipped].map(foundAs))
 }
 
 export interface AssetStorageStats {
@@ -133,7 +136,7 @@ export function assetStorageStats(workspaceDir: string, db: Database): AssetStor
     const size = statSync(join(dir, entry.name)).size
     files += 1
     bytes += size
-    if (!used.has(`${ASSETS_DIR}/${entry.name}`)) unused.push({ name: entry.name, bytes: size })
+    if (!used.has(foundAs(`${ASSETS_DIR}/${entry.name}`))) unused.push({ name: entry.name, bytes: size })
   }
   unused.sort((a, b) => a.name.localeCompare(b.name))
   return { files, bytes, unused }
