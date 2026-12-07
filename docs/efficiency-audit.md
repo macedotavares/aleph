@@ -954,7 +954,8 @@ lookups a row; a text clause keeps its list of the rows its words match.
 
 Found 2026-10-27 while planning EA10. Three statements that finish a list's
 rows (`batchUnlistedPlacements`, `batchTaggedCounts` and `batchPlaceCounts`,
-`services/placements.ts`) pass one SQL parameter per row, and SQLite takes
+`services/placements.ts` then, `services/complete-rows.ts` and
+`services/clone-rule.ts` since) pass one SQL parameter per row, and SQLite takes
 32,766 (`MAX_VARIABLE_NUMBER` in better-sqlite3's build). A node's list
 past that throws "too many SQL variables", and its page doesn't open. A
 tag's delete passes its carriers the same way (`deleteTag`), so a tag on
@@ -1793,7 +1794,8 @@ Found 2026-11-21 by EA15b part 2d's probe ([`plans/ea15-the-budgets.md`](./plans
 holder, a word typed in a node 14,087 values name holds the main process
 191 ms at 100k: the node page's References read every holder at each read
 (`read_entries_windows`, 7 calls and 1,251 ms over the probe, about 160 ms
-a call; `holderRefs`, `services/placements.ts`), the task boxes' check
+a call; `holderRefs`, `services/placements.ts` then, `services/holders.ts`
+since E39), the task boxes' check
 33 ms, the kept searches' field lookup (`SearchKeeper.fieldsNaming`) 15 ms,
 and the edit's end's read of every value naming the node with a label of
 its own (`settle_labels`) 78 ms at 56k with a cold cache. Under budget at

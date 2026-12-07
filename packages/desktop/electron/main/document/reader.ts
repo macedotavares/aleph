@@ -33,7 +33,7 @@ import { textLinks } from '../db/links.js'
 import { statement } from '../db/statements.js'
 import { blockLabel } from '../services/code-blocks.js'
 import { deferredLabelsFrom } from '../services/labels.js'
-import { stripOrgLinks } from '../services/placements.js'
+import { stripOrgLinks } from '../services/org-links.js'
 
 /** A record's own key: a fact of its row, or a list of ids. */
 export type OwnValue = string | number | string[]

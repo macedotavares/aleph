@@ -71,7 +71,7 @@ import { listFilterShown } from '../services/list-filter.js'
 import { VALUE_IS_FILLED_SQL } from '../services/filled-values.js'
 import { libraryOrphans } from '../services/library-filing.js'
 import { batchPlaceCounts, cloneRule } from '../services/clone-rule.js'
-import { batchLinkOnlyTargets } from '../services/placements.js'
+import { batchLinkOnlyTargets } from '../services/complete-rows.js'
 import { executeSearchQuery, getSearchQuery } from '../services/search.js'
 import { getBlockView, placeInView } from '../services/views.js'
 

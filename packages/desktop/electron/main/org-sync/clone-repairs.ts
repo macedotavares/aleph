@@ -20,7 +20,7 @@ import { DAYS_BLOCK_ID } from '@aleph/org'
 import { AppError } from '../services/context.js'
 import { soleLinkTarget } from '../services/canonical.js'
 import { isCalendarBlock } from '../services/calendar-blocks.js'
-import { cloneTarget } from '../services/placements.js'
+import { cloneTarget } from '../services/clones.js'
 
 /**
  * Every placement of a calendar day other than its home under its month, a

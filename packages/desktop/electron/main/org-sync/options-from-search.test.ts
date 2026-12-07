@@ -24,7 +24,7 @@ import { picksNodes, type BlockWithPlacement } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { createBlock } from '../services/block-edits.js'
 import { getOptionsContainer, getPropertyDefinition, updatePropertyDefinition } from '../services/property-definitions.js'
-import { getChildren } from '../services/placements.js'
+import { getChildren } from '../services/child-rows.js'
 import {
   executeSearchQuery,
   getSearchQuery,

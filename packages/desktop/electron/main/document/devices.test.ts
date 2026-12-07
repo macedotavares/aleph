@@ -41,7 +41,7 @@ import { addPropertyValue, getBlockProperties, hideBlockField } from '../service
 import { createPropertyDefinition, updatePropertyDefinition } from '../services/property-definitions.js'
 import { getOrCreateDate } from '../services/calendar-dates.js'
 import type { Ctx } from '../services/context.js'
-import { createPlacement, movePlacement } from '../services/placements.js'
+import { createPlacement, movePlacement } from '../services/placement-edits.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { trashBlock } from '../services/trash.js'
 import { deleteForGood } from '../services/trash-view.js'

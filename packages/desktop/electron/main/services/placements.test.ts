@@ -1,8 +1,9 @@
-// Rules of placements.ts where a wrong answer makes no sound: which place of a node placed in several holds its body
-// in the files (`pickCanonicalPlacement`, and `canonicalParents` for every node at once; a wrong order rewrites the
-// files at every save, with nothing seen); a text's links reduced to their labels (`stripOrgLinks`); the cycles a
-// clone or a move would make; a clone filed in the Library; and the row a parent lists for a node (`getChildUnder`)
-// (MB8, docs/test-audit.md).
+// Rules that lived in placements.ts until its split (docs/plans/split-placements.md), where a wrong answer makes
+// no sound: which place of a node placed in several holds its body in the files (`pickCanonicalPlacement`, and
+// `canonicalParents` for every node at once, in ancestor-paths.ts; a wrong order rewrites the files at every save,
+// with nothing seen); a text's links reduced to their labels (`stripOrgLinks`, org-links.ts); the cycles a clone or
+// a move would make (clones.ts, placement-edits.ts); a clone filed in the Library; and the row a parent lists for a
+// node (`getChildUnder`, child-rows.ts) (MB8, docs/test-audit.md).
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -12,9 +13,7 @@ import type { Database } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
-import {
-  stripOrgLinks,
-} from './placements.js'
+import { stripOrgLinks } from './org-links.js'
 import { convertToClone } from './clones.js'
 import { movePlacement } from './placement-edits.js'
 import { childPlaces, getChildren, getChildUnder, placementsUnder } from './child-rows.js'

@@ -456,7 +456,7 @@ function shapeSql(shape: ShapeFilter): string {
   if (shape === 'children') {
     return 'EXISTS (SELECT 1 FROM placements cp WHERE cp.parent_id = b.id AND cp.block_id NOT IN (SELECT block_id FROM trash))'
   }
-  // The places the clone rule counts (`batchPlaceCounts`, placements.ts), so
+  // The places the clone rule counts (`batchPlaceCounts`, clone-rule.ts), so
   // the criterion and the diamond bullet agree, kept as they change (EA8,
   // `kept-counts.ts`): a placement under a live parent other than the
   // Library (filing's, D3) and Favorites (a pin is a bookmark), and each such

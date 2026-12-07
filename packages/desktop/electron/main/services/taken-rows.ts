@@ -4,7 +4,7 @@
 // it was, every column. Two deletes keep theirs here for the session: an
 // empty row's (`takeAwayEmpty`), and a row of one link swapped for its node
 // (`convertToClone`, backlog #156: its undo receipt carried 5 of its 24
-// columns). Its own module, so `placements.ts` and `take-away.ts` both read
+// columns). Its own module, so `clones.ts` and `take-away.ts` both read
 // it with no cycle between them. A swapped row is no deleted one: only its
 // swap's undo brings it back, and the trash and the paste's guards read it
 // as gone, as they did before the store held it.

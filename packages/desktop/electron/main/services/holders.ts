@@ -10,7 +10,7 @@
 //
 // A node many values name is kept sorted in the main process
 // (`holders-kept.ts`); `holdersOf` reads it there when it is, and whole
-// otherwise. This file imports nothing that imports `placements.ts`, which
+// otherwise. This file imports nothing that imports `references.ts`, which
 // reads it.
 
 import { statement } from '../db/statements.js'

@@ -176,6 +176,14 @@ a commit of its own (`ratchet:` where a number rises):
 7. The importers rewritten, `placements.ts` gone, and the docs that link its
    lines pointed at the new files: `docs/test-audit.md` (2 links) and the
    comments in the code.
+   Run 2026-12-07, after `split-blocks.md`'s step 7 and once the save path's
+   session released its files: 27 files take each name from its module,
+   `stripOrgLinks` from `org-links.ts` among them (`open-services-loop.md`,
+   step 4), and `placements.ts` goes. `docs/test-audit.md`'s four links
+   point at `child-rows.ts`; the efficiency audit's E18 and E39, the
+   comments in `search.ts`, `taken-rows.ts` and `holders.ts`, and
+   `placements.test.ts`'s header name the modules that hold the code today.
+   The known list stays at 136 entries and 37 cycles, and no ceiling moves.
 
 ## What holds each seam
 
