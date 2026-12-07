@@ -7,10 +7,13 @@ import { mkdtempSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DocumentFolder } from './folder.js'
-import { ROLE_STALE_MS, ROLE_WAIT_MS, WriterRole, decideRole, listDevices, type RoleHooks, type RoleState, type Tenure } from './role.js'
+import { ROLE_STALE_MS, ROLE_WAIT_MS, WriterRole, decideRole, lineageStands, listDevices, type RoleHooks, type RoleState, type Tenure } from './role.js'
+import { workspaceLineage, type Lineage } from './lineage.js'
 import { present } from '@aleph/shared'
 
 const T = Date.UTC(2026, 10, 5, 12)
+const OLD: Lineage = { seed: '11', at: T - 3_600_000 }
+const NEW: Lineage = { seed: '22', at: T - 60_000 }
 
 const tenure = (since: number, more: Partial<Tenure> = {}): Tenure => ({ since, yielded: null, files: {}, trash: null, heard: {}, ...more })
 const state = (more: Partial<RoleState> = {}): RoleState => ({ kind: 'desktop', seen: T, used: 0, writes: null, ...more })
@@ -83,9 +86,6 @@ describe('decideRole', () => {
   })
 
   describe("a document apart from the workspace's (#1378)", () => {
-    const OLD = { seed: '11', at: T - 3_600_000 }
-    const NEW = { seed: '22', at: T - 60_000 }
-
     it("a computer whose document is newer than another's in the folder never takes the role, past ROLE_WAIT_MS too", () => {
       const writer = state({ used: T - 9000, writes: tenure(T - 600_000, { yielded: T - 300_000 }), lineage: OLD })
       const apart = state({ used: T - 1000, lineage: NEW })
@@ -117,6 +117,22 @@ describe('decideRole', () => {
       expect(decideRole('a', holder, new Map([['b', other]]), T, OLD)).toEqual({ do: 'yield', to: 'b' })
       expect(decideRole('b', other, new Map([['a', holder]]), T, OLD)).toEqual({ do: 'wait', on: 'a' })
     })
+
+    describe("the workspace's lineage (#1435)", () => {
+      it("is the whole base's, else the oldest that stands", () => {
+        expect(workspaceLineage(NEW, [OLD])).toEqual(NEW)
+        expect(workspaceLineage(null, [NEW, OLD])).toEqual(OLD)
+        expect(workspaceLineage(null, [null])).toBeNull()
+      })
+
+      it('stands for a computer that runs, or whose file names a base; never for a phone', () => {
+        expect(lineageStands({ name: 'a', kind: 'desktop', seen: T - ROLE_STALE_MS + 1000 }, T)).toBe(true)
+        expect(lineageStands({ name: 'a', kind: 'desktop', seen: 0 }, T)).toBe(false)
+        expect(lineageStands({ name: 'a', kind: 'desktop', seen: T - ROLE_STALE_MS }, T)).toBe(false)
+        expect(lineageStands({ name: 'a', kind: 'desktop', seen: 0, base: 'v1' }, T)).toBe(true)
+        expect(lineageStands({ name: 'p', kind: 'phone', seen: T, base: 'v1' }, T)).toBe(false)
+      })
+    })
   })
 })
 
@@ -133,15 +149,20 @@ describe('two computers over one folder', () => {
   interface Computer {
     role: WriterRole
     log: string[]
-    /** What `ready` says: the files and logs are here, or the folder's History is still being read. */
-    here: { ready: boolean | 'reading' }
+    /** What `ready` says: the files and logs are here, or the folder's History is still being read; each tenure it was asked about; the base its document holds. */
+    here: { ready: boolean | 'reading'; asked: Tenure[]; base: string | null }
     /** The phases its hand-over answers, one a tick, then `done` (E103). */
     phases: Array<'writing' | 'versions' | 'done'>
   }
 
-  function computer(id: string): Computer {
+  function computer(
+    id: string,
+    opts: { lineage?: Lineage | null; base?: string | null; baseLineage?: Lineage | null; heard?: Tenure['heard'] } = {},
+  ): Computer {
     const log: string[] = []
-    const here: Computer['here'] = { ready: true }
+    const here: Computer['here'] = { ready: true, asked: [], base: opts.base ?? null }
+    const lineage = opts.lineage ?? null
+    const base = here.base
     const phases: Computer['phases'] = []
     const hooks: RoleHooks = {
       flush: () => log.push('flush'),
@@ -151,17 +172,26 @@ describe('two computers over one folder', () => {
         return at
       },
       kept: () => log.push('kept'),
-      ready: () => here.ready,
+      ready: (t) => {
+        here.asked.push(t)
+        return here.ready
+      },
       took: (from) => log.push(`took ${from === null ? 'nothing' : Object.keys(from.files).join(',') || 'none'}`),
       left: () => log.push('left'),
-      heard: () => ({}),
+      heard: () => opts.heard ?? {},
       held: () => null,
-      lineage: () => null,
-      baseLineage: () => null,
+      lineage: () => lineage,
+      baseLineage: () => opts.baseLineage ?? null,
+      base: () => here.base,
     }
     // Its device file, as its document's open writes it.
     const folder = new DocumentFolder(join(root, 'folder'), id)
-    folder.writeDevice({ name: id, kind: 'desktop' })
+    folder.writeDevice({
+      name: id,
+      kind: 'desktop',
+      ...(lineage === null ? {} : { seed: lineage.seed, seededAt: lineage.at }),
+      ...(base === null ? {} : { base }),
+    })
     return { role: new WriterRole(folder, id, hooks, () => clock.now), log, here, phases }
   }
 
@@ -419,6 +449,71 @@ describe('two computers over one folder', () => {
     pass(5000, a)
     expect(folder.readDevice('a')?.writes?.files).toEqual({ 'home.org': 'blob-1' })
   })
+
+  it('takes the role at once beside the file of a computer that closed before its first base, its logs of another lineage left out (#1435)', () => {
+    const d1 = computer('d1', { lineage: OLD, base: null, heard: { d1: ['2026-11/05', 10] } })
+    d1.role.tick()
+    d1.role.wrote(new Map([['home.org', 'blob-1']]))
+    d1.role.close()
+    const d2 = computer('d2', { lineage: NEW, base: null })
+    d2.role.tick()
+    expect(d2.role.apart).toBe(false)
+    expect(d2.role.writing).toBe(true)
+    expect(d2.here.asked.at(-1)?.heard).toEqual({})
+  })
+
+  it('a computer back with a lineage no base holds, beside a whole base of another, is apart (#1435)', () => {
+    const d1 = computer('d1', { lineage: OLD, base: null, baseLineage: NEW })
+    d1.role.tick()
+    expect(d1.role.apart).toBe(true)
+    expect(d1.role.writing).toBe(false)
+  })
+
+  it('beside a running computer still seeding an older lineage, still apart (#1390)', () => {
+    const d1 = computer('d1', { lineage: OLD, base: null })
+    d1.role.tick()
+    const d2 = computer('d2', { lineage: NEW, base: null })
+    d2.role.tick()
+    d1.role.tick()
+    d2.role.tick()
+    expect(d2.role.apart).toBe(true)
+    expect(d2.role.writing).toBe(false)
+  })
+
+  it('beside a closed computer whose file names a base still away, still apart', () => {
+    const d1 = computer('d1', { lineage: OLD, base: 'v1' })
+    d1.role.tick()
+    d1.role.close()
+    const d2 = computer('d2', { lineage: NEW, base: null, baseLineage: null })
+    d2.role.tick()
+    expect(d2.role.apart).toBe(true)
+    expect(d2.role.writing).toBe(false)
+  })
+
+  it('a computer whose document holds no base says it runs at each beat while alone, and that it closed (#1435)', () => {
+    const a = computer('a', { lineage: OLD, base: null })
+    const folder = new DocumentFolder(join(root, 'folder'), 'b')
+    a.role.tick()
+    expect(folder.readDevice('a')?.seen).toBe(clock.now)
+    pass(30_000, a)
+    expect(folder.readDevice('a')?.seen).toBe(clock.now)
+    a.role.close()
+    expect(folder.readDevice('a')?.seen).toBe(0)
+  })
+
+  it('a computer that wrote its file alone keeps it current once its document holds a base: at its close it says so, its tenure ended (#1435)', () => {
+    const a = computer('a', { lineage: OLD, base: null })
+    const folder = new DocumentFolder(join(root, 'folder'), 'b')
+    a.role.tick()
+    expect(a.role.writing).toBe(true)
+    // Its document's base, written after its first tick.
+    a.here.base = 'v1'
+    pass(30_000, a)
+    expect(folder.readDevice('a')).toMatchObject({ seen: clock.now, base: 'v1' })
+    a.role.close()
+    expect(folder.readDevice('a')?.seen).toBe(0)
+    expect(folder.readDevice('a')?.writes?.yielded).toBe(clock.now)
+  })
 })
 
 describe('the devices Settings › Workspace lists (EA13c)', () => {
@@ -459,6 +554,7 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
         held: () => null,
         lineage: () => null,
         baseLineage: () => null,
+        base: () => null,
       },
       () => T,
     )
@@ -490,6 +586,7 @@ describe('the devices Settings › Workspace lists (EA13c)', () => {
         held: () => null,
         lineage: () => null,
         baseLineage: () => null,
+        base: () => null,
       },
       () => T,
     )

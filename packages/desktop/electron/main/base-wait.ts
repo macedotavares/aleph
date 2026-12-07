@@ -1,12 +1,13 @@
 // A computer new to a workspace waits for the workspace's base on the opening card (backlog #1365, #1378,
-// docs/plans/seeded-apart-rejoin.md, step 5): while the base is arriving, or while another computer's folder says one
-// will, the open holds up to a limit, so the computer joins the workspace's document where it would otherwise seed its
+// docs/plans/seeded-apart-rejoin.md, step 5): while the base is arriving, or while another computer that runs or holds a
+// base says one will, the open holds up to a limit, so the computer joins the workspace's document where it would otherwise seed its
 // own. The person can skip the wait; the open then seeds, and joins the base once it is whole (`document/rejoin.ts`).
 
 import type { OpeningProgress } from '@aleph/shared'
 import { askAway } from './workspace-folder.js'
 import { documentSeeded } from './document/document.js'
 import { DocumentFolder } from './document/folder.js'
+import { lineageStands } from './document/role.js'
 import type { OpenedByJob } from './open-job.js'
 import type { JobResult, RunningJob } from './workspace-jobs.js'
 
@@ -15,11 +16,11 @@ export type BaseComing = { kind: 'whole' } | { kind: 'arriving'; here: number; t
 
 /**
  * `none` when this computer's document is seeded; else the base, whole or
- * arriving; else `devices` when another computer's folder is there, any but
- * `device`'s, this computer's own (a phone's alone is no sign of a base: a
- * phone writes none); else `none`. Anything unreadable answers `none`.
+ * arriving; else `devices` when another computer's lineage stands, any but
+ * `device`'s, this computer's own (`lineageStands`: it runs, or its file names
+ * a base; a phone never does); else `none`. Anything unreadable answers `none`.
  */
-export function baseComing(dir: string, folder: string, device: string): BaseComing {
+export function baseComing(dir: string, folder: string, device: string, now = Date.now()): BaseComing {
   try {
     if (documentSeeded(dir)) return { kind: 'none' }
     const probe = new DocumentFolder(folder, device)
@@ -36,7 +37,12 @@ export function baseComing(dir: string, folder: string, device: string): BaseCom
       probe.askForBases(null)
       return { kind: 'arriving', here: state.here, total: state.total }
     }
-    return probe.others().some((d) => probe.readDevice(d)?.kind !== 'phone') ? { kind: 'devices' } : { kind: 'none' }
+    return probe.others().some((d) => {
+      const f = probe.readDevice(d)
+      return f !== null && lineageStands(f, now)
+    })
+      ? { kind: 'devices' }
+      : { kind: 'none' }
   } catch (err) {
     // why: a probe that only decides whether the open waits; anything unreadable opens at once, as before the wait.
     console.error('[startup] the workspace base could not be read; the open goes on:', err)
@@ -88,7 +94,7 @@ export function startBaseWait(at: {
     if (ended) return
     const coming = baseComing(dir, folder, device)
     if (coming.kind === 'whole' || coming.kind === 'none') {
-      end('arrived', { ok: true })
+      end(coming.kind === 'whole' ? 'arrived' : 'ended: no base is coming', { ok: true })
       return
     }
     if (performance.now() - started >= limitMs) {

@@ -177,6 +177,7 @@ export function installRole(s: SessionOpen): void {
       const b = s.document?.folder.baseState()
       return b?.kind === 'whole' ? lineageOf(b.manifest) : null
     },
+    base: () => s.document?.heldBase() ?? null,
   }
   s.role = new WriterRole(new DocumentFolder(s.folder, s.identity.id), s.identity.name, roleHooks)
   /** Another computer writes the files as this one opens: the open writes none of them. */

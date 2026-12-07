@@ -4,9 +4,10 @@
 // `device.json` carry it. Two seeds of the same files share a peer, so they share a lineage
 // whatever their times.
 //
-// Of two lineages the one seeded first is the workspace's (equal times: the smaller peer).
-// A computer whose lineage is newer than another's in the folder is apart: it takes no role,
-// writes no base, and joins the older lineage's base once it is whole (`rejoin.ts`).
+// The workspace's lineage is the lineage of the whole base a computer joins, when the folder holds one; else the oldest
+// lineage that stands: this computer's own, and each other computer's that runs or whose document holds a base (#1435).
+// A computer whose lineage is another is apart: it takes no role, writes no base, and joins the workspace's base once
+// whole (`rejoin.ts`).
 
 export interface Lineage {
   /** The seed's peer, as a decimal string. */
@@ -29,6 +30,11 @@ export function oldestLineage(all: Iterable<Lineage | null>): Lineage | null {
     if (oldest === null || olderLineage(l, oldest)) oldest = l
   }
   return oldest
+}
+
+/** The workspace's lineage (#1435): the whole base's, else the oldest of the lineages that stand; null with none. */
+export function workspaceLineage(base: Lineage | null, standing: Iterable<Lineage | null>): Lineage | null {
+  return base ?? oldestLineage(standing)
 }
 
 /** Whether a log of lineage `log` belongs to a document of lineage `mine` (#1391): a log or a document from before lineages belongs to any. */

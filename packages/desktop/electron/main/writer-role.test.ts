@@ -792,4 +792,39 @@ describe('a computer that seeded its own document apart (#1378)', () => {
       vi.unstubAllEnvs()
     }
   }, 60_000)
+  it('a computer that closed before its first base leaves the files to the next, which writes them; back, it joins the base written meanwhile (#1435)', async () => {
+    const a = await computer('a')
+    typeOn(a, NOTE, 'Typed on the first')
+    await until(() => file().includes('Typed on the first'))
+    a.close()
+    open.splice(open.indexOf(a), 1)
+    // The folder as a first open that quit before its base leaves it: no base, and no device file naming one.
+    const documentDir = join(folder, '.aleph', 'document')
+    const devicesDir = join(folder, '.aleph', 'devices')
+    rmSync(documentDir, { recursive: true, force: true })
+    const before = new Set(readdirSync(devicesDir))
+    for (const d of before) {
+      const path = join(devicesDir, d, 'device.json')
+      if (!existsSync(path)) continue
+      const facts = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+      delete facts.base
+      writeFileSync(path, `${JSON.stringify(facts, null, 2)}\n`)
+    }
+    const b = await computer('b')
+    await until(() => b.writesFiles(), 10_000)
+    typeOn(b, OTHER, 'Typed on the second')
+    const bId = () => readdirSync(devicesDir).find(d => !before.has(d))
+    const basesBy = () =>
+      existsSync(documentDir)
+        ? readdirSync(documentDir)
+            .filter(v => existsSync(join(documentDir, v, 'manifest.json')))
+            .map(v => (JSON.parse(readFileSync(join(documentDir, v, 'manifest.json'), 'utf8')) as { by: string }).by)
+        : []
+    await until(() => file().includes('Typed on the second') && basesBy().includes(bId() ?? ''), 30_000)
+    const back = await computer('a')
+    typeOn(back, NOTE, 'Typed on the first, back')
+    await until(() => contentOf(b, NOTE) === 'Typed on the first, back', 60_000)
+    expect(back.writesFiles()).toBe(false)
+    await until(() => file().includes('Typed on the first, back') && file().includes('Typed on the second'), 30_000)
+  }, 150_000)
 })

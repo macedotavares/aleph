@@ -98,6 +98,8 @@ export interface DeviceFile {
   /** The lineage of its document (`lineage.ts`, #1378): its seed's peer, and when that seed was made. */
   seed?: string
   seededAt?: number
+  /** The version of the base its document holds, wrote, joined or joined again (#1435); absent while it holds none. */
+  base?: string
 }
 
 /** The base's manifest. */
@@ -202,6 +204,7 @@ export class DocumentFolder {
         ...(isTenure(read.writes) ? { writes: read.writes } : {}),
         ...(typeof read.seed === 'string' ? { seed: read.seed } : {}),
         ...(typeof read.seededAt === 'number' ? { seededAt: read.seededAt } : {}),
+        ...(typeof read.base === 'string' ? { base: read.base } : {}),
       }
     } catch (err) {
       // why: a file that won't parse is printed, since its tenure goes unheard.

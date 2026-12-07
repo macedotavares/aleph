@@ -1151,19 +1151,22 @@ come before its packs; joined then, the packs still to come read as empty, and
 the join took every block they hold out of the new computer's index, Home
 among them, and its first open wrote the files without them. The newest whole
 base is joined, even while a newer one arrives. A computer with no document of
-its own that finds a base still arriving, or another computer's folder with no
-base yet, waits for it on the opening card, up to two minutes (`base-wait.ts`,
+its own that finds a base still arriving, or no whole base while another
+computer's lineage stands (below), waits for it on the opening card, up to two minutes (`base-wait.ts`,
 Launch below); skipped, or run out, it seeds its own document. A seed reaches no log, so each
 computer's edits build on a seed the other lacks and wait there as pending,
 and the two would never take each other's writes; their lineages tell them
 apart (below). A computer whose document is apart joins the workspace's again
-once a whole base of the older lineage is in the folder (backlog #1378,
+once a whole base of the workspace's lineage is in the folder (backlog #1378, #1435,
 `rejoinDue`, `document/rejoin.ts`), as a take: the take job with a `rejoin`
 field, in the jobs process (in the session's with no jobs host), builds the
 joined document (the base, then the other devices' logs) beside its own in
 `document.rejoin.db`; for every record, child list and settings row its own
-document changed since its seed (the seed peer's operations are the common
-state, `forkAt` its frontiers), it merges three ways (`document/three-way.ts`):
+document changed since its seed, it merges three ways (`document/three-way.ts`)
+against the state both documents share: the later of the two seeds, read from
+files the other lineage's writer wrote (`forkAt` that seed peer's frontiers).
+That is its own seed when the base is of an older lineage, and the base's seed
+when it comes back to a base written while it was away (#1435). The merge:
 a key it changed takes its value, any other keeps the joined one, a list keeps
 the joined order less what it removed plus what it added after the entry it
 followed, and a text both changed keeps the joined text with both handed to
@@ -1183,6 +1186,8 @@ manifest from before the sizes reads as not whole, and the
 writer writes a new base at its next upkeep. A document names its lineage
 (`document/lineage.ts`, backlog #1378): the seed's peer and when the seed was made,
 `seed` and `seededAt` in its store's meta, its base's manifest and its `device.json`.
+The device file also names `base`, the version of the base its document holds, from
+the moment it holds one (#1435).
 A seed records its own as it begins, and names it in the device file then (#1390):
 the seed's peer comes from the files' signature, so it is known before the first
 bucket is written, and `seededAt` is when the seed began. A join copies the base's.
@@ -1197,12 +1202,27 @@ reads as not whole. Of the whole bases, the newest of the oldest lineage is the 
 a computer joins (`baseState`), a base's `finishBase` keeps any whole base of an
 older lineage, and the writer's upkeep counts its own lineage's bases
 (`latestBase(lineage)`). A store with a seed and no time reads its time as 0; one
-with no seed (joined before lineages) has none and writes no base. A computer whose
-lineage is newer than another's in the folder (its `device.json`, or the base) is
-apart: `decideRole` never gives it the role, past `ROLE_WAIT_MS` too, a writer that
-finds itself apart drops it, and the writer never yields to an apart computer, so
-no computer writes the files from an index that lacks the others' edits
-(`role.test.ts`, `writer-role.test.ts`). A pack the manifest names that is
+with no seed (joined before lineages) has none and writes no base. The workspace's
+lineage (`workspaceLineage`, #1435) is the lineage of the whole base a computer
+joins, when the folder holds one; else the oldest lineage that stands. A lineage
+stands for this computer's own document, and for another computer's whose
+`device.json` names a base or that runs (seen within `ROLE_STALE_MS`,
+`lineageStands`). A lineage no base holds, of a computer that closed, crashed or
+lost its app data before its first base, can be joined by nobody, and counts for
+nothing. A computer whose document has a lineage and holds no base writes its file
+at each beat, alone in the folder too, and `seen` 0 at its close, so a computer
+opening beside it reads whether it runs. Once its role has written the file alone,
+it keeps it current at each beat and at its close until it closes (`told`), so a
+computer that holds a base by its close still leaves `seen` 0 and its tenure ended.
+A computer whose lineage is not the workspace's is apart: `decideRole` never gives
+it the role, past `ROLE_WAIT_MS` too, a writer that finds itself apart drops it,
+and the writer never yields to an apart computer, so no computer writes the files
+from an index that lacks the others' edits (`role.test.ts`, `writer-role.test.ts`).
+A whole base wins over an older lineage no base holds: a computer that comes back
+to a base written while it was away joins it, and the computers in use change
+nothing. A computer taking the role from a tenure of another lineage checks the
+files and the trash it named, and leaves out how far it heard logs: no document
+takes another lineage's logs (#1391, `ofMyLineage`). A pack the manifest names that is
 missing is an error (`readPack` throws), so a join never reads on past it.
 Storage's list of unused attachments and its Clean up read the index, which names a file only once this computer has taken the log that does, and sync can bring a file before that log (backlog #1353). Both ask `assetHold` (`session/asset-hold.ts`): a computer that does not write the files (`role.writing`), whose document is apart (`role.apart`), or that has a log of another device unheard or a take waiting to land (`WorkspaceDocument.inStep`) lists nothing as unused and moves no file, and `AssetStorageStats.held` and `TrashedAssets.held` say why (`not-writer`, `not-in-step`). `asset-storage.test.ts`, `devices-in-step.test.ts` and `asset-hold.test.ts` hold it.
 A write the org files don't hold reaches the log once the writes pause.
@@ -1244,10 +1264,16 @@ The rules this area keeps, and the tests that hold them:
   `three-way.test.ts`, `role.test.ts`, `writer-role.test.ts`,
   `open-offload.test.ts`, `e2e/seeded-apart-rejoin.spec.ts`): a document
   names its lineage (`document/lineage.ts`) in its store, its base and its
-  `device.json`; a computer whose lineage is newer than another's in the
-  folder is apart: it takes no role and writes no base, and joins the older
-  lineage's base once whole (`rejoinDue`, `rejoin.ts`), its edits since its
-  seed made again three ways (`three-way.ts`). While it waits the take line
+  `device.json`; a computer whose lineage is not the workspace's
+  (`workspaceLineage`: the whole base's, else the oldest that stands) is
+  apart: it takes no role and writes no base, and joins the workspace's base
+  once whole (`rejoinDue`, `rejoin.ts`), its edits since its seed made again
+  three ways against the later of the two seeds (`three-way.ts`). A lineage
+  stands for a computer that runs or whose file names a base, and a computer
+  whose document holds no base says it runs, alone too, its file kept current
+  to its close once written (#1435; `role.test.ts`, `base-wait.test.ts`,
+  `devices-seeded-apart.test.ts`, `trash-view.test.ts`, `open-offload.test.ts`,
+  `writer-role.test.ts`, `e2e/opening-base.spec.ts`). While it waits the take line
   says what you write stays on this computer (`TakeLine.holding`), and the
   rejoin's take follows it under the same id. `listRowsApart` is empty on
   both computers after a rejoin in every test. A computer still seeding is
@@ -1287,7 +1313,7 @@ unsaved, a heading changed on both sides keeping Aleph's text with the file's be
 it as a copy; a launch loads it, and History keeps every version. A state the session keeps that a load would not rebuild (a trashed
 block's rows, a field's `trashed` source, a field row whose last value went) is settled at the next open, and
 `org-sync/kept-index.test.ts` holds the kept index equal to a rebuild: extend it when
-adding such a state. The fields' rows are settled from a log (EA15b part 6, migration v46): triggers write into `fields_owed` what a write can leave with a row no load builds. A field's row made, or given another block, definition or source, a value deleted or moved, and a tag given, taken or renamed on a block log the block (`b`). A binding made, taken or changed logs the tag's name (`t`). A tag's Extends changed logs the tag's block (`x`), and a tag's block placed under Tags or taken from it, renamed, trashed, restored or deleted logs its block and its name. `settleOwedFields` reads each logged name and tag block as the blocks carrying that tag or a tag that extends it, down the Extends edges as they stand, settles those blocks' rows with the logged blocks', and empties the log. A load rests the triggers and leaves the log empty. An index made before the log holds `all` and settles every row once. An open with nothing logged reads no large table whole and writes no row (`statement-scans.test.ts`), the folder's copies recorded only when their text changed. `services/fields-owed.test.ts` holds the log's settle to the settle of every row over random writes, through the services and straight to the tables, and holds each trigger by its own write. When the log holds more than a turn's nodes (`OWED_CHUNK`, 1,000) or a tag to read in, the session settles it before the open, in turns (`open-settle.ts`, E104). The first turn reads the logged tags in as their carriers and settles a chunk, inside the open. The rest go a chunk a turn, each in its own transaction, the window showing the opening state, and the open, a task after the last turn, finds the log empty. A turn settles a node's rows or leaves it logged, so a switch or a quit between turns leaves the rest for the next open. The window hears how many nodes are settled of how many after the first turn and then at most every 100 ms, which the opening card counts (EA15d part 2, `docs/plans/ea15d-waiting-screens.md`). An open the jobs process runs reports each phase as it starts (`history`, `load`, `join`, `write`) with no count: each phase's time goes to passes over the whole workspace, and a count of the files read or the changes taken in would reach its end in the first moments. A computer with no document of its own waits for the workspace's base before it seeds one (backlog #1365, #1378, `base-wait.ts`): after the job gate, `baseComing` reads the folder (a whole base is joined in the jobs process at once; a base arriving, or another computer's folder with none yet, any but a phone's and this computer's own, holds the open), and the wait reads it again every second, reporting phase `base` with the base's files counted while they arrive, until the base is whole, the window's skip (`aleph:skip_base_wait`), or `ALEPH_BASE_WAIT_MS` (two minutes) runs out; a switch or a quit stops it. The continuation re-enters `open` with `waitedForBase`, which may run the join in the jobs process, and what the job before the wait built rides along to it (`openedBoth`). A computer whose document is seeded never waits (`open-offload.test.ts`, `e2e/opening-base.spec.ts`). A job that fails leaves the workspace `unreadable` with the phase it stopped in (`WorkspaceStatus.failedIn`), and what went wrong in `startup-error.log` in app data (`startup-log.ts`), which the failure card shows in Finder. The Map's pins hear a field's source only when it turns to or from `trashed`, the one source they read (migration v49). A year, month or day the file leaves out (one holding no rows) is the
+adding such a state. The fields' rows are settled from a log (EA15b part 6, migration v46): triggers write into `fields_owed` what a write can leave with a row no load builds. A field's row made, or given another block, definition or source, a value deleted or moved, and a tag given, taken or renamed on a block log the block (`b`). A binding made, taken or changed logs the tag's name (`t`). A tag's Extends changed logs the tag's block (`x`), and a tag's block placed under Tags or taken from it, renamed, trashed, restored or deleted logs its block and its name. `settleOwedFields` reads each logged name and tag block as the blocks carrying that tag or a tag that extends it, down the Extends edges as they stand, settles those blocks' rows with the logged blocks', and empties the log. A load rests the triggers and leaves the log empty. An index made before the log holds `all` and settles every row once. An open with nothing logged reads no large table whole and writes no row (`statement-scans.test.ts`), the folder's copies recorded only when their text changed. `services/fields-owed.test.ts` holds the log's settle to the settle of every row over random writes, through the services and straight to the tables, and holds each trigger by its own write. When the log holds more than a turn's nodes (`OWED_CHUNK`, 1,000) or a tag to read in, the session settles it before the open, in turns (`open-settle.ts`, E104). The first turn reads the logged tags in as their carriers and settles a chunk, inside the open. The rest go a chunk a turn, each in its own transaction, the window showing the opening state, and the open, a task after the last turn, finds the log empty. A turn settles a node's rows or leaves it logged, so a switch or a quit between turns leaves the rest for the next open. The window hears how many nodes are settled of how many after the first turn and then at most every 100 ms, which the opening card counts (EA15d part 2, `docs/plans/ea15d-waiting-screens.md`). An open the jobs process runs reports each phase as it starts (`history`, `load`, `join`, `write`) with no count: each phase's time goes to passes over the whole workspace, and a count of the files read or the changes taken in would reach its end in the first moments. A computer with no document of its own waits for the workspace's base before it seeds one (backlog #1365, #1378, `base-wait.ts`): after the job gate, `baseComing` reads the folder (a whole base is joined in the jobs process at once; a base arriving, or no whole base while another computer's lineage stands, that is it runs or its file names a base, holds the open; a computer that closed or crashed before its first base holds nothing, #1435), and the wait reads it again every second, reporting phase `base` with the base's files counted while they arrive, until the base is whole, the window's skip (`aleph:skip_base_wait`), or `ALEPH_BASE_WAIT_MS` (two minutes) runs out; a switch or a quit stops it. The continuation re-enters `open` with `waitedForBase`, which may run the join in the jobs process, and what the job before the wait built rides along to it (`openedBoth`). A computer whose document is seeded never waits (`open-offload.test.ts`, `e2e/opening-base.spec.ts`). A job that fails leaves the workspace `unreadable` with the phase it stopped in (`WorkspaceStatus.failedIn`), and what went wrong in `startup-error.log` in app data (`startup-log.ts`), which the failure card shows in Finder. The Map's pins hear a field's source only when it turns to or from `trashed`, the one source they read (migration v49). A year, month or day the file leaves out (one holding no rows) is the
 index's own: kept through every open, and made again with its id by a rebuild
 (`keepCalendarBlocks`), as a placement's id is, so a page, Recent or an undo step on it
 finds it after a reload.
