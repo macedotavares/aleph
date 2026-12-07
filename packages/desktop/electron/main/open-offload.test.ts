@@ -634,6 +634,34 @@ describe('a computer new to the folder waits for the base (#1365, #1378)', () =>
     expect(baseHeard(statuses)).toBe(false)
   }, 30_000)
 
+  it('a computer that closed before its first base is no sign of one: the open goes on at once, and writes the files (#1435)', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '60000')
+    const a = sessionOn(hostHere().host, [], [], join(root, 'app-a'))
+    a.open(status())
+    await ready(a)
+    const ctx = a.getCtx()
+    if (ctx === null) throw new Error('computer A has no workspace open')
+    createBlock(ctx, 'Written on the first computer', null, HOME, positionAfterLast(ctx.db, HOME))
+    a.flush()
+    a.close()
+    // The folder as a first open that quit before its base leaves it: no base, and no device file naming one.
+    rmSync(join(folder, '.aleph', 'document'), { recursive: true, force: true })
+    for (const file of globSync(join(folder, '.aleph', 'devices', '*', 'device.json'))) {
+      const facts = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+      delete facts.base
+      writeFileSync(file, `${JSON.stringify(facts, null, 2)}\n`)
+    }
+    const { b, statuses } = second()
+    await ready(b)
+    expect(baseHeard(statuses), 'it waited for no base').toBe(false)
+    await vi.waitFor(
+      () => {
+        expect(b.writesFiles()).toBe(true)
+      },
+      { timeout: 10_000 },
+    )
+  }, 30_000)
+
   it('a phone’s folder alone is no sign of a base', async () => {
     vi.stubEnv('ALEPH_BASE_WAIT_MS', '60000')
     const phone = join(folder, '.aleph', 'devices', 'phone-1')

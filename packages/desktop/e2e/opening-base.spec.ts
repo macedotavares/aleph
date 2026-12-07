@@ -286,6 +286,42 @@ test.describe('the wait for the workspace’s base (#1365, #1378)', () => {
     }
   })
 
+  test('a first computer that quit before its base holds up no later open, which writes the files (#1435)', async () => {
+    const { dir } = await firstWithBase()
+    // The folder as a first open that quit before its base leaves it: no base, and no device file naming one.
+    rmSync(join(dir, '.aleph', 'document'), { recursive: true, force: true })
+    const devices = join(dir, '.aleph', 'devices')
+    for (const device of readdirSync(devices)) {
+      const file = join(devices, device, 'device.json')
+      if (!existsSync(file)) continue
+      const facts = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+      delete facts.base
+      writeFileSync(file, `${JSON.stringify(facts, null, 2)}\n`)
+    }
+    const before = new Set(readdirSync(devices))
+    const b = await second(dir, { ALEPH_BASE_WAIT_MS: '20000' })
+    try {
+      await opened(b.page)
+      expect(Date.now() - b.started).toBeLessThan(15_000)
+      expect(
+        b.lines.some((l) => l.includes("for the workspace's base (")),
+        'no wait for a base',
+      ).toBe(false)
+      await expect
+        .poll(
+          () => {
+            const by = wholeBase(dir)?.by
+            return by !== undefined && !before.has(by)
+          },
+          { timeout: 20_000 },
+        )
+        .toBe(true)
+    } finally {
+      await b.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('with reduced motion, the block is whole in its first frame and fades quickly', async () => {
     const { dir, base } = await firstWithBase()
     renameSync(join(dir, '.aleph', 'document'), join(dir, '..', `${base.version}-held`))

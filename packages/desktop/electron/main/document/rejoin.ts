@@ -7,8 +7,10 @@
 // that its old document doesn't, with the old value of each (`TakingRecord.rejoin.was`).
 // The session lands that record as it lands a large take, on the quiet line.
 //
-// Its own seed is exactly the state both documents share (the files it loaded, which
-// the older computer wrote), so its edits since that seed are its own edits.
+// The later of the two seeds is the state both documents share: it was read from files
+// the other lineage's writer wrote. That is this computer's own seed when the base it
+// joins is of an older lineage, and the base's seed when it comes back to a base written
+// while it was away (#1435).
 
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -60,6 +62,9 @@ export function runRejoinImport(job: TakeImportJob, progress: (p: OpeningProgres
       console.warn('[document] no rejoin: this document has no seed, or a take waits to land')
       return NOT_IMPORTED
     }
+    const seededAt = Number(old.meta('seededAt') ?? 0)
+    // This computer's seed is the common state when the base is of an older lineage; the base's seed when its own is older (#1435).
+    const common = olderLineage({ seed, at: seededAt }, { seed: manifest.seed, at: manifest.seededAt }) ? (manifest.seed as Loro.PeerID) : null
     next = new BucketStore(nextPath, newPeer())
     progress({ phase: 'read' })
     const peers = new Map<string, string>()
@@ -70,7 +75,7 @@ export function runRejoinImport(job: TakeImportJob, progress: (p: OpeningProgres
       meta.partialEndVersionVector.free()
     })
     progress({ phase: 'import' })
-    const found = remake(old, next, { seed: seed as Loro.PeerID, folder, peers })
+    const found = remake(old, next, { seed: seed as Loro.PeerID, common, folder, peers })
     progress({ phase: 'write' })
     land(old, next, { manifest, found, peers })
     const named = found.names.records.size + found.names.lists.size + [...found.names.settings.values()].reduce((n, o) => n + o.size, 0)
@@ -87,20 +92,30 @@ function removeDb(path: string): void {
   for (const end of ['', '-wal', '-shm']) rmSync(`${path}${end}`, { force: true })
 }
 
+/** The end of `peer`'s operations in `doc`: the seed's last one; none where the seed wrote nothing there. */
+function seedFrontier(doc: Loro.LoroDoc, peer: Loro.PeerID): Loro.OpId[] {
+  const version = doc.oplogVersion()
+  const counter = version.get(peer)
+  version.free()
+  return counter === undefined || counter === 0 ? [] : [{ peer, counter: counter - 1 }]
+}
+
 /** Each bucket of either store: this computer's edits since its seed made again in the joined one, and what then differs from the old one named. */
-function remake(old: BucketStore, next: BucketStore, at: { seed: Loro.PeerID; folder: DocumentFolder; peers: ReadonlyMap<string, string> }): Found {
+function remake(
+  old: BucketStore,
+  next: BucketStore,
+  at: { seed: Loro.PeerID; common: Loro.PeerID | null; folder: DocumentFolder; peers: ReadonlyMap<string, string> },
+): Found {
   const found: Found = { names: noNames(), was: { records: [], lists: [], settings: [] }, lost: [] }
   const buckets = [...new Set([...old.stored(), ...next.stored()])].sort((a, b) => a - b)
   for (const b of buckets) {
     const O = old.load(b)
     const T = next.doc(b)
-    const version = O.oplogVersion()
-    const counter = version.get(at.seed)
-    version.free()
-    const seedFrontiers: Loro.OpId[] = counter === undefined || counter === 0 ? [] : [{ peer: at.seed, counter: counter - 1 }]
-    const S = O.forkAt(seedFrontiers)
+    const ownSeed = seedFrontier(O, at.seed)
+    // The state both documents share (#1435): the later of the two seeds, read from files the other lineage's writer wrote.
+    const S = at.common === null ? O.forkAt(ownSeed) : T.forkAt(seedFrontier(T, at.common))
     const mine = noNames()
-    nameChanges(O, seedFrontiers, O.frontiers(), mine)
+    nameChanges(O, ownSeed, O.frontiers(), mine)
     const before = T.oplogVersion()
     const frontiers = T.oplogFrontiers()
     mergeBucket({ S, O, T }, mine, (id, texts) => found.lost.push(lostText(T, id, texts, at)))
@@ -305,12 +320,12 @@ export function besideRejoin(
   }
 }
 
-/** The base this computer joins again (#1378): a whole base of a lineage older than its own; null with none, or with no lineage. */
+/** The base this computer joins again (#1378, #1435): the whole base a computer joins, when its lineage is another than this document's; null with none, or with no lineage. */
 export function rejoinBase(folder: DocumentFolder, mine: Lineage | null): BaseManifest | null {
   if (mine === null) return null
   const state = folder.baseState()
   if (state.kind !== 'whole') return null
-  if (!olderLineage({ seed: state.manifest.seed, at: state.manifest.seededAt }, mine)) return null
+  if (state.manifest.seed === mine.seed) return null
   // The others' logs past the base come with it (#1392): asked for while a sync service keeps one online only.
   const away = folder.logsAwayPast(state.manifest)
   for (const [file, code] of away) askAway(file, code)

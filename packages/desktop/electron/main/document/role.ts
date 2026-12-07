@@ -20,8 +20,8 @@
 // versions go into the folder's copy in a child process (`versions`); then
 // the role passes. A gesture on it meanwhile calls the hand-over off.
 //
-// A computer whose document is apart (backlog #1378, `lineage.ts`: seeded after
-// another document in the folder) never takes the role, however long it waits,
+// A computer whose document is apart (backlog #1378, #1435, `lineage.ts`: its
+// lineage is not the workspace's) never takes the role, however long it waits,
 // and a writer that finds itself apart drops it: writing the files from its
 // index would take the others' edits out of them. The writer never yields to
 // such a computer. It takes the role once it has joined the workspace's
@@ -29,7 +29,7 @@
 
 import type { WorkspaceDevice } from '@aleph/shared'
 import type { DeviceFile, DocumentFolder } from './folder.js'
-import { lineageOf, oldestLineage, type Lineage } from './lineage.js'
+import { lineageOf, workspaceLineage, type Lineage } from './lineage.js'
 import { present } from '@aleph/shared'
 
 /** A running computer says so this often. */
@@ -37,6 +37,19 @@ const ROLE_BEAT_MS = 30_000
 
 /** A computer silent this long is asleep, quit or offline: it holds nothing. */
 export const ROLE_STALE_MS = 120_000
+
+/** Whether a desktop runs: it said so within ROLE_STALE_MS. */
+const deviceRuns = (s: { kind: DeviceFile['kind']; seen?: number }, now: number): boolean =>
+  s.kind === 'desktop' && (s.seen ?? 0) > 0 && now - (s.seen ?? 0) < ROLE_STALE_MS
+
+/**
+ * Whether a device's lineage counts toward the workspace's (#1435): a computer's whose file names a base, or one that
+ * runs. A lineage no base holds, of a computer that closed, crashed or lost its app data before its first base, can be
+ * joined by nobody, and counts for nothing.
+ */
+export function lineageStands(f: DeviceFile, now: number): boolean {
+  return f.kind === 'desktop' && (f.base !== undefined || deviceRuns(f, now))
+}
 
 /** The longest a computer due the role waits for what the last writer named. */
 export const ROLE_WAIT_MS = 120_000
@@ -108,13 +121,14 @@ const tookAfter = (a: Tenure, ai: string, b: Tenure, bi: string): boolean => a.s
 /**
  * What `me` does about the role, from its own state and the others' as their
  * files say. `mine.seen` is when it last said it runs, before this step: a
- * computer that slept past ROLE_STALE_MS has lost what it held. `oldest` is
- * the oldest lineage in the folder (#1378): a computer whose document is of
- * another is apart, takes no role and is yielded to by none.
+ * computer that slept past ROLE_STALE_MS has lost what it held. `workspace`
+ * is the workspace's lineage (`workspaceLineage`, #1378, #1435): a computer
+ * whose document is of another is apart, takes no role and is yielded to by
+ * none.
  */
-export function decideRole(me: string, mine: RoleState, others: ReadonlyMap<string, RoleState>, now: number, oldest: Lineage | null = null): RoleStep {
-  const fresh = (s: RoleState) => s.kind === 'desktop' && s.seen > 0 && now - s.seen < ROLE_STALE_MS
-  const apart = (s: RoleState) => s.lineage != null && oldest !== null && s.lineage.seed !== oldest.seed
+export function decideRole(me: string, mine: RoleState, others: ReadonlyMap<string, RoleState>, now: number, workspace: Lineage | null = null): RoleStep {
+  const fresh = (s: RoleState) => deviceRuns(s, now)
+  const apart = (s: RoleState) => s.lineage != null && workspace !== null && s.lineage.seed !== workspace.seed
   if (holds(mine)) {
     if (apart(mine)) return { do: 'drop' }
     if (now - mine.seen >= ROLE_STALE_MS && others.size > 0) return { do: 'drop' }
@@ -229,8 +243,8 @@ export class WriterRole {
   private sealed = false
   /** Whether this computer wrote its file this session: from then on it keeps it current, alone too, to its close (#1435). */
   private told = false
-  /** The oldest lineage in the folder at the last read (#1378): a document of another is apart. */
-  private oldest: Lineage | null = null
+  /** The workspace's lineage at the last read (#1378, #1435): a document of another is apart. */
+  private workspace: Lineage | null = null
 
   constructor(
     private readonly folder: DocumentFolder,
@@ -329,20 +343,40 @@ export class WriterRole {
 
   /** The others' files read again. */
   private read(): void {
+    const now = this.now()
     const next = new Map<string, RoleState>()
+    const standing: Array<Lineage | null> = []
     for (const id of this.folder.others()) {
       const f = this.folder.readDevice(id)
-      if (f !== null)
-        next.set(id, { kind: f.kind, seen: f.seen ?? 0, used: f.used ?? 0, writes: f.writes ?? null, lineage: f.kind === 'desktop' ? lineageOf(f) : null })
+      if (f === null) continue
+      const lineage = f.kind === 'desktop' ? lineageOf(f) : null
+      next.set(id, { kind: f.kind, seen: f.seen ?? 0, used: f.used ?? 0, writes: f.writes ?? null, lineage })
+      if (lineageStands(f, now)) standing.push(lineage)
     }
     this.others = next
     this.mine.lineage = this.hooks.lineage()
-    this.oldest = oldestLineage([this.mine.lineage, ...[...next.values()].map((o) => o.lineage ?? null), this.hooks.baseLineage()])
+    this.workspace = workspaceLineage(this.hooks.baseLineage(), [this.mine.lineage, ...standing])
   }
 
   /** Whether this computer's document is apart from the workspace's, as the last read found it (#1378). */
   get apart(): boolean {
-    return this.mine.lineage != null && this.oldest !== null && this.mine.lineage.seed !== this.oldest.seed
+    return this.mine.lineage != null && this.workspace !== null && this.mine.lineage.seed !== this.workspace.seed
+  }
+
+  /**
+   * A tenure as this computer checks it before taking the role (#1435): how far it heard logs of another lineage left
+   * out, since this document never takes them (#1391); the files carry what they hold.
+   */
+  private ofMyLineage(t: Tenure): Tenure {
+    const mine = this.mine.lineage
+    if (mine == null) return t
+    const heard = Object.fromEntries(
+      Object.entries(t.heard).filter(([id]) => {
+        const l = this.others.get(id)?.lineage
+        return l == null || l.seed === mine.seed
+      }),
+    )
+    return { ...t, heard }
   }
 
   /** You made a write in this computer's window: it says so at once, so a writer elsewhere yields. */
@@ -391,7 +425,7 @@ export class WriterRole {
     if (this.closed) return
     this.read()
     const now = this.now()
-    const step = decideRole(this.id, this.mine, this.others, now, this.oldest)
+    const step = decideRole(this.id, this.mine, this.others, now, this.workspace)
     switch (step.do) {
       case 'write':
       case 'none':
@@ -442,7 +476,7 @@ export class WriterRole {
       case 'take': {
         const from = step.from === null ? null : (this.others.get(step.from)?.writes ?? null)
         this.waitingSince ??= now
-        const ready = from === null ? true : this.hooks.ready(from)
+        const ready = from === null ? true : this.hooks.ready(this.ofMyLineage(from))
         // History's copy still being read in: the wait doesn't run out on it.
         if (ready === 'reading') break
         if (!ready && now - this.waitingSince < ROLE_WAIT_MS) break

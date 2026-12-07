@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { blobId, recordOrgFiles } from '../org-file-state.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -59,7 +59,7 @@ interface Apart {
  * The first computer writes after its seed and saves; the new one loads those files with no base there, its document
  * made a minute later and not yet opened. `putBack` puts the first computer's base back where the new one finds it.
  */
-function apartComputer(a: Device): { c: Apart['c']; putBack: () => string; close: () => void } {
+function apartComputer(a: Device, writes = false): { c: Apart['c']; putBack: () => string; close: () => void } {
   // A write after the first computer's seed: the files change, and so would a seed of them.
   updateBlock(a.ctx, PROJECT, 'Written after the first seed', null)
   settled(a)
@@ -81,9 +81,9 @@ function apartComputer(a: Device): { c: Apart['c']; putBack: () => string; close
   recordOrgFiles(db, new Map([['home.org', { blob: blobId(saved.text), size: saved.text.length, mtimeMs: 0 }]]), [], { all: [] }, 'test')
   // Its seed is later than the first computer's: its document is the newer.
   const clock = { now: a.clock.now + 60_000 }
-  const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => clock.now, writes: () => false })
+  const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => clock.now, writes: () => writes })
   return {
-    c: { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes: false }, dir },
+    c: { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes }, dir },
     putBack: () => {
       cpSync(aside, documentDir, { recursive: true })
       return version
@@ -309,5 +309,42 @@ describe('a computer new to the workspace that finds no base, seeding apart from
       exchange([a, c])
       expect(content(a, STEP)).toBe(SECOND)
     })
+  }, 120_000)
+
+  it("a computer back with an older lineage no base holds joins the base written while it was away: each one's edits stand, and what it had saved makes no copy (#1435)", async () => {
+    await withDevices(
+      (a) => {
+        // The new computer writes the files and its base: the first one's base is gone, and the first is away.
+        const { c, close } = apartComputer(a, true)
+        try {
+          c.doc.open()
+          c.doc.settle()
+          const written = c.doc.folder.latestBase()
+          expect(written?.seed, 'the base the new computer wrote, of its own lineage').toBe(c.doc.lineage()?.seed)
+          updateBlock(a.ctx, PERSON, FIRST, null, { at: a.clock.now })
+          settled(a)
+          updateBlock(c.ctx, STEP, SECOND, null, { at: c.clock.now })
+          updateBlock(c.ctx, PROJECT, 'Changed on the new one', null, { at: c.clock.now })
+          settled(c)
+          exchange([a, c])
+          expect(a.doc.rejoinDue()?.version, 'the first computer, back, joins the base written while it was away').toBe(written?.version)
+          expect(c.doc.rejoinDue(), 'the new computer holds the whole base').toBeNull()
+          rejoinThroughRecord({ ...a, dir: present(a.dir) }, written?.version ?? '')
+          exchange([a, c])
+          expect(a.doc.lineage()).toEqual(c.doc.lineage())
+          for (const d of [a, c]) {
+            expect(content(d, PERSON)).toBe(FIRST)
+            expect(content(d, STEP)).toBe(SECOND)
+            expect(content(d, PROJECT)).toBe('Changed on the new one')
+            expect(withContent(d, 'Written after the first seed'), 'what the first computer had saved, kept beside no row').toBe(0)
+            expect(listRowsApart(d.ctx.db, 'after')).toBe('')
+          }
+          expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'the two indexes').toEqual([])
+        } finally {
+          close()
+        }
+      },
+      [true, false],
+    )
   }, 120_000)
 })
