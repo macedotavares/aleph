@@ -22,9 +22,11 @@ import {
   createBlock,
   deletePropertyDefinition,
   getBlockProperties,
+  getTagSchema,
   hideBlockField,
   unhideBlockField,
   removePropertyValue,
+  removeSchemaProperty,
   removeTag,
   removeTagProperty,
   reorderTagProperties,
@@ -199,6 +201,35 @@ describe('a block reads its fields from its tags', () => {
       reorderTagProperties(ctx, 'book', [RATING, AUTHOR])
       expect(fields(ctx, DUNE)).toEqual(['rating tag = 5', 'author tag'])
       expect(fields(ctx, EMMA)).toEqual(['rating tag', 'author tag'])
+    })
+  })
+})
+
+// `get_tag_schema` and `remove_schema_property`, the IPC read and the write
+// by a field's name, held before services/blocks.ts is split
+// (docs/plans/split-blocks.md, Gaps to fill first).
+describe('a field taken off a tag\'s schema by its name', () => {
+  it('leaves the schema without it, and its holders\' values as the remove leaves them', () => {
+    withCtx((ctx) => {
+      const schema = () => getTagSchema(ctx, 'book').map(p => p.propertyId)
+      const yearLines = () => serializeWorkspace(ctx.db).split(`[[ref:${YEAR}][year]]`).length - 1
+      expect(schema()).toEqual([AUTHOR, RATING])
+      expect(yearLines()).toBe(1)
+
+      addTagProperty(ctx, 'book', YEAR)
+      expect(schema()).toEqual([AUTHOR, RATING, YEAR])
+      expect(yearLines()).toBe(2)
+      addPropertyValue(ctx, field(ctx, EMMA, YEAR), '1815', null)
+
+      expect(removeSchemaProperty(ctx, 'book', 'year').map(p => p.propertyId)).toEqual([AUTHOR, RATING])
+      expect(schema()).toEqual([AUTHOR, RATING])
+      // #book's Fields lose the binding; #media's stays.
+      expect(yearLines()).toBe(1)
+      expect(fields(ctx, EMMA)).toEqual(['author tag', 'rating tag', 'year trashed = 1815'])
+      expect(fields(ctx, DUNE)).toEqual(['author tag', 'rating tag = 5'])
+
+      // A name no definition holds leaves the schema as it is.
+      expect(removeSchemaProperty(ctx, 'book', 'colour').map(p => p.propertyId)).toEqual([AUTHOR, RATING])
     })
   })
 })
