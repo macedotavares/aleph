@@ -59,10 +59,10 @@ export class LayoutRandom {
   }
 
   set state(s: number[]) {
-    this.a = s[0]! | 0
-    this.b = s[1]! | 0
-    this.c = s[2]! | 0
-    this.d = s[3]! | 0
+    this.a = Number(s[0]) | 0
+    this.b = Number(s[1]) | 0
+    this.c = Number(s[2]) | 0
+    this.d = Number(s[3]) | 0
   }
 }
 
@@ -156,7 +156,7 @@ export function buildLoad(input: LoadInput): LoadData {
   const places = new Float32Array(texels * 4)
   let absent = false
   for (let k = 0; k < n; k++) {
-    const x = positions[2 * k]!, y = positions[2 * k + 1]!
+    const x = Number(positions[2 * k]), y = Number(positions[2 * k + 1])
     const gone = Number.isNaN(x) || Number.isNaN(y)
     if (gone) absent = true
     places[k * 4] = gone ? NaN : x
@@ -188,27 +188,29 @@ export function buildLoad(input: LoadInput): LoadData {
     const bySource = new Uint32Array(n + 1)
     const byTarget = new Uint32Array(n + 1)
     for (let h = 0; h < linkCount; h++) {
-      const s = links[2 * h]!, t = links[2 * h + 1]!
+      const s = Number(links[2 * h]), t = Number(links[2 * h + 1])
       if (!isNode(s, n) || !isNode(t, n)) continue
-      bySource[s + 1] = bySource[s + 1]! + 1
-      byTarget[t + 1] = byTarget[t + 1]! + 1
+      bySource[s + 1] = Number(bySource[s + 1]) + 1
+      byTarget[t + 1] = Number(byTarget[t + 1]) + 1
     }
     const degree = new Float64Array(n)
-    for (let k = 0; k < n; k++) degree[k] = bySource[k + 1]! + byTarget[k + 1]!
+    for (let k = 0; k < n; k++) degree[k] = Number(bySource[k + 1]) + Number(byTarget[k + 1])
     for (let k = 0; k < n; k++) {
-      bySource[k + 1] = bySource[k + 1]! + bySource[k]!
-      byTarget[k + 1] = byTarget[k + 1]! + byTarget[k]!
+      bySource[k + 1] = Number(bySource[k + 1]) + Number(bySource[k])
+      byTarget[k + 1] = Number(byTarget[k + 1]) + Number(byTarget[k])
     }
-    const total = bySource[n]!
+    const total = Number(bySource[n])
     const targets = new Uint32Array(total)
     const sources = new Uint32Array(total)
     const atSource = bySource.slice(0, n)
     const atTarget = byTarget.slice(0, n)
     for (let h = 0; h < linkCount; h++) {
-      const s = links[2 * h]!, t = links[2 * h + 1]!
+      const s = Number(links[2 * h]), t = Number(links[2 * h + 1])
       if (!isNode(s, n) || !isNode(t, n)) continue
-      targets[atSource[s]!++] = t
-      sources[atTarget[t]!++] = s
+      targets[Number(atSource[s])] = t
+      atSource[s] = Number(atSource[s]) + 1
+      sources[Number(atTarget[t])] = s
+      atTarget[t] = Number(atTarget[t]) + 1
     }
     linkIn = linkTextures(bySource, targets, degree, n, pts, lts, random)
     linkOut = linkTextures(byTarget, sources, degree, n, pts, lts, random)
@@ -217,7 +219,7 @@ export function buildLoad(input: LoadInput): LoadData {
   const collisionSizes = new Float32Array(texels * 4)
   let mostSize = -Infinity
   for (let k = 0; k < n; k++) {
-    const s = sizes[k]!
+    const s = Number(sizes[k])
     collisionSizes[k * 4] = s
     if (s > mostSize) mostSize = s
   }
@@ -261,17 +263,17 @@ function linkTextures(
   const rand = new Float32Array(lts * lts * 4)
   let most = 0
   for (let x = 0; x < n; x++) {
-    const from = offsets[x]!, to = offsets[x + 1]!, count = to - from
+    const from = Number(offsets[x]), to = Number(offsets[x + 1]), count = to - from
     if (count === 0) continue
     first[x * 4] = from % lts
     first[x * 4 + 1] = Math.floor(from / lts)
     first[x * 4 + 2] = count
-    const mine = degree[x]!
+    const mine = Number(degree[x])
     for (let f = from; f < to; f++) {
-      const other = ends[f]!
+      const other = Number(ends[f])
       indices[f * 4] = other % pts
       indices[f * 4 + 1] = Math.floor(other / pts)
-      const theirs = degree[other]!
+      const theirs = Number(degree[other])
       const sum = theirs + mine
       bias[f * 4] = sum !== 0 ? theirs / sum : 0.5
       bias[f * 4 + 1] = Math.sqrt(1 / Math.max(Math.min(theirs, mine), 1))

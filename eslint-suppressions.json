@@ -8936,9 +8936,6 @@
     }
   },
   "packages/desktop/src/lib/graph-load.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 27
-    },
     "complexity": {
       "count": 1
     },
