@@ -2378,9 +2378,6 @@
     }
   },
   "packages/desktop/electron/main/document/applier.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -2466,9 +2463,6 @@
       "count": 7
     },
     "aleph/no-prepare-in-loop": {
-      "count": 1
-    },
-    "aleph/no-sql-interpolation": {
       "count": 1
     },
     "complexity": {

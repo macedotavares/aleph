@@ -830,8 +830,8 @@ export class Applier {
     const alike = (x: DocumentEntry, y: DocumentEntry) => x.b === y.b && (x.r ?? 0) === (y.r ?? 0)
     while (start < visible.length && start < target.length && alike(present(visible[start]), present(target[start]))) start++
     while (end < visible.length - start && end < target.length - start && alike(present(visible[visible.length - 1 - end]), present(target[target.length - 1 - end]))) end++
-    const lo = start > 0 ? byBlock.get(present(visible[start - 1]).b)!.position : null
-    let hi = end > 0 ? byBlock.get(present(visible[visible.length - end]).b)!.position : null
+    const lo = start > 0 ? present(byBlock.get(present(visible[start - 1]).b)).position : null
+    let hi = end > 0 ? present(byBlock.get(present(visible[visible.length - end]).b)).position : null
     // A place the document's list leaves out, between the two: the keys stop short of it.
     const shown = new Set(visible.map(e => e.b))
     for (const r of rows) {
