@@ -8920,9 +8920,6 @@
     }
   },
   "packages/desktop/src/lib/graph-levels.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 40
-    },
     "max-params": {
       "count": 1
     },

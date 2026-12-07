@@ -51,17 +51,22 @@ export function layoutLevels(
     if (shown[i] === 0) continue
     total++
     let d = 0
-    for (let k = firstNeighbour[i]!; k < firstNeighbour[i + 1]!; k++) if (shown[neighbours[k]!] !== 0 && neighbours[k] !== i) d++
+    for (let k = Number(firstNeighbour[i]); k < Number(firstNeighbour[i + 1]); k++) if (shown[Number(neighbours[k])] !== 0 && neighbours[k] !== i) d++
     degree[i] = d
     if (d > most) most = d
   }
   // The shown nodes by links, most first (a counting sort): where each
   // component's walk starts.
   const count = new Int32Array(most + 2)
-  for (let i = 0; i < n; i++) if (shown[i] !== 0) count[most - degree[i]! + 1]!++
-  for (let d = 1; d < count.length; d++) count[d]! += count[d - 1]!
+  for (let i = 0; i < n; i++) if (shown[i] !== 0) count[most - Number(degree[i]) + 1] = Number(count[most - Number(degree[i]) + 1]) + 1
+  for (let d = 1; d < count.length; d++) count[d] = Number(count[d]) + Number(count[d - 1])
   const byDegree = new Int32Array(total)
-  for (let i = 0; i < n; i++) if (shown[i] !== 0) byDegree[count[most - degree[i]!]!++] = i
+  for (let i = 0; i < n; i++) {
+    if (shown[i] === 0) continue
+    const slot = most - Number(degree[i])
+    byDegree[Number(count[slot])] = i
+    count[slot] = Number(count[slot]) + 1
+  }
 
   const order = new Int32Array(total)
   const rank = new Int32Array(n).fill(-1)
@@ -70,28 +75,28 @@ export function layoutLevels(
   // A max-heap of found nodes by links, the lower index first among equals.
   const heap = new Int32Array(total)
   let size = 0
-  const above = (a: number, b: number) => degree[a]! > degree[b]! || (degree[a] === degree[b] && a < b)
+  const above = (a: number, b: number) => Number(degree[a]) > Number(degree[b]) || (degree[a] === degree[b] && a < b)
   const push = (i: number) => {
     let at = size++
     while (at > 0) {
       const up = (at - 1) >> 1
-      if (!above(i, heap[up]!)) break
-      heap[at] = heap[up]!
+      if (!above(i, Number(heap[up]))) break
+      heap[at] = Number(heap[up])
       at = up
     }
     heap[at] = i
   }
   const pop = (): number => {
-    const top = heap[0]!
-    const last = heap[--size]!
+    const top = Number(heap[0])
+    const last = Number(heap[--size])
     let at = 0
     for (;;) {
       const l = 2 * at + 1
       if (l >= size) break
       const r = l + 1
-      const child = r < size && above(heap[r]!, heap[l]!) ? r : l
-      if (!above(heap[child]!, last)) break
-      heap[at] = heap[child]!
+      const child = r < size && above(Number(heap[r]), Number(heap[l])) ? r : l
+      if (!above(Number(heap[child]), last)) break
+      heap[at] = Number(heap[child])
       at = child
     }
     if (size > 0) heap[at] = last
@@ -102,16 +107,16 @@ export function layoutLevels(
   let next = 0
   while (taken < total) {
     if (size === 0) {
-      while (seen[byDegree[next]!] !== 0) next++
-      const root = byDegree[next]!
+      while (seen[Number(byDegree[next])] !== 0) next++
+      const root = Number(byDegree[next])
       seen[root] = 1
       push(root)
     }
     const i = pop()
     rank[i] = taken
     order[taken++] = i
-    for (let k = firstNeighbour[i]!; k < firstNeighbour[i + 1]!; k++) {
-      const j = neighbours[k]!
+    for (let k = Number(firstNeighbour[i]); k < Number(firstNeighbour[i + 1]); k++) {
+      const j = Number(neighbours[k])
       if (seen[j] !== 0 || shown[j] === 0) continue
       seen[j] = 1
       parent[j] = i
@@ -130,7 +135,7 @@ export function layoutLevels(
 export function levelEnds(total: number, first = LEVEL_FIRST, ratio = LEVEL_RATIO): number[] {
   const ends: number[] = []
   for (let end = first; end < total; end *= ratio) ends.push(end)
-  while (ends.length > 0 && total < 2 * ends[ends.length - 1]!) ends.pop()
+  while (ends.length > 0 && total < 2 * Number(ends[ends.length - 1])) ends.pop()
   ends.push(total)
   return ends
 }
@@ -162,26 +167,26 @@ export function placeLevel(
   let reach = 0
   if (from > 0) {
     for (let k = 0; k < from; k++) {
-      cx += x[order[k]!]!
-      cy += y[order[k]!]!
+      cx += Number(x[Number(order[k])])
+      cy += Number(y[Number(order[k])])
     }
     cx /= from
     cy /= from
-    for (let k = 0; k < from; k++) reach = Math.max(reach, Math.hypot(x[order[k]!]! - cx, y[order[k]!]! - cy))
+    for (let k = 0; k < from; k++) reach = Math.max(reach, Math.hypot(Number(x[Number(order[k])]) - cx, Number(y[Number(order[k])]) - cy))
   }
   // The shape's reach once this level spreads: its area grows with its nodes.
   const ring = from > 0 ? reach * Math.sqrt(to / from) : spread * Math.sqrt(to)
   for (let k = from; k < to; k++) {
-    const i = order[k]!
+    const i = Number(order[k])
     let sx = 0
     let sy = 0
     let c = 0
-    for (let e = firstNeighbour[i]!; e < firstNeighbour[i + 1]!; e++) {
-      const j = neighbours[e]!
-      const r = rank[j]!
+    for (let e = Number(firstNeighbour[i]); e < Number(firstNeighbour[i + 1]); e++) {
+      const j = Number(neighbours[e])
+      const r = Number(rank[j])
       if (r < 0 || r >= k) continue
-      sx += x[j]!
-      sy += y[j]!
+      sx += Number(x[j])
+      sy += Number(y[j])
       c++
     }
     const h = hashOf(i) >>> 0
