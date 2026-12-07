@@ -864,10 +864,13 @@ const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updat
              LIMIT 1
          )`
 
-function toSearchItem(row: unknown[]): BlockWithPlacement {
-  const placementCount = row[10] as number
-  const propValueRefs = row[11] as number
-  const block: Block = {
+/**
+ * The block of a row whose first thirteen columns are `SEARCH_ROW_SELECT`'s
+ * (a search's hit, a row of a tag's listing): its id, text, type, kind and
+ * times.
+ */
+function blockOfRow(row: unknown[]): Block {
+  return {
     id: row[0] as string,
     content: row[1] as string,
     type: row[2] as ContentKind | null,
@@ -875,6 +878,24 @@ function toSearchItem(row: unknown[]): BlockWithPlacement {
     createdAt: row[3] as number,
     updatedAt: row[4] as number,
   }
+}
+
+/** The placement of such a row, columns 5 to 9. Neither list reaches the reify rule. */
+function placementOfRow(row: unknown[]): Placement {
+  return {
+    id: row[5] as string,
+    blockId: row[6] as string,
+    parentId: row[7] as string | null,
+    position: row[8] as string,
+    createdAt: row[9] as number,
+    isReference: false,
+  }
+}
+
+function toSearchItem(row: unknown[]): BlockWithPlacement {
+  const placementCount = row[10] as number
+  const propValueRefs = row[11] as number
+  const block = blockOfRow(row)
   // What shapes the row's box comes with the row, as `toBlock` carries it,
   // so a result paints whole: its box waited on the live block's read, and
   // a search node's tasks grew their checkboxes a frame late (TASKS.md,
@@ -894,15 +915,7 @@ function toSearchItem(row: unknown[]): BlockWithPlacement {
   if (typeof document === 'string' && document !== '') block.clipDocument = document
   return {
     block,
-    placement: {
-      id: row[5] as string,
-      blockId: row[6] as string,
-      parentId: row[7] as string | null,
-      position: row[8] as string,
-      createdAt: row[9] as number,
-      // Search results — reify rule isn't reachable here.
-      isReference: false,
-    },
+    placement: placementOfRow(row),
     placementCount,
     propValueRefCount: propValueRefs,
     referenceCount: placementCount + propValueRefs,
@@ -1990,23 +2003,8 @@ function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number, carrie
   const rows = rawResults.map((row) => {
     const placementCount = row[10] as number
     const propValueRefs = row[11] as number
-    const block: Block = {
-      id: row[0] as string,
-      content: row[1] as string,
-      type: row[2] as ContentKind | null,
-      kind: row[12] as Block['kind'],
-      createdAt: row[3] as number,
-      updatedAt: row[4] as number,
-    }
-    const placement: Placement = {
-      id: row[5] as string,
-      blockId: row[6] as string,
-      parentId: row[7] as string | null,
-      position: row[8] as string,
-      createdAt: row[9] as number,
-      // A tag's listing: the reify rule isn't reachable here.
-      isReference: false,
-    }
+    const block = blockOfRow(row)
+    const placement = placementOfRow(row)
     return {
       block,
       placement,
