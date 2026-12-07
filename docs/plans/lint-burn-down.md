@@ -183,7 +183,7 @@ Lessons from this round:
 - `x ?? 0` on a typed-array read adds a branch the `complexity` and
   `sonarjs/cognitive-complexity` limits count, and a function pushed over 20
   becomes a new violation (the counts may not rise). The kernels take
-  `Number(x[i])` instead: the same value for every number, `NaN` for the
+  `Number(x[i])`, which gives the same value for every number, `NaN` for the
   `undefined` a `!` hid (as `undefined + 1` gave), no branch, and V8 folds
   `Number(<double>)` away in optimised code. A compound `x[i]! += y` becomes
   `x[i] = Number(x[i]) + y`; a postfix `a[k]!++` used as an index becomes a
