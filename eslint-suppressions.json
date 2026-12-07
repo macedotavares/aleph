@@ -8951,9 +8951,6 @@
     }
   },
   "packages/desktop/src/lib/graph-lod.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
-    },
     "@typescript-eslint/prefer-for-of": {
       "count": 2
     },
