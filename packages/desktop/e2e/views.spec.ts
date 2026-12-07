@@ -110,10 +110,11 @@ test("a row's view shows under its text, right above its list, and only while th
     await open(page, FRUIT)
     await expect(chip).toHaveText('Text ↑ · By status')
     const where = await page.evaluate(([id, line]) => {
-      const r = document.querySelector(`.outline-item-row[data-row-block-id="${id}"]`)!
-      const text = r.querySelector('.block-editor-input')!.getBoundingClientRect()
-      const chip = document.querySelector(line)!.getBoundingClientRect()
-      const first = r.parentElement!.querySelector(':scope > .outline-item-children .outline-item')!.getBoundingClientRect()
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const r = inPage(document.querySelector(`.outline-item-row[data-row-block-id="${id}"]`))
+      const text = inPage(r.querySelector('.block-editor-input')).getBoundingClientRect()
+      const chip = inPage(document.querySelector(line)).getBoundingClientRect()
+      const first = inPage(inPage(r.parentElement).querySelector(':scope > .outline-item-children .outline-item')).getBoundingClientRect()
       return { underText: chip.top >= text.bottom, aboveList: chip.bottom <= first.top }
     }, [FRUIT, chipLine(FRUIT)] as const)
     expect(where).toEqual({ underText: true, aboveList: true })
@@ -241,8 +242,9 @@ test('Clear sits centred beside the chip, on the row and under the title', async
     // the word's own line box sat 2px high).
     const apart = (scope: string) =>
       page.evaluate((scope) => {
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         const mid = (sel: string) => {
-          const b = document.querySelector(`${scope} ${sel}`)!.getBoundingClientRect()
+          const b = inPage(document.querySelector(`${scope} ${sel}`)).getBoundingClientRect()
           return b.top + b.height / 2
         }
         return Math.abs(mid('.view-chip') - mid('.view-chip-clear'))
@@ -512,8 +514,9 @@ test("a sorted list shows its field on each row; Show adds one and takes the sor
     // A tagged row's keep the row's right edge, on its first line, its tags
     // following its text (the answer of 2026-10-29).
     const arroz = await page.evaluate(() => {
-      const d = [...document.querySelectorAll('.row-details')].find((e) => e.textContent === '90')!
-      const row = d.closest('.outline-item-row')!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const d = inPage([...document.querySelectorAll('.row-details')].find((e) => e.textContent === '90'))
+      const row = inPage(d.closest('.outline-item-row'))
       const tag = row.querySelector('.block-tags-inline > .block-tag')?.getBoundingClientRect()
       const box = d.getBoundingClientRect()
       return tag === undefined ? null : {
@@ -591,12 +594,13 @@ ${drawer(id(26))}`
 async function caretAtStart(page: Page, locator: ReturnType<typeof text>): Promise<void> {
   await locator.click()
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     range.setStart(el, 0)
     range.collapse(true)
-    getSelection()!.removeAllRanges()
-    getSelection()!.addRange(range)
+    inPage(getSelection()).removeAllRanges()
+    inPage(getSelection()).addRange(range)
   })
   await page.waitForTimeout(300)
 }
@@ -672,11 +676,12 @@ test('a row made where a done task hides takes a position of its own', async () 
     await enterAfterPostOffice('Envelopes')
     await page.waitForTimeout(800)
     const read = await page.evaluate(async (parentId) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const [w] = await (window as unknown as { aleph: { invoke: <T>(c: string, a: unknown) => Promise<T> } }).aleph.invoke<Array<{ rows: Array<{ block: { content: string }; placement: { position: string } }>; hidden?: string[] }>>(
         'read_children_windows',
         { reads: [{ parentId, at: { index: 0 }, count: 50 }] },
       )
-      return { rows: w!.rows.map((r) => [r.block.content, r.placement.position]), hidden: w!.hidden ?? [] }
+      return { rows: inPage(w).rows.map((r) => [r.block.content, r.placement.position]), hidden: inPage(w).hidden ?? [] }
     }, id(30))
     expect(read.rows.map(([content]) => content)).toEqual(['Post office', 'Envelopes', 'Pharmacy'])
     expect(read.hidden).toHaveLength(1)
@@ -710,11 +715,12 @@ test('a row tabbed into a closed row whose view hides its done tasks takes a pos
     await page.keyboard.press('Tab')
     await expect.poll(() => org(ws)).toMatch(/\*\*\* Errands\n[^*]*:END:\n\*\*\*\* (DONE Stamps\n[^*]*:END:\n\*\*\*\* Buy bread|Buy bread\n[^*]*:END:\n\*\*\*\* DONE Stamps)\n/)
     const read = await page.evaluate(async (parentId) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const [w] = await (window as unknown as { aleph: { invoke: <T>(c: string, a: unknown) => Promise<T> } }).aleph.invoke<Array<{ rows: Array<{ block: { content: string }; placement: { position: string } }>; hidden?: string[] }>>(
         'read_children_windows',
         { reads: [{ parentId, at: { index: 0 }, count: 50 }] },
       )
-      return { rows: w!.rows.map((r) => [r.block.content, r.placement.position]), hidden: w!.hidden ?? [] }
+      return { rows: inPage(w).rows.map((r) => [r.block.content, r.placement.position]), hidden: inPage(w).hidden ?? [] }
     }, id(40))
     expect(read.rows.map(([content]) => content)).toEqual(['Buy bread'])
     expect(read.hidden).toHaveLength(1)

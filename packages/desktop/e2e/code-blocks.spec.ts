@@ -47,22 +47,24 @@ const file = (dir: string) =>
 /** The focused editor: whether it is code, its text, and the caret's offset. */
 async function focused(page: Page) {
   return page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
-    const sel = getSelection()!
+    const sel = inPage(getSelection())
     const pre = document.createRange()
     pre.selectNodeContents(el)
-    pre.setEnd(sel.focusNode!, sel.focusOffset)
+    pre.setEnd(inPage(sel.focusNode), sel.focusOffset)
     return { code: el.hasAttribute('data-code'), text: el.textContent ?? '', caret: pre.toString().length }
   })
 }
 
 async function caretTo(page: Page, offset: number) {
   await page.evaluate((offset) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const r = document.createRange()
-    r.setStart(el.firstChild!, offset)
-    getSelection()!.removeAllRanges()
-    getSelection()!.addRange(r)
+    r.setStart(inPage(el.firstChild), offset)
+    inPage(getSelection()).removeAllRanges()
+    inPage(getSelection()).addRange(r)
   }, offset)
 }
 
@@ -119,7 +121,7 @@ test('the caret walks the lines, empty ones too, and ↑/↓ leave from the firs
     for (const start of [0, 17, 38, 39]) {
       await caretTo(page, start)
       await page.waitForTimeout(80)
-      tops.push(await page.evaluate(() => document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect().top))
+      tops.push(await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(document.querySelector<HTMLElement>('.drawn-caret')).getBoundingClientRect().top }))
     }
     for (let i = 1; i < tops.length; i++) expect(present(tops[i]) - present(tops[i - 1])).toBeGreaterThan(15)
 

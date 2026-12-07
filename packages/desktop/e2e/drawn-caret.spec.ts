@@ -69,20 +69,21 @@ async function nativeCaret(page: Page): Promise<Bar | null> {
   for (let i = 0; i < 8; i++) {
     const png = await page.screenshot({ clip: area, caret: 'initial', scale: 'css' })
     const bar = await page.evaluate(async ({ b64, area }) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const img = new Image()
       img.src = `data:image/png;base64,${b64}`
       await img.decode()
       const canvas = document.createElement('canvas')
       canvas.width = img.width
       canvas.height = img.height
-      const g = canvas.getContext('2d')!
+      const g = inPage(canvas.getContext('2d'))
       g.drawImage(img, 0, 0)
       const d = g.getImageData(0, 0, img.width, img.height).data
       let x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1
       for (let y = 0; y < img.height; y++) {
         for (let x = 0; x < img.width; x++) {
           const k = (y * img.width + x) * 4
-          if (d[k]! > 150 && d[k]! - d[k + 1]! > 40 && d[k]! - d[k + 2]! > 40) {
+          if (inPage(d[k]) > 150 && inPage(d[k]) - inPage(d[k + 1]) > 40 && inPage(d[k]) - inPage(d[k + 2]) > 40) {
             x0 = Math.min(x0, x)
             x1 = Math.max(x1, x)
             y0 = Math.min(y0, y)
@@ -134,23 +135,25 @@ const editor = (page: Page, text: RegExp) => page.locator('.block-editor-input',
 /** Put the caret at `offset` in the long row's text, as a program would. */
 async function collapseAt(page: Page, offset: number) {
   await page.evaluate((offset) => {
-    const el = document.querySelector<HTMLElement>('.block-editor-input')!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const el = inPage(document.querySelector<HTMLElement>('.block-editor-input'))
     el.focus()
-    getSelection()!.collapse(el.firstChild!, offset)
+    inPage(getSelection()).collapse(inPage(el.firstChild), offset)
   }, offset)
 }
 
 /** The long row's visual lines: each one's first offset, top and right edge. */
 function linesOf(page: Page) {
   return page.evaluate(() => {
-    const el = document.querySelector<HTMLElement>('.block-editor-input')!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const el = inPage(document.querySelector<HTMLElement>('.block-editor-input'))
     const text = el.firstChild as Text
     const r = document.createRange()
     const lines: { start: number; top: number; right: number }[] = []
     for (let i = 0; i < text.length; i++) {
       r.setStart(text, i)
       r.setEnd(text, i + 1)
-      const b = [...r.getClientRects()].filter((q) => q.height > 0)[0]!
+      const b = inPage([...r.getClientRects()].filter((q) => q.height > 0)[0])
       const line = lines[lines.length - 1]
       if (!line || Math.abs(b.top - line.top) > 2) lines.push({ start: i, top: b.top, right: b.right })
       else line.right = b.right
@@ -168,17 +171,19 @@ async function caretAndBand(page: Page) {
   const caret = await settledCaret(page)
   expect(caret, 'a drawn caret').not.toBeNull()
   const box = await page.evaluate(() => {
-    const r = document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect()
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const r = inPage(document.querySelector<HTMLElement>('.drawn-caret')).getBoundingClientRect()
     return { top: r.top, bottom: r.bottom, cx: r.left + r.width / 2 }
   })
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
       const at = el.selectionEnd ?? 0
       if (at < el.value.length) el.setSelectionRange(at, at + 1)
       else el.setSelectionRange(at - 1, at)
     } else {
-      const sel = getSelection()!
+      const sel = inPage(getSelection())
       sel.modify('extend', 'forward', 'character')
       if (sel.isCollapsed) sel.modify('extend', 'backward', 'character')
     }
@@ -187,20 +192,21 @@ async function caretAndBand(page: Page) {
   await page.waitForTimeout(100)
   const png = await page.screenshot({ clip: area, scale: 'css' })
   const band = await page.evaluate(async ({ b64, area }) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const img = new Image()
     img.src = `data:image/png;base64,${b64}`
     await img.decode()
     const canvas = document.createElement('canvas')
     canvas.width = img.width
     canvas.height = img.height
-    const g = canvas.getContext('2d')!
+    const g = inPage(canvas.getContext('2d'))
     g.drawImage(img, 0, 0)
     const d = g.getImageData(0, 0, img.width, img.height).data
     let y0 = Infinity, y1 = -1
     for (let y = 0; y < img.height; y++) {
       for (let x = 0; x < img.width; x++) {
         const k = (y * img.width + x) * 4
-        if (d[k + 1]! > 200 && d[k]! < 60 && d[k + 2]! < 60) {
+        if (inPage(d[k + 1]) > 200 && inPage(d[k]) < 60 && inPage(d[k + 2]) < 60) {
           y0 = Math.min(y0, y)
           y1 = Math.max(y1, y)
         }
@@ -290,8 +296,9 @@ test.describe('the drawn caret', () => {
       // Either side of an inline pill: no text node there to measure by.
       for (const side of [0, 1]) {
         await page.evaluate((side) => {
-          const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('Talk to'))!
-          getSelection()!.collapse(el, [...el.childNodes].indexOf(el.querySelector('.inline-link')!) + side)
+          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+          const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => inPage(e.textContent).startsWith('Talk to')))
+          inPage(getSelection()).collapse(el, [...el.childNodes].indexOf(inPage(el.querySelector('.inline-link'))) + side)
         }, side)
         await expectAligned(page, side === 0 ? 'before an inline pill' : 'after an inline pill')
       }
@@ -307,9 +314,10 @@ test.describe('the drawn caret', () => {
       await expect(page.locator('.hoist-title')).toHaveText('Ideas')
       await page.waitForTimeout(400)
       await page.evaluate(() => {
-        const t = document.querySelector<HTMLElement>('.hoist-title')!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const t = inPage(document.querySelector<HTMLElement>('.hoist-title'))
         t.focus()
-        getSelection()!.collapse(t.firstChild!, 2)
+        inPage(getSelection()).collapse(inPage(t.firstChild), 2)
       })
       await expectAligned(page, 'the hoisted title')
 
@@ -357,9 +365,10 @@ test.describe('the drawn caret', () => {
 
       const geometry = () =>
         page.evaluate(() => {
+          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
           const w = document.activeElement as HTMLElement
-          const pill = w.querySelector('.clone-pill')!.getBoundingClientRect()
-          const c = document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect()
+          const pill = inPage(w.querySelector('.clone-pill')).getBoundingClientRect()
+          const c = inPage(document.querySelector<HTMLElement>('.drawn-caret')).getBoundingClientRect()
           return { slot: w.dataset.slot, caretLeft: c.left, caretRight: c.right, pillLeft: pill.left, pillRight: pill.right }
         })
 
@@ -503,36 +512,40 @@ test.describe('the drawn caret', () => {
       // Just after an inline pill.
       await editor(page, /^Talk to/).click()
       await page.evaluate(() => {
-        const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('Talk to'))!
-        getSelection()!.collapse(el, [...el.childNodes].indexOf(el.querySelector('.inline-link')!) + 1)
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => inPage(e.textContent).startsWith('Talk to')))
+        inPage(getSelection()).collapse(el, [...el.childNodes].indexOf(inPage(el.querySelector('.inline-link'))) + 1)
       })
       await expectBandTall(page, 'after an inline pill')
 
       // A tagged row, whose text runs inline with its chips.
       await editor(page, /^Weekly sales/).click()
       await page.evaluate(() => {
-        const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('Weekly sales'))!
-        getSelection()!.collapse(el.firstChild!, 3)
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => inPage(e.textContent).startsWith('Weekly sales')))
+        inPage(getSelection()).collapse(inPage(el.firstChild), 3)
       })
       await expectBandTall(page, 'a tagged row')
 
       // Inside inline code, set in another face on the row's lines.
       await editor(page, /^run /).click()
       await page.evaluate(() => {
-        const code = document.querySelector('code.inline-code')!
-        const text = [...code.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!
-        getSelection()!.collapse(text, 2)
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const code = inPage(document.querySelector('code.inline-code'))
+        const text = inPage([...code.childNodes].find((n) => n.nodeType === Node.TEXT_NODE))
+        inPage(getSelection()).collapse(text, 2)
       })
       await expectBandTall(page, 'inline code')
 
       // A code block's second line, at its own line height.
       await page.locator('.block-editor-input[data-code]').click()
       await page.evaluate(() => {
-        const el = document.querySelector<HTMLElement>('.block-editor-input[data-code]')!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const el = inPage(document.querySelector<HTMLElement>('.block-editor-input[data-code]'))
         const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
         let text: Node | null
-        while ((text = walk.nextNode()) && !text.textContent!.includes('return'));
-        getSelection()!.collapse(text!, text!.textContent!.indexOf('return') + 8)
+        while ((text = walk.nextNode()) && !inPage(text.textContent).includes('return'));
+        inPage(getSelection()).collapse(inPage(text), inPage(inPage(text).textContent).indexOf('return') + 8)
       })
       await expectBandTall(page, 'a code block')
 
@@ -548,9 +561,10 @@ test.describe('the drawn caret', () => {
       await expect(page.locator('.hoist-title')).toHaveText('Ideas')
       await page.waitForTimeout(400)
       await page.evaluate(() => {
-        const t = document.querySelector<HTMLElement>('.hoist-title')!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const t = inPage(document.querySelector<HTMLElement>('.hoist-title'))
         t.focus()
-        getSelection()!.collapse(t.firstChild!, 2)
+        inPage(getSelection()).collapse(inPage(t.firstChild), 2)
       })
       await expectBandTall(page, 'the hoisted title')
 

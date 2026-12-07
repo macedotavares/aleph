@@ -65,11 +65,12 @@ async function caretAtEnd(page: Page, text: RegExp): Promise<void> {
   await editor(page, text).click()
   await page.keyboard.press('End')
   await editor(page, text).evaluate((el) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const range = document.createRange()
     range.selectNodeContents(el)
     range.collapse(false)
-    getSelection()!.removeAllRanges()
-    getSelection()!.addRange(range)
+    inPage(getSelection()).removeAllRanges()
+    inPage(getSelection()).addRange(range)
   })
 }
 
@@ -106,12 +107,13 @@ test('an address over selected text links the text; one no node has stays an add
     const read = editor(page, /^read this first$/)
     await read.click()
     await read.evaluate((el) => {
-      const node = el.firstChild!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const node = inPage(el.firstChild)
       const range = document.createRange()
       range.setStart(node, 'read '.length)
       range.setEnd(node, 'read this'.length)
-      getSelection()!.removeAllRanges()
-      getSelection()!.addRange(range)
+      inPage(getSelection()).removeAllRanges()
+      inPage(getSelection()).addRange(range)
     })
     await clipboard(app, address(TARGET))
     await page.keyboard.press('ControlOrMeta+v')

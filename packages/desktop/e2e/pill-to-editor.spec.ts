@@ -50,6 +50,7 @@ async function addAna(page: Page) {
 async function caretToEnd(page: Page) {
   await page.waitForTimeout(200)
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
     let last: Text | null = null
@@ -58,7 +59,7 @@ async function caretToEnd(page: Page) {
     if (last) range.setStart(last, last.length)
     else range.selectNodeContents(el)
     range.collapse(true)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   })

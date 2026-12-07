@@ -7,6 +7,7 @@
 // See docs/plans/a1-org-spec/write-path.md and compat-and-edges.md.
 
 import { ORG_PROPERTY_KEYS, RESERVED_KEYS } from './types.js'
+import { present } from '@aleph/shared'
 
 /** Aleph's own drawer keys and the keys Org gives a meaning, upper-case. */
 const RESERVED_NAMES: ReadonlySet<string> = new Set([...RESERVED_KEYS, ...ORG_PROPERTY_KEYS])
@@ -145,6 +146,6 @@ export function resolveDrawerKey(
   const ids = slugToIds.get(key)
   // An ambiguous plain slug resolves to nothing — the disambiguated form is
   // what carries the answer.
-  if (ids && ids.length === 1) return ids[0]!
+  if (ids && ids.length === 1) return present(ids[0])
   return null
 }

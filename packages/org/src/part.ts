@@ -35,6 +35,7 @@
 // them.
 
 import { fileTopNode, scanHeadings, type Headings } from './cut.js'
+import { present } from '@aleph/shared'
 
 export interface PartRead {
   /** The text Aleph last wrote, and the text found, each cut down to what differs between them. */
@@ -107,7 +108,7 @@ function headingsOf(
   const outlines = new Map<number, Array<[number, number]>>()
   const asked: number[] = []
   const n = h.starts.length
-  const isOutline = (i: number) => h.full[i] && h.ids[i] === null && isPropertiesNode(text, h.starts[i]!)
+  const isOutline = (i: number) => h.full[i] && h.ids[i] === null && isPropertiesNode(text, present(h.starts[i]))
   let i = 0
   while (i < n && !isOutline(i)) i++
   if (i === n) return { h, outlines, ends: null, asked }
@@ -116,38 +117,38 @@ function headingsOf(
   const endOf = new Array<number>(n).fill(text.length)
   const open: number[] = []
   for (let k = 0; k < n; k++) {
-    while (open.length > 0 && h.levels[open[open.length - 1]!]! >= h.levels[k]!) endOf[open.pop()!] = h.starts[k]!
+    while (open.length > 0 && present(h.levels[present(open[open.length - 1])]) >= present(h.levels[k])) endOf[present(open.pop())] = present(h.starts[k])
     open.push(k)
   }
   const ends: number[] = []
   const out: Headings = { starts: [], levels: [], ids: [], full: [] }
   i = 0
   while (i < n) {
-    const level = h.levels[i]!
+    const level = present(h.levels[i])
     if (isOutline(i)) {
       let holder = out.levels.length - 1
-      while (holder >= 0 && out.levels[holder]! >= level) holder--
+      while (holder >= 0 && present(out.levels[holder]) >= level) holder--
       if (holder >= 0 && out.levels[holder] === level - 1) {
-        const from = h.starts[i]!
+        const from = present(h.starts[i])
         i++
         let named = false
-        while (i < n && h.levels[i]! > level) {
+        while (i < n && present(h.levels[i]) > level) {
           if (keep !== null && !named && h.ids[i] !== null && keep.has(h.ids[i]!)) named = true
           i++
         }
         if (named && asked[asked.length - 1] !== holder) asked.push(holder)
-        const to = i < n ? h.starts[i]! : text.length
+        const to = i < n ? present(h.starts[i]) : text.length
         const list = outlines.get(holder)
         if (list === undefined) outlines.set(holder, [[from, to]])
         else list.push([from, to])
         continue
       }
     }
-    out.starts.push(h.starts[i]!)
-    ends.push(endOf[i]!)
+    out.starts.push(present(h.starts[i]))
+    ends.push(present(endOf[i]))
     out.levels.push(level)
     out.ids.push(h.ids[i]!)
-    out.full.push(h.full[i]!)
+    out.full.push(present(h.full[i]))
     i++
   }
   return { h: out, outlines, ends, asked }
@@ -163,16 +164,16 @@ function cut(text: string, keep: ReadonlySet<string> | null): Cut {
   const open: number[] = []
   for (let i = 0; i < n; i++) {
     kids[i] = EMPTY
-    while (open.length > 0 && h.levels[open[open.length - 1]!]! >= h.levels[i]!) {
-      const j = open.pop()!
-      ends[j] = h.starts[i]!
+    while (open.length > 0 && present(h.levels[present(open[open.length - 1])]) >= present(h.levels[i])) {
+      const j = present(open.pop())
+      ends[j] = present(h.starts[i])
       next[j] = i
     }
     if (open.length === 0) top.push(i)
     else {
-      const up = open[open.length - 1]!
+      const up = present(open[open.length - 1])
       if (kids[up] === EMPTY) kids[up] = [i]
-      else kids[up]!.push(i)
+      else present(kids[up]).push(i)
     }
     open.push(i)
   }
@@ -182,7 +183,7 @@ function cut(text: string, keep: ReadonlySet<string> | null): Cut {
   }
   // With Properties outlines left out, a subtree ends where the file's own
   // headings end it.
-  if (subtreeEnds !== null) for (let j = 0; j < n; j++) ends[j] = subtreeEnds[j]!
+  if (subtreeEnds !== null) for (let j = 0; j < n; j++) ends[j] = present(subtreeEnds[j])
   return { text, h, ends, next, kids, top, outlines, asked }
 }
 
@@ -204,17 +205,17 @@ function emit(c: Cut, mark: Uint8Array): { text: string; kept: number } {
   while (i < n) {
     const m = mark[i]
     if (m === WHOLE) {
-      parts.push([h.starts[i]!, text.slice(h.starts[i], ends[i])])
-      kept += next[i]! - i
-      i = next[i]!
+      parts.push([present(h.starts[i]), text.slice(h.starts[i], ends[i])])
+      kept += present(next[i]) - i
+      i = present(next[i])
     } else if (m === OWN) {
-      const own = i + 1 < n ? Math.min(h.starts[i + 1]!, ends[i]!) : ends[i]!
-      parts.push([h.starts[i]!, text.slice(h.starts[i], own)])
+      const own = i + 1 < n ? Math.min(present(h.starts[i + 1]), present(ends[i])) : present(ends[i])
+      parts.push([present(h.starts[i]), text.slice(h.starts[i], own)])
       // Its Properties outlines written after a child: its own lines too.
       for (const [from, to] of c.outlines.get(i) ?? []) if (from >= own) parts.push([from, text.slice(from, to)])
       kept++
       i++
-    } else i = next[i]!
+    } else i = present(next[i])
   }
   parts.sort((x, y) => x[0] - y[0])
   return { text: parts.map(p => p[1]).join(''), kept }
@@ -280,7 +281,7 @@ function placedOnce(c: Cut, list: number[]): boolean {
 function keepAsked(c: Cut, mark: Uint8Array, keep: ReadonlySet<string>, plain: Set<number[]>, made: number[]): void {
   const n = c.h.starts.length
   const up = new Int32Array(n).fill(-1)
-  for (let i = 0; i < n; i++) for (const k of c.kids[i]!) up[k] = i
+  for (let i = 0; i < n; i++) for (const k of present(c.kids[i])) up[k] = i
   const chain: number[] = []
   const reach = (i: number): void => {
     // The way up to a heading kept already, or to the top.
@@ -288,13 +289,13 @@ function keepAsked(c: Cut, mark: Uint8Array, keep: ReadonlySet<string>, plain: S
     let j = i
     while (j !== -1 && mark[j] === SKIP) {
       chain.push(j)
-      j = up[j]!
+      j = present(up[j])
     }
     // Under a heading kept whole, it is kept.
     if (j !== -1 && mark[j] === WHOLE) return
     for (let k = chain.length - 1; k >= 0; k--) {
-      const at = chain[k]!
-      const list = up[at] === -1 ? c.top : c.kids[up[at]!]!
+      const at = present(chain[k])
+      const list = up[at] === -1 ? c.top : present(c.kids[present(up[at])])
       if (plain.has(list) || keyedOnce(c, list)) {
         plain.add(list)
         if (c.h.full[at]) {
@@ -350,8 +351,8 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
   const plain = new Set<number[]>()
   const same = (b: number, a: number): boolean => {
     if (one && b === a) return true
-    const length = B.ends[b]! - B.h.starts[b]!
-    if (length !== A.ends[a]! - A.h.starts[a]!) return false
+    const length = present(B.ends[b]) - present(B.h.starts[b])
+    if (length !== present(A.ends[a]) - present(A.h.starts[a])) return false
     return B.text.slice(B.h.starts[b], B.ends[b]) === A.text.slice(A.h.starts[a], A.ends[a])
   }
   /** One child of each text, alike: one key, one level, the same text under it. */
@@ -362,7 +363,7 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
   // The pairs still to walk: two headings of one block, or the two tops.
   const walk: Array<[kb: number[], ka: number[], parent: string | null]> = [[B.top, A.top, null]]
   while (walk.length > 0) {
-    const [allB, allA, parent] = walk.pop()!
+    const [allB, allA, parent] = present(walk.pop())
     let kb = allB
     let ka = allA
     // The same blocks in the same order, each keyed once: only the ones that differ stay.
@@ -370,8 +371,8 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
     if (alike) {
       const seen = new Set<string>()
       for (let k = 0; k < kb.length; k++) {
-        const x = key(B, kb[k]!)
-        if (x === null || x !== key(A, ka[k]!) || seen.has(x) || B.h.levels[kb[k]!] !== A.h.levels[ka[k]!]) {
+        const x = key(B, present(kb[k]))
+        if (x === null || x !== key(A, present(ka[k])) || seen.has(x) || B.h.levels[present(kb[k])] !== A.h.levels[present(ka[k])]) {
           alike = false
           break
         }
@@ -383,8 +384,8 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
       if (parent !== null && kb.length > 0) ajar.push(parent)
       if (parent === null && kb.length > 0) topAjar = true
       for (let k = 0; k < kb.length; k++) {
-        const b = kb[k]!
-        const a = ka[k]!
+        const b = present(kb[k])
+        const a = present(ka[k])
         if (same(b, a)) continue
         if (!B.h.full[b]) {
           markB[b] = WHOLE
@@ -393,7 +394,7 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
         }
         markB[b] = OWN
         markA[a] = OWN
-        walk.push([B.kids[b]!, A.kids[a]!, B.h.ids[b]!])
+        walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b]!])
       }
       continue
     }
@@ -405,9 +406,9 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
     if (opts.window === true) {
       const most = Math.min(kb.length, ka.length)
       let p = 0
-      while (p < most && alikeAt(kb[p]!, ka[p]!)) p++
+      while (p < most && alikeAt(present(kb[p]), present(ka[p]))) p++
       let q = 0
-      while (q < most - p && alikeAt(kb[kb.length - 1 - q]!, ka[ka.length - 1 - q]!)) q++
+      while (q < most - p && alikeAt(present(kb[kb.length - 1 - q]), present(ka[ka.length - 1 - q]))) q++
       const lo = Math.max(0, p - 1)
       const hi = Math.max(0, q - 1)
       if (lo + hi > 0 && placedOnce(B, kb) && placedOnce(A, ka)) {
@@ -435,8 +436,8 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
       markB[b] = OWN
       markA[a] = OWN
       if (same(b, a)) {
-        if (B.kids[b]!.length > 0) ajar.push(B.h.ids[b]!)
-      } else walk.push([B.kids[b]!, A.kids[a]!, B.h.ids[b]!])
+        if (present(B.kids[b]).length > 0) ajar.push(B.h.ids[b]!)
+      } else walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b]!])
     }
     for (const a of ka) if (!paired.has(a)) markA[a] = WHOLE
   }
@@ -459,16 +460,16 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
       // A top list that spans files: a heading kept in its left-out run stays alone.
       if (top && opts.topSpans === true) continue
       let k = 0
-      while (k < lo && markB[kb[k]!] === SKIP && markA[ka[k]!] === SKIP) k++
+      while (k < lo && markB[present(kb[k])] === SKIP && markA[present(ka[k])] === SKIP) k++
       for (; k < lo; k++) {
-        stay(B, markB, madeB, kb[k]!)
-        stay(A, markA, madeA, ka[k]!)
+        stay(B, markB, madeB, present(kb[k]))
+        stay(A, markA, madeA, present(ka[k]))
       }
       let t = 0
-      while (t < hi && markB[kb[kb.length - 1 - t]!] === SKIP && markA[ka[ka.length - 1 - t]!] === SKIP) t++
+      while (t < hi && markB[present(kb[kb.length - 1 - t])] === SKIP && markA[present(ka[ka.length - 1 - t])] === SKIP) t++
       for (; t < hi; t++) {
-        stay(B, markB, madeB, kb[kb.length - 1 - t]!)
-        stay(A, markA, madeA, ka[ka.length - 1 - t]!)
+        stay(B, markB, madeB, present(kb[kb.length - 1 - t]))
+        stay(A, markA, madeA, present(ka[ka.length - 1 - t]))
       }
     }
     // Each heading kept so with a child left out is ajar, once. The top's
@@ -478,7 +479,7 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
     for (const [c, mark, made] of [[B, markB, madeB], [A, markA, madeA]] as const) {
       for (const i of made) {
         const id = c.h.ids[i]!
-        if (named.has(id) || !c.kids[i]!.some(k => mark[k] === SKIP)) continue
+        if (named.has(id) || !present(c.kids[i]).some(k => mark[k] === SKIP)) continue
         named.add(id)
         ajar.push(id)
       }
@@ -504,7 +505,7 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
           }
           mark[k] = OWN
           const id = c.h.ids[k]
-          if (id !== null && id !== undefined && c.kids[k]!.length > 0 && !named.has(id)) {
+          if (id !== null && id !== undefined && present(c.kids[k]).length > 0 && !named.has(id)) {
             named.add(id)
             ajar.push(id)
           }
@@ -517,13 +518,13 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
       for (let i = 0; i < c.h.starts.length; i++) {
         const id = c.h.ids[i]
         if (id === null || id === undefined || !open.has(id) || !c.h.full[i] || mark[i] !== OWN) continue
-        openList(c.kids[i]!)
+        openList(present(c.kids[i]))
         full.add(id)
       }
     }
     if (full.size > 0) {
-      for (let k = ajar.length - 1; k >= 0; k--) if (full.has(ajar[k]!)) ajar.splice(k, 1)
-      for (let k = windowed.length - 1; k >= 0; k--) if (full.has(windowed[k]!)) windowed.splice(k, 1)
+      for (let k = ajar.length - 1; k >= 0; k--) if (full.has(present(ajar[k]))) ajar.splice(k, 1)
+      for (let k = windowed.length - 1; k >= 0; k--) if (full.has(present(windowed[k]))) windowed.splice(k, 1)
     }
     if (topFull) {
       topAjar = false

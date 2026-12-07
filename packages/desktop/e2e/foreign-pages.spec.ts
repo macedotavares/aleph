@@ -44,10 +44,11 @@ test.beforeEach(() => {
 /** The browser's opens, recorded in the main process and kept from the Mac's browser. */
 async function holdBrowser(app: ElectronApplication): Promise<void> {
   await app.evaluate(({ shell }) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const g = globalThis as { __opened?: string[] }
     g.__opened = []
     shell.openExternal = async (url: string) => {
-      g.__opened!.push(url)
+      inPage(g.__opened).push(url)
     }
   })
 }
@@ -212,7 +213,8 @@ test('a page that reaches the window anyway can call no channel', async () => {
     // navigation don't see this way in, so the channels' own check is the
     // one left.
     await app.evaluate(({ BrowserWindow }, url) => {
-      void BrowserWindow.getAllWindows()[0]!.loadURL(url)
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      void inPage(BrowserWindow.getAllWindows()[0]).loadURL(url)
     }, `${origin}/inside`)
     await page.waitForURL(`${origin}/inside`)
     const answer = await page.evaluate(async () => {

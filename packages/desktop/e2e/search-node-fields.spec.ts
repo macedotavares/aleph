@@ -41,7 +41,8 @@ const searchRow = (page: Page) => page.locator(`.outline-item-row[data-row-block
 /** Top edges, in order down the page, of the Properties, the setup and the first result. */
 function order(page: Page, scope: string) {
   return page.evaluate((scope) => {
-    const root = document.querySelector(scope)!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const root = inPage(document.querySelector(scope))
     const top = (sel: string) => root.querySelector(sel)?.getBoundingClientRect().top ?? null
     const result = [...root.querySelectorAll('.block-editor-input')].find((e) => e.textContent === 'Buy milk')
     return { props: top('.property-table'), setup: top('.search-setup-panel'), result: result?.getBoundingClientRect().top ?? null }

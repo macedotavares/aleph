@@ -58,12 +58,16 @@ async function rang(page: Page, key: string): Promise<string[]> {
 /** Put the caret at the end of the focused editor's text. */
 async function caretToEnd(page: Page) {
   await page.evaluate(() => {
+    const inPage = <T>(v: T | null | undefined): T => {
+      if (v === null || v === undefined) throw new Error('expected a value')
+      return v
+    }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     range.selectNodeContents(el)
     range.collapse(false)
-    getSelection()!.removeAllRanges()
-    getSelection()!.addRange(range)
+    inPage(getSelection()).removeAllRanges()
+    inPage(getSelection()).addRange(range)
   })
 }
 
@@ -218,12 +222,16 @@ test('a merge whose row holds a node already under the row above rings, and chan
     const before = workspaceText(ws.dir)
     await page.locator('.block-editor-input', { hasText: /^Bravo$/ }).click()
     await page.evaluate(() => {
+      const inPage = <T>(v: T | null | undefined): T => {
+        if (v === null || v === undefined) throw new Error('expected a value')
+        return v
+      }
       const el = document.activeElement as HTMLElement
       const range = document.createRange()
       range.setStart(el, 0)
       range.collapse(true)
-      window.getSelection()!.removeAllRanges()
-      window.getSelection()!.addRange(range)
+      inPage(window.getSelection()).removeAllRanges()
+      inPage(window.getSelection()).addRange(range)
     })
     await page.waitForTimeout(300)
     expect(await rang(page, 'Backspace')).toEqual(['Bravo'])

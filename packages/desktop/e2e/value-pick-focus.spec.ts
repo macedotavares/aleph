@@ -53,9 +53,10 @@ function values(page: Page) {
 /** The row with focus: its index among the field's values, or -1. */
 function focusedValueIndex(page: Page) {
   return page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const row = document.activeElement?.closest<HTMLElement>('.outline-item-row[data-property-value-id]') ?? null
     if (row === null) return -1
-    return Array.from(row.parentElement!.parentElement!.querySelectorAll('.outline-item-row[data-property-value-id]')).indexOf(row)
+    return Array.from(inPage(inPage(row.parentElement).parentElement).querySelectorAll('.outline-item-row[data-property-value-id]')).indexOf(row)
   })
 }
 

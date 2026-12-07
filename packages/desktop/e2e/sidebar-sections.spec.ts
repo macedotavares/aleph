@@ -252,7 +252,7 @@ ${drawer('00000000-0000-0000-0000-000000000006')}${ids.map((id, i) => `*** [[id:
     await lists.evaluate((el) => { el.scrollTop = 0 })
     await page.waitForTimeout(200)
     const first = page.locator('.sidebar-outline .outline-item-row').first()
-    const masked = await first.evaluate((el) => el.closest('.sidebar-section-body')!.getAnimations().length)
+    const masked = await first.evaluate((el) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(el.closest('.sidebar-section-body')).getAnimations().length })
     expect(masked).toBeGreaterThan(0)
     const clip = present(await first.boundingBox())
     const atRest = await page.screenshot({ clip })

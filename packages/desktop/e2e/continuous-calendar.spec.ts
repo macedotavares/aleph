@@ -77,7 +77,8 @@ ${drawer('00000000-0000-0000-0000-000000000003')}${calendar([
 /** The heading of the day at the trail's line. */
 const dayAtLine = (page: Page) =>
   page.evaluate(() => {
-    const scroller = document.querySelector<HTMLElement>('.app-main')!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const scroller = inPage(document.querySelector<HTMLElement>('.app-main'))
     const trail = document.querySelector<HTMLElement>('.sticky-trail')
     const line = trail?.dataset.stuck === 'true'
       ? trail.getBoundingClientRect().bottom
@@ -177,7 +178,8 @@ test('writing under a day with nothing in it makes the day, as its datetree head
     }, { timeout: 5000 }).toBe(true)
     // Scrolling past days makes none.
     const before = workspaceText(ws.dir).match(/^\*{5} \d{4}-/gmu)?.length
-    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 3000 })
+    await page.evaluate(() => {
+                                const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop += 3000 })
     await page.waitForTimeout(1500)
     expect(workspaceText(ws.dir).match(/^\*{5} \d{4}-/gmu)?.length).toBe(before)
   } finally {
@@ -208,19 +210,22 @@ test('Previous day, Next day and Today move the day at the line, and the trail n
     // Far down, then Today. A scroll set from a script is no user's, so it
     // waits for the glide to end; a wheel or a press would end it.
     await page.waitForTimeout(600)
-    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 6000 })
+    await page.evaluate(() => {
+                                const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop += 6000 })
     await expect.poll(() => dayAtLine(page)).not.toBe(dayName(1))
     await press(page, 'Today')
     await expect.poll(() => dayAtLine(page)).toBe(dayName(0))
     // Into today's rows, its heading gone under the trail: the trail names the day.
     await page.waitForTimeout(600)
-    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += 110 })
+    await page.evaluate(() => {
+                                const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop += 110 })
     await expect(page.locator('.sticky-trail .crumbs')).toHaveText(dayName(0))
     // The band takes the room under the controls, the path centred on them.
     const fit = await page.evaluate(() => {
-      const band = parseFloat(getComputedStyle(document.querySelector('.main-titlebar')!, '::before').height)
-      const today = document.querySelector('.sticky-trail .calendar-nav-today')!.getBoundingClientRect()
-      const crumbs = document.querySelector('.sticky-trail .crumbs')!.getBoundingClientRect()
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const band = parseFloat(getComputedStyle(inPage(document.querySelector('.main-titlebar')), '::before').height)
+      const today = inPage(document.querySelector('.sticky-trail .calendar-nav-today')).getBoundingClientRect()
+      const crumbs = inPage(document.querySelector('.sticky-trail .crumbs')).getBoundingClientRect()
       return { under: band - today.bottom, off: (crumbs.top + crumbs.bottom) / 2 - (today.top + today.bottom) / 2 }
     })
     expect(fit.under).toBe(8)
@@ -237,7 +242,8 @@ test('ahead, every day for a week, then the days that exist under how far ahead 
     await continuous(page)
     // At the list's top, once the list has settled on today.
     await page.waitForTimeout(800)
-    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 0 })
+    await page.evaluate(() => {
+                                const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop = 0 })
     await page.waitForTimeout(600)
     const names = await page.locator('.day-stream .outline-window-item .day-heading-label').allTextContents()
     // The day a month ahead, then the seventh day ahead, with nothing between.
@@ -526,7 +532,8 @@ ${drawer('cc000000-0000-4000-a000-000000000002')}******* under two
     const row = (text: string) => page.locator('.outline-item', { has: page.locator(':scope > .outline-item-row .block-editor-input', { hasText: new RegExp(`^${text}$`) }) }).first()
     /** What the row draws of the thread and the guide, past its text. */
     const drawn = (el: Element) => {
-      const r = el.querySelector(':scope > .outline-item-row')!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const r = inPage(el.querySelector(':scope > .outline-item-row'))
       const note = r.querySelector(':scope > .block-note--row')
       return {
         thread: getComputedStyle(r, '::after').display !== 'none',
@@ -600,6 +607,7 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** status
     await expect(row('a task').locator('.property-table')).toBeVisible()
     // Each day as it mounts: its height in its first frame, and 400 ms on.
     await page.evaluate(() => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const w = window as unknown as { __mounts: Array<Record<string, unknown>> }
       w.__mounts = []
       new MutationObserver((changes) => {
@@ -616,11 +624,12 @@ ${drawer('00000000-0000-0000-0000-000000000005')}*** status
           setTimeout(() => { at.later = n.isConnected ? Math.round(n.getBoundingClientRect().height) : null }, 400)
           w.__mounts.push(at)
         }
-      }).observe(document.querySelector('.day-stream .outline-window')!, { childList: true })
+      }).observe(inPage(document.querySelector('.day-stream .outline-window')), { childList: true })
     })
     const step = async (by: number) => {
       for (let k = 0; k < 30; k++) {
-        await page.evaluate((d) => { document.querySelector<HTMLElement>('.app-main')!.scrollTop += d }, by)
+        await page.evaluate((d) => {
+                                     const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop += d }, by)
         await page.waitForTimeout(100)
       }
     }
@@ -654,6 +663,7 @@ test('Select All covers the caret’s day and no other; with no caret it selects
   const { page } = ws
   const selectAll = () =>
     ws.app.evaluate(({ Menu }) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
         for (const item of items) {
           if (item.label === 'Select All') return item
@@ -662,7 +672,7 @@ test('Select All covers the caret’s day and no other; with no caret it selects
         }
         return undefined
       }
-      find(Menu.getApplicationMenu()?.items ?? [])!.click()
+      inPage(find(Menu.getApplicationMenu()?.items ?? [])).click()
     })
   const selected = () => page.locator('.day-stream .outline-item-row.is-selected .block-editor-input').allTextContents()
   try {

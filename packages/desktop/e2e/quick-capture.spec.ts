@@ -260,6 +260,7 @@ test("the Edit menu's Select All, with the capture open, selects the draft's tex
     const capture = await opened
     await captureRow(capture, 'Hello world')
     await app.evaluate(({ Menu }) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const find = (items: Electron.MenuItem[]): Electron.MenuItem | null => {
         for (const item of items) {
           if (item.label === 'Select All') return item
@@ -268,7 +269,7 @@ test("the Edit menu's Select All, with the capture open, selects the draft's tex
         }
         return null
       }
-      find(Menu.getApplicationMenu()!.items)!.click()
+      inPage(find(inPage(Menu.getApplicationMenu()).items)).click()
     })
     await expect.poll(() => capture.evaluate(() => getSelection()?.toString())).toBe('Hello world')
     await page.waitForTimeout(300)
@@ -291,6 +292,7 @@ test("the Edit menu's Paste as Clones, with the capture open, pastes into the dr
     await captureRow(capture, 'Draft ')
     await app.evaluate(({ clipboard }) => clipboard.writeText('pasted'))
     await app.evaluate(({ Menu }) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const find = (items: Electron.MenuItem[]): Electron.MenuItem | null => {
         for (const item of items) {
           if (item.label === 'Paste as Clones') return item
@@ -299,7 +301,7 @@ test("the Edit menu's Paste as Clones, with the capture open, pastes into the dr
         }
         return null
       }
-      find(Menu.getApplicationMenu()!.items)!.click()
+      inPage(find(inPage(Menu.getApplicationMenu()).items)).click()
     })
     await expect(capture.locator('.capture-window .block-editor-input')).toHaveText('Draft pasted')
     await page.waitForTimeout(500)

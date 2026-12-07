@@ -57,13 +57,17 @@ async function focused(page: Page): Promise<string> {
 /** The caret's x, from the character after it (or before it, at the end). */
 async function caretX(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const sel = window.getSelection()!
-    const node = sel.focusNode!
+    const inPage = <T>(v: T | null | undefined): T => {
+      if (v === null || v === undefined) throw new Error('expected a value')
+      return v
+    }
+    const sel = inPage(window.getSelection())
+    const node = inPage(sel.focusNode)
     const r = document.createRange()
     if (node.nodeType === Node.TEXT_NODE && sel.focusOffset < (node as Text).length) {
       r.setStart(node, sel.focusOffset)
       r.setEnd(node, sel.focusOffset + 1)
-      return r.getClientRects()[0]!.left
+      return inPage(r.getClientRects()[0]).left
     }
     r.setStart(node, sel.focusOffset)
     return r.getClientRects()[0]?.left ?? -1
@@ -153,10 +157,14 @@ test('Backspace at the start of the first row leaves the title alone', async () 
     await text(page, 'Dune').click()
     // Caret at the start of the row. (Home does not move it on macOS.)
     await text(page, 'Dune').evaluate((el) => {
+      const inPage = <T>(v: T | null | undefined): T => {
+        if (v === null || v === undefined) throw new Error('expected a value')
+        return v
+      }
       const range = document.createRange()
       range.setStart(el.firstChild ?? el, 0)
       range.collapse(true)
-      const sel = window.getSelection()!
+      const sel = inPage(window.getSelection())
       sel.removeAllRanges()
       sel.addRange(range)
     })
@@ -400,11 +408,15 @@ test('ArrowDown on the last row takes the caret to its end before leaving', asyn
     await text(page, 'Hyperion').click()
     // Caret after "Hy".
     await page.evaluate(() => {
+      const inPage = <T>(v: T | null | undefined): T => {
+        if (v === null || v === undefined) throw new Error('expected a value')
+        return v
+      }
       const el = document.activeElement as HTMLElement
       const range = document.createRange()
-      range.setStart(el.firstChild!, 2)
+      range.setStart(inPage(el.firstChild), 2)
       range.collapse(true)
-      const sel = window.getSelection()!
+      const sel = inPage(window.getSelection())
       sel.removeAllRanges()
       sel.addRange(range)
     })

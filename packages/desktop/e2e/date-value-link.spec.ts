@@ -83,7 +83,7 @@ test('a press beside a date places the caret; two Backspaces take the value; typ
     // never between the two (2026-10-11).
     const order = await widget.evaluate((w) => Array.from(w.children).map((c) => c.className))
     expect(order).toEqual(['clone-pill', 'pill-widget-after', 'caret-slot'])
-    const gap = await widget.evaluate((w) => w.querySelector('.pill-widget-after')!.getBoundingClientRect().left - w.querySelector('.clone-pill')!.getBoundingClientRect().right)
+    const gap = await widget.evaluate((w) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(w.querySelector('.pill-widget-after')).getBoundingClientRect().left - inPage(w.querySelector('.clone-pill')).getBoundingClientRect().right })
     expect(Math.abs(gap)).toBeLessThan(1)
 
     // A key typed there does nothing.

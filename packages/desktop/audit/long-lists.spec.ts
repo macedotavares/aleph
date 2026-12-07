@@ -63,16 +63,18 @@ const invoke = <T,>(s: Session, channel: string, args: Record<string, unknown>):
 /** A window read, answered with its length, start and the ids of its first and last rows alone. */
 const readWindow = (s: Session, read: Record<string, unknown>): Promise<{ length: number; start: number; rows: number; first: string | null; last: string | null; ms: number }> =>
   s.page.evaluate(async (r) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const t = performance.now()
     const [w] = await (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<Win[]>('read_children_windows', { reads: [r] })
-    return { length: w!.length, start: w!.start, rows: w!.rows.length, first: w!.rows[0]?.placement.id ?? null, last: w!.rows.at(-1)?.placement.id ?? null, ms: Math.round(performance.now() - t) }
+    return { length: inPage(w).length, start: inPage(w).start, rows: inPage(w).rows.length, first: inPage(w).rows[0]?.placement.id ?? null, last: inPage(w).rows.at(-1)?.placement.id ?? null, ms: Math.round(performance.now() - t) }
   }, read)
 
 const readEntries = (s: Session, read: Record<string, unknown>): Promise<{ length: number; rows: number; ms: number }> =>
   s.page.evaluate(async (r) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const t = performance.now()
     const [w] = await (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<Win[]>('read_entries_windows', { reads: [r] })
-    return { length: w!.length, rows: w!.rows.length, ms: Math.round(performance.now() - t) }
+    return { length: inPage(w).length, rows: inPage(w).rows.length, ms: Math.round(performance.now() - t) }
   }, read)
 
 async function clickLastRow(page: Page): Promise<void> {
@@ -97,11 +99,12 @@ async function clickLastRow(page: Page): Promise<void> {
   console.log(`[probe] the last row on screen: ${box.text}`)
   await page.mouse.click(box.x, box.y)
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     range.selectNodeContents(el)
     range.collapse(false)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   })

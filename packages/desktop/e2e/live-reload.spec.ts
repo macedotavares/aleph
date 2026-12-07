@@ -26,11 +26,12 @@ const editorOf = (page: Page, id: string) => page.locator(`.block-editor-input[d
 /** Where the caret stands in the focused editor, in characters from its start. */
 const caretOffset = (page: Page) =>
   page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     const range = document.createRange()
     range.selectNodeContents(el)
-    range.setEnd(sel.focusNode!, sel.focusOffset)
+    range.setEnd(inPage(sel.focusNode), sel.focusOffset)
     return range.toString().length
   })
 
@@ -104,9 +105,10 @@ test('Show what changed opens the place in History at the reload’s version, or
     // all; the entries don't overlap, and the list doesn't scroll (the Inbox,
     // 2026-11-13: paths drawn under the next name, a band across two).
     const layout = await page.locator('.toast-menu').evaluate((menu) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const items = [...menu.querySelectorAll('.toast-menu-item')].map((el) => {
         const box = el.getBoundingClientRect()
-        const row = el.querySelector('.suggestion-row')!.getBoundingClientRect()
+        const row = inPage(el.querySelector('.suggestion-row')).getBoundingClientRect()
         return { top: box.top, bottom: box.bottom, rowTop: row.top, rowBottom: row.bottom }
       })
       return { items, scrolls: menu.scrollHeight > menu.clientHeight + 1 }

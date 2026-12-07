@@ -53,12 +53,16 @@ test.describe('leaving a row', () => {
       const before = await rowCount(page)
       await editor(page, 'Alpha').click()
       await page.evaluate(() => {
+        const inPage = <T>(v: T | null | undefined): T => {
+          if (v === null || v === undefined) throw new Error('expected a value')
+          return v
+        }
         const el = document.activeElement as HTMLElement
         const range = document.createRange()
         range.selectNodeContents(el)
         range.collapse(false)
-        getSelection()!.removeAllRanges()
-        getSelection()!.addRange(range)
+        inPage(getSelection()).removeAllRanges()
+        inPage(getSelection()).addRange(range)
       })
       await page.keyboard.press('Enter')
       await expect.poll(() => rowCount(page)).toBe(before + 1)
@@ -130,12 +134,16 @@ test.describe('leaving a row', () => {
       await gotoSection(page, 'Notebook')
       await editor(page, 'Alpha').click()
       await page.evaluate(() => {
+        const inPage = <T>(v: T | null | undefined): T => {
+          if (v === null || v === undefined) throw new Error('expected a value')
+          return v
+        }
         const el = document.activeElement as HTMLElement
         const range = document.createRange()
         range.selectNodeContents(el)
         range.collapse(false)
-        getSelection()!.removeAllRanges()
-        getSelection()!.addRange(range)
+        inPage(getSelection()).removeAllRanges()
+        inPage(getSelection()).addRange(range)
       })
       await page.keyboard.type(' and more  ')
       // The typing's own save writes the spaces first.
@@ -158,12 +166,16 @@ test.describe('leaving a row', () => {
       const before = await rowCount(page)
       await editor(page, 'Alpha').click()
       await page.evaluate(() => {
+        const inPage = <T>(v: T | null | undefined): T => {
+          if (v === null || v === undefined) throw new Error('expected a value')
+          return v
+        }
         const el = document.activeElement as HTMLElement
         const range = document.createRange()
         range.selectNodeContents(el)
         range.collapse(false)
-        getSelection()!.removeAllRanges()
-        getSelection()!.addRange(range)
+        inPage(getSelection()).removeAllRanges()
+        inPage(getSelection()).addRange(range)
       })
       await page.keyboard.press('Enter')
       await expect.poll(() => rowCount(page)).toBe(before + 1)

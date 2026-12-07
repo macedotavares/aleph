@@ -35,11 +35,12 @@ const headings = (dir: string) =>
 /** The focused editor's HTML and the caret's offset in its text. */
 async function state(page: Page) {
   return page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
-    const sel = getSelection()!
+    const sel = inPage(getSelection())
     const pre = document.createRange()
     pre.selectNodeContents(el)
-    pre.setEnd(sel.focusNode!, sel.focusOffset)
+    pre.setEnd(inPage(sel.focusNode), sel.focusOffset)
     return { html: el.innerHTML, text: el.textContent ?? '', caret: pre.toString().length }
   })
 }
@@ -47,16 +48,17 @@ async function state(page: Page) {
 /** Put the caret at `offset` in the focused editor's text, the first text node that reaches it. */
 async function caretTo(page: Page, offset: number) {
   await page.evaluate((offset) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
     let left = offset
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const len = n.textContent!.length
+      const len = inPage(n.textContent).length
       if (left <= len) {
         const r = document.createRange()
         r.setStart(n, left)
-        getSelection()!.removeAllRanges()
-        getSelection()!.addRange(r)
+        inPage(getSelection()).removeAllRanges()
+        inPage(getSelection()).addRange(r)
         return
       }
       left -= len
@@ -174,7 +176,7 @@ test('the caret stops inside and outside each edge, and typing lands on its side
     for (const at of [2, 3, 6, 7]) {
       await caretTo(page, at)
       await page.waitForTimeout(80)
-      xs.push(await page.evaluate(() => document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect().left))
+      xs.push(await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(document.querySelector<HTMLElement>('.drawn-caret')).getBoundingClientRect().left }))
     }
     // Each mark is a step of its own, about 3px (`--tracking-code-mark`).
     expect(present(xs[1]) - present(xs[0])).toBeGreaterThan(1.5)
@@ -237,16 +239,17 @@ test('Cmd+E makes a selection code and back, a step of its own', async () => {
     await gotoSection(page, 'Notebook')
     await row(page, 'run npm now').click()
     await page.evaluate(() => {
-      const t = document.activeElement!.firstChild!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const t = inPage(inPage(document.activeElement).firstChild)
       const r = document.createRange()
       r.setStart(t, 4)
       r.setEnd(t, 7)
-      getSelection()!.removeAllRanges()
-      getSelection()!.addRange(r)
+      inPage(getSelection()).removeAllRanges()
+      inPage(getSelection()).addRange(r)
     })
     await page.keyboard.press('ControlOrMeta+e')
     expect((await state(page)).html).toBe(`run ${code('npm')} now`)
-    expect(await page.evaluate(() => getSelection()!.toString())).toBe('npm')
+    expect(await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(getSelection()).toString() })).toBe('npm')
     await expect.poll(() => headings(ws.dir)).toContain('*** run ~npm~ now')
 
     // With the caret in the code, it goes back to text.
@@ -288,10 +291,11 @@ test('a copy holds the backticks; inside code no menu opens', async () => {
     await gotoSection(page, 'Notebook')
     await row(page, 'a ').click()
     await page.evaluate(() => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const r = document.createRange()
-      r.selectNodeContents(document.activeElement!)
-      getSelection()!.removeAllRanges()
-      getSelection()!.addRange(r)
+      r.selectNodeContents(inPage(document.activeElement))
+      inPage(getSelection()).removeAllRanges()
+      inPage(getSelection()).addRange(r)
     })
     await page.keyboard.press('ControlOrMeta+c')
     await expect.poll(() => ws.app.evaluate(({ clipboard }) => clipboard.readText())).toBe('a `npm` b')
@@ -322,7 +326,8 @@ test('a composition beside a mark shows as it is composed, and lands on its side
       await caretTo(page, at)
       await cdp.send('Input.imeSetComposition', { text: '~', selectionStart: 1, selectionEnd: 1 })
       const composing = await page.evaluate(() => {
-        const n = getSelection()!.focusNode!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const n = inPage(inPage(getSelection()).focusNode)
         return { inMark: n.parentElement?.closest('.code-mark') !== null, text: n.textContent }
       })
       expect(composing.inMark).toBe(false)

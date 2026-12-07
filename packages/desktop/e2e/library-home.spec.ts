@@ -50,6 +50,7 @@ function homeRow(page: Page, title: string) {
 async function caretTo(page: Page, end: 'start' | 'end') {
   await page.waitForTimeout(200)
   await page.evaluate((atEnd) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
     const texts: Text[] = []
@@ -59,7 +60,7 @@ async function caretTo(page: Page, end: 'start' | 'end') {
     if (node) range.setStart(node, atEnd ? node.length : 0)
     else range.selectNodeContents(el)
     range.collapse(true)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   }, end === 'end')

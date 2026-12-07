@@ -33,11 +33,12 @@ const text = (page: Page, start: string) =>
 /** The focused editor's text, the caret's offset, and its line among the editor's lines. */
 async function caret(page: Page) {
   return page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     const pre = document.createRange()
     pre.selectNodeContents(el)
-    pre.setEnd(sel.focusNode!, sel.focusOffset)
+    pre.setEnd(inPage(sel.focusNode), sel.focusOffset)
     const all = document.createRange()
     all.selectNodeContents(el)
     const tops: number[] = []
@@ -47,7 +48,7 @@ async function caret(page: Page) {
     tops.sort((a, b) => a - b)
     // Measured by the character after the caret: at a soft wrap, a collapsed
     // range reports the end of the line above.
-    const node = sel.focusNode!
+    const node = inPage(sel.focusNode)
     const probe = document.createRange()
     if (node.nodeType === Node.TEXT_NODE && sel.focusOffset < (node as Text).length) {
       probe.setStart(node, sel.focusOffset)

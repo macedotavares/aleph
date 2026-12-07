@@ -30,14 +30,15 @@ ${drawer(B)}*** omega psi chi phi upsilon tau
 /** Where the caret is: a pill's slot, or an offset in a text row. */
 function where(page: Page) {
   return page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const a = document.activeElement as HTMLElement | null
     if (a?.matches('[data-pill-widget]')) return `${a.textContent} ${a.dataset['slot']}`
     if (!a?.classList.contains('block-editor-input')) return `other ${a?.className}`
-    const s = getSelection()!
+    const s = inPage(getSelection())
     const r = document.createRange()
     r.selectNodeContents(a)
-    r.setEnd(s.focusNode!, s.focusOffset)
-    const text = a.textContent!.replace(/​/g, '')
+    r.setEnd(inPage(s.focusNode), s.focusOffset)
+    const text = inPage(a.textContent).replace(/​/g, '')
     return `${text.split(' ')[0]} ${r.toString().replace(/​/g, '').length}/${text.length}`
   })
 }
@@ -45,10 +46,11 @@ function where(page: Page) {
 async function caretIn(page: Page, first: string, at: 'start' | 'end') {
   await page.locator('.block-editor-input', { hasText: new RegExp(`^${first}`) }).first().click()
   await page.evaluate(({ first, at }) => {
-    const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith(first))!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => inPage(e.textContent).startsWith(first)))
     el.focus()
     const t = el.firstChild as Text
-    getSelection()!.collapse(t, at === 'start' ? 0 : t.length)
+    inPage(getSelection()).collapse(t, at === 'start' ? 0 : t.length)
   }, { first, at })
 }
 

@@ -105,19 +105,21 @@ test.describe('the caret', () => {
       await home(page)
       await page.locator('.block-editor-input', { hasText: /^Alpha$/ }).first().click()
       await page.evaluate(() => {
-        const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent === 'Alpha')!
-        getSelection()!.collapse(el.firstChild!, 2)
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent === 'Alpha'))
+        inPage(getSelection()).collapse(inPage(el.firstChild), 2)
       })
       // The caret's centre against the boundary it stands on.
       const placed = () =>
         page.evaluate(() => {
+          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
           const c = document.querySelector<HTMLElement>('.drawn-caret')
           const sel = getSelection()
           if (!c || !sel?.focusNode) return { width: null, off: Infinity }
           const r = document.createRange()
           r.setStart(sel.focusNode, sel.focusOffset)
           const b = c.getBoundingClientRect()
-          return { width: getComputedStyle(c).width, off: Math.abs(b.left + b.width / 2 - r.getClientRects()[0]!.left) }
+          return { width: getComputedStyle(c).width, off: Math.abs(b.left + b.width / 2 - inPage(r.getClientRects()[0]).left) }
         })
       await expect.poll(async () => (await placed()).width).toBe('2.5px')
       await expect.poll(async () => (await placed()).off).toBeLessThanOrEqual(0.5)

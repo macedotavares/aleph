@@ -141,24 +141,24 @@ test.describe('a row’s tags follow its text', () => {
       expect(await chip.boundingBox()).toEqual(resting)
 
       // Each frame while typing: the chip just after the last word, on its line.
-      const frames = page.evaluate(() => new Promise<Array<{ gap: number; text: string }>>((resolve) => {
+      const frames = page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return new Promise<Array<{ gap: number; text: string }>>((resolve) => {
         const out: Array<{ gap: number; text: string }> = []
         const el = document.activeElement as HTMLElement
-        const tag = el.closest('.block-title-cell')!.querySelector('.block-tag')!
+        const tag = inPage(inPage(el.closest('.block-title-cell')).querySelector('.block-tag'))
         const start = performance.now()
         const tick = () => {
           const r = document.createRange()
           r.selectNodeContents(el)
           const rects = [...r.getClientRects()].filter((b) => b.width > 0)
-          const end = rects[rects.length - 1]!
+          const end = inPage(rects[rects.length - 1])
           const t = tag.getBoundingClientRect()
           const sameLine = t.top + t.height / 2 > end.top && t.top + t.height / 2 < end.bottom
-          out.push({ gap: sameLine ? t.left - end.right : t.left - rects[0]!.left, text: el.textContent ?? '' })
+          out.push({ gap: sameLine ? t.left - end.right : t.left - inPage(rects[0]).left, text: el.textContent ?? '' })
           if (performance.now() - start < 1500) requestAnimationFrame(tick)
           else resolve(out)
         }
         requestAnimationFrame(tick)
-      }))
+      }) })
       await page.keyboard.type(' and the long agenda that runs on past the edge', { delay: 20 })
       const seen = await frames
       expect(seen.length).toBeGreaterThan(10)
@@ -224,7 +224,8 @@ test.describe('a row’s tags follow its text', () => {
       await page.mouse.move(chip.x + chip.width + 20, chip.y + chip.height / 2, { steps: 8 })
       await page.mouse.up()
       const sel = await page.evaluate(() => {
-        const s = getSelection()!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const s = inPage(getSelection())
         const tags = [...document.querySelectorAll('.block-tag')]
         return { text: s.toString(), tagged: tags.some((t) => s.containsNode(t, true)) }
       })

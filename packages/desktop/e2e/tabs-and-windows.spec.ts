@@ -231,15 +231,17 @@ test('a tab switched back to keeps its scroll, its open rows and a row’s Refer
     await expect(text(page, "alpha's child")).toBeVisible()
     await page.locator('.outline-item-row', { has: text(page, 'beta') }).locator('.block-reference-count').first().click()
     await expect(page.locator('.block-reference-count.is-active')).toHaveCount(1)
-    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 600 })
+    await page.evaluate(() => {
+                                const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop = 600 })
     await page.waitForTimeout(300)
     // The offset as the tab is left: the panel just opened may still settle it a few px.
-    const scrollTop = () => page.evaluate(() => Math.round(document.querySelector<HTMLElement>('.app-main')!.scrollTop))
+    const scrollTop = () => page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return Math.round(inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop) })
     const left = await scrollTop()
     expect(left).toBeGreaterThan(500)
 
     // File › New Tab, to a node in the Library: Home's page unmounts.
     await app.evaluate(({ Menu }) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const find = (items: Electron.MenuItem[]): Electron.MenuItem | null => {
         for (const i of items) {
           if (i.label === 'New Tab') return i
@@ -247,7 +249,7 @@ test('a tab switched back to keeps its scroll, its open rows and a row’s Refer
         }
         return null
       }
-      find(Menu.getApplicationMenu()!.items)!.click()
+      inPage(find(inPage(Menu.getApplicationMenu()).items)).click()
     })
     await expect(page.locator('.global-search-modal')).toBeVisible()
     await page.keyboard.type('far node')

@@ -47,6 +47,7 @@ interface Taken {
 
 async function install(s: Session): Promise<void> {
   await s.app.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const g = globalThis as unknown as { __probe?: unknown }
     const zero = () => ({ heapUsed: 0, rss: 0, external: 0, arrayBuffers: 0 })
     let holds: Array<{ at: number; ms: number }> = []
@@ -55,7 +56,7 @@ async function install(s: Session): Promise<void> {
     let n = 0
     const sample = () => {
       const m = process.memoryUsage() as unknown as Record<string, number>
-      for (const k of Object.keys(peak)) peak[k] = Math.max(peak[k]!, m[k]!)
+      for (const k of Object.keys(peak)) peak[k] = Math.max(inPage(peak[k]), inPage(m[k]))
     }
     setInterval(() => {
       const now = performance.now()
@@ -202,11 +203,12 @@ async function clickRow(page: Page, index: number): Promise<void> {
   if (box === null) throw new Error('no plain row on screen')
   await page.mouse.click(box.x, box.y)
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     range.selectNodeContents(el)
     range.collapse(false)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   })

@@ -172,8 +172,9 @@ ${drawer(LONG)}`
     await expect(entry).toHaveCount(1)
     await expect(entry.locator('.crumb-more')).toBeVisible()
     const boxes = await entry.evaluate((el) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const box = (sel: string) => {
-        const r = el.querySelector(sel)!.getBoundingClientRect()
+        const r = inPage(el.querySelector(sel)).getBoundingClientRect()
         return { top: r.top, bottom: r.bottom, left: r.left, width: r.width }
       }
       const crumbs = [...el.querySelectorAll('.crumb-slot:not(.crumb-slot--folded)')].map((c) => c.getBoundingClientRect().right)

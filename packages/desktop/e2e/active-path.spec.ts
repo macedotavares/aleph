@@ -28,10 +28,11 @@ const item = (page: Page, text: string) => page.locator('.outline-item', { has: 
 /** The thread's parts under a row: down from its bullet (`row`), and to the child on the path (`list`), with the list's height. */
 async function thread(page: Page, text: string) {
   return item(page, text).evaluate((el) => {
-    const row = el.querySelector(':scope > .outline-item-row')!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const row = inPage(el.querySelector(':scope > .outline-item-row'))
     const list = el.querySelector(':scope > .outline-item-children')
     const after = (e: Element | null) => (e === null ? null : getComputedStyle(e, '::after'))
-    const r = after(row)!
+    const r = inPage(after(row))
     const l = after(list)
     return {
       row: r.content !== 'none',

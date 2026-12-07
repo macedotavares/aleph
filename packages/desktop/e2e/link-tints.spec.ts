@@ -128,7 +128,8 @@ test("a link on a row past a long list's first 500 takes its tint once it shows"
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    await page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 1e9 })
+    await page.evaluate(() => {
+                                const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop = 1e9 })
     await expect(link(page, CLARA)).toBeVisible()
     const teal = await resolve(page, tinted('teal'))
     await expect.poll(() => color(page, CLARA)).toBe(teal)

@@ -53,7 +53,8 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
     await scrollTo(page, 40)
     await expect(page.locator('.sticky-trail')).toHaveAttribute('data-stuck', 'true')
     const band = await page.evaluate(() => {
-      const before = getComputedStyle(document.querySelector('.main-titlebar')!, '::before')
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const before = getComputedStyle(inPage(document.querySelector('.main-titlebar')), '::before')
       return parseFloat(before.height)
     })
     expect(band).toBe(52 + 28)

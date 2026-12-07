@@ -51,10 +51,10 @@ async function pasteFile(page: Page, name: string): Promise<void> {
 async function dragFileTo(page: Page, name: string, x: number, y: number): Promise<void> {
   await page.evaluate(
     async ({ b64, name, x, y }) => {
-      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0))
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0))
       const dt = new DataTransfer()
       dt.items.add(new File([bytes], name, { type: 'image/png' }))
-      const target = document.elementFromPoint(x, y)!
+      const target = inPage(document.elementFromPoint(x, y))
       const fire = (type: string) =>
         target.dispatchEvent(
           new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true, clientX: x, clientY: y }),
@@ -165,10 +165,10 @@ test('a file dropped on a row appends at the end, with the drop-on highlight', a
     const y = box.y + box.height / 2
     await page.evaluate(
       ({ x, y }) => {
-        const dt = new DataTransfer()
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const dt = new DataTransfer()
         dt.items.add(new File([new Uint8Array(8)], 'probe.png', { type: 'image/png' }))
-        document
-          .elementFromPoint(x, y)!
+        inPage(document
+          .elementFromPoint(x, y))
           .dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: x, clientY: y }))
       },
       { x, y },
@@ -229,10 +229,10 @@ test('a file dropped in the gap between rows makes a new row there, under the ac
     const y = box.y + 2
     await page.evaluate(
       ({ x, y }) => {
-        const dt = new DataTransfer()
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const dt = new DataTransfer()
         dt.items.add(new File([new Uint8Array(8)], 'probe.png', { type: 'image/png' }))
-        document
-          .elementFromPoint(x, y)!
+        inPage(document
+          .elementFromPoint(x, y))
           .dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: x, clientY: y }))
       },
       { x, y },
@@ -767,8 +767,8 @@ test('Enter on a selected chip is the click, and a split between chips never dup
 
     // Glued with no character between, the two chips still show a gap.
     const gap = await page.evaluate(() => {
-      const [a, b] = [...document.querySelectorAll('.file-chip')].map(c => c.getBoundingClientRect())
-      return b!.left - a!.right
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const [a, b] = [...document.querySelectorAll('.file-chip')].map(c => c.getBoundingClientRect())
+      return inPage(b).left - inPage(a).right
     })
     expect(gap).toBeGreaterThanOrEqual(1.5)
 
@@ -994,8 +994,8 @@ ${drawer('aa000000-0000-4000-a000-000000000005')}**** [[ref:${node}][eu e mais]]
     await page.keyboard.press('ArrowLeft')
     await expect(widget).toHaveAttribute('data-slot', 'selected')
     const room = await widget.evaluate(el => {
-      const pill = el.querySelector('.clone-pill')!.getBoundingClientRect()
-      const chip = el.querySelector('.file-chip')!.getBoundingClientRect()
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const pill = inPage(el.querySelector('.clone-pill')).getBoundingClientRect()
+      const chip = inPage(el.querySelector('.file-chip')).getBoundingClientRect()
       return { above: chip.top - pill.top, below: pill.bottom - chip.bottom }
     })
     expect(room.above).toBeGreaterThan(0)
@@ -1032,8 +1032,8 @@ ${drawer('aa000000-0000-4000-a000-000000000004')}**** [[ref:${node}][Omega]]
     // The chip takes the band over its fill; the link's band is the line's,
     // the chip's box, as the text's beside it is.
     const look = await editor.evaluate(el => {
-      const chip = el.querySelector('.file-chip')!
-      const link = el.querySelector('.inline-link')!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const chip = inPage(el.querySelector('.file-chip'))
+      const link = inPage(el.querySelector('.inline-link'))
       const band = getComputedStyle(link, '::before')
       const c = chip.getBoundingClientRect()
       return {

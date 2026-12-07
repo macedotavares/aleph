@@ -43,8 +43,12 @@ test('a search node opens whole: no frame shows its body before its Search panel
     // never shows. Under the open's wait for what it reveals (200 ms).
     await tapInvokes(ws.app, 'queryLate', { delay: { channels: ['get_search_query'], ms: 120 } })
     await page.evaluate(() => {
-      const head = [...document.querySelectorAll('.block-editor-input')].find((el) => (el.textContent ?? '').trim() === 'Tasks')!
-      const own = head.closest('.outline-item')!
+      const inPage = <T>(v: T | null | undefined): T => {
+        if (v === null || v === undefined) throw new Error('expected a value')
+        return v
+      }
+      const head = inPage([...document.querySelectorAll('.block-editor-input')].find((el) => (el.textContent ?? '').trim() === 'Tasks'))
+      const own = inPage(head.closest('.outline-item'))
       const w = window as unknown as { frames: Frame[]; sampling: boolean }
       w.frames = []
       w.sampling = true

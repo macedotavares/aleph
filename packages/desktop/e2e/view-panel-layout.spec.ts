@@ -55,18 +55,18 @@ interface Box {
 
 /** Each field's label and control boxes, in the order shown, and the panel's. */
 const read = (page: Page) =>
-  page.evaluate(() => {
+  { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return page.evaluate(() => {
     const box = (el: Element): Box => {
       const r = el.getBoundingClientRect()
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, mid: (r.top + r.bottom) / 2 }
     }
-    const panel = document.querySelector('.view-panel')!
+    const panel = inPage(document.querySelector('.view-panel'))
     const fields = [...panel.querySelectorAll('.view-panel-line > .view-panel-field')].map((f) => {
-      const label = f.querySelector(':scope > .view-panel-label')!
-      const control = f.querySelector(':scope > :not(.view-panel-label)')!
+      const label = inPage(f.querySelector(':scope > .view-panel-label'))
+      const control = inPage(f.querySelector(':scope > :not(.view-panel-label)'))
       // A control that holds several (Show's chips) is measured at its first.
       const first = control.classList.contains('view-panel-show') ? (control.firstElementChild ?? control) : control.firstElementChild?.classList.contains('select-control') ? control.firstElementChild : control
-      return { name: label.textContent!.trim(), field: box(f), label: box(label), control: box(first) }
+      return { name: inPage(label.textContent).trim(), field: box(f), label: box(label), control: box(first) }
     })
     const filterLabel = panel.querySelector('.view-panel-row--filter > .view-panel-label')
     const editor = panel.querySelector('.view-panel-filter > .search-setup-panel')
@@ -77,7 +77,7 @@ const read = (page: Page) =>
       editor: editor === null ? null : box(editor),
       scrolls: panel.scrollWidth > panel.clientWidth + 1,
     }
-  })
+  }) }
 
 type Read = Awaited<ReturnType<typeof read>>
 
@@ -133,7 +133,7 @@ test('the View panel on a page: one line of settings at one distance, the filter
   const { page } = ws
   const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
   try {
-    await ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 820))
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
     await page.waitForTimeout(400)
     await gotoSection(page, 'Notebook')
     for (const theme of ['light', 'dark']) {
@@ -146,7 +146,7 @@ test('the View panel on a page: one line of settings at one distance, the filter
       await page.keyboard.press('Escape')
     }
 
-    await ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(700, 820))
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(700, 820) })
     await page.waitForTimeout(400)
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme)
@@ -165,7 +165,7 @@ test("the View panel on a search node: Sort, Group, Show and Paths on one line a
   const ws = await launchWith(SOURCE)
   const { page } = ws
   try {
-    await ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 820))
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
     await page.waitForTimeout(400)
     await gotoSection(page, 'Notebook')
     for (const theme of ['light', 'dark']) {
@@ -177,7 +177,7 @@ test("the View panel on a search node: Sort, Group, Show and Paths on one line a
       console.log(`search ${theme} wide gaps`, JSON.stringify(gaps))
       await page.keyboard.press('Escape')
     }
-    await ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(700, 820))
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(700, 820) })
     await page.waitForTimeout(400)
     for (const theme of ['light', 'dark']) {
       await setTheme(page, theme)

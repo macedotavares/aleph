@@ -7,7 +7,7 @@
 // under the nearest shallower one. That is the loader's parent-stack rule
 // (`load.ts`), kept here, pure, so a paste and a load read nesting alike.
 
-import { CODE_KIND, parseOutlineText, pasteIsOrg, textToContent, type OutlineNode } from '@aleph/shared'
+import { CODE_KIND, parseOutlineText, pasteIsOrg, present, textToContent, type OutlineNode } from '@aleph/shared'
 import { parse, parsePreamble } from './parse.js'
 import { isSrcEnd, readSrcBegin, readSrcLine } from './src-block.js'
 import type { OrgBlock } from './types.js'
@@ -37,7 +37,7 @@ export function parseFragment(text: string, zone: string): Fragment {
   for (const block of blocks) {
     readDrawerlessCode(block)
     const node: FragmentNode = { block, children: [] }
-    while (stack.length > 0 && stack[stack.length - 1]![0] >= block.level) stack.pop()
+    while (stack.length > 0 && present(stack[stack.length - 1])[0] >= block.level) stack.pop()
     const parent = stack[stack.length - 1]?.[1]
     if (parent === undefined) roots.push(node)
     else parent.children.push(node)
@@ -55,7 +55,7 @@ export function parseFragment(text: string, zone: string): Fragment {
 function readDrawerlessCode(block: OrgBlock): void {
   if (block.kind !== null || block.content.trim() !== '' || block.note === '') return
   const lines = block.note.split('\n')
-  const begin = readSrcBegin(lines[0]!)
+  const begin = readSrcBegin(present(lines[0]))
   if (begin === null) return
   const end = lines.findIndex((line, i) => i > 0 && isSrcEnd(line))
   if (end === -1) return

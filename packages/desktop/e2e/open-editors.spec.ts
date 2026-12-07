@@ -137,11 +137,12 @@ test('a page open to the side takes the new name typed in its row', async () => 
     // the end as undo-gestures.spec.ts does.
     await title.click()
     await page.evaluate(() => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const range = document.createRange()
       range.selectNodeContents(document.activeElement as HTMLElement)
       range.collapse(false)
-      getSelection()!.removeAllRanges()
-      getSelection()!.addRange(range)
+      inPage(getSelection()).removeAllRanges()
+      inPage(getSelection()).addRange(range)
     })
     await page.keyboard.type('!')
     await page.keyboard.press('Escape')

@@ -462,8 +462,9 @@ ${drawer('md300000-0000-4000-a000-000000000052')}`
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
       const clip = await pill.evaluate((p) => {
-        const box = p.getClientRects()[0]!
-        const label = p.querySelector('.web-link-label')!.getBoundingClientRect()
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const box = inPage(p.getClientRects()[0])
+        const label = inPage(p.querySelector('.web-link-label')).getBoundingClientRect()
         return { x: box.left, y: box.top - 2, width: label.left - box.left - 1, height: box.height + 4 }
       })
       const mark = await inkIn(page, clip)

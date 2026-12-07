@@ -29,6 +29,7 @@ const headings = (dir: string) =>
 async function caret(page: Page, editor: Locator, at: 'start' | 'end' | number) {
   await editor.click()
   await page.evaluate((where) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const text = el.firstChild ?? el
     const r = document.createRange()
@@ -39,7 +40,7 @@ async function caret(page: Page, editor: Locator, at: 'start' | 'end' | number) 
       r.setStart(text, where)
       r.collapse(true)
     }
-    const s = window.getSelection()!
+    const s = inPage(window.getSelection())
     s.removeAllRanges()
     s.addRange(r)
   }, at)

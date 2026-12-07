@@ -153,14 +153,14 @@ const LONG = `${HEAD}${Array.from({ length: 30 }, (_, i) => `*** Row ${String(i 
 
 /** Every row's top on each frame for `ms`, as the largest drift of any row. */
 function worstDrift(page: Page, ms: number): Promise<{ row: string; drift: number }> {
-  return page.evaluate((ms) => new Promise((resolve) => {
+  return page.evaluate((ms) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return new Promise((resolve) => {
     const tops = new Map<string, number[]>()
     const start = performance.now()
     const sample = () => {
       for (const r of document.querySelectorAll('.outline-item-row[data-row-key]')) {
         const name = (r.querySelector('.block-editor-input')?.textContent ?? '').trim()
         if (!tops.has(name)) tops.set(name, [])
-        tops.get(name)!.push(r.getBoundingClientRect().top)
+        inPage(tops.get(name)).push(r.getBoundingClientRect().top)
       }
       if (performance.now() - start < ms) { requestAnimationFrame(sample); return }
       let worst = { row: '', drift: 0 }
@@ -171,7 +171,7 @@ function worstDrift(page: Page, ms: number): Promise<{ row: string; drift: numbe
       resolve(worst)
     }
     requestAnimationFrame(sample)
-  }), ms)
+  }) }, ms)
 }
 
 test('Tab and Shift+Tab on a selection leave every row at its height', async () => {

@@ -129,9 +129,10 @@ test("a system field's value has a bullet where the other values' bullets are, a
     // not the row's.
     const textX = (el: ReturnType<typeof page.locator>) =>
       el.evaluate((root) => {
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
         for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
-          if (n.textContent!.trim() === '') continue
+          if (inPage(n.textContent).trim() === '') continue
           const range = document.createRange()
           range.selectNodeContents(n)
           return range.getBoundingClientRect().left
@@ -194,7 +195,8 @@ test("a number field's Default is typed in place, drawn as the other settings' v
     // Drawn as the Type row's word: no border or ground, the row's face and
     // the value's ink, as wide as what it holds.
     const look = await input.evaluate((el) => {
-      const value = el.closest('.settings-rows')!.querySelector('.settings-row-value')!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const value = inPage(inPage(el.closest('.settings-rows')).querySelector('.settings-row-value'))
       const a = getComputedStyle(el)
       const b = getComputedStyle(value)
       return {

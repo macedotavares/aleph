@@ -183,6 +183,7 @@ test('the emoji panel opens whole at the first click, with Recent, its tabs and 
     // Every frame from the click: the panel shows nothing until its grid is
     // drawn, and shows it within a fifth of a second.
     await page.evaluate(() => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const w = window as unknown as { __frames: Array<{ t: number; seen: boolean; emoji: number }>; __clickAt: number }
       w.__frames = []
       const start = performance.now()
@@ -193,7 +194,7 @@ test('the emoji panel opens whole at the first click, with Recent, its tabs and 
         if (performance.now() - start < 1500) requestAnimationFrame(tick)
       }
       requestAnimationFrame(tick)
-      document.querySelector('.settings-workspace-emoji')!.addEventListener('click', () => (w.__clickAt = performance.now()), { once: true })
+      inPage(document.querySelector('.settings-workspace-emoji')).addEventListener('click', () => (w.__clickAt = performance.now()), { once: true })
     })
     await page.locator('.settings-workspace-emoji').click()
     await expect(panel).toHaveClass(/is-drawn/)

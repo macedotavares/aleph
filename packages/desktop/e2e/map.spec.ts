@@ -205,7 +205,7 @@ test('behind the sidebar, a fade out of the map starts on it and a fade into it 
     await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
     // Central Europe: land behind the sidebar, far from the sea's colour.
     await jumpTo(page, 10, 50, 5)
-    const [edge, height] = await page.evaluate(() => [document.querySelector('aside.sidebar')!.getBoundingClientRect().right, innerHeight])
+    const [edge, height] = await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return [inPage(document.querySelector('aside.sidebar')).getBoundingClientRect().right, innerHeight] })
     // The sidebar's lower part, clear of the rows whose hover and active
     // states change with the click.
     const clip = { x: 0, y: Math.round(height * 0.6), width: Math.floor(edge) - 2, height: Math.round(height * 0.3) }

@@ -136,7 +136,7 @@ test('in the continuous calendar Cmd+Opt+← stops at the days, and leaves a day
     await expect(today).toBeVisible()
     // Today's row open on its month's page: the stream shares that page's state.
     const dayKey = present(await today.locator(':scope > .outline-item-row').getAttribute('data-row-key'))
-    await page.evaluate(([store, key]) => localStorage.setItem(store!, JSON.stringify([key])), [CALENDAR_STATE, dayKey])
+    await page.evaluate(([store, key]) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return localStorage.setItem(inPage(store), JSON.stringify([key])) }, [CALENDAR_STATE, dayKey])
     await page.reload()
     await expect(today).toBeVisible()
     await page.locator('.block-editor-input', { hasText: /^a row today$/ }).click()

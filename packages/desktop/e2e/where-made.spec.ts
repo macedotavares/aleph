@@ -182,11 +182,12 @@ async function rename(page: Page, from: string, to: string): Promise<void> {
   const input = page.locator('.block-editor-input', { hasText: new RegExp(`^${from}$`) }).first()
   await input.click()
   await input.evaluate((el) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const range = document.createRange()
     range.selectNodeContents(el)
     range.collapse(false)
-    getSelection()!.removeAllRanges()
-    getSelection()!.addRange(range)
+    inPage(getSelection()).removeAllRanges()
+    inPage(getSelection()).addRange(range)
   })
   for (let i = 0; i < from.length; i++) await page.keyboard.press('Backspace')
   await page.keyboard.type(to)

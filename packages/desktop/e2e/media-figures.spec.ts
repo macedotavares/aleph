@@ -83,10 +83,14 @@ test("a PDF's figure is its first page, and a click opens it whole; audio plays 
     await expect.poll(() => pdf.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(100)
     const inked = () =>
       pdf.evaluate((c: HTMLCanvasElement) => {
-        const ctx = c.getContext('2d')!
+        const inPage = <T>(v: T | null | undefined): T => {
+          if (v === null || v === undefined) throw new Error('expected a value')
+          return v
+        }
+        const ctx = inPage(c.getContext('2d'))
         const { data } = ctx.getImageData(0, 0, c.width, c.height)
         let dark = 0
-        for (let i = 0; i < data.length; i += 4) if (data[i]! < 128 && data[i + 3]! > 0) dark += 1
+        for (let i = 0; i < data.length; i += 4) if (inPage(data[i]) < 128 && inPage(data[i + 3]) > 0) dark += 1
         return dark
       })
     // The page's text, drawn.

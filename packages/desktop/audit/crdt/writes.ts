@@ -553,7 +553,7 @@ export class Gestures {
   }
 
   private pick<T>(xs: T[]): T {
-    return present(xs[Math.floor(this.random() * xs.length)])
+    return xs[Math.floor(this.random() * xs.length)] as T
   }
 
   private placeUnder(blockId: string, parentId: string): Place {

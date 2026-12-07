@@ -32,15 +32,16 @@ ${drawer(TAG, ':COLOR: green\n')}`
 /** The computed colour of a row's bullet, as lightness and chroma in OKLab. */
 async function bulletLC(page: Page, id: string): Promise<{ l: number; c: number }> {
   return page.evaluate((id) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.querySelector(`.outline-item-row[data-row-block-id="${id}"] .outline-item-bullet`) as HTMLElement
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 1
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+    const ctx = inPage(canvas.getContext('2d', { willReadFrequently: true }))
     ctx.fillStyle = getComputedStyle(el).color
     ctx.fillRect(0, 0, 1, 1)
     const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
     const lin = (v: number) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 }
-    const [R, G, B] = [lin(r!), lin(g!), lin(b!)]
+    const [R, G, B] = [lin(inPage(r)), lin(inPage(g)), lin(inPage(b))]
     const l_ = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B)
     const m_ = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B)
     const s_ = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B)

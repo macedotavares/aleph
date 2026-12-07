@@ -1,3 +1,5 @@
+import { present } from '@aleph/shared'
+
 // A field's heading and part-of switch per tag that carries it
 // (docs/plans/inverse-by-tag.md): two keys on the definition's heading,
 // written only while a tag differs from the field's own `:INVERSE:` and
@@ -28,7 +30,7 @@ function words(text: string): string[] {
   const out: string[] = []
   let i = 0
   while (i < text.length) {
-    while (i < text.length && /\s/u.test(text[i]!)) i++
+    while (i < text.length && /\s/u.test(present(text[i]))) i++
     if (i >= text.length) break
     if (text[i] === '"') {
       let word = ''
@@ -46,7 +48,7 @@ function words(text: string): string[] {
       i = j + 1
     } else {
       let j = i
-      while (j < text.length && !/\s/u.test(text[j]!)) j++
+      while (j < text.length && !/\s/u.test(present(text[j]))) j++
       out.push(text.slice(i, j))
       i = j
     }
@@ -59,9 +61,9 @@ function pairs(text: string): Array<[tag: string, value: string]> {
   const ws = words(text)
   const out: Array<[string, string]> = []
   for (let i = 0; i < ws.length; i++) {
-    const w = ws[i]!
+    const w = present(ws[i])
     if (!w.startsWith('#') || w.length < 2 || i + 1 >= ws.length) continue
-    out.push([w.slice(1), ws[i + 1]!])
+    out.push([w.slice(1), present(ws[i + 1])])
     i++
   }
   return out

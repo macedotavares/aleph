@@ -48,14 +48,15 @@ async function farthestFrom(page: Page, area: { x: number; y: number; width: num
   const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
   const pixels: Rgb[] = await page.evaluate(async (b64) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = inPage(canvas.getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     const data = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     const out: [number, number, number][] = []
-    for (let i = 0; i < data.length; i += 4) out.push([data[i]!, data[i + 1]!, data[i + 2]!])
+    for (let i = 0; i < data.length; i += 4) out.push([inPage(data[i]), inPage(data[i + 1]), inPage(data[i + 2])])
     return out
   }, png.toString('base64'))
   let best = present(pixels[0])

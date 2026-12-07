@@ -48,17 +48,19 @@ async function textBox(el: Locator, text: string) {
 /** Select the atom `selector` in `el` whole, as a drag over it would. */
 async function selectAround(el: Locator, selector: string) {
   await el.locator(selector).first().evaluate((atom) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const range = document.createRange()
     range.setStartBefore(atom)
     range.setEndAfter(atom)
-    getSelection()!.removeAllRanges()
-    getSelection()!.addRange(range)
+    inPage(getSelection()).removeAllRanges()
+    inPage(getSelection()).addRange(range)
   })
 }
 
 /** Select `text` in `el` as a drag would. */
 async function select(page: Page, el: Locator, text: string) {
   await el.evaluate((root, word) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const at = (node.textContent ?? '').indexOf(word)
@@ -66,8 +68,8 @@ async function select(page: Page, el: Locator, text: string) {
       const range = document.createRange()
       range.setStart(node, at)
       range.setEnd(node, at + word.length)
-      getSelection()!.removeAllRanges()
-      getSelection()!.addRange(range)
+      inPage(getSelection()).removeAllRanges()
+      inPage(getSelection()).addRange(range)
       return
     }
     throw new Error(`no "${word}"`)
@@ -306,8 +308,9 @@ ${drawer('wl000000-0000-4000-a000-000000000012')}`)
       // the pill's first box, which the mark starts, is on another line than
       // the label's first letter.
       const astray = await page.locator(sel).evaluate((link) => {
-        const editor = link.closest<HTMLElement>('.block-editor-input')!
-        const text = link.querySelector('.web-link-label')!.firstChild as Text
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const editor = inPage(link.closest<HTMLElement>('.block-editor-input'))
+        const text = inPage(link.querySelector('.web-link-label')).firstChild as Text
         const out: number[] = []
         editor.style.flex = '0 0 auto'
         for (let w = 120; w <= 640; w++) {
@@ -316,7 +319,7 @@ ${drawer('wl000000-0000-4000-a000-000000000012')}`)
           letter.setStart(text, 0)
           letter.setEnd(text, 1)
           const l = letter.getBoundingClientRect()
-          const first = link.getClientRects()[0]!
+          const first = inPage(link.getClientRects()[0])
           if (Math.abs(first.top + first.height / 2 - (l.top + l.height / 2)) > l.height / 2 || first.left < editor.getBoundingClientRect().left - 0.5) out.push(w)
         }
         return out
@@ -351,8 +354,9 @@ ${drawer('wl000000-0000-4000-a000-000000000021')}`)
         // The mark: from the pill's start to a pixel short of its label's,
         // clear of the label's line.
         const clip = await link.evaluate((pill) => {
-          const box = pill.getClientRects()[0]!
-          const label = pill.querySelector('.web-link-label')!.getBoundingClientRect()
+          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+          const box = inPage(pill.getClientRects()[0])
+          const label = inPage(pill.querySelector('.web-link-label')).getBoundingClientRect()
           return { x: box.left, y: box.top - 2, width: label.left - box.left - 1, height: box.height + 4 }
         })
         const mark = await inkIn(page, clip, selected ? 120 : 60)

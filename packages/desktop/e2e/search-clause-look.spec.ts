@@ -40,13 +40,13 @@ test("a clause's parts centre on its selects, a tag is a value chip, and a chip'
 
     // Every part of each date clause centres on the clause's first select.
     const offsets = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('.date-property-row')].map((row) => {
+      { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return [...document.querySelectorAll<HTMLElement>('.date-property-row')].map((row) => {
         const mid = (el: Element) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2 }
-        const clause = row.closest('.search-clause-row, .search-clause')!
-        const select = mid(clause.querySelector('select')!)
+        const clause = inPage(row.closest('.search-clause-row, .search-clause'))
+        const select = mid(inPage(clause.querySelector('select')))
         const parts = [...row.children].filter((el) => el.getBoundingClientRect().height > 0)
         return Math.max(...parts.map((el) => Math.abs(mid(el) - select)))
-      }),
+      }) },
     )
     expect(offsets).toHaveLength(3)
     for (const off of offsets) expect(off).toBeLessThanOrEqual(0.5)
@@ -59,13 +59,13 @@ test("a clause's parts centre on its selects, a tag is a value chip, and a chip'
 
     // Each chip's cross centres on its label's x-height, as the letters do.
     const misses = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('.search-clause-chip')].map((chip) => {
-        const text = [...chip.childNodes].find((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== '')!
+      { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return [...document.querySelectorAll<HTMLElement>('.search-clause-chip')].map((chip) => {
+        const text = inPage([...chip.childNodes].find((n) => n.nodeType === 3 && (n.textContent ?? '').trim() !== ''))
         const range = document.createRange()
         range.selectNodeContents(text)
         const line = range.getBoundingClientRect()
         const cs = getComputedStyle(chip)
-        const ctx = document.createElement('canvas').getContext('2d')!
+        const ctx = inPage(document.createElement('canvas').getContext('2d'))
         ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
         const m = ctx.measureText('x')
         const baseline = line.top + (line.height - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent
@@ -76,7 +76,7 @@ test("a clause's parts centre on its selects, a tag is a value chip, and a chip'
         const vb = svg.viewBox.baseVal
         const scale = box.height / (vb && vb.height ? vb.height : box.height)
         return Math.abs(box.top + (ink.y - (vb ? vb.y : 0) + ink.height / 2) * scale - xMid)
-      }),
+      }) },
     )
     expect(misses.length).toBeGreaterThan(3)
     for (const miss of misses) expect(miss).toBeLessThanOrEqual(0.5)

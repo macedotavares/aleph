@@ -120,6 +120,7 @@ const editorOf = (page: Page, text: string) => rowOf(page, text).locator('.block
 async function caretIn(page: Page, text: string, offset: number | 'end') {
   await editorOf(page, text).click()
   await page.evaluate((offset) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     if (offset === 'end') {
@@ -137,7 +138,7 @@ async function caretIn(page: Page, text: string, offset: number | 'end') {
       else range.selectNodeContents(el)
       range.collapse(true)
     }
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   }, offset)

@@ -212,8 +212,8 @@ const editorOf = (page: Page, text: string) => rowOf(page, text).locator('.block
 async function caretIn(page: Page, text: string, offset: number | 'end') {
   await editorOf(page, text).click()
   await page.evaluate((offset) => {
-    const el = document.activeElement as HTMLElement
-    const sel = window.getSelection()!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const el = document.activeElement as HTMLElement
+    const sel = inPage(window.getSelection())
     const range = document.createRange()
     if (offset === 'end') {
       range.selectNodeContents(el)
@@ -242,12 +242,12 @@ async function caretIn(page: Page, text: string, offset: number | 'end') {
 async function selectIn(page: Page, text: string, from: number, to: number) {
   await editorOf(page, text).click()
   await page.evaluate(([from, to]) => {
-    const el = document.activeElement as HTMLElement
-    const node = el.firstChild!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const el = document.activeElement as HTMLElement
+    const node = inPage(el.firstChild)
     const range = document.createRange()
-    range.setStart(node, from!)
-    range.setEnd(node, to!)
-    const sel = window.getSelection()!
+    range.setStart(node, inPage(from))
+    range.setEnd(node, inPage(to))
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   }, [from, to])
@@ -257,11 +257,11 @@ async function selectIn(page: Page, text: string, from: number, to: number) {
 async function caretAfterPill(page: Page, text: string) {
   await editorOf(page, text).click()
   await page.evaluate(() => {
-    const pill = (document.activeElement as HTMLElement).querySelector('.inline-link')!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const pill = inPage((document.activeElement as HTMLElement).querySelector('.inline-link'))
     const range = document.createRange()
     range.setStartAfter(pill)
     range.collapse(true)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   })
@@ -712,13 +712,13 @@ test.describe('rows', () => {
       // No pause: the 300ms autosave of the whole text is still pending. The
       // split is mid-word: a heading can't start with a space in Org.
       await page.evaluate(() => {
-        const el = document.activeElement as HTMLElement
-        const text = el.firstChild!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const el = document.activeElement as HTMLElement
+        const text = inPage(el.firstChild)
         const range = document.createRange()
         range.setStart(text, 3)
         range.collapse(true)
-        getSelection()!.removeAllRanges()
-        getSelection()!.addRange(range)
+        inPage(getSelection()).removeAllRanges()
+        inPage(getSelection()).addRange(range)
       })
       await page.keyboard.press('Enter')
       const split = replace(HOME, 'Plans for May', ['Pla', 'ns for May 2027'])
@@ -981,9 +981,9 @@ test.describe('rows', () => {
     await withHome(async (page, ws) => {
       await caretIn(page, 'Plans for May', 'end')
       await page.evaluate(() => {
-        const data = new DataTransfer()
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const data = new DataTransfer()
         data.setData('text/plain', ' 1\ntwo\nthree')
-        document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+        inPage(document.activeElement).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
       })
       const pasted = replace(HOME, 'Plans for May', ['Plans for May 1', 'two', 'three'])
       await expectScreen(page, pasted)
@@ -1468,13 +1468,13 @@ test.describe('links from a selection', () => {
       await caretIn(page, 'Plans for May', 'end')
       // Select "May", then @.
       await page.evaluate(() => {
-        const el = document.activeElement as HTMLElement
-        const text = el.firstChild!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const el = document.activeElement as HTMLElement
+        const text = inPage(el.firstChild)
         const range = document.createRange()
         range.setStart(text, 10)
         range.setEnd(text, 13)
-        getSelection()!.removeAllRanges()
-        getSelection()!.addRange(range)
+        inPage(getSelection()).removeAllRanges()
+        inPage(getSelection()).addRange(range)
       })
       await page.keyboard.type('@')
       const create = page.locator('.mention-autocomplete-create', { hasText: 'Create "May"' })
@@ -1584,12 +1584,12 @@ test.describe('notes, search nodes and titles', () => {
       await expect(title).toHaveText('Plans for May')
       await title.click()
       await page.evaluate(() => {
-        const el = document.activeElement as HTMLElement
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; const el = document.activeElement as HTMLElement
         const range = document.createRange()
         range.selectNodeContents(el)
         range.collapse(false)
-        getSelection()!.removeAllRanges()
-        getSelection()!.addRange(range)
+        inPage(getSelection()).removeAllRanges()
+        inPage(getSelection()).addRange(range)
       })
       await page.keyboard.type(' #pes')
       await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('pessoa')

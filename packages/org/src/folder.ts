@@ -29,7 +29,7 @@
 // the Calendar and each year their dated children in date order, and the
 // Library its pages in the order they were made.
 
-import { ANCHOR_LABELS, monthHeading, readMonthHeading, readYearHeading, wallTime, yearBlockId, yearOfId } from '@aleph/shared'
+import { ANCHOR_LABELS, monthHeading, present, readMonthHeading, readYearHeading, wallTime, yearBlockId, yearOfId } from '@aleph/shared'
 import { createdOfId, parseCreatedValue } from './timestamp.js'
 import {
   DAYS_BLOCK_ID,
@@ -181,7 +181,7 @@ function readTop(top: string, title: string, anchorId: string | null): Top {
   const line = (l: string) => `${l}\n`
   if (open === -1 || close === -1) {
     const at = lines.findIndex(l => TITLE.test(l))
-    const headline = at === -1 ? ` ${title}` : titleOf(lines[at]!)
+    const headline = at === -1 ? ` ${title}` : titleOf(present(lines[at]))
     const drawer = anchorId === null ? '' : `:PROPERTIES:\n:ID: ${anchorId}\n:END:\n`
     const body = lines.filter((_, i) => i !== at).map(line).join('')
     return { preamble: '', own: `${headline}\n${drawer}${body}`, created: null }
@@ -191,9 +191,9 @@ function readTop(top: string, title: string, anchorId: string | null): Top {
   const created = lines.slice(open + 1, close).map(l => /^\s*:CREATED:\s*(.*?)\s*$/iu.exec(l)?.[1]).find(v => v !== undefined) ?? null
   let next = close + 1
   let headline = ` ${title}`
-  if (next < lines.length && TITLE.test(lines[next]!)) headline = titleOf(lines[next++]!)
+  if (next < lines.length && TITLE.test(present(lines[next]))) headline = titleOf(present(lines[next++]))
   let planning = ''
-  if (next < lines.length && PLANNING.test(lines[next]!)) planning = line(lines[next++]!)
+  if (next < lines.length && PLANNING.test(present(lines[next]))) planning = line(present(lines[next++]))
   const body = lines.slice(next).map(line).join('')
   return { preamble, own: `${headline}\n${planning}${drawer}${body}`, created }
 }
@@ -280,7 +280,7 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
     return read
   }
 
-  const homeText = take(ANCHOR_FILES[0]![1])
+  const homeText = take(present(ANCHOR_FILES[0])[1])
   const home = homeText === undefined ? null : readTop(cut(homeText).top, 'Home', HOME_BLOCK_ID)
   if (home !== null) out.push(home.preamble)
   const created = home?.created ?? null
@@ -298,7 +298,7 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
     } else if (id === LIBRARY_BLOCK_ID) {
       node(text, 2, title, id, () => {
         for (const month of library) {
-          const { top, body } = cut(take(month.path)!)
+          const { top, body } = cut(present(take(month.path)))
           if (top.trim() !== '') leftOut.push(`${month.path}: the lines before its first heading`)
           out.push(deeper(body, 2))
         }
@@ -353,23 +353,23 @@ function headingsOf(lines: readonly string[], zone: string): Heading[] {
   const top: Heading[] = []
   const open: Heading[] = []
   for (let i = 0; i < lines.length; i++) {
-    const level = levelOf(lines[i]!)
+    const level = levelOf(present(lines[i]))
     if (level === 0) continue
-    while (open.length > 0 && open[open.length - 1]!.level >= level) open.pop()!.end = i
+    while (open.length > 0 && present(open[open.length - 1]).level >= level) present(open.pop()).end = i
     let id: string | null = null
     let created: number | null = null
     let j = i + 1
-    if (j < lines.length && PLANNING.test(lines[j]!.trimStart())) j++
-    if (j < lines.length && lines[j]!.trim() === ':PROPERTIES:') {
-      for (j++; j < lines.length && lines[j]!.trim() !== ':END:' && levelOf(lines[j]!) === 0; j++) {
-        id ??= DRAWER_ID.exec(lines[j]!)?.[1] ?? null
-        const stamp = DRAWER_CREATED.exec(lines[j]!)?.[1]
+    if (j < lines.length && PLANNING.test(present(lines[j]).trimStart())) j++
+    if (j < lines.length && present(lines[j]).trim() === ':PROPERTIES:') {
+      for (j++; j < lines.length && present(lines[j]).trim() !== ':END:' && levelOf(present(lines[j])) === 0; j++) {
+        id ??= DRAWER_ID.exec(present(lines[j]))?.[1] ?? null
+        const stamp = DRAWER_CREATED.exec(present(lines[j]))?.[1]
         if (stamp !== undefined && created === null) created = parseCreatedValue(stamp, zone)
       }
       if (created === null && id !== null) created = createdOfId(id)
     }
-    const heading: Heading = { at: i, level, text: lines[i]!.slice(level).trim(), id, created, end: lines.length, children: [] }
-    ;(open.length === 0 ? top : open[open.length - 1]!.children).push(heading)
+    const heading: Heading = { at: i, level, text: present(lines[i]).slice(level).trim(), id, created, end: lines.length, children: [] }
+    ;(open.length === 0 ? top : present(open[open.length - 1]).children).push(heading)
     open.push(heading)
   }
   for (const h of open) h.end = lines.length
@@ -397,14 +397,14 @@ export function splitText(text: string, zone: string, now: number = Date.now()):
   /** A heading's lines and its subtree's, `by` levels up. */
   const subtree = (h: Heading, by: number, into: string[]) => {
     for (let i = h.at; i < h.end; i++) {
-      const level = levelOf(lines[i]!)
-      into.push(level === 0 ? line(i) : `${lines[i]!.slice(by)}\n`)
+      const level = levelOf(present(lines[i]))
+      into.push(level === 0 ? line(i) : `${present(lines[i]).slice(by)}\n`)
     }
   }
   /** A node's own lines at its file's top, as `ownLinesAsTop` writes them. */
   const own = (h: Heading) => {
     const end = h.children[0]?.at ?? h.end
-    let text = `${lines[h.at]!.slice(h.level)}\n`
+    let text = `${present(lines[h.at]).slice(h.level)}\n`
     for (let i = h.at + 1; i < end; i++) text += line(i)
     return ownLinesAsTop(text)
   }
