@@ -9,6 +9,7 @@
 // under Calendar says it is a year, a month or a day; these read which.
 
 import { DAY_NAMES, MONTH_NAMES, formatDayLabel, type DayYear } from './day-label.js'
+import { present } from './present'
 
 /** A calendar date: `m` is 1–12. */
 export interface CalendarDate {
@@ -73,8 +74,8 @@ export function calendarLabel(level: CalendarLevel, text: string, withYear: DayY
   }
   if (level === 'month') {
     const month = readMonthHeading(text)
-    return month === null ? null : MONTH_NAMES[month.m - 1]!
+    return month === null ? null : present(MONTH_NAMES[month.m - 1])
   }
   const day = readDayHeading(text)
-  return day === null ? null : formatDayLabel(day.d, MONTH_NAMES[day.m - 1]!, day.y, withYear)
+  return day === null ? null : formatDayLabel(day.d, present(MONTH_NAMES[day.m - 1]), day.y, withYear)
 }

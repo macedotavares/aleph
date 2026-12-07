@@ -4,7 +4,6 @@
 // `applyOutlineOps`; the main process applies the same ops to the index
 // (`apply_outline_edit`), and reads the lists back equal to what the window
 // made of them, which the main process's prediction test holds.
-
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 import type { Block, BlockWithPlacement, Placement, TaskState } from './types/block.js'
 import { FIELDS_KIND, TEMPLATE_KIND } from './types/block.js'
@@ -12,6 +11,7 @@ import type { CopyOp, CreateOp, MadeUnder, MoveOp, NoteOp, OutlineEdit, OutlineO
 import { isNoView } from './types/view.js'
 import { contentKind } from './content-kind.js'
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from './constants/index.js'
+import { present } from './present'
 
 /** A whole text that is one file link (`db/links.ts`): a file's row. */
 const SOLE_FILE_LINK = /^\[\[file:([^\]]+)\]\[((?:[^\]]|\]\u200B)*)\]\]$/
@@ -169,7 +169,7 @@ export function splitEdit(s: Split): KeyEdit | null {
       ? keyBetween(list[at - 1]?.placement.position ?? null, row.placement.position, own)
       : where === 'after'
         ? keyBetween(row.placement.position, list[at + 1]?.placement.position ?? null, own)
-        : keyBetween(null, s.children![0]?.placement.position ?? null, s.hidden?.(listKey(row.block.id)))
+        : keyBetween(null, s.children?.[0]?.placement.position ?? null, s.hidden?.(listKey(row.block.id)))
   if (position === null) return null
   const content = where === 'above' ? '' : s.tail
   const links: Record<string, string[] | null> = {}
@@ -197,7 +197,7 @@ export function splitEdit(s: Split): KeyEdit | null {
   if (kept !== s.before) ops.push({ kind: 'text', blockId: row.block.id, content: kept, before: s.before, at: s.made.at })
   ops.push(create)
   const lists = new Map<string, readonly BlockWithPlacement[]>()
-  if (where === 'first') lists.set(listKey(row.block.id), s.children!)
+  if (where === 'first') lists.set(listKey(row.block.id), s.children ?? [])
   return { edit: { ops }, lists, rows: new Map([[create.placementId, madeRow(create, links, under)]]) }
 }
 
@@ -459,14 +459,14 @@ export function linesEdit(p: PastedLines): KeyEdit | null {
     const position = keyBetween(lower, upper, hidden)
     if (position === null) return null
     lower = position
-    const content = p.contents[i]!
+    const content = present(p.contents[i])
     const links: Record<string, string[] | null> = {}
     for (const id of idLinks(content)) {
-      const tags = row.facts?.links[id]
-      if (tags === undefined) return null
-      links[id] = tags
+      const known = row.facts?.links[id]
+      if (known === undefined) return null
+      links[id] = known
     }
-    const { blockId, placementId } = p.made[i]!
+    const { blockId, placementId } = present(p.made[i])
     const create: CreateOp = {
       kind: 'create',
       blockId,
@@ -573,13 +573,13 @@ export function rowsEdit(
       lists.set(listKey(made.blockId), [])
       const under = keysBetween(null, null, node.children.length)
       if (under === null) return null
-      for (let i = 0; i < node.children.length; i++) if (make(node.children[i]!, made.blockId, under[i]!) === null) return null
+      for (let i = 0; i < node.children.length; i++) if (make(present(node.children[i]), made.blockId, present(under[i])) === null) return null
     }
     return made
   }
   const top: Array<{ blockId: string; placementId: string }> = []
   for (let i = 0; i < nodes.length; i++) {
-    const made = make(nodes[i]!, slot.parentId, keys[i]!)
+    const made = make(present(nodes[i]), slot.parentId, present(keys[i]))
     if (made === null) return null
     top.push(made)
   }
@@ -620,7 +620,7 @@ function copiesWhole(row: BlockWithPlacement, top: boolean): boolean {
  */
 function copiedRow(row: BlockWithPlacement, content: string, made: { blockId: string; placementId: string }, parentId: string, position: string, at: number): BlockWithPlacement {
   const { aliases: _aliases, closedAt, ...block } = row.block
-  const { changedBy: _changedBy, madeAt: _madeAt, ...facts } = row.facts!
+  const { changedBy: _changedBy, madeAt: _madeAt, ...facts } = present(row.facts)
   const { orphan: _orphan, view: _view, matchedNames: _matched, near: _near, heldIn: _heldIn, ...rest } = row
   return {
     ...rest,
@@ -680,19 +680,19 @@ export function copyEdit(
     const id = ids()
     made.push({ ...id, parentId, position })
     rows.set(id.placementId, copiedRow(row, loaded.content, id, parentId, position, at))
-    const count = row.facts!.children
+    const count = present(row.facts).children
     if (count === 0) return id
     const own = held(row.block.id)
     if (own === undefined || own.length !== count) return null
     lists.set(listKey(id.blockId), [])
     const under = keysBetween(null, null, own.length)
     if (under === null) return null
-    for (let i = 0; i < own.length; i++) if (copy(own[i]!, id.blockId, under[i]!, false) === null) return null
+    for (let i = 0; i < own.length; i++) if (copy(present(own[i]), id.blockId, present(under[i]), false) === null) return null
     return id
   }
   const top: Array<{ blockId: string; placementId: string }> = []
   for (let i = 0; i < sources.length; i++) {
-    const id = copy(sources[i]!, slot.parentId, keys[i]!, true)
+    const id = copy(present(sources[i]), slot.parentId, present(keys[i]), true)
     if (id === null) return null
     top.push(id)
   }
@@ -897,10 +897,10 @@ export function indentRunsEdit(
     const at = siblings.findIndex((r) => r.placement.id === row.placement.id)
     if (at <= 0) continue
     let t = at - 1
-    while (t >= 0 && selected.has(siblings[t]!.placement.id)) t--
+    while (t >= 0 && selected.has(present(siblings[t]).placement.id)) t--
     if (t < 0) continue
-    const target = siblings[t]!
-    const current = siblings[at]!
+    const target = present(siblings[t])
+    const current = present(siblings[at])
     if (target.isClone === true || !editableList(target)) return null
     const targetKey = listKey(target.block.id)
     let kids = read(targetKey)
@@ -955,7 +955,7 @@ export function outdentRunsEdit(
     const op = moveOp(own, { parentId: parent.placement.parentId, position })
     ops.push(op)
     landed.set(parentKey, position)
-    for (const [key, list] of applyOutlineOps(new Map([[parentKey, read(parentKey)!], [outerKey, outer]]), [op])) work.set(key, list)
+    for (const [key, list] of applyOutlineOps(new Map([[parentKey, present(read(parentKey))], [outerKey, outer]]), [op])) work.set(key, list)
   }
   for (const id of wrappers) if ((read(listKey(id)) ?? [null]).length === 0) return null
   return ops.length === 0 ? null : { edit: { ops }, lists: new Map() }
@@ -1062,7 +1062,7 @@ export function outdentEdit(
   const op = outdentOp(row, parentRow, grandparentRows, hidden)
   if (op === null) return null
   const made: KeyEdit = { edit: { ops: [op] }, lists: new Map([[listKey(parentRow.placement.parentId), grandparentRows]]) }
-  return emptiesWrapper ? withUnwrap(made, unwrap!) : made
+  return emptiesWrapper ? withUnwrap(made, present(unwrap)) : made
 }
 
 /**
@@ -1197,7 +1197,7 @@ function applyUnwrap(
     const shown = read(key)
     const at = shown?.findIndex((r) => r.placement.id === op.placementId) ?? -1
     if (shown === undefined || at === -1) continue
-    const wrapper = shown[at]!
+    const wrapper = present(shown[at])
     out.set(key, [...shown.slice(0, at), clone, ...shown.slice(at + 1)])
     if (wrapper.placement.parentId !== null) {
       countRow(wrapper.placement.parentId, wrapper, -1, read, out, lists)
@@ -1223,7 +1223,7 @@ export function restoredOwnLists(
   const out = new Map<string, BlockWithPlacement[]>()
   for (const op of restored) {
     if (op.parentId === null || !ids.has(op.parentId)) continue
-    const parent = restored.find((p) => p.blockId === op.parentId)!
+    const parent = present(restored.find((p) => p.blockId === op.parentId))
     if (rows.get(parent.placementId)?.facts?.children !== 0) continue
     out.set(listKey(op.parentId), [])
   }
@@ -1461,7 +1461,7 @@ function applyReify(
     const rows = read(key)
     const at = rows?.findIndex((r) => r.placement.id === op.placementId) ?? -1
     if (rows === undefined || at === -1) continue
-    const clone = rows[at]!
+    const clone = present(rows[at])
     const wrapper: BlockWithPlacement = {
       block: { id: op.wrapperId, content: op.content, type: contentKind(op.content, null), kind: null, createdAt: op.at, updatedAt: op.at },
       placement: { ...clone.placement, blockId: op.wrapperId },
@@ -1515,7 +1515,7 @@ export function movesInsideItself(lists: ReadonlyMap<string, readonly BlockWithP
     const seen = new Set<string>()
     const below = [op.blockId]
     while (below.length > 0) {
-      const id = below.pop()!
+      const id = present(below.pop())
       if (seen.has(id)) continue
       seen.add(id)
       for (const r of lists.get(listKey(id)) ?? []) {

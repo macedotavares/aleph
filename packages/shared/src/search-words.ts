@@ -1,3 +1,4 @@
+import { present } from './present'
 // The one rule for what a search finds (docs/plans/s5-one-search.md, The
 // rule). A text's words: letters and digits, accents off, lower case, the
 // unspaced scripts cut by the system's word breaker. A match: each word
@@ -184,7 +185,7 @@ export function matchesWords(words: readonly string[], typed: Typed): boolean {
 export function startsWithWords(words: readonly string[], typed: readonly string[]): boolean {
   if (typed.length === 0 || words.length < typed.length) return false
   for (let i = 0; i < typed.length - 1; i++) if (words[i] !== typed[i]) return false
-  return words[typed.length - 1]!.startsWith(typed[typed.length - 1]!)
+  return present(words[typed.length - 1]).startsWith(present(typed[typed.length - 1]))
 }
 
 /** Whether `words` hold the typed ones in that order, the last as a prefix: a list's third tier. */
@@ -192,7 +193,7 @@ export function holdsRun(words: readonly string[], typed: readonly string[]): bo
   const last = typed.length - 1
   if (last < 0) return false
   for (let i = 0; i + last < words.length; i++) {
-    if (typed.every((t, k) => (k === last ? words[i + k]!.startsWith(t) : words[i + k] === t))) return true
+    if (typed.every((t, k) => (k === last ? present(words[i + k]).startsWith(t) : words[i + k] === t))) return true
   }
   return false
 }
@@ -284,7 +285,7 @@ export function rankByNames<T>(items: readonly T[], query: string, namesOf: (ite
   items.forEach((item, i) => {
     const names = namesOf(item)
     for (let name = 0; name < names.length; name++) {
-      const match = wordMatchOf(names[name]!, typed)
+      const match = wordMatchOf(present(names[name]), typed)
       if (match !== null) {
         found.push({ item, i, name, match })
         return
@@ -305,7 +306,7 @@ export function rankByNames<T>(items: readonly T[], query: string, namesOf: (ite
     for (const n of rest) {
       // The near kinds ask an item's words whole, as one name, ranked after
       // every matched name.
-      const words = n.names.length === 1 ? n.names[0]! : n.names.flat()
+      const words = n.names.length === 1 ? present(n.names[0]) : n.names.flat()
       const name = n.names.length
       if (typo && meant.every((m) => m.some((t) => words.some((w) => w.startsWith(t))))) {
         found.push({ item: n.item, i: n.i, name, match: WordMatch.Typo })
@@ -338,8 +339,8 @@ export function matchRanges(text: string, query: string, near: readonly string[]
   if (typed.length > 1) {
     for (let i = 0; i + typed.length <= words.length; i++) {
       const run = words.slice(i, i + typed.length)
-      if (!run.every((w, k) => (k === typed.length - 1 ? w.word.startsWith(typed[k]!) : w.word === typed[k]))) continue
-      out.push([run[0]!.start, prefixEnd(text, run.at(-1)!, typed.at(-1)!)])
+      if (!run.every((w, k) => (k === typed.length - 1 ? w.word.startsWith(present(typed[k])) : w.word === typed[k]))) continue
+      out.push([present(run[0]).start, prefixEnd(text, present(run.at(-1)), present(typed.at(-1)))])
       i += typed.length - 1
     }
   }
@@ -347,13 +348,13 @@ export function matchRanges(text: string, query: string, near: readonly string[]
   const wanted = long.length > 0 ? long : typed
   const variants = new Map(wanted.map((t) => [t, wordVariants(t)]))
   const inRun = (w: WordAt) => out.some(([a, b]) => w.start >= a && w.start < b)
-  const startsSome = new Set(wanted.filter((t) => words.some((w) => w.word.startsWith(t) || variants.get(t)!.includes(w.word))))
+  const startsSome = new Set(wanted.filter((t) => words.some((w) => w.word.startsWith(t) || present(variants.get(t)).includes(w.word))))
   const marks: Array<[number, number]> = []
   for (const w of words) {
     if (inRun(w)) continue
     const prefix = wanted.filter((t) => w.word.startsWith(t)).sort((a, b) => b.length - a.length)[0]
     if (prefix !== undefined) { marks.push([w.start, prefixEnd(text, w, prefix)]); continue }
-    if (wanted.some((t) => variants.get(t)!.includes(w.word)) || near.includes(w.word)) { marks.push([w.start, w.end]); continue }
+    if (wanted.some((t) => present(variants.get(t)).includes(w.word)) || near.includes(w.word)) { marks.push([w.start, w.end]); continue }
     for (const t of wanted) {
       if (startsSome.has(t) || t.length < 3) continue
       const at = w.word.indexOf(t)
@@ -373,7 +374,7 @@ function prefixEnd(text: string, w: WordAt, prefix: string): number {
     end += ch.length
   }
   // The marks after the last letter belong to it.
-  while (end < w.end && /\p{M}/u.test(text[end]!)) end++
+  while (end < w.end && /\p{M}/u.test(present(text[end]))) end++
   return end
 }
 

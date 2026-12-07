@@ -9,6 +9,7 @@
 import { ZWSP } from '../org-code.js'
 import { unescapeOrgLabel } from '../org-label.js'
 import type { FormulaLink, FormulaOptions } from '../types/formula.js'
+import { present } from '../present'
 
 export type Token =
   | { readonly t: 'num'; readonly value: number; readonly from: number; readonly to: number }
@@ -69,7 +70,7 @@ export function lexFormula(text: string, start: number, options: FormulaOptions)
   const mark = options.decimalMark
   let i = start
   while (i < text.length) {
-    const c = text[i]!
+    const c = present(text[i])
     if (SPACE.has(c)) {
       i++
       continue
@@ -154,7 +155,7 @@ export function lexFormula(text: string, start: number, options: FormulaOptions)
       continue
     }
     if (IDENT_START.test(c)) {
-      while (i < text.length && IDENT_PART.test(text[i]!)) i++
+      while (i < text.length && IDENT_PART.test(present(text[i]))) i++
       tokens.push({ t: 'ident', name: text.slice(from, i), from, to: i })
       continue
     }

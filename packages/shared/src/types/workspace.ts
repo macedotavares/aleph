@@ -4,6 +4,7 @@ import type { Keymap } from './keymap.js'
 import { DEFAULT_PREVIEW_SETTINGS, type PreviewSettings } from './link-preview.js'
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettings } from './sidebar.js'
 import { DEFAULT_LIBRARY_SETTINGS, type LibrarySettings } from './library-settings.js'
+import { present } from '../present'
 
 /**
  * `opening`: the workspace's index is being built in the jobs process
@@ -247,7 +248,7 @@ export function settingsFromLeaves(leaves: Iterable<SettingsLeaf>, defaults: unk
       if (!isPlainObject(at[key])) at[key] = {}
       at = at[key] as Record<string, unknown>
     }
-    at[path.at(-1)!] = value
+    at[present(path.at(-1))] = value
   }
   return root
 }

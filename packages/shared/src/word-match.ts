@@ -7,6 +7,7 @@
 // match are the search rule's (`search-words.ts`, S5).
 
 import { sameWord } from './search-words.js'
+import { present } from './present'
 
 const WORD = /[\p{L}\p{N}]+/gu
 
@@ -23,9 +24,9 @@ export function phraseRanges(text: string, query: string): Array<[number, number
   const words = [...text.matchAll(WORD)]
   const out: Array<[number, number]> = []
   for (let i = 0; i + wanted.length <= words.length; i++) {
-    if (!wanted.every((w, k) => sameWord(words[i + k]![0], w))) continue
-    const first = words[i]!
-    const last = words[i + wanted.length - 1]!
+    if (!wanted.every((w, k) => sameWord(present(words[i + k])[0], w))) continue
+    const first = present(words[i])
+    const last = present(words[i + wanted.length - 1])
     out.push([first.index, last.index + last[0].length])
     i += wanted.length - 1
   }

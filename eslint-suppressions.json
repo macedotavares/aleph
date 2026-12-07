@@ -10731,17 +10731,11 @@
     }
   },
   "packages/shared/scripts/formula-oracle.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 10
     }
   },
   "packages/shared/src/block-id.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
     }
@@ -10752,9 +10746,6 @@
     }
   },
   "packages/shared/src/calendar-names.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 5
     }
@@ -10765,14 +10756,11 @@
     }
   },
   "packages/shared/src/date-value.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 11
+      "count": 8
     }
   },
   "packages/shared/src/day-label.ts": {
@@ -10781,9 +10769,6 @@
     }
   },
   "packages/shared/src/formula/criteria.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -10802,22 +10787,7 @@
     }
   },
   "packages/shared/src/formula/functions.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-argument": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
     "@typescript-eslint/prefer-nullish-coalescing": {
@@ -10831,9 +10801,6 @@
     }
   },
   "packages/shared/src/formula/lex.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-plus-operands": {
       "count": 1
     },
@@ -10875,9 +10842,6 @@
     }
   },
   "packages/shared/src/formula/parse.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
@@ -10888,17 +10852,11 @@
     }
   },
   "packages/shared/src/link-spans.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
   "packages/shared/src/noter-page.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
     }
@@ -10929,12 +10887,6 @@
     }
   },
   "packages/shared/src/org-inline.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 14
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-for-of": {
       "count": 1
     },
@@ -10943,11 +10895,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 4
-    }
-  },
-  "packages/shared/src/org-web-link.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     }
   },
   "packages/shared/src/origin.ts": {
@@ -10973,9 +10920,6 @@
     }
   },
   "packages/shared/src/outline-edits.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 23
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -11007,25 +10951,16 @@
     }
   },
   "packages/shared/src/paste-outline.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
   "packages/shared/src/row-text.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },
   "packages/shared/src/search-words.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
-    },
     "@typescript-eslint/restrict-plus-operands": {
       "count": 2
     },
@@ -11094,9 +11029,6 @@
     }
   },
   "packages/shared/src/types/capture.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
@@ -11135,9 +11067,6 @@
     }
   },
   "packages/shared/src/types/view.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -11151,11 +11080,6 @@
       "count": 1
     }
   },
-  "packages/shared/src/types/workspace.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/shared/src/url-scheme.ts": {
     "aleph/catch-explains": {
       "count": 2
@@ -11164,11 +11088,6 @@
   "packages/shared/src/word-match.test.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
-    }
-  },
-  "packages/shared/src/word-match.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
     }
   },
   "packages/site/e2e/cms.ts": {

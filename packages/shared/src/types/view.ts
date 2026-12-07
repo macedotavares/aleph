@@ -7,6 +7,7 @@
 import type { AncestorEntry } from './block.js'
 import type { SearchQuery } from './search.js'
 import { LIBRARY_BLOCK_ID } from '../constants/index.js'
+import { present } from '../present'
 
 /** What a list sorts by: the row's text, its times, or a field's value. */
 export type ViewSortKey = 'text' | 'created' | 'edited' | 'field'
@@ -57,7 +58,8 @@ export function shownFieldIds(view: Pick<BlockView, 'sort' | 'showFields'>): str
 export function withShowSettled<T extends Pick<BlockView, 'sort' | 'showFields'>>(view: T): T {
   if (view.showFields === null) return view
   const fallback = shownFieldIds({ sort: view.sort, showFields: null })
-  const same = fallback.length === view.showFields.length && fallback.every((id, i) => view.showFields![i] === id)
+  const shown = view.showFields
+  const same = fallback.length === shown.length && fallback.every((id, i) => shown[i] === id)
   return same ? { ...view, showFields: null } : view
 }
 
@@ -78,7 +80,8 @@ export function isNoView(view: BlockView | null | undefined): boolean {
  * (EA12c). Its View button shows no dot on it, and Clear brings it back
  * (your answer of 2026-11-13).
  */
-export const LIBRARY_RESTING_VIEW: BlockView = { ...NO_VIEW, sort: { by: 'created', propertyId: null, desc: true } }
+const RESTING_SORT: NonNullable<BlockView['sort']> = { by: 'created', propertyId: null, desc: true }
+export const LIBRARY_RESTING_VIEW: BlockView = { ...NO_VIEW, sort: RESTING_SORT }
 
 /** The view a list rests on: the Library's own, no view anywhere else. */
 export function restingView(blockId: string): BlockView {
@@ -89,11 +92,10 @@ export function restingView(blockId: string): BlockView {
 export function isRestingView(blockId: string, view: BlockView | null | undefined): boolean {
   if (blockId !== LIBRARY_BLOCK_ID) return isNoView(view)
   if (view == null) return false
-  const rest = LIBRARY_RESTING_VIEW
   return (
     view.sort !== null &&
-    view.sort.by === rest.sort!.by &&
-    view.sort.desc === rest.sort!.desc &&
+    view.sort.by === RESTING_SORT.by &&
+    view.sort.desc === RESTING_SORT.desc &&
     isNoView({ ...view, sort: null })
   )
 }
@@ -161,7 +163,7 @@ export function parseViewSort(text: string): { by: ViewSortKey; fieldKey: string
   if (desc) words.pop()
   else if (words[words.length - 1]?.toLowerCase() === 'asc') words.pop()
   const by = words[0]?.toLowerCase()
-  if (by === 'field') return words.length === 2 ? { by: 'field', fieldKey: words[1]!, desc } : null
+  if (by === 'field') return words.length === 2 ? { by: 'field', fieldKey: present(words[1]), desc } : null
   if ((by === 'text' || by === 'created' || by === 'edited') && words.length === 1) return { by, fieldKey: null, desc }
   return null
 }
@@ -173,7 +175,7 @@ export function formatViewGroup(fieldKey: string): string {
 
 export function parseViewGroup(text: string): string | null {
   const words = text.trim().split(/\s+/)
-  return words.length === 2 && words[0]!.toLowerCase() === 'field' ? words[1]! : null
+  return words.length === 2 && present(words[0]).toLowerCase() === 'field' ? present(words[1]) : null
 }
 
 /** `:FILTER:`'s value. One filter so far. */
@@ -228,7 +230,7 @@ export function parseViewShow(text: string): { path: boolean; fieldKeys: string[
     const words = item.trim().split(/\s+/).filter(w => w !== '')
     const head = words[0]?.toLowerCase()
     if (head === SHOW_PATH && words.length === 1) path = true
-    else if (head === 'field' && words.length === 2 && !fieldKeys.includes(words[1]!)) fieldKeys.push(words[1]!)
+    else if (head === 'field' && words.length === 2 && !fieldKeys.includes(present(words[1]))) fieldKeys.push(present(words[1]))
   }
   return { path, fieldKeys }
 }

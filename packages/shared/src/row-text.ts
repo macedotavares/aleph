@@ -19,6 +19,7 @@ import { closingOfLabel, unescapeOrgLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
 import { CODE_KIND, FORMULA_KIND } from './types/block.js'
 import { UNTITLED_SEARCH_LABEL } from './types/search.js'
+import { present } from './present'
 
 interface LinkToken {
   type: 'link'
@@ -126,7 +127,7 @@ function tokenize(content: string): Token[] {
 
   if (textStart < content.length) pushText(textStart, content.length)
   return readStyled(segments).map((p): Token => {
-    if (p.kind === 'atom') return { ...links[p.index]!, em: p.em }
+    if (p.kind === 'atom') return { ...present(links[p.index]), em: p.em }
     if (p.kind === 'code') return { type: 'code', value: p.text, mark: p.mark, em: p.em }
     return { type: 'text', value: p.text, em: p.em }
   })

@@ -8,6 +8,7 @@
 import type { FormulaValue } from '../types/formula.js'
 import { readNumber } from './numbers.js'
 import { asNumberIfBoolean, compareText, compareValues, num, readDay, text } from './values.js'
+import { present } from '../present'
 
 type Op = '=' | '<>' | '<' | '>' | '<=' | '>='
 
@@ -15,9 +16,9 @@ function wildcard(pattern: string): RegExp | null {
   if (!/[*?~]/u.test(pattern)) return null
   let source = ''
   for (let i = 0; i < pattern.length; i++) {
-    const c = pattern[i]!
+    const c = present(pattern[i])
     if (c === '~' && i + 1 < pattern.length) {
-      source += pattern[++i]!.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+      source += present(pattern[++i]).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
     } else if (c === '*') {
       source += '.*'
     } else if (c === '?') {
@@ -53,7 +54,7 @@ export function criterion(given: FormulaValue, mark: '.' | ','): (item: FormulaV
     if (c.kind === 'empty') return (item) => item.kind === 'empty' || (item.kind === 'text' && item.value === '')
     return (item) => asNumberIfBoolean(item).kind === c.kind && compareValues(item, c) === 0
   }
-  const m = /^(<=|>=|<>|<|>|=)?(.*)$/su.exec(c.value)!
+  const m = /^(<=|>=|<>|<|>|=)?(.*)$/su.exec(c.value) ?? []
   const op = (m[1] ?? '=') as Op
   const rest = m[2] ?? ''
   if (rest === '') {
