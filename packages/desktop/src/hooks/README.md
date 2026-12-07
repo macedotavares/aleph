@@ -1,5 +1,5 @@
 # hooks/
 
-Data-fetching and state hooks live here.
-They bridge components and the local data service.
-Never call invoke() directly from hooks — use localDataService.
+Purpose: The hooks that fetch data and hold state for components: blocks, children, properties, references, tags, calendar days, editing and menu actions. A hook bridges a component and the data service.
+Exports: `useBlock`, `useChildren`, `useBlockEditor`, `useAppearance`, `useBlockProperties`.
+Must not import: `packages/desktop/electron`, `packages/api`.
