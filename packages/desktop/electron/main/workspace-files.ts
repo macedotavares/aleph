@@ -25,7 +25,10 @@
 //   - missing: the index stands, and the file is written, unless the copy is
 //     empty;
 //   - unreadable: the index stands, the failure is logged, and the next write
-//     replaces it.
+//     replaces it;
+//   - kept online only (#1400, iCloud's placeholder beside it): the index
+//     stands, its record stays, Aleph asks for it, and nothing writes it until
+//     it is back.
 // Before any write, a file changed since it was recorded is reconciled the
 // same way first. A read leaves out what the file can't hold: an id that
 // isn't a UUID, a number that isn't finite. A file with entries and none of
@@ -44,10 +47,12 @@
 // computer leaves to it.
 
 import type { Database } from 'better-sqlite3'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { CLOUD_ONLY_CODE } from '@aleph/shared'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
+import { askAway, cloudPlaceholder } from './workspace-folder.js'
 import {
   SETTINGS_DIR,
   readSettingsFileJson,
@@ -87,6 +92,13 @@ export type Found<R> =
   | { kind: 'missing' }
   | { kind: 'unreadable'; error: unknown }
   | { kind: 'read'; text: string; sha256: string; rows: R[] }
+  | Away
+
+/** A file a sync service keeps online only (#1400, #1399): it stands for the file, unread. The index's copy stands, its record stays, Aleph asks for it, and nothing writes over it until it is back. */
+interface Away {
+  kind: 'away'
+  code: string
+}
 
 /** How a file changed since this computer last wrote or read it is taken when other computers share the folder (EA13c). */
 export interface CopyRules {
@@ -215,17 +227,25 @@ const SETTINGS_COPY: Copy<SettingRow> = {
 // --- the files ----------------------------------------------------------------------
 
 /** A file's text and hash, before it is parsed. */
-export type FoundText = { kind: 'missing' } | { kind: 'unreadable'; error: unknown } | { kind: 'text'; text: string; sha256: string }
+export type FoundText = { kind: 'missing' } | { kind: 'unreadable'; error: unknown } | { kind: 'text'; text: string; sha256: string } | Away
 
-/** The file `name` in `folder`'s `.aleph/`, as it is now. */
+/** The file `name` in `folder`'s `.aleph/`, as it is now. One iCloud keeps online only, its `.<name>.icloud` beside it (macOS 13), is away (#1400). */
 export function readText(folder: string, name: string): FoundText {
+  const file = join(folder, SETTINGS_DIR, name)
   try {
-    const text = readFileSync(join(folder, SETTINGS_DIR, name), 'utf8')
+    const text = readFileSync(file, 'utf8')
     return { kind: 'text', text, sha256: hashText(text) }
   } catch (error) {
-    // why: the failure is the answer, 'missing' or 'unreadable' with its error, which each caller handles by its kind.
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'missing' } : { kind: 'unreadable', error }
+    // why: the failure is the answer, 'missing', 'away' or 'unreadable' with its error, which each caller handles by its kind.
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return { kind: 'unreadable', error }
+    return existsSync(cloudPlaceholder(file)) ? away(file, CLOUD_ONLY_CODE) : { kind: 'missing' }
   }
+}
+
+/** `file` kept online only, asked for (`askAway`). */
+function away(file: string, code: string): Away {
+  askAway(file, code)
+  return { kind: 'away', code }
 }
 
 function parsed<R>(copy: Copy<R>, found: FoundText, now: number): Found<R> {
@@ -390,7 +410,8 @@ export function settleCopies(db: Database, folder: string, found: FoundCopies, n
     try {
       const f = heldBy(copy.name, read, records.get(copy.name) ?? null, rules)
       if (f.kind === 'held' && f.named) recordFile(db, copy.name, f.sha256, now)
-      if (rules?.leave === true || f.kind === 'held') return
+      // A copy kept online only keeps its record, and waits (#1400).
+      if (rules?.leave === true || f.kind === 'held' || f.kind === 'away') return
       if (f.kind === 'unreadable') {
         forgetFile(db, copy.name)
         return
@@ -414,6 +435,19 @@ export function settleCopies(db: Database, folder: string, found: FoundCopies, n
 
 // --- the session's writes -----------------------------------------------------------
 
+/** The record of the file `at.name` once `raw` is taken: another computer's write that `role` names is recorded as read at `at.now` (EA13c); else `last`. */
+function namedRecord(
+  db: Database,
+  at: { name: string; now: number },
+  raw: FoundText,
+  last: FileRecord | null,
+  role: { named(name: string, sha256: string): boolean } | undefined,
+): FileRecord | null {
+  if (raw.kind !== 'text' || raw.sha256 === last?.sha256 || role?.named(at.name, raw.sha256) !== true) return last
+  recordFile(db, at.name, raw.sha256, at.now)
+  return { sha256: raw.sha256, writtenAt: at.now }
+}
+
 /**
  * Write `copy`'s file when the index's copy differs from what this Mac last
  * wrote or read. A file changed since then is reconciled first, as an open
@@ -434,12 +468,11 @@ function writeCopy<R>(
     if (hashText(text) === (last?.sha256 ?? EMPTY_HASH)) return true
     // Parsed only when it moved off the record.
     const raw = readText(folder, copy.name)
+    // A copy kept online only is written by the first write once it is back (#1400).
+    if (raw.kind === 'away') return false
     // Another computer's write (EA13c): recorded as read, its rows in the index by its log.
-    if (raw.kind === 'text' && raw.sha256 !== last?.sha256 && role?.named(copy.name, raw.sha256) === true) {
-      recordFile(db, copy.name, raw.sha256, now)
-      last = { sha256: raw.sha256, writtenAt: now }
-      if (text === raw.text) return true
-    }
+    last = namedRecord(db, { name: copy.name, now }, raw, last, role)
+    if (raw.kind === 'text' && raw.sha256 === last?.sha256 && text === raw.text) return true
     const found = raw.kind === 'text' && raw.sha256 === last?.sha256 ? raw : parsed(copy, raw, now)
     if (found.kind === 'read' && found.sha256 !== last?.sha256) {
       replaceRows(db, copy, reconciled(index, last, found))

@@ -8,7 +8,9 @@
 //     backlog's script, a hand edit): the index is rebuilt from the two
 //     files, the trash file's entries joined by this Mac's own newer than its
 //     record, rendered from the old index;
-//   - missing or unreadable: the index stands, and its trash is written.
+//   - missing or unreadable: the index stands, and its trash is written;
+//   - kept online only (#1400): the index stands, its record stays, and
+//     nothing writes it until it is back.
 // A session writes it after a save that touched what it reads, before the
 // org file, so a crash between the two leaves no trashed row out of both. A
 // file changed outside Aleph since this Mac's record is never written over:
@@ -75,6 +77,8 @@ export function writeTrashFile(db: Database, folder: string, trash: RenderedTras
   const hash = hashText(trash.text)
   if (record?.sha256 === hash) return true
   const found = readText(folder, TRASH_FILE)
+  // A trash file kept online only is never written over (#1400): the next write after it is back writes it.
+  if (found.kind === 'away') return false
   if (found.kind === 'text') {
     if (found.sha256 === hash) {
       recordFile(db, TRASH_FILE, hash, now)
@@ -205,7 +209,7 @@ export class TrashFile {
         this.refused = false
         return
       }
-      if (!this.refused) console.error(`[workspace] .aleph/${TRASH_FILE} changed outside Aleph: it is left as it is, and the next open joins it`)
+      if (!this.refused) console.error(`[workspace] .aleph/${TRASH_FILE} changed outside Aleph, or is kept online only: it is left as it is`)
       this.refused = true
     } catch (err) {
       console.error(`[workspace] .aleph/${TRASH_FILE} could not be written:`, err)

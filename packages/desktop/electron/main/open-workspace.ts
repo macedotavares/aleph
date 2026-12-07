@@ -491,8 +491,9 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
             // What the trash holds, settled however the session ended (EA4).
             settleTrashHeld(kept)
             // A trash file gone from the folder, or unreadable, is written
-            // again from the index; its record says nothing of it now.
-            if (trashFile.kind !== 'text' && !hold) {
+            // again from the index; its record says nothing of it now. One
+            // kept online only keeps its record and waits (#1400).
+            if (trashFile.kind !== 'text' && trashFile.kind !== 'away' && !hold) {
               forgetFile(kept, TRASH_FILE)
               if (trashShown(kept).length > 0) writeTrashFile(kept, folder, renderTrash(kept, renderFolder(kept).written), now())
             }
@@ -614,7 +615,7 @@ export function writeWorkspaceFiles(
   const { files, written } = renderFolder(db)
   const trash = renderTrash(db, written)
   if (!writeTrashFile(db, folder, trash, now, found?.kind === 'text' ? found.sha256 : undefined)) {
-    console.error(`[workspace] .aleph/${TRASH_FILE} changed outside Aleph while it opened: left as it is, for the next open to join`)
+    console.error(`[workspace] .aleph/${TRASH_FILE} changed outside Aleph, or is kept online only, while it opened: left as it is`)
   }
   const out = (path: string) => isUnread(unread, path)
   /** The files the open may write: those it read. */

@@ -143,6 +143,8 @@ export function takePlaces(
     const name = placesFile(g)
     const last = records.get(name) ?? null
     try {
+      // Kept online only (#1400): its record stays, and a check or the next open takes it once it is back.
+      if (f.kind === 'away') continue
       if (f.kind === 'missing') {
         forgetFile(db, name)
         continue
@@ -420,8 +422,8 @@ export class PlacesCopy {
     const rules: CopyRules | undefined =
       this.role === undefined ? undefined : { named: (name, sha) => this.role!.named(name, sha), leave: !this.role.writes() }
     const found = new Map(moved.map(g => [g, readText(this.folder, placesFile(g))] as const))
-    // A file gone here is no change to take: the writer puts it back.
-    for (const [g, f] of found) if (f.kind === 'missing') found.delete(g)
+    // A file gone or kept online only here is no change to take: the writer puts it back.
+    for (const [g, f] of found) if (f.kind === 'missing' || f.kind === 'away') found.delete(g)
     return takePlaces(this.db, found, rules, readRecords(this.db), now)
   }
 
@@ -479,6 +481,8 @@ export class PlacesCopy {
       const last = records.get(name) ?? null
       if (hashText(text) === last?.sha256) return wrote
       const file = readText(this.folder, name)
+      // Kept online only (#1400): nothing is written beside it; the group is written at its next change, or the next open, once it is back.
+      if (file.kind === 'away') return wrote
       if (file.kind === 'text' && file.sha256 !== last?.sha256) {
         // Changed since this computer wrote or read it: the writer's to take.
         if (takePlaces(this.db, new Map([[g, file]]), undefined, records, now).length > 0) {

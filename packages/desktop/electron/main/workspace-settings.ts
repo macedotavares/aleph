@@ -12,7 +12,8 @@
 // object with keys none of which names a setting (`readSettingsFileJson`,
 // backlog #1367); `{}` is the defaults. A write with no session open never
 // replaces a file it could not read or found foreign: only a missing file
-// counts as gone (backlog #1346). A section at its default isn't written.
+// counts as gone (backlog #1346). A file iCloud keeps online only (#1400)
+// reads as unreadable, and is asked for. A section at its default isn't written.
 // The file is stable sorted text, written to a temporary file renamed over the old one,
 // so a sync never reads half of it. What a folder holds is kept once read,
 // so a link's preview asks no disk; a write, a window's boot and its focus
@@ -30,6 +31,7 @@ import type { Database } from 'better-sqlite3'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  CLOUD_ONLY_CODE,
   DEFAULT_WORKSPACE_SETTINGS,
   hostTimeZone,
   isTimeZone,
@@ -46,6 +48,7 @@ import {
   splitKeymap,
   type WorkspaceSettings,
 } from '@aleph/shared'
+import { askAway, cloudPlaceholder } from './workspace-folder.js'
 
 export const SETTINGS_DIR = '.aleph'
 const FILE_NAME = 'settings.json'
@@ -98,12 +101,16 @@ export function readSettingsFileJson(raw: unknown): WorkspaceSettings | null {
 type SettingsFile = { kind: 'read'; settings: WorkspaceSettings } | { kind: 'missing' } | { kind: 'unreadable'; err: unknown }
 
 function readSettingsFile(dir: string): SettingsFile {
+  const path = settingsPath(dir)
   let raw: unknown
   try {
-    raw = JSON.parse(readFileSync(settingsPath(dir), 'utf8'))
+    raw = JSON.parse(readFileSync(path, 'utf8'))
   } catch (err) {
-    // why: only a missing file is gone; any other failure is told apart, so no write replaces what it couldn't read.
-    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'missing' } : { kind: 'unreadable', err }
+    // why: only a missing file is gone; any other failure is told apart, so no write replaces what it couldn't read. One iCloud keeps online only (#1400) is one it couldn't read.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') return { kind: 'unreadable', err }
+    if (!existsSync(cloudPlaceholder(path))) return { kind: 'missing' }
+    askAway(path, CLOUD_ONLY_CODE)
+    return { kind: 'unreadable', err: Object.assign(new Error('iCloud keeps it online only'), { code: CLOUD_ONLY_CODE }) }
   }
   const settings = readSettingsFileJson(raw)
   // Another file's, which no write replaces either.

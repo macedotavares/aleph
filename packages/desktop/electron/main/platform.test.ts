@@ -193,4 +193,16 @@ describe('asking iCloud for a file (#1363)', () => {
       expect(other.execFile).not.toHaveBeenCalled()
     }
   })
+
+  it('asks for several files in one request (#1400)', async () => {
+    const mac = await loadOn('darwin')
+    mac.askCloudForFile('/w/.aleph/trash.org', '/w/.aleph/settings.json')
+    expect(mac.execFile).toHaveBeenCalledExactlyOnceWith(
+      '/usr/bin/osascript',
+      ['-l', 'JavaScript', '-e', expect.stringContaining('argv.map'), '/w/.aleph/trash.org', '/w/.aleph/settings.json'],
+      expect.any(Function),
+    )
+    mac.askCloudForFile()
+    expect(mac.execFile).toHaveBeenCalledOnce()
+  })
 })

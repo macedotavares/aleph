@@ -22,8 +22,11 @@ import { HeldGraph } from '../../src/lib/held-graph.js'
 import { readRecords, recordFile, WorkspaceCopies } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
+import { askCloudForFile } from './platform.js'
+import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
 
 const ROOT = '00000000-0000-0000-0000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -52,6 +55,7 @@ afterEach(() => {
   for (const db of dbs.splice(0)) if (db.open) db.close()
   rmSync(root, { recursive: true, force: true })
   vi.restoreAllMocks()
+  vi.mocked(askCloudForFile).mockReset()
   vi.useRealTimers()
 })
 
@@ -198,6 +202,17 @@ describe('a group’s file taken', () => {
     expect(readRecords(db).has(placesFile(0))).toBe(false)
     expect(readRecords(db).has(placesFile(1))).toBe(false)
   })
+
+  it('keeps the record of a group’s file iCloud keeps online only, and takes nothing from it (#1400)', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { db } = index()
+    put(2, placesText([[id(2), 5, 5]]))
+    recordFile(db, placesFile(2), 'as it was', 1)
+    evict(fileOf(2))
+    expect(takePlaces(db, readPlaceFiles(root), undefined, readRecords(db), Date.now())).toEqual([])
+    expect(readRecords(db).get(placesFile(2))).toEqual({ sha256: 'as it was', writtenAt: 1 })
+    download(fileOf(2))
+  })
 })
 
 describe('the session’s places', () => {
@@ -335,6 +350,28 @@ describe('the session’s places', () => {
     put(g, placesText(group.map(i => [i, 8, 8])))
     expect(c.checkPlaces()).toEqual([])
     expect(JSON.parse(renderPlaceGroups(db, [g])[0]![1])[id(8)]).toEqual([1, 1])
+    c.close()
+  })
+
+  it('writes nothing beside a group’s file iCloud keeps online only, and writes it once it is back (#1400)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { db, ctx } = index()
+    const c = copies(db)
+    saveLayout(ctx, () => [1, 1])
+    c.flushLayout()
+    await settle()
+    const g = placeGroup(id(9))
+    expect(json(g)[id(9)]).toEqual([1, 1])
+    writeGraphPositions(ctx, [[id(9), 90, 90]])
+    settleGraph(db)
+    evict(fileOf(g))
+    c.flushPlacesNow()
+    expect(existsSync(fileOf(g))).toBe(false)
+    expect(existsSync(placeholderOf(fileOf(g)))).toBe(true)
+    download(fileOf(g))
+    c.taken()
+    c.flushPlacesNow()
+    expect(json(g)[id(9)]).toEqual([90, 90])
     c.close()
   })
 

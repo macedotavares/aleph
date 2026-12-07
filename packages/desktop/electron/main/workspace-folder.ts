@@ -178,6 +178,40 @@ export function waitForCloud(dir: string, listing: FolderListing, ms: number, on
   return now
 }
 
+/** How often a file kept online only that a reader meets is asked for again (#1400): once a minute at most. */
+const ASK_AGAIN_MS = 60_000
+/** When each file kept online only was last asked for at a read, by its path. */
+const askedAt = new Map<string, number>()
+/** The files met in this turn, asked for together once it ends: the open's 64 places' files are one request. */
+const asking = new Map<string, string>()
+
+/** Each of `files` (a path and its code) fetched from where it is kept online only: iCloud asked for its placeholders (#1363), in one request. Any other code is left. */
+function fetchKeptOnline(files: ReadonlyMap<string, string>): void {
+  const cloud = [...files].filter(([, code]) => code === CLOUD_ONLY_CODE).map(([file]) => file)
+  if (cloud.length > 0) askCloudForFile(...cloud)
+}
+
+/**
+ * A reader met `file` kept online only, with `code` (#1400): it is asked for
+ * at most once a minute, with the others met in the same turn, and logged as
+ * it is. The reader takes it as away, and nothing writes over it.
+ */
+export function askAway(file: string, code: string): void {
+  const now = Date.now()
+  if (now - (askedAt.get(file) ?? -Infinity) < ASK_AGAIN_MS) return
+  askedAt.set(file, now)
+  console.warn(`[workspace] ${file} is kept online only (${code}): Aleph asked for it, and writes nothing over it until it is back`)
+  if (asking.size === 0) queueMicrotask(sendAsking)
+  asking.set(file, code)
+}
+
+/** The files met in the turn, fetched together. */
+function sendAsking(): void {
+  const files = new Map(asking)
+  asking.clear()
+  fetchKeptOnline(files)
+}
+
 /** A listed file's size and time into `out`; one gone since the listing is left out, one whose stat fails otherwise is unread. */
 function stampInto(dir: string, path: string, out: FolderListing): void {
   let stat

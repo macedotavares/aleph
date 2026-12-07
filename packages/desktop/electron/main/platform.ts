@@ -129,20 +129,21 @@ export function revealFiles(paths: readonly string[], showOne: (path: string) =>
   })
 }
 
-/** iCloud's call that downloads a file it keeps online only (#1363), reached through osascript's bridge as Finder's is. */
+/** iCloud's call that downloads files it keeps online only (#1363, #1400), each `argv` entry, reached through osascript's bridge as Finder's is. */
 const DOWNLOAD_FROM_ICLOUD =
-  'function run(argv) { ObjC.import("Foundation"); return $.NSFileManager.defaultManager.startDownloadingUbiquitousItemAtURLError($.NSURL.fileURLWithPath(argv[0]), null) ? "asked" : "refused" }'
+  'function run(argv) { ObjC.import("Foundation"); const fm = $.NSFileManager.defaultManager; return argv.map(function (p) { return fm.startDownloadingUbiquitousItemAtURLError($.NSURL.fileURLWithPath(p), null) ? "asked" : "refused" }).join(" ") }'
 
 /**
- * Asks iCloud to download `file`, which it keeps online only: on macOS 13 a
- * hidden `.<name>.icloud` stands in its place until something asks (#1363,
- * docs/plans/icloud-placeholders.md). It returns at once; the file lands
- * later, and the next listing finds it. A folder outside iCloud refuses,
- * which says nothing. Nothing elsewhere.
+ * Asks iCloud to download each of `files`, in one request, which it keeps
+ * online only: on macOS 13 a hidden `.<name>.icloud` stands in its place
+ * until something asks (#1363, docs/plans/icloud-placeholders.md). It
+ * returns at once; each file lands later, and the next listing finds it. A
+ * folder outside iCloud refuses, which says nothing. Nothing elsewhere, and
+ * nothing for no file.
  */
-export function askCloudForFile(file: string): void {
-  if (!IS_MAC) return
-  execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', DOWNLOAD_FROM_ICLOUD, file], (error) => {
-    if (error !== null) console.warn(`[org] iCloud could not be asked for ${file}:`, error.message)
+export function askCloudForFile(...files: string[]): void {
+  if (!IS_MAC || files.length === 0) return
+  execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', DOWNLOAD_FROM_ICLOUD, ...files], (error) => {
+    if (error !== null) console.warn(`[org] iCloud could not be asked for ${files.join(', ')}:`, error.message)
   })
 }

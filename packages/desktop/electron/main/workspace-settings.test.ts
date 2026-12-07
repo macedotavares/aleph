@@ -5,8 +5,8 @@
 // after a write, what a folder holds kept until a write or a read, and a new
 // folder starting from the open workspace's sections.
 
-import { describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DEFAULT_APPEARANCE, DEFAULT_SIDEBAR_SETTINGS, DEFAULT_WORKSPACE_SETTINGS } from '@aleph/shared'
@@ -20,6 +20,15 @@ import {
   workspaceSettings,
   writeWorkspaceSettings,
 } from './workspace-settings.js'
+import { askCloudForFile } from './platform.js'
+import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
+
+vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.mocked(askCloudForFile).mockReset()
+})
 
 function withFolder(run: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'aleph-ws-settings-'))
@@ -182,6 +191,26 @@ describe('workspace settings', () => {
       }
       expect(readdirSync(join(dir, SETTINGS_DIR))).toEqual(['settings.json'])
     })
+  })
+
+  it('a write with no session open leaves a settings file iCloud keeps online only as it is, and reads no zone from it (#1400)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'aleph-ws-settings-'))
+    try {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      writeWorkspaceSettings(dir, { timeZone: 'Europe/Lisbon' })
+      evict(settingsPath(dir))
+      writeWorkspaceSettings(dir, { spellcheck: true })
+      expect(existsSync(settingsPath(dir))).toBe(false)
+      expect(existsSync(placeholderOf(settingsPath(dir)))).toBe(true)
+      expect(fileZone(dir)).toBeNull()
+      await vi.waitFor(() => {
+        expect(askCloudForFile).toHaveBeenCalledWith(settingsPath(dir))
+      })
+      download(settingsPath(dir))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('leaves no temporary file behind', () =>

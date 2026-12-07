@@ -10,15 +10,19 @@ import { join } from 'node:path'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import type { Database } from 'better-sqlite3'
 import { openDatabase } from './db/index.js'
+import { hashText } from './org-file-state.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { setAssetWidth } from './services/asset-widths.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { readCopies, readCopy, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
+import { readCopies, readCopy, readRecords, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
 import { readWorkspaceSettings, settingsFromIndex, writeSettingsToIndex, writeWorkspaceSettings } from './workspace-settings.js'
 import { DEFAULT_WORKSPACE_SETTINGS } from '@aleph/shared'
 import { waitUntil as until } from '../../test-support/session-waits.js'
+import { askCloudForFile } from './platform.js'
+import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
 
 const A = 'aa000000-0000-4000-a000-000000000001'
 const B = 'bb000000-0000-4000-a000-000000000002'
@@ -43,6 +47,7 @@ afterEach(() => {
   for (const db of dbs.splice(0)) if (db.open) db.close()
   rmSync(root, { recursive: true, force: true })
   vi.restoreAllMocks()
+  vi.mocked(askCloudForFile).mockReset()
 })
 
 const fileOf = (name: string) => join(root, '.aleph', name)
@@ -144,6 +149,21 @@ describe('the copies’ files', () => {
     writeCopyText(root, 'graph-places/00.json', '{}\n')
     expect(readdirSync(join(root, '.aleph', 'graph-places'))).toEqual(['00.json'])
   })
+
+  it('reads a copy iCloud keeps online only as away, and asks iCloud for it once a minute (#1400)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const file = fileOf(WIDTHS.name)
+    writeCopyText(root, WIDTHS.name, '{}\n')
+    evict(file)
+    expect(read(WIDTHS)).toEqual({ kind: 'away', code: 'CLOUD_ONLY' })
+    await vi.waitFor(() => {
+      expect(askCloudForFile).toHaveBeenCalledExactlyOnceWith(file)
+    })
+    read(WIDTHS)
+    await Promise.resolve()
+    expect(askCloudForFile).toHaveBeenCalledOnce()
+    download(file)
+  })
 })
 
 describe('the session’s copies', () => {
@@ -204,6 +224,28 @@ describe('the session’s copies', () => {
     expect(json(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 2 } })
   })
 
+  it('leaves a copy iCloud keeps online only as it is, and writes it at the first flush once it is back (#1400)', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const file = fileOf(WIDTHS.name)
+    const db = index()
+    const copies = new WorkspaceCopies(db, root)
+    copies.install()
+    const width = db.prepare("INSERT OR REPLACE INTO asset_widths (block_id, path, width, updated_at) VALUES (?, 'assets/a.png', ?, 0)")
+    width.run(A, 2)
+    copies.flushLayout()
+    expect(json(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 2 } })
+    evict(file)
+    width.run(A, 3)
+    copies.flushLayout()
+    expect(existsSync(file)).toBe(false)
+    expect(existsSync(placeholderOf(file))).toBe(true)
+    download(file)
+    copies.flushLayout()
+    expect(json(WIDTHS.name)).toEqual({ [A]: { 'assets/a.png': 3 } })
+    copies.close()
+  })
+
   it('a settings change after the file was filled with keys that name no setting keeps every setting, and writes them back (backlog #1367)', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const db = index()
@@ -244,6 +286,11 @@ describe('in a session', () => {
     s.open({ path: org(), dir: ws(), status: 'ready' })
     session = s
     return s
+  }
+  function dbOf(s: WorkspaceSession): Database {
+    const ctx = s.getCtx()
+    if (ctx === null) throw new Error('no workspace is open')
+    return ctx.db
   }
 
   it('writes widths a second after their change', async () => {
@@ -286,4 +333,23 @@ describe('in a session', () => {
       expect(copyIn('settings.json')).toMatchObject({ name: 'A made-up garden', emoji: '🌵' })
     })
   }
+
+  it('a relaunch with the settings file under iCloud’s placeholder keeps the settings and its record, and writes nothing beside it (#1400)', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const s = start()
+    writeWorkspaceSettings(ws(), { name: 'A made-up garden', emoji: '🌵' })
+    s.close()
+    session = null
+    const file = join(ws(), '.aleph', 'settings.json')
+    // The close wrote the file and recorded it: the record names this text.
+    const sha256 = hashText(readFileSync(file, 'utf8'))
+    evict(file)
+    const again = start()
+    expect(settingsFromIndex(dbOf(again))).toMatchObject({ name: 'A made-up garden', emoji: '🌵' })
+    expect(existsSync(file)).toBe(false)
+    expect(readRecords(dbOf(again)).get('settings.json')?.sha256).toBe(sha256)
+    again.close()
+    session = null
+    download(file)
+  })
 })

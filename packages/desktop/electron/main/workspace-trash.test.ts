@@ -23,15 +23,18 @@ import { trashBlock } from './services/trash.js'
 import { readTrashWindows } from './services/trash-view.js'
 import { readRecords } from './workspace-files.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
-import { TRASH_FILE, TrashFile, joinTrash, trashToLoad, writeTrashFile } from './workspace-trash.js'
+import { TRASH_FILE, TrashFile, joinTrash, readTrashFile, trashFileStands, trashToLoad, writeTrashFile } from './workspace-trash.js'
 import { readEverything, refuseReads } from '../../test-support/unreadable-files.js'
 import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
+import { askCloudForFile } from './platform.js'
+import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 // A file the write can't read, for any user (MD2, docs/test-audit.md).
 vi.mock('node:fs', async (original) =>
   (await import('../../test-support/unreadable-files.js')).withUnreadable(await original<typeof import('node:fs')>()),
 )
+vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
 
 const HOME = '00000000-0000-0000-0000-000000000008'
 const A = 'aa000000-0000-4000-a000-000000000001'
@@ -61,6 +64,7 @@ afterEach(() => {
   readEverything()
   rmSync(root, { recursive: true, force: true })
   vi.restoreAllMocks()
+  vi.mocked(askCloudForFile).mockReset()
 })
 
 const file = () => join(root, '.aleph', TRASH_FILE)
@@ -147,6 +151,36 @@ describe('the write', () => {
     refuseReads(file())
     expect(writeTrashFile(db, root, own(db))).toBe(true)
     expect(readFileSync(file(), 'utf8')).toContain(`:ID: ${A}`)
+  })
+
+  it('leaves a trash file iCloud keeps online only as it is, writes none beside it, and writes it once it is back (#1400)', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const db = index()
+    const trash = trashed(db)
+    trash(MINUTE * 7, A)
+    expect(writeTrashFile(db, root, own(db))).toBe(true)
+    evict(file())
+    trash(MINUTE * 8, B)
+    expect(writeTrashFile(db, root, own(db))).toBe(false)
+    expect(existsSync(file())).toBe(false)
+    expect(existsSync(placeholderOf(file()))).toBe(true)
+    download(file())
+    expect(writeTrashFile(db, root, own(db))).toBe(true)
+    expect(readFileSync(file(), 'utf8')).toContain(`:ID: ${B}`)
+  })
+
+  it('reads a trash file iCloud keeps online only as away, and the index’s trash stands (#1400)', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const db = index()
+    trashed(db)(MINUTE * 7, A)
+    expect(writeTrashFile(db, root, own(db))).toBe(true)
+    const record = readRecords(db).get(TRASH_FILE) ?? null
+    evict(file())
+    const found = readTrashFile(root)
+    expect(found).toEqual({ kind: 'away', code: 'CLOUD_ONLY' })
+    expect(trashFileStands(record, found)).toBe(true)
+    expect(trashToLoad(found, record, () => own(db))).toBe(own(db).text)
+    download(file())
   })
 })
 
@@ -235,5 +269,32 @@ describe('in a session', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     s.flush()
     expect(readFileSync(trashIn(), 'utf8')).toContain('A, renamed unheard')
+  })
+
+  it('a relaunch with the trash file under iCloud’s placeholder keeps its record and writes nothing beside it (#1400)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const ctxOf = (open: WorkspaceSession) => {
+      const ctx = open.getCtx()
+      if (ctx === null) throw new Error('no workspace is open')
+      return ctx
+    }
+    const s = start()
+    trashBlock(ctxOf(s), A)
+    s.flush()
+    const record = readRecords(ctxOf(s).db).get(TRASH_FILE)
+    expect(record).toBeDefined()
+    s.close()
+    session = null
+    evict(trashIn())
+    const again = start()
+    expect(existsSync(trashIn())).toBe(false)
+    expect(readRecords(ctxOf(again).db).get(TRASH_FILE)).toEqual(record)
+    download(trashIn())
+    trashBlock(ctxOf(again), B)
+    await until(() => {
+      const text = readFileSync(trashIn(), 'utf8')
+      return text.includes(`:ID: ${A}`) && text.includes(`:ID: ${B}`)
+    }, 8000)
   })
 })

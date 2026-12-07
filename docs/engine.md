@@ -125,6 +125,15 @@ device.
 `{}` is still the defaults, and a setting's key whose value doesn't read is
 that setting at its default.
 
+A file in `.aleph/` that iCloud keeps online only is away (#1400, `readText` in
+`workspace-files.ts`): on macOS 13 a hidden `.<name>.icloud` stands where the file
+was, and every read through `readText` that finds it reads the file as `away`. The
+index's copy stands, its record stays, and Aleph asks iCloud for it (`askAway`, at
+most once a minute, the files met in one turn in one request). Nothing writes over
+it: the open's settle, the session's next write and the places' groups leave it, and
+write it at their next write once it is back. The settings file read with no session
+open reads it as unreadable, and writes nothing.
+
 The rules this area keeps, and the tests that hold them:
 
 - **Tests for what a load can't rebuild.**
@@ -147,6 +156,10 @@ The rules this area keeps, and the tests that hold them:
   and at the session's next write, and the copy writes them back. A write
   with no session open leaves a file it could not read, or another file's, as
   it was.
+- **A file in `.aleph/` kept online only** (`workspace-files.test.ts`,
+  `workspace-trash.test.ts`, `graph-places.test.ts`, `workspace-settings.test.ts`,
+  their #1400 and #1399 cases): a new reader of a file in `.aleph/` reads it through
+  `readText`, and a new writer writes nothing over a file it read as `away`.
 
 ## The trash
 
@@ -159,6 +172,11 @@ out leaves it out too (EA4, `docs/plans/ea4-trash-from-the-index.md`). A node th
 field of a trashed node is held as that node's rows are, with the rows under it, and comes
 back with a restore; a value a live node's field holds too, or one with a row outside the
 trash, lives on (`docs/plans/values-as-places.md`).
+
+A trash file kept online only (#1400) is away: the index's trash stands, its record
+stays, and nothing writes it until it is back; then the next save that touches the
+trash, or the idle check, writes it. A rebuild that finds it away loads the index's own
+trash, or none on a new computer, and the next open joins the file once it is back.
 
 Delete for good (`compactUnwritten`) leaves what a load of the files
 builds: what a field, a tag or an option gone held goes with it (its
