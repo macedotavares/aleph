@@ -6,7 +6,9 @@
 // "silently corrected" is how every tag lost its bindings twice.
 
 import { describe, expect, it } from 'vitest'
-import { bindTypedFieldRow, createBlock, getTagContainer, unbindTypedFieldRow } from '../services/blocks.js'
+import { createBlock } from '../services/block-edits.js'
+import { getTagContainer } from '../services/tag-blocks.js'
+import { bindTypedFieldRow, unbindTypedFieldRow } from '../services/typed-field-rows.js'
 import { getChildren, movePlacement, removePlacement } from '../services/placements.js'
 import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'

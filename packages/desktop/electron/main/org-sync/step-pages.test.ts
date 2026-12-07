@@ -15,7 +15,7 @@ import { HOME_BLOCK_ID, HeadingCut, ROOT_BLOCK_ID, formatOrgTimestamp } from '@a
 import { hostTimeZone } from '@aleph/shared'
 import { holderLabels } from '../../../test-support/org-text.js'
 import { openDatabase } from '../db/index.js'
-import { updateBlock } from '../services/blocks.js'
+import { updateBlock } from '../services/block-edits.js'
 import { movePlacement } from '../services/placements.js'
 import type { Ctx } from '../services/context.js'
 import { HeldFile, renderFiles, renderHeld, renderSteps } from './file-scope.js'

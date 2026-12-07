@@ -5,13 +5,9 @@
 // rest, then what the tag already binds (listed greyed, P4).
 
 import { describe, expect, it } from 'vitest'
-import {
-  bindTypedFieldRow,
-  createBlock,
-  getPropertyDefinitions,
-  searchFieldCandidates,
-  unbindTypedFieldRow,
-} from '../services/blocks.js'
+import { createBlock } from '../services/block-edits.js'
+import { bindTypedFieldRow, searchFieldCandidates, unbindTypedFieldRow } from '../services/typed-field-rows.js'
+import { getPropertyDefinitions } from '../services/property-definitions.js'
 import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
 import { withIndex } from '../../../test-support/with-index.js'

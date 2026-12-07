@@ -13,15 +13,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
-import {
-  createBlock,
-  getBlock,
-  getBlockProperties,
-  getReferenceCount,
-  rebindPropertyValueRef,
-} from '../services/blocks.js'
+import { createBlock, updateBlock } from '../services/block-edits.js'
+import { getBlockProperties, rebindPropertyValueRef } from '../services/block-properties.js'
+import { getBlock, getReferenceCount } from '../services/block-reads.js'
 import { getBlockReferences } from '../services/placements.js'
-import { updateBlock } from '../services/blocks.js'
 import { executeSearchQuery } from '../services/search.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'

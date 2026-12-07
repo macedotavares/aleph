@@ -17,13 +17,13 @@ import { generateNKeysBetween, newBlockId, type OutlineOp } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import {
   addTag,
-  addTagProperty,
-  createBlock,
-  createPropertyDefinition,
   deleteTag,
-  ensureTagContainer,
   renameTag,
-} from '../services/blocks.js'
+} from '../services/tag-edits.js'
+import { createBlock } from '../services/block-edits.js'
+import { addTagProperty } from '../services/tag-schema.js'
+import { ensureTagContainer } from '../services/tag-blocks.js'
+import { createPropertyDefinition } from '../services/property-definitions.js'
 import type { Ctx } from '../services/context.js'
 import { deleteRenderings } from '../services/delete-rendering.js'
 import { reconcileSubtree } from '../services/library-filing.js'

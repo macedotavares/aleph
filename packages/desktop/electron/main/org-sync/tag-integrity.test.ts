@@ -18,16 +18,13 @@
 
 import { describe, expect, it } from 'vitest'
 import { generateKeyBetween } from '@aleph/shared'
-import {
-  addTag,
-  addTagProperty,
-  bindTypedFieldRow,
-  createBlock,
-  getBlockProperties,
-  getPropertyDefinitions,
-  getTagContainer,
-  updatePropertyDefinition,
-} from '../services/blocks.js'
+import { addTag } from '../services/tag-edits.js'
+import { createBlock } from '../services/block-edits.js'
+import { addTagProperty } from '../services/tag-schema.js'
+import { getTagContainer } from '../services/tag-blocks.js'
+import { getBlockProperties } from '../services/block-properties.js'
+import { bindTypedFieldRow } from '../services/typed-field-rows.js'
+import { getPropertyDefinitions, updatePropertyDefinition } from '../services/property-definitions.js'
 import { createPlacement, getChildren } from '../services/placements.js'
 import { setBlockKind } from '../services/search.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'

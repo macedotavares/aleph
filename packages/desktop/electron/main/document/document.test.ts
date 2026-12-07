@@ -31,7 +31,9 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
 import { throughFolder } from '../org-sync/test-support.js'
 import { renderTrash } from '../org-sync/trash-render.js'
-import { addPropertyValue, renameTag, updateBlock } from '../services/blocks.js'
+import { renameTag } from '../services/tag-edits.js'
+import { updateBlock } from '../services/block-edits.js'
+import { addPropertyValue } from '../services/block-properties.js'
 import type { Ctx } from '../services/context.js'
 import { NOTE_TAG, PERSON, SOURCE, TASK, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
@@ -568,7 +570,8 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
 
 describe("the reader's calendar", () => {
   it('leaves an empty day out, and keeps it while a search node’s query names it (EA15b part 20)', async () => {
-    const { createBlock, getOrCreateDate } = await import('../services/blocks.js')
+    const { createBlock } = await import('../services/block-edits.js')
+    const { getOrCreateDate } = await import('../services/calendar-dates.js')
     const { setBlockKind, setSearchQuery } = await import('../services/search.js')
     const { positionAfterLast } = await import('../services/positions.js')
     const { DocumentReader } = await import('./reader.js')

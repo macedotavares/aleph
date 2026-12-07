@@ -16,18 +16,14 @@ import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-fil
 import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import {
-  addPropertyValue,
   addTag,
-  addTagProperty,
-  createBlock,
-  createPropertyDefinition,
-  getBlockProperties,
-  getOrCreateDate,
   removeTag,
-  setBlockNote,
-  setTaskState,
-  updateBlock,
-} from '../services/blocks.js'
+} from '../services/tag-edits.js'
+import { createBlock, setBlockNote, setTaskState, updateBlock } from '../services/block-edits.js'
+import { addTagProperty } from '../services/tag-schema.js'
+import { addPropertyValue, getBlockProperties } from '../services/block-properties.js'
+import { createPropertyDefinition } from '../services/property-definitions.js'
+import { getOrCreateDate } from '../services/calendar-dates.js'
 import type { Ctx } from '../services/context.js'
 import { deleteRendering } from '../services/delete-rendering.js'
 import { ListFilters } from '../services/list-filter.js'

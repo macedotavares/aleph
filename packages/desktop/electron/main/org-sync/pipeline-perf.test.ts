@@ -18,13 +18,11 @@ import { parse } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { TEMPLATE_KIND } from '@aleph/org'
 import { hostTimeZone } from '@aleph/shared'
-import {
-  addTagProperty,
-  createBlock,
-  deleteTag,
-  ensureTagContainer,
-  getBlockProperties,
-} from '../services/blocks.js'
+import { deleteTag } from '../services/tag-edits.js'
+import { createBlock, updateBlock } from '../services/block-edits.js'
+import { addTagProperty } from '../services/tag-schema.js'
+import { ensureTagContainer } from '../services/tag-blocks.js'
+import { getBlockProperties } from '../services/block-properties.js'
 import type { Ctx } from '../services/context.js'
 import { setTagExtends } from '../services/tag-extends.js'
 import { openWorkspaceIndex } from '../open-workspace.js'
@@ -32,7 +30,6 @@ import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { saveFolder, writeFolderText } from './test-support.js'
 import { OrgWriter } from './org-writer.js'
-import { updateBlock } from '../services/blocks.js'
 import { listSemanticDocuments } from '../services/semantic-documents.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'

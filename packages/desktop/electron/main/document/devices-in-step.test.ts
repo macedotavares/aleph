@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { HOME_BLOCK_ID } from '@aleph/shared'
-import { updateBlock } from '../services/blocks.js'
+import { updateBlock } from '../services/block-edits.js'
 import { exchange, settled, withDevices } from '../../../test-support/devices.js'
 
 describe('a device in step (#1353)', () => {

@@ -8,7 +8,7 @@
 // carriers, which showed as the tag twice in the Tags list.
 
 import { describe, expect, it } from 'vitest'
-import { updateBlock } from '../services/blocks.js'
+import { updateBlock } from '../services/block-edits.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'

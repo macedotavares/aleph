@@ -12,13 +12,9 @@
 
 import { describe, expect, it } from 'vitest'
 import { generateKeyBetween } from '@aleph/shared'
-import {
-  addTag,
-  createBlock,
-  getPropertyDefinitions,
-  updateBlock,
-  updatePropertyDefinition,
-} from '../services/blocks.js'
+import { addTag } from '../services/tag-edits.js'
+import { createBlock, updateBlock } from '../services/block-edits.js'
+import { getPropertyDefinitions, updatePropertyDefinition } from '../services/property-definitions.js'
 import { createPlacement, movePlacement, removePlacement } from '../services/placements.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'

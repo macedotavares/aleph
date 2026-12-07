@@ -7,7 +7,9 @@
 
 import { describe, expect, it } from 'vitest'
 import { generateKeyBetween } from '@aleph/shared'
-import { addTag, createBlock, getTagContainer, renameTag, updateBlock } from '../services/blocks.js'
+import { addTag, renameTag } from '../services/tag-edits.js'
+import { createBlock, updateBlock } from '../services/block-edits.js'
+import { getTagContainer } from '../services/tag-blocks.js'
 import { getChildren, movePlacement } from '../services/placements.js'
 import { addTagSlotRow } from '../services/tag-containers.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'

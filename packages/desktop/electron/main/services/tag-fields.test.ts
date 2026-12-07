@@ -195,7 +195,7 @@ describe('a block reads its fields from its tags', () => {
 })
 
 // `get_tag_schema` and `remove_schema_property`, the IPC read and the write
-// by a field's name, held before services/blocks.ts is split
+// by a field's name, held before services/blocks.ts was split
 // (docs/plans/split-blocks.md, Gaps to fill first).
 describe('a field taken off a tag\'s schema by its name', () => {
   it('leaves the schema without it, and its holders\' values as the remove leaves them', () => {

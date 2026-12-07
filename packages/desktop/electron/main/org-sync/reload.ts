@@ -89,7 +89,7 @@ import {
 import { CODE_KIND, generateNKeysBetween } from '@aleph/shared'
 import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
-import { syncTagTemplate } from '../services/blocks.js'
+import { syncTagTemplate } from '../services/tag-blocks.js'
 import { dropCalendarBlocksFromLibrary, sortCalendar } from '../services/calendar-blocks.js'
 import { reconcileFilingInOrderSteps, refileInLibrarySteps, valueTargets } from '../services/library-filing.js'
 import { dropSchemaBlocksFromLibrary } from '../services/schema-blocks.js'

@@ -282,6 +282,16 @@ seam:
    that waited for a held file, the importers of seam 2's `rewriteFilterField`,
    `blocks.ts` gone, and the docs that link its lines pointed at the new files: `docs/test-audit.md` (15 links),
    `docs/efficiency-audit.md` (1), and 4 comments in the code.
+   Run 2026-12-07, once the save path's session released its files: the
+   held files and seam 2's importers take each name from its module (45
+   files, `document/document.test.ts`'s dynamic import by hand),
+   `blocks.ts` goes, `docs/test-audit.md`'s 26 links to its lines point at
+   the declarations' files and lines today, and the efficiency audit's E5
+   names `calendar-dates.ts`. The known list stays at 136 entries and 37
+   cycles. A file that took a dozen names from `blocks.ts` in one line now
+   takes them from their modules, a line each: `document/devices.test.ts`
+   rises 6 lines, `org-sync/org-writer.test.ts` 3 and
+   `org-sync/reload.test.ts` 2, past their ceilings.
 
 ## What holds each seam
 

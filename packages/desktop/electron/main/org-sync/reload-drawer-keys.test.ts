@@ -19,7 +19,7 @@ import { reloadByHeading, type WorkspaceTexts } from './reload.js'
 import { renderWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
 import { corpusText, graphDiff, graphOf } from './test-support.js'
-import { syncTagTemplate } from '../services/blocks.js'
+import { syncTagTemplate } from '../services/tag-blocks.js'
 
 const NOW = Date.UTC(2026, 9, 28, 12)
 const corpus: WorkspaceTexts = {

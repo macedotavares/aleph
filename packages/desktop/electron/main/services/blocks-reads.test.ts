@@ -1,6 +1,6 @@
-// The reads of blocks.ts that no other test runs (MA10, docs/test-audit.md): the tag picker's search, the
-// tags whose fields hold every property asked, which of a page's nodes a reload left, and the four reads
-// the window's channels pass through.
+// The reads that lived in blocks.ts until its split (docs/plans/split-blocks.md) and that no other test runs
+// (MA10, docs/test-audit.md): the tag picker's search, the tags whose fields hold every property asked, which
+// of a page's nodes a reload left, and the four reads the window's channels pass through.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'

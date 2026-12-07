@@ -15,24 +15,15 @@ import type { Database } from 'better-sqlite3'
 import { markIndexDirty, readOrgFileRecords } from '../org-file-state.js'
 import { openWorkspaceIndex, writeWorkspaceFiles, type LaunchPath } from '../open-workspace.js'
 import {
-  addPropertyValue,
   addTag,
-  addTagProperty,
-  removeTagProperty,
-  createBlock,
-  createPropertyDefinition,
-  deletePropertyDefinition,
   deleteTag,
-  getBlockProperties,
-  getOrCreateDate,
-  hideBlockField,
-  removePropertyValue,
   removeTag,
-  setBlockNote,
-  setTaskState,
-  updateBlock,
-  updatePropertyDefinition,
-} from '../services/blocks.js'
+} from '../services/tag-edits.js'
+import { createBlock, setBlockNote, setTaskState, updateBlock } from '../services/block-edits.js'
+import { addTagProperty, removeTagProperty } from '../services/tag-schema.js'
+import { addPropertyValue, getBlockProperties, hideBlockField, removePropertyValue } from '../services/block-properties.js'
+import { createPropertyDefinition, deletePropertyDefinition, updatePropertyDefinition } from '../services/property-definitions.js'
+import { getOrCreateDate } from '../services/calendar-dates.js'
 import { createSourceSearch } from '../services/node-sources.js'
 import { removeValue, restoreRemovedValue } from '../services/value-removal.js'
 import type { Ctx } from '../services/context.js'

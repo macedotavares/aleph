@@ -4,7 +4,7 @@
 // builds what the others do; a reload by heading takes the same broadcast.
 
 import type { Database } from 'better-sqlite3'
-import { syncTagTemplate } from '../services/blocks.js'
+import { syncTagTemplate } from '../services/tag-blocks.js'
 import type { BehindEntry } from '../services/labels-behind.js'
 import { loadWorkspace } from './load.js'
 

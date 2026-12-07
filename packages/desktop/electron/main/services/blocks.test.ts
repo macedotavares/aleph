@@ -1,8 +1,9 @@
-// Helpers of blocks.ts: a rename rewriting a stored query's field or tag (`rewriteFilterField`), the first whole
-// word of a text spliced (`spliceFirstWholeWord`), the values a field's picker offers (`propertyValueSuggestions`,
-// on the index's own schema), and a field's values put in a new order (`reorderPropertyValues`). The first three
-// began as a port of the Rust app's tests, which went on 2026-09-22 with src-tauri (a118e778), and hold the
-// TypeScript as it is (MA3, docs/test-audit.md).
+// Helpers that lived in blocks.ts until its split (docs/plans/split-blocks.md): a rename rewriting a stored
+// query's field or tag (`rewriteFilterField`, query-rewrite.ts), the first whole word of a text spliced
+// (`spliceFirstWholeWord`, mention-links.ts), the values a field's picker offers (`propertyValueSuggestions`,
+// on the index's own schema), and a field's values put in a new order (`reorderPropertyValues`), both in
+// block-properties.ts. The first three began as a port of the Rust app's tests, which went on 2026-09-22 with
+// src-tauri (a118e778), and hold the TypeScript as it is (MA3, docs/test-audit.md).
 
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
@@ -12,9 +13,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
 import { LIBRARY_BLOCK_ID, openDatabase } from '../db/index.js'
-import {
-  rewriteFilterField,
-} from './blocks.js'
+import { rewriteFilterField } from './query-rewrite.js'
 import { propertyValueSuggestions, reorderPropertyValues } from './block-properties.js'
 import { spliceFirstWholeWord } from './mention-links.js'
 

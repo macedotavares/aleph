@@ -464,12 +464,13 @@ version.
 
 ### E5 — Writes that change nothing, and saves that write the whole file anyway *(high, plain)*
 
-`getOrCreateDate` (`services/blocks.ts`) asks for a save whether or not it
-made the day. Every open of the app and every visit to the Calendar
-therefore writes the whole org file, 2 / 9.5 / 19 / 38 MB, though nothing
-changed, and sets off E1's whole chain: at 100k, three minutes of snapshot
-and History for nothing. The save itself writes even when its text is the
-text it wrote last, which is why an open that kept its index still wrote.
+`getOrCreateDate` (`services/blocks.ts` then, `services/calendar-dates.ts`
+since its split) asks for a save whether or not it made the day. Every open
+of the app and every visit to the Calendar therefore writes the whole org
+file, 2 / 9.5 / 19 / 38 MB, though nothing changed, and sets off E1's whole
+chain: at 100k, three minutes of snapshot and History for nothing. The save
+itself writes even when its text is the text it wrote last, which is why an
+open that kept its index still wrote.
 
 **Fix**: a save is asked for only by a change; a save whose text equals
 the last writes nothing and starts no snapshot and no commit. **Test**:

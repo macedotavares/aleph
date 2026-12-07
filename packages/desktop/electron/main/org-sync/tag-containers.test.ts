@@ -5,7 +5,10 @@
 // tag has its Fields (2026-10-13).
 
 import { describe, expect, it } from 'vitest'
-import { addTag, addTagProperty, createBlock, removeTagProperty, syncTagTemplate, updateBlock } from '../services/blocks.js'
+import { addTag } from '../services/tag-edits.js'
+import { createBlock, updateBlock } from '../services/block-edits.js'
+import { addTagProperty, removeTagProperty } from '../services/tag-schema.js'
+import { syncTagTemplate } from '../services/tag-blocks.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'

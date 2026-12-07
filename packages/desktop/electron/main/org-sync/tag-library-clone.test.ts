@@ -8,7 +8,7 @@
 // backfill has no such rule, so the clone appeared on the next launch.
 
 import { describe, expect, it } from 'vitest'
-import { addTag } from '../services/blocks.js'
+import { addTag } from '../services/tag-edits.js'
 import { reconcileLibraryFiling } from '../services/library-filing.js'
 import type { Ctx } from '../services/context.js'
 import { withIndex } from '../../../test-support/with-index.js'

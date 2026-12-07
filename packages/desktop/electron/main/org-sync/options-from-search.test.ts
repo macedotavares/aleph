@@ -22,12 +22,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { picksNodes, type BlockWithPlacement } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
-import {
-  createBlock,
-  getOptionsContainer,
-  getPropertyDefinition,
-  updatePropertyDefinition,
-} from '../services/blocks.js'
+import { createBlock } from '../services/block-edits.js'
+import { getOptionsContainer, getPropertyDefinition, updatePropertyDefinition } from '../services/property-definitions.js'
 import { getChildren } from '../services/placements.js'
 import {
   executeSearchQuery,
