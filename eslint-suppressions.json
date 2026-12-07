@@ -4843,9 +4843,6 @@
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 4
     },
-    "@typescript-eslint/no-unnecessary-type-parameters": {
-      "count": 1
-    },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
     },
@@ -5800,7 +5797,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-parameters": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -6121,6 +6118,11 @@
   "packages/desktop/electron/main/services/sole-place.test.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
+    }
+  },
+  "packages/desktop/electron/main/services/sql-rows.ts": {
+    "@typescript-eslint/no-unnecessary-type-parameters": {
+      "count": 1
     }
   },
   "packages/desktop/electron/main/services/tag-children.test.ts": {

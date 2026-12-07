@@ -45,6 +45,7 @@ import type {
 import { DAYS_BLOCK_ID, FIELDS_KIND, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
+import { countOr, pluckAll, pluckGet, rawAll, rawGet } from './sql-rows.js'
 import { searchText } from '../db/search-words.js'
 import { ftsQuote } from './search-match.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -123,33 +124,6 @@ function isAnchorId(id: string): boolean {
 // one key, so every multi-column read runs in better-sqlite3's raw mode and
 // is indexed positionally, exactly as the original `row.get(n)` calls were.
 
-// Through the statement cache (`db/statements.ts`): several of these run once
-// per block inside one call.
-function rawAll(ctx: Ctx, sql: string, ...params: unknown[]): unknown[][] {
-  return statement(ctx.db, sql, { raw: true }).all(...params) as unknown[][]
-}
-
-function rawGet(ctx: Ctx, sql: string, ...params: unknown[]): unknown[] | undefined {
-  return statement(ctx.db, sql, { raw: true }).get(...params) as unknown[] | undefined
-}
-
-function pluckGet<T>(ctx: Ctx, sql: string, ...params: unknown[]): T | undefined {
-  return statement(ctx.db, sql, { pluck: true }).get(...params) as T | undefined
-}
-
-function pluckAll<T>(ctx: Ctx, sql: string, ...params: unknown[]): T[] {
-  return statement(ctx.db, sql, { pluck: true }).all(...params) as T[]
-}
-
-/** A count query that swallows failures, standing in for `.unwrap_or(0)`. */
-function countOr(ctx: Ctx, fallback: number, sql: string, ...params: unknown[]): number {
-  try {
-    return pluckGet<number>(ctx, sql, ...params) ?? fallback
-  } catch {
-    return fallback // why: the Rust's `.unwrap_or(0)`: a fixed statement fails only when the index does, which the call's other statements throw on.
-  }
-}
-
 /** Stands in for rusqlite's `?` on a `query_row` that found nothing. */
 function requireRow<T>(row: T | undefined): T {
   if (row === undefined) {
@@ -184,7 +158,7 @@ function splitTags(csv: string | null): string[] {
  */
 export function countBlockMentions(ctx: Ctx, blockId: string): number {
   return countOr(
-    ctx,
+    ctx.db,
     0,
     `SELECT (SELECT COALESCE(SUM(MAX(1, n)), 0) FROM (
          SELECT SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END) AS n
@@ -232,7 +206,7 @@ export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<strin
   // The ids as one parameter: SQLite takes 32,766, and a list can hold
   // more rows (E18, docs/efficiency-audit.md).
   for (const [id, n] of rawAll(
-    ctx,
+    ctx.db,
     `SELECT block_id, COUNT(DISTINCT parent_id) FROM placements
        WHERE parent_id IN (?, ?) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
     LIBRARY_BLOCK_ID,
@@ -257,7 +231,7 @@ export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, num
   if (blockIds.length === 0) return out
   // Only a tag has a count, and most lists hold none.
   const tags = rawAll(
-    ctx,
+    ctx.db,
     `SELECT DISTINCT b.id, b.content FROM placements p CROSS JOIN blocks b ON b.id = p.block_id
       WHERE p.parent_id = ? AND p.block_id IN (SELECT value FROM json_each(?))
         AND b.id NOT IN (SELECT block_id FROM trash)`,
@@ -288,7 +262,7 @@ export function batchLinkOnlyTargets(ctx: Ctx, blockIds: readonly string[]): Map
   const out = new Map<string, string>()
   if (blockIds.length === 0) return out
   const rows = rawAll(
-    ctx,
+    ctx.db,
     `SELECT l.source_id, l.target FROM block_links l JOIN blocks b ON b.id = l.source_id
       WHERE l.source_id IN (SELECT value FROM json_each(?)) AND l.kind IN ('id', 'ref')
         AND l.source_kind = 'block' AND l.sole = 1 AND b.id != l.target AND ${linkOnlyRow('b')}`,
@@ -306,7 +280,7 @@ export function batchLinkOnlyTargets(ctx: Ctx, blockIds: readonly string[]): Map
 function otherPlaces(ctx: Ctx, blockId: string, target: string): number {
   const places = batchPlaceCounts(ctx, [target]).get(target)?.places ?? 0
   const own = (rawAll(
-    ctx,
+    ctx.db,
     `SELECT COUNT(*) FROM placements p JOIN block_links l ON l.source_id = p.block_id
       JOIN blocks b ON b.id = p.block_id
       WHERE p.block_id = ? AND l.target = ? AND l.kind IN ('id', 'ref') AND l.source_kind = 'block' AND l.sole = 1
@@ -505,7 +479,7 @@ export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<strin
   // Each block that links to a target, by its places outside the Library
   // (one at least), and a value's block by the values that hold it.
   const rows = rawAll(
-    ctx,
+    ctx.db,
     `SELECT l.target, MAX(1, SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END)) AS placement_count
        FROM block_links l
        JOIN blocks b ON b.id = l.source_id
@@ -726,7 +700,7 @@ export function childOrderRows(ctx: Ctx, parentId: string | null, w: Pick<ChildR
   const from = w.only === undefined ? 'placements p' : 'json_each(?) j CROSS JOIN placements p ON p.block_id = j.value'
   return (
     rawAll(
-      ctx,
+      ctx.db,
       `SELECT p.id, p.position, p.rowid, b.id, b.content, b.created_at, b.updated_at
          FROM ${from} JOIN blocks b ON b.id = p.block_id
         WHERE ${sql} ORDER BY p.position ASC, p.rowid ASC`,
@@ -765,7 +739,7 @@ export function childRowsIn(ctx: Ctx, parentId: string | null, w: ChildRowsWindo
   const order = backwards ? 'p.position DESC, p.rowid DESC' : 'p.position ASC, p.rowid ASC'
   const limit = w.limit === undefined ? '' : ` LIMIT ${Math.max(0, Math.floor(w.limit))}${w.offset === undefined ? '' : ` OFFSET ${Math.max(0, Math.floor(w.offset))}`}`
   const raw = rawAll(
-    ctx,
+    ctx.db,
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
@@ -1064,7 +1038,7 @@ export function movePlacement(
 
   const row = requireRow(
     rawGet(
-      ctx,
+      ctx.db,
       'SELECT id, block_id, parent_id, position, created_at, is_reference FROM placements WHERE id = ?',
       placementId,
     ),
@@ -1153,7 +1127,7 @@ export function cloneTarget(
   // 1. Check referenced block exists and is not trashed.
   const refExists =
     countOr(
-      ctx,
+      ctx.db,
       0,
       'SELECT COUNT(*) FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
       requestedBlockId,
@@ -1183,14 +1157,14 @@ export function cloneTarget(
 
   // 1d. The conversion trashes the row, and a row with a note (O6) would take
   // its note with it. It stays a block holding the link, as 1c's rows do.
-  const containerNote = rawGet(ctx, 'SELECT note FROM blocks WHERE id = ?', containerBlockId) as
+  const containerNote = rawGet(ctx.db, 'SELECT note FROM blocks WHERE id = ?', containerBlockId) as
     | [string]
     | undefined
   if (containerNote !== undefined && containerNote[0] !== '') {
     throw AppError.invalidInput('a row with a note stays a block of its own')
   }
   // So does a task (O8): "TODO @Plato" is a task that links to Plato.
-  const containerTask = rawGet(ctx, 'SELECT task_state FROM blocks WHERE id = ?', containerBlockId) as
+  const containerTask = rawGet(ctx.db, 'SELECT task_state FROM blocks WHERE id = ?', containerBlockId) as
     | [string | null]
     | undefined
   if (containerTask !== undefined && containerTask[0] !== null) {
@@ -1199,7 +1173,7 @@ export function cloneTarget(
   // And so does a row with a tag or a field: "#colega @Anwar" carries more
   // than its link, which the conversion would take away with the row.
   const containerCarries = pluckGet<number>(
-    ctx,
+    ctx.db,
     'SELECT EXISTS (SELECT 1 FROM block_tags WHERE block_id = ?) OR EXISTS (SELECT 1 FROM block_properties WHERE block_id = ?)',
     containerBlockId,
     containerBlockId,
@@ -1234,7 +1208,7 @@ export function cloneTarget(
   // SQLite's `IS` matches NULL = NULL, mirroring the unique index's
   // semantics over a nullable parent_id. Null for orphan/root parents.
   const existingAtParent = rawGet(
-    ctx,
+    ctx.db,
     'SELECT id, position, created_at FROM placements WHERE block_id = ? AND parent_id IS ?',
     referencedBlockId,
     parentId,
@@ -1322,7 +1296,7 @@ function removeForGood(ctx: Ctx, row: RemovedRow): void {
 /** A row taken away for good, made again as it was, in its place: its undo. */
 export function restoreRemovedRow(ctx: Ctx, row: RemovedRow): void {
   const { block, placement } = row
-  if (pluckGet(ctx, 'SELECT 1 FROM blocks WHERE id = ?', block.id) !== undefined) {
+  if (pluckGet(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?', block.id) !== undefined) {
     throw AppError.invalidInput(`The row is here already: ${block.id}`)
   }
   statement(ctx.db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
@@ -1382,7 +1356,7 @@ export function moveTrashedRowsOut(ctx: Ctx, blockId: string, parentId: string, 
   ).all(blockId) as Array<{ id: string; position: string }>
   if (rows.length === 0) return []
   const next = pluckGet<string>(
-    ctx,
+    ctx.db,
     'SELECT position FROM placements WHERE parent_id = ? AND position > ? ORDER BY position LIMIT 1',
     parentId,
     position,
@@ -1412,7 +1386,7 @@ export function convertToClone(
 
   // 1. Read the container placement to get parent_id, position, and container block_id.
   const containerRow = rawGet(
-    ctx,
+    ctx.db,
     'SELECT parent_id, position, block_id FROM placements WHERE id = ?',
     containerPlacementId,
   ) as [string | null, string, string] | undefined
@@ -1470,14 +1444,14 @@ export function convertToClone(
   // A new place: the rule files the block when it now has two, or keeps it
   // filed when its one place was made with @.
   reconcileLibraryFiling(ctx, referencedBlockId)
-  const resolvedIsReference = countOr(ctx, 0, 'SELECT is_reference FROM placements WHERE id = ?', newPlacementId) === 1
+  const resolvedIsReference = countOr(ctx.db, 0, 'SELECT is_reference FROM placements WHERE id = ?', newPlacementId) === 1
 
   // 4. Org sync.
   ctx.requestOrgSync()
 
   // 5. Return new BlockWithPlacement.
   const placementCount = countOr(
-    ctx,
+    ctx.db,
     1,
     'SELECT COUNT(*) FROM placements WHERE block_id = ?',
     referencedBlockId,
@@ -1486,7 +1460,7 @@ export function convertToClone(
 
   const blockRow = requireRow(
     rawGet(
-      ctx,
+      ctx.db,
       'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
       referencedBlockId,
     ),
@@ -1554,7 +1528,7 @@ export function reifyPlacementToWrapper(
   // Preserve is_reference across the swap — the row is still semantically a
   // reference placement, just pointing at a wrapper now instead of canonical.
   const placementRow = rawGet(
-    ctx,
+    ctx.db,
     'SELECT parent_id, position, block_id, is_reference FROM placements WHERE id = ?',
     placementId,
   ) as [string | null, string, string, number] | undefined
@@ -1573,7 +1547,7 @@ export function reifyPlacementToWrapper(
   // server-side. Deriving here (not from the client) avoids label drift
   // when the canonical was renamed in a different render pass.
   const canonicalContent = pluckGet<string>(
-    ctx,
+    ctx.db,
     'SELECT content FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
     canonicalId,
   )
@@ -1647,7 +1621,7 @@ export function reifyPlacementToWrapper(
   // straight into its children-override cache without a re-query.
   const blockRow = requireRow(
     rawGet(
-      ctx,
+      ctx.db,
       'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
       wrapperId,
     ),
@@ -1811,7 +1785,7 @@ export function pickCanonicalPlacement(ctx: Ctx, blockId: string): Placement | n
   let row: unknown[] | undefined
   try {
     row = rawGet(
-      ctx,
+      ctx.db,
       `SELECT id, block_id, parent_id, position, created_at, is_reference
          FROM placements
          WHERE block_id = ?
@@ -1963,7 +1937,7 @@ function entryRows(ctx: Ctx, placementIds: readonly string[]): MentionRow[] {
   if (placementIds.length === 0) return []
   const read = new Map<string, JoinedRow>()
   for (const row of rawAll(
-    ctx,
+    ctx.db,
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
             p.id, p.block_id, p.parent_id, p.position, p.created_at,
             (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
@@ -2073,10 +2047,10 @@ function mentionsSql(): string {
 
 /** "Mentioned in" from `offset`, newest edit first, `limit` of them, and how many it lists: a window in SQL (EA10). */
 function mentionsPage(ctx: Ctx, blockId: string, offset: number, limit: number, counted?: number): { rows: MentionRow[]; total: number } {
-  const total = counted ?? pluckGet<number>(ctx, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
+  const total = counted ?? pluckGet<number>(ctx.db, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
   const from = Math.max(0, Math.min(Math.floor(offset), total))
   const places = pluckAll<string>(
-    ctx,
+    ctx.db,
     `SELECT p.id ${mentionsSql()} ORDER BY b.updated_at DESC, p.id LIMIT ? OFFSET ?`,
     blockId,
     blockId,
@@ -2108,11 +2082,11 @@ export function getBlockReferences(
   // can render as an OutlineItem. Skip when the cloned block itself is
   // trashed — its placements are orphan rows the org file no longer
   // carries, and surfacing them produces phantom "Cloned in" entries.
-  const blockTrashed = countOr(ctx, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', blockId)
+  const blockTrashed = countOr(ctx.db, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', blockId)
 
   const fieldsParents = new Set(
     pluckAll<string>(
-      ctx,
+      ctx.db,
       `SELECT parent_id FROM placements WHERE block_id = ? AND ${IN_FIELDS_SQL}`,
       blockId,
     ),
@@ -2121,7 +2095,7 @@ export function getBlockReferences(
     blockTrashed > 0
       ? []
       : pluckAll<string | null>(
-          ctx,
+          ctx.db,
           `SELECT parent_id FROM placements
          WHERE block_id = ?
          ORDER BY created_at ASC`,
@@ -2157,12 +2131,12 @@ export function getBlockReferences(
   const parents: ParentRow[] = []
   for (const pid of uniqueParentIds) {
     // Skip if the parent block is trashed.
-    const trashed = countOr(ctx, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', pid)
+    const trashed = countOr(ctx.db, 0, 'SELECT COUNT(*) FROM trash WHERE block_id = ?', pid)
     if (trashed > 0) {
       continue
     }
     const parentBlockRow = rawGet(
-      ctx,
+      ctx.db,
       'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
       pid,
     ) as [string, string, string | null, number, number, string | null] | undefined
@@ -2267,7 +2241,7 @@ export function getBlockReferences(
   // --- 7. Tag blocks whose schema includes this block as a property ---
   const usedByTags: ReferenceEntry[] = (
     rawAll(
-      ctx,
+      ctx.db,
       'SELECT DISTINCT t.id, t.content, t.type, t.kind, t.created_at, t.updated_at, ' +
         '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference ' +
         'FROM tag_properties tp ' +
@@ -2305,7 +2279,7 @@ export function getBlockReferences(
   // --- 8. Tags that extend this one (T7), when this block is a tag ---
   const extendedBy: ReferenceEntry[] = (
     rawAll(
-      ctx,
+      ctx.db,
       'SELECT t.id, t.content, t.type, t.kind, t.created_at, t.updated_at, ' +
         '       pl.id, pl.block_id, pl.parent_id, pl.position, pl.created_at, pl.is_reference ' +
         'FROM tag_extends e ' +
@@ -2391,7 +2365,7 @@ export function getBlockReferences(
     pdfPaths.length === 0
       ? []
       : inPageOrder(rawAll(
-          ctx,
+          ctx.db,
           CLIP_COLUMNS +
             `WHERE q.kind = '${QUOTE_KIND}' AND q.clip_place IS NOT NULL AND q.id NOT IN (SELECT block_id FROM trash) ` +
             `AND (q.clip_document IN (${pdfPaths.map(() => '?').join(', ')}) ` +
@@ -2413,7 +2387,7 @@ export function getBlockReferences(
     clipDocument === null
       ? []
       : rawAll(
-          ctx,
+          ctx.db,
           CLIP_COLUMNS +
             "WHERE q.id IN (SELECT source_id FROM block_links WHERE target = ? AND kind = 'file' AND source_kind = 'block') " +
             `AND q.id NOT IN (SELECT block_id FROM trash) AND q.kind IS NOT '${QUOTE_KIND}' ` +
@@ -2425,7 +2399,7 @@ export function getBlockReferences(
     clipDocument === null
       ? []
       : inPageOrder(rawAll(
-          ctx,
+          ctx.db,
           CLIP_COLUMNS +
             `WHERE q.clip_document = ? AND q.kind = '${QUOTE_KIND}' AND q.clip_place IS NOT NULL AND q.id <> ? ` +
             'AND q.id NOT IN (SELECT block_id FROM trash) ' +
@@ -2533,7 +2507,7 @@ function unlinkedPlaces(ctx: Ctx, blockId: string): readonly string[] {
   // page has "Tagged with this" for what carries it, and a field's page
   // "Used by tags" for the tags that bind it.
   if (isTagBlock(ctx, blockId) || isPropertyDefinition(ctx.db, blockId)) return []
-  requireRow(pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', blockId))
+  requireRow(pluckGet<string>(ctx.db, 'SELECT content FROM blocks WHERE id = ?', blockId))
   const kept = ctx.unlinked?.placesOf(blockId) ?? null
   if (kept !== null) return kept
   const rule = mentionMatch(ctx, blockId)
@@ -2592,7 +2566,7 @@ export function readUnlinked(ctx: Ctx, blockId: string, rule: UnlinkedRule, amon
   const rows = (
     among === undefined
       ? rawAll(
-          ctx,
+          ctx.db,
           `SELECT p.id, b.id, b.updated_at, b.content
              FROM blocks b
              JOIN placements p ON p.block_id = b.id
@@ -2605,7 +2579,7 @@ export function readUnlinked(ctx: Ctx, blockId: string, rule: UnlinkedRule, amon
       : among.length === 0
         ? []
         : rawAll(
-            ctx,
+            ctx.db,
             `SELECT p.id, b.id, b.updated_at, b.content
                FROM json_each(?) j
                JOIN blocks b ON b.id = j.value
@@ -2680,7 +2654,7 @@ function mentionMatch(ctx: Ctx, blockId: string): UnlinkedRule | null {
 
 /** "Mentioned in"'s windows, each its entries from its start, with the list's length. */
 export function readMentionsWindows(ctx: Ctx, blockId: string, windows: readonly WindowAsked[]): Array<ListWindow<ReferenceEntry>> {
-  const total = pluckGet<number>(ctx, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
+  const total = pluckGet<number>(ctx.db, `SELECT COUNT(*) ${mentionsSql()}`, blockId, blockId) ?? 0
   return windows.map(([start, count]) => {
     const { rows } = mentionsPage(ctx, blockId, start, count, total)
     return { length: total, start: Math.max(0, Math.min(Math.floor(start), total)), rows: referenceEntries(ctx, rows) }
@@ -2709,7 +2683,7 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
   // FK constraints in the placements table, so navigation would yield a
   // visible page for content the user has already deleted.
   const isTrashed =
-    (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', blockId) ?? 0) !==
+    (pluckGet<number>(ctx.db, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', blockId) ?? 0) !==
     0
   if (isTrashed) {
     throw AppError.notFound(blockId)
@@ -2725,7 +2699,7 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
     // node with no row lives in its field, under its first live holder.
     const parentId =
       pluckGet<string | null>(
-        ctx,
+        ctx.db,
         `SELECT parent_id FROM placements
                  WHERE block_id = ?
                  ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
@@ -2753,7 +2727,7 @@ export function getBlockAncestors(ctx: Ctx, blockId: string): string[] {
 /** Whether the Library holds `blockId`: a place of it is under the Library. */
 function inLibrary(ctx: Ctx, blockId: string): boolean {
   return (
-    (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)', blockId, LIBRARY_BLOCK_ID) ?? 0) !== 0
+    (pluckGet<number>(ctx.db, 'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)', blockId, LIBRARY_BLOCK_ID) ?? 0) !== 0
   )
 }
 
@@ -2803,7 +2777,7 @@ function walkAncestors(ctx: Ctx, startId: string): string[] {
   for (let i = 0; i < 15; i += 1) {
     const parent =
       pluckGet<string | null>(
-        ctx,
+        ctx.db,
         `SELECT parent_id FROM placements
                      WHERE block_id = ?
                      ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
@@ -2825,13 +2799,13 @@ function walkAncestors(ctx: Ctx, startId: string): string[] {
 function fetchAncestorEntries(ctx: Ctx, ids: string[]): AncestorEntry[] {
   return ids.map((id) => ({
     blockId: id,
-    content: pluckGet<string>(ctx, 'SELECT content FROM blocks WHERE id = ?', id) ?? '',
+    content: pluckGet<string>(ctx.db, 'SELECT content FROM blocks WHERE id = ?', id) ?? '',
   }))
 }
 
 export function getBlockBreadcrumbs(ctx: Ctx, blockId: string): BlockBreadcrumbs {
   const isTrashed =
-    (pluckGet<number>(ctx, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', blockId) ?? 0) !==
+    (pluckGet<number>(ctx.db, 'SELECT EXISTS(SELECT 1 FROM trash WHERE block_id = ?)', blockId) ?? 0) !==
     0
   if (isTrashed) {
     throw AppError.notFound(blockId)
@@ -2862,7 +2836,7 @@ export function pinBlock(ctx: Ctx, blockId: string): Placement {
 
   const exists =
     (pluckGet<number>(
-      ctx,
+      ctx.db,
       'SELECT EXISTS(SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash))',
       blockId,
     ) ?? 0) !== 0
@@ -2871,7 +2845,7 @@ export function pinBlock(ctx: Ctx, blockId: string): Placement {
   }
 
   const existing = rawGet(
-    ctx,
+    ctx.db,
     'SELECT id, block_id, parent_id, position, created_at, is_reference ' +
       'FROM placements WHERE block_id = ? AND parent_id = ?',
     blockId,
@@ -2889,7 +2863,7 @@ export function pinBlock(ctx: Ctx, blockId: string): Placement {
   }
 
   const childCount = countOr(
-    ctx,
+    ctx.db,
     0,
     'SELECT COUNT(*) FROM placements WHERE parent_id = ?',
     FAVORITES_BLOCK_ID,
@@ -2931,7 +2905,7 @@ type PinnedRow = [...JoinedRow, string | null]
 
 export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
   const rows = rawAll(
-    ctx,
+    ctx.db,
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
                 (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,

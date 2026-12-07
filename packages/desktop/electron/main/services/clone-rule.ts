@@ -7,7 +7,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { ANCHOR_BLOCK_IDS, FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, OPTIONS_KIND, TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/shared'
-import { statement } from '../db/statements.js'
+import { rawAll } from './sql-rows.js'
 import { notCode } from './code-blocks.js'
 import { calendarBlockSql } from './calendar-blocks.js'
 import { keptPlaces } from './kept-counts.js'
@@ -26,9 +26,6 @@ export const linkOnlyRow = (alias: string): string =>
   `${alias}.id NOT IN (SELECT block_id FROM trash) AND ${notCode(alias)} ` +
   `AND NOT EXISTS (SELECT 1 FROM block_tags lt WHERE lt.block_id = ${alias}.id) ` +
   `AND NOT EXISTS (SELECT 1 FROM placements lc WHERE lc.parent_id = ${alias}.id AND lc.block_id NOT IN (SELECT block_id FROM trash))`
-
-const rawAll = (db: Database, sql: string, ...params: unknown[]): unknown[][] =>
-  statement(db, sql, { raw: true }).all(...params) as unknown[][]
 
 /**
  * The clone rule (docs/plans/exact-clones.md, revised 2026-11-19: a row is a

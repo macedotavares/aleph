@@ -44,7 +44,7 @@ function looksLikeCode(s) {
 }
 
 // Calls whose strings are code: logs, SQL, selectors, events, topics.
-const CODE_CALL = /^(console\.|.*prepare|statement|rawRows|rawAll|scalar|.*pragma|.*\.exec$|useShownCheck|useTopicVersion|useShowBlocks|topics\.add|bump|landed|subscribe|getVersion|.*closest|.*querySelector(All)?|.*matchMedia|RegExp|Set|Map|.*\.(includes|startsWith|endsWith|split|replace|indexOf|test|match|get|has|set|delete|on|once|handle|send|emit)$|.*(Sync|Worker)$|.*(addEventListener|removeEventListener|setAttribute|getAttribute|createElement|getPropertyValue|setProperty)|require|import|eventMatches|ensureExpanded|recordMorphOrigin|morphOrigin|rekeyMorphOrigin|useRememberedState|rememberedSet|historyStore\.batch|Error)$/
+const CODE_CALL = /^(console\.|.*prepare|statement|rawAll|rawGet|pluckGet|pluckAll|countOr|.*pragma|.*\.exec$|useShownCheck|useTopicVersion|useShowBlocks|topics\.add|bump|landed|subscribe|getVersion|.*closest|.*querySelector(All)?|.*matchMedia|RegExp|Set|Map|.*\.(includes|startsWith|endsWith|split|replace|indexOf|test|match|get|has|set|delete|on|once|handle|send|emit)$|.*(Sync|Worker)$|.*(addEventListener|removeEventListener|setAttribute|getAttribute|createElement|getPropertyValue|setProperty)|require|import|eventMatches|ensureExpanded|recordMorphOrigin|morphOrigin|rekeyMorphOrigin|useRememberedState|rememberedSet|historyStore\.batch|Error)$/
 const CODE_ATTR = /^(className|key|transform|d|viewBox|style|id|role|type|href|src|fill|stroke|points|name|rememberAs|value|layoutId|morphKey|collapseKey|stopKey|allow|emojibaseUrl)$|^data-(?!tip)/
 const CODE_PROP = /^(group|keys|id|key|kind|type|icon|easing|transformOrigin|topics|left|top|width|height|__html)$/
 

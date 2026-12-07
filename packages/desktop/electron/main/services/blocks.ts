@@ -13,6 +13,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { pluckGet, rawAll } from './sql-rows.js'
 import { runSteps, type WriteSteps } from './write-line.js'
 import { tagCarrierCounts } from './kept-counts.js'
 import type {
@@ -120,36 +121,15 @@ import { fieldCount, fieldCountSql, firstLiveFieldHolder, inFieldSql } from './n
 import { readIndexZone } from '../org-file-state.js'
 import { asRelabel } from '../db/relabel.js'
 
-// --- binding helpers --------------------------------------------------------
-//
-// rusqlite's `query_row(..., |row| row.get(0))` is a one-column fetch that
-// yields `Option`/`Result`; these two wrappers give the same shape without
-// repeating the prepare/pluck dance at every call site.
-
-/** First column of the first row, or `undefined` when there is no row. */
-function scalar<T>(db: Database, sql: string, params: unknown[]): T | undefined {
-  return statement(db, sql, { pluck: true }).get(...params) as T | undefined
-}
-
-/**
- * Rows as positional arrays. Needed wherever a SELECT repeats a column name
- * across joined tables (`b.id` next to `p.id`) — object mode would silently
- * collapse the duplicate and lose one of them.
- */
-function rawRows(db: Database, sql: string, params: unknown[]): unknown[][] {
-  return statement(db, sql, { raw: true }).all(...params) as unknown[][]
-}
-
-
 // ---------------------------------------------------------------------------
 // Block CRUD
 // ---------------------------------------------------------------------------
 
 export function getBlockTags(ctx: Ctx, blockId: string): BlockTag[] {
-  const rows = rawRows(
+  const rows = rawAll(
     ctx.db,
     'SELECT block_id, tag, created_at FROM block_tags WHERE block_id = ? ORDER BY tag ASC',
-    [blockId],
+    blockId,
   )
   return rows.map((row) => ({
     blockId: row[0] as string,
@@ -169,13 +149,14 @@ export function getBlockTags(ctx: Ctx, blockId: string): BlockTag[] {
 /** The tag's block under the Tags anchor, if the tag has one. */
 export function findTagBlock(ctx: Ctx, tag: string): string | null {
   return (
-    scalar<string>(
+    pluckGet<string>(
       ctx.db,
       'SELECT b.id FROM blocks b ' +
         'JOIN placements p ON p.block_id = b.id ' +
         'WHERE p.parent_id = ? AND b.content = ? ' +
         'AND b.id NOT IN (SELECT block_id FROM trash)',
-      [TAGS_BLOCK_ID, tag],
+      TAGS_BLOCK_ID,
+      tag,
     ) ?? null
   )
 }
@@ -223,7 +204,7 @@ function deepCopySubtree(
   // A code block's copy is a code block (C3): its kind and header go with
   // it. A quote block's is a quote block, with its place (MD2). A search
   // node's is a search node, with its query (FD2).
-  const children = rawRows(
+  const children = rawAll(
     db,
     'SELECT b.id, b.content, p.position, ' +
       `CASE WHEN b.kind IN ('${CODE_KIND}', '${QUOTE_KIND}', 'search') THEN b.kind END, CASE WHEN b.kind = '${CODE_KIND}' THEN b.code_header END, ` +
@@ -233,7 +214,7 @@ function deepCopySubtree(
       'AND b.id NOT IN (SELECT block_id FROM trash) ' +
       'AND b.id NOT IN (SELECT id FROM property_definitions) ' +
       'ORDER BY p.position ASC',
-    [sourceBlockId],
+    sourceBlockId,
   )
   for (const child of children) {
     const srcChildId = child[0] as string
@@ -279,16 +260,16 @@ export function resolveTagForTemplateBlock(
   // i.e. the block whose parent_id == TAGS_BLOCK_ID.
   let cur = blockId
   for (;;) {
-    const parent = scalar<string | null>(
+    const parent = pluckGet<string | null>(
       db,
       'SELECT parent_id FROM placements WHERE block_id = ? LIMIT 1',
-      [cur],
+      cur,
     )
     if (parent === undefined || parent === null) {
       return null
     }
     if (parent === TAGS_BLOCK_ID) {
-      const name = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [cur])
+      const name = pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', cur)
       if (name === undefined) {
         throw AppError.notFound(cur)
       }
@@ -333,12 +314,13 @@ export function syncTagTemplate(ctx: Ctx, tag: string, now: number, targets?: re
 /** A tag block's `Fields` or `Template` container, if it has one yet. */
 export function getTagContainer(ctx: Ctx, tagBlockId: string, kind: string): string | null {
   return (
-    scalar<string>(
+    pluckGet<string>(
       ctx.db,
       'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
         'WHERE p.parent_id = ? AND b.kind = ? AND b.id NOT IN (SELECT block_id FROM trash) ' +
         'ORDER BY p.position ASC',
-      [tagBlockId, kind],
+      tagBlockId,
+      kind,
     ) ?? null
   )
 }
@@ -380,11 +362,12 @@ export function ensureTagContainer(ctx: Ctx, tagBlockId: string, kind: string, n
 export function seedLineageTemplates(ctx: Ctx, blockId: string, tag: string, now: number): string[] {
   const { db } = ctx
   const copiesOf = (source: string): string[] =>
-    rawRows(
+    rawAll(
       db,
       'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
         'WHERE p.parent_id = ? AND b.template_tag = ? AND b.id NOT IN (SELECT block_id FROM trash)',
-      [blockId, source],
+      blockId,
+      source,
     ).map((row) => row[0] as string)
   const seeded: string[] = []
   for (const { tag: source } of lineageOf(db, tag)) {
@@ -602,11 +585,12 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
 
   // Collision guard: refuse if anything already uses newName.
   const collision =
-    scalar<number>(
+    pluckGet<number>(
       db,
       'SELECT EXISTS(SELECT 1 FROM block_tags WHERE tag = ?) ' +
         '+ EXISTS(SELECT 1 FROM tag_properties WHERE tag = ?)',
-      [newName, newName],
+      newName,
+      newName,
     ) ?? 0
   if (collision > 0) {
     throw AppError.invalidInput(`tag '${newName}' already exists`)
@@ -681,19 +665,18 @@ export function renameTag(ctx: Ctx, oldName: string, newName: string): void {
 export function getTagUsage(ctx: Ctx, tag: string): TagUsage {
   const { db } = ctx
   const blockCount =
-    scalar<number>(
+    pluckGet<number>(
       db,
       'SELECT COUNT(*) FROM block_tags WHERE tag = ? ' +
         'AND block_id NOT IN (SELECT block_id FROM trash)',
-      [tag],
+      tag,
     ) ?? 0
 
   let searchNodeCount = 0
-  const queries = rawRows(
+  const queries = rawAll(
     db,
     'SELECT query_json FROM block_search_queries ' +
       'WHERE block_id NOT IN (SELECT block_id FROM trash)',
-    [],
   ) as Array<[string]>
   for (const [raw] of queries) {
     let parsed: unknown
@@ -778,13 +761,14 @@ export function deleteTagSteps(ctx: Ctx, tag: string, rows: number = STEP_ROWS):
       .pluck()
       .all(tag) as string[]
     const tagBlockId =
-      scalar<string>(
+      pluckGet<string>(
         db,
         'SELECT b.id FROM blocks b ' +
           'JOIN placements p ON p.block_id = b.id ' +
           'WHERE p.parent_id = ? AND b.content = ? ' +
           'AND b.id NOT IN (SELECT block_id FROM trash)',
-        [TAGS_BLOCK_ID, tag],
+        TAGS_BLOCK_ID,
+        tag,
       ) ?? null
     const part = (share: number, done: number, of: number): number => Math.round(carriers.length * share * (of === 0 ? 1 : done / of))
     // Read before the tag goes: its carriers, and the blocks of every tag that
@@ -979,7 +963,7 @@ function rewriteSavedQueries(
   next: string,
   now: number,
 ): void {
-  const rows = rawRows(db, 'SELECT block_id, query_json FROM block_search_queries', [])
+  const rows = rawAll(db, 'SELECT block_id, query_json FROM block_search_queries')
   for (const row of rows) {
     const blockId = row[0] as string
     const jsonText = row[1] as string
@@ -1113,11 +1097,12 @@ function canonicalizeSearchHits(
   // One extra query for the canonicals the match itself didn't reach.
   const byId = new Map<string, BlockWithPlacement>()
   const placeholders = needed.map(() => '?').join(',')
-  const rows = rawRows(
+  const rows = rawAll(
     db,
     `${SEARCH_ROW_SELECT} WHERE b.id IN (${placeholders}) ` +
       'AND b.id NOT IN (SELECT block_id FROM trash)',
-    [LIBRARY_BLOCK_ID, ...needed],
+    LIBRARY_BLOCK_ID,
+    ...needed,
   )
   for (const row of rows) {
     const item = toSearchItem(row)
@@ -1178,10 +1163,7 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   // hold its words apart; then the ones changed last.
   const hitIds = pickerHits(ctx, typed, match, starts, tagsNamed(db, query))
   const rank = new Map(hitIds.map((hit, i) => [hit, i]))
-  const rows = rawRows(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, [
-    LIBRARY_BLOCK_ID,
-    JSON.stringify(hitIds),
-  ]).sort((a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!)
+  const rows = rawAll(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, LIBRARY_BLOCK_ID, JSON.stringify(hitIds)).sort((a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!)
   const merged = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
 
   // A node one of whose other names holds what was typed, where its own
@@ -1238,7 +1220,7 @@ function nearPickerRows(ctx: Ctx, typed: Typed, listed: readonly BlockWithPlacem
     .all(query, JSON.stringify(listed.map((h) => h.block.id))) as string[]
   if (ids.length === 0) return []
   const rank = new Map(ids.map((id, i) => [id, i]))
-  const rows = rawRows(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, [LIBRARY_BLOCK_ID, JSON.stringify(ids)])
+  const rows = rawAll(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, LIBRARY_BLOCK_ID, JSON.stringify(ids))
     .sort((a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!)
   const shown = new Set(listed.map((h) => h.block.id))
   const near = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem))).filter((h) => !shown.has(h.block.id))
@@ -1366,11 +1348,12 @@ function carriersOf(db: Database, tags: readonly string[]): string[] {
  */
 export function searchRowsFor(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
   if (ids.length === 0) return []
-  const rows = rawRows(
+  const rows = rawAll(
     ctx.db,
     `${SEARCH_ROW_SELECT} WHERE b.id IN (${ids.map(() => '?').join(',')}) ` +
       'AND b.id NOT IN (SELECT block_id FROM trash)',
-    [LIBRARY_BLOCK_ID, ...ids],
+    LIBRARY_BLOCK_ID,
+    ...ids,
   )
   const byId = new Map(rows.map((r) => {
     const item = toSearchItem(r)
@@ -1412,7 +1395,7 @@ const VALUE_NODE_SQL = (alias: string, placed: string) =>
 export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>): BlockWithPlacement[] {
   const { db } = ctx
   // `within` keeps the list to those blocks (Connect…'s picker).
-  const rows = rawRows(
+  const rows = rawAll(
     db,
     `${SEARCH_ROW_SELECT}
          WHERE b.id NOT IN (SELECT block_id FROM trash)
@@ -1423,7 +1406,7 @@ export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>)
          LIMIT ?`,
     // Over-fetched: the filters below drop some, and a wrapper collapses
     // into the block it links to.
-    within === undefined ? [LIBRARY_BLOCK_ID, limit * 4] : [LIBRARY_BLOCK_ID, JSON.stringify([...within]), limit * 4],
+    ...(within === undefined ? [LIBRARY_BLOCK_ID, limit * 4] : [LIBRARY_BLOCK_ID, JSON.stringify([...within]), limit * 4]),
   )
   const items = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
     .filter((h) => !ANCHOR_BLOCK_IDS.has(h.block.id) && !isSchemaBlock(db, h.block.id) && !isCalendarBlock(db, h.block.id))
@@ -1453,7 +1436,7 @@ function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPl
     const sql = `SELECT block_id, tag FROM block_tags
              WHERE block_id IN (${placeholders})
              ORDER BY tag ASC`
-    for (const row of rawRows(db, sql, ids)) {
+    for (const row of rawAll(db, sql, ...ids)) {
       const blockId = row[0] as string
       const tag = row[1] as string
       const list = tagMap.get(blockId)
@@ -1505,7 +1488,7 @@ function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPl
 function valueHolders(ctx: Ctx, valueIds: string[]): Map<string, ValueHolder> {
   const out = new Map<string, ValueHolder>()
   if (valueIds.length === 0) return out
-  const rows = rawRows(
+  const rows = rawAll(
     ctx.db,
     `SELECT v.ref_block_id, bp.block_id, hb.content, COALESCE(db.content, bp.key)
        FROM block_property_values v
@@ -1515,7 +1498,7 @@ function valueHolders(ctx: Ctx, valueIds: string[]): Map<string, ValueHolder> {
       WHERE v.ref_block_id IN (${valueIds.map(() => '?').join(', ')})
         AND hb.id NOT IN (SELECT block_id FROM trash)
       ORDER BY v.created_at ASC, v.position ASC`,
-    valueIds,
+    ...valueIds,
   )
   const first = new Map<string, { holder: string; content: string; field: string }>()
   for (const row of rows) {
@@ -1523,7 +1506,7 @@ function valueHolders(ctx: Ctx, valueIds: string[]): Map<string, ValueHolder> {
     if (!first.has(value)) first.set(value, { holder: row[1] as string, content: row[2] as string, field: row[3] as string })
   }
   const holderParents = [...first.values()].map(({ holder }) => {
-    const parent = scalar<string>(ctx.db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY created_at ASC LIMIT 1', [holder])
+    const parent = pluckGet<string>(ctx.db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY created_at ASC LIMIT 1', holder)
     return pathParentId(ctx, holder, parent ?? null)
   })
   const paths = buildAncestorPaths(ctx, holderParents)
@@ -1549,11 +1532,12 @@ export function getBlockRow(ctx: Ctx, blockId: string): BlockWithPlacement | nul
 export function getBlockRows(ctx: Ctx, blockIds: string[]): Map<string, BlockWithPlacement> {
   const ids = [...new Set(blockIds)]
   if (ids.length === 0) return new Map()
-  const rows = rawRows(
+  const rows = rawAll(
     ctx.db,
     `${SEARCH_ROW_SELECT}
          WHERE b.id IN (${ids.map(() => '?').join(', ')}) AND b.id NOT IN (SELECT block_id FROM trash)`,
-    [LIBRARY_BLOCK_ID, ...ids],
+    LIBRARY_BLOCK_ID,
+    ...ids,
   )
   return new Map(decorateSearchItems(ctx, rows.map(toSearchItem)).map(r => [r.block.id, r]))
 }
@@ -1570,7 +1554,7 @@ export function getBlockRows(ctx: Ctx, blockIds: string[]): Map<string, BlockWit
 export function getRenderingCount(ctx: Ctx, id: string): number {
   const { db } = ctx
   const placements =
-    scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
+    pluckGet<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', id) ?? 0
   const propRefs = fieldCount(db, id)
   return placements + propRefs
 }
@@ -1595,7 +1579,7 @@ export function getPlaceCount(ctx: Ctx, id: string): number {
  */
 export function getPlacementCount(ctx: Ctx, id: string): number {
   return (
-    scalar<number>(ctx.db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
+    pluckGet<number>(ctx.db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', id) ?? 0
   )
 }
 
@@ -1608,7 +1592,7 @@ export function getPlacementCount(ctx: Ctx, id: string): number {
 export function getReferenceCount(ctx: Ctx, id: string): number {
   const { db } = ctx
   const placements =
-    scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
+    pluckGet<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', id) ?? 0
   const propRefs = fieldCount(db, id)
   const mentions = countBlockMentions(ctx, id)
   // What References lists: its Library entry and its pin never are
@@ -1642,10 +1626,10 @@ export function existingBlocks(ctx: Ctx, ids: readonly string[]): string[] {
 }
 
 export function getBlock(ctx: Ctx, id: string): Block {
-  const row = rawRows(
+  const row = rawAll(
     ctx.db,
     'SELECT id, content, type, created_at, updated_at, kind, note, task_state, code_header, aliases, clip_place, clip_document, closed_at FROM blocks WHERE id = ?',
-    [id],
+    id,
   )[0]
   if (row === undefined) {
     throw AppError.notFound(id)
@@ -1696,9 +1680,9 @@ export function setBlockNote(
 ): string {
   const { db } = ctx
   const normalized = normalizeNote(note)
-  const exists = scalar<number>(db, 'SELECT COUNT(*) FROM blocks WHERE id = ?', [id]) ?? 0
+  const exists = pluckGet<number>(db, 'SELECT COUNT(*) FROM blocks WHERE id = ?', id) ?? 0
   if (exists === 0) throw AppError.notFound(id)
-  const placed = scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [id]) ?? 0
+  const placed = pluckGet<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', id) ?? 0
   if (placed === 0 && normalized !== '') {
     throw AppError.invalidInput('a block with no place in the outline cannot hold a note')
   }
@@ -1889,13 +1873,13 @@ export function updateBlock(
   // A year's, a month's or a day's heading is its date: the calendar names
   // it, and the folder of org files writes each year and month in a file
   // named for it (EA12a).
-  if (isCalendarBlock(db, id) && scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [id]) !== rawContent) {
+  if (isCalendarBlock(db, id) && pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', id) !== rawContent) {
     throw AppError.invalidInput('A date’s heading is the calendar’s own.')
   }
 
   // A code block's content is its code, as typed (C3): nothing in it is a
   // link, so nothing is canonicalised and no sole link is trimmed.
-  const priorKind = scalar<string | null>(db, 'SELECT kind FROM blocks WHERE id = ?', [id]) ?? null
+  const priorKind = pluckGet<string | null>(db, 'SELECT kind FROM blocks WHERE id = ?', id) ?? null
   const isCode = priorKind === CODE_KIND
 
   // Every link in the incoming content has to name an identity, not a
@@ -1910,10 +1894,11 @@ export function updateBlock(
   // Two tag blocks sharing a name are one tag in every lookup and two rows
   // in the Tags outline. Same rule, same inline refusal, as definitions.
   const isTagRow =
-    scalar<number>(
+    pluckGet<number>(
       db,
       'SELECT EXISTS(SELECT 1 FROM placements WHERE block_id = ? AND parent_id = ?)',
-      [id, TAGS_BLOCK_ID],
+      id,
+      TAGS_BLOCK_ID,
     ) ?? 0
 
   // A tag block's name is always in Org form (`canonicalTagName`). The Tags
@@ -1933,12 +1918,14 @@ export function updateBlock(
   const content = orgName !== '' ? orgName : normalized
   if (isTagRow > 0 && content.trim() !== '') {
     const taken =
-      scalar<number>(
+      pluckGet<number>(
         db,
         'SELECT EXISTS(SELECT 1 FROM placements p JOIN blocks b ON b.id = p.block_id ' +
           'WHERE p.parent_id = ? AND b.content = ? AND b.id != ? ' +
           'AND b.id NOT IN (SELECT block_id FROM trash))',
-        [TAGS_BLOCK_ID, content.trim(), id],
+        TAGS_BLOCK_ID,
+        content.trim(),
+        id,
       ) ?? 0
     if (taken > 0) throw AppError.invalidInput(`Tag "${content.trim()}" already exists.`)
   }
@@ -1949,21 +1936,20 @@ export function updateBlock(
   // is a property def and the new name (trimmed) is already owned by a
   // different def, reject the rename. Caller surfaces the error inline.
   const isPropertyDef =
-    scalar<number>(db, 'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)', [
-      id,
-    ]) ?? 0
+    pluckGet<number>(db, 'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)', id) ?? 0
   if (isPropertyDef > 0) {
     const trimmed = content.trim()
     if (trimmed !== '') {
       const collision =
-        scalar<number>(
+        pluckGet<number>(
           db,
           'SELECT EXISTS( ' +
             'SELECT 1 FROM property_definitions pd ' +
             'CROSS JOIN blocks b ON b.id = pd.id ' +
             'WHERE b.content = ? AND pd.id != ? ' +
             'AND b.id NOT IN (SELECT block_id FROM trash))',
-          [trimmed, id],
+          trimmed,
+          id,
         ) ?? 0
       if (collision > 0) {
         throw AppError.invalidInput(`Property "${trimmed}" already exists.`)
@@ -1975,7 +1961,7 @@ export function updateBlock(
   // copies are still "unedited" (i.e., match the source) and should
   // therefore receive the new content. Copies that have diverged from
   // the source's old content are user-edited and stay put.
-  const priorContent = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [id])
+  const priorContent = pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', id)
 
   const rows = db
     .prepare('UPDATE blocks SET content = ?, type = ?, updated_at = ? WHERE id = ?')
@@ -2039,10 +2025,10 @@ export function updateBlock(
     }
   }
 
-  const blockRow = rawRows(
+  const blockRow = rawAll(
     db,
     'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
-    [id],
+    id,
   )[0]
   if (blockRow === undefined) {
     throw AppError.notFound(id)
@@ -2138,9 +2124,7 @@ export function linkUnlinkedMention(
   const { db } = ctx
   const now = nowMs()
 
-  const content = scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [
-    sourceBlockId,
-  ])
+  const content = pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', sourceBlockId)
   if (content === undefined) {
     throw AppError.notFound(sourceBlockId)
   }
@@ -2169,10 +2153,10 @@ export function linkUnlinkedMention(
     sourceBlockId,
   )
 
-  const row = rawRows(
+  const row = rawAll(
     db,
     'SELECT id, content, type, created_at, updated_at, kind FROM blocks WHERE id = ?',
-    [sourceBlockId],
+    sourceBlockId,
   )[0]
   if (row === undefined) {
     throw AppError.notFound(sourceBlockId)
@@ -2339,7 +2323,7 @@ function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number, carrie
   // The window's ids are ordered first, and its rows alone are built: a
   // placement and two counts for every carrier cost 8 µs each, 35 ms a window
   // of a tag on 4,500 rows (EA10's probe).
-  const rawResults = rawRows(
+  const rawResults = rawAll(
     db,
     `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
                 p.id, p.block_id, p.parent_id, p.position, p.created_at,
@@ -2364,7 +2348,9 @@ function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number, carrie
          ORDER BY w.at DESC, w.r DESC`,
     // The placeholders in the statement's order: the window's tag, then the
     // ordering clause's Library.
-    [tag, tag, LIBRARY_BLOCK_ID],
+    tag,
+    tag,
+    LIBRARY_BLOCK_ID,
   )
 
   const rows = rawResults.map((row) => {
@@ -2443,10 +2429,10 @@ export function addTagProperty(
   const now = nowMs()
   // Get next position
   const maxPos =
-    scalar<number>(
+    pluckGet<number>(
       db,
       'SELECT COALESCE(MAX(position), -1) FROM tag_properties WHERE tag = ?',
-      [tag],
+      tag,
     ) ?? -1
   db.prepare(
     'INSERT OR IGNORE INTO tag_properties (tag, property_id, position, created_at) VALUES (?, ?, ?, ?)',
@@ -2520,12 +2506,12 @@ export function removeSchemaProperty(
 ): TagSchemaProperty[] {
   const { db } = ctx
   // Find property definition by name
-  const defId = scalar<string>(
+  const defId = pluckGet<string>(
     db,
     'SELECT pd.id FROM property_definitions pd ' +
       'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.content = ?',
-    [key],
+    key,
   )
   if (defId !== undefined && defId !== null) {
     return removeTagProperty(ctx, tag, defId)
@@ -2534,13 +2520,13 @@ export function removeSchemaProperty(
 }
 
 function getTagSchemaInner(db: Database, tag: string): TagSchemaProperty[] {
-  const rows = rawRows(
+  const rows = rawAll(
     db,
     'SELECT tp.tag, tp.property_id, tp.position, tp.required, tp.created_at ' +
       'FROM tag_properties tp ' +
       'WHERE tp.tag = ? ' +
       'ORDER BY tp.position ASC',
-    [tag],
+    tag,
   )
   return rows.map((row) => ({
     tag: row[0] as string,
@@ -2614,10 +2600,10 @@ export function getMissingRequiredProps(
   const { db } = ctx
   // The tag's fields in its page's order, inherited ones first (T7), each
   // with the flag its nearest binding gives it.
-  const own = rawRows(
+  const own = rawAll(
     db,
     'SELECT property_id, required FROM tag_properties WHERE tag = ? ORDER BY position ASC',
-    [tag],
+    tag,
   ).map((row) => ({ propertyId: row[0] as string, required: (row[1] as number) !== 0 }))
   const fields = [
     ...inheritedTagFields(db, tag).map((f) => ({ propertyId: f.propertyId, required: f.required })),
@@ -2660,7 +2646,7 @@ export function searchTags(ctx: Ctx, query: string): string[] {
   // and would erase a tag the moment the user removes it from every
   // block. Union with `block_tags` covers a tag typed on a heading in Emacs,
   // which has no tag block until it is opened or applied in Aleph.
-  const rows = rawRows(
+  const rows = rawAll(
     ctx.db,
     'SELECT DISTINCT tag FROM ( ' +
       'SELECT b.content AS tag FROM placements p ' +
@@ -2669,7 +2655,7 @@ export function searchTags(ctx: Ctx, query: string): string[] {
       'UNION ' +
       'SELECT tag FROM block_tags ' +
       ') ORDER BY tag',
-    [TAGS_BLOCK_ID],
+    TAGS_BLOCK_ID,
   )
   const names = rows.map((row) => row[0] as string)
   return rankByWords(names, query, (t) => t.replace(/_/g, ' '), 0).map((r) => r.item)
@@ -2893,10 +2879,10 @@ export function addPropertyValue(
   const now = nowMs()
   const propertyId = ensureFieldRow(db, field, now)
   const maxPos =
-    scalar<number>(
+    pluckGet<number>(
       db,
       'SELECT COALESCE(MAX(position), -1) FROM block_property_values WHERE property_id = ?',
-      [propertyId],
+      propertyId,
     ) ?? -1
   const position = maxPos + 1
   const valId = id ?? randomUUID()
@@ -2956,10 +2942,10 @@ export function rebindPropertyValueRef(
   const now = nowMs()
 
   const oldRef =
-    scalar<string | null>(
+    pluckGet<string | null>(
       db,
       'SELECT ref_block_id FROM block_property_values WHERE id = ?',
-      [valueId],
+      valueId,
     ) ?? null
 
   // The node was trashed below, with no place and no rows under it, so
@@ -2967,10 +2953,10 @@ export function rebindPropertyValueRef(
   if (fromTrash) db.prepare('DELETE FROM trash WHERE block_id = ? AND root_id IS NULL').run(newRefBlockId)
 
   const targetExists =
-    (scalar<number>(
+    (pluckGet<number>(
       db,
       'SELECT COUNT(*) FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)',
-      [newRefBlockId],
+      newRefBlockId,
     ) ?? 0) > 0
   if (!targetExists) {
     throw AppError.notFound(newRefBlockId)
@@ -2990,7 +2976,7 @@ export function rebindPropertyValueRef(
     'UPDATE block_property_values SET ref_block_id = ?, value = ?, updated_at = ? WHERE id = ?',
   ).run(refBlockId, label, now, valueId)
   // Picking a mapped field's Done ticks the box; another value unticks it (T9).
-  const fieldRow = scalar<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', [valueId])
+  const fieldRow = pluckGet<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', valueId)
   if (fieldRow !== undefined && fieldRow !== null) syncBoxFromFieldRow(db, fieldRow, now)
 
   let trashed: string | null = null
@@ -2999,9 +2985,9 @@ export function rebindPropertyValueRef(
     // placements, no children, no remaining property-value users —
     // otherwise it's still legitimately reachable somewhere.
     const placements =
-      scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [oldRef]) ?? 0
+      pluckGet<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', oldRef) ?? 0
     const children =
-      scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', [oldRef]) ?? 0
+      pluckGet<number>(db, 'SELECT COUNT(*) FROM placements WHERE parent_id = ?', oldRef) ?? 0
     const otherRefs = fieldCount(db, oldRef)
     if (placements === 0 && children === 0 && otherRefs === 0) {
       db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(
@@ -3097,19 +3083,17 @@ export function removePropertyValue(ctx: Ctx, valueId: string): void {
   const { db } = ctx
   const now = nowMs()
   const propertyId =
-    scalar<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', [
-      valueId,
-    ]) ?? null
-  const named = scalar<string | null>(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', [valueId]) ?? null
+    pluckGet<string>(db, 'SELECT property_id FROM block_property_values WHERE id = ?', valueId) ?? null
+  const named = pluckGet<string | null>(db, 'SELECT ref_block_id FROM block_property_values WHERE id = ?', valueId) ?? null
   db.prepare('DELETE FROM block_property_values WHERE id = ?').run(valueId)
   // The node it named has one place fewer (docs/plans/exact-clones.md).
   if (named !== null) reconcileLibraryFiling(ctx, named)
   if (propertyId !== null) {
     const firstValue =
-      scalar<string>(
+      pluckGet<string>(
         db,
         'SELECT value FROM block_property_values WHERE property_id = ? ORDER BY position ASC LIMIT 1',
-        [propertyId],
+        propertyId,
       ) ?? ''
     db.prepare('UPDATE block_properties SET value = ?, updated_at = ? WHERE id = ?').run(
       firstValue,
@@ -3188,14 +3172,7 @@ export function propertyValueSuggestions(
   // word a beginning or one of its forms. `query` is what the cell reads.
   // better-sqlite3 binds positionally, so each repeat is supplied again.
   const match = matchQuery(typedWords(query), PICKER_SCOPE)
-  const rows = rawRows(ctx.db, PROPERTY_VALUE_SUGGESTIONS_SQL, [
-    propertyDefId,
-    excludeBlockId,
-    excludeBlockId,
-    query,
-    match,
-    match ?? '',
-  ])
+  const rows = rawAll(ctx.db, PROPERTY_VALUE_SUGGESTIONS_SQL, propertyDefId, excludeBlockId, excludeBlockId, query, match, match ?? '')
   return rows.map((row) => ({
     id: row[0] as string,
     content: row[1] as string,
@@ -3238,12 +3215,12 @@ export function findOrCreatePropertyDefinition(
 ): string {
   // Try to find existing. A trashed definition is not a match: binding one
   // puts a field on the tag that renders nowhere and is not written.
-  const existing = scalar<string>(
+  const existing = pluckGet<string>(
     db,
     'SELECT pd.id FROM property_definitions pd ' +
       'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.content = ? AND pd.id NOT IN (SELECT block_id FROM trash)',
-    [name],
+    name,
   )
   if (existing !== undefined && existing !== null) {
     return existing
@@ -3457,12 +3434,13 @@ export function updatePropertyDefinition(
  */
 function ensureOptionsContainer(ctx: Ctx, defId: string, now: number): string {
   const { db } = ctx
-  const existing = scalar<string>(
+  const existing = pluckGet<string>(
     db,
     'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
       'WHERE p.parent_id = ? AND b.kind = ? ' +
       'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
-    [defId, OPTIONS_KIND],
+    defId,
+    OPTIONS_KIND,
   )
   if (existing !== undefined && existing !== null) return existing
 
@@ -3491,39 +3469,38 @@ function ensureOptionsContainer(ctx: Ctx, defId: string, now: number): string {
  */
 export function reconcileTagFields(ctx: Ctx, fieldsBlockId: string): void {
   const { db } = ctx
-  const kind = scalar<string>(db, 'SELECT kind FROM blocks WHERE id = ?', [fieldsBlockId])
+  const kind = pluckGet<string>(db, 'SELECT kind FROM blocks WHERE id = ?', fieldsBlockId)
   if (kind !== FIELDS_KIND) return
-  const tag = scalar<string>(
+  const tag = pluckGet<string>(
     db,
     'SELECT t.content FROM placements p JOIN blocks t ON t.id = p.parent_id WHERE p.block_id = ?',
-    [fieldsBlockId],
+    fieldsBlockId,
   )
   if (tag === undefined || tag === null || tag === '') return
   // A tag in the trash, or its Fields, binds nothing, as a load reads it
   // (EA4): its bindings went with it, and a live tag of the same name keeps
   // its own.
-  const trashed = scalar<number>(
+  const trashed = pluckGet<number>(
     db,
     'SELECT EXISTS (SELECT 1 FROM trash WHERE block_id = ? OR block_id IN (SELECT parent_id FROM placements WHERE block_id = ?))',
-    [fieldsBlockId, fieldsBlockId],
+    fieldsBlockId,
+    fieldsBlockId,
   )
   if (trashed === 1) return
 
-  const bound = rawRows(
+  const bound = rawAll(
     db,
     'SELECT p.block_id FROM placements p ' +
       'WHERE p.parent_id = ? ' +
       '  AND p.block_id IN (SELECT id FROM property_definitions) ' +
       '  AND p.block_id NOT IN (SELECT block_id FROM trash) ' +
       'ORDER BY p.position ASC',
-    [fieldsBlockId],
+    fieldsBlockId,
   ).map(r => r[0] as string)
 
   const now = nowMs()
   const wasRequired = new Set(
-    rawRows(db, 'SELECT property_id FROM tag_properties WHERE tag = ? AND required = 1', [
-      tag,
-    ]).map(r => r[0] as string),
+    rawAll(db, 'SELECT property_id FROM tag_properties WHERE tag = ? AND required = 1', tag).map(r => r[0] as string),
   )
   db.prepare('DELETE FROM tag_properties WHERE tag = ?').run(tag)
   const insert = db.prepare(
@@ -3563,15 +3540,15 @@ export function bindTypedFieldRow(
   pickedDefId?: string | null,
 ): BoundFieldRow | null {
   const { db } = ctx
-  const name = (scalar<string>(db, 'SELECT content FROM blocks WHERE id = ?', [blockId]) ?? '').trim()
+  const name = (pluckGet<string>(db, 'SELECT content FROM blocks WHERE id = ?', blockId) ?? '').trim()
   const picked = pickedDefId ?? null
   if (name === '' && picked === null) return null
   // Already a definition (dragged in, or renamed in place) — nothing to
   // resolve, but the tag's column order may have changed.
-  const isDef = scalar<number>(
+  const isDef = pluckGet<number>(
     db,
     'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ?)',
-    [blockId],
+    blockId,
   )
   const fieldsParents = fieldsParentsOfBlock(ctx, blockId)
   if (fieldsParents.length === 0) return null
@@ -3591,11 +3568,11 @@ export function bindTypedFieldRow(
   let defExisted: boolean
   if (linked !== null) {
     const linkedIsLiveDef =
-      scalar<number>(
+      pluckGet<number>(
         db,
         'SELECT EXISTS(SELECT 1 FROM property_definitions WHERE id = ? ' +
           'AND id NOT IN (SELECT block_id FROM trash))',
-        [linked],
+        linked,
       ) === 1
     if (!linkedIsLiveDef) return null
     defId = linked
@@ -3605,21 +3582,18 @@ export function bindTypedFieldRow(
     // trash it. Asked before the call, because afterwards it exists either
     // way. Same trash rule as the lookup it predicts.
     defExisted =
-      scalar<number>(
+      pluckGet<number>(
         db,
         'SELECT EXISTS(SELECT 1 FROM property_definitions pd CROSS JOIN blocks b ON b.id = pd.id ' +
           'WHERE b.content = ? AND pd.id NOT IN (SELECT block_id FROM trash))',
-        [name],
+        name,
       ) === 1
     defId = findOrCreatePropertyDefinition(db, name, now, null)
   }
   const replacements: BoundFieldRow['replacements'] = []
   for (const fields of fieldsParents) {
     const position =
-      scalar<string>(db, 'SELECT position FROM placements WHERE block_id = ? AND parent_id = ?', [
-        blockId,
-        fields,
-      ]) ?? indexToKey(0)
+      pluckGet<string>(db, 'SELECT position FROM placements WHERE block_id = ? AND parent_id = ?', blockId, fields) ?? indexToKey(0)
     // Replace the placeholder placement rather than repointing it. The
     // serializer picks the EARLIEST-inserted placement as the one that
     // renders full content, and the placeholder's row predates the
@@ -3628,10 +3602,7 @@ export function bindTypedFieldRow(
     // link under Properties, which is backwards, and duplicated once the
     // Properties anchor synthesises it too.
     const placeholderPlacementId =
-      scalar<string>(db, 'SELECT id FROM placements WHERE block_id = ? AND parent_id = ?', [
-        blockId,
-        fields,
-      ]) ?? null
+      pluckGet<string>(db, 'SELECT id FROM placements WHERE block_id = ? AND parent_id = ?', blockId, fields) ?? null
     db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(blockId, fields)
     const createdPlacementId = randomUUID()
     db.prepare(
@@ -3643,7 +3614,7 @@ export function bindTypedFieldRow(
   // The placeholder has served its purpose. Trash it only when nothing else
   // holds it — the user may have typed into a block that lives elsewhere too.
   const remaining =
-    scalar<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', [blockId]) ?? 0
+    pluckGet<number>(db, 'SELECT COUNT(*) FROM placements WHERE block_id = ?', blockId) ?? 0
   const placeholderTrashed = remaining === 0
   if (placeholderTrashed) {
     db.prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)').run(blockId, now)
@@ -3682,7 +3653,7 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
   const q = query.trim().toLowerCase()
   const defs = getPropertyDefinitions(ctx).filter(d => d.name.trim() !== '')
   const usage = new Map(
-    rawRows(
+    rawAll(
       db,
       'SELECT bp.property_id, COUNT(DISTINCT bp.block_id) FROM block_properties bp ' +
         'JOIN block_tags bt ON bt.block_id = bp.block_id ' +
@@ -3690,11 +3661,12 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
         'AND bp.block_id NOT IN (SELECT block_id FROM trash) ' +
         `AND bp.id IN (${FILLED_PROPERTY_ROW_IDS_SQL}) ` +
         'GROUP BY bp.property_id',
-      [tag, tag],
+      tag,
+      tag,
     ).map(r => [r[0] as string, r[1] as number] as const),
   )
   const bound = new Set(
-    rawRows(db, 'SELECT property_id FROM tag_properties WHERE tag = ?', [tag]).map(r => r[0] as string),
+    rawAll(db, 'SELECT property_id FROM tag_properties WHERE tag = ?', tag).map(r => r[0] as string),
   )
   const exactMatch = q !== '' && defs.some(d => d.name.trim().toLowerCase() === q)
 
@@ -3732,7 +3704,7 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
   // A key named exactly like a definition is left out: that definition is
   // in the list already, and it is what promoting the key would link to.
   const defNames = new Set(defs.map(d => d.name.trim().toLowerCase()))
-  const adhocKeys = rawRows(
+  const adhocKeys = rawAll(
     db,
     'SELECT bp.key, COUNT(DISTINCT bp.block_id) AS n FROM block_properties bp ' +
       'JOIN block_tags bt ON bt.block_id = bp.block_id ' +
@@ -3740,7 +3712,8 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
       'AND bp.block_id NOT IN (SELECT block_id FROM trash) ' +
       `AND bp.id IN (${FILLED_PROPERTY_ROW_IDS_SQL}) ` +
       'GROUP BY bp.key ORDER BY n DESC, bp.key ASC',
-    [tag, tag],
+    tag,
+    tag,
   )
     .map(r => ({ key: r[0] as string, usageCount: r[1] as number }))
     .filter(k => !defNames.has(k.key.trim().toLowerCase()))
@@ -3789,34 +3762,37 @@ export function unbindTypedFieldRow(ctx: Ctx, bound: BoundFieldRow): void {
 /** The `Fields` container a placement sits in, if it sits in one. */
 export function fieldsParentOfPlacement(ctx: Ctx, placementId: string): string | null {
   return (
-    scalar<string>(
+    pluckGet<string>(
       ctx.db,
       'SELECT p.parent_id FROM placements p JOIN blocks b ON b.id = p.parent_id ' +
         'WHERE p.id = ? AND b.kind = ?',
-      [placementId, FIELDS_KIND],
+      placementId,
+      FIELDS_KIND,
     ) ?? null
   )
 }
 
 /** Every `Fields` container currently holding `blockId`. */
 export function fieldsParentsOfBlock(ctx: Ctx, blockId: string): string[] {
-  return rawRows(
+  return rawAll(
     ctx.db,
     'SELECT p.parent_id FROM placements p JOIN blocks b ON b.id = p.parent_id ' +
       'WHERE p.block_id = ? AND b.kind = ?',
-    [blockId, FIELDS_KIND],
+    blockId,
+    FIELDS_KIND,
   ).map(r => r[0] as string)
 }
 
 /** The definition's `Options` container, or null while it is freeform. */
 export function getOptionsContainer(ctx: Ctx, defId: string): string | null {
   return (
-    scalar<string>(
+    pluckGet<string>(
       ctx.db,
       'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
         'WHERE p.parent_id = ? AND b.kind = ? ' +
         'AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position ASC',
-      [defId, OPTIONS_KIND],
+      defId,
+      OPTIONS_KIND,
     ) ?? null
   )
 }
@@ -3832,7 +3808,7 @@ export function deletePropertyDefinition(ctx: Ctx, id: string): void {
 
 export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
   const byField = tagSettingsByField(ctx.db)
-  const rows = rawRows(
+  const rows = rawAll(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
       'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, pd.from_parent, ' +
@@ -3841,7 +3817,6 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
       'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE b.id NOT IN (SELECT block_id FROM trash) ' +
       'ORDER BY pd.created_at ASC',
-    [],
   )
   return rows.map((row) => {
     const declaration = readDeclaration(row, 4)
@@ -3866,7 +3841,7 @@ export function getPropertyDefinitions(ctx: Ctx): PropertyDefinition[] {
 }
 
 export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition {
-  const row = rawRows(
+  const row = rawAll(
     ctx.db,
     'SELECT pd.id, b.content, pd.type, pd.multi, pd.values_mode, pd.suggest_saved, ' +
       'pd.created_at, pd.updated_at, pd.default_value, pd.set_by, pd.inverse_name, pd.part_of, pd.from_parent, ' +
@@ -3874,7 +3849,7 @@ export function getPropertyDefinition(ctx: Ctx, id: string): PropertyDefinition 
       'FROM property_definitions pd ' +
       'CROSS JOIN blocks b ON b.id = pd.id ' +
       'WHERE pd.id = ?',
-    [id],
+    id,
   )[0]
   if (row === undefined) {
     throw AppError.notFound(id)
