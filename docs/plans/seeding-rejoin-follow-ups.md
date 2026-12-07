@@ -618,6 +618,28 @@ None. Every choice above is the from-scratch design or follows from a rule alrea
 
 - Attachments are not cleared while another computer is apart (#1353's hold already blocks it). Decide whether the writer may clear them once the apart computer's lineage is known to be newer.
 
+## Built (2026-12-07)
+
+Shipped on main in four commits, each with its failing-first tests:
+
+| Step | Commit | What |
+|---|---|---|
+| 1 | `f53e221e` | #1390: the lineage fixed as the seed begins; `setLineage`; the seed's end logged; the probe reads it |
+| 2 | `e49e8c3f` | #1391: a log names its lineage (`ALG2`); the three readers take only their own lineage's logs |
+| 3 | `fe47687b` | #1392, part 1: a base kept online only is asked for, joined once downloaded, and kept by the writer |
+| 4 | this commit | #1392: device files and logs kept online only; the wait and the rejoin wait for the logs past the base |
+
+Where the build left the plan:
+
+- Step 2: the head checks in `importLog` and `unheardDevices` are small helpers (`otherLineage`), which keeps each under ESLint's cognitive-complexity limit.
+- Step 4: the open's job (`open-job.ts`) joins no base while a log past it is kept online only, and the wait holds it. Without this the first open of a computer new to the folder joined in the job before the wait read the folder, and `open-offload.test.ts`'s case failed.
+- Step 4: `devices-away.test.ts` (3) uses a dataless log. With a placeholder the old code never listed the log, so the case could not fail first.
+- Step 4: the `open-offload.test.ts` case needs no extra write on the first computer: its log of the day the base names already counts, since `logsAwayPast` is inclusive.
+- Step 4: `e2e/opening-base.spec.ts` collects the app's lines from its launch (`second()`), and its new test accepts either Aleph's ask line or the system's refusal for a folder outside iCloud.
+- Step 1: `e2e/seeded-apart-rejoin.spec.ts` skips a base whose manifest is still to be written.
+
+Measured outcome: the unit checks of each step pass (step 4's: 366 of 366, the devices walks and `writer-role.test.ts` among them), and `e2e/seeded-apart-rejoin.spec.ts` and `e2e/opening-base.spec.ts` pass on a scratch build, 6 of 6. The devices probe at 10k and 100k (decision 20) is owed: it needs a quiet window.
+
 ## Measured on 2026-12-07 (main at 6943e396)
 
 - `pnpm test:guarded` on `devices-seeded-apart`, `folder`, `devices-joining`, `role`, `take-line` and `store` tests: 61 of 61 pass, 3.0 s.

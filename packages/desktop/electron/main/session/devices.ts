@@ -115,8 +115,11 @@ export function installDevices(s: SessionOpen): void {
       startRejoin(rejoin)
       return true
     }
-    if (s.role.apart) s.takeLine.holding()
-    else s.takeLine.release()
+    if (s.role.apart) {
+      // The older lineage's base, asked for where a sync service keeps it online only (#1392).
+      document.folder.askForBases(document.lineage())
+      s.takeLine.holding()
+    } else s.takeLine.release()
     return false
   }
 

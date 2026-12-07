@@ -1,11 +1,24 @@
 // The base in the folder as a computer about to join finds it (backlog #1346): whole only once every pack its
 // manifest names is there at the size the manifest gives it; a base whose packs are still arriving reads as none.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
+import { askCloudForFile, downloadByReading, isOnlineOnly } from '../platform.js'
+import { download, evict, placeholderOf } from '../../../test-support/icloud-placeholders.js'
+import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../../test-support/dataless-files.js'
 import { DocumentFolder, type BaseManifest } from './folder.js'
+
+// A file whose bytes are online only, which a read downloads (#1392, as #1399's).
+vi.mock('node:fs', async (original) => (await import('../../../test-support/dataless-files.js')).withDataless(await original<typeof import('node:fs')>()))
+vi.mock('../platform.js', async (original) => ({
+  ...(await original<typeof import('../platform.js')>()),
+  askCloudForFile: vi.fn(),
+  isOnlineOnly: vi.fn(),
+  downloadByReading: vi.fn(),
+}))
 
 const PACKS = 64
 
@@ -15,11 +28,19 @@ let folder: DocumentFolder
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'aleph-document-folder-'))
   folder = new DocumentFolder(root, 'device-a')
+  vi.mocked(isOnlineOnly).mockImplementation(isMadeDataless)
 })
 
 afterEach(() => {
   rmSync(root, { recursive: true, force: true })
+  forgetDataless()
+  vi.mocked(askCloudForFile).mockReset()
+  vi.mocked(isOnlineOnly).mockReset()
+  vi.mocked(downloadByReading).mockReset()
 })
+
+/** A turn: `askAway` sends the files met in one turn together. */
+const aTurn = () => Promise.resolve()
 
 const documentDir = () => join(root, '.aleph', 'document')
 const packPath = (version: string, pack: number) => join(documentDir(), version, `pack-${String(pack).padStart(2, '0')}.loro`)
@@ -125,6 +146,92 @@ describe('finishBase', () => {
     const older = writeBase('20261102T000000Z-aaaaaaaa', '11', 1000)
     expect(existsSync(join(documentDir(), newer.version))).toBe(false)
     expect(readdirSync(documentDir())).toEqual([older.version])
+  })
+})
+
+describe('a base a sync service keeps online only (#1392)', () => {
+  it('a base whose packs iCloud keeps as placeholders reads as arriving, counting the packs downloaded, and is asked for', async () => {
+    const manifest = writeBase('20261101T000000Z-aaaaaaaa')
+    const two = [packPath(manifest.version, 3), packPath(manifest.version, 40)]
+    for (const p of two) evict(p)
+    expect(folder.baseState()).toEqual({ kind: 'arriving', here: PACKS - 2, total: PACKS })
+    folder.askForBases(null)
+    await aTurn()
+    expect(askCloudForFile).toHaveBeenCalledTimes(1)
+    expect(askCloudForFile).toHaveBeenCalledWith(...two)
+    for (const p of two) download(p)
+    expect(folder.baseState()).toEqual({ kind: 'whole', manifest })
+  })
+
+  it('a dataless pack reads as arriving, is asked for by a read of its own, and nothing here reads it', async () => {
+    const manifest = writeBase('20261101T000000Z-aaaaaaaa')
+    const pack = packPath(manifest.version, 7)
+    makeDataless(pack)
+    expect(folder.baseState()).toEqual({ kind: 'arriving', here: PACKS - 1, total: PACKS })
+    folder.askForBases(null)
+    await aTurn()
+    expect(downloadByReading).toHaveBeenCalledWith(pack)
+    expect(downloadReads(pack)).toBe(0)
+    materialize(pack)
+    expect(folder.baseState()).toEqual({ kind: 'whole', manifest })
+  })
+
+  it('the writer counts its base kept online only as its own, and a newer base keeps an older lineage’s kept one', () => {
+    const older = writeBase('20261101T000000Z-aaaaaaaa', '11', 1000)
+    for (let p = 0; p < PACKS; p++) evict(packPath(older.version, p))
+    expect(folder.latestBase({ seed: '11', at: 1000 })).toEqual(older)
+    writeBase('20261102T000000Z-bbbbbbbb', '22', 2000)
+    expect(existsSync(join(documentDir(), older.version)), 'the older lineage’s base, kept online only').toBe(true)
+  })
+
+  it('a manifest iCloud keeps online only is asked for, and the base reads as arriving with no total', async () => {
+    const manifest = writeBase('20261101T000000Z-aaaaaaaa')
+    const file = join(documentDir(), manifest.version, 'manifest.json')
+    evict(file)
+    expect(folder.baseState()).toEqual({ kind: 'arriving', here: 0, total: null })
+    await aTurn()
+    expect(askCloudForFile).toHaveBeenCalledWith(file)
+  })
+})
+
+describe('device files and logs a sync service keeps online only (#1392)', () => {
+  const zone = 'UTC'
+  const today = Date.UTC(2026, 10, 5, 12)
+
+  it('a device file kept online only reads as none, is asked for, and is never written over', async () => {
+    const other = new DocumentFolder(root, 'device-b')
+    other.writeDevice({ name: 'Another Mac', kind: 'desktop' })
+    const theirs = join(root, '.aleph', 'devices', 'device-b', 'device.json')
+    evict(theirs)
+    expect(folder.readDevice('device-b')).toBeNull()
+    await aTurn()
+    expect(askCloudForFile).toHaveBeenCalledWith(theirs)
+    folder.writeDevice({ name: 'Mac', kind: 'desktop' })
+    const mine = join(root, '.aleph', 'devices', 'device-a', 'device.json')
+    evict(mine)
+    folder.writeDevice({ name: 'Mac', kind: 'desktop', seed: '42', seededAt: 7 })
+    expect(existsSync(mine), 'a device file written beside its placeholder').toBe(false)
+    expect(existsSync(placeholderOf(mine))).toBe(true)
+  })
+
+  it('a log iCloud keeps as a placeholder is listed away at size 0, and removing it removes the placeholder', () => {
+    folder.append([[3, new Uint8Array([1])]], today, zone, '7')
+    const { path, day } = folder.logFile(today, zone)
+    evict(path)
+    expect(folder.logs()).toEqual([{ day, path, size: 0, mtime: 0, away: CLOUD_ONLY_CODE }])
+    folder.removeLog(path)
+    expect(existsSync(placeholderOf(path))).toBe(false)
+    expect(folder.logs()).toEqual([])
+  })
+
+  it('a dataless log is listed away at its size and time, and nothing reads it', () => {
+    folder.append([[3, new Uint8Array([1])]], today, zone, '7')
+    const { path, day } = folder.logFile(today, zone)
+    makeDataless(path)
+    const { size, mtime } = folder.logFile(today, zone)
+    expect(size).toBeGreaterThan(0)
+    expect(folder.logs()).toEqual([{ day, path, size, mtime, away: ONLINE_ONLY_CODE }])
+    expect(downloadReads(path)).toBe(0)
   })
 })
 

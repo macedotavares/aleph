@@ -13,6 +13,8 @@ import { DocumentFolder } from './document/folder.js'
 import { runRejoinImport } from './document/rejoin.js'
 import { runTakeImport } from './document/take-import.js'
 import { runOpenJob } from './open-job.js'
+import { askCloudForFile } from './platform.js'
+import { download, evict } from '../../test-support/icloud-placeholders.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { writeFolderText } from './org-sync/test-support.js'
 import { createBlock } from './services/block-edits.js'
@@ -21,6 +23,8 @@ import { createWorkspaceSession, type WorkspaceSession } from './workspace-sessi
 import type { JobProgress, JobResult, WorkspaceJob, WorkspaceJobs } from './workspace-jobs.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
+// iCloud asked for a file it keeps online only (#1392): a test downloads what it asks for.
+vi.mock('./platform.js', async (original) => ({ ...(await original<typeof import('./platform.js')>()), askCloudForFile: vi.fn() }))
 
 const NOTE = 'aa000000-0000-4000-a000-000000000001'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -45,7 +49,18 @@ afterEach(() => {
   session?.close()
   session = null
   rmSync(root, { recursive: true, force: true })
+  vi.mocked(askCloudForFile).mockReset()
 })
+
+/** The packs of every base in the folder, each made a placeholder as iCloud's macOS 13 leaves a file it keeps online only, and iCloud's download of each file asked for. */
+function evictBases(): string[] {
+  const packs = globSync(join(folder, '.aleph', 'document', '*', 'pack-*.loro'))
+  for (const pack of packs) evict(pack)
+  vi.mocked(askCloudForFile).mockImplementation((...files: string[]) => {
+    for (const file of files) download(file)
+  })
+  return packs
+}
 
 const status = (dir = folder): WorkspaceStatus => ({ path: join(dir, 'home.org'), dir, status: 'ready' })
 
@@ -416,7 +431,8 @@ describe('the first open through the jobs process', () => {
     expect(statuses.at(-1)?.progress).toBeUndefined()
   })
 
-  it('a computer that seeded apart joins again through the take job, and the window hears it as a device take (#1378)', async () => {
+  /** A computer seeds apart while the base is away, then `bringBack` puts the base back, and it joins the first computer's document again. */
+  async function seededApartThenBack(bringBack: (documentDir: string, held: string) => void): Promise<void> {
     // The base held away: the second computer must not wait on it, and seeds its own document.
     vi.stubEnv('ALEPH_BASE_WAIT_MS', '0')
     try {
@@ -439,7 +455,7 @@ describe('the first open through the jobs process', () => {
       await ready(sC)
       expect(c.ran.some(j => j.kind === 'take')).toBe(false)
       // The base arrives, then A writes again: C hears A's log and joins A's document.
-      renameSync(join(root, 'held-base'), documentDir)
+      bringBack(documentDir, join(root, 'held-base'))
       createBlock(aCtx, 'Written on the first after the second came', null, HOME, positionAfterLast(aCtx.db, HOME))
       a.flush()
       const cCtx = sC.getCtx()
@@ -457,6 +473,21 @@ describe('the first open through the jobs process', () => {
     } finally {
       vi.unstubAllEnvs()
     }
+  }
+
+  it('a computer that seeded apart joins again through the take job, and the window hears it as a device take (#1378)', async () => {
+    await seededApartThenBack((documentDir, held) => {
+      renameSync(held, documentDir)
+    })
+    expect(askCloudForFile, 'nothing kept online only, nothing asked for').not.toHaveBeenCalled()
+  }, 60_000)
+
+  it('an apart computer asks for an older base iCloud keeps online only, and joins it once downloaded (#1392)', async () => {
+    await seededApartThenBack((documentDir, held) => {
+      renameSync(held, documentDir)
+      expect(evictBases().length).toBeGreaterThan(0)
+    })
+    expect(askCloudForFile).toHaveBeenCalled()
   }, 60_000)
 })
 
@@ -533,6 +564,32 @@ describe('a computer new to the folder waits for the base (#1365, #1378)', () =>
     const join_ = statuses.findIndex(s => s.progress?.phase === 'join')
     expect(join_, 'the join ran in the job').toBeGreaterThan(statuses.findIndex(s => s.progress?.phase === 'base'))
     expect(await seedOfB(a.device), 'B joined A’s document').toBe(a.seed)
+  }, 30_000)
+
+  it('asks for a base iCloud keeps online only, and joins it before its limit (#1392)', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '10000')
+    const a = await firstWithBase()
+    expect(evictBases().length).toBeGreaterThan(0)
+    const { b } = second()
+    await ready(b)
+    expect(askCloudForFile).toHaveBeenCalled()
+    expect(await seedOfB(a.device), 'B joined A’s document').toBe(a.seed)
+  }, 30_000)
+
+  it('waits while another device’s log past the base is kept online only, and asks for it (#1392)', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '10000')
+    await firstWithBase()
+    const [device] = probe().others()
+    const log = device === undefined ? undefined : probe().logs(device).at(-1)?.path
+    if (log === undefined) throw new Error('computer A left no log')
+    evict(log)
+    vi.mocked(askCloudForFile).mockImplementation((...files: string[]) => {
+      for (const file of files) download(file)
+    })
+    const { b, statuses } = second()
+    await ready(b)
+    expect(baseHeard(statuses), 'it waited for the log').toBe(true)
+    expect(askCloudForFile).toHaveBeenCalledWith(log)
   }, 30_000)
 
   it('skipped, it starts its own document at once', async () => {

@@ -20,6 +20,7 @@ import { nameChanges, noNames } from './applier.js'
 import { newPeer } from './device.js'
 import { DocumentFolder, type DocumentRecord, type LogFile } from './folder.js'
 import { sameSeed } from './lineage.js'
+import { askAway } from '../workspace-folder.js'
 import { loro, type Loro } from './loro.js'
 import type { SettingsRow } from './reader.js'
 import { BucketStore, DOCUMENT_DB, type Heard } from './store.js'
@@ -98,6 +99,11 @@ export function* unheardLogs(folder: DocumentFolder, store: BucketStore): Genera
     for (const log of folder.logs(device)) {
       const was = store.heard(device, log.day)
       if (was !== undefined && was.size === log.size && was.mtime === log.mtime) continue
+      // Kept online only (#1392): asked for, and taken once back; a placeholder heard before is left alone.
+      if (log.away !== undefined) {
+        if (was === undefined || log.size > 0) askAway(log.path, log.away)
+        continue
+      }
       let got: ReturnType<DocumentFolder['readLogFrom']>
       try {
         const head = folder.logHead(log.path)

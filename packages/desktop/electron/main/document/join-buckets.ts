@@ -4,6 +4,7 @@
 import type { BucketStore } from './store.js'
 import type { BaseManifest, DocumentFolder, LogFile } from './folder.js'
 import { sameSeed } from './lineage.js'
+import { askAway } from '../workspace-folder.js'
 import type { Loro } from './loro.js'
 
 /**
@@ -56,6 +57,11 @@ function importLog(
   at: { device: string; log: LogFile; based: Map<number, Loro.OpId[]>; hear: (device: string, bytes: Uint8Array) => void; seed: string },
 ): number {
   const { device, log, based } = at
+  // Kept online only (#1392): asked for, with no heard row, so the next take reads it once back.
+  if (log.away !== undefined) {
+    askAway(log.path, log.away)
+    return 0
+  }
   const other = device !== folder.device
   let got: ReturnType<DocumentFolder['readLogFrom']>
   try {

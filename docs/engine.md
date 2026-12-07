@@ -142,6 +142,29 @@ it: the open's settle, the session's next write and the places' groups leave it,
 write it at their next write once it is back. The settings file read with no session
 open reads it as unreadable, and writes nothing.
 
+The same rule holds for `.aleph/document/` and `.aleph/devices/` (#1392,
+`document/folder.ts`):
+- A base is whole only when every pack is on disk at its size and downloaded. It is
+  kept when each pack is either that or kept online only (a placeholder, or a dataless
+  file at its size). Joining and rejoining need whole: a read of a dataless pack would
+  download it inside the reader. `baseState` reports a kept base as arriving, counting
+  the packs downloaded, and never asks.
+- The writer counts a kept base of its own lineage (`latestBase(lineage)`), so it writes
+  no new base when iCloud evicts its packs, and `finishBase` keeps an older lineage's
+  kept base.
+- The two that wait on a base ask for it (`askForBases`): the first open's wait, each
+  second, and an apart computer, at each role tick.
+- The wait and the rejoin also wait for the other devices' logs past the base that are
+  kept online only (`logsAwayPast`, from the day the base names for each device,
+  inclusive), and ask for them: a join without them would show older text until a take.
+  The open's job joins no base while one is away, and the wait holds it.
+- A device file kept online only reads as none and is asked for, and its owner writes
+  nothing over its own.
+- A log kept online only is listed with `away` (a placeholder at size 0 and time 0, a
+  dataless log at its own), asked for, and taken once back; one heard before it was
+  evicted is left alone. An own past log kept online only is not folded, and
+  `removeLog` removes a placeholder with its log.
+
 A window's check of the settings file (backlog #1403, `checkSettings` in
 `workspace-files.ts`), at its boot and at each focus, on the computer that writes
 the files, takes an edit made in the file by hand by the open's rules. It stamps
@@ -184,7 +207,10 @@ The rules this area keeps, and the tests that hold them:
 - **A file in `.aleph/` kept online only** (`workspace-files.test.ts`,
   `workspace-trash.test.ts`, `graph-places.test.ts`, `workspace-settings.test.ts`,
   their #1400 and #1399 cases): a new reader of a file in `.aleph/` reads it through
-  `readText`, and a new writer writes nothing over a file it read as `away`.
+  `readText`, and a new writer writes nothing over a file it read as `away`. The
+  bases, device files and logs follow the same rule (#1392; `folder.test.ts`,
+  `devices-away.test.ts`, `devices-seeded-apart.test.ts`, `open-offload.test.ts`,
+  `e2e/opening-base.spec.ts`).
 - **The window's check of the settings file** (`workspace-files.test.ts`'s #1403
   cases, `e2e/workspace-settings.spec.ts`'s hand edit at focus): an edit made by
   hand reaches the index at the next check whatever the index holds, by the open's
@@ -1220,6 +1246,8 @@ The rules this area keeps, and the tests that hold them:
   both computers after a rejoin in every test. A computer still seeding is
   apart from its first tick beside an older lineage: it takes no role and
   writes no base (#1390; `devices-seeded-apart.test.ts`, `writer-role.test.ts`).
+  A base, a log past it or a device file a sync service keeps online only is
+  asked for and waited for, never read here (#1392; the `.aleph/` copies above).
   A document takes only its own lineage's logs; another's is heard at offset 0
   and read from its start once it changes; a log from before #1391 belongs to
   any (#1391; `folder.test.ts`, `devices-seeded-apart.test.ts`,

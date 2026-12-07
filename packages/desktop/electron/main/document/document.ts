@@ -1439,7 +1439,7 @@ export class WorkspaceDocument {
   private foldPastDays(): void {
     const today = this.folder.logFile(this.now(), this.opts.zone).day
     for (const log of this.folder.logs()) {
-      if (log.day >= today || this.folded.has(log.day)) continue
+      if (log.day >= today || this.folded.has(log.day) || log.away !== undefined) continue
       if (!this.folder.isFolded(log.path)) {
         const { records, seed } = this.folder.readLog(log.path)
         if (records.length > 0) this.folder.writeFolded(log.path, foldRecords(this.store, records), seed)

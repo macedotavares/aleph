@@ -4,6 +4,7 @@
 // own. The person can skip the wait; the open then seeds, and joins the base once it is whole (`document/rejoin.ts`).
 
 import type { OpeningProgress } from '@aleph/shared'
+import { askAway } from './workspace-folder.js'
 import { documentSeeded } from './document/document.js'
 import { DocumentFolder } from './document/folder.js'
 import type { OpenedByJob } from './open-job.js'
@@ -23,8 +24,18 @@ export function baseComing(dir: string, folder: string, device: string): BaseCom
     if (documentSeeded(dir)) return { kind: 'none' }
     const probe = new DocumentFolder(folder, device)
     const state = probe.baseState()
-    if (state.kind === 'whole') return { kind: 'whole' }
-    if (state.kind === 'arriving') return { kind: 'arriving', here: state.here, total: state.total }
+    if (state.kind === 'whole') {
+      // The logs past the base come with it (#1392).
+      const away = probe.logsAwayPast(state.manifest)
+      if (away.length === 0) return { kind: 'whole' }
+      for (const [file, code] of away) askAway(file, code)
+      return { kind: 'arriving', here: state.manifest.packs, total: state.manifest.packs + away.length }
+    }
+    if (state.kind === 'arriving') {
+      // A base a sync service keeps online only, asked for (#1392).
+      probe.askForBases(null)
+      return { kind: 'arriving', here: state.here, total: state.total }
+    }
     return probe.others().some((d) => probe.readDevice(d)?.kind !== 'phone') ? { kind: 'devices' } : { kind: 'none' }
   } catch (err) {
     // why: a probe that only decides whether the open waits; anything unreadable opens at once, as before the wait.

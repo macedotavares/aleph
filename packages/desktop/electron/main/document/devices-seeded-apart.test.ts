@@ -7,7 +7,7 @@
 // the first computer's base is whole again it joins it, its own edits since its seed made again (`rejoin.ts`). These
 // tests hold the fix of #1378.
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { hostTimeZone } from '@aleph/shared'
@@ -27,6 +27,15 @@ import { differences, indexState } from './test-support.js'
 import { exchange, settled, withDevices, type Device } from '../../../test-support/devices.js'
 import { PERSON, PROJECT, STEP } from '../../../test-support/writer-workspace.js'
 import { listRowsApart } from '../../../test-support/list-rows.js'
+import { download, evict } from '../../../test-support/icloud-placeholders.js'
+import { askCloudForFile } from '../platform.js'
+
+// iCloud asked for a file it keeps online only (#1392).
+vi.mock('../platform.js', async (original) => ({ ...(await original<typeof import('../platform.js')>()), askCloudForFile: vi.fn() }))
+
+afterEach(() => {
+  vi.mocked(askCloudForFile).mockReset()
+})
 
 const content = (d: Device, id: string) => d.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id)
 const withContent = (d: Device, text: string) => d.ctx.db.prepare('SELECT count(*) FROM blocks WHERE content = ?').pluck().get(text) as number
@@ -259,6 +268,19 @@ describe('a computer new to the workspace that finds no base, seeding apart from
       expect(pendingIn(c), 'buckets pending on the new computer, after the rejoin').toEqual([])
       expect(content(a, STEP)).toBe(SECOND)
     })
+  }, 120_000)
+
+  it('waits to join again while a log past the base is kept online only, and asks for it (#1392)', async () => {
+    await seededApart(({ a, c, putBack }) => {
+      const version = putBack()
+      const log = a.doc.folder.logs().at(-1)?.path ?? ''
+      evict(log)
+      expect(c.doc.rejoinDue(), 'a log past the base still to come').toBeNull()
+      download(log)
+      expect(c.doc.rejoinDue()?.version).toBe(version)
+    })
+    await Promise.resolve()
+    expect(askCloudForFile).toHaveBeenCalled()
   }, 120_000)
 
   it('retires its old log, and the first computer takes the edit it made again', async () => {
