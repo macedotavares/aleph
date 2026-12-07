@@ -4094,9 +4094,6 @@
     "@typescript-eslint/consistent-generic-constructors": {
       "count": 2
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 2
     },
@@ -5907,9 +5904,6 @@
   "packages/desktop/electron/main/writer-role.test.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 9

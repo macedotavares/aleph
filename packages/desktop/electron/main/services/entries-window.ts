@@ -56,12 +56,12 @@ export async function readEntriesWindowsKept(ctx: Ctx, reads: readonly EntriesWi
     first = false
   }
   for (const at of byList.values()) {
-    const list = reads[present(at[0])]!.list
+    const list = present(reads[present(at[0])]).list
     if (list.kind === 'field' || list.kind === 'named') {
       for (const i of at) {
         await turn()
         await holdersReady(ctx, [list.blockId])
-        out[i] = (await inLine(ctx, () => readEntriesWindows(ctx, [present(reads[i])])))[0]!
+        out[i] = present((await inLine(ctx, () => readEntriesWindows(ctx, [present(reads[i])])))[0])
       }
     } else {
       await turn()
