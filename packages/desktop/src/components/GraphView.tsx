@@ -25,6 +25,7 @@ import { installLabels } from './graph-view/labels.js'
 import { installLayoutLocal } from './graph-view/layout-local.js'
 import { installLayoutWhole } from './graph-view/layout-whole.js'
 import { installSnapshot } from './graph-view/snapshot.js'
+import { BackdropMirror } from './BackdropMirror.js'
 import { ConfirmDialog } from './ConfirmDialog.js'
 import '../styles/graph.css'
 import { EmptyState } from './EmptyState.js'
@@ -123,6 +124,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
   // When the last picture has faded: a local graph's travel starts then.
   const pictureEndsRef = useRef(0)
   const pictureCanvasRef = useRef<HTMLCanvasElement>(null)
+  const mirrorRef = useRef<HTMLDivElement>(null)
   // The places of the scene built last, by slot, as they stand: where a
   // local graph's nodes start.
   const lastSceneRef = useRef<ShownScene | null>(null)
@@ -195,6 +197,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
       canvasRef,
       glCanvasRef,
       pictureCanvasRef,
+      mirrorRef,
       shownRef,
       tagColorsRef,
       tuningRef,
@@ -336,6 +339,7 @@ export function GraphView({ focusBlockId = null, shown = true }: GraphViewProps 
         aria-label={graph ? `Graph of ${graph.slots.length} nodes and ${graph.source.length} edges` : 'Graph'}
       />
       <canvas ref={pictureCanvasRef} className="graph-picture" aria-hidden="true" />
+      <BackdropMirror host=".graph-backdrop" className="graph-mirror" mirrorRef={mirrorRef} />
       {askingReset && (
         <ConfirmDialog
           title="Reset the layout?"

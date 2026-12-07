@@ -4313,6 +4313,19 @@ span.file-chip-thumb {
   opacity: 1;
 }
 
+/* Across a view's fade (D45) the band lies over the live window, where the
+   Graph's and the Map's backdrops hold a copy of their frame: frosting that
+   copy from the fade's first frame, the band arrives at once, and on its
+   way out holds until the backdrop has faded, then goes over `quick`. A
+   band half there showed the copy sharp through it (backlog 74). */
+.view-fading .main-titlebar[data-chrome='frosted']::before {
+  transition: left var(--motion-travel) var(--ease-spring);
+}
+
+.view-fading .main-titlebar[data-chrome='clear']::before {
+  transition-delay: var(--motion-slow), 0s;
+}
+
 /* The sticky trail holds under the buttons: the band takes its line, one
    band, and what the browser scrolls to stops under it. A trail with
    controls takes the room under them too. */
@@ -4778,6 +4791,36 @@ span.file-chip-thumb {
      the main column, doesn't flash over the sidebar on its way in or out
      (your Inbox, 2026-11-13). */
   clip-path: inset(var(--chrome-band) 0 0 var(--fade-left, 0px));
+}
+
+/* A full-window view's frame in its backdrop (`BackdropMirror`, the Graph's
+   and the Map's), what the bars frost while the pictures are cut under them
+   (backlog 74). The sidebar's glass frosts nothing while the backdrop fades:
+   measured in a hidden window, a backdrop under 1 in opacity came
+   through it sharp. So for the
+   fade the sidebar's filter is off, and the backdrop holds the frame frosted
+   as the filter frosts it, cut at the sidebar's edge: the same picture
+   whether the glass would have worked or not. */
+.backdrop-mirror,
+.backdrop-mirror canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.backdrop-mirror-frost {
+  visibility: hidden;
+  filter: saturate(180%) blur(20px);
+  clip-path: inset(0 calc(100% - var(--fade-left, 0px)) 0 0);
+}
+
+.view-fading .backdrop-mirror-frost {
+  visibility: visible;
+}
+
+.view-fading .sidebar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* Keep the scrollbar out of the chrome. The scroll box now runs to the top of

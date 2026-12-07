@@ -2,9 +2,9 @@
 // (TASKS.md, Graph, 01a200e2; a recording of 2026-11-22: the dots showed
 // sharp behind the panel's rows, and the blur landed 283 ms later). Its
 // backdrop filter frosts nothing inside a view fade's pictures (D45), which
-// carry it into and out of the graph, nor under the first build's fade, an
-// opacity on `.graph-view`. For those 280 ms the panel draws its frost
-// itself (graph.css, `.graph-controls::before`).
+// carry it into and out of the graph: for those 280 ms the panel draws its
+// frost itself (graph.css, `.graph-controls::before`). The first build's
+// fade is the canvases' alone (backlog 74), so the live glass frosts it.
 //
 // Read from pixels with every animation paused 100 ms into the fade: the
 // panel's rows hidden, so what shows inside its box is the glass alone, and
@@ -15,7 +15,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { waitForGraph } from './graph.js'
+import { waitForGraph, zoomTo } from './graph.js'
 import { colourDistance, type Rgb } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 
@@ -75,22 +75,22 @@ const probeCss = (page: Page, text: string) => page.evaluate((text) => {
   el.textContent = text
 }, text)
 
-/** Waits for the view's fade, or the graph's first build's, and pauses every animation 100 ms into it. */
-async function pauseInFade(page: Page, which: 'view' | 'first build'): Promise<void> {
+/** Waits for the view's fade, or the graph's first build's, and pauses every animation `at` ms into it. */
+async function pauseInFade(page: Page, which: 'view' | 'first build', at = 100): Promise<void> {
   await page.waitForFunction((which) => document.getAnimations().some((a) => {
     const e = a.effect as KeyframeEffect | null
     return which === 'view'
       ? e?.pseudoElement === '::view-transition-group(main-view)'
-      : (a as CSSAnimation).animationName === 'aleph-fade-in' && (e?.target as Element | null)?.classList.contains('graph-view') === true
+      : (a as CSSAnimation).animationName === 'aleph-fade-in' && (e?.target as Element | null)?.classList.contains('graph-canvas') === true
   }), which, { polling: 'raf', timeout: 15_000 })
-  await page.evaluate(() => {
+  await page.evaluate((at) => {
     for (const a of document.getAnimations()) {
       // A scroll-driven animation keeps no time to set.
       if (!(a.timeline instanceof DocumentTimeline)) continue
       a.pause()
-      a.currentTime = 100
+      a.currentTime = at
     }
-  })
+  }, at)
 }
 
 /** The panel's glass, its rows hidden, and the scene under it with the panel gone. */
@@ -212,6 +212,117 @@ for (const theme of ['light', 'dark'] as const) {
       const shown = colourDistance(withFrost, without)
       if (process.env.GLASS_REPORT) console.log(theme, JSON.stringify({ withFrost, without, shown }))
       expect(shown, `the frost of the hidden panel paints in the fade: ${JSON.stringify({ withFrost, without })}`).toBeLessThan(0.005)
+    } finally {
+      await ws.close()
+    }
+  })
+}
+
+/** The mean step, over every channel, between two screenshots of one size, pixel by pixel. */
+async function difference(page: Page, a: Buffer, b: Buffer): Promise<number> {
+  return page.evaluate(async ([a64, b64]) => {
+    const read = async (b64: string) => {
+      const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const g = canvas.getContext('2d')
+      if (g === null) throw new Error('no 2d context')
+      g.drawImage(bitmap, 0, 0)
+      return g.getImageData(0, 0, bitmap.width, bitmap.height).data
+    }
+    const [da, db] = [await read(a64), await read(b64)]
+    let sum = 0
+    let n = 0
+    for (let i = 0; i < da.length; i += 4) {
+      for (let c = 0; c < 3; c++) sum += Math.abs((da[i + c] ?? 0) - (db[i + c] ?? 0))
+      n++
+    }
+    return sum / n
+  }, [a.toString('base64'), b.toString('base64')] as const)
+}
+
+// The top bar and the sidebar frost what lies behind them. While a view's
+// fade carries the graph in or out, the main column is a picture cut at
+// both bars (D45), so behind them the live window shows the graph's
+// backdrop alone: a flat colour, and the bars took the graph's look only as
+// the fade ended, into the graph, or at once on the way out (backlog 74,
+// your report on your build: the frost about 100 ms late). The backdrop now
+// holds the scene's frame, as the Map's does, frosted under the sidebar as
+// its glass frosts it (`BackdropMirror`). Read from pixels: each bar at the
+// fade's last frame into the graph and at its first out of it, against the
+// bar over the graph at rest. Measured before the fix: 9 to 11 levels off
+// in both themes, the bars over the Notebook's ground. The sidebar's native
+// material can't show in a hidden window; the web glass over it can.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the bars frost the graph from the first frame of a fade into it and out of it, in the ${theme} theme`, async () => {
+    const ws = await launchWith(ORG)
+    const { page } = ws
+    try {
+      await gotoSection(page, 'Notebook')
+      await page.evaluate((t) => {
+        document.documentElement.setAttribute('data-theme', t)
+      }, theme)
+      await sidebar(page, 'Graph').click()
+      await waitForGraph(page)
+      await page.waitForTimeout(3000)
+      // Close in, so the scene reaches under both bars.
+      const view = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+      await page.mouse.move(view.width / 2, view.height / 2)
+      await zoomTo(page, 2.5)
+      // The pointer off the scene, where the sidebar's clicks leave it: a
+      // node under it dims the rest.
+      await sidebar(page, 'Graph').hover()
+      await page.waitForTimeout(800)
+
+      const side = await page.locator('aside.sidebar').boundingBox()
+      if (side === null) throw new Error('no sidebar')
+      const band = await page.evaluate(() => document.querySelector('.main-titlebar')?.getBoundingClientRect().bottom ?? 0)
+      const edge = Math.ceil(side.x + side.width)
+      // The top bar past its buttons, short of the panel; the sidebar's
+      // lower half, which holds no rows.
+      const regions = {
+        top: { x: edge + 8, y: 2, width: view.width - edge - 300, height: Math.floor(band) - 4 },
+        side: { x: 8, y: Math.floor(view.height / 2), width: Math.floor(side.width) - 16, height: Math.floor(view.height / 2) - 60 },
+      }
+      const shoot = async () => ({ top: await page.screenshot({ clip: regions.top }), side: await page.screenshot({ clip: regions.side }) })
+      const pause = async (at: number) => {
+        await pauseInFade(page, 'view', at)
+        await page.waitForTimeout(50)
+      }
+
+      const rest = await shoot()
+      await sidebar(page, 'Notebook').click()
+      await pause(1)
+      const out = await shoot()
+      await resume(page)
+      await page.waitForTimeout(1200)
+      const notebook = await shoot()
+      await sidebar(page, 'Graph').click()
+      await pause(279)
+      const into = await shoot()
+      await resume(page)
+
+      const report: Record<string, { scene: number; out: number; into: number }> = {}
+      for (const bar of ['top', 'side'] as const) {
+        report[bar] = {
+          scene: await difference(page, notebook[bar], rest[bar]),
+          out: await difference(page, out[bar], rest[bar]),
+          into: await difference(page, into[bar], rest[bar]),
+        }
+      }
+      const text = JSON.stringify(report)
+      if (process.env.GLASS_REPORT) console.log(theme, text)
+      for (const bar of ['top', 'side'] as const) {
+        const r = report[bar]
+        expect(r?.scene, `the graph shows under the ${bar} bar: ${text}`).toBeGreaterThan(3)
+        // The bar over the graph's own frame, a level or so off. Under the
+        // sidebar the frost is the copy's own filter, whose blur meets the
+        // sidebar's edge as the glass's doesn't: up to 3 levels off there
+        // (measured 1.0 to 2.8), against 9 to 12 before.
+        const most = bar === 'top' ? 1.5 : 3.5
+        expect(r?.out, text).toBeLessThan(most)
+        expect(r?.into, text).toBeLessThan(most)
+      }
     } finally {
       await ws.close()
     }

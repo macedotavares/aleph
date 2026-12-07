@@ -1,4 +1,5 @@
 import { auditFrame } from '../../lib/audit.js'
+import { copyFrame, viewFading } from '../../lib/backdrop-mirror.js'
 import { paintOverlay } from '../../lib/graph-canvas.js'
 import { NAMES_AGAIN } from '../../lib/graph-labels.js'
 import { cubicBezier, resolveGraphPaints } from '../../lib/graph-paints.js'
@@ -187,7 +188,13 @@ export function installFrames(run: GraphRun): () => void {
     auditFrame()
     // A frame the layout painted moves the badge: none is asked for it alone.
     if (run.layoutBegan !== 0 || run.shownPercent !== null) run.showProgress(now)
-    if (fading || catchingUp || laying || run.framing) requestFrame()
+    const more = fading || catchingUp || laying || run.framing
+    // The frame behind the bars (lib/backdrop-mirror.ts): copied as the
+    // scene comes to rest, and on each frame a view's fade draws, in the
+    // task that drew the GPU's canvas, which keeps its picture till then.
+    const mirror = run.mirrorRef.current
+    if (mirror !== null && (!more || viewFading())) copyFrame(mirror, [gpuCanvas, canvas])
+    if (more) requestFrame()
   }
   const resizeObserver = new ResizeObserver(() => requestFrame())
   resizeObserver.observe(container)

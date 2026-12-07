@@ -1,6 +1,7 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useState } from 'react'
+import { clearMirror, copyFrame, viewFading } from '../../lib/backdrop-mirror.js'
+import { BackdropMirror } from '../BackdropMirror.js'
 
 /**
  * The map's own picture, drawn into its backdrop (`MapBackdrop`, App.tsx).
@@ -15,43 +16,24 @@ import { createPortal } from 'react-dom'
  * map's canvas. Its fade-in is the map canvas's own (map.css).
  */
 export function MapMirror({ map, loading }: { map: MapLibreMap | null; loading: boolean }) {
-  const [host, setHost] = useState<HTMLElement | null>(null)
+  const [mirror, setMirror] = useState<HTMLDivElement | null>(null)
   useEffect(() => {
-    setHost(document.querySelector<HTMLElement>('.map-backdrop'))
-  }, [])
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const mirror = canvas.current
     if (mirror === null) return
-    // Nothing drawn yet: the backdrop's ground shows, as the map's own does.
-    const clear = () => {
-      mirror.width = 0
-      mirror.height = 0
-    }
-    clear()
+    clearMirror(mirror)
     if (map === null) return
     const copy = () => {
-      const source = map.getCanvas()
-      if (mirror.width !== source.width) mirror.width = source.width
-      if (mirror.height !== source.height) mirror.height = source.height
-      mirror.style.width = source.style.width
-      mirror.style.height = source.style.height
-      const g = mirror.getContext('2d')
-      if (g === null) return
-      g.clearRect(0, 0, mirror.width, mirror.height)
-      g.drawImage(source, 0, 0)
+      copyFrame(mirror, [map.getCanvas()])
     }
     const whileFading = () => {
-      if (document.documentElement.classList.contains('view-fading')) copy()
+      if (viewFading()) copy()
     }
     map.on('idle', copy)
     map.on('render', whileFading)
     return () => {
       map.off('idle', copy)
       map.off('render', whileFading)
-      clear()
+      clearMirror(mirror)
     }
-  }, [map, host])
-  if (host === null) return null
-  return createPortal(<canvas ref={canvas} className={`map-mirror${loading ? ' map-mirror--loading' : ''}`} aria-hidden="true" />, host)
+  }, [map, mirror])
+  return <BackdropMirror host=".map-backdrop" className={`map-mirror${loading ? ' map-mirror--loading' : ''}`} mirrorRef={setMirror} />
 }

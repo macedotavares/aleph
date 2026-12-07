@@ -72,6 +72,8 @@ export interface RunHandIns {
   readonly canvasRef: RefObject<HTMLCanvasElement>
   readonly glCanvasRef: RefObject<HTMLCanvasElement>
   readonly pictureCanvasRef: RefObject<HTMLCanvasElement>
+  /** The frame's copy in the Graph's backdrop, behind the bars (`BackdropMirror`). */
+  readonly mirrorRef: RefObject<HTMLDivElement>
   readonly shownRef: MutableRefObject<boolean>
   readonly tagColorsRef: MutableRefObject<ReturnType<typeof useTagColors>['byName']>
   readonly tuningRef: MutableRefObject<GraphTuning>

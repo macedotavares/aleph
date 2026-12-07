@@ -43,7 +43,7 @@ interface Frame {
   fading: boolean
   /** The fade's length, read off the main view's group while it runs. */
   duration: number | null
-  /** The graph's own fade (its first build) runs. */
+  /** The graph's own fade (its first build, on its canvases) runs. */
   graphFade: boolean
 }
 
@@ -61,7 +61,7 @@ async function record(page: Page, ms: number, gesture: () => Promise<void>): Pro
       const fades = document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.includes('view-transition') === true)
       const group = fades.find((a) => (a.effect as KeyframeEffect).pseudoElement === '::view-transition-group(main-view)')
       const duration = group === undefined ? null : Number(group.effect!.getTiming().duration)
-      const graphFade = document.getAnimations().some((a) => (a as CSSAnimation).animationName === 'aleph-fade-in' && ((a.effect as KeyframeEffect | null)?.target as Element | null)?.classList.contains('graph-view') === true)
+      const graphFade = document.getAnimations().some((a) => (a as CSSAnimation).animationName === 'aleph-fade-in' && ((a.effect as KeyframeEffect | null)?.target as Element | null)?.classList.contains('graph-canvas') === true)
       out.push({ title, rows, fading: fades.length > 0, duration, graphFade })
       if (performance.now() - start < ms) requestAnimationFrame(tick)
       else resolve(out)

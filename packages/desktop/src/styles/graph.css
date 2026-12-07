@@ -228,9 +228,7 @@
 
 /* The keeper (App.tsx): after its first visit the graph stays mounted and
    hides by visibility, so the scene keeps real dimensions and its camera
-   while away, and returning shows it at once. Each show fades the view in
-   over `slow` — one opacity on the container, which groups the whole
-   subtree, so the reveal is one compositor layer for its duration. */
+   while away, and returning shows it at once. */
 .graph-keeper[data-showing='false'] {
   visibility: hidden;
   pointer-events: none;
@@ -240,9 +238,52 @@
    view's fade included; one that lands inside it fades in under it, a
    little later than a view would. Every later open is the kept scene,
    which arrives under the view fade alone (D45, TASKS.md 2026-10-18): the
-   rule doesn't follow the keeper's state, so it doesn't run again. */
-.graph-keeper .graph-view:not(.graph-view--loading) {
+   rule doesn't follow the keeper's state, so it doesn't run again.
+
+   The canvases fade, and the frame's copy in the backdrop with them; the
+   panel and the count stand over them from the first frame, as the Map's
+   do (map.css). An opacity on the whole view made it the root of what the
+   panel's glass could see, and the glass frosted nothing for the fade's
+   280 ms (backlog 74). */
+.graph-keeper .graph-view:not(.graph-view--loading) > .graph-gl,
+.graph-keeper .graph-view:not(.graph-view--loading) > .graph-canvas,
+.graph-mirror {
   animation: aleph-fade-in var(--motion-slow) var(--ease-out) backwards;
+}
+
+/* The scene's frame in its backdrop (`BackdropMirror`, outliner.css;
+   graph-view/frames.ts copies it at rest and on each frame a view's fade
+   draws). While views cross-fade, the main column is a picture cut at the
+   top bar and the sidebar's edge (D45), so the live window shows under the
+   bars, the graph's backdrop alone: this copy is what they frost then, from
+   the fade's first frame, into the graph and out of it. Shown for the fade
+   alone, and under the bars alone, where the pictures are cut: the scene's
+   canvases draw on no ground of their own, so at rest a copy under them
+   would show through as the camera moves, and under the fading pictures it
+   showed sharp through the panel's frost. The frame as it is goes under the
+   top bar; under the sidebar, the frosted copy. */
+.graph-mirror {
+  inset: 0;
+}
+
+.graph-mirror canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.graph-mirror .backdrop-mirror-frame {
+  visibility: hidden;
+}
+
+/* The sidebar's glass frosts the scene on its ground: the frosted copy
+   carries the ground too, so its filter saturates the same colours. */
+.graph-mirror .backdrop-mirror-frost {
+  background: var(--surface);
+}
+
+.view-fading .graph-mirror .backdrop-mirror-frame {
+  visibility: visible;
+  clip-path: inset(0 0 calc(100% - var(--chrome-band)) var(--fade-left, 0px));
 }
 
 .empty-state.graph-empty-message {
@@ -274,18 +315,16 @@
   user-select: none;
 }
 
-/* The panel's glass while the graph arrives or leaves (TASKS.md, Graph,
-   01a200e2). Its backdrop filter frosts nothing in two cases, measured:
-   inside a view fade's pictures (D45), which carry it into and out of the
-   graph, and under the first build's fade, whose opacity on `.graph-view`
-   makes that element the root of what the panel can see. Either way the
-   scene's dots showed sharp through the panel for the fade's 280 ms. For
-   those 280 ms the panel draws its frost itself: the surface under the
-   same filter (blurred flat, so a flat colour; it reaches well past the
-   panel's edge so the blur's own edge stays outside) with the glass over
-   it. The scene's dots, sparse under 24 px of blur, add next to nothing to
-   the live frost, so the hand-off at the fade's end doesn't show. The
-   panel still fades with the view, or with the first build, as before.
+/* The panel's glass while a view's fade carries the graph in or out
+   (TASKS.md, Graph, 01a200e2). Its backdrop filter frosts nothing inside
+   the fade's pictures (D45), measured: the scene's dots showed sharp
+   through the panel for the fade's 280 ms. For those 280 ms the panel
+   draws its frost itself: the surface under the same filter (blurred flat,
+   so a flat colour; it reaches well past the panel's edge so the blur's
+   own edge stays outside) with the glass over it. The scene's dots, sparse
+   under 24 px of blur, add next to nothing to the live frost, so the
+   hand-off at the fade's end doesn't show. The first build's fade is the
+   canvases' alone, so the live glass frosts it.
 
    Only while the graph is the section showing: a visible child of the hidden
    keeper still paints, so a fade between two other sections drew the panel's
@@ -315,20 +354,6 @@
 .view-fading .graph-keeper[data-showing='true'] .graph-controls::before,
 .view-fading .graph-keeper[data-showing='true'] .graph-controls::after {
   visibility: visible;
-}
-
-/* The first build's fade: the panel mounts with the scene, as the rule
-   on `.graph-view` above starts, so the hold runs alongside it. */
-.graph-keeper .graph-view:not(.graph-view--loading) .graph-controls::before,
-.graph-keeper .graph-view:not(.graph-view--loading) .graph-controls::after {
-  animation: graph-glass-hold var(--motion-slow) linear;
-}
-
-@keyframes graph-glass-hold {
-  from,
-  to {
-    visibility: visible;
-  }
 }
 
 .graph-controls-header {
