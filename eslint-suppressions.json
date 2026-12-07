@@ -4838,13 +4838,10 @@
       "count": 13
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 10
+      "count": 9
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 4
-    },
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
@@ -4859,7 +4856,7 @@
       "count": 12
     },
     "aleph/no-prepare-in-loop": {
-      "count": 6
+      "count": 4
     },
     "aleph/no-sql-interpolation": {
       "count": 5
@@ -4874,13 +4871,13 @@
       "count": 3
     },
     "max-params": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 7
+      "count": 6
     },
     "sonarjs/no-collapsible-if": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/no-duplicate-string": {
       "count": 8
@@ -5857,6 +5854,26 @@
       "count": 1
     },
     "aleph/no-sql-interpolation": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/services/query-rewrite.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unsafe-return": {
+      "count": 1
+    },
+    "aleph/no-prepare-in-loop": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-collapsible-if": {
       "count": 1
     }
   },
