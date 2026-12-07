@@ -5,8 +5,7 @@
 // and `batch` are spies that keep what they were given.
 
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import { FAVORITES_BLOCK_ID, type DeletedTag, type ReplacedTag } from '@aleph/shared'
-import { present } from '../../../test-support/present.js'
+import { FAVORITES_BLOCK_ID, present, type DeletedTag, type ReplacedTag } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore } from './history-store.js'
 import {

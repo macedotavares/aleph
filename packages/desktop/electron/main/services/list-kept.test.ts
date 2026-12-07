@@ -27,8 +27,16 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, LIBRARY_BLOCK_ID, OPTIONS_KIND, type BlockView, type ChildrenWindowRead, type FilterNode, type ListAt } from '@aleph/shared'
-import { present } from '../../../test-support/present.js'
+import {
+  generateKeyBetween,
+  LIBRARY_BLOCK_ID,
+  OPTIONS_KIND,
+  present,
+  type BlockView,
+  type ChildrenWindowRead,
+  type FilterNode,
+  type ListAt,
+} from '@aleph/shared'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { DIRECTOR, DONE, HOME, PROJECT, SOURCE, STATUS, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { throughLine, throughLineAt } from '../../../test-support/through-line.js'
