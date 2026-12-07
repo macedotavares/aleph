@@ -157,6 +157,22 @@
   border-radius: 2px;
 }
 
+/* A PDF whose file is gone: the words stand in the pane's middle, over the
+   empty pane. No motion of its own (the empty state's rule). */
+.empty-state.pdf-viewer-missing {
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.pdf-viewer-missing strong {
+  font-weight: var(--weight-medium, 500);
+  color: var(--ink);
+}
+
 /* pdf.js wants its container absolutely positioned, and scrolling. */
 .pdf-viewer-pane {
   position: absolute;

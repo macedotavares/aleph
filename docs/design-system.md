@@ -642,7 +642,7 @@ picker or a panel); `action` is a button or link under the words. Every
 `.outliner-empty`, `.settings-empty` (`SettingsEmpty`), `.side-pane-note`,
 `.graph-empty-message`, `.picker-empty`, `.mention-autocomplete-empty`,
 `.global-search-empty`, `.emoji-panel-empty`, `.map-search-none`,
-`.trash-empty`, `.connect-note` and `.search-setup-empty` is one, and keeps its
+`.trash-empty`, `.pdf-viewer-missing` (a PDF whose file is gone), `.connect-note` and `.search-setup-empty` is one, and keeps its
 old class for the specs and for layout. No motion of its own: it arrives and
 leaves with its list. Never italic, except `.search-setup-empty`'s own line.
 `building-blocks.test.ts` fails on an element wearing a class ending `-empty`

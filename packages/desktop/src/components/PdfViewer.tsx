@@ -11,6 +11,7 @@ import { findPassage } from '../lib/pdf-passage.js'
 import { assetUrl } from '../lib/render-links.js'
 import { bridgeBump } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
+import { EmptyState } from './EmptyState.js'
 import { Icon } from './Icon.js'
 import { ZoomControls } from './ZoomControls.js'
 import { Button } from './buttons/Button.js'
@@ -214,6 +215,8 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
   const [findState, setFindState] = useState<number | null>(null)
   const [selected, setSelected] = useState<Selected | null>(null)
   const [clipped, setClipped] = useState(false)
+  // The file is gone from the assets folder: the pane says so in place of a blank page.
+  const [missing, setMissing] = useState(false)
   const pointerDown = useRef(false)
   const backdropPress = useRef(false)
   // Whether the zoom is the fit to the pane's width, which the rail and a
@@ -320,7 +323,11 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
         viewer.setDocument(pdf)
         linkService.setDocument(pdf, null)
       })
-      .catch((e: unknown) => { console.error('[pdf] the document could not be opened', e) })
+      .catch((e: unknown) => {
+        // The asset protocol answers 404 for a file that is not there, which pdf.js marks `missing`.
+        if (!cancelled && e instanceof Error && 'missing' in e && e.missing === true) setMissing(true)
+        console.error('[pdf] the document could not be opened', e)
+      })
     return () => {
       cancelled = true
       eventBus.off('pagesinit', onPagesInit)
@@ -656,6 +663,12 @@ export function PdfViewer({ path, label, hostId, place, passage, onClipped, onCl
           <div ref={containerRef} className={rail ? 'pdf-viewer-pane has-rail' : 'pdf-viewer-pane'} tabIndex={-1}>
             <div className="pdfViewer" />
           </div>
+          {missing && (
+            <EmptyState className="pdf-viewer-missing" role="alert">
+              <strong>Aleph can’t find this PDF.</strong>
+              <span>Its file is no longer in the assets folder. If it’s in your Trash, put it back.</span>
+            </EmptyState>
+          )}
         </div>
       </div>
       {selected !== null && (
