@@ -8856,9 +8856,6 @@
     }
   },
   "packages/desktop/src/lib/graph-labels.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 2
     },
