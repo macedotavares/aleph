@@ -16,7 +16,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { calendarIso, generateKeyBetween, readDayHeading, readMonthHeading, readYearHeading, type CalendarDay, type CalendarYear } from '@aleph/shared'
+import { calendarIso, generateKeyBetween, readDayHeading, readMonthHeading, readYearHeading, type CalendarDay, type CalendarYear, present } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
 import { AppError, type Ctx } from './context.js'
@@ -216,7 +216,7 @@ export function calendarPosition(db: Database, parentId: string, depth: number, 
     if (later !== -1) at = later
     else {
       let lastDated = rows.length - 1
-      while (lastDated >= 0 && calendarOrder(depth, rows[lastDated]!.content) === null) lastDated -= 1
+      while (lastDated >= 0 && calendarOrder(depth, present(rows[lastDated]).content) === null) lastDated -= 1
       if (lastDated !== -1) at = lastDated + 1
     }
   }
@@ -235,7 +235,7 @@ export function sortCalendar(db: Database, only?: ReadonlyArray<{ parentId: stri
   const sortLevel = (parentId: string, depth: number, deep: boolean): void => {
     const rows = calendarRows(db, parentId)
     const slots = rows.flatMap((r, i) => (calendarOrder(depth, r.content) === null ? [] : [i]))
-    const dated = slots.map(i => rows[i]!)
+    const dated = slots.map(i => present(rows[i]))
     const sorted = [...dated].sort(
       (a, b) => calendarOrder(depth, a.content)! - calendarOrder(depth, b.content)!,
     )
@@ -246,11 +246,11 @@ export function sortCalendar(db: Database, only?: ReadonlyArray<{ parentId: stri
     const order = depth <= 2 ? [...sorted, ...rows.filter(r => calendarOrder(depth, r.content) === null)] : null
     if (order !== null) {
       order.forEach((row, k) => {
-        if (row.id !== rows[k]!.id) setPosition.run(rows[k]!.position, row.id)
+        if (row.id !== present(rows[k]).id) setPosition.run(present(rows[k]).position, row.id)
       })
     } else {
       sorted.forEach((row, k) => {
-        const slot = rows[slots[k]!]!
+        const slot = rows[present(slots[k])]!
         if (row.id !== slot.id) setPosition.run(slot.position, row.id)
       })
     }

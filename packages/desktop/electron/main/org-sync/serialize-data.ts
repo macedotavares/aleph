@@ -16,7 +16,7 @@
 // See docs/plans/a1-org-spec/write-path.md.
 
 import type { Database } from 'better-sqlite3'
-import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, type TaskState } from '@aleph/shared'
+import { CODE_KIND, FAVORITES_BLOCK_ID, QUOTE_KIND, formatOrgLink, hostTimeZone, isTagColorValue, parseOrgDate, type TaskState, present } from '@aleph/shared'
 import {
   FIELDS_KIND,
   LIBRARY_BLOCK_ID,
@@ -468,7 +468,7 @@ export class SerializeModel {
       if (root.whole) stack.push(root.id)
     }
     while (stack.length > 0) {
-      const id = stack.pop()!
+      const id = present(stack.pop())
       if (parents.has(id)) continue
       parents.add(id)
       for (const child of childrenOf.all(id) as string[]) {
@@ -515,7 +515,7 @@ export class SerializeModel {
     const reachable = new Set<string>()
     const stack = [ROOT_BLOCK_ID]
     while (stack.length > 0) {
-      const id = stack.pop()!
+      const id = present(stack.pop())
       if (reachable.has(id)) continue
       reachable.add(id)
       for (const child of this.data.children.get(id) ?? []) stack.push(child)
@@ -605,7 +605,7 @@ export class SerializeModel {
       const content = v.content !== null && v.ref_block_id !== null ? (deferredLabelsFrom(db, v.ref_block_id) ?? v.content) : v.content
       byRow.get(v.property_id)?.values.push([shownLabel(v.value, v.ref_block_id, content, v.kind), v.ref_block_id])
     }
-    for (const r of rows) this.addPropRow(r.block_id, byRow.get(r.id)!)
+    for (const r of rows) this.addPropRow(r.block_id, present(byRow.get(r.id)))
 
     // The tag fields hidden on each block (P3). Their keys are the
     // definitions' drawer keys, so a rename moves them as it moves a value's.
@@ -735,7 +735,7 @@ export class SerializeModel {
       d.places.set(r.id, { madeAt: r.made_at || null, geo: r.geo || null, radius: r.radius, quiet: r.place_quiet === 1 })
     }
     // What Aleph uses a tag or a field for (CLAUDE.md, rule 12).
-    if (r.role !== null && r.role !== '') d.roles!.set(r.id, r.role)
+    if (r.role !== null && r.role !== '') present(d.roles).set(r.id, r.role)
     if (r.note !== '') d.notes.set(r.id, r.note)
     if (r.task_state === 'todo' || r.task_state === 'done') d.taskStates.set(r.id, r.task_state as TaskState)
     if (r.task_state === 'done' && r.closed_at !== null) d.closedAt.set(r.id, r.closed_at)
@@ -848,7 +848,7 @@ export class SerializeModel {
     }
     // Only multi-placed blocks are clones; a single-placement block renders
     // in full where it sits.
-    if (parents.length > 1) map.set(id, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : (parents.find(p => p !== FAVORITES_BLOCK_ID) ?? parents[0]!))
+    if (parents.length > 1) map.set(id, parents.includes(LIBRARY_BLOCK_ID) ? LIBRARY_BLOCK_ID : (parents.find(p => p !== FAVORITES_BLOCK_ID) ?? present(parents[0])))
     else map.delete(id)
   }
 
@@ -882,7 +882,7 @@ export class SerializeModel {
     if ((this.valueCount.get(refId) ?? 0) !== 1) return null
     const line = content.trim()
     const read = parsePropertyValues(line)
-    return read.length === 1 && read[0]![1] === null && read[0]![0] === line ? line : null
+    return read.length === 1 && read[0]?.[1] === null && read[0][0] === line ? line : null
   }
 
   /**
@@ -1206,7 +1206,7 @@ export function readGlobals(db: Database): Globals {
       currentTag = r.tag
       tagProps.push([r.tag, [[r.property_id, r.name] as const]] as const)
     } else {
-      tagProps[tagProps.length - 1]![1].push([r.property_id, r.name] as const)
+      present(tagProps[tagProps.length - 1])[1].push([r.property_id, r.name] as const)
     }
   }
 

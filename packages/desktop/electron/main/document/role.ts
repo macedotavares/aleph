@@ -30,6 +30,7 @@
 import type { WorkspaceDevice } from '@aleph/shared'
 import type { DeviceFile, DocumentFolder } from './folder.js'
 import { lineageOf, oldestLineage, type Lineage } from './lineage.js'
+import { present } from '@aleph/shared'
 
 /** A running computer says so this often. */
 const ROLE_BEAT_MS = 30_000
@@ -129,12 +130,12 @@ export function decideRole(me: string, mine: RoleState, others: ReadonlyMap<stri
   for (const [id, o] of others) {
     if (o.writes === null) continue
     if (holds(o)) {
-      if (holder === null || tookAfter(o.writes, id, others.get(holder)!.writes!, holder)) holder = id
-    } else if (last === null || tookAfter(o.writes, id, others.get(last)!.writes!, last)) last = id
+      if (holder === null || tookAfter(o.writes, id, present(others.get(holder)).writes!, holder)) holder = id
+    } else if (last === null || tookAfter(o.writes, id, present(others.get(last)).writes!, last)) last = id
   }
-  if (holder !== null) return fresh(others.get(holder)!) ? { do: 'wait', on: holder } : { do: 'take', from: holder }
+  if (holder !== null) return fresh(present(others.get(holder))) ? { do: 'wait', on: holder } : { do: 'take', from: holder }
   // A tenure of this computer's own that ended after the others' names nothing it lacks.
-  if (last !== null && mine.writes !== null && tookAfter(mine.writes, me, others.get(last)!.writes!, last)) return { do: 'take', from: null }
+  if (last !== null && mine.writes !== null && tookAfter(mine.writes, me, present(others.get(last)).writes!, last)) return { do: 'take', from: null }
   return { do: 'take', from: last }
 }
 

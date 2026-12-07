@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, type NodeVersion, type ReloadPlace, type UnreadFile, type WorkspaceReload } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, type NodeVersion, type ReloadPlace, type UnreadFile, type WorkspaceReload, present } from '@aleph/shared'
 import { useHistory } from '../contexts/HistoryContext.js'
 import { localDataService } from '../services/local-data-service.js'
 import { showToast, type ToastAction } from '../lib/toast.js'
@@ -58,7 +58,7 @@ const VERSION_SLACK_MS = 60_000
 export function reloadVersion(versions: readonly NodeVersion[], at: number): number {
   let reload = -1
   for (let i = versions.length - 1; i >= 0; i--) {
-    const v = versions[i]!
+    const v = present(versions[i])
     if (v.at < at - VERSION_SLACK_MS) continue
     if (v.writer === 'outside' && reload === -1) reload = i
     if (reload !== -1 && v.changed > 0) return i
@@ -76,7 +76,7 @@ export function reloadVersion(versions: readonly NodeVersion[], at: number): num
 export function reloadToastActions(reload: WorkspaceReload, open: (place: ReloadPlace) => void): ToastAction[] {
   if (!reload.versioned || reload.places.length === 0) return []
   const label = 'Show what changed'
-  if (reload.places.length === 1) return [{ label, run: () => open(reload.places[0]!) }]
+  if (reload.places.length === 1) return [{ label, run: () => open(present(reload.places[0])) }]
   return [{
     label,
     run: () => {},

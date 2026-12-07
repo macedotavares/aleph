@@ -339,7 +339,7 @@ export function useRowGestures(
             // The caret at the join, where the row above's text ends.
             setCursorAt(prevInfo.el, contentToVisibleText(prevContent).length)
             // The row that takes the rows opens, so they stay on screen.
-            if (ownRows.length > 0) ensureExpanded(prevPlacementId!)
+            if (ownRows.length > 0 && prevPlacementId !== undefined) ensureExpanded(prevPlacementId)
             return
           }
           showAgain()
@@ -476,7 +476,7 @@ export function useRowGestures(
       const nextList = nextKey !== undefined ? shownList(nextKey) : undefined
       const next = nextPlacementId !== undefined ? nextList?.find((r) => r.placement.id === nextPlacementId) : undefined
       const placement = item.placement
-      if (atKeyRow && next !== undefined && placement !== null && divRef.current && !(nextList!.length === 1 && next.placement.parentId !== item.block.id)) {
+      if (atKeyRow && next !== undefined && placement !== null && divRef.current && !(nextList?.length === 1 && next.placement.parentId !== item.block.id)) {
         const nextRows = next.facts?.children === 0 ? [] : (heldList(next.block.id) ?? null)
         const currentContent = serializeEditorDOM(divRef.current)
         const mergedContent = joinContent(currentContent, serializeEditorDOM(nextInfo.el))
@@ -896,10 +896,12 @@ export function useRowGestures(
   // or write a row nothing shows. The search node's results did all four.
   const listingOnly = !decoration.structural && rowGestures === undefined
   const refuseGesture = () => ringBell()
-  const onEnterRow = rowGestures?.onEnter ? (head: string, tail: string) => rowGestures.onEnter!(head, tail, rowContextRef.current) : handleEnter
+  const gestureEnter = rowGestures?.onEnter
+  const onEnterRow = gestureEnter ? (head: string, tail: string) => gestureEnter(head, tail, rowContextRef.current) : handleEnter
   const onMoveUpRow = rowGestures?.onMoveUp ?? handleMoveUp
   const onMoveDownRow = rowGestures?.onMoveDown ?? handleMoveDown
-  const onShiftEnterRow = rowGestures?.onShiftEnter ? () => rowGestures.onShiftEnter!(rowContextRef.current) : handleShiftEnter
+  const gestureShiftEnter = rowGestures?.onShiftEnter
+  const onShiftEnterRow = gestureShiftEnter ? () => gestureShiftEnter(rowContextRef.current) : handleShiftEnter
   // On a pill the new child's row mounts a few frames after the key, and the
   // pill keeps the keyboard till then: keys typed meanwhile wait for the
   // child's editor (\`lib/held-keys.ts\`), where they made the pill's row a

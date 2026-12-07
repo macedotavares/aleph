@@ -13,6 +13,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useTopicVersions } from '../contexts/DataVersion.js'
 import { getPlaceChains } from './ipc.js'
+import { present } from '@aleph/shared'
 
 type Chain = ReadonlyArray<{ id: string; name: string }>
 
@@ -89,7 +90,7 @@ export function usePlaceLine(placeId: string | undefined): string | undefined {
 
 /** "Made in Casa": the place alone; its own page follows the places above it (your answer of 2026-11-17). */
 function placeLine(chain: Chain): string {
-  return `Made in ${chain[0]!.name}`
+  return `Made in ${present(chain[0]).name}`
 }
 
 /**

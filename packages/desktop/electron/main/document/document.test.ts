@@ -25,7 +25,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, bucketOf, hostTimeZone } from '@aleph/shared'
+import { DAYS_BLOCK_ID, bucketOf, hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
@@ -385,8 +385,8 @@ describe('the document (EA13a)', () => {
         snapshots.push(new Map(doc.store.stored().map(b => [b, Buffer.from(doc.store.snapshot(b)!.snapshot).toString('base64')])))
       }, saved)
     }
-    expect(snapshots[0]!.size).toBeGreaterThan(10)
-    expect([...snapshots[1]!]).toEqual([...snapshots[0]!])
+    expect(present(snapshots[0]).size).toBeGreaterThan(10)
+    expect([...present(snapshots[1])]).toEqual([...present(snapshots[0])])
   })
 
   it('makes the same document from the same files, loaded a day apart', async () => {
@@ -425,7 +425,7 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
         rmSync(root, { recursive: true, force: true })
       }
     }
-    expect(differences(states[1]!, states[0]!)).toEqual([])
+    expect(differences(present(states[1]), present(states[0]))).toEqual([])
   })
 
   it("keeps WASM's memory flat over a long walk", async () => {
@@ -460,10 +460,10 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
       doc.saved()
       const today = files.logs()
       expect(today.map(l => l.day)).toEqual(['2026-11/05'])
-      expect(files.readLog(today[0]!.path).records.map(([b]) => b)).toEqual([bucketOf(PERSON)])
+      expect(files.readLog(present(today[0]).path).records.map(([b]) => b)).toEqual([bucketOf(PERSON)])
       updateBlock(ctx, PERSON, 'Ana Sousa Lima', null)
       doc.saved()
-      expect(files.readLog(today[0]!.path).records).toHaveLength(2)
+      expect(files.readLog(present(today[0]).path).records).toHaveLength(2)
 
       // The next day: yesterday's log is folded, one update a bucket.
       clock.now += 24 * 3600 * 1000
@@ -471,7 +471,7 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
       doc.saved()
       const days = files.logs()
       expect(days.map(l => l.day)).toEqual(['2026-11/05', '2026-11/06'])
-      const yesterday = files.readLog(days[0]!.path)
+      const yesterday = files.readLog(present(days[0]).path)
       expect(yesterday.folded).toBe(true)
       expect(yesterday.records.map(([b]) => b)).toEqual([bucketOf(PERSON)])
 
@@ -500,7 +500,7 @@ ${drawer('edd05a71-2e21-4e1b-bea3-fac525627256', ':TYPE: free\n:MULTI: false\n')
     // The session's `later`, a tick at a time; and a clock that moves 10 ms a read.
     const ticks: Array<() => void> = []
     const clock = { ms: 0 }
-    const tick = () => ticks.shift()!()
+    const tick = () => present(ticks.shift())()
     let doc: WorkspaceDocument | null = null
     try {
       loadWorkspace(db, phaseSource(99, () => ''), { zone })

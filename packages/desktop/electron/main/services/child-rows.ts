@@ -2,7 +2,7 @@
 // counts and places, and the rows a gesture opens under it
 // (docs/plans/split-placements.md, seam 6).
 
-import { LIBRARY_BLOCK_ID, type BlockWithPlacement, type ChildPlace } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type BlockWithPlacement, type ChildPlace, present } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/org'
 import { toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -80,9 +80,9 @@ export function getChildren(ctx: Ctx, parentId: string | null): BlockWithPlaceme
  * list itself keeps your order.
  */
 function inShownOrder(rows: BlockWithPlacement[]): BlockWithPlacement[] {
-  if (rows.length === 0 || rows[0]!.view === undefined) return rows
+  if (rows.length === 0 || present(rows[0]).view === undefined) return rows
   const out = new Array<BlockWithPlacement>(rows.length)
-  for (const row of rows) out[row.view!.rank] = row
+  for (const row of rows) out[present(row.view).rank] = row
   return out
 }
 

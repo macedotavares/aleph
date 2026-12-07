@@ -1,4 +1,4 @@
-import { phraseRanges } from '@aleph/shared'
+import { phraseRanges, present } from '@aleph/shared'
 
 // Where a result's one line starts so its match shows (Cmd+F; your Inbox,
 // 2026-10-27, "the first result contains the exact string i searched for,
@@ -29,7 +29,7 @@ export function matchLineStart(text: string, query: string, ranges: ReadonlyArra
   const from = anchor - BEFORE
   // A match that starts in the line's first words shows from the row's start.
   if (from <= 0) return 0
-  for (let at = from; at >= anchor - 2 * BEFORE && at > 0; at--) if (/\s/u.test(text[at - 1]!)) return at
-  for (let at = from + 1; at < anchor; at++) if (/\s/u.test(text[at - 1]!)) return at
+  for (let at = from; at >= anchor - 2 * BEFORE && at > 0; at--) if (/\s/u.test(present(text[at - 1]))) return at
+  for (let at = from + 1; at < anchor; at++) if (/\s/u.test(present(text[at - 1]))) return at
   return anchor
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BlockWithPlacement } from '@aleph/shared'
-import { TAGS_BLOCK_ID } from '@aleph/shared'
+import { TAGS_BLOCK_ID, present } from '@aleph/shared'
 import { useSearchAll } from '../hooks/useSearchAll.js'
 import { TextInput } from './buttons/TextInput.js'
 import { useSemanticStatus } from '../hooks/useSemanticSearch.js'
@@ -179,7 +179,7 @@ export function GlobalSearch({ onClose, insertTarget = null, initialQuery = '', 
           setQuery('')
         } else if (at < recent.current.length) {
           setRecalled(at)
-          setQuery(recent.current[at]!)
+          setQuery(present(recent.current[at]))
         }
         return
       }

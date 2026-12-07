@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { localDataService } from '../services/local-data-service.js'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { present } from '@aleph/shared'
 
 /** Notified by nothing: a hook reading nothing listens to nothing. */
 const IDLE_TOPIC = 'link-row-idle'
@@ -34,7 +35,7 @@ export function useLinkRowCloneOf(blockId: string, target: string | null, enable
   const shown = on && read !== null && read.blockId === blockId && read.target === target ? read.cloneOf : null
   useShownCheck(
     on && read !== null && read.blockId === blockId && read.target === target ? `whether ${blockId} draws as a clone of ${target}` : null,
-    () => localDataService.linkRowCloneOf(blockId, target!),
+    () => localDataService.linkRowCloneOf(blockId, present(target)),
     shown,
   )
   return shown

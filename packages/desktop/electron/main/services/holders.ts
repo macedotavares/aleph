@@ -19,6 +19,7 @@ import type { Ctx, HolderEntry } from './context.js'
 import { DATE_VALUES_COVERING_DAY_SQL } from './date-values.js'
 import { CANONICAL_ORDER, HOLDER_VALUES_SQL, holderOtherValuesSql, holderValuesAmongSql } from './node-places.js'
 import { sectionsByField } from './tag-field-settings.js'
+import { present } from '@aleph/shared'
 
 /**
  * Two strings by code point, as SQLite's byte order compares UTF-8: a
@@ -74,10 +75,10 @@ function entriesOf(ctx: Ctx, rows: ReadonlyArray<{ row: Row; direct: boolean }>)
   const direct = out.flatMap((e, i) => (e.direct ? [i] : []))
   const sections = sectionsByField(
     ctx.db,
-    direct.map((i) => ({ blockId: out[i]!.holder, propertyId: out[i]!.propertyId })),
+    direct.map((i) => ({ blockId: present(out[i]).holder, propertyId: present(out[i]).propertyId })),
   )
   direct.forEach((i, k) => {
-    out[i]!.section = sections[k] ?? null
+    present(out[i]).section = sections[k] ?? null
   })
   return out
 }

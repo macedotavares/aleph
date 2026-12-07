@@ -36,7 +36,7 @@
 // cancel; nor does a reload from outside, whose files changed already.
 
 import type { Database } from 'better-sqlite3'
-import { LONG_WRITE_CANCELLED, LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteOutcome, type LongWriteProgress } from '@aleph/shared'
+import { LONG_WRITE_CANCELLED, LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteOutcome, type LongWriteProgress, present } from '@aleph/shared'
 import { WAL_AUTOCHECKPOINT } from '../db/index.js'
 import type { Ctx, WriteLinePort, WriteSteps } from './context.js'
 
@@ -274,7 +274,7 @@ export class WriteLine implements WriteLinePort {
   /** The session may be ready again (a save landed, a take ended): a write held for it starts. */
   resume(): void {
     if (this.running !== null || this.held.length === 0 || !this.hooks.ready()) return
-    this.held.shift()!()
+    present(this.held.shift())()
   }
 
   /**
@@ -300,7 +300,7 @@ export class WriteLine implements WriteLinePort {
   /** The calls that waited run, in order, until one of them is a large write: none while the line is held for a reload's turns. */
   private drain(): void {
     if (this.finishing) return
-    while (!this.writing && this.reserved === 0 && this.waiting.length > 0) this.waiting.shift()!()
+    while (!this.writing && this.reserved === 0 && this.waiting.length > 0) present(this.waiting.shift())()
   }
 
   private start<T>(

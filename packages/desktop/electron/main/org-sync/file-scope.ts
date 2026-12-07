@@ -35,7 +35,7 @@ import {
   HeadingCut,
   type FileRequest,
 } from '@aleph/org'
-import { readMonthHeading, readYearHeading, zonedInstant } from '@aleph/shared'
+import { readMonthHeading, readYearHeading, zonedInstant, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { SerializeModel, globalsChanged, liveDefinitionIds, readGlobals, type FileScope, type Globals } from './serialize-data.js'
 import { readIndexZone } from '../org-file-state.js'
@@ -166,7 +166,7 @@ class IndexWalk {
       this.db,
       'SELECT block_id, parent_id, rowid FROM placements WHERE parent_id IS NOT NULL AND block_id IN (SELECT value FROM json_each(?)) ORDER BY rowid',
     ).all(json) as Array<{ block_id: string; parent_id: string; rowid: number }>) {
-      this.placesOf.get(r.block_id)!.push({ parent: r.parent_id, rowid: r.rowid })
+      present(this.placesOf.get(r.block_id)).push({ parent: r.parent_id, rowid: r.rowid })
     }
     for (const id of statement(this.db, 'SELECT block_id FROM trash WHERE block_id IN (SELECT value FROM json_each(?))', { pluck: true }).all(
       json,
@@ -174,7 +174,7 @@ class IndexWalk {
       this.trashed.add(id)
     }
     const parents = new Set<string>()
-    for (const id of wanted) for (const p of this.placesOf.get(id)!) parents.add(p.parent)
+    for (const id of wanted) for (const p of present(this.placesOf.get(id))) parents.add(p.parent)
     this.settleReach([...parents])
   }
 
@@ -183,7 +183,7 @@ class IndexWalk {
     const known = this.placesOf.get(id)
     if (known !== undefined) return known
     this.readPlaces([id])
-    return this.placesOf.get(id)!
+    return present(this.placesOf.get(id))
   }
 
   protected isTrashed(id: string): boolean {
@@ -560,7 +560,7 @@ export class HeldFile {
     const trace = new CutTrace()
     const text =
       serializeFiles(model.data, requests, cut === null ? undefined : new Map([[this.path, cut]]), new Map([[this.path, trace]])).get(this.path) ?? null
-    const request = requests[0]!
+    const request = present(requests[0])
     // The new text cut from what the render wrote and the cut it took from.
     this.cut = text === null ? null : HeadingCut.after(text, request.kind === 'library' ? LIBRARY_BLOCK_ID : request.nodeId, cut, trace)
     return text
@@ -639,7 +639,7 @@ export class HeldFile {
       if (parent === LIBRARY_BLOCK_ID) return null
       if (cut.holds(id, parent)) return cut
       for (const at of this.pageOf.get(parent) ?? []) {
-        const page = this.pages.get(at)!.cut
+        const page = present(this.pages.get(at)).cut
         if (page.holds(id, parent)) return page
       }
       return null
@@ -658,18 +658,18 @@ export class HeldFile {
     const traces = new Map<string, CutTrace>()
     for (let i = 0; i < tops.length; i++) {
       const key = keyOf(i)
-      requests.push({ path: key, kind: 'library', pages: [pageIds[i]!] })
+      requests.push({ path: key, kind: 'library', pages: [present(pageIds[i])] })
       caches.set(key, subtrees)
       traces.set(key, new CutTrace())
     }
     const texts = serializeFiles(model.data, requests, caches, traces)
     let chars = 0
     for (let i = 0; i < tops.length; i++) {
-      const at = tops[i]!
+      const at = present(tops[i])
       const key = keyOf(i)
       const text = texts.get(key)
       if (text === null || text === undefined) throw new Unscoped()
-      const pageCut = HeadingCut.after(text, LIBRARY_BLOCK_ID, subtrees, traces.get(key)!)
+      const pageCut = HeadingCut.after(text, LIBRARY_BLOCK_ID, subtrees, present(traces.get(key)))
       this.setPage(at, text, pageCut)
       chars += text.length
     }
@@ -840,27 +840,27 @@ class FileScopeWalk extends IndexWalk {
       this.lists.set(b, [])
       this.valuesHeld.set(b, [])
     }
-    for (const r of this.listsOf.all(json) as Array<{ parent: string; child: string }>) this.lists.get(r.parent)!.push(r.child)
-    for (const r of this.valuesOf.all(json) as Array<{ holder: string; ref: string }>) this.valuesHeld.get(r.holder)!.push(r.ref)
+    for (const r of this.listsOf.all(json) as Array<{ parent: string; child: string }>) present(this.lists.get(r.parent)).push(r.child)
+    for (const r of this.valuesOf.all(json) as Array<{ holder: string; ref: string }>) present(this.valuesHeld.get(r.holder)).push(r.ref)
     for (const b of this.rowsOf.all(json) as string[]) this.rows.add(b)
     // The next level, each block with its places: a child written as a
     // placement line is read no further, and a value only as far as
     // `valueHeading` asks. A live block under a block that reaches Root
     // reaches it, as `list` says.
-    for (const b of deep) if (this.reachable.has(b)) for (const kid of this.lists.get(b)!) this.reachable.add(kid)
+    for (const b of deep) if (this.reachable.has(b)) for (const kid of present(this.lists.get(b))) this.reachable.add(kid)
     const values = batch.slice(deep.length)
-    this.readPlaces([...deep.flatMap(b => this.lists.get(b)!.filter(kid => !this.held(kid, b))), ...values])
+    this.readPlaces([...deep.flatMap(b => present(this.lists.get(b)).filter(kid => !this.held(kid, b))), ...values])
     for (const b of deep) {
       if (!this.filesUnder.has(b)) {
-        for (const kid of this.lists.get(b)!) if (fresh(kid) && !this.held(kid, b) && !this.elsewhere(kid, b)) this.ahead.add(kid)
+        for (const kid of present(this.lists.get(b))) if (fresh(kid) && !this.held(kid, b) && !this.elsewhere(kid, b)) this.ahead.add(kid)
       }
-      for (const ref of this.valuesHeld.get(b)!) if (fresh(ref)) this.aheadValues.add(ref)
+      for (const ref of present(this.valuesHeld.get(b))) if (fresh(ref)) this.aheadValues.add(ref)
     }
   }
 
   protected override children(id: string): string[] {
     if (!this.lists.has(id)) this.readAhead(id)
-    return this.lists.get(id)!
+    return present(this.lists.get(id))
   }
 
   protected override content(id: string): string {
@@ -1170,7 +1170,7 @@ class FileScopeWalk extends IndexWalk {
   /** The values `holder`'s fields hold, as blocks. */
   private values(holder: string): string[] {
     if (!this.lists.has(holder)) this.readAhead(holder)
-    return this.valuesHeld.get(holder)!
+    return present(this.valuesHeld.get(holder))
   }
 
 }

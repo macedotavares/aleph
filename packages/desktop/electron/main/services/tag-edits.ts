@@ -27,6 +27,7 @@ import { undeclineForTag, restoreTemplateDeclines } from './template-declines.js
 import { beginTaking, takeAwayMade } from './take-away.js'
 import { makesTaskNow, taskStateOf, reconcileBoxes, undoTagTaskSteps, STEP_ROWS } from './tag-tasks.js'
 import { asRelabel } from '../db/relabel.js'
+import { present } from '@aleph/shared'
 
 /**
  * Tag a block, seeding the tag's Template onto it. Its fields come with the
@@ -164,7 +165,7 @@ export function putTagBackSteps(ctx: Ctx, tag: string, items: readonly TagBackIt
         const added = addTag(ctx, blockId, tag)
         // A row gone already doesn't keep the rest.
         for (const id of added.seeded) alone(() => void takeAwayMade(ctx, id))
-        if ((added.undeclined?.length ?? 0) > 0) restoreTemplateDeclines(ctx, blockId, added.undeclined!)
+        if ((added.undeclined?.length ?? 0) > 0) restoreTemplateDeclines(ctx, blockId, present(added.undeclined))
         for (const id of added.defaulted ?? []) alone(() => removePropertyValue(ctx, id))
         if (boxes !== undefined && boxes.length > 0) {
           runSteps(undoTagTaskSteps(ctx, null, { before: null, after: null, boxes, fields: [] }).steps)

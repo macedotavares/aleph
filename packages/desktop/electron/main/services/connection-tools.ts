@@ -7,8 +7,7 @@
 // again. The words an app reads are Aleph's (docs/voice-and-words.md): a
 // model repeats them to the person.
 
-import {
-  calendarLabel,
+import { calendarLabel,
   DAYS_BLOCK_ID,
   dayHeading,
   monthHeading,
@@ -23,8 +22,7 @@ import {
   type FilterNode,
   type PropertyDefinition,
   type SearchQuery,
-  type WorkspaceOp,
-} from '@aleph/shared'
+  type WorkspaceOp, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
 import { getBlock } from './block-reads.js'
@@ -385,7 +383,7 @@ const LINK = /\[\[id:([0-9a-f-]+)\]\[((?:(?!\]\]).)*)\]\]/gu
 /** The nodes a text links to, each once, by id and label. */
 function mentionsOf(content: string): Array<{ id: string; text: string }> {
   const out = new Map<string, string>()
-  for (const m of content.matchAll(LINK)) if (!out.has(m[1]!)) out.set(m[1]!, unescapeOrgLabel(m[2]!))
+  for (const m of content.matchAll(LINK)) if (!out.has(present(m[1]))) out.set(present(m[1]), unescapeOrgLabel(present(m[2])))
   return [...out].map(([id, text]) => ({ id, text }))
 }
 
@@ -405,7 +403,7 @@ function rowOf(ctx: Ctx, row: { block: { id: string; content: string; task?: str
 function rowsUnder(ctx: Ctx, id: string, depth: number): unknown[] {
   return getChildren(ctx, id).map((row) => ({
     ...rowOf(ctx, row),
-    ...((row.facts?.places ?? 1) > 1 ? { places: row.facts!.places } : {}),
+    ...((row.facts?.places ?? 1) > 1 ? { places: present(row.facts).places } : {}),
     ...(depth > 1 && (row.facts?.children ?? 1) > 0 ? { rows: rowsUnder(ctx, row.block.id, depth - 1) } : {}),
   }))
 }
@@ -469,7 +467,7 @@ async function searchPage(ctx: Ctx, id: string, offset: number, limit: number) {
     total: rows.length,
     offset,
     more: offset + page.length < rows.length,
-    rows: page.map((r, i) => ({ ...rowOf(ctx, r), path: pathOf(starts[i] === null ? [] : (paths.get(starts[i]!) ?? [])) })),
+    rows: page.map((r, i) => ({ ...rowOf(ctx, r), path: pathOf(starts[i] === null ? [] : (paths.get(present(starts[i])) ?? [])) })),
   }
 }
 
@@ -492,7 +490,7 @@ function tagsAndProperties(ctx: Ctx) {
   const counts = tagCarrierCounts(ctx.db, tags.map((t) => t.name))
   const listed = tags
     .map((t) => {
-      const properties = getTagFieldIds(ctx, t.name).flatMap((id) => (nameOf.has(id) ? [nameOf.get(id)!] : []))
+      const properties = getTagFieldIds(ctx, t.name).flatMap((id) => (nameOf.has(id) ? [present(nameOf.get(id))] : []))
       const extend = getTagExtends(ctx, t.id).parents
       const tasks = getTagTask(ctx, t.id).effective?.mode === 'on'
       return {
@@ -627,7 +625,7 @@ function nodesAsOps(ctx: Ctx, given: unknown[], parent: string, at: 'first' | 'l
       parent,
       text,
       id,
-      at: i === 0 ? at : { after: ids[i - 1]! },
+      at: i === 0 ? at : { after: present(ids[i - 1]) },
       ...(typeof n['note'] === 'string' ? { note: n['note'] } : {}),
       ...(tags.length > 0 ? { tags } : {}),
       ...(Object.keys(fields).length > 0 ? { fields } : {}),
@@ -738,13 +736,13 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       })()
       // Its undo takes each new node away, and each new place; its redo
       // makes them again, a place as the link it was made from.
-      const undo: WorkspaceOp[] = [...top].reverse().map((id) => (placed.has(id) ? { op: 'remove', id: placed.get(id)!, from: parent } : { op: 'take-away', id }))
+      const undo: WorkspaceOp[] = [...top].reverse().map((id) => (placed.has(id) ? { op: 'remove', id: present(placed.get(id)), from: parent } : { op: 'take-away', id }))
       const redo: WorkspaceOp[] = top.map((id, i) => {
         if (!placed.has(id)) return { op: 'bring-back', id }
         const add = ops.find((op) => op.op === 'add' && op.id === id) as Extract<WorkspaceOp, { op: 'add' }>
-        return { op: 'add', parent, text: add.text, id, at: i === 0 ? at : { after: top[i - 1]! } }
+        return { op: 'add', parent, text: add.text, id, at: i === 0 ? at : { after: present(top[i - 1]) } }
       })
-      const answer = made.map((m) => (placed.has(m.id) ? { id: placed.get(m.id)!, text: stripOrgLinks(contentOf(ctx, placed.get(m.id)!)), newPlace: true } : m))
+      const answer = made.map((m) => (placed.has(m.id) ? { id: present(placed.get(m.id)), text: stripOrgLinks(contentOf(ctx, present(placed.get(m.id)))), newPlace: true } : m))
       return { text: json({ parent: parentOf(ctx, parent), made: answer }), step: { app, label: `${app}: ${label}`, undo, redo } }
     }
     case 'edit_node': {

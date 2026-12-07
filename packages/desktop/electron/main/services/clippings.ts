@@ -5,14 +5,12 @@
 // it came from `:NOTER_DOCUMENT:`, so it keeps its PDF wherever it is
 // moved.
 
-import {
-  QUOTE_KIND,
+import { QUOTE_KIND,
   generateKeyBetween,
   noterPage,
   type BlockWithPlacement,
   type Clipping,
-  type NoterPlace,
-} from '@aleph/shared'
+  type NoterPlace, present } from '@aleph/shared'
 import { addTag } from './tag-edits.js'
 import { createBlock } from './block-edits.js'
 import { getClippingsTag } from './tag-clippings.js'
@@ -45,8 +43,8 @@ export function clipPosition(siblings: readonly SiblingPlace[], place: NoterPlac
     if (first === -1) first = i
     if (atOrBefore(s.place, place)) last = i
   }
-  const after = (i: number) => generateKeyBetween(siblings[i]!.position, siblings[i + 1]?.position ?? null)
-  const before = (i: number) => generateKeyBetween(siblings[i - 1]?.position ?? null, siblings[i]!.position)
+  const after = (i: number) => generateKeyBetween(present(siblings[i]).position, siblings[i + 1]?.position ?? null)
+  const before = (i: number) => generateKeyBetween(siblings[i - 1]?.position ?? null, present(siblings[i]).position)
   if (last !== -1) return after(last)
   if (first !== -1) return before(first)
   return generateKeyBetween(siblings[siblings.length - 1]?.position ?? null, null)

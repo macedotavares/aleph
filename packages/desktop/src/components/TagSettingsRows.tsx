@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, isCustomTagColor, normalTagColor, type TagColorValue, type TagTaskInfo, type TagTaskSetting, type NamedTag } from '@aleph/shared'
+import { TAG_COLOR_NAMES, canonicalTagName, displayTagName, isCustomTagColor, normalTagColor, type TagColorValue, type TagTaskInfo, type TagTaskSetting, type NamedTag, present } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useTagColors } from '../hooks/useTagColors.js'
 import { useTagExtends, useWriteFresh } from '../hooks/useTagExtends.js'
@@ -346,7 +346,7 @@ function TaskRows({ tagId }: { tagId: string }) {
         { value: 'follow', label: 'Off' },
         { value: 'on', label: 'On' },
       ]
-  const mode: Mode = follows ? 'follow' : info.own!.mode
+  const mode: Mode = follows ? 'follow' : present(info.own).mode
 
   const on = eff?.mode === 'on'
   const field = on && eff.fieldId !== null ? info.fields.find(f => f.id === eff.fieldId) ?? null : null

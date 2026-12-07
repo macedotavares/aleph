@@ -22,6 +22,7 @@
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { liveAmong } from './library-filing.js'
+import { present } from '@aleph/shared'
 
 /** Each connection's watch, told when a settle has run, so the session's doesn't run it again. */
 const watches = new WeakMap<Database, TrashHeldWatch>()
@@ -62,7 +63,7 @@ export function settleTrashHeld(db: Database): void {
     const candidates = new Map<string, string>()
     for (const { parent, id } of childrenOf(JSON.stringify([...frontier.keys()]))) {
       if (entries.has(id) || held.has(id) || candidates.has(id)) continue
-      candidates.set(id, frontier.get(parent)!)
+      candidates.set(id, present(frontier.get(parent)))
     }
     if (candidates.size === 0) break
     const live = liveAmong(db, [...candidates.keys()], 'entries')
@@ -90,7 +91,7 @@ export function settleTrashHeld(db: Database): void {
   const write = () => {
     for (const id of current.keys()) if (!held.has(id)) drop.run(id)
     for (const [id, root] of held) {
-      const at = entries.get(root)!
+      const at = present(entries.get(root))
       const was = current.get(id)
       if (was?.root_id !== root || was.trashed_at !== at) hold.run(id, at, root)
     }

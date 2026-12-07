@@ -14,7 +14,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { createHash } from 'node:crypto'
-import { TAGS_BLOCK_ID, type FieldAddress } from '@aleph/shared'
+import { TAGS_BLOCK_ID, type FieldAddress, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { restTriggers } from '../db/triggers.js'
 import { AppError } from './context.js'
@@ -30,8 +30,8 @@ const FIELD_ROW_NAMESPACE = Buffer.from('a1e9d3c4b5f64e7a8b9c0d1e2f3a4b5c', 'hex
  */
 export function fieldRowId(blockId: string, propertyId: string): string {
   const hash = createHash('sha1').update(FIELD_ROW_NAMESPACE).update(`${blockId}/${propertyId}`).digest()
-  hash[6] = (hash[6]! & 0x0f) | 0x50
-  hash[8] = (hash[8]! & 0x3f) | 0x80
+  hash[6] = (present(hash[6]) & 0x0f) | 0x50
+  hash[8] = (present(hash[8]) & 0x3f) | 0x80
   const hex = hash.subarray(0, 16).toString('hex')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
@@ -44,7 +44,7 @@ export function fieldRowId(blockId: string, propertyId: string): string {
  */
 function boundFieldIds(db: Database, blockId: string): string[] {
   const tags = tagsInOrder(db, blockId)
-  if (tags.length === 1) return effectiveFieldIds(db, tags[0]!)
+  if (tags.length === 1) return effectiveFieldIds(db, present(tags[0]))
   return [...fieldsByTag(db, tags).keys()]
 }
 

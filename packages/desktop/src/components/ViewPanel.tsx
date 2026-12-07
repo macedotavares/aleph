@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, restingView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, NO_VIEW, PROPERTIES_BLOCK_ID, isRestingView, present, restingView, shownFieldIds, type BlockView, type ViewSortKey } from '@aleph/shared'
 import { PortaledAutocomplete } from './AutocompletePopups.js'
 import { Icon } from './Icon.js'
 import { Select } from './buttons/Select.js'
@@ -166,7 +166,7 @@ export function ViewPanel({
                 <SegmentedControl
                   segments={DIRECTIONS}
                   value={view.sort.desc ? 'desc' : 'asc'}
-                  onChange={(d) => void save({ ...view, sort: { ...view.sort!, desc: d === 'desc' } })}
+                  onChange={(d) => void save({ ...view, sort: { ...present(view.sort), desc: d === 'desc' } })}
                   label="Sort direction"
                 />
               )}

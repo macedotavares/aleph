@@ -15,7 +15,7 @@
 // again. An undo's move back fills nothing.
 
 import { createHash } from 'node:crypto'
-import { newBlockId, picksNodes, readValuesMode, type MoveFill, type Placement, type PrimitiveType } from '@aleph/shared'
+import { newBlockId, picksNodes, readValuesMode, type MoveFill, type Placement, type PrimitiveType, present } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, OPTIONS_KIND } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { nowMs } from './context.js'
@@ -85,7 +85,7 @@ export function unfillOnMove(ctx: Ctx, blockId: string, token: string): void {
   const count = new Map<string, number>()
   for (const v of values) count.set(v.propertyId, (count.get(v.propertyId) ?? 0) + 1)
   for (const v of values) {
-    const n = count.get(v.propertyId)!
+    const n = present(count.get(v.propertyId))
     for (let i = 0; i < n; i++) {
       if (v.id !== fillValueId(token, blockId, v.propertyId, i, 'value')) continue
       removePropertyValue(ctx, v.id)
@@ -129,7 +129,7 @@ export function moveFilling(
  */
 export function fillValueId(token: string, blockId: string, propertyId: string, i: number, kind: 'value' | 'node'): string {
   const hex = createHash('sha256').update(`fill\u0000${token}\u0000${blockId}\u0000${propertyId}\u0000${i}\u0000${kind}`).digest('hex')
-  const variant = ((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16)
+  const variant = ((parseInt(present(hex[16]), 16) & 0x3) | 0x8).toString(16)
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
 }
 

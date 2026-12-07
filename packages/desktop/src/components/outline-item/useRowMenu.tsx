@@ -8,7 +8,7 @@ import { chipPageId } from '../../lib/file-nodes.js'
 import { soleWebLink } from '../WebEmbed.js'
 import { forgetLinkPreview, keptPagesOf, openUrl } from '../../lib/ipc.js'
 import { selectedTagTargets } from '../../lib/selected-tag-targets.js'
-import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND } from '@aleph/shared'
+import { isImageFileName, isSchemaContainerKind, FAVORITES_BLOCK_ID, CODE_KIND, present } from '@aleph/shared'
 import type { MenuExtra } from '../BlockContextMenu.js'
 import { showToast } from '../../lib/toast.js'
 import { useEditLinkLabel } from '../../hooks/useEditLinkLabel.js'
@@ -182,8 +182,11 @@ export function useRowMenu(
             ? [{ label: 'Keep page…', onSelect: () => keepLink(menuLink.url, menuLink.pill ?? rowPill()) }]
             : [
                 // The kept page, in place under the row, as a link to a node's Alt+click shows it.
-                { label: portalLinkId === menuLink.kept[0]!.id ? 'Hide page' : 'Show page', onSelect: () => togglePortal(rowKey, menuLink.kept[0]!.id) },
-                { label: 'Open page', onSelect: () => void jumpToBlock(menuLink.kept[0]!.id, 'link') },
+                {
+                  label: portalLinkId === present(menuLink.kept[0]).id ? 'Hide page' : 'Show page',
+                  onSelect: () => togglePortal(rowKey, present(menuLink.kept[0]).id),
+                },
+                { label: 'Open page', onSelect: () => void jumpToBlock(present(menuLink.kept[0]).id, 'link') },
                 { label: 'Keep today’s version…', onSelect: () => keepLink(menuLink.url, menuLink.pill ?? rowPill()) },
               ]),
           ...(previewSwitchOf(menuLink.url) === 'show'

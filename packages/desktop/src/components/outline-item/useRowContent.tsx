@@ -11,6 +11,7 @@ import {
   displayTagName,
   noterPage,
   type NoterPlace,
+  present,
 } from '@aleph/shared'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -555,7 +556,7 @@ export function useRowContent(
     if (!el) return
     const open = new Set(openFigures === '' ? [] : openFigures.split('\n'))
     for (const chip of el.querySelectorAll<HTMLElement>('.file-chip[data-file-path]')) {
-      if (open.has(chip.dataset['filePath']!)) chip.dataset['open'] = 'true'
+      if (open.has(present(chip.dataset['filePath']))) chip.dataset['open'] = 'true'
       else delete chip.dataset['open']
     }
   }, [divRef, openFigures, attachmentsContent])

@@ -12,6 +12,7 @@
 // words ("turn into"), but not a second `/`: `/etc/hosts` is a path.
 
 import { deleteTagQuery, getCursorOffset, holdCaretBesideIsland, setCursorAt } from './editor-dom.js'
+import { present } from '@aleph/shared'
 
 export interface TriggerQuery {
   kind: 'tag' | 'mention' | 'slash'
@@ -24,7 +25,7 @@ export interface TriggerQuery {
 }
 
 function startsWord(text: string, index: number, boundaries: ReadonlySet<number>): boolean {
-  return index === 0 || boundaries.has(index) || /\s/u.test(text[index - 1]!)
+  return index === 0 || boundaries.has(index) || /\s/u.test(present(text[index - 1]))
 }
 
 /**
@@ -36,7 +37,7 @@ function startsWord(text: string, index: number, boundaries: ReadonlySet<number>
 function opensTag(text: string, index: number, boundaries: ReadonlySet<number>): boolean {
   if (startsWord(text, index, boundaries)) return true
   let start = index
-  while (start > 0 && !boundaries.has(start) && !/\s/u.test(text[start - 1]!)) start--
+  while (start > 0 && !boundaries.has(start) && !/\s/u.test(present(text[start - 1]))) start--
   const word = text.slice(start, index)
   if (word.includes('/') || word.includes(':')) return false
   const next = text[index + 1]

@@ -39,7 +39,7 @@
 
 import type { Database, Statement } from 'better-sqlite3'
 import { HOME_FILE, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, libraryFile, monthFile, yearFile } from '@aleph/org'
-import { readMonthHeading, readYearHeading } from '@aleph/shared'
+import { readMonthHeading, readYearHeading, present } from '@aleph/shared'
 import { HeldFile, IndexFiles, noChanges, renderHeld, renderSteps, rendersByPages, type OrgText, type WalkChanges } from './file-scope.js'
 import { FilesCarry } from './files-carry.js'
 import { STEP_COSTS, fileCost, landNow, primesFirst, tooLargeForAStep, type StepCosts } from './step-costs.js'
@@ -199,7 +199,7 @@ export function planStep(
     }
     if (marked >= costs.maxHolders) break
     if (!over && marked >= costs.minHolders && ms + costs.holderMs > costs.targetMs) break
-    byFile.get(file)!.push(holder)
+    present(byFile.get(file)).push(holder)
     marked++
     ms += costs.holderMs
     taken++
@@ -566,8 +566,8 @@ export class OrgWriter {
           const file = files[i]
           if (file === null || file === undefined) continue
           const queue = entry.queues.get(file)
-          if (queue === undefined) entry.queues.set(file, [chunk[i]!])
-          else queue.push(chunk[i]!)
+          if (queue === undefined) entry.queues.set(file, [present(chunk[i])])
+          else queue.push(present(chunk[i]))
         }
         entry.resolved += chunk.length
         if (entry.resolved < holders.length || chunk.length > costs.gatherInline) {
@@ -618,7 +618,7 @@ export class OrgWriter {
       // The holders taken leave their queues, in the order they were offered.
       let left = plan.taken
       for (const path of unit === null ? [] : unit.paths) {
-        const queue = entry.queues.get(path)!
+        const queue = present(entry.queues.get(path))
         const n = Math.min(left, queue.length)
         queue.splice(0, n)
         left -= n
@@ -707,17 +707,17 @@ export class OrgWriter {
     const file = month === null ? undefined : (this.unsaved.get(month) ?? this.held.get(month))
     if (month === null || file === undefined || file.empty || !file.byPages) {
       for (const path of unit.paths) {
-        for (const holder of entry.queues.get(path)!) {
+        for (const holder of present(entry.queues.get(path))) {
           if (take.length >= costs.maxHolders) return take
           take.push({ holder, file: path })
         }
       }
       return take
     }
-    const queue = entry.queues.get(month)!
+    const queue = present(entry.queues.get(month))
     if (!entry.sorted.has(month)) {
       const order = new Map(queue.map(holder => [holder, Math.min(...file.pagesOf(holder).map(p => p.at), Infinity)]))
-      queue.sort((a, b) => order.get(a)! - order.get(b)!)
+      queue.sort((a, b) => present(order.get(a)) - present(order.get(b)))
       entry.sorted.add(month)
     }
     const pages = new Set<number>()
@@ -1222,7 +1222,7 @@ function gatherHolders(db: Database, id: string, entry: Catching, costs: StepCos
     const rows = (entry.fields ? fields : chunk).all(id, entry.after, costs.gatherChunk) as Array<{ r: number; id: string; made: number }>
     for (const row of rows) entry.gathered.push({ id: row.id, made: row.made })
     read += rows.length
-    if (rows.length > 0) entry.after = rows[rows.length - 1]!.r
+    if (rows.length > 0) entry.after = present(rows[rows.length - 1]).r
     if (rows.length < costs.gatherChunk) {
       if (!entry.fields && statement(db, 'SELECT 1 FROM property_definitions WHERE id = ?', { pluck: true }).get(id) !== undefined) {
         entry.fields = true

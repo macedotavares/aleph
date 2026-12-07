@@ -5,6 +5,7 @@ import { localDataService } from '../services/local-data-service.js'
 import { PROPERTY_DEFINITIONS_TOPIC, TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
 import { recordSetTagExtends } from '../services/history/record.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { present } from '@aleph/shared'
 
 // Tag inheritance (T7, docs/plans/t7-tag-inheritance.md), for the tag's page.
 // Both reads refresh when a tag's settings or a definition change (EA6): a
@@ -61,7 +62,7 @@ function useWriteFreshLoaded<T>(
     // `empty` and `load` are module constants at every call site.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, version])
-  useShownCheck(key !== null && loadedFor === key ? `${load.name || 'a tag read'} of ${key}` : null, () => load(key!), value)
+  useShownCheck(key !== null && loadedFor === key ? `${load.name || 'a tag read'} of ${key}` : null, () => load(present(key)), value)
   return { value, loaded: key === null || loadedFor === key }
 }
 

@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto'
 import { pluckGet, rawAll } from './sql-rows.js'
 import { findOrCreatePropertyDefinition, getPropertyDefinitions } from './property-definitions.js'
-import { typedWords, WordMatch, wordMatchOf, searchWords, type BoundFieldRow, type FieldCandidates, type PropertyDefinition } from '@aleph/shared'
+import { typedWords, WordMatch, wordMatchOf, searchWords, type BoundFieldRow, type FieldCandidates, type PropertyDefinition, present } from '@aleph/shared'
 import { FIELDS_KIND, indexToKey } from '@aleph/org'
 import { nowMs, type Ctx } from './context.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
@@ -230,8 +230,8 @@ export function searchFieldCandidates(ctx: Ctx, tag: string, query: string): Fie
     .map(({ d, match }) => ({ d, key: rank(d, match) }))
     .sort((a, b) => {
       for (let i = 0; i < 4; i++) {
-        const x = a.key[i]!
-        const y = b.key[i]!
+        const x = present(a.key[i])
+        const y = present(b.key[i])
         if (x < y) return -1
         if (x > y) return 1
       }

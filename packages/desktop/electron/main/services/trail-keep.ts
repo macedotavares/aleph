@@ -7,16 +7,14 @@
 // through the paste of rows (`pasteHeadings`): one transaction, one undo
 // step, redo with the same ids.
 
-import {
-  TRAIL_KIND,
+import { TRAIL_KIND,
   formatOrgLink,
   type KeepTrailRequest,
   type KeptTrail,
   type ReplaceTrailPathRequest,
   type ReplacedTrailPath,
   type TrailPathIds,
-  type TrailRecord,
-} from '@aleph/shared'
+  type TrailRecord, present } from '@aleph/shared'
 import { plainOrgBlock, type FragmentNode } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
 import { getOrCreateToday } from './calendar-dates.js'
@@ -53,14 +51,14 @@ export function keepTrail(ctx: Ctx, request: KeepTrailRequest): KeptTrail {
   return ctx.db.transaction(() => {
     const labels = liveLabels(ctx.db, path.stops)
     const day = getOrCreateToday(ctx)
-    const trail = plainOrgBlock(`${labels.get(from)!} → ${labels.get(to)!}`, 1)
+    const trail = plainOrgBlock(`${present(labels.get(from))} → ${present(labels.get(to))}`, 1)
     trail.kind = TRAIL_KIND
-    trail.trailFrom = formatOrgLink(from, labels.get(from)!)
-    trail.trailTo = formatOrgLink(to, labels.get(to)!)
+    trail.trailFrom = formatOrgLink(from, present(labels.get(from)))
+    trail.trailTo = formatOrgLink(to, present(labels.get(to)))
     const pasted = pasteHeadings(ctx, { kind: 'end', parentId: day.dayId }, [
       { block: trail, children: stopRows(path, labels, 2) },
     ])
-    return { trailId: pasted.rows[0]!.blockId, dayId: day.dayId, pasted }
+    return { trailId: present(pasted.rows[0]).blockId, dayId: day.dayId, pasted }
   })()
 }
 

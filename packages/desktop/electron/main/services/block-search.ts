@@ -23,6 +23,7 @@ import {
   ANCHOR_BLOCK_IDS,
   type BlockWithPlacement,
   type Typed,
+  present,
 } from '@aleph/shared'
 import { LIBRARY_BLOCK_ID } from '@aleph/org'
 import { readNames } from './names.js'
@@ -79,7 +80,7 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   const hitIds = pickerHits(ctx, typed, match, starts, tagsNamed(db, query))
   const rank = new Map(hitIds.map((hit, i) => [hit, i]))
   const rows = rawAll(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, LIBRARY_BLOCK_ID, JSON.stringify(hitIds)).sort(
-    (a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!,
+    (a, b) => present(rank.get(a[0] as string)) - present(rank.get(b[0] as string)),
   )
   const merged = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
 
@@ -139,7 +140,7 @@ function nearPickerRows(ctx: Ctx, typed: Typed, listed: readonly BlockWithPlacem
   if (ids.length === 0) return []
   const rank = new Map(ids.map((id, i) => [id, i]))
   const rows = rawAll(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, LIBRARY_BLOCK_ID, JSON.stringify(ids)).sort(
-    (a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!,
+    (a, b) => present(rank.get(a[0] as string)) - present(rank.get(b[0] as string)),
   )
   const shown = new Set(listed.map((h) => h.block.id))
   const near = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem))).filter((h) => !shown.has(h.block.id))
@@ -240,8 +241,8 @@ function pickerHits(ctx: Ctx, typed: Typed, match: string, starts: string, tags:
     ).map((r) => [r.id, r]),
   )
   const rest = [...new Set([...byWords, ...byTags])].sort((a, b) => {
-    const x = order.get(a)!
-    const y = order.get(b)!
+    const x = present(order.get(a))
+    const y = present(order.get(b))
     return y.at - x.at || y.rowid - x.rowid
   })
   return [...startsFirst, ...rest.slice(0, want)]

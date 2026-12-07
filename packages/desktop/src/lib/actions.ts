@@ -2,7 +2,7 @@
 // and the `/` menu in a row. Each part of the app that owns an action fills
 // the list (`contexts/Actions.tsx`); the palette reads it when it opens.
 
-import { isNearMatch, rankByWords } from '@aleph/shared'
+import { isNearMatch, rankByWords, present } from '@aleph/shared'
 import { IS_MAC } from './keys.js'
 
 export type ActionGroup = 'Row' | 'Text' | 'Go to' | 'App' | 'Settings'
@@ -37,10 +37,10 @@ const GLYPHS: Record<string, string> = IS_MAC
  */
 export function formatKeys(keys: string): string {
   const parts = keys.split('+')
-  const key = parts.pop()!
+  const key = present(parts.pop())
   // Apple's order on the Mac; Ctrl, Alt, Shift elsewhere.
   const order = IS_MAC ? ['Ctrl', 'Alt', 'Shift', 'Mod'] : ['Mod', 'Ctrl', 'Alt', 'Shift']
-  const mods = order.filter((m) => parts.includes(m)).map((m) => GLYPHS[m]!).join('')
+  const mods = order.filter((m) => parts.includes(m)).map((m) => present(GLYPHS[m])).join('')
   const glyph = GLYPHS[key] ?? key.toUpperCase()
   return mods + (order.includes(key) ? glyph.replace(/\+$/u, '') : glyph)
 }
@@ -77,7 +77,7 @@ const CODES: Record<string, string> = {
  */
 export function pressKeys(target: EventTarget, keys: string): void {
   const parts = keys.split('+')
-  const key = parts.pop()!
+  const key = present(parts.pop())
   const mod = parts.includes('Mod')
   const shift = parts.includes('Shift')
   const code = /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : /^\d$/.test(key) ? `Digit${key}` : CODES[key] ?? key

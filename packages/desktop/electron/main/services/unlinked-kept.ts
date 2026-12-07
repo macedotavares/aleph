@@ -20,7 +20,7 @@
 // `unlinked-kept.test.ts` holds each kept list to a whole read after every
 // write of the writer's walk, with its read answered at once and late.
 
-import { LIST_FIRST_WINDOW, type ChangeSet } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, type ChangeSet, present } from '@aleph/shared'
 import type { Ctx, UnlinkedPort } from './context.js'
 import { denser } from './newest-walk.js'
 import { compareUnlinked, readUnlinked, unlinkedRule, type UnlinkedEntry, type UnlinkedRule } from './unlinked-mentions.js'
@@ -54,7 +54,7 @@ export function unlinkedColumns(ctx: Ctx, pageId: string, rule: UnlinkedRule): U
 }
 
 function entriesOf(columns: UnlinkedColumns): UnlinkedEntry[] {
-  return columns.places.map((place, i) => ({ place, block: columns.blocks[i]!, at: columns.at[i]! }))
+  return columns.places.map((place, i) => ({ place, block: present(columns.blocks[i]), at: present(columns.at[i]) }))
 }
 
 interface Kept {
@@ -252,7 +252,7 @@ export class UnlinkedKeeper implements UnlinkedPort {
       const out = new Set(ids.filter((id) => kept.perBlock.has(id)))
       if (leaving <= SPLICED) {
         for (let i = kept.entries.length - 1; i >= 0 && leaving > 0; i--) {
-          if (out.has(kept.entries[i]!.block)) {
+          if (out.has(present(kept.entries[i]).block)) {
             kept.entries.splice(i, 1)
             leaving--
           }
@@ -274,8 +274,8 @@ export class UnlinkedKeeper implements UnlinkedPort {
       const merged: UnlinkedEntry[] = []
       let next = 0
       for (let i = 0; i <= kept.entries.length; i++) {
-        while (next < placed.length && placed[next]!.at === i) merged.push(placed[next++]!.entry)
-        if (i < kept.entries.length) merged.push(kept.entries[i]!)
+        while (next < placed.length && present(placed[next]).at === i) merged.push(present(placed[next++]).entry)
+        if (i < kept.entries.length) merged.push(present(kept.entries[i]))
       }
       kept.entries = merged
     }
@@ -302,7 +302,7 @@ function indexFor(entries: readonly UnlinkedEntry[], entry: UnlinkedEntry): numb
   let hi = entries.length
   while (lo < hi) {
     const mid = (lo + hi) >>> 1
-    if (compareUnlinked(entries[mid]!, entry) < 0) lo = mid + 1
+    if (compareUnlinked(present(entries[mid]), entry) < 0) lo = mid + 1
     else hi = mid
   }
   return lo

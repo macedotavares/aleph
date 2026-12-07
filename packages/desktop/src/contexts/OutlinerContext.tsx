@@ -4,6 +4,7 @@ import { setCursorAtEnd } from '../lib/editor-dom.js'
 import { placeCaretOnLine } from '../lib/caret-lines.js'
 import { ROW_FOCUSABLE, RowsModel } from '../lib/visible-rows.js'
 import { RowPins } from '../lib/row-pins.js'
+import { present } from '@aleph/shared'
 
 /**
  * Raised on the outline's container when focus is asked for a block no
@@ -383,7 +384,7 @@ export function OutlinerProvider({
       if (!containerRef.current) return
       const focusables = rows.focusables() as HTMLDivElement[]
       for (let i = focusables.length - 1; i >= 0; i--) {
-        const el = focusables[i]!
+        const el = present(focusables[i])
         if (el.dataset.blockId !== blockId) continue
         if ((el.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) continue
         focusRowEdge(el, 'right')
@@ -407,7 +408,7 @@ export function OutlinerProvider({
       if (idx <= 0) return null
       const el = focusables[idx - 1]
       if (!el || !el.isContentEditable || el.dataset.titleRow !== undefined) return null
-      return { el, blockId: el.dataset.blockId! }
+      return { el, blockId: present(el.dataset.blockId) }
     },
     [containerRef, rows],
   )
@@ -420,7 +421,7 @@ export function OutlinerProvider({
       if (idx < 0 || idx >= focusables.length - 1) return null
       const el = focusables[idx + 1]
       if (!el || !el.isContentEditable || el.dataset.titleRow !== undefined) return null
-      return { el, blockId: el.dataset.blockId! }
+      return { el, blockId: present(el.dataset.blockId) }
     },
     [containerRef, rows],
   )

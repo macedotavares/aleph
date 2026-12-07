@@ -20,6 +20,7 @@ import type { ConnectionsState } from '@aleph/shared'
 import type { Ctx } from './services/context.js'
 import type { PreferenceStore } from './preferences.js'
 import { GUIDE, TOOLS, runTool, type ToolAnswer } from './services/connection-tools.js'
+import { present } from '@aleph/shared'
 
 /** The socket the MCP's command speaks to, and the tools and the guide it gives while Aleph is closed. */
 export const SOCKET_FILE = 'connections.sock'
@@ -219,7 +220,7 @@ export class Connections {
           // why: a body that isn't JSON is the caller's mistake, answered with a 400.
           return reply(400, { error: 'The body is no JSON.' })
         }
-        this.call(app, match[1]!, args).then(
+        this.call(app, present(match[1]), args).then(
           (answer) => reply(200, { text: answer.text }),
           (err: unknown) => reply(400, { error: errorText(err) }),
         )

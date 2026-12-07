@@ -18,6 +18,7 @@ import {
 } from '../../lib/emoji-panel.js'
 import { Button } from '../buttons/Button.js'
 import { EmptyState } from '../EmptyState.js'
+import { present } from '@aleph/shared'
 
 // The workspace's emoji panel (docs/plans/emoji-panel.md, design-system
 // D124): a search, the categories as tabs, the grid, and a footer naming
@@ -242,7 +243,7 @@ export function EmojiPanel({
           <EmojiPicker.SkinTone emoji="✋">
             {({ skinTone, skinToneVariations }) => {
               const at = skinToneVariations.findIndex((v) => v.skinTone === skinTone)
-              const next = skinToneVariations[(at + 1) % skinToneVariations.length]!
+              const next = present(skinToneVariations[(at + 1) % skinToneVariations.length])
               const name = skinTone === 'none' ? 'Default skin tone' : set.tones[skinTone]
               return (
                 <Button
@@ -258,7 +259,7 @@ export function EmojiPanel({
                   }}
                   style={{ '--frimousse-emoji-font': 'inherit' } as CSSProperties}
                 >
-                  {skinToneVariations[Math.max(0, at)]!.emoji}
+                  {present(skinToneVariations[Math.max(0, at)]).emoji}
                 </Button>
               )
             }}

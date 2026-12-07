@@ -12,7 +12,7 @@ import {
   ROOT_BLOCK_ID,
   TAGS_BLOCK_ID,
 } from '@aleph/org'
-import { CODE_KIND, FIELDS_KIND, OPTIONS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline } from '@aleph/shared'
+import { CODE_KIND, FIELDS_KIND, OPTIONS_KIND, UNTITLED_SEARCH_LABEL, calendarLabel, codeTitle, dateBlockLabel, dateValueDayList, displayTagName, parseDateValue, plainInline, present } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { nowMs, type Ctx } from './context.js'
@@ -136,7 +136,7 @@ export function drawnAs(id: string, folded: (id: string) => boolean, holdersOf: 
   const seen = new Set<string>([id])
   const stack = [id]
   while (stack.length > 0) {
-    for (const holder of holdersOf(stack.pop()!)) {
+    for (const holder of holdersOf(present(stack.pop()))) {
       if (seen.has(holder)) continue
       seen.add(holder)
       if (folded(holder)) stack.push(holder)
@@ -155,7 +155,7 @@ export function foldedInto(id: string, folded: (id: string) => boolean, valuesOf
   const seen = new Set<string>([id])
   const stack = [id]
   while (stack.length > 0) {
-    for (const value of valuesOf(stack.pop()!)) {
+    for (const value of valuesOf(present(stack.pop()))) {
       if (seen.has(value) || !folded(value)) continue
       seen.add(value)
       out.push(value)

@@ -1,4 +1,4 @@
-import type { Block, BlockTag, BlockWithPlacement, CaptureDraft } from '@aleph/shared'
+import { present, type Block, type BlockTag, type BlockWithPlacement, type CaptureDraft } from '@aleph/shared'
 import { answerLocally } from '../lib/ipc.js'
 import { bridgeBump } from './data-version-bridge.js'
 
@@ -35,7 +35,7 @@ export const captureDraft = {
 }
 
 function change(patch: Partial<CaptureDraft>): CaptureDraft {
-  const next = { ...current!, ...patch }
+  const next = { ...present(current, 'the draft'), ...patch }
   captureDraft.set(next)
   return next
 }

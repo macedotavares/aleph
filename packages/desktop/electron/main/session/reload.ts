@@ -3,7 +3,7 @@
 // Split out of workspace-session.ts (code health, CH3 step 4): the code is moved as it was,
 // its shared names read from the open's context (`./context.ts`).
 import type { Database } from 'better-sqlite3'
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, present } from '@aleph/shared'
 import { appendFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { changedSections, flattenOrgLabel, joinFolder, mergeOrg, namedByLayout, scanSections, type PartRead } from '@aleph/org'
@@ -47,7 +47,7 @@ function reloadPlaces(db: Database, found: ReadonlyArray<{ id: string; rows: num
     .map((p, i) => ({
       blockId: p.id,
       label: flattenOrgLabel((contentOf.get(p.id) as string | undefined) ?? ''),
-      ancestors: (parents[i] !== null ? paths.get(parents[i]!) : undefined) ?? [],
+      ancestors: (parents[i] !== null ? paths.get(present(parents[i])) : undefined) ?? [],
       rows: p.rows,
     }))
     .sort((x, y) => y.rows - x.rows)

@@ -14,8 +14,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { flattenOrgLabel, parsePropertyValues } from '@aleph/org'
-import {
-  CODE_KIND,
+import { CODE_KIND,
   DAYS_BLOCK_ID,
   DOCUMENT_ROOTS,
   FAVORITES_BLOCK_ID,
@@ -27,8 +26,7 @@ import {
   parseOrgDate,
   type DocumentEntry,
   type DocumentField,
-  type DocumentValue,
-} from '@aleph/shared'
+  type DocumentValue, present } from '@aleph/shared'
 import { textLinks } from '../db/links.js'
 import { statement } from '../db/statements.js'
 import { blockLabel } from '../services/code-blocks.js'
@@ -353,7 +351,8 @@ export class DocumentReader {
     if (facts.held === 1 || facts.holders !== 1) return null
     const line = content.trim()
     const read = parsePropertyValues(line)
-    return read.length === 1 && read[0]![1] === null && read[0]![0] === line ? line : null
+    const only = read[0]
+    return only !== undefined && read.length === 1 && only[1] === null && only[0] === line ? line : null
   }
 
   /** The blocks holding a value that names `id`: its line is theirs while it is a value's own. */
@@ -544,7 +543,7 @@ export class DocumentReader {
     }
     if (table.rank !== undefined) {
       const rank = table.rank
-      const last = table.key.at(-1)!
+      const last = present(table.key.at(-1))
       rows.sort((a, b) => Number(a[rank]) - Number(b[rank]) || (String(a[last]) < String(b[last]) ? -1 : String(a[last]) > String(b[last]) ? 1 : 0))
     }
     const value = this.columnsOf(table)

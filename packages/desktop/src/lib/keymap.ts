@@ -14,7 +14,7 @@
 // a Portuguese layout types `[` (Option+8): Cmd+[ is Cmd+Option+8 there.
 
 import { useSyncExternalStore } from 'react'
-import { isGlobalAction, splitKeymap, type Keymap } from '@aleph/shared'
+import { isGlobalAction, splitKeymap, type Keymap, present } from '@aleph/shared'
 import { getKeymap, onKeymapChanged, setKeymap } from './ipc.js'
 import { IS_MAC, isModKey } from './keys.js'
 import { ACTION_CATALOG, catalogAction } from './action-catalog.js'
@@ -142,7 +142,7 @@ interface Parsed {
 function parse(keys: string): Parsed {
   const parts = keys.split('+')
   // `Mod++`: the key itself is a plus.
-  const key = keys.endsWith('++') ? '+' : parts.pop()!
+  const key = keys.endsWith('++') ? '+' : present(parts.pop())
   return { mod: parts.includes('Mod'), ctrl: parts.includes('Ctrl'), alt: parts.includes('Alt'), shift: parts.includes('Shift'), key }
 }
 

@@ -12,7 +12,17 @@
 
 import { createHash } from 'node:crypto'
 import type { Database, Statement } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, DOCUMENT_ROOTS, LIBRARY_BLOCK_ID, bucketOf, entryOrigin, formatOrgLink, type DocumentEntry, type DocumentField } from '@aleph/shared'
+import {
+  DAYS_BLOCK_ID,
+  DOCUMENT_ROOTS,
+  LIBRARY_BLOCK_ID,
+  bucketOf,
+  entryOrigin,
+  formatOrgLink,
+  type DocumentEntry,
+  type DocumentField,
+  present,
+} from '@aleph/shared'
 import { loro, release, type Loro } from './loro.js'
 import { listIn, recordIn, rowsIn, same } from './doc-read.js'
 import { SETTINGS, type BlockRecord, type DocumentReader, type SettingsRow, type SettingsTable } from './reader.js'
@@ -130,15 +140,15 @@ export function setList(list: Loro.LoroMovableList, target: readonly DocumentEnt
   const want = new Set(target.map((e) => e.b))
   const cur = list.toArray() as unknown as DocumentEntry[]
   for (let i = cur.length - 1; i >= 0; i--) {
-    if (!want.has(cur[i]!.b)) {
+    if (!want.has(present(cur[i]).b)) {
       list.delete(i, 1)
       cur.splice(i, 1)
     }
   }
   // A reference's mark set where it changed.
   const mark = (at: number, r: 1 | undefined) => {
-    if ((cur[at]!.r ?? 0) === (r ?? 0)) return
-    const entry: DocumentEntry = { ...cur[at]! }
+    if ((present(cur[at]).r ?? 0) === (r ?? 0)) return
+    const entry: DocumentEntry = { ...present(cur[at]) }
     if (r === 1) entry.r = 1
     else delete entry.r
     list.set(at, entry as unknown as Loro.Value)
@@ -162,7 +172,7 @@ export function setList(list: Loro.LoroMovableList, target: readonly DocumentEnt
     // Before the previous entry: moved down to just after it.
     list.move(j, prev)
     const [moving] = cur.splice(j, 1)
-    cur.splice(prev, 0, moving!)
+    cur.splice(prev, 0, present(moving))
     mark(prev, e.r)
   }
 }
@@ -452,7 +462,7 @@ export class Translator {
       const was = this.store.projection(id)
       const hash = rec === null ? null : recordHash(rec)
       if ((was?.hash ?? null) === hash) {
-        if (rec !== null && was!.names !== reader.names(id)) projections.set(id, { hash: hash!, names: reader.names(id) })
+        if (rec !== null && present(was).names !== reader.names(id)) projections.set(id, { hash: hash!, names: reader.names(id) })
         continue
       }
       records.set(id, rec)
@@ -485,13 +495,13 @@ export class Translator {
       }
       return slot
     }
-    const docFor = (id: string, what: 'record' | 'list' | 'settings', table?: string) => touched.get(slotFor(id, what, table))!.doc
+    const docFor = (id: string, what: 'record' | 'list' | 'settings', table?: string) => present(touched.get(slotFor(id, what, table))).doc
     if (beside?.was !== undefined) againstWas(beside, beside.was, { records, lists, settings }, (id) => this.store.doc(bucketOf(id, this.store.n)))
     // A text this device sets is its own until another device is known to have seen it (§5).
     const texted = new Map<number, string[]>()
     for (const [id, rec] of records) {
       const slot = slotFor(id, 'record')
-      if (!writeRecord(touched.get(slot)!.doc, id, rec) || rec === null) continue
+      if (!writeRecord(present(touched.get(slot)).doc, id, rec) || rec === null) continue
       const ids = texted.get(slot)
       if (ids === undefined) texted.set(slot, [id])
       else ids.push(id)
@@ -512,7 +522,7 @@ export class Translator {
           if (t.before) {
             // Written beside a take's import: the bucket merges it, as it merges another device's.
             this.store.doc(t.b).import(update)
-            beside!.wrote(t.b)
+            present(beside).wrote(t.b)
           }
           this.store.keep(t.b, update)
           if (!changed.includes(t.b)) changed.push(t.b)

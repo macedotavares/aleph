@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { figureKindOf } from '@aleph/shared'
+import { figureKindOf, present } from '@aleph/shared'
 import { assetUrl, rowPreviewItems } from '../lib/render-links.js'
 import { LinkCard } from './WebEmbed.js'
 import { firstPageRatio } from '../lib/pdf.js'
@@ -125,9 +125,9 @@ export function AttachmentPreviews({
     <div className="attachment-previews" contentEditable={false}>
       {items.map((img) =>
         img.kind === 'link' ? (
-          <CollapsibleBody key={`link:${img.href}`} open={links!.isOpen(img.href)} className="attachment-previews-body">
+          <CollapsibleBody key={`link:${img.href}`} open={present(links).isOpen(img.href)} className="attachment-previews-body">
             <div className="web-embed" data-href={img.href}>
-              <LinkCard url={img.href} blockId={blockId} bare={links!.bare === img.href} onRemove={() => links!.onClose(img.href)} />
+              <LinkCard url={img.href} blockId={blockId} bare={present(links).bare === img.href} onRemove={() => present(links).onClose(img.href)} />
             </div>
           </CollapsibleBody>
         ) : (

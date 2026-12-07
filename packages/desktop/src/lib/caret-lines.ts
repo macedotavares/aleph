@@ -10,6 +10,7 @@
 // and at a soft wrap it can report either line.
 
 import { drawnLineAt } from './caret-drawn-line.js'
+import { present } from '@aleph/shared'
 
 const ZWSP = '​'
 
@@ -42,7 +43,7 @@ export function sideRect(node: Node, offset: number, side: 'before' | 'after'): 
   const kids = node.childNodes
   const step = side === 'after' ? 1 : -1
   for (let i = side === 'after' ? offset : offset - 1; i >= 0 && i < kids.length; i += step) {
-    const child = kids[i]!
+    const child = present(kids[i])
     r.selectNode(child)
     const b = edge()
     if (!b) continue

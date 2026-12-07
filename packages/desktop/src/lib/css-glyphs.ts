@@ -1,4 +1,5 @@
 import { FLUENT_ICONS } from '../assets/icons/fluent-icons.js'
+import { present } from '@aleph/shared'
 
 // The icons CSS draws itself (design-system D100), the second way an icon is
 // drawn, beside `<Icon>`: a glyph in a pseudo-element or an element's own
@@ -21,8 +22,8 @@ const CSS_GLYPHS = [
 
 export function installCssGlyphs(root: HTMLElement = document.documentElement): void {
   for (const [name, size, variant] of CSS_GLYPHS) {
-    const drawings = (FLUENT_ICONS[name] as Record<number, Partial<Record<'regular' | 'filled', readonly string[]>>>)[size]!
-    const paths = drawings[variant]!
+    const drawings = present((FLUENT_ICONS[name] as Record<number, Partial<Record<'regular' | 'filled', readonly string[]>>>)[size])
+    const paths = present(drawings[variant])
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">${paths.map((d) => `<path d="${d}"/>`).join('')}</svg>`
     root.style.setProperty(`--glyph-${name}${variant === 'filled' ? '-filled' : ''}`, `url("data:image/svg+xml,${encodeURIComponent(svg)}")`)
   }

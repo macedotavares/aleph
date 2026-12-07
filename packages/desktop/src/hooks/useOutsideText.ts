@@ -78,7 +78,8 @@ export function useOutsideText({ blockId, ref, shown, busy, onTaken }: {
   useEffect(() => {
     const el = ref.current
     if (el === attached.current) return
-    const h = handlers.current!
+    const h = handlers.current
+    if (h === null) return
     const old = attached.current
     if (old !== null) {
       old.removeEventListener('compositionstart', h.start)
@@ -95,8 +96,8 @@ export function useOutsideText({ blockId, ref, shown, busy, onTaken }: {
   })
   useEffect(() => () => {
     const el = attached.current
-    const h = handlers.current!
-    if (el === null) return
+    const h = handlers.current
+    if (el === null || h === null) return
     el.removeEventListener('compositionstart', h.start)
     el.removeEventListener('compositionend', h.end)
     el.removeEventListener(OUTSIDE_TEXT_EVENT, h.outside)

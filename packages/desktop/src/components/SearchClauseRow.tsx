@@ -1,6 +1,6 @@
 import { HiddenRows, useRowList } from '../contexts/RowsModelContext.js'
 import { RANK } from '../lib/visible-rows.js'
-import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, foldValueText, displayTagName, formatDateValue, isNearMatch, isThisNode, nodesApply, parseDateValue, rankByWords } from '@aleph/shared'
+import { KIND_FILTERS, ORIGIN_FILTERS, THIS_NODE, THIS_NODE_LABELS, THIS_PARENT, dateValueLabel, canonicalTagName, foldValueText, displayTagName, formatDateValue, isNearMatch, isThisNode, nodesApply, parseDateValue, rankByWords, present } from '@aleph/shared'
 import { TagName } from './TagName.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlockWithPlacement, PrimitiveType, PropertyDefinition, PropertyOp, SearchRelation, TagOp, ShapeFilter, KindFilter, OriginFilter, TaskFilterState, TimeField, TypedValue, ValuesMode } from '@aleph/shared'
@@ -664,7 +664,7 @@ function TaskClauseEditor({
   const choices = current
     ? TASK_CHOICES
     : [...TASK_CHOICES, { key: 'stored', label: `is not ${clause.state === 'todo' ? 'open' : clause.state}`, state: clause.state, not: clause.not }]
-  const selected = current ?? choices[choices.length - 1]!
+  const selected = current ?? present(choices[choices.length - 1])
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Task</span>
@@ -703,7 +703,7 @@ function ShapeClauseEditor({
   clause: Extract<ClauseDraft, { kind: 'shape' }>
   onChange: (patch: Partial<ClauseDraft>) => void
 }) {
-  const selected = SHAPE_CHOICES.find((c) => c.shape === clause.shape && c.not === clause.not) ?? SHAPE_CHOICES[0]!
+  const selected = SHAPE_CHOICES.find((c) => c.shape === clause.shape && c.not === clause.not) ?? present(SHAPE_CHOICES[0])
   return (
     <div className="search-clause-body">
       <span className="search-clause-subject">Shape</span>

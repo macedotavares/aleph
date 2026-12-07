@@ -1,5 +1,5 @@
 import { historyScope } from './history-scope.js'
-import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace } from '@aleph/shared'
+import { DEFAULT_WORKSPACE_SETTINGS, FEATURES_DEFAULT, MAP_SETTINGS_DEFAULT, type AddedPlace, type Features, type MapKept, type MapSettings, type WorkspaceSettings, type WorldPlace, present } from '@aleph/shared'
 import type { OriginChange } from '@aleph/shared'
 import type { LongWriteProgress } from '@aleph/shared'
 import type { ConnectionStep, ConnectionsState, KeepEstimate, KeepParts, KeepProgress, KeptPage, KeptPageRef, OwnTagRole, WorkspaceOp } from '@aleph/shared'
@@ -88,14 +88,12 @@ import type {
   PasteReceipt,
   DuplicateRowsRequest,
 } from '@aleph/shared'
-
 // Typed wrappers over the preload bridge, whose shape is `bridge.d.ts`.
 //
 // Components and hooks never call `invoke` directly — only this module does,
 // and they reach it through `LocalDataService` (rule §1). Every signature here
 // is unchanged from the Tauri build on purpose: that is what let all 40
 // components and 26 hooks come across untouched.
-
 /**
  * Calls answered in this window, before the main process: quick capture's
  * draft (services/capture-draft.ts). Returns undefined for a call that isn't
@@ -223,11 +221,13 @@ function flush(): void {
   // Sent already, by a call that couldn't wait for the tick's end.
   if (calls.length === 0) return
   if (calls.length === 1) {
-    const only = calls[0]!
+    const only = present(calls[0])
     one(only.channel, only.args).then(only.resolve, only.reject)
     return
   }
-  answered(window.aleph.invokeMany!(calls.map((c) => [c.channel, c.args]))).then(
+  const { aleph } = window
+  if (aleph.invokeMany === undefined) throw new Error('expected the bridge to batch calls')
+  answered(aleph.invokeMany(calls.map((c) => [c.channel, c.args]))).then(
     ({ answers, upTo }) => {
       noteAnswer(upTo)
       calls.forEach((c, i) => {

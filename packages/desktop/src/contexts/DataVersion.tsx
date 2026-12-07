@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import { applyOutlineOps, indentOp, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, outdentOp, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp } from '@aleph/shared'
+import { applyOutlineOps, indentOp, isNoView, LIBRARY_BLOCK_ID, LIST_FIRST_WINDOW, listKey, movesDoneOutOfSight, movesInsideItself, outdentOp, rowsMovedBy, type BlockWithPlacement, type ChangeSet, type ChildrenWindowRead, type ListWindow, type MoveOp, type OutlineOp, type UnwrapAhead, type UnwrapOp, present } from '@aleph/shared'
 import { flushSync } from 'react-dom'
 import { heardSeq, setBumpBridge, whenHeard } from '../services/data-version-bridge.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -90,7 +90,7 @@ function sameHeld(was: HeldList, now: HeldList): boolean {
   return (
     was.length === now.length &&
     was.runs.length === now.runs.length &&
-    was.runs.every(([start, count], i) => now.runs[i]![0] === start && now.runs[i]![1] === count) &&
+    was.runs.every(([start, count], i) => present(now.runs[i])[0] === start && present(now.runs[i])[1] === count) &&
     keepUnchangedRows(was.rows, now.rows) === was.rows
   )
 }
@@ -100,7 +100,7 @@ function windowsOfWhole(fetchLists: FetchLists): FetchWindows {
   return async (reads) => {
     const lists = await fetchLists(reads.map((r) => r.parentId))
     return reads.map((r, i) => {
-      const whole = r.orphansOnly === true ? lists[i]!.filter((row) => row.orphan === true) : lists[i]!
+      const whole = r.orphansOnly === true ? present(lists[i]).filter((row) => row.orphan === true) : present(lists[i])
       return windowOfWhole(whole, { at: r.at, count: r.count })
     })
   }
@@ -610,7 +610,7 @@ export function DataVersionProvider({
     // Subscribe to both the specific topic and the global topic
     for (const t of [topic, GLOBAL_TOPIC]) {
       if (!listeners.current.has(t)) listeners.current.set(t, new Set())
-      listeners.current.get(t)!.add(callback)
+      present(listeners.current.get(t)).add(callback)
     }
     return () => {
       for (const t of [topic, GLOBAL_TOPIC]) {
@@ -649,8 +649,8 @@ export function DataVersionProvider({
   const reapply = useCallback((keys: readonly string[], lists: HeldList[], sentAt: number): HeldList[] => {
     const later = edits.current.filter((e) => e.seq > sentAt)
     if (later.length === 0) return lists
-    const held = new Map<string, HeldList>(keys.map((key, i) => [key, lists[i]!]))
-    const current = new Map<string, readonly BlockWithPlacement[]>(keys.map((key, i) => [key, lists[i]!.rows]))
+    const held = new Map<string, HeldList>(keys.map((key, i) => [key, present(lists[i])]))
+    const current = new Map<string, readonly BlockWithPlacement[]>(keys.map((key, i) => [key, present(lists[i]).rows]))
     for (const e of later) {
       for (const [key, rows] of applyOutlineOps(current, e.ops, e.rows)) current.set(key, rows)
       // A list read ahead with the edit made is that list then: nothing
@@ -660,8 +660,8 @@ export function DataVersionProvider({
     // A long list takes the edit where its windows can place it, and is
     // left as read where they can't: the edit's own landing reads it again.
     return keys.map((key) => {
-      const was = held.get(key)!
-      const rows = current.get(key)!
+      const was = present(held.get(key))
+      const rows = present(current.get(key))
       return rows === was.rows ? was : (fitEdit(was, [...rows]) ?? was)
     })
   }, [])
@@ -696,7 +696,7 @@ export function DataVersionProvider({
       return plan.map(({ reads }) => {
         const own = windows.slice(at, at + reads.length)
         at += reads.length
-        return own.length === 1 ? heldOf(own[0]!) : withWindows({ rows: [], runs: [], length: own[0]?.length ?? 0 }, own)
+        return own.length === 1 ? heldOf(present(own[0])) : withWindows({ rows: [], runs: [], length: own[0]?.length ?? 0 }, own)
       })
     })
   }, [guardedRead, optsOf])
@@ -800,7 +800,7 @@ export function DataVersionProvider({
     fetched.forEach((key, i) => {
       awaiting.current.delete(key)
       stashes.current.set(key, {
-        held: lists[i]!,
+        held: present(lists[i]),
         version: getVersion(CHILDREN_PREFIX + key) + (landing.global || notified.has(CHILDREN_PREFIX + key) ? 1 : 0),
         kind: 'bump',
         at,
@@ -865,13 +865,13 @@ export function DataVersionProvider({
         const quiet = new Set<string>()
         fetched.forEach((key, i) => {
           const was = shownRows.current.get(key)
-          if (!landing.global && was !== undefined && mountedLists.current.has(key) && sameHeld(was, lists[i]!)) {
+          if (!landing.global && was !== undefined && mountedLists.current.has(key) && sameHeld(was, present(lists[i]))) {
             awaiting.current.delete(key)
             quiet.add(CHILDREN_PREFIX + key)
             return
           }
           landKeys.push(key)
-          landRows.push(lists[i]!)
+          landRows.push(present(lists[i]))
         })
         const topics = toNotify.filter((t) => !quiet.has(t) && !(t === ROW_TRAVEL_TOPIC && landKeys.length === 0))
         landLists(landKeys, landRows, topics, afterNotify, landing, scopeAt)
@@ -1233,9 +1233,9 @@ export function DataVersionProvider({
         { parentId: key, at: { around: row.block.id, index: 0, block: true }, count: 1 },
       ])
       // Its last row read where the list ends, and the three at one length.
-      if (last!.start + last!.rows.length !== last!.length || first!.length !== last!.length || here!.length !== last!.length) return [NO_HELD]
-      free = here!.rows.some((r) => r.block.id === row.block.id) ? undefined : row.block.id
-      return [withWindows(heldOf(first!), [last!])]
+      if (present(last).start + present(last).rows.length !== present(last).length || present(first).length !== present(last).length || present(here).length !== present(last).length) return [NO_HELD]
+      free = present(here).rows.some((r) => r.block.id === row.block.id) ? undefined : row.block.id
+      return [withWindows(heldOf(present(first)), [present(last)])]
     }).then(
       ([held]) => {
         if (held === undefined || held === NO_HELD || getVersion(CHILDREN_PREFIX + key) !== version) return
@@ -1267,7 +1267,7 @@ export function DataVersionProvider({
         keys.forEach((key, i) => {
           // A list grown past its first window meanwhile: its read ahead is
           // a long one's, at the next settle.
-          if (getVersion(CHILDREN_PREFIX + key) === versions[i] && isWhole(lists[i]!)) aheads.current.set(key, { rows: lists[i]!.rows, held: lists[i]!, version: versions[i]! })
+          if (getVersion(CHILDREN_PREFIX + key) === versions[i] && isWhole(present(lists[i]))) aheads.current.set(key, { rows: present(lists[i]).rows, held: present(lists[i]), version: present(versions[i]) })
         })
         // A closed row above whose rows a view orders: its Tab now reads.
         readViewAhead(parentKey, list, at)
@@ -1308,7 +1308,7 @@ export function DataVersionProvider({
     const outer = wrapper.placement.parentId
     // The wrapper's last row taken away, then the wrapper unwrapped: as the
     // gesture leaves it.
-    const only = list[0]!
+    const only = present(list[0])
     const leave: OutlineOp = { kind: 'move', placementId: only.placement.id, blockId: only.block.id, from: { parentId: parentKey, position: only.placement.position }, to: { parentId: outer, position: 'zzzzzz' } }
     // A node with no other place keeps the wrapper a link, once emptied: a
     // link to a node in no other place stays one (`cloneTarget`).
@@ -1382,7 +1382,7 @@ export function DataVersionProvider({
   const rowWhere = useCallback((placementId: string) => {
     for (const key of mountedLists.current.keys()) {
       const around = runAround(key, placementId)
-      if (around !== undefined) return { row: around.list[around.at]!, list: around.list }
+      if (around !== undefined) return { row: present(around.list[around.at]), list: around.list }
     }
     return undefined
   }, [runAround])
@@ -1495,7 +1495,7 @@ export function DataVersionProvider({
     }
     landLists(
       keys,
-      keys.map((key) => landed.get(key)!),
+      keys.map((key) => present(landed.get(key))),
       [...keys.map((key) => CHILDREN_PREFIX + key), ROW_TRAVEL_TOPIC],
       undefined,
       // A wrapper turned back into a clone of its node is one row to you:
@@ -1527,8 +1527,8 @@ export function DataVersionProvider({
   const readList = useCallback(
     (parentId: string | null, options?: ListOptions) => {
       const key = parentId ?? 'null'
-      const read = readsOfList(key, undefined, options ?? {})[0]!
-      return guardedRead([key], () => ownRef.current([read]).then((windows) => [heldOf(windows[0]!)])).then((lists) => lists[0] ?? NO_HELD)
+      const read = present(readsOfList(key, undefined, options ?? {})[0])
+      return guardedRead([key], () => ownRef.current([read]).then((windows) => [heldOf(present(windows[0]))])).then((lists) => lists[0] ?? NO_HELD)
     },
     [guardedRead],
   )

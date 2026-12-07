@@ -1,4 +1,5 @@
 import type { TaskState } from '@aleph/shared'
+import { present } from '@aleph/shared'
 
 // The rows on screen, in order, with their depth (VZ1, stage 2,
 // docs/plans/virtualization.md). The outliner used to read its order and
@@ -293,7 +294,7 @@ export class RowsModel {
         const refs = refs0 || section === RANK.references || section === RANK.referencesAtRoot || section === RANK.related
         const props = props0 || section === RANK.properties
         for (let at = 0; at < list.keys.length; at++) {
-          const key = list.keys[at]!
+          const key = list.keys[at] ?? ''
           if (seen.has(key)) continue
           const reg = registered?.get(key)?.[0]
           if (reg !== undefined && reg.el !== null) {
@@ -444,7 +445,7 @@ export class RowsModel {
         const refs = inReferences || section === RANK.references || section === RANK.referencesAtRoot || section === RANK.related
         const props = inProperties || section === RANK.properties
         for (let at = 0; at < list.keys.length; at++) {
-          const key = list.keys[at]!
+          const key = present(list.keys[at])
           if (seen.has(key)) continue
           const reg = registered?.get(key)?.[0]
           // Listed and not mounted: nothing on screen.
@@ -500,8 +501,8 @@ export class RowsModel {
     if (same === undefined) return
     const at = same.indexOf(e)
     if (at >= 0) same.splice(at, 1)
-    if (same.length === 0) under!.delete(e.key)
-    if (under!.size === 0) this.byParent.delete(e.parent)
+    if (same.length === 0) present(under).delete(e.key)
+    if (present(under).size === 0) this.byParent.delete(e.parent)
   }
 
   private unlist(l: List): void {

@@ -36,7 +36,7 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, parseOrgLink } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, OPTIONS_KIND, QUOTE_KIND, generateKeyBetween, type Placement } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, OPTIONS_KIND, QUOTE_KIND, generateKeyBetween, type Placement, present } from '@aleph/shared'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
@@ -618,9 +618,9 @@ export function sortLibrary(db: Database): void {
     .all(LIBRARY_BLOCK_ID) as Array<{ placement: string; position: string; created: number }>
   const keys = rows.map(row => row.position)
   for (let i = 1; i < keys.length; i++) {
-    if (keys[i]! > keys[i - 1]!) continue
+    if (present(keys[i]) > present(keys[i - 1])) continue
     let next = i + 1
-    while (next < keys.length && keys[next]! <= keys[i - 1]!) next++
+    while (next < keys.length && present(keys[next]) <= present(keys[i - 1])) next++
     keys[i] = generateKeyBetween(keys[i - 1]!, keys[next] ?? null)
   }
   // Stable: pages made at one time keep their order.
@@ -758,7 +758,7 @@ export function reconcileSubtree(ctx: Ctx, rootId: string): void {
   const below = new Set<string>()
   const frontier = [rootId]
   while (frontier.length > 0) {
-    const id = frontier.pop()!
+    const id = present(frontier.pop())
     if (below.has(id)) continue
     below.add(id)
     for (const child of childrenOf.all(id) as string[]) frontier.push(child)

@@ -33,8 +33,7 @@ import { readFileSync, rmSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { auditScope } from '../audit.js'
 import { join } from 'node:path'
-import {
-  CODE_KIND,
+import { CODE_KIND,
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
   HOME_BLOCK_ID,
@@ -56,8 +55,7 @@ import {
   type SnapshotNode,
   type SnapshotRun,
   type SnapshotStopped,
-  type TagColorValue,
-} from '@aleph/shared'
+  type TagColorValue, present } from '@aleph/shared'
 import { placementKey, type SerializeData } from '@aleph/org'
 import { loadSerializeData } from './serialize-data.js'
 import type { SnapshotBuilds } from './snapshot-builds.js'
@@ -190,7 +188,7 @@ function filledFields(ctx: Ctx, defs: ReadonlySet<string>): Map<string, FieldOf[
 
 /** A list's row as a view reads it: its text, times and box. */
 function viewRow(data: SerializeData, id: string, parent: string): BlockWithPlacement {
-  const [content, createdAt, updated] = data.blocks.get(id)!
+  const [content, createdAt, updated] = present(data.blocks.get(id))
   const task = data.taskStates.get(id)
   return {
     block: {
@@ -231,12 +229,12 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
   const stack = [...defs].reverse()
   stack.push(ROOT_BLOCK_ID)
   while (stack.length > 0) {
-    const id = stack.pop()!
+    const id = present(stack.pop())
     if (reached.has(id) || unwritten.has(id) || !data.blocks.has(id)) continue
     reached.add(id)
     for (const f of fieldsOf.get(id) ?? []) for (const v of f.values) if (v.ref !== null) stack.push(v.ref)
     const children = data.children.get(id) ?? []
-    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!)
+    for (let i = children.length - 1; i >= 0; i--) stack.push(present(children[i]))
   }
 
   // The clone rule (`clone-rule.ts`), asked only about the rows it can make
@@ -303,7 +301,7 @@ export function buildSnapshot(ctx: Ctx, data: SerializeData): GraphSnapshot | nu
   )
   const nodes: Record<string, SnapshotNode> = {}
   for (const id of reached) {
-    const [content, created, updated] = data.blocks.get(id)!
+    const [content, created, updated] = present(data.blocks.get(id))
     const kind = kindOf(data.blockKinds.get(id))
     const text = readRowText(content, kind)
     const node: SnapshotNode = { title: text.title, created: toMinute(created), updated: toMinute(updated ?? created) }
@@ -431,7 +429,7 @@ export function searchNodesOf(snapshot: GraphSnapshot): string[] {
  */
 export function filteredListsOf(db: Database, snapshot: GraphSnapshot): string[] {
   const ids = db.prepare('SELECT block_id FROM block_views WHERE where_query IS NOT NULL ORDER BY block_id').pluck().all() as string[]
-  return ids.filter(id => Object.hasOwn(snapshot.nodes, id) && snapshot.nodes[id]!.kind !== 'search' && getBlockView(db, id)?.where != null)
+  return ids.filter(id => Object.hasOwn(snapshot.nodes, id) && present(snapshot.nodes[id]).kind !== 'search' && getBlockView(db, id)?.where != null)
 }
 
 /**
@@ -474,7 +472,7 @@ export function withResults(
 ): GraphSnapshot {
   for (const [id, ids] of results) {
     if (!Object.hasOwn(snapshot.nodes, id)) continue
-    const node = snapshot.nodes[id]!
+    const node = present(snapshot.nodes[id])
     if (node.kind !== 'search') continue
     const held = ids.filter(r => Object.hasOwn(snapshot.nodes, r))
     if (held.length > 0) node.results = held
@@ -488,7 +486,7 @@ export function withResults(
       if (held.length > 0) shown[parent] = held
     }
     // The Library's says the rows under its nodes show whole (docs/plans/library-filter.md).
-    snapshot.nodes[id]!.filter = { matched: filter.matched, total: filter.total, shown, ...(filter.ownRows === true ? { ownRows: true as const } : {}) }
+    present(snapshot.nodes[id]).filter = { matched: filter.matched, total: filter.total, shown, ...(filter.ownRows === true ? { ownRows: true as const } : {}) }
   }
   snapshot.resultsSha256 = sha
   return snapshot

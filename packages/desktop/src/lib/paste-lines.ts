@@ -1,3 +1,4 @@
+import { present } from '@aleph/shared'
 // A paste, as the rows it becomes (TASKS.md, found 2026-09-29).
 //
 // A heading can't start with a space in Org, so the file drops a row's
@@ -23,6 +24,6 @@ export function pasteLines(text: string, atRowStart: boolean): string[] {
   const [first = '', ...rest] = text.replace(/\r\n?/gu, '\n').split('\n')
   const rows = rest.filter(line => line.trim() !== '').map(line => line.replace(/^\s+/u, ''))
   let head = atRowStart ? first.replace(/^\s+/u, '') : first
-  if (atRowStart && head === '' && rows.length > 0) head = rows.shift()!
+  if (atRowStart && head === '' && rows.length > 0) head = present(rows.shift())
   return [head, ...rows]
 }

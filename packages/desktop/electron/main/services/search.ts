@@ -5,7 +5,7 @@
 
 import type { BlockWithPlacement, FilterNode, PropertyOp, PropertyValueCount, SearchQuery, SearchRelation, SemanticHit, ShapeFilter, TaskFilterState, ThisNode, TypedValue } from '@aleph/shared'
 import { holderPartOfSql } from './tag-field-settings.js'
-import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, holdsMeaningClause, meaningUnderNot, resolveThisNodes, foldValueText, tagFilterParts, typedWords } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, CODE_KIND, QUOTE_KIND, CONTAINER_KINDS, CONTENT_KIND_FILTERS, DEFAULT_SEARCH_LIMIT, KIND_FILTERS, MEANING_DEFAULT_COUNT, TAGS_BLOCK_ID, THIS_NODE, holdsMeaningClause, meaningUnderNot, resolveThisNodes, foldValueText, tagFilterParts, typedWords, present } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
@@ -312,7 +312,7 @@ function resolveTagLineage(db: Database, root: FilterNode): Map<string, string[]
   const rows = statement(db, `SELECT ancestor, tag FROM tag_lineage WHERE ancestor ${IN_LIST}`, { raw: true }).all(
     JSON.stringify([...named]),
   ) as Array<[string, string]>
-  for (const [ancestor, tag] of rows) if (tag !== ancestor) lineage.get(ancestor)!.push(tag)
+  for (const [ancestor, tag] of rows) if (tag !== ancestor) present(lineage.get(ancestor)).push(tag)
   return lineage
 }
 
@@ -666,7 +666,7 @@ function candidateSource(node: FilterNode, lineage: TagLineage, meaning?: Meanin
       const { op, tags } = tagFilterParts(node)
       if ((op !== 'has-any' && op !== 'has-all') || tags.length === 0) return null
       // Every block that has all of them carries the first.
-      const named = op === 'has-any' ? tags : [tags[0]!]
+      const named = op === 'has-any' ? tags : [present(tags[0])]
       const carriers = withExtensions(named, lineage)
       return { sql: `SELECT block_id AS id FROM block_tags WHERE tag IN (${marks(carriers)})`, params: carriers, tags: named }
     }

@@ -3,7 +3,7 @@
 // (docs/plans/split-blocks.md, seam 4).
 
 import { pluckGet, rawAll } from './sql-rows.js'
-import { newBlockId, formatOrgLink, linkSpans, type BlockWithPlacement, type Block, type ContentKind } from '@aleph/shared'
+import { newBlockId, formatOrgLink, linkSpans, type BlockWithPlacement, type Block, type ContentKind, present } from '@aleph/shared'
 import { nodeNames } from './node-names.js'
 import { nowMs, AppError, type Ctx } from './context.js'
 import { resolveCanonicalTarget } from './canonical.js'
@@ -167,9 +167,9 @@ function findFirstWholeWord(content: string, label: string): { start: number; en
     if (i + n > total) {
       break
     }
-    while (span < spans.length && spans[span]![1] <= i) span++
-    if (span < spans.length && spans[span]![0] <= i) {
-      i = spans[span]![1]
+    while (span < spans.length && present(spans[span])[1] <= i) span++
+    if (span < spans.length && present(spans[span])[0] <= i) {
+      i = present(spans[span])[1]
       continue
     }
     // Whole-word boundary check + case-insensitive match.

@@ -6,8 +6,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { buildPropertySlugIndex, propertyDrawerKey } from '@aleph/org'
-import {
-  FIELDS_KIND,
+import { FIELDS_KIND,
   FILTER_HIDE_DONE,
   LIBRARY_BLOCK_ID,
   OPTIONS_KIND,
@@ -34,8 +33,7 @@ import {
   type ViewSort,
   type ViewSortKey,
   type DrawerViewLines,
-  type LibrarySettings,
-} from '@aleph/shared'
+  type LibrarySettings, present } from '@aleph/shared'
 import { updateWorkspaceSettings } from '../workspace-settings.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
@@ -71,7 +69,7 @@ function toView(r: ViewRow): BlockView | null {
   const by = r.sort_by as ViewSortKey | null
   const sortable = by !== null && (by !== 'field' || r.sort_property_id !== null)
   const view: BlockView = {
-    sort: sortable ? { by: by!, propertyId: by === 'field' ? r.sort_property_id : null, desc: r.sort_desc === 1 } : null,
+    sort: sortable ? { by: present(by), propertyId: by === 'field' ? r.sort_property_id : null, desc: r.sort_desc === 1 } : null,
     groupPropertyId: r.group_property_id,
     hideDone: r.hide_done === 1,
     showFields: readShowFields(r.show_fields),
@@ -396,7 +394,7 @@ export function placeInView<T extends BlockWithPlacement>(db: Database, view: Bl
   entries.forEach((e, rank) => {
     const own = details?.get(e.row.block.id)
     // The first row of a group: its head comes before it, wherever a window starts.
-    const headed = e.group !== null && (rank === 0 || entries[rank - 1]!.group?.key !== e.group.key)
+    const headed = e.group !== null && (rank === 0 || present(entries[rank - 1]).group?.key !== e.group.key)
     e.row.view = { rank, group: e.group, sorted: view.sort !== null, ...(headed ? { headed: true as const } : {}), ...(own !== undefined ? { details: own } : {}) }
   })
   return listed

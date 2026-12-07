@@ -17,6 +17,7 @@
 // counting calls return at once.
 
 import type { AuditRenderer } from '@aleph/shared'
+import { present } from '@aleph/shared'
 
 const AUDIT = typeof window !== 'undefined' && (window as { aleph?: { audit?: boolean } }).aleph?.audit === true
 
@@ -109,7 +110,7 @@ function rendered(fiber: Fiber): void {
 function mountedUnder(fiber: Fiber): void {
   const stack: Fiber[] = [fiber]
   while (stack.length > 0) {
-    const f = stack.pop()!
+    const f = present(stack.pop())
     if (COMPONENT_TAGS.has(f.tag)) {
       state.commits.mounted += 1
       rendered(f)
@@ -126,7 +127,7 @@ function mountedUnder(fiber: Fiber): void {
 function walkCommit(root: Fiber): void {
   const stack: Fiber[] = [root]
   while (stack.length > 0) {
-    const f = stack.pop()!
+    const f = present(stack.pop())
     const before = f.alternate
     if (before === null) {
       mountedUnder(f)

@@ -131,3 +131,22 @@ Lessons the codemod carries:
 - Source: `packages/shared/src` (94, parsers on the typing path),
   `packages/embeddings/src` (19, per batch), `packages/desktop/src` and
   `electron/main` outside the held folders (about 1,560).
+
+### Source phase, state (2026-12-07, evening)
+
+Pushed: `packages/shared` sources and the formula oracle, `packages/embeddings`,
+`packages/org` (origin/main 2b34420a). Lessons from the source phase:
+
+- `@typescript-eslint/non-nullable-type-assertion-style` rejects `x as T` for a
+  value that only loses `undefined`. A hot site takes `?? ''` or `?? 0`, `charAt(i)`,
+  a loop that holds the element in a local, or `present` where it is called per
+  gesture and not per character.
+- A jscpd fingerprint moves when a clone's tokens change. Where copies of one
+  routine hold `!`, the fix is to make the routine live once (`org/src/drawer-id.ts`,
+  `splitQuoted` in `aliases.ts`) or to rename a local in one copy so the clone
+  falls under 50 tokens.
+- A file at its size ceiling pays for an import line with a blank line removed
+  after its header comment.
+- Per-frame Graph kernels (`src/lib/graph-*.ts`, `held-graph.ts`,
+  `components/graph-view/`, `lib/map/clusters.ts`) and `lib/editor-dom.ts` (typing)
+  are left for the measured pass.

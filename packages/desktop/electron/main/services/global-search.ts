@@ -10,8 +10,7 @@
 // the blocks its question reaches (2026-10-20).
 
 import { flattenOrgLabel } from '@aleph/org'
-import {
-  ANCHOR_BLOCK_IDS,
+import { ANCHOR_BLOCK_IDS,
   CODE_KIND,
   CONTAINER_KINDS,
   holdsRun,
@@ -24,8 +23,7 @@ import {
   typedWords,
   type BlockKind,
   type BlockWithPlacement,
-  type SemanticHit,
-} from '@aleph/shared'
+  type SemanticHit, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { notDateOrNumberValue, searchRowsFor } from './block-search.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
@@ -214,12 +212,12 @@ export function namedFrom(ctx: Ctx, query: string, scope?: ReadonlySet<string>):
     (db.prepare('SELECT id, updated_at AS at FROM blocks WHERE id IN (SELECT value FROM json_each(?))').all(ids) as Array<{ id: string; at: number }>)
       .map((r) => [r.id, r.at]),
   )
-  const exact = (id: string) => name.get(id)!.join(' ') === words.join(' ')
-  const chars = (id: string) => name.get(id)!.join(' ').length
+  const exact = (id: string) => present(name.get(id)).join(' ') === words.join(' ')
+  const chars = (id: string) => present(name.get(id)).join(' ').length
   return [...name.keys()].sort((a, b) =>
     Number(exact(b)) - Number(exact(a))
     || Number(tagged.has(b)) - Number(tagged.has(a))
-    || name.get(a)!.length - name.get(b)!.length
+    || present(name.get(a)).length - present(name.get(b)).length
     || chars(a) - chars(b)
     || (edited.get(b) ?? 0) - (edited.get(a) ?? 0)
     || (a < b ? -1 : a > b ? 1 : 0))

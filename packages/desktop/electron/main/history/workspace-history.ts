@@ -93,7 +93,7 @@ const BUILD = {
  */
 const TEXT = { background: 'history-background', close: 'history-close' }
 
-import { hostTimeZone, wallTime, type HistoryWriter } from '@aleph/shared'
+import { hostTimeZone, wallTime, type HistoryWriter, present } from '@aleph/shared'
 export type { HistoryWriter }
 
 /** The workspace folder's copy of its history: a bundle a month. */
@@ -469,7 +469,7 @@ export class WorkspaceHistory implements HistoryPort {
       plan: textDir => this.catchUpPlan(blobs, copyOf, at, textDir),
     }
     this.queue(item, 'history-commit', async () => {
-      const made = await this.drive(item.plan!(join(this.opts.dir, TEXT.background)))
+      const made = await this.drive(present(item.plan)(join(this.opts.dir, TEXT.background)))
       if (made !== null) await this.upkeep()
     }, '[history] a version was not kept:')
   }
@@ -642,7 +642,7 @@ export class WorkspaceHistory implements HistoryPort {
       plan: () => this.followThen(commit),
     }
     this.queue(item, 'history-read', async () => {
-      await this.drive(item.plan!(''))
+      await this.drive(present(item.plan)(''))
     }, '[history] the versions could not follow the last writer’s:')
   }
 
@@ -828,7 +828,7 @@ export class WorkspaceHistory implements HistoryPort {
       mkdirSync(textDir, { recursive: true })
       const files = [...texts.keys()].map((_, i) => join(textDir, `${i}.org`))
       try {
-        yield { texts: [...texts.values()].map((text, i) => [files[i]!, text] as const) }
+        yield { texts: [...texts.values()].map((text, i) => [present(files[i]), text] as const) }
         yield { args: ['hash-object', '-w', '--no-filters', '--', ...files] }
       } finally {
         rmSync(textDir, { recursive: true, force: true })
@@ -869,9 +869,9 @@ export class WorkspaceHistory implements HistoryPort {
       }
       if (scanned === null) {
         // The texts before, and those the repository alone holds, read from it in one call.
-        const ids = [...changed.filter(path => before.has(path)).map(path => before.get(path)!), ...changed.filter(path => held.has(path)).map(path => after.get(path)!)]
+        const ids = [...changed.filter(path => before.has(path)).map(path => present(before.get(path))), ...changed.filter(path => held.has(path)).map(path => present(after.get(path)))]
         const was = ids.length === 0 ? new Map<string, string>() : parseBatch(yield { args: ['cat-file', '--batch'], input: `${ids.join('\n')}\n` })
-        for (const [path, text] of texts) was.set(after.get(path)!, text)
+        for (const [path, text] of texts) was.set(present(after.get(path)), text)
         scanned = scanChanged(files, was)
       }
       for (const s of scanned) {
@@ -1171,7 +1171,7 @@ function parseLog(out: string): HistoryEntry[] {
     .filter(r => r !== '')
     .map(r => {
       const [commit, ct, body] = r.split('\x1f')
-      return parseEntry(commit!, Number(ct) * 1000, body ?? '')
+      return parseEntry(present(commit), Number(ct) * 1000, body ?? '')
     })
 }
 
@@ -1233,7 +1233,7 @@ function parseTree(out: string): Tree {
   const tree: Tree = new Map()
   for (const entry of out.split('\0')) {
     const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/su.exec(entry)
-    if (m !== null) tree.set(m[2]!, m[1]!)
+    if (m !== null) tree.set(present(m[2]), present(m[1]))
   }
   return tree
 }

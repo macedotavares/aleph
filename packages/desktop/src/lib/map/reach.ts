@@ -1,3 +1,4 @@
+import { present } from '@aleph/shared'
 // A place's reach on the Map (docs/plans/map-section.md, part 2): the circle
 // around its point, as far as its radius, drawn under the selected pin.
 
@@ -25,6 +26,6 @@ function destination(lat: number, lon: number, meters: number, bearing: number):
 export function reachCircle(lat: number, lon: number, meters: number, steps = 64): ReachFeature {
   const ring: Array<[number, number]> = []
   for (let i = 0; i < steps; i++) ring.push(destination(lat, lon, Math.max(0, meters), (i / steps) * 2 * Math.PI))
-  ring.push(ring[0]!)
+  ring.push(present(ring[0]))
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }
 }

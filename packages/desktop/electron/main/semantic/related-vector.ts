@@ -16,12 +16,15 @@ export function rankVector(own: Float32Array, levels: ReadonlyArray<ReadonlyArra
     weight *= decay
     if (level.length === 0) continue
     const share = weight / level.length
-    for (const v of level) for (let k = 0; k < out.length; k++) out[k]! += share * v[k]!
+    for (const v of level) for (let k = 0; k < out.length; k++) out[k] = (out[k] ?? 0) + share * (v[k] ?? 0)
   }
   let norm = 0
-  for (let k = 0; k < out.length; k++) norm += out[k]! * out[k]!
+  for (let k = 0; k < out.length; k++) {
+    const x = out[k] ?? 0
+    norm += x * x
+  }
   norm = Math.sqrt(norm)
-  if (norm > 0) for (let k = 0; k < out.length; k++) out[k]! /= norm
+  if (norm > 0) for (let k = 0; k < out.length; k++) out[k] = (out[k] ?? 0) / norm
   return out
 }
 
@@ -60,7 +63,7 @@ export function scorePairs(
     colVectors.forEach((b, c) => {
       if (b === undefined) return
       let dot = 0
-      for (let k = 0; k < a.length; k++) dot += a[k]! * b[k]!
+      for (let k = 0; k < a.length; k++) dot += (a[k] ?? 0) * (b[k] ?? 0)
       scores[r * cols.length + c] = dot
     })
   })

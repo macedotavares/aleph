@@ -15,7 +15,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, present } from '@aleph/shared'
 import { OPTIONS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
 import {
   ANCHOR_BLOCK_IDS,
@@ -126,8 +126,8 @@ function mappingOf(db: Database, setting: TagTaskSetting): Mapping | null {
   return {
     fieldId: setting.fieldId,
     boolean: false,
-    done: pick(setting.doneId, options[options.length - 1]!),
-    todo: pick(setting.todoId, options[0]!),
+    done: pick(setting.doneId, present(options[options.length - 1])),
+    todo: pick(setting.todoId, present(options[0])),
   }
 }
 
@@ -252,7 +252,7 @@ function setField(db: Database, blockId: string, m: Mapping, done: boolean, now:
   if (m.boolean) {
     const text = done ? 'true' : 'false'
     const values = valuesOf(db, rowId)
-    const only = values.length === 1 ? values[0]! : null
+    const only = values.length === 1 ? present(values[0]) : null
     if (only !== null && only.ref_block_id !== null && isPrivate(db, only.ref_block_id)) {
       db.prepare('UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(text, now, only.ref_block_id)
       db.prepare('UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ?').run(text, now, only.id)
@@ -272,7 +272,7 @@ function fieldHolds(db: Database, blockId: string, m: Mapping, optionId: string)
   const rowId = fieldRowOf(db, blockId, m.fieldId)
   if (rowId === null) return false
   const values = valuesOf(db, rowId)
-  return values.length === 1 && values[0]!.ref_block_id === optionId
+  return values.length === 1 && present(values[0]).ref_block_id === optionId
 }
 
 /** Put a field back as a snapshot found it: the undo of a tick or an untick. */

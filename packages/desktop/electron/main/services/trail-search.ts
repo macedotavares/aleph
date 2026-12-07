@@ -11,7 +11,7 @@
 // hops (TQ2, `trail-meaning.ts`) are hops as any other, and a search can
 // leave them out. The question itself is `trail-answer.ts`.
 
-import { TRAIL_CONFIG, type TrailHop, type TrailHopKind } from '@aleph/shared'
+import { TRAIL_CONFIG, type TrailHop, type TrailHopKind, present } from '@aleph/shared'
 import { compare, crowdedKey, hubCost, type TrailGraph } from './trail-graph.js'
 
 /** A path as the search finds it: block ids, X first. */
@@ -65,7 +65,7 @@ export function cheapestPath(graph: TrailGraph, from: string, to: string, opts: 
   heap.push({ cost: 0, node: from, hops: 0 })
 
   while (heap.size > 0) {
-    const at = heap.pop()!
+    const at = present(heap.pop())
     if (at.cost > (best.get(stateKey(at.node, at.hops)) ?? Infinity)) continue
     const before = settled.get(at.node)
     if (before !== undefined && before <= at.hops) continue
@@ -85,7 +85,7 @@ export function cheapestPath(graph: TrailGraph, from: string, to: string, opts: 
       const cost = at.cost + plain * (penalty.get(pair) ?? 1)
       const key = stateKey(next, at.hops + 1)
       const old = best.get(key)
-      if (old !== undefined && (cost > old || (cost === old && compare(at.node, came.get(key)!.prev) >= 0))) return
+      if (old !== undefined && (cost > old || (cost === old && compare(at.node, present(came.get(key)).prev) >= 0))) return
       best.set(key, cost)
       came.set(key, { prev: at.node, prevHops: at.hops, hop: score === undefined ? { kind, reason } : { kind, reason, score }, plain })
       heap.push({ cost, node: next, hops: at.hops + 1 })
@@ -127,7 +127,7 @@ export function nearest(graph: TrailGraph, from: string, limit: number, keep: (i
   const heap = new Heap()
   heap.push({ cost: 0, node: from, hops: 0 })
   while (heap.size > 0 && out.length < limit) {
-    const at = heap.pop()!
+    const at = present(heap.pop())
     if (done.has(at.node)) continue
     done.add(at.node)
     if (keep(at.node)) out.push(at.node)
@@ -185,7 +185,7 @@ function pathTo(came: Map<string, Step>, from: string, to: string, end: Label): 
   let node = to
   let at = end.hops
   while (node !== from || at !== 0) {
-    const step = came.get(stateKey(node, at))!
+    const step = present(came.get(stateKey(node, at)))
     hops.unshift(step.hop)
     cost += step.plain
     node = step.prev
@@ -232,7 +232,7 @@ export function findPaths(
       }
     }
     for (let h = 0; h < path.stops.length - 1; h++) {
-      const pair = pairKey(path.stops[h]!, path.stops[h + 1]!)
+      const pair = pairKey(present(path.stops[h]), present(path.stops[h + 1]))
       penalty.set(pair, (penalty.get(pair) ?? 1) * TRAIL_CONFIG.diversityPenalty)
     }
   }
@@ -267,7 +267,7 @@ function foldsInto(listed: FoundPath, path: FoundPath, tagsOf: TagsOf): boolean 
     const other = listed.stops[i]
     if (other === undefined || i >= listed.stops.length - 1) return false
     if (listed.stops[i - 1] !== path.stops[i - 1] || listed.stops[i + 1] !== path.stops[i + 1]) return false
-    const tags = tagsOf(path.stops[i]!)
+    const tags = tagsOf(present(path.stops[i]))
     if (tags === '' || tags !== tagsOf(other)) return false
     return hop(listed.hops[i - 1]) === hop(path.hops[i - 1]) && hop(listed.hops[i]) === hop(path.hops[i])
   }
@@ -296,8 +296,8 @@ class Heap {
     let i = items.length - 1
     while (i > 0) {
       const parent = (i - 1) >> 1
-      if (!before(items[i]!, items[parent]!)) break
-      ;[items[i], items[parent]] = [items[parent]!, items[i]!]
+      if (!before(present(items[i]), present(items[parent]))) break
+      ;[items[i], items[parent]] = [present(items[parent]), present(items[i])]
       i = parent
     }
   }
@@ -313,10 +313,10 @@ class Heap {
         const l = 2 * i + 1
         const r = l + 1
         let m = i
-        if (l < items.length && before(items[l]!, items[m]!)) m = l
-        if (r < items.length && before(items[r]!, items[m]!)) m = r
+        if (l < items.length && before(present(items[l]), present(items[m]))) m = l
+        if (r < items.length && before(present(items[r]), present(items[m]))) m = r
         if (m === i) break
-        ;[items[i], items[m]] = [items[m]!, items[i]!]
+        ;[items[i], items[m]] = [present(items[m]), present(items[i])]
         i = m
       }
     }

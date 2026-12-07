@@ -11,7 +11,7 @@
 // services, one transaction; the window keeps it as one undo step. What
 // reads the web is `../keep-page.ts`.
 
-import { MONTH_NAMES, OWN_FIELDS, type ArticleBlock, type KeptPageRef, type OwnFieldRole } from '@aleph/shared'
+import { MONTH_NAMES, OWN_FIELDS, type ArticleBlock, type KeptPageRef, type OwnFieldRole, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { createBlock } from './block-edits.js'
 import { addTagProperty, getTagSchema } from './tag-schema.js'
@@ -104,7 +104,7 @@ export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string; titl
     const fields = pageFields(ctx, addOwnTag(ctx, page, 'kept-pages'))
     // Each value with its own block, as the field's editor makes it, so the page's fields show it at once.
     const value = (role: OwnFieldRole, text: string) => {
-      const def = fields.get(role)!
+      const def = present(fields.get(role))
       addValueBlock(ctx, { id: fieldRowId(page, def), blockId: page, propertyId: def }, text, OWN_FIELDS[role].type)
     }
     value('kept-page-address', input.url)
@@ -118,7 +118,7 @@ export function makeKeptPage(ctx: Ctx, input: KeepInput): { pageId: string; titl
     // The article: a heading holds what follows it, up to one of its level or higher.
     const stack: Array<{ level: number; id: string }> = []
     for (const block of input.blocks ?? []) {
-      if (block.level > 0) while (stack.length > 0 && stack[stack.length - 1]!.level >= block.level) stack.pop()
+      if (block.level > 0) while (stack.length > 0 && present(stack[stack.length - 1]).level >= block.level) stack.pop()
       const parent = stack[stack.length - 1]?.id ?? page
       const id = createBlock(ctx, plain(block.text), null, parent, positionAfterLast(db, parent)).block.id
       if (block.level > 0) stack.push({ level: block.level, id })

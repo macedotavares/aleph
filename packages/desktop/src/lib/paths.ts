@@ -1,9 +1,7 @@
-import {
-  FAVORITES_BLOCK_ID,
+import { FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   ROOT_BLOCK_ID,
-  type AncestorEntry,
-} from '@aleph/shared'
+  type AncestorEntry, present } from '@aleph/shared'
 import { formatBlockLabel } from './calendar.js'
 import { ANCHOR_LABELS } from '@aleph/shared'
 
@@ -53,6 +51,6 @@ export function pathCrumbs(ancestors: AncestorEntry[], { libraryAlone = false }:
           label: ANCHOR_LABELS[a.blockId] ?? (formatBlockLabel(a.content, ancestors.slice(0, index)).trim() || '…'),
         }],
   )
-  const onlyLibrary = crumbs.length === 1 && crumbs[0]!.blockId === LIBRARY_BLOCK_ID
+  const onlyLibrary = crumbs.length === 1 && present(crumbs[0]).blockId === LIBRARY_BLOCK_ID
   return onlyLibrary && !libraryAlone ? [] : crumbs
 }

@@ -10,7 +10,7 @@
 // `$name`, a row an earlier `add` in the same batch named.
 
 import { flattenOrgLabel } from '@aleph/org'
-import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, picksNodes, type At, type FieldValue, type WorkspaceOp } from '@aleph/shared'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, picksNodes, type At, type FieldValue, type WorkspaceOp, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import {
   addTag,
@@ -46,7 +46,7 @@ export function resolveRef(db: Db, ref: string, named: Map<string, string>, alia
   if (ref.length < 8) throw new Error(`“${ref}” is too short for an id`)
   const ids = db.prepare('SELECT id FROM blocks WHERE id LIKE ?').pluck().all(`${ref}%`) as string[]
   if (ids.length !== 1) throw new Error(`${ids.length === 0 ? 'no row' : 'more than one row'} with an id starting ${ref}`)
-  return ids[0]!
+  return present(ids[0])
 }
 
 /** The place of `blockId` under `parentId`, or its one place outside the Library. */
@@ -58,7 +58,7 @@ export function placementOf(db: Db, blockId: string, parentId: string | null): s
   if (fit.length !== 1) {
     throw new Error(`${blockId} has ${fit.length} places${parentId === null ? ' outside the Library: name one with "from"' : ` under ${parentId}`}`)
   }
-  return fit[0]!.id
+  return present(fit[0]).id
 }
 
 function positionAt(db: Db, parentId: string, at: At | undefined, named: Map<string, string>, aliases: Readonly<Record<string, string>> = {}): string {
@@ -70,7 +70,7 @@ function positionAt(db: Db, parentId: string, at: At | undefined, named: Map<str
     .all(parentId) as Array<{ id: string; position: string }>
   const i = siblings.findIndex((s) => s.id === after)
   if (i === -1) throw new Error(`${after} is not under ${parentId}`)
-  return generateKeyBetween(siblings[i]!.position, siblings[i + 1]?.position ?? null)
+  return generateKeyBetween(present(siblings[i]).position, siblings[i + 1]?.position ?? null)
 }
 
 /** A local time, "2026-10-18" or "2026-10-18 09:00", in ms. */

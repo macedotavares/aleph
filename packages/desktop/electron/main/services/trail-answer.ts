@@ -5,7 +5,7 @@
 // meaning hops says whether what you wrote joins X and Y at all; when
 // nothing does, the one path shown is the best by meaning, marked.
 
-import { TRAIL_CONFIG, type TrailAnswer, type TrailMeaningTunables, type TrailPath } from '@aleph/shared'
+import { TRAIL_CONFIG, type TrailAnswer, type TrailMeaningTunables, type TrailPath, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { readTrailGraph } from './trail-graph.js'
 import { addMeaningHops } from './trail-meaning.js'
@@ -18,8 +18,8 @@ function walkedHops(ctx: Ctx): Set<string> {
   const views = ctx.activity?.recentViews(TRAIL_CONFIG.walkedViews) ?? []
   const out = new Set<string>()
   for (let i = 0; i + 1 < views.length; i++) {
-    const a = views[i]!.block
-    const b = views[i + 1]!.block
+    const a = present(views[i]).block
+    const b = present(views[i + 1]).block
     if (a !== b) out.add(pairKey(a, b))
   }
   return out

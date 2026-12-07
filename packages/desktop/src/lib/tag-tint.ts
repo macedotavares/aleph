@@ -3,7 +3,7 @@
 // CSS does the mixing, so the theme switch and any later palette change
 // need no code here: a tint is a `var()` and a blend is a `color-mix()`.
 
-import { isCustomTagColor, normalTagColor, type TagColorValue } from '@aleph/shared'
+import { isCustomTagColor, normalTagColor, type TagColorValue, present } from '@aleph/shared'
 import { maxChroma, oklchToRgb, rgbToOklch } from './appearance-color.js'
 
 /**
@@ -65,10 +65,10 @@ export function ownTagInk(hue: number, strength: number, theme: 'light' | 'dark'
  */
 export function blendTagTints(tints: readonly string[]): string | null {
   if (tints.length === 0) return null
-  let mixed = tints[0]!
+  let mixed = present(tints[0])
   for (let k = 2; k <= tints.length; k++) {
     const share = k === 2 ? '' : ` ${Number((((k - 1) / k) * 100).toFixed(2))}%`
-    mixed = `color-mix(in oklch, ${mixed}${share}, ${tints[k - 1]!})`
+    mixed = `color-mix(in oklch, ${mixed}${share}, ${present(tints[k - 1])})`
   }
   return mixed
 }
@@ -87,6 +87,6 @@ export function blendTagTints(tints: readonly string[]): string | null {
 export function haloGradient(tints: readonly string[]): string | null {
   if (tints.length < 2) return null
   const stop = (tint: string) => `oklch(from ${tint} var(--halo-l) c h)`
-  const stops = [...tints, tints[0]!].map(stop)
+  const stops = [...tints, present(tints[0])].map(stop)
   return `conic-gradient(in oklab from 0deg, ${stops.join(', ')})`
 }

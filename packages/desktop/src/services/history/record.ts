@@ -1,5 +1,5 @@
 import type { BlockWithPlacement, DeletedRendering, DeletedTag, FieldAddress, PromotedAdhocKey, ReplacedTag, ReplaceTrailPathRequest, ReplacedTrailPath, TagTaskSetting, TaskState } from '@aleph/shared'
-import { FAVORITES_BLOCK_ID } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, present } from '@aleph/shared'
 import type { LocalDataService } from '../local-data-service.js'
 import { historyStore, mirrorBlockTexts } from './history-store.js'
 import { flushTextEdit } from './text-edit-coalesce.js'
@@ -97,7 +97,7 @@ export async function recordDeleteRenderings(
   for (let i = 0; i < rows.length; i++) {
     const answer = done[i]
     if (answer === null || answer === undefined) continue
-    const r = rows[i]!
+    const r = present(rows[i])
     await pushDeletedRendering(r.placementId, r.blockId, r.parentId, r.position, answer)
   }
 }

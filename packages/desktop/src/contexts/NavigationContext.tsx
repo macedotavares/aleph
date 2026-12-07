@@ -1,15 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import {
-  HOME_BLOCK_ID,
+import { HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   type ActivityReport,
-  type ActivityVia,
-} from '@aleph/shared'
+  type ActivityVia, present } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { readCalendarContinuous } from '../hooks/useCalendarView.js'
 import { closeWindow } from '../lib/ipc.js'
@@ -266,7 +264,7 @@ export function blockView(blockId: string, fullPath: string[], pathFrom: number)
     if (blockId === TAGS_BLOCK_ID) return { type: 'section', section: 'tags' }
     return null
   }
-  return { type: 'block', rootId: fullPath[0]!, blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
+  return { type: 'block', rootId: present(fullPath[0]), blockId, hoistStack: fullPath, pathFrom: Math.min(pathFrom, fullPath.length) }
 }
 
 /**
@@ -278,7 +276,7 @@ export function blockView(blockId: string, fullPath: string[], pathFrom: number)
 export function settledView(view: AppView, held: ReadonlySet<string>): AppView {
   if (view.type !== 'block' || held.has(view.blockId)) return view
   for (let i = view.hoistStack.length - 1; i >= 0; i--) {
-    const id = view.hoistStack[i]!
+    const id = present(view.hoistStack[i])
     if (!held.has(id)) continue
     const up = blockView(id, view.hoistStack.slice(0, i), Math.min(view.pathFrom, i))
     if (up !== null) return up
@@ -542,7 +540,7 @@ export function NavigationProvider({
   const [tabs, setTabs] = useState<TabState[]>(() => [
     { id: newTabId(), view, back: [], forward: [], sections: {} },
   ])
-  const [activeTabId, setActiveTabId] = useState(() => tabs[0]!.id)
+  const [activeTabId, setActiveTabId] = useState(() => present(tabs[0]).id)
   // The bar's active tab ahead of the page's: a switch runs in the view's
   // fade, which shows the old page until the new one is ready, and the bar,
   // inside that update, waited too, 0.2 to 0.5 s from the press (your
@@ -645,14 +643,14 @@ export function NavigationProvider({
       setTabs(rest)
       return
     }
-    showTab(rest, rest[Math.min(at, rest.length - 1)]!)
+    showTab(rest, present(rest[Math.min(at, rest.length - 1)]))
   }, [withActive, showTab])
 
   const cycleTab = useCallback((step: 1 | -1) => {
     const all = tabsRef.current
     if (all.length <= 1) return
     const at = all.findIndex(t => t.id === (aheadRef.current ?? activeTabRef.current))
-    switchTab(all[(at + step + all.length) % all.length]!.id)
+    switchTab(present(all[(at + step + all.length) % all.length]).id)
   }, [switchTab])
 
   // A tab dragged in the bar (TASKS.md, App & settings, 2026-10-18): the

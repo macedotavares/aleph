@@ -13,7 +13,7 @@
 // `list-window.test.ts` holds every window to the same slice of the whole
 // read, over the writer's random walk.
 
-import { LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type ListAt, type ListWindow } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type ListAt, type ListWindow, present } from '@aleph/shared'
 import type { Ctx, KeptOrder } from './context.js'
 import { statement } from '../db/statements.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
@@ -32,7 +32,7 @@ export async function readListWindows(ctx: Ctx, reads: readonly ChildrenWindowRe
   // A filtered list's rows are worked out before its windows are cut
   // (`list-filter.ts`): its query compiles off the reads' tick.
   const filtered = [...new Set(reads.flatMap((read) => (read.within === undefined ? [] : [read.within])))]
-  if (ctx.filters !== undefined) await Promise.all(filtered.map((list) => ctx.filters!.ready(ctx, list)))
+  if (ctx.filters !== undefined) await Promise.all(filtered.map((list) => present(ctx.filters).ready(ctx, list)))
   const keeper = ctx.lists
   if (keeper !== undefined) {
     for (let tries = 0; tries < 3; tries++) {
@@ -202,8 +202,8 @@ function hiddenIn(
   { hideDone, shown }: { hideDone: boolean; shown: readonly string[] | undefined },
 ): { hidden?: string[] } {
   if (rows.length === 0 && length > 0) return {}
-  const lo = start === 0 ? null : rows[0]!.placement.position
-  const hi = start + rows.length >= length ? null : rows[rows.length - 1]!.placement.position
+  const lo = start === 0 ? null : present(rows[0]).placement.position
+  const hi = start + rows.length >= length ? null : present(rows[rows.length - 1]).placement.position
   const hidden = statement(
     ctx.db,
     `SELECT p.position FROM placements p JOIN blocks b ON b.id = p.block_id
@@ -222,7 +222,7 @@ function hiddenIn(
  */
 function inViewOrder(ctx: Ctx, parentId: string, view: BlockView, w: ChildRowsWindow, at: ListAt, count: number): ListWindow {
   const all = childRowsIn(ctx, parentId, w).rows
-  const shown = placeInView(ctx.db, view, all).sort((a, b) => a.view!.rank - b.view!.rank)
+  const shown = placeInView(ctx.db, view, all).sort((a, b) => present(a.view).rank - present(b.view).rank)
   const id = anchorOf(at)
   const byBlock = 'around' in at && at.block === true
   const found = id === null ? -1 : shown.findIndex((row) => (byBlock ? row.block.id : row.placement.id) === id)

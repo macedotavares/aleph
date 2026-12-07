@@ -16,7 +16,7 @@ import Database from 'better-sqlite3'
 import type { Database as Db, Statement } from 'better-sqlite3'
 import { gunzip, gzip } from 'node:zlib'
 import { promisify } from 'node:util'
-import { MAP_BUILT_IN_MAX_ZOOM, MAP_WEB_MAX_ZOOM, type MapDetail, type MapKept } from '@aleph/shared'
+import { MAP_BUILT_IN_MAX_ZOOM, MAP_WEB_MAX_ZOOM, type MapDetail, type MapKept, present } from '@aleph/shared'
 import { prepareArchive, type ArchivedPiece } from './map-archive.js'
 import { MAX_REQUESTS, SPRITE_PATH, TILE_INDEX_PATH, fontUrl, tileUrl } from './openfreemap.js'
 import { ancestor } from './tile-cut.js'
@@ -269,7 +269,7 @@ export class MapPieces {
     if (key.kind === 'file') {
       if (key.path.startsWith('sprites/')) return `${base}${SPRITE_PATH.replace(/ofm$/, '')}${key.path.slice('sprites/'.length)}`
       const m = /^fonts\/(.+)\/(\d+-\d+)\.pbf$/.exec(key.path)!
-      return fontUrl(base, m[1]!, m[2]!)
+      return fontUrl(base, present(m[1]), present(m[2]))
     }
     if (this.index === null || this.now() - this.index.at > INDEX_MS) {
       const answer = await this.web(`${base}${TILE_INDEX_PATH}`)

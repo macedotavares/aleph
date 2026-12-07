@@ -31,7 +31,7 @@
 // write of a random walk.
 
 import type { ChangeSet, FilterNode, SearchQuery } from '@aleph/shared'
-import { DAYS_BLOCK_ID, isThisNode, keptByRetest, meaningTexts, readsClock } from '@aleph/shared'
+import { DAYS_BLOCK_ID, isThisNode, keptByRetest, meaningTexts, readsClock, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { calendarBlockSql } from './calendar-blocks.js'
 import type { Ctx, SearchesPort } from './context.js'
@@ -603,7 +603,7 @@ export class SearchKeeper implements SearchesPort {
     for (const m of kept.matches) setOf(this.byMatch, m.id).add(kept)
     // Rows left a list with more past it, and its margin is half gone: a whole run fills it again.
     if (kept.full && left && kept.matches.length < (kept.window + kept.limit) / 2) this.unindex(kept, true)
-    return before.length !== kept.matches.length || before.some((m, i) => m.id !== kept.matches[i]!.id)
+    return before.length !== kept.matches.length || before.some((m, i) => m.id !== present(kept.matches[i]).id)
   }
 }
 

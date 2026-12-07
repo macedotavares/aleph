@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loro } from './loro.js'
 import { BucketStore } from './store.js'
+import { present } from '@aleph/shared'
 
 /** One device's update to a row, and another's eight that build on it, one at a time. */
 function twoDevices(): { first: Uint8Array; after: Uint8Array[] } {
@@ -59,7 +60,7 @@ describe('the bucket store (EA13)', () => {
     const whole = store.snapshot(0)!
     expect(whole.pending).toBeDefined()
     const based = loro.LoroDoc.fromSnapshot(whole.snapshot)
-    based.import(whole.pending!)
+    based.import(present(whole.pending))
     based.import(first)
     expect(based.getMap('blocks').get('x')).toBe('other 7')
     based.free()

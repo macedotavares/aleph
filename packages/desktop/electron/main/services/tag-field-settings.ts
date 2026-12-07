@@ -7,7 +7,7 @@
 // otherwise.
 
 import type { Database } from 'better-sqlite3'
-import { TAGS_BLOCK_ID, inverseSectionName, type TagFieldSetting, type TagFieldSettingPatch } from '@aleph/shared'
+import { TAGS_BLOCK_ID, inverseSectionName, type TagFieldSetting, type TagFieldSettingPatch, present } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 
 /** Each tag whose Fields hold the field, in their order, with what it sets on it. */
@@ -175,7 +175,7 @@ export function sectionsByField(db: Database, refs: ReadonlyArray<{ blockId: str
   if (byTag.length > 0) {
     const names = holderSections(
       db,
-      byTag.map((i) => ({ blockId: refs[i]!.blockId, propertyId: refs[i]!.propertyId! })),
+      byTag.map((i) => ({ blockId: present(refs[i]).blockId, propertyId: present(refs[i]).propertyId! })),
     )
     byTag.forEach((i, k) => {
       out[i] = names[k] ?? null

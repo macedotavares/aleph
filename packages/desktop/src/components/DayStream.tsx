@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
-import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay } from '@aleph/shared'
+import { DAYS_BLOCK_ID, MONTH_NAMES, calendarLabel, formatDayLabel, generateKeyBetween, type CalendarDay, present } from '@aleph/shared'
 import { listEnd, useChildren } from '../hooks/useChildren.js'
 import { useCalendarDays } from '../hooks/useCalendarDays.js'
 import { useDayPreload } from '../hooks/useDayPreload.js'
@@ -137,7 +137,7 @@ function DayHeadingLine({ today, children }: { today: boolean; children: ReactNo
 /** A day's name as its heading shows it, "Friday, 16 October"; today's takes a marker beside it (`DayHeadingLine`). */
 function dayName(iso: string, content: string | null): string {
   const [y, m, d] = dateParts(iso)
-  return (content === null ? null : calendarLabel('day', content)) ?? formatDayLabel(d, MONTH_NAMES[m - 1]!, y)
+  return (content === null ? null : calendarLabel('day', content)) ?? formatDayLabel(d, present(MONTH_NAMES[m - 1]), y)
 }
 
 interface DayStreamProps {

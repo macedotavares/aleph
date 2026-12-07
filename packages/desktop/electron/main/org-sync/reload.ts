@@ -86,7 +86,7 @@ import {
   type OrgBlock,
   type PartRead,
 } from '@aleph/org'
-import { CODE_KIND, generateNKeysBetween } from '@aleph/shared'
+import { CODE_KIND, generateNKeysBetween, present } from '@aleph/shared'
 import { seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { syncTagTemplate } from '../services/tag-blocks.js'
@@ -631,13 +631,13 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
     for (const parent of lists) {
       if (planned++ > 0 && planned % PIECE_LISTS === 1) yield
       // A list the texts hold in part is never written: its file is read whole.
-      if (reads?.ajar?.has(parent) === true) throw new NeedFiles([reads.ajar.get(parent)!])
+      if (reads?.ajar?.has(parent) === true) throw new NeedFiles([present(reads.ajar.get(parent))])
       const was = b.entries.get(parent) ?? []
       const is = a.entries.get(parent) ?? []
       let start = 0
       let end = 0
-      while (start < was.length && start < is.length && was[start]!.key === is[start]!.key) start++
-      while (end < was.length - start && end < is.length - start && was[was.length - 1 - end]!.key === is[is.length - 1 - end]!.key) end++
+      while (start < was.length && start < is.length && present(was[start]).key === present(is[start]).key) start++
+      while (end < was.length - start && end < is.length - start && present(was[was.length - 1 - end]).key === present(is[is.length - 1 - end]).key) end++
       // The rows the index holds for the text's neighbours and middle, each
       // found by its block: a block is under a parent once. A text that
       // names a block twice in the list is written whole too: a load keeps
@@ -648,13 +648,13 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       let middle: Array<{ id: string; block: string }> = []
       if (new Set(was.map(e => e.block)).size === was.length && new Set(is.map(e => e.block)).size === is.length) {
         const row = (block: string) => placeOf.get(parent, block) as { id: string; position: string } | undefined
-        const lo = start > 0 ? row(was[start - 1]!.block) : null
-        const hi = end > 0 ? row(was[was.length - end]!.block) : null
+        const lo = start > 0 ? row(present(was[start - 1]).block) : null
+        const hi = end > 0 ? row(present(was[was.length - end]).block) : null
         const rows = was.slice(start, was.length - end).map(e => ({ block: e.block, row: row(e.block) }))
         if (lo !== undefined && hi !== undefined && rows.every(r => r.row !== undefined)) {
           try {
             between = generateNKeysBetween(lo?.position ?? null, hi?.position ?? null, is.length - start - end)
-            middle = rows.map(r => ({ id: r.row!.id, block: r.block }))
+            middle = rows.map(r => ({ id: present(r.row).id, block: r.block }))
           } catch { // why: neighbours out of order have no keys between them; with between null the list is written whole, or its files read whole, just below.
             between = null
           }
@@ -668,7 +668,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
           if (between !== null && reads?.windowed?.has(parent) === true && !spansFiles(parent, a, b)) {
             const from = lo?.position ?? null
             const to = hi?.position ?? null
-            const inside = rows.every(r => (from === null || r.row!.position > from) && (to === null || r.row!.position < to))
+            const inside = rows.every(r => (from === null || present(r.row).position > from) && (to === null || present(r.row).position < to))
             if (!inside || rowsBetween(db, parent, from, to) !== rows.length) between = null
           }
           // A list that spans files is written between its two neighbours
@@ -699,7 +699,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       }
       // A list read by its window is never written whole, which would drop
       // the children the window leaves out: its file is read whole.
-      if (between === null && reads?.windowed?.has(parent) === true) throw new NeedFiles([reads.windowed.get(parent)!])
+      if (between === null && reads?.windowed?.has(parent) === true) throw new NeedFiles([present(reads.windowed.get(parent))])
       // Otherwise, written whole: the files a read leaves out place rows
       // in Root's, the Library's, the Calendar's and a year's lists too.
       if (between === null && reads !== undefined && spansFiles(parent, a, b)) throw new NeedFiles('all')
@@ -711,8 +711,8 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
       for (const r of middle) placed.add(r.block)
       const at = new Map<number, string>()
       for (let slot = start; slot < is.length - end; slot++) {
-        at.set(slot, between === null ? indexToKey(slot) : between[slot - start]!)
-        placed.add(is[slot]!.block)
+        at.set(slot, between === null ? indexToKey(slot) : present(between[slot - start]))
+        placed.add(present(is[slot]).block)
       }
       listWrites.push({ parent, middle, at })
     }
@@ -983,7 +983,7 @@ export function* planReloadSteps(db: Database, before: WorkspaceTexts, after: Wo
         if (looked > 0 && looked % LIST_STEP === 0) yield done()
         looked++
         const rows = of.all(id) as Array<Record<string, unknown> & { parent_id: string }>
-        const order = a.placesOf.get(id)!.split('\n')
+        const order = present(a.placesOf.get(id)).split('\n')
         const rank = (r: { parent_id: string }) => {
           const i = order.indexOf(r.parent_id)
           return i === -1 ? order.length : i
@@ -1264,7 +1264,7 @@ function subtree(db: Database, root: string): string[] {
   const seen = new Set<string>()
   const walk = [root]
   while (walk.length > 0) {
-    const id = walk.pop()!
+    const id = present(walk.pop())
     if (seen.has(id)) continue
     seen.add(id)
     out.push(id)
@@ -1806,8 +1806,8 @@ function withNodes(paths: Iterable<string>, all: ReadonlySet<string>): Set<strin
   }
   for (const path of paths) {
     out.add(path)
-    if (path.startsWith(`${LIBRARY_DIR}/`)) node(ANCHOR_FILE.get(LIBRARY_BLOCK_ID)!)
-    if (path.startsWith(`${CALENDAR_DIR}/`)) node(ANCHOR_FILE.get(DAYS_BLOCK_ID)!)
+    if (path.startsWith(`${LIBRARY_DIR}/`)) node(present(ANCHOR_FILE.get(LIBRARY_BLOCK_ID)))
+    if (path.startsWith(`${CALENDAR_DIR}/`)) node(present(ANCHOR_FILE.get(DAYS_BLOCK_ID)))
     const month = /^calendar\/(\d{4})-\d{2}\.org$/u.exec(path)
     if (month !== null) node(yearFile(Number(month[1])))
     const year = /^calendar\/(\d{4})\.org$/u.exec(path)
@@ -1824,7 +1824,7 @@ const TRASHED_FROM = /^:TRASHED_FROM\+?:\s*(.*)$/gmu
 
 /** The ids of the headings in `text`. */
 function idsIn(text: string): string[] {
-  return [...text.matchAll(DRAWER_ID)].map(m => m[1]!)
+  return [...text.matchAll(DRAWER_ID)].map(m => present(m[1]))
 }
 
 /** A trash file's text cut into its entries, each a top-level heading with its rows, after the lines before them. */
@@ -1903,7 +1903,7 @@ function trashRead(
   const asking = new Set<string>()
   const entries = [...before.entries, ...after.entries].map(entry => {
     // Each place's parent, and the row it goes after there, which the graft finds in the files.
-    const from = [...entry.text.matchAll(TRASHED_FROM)].map(m => parseTrashPlace(m[1]!)).filter((p): p is NonNullable<typeof p> => p !== null)
+    const from = [...entry.text.matchAll(TRASHED_FROM)].map(m => parseTrashPlace(present(m[1]))).filter((p): p is NonNullable<typeof p> => p !== null)
     return { key: entry.key, from, ids: idsIn(entry.text), changed: was.get(entry.key) !== is.get(entry.key) }
   })
   for (;;) {

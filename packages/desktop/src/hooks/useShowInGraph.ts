@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
-import { GRAPH_NODE_DAY, GRAPH_NODE_OPTION } from '@aleph/shared'
+import { GRAPH_NODE_DAY, GRAPH_NODE_OPTION, present } from '@aleph/shared'
 import type { LocalFocus } from '../lib/graph-local.js'
 import { isMuted } from '../lib/graph-switches.js'
 import type { GraphShape } from '../lib/held-graph.js'
@@ -38,7 +38,7 @@ export function useShowInGraph(args: ShowInGraphArgs): void {
     void localDataService.graphSlots([focusBlockId]).then((answer) => {
       if (!current) return
       const slot = answer.slots[0] ?? null
-      const i = slot === null || slot >= data.indexOf.length ? -1 : data.indexOf[slot]!
+      const i = slot === null || slot >= data.indexOf.length ? -1 : present(data.indexOf[slot])
       // With the local graph's switch on, "Show in graph" moves its focus
       // to the row's node, once (EA14e); the focus shows whatever the
       // switches say.
@@ -46,7 +46,7 @@ export function useShowInGraph(args: ShowInGraphArgs): void {
         setFocus(null)
         if (i < 0 || revealedFocusRef.current === focusBlockId) return
         revealedFocusRef.current = focusBlockId
-        focusOn({ id: focusBlockId, slot: slot! })
+        focusOn({ id: focusBlockId, slot: present(slot) })
         return
       }
       setFocus({ shape: data, i })

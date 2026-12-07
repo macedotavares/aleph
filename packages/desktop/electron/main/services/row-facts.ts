@@ -10,7 +10,7 @@
 // `row-facts.test.ts` holds each fact to the per-block read it replaces
 // (`getPlaceCount`, `getBlockProperties`) over the writer's cases and walk.
 
-import { repeatOrgDates, type RowFacts } from '@aleph/shared'
+import { repeatOrgDates, type RowFacts, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { effectiveFieldIds } from './tag-lineage.js'
@@ -68,7 +68,7 @@ export function batchFieldFacts(ctx: Ctx, blockIds: readonly string[]): { fields
   )
   for (const [blockId, tag] of tags) {
     if (out.has(blockId)) continue
-    if (fieldsOf.get(tag)!.some(pid => live.has(pid))) out.set(blockId, 'shown')
+    if (present(fieldsOf.get(tag)).some(pid => live.has(pid))) out.set(blockId, 'shown')
   }
   // The fields a tag fills as it comes, as `addTag` fills them: from the row
   // above where switched on (`fillFromParent`), then a default (FD4,
@@ -83,7 +83,7 @@ export function batchFieldFacts(ctx: Ctx, blockIds: readonly string[]): { fields
   )
   if (filling.size === 0) return { fields: out, fills }
   const pairs: Array<[string, string]> = []
-  for (const [blockId, tag] of tags) for (const pid of fieldsOf.get(tag)!) if (filling.has(pid)) pairs.push([blockId, pid])
+  for (const [blockId, tag] of tags) for (const pid of present(fieldsOf.get(tag))) if (filling.has(pid)) pairs.push([blockId, pid])
   if (pairs.length === 0) return { fields: out, fills }
   // Each such field the block holds no value in and didn't take off.
   for (const id of statement(

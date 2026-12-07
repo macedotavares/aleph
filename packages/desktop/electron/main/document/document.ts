@@ -27,7 +27,7 @@ import { createHash } from 'node:crypto'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import Sqlite, { type Database } from 'better-sqlite3'
-import { bucketOf, type DocumentEntry } from '@aleph/shared'
+import { bucketOf, type DocumentEntry, present } from '@aleph/shared'
 import { auditScope } from '../audit.js'
 import { namesTrashedSchema } from '../org-sync/compact.js'
 import { updateBlock } from '../services/block-edits.js'
@@ -398,7 +398,7 @@ export class WorkspaceDocument {
           else {
             let owners = names.settings.get(root)
             if (owners === undefined) names.settings.set(root, (owners = new Set()))
-            owners.add(ownerOf(SETTINGS_BY_TABLE.get(root)!, key))
+            owners.add(ownerOf(present(SETTINGS_BY_TABLE.get(root)), key))
           }
         }
         map.free()
@@ -1101,7 +1101,7 @@ export class WorkspaceDocument {
     for (const id of names.records) t.records.delete(id)
     for (const id of names.lists) t.lists.delete(id)
     for (const [table, owners] of names.settings) {
-      const left = t.settings.get(table)!
+      const left = present(t.settings.get(table))
       for (const owner of owners) left.delete(owner)
       if (left.size === 0) t.settings.delete(table)
     }
@@ -1360,7 +1360,7 @@ export class WorkspaceDocument {
     if (peer === undefined) return
     this.textsTaken.delete(id)
     this.textsTaken.set(id, { peer, at })
-    if (this.textsTaken.size > TEXTS_TAKEN) this.textsTaken.delete(this.textsTaken.keys().next().value!)
+    if (this.textsTaken.size > TEXTS_TAKEN) this.textsTaken.delete(present(this.textsTaken.keys().next().value))
   }
 
   /**

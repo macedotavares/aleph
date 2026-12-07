@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DocumentFolder } from './folder.js'
 import { ROLE_STALE_MS, ROLE_WAIT_MS, WriterRole, decideRole, listDevices, type RoleHooks, type RoleState, type Tenure } from './role.js'
+import { present } from '@aleph/shared'
 
 const T = Date.UTC(2026, 10, 5, 12)
 
@@ -241,7 +242,7 @@ describe('two computers over one folder', () => {
     a.role.tick()
     expect([a.role.writing, a.role.holding, a.role.handingOver]).toEqual([false, true, true])
     const here = new DocumentFolder(join(root, 'folder'), 'a')
-    expect(listDevices(a.role, here, 'a', clock.now)[0]!.writes).toBe(true)
+    expect(present(listDevices(a.role, here, 'a', clock.now)[0]).writes).toBe(true)
     b.role.tick()
     expect(b.role.writing).toBe(false)
     a.role.tick()

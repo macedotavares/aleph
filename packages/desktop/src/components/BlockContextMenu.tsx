@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { formatKeys } from '../lib/actions.js'
 import { ContextMenu } from './ContextMenu.js'
 import type { BlockMenuActions } from '../hooks/useBlockMenuActions.js'
+import { present } from '@aleph/shared'
 
 /** An entry a surface adds to a row's menu (`OutlineItem`'s `menuExtras`). */
 export interface MenuExtra {
@@ -212,7 +213,7 @@ export function BlockContextMenu({ x, y, onClose, ...entryProps }: BlockContextM
             {/* Its key, as the palette lists it, or the modifier a click
                 takes to open a node elsewhere (2026-11-19). */}
             {(entry.keys ?? entry.clickKeys) !== undefined && (
-              <span className="block-context-menu-shortcut">{formatKeys((entry.keys ?? entry.clickKeys)!)}</span>
+              <span className="block-context-menu-shortcut">{formatKeys(present((entry.keys ?? entry.clickKeys)))}</span>
             )}
           </button>
         ),

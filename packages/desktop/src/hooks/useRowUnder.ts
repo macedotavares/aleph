@@ -3,6 +3,7 @@ import type { BlockWithPlacement } from '@aleph/shared'
 import { useTopicVersion } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { present } from '@aleph/shared'
 
 /**
  * A block's row under one parent: its placement there, placement count and
@@ -44,7 +45,7 @@ export function useRowUnder(blockId: string, parentId: string | null): BlockWith
   const row = read?.row ?? null
   useShownCheck(
     parentId !== null && read?.key === key ? `the row of ${blockId} under ${parentId}` : null,
-    () => localDataService.getChildUnder(parentId!, blockId),
+    () => localDataService.getChildUnder(present(parentId), blockId),
     row,
   )
   return row

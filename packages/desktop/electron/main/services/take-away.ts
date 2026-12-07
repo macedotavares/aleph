@@ -29,7 +29,7 @@
 // (`bringBackEmptied`), so every undo and redo path works as it did.
 
 import type { Database } from 'better-sqlite3'
-import { emptyRowText, FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, type RestoredBlock } from '@aleph/shared'
+import { emptyRowText, FAVORITES_BLOCK_ID, FIELDS_KIND, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, type RestoredBlock, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { inField, inFieldSql, ownBelow } from './node-places.js'
@@ -286,7 +286,7 @@ export function takeAwayMade(ctx: Ctx, blockId: string): 'taken' | 'trashed' {
   step.of.set(blockId, step.now)
   // Past the bound the oldest steps' rows go; the step being taken stays whole.
   while (map.size > HELD_MAX) {
-    const oldest = map.keys().next().value!
+    const oldest = present(map.keys().next().value)
     if (step.of.get(oldest) === step.now) break
     map.delete(oldest)
     step.of.delete(oldest)
@@ -302,7 +302,7 @@ export function bringBack(ctx: Ctx, blockId: string): RestoredBlock {
   const taken = held.get(db)?.get(blockId)
   if (taken === undefined) return restoreBlock(ctx, blockId)
   insertTaken(db, taken)
-  held.get(db)!.delete(blockId)
+  present(held.get(db)).delete(blockId)
   steps.get(db)?.of.delete(blockId)
   reconcileLibraryFilingOf(ctx, valueTargets(db, subtree(db, blockId)))
   // A copy of a Template row made again under its node: the node takes its
@@ -322,8 +322,8 @@ export function takeAwayEmpty(ctx: Ctx, blockId: string): boolean {
   const { db } = ctx
   const places = statement(db, 'SELECT p.id, b.content FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.block_id = ?')
     .all(blockId) as Array<{ id: string; content: string }>
-  if (places.length !== 1 || !emptyRowText(places[0]!.content)) return false
-  const placementId = places[0]!.id
+  if (places.length !== 1 || !emptyRowText(present(places[0]).content)) return false
+  const placementId = present(places[0]).id
   let heldRows: EmptiedRow['held'] = []
   if (bareRow(ctx, placementId) === null) {
     const aside = bareRowButTrashed(ctx, placementId)

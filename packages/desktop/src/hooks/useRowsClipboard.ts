@@ -12,8 +12,7 @@
 // Anything else goes the main process's way, as before.
 
 import { useCallback, useRef } from 'react'
-import {
-  DAYS_BLOCK_ID,
+import { DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
@@ -31,8 +30,7 @@ import {
   type PasteTarget,
   type PastedNode,
   type PastedRows,
-  type RowsClipboardPayload,
-} from '@aleph/shared'
+  type RowsClipboardPayload, present } from '@aleph/shared'
 import { useCollapseContext } from '../contexts/CollapseContext.js'
 import { useDataVersion } from '../contexts/DataVersion.js'
 import { useOutlinerContext } from '../contexts/OutlinerContext.js'
@@ -167,7 +165,7 @@ export function useRowsClipboard() {
     async (label: string, slot: PasteSlot, made: KeyEdit & { top: Array<{ blockId: string; placementId: string }> }, closed: (i: number) => boolean, primaryBlockId: string): Promise<PastedRows | null> => {
       // Every row it makes, in the order made: a copy's each row it copies.
       const created = made.edit.ops.flatMap((op) => (op.kind === 'create' ? [op.placementId] : op.kind === 'copy' ? op.made.map((m) => m.placementId) : []))
-      const last = made.top[made.top.length - 1]!
+      const last = present(made.top[made.top.length - 1])
       let landed = false
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         collapseRef.current.setManyCollapsed(created.map((key, i) => ({ key, collapsed: closed(i) })))

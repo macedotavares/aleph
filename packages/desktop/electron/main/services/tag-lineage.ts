@@ -12,7 +12,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import type { InheritedTagField } from '@aleph/shared'
@@ -113,7 +113,7 @@ function walk(start: string, next: (id: string) => string[]): Array<{ id: string
   const out: Array<{ id: string; depth: number }> = [{ id: start, depth: 0 }]
   const seen = new Set([start])
   for (let i = 0; i < out.length; i++) {
-    const { id, depth } = out[i]!
+    const { id, depth } = present(out[i])
     for (const n of next(id)) {
       if (seen.has(n)) continue
       seen.add(n)
@@ -139,7 +139,7 @@ export function lineageOf(db: Database, tag: string): Array<{ tag: string; depth
   return met
     .map((m, i) => ({ ...m, i }))
     .sort((a, b) => b.depth - a.depth || a.i - b.i)
-    .map(m => ({ tag: g.nameOf.get(m.id)!, depth: m.depth }))
+    .map(m => ({ tag: present(g.nameOf.get(m.id)), depth: m.depth }))
 }
 
 /** `tag` and every tag below it, by name: the tags whose blocks count as its. */
@@ -147,7 +147,7 @@ export function tagsAtOrBelow(db: Database, tag: string): string[] {
   const g = readGraph(db)
   const id = g.idOf.get(tag)
   if (id === undefined) return [tag]
-  return walk(id, t => g.children.get(t) ?? []).map(m => g.nameOf.get(m.id)!)
+  return walk(id, t => g.children.get(t) ?? []).map(m => present(g.nameOf.get(m.id)))
 }
 
 /** The blocks carrying `tag` or any tag below it, each once. */
@@ -168,7 +168,7 @@ export function liveTagIdOf(db: Database, tag: string): string | null {
 /** The names of the tags `tagId` extends, in its order. Live ones only. */
 export function parentsOf(db: Database, tagId: string): string[] {
   const g = readGraph(db)
-  return (g.parents.get(tagId) ?? []).map(p => g.nameOf.get(p)!)
+  return (g.parents.get(tagId) ?? []).map(p => present(g.nameOf.get(p)))
 }
 
 /** The ids of the live tags that extend `tagId` directly, in placement order. */
@@ -240,7 +240,7 @@ function computeInheritedTagFields(db: Database, tag: string): InheritedTagField
       if (own.has(b.property_id) || listed.has(b.property_id)) continue
       if (nearest.get(b.property_id) !== l.depth) continue
       listed.add(b.property_id)
-      out.push({ propertyId: b.property_id, fromTag: l.tag, required: required.get(b.property_id)! })
+      out.push({ propertyId: b.property_id, fromTag: l.tag, required: present(required.get(b.property_id)) })
     }
   }
   return out

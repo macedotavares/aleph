@@ -25,6 +25,7 @@
 
 import { pageSheet } from './page-sheet.js'
 import { token, tokenMs } from './css-tokens.js'
+import { present } from '@aleph/shared'
 
 // The longest leave is the row spring's run to rest. The stand-in goes when
 // its animation ends, or after this at the latest, should it never run (a
@@ -69,7 +70,7 @@ export function leaveAsSpace(el: HTMLElement): void {
   // space is what goes, with no picture, or the children would show twice.
   const line = el.querySelector<HTMLElement>(':scope > .outline-item-row')
   const merged = line?.hasAttribute('data-leaving') === true
-  const height = merged ? line!.offsetHeight : el.offsetHeight
+  const height = merged ? present(line).offsetHeight : el.offsetHeight
   if (height === 0) return
 
   const stand = document.createElement('div')

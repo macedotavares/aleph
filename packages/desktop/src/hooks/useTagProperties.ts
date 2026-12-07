@@ -5,6 +5,7 @@ import { historyStore } from '../services/history/index.js'
 import { useDataVersion, useTopicVersions } from '../contexts/DataVersion.js'
 import { PROPERTY_DEFINITIONS_TOPIC, TAG_SETTINGS_TOPIC } from '../services/data-version-bridge.js'
 import { useShownCheck } from '../lib/shown-check.js'
+import { present } from '@aleph/shared'
 
 interface TagPropertyWithDef {
   tagProperty: TagSchemaProperty
@@ -59,8 +60,8 @@ export function useTagProperties(tag: string) {
     const swapIdx = direction === 'up' ? idx - 1 : idx + 1
     if (swapIdx < 0 || swapIdx >= properties.length) return
     const next = properties.slice()
-    const tmp = next[idx]!
-    next[idx] = next[swapIdx]!
+    const tmp = present(next[idx])
+    next[idx] = present(next[swapIdx])
     next[swapIdx] = tmp
     setProperties(next)
     const before = properties.map(p => p.propertyId)

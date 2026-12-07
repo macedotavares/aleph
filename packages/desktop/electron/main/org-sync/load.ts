@@ -10,7 +10,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant } from '@aleph/shared'
+import { CODE_KIND, DEFAULT_LIBRARY_SETTINGS, TRAIL_KIND, generateKeyBetween, hostTimeZone, newBlockId, yearBlockId, monthBlockId, dayBlockId, dateOfId, normalTagColor, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, zonedInstant, present } from '@aleph/shared'
 import { ANCHOR_LABELS, seedIfNeeded } from '../db/seed.js'
 import { statement } from '../db/statements.js'
 import { recordIndexZone } from '../org-file-state.js'
@@ -655,7 +655,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
   }
   const dateAboveStack = (): number | null => {
     for (let i = parentStack.length - 1; i >= 0; i--) {
-      const date = calendarDate.get(parentStack[i]![1])
+      const date = calendarDate.get(present(parentStack[i])[1])
       if (date !== undefined) return date
     }
     return null
@@ -679,7 +679,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     // still goes on the parent stack, so its options find their parent.
     if (propertiesSubtreeLevel !== null && block.level === propertiesSubtreeLevel + 1) {
       const defId = definitionIdOf.get(block)
-      while (parentStack.length > 0 && parentStack[parentStack.length - 1]![0] >= block.level) {
+      while (parentStack.length > 0 && present(parentStack[parentStack.length - 1])[0] >= block.level) {
         parentStack.pop()
       }
       // Pass 1 walks the same headings with the same guards, so a miss is not
@@ -695,7 +695,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     const isPropertiesAnchor = block.id === PROPERTIES_BLOCK_ID
     if (block.id === TAGS_BLOCK_ID) tagsSubtreeLevel = block.level
 
-    while (parentStack.length > 0 && parentStack[parentStack.length - 1]![0] >= block.level) {
+    while (parentStack.length > 0 && present(parentStack[parentStack.length - 1])[0] >= block.level) {
       parentStack.pop()
     }
     const parentId: string | null =
@@ -1437,5 +1437,5 @@ function runRepairPasses(
 function madeAtId(written: string | null): string | null {
   if (written === null) return null
   const m = /\[\[id:([^\]]+)\]/.exec(written)
-  return m === null ? null : m[1]!.trim()
+  return m === null ? null : present(m[1]).trim()
 }

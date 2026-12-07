@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { picksNodes, type PrimitiveType, type ValuesMode } from '@aleph/shared'
+import { picksNodes, type PrimitiveType, type ValuesMode, present } from '@aleph/shared'
 import { useShowBlocks, useTopicVersions } from '../contexts/DataVersion.js'
 import { GRAPH_CHANGED_TOPIC, PROPERTY_DEFINITIONS_TOPIC } from '../services/data-version-bridge.js'
 import { resolveOptions, type ResolvedOption } from '../lib/property-options.js'
@@ -65,7 +65,7 @@ export function useResolvedOptions(propertyDefId: string | null, type: Primitive
   )
   useShownCheck(
     propertyDefId && readFor === propertyDefId && !loading && !nodes ? `the options of ${propertyDefId}` : null,
-    () => resolveOptions(propertyDefId!, type, mode),
+    () => resolveOptions(present(propertyDefId), type, mode),
     options,
   )
 

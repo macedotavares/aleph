@@ -13,7 +13,7 @@
 // receipt is what undo and redo need.
 
 import { randomUUID } from 'node:crypto'
-import { emptyRowText, hostTimeZone, newBlockId } from '@aleph/shared'
+import { emptyRowText, hostTimeZone, newBlockId, present } from '@aleph/shared'
 import {
   DAYS_BLOCK_ID,
   FAVORITES_BLOCK_ID,
@@ -363,7 +363,7 @@ export function copyRowsAt(ctx: Ctx, op: CopyOp): void {
     if (!run.touched.includes(row.blockId)) run.touched.push(row.blockId)
     receipt.created.push(row)
   }
-  if (run.ids!.length > 0 || run.headings.length !== op.made.length || run.headings.some((p, i) => p !== op.made[i]!.placementId)) {
+  if (present(run.ids).length > 0 || run.headings.length !== op.made.length || run.headings.some((p, i) => p !== present(op.made[i]).placementId)) {
     throw AppError.invalidInput('The copy makes other rows than the edit made')
   }
   runSteps(finishPasteSteps(ctx, op.parentId, run, receipt, 0))
@@ -410,8 +410,8 @@ function* placeRootsSteps(
   const keys = generateNKeysBetween(slot.lower, slot.upper, roots.length)
   const made: Array<{ placementId: string; blockId: string }> = []
   for (let i = 0; i < roots.length; i++) {
-    const node = roots[i]!
-    const key = keys[i]!
+    const node = present(roots[i])
+    const key = present(keys[i])
     const source = payload?.rows[i]
     let row: { placementId: string; blockId: string } | null = null
     let refused = false

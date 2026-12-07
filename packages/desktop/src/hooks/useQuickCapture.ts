@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isBlankDraft, newBlockId, newCaptureDraft, type BlockWithPlacement } from '@aleph/shared'
+import { isBlankDraft, newBlockId, newCaptureDraft, type BlockWithPlacement, present } from '@aleph/shared'
 import { localDataService } from '../services/local-data-service.js'
 import { captureDraft, draftRow } from '../services/capture-draft.js'
 import { historyStore } from '../services/history/history-store.js'
@@ -106,7 +106,7 @@ export function useQuickCapture(): {
     busy.current = true
     try {
       flush()
-      const draft = captureDraft.get()!
+      const draft = present(captureDraft.get())
       // A failed landing keeps the draft, and the window.
       if (!isBlankDraft(draft)) await localDataService.fileCapture(draft)
       await end()

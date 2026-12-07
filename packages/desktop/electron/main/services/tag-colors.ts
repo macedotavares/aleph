@@ -9,7 +9,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { TAGS_BLOCK_ID } from '@aleph/org'
-import { TAG_COLOR_NAMES, isTagColorName, isTagColorValue, normalTagColor, type TagColor, type TagColorName, type TagColorValue } from '@aleph/shared'
+import { TAG_COLOR_NAMES, isTagColorName, isTagColorValue, normalTagColor, type TagColor, type TagColorName, type TagColorValue, present } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
 
 /**
@@ -56,7 +56,7 @@ export function ensureTagColors(db: Database): number {
   const counts = new Map<TagColorName, number>(TAG_COLOR_NAMES.map(n => [n, 0]))
   // A colour of your own counts against none of the twelve.
   for (const t of tags) {
-    if (t.color !== null && isTagColorName(t.color)) counts.set(t.color, counts.get(t.color)! + 1)
+    if (t.color !== null && isTagColorName(t.color)) counts.set(t.color, present(counts.get(t.color)) + 1)
   }
   const insert = db.prepare('INSERT OR REPLACE INTO tag_colors (tag_id, color) VALUES (?, ?)')
   // Before the first tag the cursor sits before the palette, so the first
@@ -68,8 +68,8 @@ export function ensureTagColors(db: Database): number {
       let pick: TagColorName = TAG_COLOR_NAMES[0]
       let fewest = Number.POSITIVE_INFINITY
       for (let step = 1; step <= TAG_COLOR_NAMES.length; step++) {
-        const name = TAG_COLOR_NAMES[(cursor + step) % TAG_COLOR_NAMES.length]!
-        const used = counts.get(name)!
+        const name = present(TAG_COLOR_NAMES[(cursor + step) % TAG_COLOR_NAMES.length])
+        const used = present(counts.get(name))
         if (used < fewest) {
           fewest = used
           pick = name

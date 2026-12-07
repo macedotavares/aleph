@@ -12,7 +12,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { appendFileSync } from 'node:fs'
-import { TAGS_BLOCK_ID } from '@aleph/shared'
+import { TAGS_BLOCK_ID, present } from '@aleph/shared'
 import type { RawChanges, RawKind } from './change-sets.js'
 
 /** Every table a window shows, by its key's columns. */
@@ -130,14 +130,14 @@ function namesOf(table: string, r: Row): Array<[RawKind, string]> {
 /** The blocks with a place directly under Tags. */
 function tagBlocks(tables: Tables): Set<string> {
   const out = new Set<string>()
-  for (const p of tables.get('placements')!.values()) if (p['parent_id'] === TAGS_BLOCK_ID) out.add(str(p['block_id']))
+  for (const p of present(tables.get('placements')).values()) if (p['parent_id'] === TAGS_BLOCK_ID) out.add(str(p['block_id']))
   return out
 }
 
 /** How many places each block has. */
 function placeCounts(tables: Tables): Map<string, number> {
   const out = new Map<string, number>()
-  for (const p of tables.get('placements')!.values()) out.set(str(p['block_id']), (out.get(str(p['block_id'])) ?? 0) + 1)
+  for (const p of present(tables.get('placements')).values()) out.set(str(p['block_id']), (out.get(str(p['block_id'])) ?? 0) + 1)
   return out
 }
 
@@ -150,8 +150,8 @@ function expectedNames(before: Tables, after: Tables): Expected[] {
   let tagsBefore: Set<string> | null = null
   let tagsAfter: Set<string> | null = null
   for (const table of Object.keys(TABLES)) {
-    const was = before.get(table)!
-    const is = after.get(table)!
+    const was = present(before.get(table))
+    const is = present(after.get(table))
     for (const [key, old] of was) {
       const now = is.get(key)
       if (now === undefined) {

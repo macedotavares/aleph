@@ -3,7 +3,7 @@
 // Keep writes them, and the answer shows them as they will be written, so
 // the two read the same from one builder.
 
-import { formatOrgLink, type TrailHop } from '@aleph/shared'
+import { formatOrgLink, type TrailHop, present } from '@aleph/shared'
 import type { Database } from 'better-sqlite3'
 import { blockLabel } from './code-blocks.js'
 
@@ -28,10 +28,10 @@ export function stopLabels(db: Database, stops: readonly string[]): Map<string, 
 export function pathRows(path: { stops: readonly string[]; hops: readonly TrailHop[] }, labels: ReadonlyMap<string, string>): string[] | null {
   const rows: string[] = []
   for (let i = 0; i < path.stops.length; i++) {
-    const id = path.stops[i]!
+    const id = present(path.stops[i])
     const label = labels.get(id)
     if (label === undefined) return null
-    rows.push(`${hopText(i === 0 ? null : path.hops[i - 1]!)} → ${formatOrgLink(id, label)}`)
+    rows.push(`${hopText(i === 0 ? null : present(path.hops[i - 1]))} → ${formatOrgLink(id, label)}`)
   }
   return rows
 }
