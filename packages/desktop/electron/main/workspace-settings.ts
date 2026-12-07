@@ -16,8 +16,9 @@
 // reads as unreadable, and is asked for. A section at its default isn't written.
 // The file is stable sorted text, written to a temporary file renamed over the old one,
 // so a sync never reads half of it. What a folder holds is kept once read,
-// so a link's preview asks no disk; a write, a window's boot and its focus
-// read the file again.
+// so a link's preview asks no disk; a write reads the file again, and a
+// window's boot and its focus check it (`checkSettings` in
+// `workspace-files.ts`), reading it when it moved.
 //
 // The workspace open in a session keeps its settings in its index (EA13c,
 // docs/plans/ea13-devices-in-sync.md, §9), a row a setting, which the

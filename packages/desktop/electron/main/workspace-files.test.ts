@@ -4,7 +4,7 @@
 // the Graph's places' in `graph-places.test.ts`.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
@@ -13,14 +13,15 @@ import { openDatabase } from './db/index.js'
 import { hashText } from './org-file-state.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { setAssetWidth } from './services/asset-widths.js'
+import { getBlockView } from './services/views.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { readCopies, readCopy, readRecords, WIDTHS, WorkspaceCopies, writeCopyText, type Copy } from './workspace-files.js'
-import { readWorkspaceSettings, settingsFromIndex, writeSettingsToIndex, writeWorkspaceSettings } from './workspace-settings.js'
-import { DEFAULT_WORKSPACE_SETTINGS } from '@aleph/shared'
+import { readWorkspaceSettings, settingsFileText, settingsFromIndex, writeSettingsToIndex, writeWorkspaceSettings } from './workspace-settings.js'
+import { DEFAULT_WORKSPACE_SETTINGS, LIBRARY_BLOCK_ID } from '@aleph/shared'
 import { waitUntil as until } from '../../test-support/session-waits.js'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from './platform.js'
 import { download, evict, placeholderOf } from '../../test-support/icloud-placeholders.js'
-import { downloadReads, forgetDataless, isMadeDataless, makeDataless } from '../../test-support/dataless-files.js'
+import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../test-support/dataless-files.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
 // A file whose bytes are online only, which a read downloads (#1399).
@@ -286,6 +287,96 @@ describe('the session’s copies', () => {
     copies.close()
   })
 
+  /** Copies whose settings file holds 'A made-up garden', written and recorded. */
+  function written(role?: ConstructorParameters<typeof WorkspaceCopies>[2]): { db: Database; copies: WorkspaceCopies } {
+    const db = index()
+    const copies = new WorkspaceCopies(db, root, role)
+    copies.install()
+    writeSettingsToIndex(db, { ...DEFAULT_WORKSPACE_SETTINGS, name: 'A made-up garden' }, 0)
+    copies.flushLayout(100)
+    return { db, copies }
+  }
+  const byHand = (name: string): void => {
+    put('settings.json', settingsFileText({ ...DEFAULT_WORKSPACE_SETTINGS, name }))
+  }
+
+  it('a check takes a name typed into the settings file by hand while the index is as the file was written (backlog #1403)', () => {
+    const { db, copies } = written()
+    byHand('A garden renamed by hand')
+    const was = copies.checkSettings(200)
+    expect(settingsFromIndex(db).name).toBe('A garden renamed by hand')
+    expect(was).toMatchObject({ name: 'A made-up garden' })
+    expect(readRecords(db).get('settings.json')?.sha256).toBe(hashText(readFileSync(fileOf('settings.json'), 'utf8')))
+    expect(copies.checkSettings(300)).toBeNull()
+    copies.close()
+  })
+
+  it('a check whose file kept its size and time reads nothing', () => {
+    const { db, copies } = written()
+    const T = new Date('2026-01-01T00:00:00Z')
+    utimesSync(fileOf('settings.json'), T, T)
+    expect(copies.checkSettings(150)).toBeNull()
+    byHand('A made-up gardem')
+    utimesSync(fileOf('settings.json'), T, T)
+    expect(copies.checkSettings(200)).toBeNull()
+    expect(settingsFromIndex(db).name).toBe('A made-up garden')
+    copies.close()
+  })
+
+  it('a check takes a file with keys Aleph doesn’t know beside a setting, and the write a second later leaves the setting alone', () => {
+    const { db, copies } = written()
+    put('settings.json', '{"colour": "teal", "name": "A garden renamed by hand"}\n')
+    copies.checkSettings(200)
+    expect(settingsFromIndex(db).name).toBe('A garden renamed by hand')
+    copies.flushLayout(300)
+    expect(json('settings.json')).toEqual({ name: 'A garden renamed by hand' })
+    copies.close()
+  })
+
+  it('a check leaves the index’s settings when the file is gone or unreadable, and the write a second later puts them back', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const how of ['gone', 'unreadable'] as const) {
+      const { db, copies } = written()
+      if (how === 'gone') rmSync(fileOf('settings.json'))
+      else put('settings.json', '{"name": "A gar')
+      expect(copies.checkSettings(200)).toBeNull()
+      expect(settingsFromIndex(db).name).toBe('A made-up garden')
+      copies.flushLayout(300)
+      expect(json('settings.json')).toEqual({ name: 'A made-up garden' })
+      copies.close()
+    }
+  })
+
+  it('a check on a computer that names the file takes nothing, and records it as read (EA13c)', () => {
+    const named = written({ writes: () => true, named: () => true, wrote: vi.fn() })
+    byHand('A garden renamed by hand')
+    expect(named.copies.checkSettings(200)).toBeNull()
+    expect(settingsFromIndex(named.db).name).toBe('A made-up garden')
+    expect(readRecords(named.db).get('settings.json')?.sha256).toBe(hashText(readFileSync(fileOf('settings.json'), 'utf8')))
+    named.copies.close()
+
+    const other = written({ writes: () => false, named: () => true, wrote: vi.fn() })
+    const before = readRecords(other.db).get('settings.json')?.sha256
+    byHand('A garden renamed by hand again')
+    expect(other.copies.checkSettings(200)).toBeNull()
+    expect(readRecords(other.db).get('settings.json')?.sha256).toBe(before)
+    other.copies.close()
+  })
+
+  it('a check reads a settings file again once its bytes are back, whatever its size and time (#1399)', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { db, copies } = written()
+    copies.checkSettings(150)
+    makeDataless(fileOf('settings.json'), settingsFileText({ ...DEFAULT_WORKSPACE_SETTINGS, name: 'A garden renamed by hand' }))
+    expect(copies.checkSettings(200)).toBeNull()
+    expect(settingsFromIndex(db).name).toBe('A made-up garden')
+    expect(downloadReads(fileOf('settings.json'))).toBe(0)
+    materialize(fileOf('settings.json'))
+    expect(copies.checkSettings(300)).toMatchObject({ name: 'A made-up garden' })
+    expect(settingsFromIndex(db).name).toBe('A garden renamed by hand')
+    copies.close()
+  })
+
   it('stops hearing once closed', async () => {
     const db = index()
     const copies = new WorkspaceCopies(db, root)
@@ -375,5 +466,19 @@ describe('in a session', () => {
     again.close()
     session = null
     download(file)
+  })
+
+  it('a window’s check takes a name and a Library view typed into the settings file by hand (backlog #1403)', async () => {
+    mkdirSync(ws(), { recursive: true })
+    writeFolderText(ws(), ORG + h(2, 'Library', LIBRARY_BLOCK_ID))
+    const s = start()
+    const file = join(ws(), '.aleph', 'settings.json')
+    writeWorkspaceSettings(ws(), { name: 'A made-up garden' })
+    await until(() => existsSync(file) && readFileSync(file, 'utf8').includes('A made-up garden'))
+    expect(getBlockView(dbOf(s), LIBRARY_BLOCK_ID)?.sort).toMatchObject({ by: 'created', desc: true })
+    const held = JSON.parse(readFileSync(file, 'utf8')) as object
+    writeFileSync(file, `${JSON.stringify({ ...held, name: 'A garden renamed by hand', library: { view: { sort: 'text asc' } } }, null, 2)}\n`)
+    expect(readWorkspaceSettings(ws()).name).toBe('A garden renamed by hand')
+    expect(getBlockView(dbOf(s), LIBRARY_BLOCK_ID)?.sort).toMatchObject({ by: 'text', desc: false })
   })
 })

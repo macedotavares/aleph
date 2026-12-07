@@ -26,9 +26,10 @@ import type { Database } from 'better-sqlite3'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
-import { hostTimeZone, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus } from '@aleph/shared'
+import { hostTimeZone, settingsEqual, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus } from '@aleph/shared'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
+import { applyLibraryView } from './services/views.js'
 import { reloadByHeading } from './org-sync/reload.js'
 import type { Ctx } from './services/context.js'
 import { sendEverything, setChangeSource } from './ipc/graph-changed.js'
@@ -579,7 +580,13 @@ export function createWorkspaceSession(
       },
       // Checking writes the index: a large write of your own in slices goes first, and the next ask checks (EA15b part 3).
       check: () => {
-        if (!s.writing) s.copies.checkSettings()
+        if (s.writing) return
+        const was = s.copies.checkSettings()
+        if (was === null) return
+        // An edit made in the file by hand, taken (backlog #1403): the Library's view follows its setting, as at an open (EA12c), and the document's log takes the rows.
+        const { library } = settingsFromIndex(s.db)
+        if (!settingsEqual(was.library, library)) applyLibraryView(s.db, library, Date.now())
+        s.requestOrgSync()
       },
     })
     // A folder whose settings record no zone records the one the open read in, now in the index.

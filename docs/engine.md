@@ -142,6 +142,23 @@ it: the open's settle, the session's next write and the places' groups leave it,
 write it at their next write once it is back. The settings file read with no session
 open reads it as unreadable, and writes nothing.
 
+A window's check of the settings file (backlog #1403, `checkSettings` in
+`workspace-files.ts`), at its boot and at each focus, on the computer that writes
+the files, takes an edit made in the file by hand by the open's rules. It stamps
+the file by its size and time, and reads it only when the stamp moved since the
+last check: a check that finds the file as it left it is one `stat`, and runs no
+statement. A file changed since this computer last wrote or read it wins, and is
+recorded as read; where the index's text differs from it, the session's write
+follows a second later. A file another computer named is recorded as read. A
+missing or unreadable file leaves the index's settings, loses its record, and the
+write a second later puts the index's copy back (an empty copy with no file makes
+none). A file kept online only is read again at every check until it is back,
+since its download keeps its size and time. A hand edit taken reaches the
+document's log, and the Library's view follows its setting. Before, the check went
+through the session's write, which reads the file only once the index has moved
+past its record, so a hand edit waited for the next change made in Aleph or the
+next open.
+
 The rules this area keeps, and the tests that hold them:
 
 - **Tests for what a load can't rebuild.**
@@ -168,6 +185,12 @@ The rules this area keeps, and the tests that hold them:
   `workspace-trash.test.ts`, `graph-places.test.ts`, `workspace-settings.test.ts`,
   their #1400 and #1399 cases): a new reader of a file in `.aleph/` reads it through
   `readText`, and a new writer writes nothing over a file it read as `away`.
+- **The window's check of the settings file** (`workspace-files.test.ts`'s #1403
+  cases, `e2e/workspace-settings.spec.ts`'s hand edit at focus): an edit made by
+  hand reaches the index at the next check whatever the index holds, by the open's
+  rules; a check whose file kept its size and time reads nothing. A new copy in
+  `.aleph/` that a window checks follows the same pattern: a stamp, then the open's
+  rules.
 
 ## The trash
 

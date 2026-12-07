@@ -33,6 +33,9 @@
 // same way first. A read leaves out what the file can't hold: an id that
 // isn't a UUID, a number that isn't finite. A file with entries and none of
 // them readable is another file's, and unreadable.
+// A window's check of the settings file, at its boot and its focus, takes it
+// by these rules while the session runs (`checkSettings`, backlog #1403),
+// reading it only when its size or time moved since the last check.
 // The settings file's entries are its keys: one with keys and none of them
 // naming a setting is another file's (`readSettingsFileJson`, backlog #1367).
 // The open reads them as it reads the org file, synchronously; a file whose
@@ -48,11 +51,11 @@
 
 import type { Database } from 'better-sqlite3'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, settingsEqual, type WorkspaceSettings } from '@aleph/shared'
 import { auditScope } from './audit.js'
 import { dirname, join } from 'node:path'
 import { hashText } from './org-file-state.js'
-import { askAway, cloudPlaceholder, onlineOnlyFile } from './workspace-folder.js'
+import { askAway, cloudPlaceholder, onlineOnlyFile, stampsOf } from './workspace-folder.js'
 import {
   SETTINGS_DIR,
   readSettingsFileJson,
@@ -535,6 +538,8 @@ export class WorkspaceCopies {
   private queued = false
   private closed = false
   private readonly places: PlacesFiles | null
+  /** The settings' file's size and time as the last check left it; null until a check, and after one found it kept online only. */
+  private settingsSeen: string | null = null
 
   constructor(
     private readonly db: Database,
@@ -604,15 +609,55 @@ export class WorkspaceCopies {
   }
 
   /**
-   * The settings' file checked now, as a window takes focus: an edit made
-   * in it by hand reaches the index, as at an open, on the computer that
-   * writes the files. True when the index's settings changed.
+   * The settings' file checked now, as a window boots or takes focus (EA13c,
+   * backlog #1403): an edit made in it by hand reaches the index as an open
+   * takes it, on the computer that writes the files. The file is read only
+   * when its size or time moved since the last check. The index's settings
+   * before the check when it changed them; else null.
    */
-  checkSettings(now: number = Date.now()): boolean {
-    if (this.closed || !this.db.open || (this.role !== undefined && !this.role.writes())) return false
-    const before = settingsOfRows(SETTINGS_COPY.rows(this.db))
-    writeCopy(this.db, this.folder, SETTINGS_COPY, now, this.role)
-    return JSON.stringify(settingsOfRows(SETTINGS_COPY.rows(this.db))) !== JSON.stringify(before)
+  checkSettings(now: number = Date.now()): WorkspaceSettings | null {
+    if (this.closed || !this.db.open || (this.role !== undefined && !this.role.writes())) return null
+    try {
+      const path = join(SETTINGS_DIR, SETTINGS_COPY.name)
+      const at = stampsOf(this.folder, [path]).get(path)
+      const stamp = at === undefined ? 'missing' : `${String(at.size)}:${String(at.mtimeMs)}`
+      if (stamp === this.settingsSeen) return null
+      const found = readCopy(this.folder, SETTINGS_COPY, now)
+      // A file kept online only keeps its size and time once it is back: the next check reads it again (#1399, #1400).
+      this.settingsSeen = found.kind === 'away' ? null : stamp
+      return this.takeSettings(found, now)
+    } catch (err) {
+      console.error(`[workspace] .aleph/${SETTINGS_COPY.name} could not be checked:`, err)
+      return null
+    }
+  }
+
+  /** `found` taken by the open's rules, in the session (`checkSettings`): the index's settings before, when they changed. */
+  private takeSettings(found: Found<SettingRow>, now: number): WorkspaceSettings | null {
+    const name = SETTINGS_COPY.name
+    const last = readRecords(this.db).get(name) ?? null
+    const role = this.role
+    const f = heldBy(name, found, last, role === undefined ? undefined : { named: (n, sha) => role.named(n, sha), leave: false })
+    if (f.kind === 'held') {
+      // Another computer's write (EA13c): recorded as read, its rows in the index by its log.
+      recordFile(this.db, name, f.sha256, now)
+      return null
+    }
+    if (f.kind === 'missing' || f.kind === 'unreadable') {
+      // The index stands, and the write a second later puts its copy back, as after an open; an empty copy with no file makes none.
+      forgetFile(this.db, name)
+      this.heardLayout()
+      return null
+    }
+    if (f.kind !== 'read' || f.sha256 === last?.sha256) return null
+    const was = settingsOfRows(SETTINGS_COPY.rows(this.db))
+    replaceRows(this.db, SETTINGS_COPY, f.rows)
+    recordFile(this.db, name, f.sha256, now)
+    const rows = SETTINGS_COPY.rows(this.db)
+    // The file's text is the index's: named as written. Else (keys Aleph doesn't know, another layout) the index's text is written a second later.
+    if (SETTINGS_COPY.render(rows) === f.text) role?.wrote(name, f.sha256)
+    else this.heardLayout()
+    return settingsEqual(settingsOfRows(rows), was) ? null : was
   }
 
   /** The role taken (EA13c): the files are checked against the index at once. */

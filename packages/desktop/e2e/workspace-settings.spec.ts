@@ -110,6 +110,24 @@ test('a settings file another app filled with keys Aleph doesn’t know leaves t
   }
 })
 
+test('a name typed into the settings file by hand shows once the window takes focus (backlog #1403)', async () => {
+  const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
+  const { page } = ws
+  const file = join(ws.dir, '.aleph', 'settings.json')
+  try {
+    // The open records the home time zone, and nothing else (docs/plans/home-time-zone.md).
+    await expect.poll(() => (existsSync(file) ? Object.keys(JSON.parse(readFileSync(file, 'utf8')) as object) : [])).toEqual(['timeZone'])
+    // An edit made in the file by hand, as a text editor saves it.
+    const held = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+    writeFileSync(file, `${JSON.stringify({ name: 'A garden renamed by hand', ...held }, null, 2)}\n`, 'utf8')
+    await page.evaluate(() => window.dispatchEvent(new FocusEvent('focus')))
+    await expect(trigger(page).locator('.sidebar-workspace-trigger-name')).toHaveText('A garden renamed by hand')
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ name: 'A garden renamed by hand' })
+  } finally {
+    await ws.close()
+  }
+})
+
 test('a folder opened with no settings starts from the open workspace’s, and each keeps its own after', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
   const { page } = ws
