@@ -3625,6 +3625,12 @@ Measured in the same run as E121 (main at 0fd9841d, labels `dv-100k` and `dv-1m`
 - The first computer's paste of 1,000 rows: written down, the longest hold 142 ms at a million.
 - Also past a quarter second, with no bound of its own: the computer apart, as the first computer's paste reached the folder, held its main process 283 ms at a million (21 ms at 100k), while it read again the 164 M-character file the paste had written (`watch-reload`, 280 ms in 6 scopes).
 
+**Open now and the rejoin are no catalogue gestures (2026-12-07, backlog #1393).** The catalogue (`audit/gestures.spec.ts`) holds what a person does inside a workspace that is open: each step has IPC calls, statements, writes and renders to count, at two sizes. Neither fits.
+- **Open now** is the button on the opening card while a new computer waits for the workspace's base (#1378). The click ends the wait and the open goes on with a document of its own. No window exists yet, so no render or round trip is there to count. What it costs is the open's cost, which the relaunch probe and E122's first open and seed hold at 100k and a million.
+- **The rejoin** (`document/rejoin.ts`) starts by itself when the base arrives. No person triggers it. Its cost is a background job and its landing, which E121 holds at 100k and a million, and `seed-and-rejoin.spec.ts` re-measures.
+
+A change to either re-runs that probe (`docs/testing.md`, The devices probe). A step of the catalogue is added only for something a person does in an open window, as a button on the opening card cannot be.
+
 ## EA15, the finish-line run at a million (2026-12-03 and 04)
 
 [The finish line](plans/ea15-the-budgets.md#the-finish-line-2026-12-03) asked for
