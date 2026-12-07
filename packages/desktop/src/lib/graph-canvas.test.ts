@@ -4,6 +4,7 @@ import { NODE_VEIL } from './graph-gl.js'
 import { LABEL_ASCENT_EM, LABEL_GAP_EM, nodeScreenScale } from './graph-labels.js'
 import { ColorChannels, type GraphPaints } from './graph-paints.js'
 import { createScene, paintId, paintIds, type GraphScene } from './graph-scene.js'
+import { present } from '@aleph/shared'
 
 // A context that records what is drawn: each path as the paint it goes
 // down with and the calls that shape it.
@@ -119,8 +120,8 @@ describe('paintOverlay', () => {
     paint(r2, s)
     const veils = ops(r2, 'fillRect')
     expect(veils).toHaveLength(1)
-    expect(veils[0]!.args[1]).toBeCloseTo(NODE_VEIL * 0.5)
-    expect(r2.calls.findIndex(c => c.op === 'fillText')).toBeLessThan(r2.calls.indexOf(veils[0]!))
+    expect(present(veils[0]).args[1]).toBeCloseTo(NODE_VEIL * 0.5)
+    expect(r2.calls.findIndex(c => c.op === 'fillText')).toBeLessThan(r2.calls.indexOf(present(veils[0])))
   })
 
   it('writes a label with room, line by line, and none without', () => {
@@ -130,8 +131,8 @@ describe('paintOverlay', () => {
     expect(texts.map(c => c.args[0])).toEqual(['Zero', 'One', 'more'])
     // Under the disc: the gap and the ascent, then a line apart.
     const px = 11 // labelScreenPx(1)
-    const one = texts[1]!
-    const more = texts[2]!
+    const one = present(texts[1])
+    const more = present(texts[2])
     expect(one.args[1]).toBe(150)
     expect(one.args[2]).toBeCloseTo(100 + 6 * S + (LABEL_GAP_EM + LABEL_ASCENT_EM) * px)
     expect((more.args[2] as number) - (one.args[2] as number)).toBeCloseTo(1.2 * px)
@@ -155,9 +156,9 @@ describe('paintOverlay', () => {
     const r = new Recorder()
     paint(r, s)
     const texts = ops(r, 'fillText')
-    const zero = texts.find(c => c.args[0] === 'Zero')!
+    const zero = present(texts.find(c => c.args[0] === 'Zero'))
     expect(zero.args[4]).toBeCloseTo(0.18)
-    const one = texts.find(c => c.args[0] === 'One')!
+    const one = present(texts.find(c => c.args[0] === 'One'))
     expect(one.args[3]).toBe(PAINTS.accent)
     expect(one.args[4]).toBe(1)
     expect(one.args[5]).toBe('600 11px sans-serif')
@@ -170,18 +171,18 @@ describe('paintOverlay', () => {
     s.raisedEdges.set(0, { lit: true, t: 0.5 })
     const r = new Recorder()
     paint(r, s)
-    const veil = ops(r, 'fillRect')[0]!
+    const veil = present(ops(r, 'fillRect')[0])
     const after = r.calls.slice(r.calls.indexOf(veil))
     // The raised edge: halfway from grey to blue, and halfway to twice the
     // width (the edge width at zoom 1 is the body scale).
-    const edge = after.find(c => c.op === 'stroke')!
+    const edge = present(after.find(c => c.op === 'stroke'))
     expect(edge.args[0]).toBe('rgba(50, 50, 150, 1)')
     expect(edge.args[1]).toBeCloseTo(S * 1.5)
     // The raised disc: halfway between its rest and lit fills.
-    const disc = after.find(c => c.op === 'fill')!
+    const disc = present(after.find(c => c.op === 'fill'))
     expect(disc.args[0]).toBe('rgba(5, 5, 5, 1)')
     // Its label fades from the muted ink toward the lit colour.
-    const text = after.find(c => c.op === 'fillText')!
+    const text = present(after.find(c => c.op === 'fillText'))
     expect(text.args[0]).toBe('Zero')
     expect(text.args[3]).toBe('rgba(55, 55, 55, 1)')
     // And it was not written under the veil as well.
@@ -197,7 +198,7 @@ describe('paintOverlay', () => {
     const r = new Recorder()
     paint(r, s)
     // At rest in the fade: its own colour, as the fade writes it.
-    const ring = ops(r, 'stroke').find(c => c.args[0] === 'rgba(2, 2, 2, 1)')!
+    const ring = present(ops(r, 'stroke').find(c => c.args[0] === 'rgba(2, 2, 2, 1)'))
     expect(ring).toBeDefined()
     expect(ring.args[1]).toBeCloseTo(3 * S)
     expect(ops(r, 'fill')).toHaveLength(0)

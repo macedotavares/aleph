@@ -30,6 +30,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { present } from '@aleph/shared'
 
 // Resolved from the package root: vitest runs the renderer project under
 // jsdom, where `import.meta.url` does not carry a usable filesystem path.
@@ -115,8 +116,8 @@ function paintedSurfaces(): Array<{ file: string; selector: string }> {
   for (const file of readdirSync(STYLES).filter(f => f.endsWith('.css')).sort()) {
     const css = readFileSync(join(STYLES, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const selector = m[1]!.split(/\s+/).join(' ').trim()
-      const body = m[2]!
+      const selector = present(m[1]).split(/\s+/).join(' ').trim()
+      const body = present(m[2])
       if (!selector || selector.startsWith('@')) continue
       // `:focus` states raise an input; that is a state, not a surface.
       if (/:focus|:hover|:active/.test(selector)) continue

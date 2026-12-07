@@ -1,6 +1,7 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force'
 import { describe, expect, it } from 'vitest'
 import { BOX_EPSILON, LABEL_PASSES, SETTLE_ALPHA_MIN, SETTLE_DECAY, settle, settleNodes, type LabelBoxes, type SettleForces } from './graph-settle'
+import { present } from '@aleph/shared'
 
 const FORCES: SettleForces = { linkDistance: 70, linkStrength: 0.4, charge: -30 * 7.3, distanceMax: 400, collidePad: 3 }
 
@@ -22,16 +23,16 @@ function laidOut(n: number, seed: number) {
   type N = SimulationNodeDatum & { i: number }
   const nodes: N[] = Array.from({ length: n }, (_, i) => ({ i, x: (rand() - 0.5) * 2000, y: (rand() - 0.5) * 2000 }))
   const edges: SimulationLinkDatum<N>[] = []
-  for (let e = 0; e < links.length; e += 2) edges.push({ source: links[e]!, target: links[e + 1]! })
+  for (let e = 0; e < links.length; e += 2) edges.push({ source: present(links[e]), target: present(links[e + 1]) })
   const sim = forceSimulation(nodes)
     .stop()
     .force('link', forceLink(edges).distance(FORCES.linkDistance).strength(FORCES.linkStrength))
     .force('charge', forceManyBody().strength(FORCES.charge).distanceMax(FORCES.distanceMax))
-    .force('collide', forceCollide<N>().radius(d => r[d.i]! + FORCES.collidePad))
+    .force('collide', forceCollide<N>().radius(d => present(r[d.i]) + FORCES.collidePad))
   for (let t = 0; t < 300; t++) sim.tick()
   return {
-    x: Float64Array.from(nodes, d => d.x!),
-    y: Float64Array.from(nodes, d => d.y!),
+    x: Float64Array.from(nodes, d => present(d.x)),
+    y: Float64Array.from(nodes, d => present(d.y)),
     r,
     links: Int32Array.from(links),
   }
@@ -40,29 +41,29 @@ function laidOut(n: number, seed: number) {
 /** Today's settle: every node in the layout, all but the free ones pinned. */
 function wholeSettle(g: { x: Float64Array; y: Float64Array; r: Float64Array; links: Int32Array }, free: Set<number>, anchorK: Map<number, number>, alpha: number, theta = 0.9) {
   type N = SimulationNodeDatum & { i: number }
-  const nodes: N[] = Array.from(g.x, (x, i) => (free.has(i) ? { i, x, y: g.y[i]! } : { i, x, y: g.y[i]!, fx: x, fy: g.y[i]! }))
+  const nodes: N[] = Array.from(g.x, (x, i) => (free.has(i) ? { i, x, y: present(g.y[i]) } : { i, x, y: present(g.y[i]), fx: x, fy: present(g.y[i]) }))
   const edges: SimulationLinkDatum<N>[] = []
-  for (let e = 0; e < g.links.length; e += 2) edges.push({ source: g.links[e]!, target: g.links[e + 1]! })
+  for (let e = 0; e < g.links.length; e += 2) edges.push({ source: present(g.links[e]), target: present(g.links[e + 1]) })
   const ax = Float64Array.from(g.x)
   const ay = Float64Array.from(g.y)
   const sim = forceSimulation(nodes)
     .stop()
     .force('link', forceLink(edges).distance(FORCES.linkDistance).strength(FORCES.linkStrength))
     .force('charge', forceManyBody().strength(FORCES.charge).distanceMax(FORCES.distanceMax).theta(theta))
-    .force('collide', forceCollide<N>().radius(d => g.r[d.i]! + FORCES.collidePad))
+    .force('collide', forceCollide<N>().radius(d => present(g.r[d.i]) + FORCES.collidePad))
     .force('anchor', (a: number) => {
       for (const d of nodes) {
         const k = anchorK.get(d.i) ?? 0
         if (k === 0 || d.fx != null) continue
-        d.vx = (d.vx ?? 0) + (ax[d.i]! - d.x!) * k * a
-        d.vy = (d.vy ?? 0) + (ay[d.i]! - d.y!) * k * a
+        d.vx = (d.vx ?? 0) + (present(ax[d.i]) - present(d.x)) * k * a
+        d.vy = (d.vy ?? 0) + (present(ay[d.i]) - present(d.y)) * k * a
       }
     })
     .alpha(alpha)
     .alphaDecay(SETTLE_DECAY)
     .alphaMin(SETTLE_ALPHA_MIN)
   while (sim.alpha() >= sim.alphaMin()) sim.tick()
-  return { x: Float64Array.from(nodes, d => d.x!), y: Float64Array.from(nodes, d => d.y!) }
+  return { x: Float64Array.from(nodes, d => present(d.x)), y: Float64Array.from(nodes, d => present(d.y)) }
 }
 
 /** The settle of `free` among the nodes `settleNodes` picks, in scene indices. */
@@ -72,10 +73,10 @@ function localSettle(g: ReturnType<typeof laidOut>, free: number[], anchorK: Map
   const linked = new Set<number>()
   const isFreeNode = new Set(free)
   for (let e = 0; e < g.links.length; e += 2) {
-    const a = g.links[e]!
-    const b = g.links[e + 1]!
-    degree[a]!++
-    degree[b]!++
+    const a = present(g.links[e])
+    const b = present(g.links[e + 1])
+    degree[a] = (degree[a] ?? 0) + 1
+    degree[b] = (degree[b] ?? 0) + 1
     if (isFreeNode.has(a)) linked.add(b)
     if (isFreeNode.has(b)) linked.add(a)
   }
@@ -84,21 +85,21 @@ function localSettle(g: ReturnType<typeof laidOut>, free: number[], anchorK: Map
   nodes.forEach((i, k) => local.set(i, k))
   const links: number[] = []
   for (let e = 0; e < g.links.length; e += 2) {
-    const a = local.get(g.links[e]!)
-    const b = local.get(g.links[e + 1]!)
+    const a = local.get(present(g.links[e]))
+    const b = local.get(present(g.links[e + 1]))
     if (a !== undefined && b !== undefined) links.push(a, b)
   }
   const isFree = new Set(free)
   const run = settle({
-    x: Float64Array.from(nodes, i => g.x[i]!),
-    y: Float64Array.from(nodes, i => g.y[i]!),
-    r: Float64Array.from(nodes, i => g.r[i]!),
+    x: Float64Array.from(nodes, i => present(g.x[i])),
+    y: Float64Array.from(nodes, i => present(g.y[i])),
+    r: Float64Array.from(nodes, i => present(g.r[i])),
     free: Uint8Array.from(nodes, i => (isFree.has(i) ? 1 : 0)),
-    anchorX: Float64Array.from(nodes, i => g.x[i]!),
-    anchorY: Float64Array.from(nodes, i => g.y[i]!),
+    anchorX: Float64Array.from(nodes, i => present(g.x[i])),
+    anchorY: Float64Array.from(nodes, i => present(g.y[i])),
     anchorK: Float64Array.from(nodes, i => anchorK.get(i) ?? 0),
     links: Int32Array.from(links),
-    degree: Int32Array.from(nodes, i => degree[i]!),
+    degree: Int32Array.from(nodes, i => present(degree[i])),
     forces: { ...FORCES, theta },
     alpha,
   })
@@ -107,8 +108,8 @@ function localSettle(g: ReturnType<typeof laidOut>, free: number[], anchorK: Map
   const x = Float64Array.from(g.x)
   const y = Float64Array.from(g.y)
   nodes.forEach((i, k) => {
-    x[i] = run.x[k]!
-    y[i] = run.y[k]!
+    x[i] = present(run.x[k])
+    y[i] = present(run.y[k])
   })
   return { x, y, ticks, held: nodes.length }
 }
@@ -118,8 +119,8 @@ describe('settle', () => {
     const g = laidOut(400, 1)
     const free = [5, 6, 7]
     // A node dropped on another: the settle pushes them apart.
-    g.x[5] = g.x[9]!
-    g.y[5] = g.y[9]!
+    g.x[5] = present(g.x[9])
+    g.y[5] = present(g.y[9])
     const out = localSettle(g, free, new Map(), 0.3)
     for (let i = 0; i < g.x.length; i++) {
       if (free.includes(i)) continue
@@ -127,21 +128,21 @@ describe('settle', () => {
       expect(out.y[i]).toBe(g.y[i])
     }
     expect(out.ticks).toBeGreaterThan(20)
-    expect(Math.hypot(out.x[5]! - g.x[5]!, out.y[5]! - g.y[5]!)).toBeGreaterThan(1)
+    expect(Math.hypot(present(out.x[5]) - present(g.x[5]), present(out.y[5]) - present(g.y[5]))).toBeGreaterThan(1)
   })
 
   it('pushes nodes dropped on one another apart', () => {
     const g = laidOut(400, 2)
     const free = [10, 11, 12, 13]
     for (const i of free) {
-      g.x[i] = g.x[20]!
-      g.y[i] = g.y[20]!
+      g.x[i] = present(g.x[20])
+      g.y[i] = present(g.y[20])
     }
     const out = localSettle(g, free, new Map(), 0.6)
     for (const i of [...free, 20]) {
       for (const j of [...free, 20]) {
         if (i === j) continue
-        expect(Math.hypot(out.x[i]! - out.x[j]!, out.y[i]! - out.y[j]!)).toBeGreaterThan(1)
+        expect(Math.hypot(present(out.x[i]) - present(out.x[j]), present(out.y[i]) - present(out.y[j]))).toBeGreaterThan(1)
       }
     }
   })
@@ -159,15 +160,15 @@ describe('settle', () => {
       const g = laidOut(400, seed)
       // A drag's release: the node, its neighbours nearly free, theirs anchored.
       const dropped = 17
-      g.x[dropped]! += 150
-      g.y[dropped]! -= 90
+      g.x[dropped] = (g.x[dropped] ?? 0) + 150
+      g.y[dropped] = (g.y[dropped] ?? 0) - 90
       const free = new Set<number>()
       const anchorK = new Map<number, number>()
       const near = (i: number) => {
         const out: number[] = []
         for (let e = 0; e < g.links.length; e += 2) {
-          if (g.links[e] === i) out.push(g.links[e + 1]!)
-          if (g.links[e + 1] === i) out.push(g.links[e]!)
+          if (g.links[e] === i) out.push(present(g.links[e + 1]))
+          if (g.links[e + 1] === i) out.push(present(g.links[e]))
         }
         return out
       }
@@ -184,7 +185,7 @@ describe('settle', () => {
       const whole = wholeSettle(g, free, anchorK, 0.3, 0)
       const local = localSettle(g, [...free], anchorK, 0.3, FORCES.distanceMax, 0)
       let most = 0
-      for (const i of free) most = Math.max(most, Math.hypot(whole.x[i]! - local.x[i]!, whole.y[i]! - local.y[i]!))
+      for (const i of free) most = Math.max(most, Math.hypot(present(whole.x[i]) - present(local.x[i]), present(whole.y[i]) - present(local.y[i])))
       expect(most).toBeLessThan(1)
       expect(local.held).toBeLessThan(g.x.length)
     }
@@ -194,11 +195,11 @@ describe('settle', () => {
     const g = laidOut(400, 6)
     const free = new Set([3, 4, 5, 30, 31])
     const anchorK = new Map([[3, 0.1], [30, 0.8]])
-    g.x[3]! += 80
+    g.x[3] = (g.x[3] ?? 0) + 80
     const whole = wholeSettle(g, free, anchorK, 0.3)
     const local = localSettle(g, [...free], anchorK, 0.3, Infinity)
     let most = 0
-    for (const i of free) most = Math.max(most, Math.hypot(whole.x[i]! - local.x[i]!, whole.y[i]! - local.y[i]!))
+    for (const i of free) most = Math.max(most, Math.hypot(present(whole.x[i]) - present(local.x[i]), present(whole.y[i]) - present(local.y[i])))
     expect(local.held).toBe(g.x.length)
     expect(most).toBeLessThan(0.1)
   })
@@ -233,8 +234,8 @@ describe('the label boxes (EA14e, the local graph)', () => {
     let count = 0
     for (let i = 0; i < x.length; i++) {
       for (let j = i + 1; j < x.length; j++) {
-        const ox = b.half[i]! + b.half[j]! - Math.abs(x[i]! - x[j]!)
-        const oy = Math.min(y[i]! + b.below[i]!, y[j]! + b.below[j]!) - Math.max(y[i]! - b.above[i]!, y[j]! - b.above[j]!)
+        const ox = present(b.half[i]) + present(b.half[j]) - Math.abs(present(x[i]) - present(x[j]))
+        const oy = Math.min(present(y[i]) + present(b.below[i]), present(y[j]) + present(b.below[j])) - Math.max(present(y[i]) - present(b.above[i]), present(y[j]) - present(b.above[j]))
         if (ox > BOX_EPSILON && oy > BOX_EPSILON) count++
       }
     }
@@ -267,10 +268,10 @@ describe('the label boxes (EA14e, the local graph)', () => {
       // Spread every way, as wide as the labels are: the screen is wider than tall.
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
       for (let i = 0; i < n; i++) {
-        x0 = Math.min(x0, run.x[i]! - boxes.half[i]!)
-        x1 = Math.max(x1, run.x[i]! + boxes.half[i]!)
-        y0 = Math.min(y0, run.y[i]! - boxes.above[i]!)
-        y1 = Math.max(y1, run.y[i]! + boxes.below[i]!)
+        x0 = Math.min(x0, present(run.x[i]) - present(boxes.half[i]))
+        x1 = Math.max(x1, present(run.x[i]) + present(boxes.half[i]))
+        y0 = Math.min(y0, present(run.y[i]) - present(boxes.above[i]))
+        y1 = Math.max(y1, present(run.y[i]) + present(boxes.below[i]))
       }
       expect(x1 - x0).toBeGreaterThan(y1 - y0)
       // Without the boxes the same star leaves labels on one another.
@@ -285,10 +286,10 @@ describe('the finish', () => {
   type N = SimulationNodeDatum & { i: number }
   /** d3's own: forceCollide, two iterations a tick, at full warmth. */
   function d3Finish(x: Float64Array, y: Float64Array, r: Float64Array, pad: number, ticks: number, fixed = new Set<number>()) {
-    const nodes: N[] = Array.from(x, (px, i) => (fixed.has(i) ? { i, x: px, y: y[i]!, fx: px, fy: y[i]! } : { i, x: px, y: y[i]! }))
-    const sim = forceSimulation(nodes).stop().force('collide', forceCollide<N>().radius(d => r[d.i]! + pad).iterations(2)).alpha(1).alphaDecay(0)
+    const nodes: N[] = Array.from(x, (px, i) => (fixed.has(i) ? { i, x: px, y: present(y[i]), fx: px, fy: present(y[i]) } : { i, x: px, y: present(y[i]) }))
+    const sim = forceSimulation(nodes).stop().force('collide', forceCollide<N>().radius(d => present(r[d.i]) + pad).iterations(2)).alpha(1).alphaDecay(0)
     for (let t = 0; t < ticks; t++) sim.tick()
-    return { x: Float64Array.from(nodes, d => d.x!), y: Float64Array.from(nodes, d => d.y!) }
+    return { x: Float64Array.from(nodes, d => present(d.x)), y: Float64Array.from(nodes, d => present(d.y)) }
   }
   function finish(x: Float64Array, y: Float64Array, r: Float64Array, pad: number, ticks: number, free = new Uint8Array(x.length).fill(1)) {
     const n = x.length
@@ -305,7 +306,7 @@ describe('the finish', () => {
     const hit = new Set<number>()
     for (let i = 0; i < x.length; i++) {
       for (let j = i + 1; j < x.length; j++) {
-        if (Math.hypot(x[i]! - x[j]!, y[i]! - y[j]!) < r[i]! + r[j]! - 0.1 * Math.min(r[i]!, r[j]!)) {
+        if (Math.hypot(present(x[i]) - present(x[j]), present(y[i]) - present(y[j])) < present(r[i]) + present(r[j]) - 0.1 * Math.min(present(r[i]), present(r[j]))) {
           hit.add(i)
           hit.add(j)
         }
@@ -335,7 +336,7 @@ describe('the finish', () => {
     const ours = finish(x, y, r, 1, 100)
     const theirs = d3Finish(x, y, r, 1, 100)
     let most = 0
-    for (let i = 0; i < n; i++) most = Math.max(most, Math.abs(ours.x[i]! - theirs.x[i]!), Math.abs(ours.y[i]! - theirs.y[i]!))
+    for (let i = 0; i < n; i++) most = Math.max(most, Math.abs(present(ours.x[i]) - present(theirs.x[i])), Math.abs(present(ours.y[i]) - present(theirs.y[i])))
     expect(ours.ticks).toBe(100)
     expect(most).toBeLessThan(1e-9)
     expect(covered(ours.x, ours.y, r)).toBe(0)
@@ -389,7 +390,7 @@ describe('the finish', () => {
     expect(ours).toBeLessThanOrEqual(theirs + 0.005)
     // A hub left asleep beside a small disc that moves still parts from it.
     const hub = finish(Float64Array.from([0, 30]), Float64Array.from([0, 0]), Float64Array.from([90, 5]), 1, 60, Uint8Array.from([0, 1]))
-    expect(Math.hypot(hub.x[1]! - hub.x[0]!, hub.y[1]! - hub.y[0]!)).toBeGreaterThan(95)
+    expect(Math.hypot(present(hub.x[1]) - present(hub.x[0]), present(hub.y[1]) - present(hub.y[0]))).toBeGreaterThan(95)
   })
 
   it('holds a node it doesn\'t free where it stands', () => {
@@ -399,7 +400,7 @@ describe('the finish', () => {
     const free = Uint8Array.from([0, 1, 1, 1])
     const out = finish(x, y, r, 1, 100, free)
     expect([out.x[0], out.y[0]]).toEqual([0, 0])
-    expect(Math.hypot(out.x[1]! - out.x[0]!, out.y[1]! - out.y[0]!)).toBeGreaterThan(20)
+    expect(Math.hypot(present(out.x[1]) - present(out.x[0]), present(out.y[1]) - present(out.y[0]))).toBeGreaterThan(20)
     const theirs = d3Finish(x, y, r, 1, 100, new Set([0]))
     expect(covered(out.x, out.y, r)).toBe(covered(theirs.x, theirs.y, r))
   })

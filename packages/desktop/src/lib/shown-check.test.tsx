@@ -4,6 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
+import { present } from '@aleph/shared'
 
 const report = vi.fn<(text: string) => Promise<void>>(async () => {})
 
@@ -41,7 +42,7 @@ describe("the window's check", () => {
     expect(report).not.toHaveBeenCalled()
     await wait(1)
     expect(report).toHaveBeenCalledOnce()
-    expect(report.mock.calls[0]![0]).toContain('the count, after change sets 7')
+    expect(present(report.mock.calls[0])[0]).toContain('the count, after change sets 7')
   })
 
   it('reports nothing for what matches, or for a read that catches up', async () => {

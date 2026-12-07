@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { adjacency, type GraphShape } from './held-graph'
 import { BUSY_MOST, localShape, seedLocal } from './graph-local'
+import { present } from '@aleph/shared'
 
 type Edge = [a: number, b: number, kind: number]
 
@@ -47,7 +48,7 @@ function randomEdges(n: number, seed: number): Edge[] {
     edges.push([i, Math.floor(rand() * i), 1])
     if (rand() < 0.3) edges.push([i, Math.floor(rand() * i), rand() < 0.2 ? 2 : 1])
     // The hubs: 0 and 1 past the line, 2 near it.
-    if (rand() < 0.25) edges.push([i, hubs[Math.floor(rand() * 3)]!, 1])
+    if (rand() < 0.25) edges.push([i, present(hubs[Math.floor(rand() * 3)]), 1])
   }
   edges.push([5, 5, 1])
   edges.push([7, 8, 1], [8, 7, 2])
@@ -58,17 +59,17 @@ function randomEdges(n: number, seed: number): Edge[] {
 function plainWalk(n: number, edges: Edge[], focus: number, depth: number, shows: (i: number) => boolean) {
   const nb = Array.from({ length: n }, () => new Set<number>())
   for (const [a, b] of edges) {
-    nb[a]!.add(b)
-    nb[b]!.add(a)
+    present(nb[a]).add(b)
+    present(nb[b]).add(a)
   }
-  const shownLinks = (i: number) => [...nb[i]!].filter(shows).length
+  const shownLinks = (i: number) => [...present(nb[i])].filter(shows).length
   const hop = new Map<number, number>([[focus, 0]])
   let ring = [focus]
   for (let d = 1; d <= depth; d++) {
     const next: number[] = []
     for (const i of ring) {
       if (i !== focus && shownLinks(i) > BUSY_MOST) continue
-      for (const j of nb[i]!) {
+      for (const j of present(nb[i])) {
         if (hop.has(j) || !shows(j)) continue
         hop.set(j, d)
         next.push(j)
@@ -79,7 +80,7 @@ function plainWalk(n: number, edges: Edge[], focus: number, depth: number, shows
   const more = new Map<number, number>()
   for (const i of hop.keys()) {
     if (i === focus || shownLinks(i) <= BUSY_MOST) continue
-    more.set(i, [...nb[i]!].filter(j => shows(j) && !hop.has(j)).length)
+    more.set(i, [...present(nb[i])].filter(j => shows(j) && !hop.has(j)).length)
   }
   const kept = edges.filter(([a, b]) => hop.has(a) && hop.has(b))
   return { hop, more, edges: kept }
@@ -97,10 +98,10 @@ describe('localShape', () => {
         for (let i = seed; i < n; i += 13 + seed) hidden.add(i)
         const shows = (i: number) => !hidden.has(i)
         // A busy focus, a plain one, and a node a switch hides: the focus is there whatever.
-        for (const focus of [0, 40 + seed, [...hidden][3]!]) {
+        for (const focus of [0, 40 + seed, present([...hidden][3])]) {
           const plain = plainWalk(n, edges, focus, depth, shows)
           const local = localShape(shape, focus, depth, shows)
-          const wholeOf = (k: number) => local.whole[k]!
+          const wholeOf = (k: number) => present(local.whole[k])
 
           expect(new Set(local.whole)).toEqual(new Set(plain.hop.keys()))
           expect(local.slots.length).toBe(plain.hop.size)
@@ -108,14 +109,14 @@ describe('localShape', () => {
           for (let k = 0; k < local.slots.length; k++) {
             const i = wholeOf(k)
             expect(local.slots[k]).toBe(shape.slots[i])
-            expect(local.indexOf[shape.slots[i]!]).toBe(k)
+            expect(local.indexOf[present(shape.slots[i])]).toBe(k)
             expect(local.hop[k]).toBe(plain.hop.get(i))
             expect(local.degree[k]).toBe(shape.degree[i])
             expect(local.more[k]).toBe(plain.more.get(i) ?? 0)
             if (k > 0) expect(wholeOf(k)).toBeGreaterThan(wholeOf(k - 1))
           }
           const named = (a: number, b: number, kind: number) => `${a}-${b}-${kind}`
-          const got = Array.from(local.source, (a, e) => named(wholeOf(a), wholeOf(local.target[e]!), local.edgeKind[e]!))
+          const got = Array.from(local.source, (a, e) => named(wholeOf(a), wholeOf(present(local.target[e])), present(local.edgeKind[e])))
           expect(got).toEqual(plain.edges.map(([a, b, kind]) => named(a, b, kind)))
 
           // The walk's order: the focus first, each node after a neighbour of its own.
@@ -124,8 +125,8 @@ describe('localShape', () => {
           for (const k of local.order) {
             if (k !== local.focus) {
               let joined = false
-              for (let q = local.firstNeighbour[k]!; q < local.firstNeighbour[k + 1]!; q++) {
-                if (before.has(local.neighbours[q]!)) joined = true
+              for (let q = present(local.firstNeighbour[k]); q < present(local.firstNeighbour[k + 1]); q++) {
+                if (before.has(present(local.neighbours[q]))) joined = true
               }
               expect(joined).toBe(true)
             }
@@ -144,7 +145,7 @@ describe('localShape', () => {
     for (let k = 0; k < 49; k++) edges.push([2, next++, 1])
     const shape = shapeFrom(next, edges)
     const local = localShape(shape, 0, 2, () => true)
-    const at = (i: number) => local.indexOf[shape.slots[i]!]!
+    const at = (i: number) => present(local.indexOf[present(shape.slots[i])])
     expect(local.slots.length).toBe(3 + 49)
     expect(local.more[at(1)]).toBe(51)
     expect(local.more[at(2)]).toBe(0)
@@ -155,9 +156,9 @@ describe('localShape', () => {
     // Its count is of the links the switches show: one hidden leaves it busy
     // with 50 more, two put it at the line, and the walk goes through.
     const hidingOne = localShape(shape, 0, 2, i => i !== 30)
-    expect(hidingOne.more[hidingOne.indexOf[shape.slots[1]!]!]).toBe(50)
+    expect(hidingOne.more[present(hidingOne.indexOf[present(shape.slots[1])])]).toBe(50)
     const hidingTwo = localShape(shape, 0, 2, i => i !== 30 && i !== 31)
-    expect(hidingTwo.more[hidingTwo.indexOf[shape.slots[1]!]!]).toBe(0)
+    expect(hidingTwo.more[present(hidingTwo.indexOf[present(shape.slots[1])])]).toBe(0)
     expect(hidingTwo.slots.length).toBe(3 + 49 + 49)
   })
 })
@@ -167,8 +168,8 @@ describe('seedLocal', () => {
     const edges: Edge[] = [[0, 1, 1], [0, 2, 1], [1, 3, 1], [2, 3, 1], [3, 4, 1]]
     const shape = shapeFrom(5, edges)
     const local = localShape(shape, 0, 3, () => true)
-    const slotOf = (i: number) => shape.slots[i]!
-    const at = (i: number) => local.indexOf[slotOf(i)]!
+    const slotOf = (i: number) => present(shape.slots[i])
+    const at = (i: number) => present(local.indexOf[slotOf(i)])
     // The focus and node 2 stood somewhere; the rest are new.
     const prior = new Map<number, [number, number]>([[slotOf(0), [100, 50]], [slotOf(2), [130, 90]]])
     const seeds = seedLocal(local, slot => prior.get(slot) ?? null, slot => slot * 2654435761, 40)
@@ -176,13 +177,13 @@ describe('seedLocal', () => {
     expect([seeds.x[at(2)], seeds.y[at(2)]]).toEqual([130, 90])
     expect(Array.from(seeds.known)).toEqual(Array.from(local.slots, s => (prior.has(s) ? 1 : 0)))
     // Node 1, beside the focus alone: at the distance asked.
-    expect(Math.hypot(seeds.x[at(1)]! - 100, seeds.y[at(1)]! - 50)).toBeCloseTo(40, 6)
+    expect(Math.hypot(present(seeds.x[at(1)]) - 100, present(seeds.y[at(1)]) - 50)).toBeCloseTo(40, 6)
     // Node 3 joins 1 and 2: near the middle of them.
-    const midX = (seeds.x[at(1)]! + 130) / 2
-    const midY = (seeds.y[at(1)]! + 90) / 2
-    expect(Math.hypot(seeds.x[at(3)]! - midX, seeds.y[at(3)]! - midY)).toBeCloseTo(10, 6)
+    const midX = (present(seeds.x[at(1)]) + 130) / 2
+    const midY = (present(seeds.y[at(1)]) + 90) / 2
+    expect(Math.hypot(present(seeds.x[at(3)]) - midX, present(seeds.y[at(3)]) - midY)).toBeCloseTo(10, 6)
     for (let k = 0; k < local.slots.length; k++) {
-      expect(Number.isFinite(seeds.x[k]!) && Number.isFinite(seeds.y[k]!)).toBe(true)
+      expect(Number.isFinite(present(seeds.x[k])) && Number.isFinite(present(seeds.y[k]))).toBe(true)
     }
     // A focus that stood nowhere starts at the origin.
     const fresh = seedLocal(local, () => null, slot => slot, 40)

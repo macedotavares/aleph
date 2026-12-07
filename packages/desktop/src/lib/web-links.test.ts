@@ -20,6 +20,7 @@ import {
 } from './editor-dom.js'
 import { asWebAddress, contentToPlainText, contentToVisibleText, hasWebLink, linkPieces, parseSoleLink, renderLinksHTML } from './render-links.js'
 import { editor, select } from '../../test-support/editor-fixtures.js'
+import { present } from '@aleph/shared'
 
 const LINK = '[[https://example.com/a][the site]]'
 
@@ -70,7 +71,7 @@ describe('a web link in the editor', () => {
 
   it('writes its label back whole, and a link the browser emptied goes', () => {
     const el = editor(`see ${LINK} now`)
-    const label = el.querySelector('.web-link > .web-link-label')!
+    const label = present(el.querySelector('.web-link > .web-link-label'))
     label.textContent = 'the new site'
     expect(serializeEditorDOM(el)).toBe('see [[https://example.com/a][the new site]] now')
     label.textContent = ''
@@ -86,11 +87,11 @@ describe('a web link in the editor', () => {
 
   it('puts a node the browser left inside it back in shape', () => {
     const el = editor(`see ${LINK}`)
-    const a = el.querySelector('.web-link')!
+    const a = present(el.querySelector('.web-link'))
     a.appendChild(document.createElement('br'))
     a.appendChild(document.createTextNode('!'))
     expect(repairInlineCode(el)).toBe(true)
-    expect(el.querySelector('.web-link')!.childNodes.length).toBe(1)
+    expect(present(el.querySelector('.web-link')).childNodes.length).toBe(1)
     expect(serializeEditorDOM(el)).toBe('see [[https://example.com/a][the site!]]')
   })
 
@@ -127,7 +128,7 @@ describe('linking a selection', () => {
     select(el, 4, 14)
     expect(linkSelection(el, 'https://example.com/a')).toBe('changed')
     expect(serializeEditorDOM(el)).toBe(`read ${LINK} now`)
-    expect(getSelection()!.toString()).toBe('the site')
+    expect(present(getSelection()).toString()).toBe('the site')
   })
 
   it('keeps the styles all of the text had', () => {

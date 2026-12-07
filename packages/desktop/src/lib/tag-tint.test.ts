@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isCustomTagColor } from '@aleph/shared'
+import { isCustomTagColor, present } from '@aleph/shared'
 import { rgbToOklch } from './appearance-color.js'
 import { blendTagTints, haloGradient, ownTagColor, ownTagHueStrength, ownTagInk, tagTintVar } from './tag-tint.js'
 
@@ -58,8 +58,8 @@ describe('haloGradient', () => {
   })
 
   it('keeps the tags in the order they stand on the row, one stop each', () => {
-    const stops = haloGradient(['a', 'b', 'c', 'd', 'e'])!.split(oklchFrom).slice(1)
-    expect(stops.map((s) => s.match(/^(\w)/)![1])).toEqual(['a', 'b', 'c', 'd', 'e', 'a'])
+    const stops = present(haloGradient(['a', 'b', 'c', 'd', 'e'])).split(oklchFrom).slice(1)
+    expect(stops.map((s) => present(s.match(/^(\w)/))[1])).toEqual(['a', 'b', 'c', 'd', 'e', 'a'])
   })
 })
 

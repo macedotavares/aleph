@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { GraphSimulation } from '@cosmos.gl/graph'
 import { buildLoad, LayoutRandom } from './graph-load'
+import { present } from '@aleph/shared'
 
 /** A texture that keeps what it's given. */
 class Kept {
@@ -111,11 +112,11 @@ describe('buildLoad', () => {
       expect(data.repulsion).toEqual(s.forceManyBody.randomValuesTexture.data)
       for (const [mine, theirs] of [[data.linkIn, s.forceLinkIncoming], [data.linkOut, s.forceLinkOutgoing]] as const) {
         expect(mine).not.toBeNull()
-        expect(mine!.most).toBe(theirs.maxPointDegree)
-        expect(mine!.first).toEqual(theirs.linkFirstIndicesAndAmountTexture.data)
-        expect(mine!.indices).toEqual(theirs.indicesTexture.data)
-        expect(mine!.bias).toEqual(theirs.biasAndStrengthTexture.data)
-        expect(mine!.random).toEqual(theirs.randomDistanceTexture.data)
+        expect(present(mine).most).toBe(theirs.maxPointDegree)
+        expect(present(mine).first).toEqual(theirs.linkFirstIndicesAndAmountTexture.data)
+        expect(present(mine).indices).toEqual(theirs.indicesTexture.data)
+        expect(present(mine).bias).toEqual(theirs.biasAndStrengthTexture.data)
+        expect(present(mine).random).toEqual(theirs.randomDistanceTexture.data)
       }
       expect(data.collisionSizes).toEqual(s.forceCollision.sizeTexture.data)
       // The numbers drawn, and in cosmos.gl's order: the state after is the same.

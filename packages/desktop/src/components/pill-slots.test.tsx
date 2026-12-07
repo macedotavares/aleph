@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render } from '@testing-library/react'
 import { PillWidget, slotAt } from './PillWidget.js'
+import { present } from '@aleph/shared'
 
 const line = (left: number, right: number, top: number) => ({ left, right, top, bottom: top + 20 })
 
@@ -56,9 +57,9 @@ describe('a control after the pill', () => {
         after={<button type="button" className="arrow">↗</button>}
       />,
     )
-    fireEvent.doubleClick(container.querySelector('.arrow')!)
+    fireEvent.doubleClick(present(container.querySelector('.arrow')))
     expect(onEditCanonical).not.toHaveBeenCalled()
-    fireEvent.doubleClick(container.querySelector('.clone-pill')!)
+    fireEvent.doubleClick(present(container.querySelector('.clone-pill')))
     expect(onEditCanonical).toHaveBeenCalledTimes(1)
   })
 })

@@ -18,6 +18,7 @@ import {
 } from './editor-dom.js'
 import { contentToPlainText, contentToVisibleText, joinContent, renderLinksHTML, textToContent } from './render-links.js'
 import { caretAt, editor, select } from '../../test-support/editor-fixtures.js'
+import { present } from '@aleph/shared'
 
 const Z = '​'
 const PILL = '[[id:00000000-0000-0000-0000-0000000000a1][Ana]]'
@@ -26,7 +27,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-const code = (el: HTMLElement) => el.querySelector('code.inline-code')!
+const code = (el: HTMLElement) => present(el.querySelector('code.inline-code'))
 const marks = (el: HTMLElement) => el.querySelectorAll('.code-mark')
 
 describe('drawing inline code', () => {
@@ -60,7 +61,7 @@ describe('drawing inline code', () => {
 
   it('draws code beside a pill, and never inside one', () => {
     const el = editor(`${PILL} ~x~`)
-    expect(el.querySelector('.inline-link')!.textContent).toBe('Ana')
+    expect(present(el.querySelector('.inline-link')).textContent).toBe('Ana')
     expect(serializeEditorDOM(el)).toBe(`${PILL} ~x~`)
     expect(renderLinksHTML(`${PILL} ~x~`)).toContain('<code class="inline-code">')
   })
@@ -86,7 +87,7 @@ describe('the text a row is measured by', () => {
 describe('repairing after an input', () => {
   it('moves a character typed into the closing mark after the code', () => {
     const el = editor('a ~npm~')
-    const close = marks(el)[1]!.firstChild!
+    const close = present(present(marks(el)[1]).firstChild)
     close.textContent = '`X'
     caretAt(close, 2)
     expect(repairInlineCode(el)).toBe(true)
@@ -98,7 +99,7 @@ describe('repairing after an input', () => {
 
   it('moves a character typed into the opening mark into the code', () => {
     const el = editor('a ~npm~')
-    const open = marks(el)[0]!.firstChild!
+    const open = present(present(marks(el)[0]).firstChild)
     open.textContent = '`X'
     caretAt(open, 2)
     repairInlineCode(el)
@@ -108,7 +109,7 @@ describe('repairing after an input', () => {
 
   it('reads a character typed before the opening backtick as before the code', () => {
     const el = editor('~npm~')
-    const open = marks(el)[0]!.firstChild!
+    const open = present(present(marks(el)[0]).firstChild)
     open.textContent = 'X`'
     caretAt(open, 1)
     repairInlineCode(el)
@@ -118,7 +119,7 @@ describe('repairing after an input', () => {
 
   it('puts back a mark the browser deleted, and keeps the rest of the code', () => {
     const el = editor('a ~npm~ b')
-    marks(el)[1]!.remove()
+    present(marks(el)[1]).remove()
     expect(serializeEditorDOM(el)).toBe('a ~npm~ b')
     repairInlineCode(el)
     expect(marks(el)).toHaveLength(2)
@@ -127,8 +128,8 @@ describe('repairing after an input', () => {
 
   it('takes away a code span left with no text', () => {
     const el = editor('a ~n~ b')
-    code(el).childNodes[1]!.textContent = ''
-    caretAt(code(el).childNodes[1]!, 0)
+    present(code(el).childNodes[1]).textContent = ''
+    caretAt(present(code(el).childNodes[1]), 0)
     repairInlineCode(el)
     expect(el.querySelector('code')).toBeNull()
     expect(el.textContent).toBe('a  b')
@@ -140,7 +141,7 @@ describe('repairing after an input', () => {
     const span = document.createElement('span')
     span.setAttribute('style', 'font-family: monospace')
     span.textContent = 'X'
-    code(el).insertBefore(span, marks(el)[1]!)
+    code(el).insertBefore(span, present(marks(el)[1]))
     repairInlineCode(el)
     expect(code(el).querySelector('span[style]')).toBeNull()
     expect(serializeEditorDOM(el)).toBe('~npmX~')
@@ -149,7 +150,7 @@ describe('repairing after an input', () => {
   it('makes code of text just closed in backticks, the caret after it', () => {
     const el = editor('')
     el.textContent = 'run `npm`'
-    caretAt(el.firstChild!, 9)
+    caretAt(present(el.firstChild), 9)
     expect(repairInlineCode(el)).toBe(true)
     expect(code(el).textContent).toBe('`npm`')
     expect(getCursorOffset(el)).toBe(9)
@@ -159,7 +160,7 @@ describe('repairing after an input', () => {
 
   it('changes nothing in a row already in shape', () => {
     const el = editor(`a ~npm~ b ${PILL}`)
-    caretAt(el.firstChild!, 1)
+    caretAt(present(el.firstChild), 1)
     expect(repairInlineCode(el)).toBe(false)
   })
 })
@@ -170,7 +171,7 @@ describe('typing the closing backtick', () => {
   function afterKey(text: string, caret: number): HTMLDivElement {
     const el = editor('')
     el.textContent = text
-    caretAt(el.firstChild!, caret)
+    caretAt(present(el.firstChild), caret)
     return el
   }
 
@@ -210,7 +211,7 @@ describe('typing the closing backtick', () => {
 
   /** What the browser leaves after the key `data` is typed at the caret. */
   function typeKey(el: HTMLElement, data: string): { event: InputEvent } {
-    const sel = getSelection()!
+    const sel = present(getSelection())
     const node = sel.focusNode as Text
     const at = sel.focusOffset
     node.data = node.data.slice(0, at) + data + node.data.slice(at)
@@ -274,7 +275,7 @@ describe('typing the closing backtick', () => {
 describe('Enter inside code', () => {
   it('leaves each half of the code in its row', () => {
     const el = editor('a ~npm~ b')
-    caretAt(code(el).childNodes[1]!, 2)
+    caretAt(present(code(el).childNodes[1]), 2)
     expect(splitAtCursor(el)).toEqual({ head: 'a ~np~', tail: '~m~ b' })
   })
 
@@ -317,10 +318,10 @@ describe('Cmd+E', () => {
     select(el, 4, 7)
     expect(toggleInlineCode(el)).toBe('changed')
     expect(serializeEditorDOM(el)).toBe('run ~npm~ now')
-    expect(getSelection()!.toString()).toBe('npm')
+    expect(present(getSelection()).toString()).toBe('npm')
     expect(toggleInlineCode(el)).toBe('changed')
     expect(serializeEditorDOM(el)).toBe('run npm now')
-    expect(getSelection()!.toString()).toBe('npm')
+    expect(present(getSelection()).toString()).toBe('npm')
   })
 
   it('leaves the spaces at the selection’s ends as text', () => {
@@ -362,14 +363,14 @@ describe('a composition beside a mark', () => {
     // Just after the code: the anchor goes after it, outside.
     setCursorAt(el, 7)
     anchorComposition(el)
-    const after = getSelection()!.focusNode as Text
+    const after = present(getSelection()).focusNode as Text
     expect(after.parentNode).toBe(el)
     expect(after.textContent).toBe(Z)
     after.textContent = `${Z}ã`
     const range = document.createRange()
     range.setStart(after, 2)
-    getSelection()!.removeAllRanges()
-    getSelection()!.addRange(range)
+    present(getSelection()).removeAllRanges()
+    present(getSelection()).addRange(range)
     releaseCompositionAnchors()
     repairInlineCode(el)
     expect(el.textContent).toBe('a `npm`ã b')
@@ -381,16 +382,16 @@ describe('a composition beside a mark', () => {
     const el = editor('~npm~')
     setCursorAt(el, 1)
     anchorComposition(el)
-    expect((getSelection()!.focusNode as Text).parentNode).toBe(code(el))
+    expect((present(getSelection()).focusNode as Text).parentNode).toBe(code(el))
   })
 
   it('leaves a caret anywhere else where it is', () => {
     const el = editor('a ~npm~ b')
     for (const at of [2, 4, 6]) {
       setCursorAt(el, at)
-      const node = getSelection()!.focusNode
+      const node = present(getSelection()).focusNode
       anchorComposition(el)
-      expect(getSelection()!.focusNode).toBe(node)
+      expect(present(getSelection()).focusNode).toBe(node)
     }
   })
 })

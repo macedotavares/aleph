@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { present } from '@aleph/shared'
 
 const DIR = import.meta.dirname
 const TOKENS = readFileSync(resolve(DIR, 'tokens.css'), 'utf8')
@@ -28,7 +29,7 @@ describe('type tokens', () => {
       text.split('\n').forEach((line, i) => {
         const m = /^\s*(font-size|font-weight|line-height|letter-spacing)\s*:\s*([^;]+);/.exec(line)
         if (m === null) return
-        const value = m[2]!.trim()
+        const value = present(m[2]).trim()
         // A size of 0 draws no text: a run whose spaces only part what it
         // holds, as wide as its `word-spacing` (a row's inline tags, D115).
         if (value.includes('var(') || KEYWORDS.has(value) || (m[1] === 'font-size' && value === '0')) return
@@ -43,7 +44,7 @@ describe('type tokens', () => {
     for (const { name, text } of SHEETS) {
       text.split('\n').forEach((line, i) => {
         const m = /^\s*font-family\s*:\s*([^;]+);/.exec(line)
-        if (m !== null && !m[1]!.includes('var(--font-') && !KEYWORDS.has(m[1]!.trim())) faces.push(`${name}:${i + 1}`)
+        if (m !== null && !present(m[1]).includes('var(--font-') && !KEYWORDS.has(present(m[1]).trim())) faces.push(`${name}:${i + 1}`)
       })
     }
     expect(faces).toEqual([])
@@ -54,7 +55,7 @@ describe('type tokens', () => {
     const missing = new Set<string>()
     for (const { text } of [...SHEETS, { text: TOKENS }]) {
       for (const m of text.matchAll(/var\((--(?:type|weight|leading|tracking|font|icon)-[a-z0-9-]+)/g)) {
-        if (!defined.has(m[1])) missing.add(m[1]!)
+        if (!defined.has(m[1])) missing.add(present(m[1]))
       }
     }
     expect([...missing]).toEqual([])

@@ -9,7 +9,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { PickerPopover, type PickerItem } from './PickerPopover.js'
 import { NEAR_LABEL, firstActive } from '../../lib/near-rows.js'
 import { firstMentionRow } from '../../lib/mention-rows.js'
-import type { BlockWithPlacement } from '@aleph/shared'
+import { present, type BlockWithPlacement } from '@aleph/shared'
 
 async function open(items: PickerItem[]) {
   const onPick = vi.fn()
@@ -18,7 +18,7 @@ async function open(items: PickerItem[]) {
   render(<PickerPopover anchorEl={anchor} load={async () => items} onPick={onPick} onClose={() => {}} />)
   // The first load answers at once.
   await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-  const input = document.querySelector<HTMLInputElement>('.picker-search')!
+  const input = present(document.querySelector<HTMLInputElement>('.picker-search'))
   const active = () => document.querySelector('.picker-item.is-active')?.textContent ?? null
   return { onPick, input, active }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RANK, RowsModel, type RowFacts } from './visible-rows.js'
+import { present } from '@aleph/shared'
 
 function facts(key: string, extra: Partial<RowFacts> = {}): RowFacts {
   return {
@@ -53,18 +54,18 @@ function build() {
   const row = (key: string, parent: string | null, extra?: Partial<RowFacts>, el = rowEl(key)) => {
     const id = m.newId()
     ids.set(key, id)
-    m.setEntry(id, parent === null ? null : ids.get(parent)!, key, el, facts(key, extra))
+    m.setEntry(id, parent === null ? null : present(ids.get(parent)), key, el, facts(key, extra))
     return id
   }
   const stop = (key: string, parent: string | null, el = stopEl(key)) => {
     const id = m.newId()
     ids.set(key, id)
-    m.setEntry(id, parent === null ? null : ids.get(parent)!, key, el, null)
+    m.setEntry(id, parent === null ? null : present(ids.get(parent)), key, el, null)
     return id
   }
   const list = (parent: string | null, rank: readonly [number, number?], keys: string[]) => {
     const id = m.newId()
-    m.setList(id, parent === null ? null : ids.get(parent)!, rank, keys)
+    m.setList(id, parent === null ? null : present(ids.get(parent)), rank, keys)
     return id
   }
   return { m, ids, row, stop, list }
@@ -86,8 +87,8 @@ describe('RowsModel', () => {
     expect(keys(m)).toEqual(['a', 'a1', 'a2', 'a2x', 'b'])
     const rows = m.visible()
     expect(rows.map((r) => r.depth)).toEqual([0, 1, 1, 2, 0])
-    expect(rows[3]!.parent?.key).toBe('a2')
-    expect(RowsModel.ancestors(rows[3]!).map((r) => r.key)).toEqual(['a', 'a2'])
+    expect(present(rows[3]).parent?.key).toBe('a2')
+    expect(RowsModel.ancestors(present(rows[3])).map((r) => r.key)).toEqual(['a', 'a2'])
     expect(rows.map((r) => r.open)).toEqual([true, false, true, false, false])
   })
 
@@ -132,8 +133,8 @@ describe('RowsModel', () => {
     list('p', [RANK.children], ['shared'])
     list('q', [RANK.children], ['shared'])
     expect(keys(m)).toEqual(['p', 'shared', 'q', 'shared'])
-    expect(m.visible()[1]!.parent?.key).toBe('p')
-    expect(m.visible()[3]!.parent?.key).toBe('q')
+    expect(present(m.visible()[1]).parent?.key).toBe('p')
+    expect(present(m.visible()[3]).parent?.key).toBe('q')
   })
 
   it('a listed key with no mounted row is skipped; a mounted row no list names is unlisted', () => {
@@ -184,9 +185,9 @@ describe('RowsModel', () => {
     list('a', [RANK.children], ['c'])
     list('b', [RANK.children], ['c'])
     expect(keys(m)).toEqual(['a', 'c', 'b'])
-    m.setEntry(ids.get('c')!, ids.get('b')!, 'c', rowEl('c'), facts('c'))
+    m.setEntry(present(ids.get('c')), present(ids.get('b')), 'c', rowEl('c'), facts('c'))
     expect(keys(m)).toEqual(['a', 'b', 'c'])
-    m.removeEntry(ids.get('c')!)
+    m.removeEntry(present(ids.get('c')))
     expect(keys(m)).toEqual(['a', 'b'])
   })
 
@@ -213,15 +214,15 @@ describe('RowsModel', () => {
     list('c', [RANK.children], ['c1', 'c2'])
     const rows = m.visible()
     expect(rows.map((r) => r.key)).toEqual(['b', 'c', 'c1'])
-    const c = rows[1]!
+    const c = present(rows[1])
     expect(c.listAt).toBe(2)
     expect(RowsModel.listedAfter(c)).toEqual(['d', 'e'])
-    expect(RowsModel.listedAfter(rows[0]!)).toEqual(['c', 'd', 'e'])
-    expect(RowsModel.listedAfter(rows[2]!)).toEqual(['c2'])
+    expect(RowsModel.listedAfter(present(rows[0]))).toEqual(['c', 'd', 'e'])
+    expect(RowsModel.listedAfter(present(rows[2]))).toEqual(['c2'])
     expect(m.listedUnder(null, RANK.children)).toEqual(['a', 'b', 'c', 'd', 'e'])
     expect(m.listedUnder(c, RANK.children)).toEqual(['c1', 'c2'])
-    expect(m.listedUnder(rows[0]!, RANK.children)).toEqual([])
-    expect(RowsModel.topOf(rows[2]!).key).toBe('c')
+    expect(m.listedUnder(present(rows[0]), RANK.children)).toEqual([])
+    expect(RowsModel.topOf(present(rows[2])).key).toBe('c')
     expect(RowsModel.topOf(c).key).toBe('c')
   })
 
@@ -236,8 +237,8 @@ describe('RowsModel', () => {
     const known = m.known()
     expect(known.map((r) => [r.key, r.el === null, r.listAt])).toEqual([['a', true, 0], ['b', false, 1], ['c', true, 2]])
     // A mounted row wins over its list's facts.
-    expect(known[1]!.content).toBe('b')
-    expect(known[0]!.content).toBe('a as listed')
+    expect(present(known[1]).content).toBe('b')
+    expect(present(known[0]).content).toBe('a as listed')
     // A list with no facts names its unmounted keys and nothing more.
     m.setList(id, null, [RANK.children], ['a', 'b', 'c'])
     expect(m.known().map((r) => r.key)).toEqual(['b'])

@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { BlockWithPlacement } from '@aleph/shared'
+import { present, type BlockWithPlacement } from '@aleph/shared'
 import { DataVersionProvider, OWN_PAUSE_MS, childrenTopic, useDataVersion, useVersionReader, type PrimeOptions } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { blockRow } from '../../test-support/block-rows.js'
@@ -80,7 +80,7 @@ describe('useChildren and the one-commit bump', () => {
     await act(async () => { result.current.bump() })
     await waitFor(() => expect(ids(result.current.b.items)).toBe('x'))
 
-    expect([...fetchLists.mock.calls[0]![0]].sort()).toEqual(['a', 'b'])
+    expect([...present(fetchLists.mock.calls[0])[0]].sort()).toEqual(['a', 'b'])
     expect(fetchLists).toHaveBeenCalledTimes(2)
     expect(ids(result.current.a.items)).toBe('y')
     // The hooks read the bump's lists; none fetched its own.
@@ -104,7 +104,7 @@ describe('useChildren and the one-commit bump', () => {
     await act(async () => { result.current.bump() })
     await waitFor(() => expect(ids(result.current.a.items)).toBe('y'))
     // Only the list on screen was fetched (and its new rows followed, as ever).
-    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
+    expect(present(fetchLists.mock.calls[0])[0]).toEqual(['a'])
     expect(fetchLists.mock.calls.flatMap((c) => c[0])).not.toContain('lib')
     expect(getChildren).not.toHaveBeenCalled()
 

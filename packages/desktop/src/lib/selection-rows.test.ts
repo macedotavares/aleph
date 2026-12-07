@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rangeKeys, widenedSelection } from './selection-rows.js'
 import type { VisibleRow } from './visible-rows.js'
+import { present } from '@aleph/shared'
 
 // Only the keys are read here.
 const rows = (...keys: string[]) => keys.map((key) => ({ key }) as VisibleRow)
@@ -62,7 +63,7 @@ function tree(top: Node[], references: Node[] = []): VisibleRow[] {
 }
 
 const keys = (set: Set<string>) => [...set].sort()
-const find = (list: VisibleRow[], key: string) => list.find((r) => r.key === key)!
+const find = (list: VisibleRow[], key: string) => present(list.find((r) => r.key === key))
 
 describe('widenedSelection', () => {
   // a

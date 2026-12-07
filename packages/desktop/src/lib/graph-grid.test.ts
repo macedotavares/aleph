@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildGrid, visitNear } from './graph-grid.js'
+import { present } from '@aleph/shared'
 
 describe('buildGrid', () => {
   it('files every node once, in ascending order within its cell', () => {
@@ -11,7 +12,7 @@ describe('buildGrid', () => {
       const cell = [...grid.members.slice(grid.starts[c], grid.starts[c + 1])]
       expect(cell).toEqual([...cell].sort((a, b) => a - b))
       for (const i of cell) {
-        expect(Math.floor(x[i]! / grid.cell) - grid.ix0 + (Math.floor(y[i]! / grid.cell) - grid.iy0) * grid.cols).toBe(c)
+        expect(Math.floor(present(x[i]) / grid.cell) - grid.ix0 + (Math.floor(present(y[i]) / grid.cell) - grid.iy0) * grid.cols).toBe(c)
       }
     }
   })

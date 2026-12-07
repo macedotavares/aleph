@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findPassage } from './pdf-passage.js'
+import { present } from '@aleph/shared'
 
 describe("a clipping's passage found on a page (MD2b)", () => {
   const page = 'The outliner is the one\nsurface. Every block has one rendering primi-\ntive, and the affordances a context adds are decorations.'
@@ -17,7 +18,7 @@ describe("a clipping's passage found on a page (MD2b)", () => {
     const edited = 'Every block has one rendering primitive, and the affordances a context adds are my own words now'
     const found = findPassage(page, edited)
     expect(found).not.toBeNull()
-    expect(page.slice(found![0], found![1]).startsWith('Every block has one rendering primi-')).toBe(true)
+    expect(page.slice(present(found)[0], present(found)[1]).startsWith('Every block has one rendering primi-')).toBe(true)
   })
 
   it('finds nothing for a passage from another page, or an empty one', () => {

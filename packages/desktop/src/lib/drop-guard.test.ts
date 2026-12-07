@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { guardDrops } from './drop-guard.js'
+import { present } from '@aleph/shared'
 
 const fire = (target: Element, type: string, dataTransfer: { dropEffect: string } | null = { dropEffect: 'copy' }) => {
   const event = new Event(type, { bubbles: true, cancelable: true }) as Event & { dataTransfer: unknown }
@@ -26,7 +27,7 @@ afterEach(() => {
 
 describe('guardDrops', () => {
   it('cancels a drag over a place that takes nothing, its drop too, with the no-drop cursor', () => {
-    const label = document.querySelector('.label')!
+    const label = present(document.querySelector('.label'))
     const data = { dropEffect: 'copy' }
     expect(fire(label, 'dragenter', data).defaultPrevented).toBe(true)
     expect(fire(label, 'dragover', data).defaultPrevented).toBe(true)
@@ -37,7 +38,7 @@ describe('guardDrops', () => {
   })
 
   it('leaves a place that takes the drop to say so', () => {
-    const taker = document.querySelector('.taker')!
+    const taker = present(document.querySelector('.taker'))
     taker.addEventListener('dragover', (e) => {
       e.preventDefault()
       ;(e as Event & { dataTransfer: { dropEffect: string } }).dataTransfer.dropEffect = 'copy'
@@ -48,7 +49,7 @@ describe('guardDrops', () => {
   })
 
   it('leaves an editor to take text as typing does', () => {
-    for (const editor of [document.querySelector('.typed')!, document.querySelector('textarea')!]) {
+    for (const editor of [present(document.querySelector('.typed')), present(document.querySelector('textarea'))]) {
       expect(fire(editor, 'dragover').defaultPrevented).toBe(false)
       expect(fire(editor, 'drop').defaultPrevented).toBe(false)
     }
@@ -56,7 +57,7 @@ describe('guardDrops', () => {
 
   it('is gone once removed', () => {
     remove()
-    expect(fire(document.querySelector('.label')!, 'dragover').defaultPrevented).toBe(false)
+    expect(fire(present(document.querySelector('.label')), 'dragover').defaultPrevented).toBe(false)
     remove = () => {}
   })
 })

@@ -1,4 +1,4 @@
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, type BlockWithPlacement, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, PROPERTIES_BLOCK_ID, type BlockWithPlacement, type DeletedTag, type DissolvedLibraryNode, type OutlineOp, type PasteReceipt, type ReplacedTag } from '@aleph/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyStore } from './history-store.js'
 import { recordDeleteTag, recordDissolveLibraryNode, recordReplaceTag, setRawForRecord } from './record.js'
@@ -12,7 +12,7 @@ const answers = (method: string, args: unknown[], calls: Recorder['calls']): unk
   if (method === 'addPropertyValue') return { id: 'pv-new' }
   if (method === 'dissolveLibraryNode') return { ...EMPTY_RECEIPT, copies: [{ copyId: 'fresh' }] }
   // A paste put back places its clones again under fresh placements.
-  if (method === 'redoPasteRows') return { ...PASTE_RECEIPT, placed: [{ ...PASTE_RECEIPT.placed[0]!, placementId: 'fresh' }] }
+  if (method === 'redoPasteRows') return { ...PASTE_RECEIPT, placed: [{ ...present(PASTE_RECEIPT.placed[0]), placementId: 'fresh' }] }
   // A placement made again comes back under a new id, as the main
   // process mints one.
   if (method === 'createPlacement') return { id: `pl-${calls.length}` }
@@ -145,8 +145,8 @@ describe('historyStore', () => {
           }
           if (method === 'reorderPropertyValues') {
             return (_property: string, order: string[]) => {
-              const present = order.filter((id) => ids.includes(id))
-              ids.splice(0, ids.length, ...present, ...ids.filter((id) => !order.includes(id)))
+              const leftIn = order.filter((id) => ids.includes(id))
+              ids.splice(0, ids.length, ...leftIn, ...ids.filter((id) => !order.includes(id)))
               return Promise.resolve()
             }
           }
@@ -339,11 +339,11 @@ describe('historyStore', () => {
         return true
       })
       try {
-        const step = historyStore.recordStep(
+        const step = present(historyStore.recordStep(
           'tab',
           [{ kind: 'movePlacement', placementId: 'p1', oldParentId: 'parent-a', oldPos: 'a0', newParentId: 'parent-b', newPos: 'b0', blockId: 'r1', fill: 'tok-1' }],
           null,
-        )!
+        ))
         step.rows = new Map()
         await historyStore.undo()
         expect(sent.at(-1)).toEqual([
@@ -371,11 +371,11 @@ describe('historyStore', () => {
         referenceCount: 1,
       })
       try {
-        const step = historyStore.recordStep(
+        const step = present(historyStore.recordStep(
           'duplicate-rows',
           [{ kind: 'pasteRows', receipt: { created: [{ blockId: 'c', placementId: 'p-c' }, { blockId: 'k', placementId: 'p-k' }], placed: [], restored: [], replaced: null, tagBlocks: [] } }],
           null,
-        )!
+        ))
         step.rows = new Map([['p-c', made('c', 'home', 'a1')], ['p-k', made('k', 'c', 'a0')]])
         await historyStore.undo()
         expect(sent.at(-1)).toEqual([
@@ -440,7 +440,7 @@ describe('historyStore', () => {
       await historyStore.undo()
       expect(recorder.calls.at(-1)).toEqual({
         method: 'undoPasteRows',
-        args: [{ ...PASTE_RECEIPT, placed: [{ ...PASTE_RECEIPT.placed[0]!, placementId: 'fresh' }] }],
+        args: [{ ...PASTE_RECEIPT, placed: [{ ...present(PASTE_RECEIPT.placed[0]), placementId: 'fresh' }] }],
       })
     })
 
@@ -519,12 +519,12 @@ describe('historyStore', () => {
 
         const pill = editor.querySelector('span.inline-link') as HTMLElement | null
         expect(pill).not.toBeNull()
-        expect(pill!.dataset.linkId).toBe('lg')
-        expect(pill!.textContent).toBe('old friend')
+        expect(present(pill).dataset.linkId).toBe('lg')
+        expect(present(pill).textContent).toBe('old friend')
         // jsdom doesn't reflect the IDL property to the attribute, so
         // check via the property (which is what makes the span atomic
         // in real browsers).
-        expect(pill!.contentEditable).toBe('false')
+        expect(present(pill).contentEditable).toBe('false')
 
         // Crucially the canonical syntax must NOT appear as visible text.
         // textContent collapses pill labels into the visible string, so
@@ -756,7 +756,7 @@ describe('historyStore', () => {
       historyStore.record('typing', [updateCommand('tag-row', 'pessoa', 'pessoal')], 'tag-row')
       historyStore.replaceTyping('tag-row', { kind: 'renameTag', blockId: 'tag-row', before: 'pessoa', after: 'pessoal' })
       expect(past()).toHaveLength(1)
-      expect(past()[0]!.commands.map((c) => c.kind)).toEqual(['renameTag'])
+      expect(present(past()[0]).commands.map((c) => c.kind)).toEqual(['renameTag'])
     })
 
     it('is a step of its own with no typing of that block on top', () => {
@@ -858,7 +858,7 @@ describe('historyStore', () => {
         historyStore.run({ kind: 'trashBlock', blockId: 'blank' })
       })
       expect(past()).toHaveLength(1)
-      expect(past()[0]!.commands.map((c) => c.kind)).toEqual(['addTagProperty', 'createBlock', 'trashBlock'])
+      expect(present(past()[0]).commands.map((c) => c.kind)).toEqual(['addTagProperty', 'createBlock', 'trashBlock'])
     })
 
     it('reaches back past steps that never touched it', async () => {

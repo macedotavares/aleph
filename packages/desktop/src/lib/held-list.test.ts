@@ -2,7 +2,7 @@
 // docs/plans/ea10-long-lists-by-window.md, §3).
 
 import { describe, expect, it } from 'vitest'
-import type { BlockWithPlacement, ListWindow } from '@aleph/shared'
+import { present, type BlockWithPlacement, type ListWindow } from '@aleph/shared'
 import { fitEdit, heldOf, heldWhole, indexOf, isWhole, keepWithin, missing, readsFor, readsOf, rowAt, runAt, withWindows, type HeldList } from './held-list.js'
 
 function row(n: number): BlockWithPlacement {
@@ -38,7 +38,7 @@ describe('a list held as runs', () => {
     const h = withWindows(twoRuns(), [win(950, 50, 1_000)])
     expect(runAt(h, 120)).toMatchObject({ start: 100, reachesStart: false, reachesEnd: false })
     expect(runAt(h, 990)).toMatchObject({ start: 950, reachesEnd: true })
-    expect(runAt(h, 990)!.rows).toHaveLength(50)
+    expect(present(runAt(h, 990)).rows).toHaveLength(50)
   })
 
   it('joins windows that meet into one run, and takes a window over what it held', () => {
@@ -90,7 +90,7 @@ describe('an edit made at the key, on a list held in part', () => {
     const h = twoRuns()
     const made = { ...row(9_999), placement: { ...row(9_999).placement, id: 'new' } }
     const after = [...h.rows.slice(0, 50), made, ...h.rows.slice(50)]
-    const fit = fitEdit(h, after)!
+    const fit = present(fitEdit(h, after))
     expect(fit.runs).toEqual([[100, 101], [501, 50]])
     expect(fit.length).toBe(1_001)
     expect(rowAt(fit, 150)?.placement.id).toBe('new')
@@ -99,7 +99,7 @@ describe('an edit made at the key, on a list held in part', () => {
   it('lets a row go, the runs after it one earlier', () => {
     const h = twoRuns()
     const after = h.rows.filter((r) => r.placement.id !== 'p120')
-    expect(fitEdit(h, after)!.runs).toEqual([[100, 99], [499, 50]])
+    expect(present(fitEdit(h, after)).runs).toEqual([[100, 99], [499, 50]])
   })
 
   it('refuses a row brought past a run that doesn’t end the list, or before one that doesn’t start it', () => {
@@ -113,13 +113,13 @@ describe('an edit made at the key, on a list held in part', () => {
   it('takes a row at the end of a run that ends the list, and at the start of one that starts it', () => {
     const h = withWindows(heldOf(win(0, 10, 100)), [win(90, 10, 100)])
     const made = { ...row(9_999), placement: { ...row(9_999).placement, id: 'new' } }
-    expect(fitEdit(h, [...h.rows, made])!.runs).toEqual([[0, 10], [90, 11]])
-    expect(fitEdit(h, [made, ...h.rows])!.runs).toEqual([[0, 11], [91, 10]])
+    expect(present(fitEdit(h, [...h.rows, made])).runs).toEqual([[0, 10], [90, 11]])
+    expect(present(fitEdit(h, [made, ...h.rows])).runs).toEqual([[0, 11], [91, 10]])
   })
 
   it('refuses a held row moved back across a gap', () => {
     const h = twoRuns()
-    const moved = h.rows[120]!
+    const moved = present(h.rows[120])
     const after = [...h.rows.slice(0, 10), moved, ...h.rows.slice(10, 120), ...h.rows.slice(121)]
     expect(fitEdit(h, after)).toBeNull()
   })

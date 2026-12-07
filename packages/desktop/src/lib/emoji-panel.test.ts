@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { EmojiData } from '@aleph/shared'
+import { present, type EmojiData } from '@aleph/shared'
 import { buildEmojiData } from '../../scripts/emoji-data.js'
 import {
   NEAR_CATEGORY,
@@ -73,8 +73,8 @@ describe('the grid with nothing typed', () => {
   })
 
   it('names each emoji in your language', () => {
-    expect(pt.byForm.get('🦊')!.item.label).toBe('Rosto de raposa')
-    expect(en.byForm.get('🦊')!.item.label).toBe('Fox')
+    expect(present(pt.byForm.get('🦊')).item.label).toBe('Rosto de raposa')
+    expect(present(en.byForm.get('🦊')).item.label).toBe('Fox')
   })
 
   it('lays its categories out in rows of nine, each under its head', () => {
@@ -98,8 +98,8 @@ describe('what the system draws', () => {
   it('reads the newest version from the first emoji of each that draws', () => {
     const newest = Math.max(...data.emojis.map((e) => e[2]))
     expect(systemEmoji(data, () => true)).toEqual({ maxVersion: newest, flags: true })
-    const firstOf14 = data.emojis.find((e) => e[2] === 14)![0]
-    const drawsTo14 = (emoji: string) => data.emojis.find((e) => e[0] === emoji)![2] <= 14 && emoji !== '🇪🇺'
+    const firstOf14 = present(data.emojis.find((e) => e[2] === 14))[0]
+    const drawsTo14 = (emoji: string) => present(data.emojis.find((e) => e[0] === emoji))[2] <= 14 && emoji !== '🇪🇺'
     expect(systemEmoji(data, drawsTo14)).toEqual({ maxVersion: 14, flags: false })
     expect(firstOf14).toBeTruthy()
   })
@@ -126,8 +126,8 @@ describe('this Mac’s picks and tone', () => {
   })
 
   it('tones only the emoji that take one', () => {
-    expect(pt.byForm.get('👋')!.item.skins?.['medium-dark']).toBe('👋🏾')
-    expect(pt.byForm.get('🦊')!.item.skins).toBeUndefined()
+    expect(present(pt.byForm.get('👋')).item.skins?.['medium-dark']).toBe('👋🏾')
+    expect(present(pt.byForm.get('🦊')).item.skins).toBeUndefined()
   })
 })
 

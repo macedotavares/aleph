@@ -8,6 +8,7 @@ import {
   setCursorAtEnd,
   setEditorContent,
 } from './editor-dom.js'
+import { present } from '@aleph/shared'
 
 // A code block's editor (C3, docs/plans/code-and-type.md): one text node
 // holding the code, line breaks and all, then a `<br>`.
@@ -37,9 +38,9 @@ describe('the code editor\'s DOM', () => {
     // Text the browser put after the `<br>`, the caret after it.
     el.appendChild(document.createTextNode('two'))
     const r = document.createRange()
-    r.setStart(el.lastChild!, 3)
-    getSelection()!.removeAllRanges()
-    getSelection()!.addRange(r)
+    r.setStart(present(el.lastChild), 3)
+    present(getSelection()).removeAllRanges()
+    present(getSelection()).addRange(r)
     expect(codeSelection(el)).toEqual({ start: 7, end: 7 })
     expect(normalizeCode(el)).toBe(true)
     expect(el.childNodes).toHaveLength(2)
@@ -52,7 +53,7 @@ describe('the code editor\'s DOM', () => {
     const el = codeEditor()
     setEditorContent(el, 'x\n')
     setCursorAtEnd(el)
-    const sel = getSelection()!
+    const sel = present(getSelection())
     expect(sel.focusNode).toBe(el.firstChild)
     expect(sel.focusOffset).toBe(2)
   })

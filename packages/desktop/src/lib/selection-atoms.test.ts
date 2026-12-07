@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { atomsInRange, markSelectionAtoms } from './selection-atoms.js'
+import { present } from '@aleph/shared'
 
 // A row's editor: text, a chip, text, a link, text.
 function editor(): HTMLElement {
@@ -38,7 +39,7 @@ describe('atomsInRange', () => {
 
   it('leaves out the atom the selection is inside', () => {
     const el = editor()
-    const label = el.querySelector('.file-chip-label')!.firstChild!
+    const label = present(present(el.querySelector('.file-chip-label')).firstChild)
     expect(atomsInRange(range([label, 0], [label, 5]))).toEqual([])
   })
 
@@ -52,11 +53,11 @@ describe('markSelectionAtoms', () => {
   it('marks what the selection covers and unmarks what it left', () => {
     const el = editor()
     const marked = new Set<HTMLElement>()
-    const selection = document.getSelection()!
+    const selection = present(document.getSelection())
     selection.selectAllChildren(el)
     markSelectionAtoms(selection, marked)
-    const chip = el.querySelector('.file-chip')!
-    const link = el.querySelector('.inline-link')!
+    const chip = present(el.querySelector('.file-chip'))
+    const link = present(el.querySelector('.inline-link'))
     expect(chip.getAttribute('data-in-selection')).toBe('')
     expect(link.getAttribute('data-in-selection')).toBe('')
 

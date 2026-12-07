@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { reachCircle } from './reach.js'
+import { present } from '@aleph/shared'
 
 /** The haversine, in meters. */
 function meters(a: [number, number], b: [number, number]): number {
@@ -14,7 +15,7 @@ describe('reachCircle', () => {
   it('puts every corner the radius from the place, and closes the ring', () => {
     const casa: [number, number] = [-8.6106, 41.1652]
     for (const radius of [150, 1_000, 500_000]) {
-      const ring = reachCircle(casa[1], casa[0], radius).geometry.coordinates[0]!
+      const ring = present(reachCircle(casa[1], casa[0], radius).geometry.coordinates[0])
       expect(ring).toHaveLength(65)
       expect(ring[0]).toEqual(ring[64])
       for (const corner of ring) expect(meters(casa, corner as [number, number])).toBeCloseTo(radius, -1)
@@ -22,7 +23,7 @@ describe('reachCircle', () => {
   })
 
   it('stays a point at no radius, for the first frame it grows from', () => {
-    const ring = reachCircle(41.1652, -8.6106, 0).geometry.coordinates[0]!
+    const ring = present(reachCircle(41.1652, -8.6106, 0).geometry.coordinates[0])
     for (const corner of ring) expect(corner[0]).toBeCloseTo(-8.6106, 6)
   })
 })

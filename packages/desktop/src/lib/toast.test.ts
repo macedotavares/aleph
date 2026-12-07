@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearStatus, currentToast, dismissToast, showStatus, showToast, subscribeToast, TOAST_FAILURE_HOLD_MS } from './toast.js'
+import { present } from '@aleph/shared'
 
 afterEach(() => {
   const left = currentToast()
@@ -11,7 +12,7 @@ describe('a status line in the toast', () => {
     let told = 0
     const off = subscribeToast(() => told++)
     showStatus('Adding 10 of 60 nodes…')
-    const first = currentToast()!
+    const first = present(currentToast())
     expect(first).toMatchObject({ text: 'Adding 10 of 60 nodes…', status: 'holding', actions: [] })
     showStatus('Adding 20 of 60 nodes…')
     // The same toast: no second entrance.
@@ -32,10 +33,10 @@ describe('a status line in the toast', () => {
     const toast = showToast('Link copied')
     clearStatus()
     expect(currentToast()).toMatchObject({ id: toast, text: 'Link copied' })
-    expect(currentToast()!.status).toBeUndefined()
+    expect(present(currentToast()).status).toBeUndefined()
     showStatus('Deleting 9 of 40 nodes…')
     expect(currentToast()).toMatchObject({ text: 'Deleting 9 of 40 nodes…', status: 'holding' })
-    expect(currentToast()!.id).not.toBe(toast)
+    expect(present(currentToast()).id).not.toBe(toast)
   })
 
   it('carries its bar while it holds, changed in place with the count, and leaves without it (EA15d)', () => {

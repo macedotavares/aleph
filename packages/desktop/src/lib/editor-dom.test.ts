@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { renderLinksHTML } from './render-links.js'
 import { insertContentAtCursor, appendFileChip, removeFileChipFromEditor, deleteTagQuery, renderEditorHtml, setEditorContent, serializeEditorDOM, splitAtCursor, syncAutoLinks } from './editor-dom.js'
+import { present } from '@aleph/shared'
 
 const ZWSP = '​'
 
@@ -172,7 +173,7 @@ describe('a link label that holds a ]', () => {
 
   it('draws the whole label in the pill, on both seed paths', () => {
     for (const el of [seed(`Read ${escaped} now`), imperative(`Read ${escaped} now`)]) {
-      const pill = el.querySelector('.inline-link')!
+      const pill = present(el.querySelector('.inline-link'))
       expect(pill.textContent).toBe('Q1 [draft]')
       expect(el.textContent).toBe('Read Q1 [draft] now')
     }
@@ -196,7 +197,7 @@ describe('a link label that holds a ]', () => {
   it('draws a label holding [[ whole, and writes it back escaped', () => {
     const link = `[[id:W][see [${ZWSP}[id:x][X]${ZWSP}] there]]`
     const el = seed(`Read ${link} now`)
-    expect(el.querySelector('.inline-link')!.textContent).toBe('see [[id:x][X]] there')
+    expect(present(el.querySelector('.inline-link')).textContent).toBe('see [[id:x][X]] there')
     expect(serializeEditorDOM(el)).toBe(`Read ${link} now`)
   })
 })
@@ -213,8 +214,8 @@ describe('a link label that holds a link', () => {
     for (const el of [seed(nested), imperative(nested), still]) {
       const pills = el.querySelectorAll<HTMLElement>('.inline-link')
       expect(pills).toHaveLength(1)
-      expect(pills[0]!.dataset.linkId).toBe('X')
-      expect(pills[0]!.textContent).toBe('about Yolanda here')
+      expect(present(pills[0]).dataset.linkId).toBe('X')
+      expect(present(pills[0]).textContent).toBe('about Yolanda here')
       expect(el.textContent?.replaceAll(ZWSP, '')).toBe('see about Yolanda here now')
     }
   })
@@ -257,14 +258,14 @@ describe('syncAutoLinks', () => {
 
   it('takes a space typed at the end of a link out of it', () => {
     const el = seed('https://x.com')
-    el.firstChild!.textContent = 'https://x.com\u00A0'
+    present(el.firstChild).textContent = 'https://x.com\u00A0'
     expect(syncAutoLinks(el, 14)).toBe(true)
     expect(shape(el)).toBe('[https://x.com]|\u00A0')
   })
 
   it('unlinks text that is no longer a URL', () => {
     const el = seed('a example.com b')
-    el.childNodes[1]!.textContent = 'example.c'
+    present(el.childNodes[1]).textContent = 'example.c'
     expect(syncAutoLinks(el, null)).toBe(true)
     expect(shape(el)).toBe('a example.c b')
   })
@@ -363,7 +364,7 @@ describe('splitAtCursor', () => {
     const range = document.createRange()
     range.setStart(node, offset)
     range.collapse(true)
-    const sel = window.getSelection()!
+    const sel = present(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   }
@@ -377,11 +378,11 @@ describe('splitAtCursor', () => {
 
   it('splits between two chips, one whole link in each half', () => {
     const el = mounted(TWO_CHIPS)
-    const second = el.querySelectorAll('.file-chip')[1]!
+    const second = present(el.querySelectorAll('.file-chip')[1])
     const range = document.createRange()
     range.setStartBefore(second)
     range.collapse(true)
-    const sel = window.getSelection()!
+    const sel = present(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
     const { head, tail } = splitAtCursor(el)
@@ -392,7 +393,7 @@ describe('splitAtCursor', () => {
 
   it('a boundary inside a chip snaps after it — the link stays whole, nothing duplicates', () => {
     const el = mounted(TWO_CHIPS)
-    const second = el.querySelectorAll('.file-chip')[1]!
+    const second = present(el.querySelectorAll('.file-chip')[1])
     placeCollapsed(firstTextInside(second), 3)
     const { head, tail } = splitAtCursor(el)
     expect(head).toBe(TWO_CHIPS)
@@ -402,7 +403,7 @@ describe('splitAtCursor', () => {
 
   it("a boundary at a chip's start edge snaps before it, where the caret shows", () => {
     const el = mounted(TWO_CHIPS)
-    const second = el.querySelectorAll('.file-chip')[1]!
+    const second = present(el.querySelectorAll('.file-chip')[1])
     placeCollapsed(second, 0)
     expect(splitAtCursor(el)).toEqual({
       head: 'test node [[file:assets/eu.jpeg][eu.jpeg]]',
@@ -418,7 +419,7 @@ describe('splitAtCursor', () => {
 
   it("a lone chip with the caret at its start: the whole chip goes to the tail, so Enter adds a row above", () => {
     const el = mounted('[[file:assets/Workshop.jpeg][Workshop.jpeg]]')
-    placeCollapsed(firstTextInside(el.querySelector('.file-chip')!), 0)
+    placeCollapsed(firstTextInside(present(el.querySelector('.file-chip'))), 0)
     expect(splitAtCursor(el)).toEqual({ head: '', tail: '[[file:assets/Workshop.jpeg][Workshop.jpeg]]' })
     el.remove()
   })
@@ -429,14 +430,14 @@ describe('splitAtCursor', () => {
     const range = document.createRange()
     range.setStart(from[0], from[1])
     range.setEnd(to[0], to[1])
-    const sel = window.getSelection()!
+    const sel = present(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   }
 
   it('cuts a selection out: the head ends at its start and the tail begins at its end', () => {
     const el = mounted('one two three')
-    const text = el.firstChild!
+    const text = present(el.firstChild)
     placeSelection([text, 4], [text, 7])
     expect(splitAtCursor(el)).toEqual({ head: 'one ', tail: ' three' })
     el.remove()
@@ -444,7 +445,7 @@ describe('splitAtCursor', () => {
 
   it('cuts a selection from the row start: nothing before it, what follows in the tail', () => {
     const el = mounted('one two three')
-    const text = el.firstChild!
+    const text = present(el.firstChild)
     placeSelection([text, 0], [text, 4])
     expect(splitAtCursor(el)).toEqual({ head: '', tail: 'two three' })
     el.remove()
@@ -452,7 +453,7 @@ describe('splitAtCursor', () => {
 
   it('cuts a selection that reaches the row end: the tail is empty', () => {
     const el = mounted('one two three')
-    const text = el.firstChild!
+    const text = present(el.firstChild)
     placeSelection([text, 3], [text, 13])
     expect(splitAtCursor(el)).toEqual({ head: 'one', tail: '' })
     el.remove()
@@ -460,23 +461,23 @@ describe('splitAtCursor', () => {
 
   it('splits a collapsed caret as before', () => {
     const el = mounted('one two three')
-    placeCollapsed(el.firstChild!, 7)
+    placeCollapsed(present(el.firstChild), 7)
     expect(splitAtCursor(el)).toEqual({ head: 'one two', tail: ' three' })
     el.remove()
   })
 
   it('a selection that ends inside a pill snaps the tail after it, the link whole in neither half', () => {
     const el = mounted('see [[id:aa000000-0000-4000-a000-000000000001][the label]] after')
-    const pill = el.querySelector('.inline-link')!
-    placeSelection([el.firstChild!, 1], [firstTextInside(pill), 2])
+    const pill = present(el.querySelector('.inline-link'))
+    placeSelection([present(el.firstChild), 1], [firstTextInside(pill), 2])
     expect(splitAtCursor(el)).toEqual({ head: 's', tail: ' after' })
     el.remove()
   })
 
   it("a selection that ends at a pill's start edge keeps the pill in the tail", () => {
     const el = mounted('see [[id:aa000000-0000-4000-a000-000000000001][the label]] after')
-    const pill = el.querySelector('.inline-link')!
-    placeSelection([el.firstChild!, 1], [pill, 0])
+    const pill = present(el.querySelector('.inline-link'))
+    placeSelection([present(el.firstChild), 1], [pill, 0])
     expect(splitAtCursor(el)).toEqual({
       head: 's',
       tail: '[[id:aa000000-0000-4000-a000-000000000001][the label]] after',
@@ -486,7 +487,7 @@ describe('splitAtCursor', () => {
 
   it('a boundary inside a pill snaps after it too', () => {
     const el = mounted('see [[id:aa000000-0000-4000-a000-000000000001][the label]] after')
-    const pill = el.querySelector('.inline-link')!
+    const pill = present(el.querySelector('.inline-link'))
     placeCollapsed(firstTextInside(pill), 2)
     const { head, tail } = splitAtCursor(el)
     expect(head).toBe('see [[id:aa000000-0000-4000-a000-000000000001][the label]]')

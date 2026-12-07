@@ -15,6 +15,7 @@ import {
   wrapLabel,
   type LabelSite,
 } from './graph-labels.js'
+import { present } from '@aleph/shared'
 
 // Every character 6px wide, the ellipsis included.
 const measure = (s: string) => s.length * 6
@@ -108,7 +109,7 @@ describe('labelZooms', () => {
 
   it('shows the more important of two side-by-side labels first', () => {
     const [first, second] = labelZooms([site(0, 0), site(40, 0)])
-    expect(first).toBeLessThan(second!)
+    expect(first).toBeLessThan(present(second))
     // The second waits until the two labels clear: 60px wide each at 12px,
     // so over 40 world units they need a zoom past 1.5.
     expect(second).toBeGreaterThan(1.5)
@@ -142,7 +143,7 @@ describe('labelZooms', () => {
       const s = nodeScreenScale(k)
       const px = labelScreenPx(k)
       const boxes = sites
-        .map((p, i) => ({ p, z: zooms[i]! }))
+        .map((p, i) => ({ p, z: present(zooms[i]) }))
         .filter(({ z }) => z <= k)
         .map(({ p }) => {
           const w = (p.width * px) / 12
@@ -151,8 +152,8 @@ describe('labelZooms', () => {
         })
       for (let a = 0; a < boxes.length; a++) {
         for (let b = a + 1; b < boxes.length; b++) {
-          const A = boxes[a]!
-          const B = boxes[b]!
+          const A = present(boxes[a])
+          const B = present(boxes[b])
           const overlap = A.x0 < B.x1 && B.x0 < A.x1 && A.y0 < B.y1 && B.y0 < A.y1
           expect(overlap).toBe(false)
         }
@@ -192,7 +193,7 @@ describe('labelZooms', () => {
       for (const floor of [0.2, 0.35, LABEL_MIN_ZOOM, 1, 2.5]) {
         const fromFloor = labelZooms(sites, floor)
         for (let i = 0; i < sites.length; i++) {
-          expect(Math.max(fromFloor[i]!, floor)).toBeGreaterThanOrEqual(Math.max(whole[i]!, floor))
+          expect(Math.max(present(fromFloor[i]), floor)).toBeGreaterThanOrEqual(Math.max(present(whole[i]), floor))
         }
       }
     }
@@ -225,8 +226,8 @@ describe('labelZooms', () => {
           let most = 0
           for (let j = 0; j < sites.length; j++) {
             if (j === i) continue
-            const pair = j < i ? [sites[j]!, sites[i]!] : [sites[i]!, sites[j]!]
-            most = Math.max(most, labelZooms(pair, floor)[j < i ? 1 : 0]!)
+            const pair = j < i ? [present(sites[j]), present(sites[i])] : [present(sites[i]), present(sites[j])]
+            most = Math.max(most, present(labelZooms(pair, floor)[j < i ? 1 : 0]))
           }
           expect(zooms[i]).toBe(most)
         }
@@ -243,7 +244,7 @@ describe('labelZooms', () => {
       return seed / 2147483647
     }
     for (let run = 0; run < 400; run++) {
-      const floor = [0.2, LABEL_MIN_ZOOM, 1.5][run % 3]!
+      const floor = present([0.2, LABEL_MIN_ZOOM, 1.5][run % 3])
       const a = site(0, 0, { r: 2 + random() * 10, width: 10 + random() * (LABEL_MAX_WIDTH_PX - 10), lines: random() < 0.5 ? 2 : 1 })
       const rb = 2 + random() * 10
       const reach = labelReach(floor, Math.max(a.r, rb))
@@ -290,10 +291,10 @@ describe('labelZooms', () => {
         const x1 = x0 + random() * spread * 0.5
         const y1 = y0 + random() * spread * 0.5
         const inBox = (p: LabelSite, mx: number, my: number) => p.x >= x0 - mx && p.x <= x1 + mx && p.y >= y0 - my && p.y <= y1 + my
-        const region = sites.map((p, i) => i).filter(i => inBox(sites[i]!, reach.x, reach.y))
+        const region = sites.map((p, i) => i).filter(i => inBox(present(sites[i]), reach.x, reach.y))
         const targets = new Uint8Array(region.length)
-        region.forEach((i, ri) => { targets[ri] = inBox(sites[i]!, 0, 0) ? 1 : 0 })
-        const zooms = labelZooms(region.map(i => sites[i]!), floor, targets)
+        region.forEach((i, ri) => { targets[ri] = inBox(present(sites[i]), 0, 0) ? 1 : 0 })
+        const zooms = labelZooms(region.map(i => present(sites[i])), floor, targets)
         region.forEach((i, ri) => {
           expect(zooms[ri]).toBe(targets[ri] ? whole[i] : Infinity)
         })
@@ -322,7 +323,7 @@ describe('labelZooms', () => {
           const before = sites.map((p, i) => (known[i] ? p : widest(p)))
           // Unread labels never let one show sooner than it would.
           const unread = labelZooms(before, floor)
-          sites.forEach((_, i) => expect(unread[i]).toBeGreaterThanOrEqual(whole[i]!))
+          sites.forEach((_, i) => expect(unread[i]).toBeGreaterThanOrEqual(present(whole[i])))
           const needs = labelNeeds(before, known, floor, undefined, zoom)
           for (const i of needs) expect(known[i]).toBe(0)
           asked += needs.length
@@ -331,8 +332,8 @@ describe('labelZooms', () => {
           const after = sites.map((p, i) => (known[i] ? p : widest(p)))
           const placed = labelZooms(after, floor)
           sites.forEach((_, i) => {
-            expect(placed[i]).toBeGreaterThanOrEqual(whole[i]!)
-            if (Math.max(whole[i]!, floor) <= zoom) {
+            expect(placed[i]).toBeGreaterThanOrEqual(present(whole[i]))
+            if (Math.max(present(whole[i]), floor) <= zoom) {
               expect(known[i], `site ${i} can show by ${zoom}`).toBe(1)
               expect(placed[i]).toBe(whole[i])
             }
@@ -345,7 +346,7 @@ describe('labelZooms', () => {
   })
 
   it('reads none for targets whose labels are all read', () => {
-    const sites = layouts(1, 50)[0]!
+    const sites = present(layouts(1, 50)[0])
     expect(labelNeeds(sites, new Uint8Array(sites.length).fill(1), LABEL_MIN_ZOOM, undefined, GRAPH_ZOOM_MAX)).toEqual([])
   })
 })

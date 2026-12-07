@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AppView } from '../contexts/NavigationContext.js'
 import { NO_TABS, dropTab, orderTabs, putTab, showTab, type SideTab, type SideTabs } from './side-tabs.js'
+import { present } from '@aleph/shared'
 
 // The side pane's tab list (side-pane-tabs, docs/plans/side-pane-tabs.md):
 // the rules alone, with no DOM.
@@ -31,7 +32,7 @@ describe('side tabs', () => {
     s = putTab(s, page(9, 'b'))
     expect(ids(s)).toEqual(['page', 'map', 'connect'])
     expect(s.activeId).toBe('page')
-    const first = s.tabs[0]!
+    const first = present(s.tabs[0])
     expect(first.key).toBe(9)
     expect(first.kind === 'view' ? first.view : null).toEqual(view('b'))
     expect(s.recent).toEqual(['map', 'connect', 'page'])

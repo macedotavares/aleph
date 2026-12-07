@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { SETTINGS, choiceActions, previewSiteSetting, sidebarListSetting, switchActions, valueAction } from './settings-catalog.js'
+import { present } from '@aleph/shared'
 
 describe('a setting’s actions in Cmd+K', () => {
   it('a choice offers every step but the one it holds, by the row’s words', () => {
     const set: string[] = []
     const actions = choiceActions(SETTINGS.theme, 'system', (s) => set.push(s))
     expect(actions.map((a) => a.name)).toEqual(['Theme: Light', 'Theme: Dark'])
-    actions[1]!.run()
+    present(actions[1]).run()
     expect(set).toEqual(['dark'])
     expect(actions.every((a) => a.group === 'Settings')).toBe(true)
   })

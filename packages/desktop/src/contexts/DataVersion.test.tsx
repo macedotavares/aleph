@@ -5,7 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, waitFor } from '@testing-library/react'
-import type { BlockWithPlacement, ChangeSet } from '@aleph/shared'
+import { present, type BlockWithPlacement, type ChangeSet } from '@aleph/shared'
 import { useContext, useState } from 'react'
 import { DataVersionContext, DataVersionProvider, OTHER_PAUSE_MS, OWN_PAUSE_MS, useDataVersion, useTopicVersion } from './DataVersion.js'
 import { bridgeHear, resetHeard } from '../services/data-version-bridge.js'
@@ -79,7 +79,7 @@ describe('a change set lands on what the window shows', () => {
     await waitFor(() => expect(seen.at(-1)).toBe('x|y'))
 
     // Both lists in one call (then the lists of rows not open on screen, as ever).
-    expect(fetchLists.mock.calls[0]![0]).toEqual(['a', 'b'])
+    expect(present(fetchLists.mock.calls[0])[0]).toEqual(['a', 'b'])
     expect(seen.filter((s) => s === 'x,y|y' || s === 'x|')).toEqual([])
     expect(order).toHaveLength(1)
   })
@@ -112,7 +112,7 @@ describe('a change set lands on what the window shows', () => {
     // Not at once: an edit's own bump would take it first.
     expect(fetchLists).not.toHaveBeenCalled()
     await waitFor(() => expect(seen.at(-1)).toBe('x|'), { timeout: 500 })
-    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
+    expect(present(fetchLists.mock.calls[0])[0]).toEqual(['a'])
   })
 
   it("lands another window's once its writes pause, sooner", async () => {
@@ -144,7 +144,7 @@ describe('a change set lands on what the window shows', () => {
     await act(async () => { api.bump() })
     await waitFor(() => expect(seen.at(-1)).toBe('x2,y|'))
     expect(fetchLists).not.toHaveBeenCalled()
-    expect(fetchRows.mock.calls[0]![0]).toEqual([['a', 'x']])
+    expect(present(fetchRows.mock.calls[0])[0]).toEqual([['a', 'x']])
     expect(api.blockX).toBeGreaterThan(before)
   })
 
@@ -169,7 +169,7 @@ describe('a change set lands on what the window shows', () => {
     await act(async () => { api.bump() })
     await waitFor(() => expect(seen.at(-1)).toBe('x2,y'))
     expect(fetchRows).not.toHaveBeenCalled()
-    expect(fetchLists.mock.calls[0]![0]).toEqual(['a'])
+    expect(present(fetchLists.mock.calls[0])[0]).toEqual(['a'])
   })
 
   it('reads every list on screen for a change set that names everything', async () => {
@@ -180,7 +180,7 @@ describe('a change set lands on what the window shows', () => {
     store = { a: ['y'], b: ['x'] }
     act(() => bridgeHear({ ...changeSet(1), all: true }, false))
     await waitFor(() => expect(seen.at(-1)).toBe('y|x'))
-    expect([...fetchLists.mock.calls[0]![0]].sort()).toEqual(['a', 'b'])
+    expect([...present(fetchLists.mock.calls[0])[0]].sort()).toEqual(['a', 'b'])
   })
 
   it('holds the bumps made inside an open step, and lands them as one when it closes', async () => {
@@ -221,7 +221,7 @@ describe('a change set lands on what the window shows', () => {
     open = false
     await act(async () => { for (const fn of closers) fn() })
     await waitFor(() => expect(seen.at(-1)).toBe('|y'))
-    expect([...fetchLists.mock.calls[0]![0]].sort()).toEqual(['a', 'b'])
+    expect([...present(fetchLists.mock.calls[0])[0]].sort()).toEqual(['a', 'b'])
     expect(seen.filter((x) => x === 'y|' || x === '|')).toEqual([])
     expect(caret).toBe(true)
   })
@@ -327,7 +327,7 @@ describe('an edit made at the key', () => {
     getChildren.mockClear()
     seen.length = 0
     let seq: number | null = null
-    act(() => { seq = api.ctx!.landEdit([moveY]) })
+    act(() => { seq = present(api.ctx).landEdit([moveY]) })
     expect(seq).not.toBeNull()
     // The render the key causes shows the move; the hooks keeping their rows
     // after it render the same.
@@ -348,10 +348,10 @@ describe('an edit made at the key', () => {
     const { seen, api } = mountEdits(fetchLists)
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
     // A landing starts reading both lists...
-    act(() => api.ctx!.bump(['children:a', 'children:b']))
+    act(() => present(api.ctx).bump(['children:a', 'children:b']))
     await waitFor(() => expect(fetchLists).toHaveBeenCalled())
     // ...the edit lands meanwhile...
-    act(() => { api.ctx!.landEdit([moveY]) })
+    act(() => { present(api.ctx).landEdit([moveY]) })
     expect(seen.at(-1)).toBe('x|y')
     // ...and the read, answered with the lists from before, keeps it.
     seen.length = 0
@@ -364,10 +364,10 @@ describe('an edit made at the key', () => {
     const { seen, api } = mountEdits()
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
     let seq = 0
-    act(() => { seq = api.ctx!.landEdit([moveY])! })
+    act(() => { seq = present(present(api.ctx).landEdit([moveY])) })
     expect(seen.at(-1)).toBe('x|y')
     // The main process still holds y under a.
-    await act(async () => { api.ctx!.settleEdit(seq, false) })
+    await act(async () => { present(api.ctx).settleEdit(seq, false) })
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
   })
 
@@ -375,13 +375,13 @@ describe('an edit made at the key', () => {
     const { fetchLists, seen, api } = mountEdits()
     await waitFor(() => expect(seen.at(-1)).toBe('x,y|'))
     let seq = 0
-    act(() => { seq = api.ctx!.landEdit([moveY])! })
+    act(() => { seq = present(present(api.ctx).landEdit([moveY])) })
     // The main process applied it: the lists read back as the window shows them.
-    lists = { a: [lists.a![0]!], b: [{ ...lists.a![1]!, placement: { ...lists.a![1]!.placement, parentId: 'b', position: 'a0' } }] }
-    act(() => api.ctx!.settleEdit(seq, true))
+    lists = { a: [present(present(lists.a)[0])], b: [{ ...present(present(lists.a)[1]), placement: { ...present(present(lists.a)[1]).placement, parentId: 'b', position: 'a0' } }] }
+    act(() => present(api.ctx).settleEdit(seq, true))
     seen.length = 0
     fetchLists.mockClear()
-    await act(async () => { api.ctx!.bump(['children:a', 'children:b']) })
+    await act(async () => { present(api.ctx).bump(['children:a', 'children:b']) })
     await waitFor(() => expect(fetchLists).toHaveBeenCalled())
     await new Promise((r) => setTimeout(r, 10))
     expect(seen).toEqual([])
@@ -417,36 +417,36 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
 
   it('comes as its first window and its length', async () => {
     const { api } = mountLong()
-    await waitFor(() => expect(api.a!.held.length).toBe(N))
-    expect(api.a!.items).toHaveLength(500)
-    expect(api.a!.held.runs).toEqual([[0, 500]])
+    await waitFor(() => expect(present(api.a).held.length).toBe(N))
+    expect(present(api.a).items).toHaveLength(500)
+    expect(present(api.a).held.runs).toEqual([[0, 500]])
   })
 
   it('reads the rows asked for, and lets go of those outside what it keeps', async () => {
     const { api } = mountLong()
-    await waitFor(() => expect(api.a!.held.length).toBe(N))
-    await act(async () => { await api.a!.want(1_000, 1_099, [[900, 1_199]]) })
-    await waitFor(() => expect(api.a!.held.runs).toEqual([[1_000, 100]]))
-    expect(api.a!.items[0]!.block.id).toBe('r1000')
+    await waitFor(() => expect(present(api.a).held.length).toBe(N))
+    await act(async () => { await present(api.a).want(1_000, 1_099, [[900, 1_199]]) })
+    await waitFor(() => expect(present(api.a).held.runs).toEqual([[1_000, 100]]))
+    expect(present(present(api.a).items[0]).block.id).toBe('r1000')
   })
 
   it('takes an edit at the key between two rows it holds, and leaves one past its run to the main process', async () => {
     const { api } = mountLong()
-    await waitFor(() => expect(api.a!.held.length).toBe(N))
+    await waitFor(() => expect(present(api.a).held.length).toBe(N))
     const made = (id: string, position: string) => ({
       op: { kind: 'create' as const, blockId: id, placementId: `p-${id}`, parentId: 'a', position, content: '', at: 1, task: null },
       row: blockRow(id, { content: '', parentId: 'a', position }),
     })
     const inside = made('in', `${pos(10)}V`)
     let seq: number | null = null
-    act(() => { seq = api.ctx!.landEdit([inside.op], undefined, { made: new Map([[inside.op.placementId, inside.row]]) }) })
+    act(() => { seq = present(api.ctx).landEdit([inside.op], undefined, { made: new Map([[inside.op.placementId, inside.row]]) }) })
     expect(seq).not.toBeNull()
-    await waitFor(() => expect(api.a!.held.length).toBe(N + 1))
-    expect(api.a!.items[11]!.block.id).toBe('in')
+    await waitFor(() => expect(present(api.a).held.length).toBe(N + 1))
+    expect(present(present(api.a).items[11]).block.id).toBe('in')
     // Past the run's last row, where rows no window holds follow it.
     const past = made('past', `${pos(499)}V`)
     let refused: number | null = 0
-    act(() => { refused = api.ctx!.landEdit([past.op], undefined, { made: new Map([[past.op.placementId, past.row]]) }) })
+    act(() => { refused = present(api.ctx).landEdit([past.op], undefined, { made: new Map([[past.op.placementId, past.row]]) }) })
     expect(refused).toBeNull()
   })
 
@@ -467,19 +467,19 @@ describe('a long list held by window (EA10, docs/plans/ea10-long-lists-by-window
       return null
     }
     render(<DataVersionProvider fetchLists={fetchLists} answered={() => 0}><Probe /></DataVersionProvider>)
-    await waitFor(() => expect(api.top!.items).toHaveLength(2))
-    act(() => api.ctx!.readAheadAround('top', 'p-y'))
-    await waitFor(() => expect(api.ctx!.heldList('x', 'y')).toHaveLength(501))
+    await waitFor(() => expect(present(api.top).items).toHaveLength(2))
+    act(() => present(api.ctx).readAheadAround('top', 'p-y'))
+    await waitFor(() => expect(present(api.ctx).heldList('x', 'y')).toHaveLength(501))
     // Not for a move of another block, which the read didn't look for.
-    expect(api.ctx!.heldList('x', 'z')).toBeUndefined()
+    expect(present(api.ctx).heldList('x', 'z')).toBeUndefined()
     const move = { kind: 'move' as const, placementId: 'p-y', blockId: 'y', from: { parentId: 'top', position: 'a1' }, to: { parentId: 'x', position: `${pos(N - 1)}V` } }
     let seq: number | null = null
-    act(() => { seq = api.ctx!.landEdit([move] as never) })
+    act(() => { seq = present(api.ctx).landEdit([move] as never) })
     expect(seq).not.toBeNull()
     act(() => openX(true))
-    await waitFor(() => expect(api.x!.held.length).toBe(N + 1))
-    expect(api.x!.held.runs).toEqual([[0, 500], [N - 1, 2]])
-    expect(api.x!.items.at(-1)!.block.id).toBe('y')
-    expect(api.top!.items.map((r) => r.block.id)).toEqual(['x'])
+    await waitFor(() => expect(present(api.x).held.length).toBe(N + 1))
+    expect(present(api.x).held.runs).toEqual([[0, 500], [N - 1, 2]])
+    expect(present(present(api.x).items.at(-1)).block.id).toBe('y')
+    expect(present(api.top).items.map((r) => r.block.id)).toEqual(['x'])
   })
 })

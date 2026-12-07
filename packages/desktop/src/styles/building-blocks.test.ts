@@ -50,6 +50,7 @@ import { readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { cssRules, filesUnder } from '../../test-support/css-rule.js'
+import { present } from '@aleph/shared'
 
 const ROOT = resolve(process.cwd(), 'src')
 const STYLES = join(ROOT, 'styles')
@@ -142,7 +143,7 @@ function attributesAt(text: string, from: number): string {
   let depth = 0
   let quote = ''
   for (let i = from; i < text.length; i++) {
-    const ch = text[i]!
+    const ch = present(text[i])
     if (quote) {
       if (ch === '\\') i++
       else if (ch === quote) quote = ''
@@ -156,7 +157,7 @@ function attributesAt(text: string, from: number): string {
 
 function tagsOf(text: string, name: string): string[] {
   const out: string[] = []
-  for (const m of text.matchAll(new RegExp(`<${name}(?=[\\s/])`, 'g'))) out.push(attributesAt(text, m.index! + m[0].length))
+  for (const m of text.matchAll(new RegExp(`<${name}(?=[\\s/])`, 'g'))) out.push(attributesAt(text, present(m.index) + m[0].length))
   return out
 }
 
@@ -231,7 +232,7 @@ function boxRules(isFieldClass: (c: string) => boolean): string[] {
     for (const part of splitTop(selector, /,/)) {
       const last = splitTop(part.trim(), /[\s>+~]/).pop() ?? ''
       const compound = last.replace(/::?[\w-]+(\([^)]*\))?/g, '')
-      const hit = [...compound.matchAll(/\.([\w-]+)/g)].some((c) => isFieldClass(c[1]!))
+      const hit = [...compound.matchAll(/\.([\w-]+)/g)].some((c) => isFieldClass(present(c[1])))
       if (hit) found.push(`${file}: ${selector}`)
     }
   }
@@ -257,8 +258,8 @@ describe('a text field is drawn by TextInput', () => {
   })
 
   it('the raw-input allow-list has no dead entries', () => {
-    const present = new Set(rawInputs().map((i) => `${i.file} ${i.className}`))
-    expect([...ALLOWED_RAW_INPUTS].filter((k) => !present.has(k)), 'ALLOWED_RAW_INPUTS names an input that is gone: delete the entry').toEqual([])
+    const standing = new Set(rawInputs().map((i) => `${i.file} ${i.className}`))
+    expect([...ALLOWED_RAW_INPUTS].filter((k) => !standing.has(k)), 'ALLOWED_RAW_INPUTS names an input that is gone: delete the entry').toEqual([])
   })
 
   it('no stylesheet styles a text field\'s box outside primitives.css', () => {
@@ -277,7 +278,7 @@ describe('a text field is drawn by TextInput', () => {
 
   it('primitives.css paints the field', () => {
     const css = readFileSync(join(STYLES, 'primitives.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1]!.split(',').some((s) => s.trim() === '.input'))?.[2] ?? ''
+    const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => present(m[1]).split(',').some((s) => s.trim() === '.input'))?.[2] ?? ''
     for (const prop of ['height', 'border', 'border-radius', 'background-color']) {
       expect(block, `the .input rule must declare ${prop}`).toMatch(new RegExp(`(^|;|\\s)${prop}\\s*:`))
     }
@@ -319,7 +320,7 @@ describe('a command button is drawn by Button', () => {
 
   it('primitives.css paints the button', () => {
     const css = readFileSync(join(STYLES, 'primitives.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1]!.split(',').some((s) => s.trim() === '.btn'))?.[2] ?? ''
+    const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => present(m[1]).split(',').some((s) => s.trim() === '.btn'))?.[2] ?? ''
     for (const prop of ['height', 'border', 'border-radius', 'background']) {
       expect(block, `the .btn rule must declare ${prop}`).toMatch(new RegExp(`(^|;|\\s)${prop}\\s*:`))
     }
@@ -344,12 +345,12 @@ describe('a command button is drawn by Button', () => {
   })
 
   it('the role lists have no dead entries', () => {
-    const present = new Set<string>()
+    const standing = new Set<string>()
     for (const { file, text } of sources) {
       if (file.startsWith('components/buttons/')) continue
-      for (const name of ['button', 'motion.button']) for (const attrs of tagsOf(text, name)) for (const c of classTokens(attrs, ['className'])) present.add(c)
+      for (const name of ['button', 'motion.button']) for (const attrs of tagsOf(text, name)) for (const c of classTokens(attrs, ['className'])) standing.add(c)
     }
-    expect([...BUTTON_ROLES].filter((c) => !present.has(c)), 'a role names a class no <button> carries: delete the entry').toEqual([])
+    expect([...BUTTON_ROLES].filter((c) => !standing.has(c)), 'a role names a class no <button> carries: delete the entry').toEqual([])
   })
 })
 
@@ -376,7 +377,7 @@ describe('a dropdown is drawn by Select', () => {
 
   it('primitives.css paints the select', () => {
     const css = readFileSync(join(STYLES, 'primitives.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1]!.split(',').some((s) => s.trim() === '.select'))?.[2] ?? ''
+    const block = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => present(m[1]).split(',').some((s) => s.trim() === '.select'))?.[2] ?? ''
     for (const prop of ['height', 'border', 'border-radius', 'background']) {
       expect(block, `the .select rule must declare ${prop}`).toMatch(new RegExp(`(^|;|\\s)${prop}\\s*:`))
     }
@@ -390,9 +391,9 @@ describe('an empty state is drawn by EmptyState', () => {
     const out: { file: string; tag: string; token: string }[] = []
     for (const { file, text } of sources) {
       for (const m of text.matchAll(/<([A-Za-z][\w.]*)(?=[\s/])/g)) {
-        const tag = m[1]!
+        const tag = present(m[1])
         if (tag === 'EmptyState') continue
-        for (const token of classTokens(attributesAt(text, m.index! + m[0].length), ['className'])) {
+        for (const token of classTokens(attributesAt(text, present(m.index) + m[0].length), ['className'])) {
           if (isEmptyClass(token)) out.push({ file, tag, token })
         }
       }
@@ -410,7 +411,7 @@ describe('an empty state is drawn by EmptyState', () => {
   })
 
   it('the empty-class allow-list has no dead entries', () => {
-    const present = new Set(emptyClasses().map((e) => e.token))
-    expect([...ALLOWED_EMPTY_CLASSES].filter((c) => !present.has(c)), 'ALLOWED_EMPTY_CLASSES names a class nothing wears: delete the entry').toEqual([])
+    const standing = new Set(emptyClasses().map((e) => e.token))
+    expect([...ALLOWED_EMPTY_CLASSES].filter((c) => !standing.has(c)), 'ALLOWED_EMPTY_CLASSES names a class nothing wears: delete the entry').toEqual([])
   })
 })

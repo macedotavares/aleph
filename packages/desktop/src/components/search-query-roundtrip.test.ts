@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SearchQuery } from '@aleph/shared'
+import { present, type SearchQuery } from '@aleph/shared'
 import { allowedPropertiesFor, draftToQuery, queryToDraft } from './SearchSetupPanel.js'
 
 // Property clauses are the part of a saved search a user can't retype from
@@ -48,8 +48,8 @@ describe('search query round-trip', () => {
     const draft = queryToDraft(keyQuery, idByKey)
     expect(draft.clauses).toHaveLength(1)
     const saved = draftToQuery(draft, keyById)
-    const prop = (saved.filter as { children: Array<Record<string, unknown>> })
-      .children[0]!
+    const prop = present((saved.filter as { children: Array<Record<string, unknown>> })
+      .children[0])
     expect(prop.key).toBe(RATING_KEY)
   })
 
@@ -71,7 +71,7 @@ describe('search query round-trip', () => {
     const saved = draftToQuery(draft, () => undefined)
     const children = (saved.filter as { children: Array<Record<string, unknown>> }).children
     expect(children).toHaveLength(1)
-    expect(children[0]!.key).toBe('Score')
+    expect(present(children[0]).key).toBe('Score')
   })
 })
 

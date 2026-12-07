@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import type { NodeVersion, ReloadPlace, UnreadFile, WorkspaceReload } from '@aleph/shared'
+import { present, type NodeVersion, type ReloadPlace, type UnreadFile, type WorkspaceReload } from '@aleph/shared'
 import { currentToast, dismissToast } from '../lib/toast.js'
 import { leftOutToastText, reloadToastActions, reloadToastText, reloadVersion, unreadToastText, useWorkspaceReloadToast } from './useWorkspaceReloadToast.js'
 
@@ -46,11 +46,11 @@ describe('the reload toast’s action', () => {
     const opened: string[] = []
     const one = reloadToastActions(reload([place('item', 1)]), (p) => opened.push(p.blockId))
     expect(one.map((a) => [a.label, a.menu])).toEqual([['Show what changed', undefined]])
-    one[0]!.run()
+    present(one[0]).run()
     expect(opened).toEqual(['item'])
     const several = reloadToastActions(reload([place('day', 2), place('item', 1)]), (p) => opened.push(p.blockId))
-    expect(several[0]!.menu!.map((e) => [e.title, e.aside])).toEqual([['day', '2 rows'], ['item', '1 row']])
-    several[0]!.menu![1]!.run()
+    expect(present(present(several[0]).menu).map((e) => [e.title, e.aside])).toEqual([['day', '2 rows'], ['item', '1 row']])
+    present(present(present(several[0]).menu)[1]).run()
     expect(opened).toEqual(['item', 'item'])
     expect(reloadToastActions(reload([place('item', 1)], false), () => {})).toEqual([])
     expect(reloadToastActions(reload([]), () => {})).toEqual([])

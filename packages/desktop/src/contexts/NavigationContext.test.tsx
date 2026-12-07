@@ -10,7 +10,7 @@ import {
   FAVORITES_BLOCK_ID,
   HOME_BLOCK_ID,
   LIBRARY_BLOCK_ID,
-  PROPERTIES_BLOCK_ID,
+  present, PROPERTIES_BLOCK_ID,
   TAGS_BLOCK_ID,
   type ActivityReport,
   type WorkspaceReload,
@@ -35,7 +35,7 @@ function mount(): { nav: () => Nav } {
       <Probe />
     </NavigationProvider>,
   )
-  return { nav: () => current! }
+  return { nav: () => present(current) }
 }
 
 describe('jumpPathFrom', () => {
@@ -57,7 +57,7 @@ describe('jumpPathFrom', () => {
 
 describe('settledView', () => {
   const page = (blockId: string, hoistStack: string[], pathFrom = hoistStack.length) =>
-    ({ type: 'block', rootId: hoistStack[0]!, blockId, hoistStack, pathFrom }) as const
+    ({ type: 'block', rootId: present(hoistStack[0]), blockId, hoistStack, pathFrom }) as const
 
   it('leaves a view whose node is held as it is', () => {
     const view = page('note', [HOME_BLOCK_ID, 'people'])

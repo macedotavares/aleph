@@ -2,7 +2,7 @@
 // so the memoized rows render nothing again (VZ1, stage 1).
 
 import { describe, expect, it } from 'vitest'
-import type { BlockReferences, BlockWithPlacement, ReferenceEntry } from '@aleph/shared'
+import { present, type BlockReferences, type BlockWithPlacement, type ReferenceEntry } from '@aleph/shared'
 import { keepUnchangedReferences, keepUnchangedRows, samePlaces } from './keep-rows.js'
 
 function row(id: string, content: string, position = 'a0'): BlockWithPlacement {
@@ -70,11 +70,11 @@ describe('keepUnchangedReferences', () => {
     const next = keepUnchangedReferences(prev, refs([entry('a', 'one'), entry('b', 'two, edited')], [entry('c', 'three')]))
     expect(next).not.toBe(prev)
     expect(next.mentionedIn[0]).toBe(prev.mentionedIn[0])
-    expect(next.mentionedIn[1]!.block.content).toBe('two, edited')
+    expect(present(next.mentionedIn[1]).block.content).toBe('two, edited')
     expect(next.appearsAsProperty[0]).toBe(prev.appearsAsProperty[0])
     const field = keepUnchangedReferences(prev, refs([entry('a', 'one'), entry('b', 'two')], [entry('c', 'three'), entry('d', 'four')]))
     expect(field.mentionedIn).toBe(prev.mentionedIn)
-    expect(field.appearsAsProperty[0]!.entries[0]).toBe(prev.appearsAsProperty[0]!.entries[0])
+    expect(present(field.appearsAsProperty[0]).entries[0]).toBe(present(prev.appearsAsProperty[0]).entries[0])
   })
 })
 

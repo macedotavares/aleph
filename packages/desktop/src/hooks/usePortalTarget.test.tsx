@@ -15,6 +15,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
 import { usePortalTarget, isUnplacedPlacementId } from './usePortalTarget.js'
 import type { ReactNode } from 'react'
+import { present } from '@aleph/shared'
 
 const blocks = new Map<string, { id: string; content: string; createdAt: number }>()
 const ancestorsOf = new Map<string, string[]>()
@@ -32,7 +33,7 @@ vi.mock('../services/local-data-service.js', () => ({
     getBlockAncestors: vi.fn(async (id: string) => ancestorsOf.get(id) ?? []),
     getChildren: vi.fn(async (parentId: string | null) =>
       (childrenOf.get(parentId) ?? []).map(id => ({
-        block: { ...blocks.get(id)!, type: null, kind: null, updatedAt: 0 },
+        block: { ...present(blocks.get(id)), type: null, kind: null, updatedAt: 0 },
         placement: {
           id: `pl-${id}`,
           blockId: id,

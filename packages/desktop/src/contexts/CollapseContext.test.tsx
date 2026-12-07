@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { act, render } from '@testing-library/react'
 import { CollapseProvider, useCollapseContext, useCollapsed, useCollapsedKeys } from './CollapseContext.js'
+import { present } from '@aleph/shared'
 
 describe('the collapse store', () => {
   it('renders the row whose key changed, and no other', () => {
@@ -28,14 +29,14 @@ describe('the collapse store', () => {
     )
     const first = commands
     expect(renders).toEqual({ a: 1, b: 1 })
-    act(() => commands!.toggleCollapsed('a'))
-    expect(view.container.querySelector('[data-id="a"]')!.textContent).toBe('open')
+    act(() => present(commands).toggleCollapsed('a'))
+    expect(present(view.container.querySelector('[data-id="a"]')).textContent).toBe('open')
     expect(renders).toEqual({ a: 2, b: 1 })
     // Many at once, one render each of the rows they changed.
-    act(() => commands!.setManyCollapsed([{ key: 'a', collapsed: true }, { key: 'b', collapsed: false }]))
+    act(() => present(commands).setManyCollapsed([{ key: 'a', collapsed: true }, { key: 'b', collapsed: false }]))
     expect(renders).toEqual({ a: 3, b: 2 })
     // Nothing changed, nothing renders; and the commands keep one identity.
-    act(() => commands!.ensureExpanded('b'))
+    act(() => present(commands).ensureExpanded('b'))
     expect(renders).toEqual({ a: 3, b: 2 })
     expect(commands).toBe(first)
   })
@@ -53,7 +54,7 @@ describe('the collapse store', () => {
         <Row id="cycle:portal:host:node" />
       </CollapseProvider>,
     )
-    const state = (id: string) => view.container.querySelector(`[data-id="${id}"]`)!.textContent
+    const state = (id: string) => present(view.container.querySelector(`[data-id="${id}"]`)).textContent
     expect(state('portal:host:node')).toBe('open')
     expect(state('child')).toBe('closed')
     expect(state('cycle:portal:host:node')).toBe('closed')

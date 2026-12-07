@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DASHED_ALPHA, edgeAlpha, edgeOrder, edgeSteps, nodeLists, SEARCH_EDGE_ALPHA } from './graph-gl.js'
 import { createScene, paintIds } from './graph-scene.js'
+import { present } from '@aleph/shared'
 
 const GREY = 'rgb(100, 100, 100)'
 const RED = 'rgb(200, 0, 0)'
@@ -83,10 +84,10 @@ describe('nodeLists', () => {
       last = l.radius
       const nodes = of(l)
       expect(nodes).toEqual([...nodes].sort((a, b) => a - b))
-      expect(nodes).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => s.r[i]! >= l.radius))
+      expect(nodes).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => present(s.r[i]) >= l.radius))
       expect(nodes.length).toBeLessThanOrEqual(5)
     }
-    expect(of(lists.from[0]!)).toEqual([1])
+    expect(of(present(lists.from[0]))).toEqual([1])
   })
 })
 

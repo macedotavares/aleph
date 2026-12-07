@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ROWS_CLIPBOARD_VERSION, type BlockWithPlacement, type RowsClipboardPayload } from '@aleph/shared'
+import { present, ROWS_CLIPBOARD_VERSION, type BlockWithPlacement, type RowsClipboardPayload } from '@aleph/shared'
 import { copiedNode, pastedNodes, rememberCopied } from './plain-paste.js'
 
 const payload = (org: string, more: Partial<RowsClipboardPayload> = {}): RowsClipboardPayload =>
@@ -73,7 +73,7 @@ describe('a Duplicate the window builds', () => {
     const lists = new Map([['a', [row('a1', { isClone: true, placementCount: 2 })]]])
     expect(copiedNode(row('a', {}, 1), (id) => lists.get(id))).toBeNull()
     const dated = row('a')
-    expect(copiedNode({ ...dated, facts: { ...dated.facts!, dated: true } }, () => [])).toBeNull()
-    expect(copiedNode({ ...dated, facts: { ...dated.facts!, fields: 'held' } }, () => [])).toBeNull()
+    expect(copiedNode({ ...dated, facts: { ...present(dated.facts), dated: true } }, () => [])).toBeNull()
+    expect(copiedNode({ ...dated, facts: { ...present(dated.facts), fields: 'held' } }, () => [])).toBeNull()
   })
 })

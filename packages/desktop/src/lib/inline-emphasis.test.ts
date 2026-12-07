@@ -15,6 +15,7 @@ import {
 } from './editor-dom.js'
 import { contentToPlainText, contentToVisibleText, joinContent, textToContent } from './render-links.js'
 import { editor, select, type } from '../../test-support/editor-fixtures.js'
+import { present } from '@aleph/shared'
 
 const PILL = '[[id:00000000-0000-0000-0000-0000000000a1][Ana]]'
 
@@ -67,7 +68,7 @@ describe('the browser’s changes, read back', () => {
 
   it('drops a run left empty', () => {
     const el = editor('a *b* c')
-    el.querySelector('.em')!.textContent = ''
+    present(el.querySelector('.em')).textContent = ''
     setCursorAt(el, 2)
     repairInlineCode(el)
     expect(el.querySelector('.em')).toBeNull()
@@ -81,7 +82,7 @@ describe('typing a closing marker', () => {
     setCursorAt(el, 9)
     type(el, '*')
     expect(serializeEditorDOM(el)).toBe('see *bold*')
-    expect(el.querySelector('.em-bold')!.textContent).toBe('bold')
+    expect(present(el.querySelector('.em-bold')).textContent).toBe('bold')
     type(el, ' ')
     type(el, 'x')
     expect(serializeEditorDOM(el)).toBe('see *bold* x')
@@ -136,7 +137,7 @@ describe('the shortcuts', () => {
 describe('highlight', () => {
   it('draws `==text==` as a run and writes it back', () => {
     const el = editor('a ==marked== b')
-    expect(el.querySelector('.em-highlight')!.textContent).toBe('marked')
+    expect(present(el.querySelector('.em-highlight')).textContent).toBe('marked')
     expect(serializeEditorDOM(el)).toBe('a ==marked== b')
     expect(contentToPlainText('a ==marked== b')).toBe('a marked b')
   })
@@ -147,7 +148,7 @@ describe('highlight', () => {
     setCursorAt(el, 11)
     type(el, '=')
     expect(serializeEditorDOM(el)).toBe('see ==this==')
-    expect(el.querySelector('.em-highlight')!.textContent).toBe('this')
+    expect(present(el.querySelector('.em-highlight')).textContent).toBe('this')
   })
 
   it('takes Cmd+Shift+H on a selection, and splits around a pill in the file', () => {
@@ -158,7 +159,7 @@ describe('highlight', () => {
     // file leaves it out so Emacs still opens it.
     expect(el.querySelector('.em-highlight .inline-link')).not.toBeNull()
     expect(serializeEditorDOM(el)).toBe(`==ask== ${PILL} ==now==`)
-    expect(selectionStyles(el)!.em).toEqual(['highlight'])
+    expect(present(selectionStyles(el)).em).toEqual(['highlight'])
     expect(toggleEmphasis(el, 'highlight')).toBe('changed')
     expect(serializeEditorDOM(el)).toBe(`ask ${PILL} now`)
   })
@@ -171,7 +172,7 @@ describe('highlight', () => {
     expect(serializeEditorDOM(el)).toBe(`${PILL} ==now==`)
     // The text is all highlighted, so the same key takes it off.
     select(el, 0, 7)
-    expect(selectionStyles(el)!.em).toEqual(['highlight'])
+    expect(present(selectionStyles(el)).em).toEqual(['highlight'])
     expect(toggleEmphasis(el, 'highlight')).toBe('changed')
     expect(serializeEditorDOM(el)).toBe(`${PILL} now`)
   })

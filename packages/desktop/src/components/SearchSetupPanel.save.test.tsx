@@ -18,7 +18,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { PropertyDefinition, SearchQuery } from '@aleph/shared'
+import { present, type PropertyDefinition, type SearchQuery } from '@aleph/shared'
 import { CollapseProvider } from '../contexts/CollapseContext.js'
 import { DataVersionProvider } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
@@ -164,9 +164,9 @@ describe('SearchSetupPanel — the save path', () => {
     await flushSave()
 
     expect(saved).toHaveLength(1)
-    const children = (saved[0]!.filter as { children: Array<Record<string, unknown>> }).children
+    const children = (present(saved[0]).filter as { children: Array<Record<string, unknown>> }).children
     expect(children).toHaveLength(2)
-    const prop = children[1]!
+    const prop = present(children[1])
     expect(prop.key).toBe('Rating')
     expect(prop.propertyId).toBeUndefined()
   })
@@ -175,7 +175,7 @@ describe('SearchSetupPanel — the save path', () => {
     await openPanel()
     await switchCombinator()
     await flushSave()
-    expect((saved[0]!.filter as { kind: string }).kind).toBe('any')
+    expect((present(saved[0]).filter as { kind: string }).kind).toBe('any')
   })
 
   it('still names properties by key once the hook has loaded', async () => {
@@ -189,7 +189,7 @@ describe('SearchSetupPanel — the save path', () => {
     await switchCombinator()
     await flushSave()
 
-    const children = (saved[0]!.filter as { children: Array<Record<string, unknown>> }).children
+    const children = (present(saved[0]).filter as { children: Array<Record<string, unknown>> }).children
     expect((children[1] as Record<string, unknown>).key).toBe('Rating')
   })
 
@@ -210,9 +210,9 @@ describe('SearchSetupPanel — the save path', () => {
     await switchCombinator()
     await flushSave()
 
-    const children = (saved[0]!.filter as { children: Array<Record<string, unknown>> }).children
+    const children = (present(saved[0]).filter as { children: Array<Record<string, unknown>> }).children
     expect(children).toHaveLength(2)
-    expect(children[1]!.key).toBe('Score')
+    expect(present(children[1]).key).toBe('Score')
   })
 })
 
@@ -238,7 +238,7 @@ describe('SearchSetupPanel — a negated node or text clause', () => {
       fireEvent.change(relation, { target: { value: 'part-of' } })
     })
     await flushSave()
-    const children = (saved[0]!.filter as { children: unknown[] }).children
+    const children = (present(saved[0]).filter as { children: unknown[] }).children
     expect(children[1]).toEqual({ kind: 'relation', relation: 'part-of', target: 'this' })
     expect(children[2]).toEqual({ kind: 'not', child: { kind: 'text', text: 'dune' } })
   })
@@ -250,7 +250,7 @@ describe('SearchSetupPanel — a negated node or text clause', () => {
       fireEvent.change(screen.getByDisplayValue('contains exactly'), { target: { value: 'not-exact' } })
     })
     await flushSave()
-    const children = (saved[0]!.filter as { children: unknown[] }).children
+    const children = (present(saved[0]).filter as { children: unknown[] }).children
     expect(children[1]).toEqual({ kind: 'not', child: { kind: 'text', text: 'dune', exact: true } })
   })
 })

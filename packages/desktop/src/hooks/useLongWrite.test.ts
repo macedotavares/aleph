@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { LongWriteKind, LongWriteProgress } from '@aleph/shared'
+import { present, type LongWriteKind, type LongWriteProgress } from '@aleph/shared'
 import {
   DEVICE_HELD_TEXT,
   LONG_WRITE_CANCELLED_TEXT,
@@ -145,7 +145,7 @@ describe('which large write shows', () => {
     // 0.3 s in: it shows, whatever is left, since nothing says how much is.
     const shown = watch.hear(reading(), 1_300)
     expect(shown).toEqual(reading())
-    expect(longWriteText(shown!)).toBe('Reading what changed outside Aleph…')
+    expect(longWriteText(present(shown))).toBe('Reading what changed outside Aleph…')
     // The same write heard with its count keeps showing, however little is left.
     const counting = at(1, 60, 61, false, 'outside')
     expect(watch.hear(counting, 1_400)).toEqual(counting)

@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { BlockReferences, UnlinkedMentions } from '@aleph/shared'
+import { present, type BlockReferences, type UnlinkedMentions } from '@aleph/shared'
 import { DataVersionProvider, useDataVersion, useRowTravel } from '../contexts/DataVersion.js'
 import { localDataService } from '../services/local-data-service.js'
 import { useBlockReferences } from './useBlockReferences.js'
@@ -170,12 +170,12 @@ describe('useBlockReferences', () => {
     getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two')] } as BlockReferences)
     const { result } = renderRefs()
     await waitFor(() => expect(result.current.r.references?.mentionedIn).toHaveLength(2))
-    const before = result.current.r.references!.mentionedIn
+    const before = present(result.current.r.references).mentionedIn
 
     getRefs.mockResolvedValue({ ...refs(2), mentionedIn: [entry('a', 'one'), entry('b', 'two, edited')] } as BlockReferences)
     act(() => result.current.bump(['references:node-1']))
     await waitFor(() => expect(result.current.r.references?.mentionedIn[1]?.block.content).toBe('two, edited'))
-    expect(result.current.r.references!.mentionedIn[0]).toBe(before[0])
+    expect(present(result.current.r.references).mentionedIn[0]).toBe(before[0])
   })
 
   it('lands an entry changed in place with no row travel, and one that comes with it', async () => {

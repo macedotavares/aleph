@@ -31,6 +31,7 @@ import { readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { cssRules, filesUnder } from '../../test-support/css-rule.js'
+import { present } from '@aleph/shared'
 
 const ROOT = resolve(process.cwd(), 'src')
 const STYLES = join(ROOT, 'styles')
@@ -48,7 +49,7 @@ const rules = () => cssRules(STYLES)
 /** The value a rule gives a property, or null. */
 function valueOf(body: string, prop: string): string | null {
   const m = new RegExp(`(?:^|;|\\s)${prop}\\s*:\\s*([^;]+)`).exec(body)
-  return m ? m[1]!.trim() : null
+  return m ? present(m[1]).trim() : null
 }
 
 const ROUND_VALUES = new Set(['50%', 'var(--radius-full)', 'var(--radius-round)'])

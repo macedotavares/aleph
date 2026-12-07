@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { SegmentedControl } from './SegmentedControl.js'
+import { present } from '@aleph/shared'
 
 const SEGMENTS = [
   { id: 'a', label: 'One' },
@@ -14,7 +15,7 @@ const SEGMENTS = [
 ] as const
 
 const WIDTH = 60
-const offsets = { left: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetLeft')!, width: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')! }
+const offsets = { left: present(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetLeft')), width: present(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')) }
 
 beforeAll(() => {
   const index = (el: HTMLElement) => [...(el.parentElement?.querySelectorAll('.segmented-option') ?? [])].indexOf(el)
@@ -46,7 +47,7 @@ function Control({ value, onChange = () => {} }: { value: 'a' | 'b' | 'c'; onCha
 describe('SegmentedControl', () => {
   it('places the mark on the selected option at once as it first draws', () => {
     const { container } = render(<Control value="b" />)
-    const m = mark(container)!
+    const m = present(mark(container))
     expect(m.style.width).toBe(`${WIDTH}px`)
     expect(m.style.transform).toBe(`translateX(${2 + WIDTH + 2}px)`)
     expect(m).toHaveClass('segmented-mark--still')
@@ -55,7 +56,7 @@ describe('SegmentedControl', () => {
   it('slides the mark to an option picked', () => {
     const { container, rerender } = render(<Control value="a" />)
     rerender(<Control value="c" />)
-    const m = mark(container)!
+    const m = present(mark(container))
     expect(m.style.transform).toBe(`translateX(${2 + 2 * (WIDTH + 2)}px)`)
     expect(m).not.toHaveClass('segmented-mark--still')
   })

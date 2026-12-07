@@ -4,17 +4,18 @@
 
 import { describe, expect, it } from 'vitest'
 import { layoutLevels, levelEnds, placeLevel } from './graph-levels'
+import { present } from '@aleph/shared'
 
 /** Each node's neighbours, once each, from pairs. */
 function adjacency(n: number, pairs: [number, number][]): { first: Int32Array; nb: Int32Array } {
   const lists: number[][] = Array.from({ length: n }, () => [])
   for (const [a, b] of pairs) {
-    if (a === b || lists[a]!.includes(b)) continue
-    lists[a]!.push(b)
-    lists[b]!.push(a)
+    if (a === b || present(lists[a]).includes(b)) continue
+    present(lists[a]).push(b)
+    present(lists[b]).push(a)
   }
   const first = new Int32Array(n + 1)
-  for (let i = 0; i < n; i++) first[i + 1] = first[i]! + lists[i]!.length
+  for (let i = 0; i < n; i++) first[i + 1] = present(first[i]) + present(lists[i]).length
   return { first, nb: Int32Array.from(lists.flat()) }
 }
 
@@ -55,41 +56,41 @@ describe('layoutLevels', () => {
           expect(levels.rank[i]).toBe(-1)
           expect(levels.parent[i]).toBe(-1)
         } else {
-          expect(levels.order[levels.rank[i]!]).toBe(i)
+          expect(levels.order[present(levels.rank[i])]).toBe(i)
         }
       }
       // A node's parent is a shown neighbour taken before it.
       const degree = (i: number) => {
         let d = 0
-        for (let k = first[i]!; k < first[i + 1]!; k++) if (shown[nb[k]!] !== 0) d++
+        for (let k = present(first[i]); k < present(first[i + 1]); k++) if (shown[present(nb[k])] !== 0) d++
         return d
       }
       for (const i of levels.order) {
-        const p = levels.parent[i]!
+        const p = present(levels.parent[i])
         if (p === -1) continue
         expect(shown[p]).toBe(1)
-        expect(levels.rank[p]!).toBeLessThan(levels.rank[i]!)
-        expect(Array.from(nb.subarray(first[i]!, first[i + 1]!))).toContain(p)
+        expect(present(levels.rank[p])).toBeLessThan(present(levels.rank[i]))
+        expect(Array.from(nb.subarray(present(first[i]), present(first[i + 1])))).toContain(p)
       }
       // The first node is the best-connected, and each component's first
       // is the best-connected node of those left.
       let most = -1
       for (let i = 0; i < n; i++) if (shown[i] !== 0) most = Math.max(most, degree(i))
-      expect(degree(levels.order[0]!)).toBe(most)
+      expect(degree(present(levels.order[0]))).toBe(most)
       // Joined as the graph is: every node of a level but its components'
       // first has its parent in that level.
       for (const end of levels.ends) {
         for (let k = 0; k < end; k++) {
-          const p = levels.parent[levels.order[k]!]!
-          if (p !== -1) expect(levels.rank[p]!).toBeLessThan(end)
+          const p = present(levels.parent[present(levels.order[k])])
+          if (p !== -1) expect(present(levels.rank[p])).toBeLessThan(end)
         }
       }
       // A component's first node: no neighbour of it was taken before it.
       for (const i of levels.order) {
         if (levels.parent[i] !== -1) continue
-        for (let k = first[i]!; k < first[i + 1]!; k++) {
-          const j = nb[k]!
-          if (shown[j] !== 0) expect(levels.rank[j]!).toBeGreaterThan(levels.rank[i]!)
+        for (let k = present(first[i]); k < present(first[i + 1]); k++) {
+          const j = present(nb[k])
+          if (shown[j] !== 0) expect(present(levels.rank[j])).toBeGreaterThan(present(levels.rank[i]))
         }
       }
       expect(levels.ends[levels.ends.length - 1]).toBe(total)
@@ -142,25 +143,25 @@ describe('placeLevel', () => {
     for (const to of levels.ends) {
       // The placed reach before the level.
       let cx = 0, cy = 0, reach = 0
-      for (let k = 0; k < from; k++) { cx += x[levels.order[k]!]!; cy += y[levels.order[k]!]! }
+      for (let k = 0; k < from; k++) { cx += present(x[present(levels.order[k])]); cy += present(y[present(levels.order[k])]) }
       if (from > 0) { cx /= from; cy /= from }
-      for (let k = 0; k < from; k++) reach = Math.max(reach, Math.hypot(x[levels.order[k]!]! - cx, y[levels.order[k]!]! - cy))
+      for (let k = 0; k < from; k++) reach = Math.max(reach, Math.hypot(present(x[present(levels.order[k])]) - cx, present(y[present(levels.order[k])]) - cy))
       placeLevel(levels, from, to, first, nb, x, y, spread, hash)
       for (let k = from; k < to; k++) {
-        const i = levels.order[k]!
-        expect(Number.isFinite(x[i]!) && Number.isFinite(y[i]!)).toBe(true)
+        const i = present(levels.order[k])
+        expect(Number.isFinite(present(x[i])) && Number.isFinite(present(y[i]))).toBe(true)
         let sx = 0, sy = 0, c = 0
-        for (let e = first[i]!; e < first[i + 1]!; e++) {
-          const j = nb[e]!
-          if (levels.rank[j]! < k) { sx += x[j]!; sy += y[j]!; c++ }
+        for (let e = present(first[i]); e < present(first[i + 1]); e++) {
+          const j = present(nb[e])
+          if (present(levels.rank[j]) < k) { sx += present(x[j]); sy += present(y[j]); c++ }
         }
         if (c > 0) {
-          expect(Math.hypot(x[i]! - sx / c, y[i]! - sy / c)).toBeLessThanOrEqual(spread + 1e-9)
+          expect(Math.hypot(present(x[i]) - sx / c, present(y[i]) - sy / c)).toBeLessThanOrEqual(spread + 1e-9)
         } else if (k === 0) {
           expect([x[i], y[i]]).toEqual([0, 0])
         } else if (from > 0) {
           // Outside what the levels before placed.
-          expect(Math.hypot(x[i]! - cx, y[i]! - cy)).toBeGreaterThanOrEqual(reach - 1e-9)
+          expect(Math.hypot(present(x[i]) - cx, present(y[i]) - cy)).toBeGreaterThanOrEqual(reach - 1e-9)
         }
       }
       from = to

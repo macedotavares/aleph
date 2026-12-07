@@ -3,6 +3,7 @@ import { buildGrid } from './graph-grid.js'
 import { nodeAt } from './graph-hit.js'
 import { nodeScreenScale } from './graph-labels.js'
 import { createScene } from './graph-scene.js'
+import { present } from '@aleph/shared'
 
 // Three nodes on a line, the second one large and overlapping the third.
 function scene() {
@@ -65,11 +66,11 @@ describe('nodeAt', () => {
         s.x[i] = random() * spread
         s.y[i] = random() * spread
         s.r[i] = 2 + random() * 14
-        maxR = Math.max(maxR, s.r[i]!)
+        maxR = Math.max(maxR, present(s.r[i]))
         if (random() < 0.1) s.hidden[i] = 1
         if (random() < 0.05) s.raisedNodes.set(i, { lit: true, t: 1 })
       }
-      s.nodeSize = [1, 0.5, 2][run % 3]!
+      s.nodeSize = present([1, 0.5, 2][run % 3])
       const grid = buildGrid(s.x, s.y, n, 2 * maxR * s.nodeSize * (0.2 + random() * 2))
       // The layout moves on: some nodes far, most a little.
       let drift = 0
@@ -77,8 +78,8 @@ describe('nodeAt', () => {
         const far = random() < 0.05 ? 200 : 3
         const dx = (random() - 0.5) * far
         const dy = (random() - 0.5) * far
-        s.x[i]! += dx
-        s.y[i]! += dy
+        s.x[i] = (s.x[i] ?? 0) + dx
+        s.y[i] = (s.y[i] ?? 0) + dy
         drift = Math.max(drift, Math.abs(dx), Math.abs(dy))
       }
       const camera = { k: 0.2 + random() * 6, x: (random() - 0.5) * 400, y: (random() - 0.5) * 400 }
@@ -86,8 +87,8 @@ describe('nodeAt', () => {
         // Points at nodes and around them, and anywhere.
         const i = Math.floor(random() * n)
         const near = random() < 0.7
-        const px = near ? s.x[i]! * camera.k + camera.x + (random() - 0.5) * 30 : random() * 2000
-        const py = near ? s.y[i]! * camera.k + camera.y + (random() - 0.5) * 30 : random() * 2000
+        const px = near ? present(s.x[i]) * camera.k + camera.x + (random() - 0.5) * 30 : random() * 2000
+        const py = near ? present(s.y[i]) * camera.k + camera.y + (random() - 0.5) * 30 : random() * 2000
         expect(nodeAt(s, camera, px, py, { grid, drift, maxR })).toBe(nodeAt(s, camera, px, py))
       }
     }
