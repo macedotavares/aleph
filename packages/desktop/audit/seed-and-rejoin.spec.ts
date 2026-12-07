@@ -53,6 +53,9 @@ const JOINED = /\[peer\] \[document\] joined the workspace's document: /
 const IMPORTED = /\[peer\] \[document\] the jobs process imported another device's change/
 const IN_TICKS = /\[peer\] \[document\] took another device's large change in ticks in \d+ ms/
 const REJOINED = /\[peer\] \[document\] joined the workspace's document again from base /
+/** The seed's end (#1390: a lineage's time is its seed's start): the first computer's, and a peer's. */
+const FIRST_SEEDED = /^\d\d:\d\d:\d\d\.\d{3} \[document\] seeded its document: \d+ buckets$/
+const PEER_SEEDED = /^\d\d:\d\d:\d\d\.\d{3} \[peer\] \[document\] seeded its document: \d+ buckets$/
 
 /** `get` every half second until it answers; `what` names the wait when it gives up at `ms`. */
 async function waitFor<T>(what: string, get: () => T | null | Promise<T | null>, ms: number): Promise<T> {
@@ -163,14 +166,16 @@ test("a computer's document at scale: the seed, the base, a join, and a rejoin",
     const base = await waitFor("the first computer's base, whole", () => wholeBase(folder), WAIT_MS)
     const aIndex = linesAt(s.run.log, 0, FIRST_INDEX)[0]
     if (aIndex === undefined) throw new Error("no line of the first computer's index")
+    const aSeeded = linesAt(s.run.log, 0, FIRST_SEEDED)[0]
+    if (aSeeded === undefined) throw new Error("no line of the first computer's seed")
     const aHolds = await takeHolds(s.app)
     say('first', {
       openToIndexMs: aIndex.at - startedA,
       recorderFromMs: recordedA - aIndex.at,
-      seedMs: base.seededAt - aIndex.at,
-      baseMs: base.made - base.seededAt,
-      seedHolds: holdsIn(aHolds, aIndex.at, base.seededAt),
-      baseHolds: holdsIn(aHolds, base.seededAt, base.made + 1000),
+      seedMs: aSeeded.at - aIndex.at,
+      baseMs: base.made - aSeeded.at,
+      seedHolds: holdsIn(aHolds, aIndex.at, aSeeded.at),
+      baseHolds: holdsIn(aHolds, aSeeded.at, base.made + 1000),
       packs: base.packs,
       baseMB: Math.round(base.sizes.reduce((n, b) => n + b, 0) / 1_048_576),
     })
@@ -223,14 +228,15 @@ test("a computer's document at scale: the seed, the base, a join, and a rejoin",
       WAIT_MS,
     )
     const seedRecord = await b.took('the seed apart')
+    const bSeeded = await waitFor("the second computer's seed, ended", () => linesAt(s.run.log, bFrom, PEER_SEEDED)[0] ?? null, WAIT_MS)
     if (bSeed.seed === base.seed) throw new Error("the second computer took the first computer's lineage: it is not apart, and there is no rejoin to measure")
     const bIndex = linesAt(s.run.log, bFrom, PEER_INDEX)[0]
     if (bIndex === undefined) throw new Error("no line of the second computer's index")
     say('seedApart', {
       openToIndexMs: bIndex.at - startedB,
       recorderFromMs: recordedB - bIndex.at,
-      seedMs: bSeed.seededAt - bIndex.at,
-      seedHolds: holdsIn(await takeHolds(b.app), bIndex.at, bSeed.seededAt + 1000),
+      seedMs: bSeeded.at - bIndex.at,
+      seedHolds: holdsIn(await takeHolds(b.app), bIndex.at, bSeeded.at + 1000),
       joinedInstead: linesAt(s.run.log, bFrom, JOINED).length > 0,
       record: brief(seedRecord),
     })

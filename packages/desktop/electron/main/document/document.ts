@@ -270,6 +270,9 @@ export class WorkspaceDocument {
       }
       const signature = filesSignature(this.db)
       this.seeding = { plan: seedPlan(this.db, this.reader, this.store.n), next: 0, peer: seedPeer(signature) }
+      // The lineage is fixed as the seed begins (#1390): beside an older document this computer is apart from its first tick.
+      this.store.setLineage({ seed: this.seeding.peer.toString(), at: this.now() })
+      this.publishLineage()
       this.schedule()
     } else if (how.intoIndex === true) {
       this.intoIndex()
@@ -294,8 +297,7 @@ export class WorkspaceDocument {
       this.hear(device, bytes)
     })
     this.store.setMeta('seeded', '1')
-    this.store.setMeta('seed', base.seed)
-    this.store.setMeta('seededAt', String(base.seededAt))
+    this.store.setLineage({ seed: base.seed, at: base.seededAt })
     this.publishLineage()
     const named = this.filesHeldWith(base.version)
     this.holdBase(base.version)
@@ -609,10 +611,8 @@ export class WorkspaceDocument {
     if (s.next < s.plan.buckets.length) return
     this.seeding = null
     this.store.setMeta('seeded', '1')
-    this.store.setMeta('seed', s.peer.toString())
-    this.store.setMeta('seededAt', String(this.now()))
     this.store.setMeta('files', filesSignature(this.db))
-    this.publishLineage()
+    console.warn(`[document] seeded its document: ${String(s.plan.buckets.length)} buckets`)
     if (this.writes()) this.startBase()
   }
 

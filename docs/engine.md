@@ -1150,7 +1150,9 @@ manifest from before the sizes reads as not whole, and the
 writer writes a new base at its next upkeep. A document names its lineage
 (`document/lineage.ts`, backlog #1378): the seed's peer and when the seed was made,
 `seed` and `seededAt` in its store's meta, its base's manifest and its `device.json`.
-A seed records its own, a join copies the base's. A manifest that names no lineage
+A seed records its own as it begins, and names it in the device file then (#1390):
+the seed's peer comes from the files' signature, so it is known before the first
+bucket is written, and `seededAt` is when the seed began. A join copies the base's. A manifest that names no lineage
 reads as not whole. Of the whole bases, the newest of the oldest lineage is the one
 a computer joins (`baseState`), a base's `finishBase` keeps any whole base of an
 older lineage, and the writer's upkeep counts its own lineage's bases
@@ -1208,7 +1210,9 @@ The rules this area keeps, and the tests that hold them:
   seed made again three ways (`three-way.ts`). While it waits the take line
   says what you write stays on this computer (`TakeLine.holding`), and the
   rejoin's take follows it under the same id. `listRowsApart` is empty on
-  both computers after a rejoin in every test.
+  both computers after a rejoin in every test. A computer still seeding is
+  apart from its first tick beside an older lineage: it takes no role and
+  writes no base (#1390; `devices-seeded-apart.test.ts`, `writer-role.test.ts`).
 
 ## Launch, reload and the kept index
 

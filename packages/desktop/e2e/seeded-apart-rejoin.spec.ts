@@ -106,8 +106,10 @@ test('a computer that started its own document joins the workspace’s once its 
     if (existsSync(documentDir)) {
       for (const version of readdirSync(documentDir)) {
         const file = join(documentDir, version, 'manifest.json')
-        const by = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { by: string }).by : '(none)'
-        console.log(`[base] written while the base was away: ${version} by ${by === firstDevice ? 'the first computer' : by}`)
+        // A base whose manifest is still to be written names no writer yet.
+        if (!existsSync(file)) continue
+        const by = (JSON.parse(readFileSync(file, 'utf8')) as { by: string }).by
+        expect(by, 'a base written while the base was away is the first computer’s (#1390)').toBe(firstDevice)
       }
     }
     cpSync(held, documentDir, { recursive: true })

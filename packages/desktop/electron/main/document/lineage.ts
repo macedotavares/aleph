@@ -1,6 +1,6 @@
 // A document's lineage (backlog #1378, docs/plans/seeded-apart-rejoin.md): the seed every
 // one of its operations descends from, named by the seed's peer and the time it was made.
-// A seed records it, a join copies the base's, and the base's manifest and each computer's
+// A seed records it as it begins (#1390), a join copies the base's, and the base's manifest and each computer's
 // `device.json` carry it. Two seeds of the same files share a peer, so they share a lineage
 // whatever their times.
 //
@@ -11,7 +11,7 @@
 export interface Lineage {
   /** The seed's peer, as a decimal string. */
   seed: string
-  /** When the seed was made, ms; 0 for a document made before lineages had times. */
+  /** When the seed began, ms; 0 for a document made before lineages had times. */
   at: number
 }
 
