@@ -28,7 +28,8 @@ try {
   if (root === null) process.exit(0)
   const rel = path.relative(root, path.resolve(file)).split(path.sep).join('/')
   // The Stop gate checks the files of this list only, so another session's uncommitted work does not fail this one.
-  if (!rel.startsWith('../')) recordEdit(input?.session_id, root, rel)
+  // A sub-agent's edits carry `agent_id`: its own commit hook answers for them, so they stay out of this session's list and its Stop is not held by work in flight.
+  if (!rel.startsWith('../') && typeof input?.agent_id !== 'string') recordEdit(input?.session_id, root, rel)
   if (!/^packages\/.*\.(ts|tsx)$/.test(rel) || rel.endsWith('.d.ts') || !fs.existsSync(path.join(root, rel))) process.exit(0)
 
   // The scripts come from the checkout the file is in when it has them, and from this one otherwise.

@@ -229,6 +229,28 @@ describe('PostToolUse', () => {
     }
   }
 
+  it("leaves a sub-agent's edits out of the session's list, so work in flight does not hold the session's Stop", () => {
+    const state = mkdtempSync(path.join(tmpdir(), 'aleph-stop-state-'))
+    try {
+      hook(
+        'post-edit.mjs',
+        { ...(input(path.join(root, 'docs/quality/gates.md')) as object), session_id: 'sy', agent_id: 'a1', agent_type: 'general-purpose' },
+        { env: { ALEPH_STOP_STATE_DIR: state } },
+      )
+      hook('post-edit.mjs', { ...(input(path.join(root, 'docs/quality/baseline.json')) as object), session_id: 'sy' }, { env: { ALEPH_STOP_STATE_DIR: state } })
+      const before = process.env.ALEPH_STOP_STATE_DIR
+      process.env.ALEPH_STOP_STATE_DIR = state
+      try {
+        expect([...readEdited('sy', root)]).toEqual(['docs/quality/baseline.json'])
+      } finally {
+        if (before === undefined) delete process.env.ALEPH_STOP_STATE_DIR
+        else process.env.ALEPH_STOP_STATE_DIR = before
+      }
+    } finally {
+      rmSync(state, { recursive: true, force: true })
+    }
+  })
+
   it("adds the edited path, repo-relative, to the session's list for the Stop gate, whatever the file is", () => {
     const state = mkdtempSync(path.join(tmpdir(), 'aleph-stop-state-'))
     try {

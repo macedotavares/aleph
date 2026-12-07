@@ -331,6 +331,8 @@ and the repository folder, the key of the gate's own state file, and both come
 from `.claude/hooks/io.mjs`. The Stop gate intersects the files changed since
 HEAD with that list and runs its checks on the result. Another session's
 uncommitted work in the same tree no longer fails this session's Stop.
+A sub-agent's edits (the hook payload carries `agent_id`) stay out of the list: the
+session that briefed it does not answer for them, and the agent's own checks do.
 
 **The contract, as the reference states it.** A hook is `{"type": "command",
 "command": …, "timeout": <seconds>}` inside a matcher group; a matcher of letters,
@@ -581,7 +583,7 @@ under the measuring lock, on the tree of the commit that added the fourth gate.
 | --- | --- | --- | --- |
 | Lint | `pnpm lint` | 15,738 violations in 1,163 files | 43.7 s full and cold, 4.9 GB peak; 1.5 s with `--cache` and nothing changed; 0.2 to 3 s for one to five files |
 | Dead code | `pnpm knip` | 2 unused files, 188 exports, 42 types, 5 dependencies, 5 devDependencies, 1 duplicate | 2.2 s |
-| Architecture | `pnpm depcruise` | 251 known violations (162 cycle edges) | 2.1 s |
+| Architecture | `pnpm depcruise` | 150 known violations (51 cycle edges) | 2.1 s |
 | Duplication | `pnpm jscpd` | 116 clones, 0.72% | 0.6 s |
 | Ratchet | `pnpm check:ratchet` | 11 counters, 35 file ceilings | 1.9 s (three runs, under the measuring lock) |
 | Commit hook | `lefthook run pre-commit` | the jobs above | 4.4 s for one file, 15.1 s for a hundred, 16.8 s for two hundred |
