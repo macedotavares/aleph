@@ -68,9 +68,9 @@ One module per concern, flat under `electron/main/services/` beside the ones
 | 15 | `tag-edits.ts` | A tag on rows | 420 | 1, 2, 11, 12 |
 
 The last column is acyclic, so the order below moves leaves first: a moved
-module never imports `blocks.ts`, and `blocks.ts` re-exports what has left
-(`export { addTag, … } from './tag-edits.js'`) until the last step, a one-way
-edge that makes no cycle. Internal helpers another module now needs are
+module never imports `blocks.ts`. From seam 3 on, `blocks.ts` re-exports
+nothing of what has left: each seam's commit points the importers of its names
+at the new module (The cycles, the note of 2026-12-07). Internal helpers another module now needs are
 exported: `scalar`'s and `rawRows`' replacements, `SEARCH_ROW_SELECT`,
 `toSearchItem`, `canonicalizeSearchHits`, `decorateSearchItems`, `inOutline`,
 `PICKER_SCOPE`, `readDeclaration`, `liveVariable`, `rewriteSavedQueries`. Each
@@ -85,19 +85,25 @@ an `ORDER BY`.
 
 196 files import `blocks.ts`: 39 modules, 154 tests and 3 under
 `test-support/`. 107 of them take names from more than one of the new
-modules. The last step rewrites every import by script, the same way `c57ff14`
-rewrote its names: each specifier goes to its new module, one import line a
-module, `import type` kept as written. `ipc/registry.ts` imports the file as a
-namespace (`import * as blocks`) and calls `blocks.getBlock` and the rest; it
-gets one namespace a module it calls (`blockReads.getBlock`), and every
+modules. Each seam's commit rewrites the imports of its own names by script
+(since 2026-12-07, The cycles), the same way `c57ff14` rewrote its names: each
+specifier goes to its new module, one import line a module, `import type` kept
+as written. `ipc/registry.ts` imports the file as a namespace (`import * as
+blocks`) and calls `blocks.getBlock` and the rest; it gets one namespace a
+module it calls (`blockReads.getBlock`), added in that seam's commit, and every
 channel keeps its name. No test mocks `blocks.ts` by its path (`vi.mock`,
 `doMock`), so no mock goes quietly stale.
 
 The rewrite touches files other sessions may hold: `document/applier.ts`,
 `document/document.ts`, `document/merge-upkeep.ts`, `org-sync/reload.ts` and
-`org-sync/load-files.ts`, the save path's. Each change there is one import
-line. Run the last step when the board has no `working` note on them, or
-rebase it onto theirs; the lines merge cleanly either way.
+`org-sync/load-files.ts`, the save path's, and the walks
+`document/document.test.ts` and `document/devices.test.ts`. Each change there
+is one import line. Before a seam edits one, `git status --short -- <file>`: a
+clean file takes its line. A file another session has modified or staged keeps
+its import on `blocks.ts`, and the seam waits for it, since a re-export of the
+names it needs adds a cycle (The cycles). Seam 3 waits so since 2026-12-07:
+`document/document.test.ts` and `document/devices.test.ts` take
+`getOrCreateDate` from `blocks.ts`, and both were held.
 
 ### The cycles
 
@@ -113,6 +119,26 @@ from `tag-blocks.ts` and `fieldsParentOfPlacement` and `reconcileTagFields`
 from `typed-field-rows.ts`, neither of which imports `placements.ts`. `field-defaults.ts`, `field-from-parent.ts` and `tag-join.ts`
 lose theirs the same way. The longer chains are measured, not estimated:
 `pnpm depcruise` before and after each step, the commit naming the count.
+
+**2026-12-07: the re-export hub dropped.** The first draft's claim (The
+seams) that a re-export from `blocks.ts` is a one-way edge that makes no cycle
+missed the loop through
+`services/context.ts`: `context.ts` → `history/version-indexes.ts` →
+`db/index.ts` → `db/migrations/index.ts` → `db/query-functions.ts` →
+`services/value-labels.ts` → `placements.ts` → `blocks.ts`. A moved module
+that imports `context.ts` (for `Ctx`, `AppError` or `nowMs`) joins that loop
+once `blocks.ts` re-exports it, and each loop it closes is a new known
+violation. With re-exports, seams 3 to 5 measured 263 known violations → 266,
+268 and 269. Seam 2's module imports nothing from `context.ts` and kept its
+re-export of `rewriteFilterField` at 263. So from seam 3 on each seam is its
+own commit: `blocks.ts` re-exports nothing of it, and every importer (modules,
+tests, `test-support/`, `ipc/registry.ts` with a namespace a module) takes the
+names from the new module in that commit. Without the hub, seams 3 to 5
+measured 263 → 260 with no new violation; seam 4 landed at 262, and seam 5
+measured 262 → 260 (it waits on a size ceiling, The numbers the split moves).
+Every later seam, 6 to 15, holds a
+function that names `Ctx`, `AppError` or `nowMs`, so each moves its importers
+the same way. Step 7 shrinks to what is left (Order, below).
 
 **Two fixes ride along, each a commit of its own and named in it**, since
 each touches lines the move rewrites anyway and neither changes what the app
@@ -161,9 +187,11 @@ seam:
 5. The fields: `property-definitions`, `typed-field-rows`, `block-properties`
    (9 to 11).
 6. The tags and the writes: `tag-blocks`, `tag-schema`, `block-edits`,
-   `tag-edits` (12 to 15). `blocks.ts` is then re-exports alone.
-7. The importers rewritten, `blocks.ts` gone, and the docs that link its lines
-   pointed at the new files: `docs/test-audit.md` (15 links),
+   `tag-edits` (12 to 15). `blocks.ts` then holds seam 2's re-export and any
+   seam that waited for a held file.
+7. What is left, since each seam moves its own importers (2026-12-07): a seam
+   that waited for a held file, the importers of seam 2's `rewriteFilterField`,
+   `blocks.ts` gone, and the docs that link its lines pointed at the new files: `docs/test-audit.md` (15 links),
    `docs/efficiency-audit.md` (1), and 4 comments in the code.
 
 ## What holds each seam
@@ -225,13 +253,27 @@ jscpd` before and after).
 | Other rules (`no-non-null-assertion` 13, `restrict-template-expressions` 12, `no-unnecessary-condition` 10, `aleph/no-prepare-in-loop` 6, `aleph/no-sql-interpolation` 5, and the rest) | as frozen | the same totals | they move with their lines; a new file may hold them, a file that stood may not gain a rule it lacked |
 | dependency-cruiser known violations | 27 through this file | fewer, measured | the hub goes; `tag-containers.ts` with `block-edits.ts` stays |
 | jscpd clones | 1 | 0 | the row clone |
-| `file-size-ceilings.json` | `blocks.ts`: 4,081 | the entry goes | |
+| `file-size-ceilings.json` | `blocks.ts`: 4,081 | the entry goes; ten importers at their ceiling gain lines (below) | |
 | Ratchet counters (`asUnknownAs` and the rest) | as they are | the same | nothing is cast anew |
 
 So the split should raise nothing but possibly `sonarjs/no-duplicate-string`
 by one, and lowers `max-lines`, the clones and the cycles. It still rewrites
 the four protected files, so the session needs `ALEPH_GATES_OVERRIDE`, and a
 commit that raises any number starts with `ratchet:` on the user's word.
+
+**2026-12-07: the size ceilings.** The estimate above missed the importers'
+lengths. A file that takes names from a seam and keeps others from
+`blocks.ts` gains an import line, and a file that ends the split taking names
+from k new modules is k − 1 lines longer, whichever step rewrites it. Ten
+files that import `blocks.ts` stand at their ceiling in
+`docs/quality/file-size-ceilings.json`, with no line of room:
+`services/outline-edit.test.ts`, `audit/crdt/measure.ts`,
+`document/devices.test.ts`, `document/document.ts`, `org-sync/load.ts`,
+`org-sync/org-writer.test.ts`, `org-sync/reload.test.ts`,
+`org-sync/reload.ts`, `services/graph-kept.ts` and `services/search.ts`. Each
+line one of them gains is a `ratchet:` raise, the user's call. Seam 5 waits on
+the first: `outline-edit.test.ts` takes `getPlaceCount` beside eleven other
+names, so it goes from 1,848 lines to 1,849.
 
 ## Checks before the commit that ends it
 

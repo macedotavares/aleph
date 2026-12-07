@@ -60,7 +60,10 @@ pins go to `favorites.ts`, the word the file's own section uses.
 
 The last column is acyclic, so the order below moves leaves first and
 `placements.ts` re-exports what has left until the last step, as in
-`split-blocks.md`. `paginate` has one caller, `getBlockReferences`, and goes
+`split-blocks.md`. Since 2026-12-07 `split-blocks.md` drops that re-export for
+every moved module that imports `services/context.ts` (its The cycles, the
+note of that day); `placements.ts` sits on the same loop, so each seam here
+moves its importers in its own commit too. `paginate` has one caller, `getBlockReferences`, and goes
 with it to `references.ts`.
 
 ### `stripOrgLinks` alone
