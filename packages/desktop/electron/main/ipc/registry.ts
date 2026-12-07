@@ -28,6 +28,7 @@ import * as takeAway from '../services/take-away.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
+import * as completeRows from '../services/complete-rows.js'
 import * as breadcrumbs from '../services/breadcrumbs.js'
 import * as listWindow from '../services/list-window.js'
 import * as listFilter from '../services/list-filter.js'
@@ -104,8 +105,8 @@ const UNCHECKED: Record<string, Handler> = {
   get_rendering_count: (c, x) => blockReads.getRenderingCount(c, a(x, 'id')),
   get_place_count: (c, x) => blockReads.getPlaceCount(c, a(x, 'id')),
   get_reference_count: (c, x) => blockReads.getReferenceCount(c, a(x, 'id')),
-  is_clone_placement: (c, x) => placements.isClonePlacement(c, a(x, 'placementId')),
-  link_row_clone_of: (c, x) => placements.linkRowCloneOf(c, a(x, 'blockId'), a(x, 'target')),
+  is_clone_placement: (c, x) => completeRows.isClonePlacement(c, a(x, 'placementId')),
+  link_row_clone_of: (c, x) => completeRows.linkRowCloneOf(c, a(x, 'blockId'), a(x, 'target')),
   link_unlinked_mention: (c, x) => mentionLinks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId')),
   // A row you make (Enter, the + row, a line pasted as text) takes the
   // child tags of the block it is made under (tag-children.ts).

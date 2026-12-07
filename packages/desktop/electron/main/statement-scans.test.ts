@@ -41,9 +41,9 @@ import {
   getBlockReferences,
   getChildren,
   getInverseRelations,
-  isClonePlacement,
   movePlacement,
 } from './services/placements.js'
+import { isClonePlacement } from './services/complete-rows.js'
 import { compileQuery, executeSearchQuery, retestBlocks } from './services/search.js'
 import { madeUnder } from './services/outline-edit.js'
 import { setTagChildTag } from './services/tag-children.js'

@@ -8,7 +8,7 @@ import { readNames } from './names.js'
 import { getBlockView } from './views.js'
 import { AppError, type Ctx } from './context.js'
 import { batchPlaceCounts } from './clone-rule.js'
-import { countBlockMentions, batchUnlistedPlacements, batchTaggedCounts } from './placements.js'
+import { countBlockMentions, batchUnlistedPlacements, batchTaggedCounts } from './complete-rows.js'
 import { fieldCount, firstLiveFieldHolder } from './node-places.js'
 
 /**

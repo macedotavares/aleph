@@ -132,6 +132,10 @@ a commit of its own (`ratchet:` where a number rises):
    `services/search.ts` a line. Seam 4 leaves both as they were; no held
    file takes its names.
 4. The rows: `complete-rows`, `child-rows` (5, 6).
+   Seam 5 leaves the known list at 37 cycles. Formatted in the new file,
+   `isClonePlacement` and `isListedClonePlacement` read one placement the
+   same way in six lines, a clone jscpd counts; both read it through
+   `placementFacts`, the statement written once, its text as it was.
 5. The reading side: `references`, `unlinked-mentions`, `favorites` (7 to 9).
 6. The writing side: `placement-edits`, `clones` (10, 11). `placements.ts` is
    then re-exports alone.

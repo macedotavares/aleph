@@ -1,0 +1,401 @@
+// A row's facts in a batch: its mentions, its unlisted places, its tags'
+// carriers, whether it is a clone, and the rows a list gets back whole
+// (docs/plans/split-placements.md, seam 5).
+
+import { LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, TAGS_BLOCK_ID, type RowFacts, type BlockWithPlacement, type Block } from '@aleph/shared'
+import { FIELDS_KIND } from '@aleph/org'
+import { toBlock, type Ctx } from './context.js'
+import { statement } from '../db/statements.js'
+import { countOr, rawAll } from './sql-rows.js'
+import { notCode } from './code-blocks.js'
+import { batchPlaceCounts, cloneRule, linkOnlyRow, type PlaceCount } from './clone-rule.js'
+import { tagCarrierCounts } from './kept-counts.js'
+import { isFileable } from './library-filing.js'
+import { attachViews } from './views.js'
+import { attachRowFacts } from './row-facts.js'
+import { VALUE_BLOCKS_MENTIONING_SQL, fieldCountSql } from './node-places.js'
+
+// GROUP_CONCAT(tag, char(31)) — unit separator, chosen because it can't
+// occur inside a tag name.
+const TAG_SEPARATOR = '\u001f'
+
+export function splitTags(csv: string | null): string[] {
+  return csv === null ? [] : csv.split(TAG_SEPARATOR)
+}
+
+// --- mention counting ------------------------------------------------------
+
+/**
+ * Count placements of other (non-trashed) blocks whose content links to
+ * `blockId` via `[[id:…]]`. Each placement contributes one — a clone of
+ * a mentioning block counts as a separate occurrence, matching what the
+ * "Mentioned in" panel displays. A Library entry doesn't count, since
+ * filing makes it (docs/plans/library-home-clones.md, D3), unless the
+ * mentioning block lives nowhere else. A value holding a pill of `blockId` beside
+ * text counts one for its (non-trashed) holder, matching "Appears as".
+ */
+export function countBlockMentions(ctx: Ctx, blockId: string): number {
+  return countOr(
+    ctx.db,
+    0,
+    `SELECT (SELECT COALESCE(SUM(MAX(1, n)), 0) FROM (
+         SELECT SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END) AS n
+         FROM block_links l
+         JOIN blocks b ON b.id = l.source_id
+         JOIN placements p ON p.block_id = b.id
+         WHERE l.target = ? AND l.kind = 'id' AND l.source_kind = 'block'
+         AND b.id != ?
+         AND b.id NOT IN (SELECT block_id FROM trash)
+         AND ${notCode('b')}
+         GROUP BY b.id))
+       + (SELECT COUNT(*) FROM (${VALUE_BLOCKS_MENTIONING_SQL}) vm
+         CROSS JOIN block_property_values bpv ON bpv.ref_block_id = vm.source_id
+         JOIN block_properties bp ON bp.id = bpv.property_id
+         WHERE bp.block_id NOT IN (SELECT block_id FROM trash))`,
+    LIBRARY_BLOCK_ID,
+    blockId,
+    blockId,
+    blockId,
+    blockId,
+  )
+}
+
+/**
+ * A placement of a property definition under a tag's Fields container: the
+ * tag lists it under "Used by tags" (`tag_properties`), so "Cloned in" leaves
+ * it out. The row's count keeps it, since References lists it there (the
+ * user's decision of 2026-09-30, kept 2026-11-25). Written for `placements`
+ * with no alias.
+ */
+export const IN_FIELDS_SQL = `(block_id IN (SELECT id FROM property_definitions)
+  AND parent_id IN (SELECT id FROM blocks WHERE kind = '${FIELDS_KIND}'))`
+
+/**
+ * How many of each block's placements References never lists: its Library
+ * entry, which filing makes and the user never placed
+ * (docs/plans/library-home-clones.md, D3), and its pin under Favorites, a
+ * bookmark the sidebar draws. A reference count takes both out, so it counts
+ * what the list shows: a pinned search node on Home read "1" over an empty
+ * References panel.
+ */
+export function batchUnlistedPlacements(ctx: Ctx, blockIds: string[]): Map<string, number> {
+  const out = new Map<string, number>()
+  if (blockIds.length === 0) return out
+  // The ids as one parameter: SQLite takes 32,766, and a list can hold
+  // more rows (E18, docs/efficiency-audit.md).
+  for (const [id, n] of rawAll(
+    ctx.db,
+    `SELECT block_id, COUNT(DISTINCT parent_id) FROM placements
+       WHERE parent_id IN (?, ?) AND block_id IN (SELECT value FROM json_each(?)) GROUP BY block_id`,
+    LIBRARY_BLOCK_ID,
+    FAVORITES_BLOCK_ID,
+    JSON.stringify(blockIds),
+  ) as unknown[][]) {
+    out.set(id as string, Number(n))
+  }
+  return out
+}
+
+/**
+ * For each tag block among `blockIds` (placed directly under Tags), how many
+ * live blocks carry the tag or a tag that extends it (T7): the "Tagged with
+ * this" section of its References (`readTaggedWindow`), which a reference
+ * count takes in so the tag's row shows it. Other blocks are absent. The
+ * counts are kept as they change (EA8, `kept-counts.ts`), where each read
+ * counted every carrier: 42 ms for the Tags page's list at 100,000 blocks.
+ */
+export function batchTaggedCounts(ctx: Ctx, blockIds: string[]): Map<string, number> {
+  const out = new Map<string, number>()
+  if (blockIds.length === 0) return out
+  // Only a tag has a count, and most lists hold none.
+  const tags = rawAll(
+    ctx.db,
+    `SELECT DISTINCT b.id, b.content FROM placements p CROSS JOIN blocks b ON b.id = p.block_id
+      WHERE p.parent_id = ? AND p.block_id IN (SELECT value FROM json_each(?))
+        AND b.id NOT IN (SELECT block_id FROM trash)`,
+    TAGS_BLOCK_ID,
+    JSON.stringify(blockIds),
+  ) as Array<[string, string]>
+  if (tags.length === 0) return out
+  const counts = tagCarrierCounts(
+    ctx.db,
+    tags.map(([, name]) => name),
+  )
+  for (const [id, name] of tags) {
+    const n = counts.get(name)
+    if (n !== undefined && n > 0) out.set(id, n)
+  }
+  return out
+}
+
+/** One placement's block, its parent and whether it is a reference; `undefined` when there is none. */
+function placementFacts(ctx: Ctx, placementId: string): { block_id: string; parent_id: string | null; is_reference: number } | undefined {
+  return ctx.db.prepare('SELECT block_id, parent_id, is_reference FROM placements WHERE id = ?').get(placementId) as
+    | { block_id: string; parent_id: string | null; is_reference: number }
+    | undefined
+}
+
+/** Whether one placement renders as a clone, by the rule above. */
+export function isClonePlacement(ctx: Ctx, placementId: string): boolean {
+  const p = placementFacts(ctx, placementId)
+  if (p === undefined) return false
+  const counts = batchPlaceCounts(ctx, [p.block_id]).get(p.block_id)
+  return cloneRule(p.parent_id, p.is_reference === 1, counts)
+}
+
+/** Each link-only row among `blockIds` (`linkOnlyRow`), with the node it names. */
+export function batchLinkOnlyTargets(ctx: Ctx, blockIds: readonly string[]): Map<string, string> {
+  const out = new Map<string, string>()
+  if (blockIds.length === 0) return out
+  const rows = rawAll(
+    ctx.db,
+    `SELECT l.source_id, l.target FROM block_links l JOIN blocks b ON b.id = l.source_id
+      WHERE l.source_id IN (SELECT value FROM json_each(?)) AND l.kind IN ('id', 'ref')
+        AND l.source_kind = 'block' AND l.sole = 1 AND b.id != l.target AND ${linkOnlyRow('b')}`,
+    JSON.stringify([...new Set(blockIds)]),
+  ) as Array<[string, string]>
+  for (const [source, target] of rows) out.set(source, target)
+  return out
+}
+
+/**
+ * The places `target` has besides the row `blockId`, a link alone on its row
+ * to it: its rows, its fields and the other links alone on their rows
+ * (`batchPlaceCounts`), less what this row's saved text gave it.
+ */
+export function otherPlaces(ctx: Ctx, blockId: string, target: string): number {
+  const places = batchPlaceCounts(ctx, [target]).get(target)?.places ?? 0
+  const own =
+    (rawAll(
+      ctx.db,
+      `SELECT COUNT(*) FROM placements p JOIN block_links l ON l.source_id = p.block_id
+      JOIN blocks b ON b.id = p.block_id
+      WHERE p.block_id = ? AND l.target = ? AND l.kind IN ('id', 'ref') AND l.source_kind = 'block' AND l.sole = 1
+        AND p.parent_id IS NOT ? AND p.parent_id IS NOT ? AND p.parent_id NOT IN (SELECT block_id FROM trash)
+        AND ${linkOnlyRow('b')}`,
+      blockId,
+      target,
+      LIBRARY_BLOCK_ID,
+      FAVORITES_BLOCK_ID,
+    )[0]?.[0] as number | undefined) ?? 0
+  return places - own
+}
+
+/**
+ * The node a link-only row draws as a clone of, or null: for a row no list
+ * brought, and for a row being typed whose text is one link to `target`,
+ * saved or not yet (docs/plans/exact-clones.md). The row counts as one place
+ * of the node wherever it is, in place of what its saved text gave it, and
+ * the node must be one the Library files, as anything placed twice is.
+ */
+export function linkRowCloneOf(ctx: Ctx, blockId: string, target: string): string | null {
+  if (target === blockId || !isFileable(ctx.db, target)) return null
+  // Counted as one place wherever it stands.
+  return otherPlaces(ctx, blockId, target) + 1 >= 2 ? target : null
+}
+
+/**
+ * Finish a batch of rows. Reference counts start as placements plus values:
+ * add the links mentioning each block and, for a tag, the blocks carrying it
+ * (`batchTaggedCounts`), and take out the placements References never
+ * lists, its Library entry and its pin (`batchUnlistedPlacements`). Mark
+ * each row a clone or not, by the rule
+ * above. The raw placement count is left alone: structure and cleanup still
+ * see every placement. Gives each row its facts too, unless `facts` is
+ * `later`: a list a view orders gives them in its order (`getChildren`),
+ * with the Library entries and pins this returns.
+ */
+export function finishRows<
+  T extends {
+    block: { id: string }
+    placement: { parentId: string | null; isReference?: boolean }
+    placementCount: number
+    propValueRefCount?: number
+    referenceCount: number
+    isClone?: boolean
+    facts?: RowFacts
+  },
+>(ctx: Ctx, rows: T[], facts: 'now' | 'later' = 'now'): ReadonlyMap<string, PlaceCount> {
+  const ids = rows.map((r) => r.block.id)
+  const mentions = batchCountBlockMentions(ctx, ids)
+  const unlisted = batchUnlistedPlacements(ctx, ids)
+  const tagged = batchTaggedCounts(ctx, ids)
+  const places = batchPlaceCounts(ctx, ids)
+  for (const row of rows) {
+    row.referenceCount += mentions.get(row.block.id) ?? 0
+    row.referenceCount += tagged.get(row.block.id) ?? 0
+    row.referenceCount -= unlisted.get(row.block.id) ?? 0
+    const c = places.get(row.block.id)
+    row.isClone = cloneRule(row.placement.parentId, row.placement.isReference === true, c)
+  }
+  // The places an edit reaches and the fields, for the row to draw with
+  // the rest (EA6): it reads nothing for itself as it mounts.
+  if (facts === 'now') attachRowFacts(ctx, rows, places)
+  return places
+}
+
+// b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
+// b.template_tag, b.note, b.task_state, b.code_header, b.closed_at,
+// b.clip_place, b.clip_document, b.aliases, tags_csv, placement_count,
+// prop_value_refs
+type WholeRow = [
+  string,
+  string,
+  string | null,
+  number,
+  number,
+  string | null,
+  string | null,
+  string | null,
+  string | null,
+  string | null,
+  number | null,
+  string | null,
+  string | null,
+  string | null,
+  string | null,
+  number,
+  number,
+]
+
+/**
+ * Make the rows a list of entries builds from a few columns (References,
+ * inverse relations, unlinked mentions, Related, a tag's page, a search's
+ * results) what a node's own list makes its rows (`childRows`): each block
+ * whole, as `getBlock` reads it, with its tags, its renderings and its
+ * placement's own mark; then finish them (`finishRows`: the counts, the
+ * clone mark and the facts, in the order given) and give each block its
+ * view. A row that carries them reads nothing for itself as it mounts
+ * (EA6), so a list that lands no change set (a search clause's target)
+ * keeps rows that read their own.
+ */
+export function completeRows<T extends BlockWithPlacement>(ctx: Ctx, rows: T[]): T[] {
+  if (rows.length === 0) return rows
+  const whole = new Map<string, { block: Block; tags: string[]; placements: number; values: number }>()
+  for (const r of statement(
+    ctx.db,
+    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at, b.kind,
+            b.template_tag, b.note, b.task_state, b.code_header, b.closed_at,
+            b.clip_place, b.clip_document, b.aliases,
+            (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id),
+            (SELECT COUNT(*) FROM placements WHERE block_id = b.id),
+            ${fieldCountSql('b.id')}
+       FROM blocks b
+      WHERE b.id IN (SELECT value FROM json_each(?))`,
+    { raw: true },
+  ).all(JSON.stringify([...new Set(rows.map((row) => row.block.id))])) as WholeRow[]) {
+    const block = toBlock({
+      id: r[0],
+      content: r[1],
+      type: r[2],
+      created_at: r[3],
+      updated_at: r[4],
+      kind: r[5],
+      template_tag: r[6],
+      note: r[7],
+      task_state: r[8],
+      code_header: r[9],
+      closed_at: r[10],
+      clip_place: r[11],
+      clip_document: r[12],
+      aliases: r[13],
+    })
+    whole.set(r[0], { block, tags: splitTags(r[14]), placements: r[15], values: r[16] })
+  }
+  const references = new Set(
+    statement(ctx.db, 'SELECT id FROM placements WHERE id IN (SELECT value FROM json_each(?)) AND is_reference = 1', {
+      pluck: true,
+    }).all(JSON.stringify(rows.map((row) => row.placement.id))) as string[],
+  )
+  for (const row of rows) {
+    const w = whole.get(row.block.id)
+    if (w === undefined) continue
+    row.block = w.block
+    row.tags = w.tags
+    row.placement = { ...row.placement, isReference: references.has(row.placement.id) }
+    row.placementCount = w.placements
+    row.propValueRefCount = w.values
+    row.referenceCount = w.placements + w.values
+  }
+  const places = finishRows(ctx, rows)
+  // A listing shows a node as its rows show it: one listed through its
+  // Library entry takes the diamond while its rows are clones (your answer
+  // of 2026-11-19, docs/plans/exact-clones.md). The Library's own page lists
+  // its rows by `getChildren`, where an entry is never a clone.
+  for (const row of rows) if (row.placement.parentId === LIBRARY_BLOCK_ID) row.isClone = listedIsClone(row.placement, places.get(row.block.id))
+  attachViews(
+    ctx.db,
+    rows.map((row) => row.block),
+  )
+  return rows
+}
+
+/** A listing's row, by the clone rule: through the Library entry, as the node's rows read. */
+function listedIsClone(placement: { parentId: string | null; isReference?: boolean }, counted: PlaceCount | undefined): boolean {
+  return cloneRule(placement.parentId === LIBRARY_BLOCK_ID ? null : placement.parentId, placement.isReference === true, counted)
+}
+
+/** Whether a listing's row at `placementId` draws as a clone (`completeRows`). */
+export function isListedClonePlacement(ctx: Ctx, placementId: string): boolean {
+  const p = placementFacts(ctx, placementId)
+  if (p === undefined) return false
+  return listedIsClone({ parentId: p.parent_id, isReference: p.is_reference === 1 }, batchPlaceCounts(ctx, [p.block_id]).get(p.block_id))
+}
+
+/**
+ * Batched version of `countBlockMentions`: the links to every target in
+ * one lookup of `block_links` (EA5), where it matched the targets in the
+ * full-text index and parsed each matching text. For a list of N target
+ * ids this replaces N lookups, the reason the per-row version must not
+ * creep back into these loops.
+ *
+ * Semantics match the per-id helper: each *placement* of a mentioning
+ * block contributes one to the target's count, regardless of how many
+ * times the target id appears in that block's content (so a mention
+ * repeated three times in the same content still counts as one — what
+ * the original COUNT(*) over an FTS-matched JOIN computed). A value block
+ * with no placement contributes one per value pointing at it, as
+ * `countBlockMentions` counts it.
+ */
+export function batchCountBlockMentions(ctx: Ctx, blockIds: string[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const id of blockIds) counts.set(id, 0)
+  if (blockIds.length === 0) {
+    return counts
+  }
+  const targets = JSON.stringify(blockIds)
+  // Each block that links to a target, by its places outside the Library
+  // (one at least), and a value's block by the values that hold it.
+  const rows = rawAll(
+    ctx.db,
+    `SELECT l.target, MAX(1, SUM(CASE WHEN p.parent_id = ? THEN 0 ELSE 1 END)) AS placement_count
+       FROM block_links l
+       JOIN blocks b ON b.id = l.source_id
+       JOIN placements p ON p.block_id = b.id
+       WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind = 'id' AND l.source_kind = 'block'
+       AND b.id != l.target
+       AND b.id NOT IN (SELECT block_id FROM trash)
+       AND ${notCode('b')}
+       GROUP BY l.target, b.id
+     UNION ALL
+     SELECT l.target, COUNT(bpv.id)
+       FROM block_links l
+       JOIN blocks b ON b.id = l.source_id
+       JOIN block_property_values bpv ON bpv.ref_block_id = b.id
+       JOIN block_properties bp ON bp.id = bpv.property_id
+       WHERE l.target IN (SELECT value FROM json_each(?)) AND l.kind = 'id' AND l.source_kind = 'block'
+       AND b.id != l.target
+       AND b.id NOT IN (SELECT block_id FROM trash)
+       AND bp.block_id NOT IN (SELECT block_id FROM trash)
+       AND NOT EXISTS (SELECT 1 FROM placements pw WHERE pw.block_id = b.id)
+       GROUP BY l.target, b.id`,
+    LIBRARY_BLOCK_ID,
+    targets,
+    targets,
+  )
+  for (const raw of rows) {
+    const [target, placementCount] = raw as [string, number]
+    counts.set(target, (counts.get(target) ?? 0) + placementCount)
+  }
+  return counts
+}

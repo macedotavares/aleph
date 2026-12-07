@@ -36,7 +36,7 @@ import {
 import type { Database } from 'better-sqlite3'
 import { SerializeModel } from '../org-sync/serialize-data.js'
 import { nowMs, type Ctx } from './context.js'
-import { isClonePlacement } from './placements.js'
+import { isClonePlacement } from './complete-rows.js'
 
 const ANCHORS = new Set<string>(ANCHOR_IDS)
 

@@ -5,7 +5,8 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
-import { batchUnlistedPlacements, getBlockReferences } from './placements.js'
+import { getBlockReferences } from './placements.js'
+import { batchUnlistedPlacements } from './complete-rows.js'
 import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'

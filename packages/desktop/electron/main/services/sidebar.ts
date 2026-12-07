@@ -13,7 +13,7 @@
 import { ANCHOR_BLOCK_IDS, type BlockWithPlacement } from '@aleph/shared'
 import { getBlockRows } from './result-rows.js'
 import { isCalendarBlock } from './calendar-blocks.js'
-import { completeRows } from './placements.js'
+import { completeRows } from './complete-rows.js'
 import type { Ctx } from './context.js'
 
 /** Views read at a time, newest first, while Recent fills. */
