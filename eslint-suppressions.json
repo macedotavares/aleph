@@ -5836,17 +5836,14 @@
     }
   },
   "packages/desktop/electron/main/services/placements.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 2
-    },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
     "@typescript-eslint/non-nullable-type-assertion-style": {
-      "count": 3
+      "count": 2
     },
     "aleph/no-sql-interpolation": {
       "count": 1
@@ -5858,10 +5855,10 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 4
     },
     "max-params": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -5954,6 +5951,23 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
+    }
+  },
+  "packages/desktop/electron/main/services/references.ts": {
+    "@typescript-eslint/array-type": {
+      "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "@typescript-eslint/non-nullable-type-assertion-style": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
     }
   },
   "packages/desktop/electron/main/services/related.test.ts": {

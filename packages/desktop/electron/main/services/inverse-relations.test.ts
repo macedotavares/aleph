@@ -11,7 +11,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { getPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
-import { getBlockReferences, getInverseRelations } from './placements.js'
+import { getBlockReferences, getInverseRelations } from './references.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`

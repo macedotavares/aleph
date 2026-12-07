@@ -11,7 +11,7 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { getBlockReferences } from './placements.js'
+import { getBlockReferences } from './references.js'
 
 const STAMP = '[2026-11-24 Tue 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>

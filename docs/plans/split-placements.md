@@ -150,6 +150,10 @@ a commit of its own (`ratchet:` where a number rises):
    `services/outline-edit.test.ts` a line; twelve held org-sync tests take
    `getChildren` through `placements.ts`.
 5. The reading side: `references`, `unlinked-mentions`, `favorites` (7 to 9).
+   A commit before seam 7 reads the listed rows in one place each (The
+   clone that stays). Seam 7 then leaves the known list at 37 cycles, the
+   ceilings and the jscpd baseline as they were; two held org-sync tests
+   take `getBlockReferences` through `placements.ts`.
 6. The writing side: `placement-edits`, `clones` (10, 11). `placements.ts` is
    then re-exports alone.
 7. The importers rewritten, `placements.ts` gone, and the docs that link its

@@ -13,7 +13,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { getPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
-import { getBlockReferences, getInverseRelations } from './placements.js'
+import { getBlockReferences, getInverseRelations } from './references.js'
 import { executeSearchQuery } from './search.js'
 import { trashBlock } from './trash.js'
 

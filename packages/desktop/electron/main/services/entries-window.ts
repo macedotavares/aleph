@@ -13,16 +13,10 @@ import { unlinkedReady } from './unlinked-kept.js'
 import { inLine } from './write-line.js'
 import { madeHereWindows } from './place-pins.js'
 import {
-  getBlockReferences,
-  getInverseRelations,
   getUnlinkedMentions,
-  placementEntries,
-  readFieldWindows,
-  readMentionsWindows,
-  readNamedWindows,
   readUnlinkedWindows,
-  type WindowAsked,
 } from './placements.js'
+import { getBlockReferences, getInverseRelations, placementEntries, readFieldWindows, readMentionsWindows, readNamedWindows, type WindowAsked } from './references.js'
 
 /**
  * The reads of a node's holders a window asks for, once a node many values

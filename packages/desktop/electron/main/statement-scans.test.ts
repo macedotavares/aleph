@@ -38,10 +38,9 @@ import { ListKeeper } from './services/list-kept.js'
 import { readChildrenWindow, readListWindows } from './services/list-window.js'
 import {
   createPlacement,
-  getBlockReferences,
-  getInverseRelations,
   movePlacement,
 } from './services/placements.js'
+import { getBlockReferences, getInverseRelations } from './services/references.js'
 import { getChildren } from './services/child-rows.js'
 import { isClonePlacement } from './services/complete-rows.js'
 import { compileQuery, executeSearchQuery, retestBlocks } from './services/search.js'

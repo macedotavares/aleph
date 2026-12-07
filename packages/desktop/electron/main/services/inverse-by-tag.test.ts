@@ -14,7 +14,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { renameTag } from './tag-edits.js'
-import { getBlockReferences, getInverseRelations } from './placements.js'
+import { getBlockReferences, getInverseRelations } from './references.js'
 import { executeSearchQuery } from './search.js'
 import { getTagFieldSettings, setTagFieldSetting } from './tag-field-settings.js'
 

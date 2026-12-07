@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
-import { getBlockReferences } from './placements.js'
+import { getBlockReferences } from './references.js'
 import { batchUnlistedPlacements } from './complete-rows.js'
 import { withIndex } from '../../../test-support/with-index.js'
 
