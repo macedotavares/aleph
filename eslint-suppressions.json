@@ -10436,9 +10436,6 @@
     }
   },
   "packages/org/src/aliases.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-plus-operands": {
       "count": 2
     },
@@ -10458,14 +10455,11 @@
     }
   },
   "packages/org/src/cut.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
@@ -10483,9 +10477,6 @@
     }
   },
   "packages/org/src/folder.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -10531,9 +10522,6 @@
     }
   },
   "packages/org/src/merge.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 19
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -10585,9 +10573,6 @@
     }
   },
   "packages/org/src/part.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
     "complexity": {
       "count": 2
     },
@@ -10620,9 +10605,6 @@
     }
   },
   "packages/org/src/sections.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -10633,9 +10615,6 @@
   "packages/org/src/serialize.ts": {
     "@typescript-eslint/consistent-generic-constructors": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -10670,14 +10649,6 @@
       "count": 1
     }
   },
-  "packages/org/src/tag-field-settings.ts": {
-    "@typescript-eslint/restrict-plus-operands": {
-      "count": 2
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "packages/org/src/timestamp.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 10
@@ -10692,9 +10663,6 @@
     }
   },
   "packages/org/src/trash.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "complexity": {
       "count": 1
     },
@@ -10714,9 +10682,6 @@
     }
   },
   "packages/org/src/version-page.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
     },

@@ -82,7 +82,7 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
   }
   const linkLine = (b: OrgBlock, p: { reference: boolean; level: number }): OrgBlock => {
     const label = b.kind === CODE_KIND ? codeTitle(b.content) : flattenOrgLabel(b.content)
-    return plainOrgBlock(formatOrgLink(b.id!, label, p.reference ? 'ref' : 'id'), p.level)
+    return plainOrgBlock(formatOrgLink(present(b.id, 'a block id'), label, p.reference ? 'ref' : 'id'), p.level)
   }
   const resolved = (raw: readonly string[]) =>
     raw.map(parseTrashPlace).filter((p): p is TrashPlace => p !== null && at.has(p.parentId))
@@ -158,13 +158,13 @@ function withCalendarPlaces(main: readonly OrgBlock[], trash: readonly OrgBlock[
   if (named.size === 0 || calendar === -1) return main
   const out = [...main]
   for (const id of [...named].sort()) {
-    const { y, m, d } = dateOfId(id)!
+    const { y, m, d } = present(dateOfId(id), 'a calendar date')
     const chain: Array<[string, string]> = [[yearBlockId(y), String(y)], [monthBlockId(y, m), monthHeading(y, m)]]
     if (d !== null) chain.push([dayBlockId(y, m, d), dayHeading(y, m, d)])
     let parent = calendar
     for (const [depth, [own, title]] of chain.entries()) {
       const end = subtreeEnds(out)
-      const order = dateOrder(depth + 1, title)!
+      const order = present(dateOrder(depth + 1, title), 'a calendar date')
       // In date order among its siblings, as a session places it
       // (`calendarPosition`): before the first that names a later date, or
       // else after the last that names one. A sibling's date is its

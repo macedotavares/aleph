@@ -913,8 +913,8 @@ export function serializeTrash(data: SerializeData, entries: readonly TrashNode[
         out.push(starsFor(level + 2), renderPropertyHeading(p))
         for (const [line, ref] of p.values) {
           const value = ref === null ? undefined : values.get(ref)
-          if (value !== undefined) {
-            values.delete(ref!)
+          if (ref !== null && value !== undefined) {
+            values.delete(ref)
             walk(value, level + 3)
           } else out.push(starsFor(level + 3), renderValueLine(line))
         }

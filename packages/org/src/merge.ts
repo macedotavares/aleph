@@ -29,11 +29,11 @@
 // Stars are written from the merged tree's depth, so a moved block takes
 // its new level.
 
+import { DRAWER_ID, drawerId, headingLevel } from './drawer-id.js'
 import { parsePlacementLine } from './links.js'
+import { present } from '@aleph/shared'
 
 const ROOT = '<file>'
-const DRAWER_ID = /^\s*:ID:\s+(\S+)\s*$/iu
-const PLANNING = /^(CLOSED|SCHEDULED|DEADLINE): /u
 
 interface Node {
   /** The heading line after its stars (`" text  :tag:"`), then the drawer and the body. */
@@ -63,28 +63,6 @@ export interface MergeResult {
   conflicts: string[]
 }
 
-/** A heading's level, or 0 for a line that isn't one. */
-function headingLevel(line: string): number {
-  if (line.charCodeAt(0) !== 42 /* * */) return 0
-  let n = 0
-  while (line.charCodeAt(n) === 42) n++
-  return n === line.length || line.charCodeAt(n) === 32 ? n : 0
-}
-
-/** The `:ID:` in the drawer that opens a heading's body at `from`, if any. */
-function drawerId(lines: readonly string[], from: number): string | null {
-  let i = from
-  if (i < lines.length && PLANNING.test(lines[i]!.trimStart())) i++
-  if (i >= lines.length || lines[i]!.trim() !== ':PROPERTIES:') return null
-  for (i++; i < lines.length; i++) {
-    const t = lines[i]!
-    if (t.trim() === ':END:' || headingLevel(t) > 0) return null
-    const m = DRAWER_ID.exec(t)
-    if (m) return m[1]!
-  }
-  return null
-}
-
 function parseTree(text: string): Tree {
   const newline = text.endsWith('\n')
   const lines = text.split('\n')
@@ -93,16 +71,16 @@ function parseTree(text: string): Tree {
   const parent = new Map<string, string>()
   nodes.set(ROOT, { own: [], id: null, children: [] })
   const stack: Array<{ level: number; key: string }> = []
-  let cur = nodes.get(ROOT)!
+  let cur = present(nodes.get(ROOT))
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!
+    const line = present(lines[i])
     const level = headingLevel(line)
     if (level === 0) {
       cur.own.push(line)
       continue
     }
-    while (stack.length > 0 && stack[stack.length - 1]!.level >= level) stack.pop()
-    const parentKey = stack.length > 0 ? stack[stack.length - 1]!.key : ROOT
+    while (stack.length > 0 && present(stack[stack.length - 1]).level >= level) stack.pop()
+    const parentKey = stack.length > 0 ? present(stack[stack.length - 1]).key : ROOT
     const rest = line.slice(level)
     const id = drawerId(lines, i + 1)
     let key: string
@@ -123,7 +101,7 @@ function parseTree(text: string): Tree {
     cur = { own: [rest], id: id !== null && key === id ? id : null, children: [] }
     nodes.set(key, cur)
     parent.set(key, parentKey)
-    nodes.get(parentKey)!.children.push(key)
+    present(nodes.get(parentKey)).children.push(key)
     stack.push({ level, key })
   }
   return { nodes, parent, newline }
@@ -151,7 +129,7 @@ export function mergeSequence(base: readonly string[], ours: readonly string[], 
   // What the other side removed goes; what the lead side removed stays gone.
   const result = lead.filter((k) => !(inB.has(k) && !inOther.has(k)))
   for (let i = 0; i < other.length; i++) {
-    const k = other[i]!
+    const k = present(other[i])
     if (inB.has(k) || inLead.has(k)) continue
     // One that ended its side's list ends the merged one.
     if (!other.slice(i + 1).some((s) => result.includes(s))) {
@@ -159,10 +137,10 @@ export function mergeSequence(base: readonly string[], ours: readonly string[], 
       continue
     }
     let j = i - 1
-    while (j >= 0 && !result.includes(other[j]!)) j--
-    let at = j < 0 ? 0 : result.indexOf(other[j]!) + 1
+    while (j >= 0 && !result.includes(present(other[j]))) j--
+    let at = j < 0 ? 0 : result.indexOf(present(other[j])) + 1
     // Two insertions at the same place keep both, Aleph's first.
-    if (!theirsLead) while (at < result.length && !inB.has(result[at]!) && !inOther.has(result[at]!)) at++
+    if (!theirsLead) while (at < result.length && !inB.has(present(result[at])) && !inOther.has(present(result[at]))) at++
     result.splice(at, 0, k)
   }
   return result
@@ -186,7 +164,7 @@ export function mergeOrg(base: string, ours: string, theirs: string, opts: Merge
     const tn = t.nodes.get(key)
     let lines: string[] | null
     if (on === undefined && tn === undefined) lines = null
-    else if (on === undefined) lines = bn !== undefined && same(tn!.own, bn.own) ? null : tn!.own
+    else if (on === undefined) lines = bn !== undefined && same(present(tn).own, bn.own) ? null : present(tn).own
     else if (tn === undefined) lines = bn !== undefined && same(on.own, bn.own) ? null : on.own
     else if (same(on.own, tn.own)) lines = on.own
     else if (bn !== undefined && same(on.own, bn.own)) lines = tn.own
@@ -250,7 +228,7 @@ export function mergeOrg(base: string, ours: string, theirs: string, opts: Merge
     if (placed.has(key)) continue
     const side = o.nodes.has(key) ? o : t
     const siblings = side.nodes.get(p)?.children ?? []
-    const list = children.get(p) ?? children.get(ROOT)!
+    const list = children.get(p) ?? present(children.get(ROOT))
     const before = siblings.slice(0, siblings.indexOf(key)).reverse().find((s) => list.includes(s))
     list.splice(before === undefined ? list.length : list.indexOf(before) + 1, 0, key)
     placed.add(key)
@@ -263,8 +241,8 @@ export function mergeOrg(base: string, ours: string, theirs: string, opts: Merge
   const write = (key: string, depth: number) => {
     if (written.has(key)) return
     written.add(key)
-    const lines = own.get(key)!
-    out.push('*'.repeat(depth) + lines[0]!, ...lines.slice(1))
+    const lines = present(own.get(key))
+    out.push('*'.repeat(depth) + present(lines[0]), ...lines.slice(1))
     for (const child of children.get(key) ?? []) write(child, depth + 1)
   }
   for (const key of children.get(ROOT) ?? []) write(key, 1)

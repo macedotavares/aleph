@@ -8,7 +8,8 @@
 // own beside whatever still holds the real node, and the view draws it
 // struck through. Marks are keyed by placement, `parent>child`, and by block.
 
-import { GHOST_PREFIX, type VersionMarks } from '@aleph/shared'
+import { GHOST_PREFIX, type VersionMarks, present } from '@aleph/shared'
+import { drawerId, headingLevel } from './drawer-id.js'
 import { FILE_ROOT, scanSections } from './sections.js'
 import { parsePlacementLine } from './links.js'
 
@@ -28,38 +29,17 @@ interface Heading {
 }
 
 const DRAWER_ID = /^(\s*:ID:\s+)(\S+)(\s*)$/iu
-const PLANNING = /^(CLOSED|SCHEDULED|DEADLINE): /u
-
-function headingLevel(line: string): number {
-  if (line.charCodeAt(0) !== 42) return 0
-  let n = 0
-  while (line.charCodeAt(n) === 42) n++
-  return n === line.length || line.charCodeAt(n) === 32 ? n : 0
-}
-
-function drawerId(lines: string[], from: number): string | null {
-  let i = from
-  if (i < lines.length && PLANNING.test(lines[i]!.trimStart())) i++
-  if (i >= lines.length || lines[i]!.trim() !== ':PROPERTIES:') return null
-  for (i++; i < lines.length; i++) {
-    const t = lines[i]!
-    if (t.trim() === ':END:' || headingLevel(t) > 0) return null
-    const m = DRAWER_ID.exec(t)
-    if (m) return m[2]!
-  }
-  return null
-}
 
 function readHeadings(lines: string[]): Heading[] {
   const out: Heading[] = []
   const stack: Heading[] = []
   for (let i = 0; i < lines.length; i++) {
-    const level = headingLevel(lines[i]!)
+    const level = headingLevel(present(lines[i]))
     if (level === 0) continue
-    while (stack.length > 0 && stack[stack.length - 1]!.level >= level) stack.pop()!.end = i
-    const parent = stack.length > 0 ? stack[stack.length - 1]!.under : FILE_ROOT
+    while (stack.length > 0 && present(stack[stack.length - 1]).level >= level) present(stack.pop()).end = i
+    const parent = stack.length > 0 ? present(stack[stack.length - 1]).under : FILE_ROOT
     const id = drawerId(lines, i + 1)
-    const target = id === null ? (parsePlacementLine(lines[i]!.slice(level).trimStart())?.uuid ?? null) : null
+    const target = id === null ? (parsePlacementLine(present(lines[i]).slice(level).trimStart())?.uuid ?? null) : null
     const h: Heading = { line: i, level, id, target, under: id ?? parent, parent, end: lines.length }
     out.push(h)
     stack.push(h)
@@ -124,7 +104,7 @@ export function versionPage(current: string, previous: string | null, pageId: st
     const siblings = prevPage.filter(s => s.parent === h.parent && s.line < h.line && placed(s) !== null)
     let at = -1
     for (let i = siblings.length - 1; i >= 0 && at < 0; i--) {
-      const s = siblings[i]!
+      const s = present(siblings[i])
       const kept = curPage.find(c => c.parent === h.parent && placed(c) === placed(s))
       if (kept !== undefined) at = kept.end
     }
@@ -152,7 +132,7 @@ export function versionPage(current: string, previous: string | null, pageId: st
   for (let i = 0; i <= cur.length; i++) {
     const add = inserts.get(i)
     if (add !== undefined) out.push(...add)
-    if (i < cur.length) out.push(cur[i]!)
+    if (i < cur.length) out.push(present(cur[i]))
   }
   return { text: out.join('\n'), marks }
 }

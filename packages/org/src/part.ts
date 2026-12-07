@@ -133,7 +133,8 @@ function headingsOf(
         i++
         let named = false
         while (i < n && present(h.levels[i]) > level) {
-          if (keep !== null && !named && h.ids[i] !== null && keep.has(h.ids[i]!)) named = true
+          const id = h.ids[i]
+          if (keep !== null && !named && typeof id === 'string' && keep.has(id)) named = true
           i++
         }
         if (named && asked[asked.length - 1] !== holder) asked.push(holder)
@@ -147,7 +148,7 @@ function headingsOf(
     out.starts.push(present(h.starts[i]))
     ends.push(present(endOf[i]))
     out.levels.push(level)
-    out.ids.push(h.ids[i]!)
+    out.ids.push(h.ids[i] ?? null)
     out.full.push(present(h.full[i]))
     i++
   }
@@ -394,7 +395,7 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
         }
         markB[b] = OWN
         markA[a] = OWN
-        walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b]!])
+        walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b] ?? null])
       }
       continue
     }
@@ -436,8 +437,9 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
       markB[b] = OWN
       markA[a] = OWN
       if (same(b, a)) {
-        if (present(B.kids[b]).length > 0) ajar.push(B.h.ids[b]!)
-      } else walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b]!])
+        const id = B.h.ids[b]
+        if (typeof id === 'string' && present(B.kids[b]).length > 0) ajar.push(id)
+      } else walk.push([present(B.kids[b]), present(A.kids[a]), B.h.ids[b] ?? null])
     }
     for (const a of ka) if (!paired.has(a)) markA[a] = WHOLE
   }
@@ -478,8 +480,8 @@ export function readInPart(before: string, after: string, opts: PartOptions = {}
     const named = new Set(ajar)
     for (const [c, mark, made] of [[B, markB, madeB], [A, markA, madeA]] as const) {
       for (const i of made) {
-        const id = c.h.ids[i]!
-        if (named.has(id) || !present(c.kids[i]).some(k => mark[k] === SKIP)) continue
+        const id = c.h.ids[i]
+        if (typeof id !== 'string' || named.has(id) || !present(c.kids[i]).some(k => mark[k] === SKIP)) continue
         named.add(id)
         ajar.push(id)
       }
