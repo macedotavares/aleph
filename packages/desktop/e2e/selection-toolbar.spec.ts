@@ -75,10 +75,16 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
     await expect(toolbar(page)).toBeVisible()
     await expect(button(page, 'text.link')).toBeVisible()
     // Untransformed sizes: the toolbar scales in as it appears.
-    const icon = await button(page, 'text.bold').evaluate((b) => ({
-      svg: parseFloat(getComputedStyle(b.querySelector('svg')!).width),
-      box: (b as HTMLElement).offsetWidth,
-    }))
+    const icon = await button(page, 'text.bold').evaluate((b) => {
+      const inPage = <T>(v: T | null | undefined): T => {
+        if (v === null || v === undefined) throw new Error('expected a value')
+        return v
+      }
+      return {
+        svg: parseFloat(getComputedStyle(inPage(b.querySelector('svg'))).width),
+        box: (b as HTMLElement).offsetWidth,
+      }
+    })
     expect(icon.box).toBe(28)
     expect(icon.svg).toBeGreaterThanOrEqual(16)
     const bar = await toolbar(page).boundingBox()
@@ -113,8 +119,12 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
     await expect(button(page, 'text.highlight')).toHaveAttribute('aria-pressed', 'true')
     // As tall as the line, the selection band's height.
     const { band, line } = await row.evaluate((el) => {
+      const inPage = <T>(v: T | null | undefined): T => {
+        if (v === null || v === undefined) throw new Error('expected a value')
+        return v
+      }
       const hl = el.querySelector('.em-highlight') as HTMLElement
-      return { band: hl.getClientRects()[0]!.height, line: parseFloat(getComputedStyle(hl).lineHeight) }
+      return { band: inPage(hl.getClientRects()[0]).height, line: parseFloat(getComputedStyle(hl).lineHeight) }
     })
     expect(Math.abs(band - line)).toBeLessThanOrEqual(0.5)
     await expect.poll(() => readOrg(ws)).toContain(`*** ==ask== ${PILL} ==about== the *review*\n`)

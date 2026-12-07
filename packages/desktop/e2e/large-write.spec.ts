@@ -89,6 +89,10 @@ const toastsSeen = (page: Page) => page.evaluate(() => (window as unknown as { _
 /** The Edit menu's Select All, as its key runs it. */
 const selectAll = (app: ElectronApplication) =>
   app.evaluate(({ Menu }) => {
+    const inPage = <T>(v: T | null | undefined): T => {
+      if (v === null || v === undefined) throw new Error('expected a value')
+      return v
+    }
     const find = (items: Electron.MenuItem[]): Electron.MenuItem | undefined => {
       for (const item of items) {
         if (item.label === 'Select All') return item
@@ -97,7 +101,7 @@ const selectAll = (app: ElectronApplication) =>
       }
       return undefined
     }
-    find(Menu.getApplicationMenu()?.items ?? [])!.click()
+    inPage(find(Menu.getApplicationMenu()?.items ?? [])).click()
   })
 
 test('a paste of 60 lines shows its rows at once, its save renders in the jobs process, and its undo and redo take and bring every row', async () => {

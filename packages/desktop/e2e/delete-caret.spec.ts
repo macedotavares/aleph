@@ -24,12 +24,13 @@ test('Backspace through a mention row leaves the caret at the end of the row abo
     await page.locator('.sidebar-item-label', { hasText: 'Notebook' }).first().click()
     await page.locator('.block-editor-input', { hasText: /^Today$/ }).first().click()
     await page.evaluate(() => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const el = document.activeElement as HTMLElement
       const range = document.createRange()
       range.selectNodeContents(el)
       range.collapse(false)
-      getSelection()!.removeAllRanges()
-      getSelection()!.addRange(range)
+      inPage(getSelection()).removeAllRanges()
+      inPage(getSelection()).addRange(range)
     })
     await page.keyboard.press('Enter')
     // The new row takes the caret once it mounts.
@@ -48,11 +49,12 @@ test('Backspace through a mention row leaves the caret at the end of the row abo
     await expect(rows).toHaveCount(withMention - 1)
 
     const caret = await page.evaluate(() => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const el = document.activeElement as HTMLElement
-      const sel = getSelection()!
+      const sel = inPage(getSelection())
       const before = document.createRange()
       before.selectNodeContents(el)
-      before.setEnd(sel.focusNode!, sel.focusOffset)
+      before.setEnd(inPage(sel.focusNode), sel.focusOffset)
       return { text: el.textContent, offset: before.toString().length }
     })
     expect(caret).toEqual({ text: 'Today', offset: 5 })

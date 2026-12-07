@@ -31,9 +31,10 @@ test('on hover the cross sits outside the fill, and the chip keeps its width', a
     expect(hovered.name.x).toBeCloseTo(atRest.name.x, 0)
 
     const look = await chip.evaluate((el) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const own = getComputedStyle(el)
       const fill = getComputedStyle(el, '::before')
-      const name = el.querySelector('.block-tag-name')!
+      const name = inPage(el.querySelector('.block-tag-name'))
       return {
         own: own.backgroundColor,
         fillLeft: parseFloat(fill.left),

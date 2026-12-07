@@ -94,8 +94,12 @@ for (const N of SIZES) {
       expect(await mounted(page)).toBeLessThan(150)
       // The rows around the view sit in flow, one after the other.
       const ordered = await page.evaluate(() => {
+        const inPage = <T>(v: T | null | undefined): T => {
+          if (v === null || v === undefined) throw new Error('expected a value')
+          return v
+        }
         const rows = [...document.querySelectorAll<HTMLElement>('.outline-window-item:not(.is-pinned-away)')]
-        return rows.every((el, i) => i === 0 || el.getBoundingClientRect().top >= rows[i - 1]!.getBoundingClientRect().bottom - 1)
+        return rows.every((el, i) => i === 0 || el.getBoundingClientRect().top >= inPage(rows[i - 1]).getBoundingClientRect().bottom - 1)
       })
       expect(ordered).toBe(true)
     } finally {
@@ -226,7 +230,11 @@ for (const N of SIZES) {
       await parent.locator('.outline-item-bullet').first().click()
       await expect(editor(page, 'Child 1')).toBeVisible()
       const top = await parent.evaluate((el) => {
-        const scroller = el.closest<HTMLElement>('.app-main')!
+        const inPage = <T>(v: T | null | undefined): T => {
+          if (v === null || v === undefined) throw new Error('expected a value')
+          return v
+        }
+        const scroller = inPage(el.closest<HTMLElement>('.app-main'))
         return el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop
       })
       await scrollMainTo(page, top + 120)

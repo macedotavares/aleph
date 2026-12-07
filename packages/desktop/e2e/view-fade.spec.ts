@@ -49,25 +49,25 @@ interface Frame {
 
 /** Records the main view on every frame for `ms` while `gesture` runs. */
 async function record(page: Page, ms: number, gesture: () => Promise<void>): Promise<Frame[]> {
-  const frames = page.evaluate((ms) => new Promise<Frame[]>((resolve) => {
+  const frames = page.evaluate((ms) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return new Promise<Frame[]>((resolve) => {
     const out: Frame[] = []
     const start = performance.now()
     const tick = () => {
       const title = (document.querySelector('.app-main .section-title, .app-main .hoist-title')?.textContent ?? '').trim()
       const rows = [...document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-placement-id]')].map((row) => ({
         text: (row.querySelector('.block-editor-input')?.textContent ?? '').trim(),
-        opacity: Math.round(parseFloat(getComputedStyle(row.closest('.outline-item')!).opacity) * 100) / 100,
+        opacity: Math.round(parseFloat(getComputedStyle(inPage(row.closest('.outline-item'))).opacity) * 100) / 100,
       }))
       const fades = document.getAnimations().filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.includes('view-transition') === true)
       const group = fades.find((a) => (a.effect as KeyframeEffect).pseudoElement === '::view-transition-group(main-view)')
-      const duration = group === undefined ? null : Number(group.effect!.getTiming().duration)
+      const duration = group === undefined ? null : Number(inPage(group.effect).getTiming().duration)
       const graphFade = document.getAnimations().some((a) => (a as CSSAnimation).animationName === 'aleph-fade-in' && ((a.effect as KeyframeEffect | null)?.target as Element | null)?.classList.contains('graph-canvas') === true)
       out.push({ title, rows, fading: fades.length > 0, duration, graphFade })
       if (performance.now() - start < ms) requestAnimationFrame(tick)
       else resolve(out)
     }
     requestAnimationFrame(tick)
-  }), ms)
+  }) }, ms)
   await page.waitForTimeout(30)
   await gesture()
   return frames
@@ -253,7 +253,7 @@ test.describe('views cross-fade', () => {
             if ((a.effect as KeyframeEffect | null)?.pseudoElement?.includes('view-transition') === true) a.currentTime = 100
           }
         })
-        const [edge, height] = await page.evaluate(() => [document.querySelector('aside.sidebar')!.getBoundingClientRect().right, innerHeight])
+        const [edge, height] = await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return [inPage(document.querySelector('aside.sidebar')).getBoundingClientRect().right, innerHeight] })
         const clip = { x: 0, y: 60, width: Math.floor(edge) - 2, height: height - 60 }
         const strip = (css: string) => page.evaluate((css) => {
           let el = document.getElementById('fade-probe')

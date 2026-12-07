@@ -25,11 +25,12 @@ const text = (page: Page, title: string) =>
  */
 async function caretToEnd(page: Page) {
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     range.selectNodeContents(el)
     range.collapse(false)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   })

@@ -71,9 +71,10 @@ async function pixelsOf(page: Page, clip: { x: number; y: number; width: number;
   const at = { x: Math.floor(clip.x), y: Math.floor(clip.y), width: Math.ceil(clip.width), height: Math.ceil(clip.height) }
   const png = await page.screenshot({ clip: at, scale: 'device', caret: 'hide', animations: 'allow' })
   const raw = await page.evaluate(async (b64) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-    const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
+    const g = inPage(new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     return { w: bitmap.width, h: bitmap.height, d: [...g.getImageData(0, 0, bitmap.width, bitmap.height).data] }
   }, png.toString('base64'))
@@ -123,9 +124,10 @@ async function atPeak(w: Locator, peak: boolean) {
     .poll(() => w.locator('.clone-pill').evaluate((el) => el.getAnimations().some((a) => (a as CSSAnimation).animationName === 'row-pill-breathe')))
     .toBe(true)
   await w.locator('.clone-pill').evaluate((el, peak) => {
-    const breath = el.getAnimations().find((a) => (a as CSSAnimation).animationName === 'row-pill-breathe')!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const breath = inPage(el.getAnimations().find((a) => (a as CSSAnimation).animationName === 'row-pill-breathe'))
     breath.pause()
-    breath.currentTime = peak ? Number(breath.effect!.getTiming().duration) - 1 : 0
+    breath.currentTime = peak ? Number(inPage(breath.effect).getTiming().duration) - 1 : 0
   }, peak)
 }
 
@@ -148,9 +150,10 @@ const wordAt = (el: Locator, word: string) =>
 /** Where a one-line row's text starts, and where it or its last tag ends: the glyphs' boxes and the chips', in client px. */
 const runOf = (cell: Locator) =>
   cell.evaluate((el) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     let left = Infinity
     let right = -Infinity
-    const text = el.querySelector('.clone-pill')!
+    const text = inPage(el.querySelector('.clone-pill'))
     const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if ((n.textContent ?? '').replaceAll('\u200B', '').trim() === '') continue
@@ -499,10 +502,11 @@ test('a double-click on a pill row opens its text with the caret under the point
     const editor = rowOf(page, LONG).locator('.block-editor-input')
     await expect(editor).toBeFocused()
     const offset = await editor.evaluate((el) => {
-      const sel = getSelection()!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const sel = inPage(getSelection())
       const range = document.createRange()
       range.setStart(el, 0)
-      range.setEnd(sel.focusNode!, sel.focusOffset)
+      range.setEnd(inPage(sel.focusNode), sel.focusOffset)
       return range.toString().length
     })
     const start = TEXT.indexOf('Coimbra')

@@ -37,17 +37,18 @@ async function caretPainted(page: Page): Promise<boolean> {
   for (let i = 0; i < 8; i++) {
     const png = await page.screenshot({ clip: area, caret: 'initial', scale: 'css' })
     const found = await page.evaluate(async (b64) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const img = new Image()
       img.src = `data:image/png;base64,${b64}`
       await img.decode()
       const canvas = document.createElement('canvas')
       canvas.width = img.width
       canvas.height = img.height
-      const g = canvas.getContext('2d')!
+      const g = inPage(canvas.getContext('2d'))
       g.drawImage(img, 0, 0)
       const d = g.getImageData(0, 0, img.width, img.height).data
       for (let k = 0; k < d.length; k += 4) {
-        if (d[k]! > 200 && d[k + 1]! < 80 && d[k + 2]! < 80) return true
+        if (inPage(d[k]) > 200 && inPage(d[k + 1]) < 80 && inPage(d[k + 2]) < 80) return true
       }
       return false
     }, png.toString('base64'))

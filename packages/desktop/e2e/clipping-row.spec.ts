@@ -38,8 +38,9 @@ async function untilStill(locator: import('@playwright/test').Locator): Promise<
 
 /** Where a pill's text ends: the right edge, top and bottom of its last line. */
 const pillEnd = (pill: import('@playwright/test').Locator) => pill.evaluate((el) => {
+  const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
   const rects = [...el.getClientRects()].filter((r) => r.width > 0)
-  const last = rects[rects.length - 1]!
+  const last = inPage(rects[rects.length - 1])
   return { right: last.right, top: last.top, bottom: last.bottom, lines: rects.length }
 })
 
@@ -72,8 +73,9 @@ test('a clipping’s arrow follows its passage’s last word, and its guide star
     await clip.locator('.outline-item-bullet').first().click()
     await expect(page.locator('.block-editor-input', { hasText: /^under the clip$/ })).toBeVisible()
     const guide = await row.evaluate((r) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const before = getComputedStyle(r, '::before')
-      const bullet = r.querySelector('.outline-item-bullet')!.getBoundingClientRect()
+      const bullet = inPage(r.querySelector('.outline-item-bullet')).getBoundingClientRect()
       return { content: before.content, top: parseFloat(before.top), bulletCenter: bullet.top + bullet.height / 2 - r.getBoundingClientRect().top, height: r.getBoundingClientRect().height }
     })
     // Two lines tall, the guide starts in the first, just under the bullet.
@@ -173,8 +175,9 @@ ${drawer('cr000000-0000-4000-a000-000000000011', ':KIND: quote\n:NOTER_PAGE: 3\n
     // (its end, mark and all) is on a later line than its last letter, or
     // reaches past the row.
     const astray = await link.evaluate((a) => {
-      const editor = a.closest<HTMLElement>('.block-editor-input')!
-      const text = [...a.childNodes].filter((n): n is Text => n.nodeType === Node.TEXT_NODE).pop()!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const editor = inPage(a.closest<HTMLElement>('.block-editor-input'))
+      const text = inPage([...a.childNodes].filter((n): n is Text => n.nodeType === Node.TEXT_NODE).pop())
       const out: number[] = []
       editor.style.flex = '0 0 auto'
       for (let w = 120; w <= 640; w++) {
@@ -184,7 +187,7 @@ ${drawer('cr000000-0000-4000-a000-000000000011', ':KIND: quote\n:NOTER_PAGE: 3\n
         letter.setEnd(text, text.length)
         const l = letter.getBoundingClientRect()
         const rects = a.getClientRects()
-        const last = rects[rects.length - 1]!
+        const last = inPage(rects[rects.length - 1])
         if (last.top > l.top + l.height / 2 || last.right > editor.getBoundingClientRect().right + 0.5) out.push(w)
       }
       return out
@@ -197,10 +200,11 @@ ${drawer('cr000000-0000-4000-a000-000000000011', ':KIND: quote\n:NOTER_PAGE: 3\n
 
 /** Where a title's text ends: the right edge, top and bottom of its last line. */
 const lastLine = (title: import('@playwright/test').Locator) => title.evaluate((el) => {
+  const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
   const range = document.createRange()
   range.selectNodeContents(el)
   const rects = [...range.getClientRects()].filter((r) => r.width > 0)
-  const last = rects[rects.length - 1]!
+  const last = inPage(rects[rects.length - 1])
   return { right: last.right, top: last.top, bottom: last.bottom, lines: new Set(rects.map((r) => Math.round(r.top))).size }
 })
 
@@ -274,10 +278,11 @@ ${drawer('cr000000-0000-4000-a000-000000000009', ':KIND: quote\n:NOTER_PAGE: 3\n
     await page.mouse.click(a.x + a.width + Math.min(16, room / 2), a.y + a.height / 2)
     await expect(title).toBeFocused()
     expect(await title.evaluate((el) => {
-      const sel = window.getSelection()!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const sel = inPage(window.getSelection())
       const range = document.createRange()
       range.selectNodeContents(el)
-      range.setEnd(sel.focusNode!, sel.focusOffset)
+      range.setEnd(inPage(sel.focusNode), sel.focusOffset)
       return range.toString().length
     })).toBe(passage.length)
   } finally {

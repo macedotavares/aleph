@@ -74,8 +74,9 @@ test('a clone of an image selects as the chip, with no pill around it', async ()
     await page.keyboard.press('ArrowLeft')
     await expect(widget).toHaveAttribute('data-slot', 'selected')
     const look = await widget.locator('.clone-pill').evaluate((el) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const pill = getComputedStyle(el)
-      const chip = getComputedStyle(el.querySelector('.file-chip')!)
+      const chip = getComputedStyle(inPage(el.querySelector('.file-chip')))
       return { ring: pill.borderTopColor, pillFill: pill.backgroundColor, chipRing: chip.outlineStyle === 'none' ? 0 : parseFloat(chip.outlineWidth) }
     })
     expect(look.ring).toBe('rgba(0, 0, 0, 0)')
@@ -133,9 +134,10 @@ test("Cmd+. on a selected chip opens the image's page; its title renames the fil
 
     await title.locator('.hoist-title-stem').click()
     await page.evaluate(() => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const range = document.createRange()
-      range.selectNodeContents(document.querySelector('.hoist-title-stem')!)
-      const sel = getSelection()!
+      range.selectNodeContents(inPage(document.querySelector('.hoist-title-stem')))
+      const sel = inPage(getSelection())
       sel.removeAllRanges()
       sel.addRange(range)
     })
@@ -215,9 +217,10 @@ test("a copied chip pasted alone on a row joins the image's node", async () => {
     await page.keyboard.press('Tab')
     await page.waitForTimeout(400)
     await page.evaluate(() => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const data = new DataTransfer()
       data.setData('text/plain', '[[file:assets/beach.png][beach.png]]')
-      document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+      inPage(document.activeElement).dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
     })
     await page.waitForTimeout(400)
     await page.locator('.section-title').click()

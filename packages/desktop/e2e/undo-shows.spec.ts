@@ -25,11 +25,12 @@ const editor = (page: Page, text: string) =>
 async function caretAt(page: Page, text: string, offset: number) {
   await editor(page, text).click()
   await page.evaluate((offset) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
-    range.setStart(el.firstChild!, offset)
+    range.setStart(inPage(el.firstChild), offset)
     range.collapse(true)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   }, offset)
@@ -39,8 +40,9 @@ async function caretAt(page: Page, text: string, offset: number) {
 /** The focused row's text and the caret's offset in it. */
 function caret(page: Page) {
   return page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     const pre = document.createRange()
     pre.selectNodeContents(el)
     pre.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset)

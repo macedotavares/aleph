@@ -59,8 +59,9 @@ test('a day’s bar is as wide as its rows, every level down, on a curve to the 
     const numTop = (d: number) => cell(d).locator('.calendar-date-picker-cell-num').evaluate((el) => el.getBoundingClientRect().top)
     expect(await numTop(1)).toBeCloseTo(await numTop(3), 1)
     const centres = await cell(1).evaluate((el) => {
-      const num = el.querySelector('.calendar-date-picker-cell-num')!.getBoundingClientRect()
-      const bar = el.querySelector('.calendar-date-picker-cell-bar')!.getBoundingClientRect()
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const num = inPage(el.querySelector('.calendar-date-picker-cell-num')).getBoundingClientRect()
+      const bar = inPage(el.querySelector('.calendar-date-picker-cell-bar')).getBoundingClientRect()
       return [num.left + num.width / 2, bar.left + bar.width / 2, bar.height]
     })
     expect(Math.abs(present(centres[0]) - present(centres[1]))).toBeLessThanOrEqual(0.75)

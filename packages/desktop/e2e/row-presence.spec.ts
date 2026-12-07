@@ -40,7 +40,7 @@ async function countPictures(page: Page) {
     w.__pictures = 0
     const attach = Element.prototype.attachShadow
     Element.prototype.attachShadow = function (init) {
-      if ((this as Element).classList.contains('row-leave')) w.__pictures! += 1
+      if ((this as Element).classList.contains('row-leave')) w.__pictures = (w.__pictures ?? 0) + 1
       return attach.call(this, init)
     }
   })
@@ -48,12 +48,12 @@ async function countPictures(page: Page) {
 
 /** Records the outline on every frame for `ms` while `gesture` runs. */
 async function record(page: Page, ms: number, gesture: () => Promise<void>): Promise<Frame[]> {
-  const frames = page.evaluate((ms) => new Promise<Frame[]>((resolve) => {
+  const frames = page.evaluate((ms) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return new Promise<Frame[]>((resolve) => {
     const out: Frame[] = []
     const start = performance.now()
     const tick = () => {
       const rows = [...document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-placement-id]')].map((row) => {
-        const item = row.closest<HTMLElement>('.outline-item')!
+        const item = inPage(row.closest<HTMLElement>('.outline-item'))
         return {
           text: (row.querySelector('.block-editor-input')?.textContent ?? '').trim(),
           top: Math.round(row.getBoundingClientRect().top),
@@ -66,7 +66,7 @@ async function record(page: Page, ms: number, gesture: () => Promise<void>): Pro
       else resolve(out)
     }
     requestAnimationFrame(tick)
-  }), ms)
+  }) }, ms)
   await page.waitForTimeout(30)
   await gesture()
   return frames
@@ -78,11 +78,12 @@ const rowIn = (f: Frame, text: string) => f.rows.find((r) => r.text === text)
 async function caretAt(page: Page, text: string, offset: number | 'end') {
   await page.locator('.block-editor-input', { hasText: new RegExp(`^${text}$`) }).first().click()
   await page.evaluate(([text, offset]) => {
-    const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent === text)!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent === text))
     el.focus()
     const r = document.createRange()
-    if (offset === 'end') { r.selectNodeContents(el); r.collapse(false) } else { r.setStart(el.firstChild!, offset as number); r.collapse(true) }
-    const s = getSelection()!
+    if (offset === 'end') { r.selectNodeContents(el); r.collapse(false) } else { r.setStart(inPage(el.firstChild), offset as number); r.collapse(true) }
+    const s = inPage(getSelection())
     s.removeAllRanges()
     s.addRange(r)
   }, [text, offset] as const)

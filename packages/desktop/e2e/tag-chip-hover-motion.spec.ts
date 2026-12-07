@@ -36,10 +36,11 @@ async function grab(page: Page, clip: { x: number; y: number; width: number; hei
   const area = { x, y, width: Math.ceil(clip.x + clip.width) - x, height: Math.ceil(clip.y + clip.height) - y }
   const png = await page.screenshot({ clip: area, scale: 'device', caret: 'initial', animations: 'allow' })
   const read = await page.evaluate(async (b64) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = inPage(canvas.getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     return { width: bitmap.width, height: bitmap.height, data: Array.from(g.getImageData(0, 0, bitmap.width, bitmap.height).data) }
   }, png.toString('base64'))
@@ -70,12 +71,13 @@ interface Frame {
 
 /** What the chip's parts compute to now. */
 const computed = (chip: Locator) => chip.evaluate((el) => {
+  const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
   const scaleOf = (e: Element) => {
     const t = getComputedStyle(e).transform
     return t === 'none' ? 1 : parseFloat(t.slice(t.indexOf('(') + 1))
   }
-  const icon = el.querySelector('.block-tag-icon')!
-  const cross = el.querySelector('.block-tag-remove')!
+  const icon = inPage(el.querySelector('.block-tag-icon'))
+  const cross = inPage(el.querySelector('.block-tag-remove'))
   return {
     fillLeft: parseFloat(getComputedStyle(el, '::before').left) || 0,
     icon: { opacity: parseFloat(getComputedStyle(icon).opacity), scale: scaleOf(icon) },
@@ -102,8 +104,8 @@ async function edgeOf(page: Page, chip: Locator, minDiff: number): Promise<numbe
  */
 async function run(page: Page, chip: Locator, go: () => Promise<void>, times: number[], minDiff: number) {
   await go()
-  const made = await page.evaluate(() => new Promise<Array<{ target: string; pseudo: string | null; property: string; duration: number; easing: string }>>((resolve) => {
-    const chip = document.querySelector('.app-main .block-tag')!
+  const made = await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return new Promise<Array<{ target: string; pseudo: string | null; property: string; duration: number; easing: string }>>((resolve) => {
+    const chip = inPage(document.querySelector('.app-main .block-tag'))
     let frames = 0
     const look = () => {
       const all = chip.getAnimations({ subtree: true }).filter((a): a is CSSTransition => a instanceof CSSTransition)
@@ -122,7 +124,7 @@ async function run(page: Page, chip: Locator, go: () => Promise<void>, times: nu
       }))
     }
     look()
-  }))
+  }) })
   const frames: Frame[] = []
   for (const t of times) {
     await page.evaluate((t) => {

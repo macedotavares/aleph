@@ -29,19 +29,20 @@ async function pasteImage(page: Page, name: string, width: number, height: numbe
   await page.waitForTimeout(400)
   await page.evaluate(
     async ({ name, width, height }) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const canvas = document.createElement('canvas')
       canvas.width = width
       canvas.height = height
-      const g = canvas.getContext('2d')!
+      const g = inPage(canvas.getContext('2d'))
       const grad = g.createLinearGradient(0, 0, width, height)
       grad.addColorStop(0, '#2a6')
       grad.addColorStop(1, '#a26')
       g.fillStyle = grad
       g.fillRect(0, 0, width, height)
-      const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'))
+      const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(inPage(b)), 'image/png'))
       const dt = new DataTransfer()
       dt.items.add(new File([blob], name, { type: 'image/png' }))
-      document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+      inPage(document.activeElement).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
     },
     { name, width, height },
   )
@@ -131,7 +132,8 @@ test('an image zooms and pans in the viewer, and closes from beside it', async (
     const pointer = { x: frame.width / 2 + 100, y: frame.height / 2 }
     const pixel = { x: (pointer.x - b.x) / b.width, y: (pointer.y - b.y) / b.height }
     await page.evaluate(({ x, y }) => {
-      document.querySelector('.attachment-lightbox')!.dispatchEvent(
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      inPage(document.querySelector('.attachment-lightbox')).dispatchEvent(
         new WheelEvent('wheel', { deltaY: -20, ctrlKey: true, clientX: x, clientY: y, bubbles: true, cancelable: true }),
       )
     }, pointer)

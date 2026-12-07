@@ -94,8 +94,10 @@ ${drawer('00000000-0000-0000-0000-000000000008')}${MANY}`)
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    const toBottom = () => page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 1e9 })
-    const toTop = () => page.evaluate(() => { document.querySelector<HTMLElement>('.app-main')!.scrollTop = 0 })
+    const toBottom = () => page.evaluate(() => {
+                                                 const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop = 1e9 })
+    const toTop = () => page.evaluate(() => {
+                                              const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; inPage(document.querySelector<HTMLElement>('.app-main')).scrollTop = 0 })
     await toBottom()
     await expect(editor(page, 'r250')).toBeVisible()
     await bullet(page, 'r250').click()

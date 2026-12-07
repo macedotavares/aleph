@@ -113,11 +113,12 @@ test.describe('Enter and Backspace', () => {
   // there, as in a plain row (backlog 01a21a27-f986).
   async function selectInValue(page: Page, from: number, to: number) {
     await page.evaluate(([from, to]) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const el = document.activeElement as HTMLElement
       const range = document.createRange()
-      range.setStart(el.firstChild!, from!)
-      range.setEnd(el.firstChild!, to!)
-      const sel = window.getSelection()!
+      range.setStart(inPage(el.firstChild), inPage(from))
+      range.setEnd(inPage(el.firstChild), inPage(to))
+      const sel = inPage(window.getSelection())
       sel.removeAllRanges()
       sel.addRange(range)
     }, [from, to])
@@ -236,10 +237,11 @@ test('a field opened from its chip takes an image pasted at once, as its value',
     // The caret blinks on the field's + row: that row holds the focus.
     await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains('outline-item-add-row'))).toBe(true)
     await page.evaluate(async (b64) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
       const dt = new DataTransfer()
       dt.items.add(new File([bytes], 'face.png', { type: 'image/png' }))
-      document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+      inPage(document.activeElement).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
     }, PNG_BASE64)
     await expect.poll(() => propertyTexts(workspaceText(ws.dir), 'status').join('\n')).toMatch(/^\[\[file:assets\/[^\]]*face[^\]]*\.png\]/mu)
   } finally {
@@ -321,10 +323,11 @@ test.describe('a saved value picked', () => {
     try {
       await pickAddress(ws.page)
       const geo = await ws.page.evaluate(() => {
-        const table = document.querySelector('.property-table')!.getBoundingClientRect()
-        const widget = document.querySelector('.property-field-values .pill-widget')!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const table = inPage(document.querySelector('.property-table')).getBoundingClientRect()
+        const widget = inPage(document.querySelector('.property-field-values .pill-widget'))
         const range = document.createRange()
-        range.selectNodeContents(widget.querySelector('.clone-pill')!)
+        range.selectNodeContents(inPage(widget.querySelector('.clone-pill')))
         const lines = [...range.getClientRects()]
         return { table: table.right, widget: widget.getBoundingClientRect().right, text: Math.max(...lines.map(r => r.right)), lines: lines.length }
       })

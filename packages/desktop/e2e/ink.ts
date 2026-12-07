@@ -38,15 +38,16 @@ export async function inkIn(page: Page, area: Clip, threshold = 60): Promise<Ink
   const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
   return page.evaluate(async ({ b64, clip, threshold }) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     // The page's content policy refuses a data: fetch; the bytes decode here.
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = inPage(canvas.getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     const scale = bitmap.width / clip.width
-    const [r0, g0, b0] = [d[0]!, d[1]!, d[2]!]
+    const [r0, g0, b0] = [inPage(d[0]), inPage(d[1]), inPage(d[2])]
     let top = Infinity
     let bottom = -Infinity
     let left = Infinity
@@ -54,7 +55,7 @@ export async function inkIn(page: Page, area: Clip, threshold = 60): Promise<Ink
     for (let y = 0; y < bitmap.height; y++) {
       for (let x = 0; x < bitmap.width; x++) {
         const i = (y * bitmap.width + x) * 4
-        if (Math.abs(d[i]! - r0) + Math.abs(d[i + 1]! - g0) + Math.abs(d[i + 2]! - b0) <= threshold) continue
+        if (Math.abs(inPage(d[i]) - r0) + Math.abs(inPage(d[i + 1]) - g0) + Math.abs(inPage(d[i + 2]) - b0) <= threshold) continue
         top = Math.min(top, y)
         bottom = Math.max(bottom, y + 1)
         left = Math.min(left, x)
@@ -69,9 +70,10 @@ export async function inkIn(page: Page, area: Clip, threshold = 60): Promise<Ink
 /** The ink of `text`, the first run of it inside `within`. */
 export async function textInk(page: Page, within: Locator, text: string): Promise<Ink> {
   const clip = await within.evaluate((el, text) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
     for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
-      const at = n.textContent!.indexOf(text)
+      const at = inPage(n.textContent).indexOf(text)
       if (at < 0) continue
       const range = document.createRange()
       range.setStart(n, at)
@@ -107,15 +109,16 @@ export async function mainColour(page: Page, area: Clip): Promise<Rgb> {
   const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
   return page.evaluate(async (b64) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = inPage(canvas.getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     const counts = new Map<number, number>()
     for (let i = 0; i < d.length; i += 4) {
-      const key = (d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!
+      const key = (inPage(d[i]) << 16) | (inPage(d[i + 1]) << 8) | inPage(d[i + 2])
       counts.set(key, (counts.get(key) ?? 0) + 1)
     }
     let best = 0
@@ -142,10 +145,11 @@ export async function pixelsIn(page: Page, area: Clip): Promise<Pixels> {
   const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
   const read = await page.evaluate(async (b64) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = inPage(canvas.getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     return { width: bitmap.width, data: Array.from(g.getImageData(0, 0, bitmap.width, bitmap.height).data) }
   }, png.toString('base64'))
@@ -201,18 +205,19 @@ export const centreBelow = (a: Ink, b: Ink): number => (a.top + a.bottom) / 2 - 
  */
 export async function pixelsDiffer(page: Page, a: Buffer, b: Buffer): Promise<number> {
   return page.evaluate(async ([x, y]) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const decode = async (b64: string) => {
       const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
       const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-      const g = canvas.getContext('2d')!
+      const g = inPage(canvas.getContext('2d'))
       g.drawImage(bitmap, 0, 0)
       return g.getImageData(0, 0, bitmap.width, bitmap.height).data
     }
     const [da, db] = [await decode(x), await decode(y)]
     if (da.length !== db.length) return 255
     let max = 0
-    for (let i = 0; i < da.length; i++) max = Math.max(max, Math.abs(da[i]! - db[i]!))
+    for (let i = 0; i < da.length; i++) max = Math.max(max, Math.abs(inPage(da[i]) - inPage(db[i])))
     return max
   }, [a.toString('base64'), b.toString('base64')] as const)
 }
@@ -233,16 +238,17 @@ export async function cornerCut(page: Page, box: { x: number; y: number }): Prom
   const clip = { x: x0, y: y0, width: 20, height: 20 }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
   const { scale, along } = await page.evaluate(async (b64) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = inPage(canvas.getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     const data = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     const scale = bitmap.width / 20
     const at = (x: number, y: number) => {
       const i = (y * bitmap.width + x) * 4
-      return [data[i]!, data[i + 1]!, data[i + 2]!] as const
+      return [inPage(data[i]), inPage(data[i + 1]), inPage(data[i + 2])] as const
     }
     const ground = at(0, 0)
     const along: number[] = []

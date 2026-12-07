@@ -104,13 +104,14 @@ test('a filter keeps the matching rows under their parents, in the file and afte
 /** Each part's box in the window, by selector inside the panel; null where none. */
 const boxes = (page: Page) =>
   page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const box = (el: Element | null) => {
       if (el === null) return null
       const r = el.getBoundingClientRect()
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, mid: (r.top + r.bottom) / 2 }
     }
     const panel = document.querySelector('.view-panel')
-    const main = box(document.querySelector('.app-main'))!
+    const main = inPage(box(document.querySelector('.app-main')))
     const side = box(document.querySelector('aside.sidebar'))
     return {
       panel: box(panel),
@@ -128,7 +129,7 @@ test('the panel opens wide with its filter, Sort and Group on one line, Complete
   const ws = await launchWith(SOURCE.replace(`:ID: ${LIST}\n`, `:ID: ${LIST}\n:SORT: created desc\n`))
   const { page } = ws
   try {
-    await ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 820))
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(1280, 820) })
     await page.waitForTimeout(400)
     await gotoSection(page, 'Notebook')
     await openView(page)
@@ -149,7 +150,7 @@ test('the panel opens wide with its filter, Sort and Group on one line, Complete
 
     // A narrow window, the sidebar showing: the panel keeps clear of it, inside
     // the outline area and no wider than its room, its line wrapping.
-    await ws.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(700, 820))
+    await ws.app.evaluate(({ BrowserWindow }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(BrowserWindow.getAllWindows()[0]).setContentSize(700, 820) })
     await page.waitForTimeout(400)
     await openView(page)
     b = await boxes(page)

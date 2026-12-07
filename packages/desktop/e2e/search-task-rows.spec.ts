@@ -27,19 +27,19 @@ test('a search node\'s task rows mount with their checkboxes, and their height n
   try {
     await gotoSection(page, 'Notebook')
     // Watch the result row from the frame it appears: its checkbox, and its height.
-    const recording = page.evaluate((id) => new Promise<Array<{ box: boolean; height: number }>>((resolve) => {
+    const recording = page.evaluate((id) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return new Promise<Array<{ box: boolean; height: number }>>((resolve) => {
       const frames: Array<{ box: boolean; height: number }> = []
       const start = performance.now()
       const tick = () => {
         const rows = document.querySelectorAll(`.outline-item-row[data-row-block-id="${id}"]`)
         // The result row: the one under the search node, after the row in Home.
-        const row = rows.length > 1 ? rows[rows.length - 1]! : null
+        const row = rows.length > 1 ? inPage(rows[rows.length - 1]) : null
         if (row) frames.push({ box: row.querySelector(':scope > .task-checkbox') !== null, height: Math.round(row.getBoundingClientRect().height) })
         if (performance.now() - start < 1500) requestAnimationFrame(tick)
         else resolve(frames)
       }
       requestAnimationFrame(tick)
-    }), TASK)
+    }) }, TASK)
     await page.locator(`.outline-item-row[data-row-block-id="${SEARCH}"] .outline-item-bullet`).first().click()
     const frames = await recording
     expect(frames.length, 'the result row showed').toBeGreaterThan(5)

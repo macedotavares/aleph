@@ -26,6 +26,7 @@ interface Frame {
 /** Each animation frame's state of the switch, until `stop` is called. */
 async function sampleFrames(page: Page): Promise<() => Promise<Frame[]>> {
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const w = window as unknown as { __frames: unknown[]; __stop: boolean }
     w.__frames = []
     w.__stop = false
@@ -42,8 +43,8 @@ async function sampleFrames(page: Page): Promise<() => Promise<Frame[]>> {
         transitions: animations.filter(
           (a) => a instanceof CSSTransition && !((a.effect as KeyframeEffect | null)?.target as Element | null)?.classList.contains('sidebar-backdrop'),
         ).length,
-        rootFade: fade === undefined ? null : Number(fade.effect!.getComputedTiming().duration),
-        coverOpacity: Number(getComputedStyle(document.querySelector('.sidebar-backdrop')!, '::after').opacity),
+        rootFade: fade === undefined ? null : Number(inPage(fade.effect).getComputedTiming().duration),
+        coverOpacity: Number(getComputedStyle(inPage(document.querySelector('.sidebar-backdrop')), '::after').opacity),
       })
       if (!w.__stop) requestAnimationFrame(read)
     }
@@ -60,11 +61,12 @@ async function sampleFrames(page: Page): Promise<() => Promise<Frame[]>> {
 /** When the main process's native theme changes, read every 2 ms. */
 async function watchNative(ws: Workspace): Promise<() => Promise<Array<{ t: number; source: string }>>> {
   await ws.app.evaluate(({ nativeTheme }) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const g = globalThis as unknown as { __native: Array<{ t: number; source: string }>; __nativeTimer: ReturnType<typeof setInterval> }
     clearInterval(g.__nativeTimer)
     g.__native = [{ t: performance.timeOrigin + performance.now(), source: nativeTheme.themeSource }]
     g.__nativeTimer = setInterval(() => {
-      const last = g.__native[g.__native.length - 1]!
+      const last = inPage(g.__native[g.__native.length - 1])
       if (nativeTheme.themeSource !== last.source) g.__native.push({ t: performance.timeOrigin + performance.now(), source: nativeTheme.themeSource })
     }, 2)
   })
@@ -88,13 +90,14 @@ async function paintedFrames(page: Page): Promise<() => Promise<Array<{ t: numbe
     await cdp.send('Page.stopScreencast')
     await cdp.detach()
     const lumas = await page.evaluate(async (frames) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const out: Array<{ luma: number; sideSpread: number }> = []
-      const luma = (d: Uint8ClampedArray, i: number) => 0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!
+      const luma = (d: Uint8ClampedArray, i: number) => 0.2126 * inPage(d[i]) + 0.7152 * inPage(d[i + 1]) + 0.0722 * inPage(d[i + 2])
       for (const b64 of frames) {
         const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
         const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-        const g = canvas.getContext('2d')!
+        const g = inPage(canvas.getContext('2d'))
         g.drawImage(bitmap, 0, 0)
         const x0 = Math.floor(bitmap.width / 2)
         const d = g.getImageData(x0, 0, bitmap.width - x0, bitmap.height).data
@@ -164,7 +167,7 @@ test('a theme switch fades the whole window at once over slow, and the native th
       const covers = fading.map((f) => f.coverOpacity)
       expect(Math.max(...covers), covers.join(' ')).toBeGreaterThan(0.99)
       expect(covers.filter((o) => o > 0.05 && o < 0.95).length, covers.join(' ')).toBeGreaterThanOrEqual(4)
-      const cover = await page.evaluate(() => getComputedStyle(document.querySelector('.sidebar-backdrop')!, '::after').opacity)
+      const cover = await page.evaluate(() => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return getComputedStyle(inPage(document.querySelector('.sidebar-backdrop')), '::after').opacity })
       expect(cover, 'the cover gone after the switch').toBe('0')
     }
     // The veil and its cover draw beneath the window's pictures: the

@@ -63,6 +63,7 @@ export async function clip(page: Page, pageNumber: number, text: string, drag = 
   } else {
     await page.evaluate(
       ({ pageNumber, text }) => {
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         const spans = [...document.querySelectorAll<HTMLElement>(`.pdf-viewer-pane .page[data-page-number="${pageNumber}"] .textLayer span`)]
         const span = spans.find(s => (s.textContent ?? '').includes(text))
         if (!span) throw new Error(`no span holding ${text}`)
@@ -70,7 +71,7 @@ export async function clip(page: Page, pageNumber: number, text: string, drag = 
         span.scrollIntoView({ block: 'center' })
         const range = document.createRange()
         range.selectNodeContents(span)
-        const sel = window.getSelection()!
+        const sel = inPage(window.getSelection())
         sel.removeAllRanges()
         sel.addRange(range)
       },

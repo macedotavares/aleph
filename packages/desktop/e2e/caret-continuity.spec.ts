@@ -26,24 +26,26 @@ function editor(page: Page, title: string) {
 async function caretAt(page: Page, title: string, offset: number) {
   await editor(page, title).click()
   await page.evaluate(({ title, offset }) => {
-    const el = [...document.querySelectorAll('.block-editor-input')].find((e) => e.textContent === title)!
-    const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const el = inPage([...document.querySelectorAll('.block-editor-input')].find((e) => e.textContent === title))
+    const text = inPage(document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode())
     const range = document.createRange()
     range.setStart(text, offset)
     range.collapse(true)
-    getSelection()!.removeAllRanges()
-    getSelection()!.addRange(range)
+    inPage(getSelection()).removeAllRanges()
+    inPage(getSelection()).addRange(range)
   }, { title, offset })
 }
 
 /** The focused row's text, and the caret's offset in it. */
 async function caret(page: Page) {
   return page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
-    const sel = getSelection()!
+    const sel = inPage(getSelection())
     const before = document.createRange()
     before.selectNodeContents(el)
-    before.setEnd(sel.focusNode!, sel.focusOffset)
+    before.setEnd(inPage(sel.focusNode), sel.focusOffset)
     return { text: el.textContent, offset: before.toString().length }
   })
 }

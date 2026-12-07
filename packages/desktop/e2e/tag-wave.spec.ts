@@ -29,11 +29,12 @@ const editorOf = (page: Page, text: string) =>
 async function caretAtEnd(page: Page, text: string) {
   await editorOf(page, text).click()
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     range.selectNodeContents(el)
     range.collapse(false)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   })
@@ -127,6 +128,7 @@ ${drawer('aa000000-0000-4000-a000-000000000a10', ':COLOR: green\n')}`
  */
 async function bandByLine(page: Page, el: ReturnType<typeof editorOf>) {
   const lines = await el.evaluate((root) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const range = document.createRange()
     range.selectNodeContents(root)
     // A line's rects joined: the space a line ends on has a rect of its own.
@@ -143,7 +145,7 @@ async function bandByLine(page: Page, el: ReturnType<typeof editorOf>) {
     }
     // A colour as sRGB bytes, whatever space the style writes it in.
     const bytes = (css: string) => {
-      const g = new OffscreenCanvas(1, 1).getContext('2d')!
+      const g = inPage(new OffscreenCanvas(1, 1).getContext('2d'))
       g.fillStyle = css
       g.fillRect(0, 0, 1, 1)
       return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
@@ -167,24 +169,25 @@ async function bandByLine(page: Page, el: ReturnType<typeof editorOf>) {
     out.push(
       await page.evaluate(
         async ({ b64, clip, tint: t, ink: k }) => {
+          const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
           const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
           const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
           const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-          const g = canvas.getContext('2d')!
+          const g = inPage(canvas.getContext('2d'))
           g.drawImage(bitmap, 0, 0)
           const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
           const scale = bitmap.width / clip.width
-          const bg = [d[0]!, d[1]!, d[2]!]
-          const dist = (i: number, c: number[]) => Math.abs(d[i]! - c[0]!) + Math.abs(d[i + 1]! - c[1]!) + Math.abs(d[i + 2]! - c[2]!)
+          const bg = [inPage(d[0]), inPage(d[1]), inPage(d[2])]
+          const dist = (i: number, c: number[]) => Math.abs(inPage(d[i]) - inPage(c[0])) + Math.abs(inPage(d[i + 1]) - inPage(c[1])) + Math.abs(inPage(d[i + 2]) - inPage(c[2]))
           // A glyph's pixel is the background blended with one colour: how
           // far the pixel lies off the blend line toward `c`, and how much of
           // `c` it holds. A grey edge of a dark letter fits the ink's line,
           // though its distance to a green may be the shorter.
           const fit = (i: number, c: number[]) => {
-            const v = [0, 1, 2].map((j) => c[j]! - bg[j]!)
-            const w = [0, 1, 2].map((j) => d[i + j]! - bg[j]!)
-            const a = (w[0]! * v[0]! + w[1]! * v[1]! + w[2]! * v[2]!) / (v[0]! ** 2 + v[1]! ** 2 + v[2]! ** 2)
-            return { off: [0, 1, 2].reduce((s, j) => s + (w[j]! - a * v[j]!) ** 2, 0), share: a }
+            const v = [0, 1, 2].map((j) => inPage(c[j]) - inPage(bg[j]))
+            const w = [0, 1, 2].map((j) => inPage(d[i + j]) - inPage(bg[j]))
+            const a = (inPage(w[0]) * inPage(v[0]) + inPage(w[1]) * inPage(v[1]) + inPage(w[2]) * inPage(v[2])) / (inPage(v[0]) ** 2 + inPage(v[1]) ** 2 + inPage(v[2]) ** 2)
+            return { off: [0, 1, 2].reduce((s, j) => s + (inPage(w[j]) - a * inPage(v[j])) ** 2, 0), share: a }
           }
           let right = -1
           let sum = 0
@@ -226,9 +229,10 @@ async function tagAndHoldColumn(page: Page, start: string): Promise<number> {
   // Its tags follow its last word: the text is an inline run.
   expect(await editor.evaluate((el) => getComputedStyle(el).display)).toBe('inline')
   const duration = await editor.evaluate((el) => {
-    const wave = el.getAnimations().find((a) => 'backgroundPosition' in ((a.effect as KeyframeEffect).getKeyframes()[0] ?? {}))!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const wave = inPage(el.getAnimations().find((a) => 'backgroundPosition' in ((a.effect as KeyframeEffect).getKeyframes()[0] ?? {})))
     wave.pause()
-    const total = Number(wave.effect!.getTiming().duration)
+    const total = Number(inPage(wave.effect).getTiming().duration)
     wave.currentTime = total / 2
     return total
   })
@@ -268,13 +272,14 @@ async function spellingDots(page: Page, el: ReturnType<typeof editorOf>): Promis
   const clip = { x: Math.floor(b.x), y: Math.floor(b.y), width: Math.ceil(b.width), height: Math.ceil(b.height) + 4 }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'hide' })
   return page.evaluate(async (b64) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-    const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
+    const g = inPage(new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     let red = 0
-    for (let i = 0; i < d.length; i += 4) if (d[i]! - d[i + 1]! > 80) red++
+    for (let i = 0; i < d.length; i += 4) if (inPage(d[i]) - inPage(d[i + 1]) > 80) red++
     return red
   }, png.toString('base64'))
 }

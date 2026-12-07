@@ -138,8 +138,9 @@ test.describe('a field left empty', () => {
       // Drawn over the row's slot, where its text would start: centred on
       // it, and as tall as its line.
       const offSlot = await page.evaluate(() => {
-        const slot = document.querySelector('.outline-item-add-row:focus [data-caret-slot]')!.getBoundingClientRect()
-        const caret = document.querySelector('.drawn-caret')!.getBoundingClientRect()
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const slot = inPage(document.querySelector('.outline-item-add-row:focus [data-caret-slot]')).getBoundingClientRect()
+        const caret = inPage(document.querySelector('.drawn-caret')).getBoundingClientRect()
         const centre = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
         return Math.max(Math.abs(centre(caret).x - centre(slot).x), Math.abs(centre(caret).y - centre(slot).y))
       })

@@ -76,9 +76,9 @@ async function openPage(page: Page, blockId: string, name: string) {
 /** The rows the page draws, in order, by key: what the arrows walk. */
 const drawnKeys = (page: Page) =>
   page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-row-key]')]
+    { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return [...document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-row-key]')]
       .filter((el) => el.closest('.search-setup-panel, .property-table-key') === null && el.getBoundingClientRect().height > 0)
-      .map((el) => el.dataset['rowKey']!),
+      .map((el) => inPage(el.dataset['rowKey'])) },
   )
 
 /** The visible-rows model's order (`__rows`), and the rows no list reaches. */
@@ -451,6 +451,7 @@ test('Enter in a field\'s search or Options row under Values rings and makes no 
   const ws = await launchWith(ORG)
   const { page } = ws
   const watchBells = () => page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const w = window as unknown as { __bells: string[] }
     w.__bells = []
     new MutationObserver((records) => {
@@ -458,7 +459,7 @@ test('Enter in a field\'s search or Options row under Values rings and makes no 
         const el = r.target as HTMLElement
         if (r.attributeName === 'data-bell' && el.hasAttribute('data-bell')) w.__bells.push(el.dataset['rowBlockId'] ?? '')
       }
-    }).observe(document.querySelector('.app-main')!, { attributes: true, subtree: true, attributeFilter: ['data-bell'] })
+    }).observe(inPage(document.querySelector('.app-main')), { attributes: true, subtree: true, attributeFilter: ['data-bell'] })
   })
   const bells = () => page.evaluate(() => (window as unknown as { __bells: string[] }).__bells)
   const rowCount = () => main(page).locator('.outline-item-row').count()
@@ -534,27 +535,27 @@ interface ArrivalFrame {
  * the frame's, and a box's rect says where it is drawn.
  */
 async function recordArrival(page: Page, below: string, ms: number, gesture: () => Promise<void>): Promise<ArrivalFrame[]> {
-  const frames = page.evaluate(({ below, ms }) => new Promise<ArrivalFrame[]>((resolve) => {
+  const frames = page.evaluate(({ below, ms }) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return new Promise<ArrivalFrame[]>((resolve) => {
     const out: ArrivalFrame[] = []
     const start = performance.now()
     const host = [...document.querySelectorAll('.app-main *')].find((el) => (el as unknown as { __rows?: unknown }).__rows !== undefined) as unknown as {
       __rows: { visible: () => Array<{ key: string }> }
     }
     const tick = () => {
-      const values = [...document.querySelectorAll<HTMLElement>('.app-main .settings-row')]
-        .find((r) => r.querySelector('.settings-row-label')?.textContent === 'Values')!
+      const values = inPage([...document.querySelectorAll<HTMLElement>('.app-main .settings-row')]
+        .find((r) => r.querySelector('.settings-row-label')?.textContent === 'Values'))
       const own = values.nextElementSibling?.classList.contains('settings-row-children') === true ? values.nextElementSibling as HTMLElement : null
       let next = values.nextElementSibling
       while (next !== null && !next.classList.contains('settings-row')) next = next.nextElementSibling
-      const row = document.querySelector<HTMLElement>(`.app-main .outline-item-row[data-row-block-id="${below}"]`)!
+      const row = inPage(document.querySelector<HTMLElement>(`.app-main .outline-item-row[data-row-block-id="${below}"]`))
       const drawn = [...document.querySelectorAll<HTMLElement>('.app-main .outline-item-row[data-row-key]')]
         .filter((el) => el.closest('.search-setup-panel, .property-table-key') === null && el.getBoundingClientRect().height > 0)
-        .map((el) => el.dataset['rowKey']!)
+        .map((el) => inPage(el.dataset['rowKey']))
       const model = host.__rows.visible().map((r) => r.key)
       const r2 = (n: number) => Math.round(n * 100) / 100
       out.push({
         t: r2(performance.now() - start),
-        space: r2(next!.getBoundingClientRect().top - values.getBoundingClientRect().bottom),
+        space: r2(inPage(next).getBoundingClientRect().top - values.getBoundingClientRect().bottom),
         below: r2(row.getBoundingClientRect().top),
         shown: own !== null,
         opacity: own === null ? 0 : r2(parseFloat(getComputedStyle(own).opacity)),
@@ -564,7 +565,7 @@ async function recordArrival(page: Page, below: string, ms: number, gesture: () 
       else resolve(out)
     }
     requestAnimationFrame(tick)
-  }), { below, ms })
+  }) }, { below, ms })
   await page.waitForTimeout(30)
   await gesture()
   return frames

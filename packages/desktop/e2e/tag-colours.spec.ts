@@ -59,7 +59,8 @@ function row(page: Page, blockId: string) {
  */
 async function resolve(page: Page, expr: string, root = 'body'): Promise<string> {
   return page.evaluate(([expr, root]) => {
-    const host = document.querySelector(root)!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const host = inPage(document.querySelector(root))
     const probe = document.createElement('span')
     probe.style.color = expr
     host.appendChild(probe)
@@ -498,7 +499,8 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
     // is its tag's colour, as sRGB bytes, whatever space each is written in.
     const bytes = (page: Page, colour: string) =>
       page.evaluate((css) => {
-        const g = new OffscreenCanvas(1, 1).getContext('2d')!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const g = inPage(new OffscreenCanvas(1, 1).getContext('2d'))
         g.fillStyle = css
         g.fillRect(0, 0, 1, 1)
         return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
@@ -511,9 +513,10 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
       const pill = widgets.nth(i).locator('.clone-pill')
       await expect.poll(() => pill.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0)
       const colour = await pill.evaluate((el) => {
-        const breath = el.getAnimations().find((a) => (a as CSSAnimation).animationName === 'row-pill-breathe')!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const breath = inPage(el.getAnimations().find((a) => (a as CSSAnimation).animationName === 'row-pill-breathe'))
         breath.pause()
-        breath.currentTime = Number(breath.effect!.getTiming().duration)
+        breath.currentTime = Number(inPage(breath.effect).getTiming().duration)
         return getComputedStyle(el).color
       })
       return bytes(page, colour)

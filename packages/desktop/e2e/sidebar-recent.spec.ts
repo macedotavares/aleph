@@ -66,7 +66,7 @@ test('Pinned\'s and Recent\'s rows stand as far apart as the outline\'s', async 
       await page.waitForTimeout(150)
     }
     // The distance from one row's top to the next's, for two one-line rows.
-    const pitch = (rows: ReturnType<Page['locator']>) => rows.evaluateAll((els) => els[1]!.getBoundingClientRect().top - els[0]!.getBoundingClientRect().top)
+    const pitch = (rows: ReturnType<Page['locator']>) => rows.evaluateAll((els) => { const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }; return inPage(els[1]).getBoundingClientRect().top - inPage(els[0]).getBoundingClientRect().top })
     const outline = await pitch(page.locator('.app-main .outliner .outline-item-row'))
     expect(outline).toBeGreaterThan(24)
     // Pinned's rows are the same row (`.sidebar-outline .outline-item-row`).

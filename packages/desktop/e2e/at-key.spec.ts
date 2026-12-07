@@ -75,11 +75,12 @@ const editorOf = (page: Page, text: string) =>
 async function caretAtEnd(page: Page, text: string) {
   await editorOf(page, text).click()
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     range.selectNodeContents(el)
     range.collapse(false)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   })
@@ -130,12 +131,13 @@ test.describe('a row gesture at its key', () => {
     await withHome(async (page) => {
       await editorOf(page, 'Delta').click()
       await page.evaluate(() => {
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         const el = document.activeElement as HTMLElement
         const range = document.createRange()
-        range.setStart(el.firstChild!, 3)
+        range.setStart(inPage(el.firstChild), 3)
         range.collapse(true)
-        window.getSelection()!.removeAllRanges()
-        window.getSelection()!.addRange(range)
+        inPage(window.getSelection()).removeAllRanges()
+        inPage(window.getSelection()).addRange(range)
       })
       await page.waitForTimeout(250)
       const { first, after } = await firstFrameAndAfter(page, 'Enter')
@@ -342,14 +344,15 @@ async function withLinks(fn: (page: Page) => Promise<void>) {
 async function caretIn(page: Page, text: string, at: number | 'start' | 'end') {
   await editorOf(page, text).focus()
   await page.evaluate((at) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     if (at === 'end') range.selectNodeContents(el)
     else if (at === 'start') range.setStart(el, 0)
-    else range.setStart(el.firstChild!, at)
+    else range.setStart(inPage(el.firstChild), at)
     range.collapse(at !== 'end')
-    window.getSelection()!.removeAllRanges()
-    window.getSelection()!.addRange(range)
+    inPage(window.getSelection()).removeAllRanges()
+    inPage(window.getSelection()).addRange(range)
   }, at)
   // The caret settles: what the row's next gesture needs is read ahead.
   await page.waitForTimeout(250)
@@ -703,13 +706,14 @@ async function withConfig(section: 'Tags' | 'Properties', fn: (page: Page, ws: W
 async function caretInside(page: Page, text: string, offset: number) {
   await editorOf(page, text).click()
   await page.evaluate((offset) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-    const node = walker.nextNode()!
+    const node = inPage(walker.nextNode())
     const range = document.createRange()
     range.setStart(node, offset)
     range.collapse(true)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   }, offset)

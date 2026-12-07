@@ -139,8 +139,9 @@ test.describe('settings appearance', () => {
       await expect(page.locator('.settings-pane-nav .app-menu-item')).toHaveCount(0)
       // The sidebar's icon size and colour, and the selected fill.
       const look = await page.evaluate(() => {
-        const rail = document.querySelector('.settings-pane-nav .sidebar-item--active .sidebar-item-icon')!
-        const side = document.querySelector('.sidebar .sidebar-item-icon')!
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+        const rail = inPage(document.querySelector('.settings-pane-nav .sidebar-item--active .sidebar-item-icon'))
+        const side = inPage(document.querySelector('.sidebar .sidebar-item-icon'))
         const rs = getComputedStyle(rail), ss = getComputedStyle(side)
         return { size: [rs.fontSize, ss.fontSize], color: [rs.color, ss.color] }
       })
@@ -196,9 +197,10 @@ test.describe('settings appearance', () => {
       // The drawn accent is a colour, not a grey: its channels differ. The
       // computed value serializes as oklch(…), so a canvas resolves it.
       const [r, g, b] = await page.evaluate(() => {
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         const canvas = document.createElement('canvas')
         canvas.width = canvas.height = 1
-        const ctx = canvas.getContext('2d')!
+        const ctx = inPage(canvas.getContext('2d'))
         const probe = document.createElement('div')
         probe.style.backgroundColor = 'var(--accent)'
         document.body.appendChild(probe)
@@ -293,12 +295,13 @@ test.describe('settings appearance', () => {
 
       /** Where the page sits in its scroller, and whether the scroller scrolls. */
       const read = async () => {
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         // A section that reads its data first draws its page a moment later.
         await expect(page.locator('.settings-pane-content .settings-page')).toBeVisible()
         return page.evaluate(() => {
-          const content = document.querySelector('.settings-pane-content')!
+          const content = inPage(document.querySelector('.settings-pane-content'))
           const box = content.getBoundingClientRect()
-          const sheet = content.querySelector('.settings-page')!.getBoundingClientRect()
+          const sheet = inPage(content.querySelector('.settings-page')).getBoundingClientRect()
           return {
             scrolls: content.scrollHeight > content.clientHeight,
             left: sheet.left - box.left,

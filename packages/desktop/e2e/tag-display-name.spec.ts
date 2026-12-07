@@ -42,12 +42,16 @@ test('Enter at the end of a multi-word tag keeps its name, and it is listed once
     await gotoTagsRoot(page)
     await tagRows(page).first().click()
     await page.evaluate(() => {
+      const inPage = <T>(v: T | null | undefined): T => {
+        if (v === null || v === undefined) throw new Error('expected a value')
+        return v
+      }
       const el = document.activeElement as HTMLElement
       const range = document.createRange()
       range.selectNodeContents(el)
       range.collapse(false)
-      getSelection()!.removeAllRanges()
-      getSelection()!.addRange(range)
+      inPage(getSelection()).removeAllRanges()
+      inPage(getSelection()).addRange(range)
     })
     await page.keyboard.press('Enter')
     await page.waitForTimeout(600)

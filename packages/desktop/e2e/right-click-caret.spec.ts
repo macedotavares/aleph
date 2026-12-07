@@ -23,11 +23,12 @@ async function select(page: Page, text: string, start: number, end: number) {
   await editor(page, text).click()
   await page.waitForTimeout(150)
   await page.evaluate(([t, s, e]) => {
-    const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((x) => x.textContent === t)!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((x) => x.textContent === t))
     const range = document.createRange()
-    range.setStart(el.firstChild!, s as number)
-    range.setEnd(el.firstChild!, e as number)
-    const sel = window.getSelection()!
+    range.setStart(inPage(el.firstChild), s as number)
+    range.setEnd(inPage(el.firstChild), e as number)
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   }, [text, start, end] as const)
@@ -35,7 +36,8 @@ async function select(page: Page, text: string, start: number, end: number) {
 
 const selection = (page: Page) =>
   page.evaluate(() => {
-    const sel = window.getSelection()!
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+    const sel = inPage(window.getSelection())
     const row = sel.anchorNode?.parentElement?.closest('.block-editor-input')?.textContent ?? null
     return { row, start: sel.anchorOffset, end: sel.focusOffset }
   })

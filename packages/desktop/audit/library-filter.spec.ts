@@ -76,9 +76,10 @@ interface Win {
 /** A window read, answered with its length, start, rows and first row alone. */
 const readWindow = (s: Session, read: Record<string, unknown>): Promise<{ length: number; start: number; rows: number; first: string | null; ms: number }> =>
   s.page.evaluate(async (r) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const t = performance.now()
     const [w] = await (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<Win[]>('read_children_windows', { reads: [r] })
-    return { length: w!.length, start: w!.start, rows: w!.rows.length, first: w!.rows[0]?.block.id ?? null, ms: Math.round(performance.now() - t) }
+    return { length: inPage(w).length, start: inPage(w).start, rows: inPage(w).rows.length, first: inPage(w).rows[0]?.block.id ?? null, ms: Math.round(performance.now() - t) }
   }, read)
 
 test('the Library filter', async () => {

@@ -116,10 +116,11 @@ test('a row that is one web link takes a tag from #: after the link, before it, 
     const { page } = ws
     await gotoSection(page, 'Notebook')
     const caretIn = (first: string, at: 'start' | 'end') => page.evaluate(({ first, at }) => {
-      const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith(first))!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => inPage(e.textContent).startsWith(first)))
       el.focus()
       const t = el.firstChild as Text
-      getSelection()!.collapse(t, at === 'start' ? 0 : t.length)
+      inPage(getSelection()).collapse(t, at === 'start' ? 0 : t.length)
     }, { first, at })
     const linkRow = (label: string) => page.locator('.outline-item-row', { has: page.locator('.web-link', { hasText: label }) }).first()
     const tagged = async (label: string) => {
@@ -169,10 +170,11 @@ test('a tag taken right of a web link leaves the caret drawn right of the link',
     await gotoSection(page, 'Notebook')
     await page.locator('.block-editor-input', { hasText: /^alpha/ }).click()
     await page.evaluate(() => {
-      const el = [...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => e.textContent!.startsWith('alpha'))!
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const el = inPage([...document.querySelectorAll<HTMLElement>('.block-editor-input')].find((e) => inPage(e.textContent).startsWith('alpha')))
       el.focus()
       const t = el.firstChild as Text
-      getSelection()!.collapse(t, t.length)
+      inPage(getSelection()).collapse(t, t.length)
     })
     await page.keyboard.press('ArrowDown')
     await page.keyboard.type('#ta')
@@ -182,8 +184,9 @@ test('a tag taken right of a web link leaves the caret drawn right of the link',
     await expect(row.locator('.block-tag', { hasText: 'task' })).toHaveCount(1)
     // Where Aleph's drawn caret stands against the link: right of it, or left.
     const side = () => page.evaluate(() => {
-      const caret = document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect()
-      const link = (document.activeElement as HTMLElement).querySelector('.web-link')!.getBoundingClientRect()
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
+      const caret = inPage(document.querySelector<HTMLElement>('.drawn-caret')).getBoundingClientRect()
+      const link = inPage((document.activeElement as HTMLElement).querySelector('.web-link')).getBoundingClientRect()
       if (caret.height === 0) return 'hidden'
       const x = caret.x + caret.width / 2
       return x >= link.right - 2 ? 'right' : x <= link.left + 2 ? 'left' : 'inside'

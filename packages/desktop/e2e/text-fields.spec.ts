@@ -58,14 +58,15 @@ async function farthest(page: Page, area: { x: number; y: number; width: number;
   const clip = { x, y, width: Math.ceil(area.x + area.width) - x, height: Math.ceil(area.y + area.height) - y }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
   const pixels: Rgb[] = await page.evaluate(async (b64) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = inPage(canvas.getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     const data = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     const out: [number, number, number][] = []
-    for (let i = 0; i < data.length; i += 4) out.push([data[i]!, data[i + 1]!, data[i + 2]!])
+    for (let i = 0; i < data.length; i += 4) out.push([inPage(data[i]), inPage(data[i + 1]), inPage(data[i + 2])])
     return out
   }, png.toString('base64'))
   let best = present(pixels[0])
@@ -94,16 +95,17 @@ async function diagonalEdge(page: Page, box: { x: number; y: number }): Promise<
   const clip = { x: x0, y: y0, width: 22, height: 22 }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'initial', animations: 'disabled' })
   const along: number[] = await page.evaluate(async ({ b64, inside }) => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = inPage(canvas.getContext('2d'))
     g.drawImage(bitmap, 0, 0)
     const data = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     const scale = bitmap.width / 22
     const at = (x: number, y: number) => {
       const i = (y * bitmap.width + x) * 4
-      return [data[i]!, data[i + 1]!, data[i + 2]!] as const
+      return [inPage(data[i]), inPage(data[i + 1]), inPage(data[i + 2])] as const
     }
     const ref = at(Math.round(inside * scale), Math.round(inside * scale))
     const out: number[] = []
@@ -430,6 +432,7 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** read the docs now
     const read = row(page, 'read the docs')
     await read.click()
     await read.evaluate((root) => {
+      const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const at = (node.textContent ?? '').indexOf('docs')
@@ -437,8 +440,8 @@ ${drawer('00000000-0000-0000-0000-000000000008')}*** read the docs now
         const range = document.createRange()
         range.setStart(node, at)
         range.setEnd(node, at + 4)
-        getSelection()!.removeAllRanges()
-        getSelection()!.addRange(range)
+        inPage(getSelection()).removeAllRanges()
+        inPage(getSelection()).addRange(range)
         return
       }
       throw new Error('no docs')

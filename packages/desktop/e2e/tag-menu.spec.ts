@@ -24,11 +24,12 @@ async function typeTag(page: Page, name: string) {
 async function typeAtEnd(page: Page, text: string) {
   await row(page, text).locator('.block-editor-input').first().click()
   await page.evaluate(() => {
+    const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
     const el = document.activeElement as HTMLElement
     const range = document.createRange()
     range.selectNodeContents(el)
     range.collapse(false)
-    const sel = window.getSelection()!
+    const sel = inPage(window.getSelection())
     sel.removeAllRanges()
     sel.addRange(range)
   })
@@ -89,11 +90,12 @@ test.describe('Enter in the # menu, typed at full speed', () => {
       await expect(page.locator('.hoist-title')).toHaveText(['Plans for May'])
       await page.locator('.hoist-title').click()
       await page.evaluate(() => {
+        const inPage = <T,>(v: T | null | undefined): T => { if (v === null || v === undefined) throw new Error('expected a value'); return v }
         const el = document.activeElement as HTMLElement
         const range = document.createRange()
         range.selectNodeContents(el)
         range.collapse(false)
-        const sel = window.getSelection()!
+        const sel = inPage(window.getSelection())
         sel.removeAllRanges()
         sel.addRange(range)
       })
