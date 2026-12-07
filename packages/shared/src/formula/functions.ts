@@ -284,8 +284,8 @@ const DEFINITIONS: readonly FormulaFunction[] = [
       const test = criterion(c, call.options.decimalMark)
       const values: number[] = []
       for (let i = 0; i < items.length; i++) {
-        if (!test(items[i]!)) continue
-        const v = summed[i]!
+        if (!test(items[i] as FormulaValue)) continue
+        const v = summed[i] as FormulaValue
         if (v.kind === 'error') return v
         if (v.kind === 'number') values.push(v.value)
       }

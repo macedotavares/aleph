@@ -1,4 +1,5 @@
 import { present } from '@aleph/shared'
+import { splitQuoted } from './aliases.js'
 
 // A field's heading and part-of switch per tag that carries it
 // (docs/plans/inverse-by-tag.md): two keys on the definition's heading,
@@ -25,40 +26,9 @@ export interface TagPartOf {
   partOf: boolean
 }
 
-/** The words of a line, a quoted one with its quotes off and its escapes read, `""` kept as `''`. */
-function words(text: string): string[] {
-  const out: string[] = []
-  let i = 0
-  while (i < text.length) {
-    while (i < text.length && /\s/u.test(present(text[i]))) i++
-    if (i >= text.length) break
-    if (text[i] === '"') {
-      let word = ''
-      let j = i + 1
-      while (j < text.length && text[j] !== '"') {
-        if (text[j] === '\\' && j + 1 < text.length) {
-          word += text[j + 1]
-          j += 2
-        } else {
-          word += text[j]
-          j += 1
-        }
-      }
-      out.push(word)
-      i = j + 1
-    } else {
-      let j = i
-      while (j < text.length && !/\s/u.test(present(text[j]))) j++
-      out.push(text.slice(i, j))
-      i = j
-    }
-  }
-  return out
-}
-
 /** Pairs of a `#tag` and the word after it; a word with no tag before it is skipped. */
 function pairs(text: string): Array<[tag: string, value: string]> {
-  const ws = words(text)
+  const ws = splitQuoted(text)
   const out: Array<[string, string]> = []
   for (let i = 0; i < ws.length; i++) {
     const w = present(ws[i])

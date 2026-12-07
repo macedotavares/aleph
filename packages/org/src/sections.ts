@@ -11,7 +11,9 @@
 // Stars are left out of own lines: a move changes the two parents' child
 // lists, and leaves the moved block's own lines alone.
 
+import { drawerId, headingLevel } from './drawer-id.js'
 import { parsePlacementLine } from './links.js'
+import { present } from '@aleph/shared'
 
 /** The parent of a top-level heading. */
 export const FILE_ROOT = '<file>'
@@ -27,31 +29,6 @@ export interface Sections {
   byId: Map<string, Section>
   /** Each block's parents, one per place: its home heading and every link line. */
   places: Map<string, string[]>
-}
-
-const DRAWER_ID = /^\s*:ID:\s+(\S+)\s*$/iu
-const PLANNING = /^(CLOSED|SCHEDULED|DEADLINE): /u
-
-/** A heading's level, or 0 for a line that isn't one. */
-function headingLevel(line: string): number {
-  if (line.charCodeAt(0) !== 42 /* * */) return 0
-  let n = 0
-  while (line.charCodeAt(n) === 42) n++
-  return n === line.length || line.charCodeAt(n) === 32 ? n : 0
-}
-
-/** The `:ID:` in the drawer that opens a heading's body at `from`, if any. */
-function drawerId(lines: string[], from: number): string | null {
-  let i = from
-  if (i < lines.length && PLANNING.test(lines[i]!.trimStart())) i++
-  if (i >= lines.length || lines[i]!.trim() !== ':PROPERTIES:') return null
-  for (i++; i < lines.length; i++) {
-    const t = lines[i]!
-    if (t.trim() === ':END:' || headingLevel(t) > 0) return null
-    const m = DRAWER_ID.exec(t)
-    if (m) return m[1]!
-  }
-  return null
 }
 
 function pushTo(map: Map<string, string[]>, key: string, value: string): void {
@@ -78,15 +55,15 @@ export function scanSections(text: string): Sections {
   }
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!
+    const line = present(lines[i])
     const level = headingLevel(line)
     if (level === 0) {
       if (cur !== null) cur.lines.push(line)
       continue
     }
     close()
-    while (stack.length > 0 && stack[stack.length - 1]!.level >= level) stack.pop()
-    const parent = stack.length > 0 ? stack[stack.length - 1]!.id : FILE_ROOT
+    while (stack.length > 0 && present(stack[stack.length - 1]).level >= level) stack.pop()
+    const parent = stack.length > 0 ? present(stack[stack.length - 1]).id : FILE_ROOT
     const rest = line.slice(level).trimStart()
     const id = drawerId(lines, i + 1)
     if (id !== null) {
@@ -172,7 +149,7 @@ export function changedSections(before: Sections, after: Sections): Changes {
     const queue: string[] = []
     for (const id of blocks) queue.push(...(scan.places.get(id) ?? []))
     while (queue.length > 0) {
-      const id = queue.pop()!
+      const id = present(queue.pop())
       if (id === FILE_ROOT || seen.has(id)) continue
       seen.add(id)
       pages.add(id)

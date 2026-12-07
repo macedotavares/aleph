@@ -10,6 +10,7 @@
 //   days as two stamps joined by `--`.
 
 import { MONTH_NAMES, formatDayLabel } from './day-label.js'
+import { present } from './present'
 
 export interface DateTime {
   y: number
@@ -66,10 +67,10 @@ function parsePoint(s: string): DateTime | null {
 export function parseDateValue(s: string): DateValue | null {
   const parts = s.trim().split('/')
   if (parts.length > 2) return null
-  const start = parsePoint(parts[0]!)
+  const start = parsePoint(present(parts[0]))
   if (start === null) return null
   if (parts.length === 1) return { start, end: null }
-  const end = parsePoint(parts[1]!)
+  const end = parsePoint(present(parts[1]))
   return end === null ? null : normalizeDateValue({ start, end })
 }
 
@@ -120,7 +121,7 @@ export function dateValueDayList(v: DateValue, max = 366): string[] {
 // --- the Org form ------------------------------------------------------------
 
 function dow(p: DateTime): string {
-  return DOW[new Date(p.y, p.m - 1, p.d).getDay()]!
+  return present(DOW[new Date(p.y, p.m - 1, p.d).getDay()])
 }
 
 function hm(t: { h: number; min: number }): string {
@@ -204,7 +205,7 @@ export function parseOrgDate(text: string): { value: DateValue; cookies: string 
 // --- labels --------------------------------------------------------------------
 
 function dayLabel(p: DateTime): string {
-  return formatDayLabel(p.d, MONTH_NAMES[p.m - 1]!, p.y)
+  return formatDayLabel(p.d, present(MONTH_NAMES[p.m - 1]), p.y)
 }
 
 /**
@@ -277,9 +278,9 @@ export function maskTimeOfDay(previous: string, next: string): string {
     .replace(/[.h]/g, ':')
   if (/[apm]/.test(s)) {
     // am/pm as typed: the digits and one colon, then the letters.
-    const m = /^(\d{0,2})(:?)(\d{0,2})/.exec(s)!
+    const [, hours = '', colon = '', minutes = ''] = /^(\d{0,2})(:?)(\d{0,2})/.exec(s) ?? []
     const letters = s.replace(/[^apm]/g, '').slice(0, 2)
-    return `${m[1]}${m[2]}${m[3]}${letters}`
+    return `${hours}${colon}${minutes}${letters}`
   }
   const digits = s.replace(/:/g, '').slice(0, 4)
   if (s.includes(':')) {

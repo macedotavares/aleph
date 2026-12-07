@@ -1,6 +1,7 @@
 import type { TaskState } from './block.js'
 import type { CalendarDate } from '../calendar-names.js'
 import { dayString, parseDateValue } from '../date-value.js'
+import { present } from '../present'
 
 /**
  * Quick capture (W2, docs/plans/tabs-and-windows.md): a global key opens a
@@ -145,7 +146,7 @@ const SYMBOLS = new Set([')', '!', '@', '#', '$', '%', '^', '&', '*', '(', ':', 
  */
 export function acceleratorOf(keys: string): string | null {
   const parts = keys.split('+')
-  const key = keys.endsWith('++') ? '+' : parts.pop()!
+  const key = keys.endsWith('++') ? '+' : present(parts.pop())
   if (keys.endsWith('++')) parts.splice(parts.length - 2, 2)
   const mods: string[] = []
   if (parts.includes('Mod')) mods.push('CommandOrControl')

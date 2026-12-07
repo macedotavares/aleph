@@ -18,6 +18,7 @@ import type {
   ParsedFormula,
 } from '../types/formula.js'
 import { FormulaSyntaxError, lexFormula, readFormulaLink, type Token } from './lex.js'
+import { present } from '../present'
 
 const BINARY: Readonly<Record<string, number>> = {
   '=': 10,
@@ -43,7 +44,7 @@ export function splitFormula(text: string): { readonly name: string | null; read
   const spans = linkSpans(text)
   let s = 0
   for (let i = 0; i < text.length; i++) {
-    while (s < spans.length && spans[s]![1] <= i) s++
+    while (s < spans.length && present(spans[s])[1] <= i) s++
     const span = spans[s]
     if (span !== undefined && span[0] <= i && i < span[1]) {
       i = span[1] - 1
@@ -80,11 +81,11 @@ class Parser {
   constructor(private readonly tokens: readonly Token[]) {}
 
   peek(): Token {
-    return this.tokens[this.pos]!
+    return present(this.tokens[this.pos])
   }
 
   private next(): Token {
-    const token = this.tokens[this.pos]!
+    const token = present(this.tokens[this.pos])
     if (token.t !== 'end') this.pos++
     return token
   }

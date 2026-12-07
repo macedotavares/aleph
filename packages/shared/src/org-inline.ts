@@ -32,6 +32,7 @@ import {
   type InlinePiece,
   type OrgCodeMark,
 } from './org-code.js'
+import { present } from './present'
 
 /**
  * The styles, in the order the writer nests them, outermost first. Org reads
@@ -95,7 +96,7 @@ function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pie
       text = ''
     }
     const codeAt = (i: number, limit: number): Span | null => {
-      const c = s[i]!
+      const c = s.charAt(i)
       if (c === '`') {
         const j = s.indexOf('`', i + 1)
         if (j < 0 || j >= limit || j === i + 1 || isSpace(s[i + 1]) || isSpace(s[j - 1])) return null
@@ -123,7 +124,7 @@ function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pie
       return null
     }
     const emAt = (i: number): Span | null => {
-      const c = s[i]!
+      const c = s.charAt(i)
       if (!preAt(i) || i + 1 >= b || isSpace(s[i + 1])) return null
       for (let j = i + 2; j < b; j++) {
         const over = atomOver(j)
@@ -146,7 +147,7 @@ function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pie
         i = atom.end
         continue
       }
-      const c = s[i]!
+      const c = s.charAt(i)
       if (c === '=' && s[i + 1] === '=') {
         const span = highlightAt(i)
         if (span !== null) {
@@ -172,7 +173,7 @@ function scan(s: string, atoms: readonly Atom[], from = 0, to = s.length): { pie
         if (span !== null) {
           flush()
           spans.push(span)
-          parse(span.start + 1, span.end - 1, sortEmphasis([...em, BY_MARK[c]!]), true)
+          parse(span.start + 1, span.end - 1, sortEmphasis([...em, present(BY_MARK[c])]), true)
           i = span.end
           continue
         }
@@ -229,7 +230,7 @@ export function settleHighlight<T extends { kind: string; em?: readonly Emphasis
   const lit = (p: T | undefined) => p?.em?.includes('highlight') === true
   let k = 0
   while (k < out.length) {
-    if (!isLink(out[k]!)) {
+    if (!isLink(present(out[k]))) {
       k++
       continue
     }
@@ -239,7 +240,7 @@ export function settleHighlight<T extends { kind: string; em?: readonly Emphasis
     while (gap(out[b + 1])) b++
     const join = lit(out[a - 1]) && lit(out[b + 1])
     for (let x = a; x <= b; x++) {
-      const p = out[x]!
+      const p = present(out[x])
       const em = p.em ?? []
       if (join && !em.includes('highlight')) p.em = sortEmphasis([...em, 'highlight'])
       else if (!join && isLink(p) && em.includes('highlight')) p.em = em.filter(e => e !== 'highlight')
@@ -332,7 +333,7 @@ function unitsOf(pieces: readonly InlinePiece[]): Unit[] {
       if (p.text !== '') units.push({ kind: 'raw', text: p.text, em })
     } else {
       const t = p.text.replace(ZWSP_RE, '')
-      const lead = /^\s*/u.exec(t)![0]
+      const lead = t.slice(0, t.length - t.trimStart().length)
       const body = t.slice(lead.length).replace(/\s+$/u, '')
       chars(lead, em)
       if (body !== '') units.push({ kind: 'code', text: body, mark: p.mark, em: new Set(codeStyles(body, p.mark, em)) })
@@ -342,17 +343,17 @@ function unitsOf(pieces: readonly InlinePiece[]): Unit[] {
   for (const e of EMPHASES) {
     let k = 0
     while (k < units.length) {
-      if (!units[k]!.em.has(e)) {
+      if (!present(units[k]).em.has(e)) {
         k++
         continue
       }
       let end = k
-      while (end < units.length && units[end]!.em.has(e)) end++
+      while (end < units.length && present(units[end]).em.has(e)) end++
       let first = k
-      while (first < end && blank(units[first]!)) first++
+      while (first < end && blank(present(units[first]))) first++
       let last = end - 1
-      while (last >= first && blank(units[last]!)) last--
-      for (let x = k; x < end; x++) if (x < first || x > last) units[x]!.em.delete(e)
+      while (last >= first && blank(present(units[last]))) last--
+      for (let x = k; x < end; x++) if (x < first || x > last) present(units[x]).em.delete(e)
       k = end
     }
   }
@@ -389,14 +390,14 @@ export function writeInline(pieces: readonly InlinePiece[]): string {
     last = 'open'
   }
   const close = () => {
-    const top = stack.pop()!
+    const top = present(stack.pop())
     out += MARK[top.e]
     intended.push({ start: top.start, end: out.length, mark: MARK[top.e] })
     last = 'close'
   }
 
   for (let k = 0; k < units.length; k++) {
-    const u = units[k]!
+    const u = present(units[k])
     const below = stack.findIndex(x => !u.em.has(x.e))
     if (below >= 0) while (stack.length > below) close()
     const opening = EMPHASES.filter(e => u.em.has(e) && !stack.some(x => x.e === e))

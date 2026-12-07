@@ -223,8 +223,10 @@ export class CutTrace implements WriteTrace {
         out.levels.push(present(this.levels[e]))
         out.ids.push(this.ids[e] ?? null)
         out.full.push(this.under[e] === '')
-      } else if (last === null || !last.copyInto(out, this.ids[e]!, this.under[e]!, present(offsets[-1 - index]), present(this.levels[e]))) {
-        return null
+      } else {
+        const blockId = this.ids[e]
+        const parentId = this.under[e]
+        if (last === null || typeof blockId !== 'string' || typeof parentId !== 'string' || !last.copyInto(out, blockId, parentId, present(offsets[-1 - index]), present(this.levels[e]))) return null
       }
     }
     // Each heading where it says: its stars, and a space after them.
@@ -287,7 +289,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
       if (page === undefined || page.at !== i) {
         out.starts.push(present(base.starts[i]) + delta)
         out.levels.push(present(base.levels[i]))
-        out.ids.push(base.ids[i]!)
+        out.ids.push(base.ids[i] ?? null)
         out.full.push(present(base.full[i]))
         i++
         continue
@@ -300,7 +302,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
       for (let k = 0; k < n; k++) {
         out.starts.push(start + delta + present(cut.starts[k]))
         out.levels.push(present(cut.levels[k]))
-        out.ids.push(cut.ids[k]!)
+        out.ids.push(cut.ids[k] ?? null)
         out.full.push(present(cut.full[k]))
         if (same && (cut.ids[k] !== base.ids[i + k] || cut.levels[k] !== base.levels[i + k] || cut.full[k] !== base.full[i + k])) same = false
       }
@@ -501,7 +503,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
     for (let k = i; k < this.starts.length && (k === i || present(this.starts[k]) < end); k++) {
       into.starts.push(start + (present(this.starts[k]) - first) + delta * (k - i))
       into.levels.push(present(this.levels[k]) + delta)
-      into.ids.push(this.ids[k]!)
+      into.ids.push(this.ids[k] ?? null)
       into.full.push(present(this.full[k]))
     }
     return true
@@ -523,7 +525,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
 
   private parentOf(i: number): string | null {
     const up = present(this.ups[i])
-    return up === -1 ? this.node : this.ids[up]!
+    return up === -1 ? this.node : (this.ids[up] ?? null)
   }
 }
 

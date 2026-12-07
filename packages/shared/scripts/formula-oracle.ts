@@ -16,6 +16,7 @@ import {
   ORACLE_VALUES,
   type OracleCell,
 } from '../src/formula/oracle/corpus.js'
+import { present } from '../src/present'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const out = join(here, '../src/formula/oracle/oracle.json')
@@ -42,7 +43,7 @@ function translate(formula: string): string {
   return formula
     .replace(/@L(\d+)/gu, (_, n: string) => {
       const i = listNames.indexOf(`L${n}`)
-      const length = ORACLE_LISTS[`L${n}`]!.length
+      const length = present(ORACLE_LISTS[`L${n}`]).length
       return `[$Data.${column(i)}1:.${column(i)}${length}]`
     })
     .replace(/@V(\d+)/gu, (_, n: string) => `[$Values.A${valueNames.indexOf(`V${n}`) + 1}]`)
@@ -53,9 +54,9 @@ function build(): string {
   const longest = Math.max(...Object.values(ORACLE_LISTS).map((l) => l.length))
   const dataRows: string[] = []
   for (let r = 0; r < longest; r++) {
-    dataRows.push(`<table:table-row>${listNames.map((n) => cell(ORACLE_LISTS[n]![r] ?? null)).join('')}</table:table-row>`)
+    dataRows.push(`<table:table-row>${listNames.map((n) => cell(present(ORACLE_LISTS[n])[r] ?? null)).join('')}</table:table-row>`)
   }
-  const valueRows = valueNames.map((n) => `<table:table-row>${cell(ORACLE_VALUES[n]!)}</table:table-row>`)
+  const valueRows = valueNames.map((n) => `<table:table-row>${cell(ORACLE_VALUES[n] ?? null)}</table:table-row>`)
   const formulaRows = ORACLE_CORPUS.map(
     (e) => `<table:table-row><table:table-cell table:formula="${xml(`of:${translate(e.formula)}`)}"/></table:table-row>`,
   )
@@ -88,7 +89,7 @@ type Result =
 
 function attr(tag: string, name: string): string | undefined {
   const m = new RegExp(`${name}="([^"]*)"`, 'u').exec(tag)
-  return m === null ? undefined : unxml(m[1]!)
+  return m === null ? undefined : unxml(present(m[1]))
 }
 
 function result(row: string): Result {
@@ -102,10 +103,10 @@ function result(row: string): Result {
   if (type === 'date') {
     const v = attr(tag, 'office:date-value') ?? ''
     const [day, time] = v.split('T')
-    if (time === undefined) return { kind: 'date', day: day! }
+    if (time === undefined) return { kind: 'date', day: present(day) }
     const [h, m] = time.split(':').map(Number)
     const minutes = (h ?? 0) * 60 + (m ?? 0)
-    return minutes === 0 ? { kind: 'date', day: day! } : { kind: 'date', day: day!, minutes }
+    return minutes === 0 ? { kind: 'date', day: present(day) } : { kind: 'date', day: present(day), minutes }
   }
   return { kind: 'other', raw: tag }
 }
@@ -123,7 +124,7 @@ try {
   const oracle = {
     libreoffice: version,
     today: ORACLE_TODAY,
-    results: ORACLE_CORPUS.map((e, i) => ({ formula: e.formula, result: result(rows[i]!) })),
+    results: ORACLE_CORPUS.map((e, i) => ({ formula: e.formula, result: result(present(rows[i])) })),
   }
   writeFileSync(out, JSON.stringify(oracle, null, 1) + '\n')
   console.log(`${ORACLE_CORPUS.length} formulas computed by ${version}`)

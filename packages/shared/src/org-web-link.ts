@@ -7,6 +7,7 @@
 // (`escapeOrgLabel`), and ends at its first `]]`, as Org reads it.
 
 import { escapeOrgLabel, unescapeOrgLabel } from './org-label.js'
+import { present } from './present'
 
 /** The schemes a web link starts with: the ones a click can open. */
 const SCHEMES = ['https://', 'http://']
@@ -40,7 +41,7 @@ export function readWebLinkAt(s: string, i: number): WebLinkMatch | null {
   let j = start + scheme.length
   let slashes = 0
   for (; j < s.length; j++) {
-    const c = s[j]!
+    const c = present(s[j])
     if (c === '\n') return null
     if (c === '\\') {
       slashes++

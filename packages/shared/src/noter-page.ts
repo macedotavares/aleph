@@ -1,3 +1,4 @@
+import { present } from './present'
 // A clipping's place in its PDF (MD2, docs/plans/media-figures.md), kept as
 // org-noter writes a note's location in `:NOTER_PAGE:`: the page alone
 // (`3`); the page and the height down it as a fraction of the page
@@ -41,14 +42,14 @@ export function noterPage(value: string | null | undefined): NoterPlace | null {
   m = PAGE_TOP.exec(value)
   if (m !== null) {
     const page = Number(m[1])
-    const top = fraction(m[2]!)
+    const top = fraction(present(m[2]))
     return page >= 1 && top !== null ? { page, top, left: null } : null
   }
   m = PAGE_TOP_LEFT.exec(value)
   if (m !== null) {
     const page = Number(m[1])
-    const top = fraction(m[2]!)
-    const left = fraction(m[3]!)
+    const top = fraction(present(m[2]))
+    const left = fraction(present(m[3]))
     return page >= 1 && top !== null && left !== null ? { page, top, left } : null
   }
   return null

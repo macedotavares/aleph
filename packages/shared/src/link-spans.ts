@@ -10,6 +10,7 @@
 
 import { closingOfLabel } from './org-label.js'
 import { readWebLinkAt } from './org-web-link.js'
+import { present } from './present'
 
 /** Where a bare address starts: a scheme or `www.`, with no letter or digit before it. */
 const BARE = /(?:https?:\/\/|www\.)/iy
@@ -31,9 +32,9 @@ export function linkSpans(content: string): Array<[number, number]> {
       }
     } else if (content[i] === 'h' || content[i] === 'H' || content[i] === 'w' || content[i] === 'W') {
       BARE.lastIndex = i
-      if (BARE.test(content) && (i === 0 || !WORD_CHAR.test(content[i - 1]!))) {
+      if (BARE.test(content) && (i === 0 || !WORD_CHAR.test(present(content[i - 1])))) {
         let end = i
-        while (end < content.length && !/[\s<>]/u.test(content[end]!)) end++
+        while (end < content.length && !/[\s<>]/u.test(present(content[end]))) end++
         end = i + content.slice(i, end).replace(TRAILING, '').length
         spans.push([i, end])
         i = end

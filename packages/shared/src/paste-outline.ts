@@ -1,3 +1,4 @@
+import { present } from './present'
 // A paste of text from outside Aleph, read for its rows
 // (docs/plans/rows-on-the-clipboard.md, §4).
 //
@@ -59,7 +60,7 @@ export function pasteHasStructure(text: string): boolean {
   const ls = lines(text)
   if (ls.length < 2) return false
   if (pasteIsOrg(text)) return true
-  const first = indentOf(ls[0]!)
+  const first = indentOf(present(ls[0]))
   return ls.some((l, i) => (i > 0 && indentOf(l) > first) || LIST_ITEM.test(l.trimStart()) || MD_HEADING.test(l))
 }
 
@@ -80,7 +81,7 @@ export function parseOutlineText(text: string): OutlineNode[] {
     let level = 0
     let task: OutlineNode['task'] = null
     if (heading !== null) {
-      level = heading[1]!.length
+      level = present(heading[1]).length
       body = body.slice(heading[0].length)
     } else {
       const item = LIST_ITEM.exec(body)
@@ -94,12 +95,12 @@ export function parseOutlineText(text: string): OutlineNode[] {
     const node: OutlineNode = { text: body.trim(), task, children: [] }
     if (level > 0) {
       // A heading closes everything back to a heading above its level.
-      while (stack.length > 0 && (stack[stack.length - 1]!.heading === 0 || stack[stack.length - 1]!.heading >= level)) {
+      while (stack.length > 0 && (present(stack[stack.length - 1]).heading === 0 || present(stack[stack.length - 1]).heading >= level)) {
         stack.pop()
       }
     } else {
       // A line closes lines at its indent or deeper, never a heading.
-      while (stack.length > 0 && stack[stack.length - 1]!.heading === 0 && stack[stack.length - 1]!.indent >= indent) {
+      while (stack.length > 0 && present(stack[stack.length - 1]).heading === 0 && present(stack[stack.length - 1]).indent >= indent) {
         stack.pop()
       }
     }

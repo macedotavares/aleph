@@ -294,7 +294,7 @@ export function joinFolder(files: ReadonlyMap<string, string>): JoinedFolder {
     const title = ANCHOR_LABELS[id] ?? ''
     if (id === HOME_BLOCK_ID) {
       // Its preamble went before Root, as the one text holds it.
-      out.push('**', home!.own, deeper(cut(text ?? '').body, 2))
+      out.push('**', present(home, 'the home text').own, deeper(cut(text ?? '').body, 2))
     } else if (id === LIBRARY_BLOCK_ID) {
       node(text, 2, title, id, () => {
         for (const month of library) {
