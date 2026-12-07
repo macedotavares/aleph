@@ -6631,6 +6631,9 @@
     },
     "@vitest/expect-expect": {
       "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 8
     }
   },
   "packages/desktop/electron/preload/index.ts": {

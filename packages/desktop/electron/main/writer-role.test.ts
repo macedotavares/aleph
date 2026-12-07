@@ -26,7 +26,7 @@ import { blobId, hashText, readOrgFileRecords } from './org-file-state.js'
 import { LastWritten } from './workspace-folder.js'
 import { getBlockView } from './services/views.js'
 import { settingsFromIndex, writeSettingsToIndex } from './workspace-settings.js'
-import { LIBRARY_BLOCK_ID, placeGroup, present, type WorkspaceSettings } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, placeGroup, type WorkspaceSettings } from '@aleph/shared'
 import { HOME_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } from '@aleph/org'
 import { WriteLine } from './services/write-line.js'
 import { holderLabels } from '../../test-support/org-text.js'
@@ -73,7 +73,7 @@ async function computer(name: string): Promise<WorkspaceSession> {
   return s
 }
 
-const ctxOf = (s: WorkspaceSession) => present(s.getCtx())
+const ctxOf = (s: WorkspaceSession) => s.getCtx()!
 const contentOf = (s: WorkspaceSession, id: string) =>
   ctxOf(s).db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string | undefined
 const idsOf = (s: WorkspaceSession, content: string) =>
@@ -411,7 +411,7 @@ describe('two computers cut off from each other', () => {
       // first, as from a computer asleep, and takes the role; the first,
       // hearing nothing either, keeps it.
       sync.up = false
-      const device = join('.aleph', 'devices', present(first), 'device.json')
+      const device = join('.aleph', 'devices', first!, 'device.json')
       const quiet = JSON.parse(readFileSync(join(dirs[1], device), 'utf8')) as { seen: number }
       sync.arrive(1, device, Buffer.from(JSON.stringify({ ...quiet, seen: Date.now() - ROLE_STALE_MS - 5000 })))
       await until(() => b.writesFiles())
@@ -654,8 +654,8 @@ describe('one History (EA13c)', () => {
     return s
   }
   const committed = async (s: WorkspaceSession) => {
-    present(ctxOf(s).history).commitPending()
-    await present(ctxOf(s).history).settled()
+    ctxOf(s).history!.commitPending()
+    await ctxOf(s).history!.settled()
   }
 
   it('the writer’s versions reach the other at the handover, which continues them on one line; the other commits none', async () => {
@@ -671,7 +671,7 @@ describe('one History (EA13c)', () => {
     await until(() => b.writesFiles() && !a.writesFiles())
     const handedOver = mainOf('a')
     // The branch follows the writer's version on History's chain (E103).
-    await present(ctxOf(b).history).settled()
+    await ctxOf(b).history!.settled()
     expect(onLine('b', handedOver)).toBe(true)
     await until(() => file().includes('Version two, on the second'))
     await committed(b)
@@ -684,7 +684,7 @@ describe('one History (EA13c)', () => {
     // And back: the first holds the second's versions before it writes.
     typeOn(a, NOTE, 'Version three, on the first')
     await until(() => a.writesFiles() && !b.writesFiles())
-    await present(ctxOf(a).history).settled()
+    await ctxOf(a).history!.settled()
     expect(onLine('a', mainOf('b'))).toBe(true)
     await until(() => file().includes('Version three, on the first'))
     await committed(a)
@@ -721,8 +721,8 @@ describe('one History (EA13c)', () => {
     await until(() => file().includes('Version two, on the second'))
     await committed(b)
     expect(await heldUntil(() => typeOn(a, NOTE, 'Version three, on the first'), () => a.writesFiles() && !b.writesFiles())).toBeLessThan(250)
-    await present(ctxOf(a).history).settled()
-    await present(ctxOf(b).history).settled()
+    await ctxOf(a).history!.settled()
+    await ctxOf(b).history!.settled()
     // One line: the first holds every version the second made, and no hand-over kept a line apart.
     expect(onLine('a', mainOf('b'))).toBe(true)
     expect([...kept('a'), ...kept('b')].filter(r => !met.has(r))).toEqual([])
