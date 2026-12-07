@@ -36,7 +36,7 @@ import { changedOutside, reloadInSlices, rowsToChange } from '../../../test-supp
 import { ChangeSets } from '../change-sets.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { addTag, removeTag } from './blocks.js'
+import { addTag, removeTag } from './tag-edits.js'
 import { createBlock, updateBlock } from './block-edits.js'
 import { addPropertyValue } from './block-properties.js'
 import { updatePropertyDefinition } from './property-definitions.js'

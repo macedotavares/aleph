@@ -51,7 +51,7 @@ import {
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
 import { runSteps } from './write-line.js'
-import { addTag } from './blocks.js'
+import { addTag } from './tag-edits.js'
 import { resolveTagForTemplateBlock, syncTagTemplate } from './tag-blocks.js'
 import { blockLabel } from './code-blocks.js'
 import { canonicalizeContentLinks } from './canonical.js'

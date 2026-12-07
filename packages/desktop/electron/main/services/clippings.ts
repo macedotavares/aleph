@@ -13,7 +13,7 @@ import {
   type Clipping,
   type NoterPlace,
 } from '@aleph/shared'
-import { addTag } from './blocks.js'
+import { addTag } from './tag-edits.js'
 import { createBlock } from './block-edits.js'
 import { getClippingsTag } from './tag-clippings.js'
 import { AppError, type Ctx } from './context.js'

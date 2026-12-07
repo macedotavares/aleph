@@ -17,7 +17,8 @@ import {
   type CaptureDraft,
 } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
-import { addTag, getOrCreateDate, getOrCreateToday } from './blocks.js'
+import { getOrCreateDate, getOrCreateToday } from './blocks.js'
+import { addTag } from './tag-edits.js'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
 import { getChildren } from './placements.js'
 import { applyChildTags } from './tag-children.js'

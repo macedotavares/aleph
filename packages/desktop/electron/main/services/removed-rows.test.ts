@@ -15,7 +15,7 @@ import { HOME, PERSON, PROJECT, SOURCE } from '../../../test-support/writer-work
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { renderWorkspace } from '../org-sync/sync.js'
-import { addTag } from './blocks.js'
+import { addTag } from './tag-edits.js'
 import { createBlock, setBlockNote } from './block-edits.js'
 import type { Ctx } from './context.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'

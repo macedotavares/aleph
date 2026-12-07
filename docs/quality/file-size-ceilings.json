@@ -17,7 +17,7 @@
     "packages/desktop/electron/main/org-sync/serialize-data.ts": 1278,
     "packages/desktop/electron/main/services/blocks.ts": 4081,
     "packages/desktop/electron/main/services/graph-kept.ts": 1162,
-    "packages/desktop/electron/main/services/outline-edit.test.ts": 1853,
+    "packages/desktop/electron/main/services/outline-edit.test.ts": 1854,
     "packages/desktop/electron/main/services/placements.ts": 3044,
     "packages/desktop/electron/main/services/search.ts": 1689,
     "packages/desktop/src/App.tsx": 1509,

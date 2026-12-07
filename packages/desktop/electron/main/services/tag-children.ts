@@ -13,7 +13,7 @@
 import type { Database } from 'better-sqlite3'
 import { TAGS_BLOCK_ID } from '@aleph/org'
 import type { NamedTag } from '@aleph/shared'
-import { addTag } from './blocks.js'
+import { addTag } from './tag-edits.js'
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { loadTagByName } from './tag-lineage.js'

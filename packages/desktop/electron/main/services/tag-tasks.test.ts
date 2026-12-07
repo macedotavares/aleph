@@ -14,7 +14,7 @@ import { generateKeyBetween } from '@aleph/shared'
 import {
   addTag,
   removeTag,
-} from './blocks.js'
+} from './tag-edits.js'
 import { createBlock, setTaskState, updateBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties, removePropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'

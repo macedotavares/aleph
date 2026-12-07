@@ -11,7 +11,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { addTag } from './blocks.js'
+import { addTag } from './tag-edits.js'
 import { executeSearchQuery } from './search.js'
 import { getSearchQuery, setSearchQuery } from './search-queries.js'
 

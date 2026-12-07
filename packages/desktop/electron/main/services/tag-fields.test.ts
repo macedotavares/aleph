@@ -18,7 +18,7 @@ import { saveFolder, writeFolderText } from '../org-sync/test-support.js'
 import {
   addTag,
   removeTag,
-} from './blocks.js'
+} from './tag-edits.js'
 import { createBlock, updateBlock } from './block-edits.js'
 import { addTagProperty, getTagSchema, removeSchemaProperty, removeTagProperty, reorderTagProperties } from './tag-schema.js'
 import { syncTagTemplate } from './tag-blocks.js'

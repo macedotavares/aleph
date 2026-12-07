@@ -48,11 +48,9 @@ import { renderWorkspace } from './org-sync/sync.js'
 import { renderTrash } from './org-sync/trash-render.js'
 import type { Ctx } from './services/context.js'
 import {
-  addTag,
   getOrCreateDate,
-  removeTag,
-  renameTag,
 } from './services/blocks.js'
+import { addTag, removeTag, renameTag } from './services/tag-edits.js'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './services/block-edits.js'
 import { addTagProperty, removeTagProperty, updateTagPropertyRequired } from './services/tag-schema.js'
 import { syncTagTemplate } from './services/tag-blocks.js'

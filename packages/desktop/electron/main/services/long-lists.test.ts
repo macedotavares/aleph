@@ -13,7 +13,7 @@ import type { Database } from 'better-sqlite3'
 import { generateKeyBetween, TAGS_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
-import { deleteTag } from './blocks.js'
+import { deleteTag } from './tag-edits.js'
 import { getChildren } from './placements.js'
 
 /** Past SQLite's 32,766 parameters. */

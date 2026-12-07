@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { newBlockId, type WorkspaceOp } from '@aleph/shared'
-import { addTag, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/blocks.js'
+import { addTag, removeTag, putTagBackOnBlocks, removeTagFromBlocks } from '../electron/main/services/tag-edits.js'
 import { createBlock, setTaskState, setBlockNote, updateBlock } from '../electron/main/services/block-edits.js'
 import { addTagProperty, reorderTagProperties } from '../electron/main/services/tag-schema.js'
 import { findOrCreateTagBlock } from '../electron/main/services/tag-blocks.js'

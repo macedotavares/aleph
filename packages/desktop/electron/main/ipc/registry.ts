@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as tagEdits from '../services/tag-edits.js'
 import * as blockEdits from '../services/block-edits.js'
 import * as tagSchema from '../services/tag-schema.js'
 import * as tagBlocks from '../services/tag-blocks.js'
@@ -130,19 +131,19 @@ const UNCHECKED: Record<string, Handler> = {
   set_block_note: (c, x) => blockEdits.setBlockNote(c, a(x, 'id'), a(x, 'note')),
   set_task_state: (c, x) => blockEdits.setTaskState(c, a(x, 'id'), a(x, 'state')),
   get_block_tags: (c, x) => tagBlocks.getBlockTags(c, a(x, 'blockId')),
-  add_tag: (c, x) => blocks.addTag(c, a(x, 'blockId'), a(x, 'tag')),
-  remove_tag: (c, x) => blocks.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
-  rename_tag: (c, x) => blocks.renameTag(c, a(x, 'oldName'), a(x, 'newName')),
-  delete_tag: (c, x) => blocks.deleteTag(c, a(x, 'tag')),
+  add_tag: (c, x) => tagEdits.addTag(c, a(x, 'blockId'), a(x, 'tag')),
+  remove_tag: (c, x) => tagEdits.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
+  rename_tag: (c, x) => tagEdits.renameTag(c, a(x, 'oldName'), a(x, 'newName')),
+  delete_tag: (c, x) => tagEdits.deleteTag(c, a(x, 'tag')),
   // A tag's delete redone and undone, a call each (EA15b part 3).
-  remove_tag_from_blocks: (c, x) => blocks.removeTagFromBlocks(c, a(x, 'tag'), a(x, 'blockIds')),
-  put_tag_back_on_blocks: (c, x) => blocks.putTagBackOnBlocks(c, a(x, 'tag'), a(x, 'items')),
+  remove_tag_from_blocks: (c, x) => tagEdits.removeTagFromBlocks(c, a(x, 'tag'), a(x, 'blockIds')),
+  put_tag_back_on_blocks: (c, x) => tagEdits.putTagBackOnBlocks(c, a(x, 'tag'), a(x, 'items')),
   // Replace a tag with another: the merge, one write (docs/plans/tag-deletion.md).
   replace_tag: (c, x) => tagReplace.replaceTag(c, a(x, 'old'), a(x, 'next')),
   clear_template_marks: (c, x) => tagReplace.clearTemplateMarks(c, a<string[]>(x, 'blockIds')),
   restore_template_marks: (c, x) => tagReplace.restoreTemplateMarks(c, a<ClearedTemplateMark[]>(x, 'marks')),
   unbind_typed_field_row: (c, x) => typedFieldRows.unbindTypedFieldRow(c, a(x, 'bound')),
-  get_tag_usage: (c, x) => blocks.getTagUsage(c, a(x, 'tag')),
+  get_tag_usage: (c, x) => tagEdits.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => tagBlocks.getOrCreateTagBlock(c, a(x, 'tag')),
   list_tag_colors: c => tagColors.listTagColors(c),
   get_link_tags: (c, x) => rowFacts.linkTags(c, a(x, 'ids')),

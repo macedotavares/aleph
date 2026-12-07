@@ -15,7 +15,7 @@ import type { Ctx } from './context.js'
 import {
   addTag,
   removeTag,
-} from './blocks.js'
+} from './tag-edits.js'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { addPropertyValue, removePropertyValue } from './block-properties.js'

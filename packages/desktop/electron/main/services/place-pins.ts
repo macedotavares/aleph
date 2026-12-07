@@ -22,7 +22,7 @@ import { LIBRARY_BLOCK_ID, type EntriesList, type ListWindow, type MapPin, type 
 import { statement } from '../db/statements.js'
 import { restTriggers } from '../db/triggers.js'
 import type { Ctx } from './context.js'
-import { ownFieldId } from './own-roles.js'
+import { ownFieldId } from './own-role-reads.js'
 
 /** Bits of `how`. */
 const MADE = 1

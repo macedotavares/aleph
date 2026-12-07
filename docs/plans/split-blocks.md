@@ -257,6 +257,15 @@ seam:
    in the seam's commit, and `tag-containers.ts` keeps `addTagSlotRow`, the
    one gesture that writes through `createBlock`. The loop goes: 45 cycles
    to 40, none re-recorded, and `blocks.ts` is 800 lines.
+   Seam 15 would have kept three loops through `own-roles.ts`, two of them
+   on new edges: it took `addTag` from the new file, and `place-pins.ts`
+   read a field's role from it. The reads of which tag or field carries a
+   role (`ownTagBlock`, `ownTagName`, `ownFieldId`) move to the leaf
+   `own-role-reads.ts` in the seam's commit, and `own-roles.ts` keeps the
+   writes that give roles. The three loops go: 40 cycles to 37, none
+   re-recorded. `blocks.ts` is 359 lines: the re-exports for the held
+   files, the reads and counts of seam 5, and the Calendar's dates of
+   seam 3.
 7. What is left, since each seam moves its own importers (2026-12-07): a seam
    that waited for a held file, the importers of seam 2's `rewriteFilterField`,
    `blocks.ts` gone, and the docs that link its lines pointed at the new files: `docs/test-audit.md` (15 links),
