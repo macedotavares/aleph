@@ -912,28 +912,23 @@ export class SerializeModel {
     if (properties.length > 0) this.data.propertyValues.set(holder, properties)
     else this.data.propertyValues.delete(holder)
 
-    // `:HIDDEN:`. A mark on a definition the file leaves out (one in the
-    // trash) is not written, since its key would name nothing.
-    const hidden: string[] = []
-    for (const propertyId of this.hiddenOf.get(holder) ?? []) {
-      const name = g.propDefNames.get(propertyId)
-      if (name !== undefined) hidden.push(propertyDrawerKey(propertyId, name, g.slugIndex))
-    }
+    // `:HIDDEN:`, each field by `fieldKey`: one in the trash by its id (backlog #1376).
+    const hidden = (this.hiddenOf.get(holder) ?? []).flatMap(id => this.fieldKey(g, id) ?? [])
     if (hidden.length > 0) this.data.hiddenFields.set(holder, hidden)
     else this.data.hiddenFields.delete(holder)
 
-    // The view's lines (V1). A field the file leaves out names nothing, so
-    // its sort or group isn't written.
+    // The view's lines (V1), each field by `fieldKey`. A field gone for good
+    // names nothing, so its sort or group isn't written.
     const view = this.viewOf.get(holder)
-    const lines =
-      view === undefined
-        ? null
-        : viewDrawerValues(view, (propertyId) => {
-            const name = g.propDefNames.get(propertyId)
-            return name === undefined ? null : propertyDrawerKey(propertyId, name, g.slugIndex)
-          })
+    const lines = view === undefined ? null : viewDrawerValues(view, id => this.fieldKey(g, id))
     if (lines !== null) this.data.views.set(holder, lines)
     else this.data.views.delete(holder)
+  }
+
+  /** A hidden mark's or a view's key for a field: a live one's drawer key, one in the trash's `prop@<id>` (#1376), none for one gone. */
+  private fieldKey(g: Globals, id: string): string | null {
+    const name = g.propDefNames.get(id)
+    return name !== undefined ? propertyDrawerKey(id, name, g.slugIndex) : g.trashedDefIds.has(id) ? `prop@${id}` : null
   }
 
   /**

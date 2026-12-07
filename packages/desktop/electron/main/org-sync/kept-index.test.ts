@@ -466,17 +466,19 @@ describe('an index opened without a load is the one a rebuild makes', () => {
   })
 
   it('after a hidden field\'s definition goes to the trash, by a rebuild', () => {
+    let rating = ''
     const { path, kept, rebuilt } = session(ctx => {
       // A field of its own: trashing `status`, which #task's checkbox maps
       // onto, settles its task setting only at the second save (TASKS.md).
-      const rating = createPropertyDefinition(ctx, 'rating', 'free', false)
-      addTagProperty(ctx, 'task', rating.id)
-      hideBlockField(ctx, WRITE, rating.id)
-      deletePropertyDefinition(ctx, rating.id)
+      rating = createPropertyDefinition(ctx, 'rating', 'free', false).id
+      addTagProperty(ctx, 'task', rating)
+      hideBlockField(ctx, WRITE, rating)
+      deletePropertyDefinition(ctx, rating)
     })
+    // The binding to the field in the trash rebuilds (EA4); the mark stays, named by the field's id (backlog #1376).
     expect(path).toBe('rebuilt')
     expectSame(kept, rebuilt)
-    expect(kept.hidden).toEqual([])
+    expect(kept.hidden).toEqual([`${WRITE} hides ${rating}`])
   })
 
   it('after a value takes children (FD5)', () => {
@@ -495,38 +497,44 @@ describe('an index opened without a load is the one a rebuild makes', () => {
   })
 
   it('after views set, and the field one sorts by goes to the trash (V1)', () => {
+    let rating = ''
     const { kept, rebuilt } = session(ctx => {
-      const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
-      setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating.id, desc: true }, groupPropertyId: STATUS, hideDone: true, showFields: null, showPath: false })
-      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating.id, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
-      deletePropertyDefinition(ctx, rating.id)
+      rating = createPropertyDefinition(ctx, 'rating', 'number', false).id
+      setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating, desc: true }, groupPropertyId: STATUS, hideDone: true, showFields: null, showPath: false })
+      setBlockView(ctx, HOME, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
+      deletePropertyDefinition(ctx, rating)
     })
     expectSame(kept, rebuilt)
-    // The group and the filter stay; the sort and the view sorted alone go.
+    // Both views stay whole: the files name the field in the trash by its id (backlog #1376).
     // The Library's is its default, which no file holds (EA12c).
     expect(kept.views).toEqual([
       LIBRARY_VIEW,
-      { block_id: PROJECT, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: STATUS, hide_done: 1, show_fields: null, show_path: 0 },
-    ])
+      { block_id: HOME, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: null, show_path: 0 },
+      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: STATUS, hide_done: 1, show_fields: null, show_path: 0 },
+    ].sort((a, b) => (a.block_id < b.block_id ? -1 : 1)))
   })
 
   it('after a list shows fields, and one it shows goes to the trash (:SHOW:)', () => {
+    let rating = ''
+    let tempo = ''
     const { kept, rebuilt } = session(ctx => {
-      const rating = createPropertyDefinition(ctx, 'rating', 'number', false)
-      const tempo = createPropertyDefinition(ctx, 'tempo', 'number', false)
+      rating = createPropertyDefinition(ctx, 'rating', 'number', false).id
+      tempo = createPropertyDefinition(ctx, 'tempo', 'number', false).id
       // Sorted by rating, showing tempo alone: rating's own place hidden.
-      setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating.id, desc: false }, groupPropertyId: null, hideDone: false, showFields: [tempo.id], showPath: false })
+      setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: rating, desc: false }, groupPropertyId: null, hideDone: false, showFields: [tempo], showPath: false })
       // Showing status and rating, with paths.
-      setBlockView(ctx, HOME, { sort: null, groupPropertyId: null, hideDone: false, showFields: [STATUS, rating.id], showPath: true })
-      // Hiding the sort's own field, which then goes.
-      setBlockView(ctx, PERSON, { sort: { by: 'field', propertyId: rating.id, desc: true }, groupPropertyId: null, hideDone: false, showFields: [], showPath: false })
-      deletePropertyDefinition(ctx, rating.id)
+      setBlockView(ctx, HOME, { sort: null, groupPropertyId: null, hideDone: false, showFields: [STATUS, rating], showPath: true })
+      // Hiding the sort's own field.
+      setBlockView(ctx, PERSON, { sort: { by: 'field', propertyId: rating, desc: true }, groupPropertyId: null, hideDone: false, showFields: [], showPath: false })
+      deletePropertyDefinition(ctx, rating)
     })
     expectSame(kept, rebuilt)
+    // Every view stays whole: the files name the field in the trash by its id (backlog #1376).
     expect(kept.views).toEqual([
       LIBRARY_VIEW,
-      { block_id: HOME, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([STATUS]), show_path: 1 },
-      { block_id: PROJECT, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: expect.stringMatching(/^\["[^"]+"\]$/), show_path: 0 },
+      { block_id: HOME, sort_by: null, sort_property_id: null, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([STATUS, rating]), show_path: 1 },
+      { block_id: PERSON, sort_by: 'field', sort_property_id: rating, sort_desc: 1, group_property_id: null, hide_done: 0, show_fields: '[]', show_path: 0 },
+      { block_id: PROJECT, sort_by: 'field', sort_property_id: rating, sort_desc: 0, group_property_id: null, hide_done: 0, show_fields: JSON.stringify([tempo]), show_path: 0 },
     ].sort((a, b) => (a.block_id < b.block_id ? -1 : 1)))
   })
 

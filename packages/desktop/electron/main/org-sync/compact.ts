@@ -17,8 +17,9 @@
 // line for it. A row a tag stopped binding reads "No tag gives this field any more"
 // while the session runs; the file holds its value as a plain one, which a
 // load reads back as ad hoc. A field typed by hand stays ad hoc when a tag
-// binding it arrives later, where a load makes it the tag's. And a hidden
-// mark on a definition in the trash is not written (`settleFieldSources`).
+// binding it arrives later, where a load makes it the tag's. A hidden mark or
+// a view naming a definition in the trash is written by its id and kept; one
+// naming a definition gone for good goes (`settleFieldSources`, backlog #1376).
 //
 // Some blocks drive the rows of others: a property definition (every value
 // and binding naming it), a tag block (its colour, its Extends, its task
@@ -180,15 +181,14 @@ export function compactUnwritten(db: Database, ids: readonly string[], now: numb
 /**
  * Each field's row as a load of the file would give it: a row with no value
  * is not in the file, so it goes; a row's source is `tag` when a tag of its
- * block binds it and `adhoc` otherwise; a hidden mark on a definition the
- * file leaves out goes. The rows are the ones the last session's writes
+ * block binds it and `adhoc` otherwise; a hidden mark on a definition gone
+ * for good goes, and one in the trash stays, as its file names it by its id. The rows are the ones the last session's writes
  * logged (`settleOwedFields`, EA15b part 6).
  */
 export function settleFieldSources(db: Database): void {
   settleOwedFields(db)
   db.prepare(
-    'DELETE FROM block_hidden_fields WHERE property_id IN (SELECT block_id FROM trash) ' +
-      'OR property_id NOT IN (SELECT id FROM property_definitions)',
+    'DELETE FROM block_hidden_fields WHERE property_id NOT IN (SELECT id FROM property_definitions)',
   ).run()
   // A Template row taken out of a block names a row in the index, as a load
   // of the files reads it (docs/plans/template-rows-you-delete.md).
@@ -218,26 +218,23 @@ export function settleSearchQueries(db: Database): void {
 }
 
 /**
- * A view as the file keeps it (V1): a field the file leaves out (a
- * definition in the trash, or gone) is named by nothing, so the sort or the
- * group on it goes, and so does its place among the fields the rows show;
- * a shown list left equal to the default is the default, and a view left
- * with nothing goes too.
+ * A view as the file keeps it (V1): a field gone for good is named by
+ * nothing, so the sort or the group on it goes, and so does its place among
+ * the fields the rows show; a shown list left equal to the default is the
+ * default, and a view left with nothing goes too. A field in the trash stays,
+ * as the file names it by its id (backlog #1376).
  */
 function settleViews(db: Database): void {
-  const gone = (col: string) =>
-    `${col} IS NOT NULL AND (${col} IN (SELECT block_id FROM trash) OR ${col} NOT IN (SELECT id FROM property_definitions))`
+  const gone = (col: string) => `${col} IS NOT NULL AND ${col} NOT IN (SELECT id FROM property_definitions)`
   db.prepare(`UPDATE block_views SET sort_by = NULL, sort_property_id = NULL, sort_desc = 0 WHERE ${gone('sort_property_id')} OR (sort_by = 'field' AND sort_property_id IS NULL)`).run()
   db.prepare(`UPDATE block_views SET group_property_id = NULL WHERE ${gone('group_property_id')}`).run()
-  const live = db
-    .prepare('SELECT 1 FROM property_definitions WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)')
-    .pluck()
+  const defined = db.prepare('SELECT 1 FROM property_definitions WHERE id = ?').pluck()
   const setShown = db.prepare('UPDATE block_views SET show_fields = ? WHERE block_id = ?')
   for (const r of db
     .prepare('SELECT block_id, sort_by, sort_property_id, show_fields FROM block_views WHERE show_fields IS NOT NULL')
     .all() as Array<{ block_id: string; sort_by: string | null; sort_property_id: string | null; show_fields: string }>) {
     const sort = r.sort_by === 'field' && r.sort_property_id !== null ? { by: 'field' as const, propertyId: r.sort_property_id, desc: false } : null
-    const fields = (readShowFields(r.show_fields) ?? []).filter(id => live.get(id) !== undefined)
+    const fields = (readShowFields(r.show_fields) ?? []).filter(id => defined.get(id) !== undefined)
     const settled = withShowSettled({ sort, showFields: fields }).showFields
     const json = settled === null ? null : JSON.stringify(settled)
     if (json !== r.show_fields) setShown.run(json, r.block_id)

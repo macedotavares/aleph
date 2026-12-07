@@ -81,7 +81,6 @@ import {
   parsePreamble,
   parseTrashPlace,
   readInPart,
-  resolveDrawerKey,
   yearFile,
   type OrgBlock,
   type PartRead,
@@ -361,11 +360,11 @@ function sameNames(x: ReadonlyMap<string, string>, y: ReadonlyMap<string, string
 /** Whether a heading's drawer keys (its values, hidden fields and view) name other fields under `y`. */
 function keysReadDifferently(h: OrgBlock, x: FieldLookups, y: FieldLookups): boolean {
   const named = (l: FieldLookups, id: string | null) => (id === null ? null : `${id} ${l.propDefNames.get(id) ?? l.trashedDefNames.get(id) ?? ''}`)
-  // A value's key names a live definition, or one in the trash by its id (`fieldOfKey`); a hidden mark names a live one alone.
-  if (h.properties.some(([k]) => named(x, fieldOfKey(x, k)) !== named(y, fieldOfKey(y, k)))) return true
-  if (h.hiddenKeys.some(k => named(x, resolveDrawerKey(k, x.propDefIds, x.propSlugToIds)) !== named(y, resolveDrawerKey(k, y.propDefIds, y.propSlugToIds)))) return true
+  // A value's, a hidden mark's and a view's key name a live definition, or one in the trash by its id (`fieldOfKey`).
+  const reads = (k: string) => named(x, fieldOfKey(x, k)) !== named(y, fieldOfKey(y, k))
+  if (h.properties.some(([k]) => reads(k)) || h.hiddenKeys.some(reads)) return true
   if (h.viewSort === null && h.viewGroup === null && h.viewShow === null) return false
-  const view = (l: FieldLookups) => JSON.stringify(readDrawerView(h, key => resolveDrawerKey(key, l.propDefIds, l.propSlugToIds)))
+  const view = (l: FieldLookups) => JSON.stringify(readDrawerView(h, key => fieldOfKey(l, key)))
   return view(x) !== view(y)
 }
 
