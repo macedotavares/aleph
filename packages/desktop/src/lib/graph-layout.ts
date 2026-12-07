@@ -131,8 +131,8 @@ export interface Job {
 export function layoutMap(xs: ArrayLike<number>, ys: ArrayLike<number>, nodes: ArrayLike<number>, maxSide: number): LayoutMap {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (let k = 0; k < nodes.length; k++) {
-    const i = nodes[k]!
-    const x = xs[i]!, y = ys[i]!
+    const i = Number(nodes[k])
+    const x = Number(xs[i]), y = Number(ys[i])
     if (x < x0) x0 = x
     if (x > x1) x1 = x
     if (y < y0) y0 = y
@@ -540,7 +540,7 @@ export class GpuLayout {
     this.pendingWarm = null
     this.map = layoutMap(this.scene.x, this.scene.y, run.nodes, this.maxSide())
     const index = new Int32Array(this.scene.count).fill(-1)
-    for (let k = 0; k < run.nodes.length; k++) index[run.nodes[k]!] = k
+    for (let k = 0; k < run.nodes.length; k++) index[Number(run.nodes[k])] = k
     this.copies = this.layer.layoutNodes(index)
     const version = this.version
     void this.simulation(this.map.side).then(sim => {
@@ -638,8 +638,8 @@ export class GpuLayout {
     if (sim === null || this.ending || (!this.loaded && this.loading.length === 0)) return true
     if (this.holding) return false
     const gl = this.gl
-    if (this.fences.length >= FRAMES_QUEUED) {
-      const oldest = this.fences[0]!
+    const oldest = this.fences.length >= FRAMES_QUEUED ? this.fences[0] : undefined
+    if (oldest !== undefined) {
       if (gl.getSyncParameter(oldest, gl.SYNC_STATUS) !== gl.SIGNALED) {
         this.waited++
         return true
@@ -808,10 +808,10 @@ export class GpuLayout {
     const positions = new Float32Array(2 * n)
     const sizes = new Float32Array(n)
     for (let k = 0; k < n; k++) {
-      const i = run.nodes[k]!
-      positions[2 * k] = (this.scene.x[i]! - cx) * scale + side / 2
-      positions[2 * k + 1] = (this.scene.y[i]! - cy) * scale + side / 2
-      sizes[k] = 2 * run.radii[k]! * scale
+      const i = Number(run.nodes[k])
+      positions[2 * k] = (Number(this.scene.x[i]) - cx) * scale + side / 2
+      positions[2 * k + 1] = (Number(this.scene.y[i]) - cy) * scale + side / 2
+      sizes[k] = 2 * Number(run.radii[k]) * scale
     }
     sim.setConfig(this.config(run.forces))
     const prepared = preparedOf(sim)
@@ -853,8 +853,8 @@ export class GpuLayout {
     const places = this.pendingPlaces
     this.pendingPlaces = []
     for (let j = 0; j < places.length; j += 3) {
-      sim.setPointPosition(places[j]!, places[j + 1]!, places[j + 2]!)
-      sim.setPinnedPoint(places[j]!, true)
+      sim.setPointPosition(Number(places[j]), Number(places[j + 1]), Number(places[j + 2]))
+      sim.setPinnedPoint(Number(places[j]), true)
     }
     if (this.pendingWarm !== null && this.passes) this.passes.store.alphaTarget = this.pendingWarm
     this.pendingWarm = null
@@ -928,9 +928,9 @@ export class GpuLayout {
     const { scale, side, cx, cy } = this.map
     const inv = 1 / scale
     for (let k = 0; k < run.nodes.length; k++) {
-      const i = run.nodes[k]!
-      this.scene.x[i] = (out[2 * k]! - side / 2) * inv + cx
-      this.scene.y[i] = (out[2 * k + 1]! - side / 2) * inv + cy
+      const i = Number(run.nodes[k])
+      this.scene.x[i] = (Number(out[2 * k]) - side / 2) * inv + cx
+      this.scene.y[i] = (Number(out[2 * k + 1]) - side / 2) * inv + cy
     }
     this.onPlaces?.()
   }
@@ -950,7 +950,7 @@ export class GpuLayout {
   private interval(): number {
     if (this.gaps.length < 8) return 1000 / 60
     const sorted = [...this.gaps].sort((a, b) => a - b)
-    return Math.max(4, sorted[Math.floor(sorted.length / 4)]!)
+    return Math.max(4, Number(sorted[Math.floor(sorted.length / 4)]))
   }
 
   /** The budget moved by the gap since the last frame. */
