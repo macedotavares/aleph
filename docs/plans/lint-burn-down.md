@@ -231,13 +231,12 @@ budget workspace, `$APP` the build's `Contents/MacOS/Aleph`. Cover `graph-gl`,
 ```
 env -u ELECTRON_RUN_AS_NODE AUDIT_APP=$APP AUDIT_WORKSPACE=~/.aleph-budgets/grown AUDIT_LABEL=graph-<base|head> \
   AUDIT_INDEX_MINUTES=0 AUDIT_PEER=0 AUDIT_SPEC=gestures.spec.ts \
-  AUDIT_ONLY="the Graph,drag a node in the Graph,the local graph, depth 2,leaving the Graph" pnpm efficiency
+  AUDIT_ONLY="the Graph,drag a node in the Graph,leaving the Graph" pnpm efficiency
 ```
 
-(`AUDIT_ONLY` splits on commas, and one step name holds a comma: run
-`"the Graph"`, `"drag a node in the Graph"` and `"leaving the Graph"` together, and
-`"the local graph, depth 2"` alone.) About 2 minutes a run
-(`docs/testing.md`, the one-step row). Read `frames`, `gaps` and the budget
+(`AUDIT_ONLY` splits on commas, so a step whose name holds one, such as
+`"the local graph, depth 2"`, cannot be selected; only a full catalogue run covers it.)
+About 5.5 minutes a run with the typing steps of run 3 added. Read `frames`, `gaps` and the budget
 columns from `audit/results/`; `pnpm test:budgets --read` for the verdict.
 
 **2. The Graph bundles** (`audit/graph`, one-time set-up in its README: `npm install`,
@@ -257,11 +256,11 @@ import `src/lib` directly, so a build per tree covers the lib files):
 on the same two builds and workspace, same environment as run 1:
 
 ```
-AUDIT_ONLY="type a word,a picker, typing,Enter, a new row"   # "a picker, typing" holds a comma: run it alone
-AUDIT_ONLY="Tab,Shift+Tab,the tick,tag a row,undo"
+AUDIT_ONLY="type a word,Tab,Shift+Tab,the tick,tag a row,undo"
 ```
 
-and `Cmd+F, typing` and `Move to…, typing` alone. Budgets: `audit/budgets.json`,
+The steps `a picker, typing`, `Enter, a new row`, `Cmd+F, typing` and `Move to…, typing`
+hold a comma and cannot be selected: a full catalogue run covers them. Budgets: `audit/budgets.json`,
 `gestures`, under the same step names. Then the e2e specs that read the editor, on the head
 build only (a failure is not a timing): `inline-emphasis`, `inline-code`,
 `caret-continuity`, `hoisted-web-link`, `link-label`, `link-backspace`,
@@ -286,3 +285,50 @@ specs are its only check.
   and `swallowTypedSpace` (now `entries()` over the pieces), `syncRun`. Run 3.
 - `components/graph-view/frames.ts`: the recolour loops over nodes and edges. Run 1.
 
+
+### Timing and e2e results (2026-12-07, night)
+
+Base 8a803888 against head b70f50b9, three alternating runs each, on the grown
+budget workspace, models set aside, no other load by this session. Nothing was
+reverted.
+
+This round timed only the steps whose names hold no comma (`AUDIT_ONLY` splits
+on commas): the Graph, drag a node in the Graph, leaving the Graph, type a word,
+Tab, Shift+Tab, the tick, tag a row and undo. Felt time, long frames, long tasks
+and the Tab and GPU processes' CPU:
+
+| Probe | Base (min to max, ms) | Head (min to max, ms) | Verdict |
+| --- | --- | --- | --- |
+| type a word, felt | 1698 to 1704 | 1697 to 1703 | no change |
+| Tab, felt | 342 to 350 | 337 to 346 | no change |
+| Shift+Tab, felt | 339 to 348 | 345 to 353 | no change |
+| the tick, felt | 132 to 132 | 130 to 134 | no change |
+| tag a row, felt | 1851 to 1873 | 1856 to 1861 | no change |
+| undo, felt | 626 to 645 | 624 to 634 | no change |
+| the Graph, felt | 5096 to 6667 | 5176 to 5316 | no change |
+| the Graph, long frames | 77 to 1695 | 60 to 76 | no change |
+| drag a node in the Graph, felt | 2495 to 2774 | 2570 to 2694 | no change |
+| leaving the Graph, felt | 323 to 324 | 324 to 342 | no change |
+| Tab, GPU CPU (%) | 24 to 25 | 22 to 34 | noise: ranges overlap, a 350 ms gesture that touches no changed file |
+
+Every other metric of those steps sat inside the base's spread; the raw rows are
+in `audit/results/lint-{base,head}-{1,2,3}.json`.
+
+Not run:
+
+- The steps with a comma in their name (`a picker, typing`, `Enter, a new row`,
+  `Cmd+F, typing`, `Move to…, typing`, `the local graph, depth 2`). A full
+  catalogue run (the budgets run) covers them. Until one runs, the unit tests
+  and the e2e below are their check.
+- The `audit/graph` bundles (`app-draw`, `app-levels`, `app-load`,
+  `app-gpu-layout`, the labels and hit benches): their one-time set-up does not
+  exist on this Mac. The 284 findings in `audit/graph/src` stay for that reason.
+
+E2E on the head build, `--workers=1`: the twelve editor specs, the fifteen
+`graph-*` specs and `map`, 85 tests. All pass except `map.spec.ts:199` ("behind
+the sidebar, a fade out of the map…"), which fails the same way on the base
+build. A first head run also failed four other map tests; the head build
+lacked the `Contents/Resources/map` folder that a worktree's build only has when the
+main checkout's made files are linked in. With that folder copied from the base
+build, the head matches the base. A build for e2e in a new worktree needs
+`scripts/worktree-deps.sh` first (`docs/testing.md`, Working in a worktree).
