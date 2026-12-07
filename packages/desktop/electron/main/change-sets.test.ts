@@ -49,7 +49,7 @@ import { renderTrash } from './org-sync/trash-render.js'
 import type { Ctx } from './services/context.js'
 import {
   getOrCreateDate,
-} from './services/blocks.js'
+} from './services/calendar-dates.js'
 import { addTag, removeTag, renameTag } from './services/tag-edits.js'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from './services/block-edits.js'
 import { addTagProperty, removeTagProperty, updateTagPropertyRequired } from './services/tag-schema.js'

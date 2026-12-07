@@ -19,7 +19,7 @@ import {
 } from '@aleph/shared'
 import { plainOrgBlock, type FragmentNode } from '@aleph/org'
 import type { Database } from 'better-sqlite3'
-import { getOrCreateToday } from './blocks.js'
+import { getOrCreateToday } from './calendar-dates.js'
 import { AppError, type Ctx } from './context.js'
 import { deleteRendering } from './delete-rendering.js'
 import { pasteHeadings } from './paste-rows.js'

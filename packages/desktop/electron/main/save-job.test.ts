@@ -31,7 +31,7 @@ import { OrgWriter, STEP_COSTS, type RenderedOrg, type SaveAsk } from './org-syn
 import { renderFolder } from './org-sync/sync.js'
 import { throughFolder } from './org-sync/test-support.js'
 import { renderTrash, type RenderedTrash } from './org-sync/trash-render.js'
-import { getOrCreateDate } from './services/blocks.js'
+import { getOrCreateDate } from './services/calendar-dates.js'
 import { addTag } from './services/tag-edits.js'
 import { createBlock } from './services/block-edits.js'
 import { hideBlockField } from './services/block-properties.js'

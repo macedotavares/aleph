@@ -10,7 +10,7 @@ import { openDatabase } from './db/index.js'
 import { loadWorkspace } from './org-sync/load.js'
 import { renderFolder } from './org-sync/sync.js'
 import { blobId, folderHash, leftOut, markIndexDirty, readOrgFileRecords, readOrgFileState, recordOrgFiles, unwrittenBlocks } from './org-file-state.js'
-import { getOrCreateDate } from './services/blocks.js'
+import { getOrCreateDate } from './services/calendar-dates.js'
 import { trashBlock } from './services/trash.js'
 
 const STAMP = '[2026-09-30 Wed 12:00]'

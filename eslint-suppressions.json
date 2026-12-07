@@ -4884,9 +4884,6 @@
   "packages/desktop/electron/main/services/blocks.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 3
-    },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 6
     }
   },
   "packages/desktop/electron/main/services/calendar-blocks.ts": {
@@ -4895,6 +4892,11 @@
     },
     "aleph/no-sql-interpolation": {
       "count": 1
+    }
+  },
+  "packages/desktop/electron/main/services/calendar-dates.ts": {
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 6
     }
   },
   "packages/desktop/electron/main/services/calendar-order.test.ts": {

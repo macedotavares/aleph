@@ -16,7 +16,7 @@ import { blobId, markIndexDirty, readOrgFileRecords, readOrgFileState, recordInd
 import { keptIndexZone, openWorkspaceIndex, writeWorkspaceFiles, type OpenOptions } from './open-workspace.js'
 import { reloadByHeading } from './org-sync/reload.js'
 import type { Ctx } from './services/context.js'
-import { getOrCreateDate } from './services/blocks.js'
+import { getOrCreateDate } from './services/calendar-dates.js'
 import { createBlock, updateBlock } from './services/block-edits.js'
 import { trashBlock } from './services/trash.js'
 import { WorkspaceCopies } from './workspace-files.js'

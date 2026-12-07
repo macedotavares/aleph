@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as calendarDates from '../services/calendar-dates.js'
 import * as tagEdits from '../services/tag-edits.js'
 import * as blockEdits from '../services/block-edits.js'
 import * as tagSchema from '../services/tag-schema.js'
@@ -236,10 +237,10 @@ const UNCHECKED: Record<string, Handler> = {
   add_tag_slot_row: (c, x) => tagContainers.addTagSlotRow(c, a(x, 'tagBlockId'), a(x, 'kind')),
   get_property_definitions: c => propertyDefinitions.getPropertyDefinitions(c),
   get_property_definition: (c, x) => propertyDefinitions.getPropertyDefinition(c, a(x, 'id')),
-  get_or_create_today: c => blocks.getOrCreateToday(c),
-  peek_today: c => blocks.peekToday(c),
+  get_or_create_today: c => calendarDates.getOrCreateToday(c),
+  peek_today: c => calendarDates.peekToday(c),
   get_or_create_date: (c, x) =>
-    blocks.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
+    calendarDates.getOrCreateDate(c, a(x, 'year'), a(x, 'month'), a(x, 'day')),
   get_day_rows: (c, x) => dayRows.getDayRows(c, a(x, 'year'), a(x, 'month')),
   is_calendar_block: (c, x) => calendarBlocks.isCalendarBlock(c.db, a(x, 'blockId')),
 

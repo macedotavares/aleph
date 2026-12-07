@@ -107,7 +107,9 @@ clean file takes its line. A file another session has modified or staged keeps
 its import on `blocks.ts`, and the seam waits for it, since a re-export of the
 names it needs adds a cycle (The cycles). Seam 3 waits so since 2026-12-07:
 `document/document.test.ts` and `document/devices.test.ts` take
-`getOrCreateDate` from `blocks.ts`, and both were held.
+`getOrCreateDate` from `blocks.ts`, and both were held. (Later on 2026-12-07,
+once the loop opened, a re-export for held files made no cycle, and seam 3
+landed with one, Order, step 6.)
 
 ### The cycles
 
@@ -266,6 +268,10 @@ seam:
    re-recorded. `blocks.ts` is 359 lines: the re-exports for the held
    files, the reads and counts of seam 5, and the Calendar's dates of
    seam 3.
+   Seams 3 and 5 then land, one commit each, under the same rules. Seam 3
+   moves the Calendar's dates to `calendar-dates.ts`, and `blocks.ts`
+   re-exports `getOrCreateDate` for the held files that take it. The known
+   list stays at 37 cycles.
 7. What is left, since each seam moves its own importers (2026-12-07): a seam
    that waited for a held file, the importers of seam 2's `rewriteFilterField`,
    `blocks.ts` gone, and the docs that link its lines pointed at the new files: `docs/test-audit.md` (15 links),
