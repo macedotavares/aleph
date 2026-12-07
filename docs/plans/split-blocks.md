@@ -144,6 +144,33 @@ Every later seam, 6 to 15, holds a
 function that names `Ctx`, `AppError` or `nowMs`, so each moves its importers
 the same way. Step 7 shrinks to what is left (Order, below).
 
+**2026-12-07: step 5 waits, and the split as a whole raises the count.**
+Measured on `dc76225d`, with 261 known violations:
+
+- No seam of step 5 lands clean alone. Seam 9 leaves `blocks.ts` importing
+  `readDeclaration`, `liveVariable`, `findOrCreatePropertyDefinition` and
+  `getPropertyDefinitions` back for seams 10 and 11; seam 10 needs seam 9;
+  the three together leave it importing `removePropertyValue` back for
+  `putTagBackSteps` (seam 15). The three together reported 35 new
+  violations and 23 stale ones, a net rise of 12. Cycles that ran through
+  `blocks.ts` now run through the new modules as well
+  (`property-definitions.ts` with `node-sources.ts` and `search.ts`,
+  `tag-join.ts` with `typed-field-rows.ts` and `block-properties.ts`).
+- The whole split, seams 3 to 15 moved and every importer pointed at its
+  module (in a scratch worktree, nothing committed), reported 77 new and 68
+  stale: about 261 → 271. The count tracks how many modules and edges sit in
+  the one large loop around `placements.ts`, `context.ts` and `search.ts`, so
+  splitting a module inside that loop raises it. The first draft's "fewer"
+  (The numbers the split moves) does not hold.
+- Cutting the db layer's import of `services/value-labels.ts`
+  (`db/query-functions.ts`), the edge that puts `context.ts` on the loop, was
+  measured too: 261 → about 258 on `main` as it is, and about 273 at the
+  split's end. That one edge does not open the loop.
+
+So the split cannot keep the known-violation count from rising, step by step
+or at its end. Going on needs the user's word on a `ratchet:` rise for the
+count, beside the size ceilings below, or a plan that opens the loop first.
+
 **Two fixes ride along, each a commit of its own and named in it**, since
 each touches lines the move rewrites anyway and neither changes what the app
 does:
@@ -193,7 +220,11 @@ seam:
    seam 6 alone leaves `blocks.ts` importing it back for the search and the
    tag's window, a cycle through `placements.ts`.
 5. The fields: `property-definitions`, `typed-field-rows`, `block-properties`
-   (9 to 11).
+   (9 to 11). Waits since 2026-12-07 (The cycles, The numbers the split
+   moves): seam 9's importers include `document/devices.test.ts` and
+   `services/outline-edit.test.ts`, seam 11's those two and
+   `org-sync/reload.test.ts`, each at its size ceiling, and the three raise
+   the known violations by 12.
 6. The tags and the writes: `tag-blocks`, `tag-schema`, `block-edits`,
    `tag-edits` (12 to 15). `blocks.ts` then holds seam 2's re-export and any
    seam that waited for a held file.
