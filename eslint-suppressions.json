@@ -9045,9 +9045,6 @@
     }
   },
   "packages/desktop/src/lib/graph-settle.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 120
-    },
     "@typescript-eslint/no-unused-expressions": {
       "count": 2
     },

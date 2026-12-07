@@ -110,15 +110,15 @@ export interface Settle {
 }
 
 export function settle(input: SettleInput): Settle {
-  if ((input.collideOnly ?? 0) > 0) return collideFinish(input, input.collideOnly!)
+  if ((input.collideOnly ?? 0) > 0) return collideFinish(input, Number(input.collideOnly))
   const { x, y, r, free, anchorX, anchorY, anchorK, links, forces } = input
   const n = x.length
   const nodes: Node[] = []
   for (let i = 0; i < n; i++) {
-    const node: Node = { i, x: x[i]!, y: y[i]! }
+    const node: Node = { i, x: Number(x[i]), y: Number(y[i]) }
     if (free[i] === 0) {
-      node.fx = x[i]!
-      node.fy = y[i]!
+      node.fx = Number(x[i])
+      node.fy = Number(y[i])
     }
     nodes.push(node)
   }
@@ -126,22 +126,23 @@ export function settle(input: SettleInput): Settle {
   const linkForce = (alpha: number) => {
     const { linkDistance, linkStrength } = forces
     for (let e = 0; e + 1 < links.length; e += 2) {
-      const source = nodes[links[e]!]!
-      const target = nodes[links[e + 1]!]!
-      let dx = target.x! + target.vx! - source.x! - source.vx! || jiggle()
-      let dy = target.y! + target.vy! - source.y! - source.vy! || jiggle()
+      const source = nodes[Number(links[e])]
+      const target = nodes[Number(links[e + 1])]
+      if (source === undefined || target === undefined) continue
+      let dx = Number(target.x) + Number(target.vx) - Number(source.x) - Number(source.vx) || jiggle()
+      let dy = Number(target.y) + Number(target.vy) - Number(source.y) - Number(source.vy) || jiggle()
       let l = Math.sqrt(dx * dx + dy * dy)
       l = ((l - linkDistance) / l) * alpha * linkStrength
       dx *= l
       dy *= l
-      const ds = input.degree[source.i]!
-      const dt = input.degree[target.i]!
+      const ds = Number(input.degree[source.i])
+      const dt = Number(input.degree[target.i])
       let b = ds / (ds + dt || 1)
-      target.vx! -= dx * b
-      target.vy! -= dy * b
+      target.vx = Number(target.vx) - dx * b
+      target.vy = Number(target.vy) - dy * b
       b = 1 - b
-      source.vx! += dx * b
-      source.vy! += dy * b
+      source.vx = Number(source.vx) + dx * b
+      source.vy = Number(source.vy) + dy * b
     }
   }
   // d3's jiggle, from its own source of randomness.
@@ -150,10 +151,10 @@ export function settle(input: SettleInput): Settle {
   // The anchors: a loosened node drawn back toward where it stood.
   const anchor = (alpha: number) => {
     for (const node of nodes) {
-      const k = anchorK[node.i]!
+      const k = Number(anchorK[node.i])
       if (k === 0 || node.fx != null) continue
-      node.vx = (node.vx ?? 0) + (anchorX[node.i]! - (node.x ?? 0)) * k * alpha
-      node.vy = (node.vy ?? 0) + (anchorY[node.i]! - (node.y ?? 0)) * k * alpha
+      node.vx = (node.vx ?? 0) + (Number(anchorX[node.i]) - (node.x ?? 0)) * k * alpha
+      node.vy = (node.vy ?? 0) + (Number(anchorY[node.i]) - (node.y ?? 0)) * k * alpha
     }
   }
   // Today's forces, in today's order: d3's link force reads the velocities
@@ -162,7 +163,7 @@ export function settle(input: SettleInput): Settle {
     .stop()
     .force('link', linkForce)
     .force('charge', forceManyBody<Node>().strength(forces.charge).distanceMax(forces.distanceMax).theta(forces.theta ?? 0.9))
-    .force('collide', forceCollide<Node>().radius(d => r[d.i]! + forces.collidePad))
+    .force('collide', forceCollide<Node>().radius(d => Number(r[d.i]) + forces.collidePad))
     .force('anchor', anchor)
     .alpha(input.alpha)
     .alphaDecay(SETTLE_DECAY)
@@ -193,10 +194,10 @@ export function settle(input: SettleInput): Settle {
         copyOut()
         return sim.alpha() >= sim.alphaMin() || !parted
       }
-      if (parted) return false
+      if (parted || boxes === undefined) return false
       for (let k = 0; k < PASSES_A_TICK && !parted; k++) {
         passes++
-        parted = !partBoxes(nodes, boxes!, 1, false, jiggle) || passes >= LABEL_PASSES
+        parted = !partBoxes(nodes, boxes, 1, false, jiggle) || passes >= LABEL_PASSES
       }
       copyOut()
       return !parted
@@ -219,21 +220,20 @@ export function settle(input: SettleInput): Settle {
 function partBoxes(nodes: Node[], boxes: LabelBoxes, share: number, moving: boolean, jiggle: () => number): boolean {
   const { half, above, below } = boxes
   let any = false
-  const n = nodes.length
-  for (let a = 0; a < n; a++) {
-    const p = nodes[a]!
+  let a = 0
+  for (const p of nodes) {
+    a++
     const i = p.i
-    for (let b = a + 1; b < n; b++) {
+    for (let b = a, q = nodes[b]; q !== undefined; q = nodes[++b]) {
       // Read at each pair: an earlier pair may have pushed either.
-      const xi = p.x! + (moving ? p.vx! : 0)
-      const yi = p.y! + (moving ? p.vy! : 0)
-      const q = nodes[b]!
+      const xi = Number(p.x) + (moving ? Number(p.vx) : 0)
+      const yi = Number(p.y) + (moving ? Number(p.vy) : 0)
       const j = q.i
-      const xj = q.x! + (moving ? q.vx! : 0)
-      const yj = q.y! + (moving ? q.vy! : 0)
-      const ox = half[i]! + half[j]! - Math.abs(xi - xj)
+      const xj = Number(q.x) + (moving ? Number(q.vx) : 0)
+      const yj = Number(q.y) + (moving ? Number(q.vy) : 0)
+      const ox = Number(half[i]) + Number(half[j]) - Math.abs(xi - xj)
       if (ox <= BOX_EPSILON) continue
-      const oy = Math.min(yi + below[i]!, yj + below[j]!) - Math.max(yi - above[i]!, yj - above[j]!)
+      const oy = Math.min(yi + Number(below[i]), yj + Number(below[j])) - Math.max(yi - Number(above[i]), yj - Number(above[j]))
       if (oy <= BOX_EPSILON) continue
       any = true
       const pFixed = p.fx != null
@@ -247,10 +247,10 @@ function partBoxes(nodes: Node[], boxes: LabelBoxes, share: number, moving: bool
       // Pushed along the axis that parts them soonest, a wide label's box
       // went up or down nearly always, and a star of books stood as a column
       // twice as tall as wide (2026-11-13).
-      const mi = yi + (below[i]! - above[i]!) / 2
-      const mj = yj + (below[j]! - above[j]!) / 2
-      const W = half[i]! + half[j]!
-      const H = (above[i]! + below[i]! + above[j]! + below[j]!) / 2
+      const mi = yi + (Number(below[i]) - Number(above[i])) / 2
+      const mj = yj + (Number(below[j]) - Number(above[j])) / 2
+      const W = Number(half[i]) + Number(half[j])
+      const H = (Number(above[i]) + Number(below[i]) + Number(above[j]) + Number(below[j])) / 2
       let cx = (xi - xj) / W
       const cy = (mi - mj) / H
       if (cx === 0 && cy === 0) cx = jiggle() || 1e-6
@@ -265,15 +265,15 @@ function partBoxes(nodes: Node[], boxes: LabelBoxes, share: number, moving: bool
       const dx = ux * t * share + Math.sign(ux) * clear
       const dy = uy * t * share + Math.sign(uy) * clear
       if (moving) {
-        p.vx! += dx * toP
-        p.vy! += dy * toP
-        q.vx! -= dx * toQ
-        q.vy! -= dy * toQ
+        p.vx = Number(p.vx) + dx * toP
+        p.vy = Number(p.vy) + dy * toP
+        q.vx = Number(q.vx) - dx * toQ
+        q.vy = Number(q.vy) - dy * toQ
       } else {
-        p.x! += dx * toP
-        p.y! += dy * toP
-        q.x! -= dx * toQ
-        q.y! -= dy * toQ
+        p.x = Number(p.x) + dx * toP
+        p.y = Number(p.y) + dy * toP
+        q.x = Number(q.x) - dx * toQ
+        q.y = Number(q.y) - dy * toQ
       }
     }
   }
@@ -314,13 +314,13 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
   const r = new Float64Array(n)
   let most = 0
   for (let i = 0; i < n; i++) {
-    r[i] = input.r[i]! + input.forces.collidePad
-    if (r[i]! > most) most = r[i]!
+    r[i] = Number(input.r[i]) + input.forces.collidePad
+    if (Number(r[i]) > most) most = Number(r[i])
   }
   // The ordinary size, and how far each node's disc reaches past it (above).
   const ordinary = Math.min(most, NODE_R_ORDINARY + input.forces.collidePad)
   const past = new Float64Array(n)
-  for (let i = 0; i < n; i++) past[i] = Math.max(0, r[i]! - ordinary)
+  for (let i = 0; i < n; i++) past[i] = Math.max(0, Number(r[i]) - ordinary)
   // Each node's cells, columns and rows from and to.
   const colLo = new Int32Array(n)
   const colHi = new Int32Array(n)
@@ -339,8 +339,8 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
   function iteration() {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
     for (let i = 0; i < n; i++) {
-      const px = x[i]! + vx[i]!
-      const py = y[i]! + vy[i]!
+      const px = Number(x[i]) + Number(vx[i])
+      const py = Number(y[i]) + Number(vy[i])
       if (px < x0) x0 = px
       if (px > x1) x1 = px
       if (py < y0) y0 = py
@@ -363,9 +363,9 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
     } else start.fill(0, 0, cells + 1)
     let filed = 0
     for (let i = 0; i < n; i++) {
-      const px = x[i]! + vx[i]!
-      const py = y[i]! + vy[i]!
-      const e = past[i]!
+      const px = Number(x[i]) + Number(vx[i])
+      const py = Number(y[i]) + Number(vy[i])
+      const e = Number(past[i])
       const cl = Math.max(0, Math.floor((px - e - x0) / side))
       const ch = Math.min(cols - 1, Math.floor((px + e - x0) / side))
       const rl = Math.max(0, Math.floor((py - e - y0) / side))
@@ -374,23 +374,27 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
       colHi[i] = ch
       rowLo[i] = rl
       rowHi[i] = rh
-      for (let row = rl; row <= rh; row++) for (let col = cl; col <= ch; col++) start[row * cols + col + 1]!++
+      for (let row = rl; row <= rh; row++) for (let col = cl; col <= ch; col++) start[row * cols + col + 1] = Number(start[row * cols + col + 1]) + 1
       filed += (ch - cl + 1) * (rh - rl + 1)
     }
-    for (let c = 0; c < cells; c++) start[c + 1]! += start[c]!
+    for (let c = 0; c < cells; c++) start[c + 1] = Number(start[c + 1]) + Number(start[c])
     fill.set(start.subarray(0, cells))
     if (items.length < filed) items = new Int32Array(filed)
     for (let i = 0; i < n; i++) {
-      for (let row = rowLo[i]!; row <= rowHi[i]!; row++) {
-        for (let col = colLo[i]!; col <= colHi[i]!; col++) items[fill[row * cols + col]!++] = i
+      for (let row = Number(rowLo[i]); row <= Number(rowHi[i]); row++) {
+        for (let col = Number(colLo[i]); col <= (colHi[i] ?? 0); col++) {
+          const at = row * cols + col
+          items[Number(fill[at])] = i
+          fill[at] = Number(fill[at]) + 1
+        }
       }
     }
     for (let i = 0; i < n; i++) {
       if (awake[i] === 0) continue
-      const ri = r[i]!
+      const ri = Number(r[i])
       const ri2 = ri * ri
-      const xi = x[i]! + vx[i]!
-      const yi = y[i]! + vy[i]!
+      const xi = Number(x[i]) + Number(vx[i])
+      const yi = Number(y[i]) + Number(vy[i])
       const reach = ri + ordinary
       const c0 = Math.max(0, Math.floor((xi - reach - x0) / side))
       const c1 = Math.min(cols - 1, Math.floor((xi + reach - x0) / side))
@@ -399,17 +403,17 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
       for (let row = r0; row <= r1; row++) {
         for (let col = c0; col <= c1; col++) {
           const cell = row * cols + col
-          for (let s = start[cell]!, e = start[cell + 1]!; s < e; s++) {
-            const j = items[s]!
+          for (let s = Number(start[cell]), e = Number(start[cell + 1]); s < e; s++) {
+            const j = Number(items[s])
             // Each pair once: from the lower of two awake nodes, from the
             // awake one of an awake and an asleep; a large node met in
             // several of the scan's cells, in the first.
             if (j === i || (j < i && awake[j] !== 0)) continue
-            if (past[j]! > 0 && (col !== Math.max(c0, colLo[j]!) || row !== Math.max(r0, rowLo[j]!))) continue
-            let dx = xi - x[j]! - vx[j]!
-            let dy = yi - y[j]! - vy[j]!
+            if (Number(past[j]) > 0 && (col !== Math.max(c0, Number(colLo[j])) || row !== Math.max(r0, Number(rowLo[j])))) continue
+            let dx = xi - Number(x[j]) - Number(vx[j])
+            let dy = yi - Number(y[j]) - Number(vy[j])
             let l = dx * dx + dy * dy
-            const rj = r[j]!
+            const rj = Number(r[j])
             let rr = ri + rj
             if (l >= rr * rr) continue
             if (dx === 0) (dx = jiggle()), (l += dx * dx)
@@ -420,11 +424,11 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
             dy *= l
             const rj2 = rj * rj
             rr = rj2 / (ri2 + rj2)
-            vx[i]! += dx * rr
-            vy[i]! += dy * rr
+            vx[i] = Number(vx[i]) + dx * rr
+            vy[i] = Number(vy[i]) + dy * rr
             rr = 1 - rr
-            vx[j]! -= dx * rr
-            vy[j]! -= dy * rr
+            vx[j] = Number(vx[j]) - dx * rr
+            vy[j] = Number(vy[j]) - dy * rr
             touched[i] = 1
             touched[j] = 1
           }
@@ -444,18 +448,18 @@ function collideFinish(input: SettleInput, ticks: number): Settle {
       iteration()
       for (let i = 0; i < n; i++) {
         if (free[i] === 0) {
-          x[i] = input.x[i]!
-          y[i] = input.y[i]!
+          x[i] = Number(input.x[i])
+          y[i] = Number(input.y[i])
           vx[i] = 0
           vy[i] = 0
-          awake[i] = touched[i]!
+          awake[i] = Number(touched[i])
           continue
         }
-        vx[i]! *= 0.6
-        vy[i]! *= 0.6
-        x[i]! += vx[i]!
-        y[i]! += vy[i]!
-        awake[i] = touched[i] !== 0 || Math.abs(vx[i]!) + Math.abs(vy[i]!) > SLEEP_EPS ? 1 : 0
+        vx[i] = Number(vx[i]) * 0.6
+        vy[i] = Number(vy[i]) * 0.6
+        x[i] = Number(x[i]) + Number(vx[i])
+        y[i] = Number(y[i]) + Number(vy[i])
+        awake[i] = touched[i] !== 0 || Math.abs(Number(vx[i])) + Math.abs(Number(vy[i])) > SLEEP_EPS ? 1 : 0
       }
       done++
       return done < ticks
@@ -482,10 +486,10 @@ export function settleNodes(
 ): Int32Array {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const i of free) {
-    x0 = Math.min(x0, sceneX[i]!)
-    x1 = Math.max(x1, sceneX[i]!)
-    y0 = Math.min(y0, sceneY[i]!)
-    y1 = Math.max(y1, sceneY[i]!)
+    x0 = Math.min(x0, Number(sceneX[i]))
+    x1 = Math.max(x1, Number(sceneX[i]))
+    y0 = Math.min(y0, Number(sceneY[i]))
+    y1 = Math.max(y1, Number(sceneY[i]))
   }
   const out: number[] = [...free]
   if (!isFinite(x0)) return new Int32Array(out)
@@ -502,8 +506,8 @@ export function settleNodes(
   y1 += reach
   for (let i = 0; i < sceneX.length; i++) {
     if (hidden[i] !== 0 || isFree.has(i) || held.has(i)) continue
-    const px = sceneX[i]!
-    const py = sceneY[i]!
+    const px = Number(sceneX[i])
+    const py = Number(sceneY[i])
     if (px >= x0 && px <= x1 && py >= y0 && py <= y1) out.push(i)
   }
   return new Int32Array(out)
