@@ -57,8 +57,8 @@ export function paintOverlay(
   const unit = s / k
   const lineWidth = unit * scene.linkWidth
   const dash = 3 * unit
-  const searching = scene.matches !== null
   const matches = scene.matches
+  const searching = matches !== null
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, W, H)
@@ -72,12 +72,12 @@ export function paintOverlay(
   const wy1 = (H - ty) / k
 
   const edgeOnScreen = (e: number): boolean => {
-    const a = scene.source[e]!
-    const b = scene.target[e]!
-    const xa = scene.x[a]!
-    const ya = scene.y[a]!
-    const xb = scene.x[b]!
-    const yb = scene.y[b]!
+    const a = Number(scene.source[e])
+    const b = Number(scene.target[e])
+    const xa = Number(scene.x[a])
+    const ya = Number(scene.y[a])
+    const xb = Number(scene.x[b])
+    const yb = Number(scene.y[b])
     // A bent line passes a share of its length off its chord.
     const pad = lineWidth + GRAPH_BEND * Math.hypot(xb - xa, yb - ya)
     return !(
@@ -88,17 +88,17 @@ export function paintOverlay(
     )
   }
   const strokeEdge = (e: number): void => {
-    const a = scene.source[e]!
-    const b = scene.target[e]!
+    const from = Number(scene.source[e])
+    const to = Number(scene.target[e])
     // Bent as the GPU draws it below (`GRAPH_BEND`): the quadratic curve
     // its parabola is.
-    const xa = scene.x[a]!
-    const ya = scene.y[a]!
-    const xb = scene.x[b]!
-    const yb = scene.y[b]!
-    const [cx, cy] = bentControl(xa, ya, xb, yb)
-    ctx.moveTo(xa, ya)
-    ctx.quadraticCurveTo(cx, cy, xb, yb)
+    const x0 = Number(scene.x[from])
+    const y0 = Number(scene.y[from])
+    const x1 = Number(scene.x[to])
+    const y1 = Number(scene.y[to])
+    const [cx, cy] = bentControl(x0, y0, x1, y1)
+    ctx.moveTo(x0, y0)
+    ctx.quadraticCurveTo(cx, cy, x1, y1)
   }
   const worldSpace = (): void => {
     ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * tx, dpr * ty)
@@ -108,19 +108,19 @@ export function paintOverlay(
   }
 
   // 1. The labels of the nodes below.
-  const nodeAlpha = (i: number): number => (searching && !matches!.has(i) ? SEARCH_NODE_ALPHA : 1)
-  const isMarked = (i: number): boolean => (searching && matches!.has(i)) || scene.focusedNode === i
-  const markWidth = (i: number): number => (searching && matches!.has(i) ? MATCH_WIDTH : FOCUS_WIDTH) * s
-  const labelAlphaOf = (i: number): number => labelOpacity(k, scene.labelZoom[i]!, scene.fadeZoom)
+  const nodeAlpha = (i: number): number => (searching && !matches.has(i) ? SEARCH_NODE_ALPHA : 1)
+  const isMarked = (i: number): boolean => (searching && matches.has(i)) || scene.focusedNode === i
+  const markWidth = (i: number): number => (searching && matches.has(i) ? MATCH_WIDTH : FOCUS_WIDTH) * s
+  const labelAlphaOf = (i: number): number => labelOpacity(k, Number(scene.labelZoom[i]), scene.fadeZoom)
   const onScreen = (i: number, sx: number, sy: number, sr: number, labelAlpha: number): boolean => {
-    const halfW = Math.max(sr, (scene.width[i]! * labelScale) / 2)
-    const bottom = sy + sr + (labelAlpha > 0 ? (LABEL_GAP_EM + scene.lines[i]!.length * LABEL_LINE_EM) * px : 0)
+    const halfW = Math.max(sr, (Number(scene.width[i]) * labelScale) / 2)
+    const bottom = sy + sr + (labelAlpha > 0 ? (LABEL_GAP_EM + (scene.lines[i]?.length ?? 0) * LABEL_LINE_EM) * px : 0)
     return !(sx + halfW < 0 || sx - halfW > W || sy - sr > H || bottom < 0)
   }
   const circle = (i: number): void => {
-    const sx = scene.x[i]! * k + tx
-    const sy = scene.y[i]! * k + ty
-    const sr = scene.r[i]! * s
+    const sx = Number(scene.x[i]) * k + tx
+    const sy = Number(scene.y[i]) * k + ty
+    const sr = Number(scene.r[i]) * s
     ctx.moveTo(sx + sr, sy)
     ctx.arc(sx, sy, sr, 0, TAU)
   }
@@ -129,17 +129,19 @@ export function paintOverlay(
     ctx.font = `${bold ? paints.semibold : 'normal'} ${px}px ${paints.family}`
     ctx.fillStyle = color
     ctx.globalAlpha = alpha
-    const sx = scene.x[i]! * k + tx
-    const top = scene.y[i]! * k + ty + scene.r[i]! * s + (LABEL_GAP_EM + LABEL_ASCENT_EM) * px
-    const lines = scene.lines[i]!
+    const sx = Number(scene.x[i]) * k + tx
+    const top = Number(scene.y[i]) * k + ty + Number(scene.r[i]) * s + (LABEL_GAP_EM + LABEL_ASCENT_EM) * px
+    const lines = scene.lines[i] ?? []
     // A busy node's count, its last line, in the faint ink and the regular weight.
-    const counted = scene.more[i]! > 0 ? lines.length - 1 : lines.length
-    for (let li = 0; li < lines.length; li++) {
+    const counted = Number(scene.more[i]) > 0 ? lines.length - 1 : lines.length
+    let li = 0
+    for (const line of lines) {
       if (li === counted) {
         ctx.font = `normal ${px}px ${paints.family}`
         ctx.fillStyle = paints.inkFaint
       }
-      ctx.fillText(lines[li]!, sx, top + li * LABEL_LINE_EM * px)
+      ctx.fillText(line, sx, top + li * LABEL_LINE_EM * px)
+      li++
     }
   }
   ctx.textAlign = 'center'
@@ -149,13 +151,13 @@ export function paintOverlay(
     if (scene.hidden[i] !== 0 || scene.raisedNodes.has(i)) continue
     const labelAlpha = labelAlphaOf(i)
     if (labelAlpha <= 0) continue
-    const sx = scene.x[i]! * k + tx
-    const sy = scene.y[i]! * k + ty
-    const sr = scene.r[i]! * s
+    const sx = Number(scene.x[i]) * k + tx
+    const sy = Number(scene.y[i]) * k + ty
+    const sr = Number(scene.r[i]) * s
     if (onScreen(i, sx, sy, sr, labelAlpha)) shown.push(i)
   }
   if (shown.length > MOST_LABELS) {
-    shown.sort((a, b) => scene.rank[a]! - scene.rank[b]!)
+    shown.sort((a, b) => Number(scene.rank[a]) - Number(scene.rank[b]))
     shown.length = MOST_LABELS
   }
   for (const i of shown) label(i, isMarked(i) ? paints.accent : paints.inkMuted, nodeAlpha(i) * labelAlphaOf(i))
@@ -175,15 +177,15 @@ export function paintOverlay(
       if (scene.edgeHidden[e] !== 0 || !edgeOnScreen(e)) continue
       const t = state.t
       const { palette } = scene
-      const rest = scene.stroke[e]!
+      const rest = Number(scene.stroke[e])
       if (rest !== NO_PAINT) {
-        ctx.strokeStyle = mixRgba(channels.of(palette[rest]!), channels.of(palette[scene.strokeHi[e]!]!), t)
+        ctx.strokeStyle = mixRgba(channels.of(palette[rest] ?? ''), channels.of(palette[Number(scene.strokeHi[e])] ?? ''), t)
       } else {
-        const a = scene.source[e]!
-        const b = scene.target[e]!
-        const g = ctx.createLinearGradient(scene.x[a]!, scene.y[a]!, scene.x[b]!, scene.y[b]!)
-        g.addColorStop(0, mixRgba(channels.of(palette[scene.stopA[e]!]!), channels.of(palette[scene.stopAHi[e]!]!), t))
-        g.addColorStop(1, mixRgba(channels.of(palette[scene.stopB[e]!]!), channels.of(palette[scene.stopBHi[e]!]!), t))
+        const a = Number(scene.source[e])
+        const b = Number(scene.target[e])
+        const g = ctx.createLinearGradient(Number(scene.x[a]), Number(scene.y[a]), Number(scene.x[b]), Number(scene.y[b]))
+        g.addColorStop(0, mixRgba(channels.of(palette[Number(scene.stopA[e])] ?? ''), channels.of(palette[Number(scene.stopAHi[e])] ?? ''), t))
+        g.addColorStop(1, mixRgba(channels.of(palette[Number(scene.stopB[e])] ?? ''), channels.of(palette[Number(scene.stopBHi[e])] ?? ''), t))
         ctx.strokeStyle = g
       }
       ctx.lineWidth = lineWidth * (1 + t)
@@ -201,16 +203,16 @@ export function paintOverlay(
     ctx.textBaseline = 'alphabetic'
     for (const [i, state] of scene.raisedNodes) {
       if (scene.hidden[i] !== 0) continue
-      const sx = scene.x[i]! * k + tx
-      const sy = scene.y[i]! * k + ty
-      const sr = scene.r[i]! * s
+      const sx = Number(scene.x[i]) * k + tx
+      const sy = Number(scene.y[i]) * k + ty
+      const sr = Number(scene.r[i]) * s
       const labelAlpha = labelAlphaOf(i)
       if (!onScreen(i, sx, sy, sr, labelAlpha)) continue
       const t = state.t
       const alpha = nodeAlpha(i)
       const marked = isMarked(i)
-      const fill = scene.palette[scene.fill[i]!]!
-      const fillHi = scene.palette[scene.fillHi[i]!]!
+      const fill = scene.palette[Number(scene.fill[i])] ?? ''
+      const fillHi = scene.palette[Number(scene.fillHi[i])] ?? ''
       ctx.globalAlpha = alpha
       ctx.beginPath()
       circle(i)

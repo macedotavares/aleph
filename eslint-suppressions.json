@@ -8784,9 +8784,6 @@
     }
   },
   "packages/desktop/src/lib/graph-canvas.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 57
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
     },
