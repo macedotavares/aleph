@@ -452,6 +452,18 @@
      2026-11-14: "1px down"). */
   --font-text-optical-drop: 0.044;
   --font-title-optical-drop: 0.045;
+  /* The titles' figures' height, in ems: a 7's ink, from the baseline to
+     its flat top, which a 5 shares (Source Serif at opsz 16 and 18 alike,
+     measured in Chromium on the Mac, 2026-12-06). A 1's flag and a round
+     figure's curve reach past it, so the digits' middle is half this above
+     the baseline. That middle sits `--font-title-figures-drop` below the
+     line's own, from the glyph box and its descent: about 0.6px on a day
+     heading. Today's marker on a Calendar heading is lowered by it (D109).
+     The title's marker keeps its line's middle with the optical drop: read
+     from the pixels on every day of a month, adding this one set it 0.45 to
+     0.7px low (2026-12-06, backlog #1371). */
+  --font-title-figure-height: 0.64;
+  --font-title-figures-drop: calc((var(--font-title-box) - 2 * var(--font-title-descent) - var(--font-title-figure-height)) / 2);
   /* The page's width (E2): Standard, Wide or Full. */
   --page-width: 720px;
 

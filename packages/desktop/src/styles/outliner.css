@@ -4850,6 +4850,15 @@ span.file-chip-thumb {
   margin-top: calc((var(--type-title-size) * var(--type-title-leading) - 19px) / 2 + var(--type-title-size) * var(--font-title-optical-drop));
 }
 
+/* On a Calendar heading the marker stands on its digits' middle: centred on
+   the heading's line, then lowered by `--font-title-figures-drop`. Centred
+   on the line alone it sat 0.6 to 0.85px above the digits' middle, read
+   from the pixels on every day of a month (backlog #1371). */
+.day-heading-line > .today-marker {
+  align-self: flex-start;
+  margin-top: calc((var(--type-day-heading-size) * var(--type-heading-leading) - 19px) / 2 + var(--type-day-heading-size) * var(--font-title-figures-drop));
+}
+
 /* The buttons are the shared button (`primitives.css`), its states with it. */
 .calendar-nav-today {
   font-weight: var(--weight-medium);
