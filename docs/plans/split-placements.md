@@ -151,7 +151,8 @@ propagation (`convertToClone`, `reifyPlacementToWrapper`) run here.
 
 - **`unpinBlock`** (2919) is an IPC write (`unpin_block`) that no test names.
   One case: a node pinned, then unpinned, leaves Favorites without it and its
-  other places as they were.
+  other places as they were. Filled 2026-12-07: `services/favorites.test.ts`,
+  beside the module seam 9 makes.
 
 The other exports no test names are held through their callers, which the
 move keeps together or in modules the same tests import: `childRowsIn`,
