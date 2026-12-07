@@ -25,6 +25,7 @@
 //   pnpm check:ratchet --staged             the staged files against HEAD (pre-commit)
 //   pnpm check:ratchet --message-file <f>   as --staged, and the marker rule on the message in <f>
 //   pnpm check:ratchet --skip-rises         the counters and the file sizes alone (pre-commit, where the message is not known yet)
+//   pnpm check:ratchet --only <files...>    answers for those files alone: their sizes, and the counters' rows they raised against HEAD (the Stop gate, one session's files)
 //   pnpm check:ratchet --against <rev>      against another commit than HEAD
 //   pnpm check:ratchet --tighten            lowers the counters' ceilings and the file-size
 //                                           ceilings to what the tree holds now, and never raises one
@@ -32,6 +33,7 @@
 //   pnpm check:ratchet --scoreboard         prints the numbers and writes nothing
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { classify } from './files'
 import {
@@ -69,6 +71,20 @@ interface Options {
   init: boolean
   scoreboard: boolean
   skipRises: boolean
+  /** The files one session edited (`--only a b`): what it answers for. Null holds the whole tree. */
+  only: Set<string> | null
+}
+
+/** The paths after `--only`, up to the next flag. */
+function onlyFiles(argv: string[]): Set<string> | null {
+  const i = argv.indexOf('--only')
+  if (i < 0) return null
+  const out = new Set<string>()
+  for (const a of argv.slice(i + 1)) {
+    if (a.startsWith('--')) break
+    out.add(a)
+  }
+  return out
 }
 
 function parse(argv: string[]): Options {
@@ -85,6 +101,7 @@ function parse(argv: string[]): Options {
     init: argv.includes('--init'),
     scoreboard: argv.includes('--scoreboard'),
     skipRises: argv.includes('--skip-rises'),
+    only: onlyFiles(argv),
   }
 }
 
@@ -211,6 +228,34 @@ function scoreboard(live: Record<string, Record<string, number>>, held: Held | n
   return lines.join('\n')
 }
 
+/**
+ * Of the counters over their ceilings, the rows the files of one session raised: its files' count in the
+ * row now, against the same files at HEAD. A row another session's files pushed over is that session's.
+ */
+function ownCounterRises(root: string, own: Set<string>, facts: FileFacts[], over: Rise[]): Rise[] {
+  if (over.length === 0) return []
+  const mine = facts.filter((f) => own.has(f.file.path))
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'aleph-ratchet-'))
+  try {
+    const before: FileFacts[] = []
+    for (const f of mine) {
+      const text = show(root, 'HEAD', f.file.path)
+      if (text === null) continue
+      fs.mkdirSync(path.dirname(path.join(scratch, f.file.path)), { recursive: true })
+      fs.writeFileSync(path.join(scratch, f.file.path), text)
+      before.push(scanFile(scratch, classify(f.file.path)))
+    }
+    const now = countCounters(mine)
+    const was = countCounters(before)
+    return over.filter((r) => {
+      const [name, , row] = r.what.split(' ') as [string, string, string]
+      return (now[name]?.[row] ?? 0) > (was[name]?.[row] ?? 0)
+    })
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
 function main(): number {
   const opt = parse(process.argv.slice(2))
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8' }).trim()
@@ -262,8 +307,9 @@ function main(): number {
       label.set(r, kind)
     }
   }
-  add('counter', overCounters(counterFile.counters, live))
-  add('file size', overCeilings(ceilings, lengths))
+  const own = opt.only
+  add('counter', own === null ? overCounters(counterFile.counters, live) : ownCounterRises(root, own, facts, overCounters(counterFile.counters, live)))
+  add('file size', overCeilings(ceilings, own === null ? lengths : new Map([...lengths].filter(([f]) => own.has(f)))))
 
   let comparedWith = opt.skipRises ? 'nothing (rises are judged at the commit message)' : 'nothing (no commit yet)'
   if (!opt.skipRises && has(root, opt.against)) {

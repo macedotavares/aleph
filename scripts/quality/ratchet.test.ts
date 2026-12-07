@@ -223,6 +223,22 @@ describe('the command, in a repository of its own', () => {
     expect(size.output).toContain('big.ts has 1001 lines, over the limit of 1000')
   }, 60_000)
 
+  it("with --only, answers for the files named and leaves another session's rises alone", () => {
+    const dir = repo()
+    write(dir, 'packages/a/src/theirs.ts', 'export const x = (1 as any) as number\n')
+    write(dir, 'packages/a/src/big.ts', lines(1001))
+    write(dir, 'packages/a/src/mine.ts', 'export const m = 1\n')
+    expect(ratchet(dir).status).toBe(1)
+    expect(ratchet(dir, '--only', 'packages/a/src/mine.ts').status).toBe(0)
+    expect(ratchet(dir, '--only').status).toBe(0)
+    const size = ratchet(dir, '--only', 'packages/a/src/mine.ts', 'packages/a/src/big.ts')
+    expect(size.status).toBe(1)
+    expect(size.output).toContain('big.ts has 1001 lines')
+    const counter = ratchet(dir, '--only', 'packages/a/src/theirs.ts')
+    expect(counter.status).toBe(1)
+    expect(counter.output).toContain('counter: asAny in a/source')
+  }, 60_000)
+
   it('refuses a frozen file that grows, which the lint gate alone lets through, and lets it shrink', () => {
     const dir = repo()
     write(dir, 'packages/a/src/long.ts', lines(1006))

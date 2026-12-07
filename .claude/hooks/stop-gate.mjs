@@ -58,7 +58,7 @@ export function checksFor(root, changed, scripts) {
     out.push({ name: 'dependencies', ...tool('tsx', [deps]) })
   out.push({ name: 'gitleaks', cmd: process.execPath, args: [path.join(scripts, 'gitleaks.mjs'), '--working'] })
   const ratchet = path.resolve(scripts, '..', 'ratchet.ts')
-  if (fs.existsSync(ratchet)) out.push({ name: 'ratchet', ...tool('tsx', [ratchet, '--skip-rises']) })
+  if (fs.existsSync(ratchet)) out.push({ name: 'ratchet', ...tool('tsx', [ratchet, '--skip-rises', '--only', ...ts]) })
   return out
 }
 

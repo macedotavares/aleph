@@ -170,6 +170,7 @@ pnpm check:ratchet                      # the working tree against HEAD
 pnpm check:ratchet --staged             # the staged files against HEAD
 pnpm check:ratchet --message-file <f>   # as --staged, and the commit-message rule on the text in <f>
 pnpm check:ratchet --skip-rises         # the counters and the file sizes alone
+pnpm check:ratchet --only <files...>    # answers for those files alone (the Stop gate passes one session's edited files)
 pnpm check:ratchet --tighten            # lowers the ceilings to what the tree holds (never raises one)
 pnpm check:ratchet --scoreboard         # prints the numbers and writes nothing
 ```
@@ -320,7 +321,7 @@ memory; the names held, and what differed is below).
 | `PreToolUse` | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash` | `pre-tool-use.mjs` | refuses what would loosen a gate |
 | `PostToolUse` | `Edit\|Write\|MultiEdit` | `post-edit.mjs` | ESLint, the Prettier check and the size ceiling on the file just written; adds the file's path to the session's list of edited files (since 2026-12-07, for the Stop gate) |
 | `SessionStart`, `UserPromptSubmit`, `PreToolUse` (Bash, only a `git push`), `PostToolUse` (every tool, at most every 45 s) | `startup\|resume\|clear\|compact` for the first, none or `Bash` or `*` for the rest | `session-board.mjs` | not a gate: puts the session board's open notes in front of the session, all of them at its start and the new or changed ones after (since 2026-12-06, so the board's read-before-each-task rule no longer depends on a session remembering it) |
-| `Stop` | none | `stop-gate.mjs` | the ratchet (with `--skip-rises`, since 2026-12-06: a rise is judged at the commit, by its message, and an uncommitted one in a shared tree stopped sessions that had not made it) and the commit hook's checks on the files this session edited that changed since HEAD (since 2026-12-07; a session that edited none through the tools holds nothing); keeps the session going until they pass |
+| `Stop` | none | `stop-gate.mjs` | the ratchet (with `--only` the files this session edited, since 2026-12-07: their sizes against their ceilings, and the counter rows they raised against HEAD, so another session's file or counter rise is left to that session; and with `--skip-rises`, since 2026-12-06: a rise is judged at the commit, by its message, and an uncommitted one in a shared tree stopped sessions that had not made it) and the commit hook's checks on the files this session edited that changed since HEAD (since 2026-12-07; a session that edited none through the tools holds nothing); keeps the session going until they pass |
 
 **The per-session list (since 2026-12-07).** `post-edit.mjs` appends each edited
 path, relative to the repository, to `aleph-stop-edited-<key>.txt` in the state
