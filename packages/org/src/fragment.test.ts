@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { parseFragment, textFragmentRoots } from './fragment.js'
 import { serializeSubtree } from './serialize.js'
 import { emptySerializeData, placementKey } from './serialize-types.js'
@@ -33,7 +33,7 @@ describe('parseFragment', () => {
       `* TODO Call Ana  :task:\n:PROPERTIES:\n:ID: ${A}\n:END:\nbring the plan\n`,
       ZONE,
     )
-    const block = roots[0]!.block
+    const block = present(roots[0]).block
     expect(block).toMatchObject({ id: A, content: 'Call Ana', tags: ['task'], task: 'todo', note: 'bring the plan' })
   })
 
@@ -46,7 +46,7 @@ describe('parseFragment', () => {
   it('reads a code block that lost its drawer as code', () => {
     const { roots } = parseFragment('* \n#+begin_src js\nconst a = 1\n,* not a heading\n#+end_src\nits note\n', ZONE)
     expect(roots).toHaveLength(1)
-    expect(roots[0]!.block).toMatchObject({
+    expect(present(roots[0]).block).toMatchObject({
       kind: 'code',
       codeHeader: 'js',
       content: 'const a = 1\n* not a heading',
@@ -114,9 +114,9 @@ describe('serializeSubtree', () => {
     })
     const { roots } = parseFragment(text, ZONE)
     expect(shape(roots)).toEqual([['Meeting', ['Agreed on budget', `[[id:${C}][José]]`]]])
-    expect(roots[0]!.block.id).toBe(A)
-    expect(roots[0]!.children[0]!.block.note).toBe('a note')
-    expect(roots[0]!.children[1]!.block.id).toBeNull()
+    expect(present(roots[0]).block.id).toBe(A)
+    expect(present(present(roots[0]).children[0]).block.note).toBe('a note')
+    expect(present(present(roots[0]).children[1]).block.id).toBeNull()
   })
 
   it('writes a child that is its own ancestor as a link', () => {

@@ -8,14 +8,14 @@
 import { describe, expect, it } from 'vitest'
 import { unified } from 'unified'
 import uniorgParse from 'uniorg-parse'
-import { readInline, writeInline, type InlinePiece } from '@aleph/shared'
+import { present, readInline, writeInline, type InlinePiece } from '@aleph/shared'
 
 const Z = '​'
 
 /** What uniorg reads in a heading's title, as text and code pieces. */
 function viaUniorg(title: string): Array<{ kind: 'text' | 'code'; text: string }> {
   const ast = unified().use(uniorgParse).parse(`* ${title}\n`) as unknown as { children: Array<{ children: Array<Record<string, unknown>> }> }
-  const headline = ast.children[0]!.children[0]!
+  const headline = present(present(ast.children[0]).children[0])
   const out: Array<{ kind: 'text' | 'code'; text: string }> = []
   for (const node of (headline['children'] as Array<Record<string, unknown>>) ?? []) {
     const kind = node['type'] === 'code' || node['type'] === 'verbatim' ? 'code' : 'text'

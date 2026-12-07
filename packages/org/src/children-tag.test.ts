@@ -2,7 +2,7 @@
 // blocks takes (TASKS.md, Properties & tags, 2026-10-18).
 
 import { describe, expect, it } from 'vitest'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
@@ -25,7 +25,7 @@ describe(':CHILDREN: on a tag block', () => {
     )
     expect(named).toMatchObject({ tagChildren: 'meeting', properties: [] })
     expect(empty).toMatchObject({ tagChildren: null, properties: [] })
-    expect(none!.tagChildren).toBeNull()
+    expect(present(none).tagChildren).toBeNull()
   })
 
   it('writes after :EXTENDS:, only on a tag block, and reads back', () => {

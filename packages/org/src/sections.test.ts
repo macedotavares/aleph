@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { changedSections, FILE_ROOT, scanSections } from './sections.js'
+import { present } from '@aleph/shared'
 
 // H1 (docs/plans/history.md, "Which blocks changed"): a version names the
 // blocks whose own lines or child list changed, and the pages above them.
@@ -24,12 +25,12 @@ const changes = (before: string, after: string) => {
 describe('scanSections', () => {
   it('reads own lines without stars, children in order, and every place', () => {
     const s = scanSections(FILE)
-    expect(s.byId.get('project')!.own).toBe(`Project\n${drawer('project')}A note on the project.`)
-    expect(s.byId.get('project')!.children).toEqual(['kickoff', 'budget'])
+    expect(present(s.byId.get('project')).own).toBe(`Project\n${drawer('project')}A note on the project.`)
+    expect(present(s.byId.get('project')).children).toEqual(['kickoff', 'budget'])
     // A clone's link line is a child of the page that holds it, and a place.
-    expect(s.byId.get('people')!.children).toEqual(['ana', 'kickoff'])
+    expect(present(s.byId.get('people')).children).toEqual(['ana', 'kickoff'])
     expect(s.places.get('kickoff')).toEqual(['project', 'people'])
-    expect(s.byId.get(FILE_ROOT)!.children).toEqual(['root'])
+    expect(present(s.byId.get(FILE_ROOT)).children).toEqual(['root'])
   })
 
   it('finds the id under a planning line and an indented drawer', () => {
@@ -39,13 +40,13 @@ describe('scanSections', () => {
 
   it('reads a link line with no label as a place, as one with its label', () => {
     const s = scanSections(FILE.replace('**** [[id:kickoff][Kickoff]]', '**** [[id:kickoff]]'))
-    expect(s.byId.get('people')!.children).toEqual(['ana', 'kickoff'])
+    expect(present(s.byId.get('people')).children).toEqual(['ana', 'kickoff'])
     expect(s.places.get('kickoff')).toEqual(['project', 'people'])
   })
 
   it('counts a heading with no id in its parent', () => {
     const s = scanSections(`* A\n${drawer('a')}** typed in Emacs\n`)
-    expect(s.byId.get('a')!.children).toEqual(['text:typed in Emacs'])
+    expect(present(s.byId.get('a')).children).toEqual(['text:typed in Emacs'])
   })
 })
 

@@ -3,7 +3,7 @@
 // 2026-10-08 to 4f3544b7 (2026-11-24) Aleph wrote a later value as `:key+:` itself (O12, docs/test-audit.md).
 
 import { describe, expect, it } from 'vitest'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
@@ -35,7 +35,7 @@ describe("a field's later values", () => {
 
   it('read back as values of the key, in order', () => {
     const [block] = parse('* X\n:PROPERTIES:\n:cliente: Acme Corp\n:local: Lisboa\n:cliente+: Lardo\n:END:\n')
-    expect(block!.properties).toEqual([
+    expect(present(block).properties).toEqual([
       ['cliente', 'Acme Corp'],
       ['local', 'Lisboa'],
       ['cliente', 'Lardo'],
@@ -49,7 +49,7 @@ describe("a field's later values", () => {
     data.blocks.set(MEETING, ['Kick-off', at])
     data.children.set(ROOT_BLOCK_ID, [MEETING])
     data.propertyValues.set(MEETING, [{ property: null, name: 'cliente', values: [['Acme Corp', null], ['Lardo', null]] }])
-    const kickOff = parse(serialize(data)).find(b => b.content === 'Kick-off')!
+    const kickOff = present(parse(serialize(data)).find(b => b.content === 'Kick-off'))
     expect(kickOff.properties).toEqual([['cliente', 'Acme Corp'], ['cliente', 'Lardo']])
   })
 })

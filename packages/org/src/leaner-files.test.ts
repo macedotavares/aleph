@@ -5,7 +5,7 @@
 // drawer holding their :ID: alone.
 
 import { describe, expect, it } from 'vitest'
-import { dayBlockId, monthBlockId, yearBlockId } from '@aleph/shared'
+import { dayBlockId, monthBlockId, present, yearBlockId } from '@aleph/shared'
 import { joinFolder } from './folder.js'
 import { serialize, serializeFolder, serializeSubtree, serializeTrash } from './serialize.js'
 import { emptySerializeData, type PropertyDef, type SerializeData } from './serialize-types.js'
@@ -51,18 +51,18 @@ function definitionFile(d: PropertyDef): string {
   data.blocks.set(d.id, [d.name, T, T])
   data.children.set(PROPERTIES_BLOCK_ID, [d.id])
   data.propDefs.push(d)
-  return serializeFolder(data).get('properties.org')!
+  return present(serializeFolder(data).get('properties.org'))
 }
 
 describe('a property heading', () => {
   it("is one line linking its definition, with no drawer, in a holder's outline", () => {
-    const home = serializeFolder(holder()).get('home.org')!
+    const home = present(serializeFolder(holder()).get('home.org'))
     expect(home).toContain(`** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n*** [[id:${DEF}][status]]\n**** Todo\n`)
     expect(home).not.toContain(':PROPERTY:')
   })
 
   it('keeps its :PROPERTY: drawer when its name flattens to nothing', () => {
-    const home = serializeFolder(holder('')).get('home.org')!
+    const home = present(serializeFolder(holder('')).get('home.org'))
     expect(home).toContain(`*** \n:PROPERTIES:\n:PROPERTY: ${DEF}\n:END:\n**** Todo\n`)
   })
 
@@ -131,12 +131,12 @@ const idDrawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:END:\n`
 
 describe('the Calendar written with no times', () => {
   it("writes a month's file top and each day with a drawer holding its id alone", () => {
-    const text = serializeFolder(calendar()).get('calendar/2026-11.org')!
+    const text = present(serializeFolder(calendar()).get('calendar/2026-11.org'))
     expect(text.startsWith(`${idDrawer(NOV)}#+title: 2026-11 November\n* 2026-11-03 Tuesday\n${idDrawer(D3)}** A row on the 3rd\n${rowDrawer(ROW3, '[2026-11-03 Tue 09:15]')}`)).toBe(true)
   })
 
   it('keeps the note after the drawer, and writes no times on a day whose id is not its date', () => {
-    const text = serializeFolder(calendar()).get('calendar/2026-11.org')!
+    const text = present(serializeFolder(calendar()).get('calendar/2026-11.org'))
     expect(text).toContain(`* 2026-11-04 Wednesday\n${idDrawer(D4)}A line on the 4th\n`)
     expect(text).toContain(`* 2026-11-05 Thursday\n${idDrawer(D5)}** A row on the 5th\n`)
     expect(text).not.toMatch(/^\* 2026-11-0\d \w+\n:PROPERTIES:\n:ID: \S+\n:(CREATED|UPDATED):/mu)

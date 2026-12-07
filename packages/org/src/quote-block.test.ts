@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
@@ -155,7 +155,7 @@ describe("the PDF a row names (MD2b)", () => {
     })
     const text = serialize(data)
     expect(text).toMatch(/:ID: h\n:CREATED: [^\n]+\n:NOTER_DOCUMENT: assets\/paper\.pdf\n:END:\n/u)
-    const back = parse(text).find(b => b.id === 'h')!
+    const back = present(parse(text).find(b => b.id === 'h'))
     expect(back.properties).toEqual([])
     expect(back.clipDocument).toBe('assets/paper.pdf')
   })
@@ -171,7 +171,7 @@ describe("the PDF a row names (MD2b)", () => {
     })
     const text = serialize(data)
     expect(text).toContain(':KIND: quote\n:NOTER_PAGE: (1 . 0.5)\n:NOTER_DOCUMENT: assets/paper.pdf\n:END:\n')
-    expect(parse(text).find(b => b.id === 'q')!.clipDocument).toBe('assets/paper.pdf')
+    expect(present(parse(text).find(b => b.id === 'q')).clipDocument).toBe('assets/paper.pdf')
   })
 
   it("a heading's own document is kept as read: an org-noter root survives a save", () => {
@@ -182,7 +182,7 @@ describe("the PDF a row names (MD2b)", () => {
     const text = serialize(data)
     expect(text).toContain('** Notes on the paper\n:PROPERTIES:\n:ID: h\n')
     expect(text).toContain(':NOTER_DOCUMENT: assets/paper.pdf\n')
-    expect(parse(text).find(b => b.id === 'h')!.clipDocument).toBe('assets/paper.pdf')
+    expect(present(parse(text).find(b => b.id === 'h')).clipDocument).toBe('assets/paper.pdf')
   })
 })
 

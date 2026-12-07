@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { unified } from 'unified'
 import uniorgParse from 'uniorg-parse'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
@@ -194,8 +194,8 @@ describe('uniorg reads the block as Org source', () => {
     }
     walk(ast)
     expect(found).toHaveLength(1)
-    expect(found[0]!['language']).toBe('python')
-    expect(String(found[0]!['value']).replace(/\n$/u, '')).toBe(code)
+    expect(present(found[0])['language']).toBe('python')
+    expect(String(present(found[0])['value']).replace(/\n$/u, '')).toBe(code)
   })
 })
 

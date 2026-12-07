@@ -1,7 +1,7 @@
 // The files' times in the workspace's home zone (docs/plans/home-time-zone.md):
 // a process on another zone's clock writes and reads them as the home zone's.
 
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, present } from '@aleph/shared'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { libraryFile, splitText } from './folder.js'
 import { parse } from './parse.js'
@@ -58,17 +58,17 @@ describe('the home zone, away from home', () => {
       '',
     ].join('\n')
     const blocks = parse(text, HOME)
-    const row = blocks.find(b => b.content === 'Meeting with Ana')!
+    const row = present(blocks.find(b => b.content === 'Meeting with Ana'))
     expect(row.createdAt).toBe(MEETING)
     expect(row.updatedAt).toBe(MEETING + 90 * 60_000)
     expect(row.closedAt).toBe(MEETING + 90 * 60_000)
 
     const data = emptySerializeData(HOME)
-    for (const b of blocks) data.blocks.set(b.id!, [b.content, b.createdAt!, b.updatedAt ?? b.createdAt!])
+    for (const b of blocks) data.blocks.set(present(b.id), [b.content, present(b.createdAt), b.updatedAt ?? present(b.createdAt)])
     data.children.set(ROOT_BLOCK_ID, [HOME_BLOCK_ID])
-    data.children.set(HOME_BLOCK_ID, [row.id!])
-    data.taskStates.set(row.id!, 'done')
-    data.closedAt.set(row.id!, row.closedAt!)
+    data.children.set(HOME_BLOCK_ID, [present(row.id)])
+    data.taskStates.set(present(row.id), 'done')
+    data.closedAt.set(present(row.id), present(row.closedAt))
     expect(serialize(data)).toBe(text)
   })
 

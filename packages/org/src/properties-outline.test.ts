@@ -1,7 +1,7 @@
 // A node's Properties outline read into its values
 // (docs/plans/fields-as-rows.md, Part 1).
 
-import { formatOrgLink } from '@aleph/shared'
+import { formatOrgLink, present } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { parse } from './parse.js'
 import { parsePropertyValues } from './property-values.js'
@@ -37,16 +37,16 @@ describe('a Properties outline', () => {
       [3, 'a row under the value', null],
       [2, 'A row of notes', null],
     ])
-    expect(blocks[0]!.properties).toEqual([
+    expect(present(blocks[0]).properties).toEqual([
       ['director', `[[id:${LENA}][Lena Varga]]`],
       [`prop@${DEF_DUE}`, `[[id:${DUE}][<2026-11-26 Thu>]]`],
       ['rating', `[[id:${RATING}][4]]`],
       ['mood', 'calm'],
     ])
-    expect(blocks[0]!.note).toBe('A note on the film.')
+    expect(present(blocks[0]).note).toBe('A note on the film.')
     // The value's own times, from its heading.
-    expect(blocks[1]!.id).toBe(DUE)
-    expect(blocks[1]!.createdAt).toBe(Date.UTC(2026, 10, 24, 9, 0))
+    expect(present(blocks[1]).id).toBe(DUE)
+    expect(present(blocks[1]).createdAt).toBe(Date.UTC(2026, 10, 24, 9, 0))
   })
 
   it('reads a property heading and a value line with no label as their labelled forms (2026-11-26)', () => {
@@ -56,29 +56,29 @@ describe('a Properties outline', () => {
     const [labelled] = parse(text(`[[id:${DEF_DUE}][due]]`, `[[id:${LENA}][Lena Varga]]`), 'UTC')
     // The definition's key either way; the value names its node, its label
     // empty, which follows the node's name.
-    expect(bare!.properties).toEqual([
+    expect(present(bare).properties).toEqual([
       [`prop@${DEF_DUE}`, `[[id:${DUE}][<2026-11-26 Thu>]]`],
       ['director', `[[id:${LENA}][]]`],
     ])
-    expect(labelled!.properties.map(([k]) => k)).toEqual(bare!.properties.map(([k]) => k))
-    expect(parsePropertyValues(bare!.properties[1]![1])).toEqual([['', LENA]])
+    expect(present(labelled).properties.map(([k]) => k)).toEqual(present(bare).properties.map(([k]) => k))
+    expect(parsePropertyValues(present(present(bare).properties[1])[1])).toEqual([['', LENA]])
     // A bare link beside words stays the value's text.
     const [worded] = parse(text('due', `See [[id:${LENA}]]`), 'UTC')
-    expect(worded!.properties[1]).toEqual(['director', `See [[id:${LENA}]]`])
+    expect(present(worded).properties[1]).toEqual(['director', `See [[id:${LENA}]]`])
   })
 
   it('reads the same after a child, beside drawer values', () => {
     const text = `* A film\n${d(FILM, ':rating: 3\n')}** A row of notes\n${d('01a00000-0000-7000-8000-000000000002')}` + props('*** rating\n**** 4\n')
     const [film, row] = parse(text, 'UTC')
-    expect(film!.properties).toEqual([['rating', '3'], ['rating', '4']])
-    expect(row!.content).toBe('A row of notes')
+    expect(present(film).properties).toEqual([['rating', '3'], ['rating', '4']])
+    expect(present(row).content).toBe('A row of notes')
   })
 
   it('reads a value’s own outline, a node held as a value holding values', () => {
     const text = `* A film\n${d(FILM)}` + props(`*** director\n**** Lena Varga\n${d(LENA)}***** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n****** born\n******* 1970\n`)
     const blocks = parse(text, 'UTC')
     expect(blocks.map(b => [b.level, b.content])).toEqual([[1, 'A film'], [2, 'Lena Varga']])
-    expect(blocks[1]!.properties).toEqual([['born', '1970']])
+    expect(present(blocks[1]).properties).toEqual([['born', '1970']])
   })
 
   it('is told by its marker and no id: a heading named Properties, holding ::, or with an id, is a row', () => {
@@ -87,13 +87,13 @@ describe('a Properties outline', () => {
       `** Marked, with an id\n${d('01a00000-0000-7000-8000-000000000007', ':KIND: properties\n')}*** rating\n${d('01a00000-0000-7000-8000-000000000008')}`
     const blocks = parse(text, 'UTC')
     expect(blocks.map(b => b.content)).toEqual(['A film', 'Properties', 'due :: soon', 'Marked, with an id', 'rating'])
-    expect(blocks[0]!.properties).toEqual([])
+    expect(present(blocks[0]).properties).toEqual([])
   })
 
   describe('a property heading written as one link to its definition (docs/plans/leaner-files.md)', () => {
     const DEF = '01a00000-0000-7000-8000-0000000000f1'
     const OTHER = '01a00000-0000-7000-8000-0000000000f2'
-    const keys = (heading: string) => parse(`* A film\n${d(FILM)}` + props(`${heading}**** Todo\n`), 'UTC')[0]!.properties
+    const keys = (heading: string) => present(parse(`* A film\n${d(FILM)}` + props(`${heading}**** Todo\n`), 'UTC')[0]).properties
 
     it('folds its values to the definition the link names', () => {
       expect(keys(`*** [[id:${DEF}][status]]\n`)).toEqual([[`prop@${DEF}`, 'Todo']])
@@ -182,7 +182,7 @@ describe('a Properties outline, written', () => {
 
   it('reads back to the same values, the value nodes with their times, notes and rows', () => {
     const blocks = parse(serialize(film()), ZONE)
-    const filmBlock = blocks.find(b => b.id === FILM)!
+    const filmBlock = present(blocks.find(b => b.id === FILM))
     expect(filmBlock.properties).toEqual([
       [`prop@${DEF_DIRECTOR}`, `[[id:${LENA}][Lena Varga]]`],
       [`prop@${DEF_DUE}`, `[[id:${DUE}][<2026-11-26 Thu>]]`],
@@ -190,9 +190,9 @@ describe('a Properties outline, written', () => {
       ['Mood', 'calm'],
       ['Mood', 'bright'],
     ])
-    const due = blocks.find(b => b.id === DUE)!
+    const due = present(blocks.find(b => b.id === DUE))
     expect([due.kind, due.createdAt, due.updatedAt]).toEqual(['value', T, T + 3 * 60_000])
-    const rating = blocks.find(b => b.id === RATING)!
+    const rating = present(blocks.find(b => b.id === RATING))
     expect([rating.kind, rating.note]).toEqual(['value', 'out of five'])
     expect(blocks.map(b => b.content)).not.toContain('Properties')
     expect(blocks.map(b => b.content)).toContain('a row under the value')
@@ -203,14 +203,14 @@ describe('a Properties outline, written', () => {
     expect(text.split(`:ID: ${SHARED}\n`)).toHaveLength(2)
     expect(text).toContain(`** A cup\n${d(CUP)}*** Properties\n:PROPERTIES:\n:KIND: properties\n:END:\n**** material\n***** [[id:${SHARED}][glass]]\n`)
     const blocks = parse(text, ZONE)
-    expect(blocks.find(b => b.id === VASE)!.properties).toEqual([['material', `[[id:${SHARED}][glass]]`]])
-    expect(blocks.find(b => b.id === CUP)!.properties).toEqual([['material', `[[id:${SHARED}][glass]]`]])
+    expect(present(blocks.find(b => b.id === VASE)).properties).toEqual([['material', `[[id:${SHARED}][glass]]`]])
+    expect(present(blocks.find(b => b.id === CUP)).properties).toEqual([['material', `[[id:${SHARED}][glass]]`]])
   })
 
   it('reads back a value heading whose title ends in a bracket as one value, its node kept', () => {
     const [film] = parse(`* A film\n${d(FILM)}${props(`*** note\n**** Q1 [draft]\n${d(DUE)}`)}`, ZONE)
-    const [line] = film!.properties
-    expect(parsePropertyValues(line![1])).toEqual([['Q1 [draft]', DUE]])
+    const [line] = present(film).properties
+    expect(parsePropertyValues(present(line)[1])).toEqual([['Q1 [draft]', DUE]])
   })
 
   it('reads back a value heading whose title holds a link with its links whole, as the drawer line held it', () => {
@@ -222,12 +222,12 @@ describe('a Properties outline, written', () => {
       `* A film\n${d(FILM)}${props(`*** copy\n**** ${file}\n${d(DUE)}*** credit\n**** ${mention}\n${d(RATING)}`)}`,
       ZONE,
     )
-    expect(film!.properties.map(([, line]) => parsePropertyValues(line))).toEqual([[[file, DUE]], [[mention, RATING]]])
+    expect(present(film).properties.map(([, line]) => parsePropertyValues(line))).toEqual([[[file, DUE]], [[mention, RATING]]])
   })
 
   it('reads a title with no definition as its key, as written, as a drawer key is read', () => {
     const read = (title: string) =>
-      parse(`* A cup\n${d(CUP)}${props(`*** ${title}\n**** blue\n`)}`, ZONE)[0]!.properties
+      present(parse(`* A cup\n${d(CUP)}${props(`*** ${title}\n**** blue\n`)}`, ZONE)[0]).properties
     expect(read('Mood')).toEqual([['Mood', 'blue']])
     expect(read('préço')).toEqual([['préço', 'blue']])
     expect(read('Energy level')).toEqual([['Energy level', 'blue']])

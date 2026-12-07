@@ -1,4 +1,4 @@
-import { dayBlockId, monthBlockId } from '@aleph/shared'
+import { dayBlockId, monthBlockId, present } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -30,7 +30,7 @@ describe('a changed file read in part (EA15b part 4)', () => {
     const after = outline('4')
     expect(after).not.toBe(before)
     const part = readInPart(before, after)
-    const page0 = (text: string) => parse(text, 'UTC').find(b => b.id === 'p0')!
+    const page0 = (text: string) => present(parse(text, 'UTC').find(b => b.id === 'p0'))
     expect(page0(part.after).properties).toEqual(page0(after).properties)
     expect(page0(part.before).properties).toEqual(page0(before).properties)
     expect(page0(part.after).properties).toEqual([['rating', '4'], ['mood', 'calm'], ['mood', 'tense']])
@@ -52,7 +52,7 @@ describe('a changed file read in part (EA15b part 4)', () => {
     const before = text('')
     const after = text('**** typed outside\n')
     const part = readInPart(before, after)
-    const page0 = (t: string) => parse(t, 'UTC').find(b => b.id === 'p0')!
+    const page0 = (t: string) => present(parse(t, 'UTC').find(b => b.id === 'p0'))
     expect(page0(part.after).properties).toEqual(page0(after).properties)
     expect(page0(part.after).properties).toEqual([['mood', 'calm']])
   })
@@ -175,7 +175,7 @@ describe('a changed file read in part (EA15b part 4)', () => {
       let keep: Set<string> | null = null
       if (asking) {
         const ids = [...new Set([...scanHeadings(before).ids, ...scanHeadings(after).ids].filter((id): id is string => id !== null))]
-        keep = new Set(ids.length === 0 ? [] : [0, 1, 2].map(() => ids[Math.floor(asks() * ids.length)]!))
+        keep = new Set(ids.length === 0 ? [] : [0, 1, 2].map(() => present(ids[Math.floor(asks() * ids.length)])))
       }
       const part = keep === null ? readInPart(before, after) : readInPart(before, after, { window: true, keep, open: new Set([...keep].slice(0, 1)), topSpans: true })
       heldAmong(`${label}, as written`, before, part.before)
@@ -199,12 +199,12 @@ describe('a changed file read in part (EA15b part 4)', () => {
         const lines = text.split('\n')
         // The last entry is what follows the text's last newline.
         const at = pick(Math.max(1, lines.length - 1))
-        const kind = ['changed', 'removed', 'written twice', 'a heading typed', 'moved down'][pick(5)]!
+        const kind = present(['changed', 'removed', 'written twice', 'a heading typed', 'moved down'][pick(5)])
         if (kind === 'changed') lines[at] = `${lines[at]} edited`
         else if (kind === 'removed') lines.splice(at, 1)
-        else if (kind === 'written twice') lines.splice(at, 0, lines[at]!)
+        else if (kind === 'written twice') lines.splice(at, 0, present(lines[at]))
         else if (kind === 'a heading typed') lines.splice(at, 0, `${'*'.repeat(1 + pick(4))} typed outside ${step}`)
-        else if (at + 2 < lines.length) lines.splice(at, 2, lines[at + 1]!, lines[at]!)
+        else if (at + 2 < lines.length) lines.splice(at, 2, present(lines[at + 1]), present(lines[at]))
         return { text: lines.join('\n'), what: `line ${at + 1} ${kind}` }
       }
       const written = readFileSync(join(corpus, path), 'utf8')
@@ -369,12 +369,12 @@ describe('a list read by its window, and the headings asked for (EA15b part 4c)'
           const at = pick(Math.max(1, lines.length - 1))
           const kind = pick(3)
           if (kind === 0) lines.splice(at, 1)
-          else if (kind === 1) lines.splice(at, 0, lines[at]!)
+          else if (kind === 1) lines.splice(at, 0, present(lines[at]))
           else lines.splice(at, 0, `${'*'.repeat(1 + pick(4))} typed outside ${step}`)
           text = lines.join('\n')
         }
         const ids = [...new Set(scanHeadings(text).ids.filter((id): id is string => id !== null))]
-        const keep = new Set(ids.length === 0 ? [] : [0, 1, 2].map(() => ids[pick(ids.length)]!))
+        const keep = new Set(ids.length === 0 ? [] : [0, 1, 2].map(() => present(ids[pick(ids.length)])))
         const once = readInPart(text, text, { window: true, keep })
         const twice = readInPart(text, above + text, { window: true, keep })
         const label = `${path} after ${step} edits, asked for ${[...keep].join(', ')}`
@@ -588,12 +588,12 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
     const out: Outline = { nodes: new Map(), lists: new Map([[null, []]]) }
     const open: number[] = []
     h.ids.forEach((id, i) => {
-      while (open.length > 0 && h.levels[open[open.length - 1]!]! >= h.levels[i]!) open.pop()
-      const parent = open.length === 0 ? null : h.ids[open[open.length - 1]!]!
+      while (open.length > 0 && present(h.levels[present(open[open.length - 1])]) >= present(h.levels[i])) open.pop()
+      const parent = open.length === 0 ? null : present(h.ids[present(open[open.length - 1])])
       hold(id !== null && !out.nodes.has(id), () => `a heading with no id, or ${id} twice`)
-      out.nodes.set(id!, { parent, title: '' })
-      out.lists.get(parent)!.push(id!)
-      out.lists.set(id!, [])
+      out.nodes.set(present(id), { parent, title: '' })
+      present(out.lists.get(parent)).push(present(id))
+      out.lists.set(present(id), [])
       open.push(i)
     })
     return out
@@ -618,7 +618,7 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
     for (const { name, whole, kept, other, otherKept } of sides) {
       const at = `${label}, as ${name}`
       // Each heading kept is under the heading the text has it under, which is kept.
-      for (const [id, node] of kept.nodes) hold(whole.nodes.has(id) && node.parent === whole.nodes.get(id)!.parent, () => `${at}: ${id} under ${node.parent}`)
+      for (const [id, node] of kept.nodes) hold(whole.nodes.has(id) && node.parent === present(whole.nodes.get(id)).parent, () => `${at}: ${id} under ${node.parent}`)
       // What is left out reads the same in the other text, where it is left out too.
       for (const [id, node] of whole.nodes) {
         if (kept.nodes.has(id)) continue
@@ -631,7 +631,7 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
       for (const id of opts.keep ?? []) hold(kept.nodes.has(id) === whole.nodes.has(id), () => `${at}: ${id} asked for, and not kept`)
       // A list kept short of what the text holds is its parent's ajar list, the same in both texts, or its window.
       for (const [parent, list] of kept.lists) {
-        const all = whole.lists.get(parent)!
+        const all = present(whole.lists.get(parent))
         if (list.length === all.length) continue
         const isAjar = parent === null ? part.topAjar : ajar.has(parent)
         const isWindowed = parent === null ? part.topWindowed : windowed.has(parent)
@@ -643,19 +643,19 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
           continue
         }
         // One run of the list, and what is left out before it and after it is the other text's, in its order.
-        const from = all.indexOf(list[0]!)
+        const from = all.indexOf(present(list[0]))
         hold(alike(all.slice(from, from + list.length), list), () => `${at}: the window of ${parent} is no one run (${list.join(' ')})`)
-        const theirKept = otherKept.lists.get(parent)!
-        const theirFrom = theirs!.indexOf(theirKept[0]!)
-        hold(alike(theirs!.slice(0, theirFrom), all.slice(0, from)), () => `${at}: before the window of ${parent}`)
-        hold(alike(theirs!.slice(theirFrom + theirKept.length), all.slice(from + list.length)), () => `${at}: after the window of ${parent}`)
+        const theirKept = present(otherKept.lists.get(parent))
+        const theirFrom = present(theirs).indexOf(present(theirKept[0]))
+        hold(alike(present(theirs).slice(0, theirFrom), all.slice(0, from)), () => `${at}: before the window of ${parent}`)
+        hold(alike(present(theirs).slice(theirFrom + theirKept.length), all.slice(from + list.length)), () => `${at}: after the window of ${parent}`)
         // Where it leaves out a run, its end there is a neighbour both texts hold.
         hold(from === 0 || theirKept[0] === list[0], () => `${at}: no neighbour before, of ${parent}`)
         hold(from + list.length === all.length || theirKept[theirKept.length - 1] === list[list.length - 1], () => `${at}: no neighbour after, of ${parent}`)
         if (name === 'written') {
           windows++
           // Widened: a second child both hold, alike, kept past the neighbour.
-          if (opts.keep !== undefined && from > 0 && list.length > 1 && list[1] === theirKept[1] && whole.nodes.get(list[1]!)!.title === other.nodes.get(list[1]!)!.title) widened++
+          if (opts.keep !== undefined && from > 0 && list.length > 1 && list[1] === theirKept[1] && present(whole.nodes.get(present(list[1]))).title === present(other.nodes.get(present(list[1]))).title) widened++
         }
       }
     }
@@ -684,27 +684,27 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
       return out
     }
     /** A place in `list`: an end of it as often as anywhere between. */
-    const place = (list: Node[]) => [0, list.length, pick(list.length + 1), pick(list.length + 1)][pick(4)]!
+    const place = (list: Node[]) => present([0, list.length, pick(list.length + 1), pick(list.length + 1)][pick(4)])
     const edit = (top: Node[]): string => {
       const lists = listsOf(top)
       // The top's list as often as all the others: it is the long one.
-      const list = pick(2) === 0 ? top : lists[pick(lists.length)]!
-      const kind = ['retitled', 'removed', 'added', 'moved', 'swapped', 'the end cut'][pick(6)]!
+      const list = pick(2) === 0 ? top : present(lists[pick(lists.length)])
+      const kind = present(['retitled', 'removed', 'added', 'moved', 'swapped', 'the end cut'][pick(6)])
       if (kind === 'added') list.splice(place(list), 0, fresh(2, pick(3)))
       else if (list.length === 0) return 'nothing'
       else if (kind === 'retitled') {
-        const n = list[pick(list.length)]!
+        const n = present(list[pick(list.length)])
         n.title = `${n.title} edited`
       } else if (kind === 'removed') list.splice(pick(list.length), 1)
       else if (kind === 'moved') {
         const [n] = list.splice(pick(list.length), 1)
         // Anywhere but under itself.
         const to = listsOf(top)
-        const target = to[pick(to.length)]!
-        target.splice(place(target), 0, n!)
+        const target = present(to[pick(to.length)])
+        target.splice(place(target), 0, present(n))
       } else if (kind === 'swapped') {
         const k = pick(list.length)
-        if (k + 1 < list.length) list.splice(k, 2, list[k + 1]!, list[k]!)
+        if (k + 1 < list.length) list.splice(k, 2, present(list[k + 1]), present(list[k]))
       } else list.splice(list.length - pick(Math.min(4, list.length)) - 1)
       return kind
     }
@@ -714,7 +714,7 @@ describe('a part, against the two outlines it was cut from (EA15b part 4c)', () 
       const is = copy(was)
       const edits = Array.from({ length: 1 + pick(3) }, () => edit(is)).join(', ')
       const ids = [...outlineOf(was).nodes.keys(), ...outlineOf(is).nodes.keys()]
-      const keep = new Set(Array.from({ length: 1 + pick(3) }, () => ids[pick(ids.length)]!))
+      const keep = new Set(Array.from({ length: 1 + pick(3) }, () => present(ids[pick(ids.length)])))
       const label = `outline ${n} (${edits}; asked ${[...keep].join(' ')})`
       check(`${label}, as it was read`, was, is, {})
       const windowed = check(`${label}, by window`, was, is, { window: true })

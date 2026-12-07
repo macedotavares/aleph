@@ -2,7 +2,7 @@
 // key, read into `color`, written after the times and only under Tags.
 
 import { describe, expect, it } from 'vitest'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
@@ -26,7 +26,7 @@ describe(':COLOR: on a tag block', () => {
     const [blank, user] = parse(
       `* a\n:PROPERTIES:\n:ID: a\n:COLOR:\n:END:\n* b\n:PROPERTIES:\n:ID: b\n:color: teal\n:END:\n`,
     )
-    expect(blank!.color).toBeNull()
+    expect(present(blank).color).toBeNull()
     expect(user).toMatchObject({ color: null, properties: [['color', 'teal']] })
   })
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { scanSections } from './sections.js'
 import { versionPage } from './version-page.js'
+import { present } from '@aleph/shared'
 
 // H2 (docs/plans/history.md, "Marks"): a page at a version, the rows it
 // removed put back as ghosts where they were, and what it added or changed.
@@ -39,8 +40,8 @@ describe('versionPage', () => {
     expect(marks.removed).toEqual(['project>ghost-kickoff'])
     const scan = scanSections(text)
     // First under Project, as it was, with its child.
-    expect(scan.byId.get('project')!.children).toEqual(['ghost-kickoff', 'budget', 'ana'])
-    expect(scan.byId.get('ghost-kickoff')!.children).toEqual(['ghost-agenda'])
+    expect(present(scan.byId.get('project')).children).toEqual(['ghost-kickoff', 'budget', 'ana'])
+    expect(present(scan.byId.get('ghost-kickoff')).children).toEqual(['ghost-agenda'])
     // The real node is untouched elsewhere.
     expect(scan.byId.has('kickoff')).toBe(false)
   })
@@ -49,7 +50,7 @@ describe('versionPage', () => {
     const after = BEFORE.replace('*** [[id:ana][Ana]]\n', '')
     const { text, marks } = versionPage(after, BEFORE, 'project')
     expect(marks.removed).toEqual(['project>ana'])
-    expect(scanSections(text).byId.get('project')!.children).toEqual(['kickoff', 'budget', 'ana'])
+    expect(present(scanSections(text).byId.get('project')).children).toEqual(['kickoff', 'budget', 'ana'])
   })
 
   it('a row moved out of the page is a ghost here, and stays itself where it went', () => {
@@ -57,8 +58,8 @@ describe('versionPage', () => {
     const { text, marks } = versionPage(after, BEFORE, 'project')
     expect(marks.removed).toEqual(['project>ghost-budget'])
     const scan = scanSections(text)
-    expect(scan.byId.get('people')!.children).toEqual(['ana', 'budget'])
-    expect(scan.byId.get('project')!.children).toEqual(['kickoff', 'ghost-budget', 'ana'])
+    expect(present(scan.byId.get('people')).children).toEqual(['ana', 'budget'])
+    expect(present(scan.byId.get('project')).children).toEqual(['kickoff', 'ghost-budget', 'ana'])
   })
 
   it('a ghost at the end of the file keeps the file well formed', () => {

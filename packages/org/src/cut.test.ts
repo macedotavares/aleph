@@ -2,7 +2,7 @@
 // a subtree the last save wrote goes in whole, its blocks unread, and a
 // dropped heading renders again around the subtrees under it.
 
-import { CODE_KIND, dayBlockId, hostTimeZone, monthBlockId, yearBlockId } from '@aleph/shared'
+import { CODE_KIND, dayBlockId, hostTimeZone, monthBlockId, present, yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { CutTrace, HeadingCut, restar } from './cut.js'
 import { serializeFiles, serializeFolder, type FileRequest } from './serialize.js'
@@ -166,7 +166,7 @@ describe('a file cut by heading', () => {
     // Rendered whole, with no text to take from: every heading the trace's.
     for (const { request } of FILES) expect(render(data, request)).toBe(files.get(request.path))
     for (const { request, node } of FILES) {
-      const text = files.get(request.path)!
+      const text = present(files.get(request.path))
       const cut = new HeadingCut(text, node)
       const lists = request.kind === 'library' ? [] : [request.nodeId]
       if (request.kind === 'anchor' && request.nodeId === HOME_BLOCK_ID) lists.push(ROOT_BLOCK_ID)
@@ -175,7 +175,7 @@ describe('a file cut by heading', () => {
   })
 
   it('reads stars in a note, in code and in a word as no heading', () => {
-    const text = serializeFolder(workspace()).get('home.org')!
+    const text = present(serializeFolder(workspace()).get('home.org'))
     expect(text).toContain(',* not a heading\n,** nor this\n')
     expect(text).toContain(',* starred code\n')
     expect(text).toContain('\n*bold* starts a line\n')
@@ -186,12 +186,12 @@ describe('a file cut by heading', () => {
 
   it('renders a dropped heading again, taking what lies under it whole', () => {
     const data = workspace()
-    const text = serializeFolder(data).get('home.org')!
+    const text = present(serializeFolder(data).get('home.org'))
     const cut = new HeadingCut(text, HOME_BLOCK_ID)
     data.blocks.set('h2', ['Under it, edited', at(2026, 9, 25, 14), at(2026, 10, 3)])
     cut.drop('h2')
-    const after = serializeFolder(data).get('home.org')!
-    const request = FILES[0]!.request
+    const after = present(serializeFolder(data).get('home.org'))
+    const request = present(FILES[0]).request
     // The headings above h2 render again; h3 and every other row are the text's.
     expect(render(only(data, [HOME_BLOCK_ID, 'h1', 'h2'], [ROOT_BLOCK_ID, HOME_BLOCK_ID, 'h1', 'h2']), request, cut)).toBe(after)
     expect(cut.holds('h3', 'h2')).toBe(true)
@@ -201,16 +201,16 @@ describe('a file cut by heading', () => {
 
   it('moves a subtree written at another depth', () => {
     const data = workspace()
-    const text = serializeFolder(data).get('home.org')!
+    const text = present(serializeFolder(data).get('home.org'))
     const cut = new HeadingCut(text, HOME_BLOCK_ID)
     // h2, with h3 under it, out of h1 and onto Home: h3 goes from level 3 to 2.
     data.children.set('h1', [])
     data.children.set(HOME_BLOCK_ID, ['h1', 'h2', 'c1', 'hv', 'h4'])
     cut.drop('h1')
     cut.drop('h2')
-    const after = serializeFolder(data).get('home.org')!
+    const after = present(serializeFolder(data).get('home.org'))
     expect(after).toContain('\n** Under that\n')
-    const request = FILES[0]!.request
+    const request = present(FILES[0]).request
     expect(render(only(data, [HOME_BLOCK_ID, 'h1', 'h2'], [ROOT_BLOCK_ID, HOME_BLOCK_ID, 'h1', 'h2']), request, cut)).toBe(after)
     // And back down two levels, under h4.
     const cut2 = new HeadingCut(after, HOME_BLOCK_ID)
@@ -219,7 +219,7 @@ describe('a file cut by heading', () => {
     cut2.drop('h2')
     cut2.drop(HOME_BLOCK_ID)
     cut2.drop('h4')
-    const again = serializeFolder(data).get('home.org')!
+    const again = present(serializeFolder(data).get('home.org'))
     expect(again).toContain('\n*** Under that\n')
     expect(render(only(data, [HOME_BLOCK_ID, 'h4', 'h2'], [ROOT_BLOCK_ID, HOME_BLOCK_ID, 'h4', 'h2']), request, cut2)).toBe(again)
   })
@@ -227,11 +227,11 @@ describe('a file cut by heading', () => {
   it("keys a placement line by its link, and a value's rows by the value", () => {
     const data = workspace()
     const files = serializeFolder(data)
-    const month = new HeadingCut(files.get('calendar/2026-10.org')!, 'm')
+    const month = new HeadingCut(present(files.get('calendar/2026-10.org')), 'm')
     expect(month.holds('p2', 'd')).toBe(true)
     expect(month.carries('p2')).toBe(false)
     expect(month.carries('d1')).toBe(true)
-    const home = new HeadingCut(files.get('home.org')!, HOME_BLOCK_ID)
+    const home = new HeadingCut(present(files.get('home.org')), HOME_BLOCK_ID)
     // A value's heading sits under its property's, which keys no block
     // (docs/plans/fields-as-rows.md): it renders with its holder, every time,
     // and the rows under it stand.
@@ -241,7 +241,7 @@ describe('a file cut by heading', () => {
     // A value's line keys nothing: keyed, a write to the node it names would
     // drop every holder's line, and every holder with it.
     expect(home.has('p1')).toBe(false)
-    const favorites = new HeadingCut(files.get('favorites.org')!, FAVORITES_BLOCK_ID)
+    const favorites = new HeadingCut(present(files.get('favorites.org')), FAVORITES_BLOCK_ID)
     expect(favorites.holds('p1', FAVORITES_BLOCK_ID)).toBe(true)
     // The node whose drawer the top holds is carried too, as its `:ID:` line says.
     expect(home.carries(HOME_BLOCK_ID)).toBe(true)
@@ -257,15 +257,15 @@ describe('a file cut by heading', () => {
 
   it('counts a month whose days are all held as written', () => {
     const data = workspace()
-    const text = serializeFolder(data).get('calendar/2026-10.org')!
-    const request = FILES.find(f => f.request.path === 'calendar/2026-10.org')!.request
+    const text = present(serializeFolder(data).get('calendar/2026-10.org'))
+    const request = present(FILES.find(f => f.request.path === 'calendar/2026-10.org')).request
     // Its day's row unread: a model with no fact of it would call it empty.
     expect(render(only(data, ['m'], ['m']), request)).toBeNull()
     expect(render(only(data, ['m'], ['m']), request, new HeadingCut(text, 'm'))).toBe(text)
   })
 
   it('takes the planning line before the drawer', () => {
-    const text = serializeFolder(workspace()).get('home.org')!
+    const text = present(serializeFolder(workspace()).get('home.org'))
     expect(text).toContain('* DONE Done task\nCLOSED: ')
     expect(new HeadingCut(text, HOME_BLOCK_ID).holds('h4', HOME_BLOCK_ID)).toBe(true)
   })
@@ -284,13 +284,13 @@ describe('a month and its days (docs/plans/leaner-files.md)', () => {
 
   it("renders a row under a day again, taking the month's other days whole", () => {
     const data = workspace()
-    const request = FILES.find(f => f.request.path === 'calendar/2026-11.org')!.request
-    const text = serializeFolder(data).get(request.path)!
+    const request = present(FILES.find(f => f.request.path === 'calendar/2026-11.org')).request
+    const text = present(serializeFolder(data).get(request.path))
     expect(text).toContain(`#+title: 2026-11 November\n* 2026-11-03 Tuesday\n:PROPERTIES:\n:ID: ${NOV3}\n:END:\n** a row on the 3rd\n`)
     const cut = new HeadingCut(text, NOV)
     data.blocks.set('n3r', ['a row on the 3rd, edited', at(2026, 11, 3), at(2026, 11, 6)])
     cut.drop('n3r')
-    const after = serializeFolder(data).get(request.path)!
+    const after = present(serializeFolder(data).get(request.path))
     // The month, the 3rd and its row render again; the 4th, the 5th and the row under the edited one are the text's.
     expect(render(only(data, [NOV, NOV3, 'n3r'], [NOV, NOV3, 'n3r']), request, cut)).toBe(after)
     expect(cut.holds(NOV4, NOV)).toBe(true)
@@ -325,12 +325,12 @@ describe('a month spliced from pages rendered again (E107, docs/plans/e107-catch
       const depth = new Map([[page, 0]])
       const count = Math.floor(random() * 5)
       for (let r = 0; r < count; r++) {
-        const under = [page, ...rows].filter(id => depth.get(id)! < 3)
-        const parent = under[Math.floor(random() * under.length)]!
+        const under = [page, ...rows].filter(id => present(depth.get(id)) < 3)
+        const parent = present(under[Math.floor(random() * under.length)])
         const row = `${page}-row-${r}`
         data.blocks.set(row, [`Row ${n}.${r}`, made, made])
         data.children.set(parent, [...(data.children.get(parent) ?? []), row])
-        depth.set(row, depth.get(parent)! + 1)
+        depth.set(row, present(depth.get(parent)) + 1)
         rows.push(row)
       }
       if (random() < 0.2) {
@@ -350,7 +350,7 @@ describe('a month spliced from pages rendered again (E107, docs/plans/e107-catch
   }
 
   const renderPages = (data: SerializeData, pages: readonly string[]): string =>
-    serializeFiles(data, [{ path: MONTH, kind: 'library', pages }]).get(MONTH)!
+    present(serializeFiles(data, [{ path: MONTH, kind: 'library', pages }]).get(MONTH))
 
   /** A cut's private lists, read for the comparison alone. */
   const lists = (cut: HeadingCut) => cut as unknown as { ups: number[]; levels: number[]; byBlock: Map<string, number | number[]> }
@@ -361,18 +361,18 @@ describe('a month spliced from pages rendered again (E107, docs/plans/e107-catch
     const text = renderPages(data, pages)
     const base = new HeadingCut(text, LIBRARY_BLOCK_ID)
     const chosen = pages.filter(() => random() < 0.15)
-    if (chosen.length === 0) chosen.push(pages[Math.floor(random() * pages.length)]!)
+    if (chosen.length === 0) chosen.push(present(pages[Math.floor(random() * pages.length)]))
     const later = new Date(2026, 3, 9).getTime()
     for (const page of chosen) {
-      const rows = rowsOf.get(page)!
+      const rows = present(rowsOf.get(page))
       if (keepShape || random() < 0.5) {
         // A label changed: the same headings.
-        const id = [page, ...rows][Math.floor(random() * (rows.length + 1))]!
-        const [content] = data.blocks.get(id)!
+        const id = present([page, ...rows][Math.floor(random() * (rows.length + 1))])
+        const [content] = present(data.blocks.get(id))
         data.blocks.set(id, [`${content}, reviewed`, made, later])
       } else if (rows.length > 0 && random() < 0.5) {
         // A row removed, with what lies under it.
-        const row = rows[Math.floor(random() * rows.length)]!
+        const row = present(rows[Math.floor(random() * rows.length)])
         for (const [parent, kids] of data.children) if (kids.includes(row)) data.children.set(parent, kids.filter(k => k !== row))
         if (row.endsWith('-value')) {
           // The value written in full: the page's Properties outline goes with it.
@@ -424,10 +424,10 @@ describe('a month spliced from pages rendered again (E107, docs/plans/e107-catch
       expect(spliced.idAt(i), `${say}: heading ${i}`).toBe(id)
       if (ups[i] === -1) expect(spliced.range(i), `${say}: range ${i}`).toEqual(scanned.range(i))
       if (id === null) continue
-      const parent = ups[i] === -1 ? LIBRARY_BLOCK_ID : scanned.idAt(ups[i]!)
+      const parent = ups[i] === -1 ? LIBRARY_BLOCK_ID : scanned.idAt(present(ups[i]))
       if (parent === null) continue
       expect(spliced.holds(id, parent), `${say}: holds ${id}`).toBe(scanned.holds(id, parent))
-      expect(spliced.get(id, parent, levels[i]!), `${say}: get ${id}`).toBe(scanned.get(id, parent, levels[i]!))
+      expect(spliced.get(id, parent, present(levels[i])), `${say}: get ${id}`).toBe(scanned.get(id, parent, present(levels[i])))
     }
     return { spliced, base }
   }

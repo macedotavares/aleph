@@ -19,7 +19,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { unified } from 'unified'
 import uniorgParse from 'uniorg-parse'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
 import { RESERVED_KEYS } from './types.js'
 
@@ -136,8 +136,8 @@ describe('uniorg cross-check on the committed corpus', () => {
 
       expect(mine.length).toBe(theirs.length)
       for (let i = 0; i < mine.length; i++) {
-        const m = mine[i]!
-        const u = theirs[i]!
+        const m = present(mine[i])
+        const u = present(theirs[i])
         expect(m.level, `${name} heading ${i} level`).toBe(u.level)
         // A heading with no text, only a run of tags: Aleph reads the tags, Org the run as the text.
         if (m.content === '' && m.tags.length > 0) {
@@ -172,8 +172,8 @@ describe('uniorg cross-check on the committed corpus', () => {
       const theirs = viaUniorg(src)
 
       for (let i = 0; i < mine.length; i++) {
-        const m = mine[i]!
-        const u = theirs[i]!
+        const m = present(mine[i])
+        const u = present(theirs[i])
         // Reconstruct what the scanner saw, including the reserved keys it
         // routes into dedicated fields, so both sides describe the same set.
         const reconstructed: Array<[string, string]> = []

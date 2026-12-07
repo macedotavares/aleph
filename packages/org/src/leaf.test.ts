@@ -5,7 +5,7 @@
 // (a118e778); the cases hold the TypeScript as it is (O12, docs/test-audit.md).
 
 import { describe, it, expect } from 'vitest'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { formatOrgTimestamp, parseCreatedValue } from './timestamp.js'
 import {
   slugifyPropertyName,
@@ -160,14 +160,14 @@ describe('parse_org_link', () => {
   it('pure_link_is_accepted', () => {
     const r = parseOrgLink('[[id:abc-123][Tomás Ribeiro]]')
     expect(r).not.toBeNull()
-    expect(r!.uuid).toBe('abc-123')
-    expect(r!.label).toBe('Tomás Ribeiro')
+    expect(present(r).uuid).toBe('abc-123')
+    expect(present(r).label).toBe('Tomás Ribeiro')
   })
 
   it('surrounding_whitespace_is_trimmed', () => {
     const r = parseOrgLink('  [[id:abc-123][L]]  ')
     expect(r).not.toBeNull()
-    expect(r!.uuid).toBe('abc-123')
+    expect(present(r).uuid).toBe('abc-123')
   })
 
   it('trailing_prose_is_rejected', () => {
@@ -189,8 +189,8 @@ describe('parse_org_link', () => {
   it('nested_label_is_flattened', () => {
     const r = parseOrgLink('[[id:outer-1][1:1 with [[id:inner-2][Bruno Dutra]]]]')
     expect(r).not.toBeNull()
-    expect(r!.uuid).toBe('outer-1')
-    expect(r!.label).toBe('1:1 with Bruno Dutra')
+    expect(present(r).uuid).toBe('outer-1')
+    expect(present(r).label).toBe('1:1 with Bruno Dutra')
   })
 })
 
@@ -244,7 +244,7 @@ describe('index_to_key', () => {
 describe('port-specific guards', () => {
   it('multibyte labels survive link walking', () => {
     const r = parseOrgLink('[[id:x][Reunião sobre coisas]]')
-    expect(r!.label).toBe('Reunião sobre coisas')
+    expect(present(r).label).toBe('Reunião sobre coisas')
     expect(flattenOrgLabel('antes [[id:y][Reflexão]] depois')).toBe('antes Reflexão depois')
   })
 

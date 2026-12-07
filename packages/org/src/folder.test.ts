@@ -1,7 +1,7 @@
 // The folder's layout (EA12, docs/plans/ea12-the-folder-of-org-files.md):
 // the writer's cut into files, and the join a load reads.
 
-import { hostTimeZone, yearBlockId } from '@aleph/shared'
+import { hostTimeZone, present, yearBlockId } from '@aleph/shared'
 import { describe, expect, it } from 'vitest'
 import { joinFolder, libraryFile, namedByLayout, ownLinesAsTop, splitText } from './folder.js'
 import { serialize, serializeFolder } from './serialize.js'
@@ -130,7 +130,7 @@ describe('the folder', () => {
     const data = workspace()
     data.preamble = '# -*- mode: org -*-\n'
     const files = serializeFolder(data)
-    expect(files.get('home.org')!.startsWith('# -*- mode: org -*-\n:PROPERTIES:\n')).toBe(true)
+    expect(present(files.get('home.org')).startsWith('# -*- mode: org -*-\n:PROPERTIES:\n')).toBe(true)
     expect(joinFolder(files).text).toBe(serialize(data))
   })
 

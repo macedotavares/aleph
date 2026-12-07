@@ -2,7 +2,7 @@
 // PDF (Settings › PDFs, TASKS.md 2026-10-18).
 
 import { describe, expect, it } from 'vitest'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
 import { serialize } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
@@ -26,7 +26,7 @@ describe(':CLIPPINGS: on a tag block', () => {
     )
     expect(on).toMatchObject({ tagClippings: true, properties: [] })
     expect(other).toMatchObject({ tagClippings: false, properties: [] })
-    expect(none!.tagClippings).toBe(false)
+    expect(present(none).tagClippings).toBe(false)
   })
 
   it('serializes after the task setting, only when on, only on a tag block, and reads back', () => {

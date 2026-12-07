@@ -4,7 +4,7 @@
 // load, and `serializeTrash` closing a drawer with them.
 
 import { describe, expect, it } from 'vitest'
-import { DAYS_BLOCK_ID, dayBlockId, hostTimeZone, monthBlockId, yearBlockId } from '@aleph/shared'
+import { DAYS_BLOCK_ID, dayBlockId, hostTimeZone, monthBlockId, present, yearBlockId } from '@aleph/shared'
 import { parse as parseIn } from './parse.js'
 import { serializeTrash } from './serialize.js'
 import { emptySerializeData } from './serialize-types.js'
@@ -250,7 +250,7 @@ describe('serializeTrash', () => {
       [2, CHILD, false],
       [2, null, false],
     ])
-    expect(read[0]!.trashedFrom).toEqual([from(HOME, B)])
-    expect(read[0]!.properties).toEqual([['rating', '4']])
+    expect(present(read[0]).trashedFrom).toEqual([from(HOME, B)])
+    expect(present(read[0]).properties).toEqual([['rating', '4']])
   })
 })
