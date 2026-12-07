@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { BlockWithPlacement, GraphSnapshot, SnapshotNode } from '@aleph/shared'
+import { present, type BlockWithPlacement, type GraphSnapshot, type SnapshotNode } from '@aleph/shared'
 import { hostTimeZone, LIBRARY_RESTING_VIEW, snapshotProblems } from '@aleph/shared'
 import { blobId, folderHash, markIndexDirty, readOrgFileState } from '../org-file-state.js'
 import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
@@ -118,7 +118,7 @@ async function snapshotOf(ctx: Ctx, data = loadSerializeData(ctx.db)): Promise<G
   if (snapshot === null) throw new Error('the index holds no record of the file')
   const results = await searchResults(ctx, searchNodesOf(snapshot))
   const filters = await filterResults(ctx, filteredListsOf(ctx.db, snapshot))
-  return withResults(snapshot, results!, snapshot.orgSha256, filters!)
+  return withResults(snapshot, present(results), snapshot.orgSha256, present(filters))
 }
 
 /**
@@ -128,7 +128,7 @@ async function snapshotOf(ctx: Ctx, data = loadSerializeData(ctx.db)): Promise<G
  * the file the load read.
  */
 function comparable(s: GraphSnapshot, text: string) {
-  const headed = new Set([...text.matchAll(/^:ID: (\S+)$/gm)].map(m => m[1]!))
+  const headed = new Set([...text.matchAll(/^:ID: (\S+)$/gm)].map(m => present(m[1])))
   const minted = new Set(Object.keys(s.nodes).filter(id => !text.includes(id)))
   const valueOf = (v: string): string => {
     if (Object.hasOwn(s.nodes, v) && !minted.has(v)) return v
@@ -223,10 +223,10 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       addTagProperty(ctx, 'task', rating.id)
       addTagProperty(ctx, 'task', company.id)
       const fields = getBlockProperties(ctx, PROJECT)
-      addPropertyValue(ctx, fields.find(f => f.propertyId === STATUS)!, 'Done', DONE)
-      addPropertyValue(ctx, fields.find(f => f.propertyId === rating.id)!, '5', null)
+      addPropertyValue(ctx, present(fields.find(f => f.propertyId === STATUS)), 'Done', DONE)
+      addPropertyValue(ctx, present(fields.find(f => f.propertyId === rating.id)), '5', null)
       const withAna = createBlock(ctx, `[[id:${PERSON}][Ana]] and Rui`, null, null, 'a0')
-      addPropertyValue(ctx, fields.find(f => f.propertyId === company.id)!, 'Ana and Rui', withAna.block.id)
+      addPropertyValue(ctx, present(fields.find(f => f.propertyId === company.id)), 'Ana and Rui', withAna.block.id)
       setBlockNote(ctx, PROJECT, 'Why this matters.')
       pinBlock(ctx, PROJECT)
       aMinuteOn()
@@ -267,7 +267,7 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
         writeFileSync(new URL('../../../../shared/fixtures/snapshot.json', import.meta.url), JSON.stringify(live, null, 2) + '\n')
       }
 
-      expect(live.orgSha256).toBe(readOrgFileState(db)!.sha256)
+      expect(live.orgSha256).toBe(present(readOrgFileState(db)).sha256)
       expect(live.resultsSha256).toBe(live.orgSha256)
       const n = live.nodes
       // Runs, only where the text has markup.
@@ -284,34 +284,34 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
           { t: 'web', s: 'the site', href: 'https://example.com' },
         ],
       })
-      expect(n[DETAIL]!.runs).toBeUndefined()
+      expect(present(n[DETAIL]).runs).toBeUndefined()
       expect(n[snippet.block.id]).toMatchObject({ kind: 'code', title: 'echo one', runs: [{ t: 'code', s: 'echo one\necho two' }] })
       // Clones and the reference.
-      expect(n[STEP]!.rows).toEqual([{ id: DETAIL, clone: true }])
-      expect(n[PROJECT]!.rows).toContainEqual({ id: PERSON, clone: true })
+      expect(present(n[STEP]).rows).toEqual([{ id: DETAIL, clone: true }])
+      expect(present(n[PROJECT]).rows).toContainEqual({ id: PERSON, clone: true })
       // Where a note was made, which a place's Made here lists.
-      expect(n[STEP]!.madeAt).toBe(PROJECT)
-      expect(n[PERSON]!.madeAt).toBeUndefined()
+      expect(present(n[STEP]).madeAt).toBe(PROJECT)
+      expect(present(n[PERSON]).madeAt).toBeUndefined()
       // Home in its view: by text, high to low, the done tasks left out
       // (the project's status, Done, ticks its box).
-      expect(n[PROJECT]!.task).toBe('done')
-      expect(n[HOME]!.rows!.map(r => r.id)).toEqual([search.block.id, MENTION, PERSON, DETAIL])
-      expect(n[HOME]!.rows!.find(r => r.id === DETAIL)).toEqual({ id: DETAIL, clone: true })
+      expect(present(n[PROJECT]).task).toBe('done')
+      expect(present(present(n[HOME]).rows).map(r => r.id)).toEqual([search.block.id, MENTION, PERSON, DETAIL])
+      expect(present(present(n[HOME]).rows).find(r => r.id === DETAIL)).toEqual({ id: DETAIL, clone: true })
       // The Library's orphan, the pin, the days.
-      expect(n[ORPHAN]!.orphan).toBe(true)
-      expect(n[LIBRARY]!.rows).toContainEqual({ id: ORPHAN })
+      expect(present(n[ORPHAN]).orphan).toBe(true)
+      expect(present(n[LIBRARY]).rows).toContainEqual({ id: ORPHAN })
       expect(live.roots).toEqual({ home: HOME, library: LIBRARY, calendar: CALENDAR, tags: TAGS, pinned: [PROJECT] })
       expect(live.days).toEqual({ '2026-10-20': dayId })
-      expect(n[monthId]!.rows).toEqual([{ id: dayId }])
-      expect(n[dayId]!.rows).toEqual([{ id: onTheDay.block.id }])
+      expect(present(n[monthId]).rows).toEqual([{ id: dayId }])
+      expect(present(n[dayId]).rows).toEqual([{ id: onTheDay.block.id }])
       // Fields: an option by its node, a number as its text, a value with a pill as its node.
-      expect(n[PROJECT]!.fields).toEqual([
+      expect(present(n[PROJECT]).fields).toEqual([
         { field: STATUS, values: [DONE] },
         { field: rating.id, values: ['5'] },
         { field: company.id, values: [withAna.block.id] },
       ])
       expect(n[withAna.block.id]).toMatchObject({ title: 'Ana and Rui', runs: [{ t: 'link', s: 'Ana', id: PERSON }, { t: 'text', s: ' and Rui' }] })
-      expect(n[PERSON]!.fields).toEqual([{ field: 'key:nickname', values: [expect.any(String)] }])
+      expect(present(n[PERSON]).fields).toEqual([{ field: 'key:nickname', values: [expect.any(String)] }])
       expect(live.fields).toMatchObject({
         [STATUS]: { name: 'status', type: 'free', multi: false },
         [rating.id]: { name: 'rating', type: 'number', multi: false },
@@ -322,9 +322,9 @@ describe('the snapshot is the one a fresh load of the file builds', () => {
       expect(live.tags['idea']).toEqual({ id: IDEA, color: '#3a7bd5' })
       // The task, done, its note, the search node's results, newest edit first.
       expect(n[WRITE]).toMatchObject({ task: 'done', closedAt: new Date(2026, 9, 20, 9, 2).getTime(), tags: ['task'] })
-      expect(n[PROJECT]!.note).toBe('Why this matters.')
-      expect(n[search.block.id]!.results).toEqual([WRITE, PROJECT])
-      expect(n[onTheDay.block.id]!.created).toBe(new Date(2026, 9, 20, 9, 3).getTime())
+      expect(present(n[PROJECT]).note).toBe('Why this matters.')
+      expect(present(n[search.block.id]).results).toEqual([WRITE, PROJECT])
+      expect(present(n[onTheDay.block.id]).created).toBe(new Date(2026, 9, 20, 9, 3).getTime())
       // Left out: the deleted row and the row under it, the empty day.
       for (const id of [scrap.block.id, scrapChild.block.id, emptyDay]) expect(n[id]).toBeUndefined()
 
@@ -389,20 +389,20 @@ describe('a filtered list on the phone', () => {
     try {
       const snapshot = await snapshotOf(ctx)
       // The rows stay whole; the filter says which show.
-      expect(snapshot.nodes[PLANS]!.rows!.map(r => r.id)).toEqual([REVIEW, HOLIDAYS, MEETINGS])
-      const filter = snapshot.nodes[PLANS]!.filter!
+      expect(present(present(snapshot.nodes[PLANS]).rows).map(r => r.id)).toEqual([REVIEW, HOLIDAYS, MEETINGS])
+      const filter = present(present(snapshot.nodes[PLANS]).filter)
       expect(filter.matched).toBe(2)
       expect(filter.total).toBe(6)
       expect(Object.keys(filter.shown).sort()).toEqual([MEETINGS, PLANS].sort())
-      expect([...filter.shown[PLANS]!].sort()).toEqual([MEETINGS, REVIEW].sort())
+      expect([...present(filter.shown[PLANS])].sort()).toEqual([MEETINGS, REVIEW].sort())
       expect(filter.shown[MEETINGS]).toEqual([CALL])
       // A list with no filter carries none.
-      expect(snapshot.nodes[HOME]!.filter).toBeUndefined()
+      expect(present(snapshot.nodes[HOME]).filter).toBeUndefined()
       expect(snapshotProblems(snapshot)).toEqual([])
       // A filter that went since the run is left off.
-      const unfiltered = buildSnapshot(ctx, loadSerializeData(db))!
-      const ran = (await filterResults(ctx, [PLANS]))!
-      expect(withResults(unfiltered, new Map(), '', ran, new Set()).nodes[PLANS]!.filter).toBeUndefined()
+      const unfiltered = present(buildSnapshot(ctx, loadSerializeData(db)))
+      const ran = present(await filterResults(ctx, [PLANS]))
+      expect(present(withResults(unfiltered, new Map(), '', ran, new Set()).nodes[PLANS]).filter).toBeUndefined()
     } finally {
       db.close()
     }
@@ -418,17 +418,17 @@ describe('a filtered list on the phone', () => {
     try {
       setBlockView(ctx, LIBRARY, { ...LIBRARY_RESTING_VIEW, where: { filter: { kind: 'text', text: 'thought' } } })
       const snapshot = await snapshotOf(ctx)
-      const filter = snapshot.nodes[LIBRARY]!.filter!
+      const filter = present(present(snapshot.nodes[LIBRARY]).filter)
       expect(filter.ownRows).toBe(true)
       expect(Object.keys(filter.shown)).toEqual([LIBRARY])
       expect(filter.shown[LIBRARY]).toEqual([ORPHAN])
       const keeper = new ListFilters()
       await keeper.ready({ ...ctx, filters: keeper }, LIBRARY)
-      expect(filter.matched).toBe(keeper.library.get()!.matched.size)
+      expect(filter.matched).toBe(present(keeper.library.get()).matched.size)
       expect(filter.total).toBe(countChildRows(ctx, LIBRARY, {}))
       expect(filter.total).toBeGreaterThan(filter.matched)
       // Plans keeps its own, which names the rows under it.
-      expect(snapshot.nodes[PLANS]!.filter!.ownRows).toBeUndefined()
+      expect(present(present(snapshot.nodes[PLANS]).filter).ownRows).toBeUndefined()
       expect(snapshotProblems(snapshot)).toEqual([])
     } finally {
       db.close()
@@ -510,7 +510,7 @@ describe('the snapshot’s cadence', () => {
       edit('A first step')
       under.saved()
       await after(10_000)
-      const before = written()!
+      const before = present(written())
       expect(stoppedAt()).toBeNull()
       under.close()
       // The workspace past the limit: one block under its count.
@@ -520,7 +520,7 @@ describe('the snapshot’s cadence', () => {
       s.saved()
       await after(10_000)
       expect(written()).toEqual(before)
-      const first = stoppedAt()!
+      const first = present(stoppedAt())
       expect(first).toEqual({ version: 1, writtenAt: first.writtenAt, blocks: blocks(), limit: blocks() - 1 })
       // The fixture the phone's tests decode (ContractTests.swift), written again with `ALEPH_WRITE_FIXTURES=1`.
       if (process.env['ALEPH_WRITE_FIXTURES'] === '1') {
@@ -550,7 +550,7 @@ describe('the snapshot’s cadence', () => {
       edit('A step back under it')
       s.saved()
       await after(10_000)
-      expect(written()!.nodes[STEP]!.title).toBe('A step back under it')
+      expect(present(present(written()).nodes[STEP]).title).toBe('A step back under it')
       expect(stoppedAt()).toBeNull()
       s.close()
     })
@@ -574,11 +574,11 @@ describe('the snapshot’s cadence', () => {
     await after(9_999)
     expect(written()).toBeNull()
     await after(1)
-    const snapshot = written()!
-    expect(snapshot.nodes[STEP]!.title).toBe('A first step')
-    expect(snapshot.orgSha256).toBe(readOrgFileState(db)!.sha256)
+    const snapshot = present(written())
+    expect(present(snapshot.nodes[STEP]).title).toBe('A first step')
+    expect(snapshot.orgSha256).toBe(present(readOrgFileState(db)).sha256)
     expect(snapshot.resultsSha256).toBe(snapshot.orgSha256)
-    expect(snapshot.nodes[SEARCH]!.results).toEqual([WRITE])
+    expect(present(snapshot.nodes[SEARCH]).results).toEqual([WRITE])
     s.close()
   })
 
@@ -591,8 +591,8 @@ describe('the snapshot’s cadence', () => {
       if (k < 11) expect(written()).toBeNull()
     }
     // The twelfth save was at 55 s: the snapshot came at 60 s, with it.
-    const snapshot = written()!
-    expect(snapshot.nodes[STEP]!.title).toBe('Step, edit 11')
+    const snapshot = present(written())
+    expect(present(snapshot.nodes[STEP]).title).toBe('Step, edit 11')
     expect(snapshot.writtenAt).toBe(new Date(2026, 9, 20, 9, 1, 0).getTime())
     s.close()
   })
@@ -609,7 +609,7 @@ describe('the snapshot’s cadence', () => {
     s.saved()
     // Past its wait, it follows the save at once.
     await after(0)
-    expect(written()!.nodes[STEP]!.title).toBe('Saved again')
+    expect(present(present(written()).nodes[STEP]).title).toBe('Saved again')
     s.close()
   })
 
@@ -618,25 +618,25 @@ describe('the snapshot’s cadence', () => {
     edit('Before the run')
     s.saved()
     await after(10_000)
-    const first = written()!
-    expect(first.nodes[SEARCH]!.results).toEqual([WRITE])
+    const first = present(written())
+    expect(present(first.nodes[SEARCH]).results).toEqual([WRITE])
     // The task taken off its tag: a run now would list nothing.
     ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
     edit('After the run')
     s.saved()
     await after(3_000)
     s.flush()
-    const quit = written()!
-    expect(quit.nodes[STEP]!.title).toBe('After the run')
-    expect(quit.nodes[WRITE]!.tags).toBeUndefined()
-    expect(quit.orgSha256).toBe(readOrgFileState(db)!.sha256)
+    const quit = present(written())
+    expect(present(quit.nodes[STEP]).title).toBe('After the run')
+    expect(present(quit.nodes[WRITE]).tags).toBeUndefined()
+    expect(quit.orgSha256).toBe(present(readOrgFileState(db)).sha256)
     // The results are the run's, and say so: the next open runs them again.
-    expect(quit.nodes[SEARCH]!.results).toEqual([WRITE])
+    expect(present(quit.nodes[SEARCH]).results).toEqual([WRITE])
     expect(quit.resultsSha256).toBe(first.orgSha256)
     // Nothing due: a second flush writes nothing.
     vi.setSystemTime(Date.now() + 1_000)
     s.flush()
-    expect(written()!.writtenAt).toBe(quit.writtenAt)
+    expect(present(written()).writtenAt).toBe(quit.writtenAt)
     s.close()
   })
 
@@ -645,7 +645,7 @@ describe('the snapshot’s cadence', () => {
     edit('Before')
     before.saved()
     await after(10_000)
-    const opened = written()!
+    const opened = present(written())
     before.close()
     // The next session: opened, an edit, a switch within its quiet.
     const s = snapshots()
@@ -653,9 +653,9 @@ describe('the snapshot’s cadence', () => {
     edit('After')
     s.saved()
     s.flush()
-    const quit = written()!
-    expect(quit.nodes[STEP]!.title).toBe('After')
-    expect(quit.nodes[SEARCH]!.results).toEqual([WRITE])
+    const quit = present(written())
+    expect(present(quit.nodes[STEP]).title).toBe('After')
+    expect(present(quit.nodes[SEARCH]).results).toEqual([WRITE])
     expect(quit.resultsSha256).toBe(opened.orgSha256)
     s.close()
   })
@@ -665,7 +665,7 @@ describe('the snapshot’s cadence', () => {
     edit('Before the run')
     s.saved()
     await after(10_000)
-    const first = written()!
+    const first = present(written())
     // The task taken off its tag: the quit's run lists nothing. The
     // session's change set names the search node (EA8).
     ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
@@ -676,15 +676,15 @@ describe('the snapshot’s cadence', () => {
     const quitting = s.finish(2_000)
     await turns()
     await quitting
-    const quit = written()!
-    expect(quit.nodes[STEP]!.title).toBe('After the run')
-    expect(quit.nodes[SEARCH]!.results).toBeUndefined()
+    const quit = present(written())
+    expect(present(quit.nodes[STEP]).title).toBe('After the run')
+    expect(present(quit.nodes[SEARCH]).results).toBeUndefined()
     expect(quit.resultsSha256).toBe(quit.orgSha256)
     expect(quit.orgSha256).not.toBe(first.orgSha256)
     // Nothing due: a second quit writes nothing.
     vi.setSystemTime(Date.now() + 1_000)
     await s.finish(2_000)
-    expect(written()!.writtenAt).toBe(quit.writtenAt)
+    expect(present(written()).writtenAt).toBe(quit.writtenAt)
     s.close()
   })
 
@@ -693,20 +693,20 @@ describe('the snapshot’s cadence', () => {
     edit('Before the run')
     s.saved()
     await after(10_000)
-    expect(written()!.nodes[SEARCH]!.results).toEqual([WRITE])
+    expect(present(present(written()).nodes[SEARCH]).results).toEqual([WRITE])
     // The task taken off its tag, and the node not named: the next run keeps
     // what the last one found.
     ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
     edit('Unnamed')
     s.saved()
     await after(10_000)
-    expect(written()!.nodes[SEARCH]!.results).toEqual([WRITE])
+    expect(present(present(written()).nodes[SEARCH]).results).toEqual([WRITE])
     // Named, it runs again.
     s.searchesChanged([SEARCH])
     edit('Named')
     s.saved()
     await after(10_000)
-    expect(written()!.nodes[SEARCH]!.results).toBeUndefined()
+    expect(present(present(written()).nodes[SEARCH]).results).toBeUndefined()
     s.close()
   })
 
@@ -715,7 +715,7 @@ describe('the snapshot’s cadence', () => {
     edit('Before the run')
     s.saved()
     await after(10_000)
-    const first = written()!
+    const first = present(written())
     ctx.db.prepare('DELETE FROM block_tags WHERE block_id = ?').run(WRITE)
     s.searchesChanged([SEARCH])
     edit('After the run')
@@ -724,9 +724,9 @@ describe('the snapshot’s cadence', () => {
     const quitting = s.finish(2_000)
     vi.advanceTimersByTime(2_000)
     await quitting
-    const quit = written()!
-    expect(quit.nodes[STEP]!.title).toBe('After the run')
-    expect(quit.nodes[SEARCH]!.results).toEqual([WRITE])
+    const quit = present(written())
+    expect(present(quit.nodes[STEP]).title).toBe('After the run')
+    expect(present(quit.nodes[SEARCH]).results).toEqual([WRITE])
     expect(quit.resultsSha256).toBe(first.orgSha256)
     s.close()
   })
@@ -766,15 +766,15 @@ describe('the snapshot’s cadence', () => {
     await s.opened()
     // None yet: one follows, as after a save.
     await after(10_000)
-    const first = written()!
-    expect(first.orgSha256).toBe(readOrgFileState(db)!.sha256)
+    const first = present(written())
+    expect(first.orgSha256).toBe(present(readOrgFileState(db)).sha256)
     s.close()
 
     // As the index's record: nothing is written.
     const t = snapshots()
     await t.opened()
     await after(60_000)
-    expect(written()!.writtenAt).toBe(first.writtenAt)
+    expect(present(written()).writtenAt).toBe(first.writtenAt)
     t.close()
 
     // Results run on another file, as a quit leaves them.
@@ -782,7 +782,7 @@ describe('the snapshot’s cadence', () => {
     const u = snapshots()
     await u.opened()
     await after(10_000)
-    expect(written()!.resultsSha256).toBe(first.orgSha256)
+    expect(present(written()).resultsSha256).toBe(first.orgSha256)
     u.close()
 
     // Another file: an edit made while Aleph was closed.
@@ -790,7 +790,7 @@ describe('the snapshot’s cadence', () => {
     const v = snapshots()
     await v.opened()
     await after(10_000)
-    expect(written()!.nodes[STEP]!.title).toBe('Edited while closed')
+    expect(present(present(written()).nodes[STEP]).title).toBe('Edited while closed')
     v.close()
   })
 
@@ -807,7 +807,7 @@ describe('the snapshot’s cadence', () => {
     edit('Saved again')
     s.saved()
     await after(10_000)
-    expect(written()!.nodes[STEP]!.title).toBe('Saved again')
+    expect(present(present(written()).nodes[STEP]).title).toBe('Saved again')
     s.close()
     errors.mockRestore()
   })
@@ -842,23 +842,23 @@ describe('a session’s snapshot', () => {
     // The open reads the folder's snapshot, of which there is none yet.
     await turns()
     await after(10_000)
-    expect(written().orgSha256).toBe(readOrgFileState(s.getCtx()!.db)!.sha256)
-    expect(written().nodes[SEARCH]!.results).toEqual([WRITE])
+    expect(written().orgSha256).toBe(present(readOrgFileState(present(s.getCtx()).db)).sha256)
+    expect(present(written().nodes[SEARCH]).results).toEqual([WRITE])
 
-    updateBlock(s.getCtx()!, STEP, 'Typed in Aleph', null)
+    updateBlock(present(s.getCtx()), STEP, 'Typed in Aleph', null)
     // The save, a second after the edit; the snapshot, 10 s after the save.
     await after(1_000 + 9_000)
-    expect(written().nodes[STEP]!.title).toBe('A step')
+    expect(present(written().nodes[STEP]).title).toBe('A step')
     await after(1_000)
-    expect(written().nodes[STEP]!.title).toBe('Typed in Aleph')
+    expect(present(written().nodes[STEP]).title).toBe('Typed in Aleph')
 
     // Typed a second before quitting: the quit's save and its snapshot.
-    updateBlock(s.getCtx()!, STEP, 'Typed before quitting', null)
+    updateBlock(present(s.getCtx()), STEP, 'Typed before quitting', null)
     await after(1_000)
     s.close()
     session = null
     const quit = written()
-    expect(quit.nodes[STEP]!.title).toBe('Typed before quitting')
+    expect(present(quit.nodes[STEP]).title).toBe('Typed before quitting')
     expect(quit.orgSha256).toBe(folderHashOf(folder))
     await after(120_000)
     expect(written().writtenAt).toBe(quit.writtenAt)
@@ -875,18 +875,18 @@ describe('a session’s snapshot', () => {
     session = s
     await turns()
     await after(10_000)
-    expect(written().nodes[SEARCH]!.results).toEqual([WRITE])
+    expect(present(written().nodes[SEARCH]).results).toEqual([WRITE])
 
     // The task taken off its tag a second before quitting.
-    removeTag(s.getCtx()!, WRITE, 'task')
+    removeTag(present(s.getCtx()), WRITE, 'task')
     await after(1_000)
     const quitting = s.quit(2_000)
     await turns()
     await quitting
     session = null
     const quit = written()
-    expect(quit.nodes[WRITE]!.tags).toBeUndefined()
-    expect(quit.nodes[SEARCH]!.results).toBeUndefined()
+    expect(present(quit.nodes[WRITE]).tags).toBeUndefined()
+    expect(present(quit.nodes[SEARCH]).results).toBeUndefined()
     expect(quit.resultsSha256).toBe(quit.orgSha256)
     expect(quit.orgSha256).toBe(folderHashOf(folder))
     expect(s.getCtx()).toBeNull()
@@ -909,18 +909,18 @@ describe('the snapshot’s thread (EA12b)', () => {
     const file = join(root, 'w', '.aleph', 'snapshot.json')
     const read = () => ({ ...(JSON.parse(readFileSync(file, 'utf8')) as GraphSnapshot), writtenAt: 0 })
     try {
-      const built = (await thread.build())!
+      const built = present(await thread.build())
       const here = snapshotsHere(join(root, 'w'), () => db)
       expect(await here.build()).toEqual(built)
       expect(built.searchNodes).toEqual([SEARCH])
-      const results = (await searchResults(ctx, built.searchNodes))!
+      const results = present(await searchResults(ctx, built.searchNodes))
       // The sites' icons ride along (docs/plans/web-link-pill.md).
       const icons = { 'example.com': 'data:image/png;base64,AAAA' }
       await here.write(results, built.orgSha256, icons)
       const fromHere = read()
       await thread.write(results, built.orgSha256, icons)
       expect(read()).toEqual(fromHere)
-      expect(fromHere.nodes[SEARCH]!.results).toEqual([WRITE])
+      expect(present(fromHere.nodes[SEARCH]).results).toEqual([WRITE])
       expect(fromHere.siteIcons).toEqual(icons)
       expect(snapshotProblems(fromHere)).toEqual([])
       // A write the files lack waits for its save's snapshot.

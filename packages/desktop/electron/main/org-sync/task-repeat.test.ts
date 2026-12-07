@@ -15,6 +15,7 @@ import { loadWorkspace } from './load.js'
 import { OrgWriter } from './org-writer.js'
 import { renderFolder, serializeWorkspace } from './sync.js'
 import { writtenValues } from '../../../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 12:00]'
 const WEEKLY = 'fd000000-0000-4000-a000-000000000001'
@@ -108,7 +109,7 @@ describe('a tick on a repeating task', () => {
       expect(entry(text, 'Monthly')).toContain('DEADLINE: <2026-03-03 Tue +1m -3d>')
       expect(entry(text, 'Hourly')).toContain('SCHEDULED: <2026-10-09 Fri 02:30 ++2h>')
       // The Date field keeps its value string.
-      expect(getBlockProperties(ctx, WEEKLY).find(p => p.propertyId === HORA)!.values[0]!.value).toBe('2026-10-09T10:00')
+      expect(present(present(getBlockProperties(ctx, WEEKLY).find(p => p.propertyId === HORA)).values[0]).value).toBe('2026-10-09T10:00')
       // `:LAST_REPEAT:` reads back as itself, never as a field.
       withDb(text, again => {
         expect(serializeWorkspace(again.db)).toBe(text)
@@ -122,7 +123,7 @@ describe('a tick on a repeating task', () => {
       const before = serializeWorkspace(ctx.db)
       const change = setTaskState(ctx, WEEKLY, 'done')
       setTaskState(ctx, WEEKLY, 'todo')
-      undoRepeat(ctx, change.repeat!)
+      undoRepeat(ctx, present(change.repeat))
       const strip = (t: string) => t.split('\n').filter(l => !l.startsWith(':UPDATED:')).join('\n')
       expect(strip(serializeWorkspace(ctx.db))).toBe(strip(before))
     })

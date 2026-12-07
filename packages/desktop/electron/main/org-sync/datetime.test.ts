@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FilterNode, PropertyOp, TypedValue } from '@aleph/shared'
+import { present, type FilterNode, type PropertyOp, type TypedValue } from '@aleph/shared'
 import { DAYS_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { getBlockProperties } from '../services/block-properties.js'
@@ -95,7 +95,7 @@ const titlesOf = writtenTitles
 
 /** The holder's first value of a field, its label as shown: a stamp in a text field follows its node (EA15b part 2). */
 const valueOf = (ctx: Ctx, holder: string, propertyId = HORA) => {
-  const v = getBlockProperties(ctx, holder).find(p => p.propertyId === propertyId)!.values[0]!
+  const v = present(present(getBlockProperties(ctx, holder).find(p => p.propertyId === propertyId)).values[0])
   return { ...v, value: writtenLabel(ctx.db, v.id) ?? v.value }
 }
 

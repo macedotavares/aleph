@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { captureProblems, hostTimeZone, snapshotProblems, SNAPSHOT_VERSION } from '@aleph/shared'
+import { captureProblems, hostTimeZone, present, snapshotProblems, SNAPSHOT_VERSION } from '@aleph/shared'
 import { openWorkspaceIndex } from '../open-workspace.js'
 import { loadWorkspace } from './load.js'
 import { buildSnapshot } from './snapshot.js'
@@ -36,8 +36,8 @@ describe('the formats a port reads and writes', () => {
     try {
       const snapshot = buildSnapshot({ db: opened.db, requestOrgSync: () => {} }, loadSerializeData(opened.db))
       expect(snapshot).not.toBeNull()
-      expect(snapshot!.version).toBe(SNAPSHOT_VERSION)
-      expect(Object.keys(snapshot!.nodes).length).toBeGreaterThan(20)
+      expect(present(snapshot).version).toBe(SNAPSHOT_VERSION)
+      expect(Object.keys(present(snapshot).nodes).length).toBeGreaterThan(20)
       expect(snapshotProblems(JSON.parse(JSON.stringify(snapshot)))).toEqual([])
       expect(snapshotProblems({ ...snapshot, version: 2 })).toEqual(['version is 2, not 1'])
     } finally {
@@ -49,7 +49,7 @@ describe('the formats a port reads and writes', () => {
     const doc = readFileSync(resolve(import.meta.dirname, '../../../../../docs/formats/snapshot-and-captures.md'), 'utf8')
     const example = /```json capture\n([\s\S]*?)```/.exec(doc)?.[1]
     expect(example).toBeDefined()
-    expect(captureProblems(JSON.parse(example!))).toEqual([])
+    expect(captureProblems(JSON.parse(present(example)))).toEqual([])
     expect(captureProblems({ version: 1, day: '2026-02-30', draft: {} })).not.toEqual([])
   })
 })

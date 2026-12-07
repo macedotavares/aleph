@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { picksNodes, type BlockWithPlacement } from '@aleph/shared'
+import { picksNodes, present, type BlockWithPlacement } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { createBlock } from '../services/block-edits.js'
 import { getOptionsContainer, getPropertyDefinition, updatePropertyDefinition } from '../services/property-definitions.js'
@@ -185,7 +185,7 @@ describe('a search query supplies a property’s values', () => {
     const names = await withCtx(async (ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       updatePropertyDefinition(ctx, GENRE, { valuesMode: 'fixed' })
-      const containerId = getOptionsContainer(ctx, GENRE)!
+      const containerId = present(getOptionsContainer(ctx, GENRE))
       createBlock(ctx, 'Folk', null, containerId, 'Z0')
       genreSearchUnder(ctx, containerId)
       return await resolveOptionNames(ctx, GENRE)

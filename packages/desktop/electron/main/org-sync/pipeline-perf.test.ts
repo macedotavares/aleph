@@ -17,7 +17,7 @@ import type { Database } from 'better-sqlite3'
 import { parse } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { TEMPLATE_KIND } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { deleteTag } from '../services/tag-edits.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import { addTagProperty } from '../services/tag-schema.js'
@@ -312,7 +312,7 @@ describe.skipIf(!process.env['ALEPH_PERF'])('the pipeline is fast enough (pnpm t
         }
         writer.uninstall()
         saves.sort((a, b) => a - b)
-        return { cold: cold.ms, save: saves[3]! }
+        return { cold: cold.ms, save: present(saves[3]) }
       })
       report(`save ${SCALE} tagged blocks, everything rendered`, result.cold)
       report(`save ${SCALE} tagged blocks, after a one-row edit (median of 7)`, result.save)

@@ -17,7 +17,7 @@
 //     rows from a0 on top of existing template content.
 
 import { describe, expect, it } from 'vitest'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, present } from '@aleph/shared'
 import { addTag } from '../services/tag-edits.js'
 import { createBlock } from '../services/block-edits.js'
 import { addTagProperty } from '../services/tag-schema.js'
@@ -286,7 +286,7 @@ describe('a container keeps its kind', () => {
 })
 
 function childIdByName(ctx: Ctx, parentId: string, name: string): string {
-  return getChildren(ctx, parentId).find(c => c.block.content === name)!.block.id
+  return present(getChildren(ctx, parentId).find(c => c.block.content === name)).block.id
 }
 
 describe('the load pass sweeps only plain rows into Template', () => {

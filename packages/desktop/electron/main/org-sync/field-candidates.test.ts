@@ -11,6 +11,7 @@ import { getPropertyDefinitions } from '../services/property-definitions.js'
 import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
 import { withIndex } from '../../../test-support/with-index.js'
+import { present } from '@aleph/shared'
 
 const LIBRARY = '00000000-0000-0000-0000-000000000002'
 const FIELDS = 'cc000000-0000-4000-a000-000000000001'
@@ -143,7 +144,7 @@ describe('bindTypedFieldRow with a picked definition', () => {
     withCtx((ctx) => {
       const before = getPropertyDefinitions(ctx).length
       const row = createBlock(ctx, '', null, FIELDS, 'b0')
-      const bound = bindTypedFieldRow(ctx, row.block.id, CUISINE)!
+      const bound = present(bindTypedFieldRow(ctx, row.block.id, CUISINE))
       expect(bound.defId).toBe(CUISINE)
       expect(bound.defWasCreated).toBe(false)
       expect(getPropertyDefinitions(ctx).length).toBe(before)

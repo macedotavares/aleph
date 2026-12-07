@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { describe, expect, it, vi } from 'vitest'
 import { HOME_BLOCK_ID, HeadingCut, ROOT_BLOCK_ID, formatOrgTimestamp } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { holderLabels } from '../../../test-support/org-text.js'
 import { openDatabase } from '../db/index.js'
 import { updateBlock } from '../services/block-edits.js'
@@ -156,7 +156,7 @@ function sameAsFull(label: string, db: Database, folder: ReadonlyMap<string, str
   const full = renderFolder(db).files
   expect([...folder.keys()].sort(), `${label}: the files`).toEqual([...full.keys()].sort())
   for (const [path, text] of full) {
-    const saved = folder.get(path)!
+    const saved = present(folder.get(path))
     if (saved === text) continue
     const a = saved.split('\n')
     const b = text.split('\n')
@@ -217,7 +217,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
   it('a step in a Library month renders only the pages its holders are in', () => {
     workspace(run => {
       rename(run)
-      const month = run.folder.get(MARCH)!
+      const month = present(run.folder.get(MARCH))
       counted.chars = 0
       expect(run.writer.stepLabels()).toBe('rendered')
       expect(counted.chars).toBeGreaterThan(0)
@@ -230,7 +230,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
     workspace(run => {
       const { db, folder, writer, land } = run
       rename(run)
-      expect(labels(folder.get(MARCH)!)).toEqual({ Draft: 80 })
+      expect(labels(present(folder.get(MARCH)))).toEqual({ Draft: 80 })
       let done = 0
       let rendered = 0
       for (let n = 0; ; n++) {
@@ -243,7 +243,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
         if (++rendered % 3 !== 0) continue
         land(writer.render())
         // The holders the steps rendered carry the new name, the rest the old.
-        expect(labels(folder.get(MARCH)!), `after step ${rendered}`).toEqual(done === 80 ? { 'Draft, reviewed': 80 } : { 'Draft, reviewed': done, Draft: 80 - done })
+        expect(labels(present(folder.get(MARCH))), `after step ${rendered}`).toEqual(done === 80 ? { 'Draft, reviewed': 80 } : { 'Draft, reviewed': done, Draft: 80 - done })
       }
       if (writer.ahead()) land(writer.render())
       expect(done).toBe(80)
@@ -277,7 +277,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
         rename(run)
         const { holders } = catchUp(run)
         expect(holders.reduce((n, h) => n + h, 0)).toBe(81)
-        expect(labels(folder.get(MARCH)!)).toEqual({ 'Draft, reviewed': 81 })
+        expect(labels(present(folder.get(MARCH)))).toEqual({ 'Draft, reviewed': 81 })
         expect(behind(db)).toBe(0)
         sameAsFull('caught up', db, folder)
         expect(writer.stepsBy.whole).toBe(0)
@@ -309,7 +309,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
       workspace(run => {
         const { db, ctx, folder } = run
         const random = seeded(seed)
-        const base = folder.get(MARCH)!
+        const base = present(folder.get(MARCH))
         const pagesFile = new HeldFile(db, MARCH, base)
         const wholeFile = new HeldFile(db, MARCH, base)
         expect(pagesFile.byPages).toBe(true)
@@ -326,13 +326,13 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
           const size = 1 + Math.floor(random() * 30)
           while (ids.size < size) {
             const pick = random()
-            if (pick < 0.5) ids.add(holders[Math.floor(random() * holders.length)]!)
+            if (pick < 0.5) ids.add(present(holders[Math.floor(random() * holders.length)]))
             else if (pick < 0.85) {
               // A row changed since the last batch.
               const id = row(Math.floor(random() * PAGES), Math.floor(random() * 3))
               updateBlock(ctx, id, `A row edited, ${++edits}`, null)
               ids.add(id)
-            } else ids.add(others[Math.floor(random() * others.length)]!)
+            } else ids.add(present(others[Math.floor(random() * others.length)]))
           }
           // Now and then Draft, a page of December's month: named, March renders whole.
           if (batch % 8 === 0) ids.add(NODE)
@@ -341,9 +341,9 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
           wholeFile.heard(changes())
           const step = renderSteps([pagesFile])
           expect(step, `seed ${seed}, batch ${batch}`).not.toBeNull()
-          byPages += step!.byPages
+          byPages += present(step).byPages
           expect(renderHeld([wholeFile]), `seed ${seed}, batch ${batch}`).not.toBeNull()
-          expect(pagesFile.length, `seed ${seed}, batch ${batch}: the length`).toBe(wholeFile.text!.length)
+          expect(pagesFile.length, `seed ${seed}, batch ${batch}: the length`).toBe(present(wholeFile.text).length)
           if (batch % 3 === 0) expect(pagesFile.text === wholeFile.text, `seed ${seed}, batch ${batch}: the text`).toBe(true)
         }
         expect(byPages, `seed ${seed}: the batches rendered by pages`).toBeGreaterThan(20)
@@ -360,8 +360,8 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
   it("a row moved to another page of the month, heard without a render, takes its rows from the page it left", () => {
     workspace(run => {
       const { db, ctx, folder } = run
-      const pagesFile = new HeldFile(db, MARCH, folder.get(MARCH)!)
-      const wholeFile = new HeldFile(db, MARCH, folder.get(MARCH)!)
+      const pagesFile = new HeldFile(db, MARCH, present(folder.get(MARCH)))
+      const wholeFile = new HeldFile(db, MARCH, present(folder.get(MARCH)))
       const placement = db.prepare('SELECT id FROM placements WHERE block_id = ? AND parent_id = ?').pluck()
       const hear = (...ids: string[]) => {
         for (const file of [pagesFile, wholeFile]) file.heard({ blocks: new Set(ids), unreached: new Set(), library: false, definitions: false })
@@ -376,10 +376,10 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
       hear(row(10, 1), page(10), page(20))
       expect(renderSteps([pagesFile])).toMatchObject({ byPages: 1, whole: 0 })
       expect(renderHeld([wholeFile])).not.toBeNull()
-      const want = renderFiles(db, [MARCH])!.get(MARCH)!
+      const want = present(present(renderFiles(db, [MARCH])).get(MARCH))
       expect(wholeFile.text === want, 'the whole render').toBe(true)
       expect(pagesFile.length).toBe(want.length)
-      const got = pagesFile.text!
+      const got = present(pagesFile.text)
       if (got !== want) {
         const a = got.split('\n')
         const b = want.split('\n')
@@ -461,7 +461,7 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
         const { db, folder, writer, land } = run
         rename(run)
         const big = (() => {
-          const text = folder.get(MARCH)!
+          const text = present(folder.get(MARCH))
           const start = text.indexOf('* Page 0\n')
           return text.indexOf('\n* Page 1\n') + 1 - start
         })()
@@ -520,11 +520,11 @@ describe("a rename's catch-up in a Library month renders its holders' pages (E10
   it('a month that heard its list of pages change renders whole', () => {
     workspace(run => {
       const { db, ctx, folder } = run
-      const file = new HeldFile(db, MARCH, folder.get(MARCH)!)
+      const file = new HeldFile(db, MARCH, present(folder.get(MARCH)))
       updateBlock(ctx, row(75, 1), 'Row 75.1, edited', null)
       file.heard({ blocks: new Set([row(75, 1)]), unreached: new Set(), library: true, definitions: false })
       expect(renderSteps([file])).toMatchObject({ whole: 1, byPages: 0 })
-      expect(file.text).toBe(renderFiles(db, [MARCH])!.get(MARCH))
+      expect(file.text).toBe(present(renderFiles(db, [MARCH])).get(MARCH))
     })
   }, 60_000)
 })

@@ -16,6 +16,7 @@ import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { withIndex } from '../../../test-support/with-index.js'
+import { present } from '@aleph/shared'
 
 const AUTHOR = 'a1000000-0000-4000-a000-000000000001'
 const RATING = 'a1000000-0000-4000-a000-000000000005'
@@ -149,7 +150,7 @@ describe('typing a row in Fields creates the field', () => {
     const { bound, defName, orgOut } = withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       const row = createBlock(ctx, 'publisher', null, FIELDS, 'z0')
-      const defId = bindTypedFieldRow(ctx, row.block.id)!.defId
+      const defId = present(bindTypedFieldRow(ctx, row.block.id)).defId
       return {
         bound: bindings(ctx),
         defName: (
@@ -227,11 +228,11 @@ describe('typing a row in Fields creates the field', () => {
     const { rowsAfter, defsAfter, trashed } = withCtx((ctx) => {
       loadWorkspace(ctx.db, SOURCE)
       const row = createBlock(ctx, 'publisher', null, FIELDS, 'z0')
-      const bound = bindTypedFieldRow(ctx, row.block.id)!
+      const bound = present(bindTypedFieldRow(ctx, row.block.id))
       unbindTypedFieldRow(ctx, bound)
-      const fieldsId = getTagContainer(ctx, (
+      const fieldsId = present(getTagContainer(ctx, (
         ctx.db.prepare("SELECT id FROM blocks WHERE content = 'book'").get() as { id: string }
-      ).id, 'fields')!
+      ).id, 'fields'))
       return {
         rowsAfter: getChildren(ctx, fieldsId).map(c => c.block.content),
         // The definition this bind minted goes with it.
@@ -263,7 +264,7 @@ describe('typing a row in Fields creates the field', () => {
       loadWorkspace(ctx.db, SOURCE)
       removePlacement(ctx, placementOf(ctx, RATING, FIELDS))
       const row = createBlock(ctx, 'Rating', null, FIELDS, 'z0')
-      const bound = bindTypedFieldRow(ctx, row.block.id)!
+      const bound = present(bindTypedFieldRow(ctx, row.block.id))
       expect(bound.defWasCreated).toBe(false)
       unbindTypedFieldRow(ctx, bound)
       return (
@@ -280,9 +281,9 @@ describe('typing a row in Fields creates the field', () => {
       loadWorkspace(ctx.db, SOURCE)
       const row = createBlock(ctx, 'publisher', null, FIELDS, 'z0')
       bindTypedFieldRow(ctx, row.block.id)
-      return getChildren(ctx, getTagContainer(ctx, (
+      return getChildren(ctx, present(getTagContainer(ctx, (
         ctx.db.prepare("SELECT id FROM blocks WHERE content = 'book'").get() as { id: string }
-      ).id, 'fields')!).map(c => c.block.content)
+      ).id, 'fields'))).map(c => c.block.content)
     })
     expect(rows).toEqual(['author', 'Rating', 'publisher'])
   })

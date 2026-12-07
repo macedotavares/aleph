@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { NO_VIEW } from '@aleph/shared'
+import { NO_VIEW, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { addTag, deleteTag } from '../services/tag-edits.js'
 import { createBlock } from '../services/block-edits.js'
@@ -97,7 +97,7 @@ describe('the trash file', () => {
   it('writes a row with its rows, its tags and fields, closed by when it went and where it was', () => {
     withIndex((ctx, again) => {
       addTag(ctx, SECOND, 'book')
-      const rating = getBlockProperties(ctx, SECOND).find(p => p.propertyId === RATING)!
+      const rating = present(getBlockProperties(ctx, SECOND).find(p => p.propertyId === RATING))
       addPropertyValue(ctx, rating, '4', null)
       trashBlock(ctx, SECOND)
       const { main, trash, loaded, back, trashBack } = roundTrip(ctx, again)
@@ -115,7 +115,7 @@ describe('the trash file', () => {
       // its holder's outline (docs/plans/fields-as-rows.md).
       const backValues = writtenValues(trashBack, SECOND)
       expect(backValues.map(v => [v.definition, v.title])).toEqual([[RATING, '4']])
-      expect(backValues[0]!.id).not.toBeNull()
+      expect(present(backValues[0]).id).not.toBeNull()
       expect(stable(again, back, trashBack)).toBe(true)
       expect(loaded.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(SECOND)).toBeDefined()
     })
@@ -163,7 +163,7 @@ describe('the trash file', () => {
 
       // Its undo, as History runs it: the row it became, the deleted row
       // back under it, the pill's place peeled off, then the delete undone.
-      restoreRemovedRow(ctx, turned.removed!)
+      restoreRemovedRow(ctx, present(turned.removed))
       removePlacement(ctx, turned.placement.id)
       restoreBlock(ctx, nested.block.id)
       const under = ctx.db.prepare('SELECT block_id FROM placements WHERE parent_id = ? ORDER BY position').pluck().all(wrapper)

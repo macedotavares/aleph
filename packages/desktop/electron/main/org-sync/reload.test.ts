@@ -43,7 +43,7 @@ import {
 } from './reload.js'
 import { renderFolder, renderWorkspace } from './sync.js'
 import { joinFolder, splitText } from '@aleph/org'
-import { dayHeading, hostTimeZone, monthHeading, yearBlockId } from '@aleph/shared'
+import { dayHeading, hostTimeZone, monthHeading, present, yearBlockId } from '@aleph/shared'
 import { corpusText, graphDiff, graphOf } from './test-support.js'
 import { renderTrash } from './trash-render.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
@@ -97,21 +97,21 @@ const DRAWER_ID = /^:ID:\s+(\S+)\s*$/u
 function headings(lines: readonly string[]): Heading[] {
   const out: Heading[] = []
   for (let i = 0; i < lines.length; i++) {
-    const m = /^(\*+) (.*)$/u.exec(lines[i]!)
+    const m = /^(\*+) (.*)$/u.exec(present(lines[i]))
     if (m === null) continue
     let id: string | null = null
     if (lines[i + 1] === ':PROPERTIES:' || /^(SCHEDULED|DEADLINE|CLOSED):/u.test(lines[i + 1] ?? '')) {
-      for (let j = i + 1; j < lines.length && !/^\*+ /u.test(lines[j]!) && lines[j] !== ':END:'; j++) {
-        const d = DRAWER_ID.exec(lines[j]!)
-        if (d) id = d[1]!
+      for (let j = i + 1; j < lines.length && !/^\*+ /u.test(present(lines[j])) && lines[j] !== ':END:'; j++) {
+        const d = DRAWER_ID.exec(present(lines[j]))
+        if (d) id = present(d[1])
       }
     }
-    const t = /^(.*?)(?:\s+:([\w@#%:]+):)?\s*$/u.exec(m[2]!)!
-    out.push({ at: i, end: lines.length, level: m[1]!.length, id, title: t[1]!, tags: t[2] ? t[2].split(':').filter(Boolean) : [] })
+    const t = present(/^(.*?)(?:\s+:([\w@#%:]+):)?\s*$/u.exec(present(m[2])))
+    out.push({ at: i, end: lines.length, level: present(m[1]).length, id, title: present(t[1]), tags: t[2] ? t[2].split(':').filter(Boolean) : [] })
   }
   for (let i = 0; i < out.length; i++) {
-    const next = out.slice(i + 1).find(h => h.level <= out[i]!.level)
-    out[i]!.end = next?.at ?? lines.length
+    const next = out.slice(i + 1).find(h => h.level <= present(out[i]).level)
+    present(out[i]).end = next?.at ?? lines.length
   }
   return out
 }
@@ -157,7 +157,7 @@ const EDITS: Record<string, Edit> = {
   addChild(lines, pick, n) {
     const h = pick(rows(lines).filter(h => h.id !== null))
     let at = h.at + 1
-    while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+    while (at < lines.length && !/^\*+ /u.test(present(lines[at]))) at++
     lines.splice(at, 0, `${'*'.repeat(h.level + 1)} Child ${n}`)
     return `add under ${h.title}`
   },
@@ -218,7 +218,7 @@ const EDITS: Record<string, Edit> = {
       ':hora: <2026-11-02 Mon>',
     ])
     const end = lines.indexOf(':END:', h.at)
-    const key = line.split(' ')[0]!
+    const key = present(line.split(' ')[0])
     const was = lines.slice(h.at + 1, end).findIndex(l => l.startsWith(`${key} `))
     if (was >= 0) lines[h.at + 1 + was] = line
     else lines.splice(end, 0, line)
@@ -233,7 +233,7 @@ const EDITS: Record<string, Edit> = {
     const h = pick(rows(lines).filter(h => h.id !== null))
     const target = pick(headings(lines).filter(t => t.id !== null && !isAnchor(t) && t.id !== h.id))
     let at = h.at + 1
-    while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+    while (at < lines.length && !/^\*+ /u.test(present(lines[at]))) at++
     lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[id:${target.id}][${target.title.replace(/[[\]]/gu, '')}]]`)
     return `place ${target.title} under ${h.title}`
   },
@@ -243,7 +243,7 @@ const EDITS: Record<string, Edit> = {
     const h = pick(rows(lines).filter(h => h.id !== null))
     const target = pick(headings(lines).filter(t => t.id !== null && !isAnchor(t) && t.id !== h.id))
     let at = h.at + 1
-    while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+    while (at < lines.length && !/^\*+ /u.test(present(lines[at]))) at++
     lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[${pick(['id', 'ref'])}:${target.id}]]`)
     return `place ${target.title} under ${h.title} with no label`
   },
@@ -255,7 +255,7 @@ const EDITS: Record<string, Edit> = {
   task(lines, pick) {
     const h = pick(rows(lines).filter(h => h.id !== null))
     const m = /^(TODO|DONE) (.*)$/u.exec(h.title)
-    const title = m === null ? `TODO ${h.title}` : m[1] === 'TODO' ? `DONE ${m[2]}` : m[2]!
+    const title = m === null ? `TODO ${h.title}` : m[1] === 'TODO' ? `DONE ${m[2]}` : present(m[2])
     lines[h.at] = headingLine(h, title, h.tags)
     return `task ${title}`
   },
@@ -311,7 +311,7 @@ const EDITS: Record<string, Edit> = {
     const entries = headings(trash).filter(h => h.level === 1)
     const e = pick(entries)
     const cut = trash.splice(e.at, e.end - e.at).filter(l => !l.startsWith(':TRASHED'))
-    const home = headings(lines).find(h => h.id === HOME)!
+    const home = present(headings(lines).find(h => h.id === HOME))
     lines.splice(home.end, 0, ...cut.map(l => (/^\*+ /u.test(l) ? `**${l}` : l)))
     return `restore ${e.title}`
   },
@@ -338,22 +338,22 @@ const EDITS: Record<string, Edit> = {
         if (m === null) return []
         // Its Properties heading, a level up, holds the marker.
         for (let j = i - 1; j >= 0; j--) {
-          const up = /^(\*+) /u.exec(lines[j]!)
+          const up = /^(\*+) /u.exec(present(lines[j]))
           if (up === null) continue
-          if (up[1]!.length >= m[1]!.length) continue
-          return up[1]!.length === m[1]!.length - 1 && lines[j + 1] === ':PROPERTIES:' && lines[j + 2] === ':KIND: properties' ? [i] : []
+          if (present(up[1]).length >= present(m[1]).length) continue
+          return present(up[1]).length === present(m[1]).length - 1 && lines[j + 1] === ':PROPERTIES:' && lines[j + 2] === ':KIND: properties' ? [i] : []
         }
         return []
       }),
     )
-    const m = /^(\*+) \[\[id:([^\]]+)\]\[(.*)\]\]$/u.exec(lines[at]!)!
-    const title = m[3]!.replaceAll('\u200b', '')
+    const m = present(/^(\*+) \[\[id:([^\]]+)\]\[(.*)\]\]$/u.exec(present(lines[at])))
+    const title = present(m[3]).replaceAll('\u200b', '')
     lines.splice(at, 1, `${m[1]} ${title}`, ':PROPERTIES:', `:PROPERTY: ${m[2]}`, ':END:')
     return `property ${title} with a drawer`
   },
   freeTypeOn(lines, pick) {
     // A definition's default type or multi written out, as an older file holds it.
-    const p = headings(lines).find(h => h.id === PROPERTIES)!
+    const p = present(headings(lines).find(h => h.id === PROPERTIES))
     const defs = headings(lines).filter(h => h.at > p.at && h.at < p.end && h.level === p.level + 1 && h.id !== null)
     const d = pick(defs)
     const end = lines.indexOf(':END:', d.at)
@@ -363,7 +363,7 @@ const EDITS: Record<string, Edit> = {
     const line = pick(choices)
     // After its id and times, where the writer wrote it.
     let at = d.at + 2
-    while (at < end && /^:(ID|CREATED|UPDATED|TYPE): /u.test(lines[at]!)) at++
+    while (at < end && /^:(ID|CREATED|UPDATED|TYPE): /u.test(present(lines[at]))) at++
     lines.splice(at, 0, line)
     return `${line} written on ${d.title}`
   },
@@ -379,7 +379,7 @@ const EDITS: Record<string, Edit> = {
     const target = pick(values)
     const h = pick(rows(lines).filter(h => h.id !== null && h.id !== target.id && (h.at < target.at || h.at >= target.end)))
     let at = h.at + 1
-    while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+    while (at < lines.length && !/^\*+ /u.test(present(lines[at]))) at++
     lines.splice(at, 0, `${'*'.repeat(h.level + 1)} [[id:${target.id}][${target.title.replace(/[[\]]/gu, '')}]]`)
     return `place the value ${target.title} under ${h.title}`
   },
@@ -388,7 +388,7 @@ function edit(texts: WorkspaceTexts, seed: number, count: number): { texts: Work
   const r = rng(seed)
   const pick = <T,>(xs: readonly T[]): T => {
     if (xs.length === 0) throw new Error('nothing to pick')
-    return xs[Math.floor(r() * xs.length)]!
+    return present(xs[Math.floor(r() * xs.length)])
   }
   const lines = texts.text.split('\n')
   const trash = texts.trash.split('\n')
@@ -399,7 +399,7 @@ function edit(texts: WorkspaceTexts, seed: number, count: number): { texts: Work
     const copy = [...lines]
     const trashCopy = [...trash]
     try {
-      const what = EDITS[name]!(copy, pick, seed * 100 + tries, trashCopy)
+      const what = present(EDITS[name])(copy, pick, seed * 100 + tries, trashCopy)
       if (what === null) continue
       lines.splice(0, lines.length, ...copy)
       trash.splice(0, trash.length, ...trashCopy)
@@ -445,10 +445,10 @@ function graphText(db: Database, known: ReadonlySet<string>) {
   const named = JSON.parse(c(JSON.stringify(g))) as Record<string, unknown>
   // Sorted again by the names: a list sorted by id sorts by them now. A
   // parent's children and a block's values keep their order among themselves.
-  const by = (cut: string) => (x: unknown) => (typeof x === 'string' ? x.split(cut)[0]! : JSON.stringify(x))
+  const by = (cut: string) => (x: unknown) => (typeof x === 'string' ? present(x.split(cut)[0]) : JSON.stringify(x))
   const sorts: Record<string, (x: unknown) => string> = { children: by(' > '), values: by(' = '), listed: () => '' }
   const search = named['search'] as Record<string, string[]>
-  for (const words of Object.keys(search)) search[words] = [...search[words]!].sort()
+  for (const words of Object.keys(search)) search[words] = [...present(search[words])].sort()
   for (const [key, value] of Object.entries(named)) {
     if (!Array.isArray(value)) continue
     const keyOf = sorts[key] ?? ((x: unknown) => (typeof x === 'string' ? x : JSON.stringify(x)))
@@ -606,12 +606,12 @@ function oneEditAtSixSeeds(name: string, compare: (change: (before: WorkspaceTex
       const r = rng(seed)
       const pick = <T,>(xs: readonly T[]): T => {
         if (xs.length === 0) throw new Error('nothing to pick')
-        return xs[Math.floor(r() * xs.length)]!
+        return present(xs[Math.floor(r() * xs.length)])
       }
       const lines = before.text.split('\n')
       const trash = before.trash.split('\n')
       try {
-        what = EDITS[name]!(lines, pick, seed, trash)
+        what = present(EDITS[name])(lines, pick, seed, trash)
       } catch {
         what = null
       }
@@ -693,7 +693,7 @@ describe('a reload by heading builds what a full load of the new text builds', (
       // A row's text changed: the row above it holds the change.
       const retitled = placesOf(t => t.replace('*** A new row\n', '*** A new row, edited\n'), 'retitle')
       expect(retitled).toHaveLength(1)
-      expect(retitled[0]!.endsWith(' 1')).toBe(true)
+      expect(present(retitled[0]).endsWith(' 1')).toBe(true)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -712,8 +712,8 @@ describe('a reload by heading builds what a full load of the new text builds', (
     const source =
       `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
       `** Home\n${drawer(HOME)}` +
-      `*** Row A\n${drawer(rowsOf[0]!, `:prio: [[id:${V}][alta]]\n`)}` +
-      `*** Row B\n${drawer(rowsOf[1]!, `:prio: [[id:${V}][alta]]\n`)}` +
+      `*** Row A\n${drawer(present(rowsOf[0]), `:prio: [[id:${V}][alta]]\n`)}` +
+      `*** Row B\n${drawer(present(rowsOf[1]), `:prio: [[id:${V}][alta]]\n`)}` +
       `** Properties\n${drawer(PROPERTIES)}` +
       `*** prio\n${drawer('77777777-0000-4000-a000-000000000004', ':TYPE: free\n')}`
     const root = mkdtempSync(join(tmpdir(), 'aleph-reload-'))
@@ -725,8 +725,8 @@ describe('a reload by heading builds what a full load of the new text builds', (
       // The value's node has no place: Row A, its first holder by id, writes it
       // in full in its Properties outline; Row B its line
       // (docs/plans/fields-as-rows.md, decision 8).
-      expect(writtenValues(before.text, rowsOf[0]!)).toEqual([{ property: 'prio', definition: '77777777-0000-4000-a000-000000000004', title: 'alta', id: V }])
-      expect(writtenValues(before.text, rowsOf[1]!)).toEqual([{ property: 'prio', definition: '77777777-0000-4000-a000-000000000004', title: `[[id:${V}][alta]]`, id: null }])
+      expect(writtenValues(before.text, present(rowsOf[0]))).toEqual([{ property: 'prio', definition: '77777777-0000-4000-a000-000000000004', title: 'alta', id: V }])
+      expect(writtenValues(before.text, present(rowsOf[1]))).toEqual([{ property: 'prio', definition: '77777777-0000-4000-a000-000000000004', title: `[[id:${V}][alta]]`, id: null }])
       for (const [i, title] of ['Row A', 'Row B'].entries()) {
         const after: WorkspaceTexts = { text: before.text.replace(`* ${title}\n`, `* ${title}, edited in Emacs\n`), trash: before.trash }
         expect(after.text).not.toBe(before.text)
@@ -758,8 +758,8 @@ describe('a reload by heading builds what a full load of the new text builds', (
       `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
       `** Home\n${drawer(HOME)}` +
       `*** Phase 1\n${drawer(PHASE)}` +
-      `*** Row A\n${drawer(HOLDERS[0]!, `:fase: [[id:${PHASE}][Phase 1]]\n`)}` +
-      `*** Row B\n${drawer(HOLDERS[1]!, `:fase: [[id:${PHASE}][${second}]]\n`)}` +
+      `*** Row A\n${drawer(present(HOLDERS[0]), `:fase: [[id:${PHASE}][Phase 1]]\n`)}` +
+      `*** Row B\n${drawer(present(HOLDERS[1]), `:fase: [[id:${PHASE}][${second}]]\n`)}` +
       `** Properties\n${drawer(PROPERTIES)}` +
       `*** fase\n${drawer('88888888-0000-4000-a000-000000000004', ':TYPE: free\n')}`
     )
@@ -847,8 +847,8 @@ describe('a reload by heading builds what a full load of the new text builds', (
         const reloaded = reloadByHeading(kept, before, after, { syncTagTemplate: loadBroadcast, now: NOW })
         expect(reloaded.ok).toBe(true)
         expect(kept.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(HOLDERS[0])).toBe('Row A, edited in Emacs')
-        expect(labelOf(kept, HOLDERS[0]!)).toBe('')
-        expect(labelOf(kept, HOLDERS[1]!)).toBe('Fase um')
+        expect(labelOf(kept, present(HOLDERS[0]))).toBe('')
+        expect(labelOf(kept, present(HOLDERS[1]))).toBe('Fase um')
         expect(kept.prepare('SELECT id FROM labels_behind').pluck().all()).toEqual([PHASE])
       } finally {
         kept.close()
@@ -1077,7 +1077,7 @@ function placeTrailRowFirst(before: WorkspaceTexts): WorkspaceTexts {
   const row = headings(lines).find(h => h.id === TRAIL_MENTIONS)
   if (trail === undefined || row === undefined) throw new Error('the corpus holds no trail')
   let at = trail.at + 1
-  while (at < lines.length && !/^\*+ /u.test(lines[at]!)) at++
+  while (at < lines.length && !/^\*+ /u.test(present(lines[at]))) at++
   lines.splice(at, 0, `${'*'.repeat(trail.level + 1)} [[id:${TRAIL_MENTIONS}][${row.title.replace(/[[\]]/gu, '')}]]`)
   return { text: lines.join('\n'), trash: before.trash }
 }
@@ -1153,7 +1153,7 @@ const removed = (id: string) => atHeading(id, (lines, h) => void lines.splice(h.
 /** A heading one level deeper, with what is under it: a row of the row before it. */
 const demoted = (id: string) =>
   atHeading(id, (lines, h) => {
-    for (let i = h.at; i < h.end; i++) if (/^\*+ /u.test(lines[i]!)) lines[i] = `*${lines[i]}`
+    for (let i = h.at; i < h.end; i++) if (/^\*+ /u.test(present(lines[i]))) lines[i] = `*${lines[i]}`
   })
 
 /** A trash entry for a row that went from under Pasted task, after the row under it. */
@@ -1205,7 +1205,7 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
         const edited = texts.text.replace(MET_ANA, '$1 today')
         const was = splitText(texts.text, hostTimeZone(), NOW)
         folder = new Set(was.keys())
-        month = [...splitText(edited, hostTimeZone(), NOW)].find(([path, text]) => was.get(path) !== text)![0]
+        month = present([...splitText(edited, hostTimeZone(), NOW)].find(([path, text]) => was.get(path) !== text))[0]
         return { ...texts, text: edited }
       },
       { text: corpus.text, trash: '' },
@@ -1505,7 +1505,7 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
   }
   const rootAndHome = `* Root\n${pageDrawer('00000000-0000-0000-0000-000000000001', '2026-01-05 Mon 10:00')}** Home\n${pageDrawer(HOME, '2026-01-05 Mon 10:00')}`
   /** The ids of the headings a text holds, in its order. */
-  const idsOf = (text: string | undefined) => [...(text ?? '').matchAll(/^:ID:\s+(\S+)$/gmu)].map(m => m[1]!)
+  const idsOf = (text: string | undefined) => [...(text ?? '').matchAll(/^:ID:\s+(\S+)$/gmu)].map(m => present(m[1]))
 
   // The Trash holds a page that went from the Library after a page of
   // February. January's last page is removed outside: the Library's list is
@@ -1773,7 +1773,7 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
       const change = (before: WorkspaceTexts): WorkspaceTexts => {
         let texts = before
         for (let k = 0; k < pick(3); k++) {
-          const target = next() < 0.7 ? parents[pick(parents.length) - 1]! : pageId(pick(2), pick(30), 0)
+          const target = next() < 0.7 ? present(parents[pick(parents.length) - 1]) : pageId(pick(2), pick(30), 0)
           const kind = pick(6)
           const lines = texts.text.split('\n')
           const page = headings(lines).find(h => h.id === target)
@@ -1782,21 +1782,21 @@ describe('a reload by file builds what a full load of the folder builds (EA12a)'
           const stars = '*'.repeat(page.level + 1)
           const fresh = (n: number) => `${stars} A row made outside ${seed} ${k}\n${pageDrawer(`55555555-0000-4000-a000-00000000${String(seed).padStart(3, '0')}${k}${n}`, '2026-01-06 Tue 09:00')}`.split('\n').slice(0, -1)
           if (kind === 1 && kids.length > 0) {
-            const kid = kids[pick(kids.length) - 1]!
+            const kid = present(kids[pick(kids.length) - 1])
             lines.splice(kid.at, kid.end - kid.at)
             done.push(`a row removed from ${target}`)
           } else if (kind === 2) {
             lines.splice(page.end, 0, ...fresh(1))
             done.push(`a row added at the end of ${target}`)
           } else if (kind === 3 && kids.length > 0) {
-            lines.splice(kids[0]!.at, 0, ...fresh(2))
+            lines.splice(present(kids[0]).at, 0, ...fresh(2))
             done.push(`a row added at the start of ${target}`)
           } else if (kind === 4 && kids.length > 1) {
-            const moved = lines.splice(kids[0]!.at, kids[0]!.end - kids[0]!.at)
-            lines.splice(kids[1]!.end - moved.length, 0, ...moved)
+            const moved = lines.splice(present(kids[0]).at, present(kids[0]).end - present(kids[0]).at)
+            lines.splice(present(kids[1]).end - moved.length, 0, ...moved)
             done.push(`the first row of ${target} moved after the second`)
           } else if (kind === 5 && kids.length > 0) {
-            lines[kids[0]!.at] = `${lines[kids[0]!.at]}, edited`
+            lines[present(kids[0]).at] = `${lines[present(kids[0]).at]}, edited`
             done.push(`a word changed in a row of ${target}`)
           } else {
             const last = headings(lines).find(h => h.id === pageId(1, 30, 0))
@@ -2001,8 +2001,8 @@ describe('a long list and a long pass of a reload run a chunk a step (EA15b part
       texts => ({ before: withRows(texts, all), after: withRows(texts, [...all.slice(0, 5), ...all.slice(125)]) }),
       db => countUnder(db, HOME),
     )
-    expect(seen[0]! - seen[seen.length - 1]!).toBe(120)
-    const falls = seen.slice(1).map((count, i) => seen[i]! - count)
+    expect(present(seen[0]) - present(seen[seen.length - 1])).toBe(120)
+    const falls = seen.slice(1).map((count, i) => present(seen[i]) - count)
     expect(Math.max(...falls)).toBeLessThanOrEqual(50)
   }, 60_000)
 
@@ -2011,8 +2011,8 @@ describe('a long list and a long pass of a reload run a chunk a step (EA15b part
       texts => ({ before: texts, after: withRows(texts, Array.from({ length: 250 }, (_, i) => i + 1), '  :project:') }),
       db => countUnder(db, LIBRARY),
     )
-    expect(seen[seen.length - 1]! - seen[0]!).toBeGreaterThanOrEqual(250)
-    const rises = seen.slice(1).map((count, i) => count - seen[i]!)
+    expect(present(seen[seen.length - 1]) - present(seen[0])).toBeGreaterThanOrEqual(250)
+    const rises = seen.slice(1).map((count, i) => count - present(seen[i]))
     expect(Math.max(...rises)).toBeLessThanOrEqual(100)
   }, 60_000)
 })

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { createBlock, setBlockNote } from '../services/block-edits.js'
 import { getBlock } from '../services/block-reads.js'
@@ -133,7 +133,7 @@ describe('notes through the org file', () => {
     withCtx(SOURCE, ctx => {
       const plain = idOf(ctx, 'Plain with a note')
       expect(getBlock(ctx, plain).note).toBe('first line\n* not a heading\n\nlast line')
-      const row = getChildren(ctx, HOME).find(c => c.block.id === plain)!
+      const row = present(getChildren(ctx, HOME).find(c => c.block.id === plain))
       expect(row.block.note).toBe('first line\n* not a heading\n\nlast line')
       expect(getBlock(ctx, TARGET).note).toBeUndefined()
 
@@ -186,7 +186,7 @@ describe('notes through the org file', () => {
       /\*\*\* \[\[id:[^\]]+\]\[Target\]\]\n:PROPERTIES:\n:ID: [^\n]+\n(?::CREATED: [^\n]+\n)?(?::UPDATED: [^\n]+\n)?:END:\nwhy this link is here\n/,
     )
     withCtx(text, ctx => {
-      const row = getChildren(ctx, HOME).find(c => c.block.content === `[[id:${TARGET}][Target]]`)!
+      const row = present(getChildren(ctx, HOME).find(c => c.block.content === `[[id:${TARGET}][Target]]`))
       expect(row.block.id).not.toBe(TARGET)
       expect(row.block.note).toBe('why this link is here')
     })

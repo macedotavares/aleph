@@ -17,6 +17,7 @@ import { convertDayClonesToLinks } from './clone-repairs.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { corpusText } from './test-support.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const HOME = '00000000-0000-0000-0000-000000000008'
@@ -143,7 +144,7 @@ describe('the day clones among the blocks a reload touched', () => {
     const out = [...ids]
     for (let i = out.length - 1; i > 0; i--) {
       const j = Math.floor(next() * (i + 1))
-      ;[out[i], out[j]] = [out[j]!, out[i]!]
+      ;[out[i], out[j]] = [present(out[j]), present(out[i])]
     }
     return out
   }
@@ -160,7 +161,7 @@ describe('the day clones among the blocks a reload touched', () => {
       convertDayClonesToLinks(ctx.db, among)
       const read = texts.filter(sql => sql.includes('json_each'))
       expect(read.length).toBe(1)
-      const plan = (prepare(`EXPLAIN QUERY PLAN ${read[0]!}`).all(JSON.stringify(among), CALENDAR) as Array<{ detail: string }>).map(row => row.detail)
+      const plan = (prepare(`EXPLAIN QUERY PLAN ${present(read[0])}`).all(JSON.stringify(among), CALENDAR) as Array<{ detail: string }>).map(row => row.detail)
       expect(plan[0]).toMatch(/^SCAN j\b/u)
       expect(plan.filter(detail => detail.includes('SEARCH y USING INDEX idx_placements_parent_position'))).toEqual([])
     })
@@ -179,7 +180,7 @@ describe('the day clones among the blocks a reload touched', () => {
           .all(CALENDAR, JSON.stringify(DAYS)) as string[]
         expect(days.length).toBe(3)
         const place = ctx.db.prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, 1)')
-        ;[days[2]!, days[0]!, days[1]!].forEach((day, i) => place.run(`cr100000-0000-4000-a000-00000000000${i}`, day, HOME, `zz${i}`, 1_790_000_000_000 + i * 60_000))
+        ;[present(days[2]), present(days[0]), present(days[1])].forEach((day, i) => place.run(`cr100000-0000-4000-a000-00000000000${i}`, day, HOME, `zz${i}`, 1_790_000_000_000 + i * 60_000))
         const last = ctx.db.prepare('SELECT MAX(rowid) FROM blocks').pluck().get() as number
         repair(ctx)
         const rows = ctx.db

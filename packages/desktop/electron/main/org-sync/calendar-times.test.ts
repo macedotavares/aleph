@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { dayBlockId, monthBlockId } from '@aleph/shared'
+import { dayBlockId, monthBlockId, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { setBlockNote } from '../services/block-edits.js'
 import { getOrCreateDate } from '../services/calendar-dates.js'
@@ -86,7 +86,7 @@ describe("a calendar heading's times", () => {
       expect(times(db, day)).toEqual({ created_at: midnight(11, 3), updated_at: midnight(11, 3) })
       expect(parentOf(db, day)).toBe(month)
       expect(parentOf(db, ROW)).toBe(day)
-      expect(times(db, ROW)!.created_at).toBe(Date.UTC(2026, 10, 3, 9, 15))
+      expect(present(times(db, ROW)).created_at).toBe(Date.UTC(2026, 10, 3, 9, 15))
     })
   })
 
@@ -108,7 +108,7 @@ describe("a calendar heading's times", () => {
       const ctx = { db, requestOrgSync: () => {} }
       const { dayId } = getOrCreateDate(ctx, 2026, 11, 4)
       expect(dayId).not.toBe(dayBlockId(2026, 11, 4))
-      expect(times(db, dayId)!.created_at).toBe(midnight(11, 4))
+      expect(present(times(db, dayId)).created_at).toBe(midnight(11, 4))
     })
   })
 })

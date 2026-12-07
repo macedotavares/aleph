@@ -49,7 +49,7 @@ import { settleLabels } from '../services/labels.js'
 import { trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, libraryFile, serialize, serializeSubtree } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { TrashFile, unwrittenAfter, unwrittenBeside } from '../workspace-trash.js'
 import { loadWorkspace } from './load.js'
 import { OrgWriter, STEP_COSTS, planStep, type LabelStep, type RenderedOrg } from './org-writer.js'
@@ -76,7 +76,7 @@ function same(label: string, got: string, want: string): void {
 /** The index as one text, Root as the join makes it from Home's creation. */
 function whole(db: Parameters<typeof loadSerializeData>[0]): string {
   const data = loadSerializeData(db)
-  const created = data.blocks.get(HOME_BLOCK_ID)![1]
+  const created = present(data.blocks.get(HOME_BLOCK_ID))[1]
   const blocks = new Map(data.blocks)
   blocks.set(ROOT_BLOCK_ID, ['Root', created, created])
   return serialize({ ...data, blocks })
@@ -106,15 +106,15 @@ function outlineValueLines(lines: readonly string[], depth = 2): Set<number> {
   let level = 0
   let headed = false
   for (let i = 0; i < lines.length; i++) {
-    const stars = /^(\*+) /u.exec(lines[i]!)
+    const stars = /^(\*+) /u.exec(present(lines[i]))
     if (stars !== null) {
-      level = stars[1]!.length
+      level = present(stars[1]).length
       headed = true
-      while (outlines.length > 0 && outlines[outlines.length - 1]! >= level) outlines.pop()
-      if (outlines.length > 0 && level === outlines[outlines.length - 1]! + depth) out.add(i)
+      while (outlines.length > 0 && present(outlines[outlines.length - 1]) >= level) outlines.pop()
+      if (outlines.length > 0 && level === present(outlines[outlines.length - 1]) + depth) out.add(i)
       continue
     }
-    if (lines[i] === ':ID: ' || /^:ID: /u.test(lines[i]!)) headed = false
+    if (lines[i] === ':ID: ' || /^:ID: /u.test(present(lines[i]))) headed = false
     if (lines[i] === ':KIND: properties' && headed) outlines.push(level)
   }
   return out
@@ -133,7 +133,7 @@ function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, str
     `${label}: the files before the catch-up`,
   ).toEqual({ extra: [], missing: [] })
   for (const [path, text] of full) {
-    const saved = folder.get(path)!
+    const saved = present(folder.get(path))
     if (saved === text) continue
     const a = saved.split('\n')
     const b = text.split('\n')
@@ -142,17 +142,17 @@ function behindOnly(label: string, db: Database, folder: ReadonlyMap<string, str
     const properties = outlineValueLines(b, 1)
     for (let i = 0; i < a.length; i++) {
       if (a[i] === b[i]) continue
-      const was = VALUE_LINE.exec(a[i]!)
-      const now = VALUE_LINE.exec(b[i]!)
-      const valueLine = was !== null && (was[1]!.startsWith(':') || values.has(i))
+      const was = VALUE_LINE.exec(present(a[i]))
+      const now = VALUE_LINE.exec(present(b[i]))
+      const valueLine = was !== null && (present(was[1]).startsWith(':') || values.has(i))
       // A property heading's title, its definition renamed and listed: the
       // holders' headings catch up by steps (docs/plans/fields-as-rows.md, decision 7).
-      const property = /^(\*+) /u.exec(a[i]!)?.[1]
+      const property = /^(\*+) /u.exec(present(a[i]))?.[1]
       const definition = b[i + 1] === ':PROPERTIES:' ? /^:PROPERTY: (\S+)$/u.exec(b[i + 2] ?? '')?.[1] : undefined
-      if (property !== undefined && b[i]!.startsWith(`${property} `) && a[i + 2] === b[i + 2] && definition !== undefined && behind.has(definition)) continue
+      if (property !== undefined && present(b[i]).startsWith(`${property} `) && a[i + 2] === b[i + 2] && definition !== undefined && behind.has(definition)) continue
       // The same, its heading one link to its definition (docs/plans/leaner-files.md).
-      if (properties.has(i) && was !== null && now !== null && was[1] === now[1] && was[2] === now[2] && behind.has(now[2]!)) continue
-      if (!valueLine || now === null || was![1] !== now[1] || was![2] !== now[2] || !behind.has(was![2]!)) {
+      if (properties.has(i) && was !== null && now !== null && was[1] === now[1] && was[2] === now[2] && behind.has(present(now[2]))) continue
+      if (!valueLine || now === null || present(was)[1] !== now[1] || present(was)[2] !== now[2] || !behind.has(present(present(was)[2]))) {
         expect.fail(`${label}: ${path} before the catch-up differs from a full render at line ${i + 1} beyond its holders' labels\n  saved: ${a[i]}\n  full:  ${b[i]}`)
       }
     }
@@ -301,7 +301,7 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
       const files = new Map<string, string | null>()
       for (const file of answer.files) {
         if (file.blob === null) files.set(file.path, null)
-        else files.set(file.path, file.changed ? readFileSync(staged.get(file.path)!, 'utf8') : folder.get(file.path)!)
+        else files.set(file.path, file.changed ? readFileSync(present(staged.get(file.path)), 'utf8') : present(folder.get(file.path)))
       }
       rmSync(staging, { recursive: true, force: true })
       const saved: RenderedOrg = {
@@ -358,14 +358,14 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
       const extra = [...folder.keys()].filter(path => !full.files.has(path))
       const missing = [...full.files.keys()].filter(path => !folder.has(path))
       expect({ extra, missing }, `${label}: the files, the save reaching ${[...saved.files.keys()].join(', ')}`).toEqual({ extra: [], missing: [] })
-      for (const [path, text] of full.files) same(`${label}: ${path} as the saves left it differs from a full render`, folder.get(path)!, text)
+      for (const [path, text] of full.files) same(`${label}: ${path} as the saves left it differs from a full render`, present(folder.get(path)), text)
       same(`${label}: the files join into another text than the index's`, joinFolder(folder).text, whole(db))
 
       // The trash file from the saves' answers of what the files carry, and
       // the record of what they leave out, kept by the blocks each save asks
       // about again, as the session keeps them.
       const fullTrash = renderTrash(db, full.written)
-      same(`${label}: the trash file from the save's answer`, trash!.text, fullTrash.text)
+      same(`${label}: the trash file from the save's answer`, present(trash).text, fullTrash.text)
       expect(unwrittenBlocks(db).sort(), `${label}: what the files leave out`).toEqual(
         unwrittenBeside(db, leftOut(db, full.written), fullTrash).sort(),
       )
@@ -396,10 +396,10 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
           placing = null
           const stars = /^(\*+) (.*)$/u.exec(l)
           if (stars !== null) {
-            level = stars[1]!.length
-            line = stars[2]!
-            while (outlines.length > 0 && outlines[outlines.length - 1]! >= level) outlines.pop()
-            const inOutline = outlines.length > 0 && level <= outlines[outlines.length - 1]! + 2
+            level = present(stars[1]).length
+            line = present(stars[2])
+            while (outlines.length > 0 && present(outlines[outlines.length - 1]) >= level) outlines.pop()
+            const inOutline = outlines.length > 0 && level <= present(outlines[outlines.length - 1]) + 2
             placing = inOutline ? null : (/^\[\[(?:id|ref):([^\]]+)\]\[[^\]]*\]\]$/u.exec(line)?.[1] ?? null)
             continue
           }
@@ -409,8 +409,8 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
           }
           const id = /^:ID: (\S+)$/u.exec(l)
           if (id === null || line === null) continue
-          if (where.headingFile(id[1]!) !== path) {
-            expect.fail(`${label}: the heading of ${id[1]} (${line}, level ${level}) is in ${path}, and the index names ${where.headingFile(id[1]!)}`)
+          if (where.headingFile(present(id[1])) !== path) {
+            expect.fail(`${label}: the heading of ${id[1]} (${line}, level ${level}) is in ${path}, and the index names ${where.headingFile(present(id[1]))}`)
           }
           line = null
         }
@@ -433,7 +433,7 @@ async function withWorkspace(fn: (ctx: Ctx, check: Check) => void | Promise<void
           .prepare('SELECT block_id, parent_id FROM placements WHERE parent_id IS NOT NULL AND block_id NOT IN (SELECT block_id FROM trash) ORDER BY rowid')
           .all() as Array<{ block_id: string; parent_id: string }>
         const all = loadSerializeData(db)
-        for (const r of [0, 1, 2].map(k => rows[(steps * 7 + k * 31) % rows.length]!)) {
+        for (const r of [0, 1, 2].map(k => present(rows[(steps * 7 + k * 31) % rows.length]))) {
           const roots = [{ blockId: r.block_id, parentId: r.parent_id, asLink: false }]
           const own = SerializeModel.loadRows(db, [{ id: r.block_id, whole: true }], asLink).data
           for (const drawers of [true, false]) {
@@ -462,7 +462,7 @@ describe('a save that reads what changed writes what a full render writes', () =
 // docs/plans/leaner-files.md: a month and a day write their `:ID:` and no
 // times, whatever a write on them sets.
 describe('a day keeps its drawer with its id alone through a note set and cleared', () => {
-  const month = (ctx: Ctx) => renderFolder(ctx.db).files.get('calendar/2026-09.org')!
+  const month = (ctx: Ctx) => present(renderFolder(ctx.db).files.get('calendar/2026-09.org'))
   const day = `* 2026-09-30 Wednesday\n:PROPERTIES:\n:ID: ${DAY}\n:END:\n`
 
   it('a note on a day, set and cleared', () =>
@@ -549,7 +549,7 @@ describe("a task tag's setting follows the names it reads (EA15b part 2d)", () =
       const held = (label: string) => {
         const full = renderFolder(db).files
         expect([...folder.keys()].sort(), label).toEqual([...full.keys()].sort())
-        for (const [path, text] of full) same(`${label}: ${path}`, folder.get(path)!, text)
+        for (const [path, text] of full) same(`${label}: ${path}`, present(folder.get(path)), text)
       }
       land(writer.render())
       updateBlock(ctx, D, 'feito', null)
@@ -714,7 +714,7 @@ describe('a save by heading (EA15b, docs/plans/ea15-the-budgets.md, part 1)', ()
       // Primed, it starts from the text given: the row and the headings above it.
       const writer = new OrgWriter(db)
       writer.install()
-      const before = folder.get('home.org')!
+      const before = present(folder.get('home.org'))
       writer.prime(['home.org', 'tags.org'], path => (path === 'home.org' ? before : null))
       updateBlock(ctx, row(9), 'Another word changed', null)
       expect(save(writer).rows).toBeLessThan(20)
@@ -792,13 +792,13 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       const own = land(writer.render())
       expect(own.filter(path => months.includes(path))).toEqual([])
       expect([...folder.values()].some(text => text.includes('* Phase 1 — Local\n:PROPERTIES:'))).toBe(true)
-      for (const path of months) expect(named(folder.get(path)!)).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
+      for (const path of months) expect(named(present(folder.get(path)))).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
       expect(writer.labelsBehind()).toBe(true)
 
       // The first step: four months' pages, and the node stays listed.
       expect(writer.stepLabels()).toBe('rendered')
       expect(land(writer.render())).toEqual(months.slice(0, 4))
-      for (const path of months.slice(0, 4)) expect(named(folder.get(path)!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      for (const path of months.slice(0, 4)) expect(named(present(folder.get(path)))).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
       expect(behind()).toBe(1)
 
       // Renamed again between steps: the catch-up starts over for the new name.
@@ -815,7 +815,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(behind()).toBe(0)
       expect(writer.stepLabels()).toBeNull()
       expect(writer.labelsBehind()).toBe(false)
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
 
       // A step that lands after another rename leaves the node listed: its files took the name before.
       updateBlock(ctx, NODE, 'Phase 1', null)
@@ -831,7 +831,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       land(writer.render())
       while (writer.stepLabels()) land(writer.render())
       expect(behind()).toBe(0)
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up again`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up again`, present(folder.get(path)), text)
       writer.uninstall()
     } finally {
       db.close()
@@ -872,7 +872,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       }
       expect(steps).toBe(2)
       expect(writer.labelsBehind()).toBe(false)
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
       writer.uninstall()
     } finally {
       db.close()
@@ -930,7 +930,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
         writer.landed(out.labels)
         return [...out.files.keys()].sort()
       }
-      const named = (path: string) => (folder.get(path)!.match(new RegExp(`\\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]`, 'gu')) ?? []).map(l => l.slice(l.indexOf('][') + 2, -2))
+      const named = (path: string) => (present(folder.get(path)).match(new RegExp(`\\[\\[id:${NODE}\\]\\[([^\\]]*)\\]\\]`, 'gu')) ?? []).map(l => l.slice(l.indexOf('][') + 2, -2))
       try {
         return fn({ db, ctx, folder, writer, land, named })
       } finally {
@@ -971,7 +971,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(behindCount(db)).toBe(0)
       expect(writer.labelsBehind()).toBe(false)
       expect(writer.stepLabels()).toBeNull()
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
     })
   })
 
@@ -984,18 +984,18 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       updateBlock(ctx, page(1, 0), 'Page 1.0, typed', null)
       updateBlock(ctx, page(5, 1), 'Page 5.1, typed', null)
       expect(land(writer.render())).toEqual([MONTHS6[0], MONTHS6[1], MONTHS6[4]])
-      expect(folder.get(MONTHS6[0]!)).toContain('* Page 1.0, typed\n')
-      expect(named(MONTHS6[0]!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
-      expect(named(MONTHS6[1]!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      expect(folder.get(present(MONTHS6[0]))).toContain('* Page 1.0, typed\n')
+      expect(named(present(MONTHS6[0]))).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      expect(named(present(MONTHS6[1]))).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
       // May's holders are still behind. Its typed row is written with the
       // name, as any row rendered now is, and the others keep the old one.
-      expect(folder.get(MONTHS6[4]!)).toContain('* Page 5.1, typed\n')
-      expect(named(MONTHS6[4]!)).toEqual(['Phase 1', 'Phase 1 — Local', 'Phase 1'])
+      expect(folder.get(present(MONTHS6[4]))).toContain('* Page 5.1, typed\n')
+      expect(named(present(MONTHS6[4]))).toEqual(['Phase 1', 'Phase 1 — Local', 'Phase 1'])
       behindOnly('after a write between steps', db, folder)
       while (writer.stepLabels() !== null);
       land(writer.render())
       expect(behindCount(db)).toBe(0)
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
     })
   })
 
@@ -1009,7 +1009,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(land(writer.render())).toEqual(MONTHS6)
       for (const path of MONTHS6) expect(named(path)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
       expect(behindCount(db)).toBe(0)
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
     }, 1)
   })
 
@@ -1023,8 +1023,8 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       land(writer.render())
       // January took the name the steps rendered, March keeps the old one;
       // the node stays listed, with every name a file may hold.
-      expect(named(MONTHS6[0]!)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
-      expect(named(MONTHS6[2]!)).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
+      expect(named(present(MONTHS6[0]))).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
+      expect(named(present(MONTHS6[2]))).toEqual(['Phase 1', 'Phase 1', 'Phase 1'])
       expect(behindCount(db)).toBe(1)
       expect(names()).toEqual(['Phase 1', 'Phase 1 — Local', 'Phase One'])
       behindOnly('after a rename between steps', db, folder)
@@ -1034,7 +1034,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(steps).toBe(6)
       land(writer.render())
       expect(behindCount(db)).toBe(0)
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up again`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up again`, present(folder.get(path)), text)
     })
   })
 
@@ -1071,7 +1071,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
         expect(land(writer.render())).toEqual([MONTHS6[ahead]])
         for (const path of MONTHS6) expect(named(path)).toEqual(['Phase 1 — Local', 'Phase 1 — Local', 'Phase 1 — Local'])
         expect(behindCount(db)).toBe(0)
-        for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+        for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
       },
       held,
       MONTHS6[ahead],
@@ -1135,7 +1135,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       // (E107).
       expect(steps.map(s => s.kind)).toEqual(['gathered', 'gathered', 'gathered', 'rendered', 'rendered', 'read', 'primed', 'rendered', null])
       expect(steps.filter(s => s.kind === 'rendered').map(s => s.files)).toEqual([[months[0], months[1], months[3], months[4]], [months[5]], [MARCH]])
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
       expect(db.prepare('SELECT COUNT(*) FROM labels_behind').pluck().get()).toBe(0)
     })
   })
@@ -1160,7 +1160,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(writer.labelsBehind()).toBe(false)
       land(writer.render())
       expect(folder.get(MARCH)).toContain('Page 3.2, typed after the cut')
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
     })
   })
 
@@ -1185,7 +1185,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(writer.labelsBehind()).toBe(false)
       land(writer.render())
       expect(folder.get(MARCH)).toContain('Page 3.2, typed after the cut')
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
     })
   })
 
@@ -1226,7 +1226,7 @@ describe("a rename's holders written in steps (EA15b part 2c)", () => {
       expect(listed()).toEqual([])
       expect(step().kind).toBe(null)
       expect(listed()).toEqual([])
-      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, folder.get(path)!, text)
+      for (const [path, text] of renderFolder(db).files) same(`${path} once caught up`, present(folder.get(path)), text)
     }, text)
   })
 })
@@ -1396,7 +1396,7 @@ describe('a large save, handed over (EA15b part 3)', () => {
       withWriter((ctx, writer) => {
         writes(ctx)
         expect(writer.waiting()).toBeGreaterThan(0)
-        const ask = writer.away()!
+        const ask = present(writer.away())
         // Handed over: the writer holds nothing of it.
         expect(writer.waiting()).toBe(0)
         expect(writer.changed()).toBe(false)
@@ -1411,7 +1411,7 @@ describe('a large save, handed over (EA15b part 3)', () => {
         // file with it (`touch`): handed over as a table read whole is, and
         // taken again after it comes back.
         writer.touch(['tags.org'])
-        const forced = writer.away()!
+        const forced = present(writer.away())
         expect(forced.forced).toEqual(['tags.org'])
         expect(forced.recorded.globals).toBe(true)
         expect(writer.changed()).toBe(false)
@@ -1438,12 +1438,12 @@ describe('a large save, handed over (EA15b part 3)', () => {
       // Several files whose recorded sizes pass the bytes; one file alone never does.
       expect(writer.render({ files: 100, bytes: -1 })).toBeNull()
       expect(writer.waiting()).toBe(waiting)
-      const out = writer.render({ files: 100, bytes: Infinity })!
+      const out = present(writer.render({ files: 100, bytes: Infinity }))
       expect(out).not.toBeNull()
       expect(out.files.size).toBeGreaterThan(1)
       sameAsFull(ctx.db, out)
       updateBlock(ctx, STEP, 'A step, typed again', null)
-      const one = writer.render({ files: 1, bytes: -1 })!
+      const one = present(writer.render({ files: 1, bytes: -1 }))
       expect([...one.files.keys()]).toEqual(['home.org'])
       sameAsFull(ctx.db, one)
     })
@@ -1462,7 +1462,7 @@ describe('a large save, handed over (EA15b part 3)', () => {
       expect(new IndexFiles(db).headingFile(PERSON)).toBe(was)
       // Its time moved a month on: its file is the next month's, and the save is handed over.
       db.prepare('UPDATE blocks SET created_at = ? WHERE id = ?').run(made + month, PERSON)
-      const ask = writer.away()!
+      const ask = present(writer.away())
       expect(ask.recorded.redated).toEqual([{ id: PERSON, was: made }])
       // Moved again before that save landed, and the save stopped: its record comes back.
       db.prepare('UPDATE blocks SET created_at = ? WHERE id = ?').run(made + 2 * month, PERSON)

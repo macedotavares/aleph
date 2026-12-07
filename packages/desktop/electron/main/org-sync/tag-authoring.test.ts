@@ -6,7 +6,7 @@
 // from the start (2026-10-13).
 
 import { describe, expect, it } from 'vitest'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, present } from '@aleph/shared'
 import { addTag, renameTag } from '../services/tag-edits.js'
 import { createBlock, updateBlock } from '../services/block-edits.js'
 import { getTagContainer } from '../services/tag-blocks.js'
@@ -184,7 +184,7 @@ describe('a row made on a tag (C2)', () => {
       typeOn(ctx, RECIPE, 'Template')
       return [
         names(ctx, RECIPE),
-        names(ctx, getTagContainer(ctx, RECIPE, 'template')!),
+        names(ctx, present(getTagContainer(ctx, RECIPE, 'template'))),
         bindings(ctx, 'recipe'),
         kindOf(ctx, fields.block.id),
       ] as const
@@ -198,7 +198,7 @@ describe('a row made on a tag (C2)', () => {
   it('seeds the tagged blocks from Template', () => {
     withCtx((ctx) => {
       typeOn(ctx, RECIPE, 'Ingredients')
-      expect(names(ctx, getTagContainer(ctx, RECIPE, 'template')!)).toEqual(['Ingredients'])
+      expect(names(ctx, present(getTagContainer(ctx, RECIPE, 'template')))).toEqual(['Ingredients'])
       expect(names(ctx, PASTA)).toEqual(['Ingredients'])
     })
   })
@@ -210,27 +210,27 @@ describe('moves onto a tag', () => {
       // Typed at tag level, beside the tags, then moved under `recipe`.
       for (const name of ['Fields', 'Template']) {
         const row = typeOn(ctx, TAGS, name)
-        movePlacement(ctx, row.placement!.id, RECIPE, 'a5')
+        movePlacement(ctx, present(row.placement).id, RECIPE, 'a5')
       }
       // A row at tag level is a tag, so its name is stored lowercase.
-      expect(names(ctx, getTagContainer(ctx, RECIPE, 'template')!)).toEqual(['fields', 'template'])
-      expect(names(ctx, getTagContainer(ctx, RECIPE, 'fields')!)).toEqual([])
+      expect(names(ctx, present(getTagContainer(ctx, RECIPE, 'template')))).toEqual(['fields', 'template'])
+      expect(names(ctx, present(getTagContainer(ctx, RECIPE, 'fields')))).toEqual([])
     })
   })
 
   it('a block dragged onto a tag goes into its Template', () => {
     withCtx((ctx) => {
-      const pid = getChildren(ctx, LIBRARY).find(c => c.block.id === NOTE)!.placement.id
+      const pid = present(getChildren(ctx, LIBRARY).find(c => c.block.id === NOTE)).placement.id
       movePlacement(ctx, pid, RECIPE, 'a5')
-      expect(names(ctx, getTagContainer(ctx, RECIPE, 'template')!)).toEqual(['A note'])
+      expect(names(ctx, present(getTagContainer(ctx, RECIPE, 'template')))).toEqual(['A note'])
     })
   })
 
   it('refuses Shift+Tab out of Template or Fields, a field or a row not named yet', () => {
     withCtx((ctx) => {
-      const swept = getChildren(ctx, TEMPLATE)[0]!.placement.id
+      const swept = present(getChildren(ctx, TEMPLATE)[0]).placement.id
       expect(() => movePlacement(ctx, swept, BOOK, 'zz')).toThrow(/stay in its Fields or Template/)
-      const field = getChildren(ctx, FIELDS)[0]!.placement.id
+      const field = present(getChildren(ctx, FIELDS)[0]).placement.id
       expect(() => movePlacement(ctx, field, BOOK, 'zz')).toThrow(/stay in its Fields or Template/)
       const unnamed = addTagSlotRow(ctx, BOOK, 'fields').row.placement.id
       expect(() => movePlacement(ctx, unnamed, BOOK, 'zz')).toThrow(/stay in its Fields or Template/)

@@ -23,6 +23,7 @@ import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { writtenLabel } from '../services/labels.js'
 import { writtenValues } from '../../../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-25 Fri 09:00]'
 const TRIP = 'cc000000-0000-4000-a000-000000000001'
@@ -122,7 +123,7 @@ const parentsOf = (ctx: Ctx, blockId: string) =>
 
 /** What typing beside the pill does (`handleReifyOnType`): a private block holding both. */
 function typeBesidePill(ctx: Ctx) {
-  const value = valuesOf(ctx, FILM, 'director')[0]!
+  const value = present(valuesOf(ctx, FILM, 'director')[0])
   const holder = createBlock(ctx, `Directed by [[id:${WKW}][Chen Ka-wing]]`, null, null, 'a0')
   rebindPropertyValueRef(ctx, value.id, holder.block.id, 'Directed by Chen Ka-wing')
   return holder.block.id
@@ -164,9 +165,9 @@ describe('values through the org file', () => {
 
   it('files a hand-written free-text value nowhere', async () => {
     await withCtx(workspace(':mood: calm and rested'), ctx => {
-      const value = valuesOf(ctx, TRIP, 'mood')[0]!
+      const value = present(valuesOf(ctx, TRIP, 'mood')[0])
       expect(value.value).toBe('calm and rested')
-      expect(parentsOf(ctx, value.refBlockId!)).toEqual([])
+      expect(parentsOf(ctx, present(value.refBlockId))).toEqual([])
     })
   })
 })
@@ -180,10 +181,10 @@ describe('a value holding text beside a pill', () => {
         { property: 'director', definition: DIRECTOR, title: `Directed by [[id:${WKW}][Chen Ka-wing]]`, id: holder },
       ])
       loadWorkspace(ctx.db, first)
-      const value = valuesOf(ctx, FILM, 'director')[0]!
+      const value = present(valuesOf(ctx, FILM, 'director')[0])
       expect(value.value).toBe('Directed by Chen Ka-wing')
-      expect(getBlock(ctx, value.refBlockId!).content).toBe(`Directed by [[id:${WKW}][Chen Ka-wing]]`)
-      expect(parentsOf(ctx, value.refBlockId!)).toEqual([])
+      expect(getBlock(ctx, present(value.refBlockId)).content).toBe(`Directed by [[id:${WKW}][Chen Ka-wing]]`)
+      expect(parentsOf(ctx, present(value.refBlockId))).toEqual([])
       expect(serializeWorkspace(ctx.db)).toBe(first)
     })
   })
@@ -215,7 +216,7 @@ describe('a value holding text beside a pill', () => {
   it('shared by two values, keeps its id link', async () => {
     await withCtx(workspace(CITIES), async ctx => {
       const holder = typeBesidePill(ctx)
-      const trip = getBlockProperties(ctx, TRIP).find(p => p.key === 'city')!
+      const trip = present(getBlockProperties(ctx, TRIP).find(p => p.key === 'city'))
       ctx.db
         .prepare(
           "INSERT INTO block_property_values (id, property_id, value, ref_block_id, position, created_at, updated_at) VALUES ('shared', ?, 'x', ?, 9, 0, 0)",
@@ -237,13 +238,13 @@ describe('a value holding text beside a pill', () => {
 describe('a value holding a web link', () => {
   it('is its node\'s heading with its address, and reloads with it', async () => {
     await withCtx(workspace(CITIES), async ctx => {
-      const value = valuesOf(ctx, TRIP, 'city')[0]!
-      updateBlock(ctx, value.refBlockId!, '[[https://example.com/wkw][Chen Ka-wing]]', null)
+      const value = present(valuesOf(ctx, TRIP, 'city')[0])
+      updateBlock(ctx, present(value.refBlockId), '[[https://example.com/wkw][Chen Ka-wing]]', null)
       const first = serializeWorkspace(ctx.db)
       expect(written(first, TRIP, 'city')[0]).toEqual({ property: 'city', definition: null, title: '[[https://example.com/wkw][Chen Ka-wing]]', id: NY })
       loadWorkspace(ctx.db, first)
-      const again = valuesOf(ctx, TRIP, 'city')[0]!
-      expect(getBlock(ctx, again.refBlockId!).content).toBe('[[https://example.com/wkw][Chen Ka-wing]]')
+      const again = present(valuesOf(ctx, TRIP, 'city')[0])
+      expect(getBlock(ctx, present(again.refBlockId)).content).toBe('[[https://example.com/wkw][Chen Ka-wing]]')
       expect(serializeWorkspace(ctx.db)).toBe(first)
     })
   })

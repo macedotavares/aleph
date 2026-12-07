@@ -34,7 +34,7 @@ import { deleteRendering } from '../services/delete-rendering.js'
 import { createPlacement, movePlacement } from '../services/placement-edits.js'
 import { duplicateRows, pasteRows, undoPasteRows } from '../services/paste-rows.js'
 import { copyRows } from '../services/rows-clipboard.js'
-import { CODE_KIND, QUOTE_KIND, type PasteReceipt, hostTimeZone } from '@aleph/shared'
+import { CODE_KIND, present, QUOTE_KIND, type PasteReceipt, hostTimeZone } from '@aleph/shared'
 import { setBlockKind } from '../services/search.js'
 import { setSearchQuery } from '../services/search-queries.js'
 import { setBlockView } from '../services/views.js'
@@ -244,11 +244,11 @@ describe('an index opened without a load is the one a rebuild makes', () => {
     const { path, kept, rebuilt } = sessionOf(
       source,
       ctx => {
-        const field = getBlockProperties(ctx, MEETING).find(p => p.propertyId === HORA)!
-        setDatePropertyValue(ctx, field.values[0]!.id, '2026-09-24T14:00/2026-09-24T15:30')
+        const field = present(getBlockProperties(ctx, MEETING).find(p => p.propertyId === HORA))
+        setDatePropertyValue(ctx, present(field.values[0]).id, '2026-09-24T14:00/2026-09-24T15:30')
       },
       ctx => {
-        const field = getBlockProperties(ctx, MEETING).find(p => p.propertyId === HORA)!
+        const field = present(getBlockProperties(ctx, MEETING).find(p => p.propertyId === HORA))
         const added = addPropertyValue(ctx, field, '', null)
         setDatePropertyValue(ctx, added.id, '2026-10-01/2026-10-03')
       },
@@ -267,7 +267,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       updateBlock(ctx, STEP, 'A first step', null)
       createBlock(ctx, 'A new row', null, HOME, 'zz')
       addTag(ctx, PROJECT, 'task')
-      const status = getBlockProperties(ctx, PROJECT).find(p => p.propertyId === STATUS)!
+      const status = present(getBlockProperties(ctx, PROJECT).find(p => p.propertyId === STATUS))
       addPropertyValue(ctx, status, 'Done', DONE)
       setTaskState(ctx, WRITE, 'done')
     })
@@ -312,7 +312,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       h(2, 'Properties', '00000000-0000-0000-0000-000000000005') + h(3, 'participantes', WHO, ':TYPE: free\n:MULTI: true\n'),
     )
     const address = (ctx: Ctx) => {
-      const f = getBlockProperties(ctx, PROJECT).find(p => p.propertyId === WHO)!
+      const f = present(getBlockProperties(ctx, PROJECT).find(p => p.propertyId === WHO))
       return { id: f.id, blockId: PROJECT, propertyId: WHO }
     }
     const made = (ctx: Ctx, name: string) => {
@@ -454,8 +454,8 @@ describe('an index opened without a load is the one a rebuild makes', () => {
 
   it('after a field emptied, and a tag field hidden on one block (P3)', () => {
     const { path, kept, rebuilt } = session(ctx => {
-      const status = getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS)!
-      removePropertyValue(ctx, status.values[0]!.id)
+      const status = present(getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS))
+      removePropertyValue(ctx, present(status.values[0]).id)
       addTag(ctx, PROJECT, 'task')
       hideBlockField(ctx, PROJECT, STATUS)
     })
@@ -718,7 +718,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       ctx => {
         const [trail] = ctx.db.prepare("SELECT id FROM blocks WHERE kind = 'trail'").pluck().all() as string[]
         replaceTrailPath(ctx, {
-          trailId: trail!,
+          trailId: present(trail),
           path: { stops: [MENTION, PERSON], hops: [{ kind: 'meaning', reason: 'close in meaning', score: 0.93 }] },
         })
       },
@@ -756,9 +756,9 @@ describe('an index opened without a load is the one a rebuild makes', () => {
       ctx => {
         // In content order: page one, page three, lower on page three.
         const quotes = ctx.db.prepare("SELECT id FROM blocks WHERE kind = 'quote' ORDER BY content").pluck().all() as string[]
-        setBlockKind(ctx, quotes[0]!, null)
-        setBlockNote(ctx, quotes[1]!, 'A remark on it.')
-        trashBlock(ctx, quotes[2]!)
+        setBlockKind(ctx, present(quotes[0]), null)
+        setBlockNote(ctx, present(quotes[1]), 'A remark on it.')
+        trashBlock(ctx, present(quotes[2]))
       },
     )
     expect(path).toBe('kept')
@@ -807,7 +807,7 @@ describe('an index opened without a load is the one a rebuild makes', () => {
         receipt = pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload: copyOf(ctx, PROJECT, HOME), text: '' }).receipt
       },
       ctx => {
-        undoPasteRows(ctx, receipt!)
+        undoPasteRows(ctx, present(receipt))
       },
     )
     expect(path).toBe('kept')

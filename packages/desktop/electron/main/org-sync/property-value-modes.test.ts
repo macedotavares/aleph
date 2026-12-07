@@ -17,7 +17,7 @@ import { openDatabase } from '../db/index.js'
 import { getOptionsContainer, getPropertyDefinition, updatePropertyDefinition } from '../services/property-definitions.js'
 import { getSearchQuery, setSearchQuery } from '../services/search-queries.js'
 import { createSourceSearch } from '../services/node-sources.js'
-import { PROPERTY_TYPE_CAPABILITIES, effectiveValuesMode, nodesApply, optionsApply, readValuesMode, relationsApply, suggestionsApply } from '@aleph/shared'
+import { present, PROPERTY_TYPE_CAPABILITIES, effectiveValuesMode, nodesApply, optionsApply, readValuesMode, relationsApply, suggestionsApply } from '@aleph/shared'
 import type { Ctx } from '../services/context.js'
 import type { FilterNode } from '@aleph/shared'
 import { loadWorkspace } from './load.js'
@@ -334,7 +334,7 @@ describe('a field whose values are nodes (docs/plans/one-field-type-for-writing.
       }
     })
     expect(made).toMatchObject({ block: { kind: 'search', content: '' }, placement: { parentId: NOTES } })
-    expect(found).toEqual([{ id: made!.block.id, title: '', query: { filter: null } }])
+    expect(found).toEqual([{ id: present(made).block.id, title: '', query: { filter: null } }])
     // No clause yet: any node is a value.
     expect(def).toMatchObject({ type: 'free', valuesMode: 'nodes', hasSource: false, sourceTag: null })
     expect(container).toBeNull()
@@ -346,7 +346,7 @@ describe('a field whose values are nodes (docs/plans/one-field-type-for-writing.
       const ctx = ctxFor(db)
       const made = chooseNodes(ctx, NOTES, TAGGED_PROJECT)
       const tagged = getPropertyDefinition(ctx, NOTES)
-      setSearchQuery(ctx, made!.block.id, { filter: { kind: 'all', children: [{ kind: 'task', state: 'todo' }] } })
+      setSearchQuery(ctx, present(made).block.id, { filter: { kind: 'all', children: [{ kind: 'task', state: 'todo' }] } })
       return { tagged, untagged: getPropertyDefinition(ctx, NOTES) }
     })
     expect(tagged).toMatchObject({ hasSource: true, sourceTag: 'project' })

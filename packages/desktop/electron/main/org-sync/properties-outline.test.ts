@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { createdOfId, resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
 import { renderWorkspace } from './sync.js'
@@ -55,15 +55,15 @@ function asOutlines(text: string, defs: Array<{ id: string; name: string }>): { 
     const slug = slugifyPropertyName(d.name)
     if (slug !== null) slugs.set(slug, [...(slugs.get(slug) ?? []), d.id])
   }
-  const headed = new Set([...text.matchAll(/^:ID: (\S+)$/gmu)].map(m => m[1]!))
+  const headed = new Set([...text.matchAll(/^:ID: (\S+)$/gmu)].map(m => present(m[1])))
   const lines = text.split('\n')
   const out: string[] = []
   let level = 0
   let values = 0
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!
+    const line = present(lines[i])
     const stars = /^(\*+) /u.exec(line)
-    if (stars !== null) level = stars[1]!.length
+    if (stars !== null) level = present(stars[1]).length
     if (line !== ':PROPERTIES:' || level === 0) {
       out.push(line)
       continue
@@ -73,14 +73,14 @@ function asOutlines(text: string, defs: Array<{ id: string; name: string }>): { 
     let created: string | null = null
     let j = i + 1
     for (; lines[j] !== ':END:'; j++) {
-      const v = VALUE.exec(lines[j]!)
-      if (v !== null && v[1] !== v[1]!.toUpperCase()) found.push([v[1]!, v[2]!])
-      else drawer.push(lines[j]!)
-      if (lines[j]!.startsWith(':CREATED: ')) created = lines[j]!
+      const v = VALUE.exec(present(lines[j]))
+      if (v !== null && v[1] !== present(v[1]).toUpperCase()) found.push([present(v[1]), present(v[2])])
+      else drawer.push(present(lines[j]))
+      if (present(lines[j]).startsWith(':CREATED: ')) created = present(lines[j])
     }
     drawer.push(':END:')
     // The note, up to the next heading.
-    for (j++; j < lines.length && !/^\*+ /u.test(lines[j]!); j++) drawer.push(lines[j]!)
+    for (j++; j < lines.length && !/^\*+ /u.test(present(lines[j])); j++) drawer.push(present(lines[j]))
     out.push(...drawer)
     i = j - 1
     if (found.length === 0) continue
@@ -90,17 +90,17 @@ function asOutlines(text: string, defs: Array<{ id: string; name: string }>): { 
     for (const [key, value] of found) byKey.set(key, [...(byKey.get(key) ?? []), value])
     for (const [key, list] of byKey) {
       const def = resolveDrawerKey(key, ids, slugs)
-      out.push(`${s}* ${def === null ? key : defs.find(d => d.id === def)!.name}`)
+      out.push(`${s}* ${def === null ? key : present(defs.find(d => d.id === def)).name}`)
       if (def !== null) out.push(':PROPERTIES:', `:PROPERTY: ${def}`, ':END:')
       for (const value of list) {
         values++
         const link = SOLE.exec(value)
-        if (link !== null && headed.has(link[1]!)) out.push(`${s}** ${value}`)
+        if (link !== null && headed.has(present(link[1]))) out.push(`${s}** ${value}`)
         // A value heading carries its times, as the writer writes one: an id
         // that holds none takes its holder's creation, as the drawer's read does.
         else if (link !== null) {
           out.push(`${s}** ${link[2]}`, ':PROPERTIES:', `:ID: ${link[1]}`)
-          if (createdOfId(link[1]!) === null && created !== null) out.push(created)
+          if (createdOfId(present(link[1])) === null && created !== null) out.push(created)
           out.push(':END:')
         }
         else out.push(`${s}** ${value}`)

@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HOME_BLOCK_ID, ROOT_BLOCK_ID, joinFolder, serialize, serializeFolder, splitText, type SerializeData } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { firstRunOrg } from '../first-run.js'
 import { loadFiles } from './load-files.js'
@@ -32,7 +32,7 @@ function loaded(text: string, trash = ''): SerializeData {
 
 /** The one text, with Root as the join makes it: the folder holds no line of Root's. */
 function whole(data: SerializeData): string {
-  const created = data.blocks.get(HOME_BLOCK_ID)![1]
+  const created = present(data.blocks.get(HOME_BLOCK_ID))[1]
   const blocks = new Map(data.blocks)
   blocks.set(ROOT_BLOCK_ID, ['Root', created, created])
   return serialize({ ...data, blocks })
@@ -67,12 +67,12 @@ describe('the folder', () => {
       const again = loaded(joined.text, trash)
       const filesAgain = serializeFolder(again)
       expect([...filesAgain.keys()].sort()).toEqual([...files.keys()].sort())
-      for (const [path, written] of files) sameText(filesAgain.get(path)!, written, path)
+      for (const [path, written] of files) sameText(present(filesAgain.get(path)), written, path)
       sameText(joinFolder(filesAgain).text, whole(again), 'the joined text')
       // And the one text cuts into the same files.
       const cut = splitText(whole(again), hostTimeZone())
       expect([...cut.keys()].sort()).toEqual([...files.keys()].sort())
-      for (const [path, written] of files) sameText(cut.get(path)!, written, `${path}, cut from the one text`)
+      for (const [path, written] of files) sameText(present(cut.get(path)), written, `${path}, cut from the one text`)
     })
   }
 })

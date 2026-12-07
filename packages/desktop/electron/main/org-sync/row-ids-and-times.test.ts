@@ -17,6 +17,7 @@ import { serializeWorkspace } from './sync.js'
 import { reserialize } from './test-support.js'
 import { createdOfId, formatOrgTimestamp } from '@aleph/org'
 import { readIndexZone } from '../org-file-state.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-20 Sun 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -79,12 +80,12 @@ describe('every row keeps its ID and its times', () => {
     const alpha = drawerUnder(first, 'Alpha')
     expect(alpha).not.toBeNull()
     // Its id holds its time, and the drawer writes it too, for any Org tool.
-    expect(createdOfId(alpha![1]!)).not.toBeNull()
-    expect(alpha![2]).toBe(formatOrgTimestamp(createdOfId(alpha![1]!)!, zone))
-    expect(alpha![3]).toBeUndefined()
+    expect(createdOfId(present(present(alpha)[1]))).not.toBeNull()
+    expect(present(alpha)[2]).toBe(formatOrgTimestamp(present(createdOfId(present(present(alpha)[1]))), zone))
+    expect(present(alpha)[3]).toBeUndefined()
     withCtx(first, ctx => {
-      expect(idOf(ctx, 'Alpha')).toBe(alpha![1])
-      expect(times(ctx, alpha![1]!)).toEqual({ created: createdOfId(alpha![1]!), updated: createdOfId(alpha![1]!) })
+      expect(idOf(ctx, 'Alpha')).toBe(present(alpha)[1])
+      expect(times(ctx, present(present(alpha)[1]))).toEqual({ created: createdOfId(present(present(alpha)[1])), updated: createdOfId(present(present(alpha)[1])) })
       expect(serializeWorkspace(ctx.db)).toBe(first)
     })
     expect(reserialize(first)).toBe(first)
@@ -98,7 +99,7 @@ describe('every row keeps its ID and its times', () => {
       expect(after.created).toBe(before.created)
       expect(after.updated).toBeGreaterThan(before.updated)
       const text = serializeWorkspace(ctx.db)
-      const written = drawerUnder(text, 'Note, edited')!
+      const written = present(drawerUnder(text, 'Note, edited'))
       expect(written[2]).toBe(STAMP)
       expect(written[3]).not.toBe(STAMP)
     })
@@ -106,12 +107,12 @@ describe('every row keeps its ID and its times', () => {
 
   it('a move leaves the edited time alone', () => {
     withCtx(OLD, ctx => {
-      const note = getChildren(ctx, HOME).find(c => c.block.id === NOTE)!
+      const note = present(getChildren(ctx, HOME).find(c => c.block.id === NOTE))
       const before = times(ctx, NOTE)
       movePlacement(ctx, note.placement.id, HOME, 'a0')
       expect(times(ctx, NOTE)).toEqual(before)
       // Edited in its creation's minute: no :UPDATED: line.
-      const written = drawerUnder(serializeWorkspace(ctx.db), 'Note')!
+      const written = present(drawerUnder(serializeWorkspace(ctx.db), 'Note'))
       expect(written[2]).toBe(STAMP)
       expect(written[3]).toBeUndefined()
     })
@@ -124,11 +125,11 @@ describe('every row keeps its ID and its times', () => {
       createBlock(ctx, 'Made today', null, HOME, 'z0')
       return serializeWorkspace(ctx.db)
     })
-    const made = drawerUnder(first, 'Made today')!
-    expect(made[2]).toBe(formatOrgTimestamp(createdOfId(made[1]!)!, zone))
+    const made = present(drawerUnder(first, 'Made today'))
+    expect(made[2]).toBe(formatOrgTimestamp(present(createdOfId(present(made[1]))), zone))
     expect(made[3]).toBeUndefined()
     withCtx(first, ctx => {
-      expect(times(ctx, made[1]!)).toEqual({ created: createdOfId(made[1]!), updated: createdOfId(made[1]!) })
+      expect(times(ctx, present(made[1]))).toEqual({ created: createdOfId(present(made[1])), updated: createdOfId(present(made[1])) })
       expect(serializeWorkspace(ctx.db)).toBe(first)
     })
   })
@@ -151,8 +152,8 @@ describe('every row keeps its ID and its times', () => {
     withCtx(copied, ctx => {
       const rows = getChildren(ctx, HOME).map(c => [c.block.id, c.block.content] as const)
       expect(rows.map(([, content]) => content)).toEqual(['Alpha', 'Note, the original', 'Note'])
-      expect(rows[1]![0]).toBe(NOTE)
-      expect(rows[2]![0]).not.toBe(NOTE)
+      expect(present(rows[1])[0]).toBe(NOTE)
+      expect(present(rows[2])[0]).not.toBe(NOTE)
     })
   })
 
@@ -162,7 +163,7 @@ describe('every row keeps its ID and its times', () => {
       createBlock(ctx, `see [[id:${person}][person]]`, null, HOME, 'z0')
       return serializeWorkspace(ctx.db)
     })
-    const tag = drawerUnder(first, 'person')!
+    const tag = present(drawerUnder(first, 'person'))
     withCtx(first, ctx => {
       expect(idOf(ctx, 'person')).toBe(tag[1])
       expect(getChildren(ctx, HOME).some(c => c.block.content === `see [[id:${tag[1]}][person]]`)).toBe(true)

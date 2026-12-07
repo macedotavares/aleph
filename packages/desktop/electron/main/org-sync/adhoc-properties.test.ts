@@ -18,6 +18,7 @@ import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
 import { writtenLabel } from '../services/labels.js'
 import { writtenValues } from '../../../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const MONDAY = 'aa000000-0000-4000-a000-000000000001'
 const TUESDAY = 'aa000000-0000-4000-a000-000000000002'
@@ -149,15 +150,15 @@ describe('promoteAdhocKey', () => {
     // the definition to "Energy level" first makes both the same property.
     withCtx((ctx) => {
       ctx.db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run('Energy level', ENERGY)
-      const before = getBlockProperties(ctx, MONDAY).filter(p => p.propertyId === ENERGY)[0]!.values.length
+      const before = present(getBlockProperties(ctx, MONDAY).filter(p => p.propertyId === ENERGY)[0]).values.length
       const r = promoteAdhocKey(ctx, 'Energy level')
       expect(r.definitionId).toBe(ENERGY)
       expect(r.movedValues).toHaveLength(1)
-      const merged = getBlockProperties(ctx, MONDAY).filter(p => p.propertyId === ENERGY)[0]!
+      const merged = present(getBlockProperties(ctx, MONDAY).filter(p => p.propertyId === ENERGY)[0])
       expect(merged.values.length).toBe(before + 1)
 
       unpromoteAdhocKey(ctx, r)
-      const split = getBlockProperties(ctx, MONDAY).filter(p => p.propertyId === ENERGY)[0]!
+      const split = present(getBlockProperties(ctx, MONDAY).filter(p => p.propertyId === ENERGY)[0])
       expect(split.values.length).toBe(before)
     }, SOURCE.replace(':energy: low\n', ':energy: low\n').replace(':Energy level: high\n', ':Energy level: high\n:energy: medium\n'))
   })

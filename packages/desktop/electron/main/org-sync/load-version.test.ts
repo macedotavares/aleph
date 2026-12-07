@@ -18,7 +18,7 @@ import { openDatabase } from '../db/index.js'
 import { loadFiles } from './load-files.js'
 import { LOAD_VERSION } from './load-version.js'
 import { createdOfId, joinFolder } from '@aleph/org'
-import { wallTime } from '@aleph/shared'
+import { present, wallTime } from '@aleph/shared'
 import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 
 // Version 8's digest moved with migration v24 (EA14b): a load builds the kept
@@ -159,7 +159,7 @@ function tables(db: Database, known: ReadonlySet<string>, from: number, to: numb
     out[name] = rows
       .map(row => {
         const idTime = typeof row['id'] === 'string' ? createdOfId(row['id']) : null
-        const minted = typeof row['id'] === 'string' && UUID.test(row['id']) && !known.has(row['id'].match(UUID)![0])
+        const minted = typeof row['id'] === 'string' && UUID.test(row['id']) && !known.has(present(row['id'].match(UUID))[0])
         UUID.lastIndex = 0
         return JSON.stringify(
           Object.fromEntries(
@@ -195,7 +195,7 @@ describe('the load version', () => {
         loadFiles(db, text, { zone: ZONE, trash, now: Date.now() })
         const all = tables(db, known, from, Date.now() + 60_000)
         // A load that builds nothing would hold any version.
-        expect(all['blocks']!.length).toBeGreaterThan(50)
+        expect(present(all['blocks']).length).toBeGreaterThan(50)
         const digest = createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16)
         const counts = Object.entries(all).filter(([, rows]) => rows.length > 0).map(([t, rows]) => `${t} ${rows.length}`)
         expect(
