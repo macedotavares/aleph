@@ -48,4 +48,11 @@ describe('what Settings › Storage says of the unused attachments (A3)', () => 
       'No node links to these 3 files (3.0 MB). Undo can’t bring them back. They wait in the Recycle Bin until you empty it.',
     )
   })
+
+  it('says why Clean up is held, in place of a claim that every file is linked (backlog #1353)', () => {
+    expect(unusedLine({ moving: null, unused: [], cleaned: null, held: 'not-writer' }, MAC)).toBe('Another computer looks after these files. Clean up from there.')
+    expect(unusedLine({ moving: null, unused: [], cleaned: null, held: 'not-in-step' }, MAC)).toBe('This computer is still catching up with your others. Clean up waits until it has.')
+    expect(unusedLine({ moving: null, unused: null, cleaned: null, held: 'not-writer' }, MAC)).toBe('Counting…')
+    expect(unusedLine({ moving: null, unused: [], cleaned: null, held: null }, MAC)).toBe('Every file here is linked from a node.')
+  })
 })

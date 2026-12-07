@@ -9,7 +9,7 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './SettingsLayout.js'
 import { SETTINGS } from '../../lib/settings-catalog.js'
 import { setRecordActivity, useRecordActivity } from '../../lib/record-activity.js'
 import { REVEAL_IN_FILES, THIS_COMPUTER } from '../../lib/platform.js'
-import { cleanUpBody, cleanUpTitle, files, formatBytes, unusedLine } from '../../lib/storage-words.js'
+import { cleanUpBody, cleanUpTitle, files, formatBytes, heldOf, unusedLine } from '../../lib/storage-words.js'
 import { Button } from '../buttons/Button.js'
 
 // Settings › Storage (A3, docs/plans/attachments.md): what the workspace
@@ -89,6 +89,7 @@ export function StorageSection() {
   const unused = unusedLine({
     moving,
     unused: stats?.unused ?? null,
+    held: heldOf(stats),
     cleaned: cleaned === null ? null : { refused: refused.length, moved: cleaned.moved, failed: cleaned.failed.some((f) => f.name === '') },
   })
 

@@ -4,6 +4,7 @@
 // clean-up moves files to the system's trash, named so it reads apart from
 // Aleph's own Trash, which holds nodes (`FILES_TRASH`).
 
+import type { AssetCleanupHold } from '@aleph/shared'
 import { FILE_MANAGER, FILES_TRASH, SYSTEM_NAME } from './platform.js'
 
 /** The system's names a line takes: macOS, Finder and Finder's Trash on the Mac. */
@@ -70,6 +71,15 @@ function outcome(done: CleanedUp, unused: number, w: SystemWords): string[] {
   return out
 }
 
+/** What the Unused row says while Clean up is held: another computer writes the files, or this one is catching up (backlog #1353). */
+const HELD_LINE: Record<AssetCleanupHold, string> = {
+  'not-writer': 'Another computer looks after these files. Clean up from there.',
+  'not-in-step': 'This computer is still catching up with your others. Clean up waits until it has.',
+}
+
+/** Why Clean up is held, from the stats still being counted (null) or counted. */
+export const heldOf = (stats: { held: AssetCleanupHold | null } | null): AssetCleanupHold | null => stats?.held ?? null
+
 /** The Unused row's line. */
 export function unusedLine(
   state: {
@@ -79,11 +89,14 @@ export function unusedLine(
     unused: ReadonlyArray<{ bytes: number }> | null
     /** What the last clean-up did, or null before one. */
     cleaned: CleanedUp | null
+    /** Why Clean up is held on this computer, or null (a hold lists no unused file). */
+    held?: AssetCleanupHold | null
   },
   w: SystemWords = HERE,
 ): string {
   if (state.moving !== null) return `Moving ${files(state.moving)} to ${w.trash}…`
   if (state.unused === null) return 'Counting…'
+  if (state.held != null) return HELD_LINE[state.held]
   const done = state.cleaned === null ? [] : outcome(state.cleaned, state.unused.length, w)
   if (state.unused.length === 0) return done.length > 0 ? done.join(' ') : 'Every file here is linked from a node.'
   const bytes = formatBytes(state.unused.reduce((sum, u) => sum + u.bytes, 0))
