@@ -55,6 +55,22 @@ export function readDayHeading(text: string): CalendarDate | null {
   return date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? { y, m, d } : null
 }
 
+/**
+ * Where a calendar heading sorts among its siblings, at `depth` 1 (years), 2
+ * (months) or 3 (days): the date it names, as a number that sorts as the
+ * dates do (`2026`, `202609`, `20260924`). Null for any other heading, such
+ * as content written at that level, which keeps its place.
+ */
+export function calendarOrder(depth: number, heading: string): number | null {
+  if (depth === 1) return readYearHeading(heading)
+  if (depth === 2) {
+    const month = readMonthHeading(heading)
+    return month === null ? null : month.y * 100 + month.m
+  }
+  const day = readDayHeading(heading)
+  return day === null ? null : day.y * 10000 + day.m * 100 + day.d
+}
+
 /** A day's date as `2026-09-24`. */
 export function calendarIso({ y, m, d }: CalendarDate): string {
   return `${y}-${pad(m)}-${pad(d)}`

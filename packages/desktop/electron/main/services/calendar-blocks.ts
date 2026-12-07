@@ -16,7 +16,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
-import { calendarIso, generateKeyBetween, readDayHeading, readMonthHeading, readYearHeading, type CalendarDay, type CalendarYear, present } from '@aleph/shared'
+import { calendarIso, calendarOrder, generateKeyBetween, readDayHeading, type CalendarDay, type CalendarYear, present } from '@aleph/shared'
 import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import { statement } from '../db/statements.js'
 import { AppError, type Ctx } from './context.js'
@@ -108,22 +108,6 @@ export function dropCalendarBlocksFromLibrary(db: Database, among?: readonly str
 // Date order (docs/plans/emacs-org-file.md, change 6): a new year, month or
 // day goes in date order, and every load puts in order what the file holds
 // out of it (a day typed in Emacs).
-
-/**
- * Where a calendar row sorts among its siblings, at `depth` 1 (years), 2
- * (months) or 3 (days): the date its heading names (`2026`, `2026-09 …`,
- * `2026-09-24 …`, docs/plans/datetree-names.md), as a number. Null for a row
- * that is none of those, content written at that level, which keeps its place.
- */
-function calendarOrder(depth: number, content: string): number | null {
-  if (depth === 1) return readYearHeading(content)
-  if (depth === 2) {
-    const month = readMonthHeading(content)
-    return month === null ? null : month.y * 100 + month.m
-  }
-  const day = readDayHeading(content)
-  return day === null ? null : day.y * 10000 + day.m * 100 + day.d
-}
 
 interface CalendarRow {
   id: string

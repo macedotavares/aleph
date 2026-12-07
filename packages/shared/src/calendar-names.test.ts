@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   calendarIso,
   calendarLabel,
+  calendarOrder,
   dayHeading,
   monthHeading,
   readDayHeading,
@@ -53,5 +54,16 @@ describe('calendar names (docs/plans/datetree-names.md)', () => {
     expect(calendarLabel('day', '2012-12-27 quinta', 'never')).toBe('Thursday, 27 December')
     expect(calendarLabel('day', 'A row')).toBeNull()
     expect(calendarIso({ y: 2026, m: 9, d: 4 })).toBe('2026-09-04')
+  })
+
+  it('orders a year, a month and a day by the date they name', () => {
+    expect(calendarOrder(1, '2026')).toBe(2026)
+    expect(calendarOrder(2, '2026-09 setembro')).toBe(202609)
+    expect(calendarOrder(3, '2026-09-24 Thursday')).toBe(20260924)
+    expect(present(calendarOrder(3, '2026-09-30 Wednesday'))).toBeLessThan(present(calendarOrder(3, '2026-10-01 Thursday')))
+    // A row written at that level that names no date keeps its place.
+    expect(calendarOrder(1, 'A row')).toBeNull()
+    expect(calendarOrder(2, '2026')).toBeNull()
+    expect(calendarOrder(3, '2026-02-30 Monday')).toBeNull()
   })
 })
