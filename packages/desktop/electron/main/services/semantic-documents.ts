@@ -16,7 +16,7 @@ import { statement } from '../db/statements.js'
 import type { Ctx } from './context.js'
 import { liveAmong, liveBlocks } from './library-filing.js'
 import { firstLiveFieldHolder, hasRowSql, inFieldSql } from './node-places.js'
-import { canonicalParents, pageParentsOf } from './placements.js'
+import { canonicalParents, pageParentsOf } from './ancestor-paths.js'
 import { blockLabel } from './code-blocks.js'
 
 /**

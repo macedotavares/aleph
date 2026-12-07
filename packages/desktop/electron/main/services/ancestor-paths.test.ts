@@ -13,7 +13,7 @@ import { counted } from '../../../test-support/counted.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { buildAncestorPaths } from './placements.js'
+import { buildAncestorPaths } from './ancestor-paths.js'
 
 const STAMP = '[2026-11-28 Sat 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`

@@ -12,7 +12,7 @@ import { DAYS_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared
 import { statement } from '../db/statements.js'
 import type { Ctx } from '../services/context.js'
 import { ownFieldsBelowArm } from '../services/node-places.js'
-import { canonicalParentsOf, pageParentsOf } from '../services/placements.js'
+import { canonicalParentsOf, pageParentsOf } from '../services/ancestor-paths.js'
 import { documentText, semanticDocuments, type SemanticDocument } from '../services/semantic-documents.js'
 import { encodeVector, type VectorIndex, type VectorStore, type WholePass } from './vector-store.js'
 import type { SemanticChanges } from './worker-protocol.js'

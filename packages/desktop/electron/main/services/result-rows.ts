@@ -14,7 +14,8 @@ import type { Block, ContentKind, Placement, BlockWithPlacement, ValueHolder } f
 import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { resolveCanonicalTarget } from './canonical.js'
-import { batchCountBlockMentions, batchUnlistedPlacements, pathParentId, buildAncestorPaths } from './placements.js'
+import { batchCountBlockMentions, batchUnlistedPlacements } from './placements.js'
+import { pathParentId, buildAncestorPaths } from './ancestor-paths.js'
 import { liveAmong } from './library-filing.js'
 import { fieldCountSql } from './node-places.js'
 

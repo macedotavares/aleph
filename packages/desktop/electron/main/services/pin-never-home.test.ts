@@ -11,7 +11,8 @@ import { FAVORITES_BLOCK_ID } from '@aleph/org'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { getBlockBreadcrumbs, pickCanonicalPlacement } from './placements.js'
+import { getBlockBreadcrumbs } from './placements.js'
+import { pickCanonicalPlacement } from './ancestor-paths.js'
 
 const STAMP = '[2026-10-05 Mon 09:00]'
 const h = (lvl: number, title: string, id: string) =>

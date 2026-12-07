@@ -13,16 +13,15 @@ import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/sha
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import {
-  canonicalParents,
   childPlaces,
   convertToClone,
   getChildren,
   getChildUnder,
   movePlacement,
-  pickCanonicalPlacement,
   placementsUnder,
   stripOrgLinks,
 } from './placements.js'
+import { canonicalParents, pickCanonicalPlacement } from './ancestor-paths.js'
 
 let dir: string
 let db: Database

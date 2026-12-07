@@ -18,7 +18,7 @@
     "packages/desktop/electron/main/services/graph-kept.ts": 1162,
     "packages/desktop/electron/main/services/outline-edit.test.ts": 1854,
     "packages/desktop/electron/main/services/placements.ts": 2984,
-    "packages/desktop/electron/main/services/search.ts": 1636,
+    "packages/desktop/electron/main/services/search.ts": 1637,
     "packages/desktop/src/App.tsx": 1509,
     "packages/desktop/src/components/PropertyValueOutlineItem.tsx": 1159,
     "packages/desktop/src/components/SearchClauseRow.tsx": 1275,

@@ -18,7 +18,8 @@ import { BLOCK_COLUMNS, PLACEMENT_COLUMNS, toBlock, toPlacement, type BlockRow, 
 import { statement } from '../db/statements.js'
 import { liveAmong } from './library-filing.js'
 import { FIELD_HOLDERS_SQL, ownBelow } from './node-places.js'
-import { buildAncestorPaths, completeRows } from './placements.js'
+import { completeRows } from './placements.js'
+import { buildAncestorPaths } from './ancestor-paths.js'
 import { settleTrashHeld } from './trash-held.js'
 import { clearTemplateMarks } from './tag-replace.js'
 
