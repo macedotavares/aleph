@@ -25,8 +25,7 @@ import { overCapture, refreshCaptureKey } from '../capture-window.js'
 import { app, BrowserWindow, dialog, nativeTheme, net, shell, systemPreferences } from 'electron'
 import { handleFromApp, onFromApp } from './guard.js'
 import { takeOpenUrl } from '../url-scheme.js'
-import {
-  DEFAULT_WORKSPACE_SETTINGS,
+import { DEFAULT_WORKSPACE_SETTINGS,
   isThemePreference,
   readFeatures,
   readKeymap,
@@ -41,8 +40,7 @@ import {
   type TagBackItem,
   type PreviewSettings,
   type RenamedAsset,
-  type WorkspaceSettings,
-} from '@aleph/shared'
+  type WorkspaceSettings, present } from '@aleph/shared'
 import { forgetLinkPreview, linkPreview } from '../link-preview.js'
 import { asWindow, changeSeq, currentWindow, sendChangeSet } from './graph-changed.js'
 import { LONG_ROWS, inLine } from '../services/write-line.js'
@@ -317,7 +315,7 @@ export function registerIpc(deps: IpcDeps): void {
       const raw =
         steps === null
           ? handler(ctx, args ?? {})
-          : ctx.line!.long(ctx.db, steps, fn => (caller === null ? fn() : asWindow(caller, fn)))
+          : present(ctx.line).long(ctx.db, steps, fn => (caller === null ? fn() : asWindow(caller, fn)))
       const out = places === null ? raw : raw instanceof Promise ? raw.then((v: unknown) => (void places.after(ctx, since), v)) : (void places.after(ctx, since), raw)
       // An async handler fails later, past this try: its failure gets the
       // same wrapping and logging.

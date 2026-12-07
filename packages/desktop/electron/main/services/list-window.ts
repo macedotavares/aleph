@@ -38,12 +38,12 @@ export async function readListWindows(ctx: Ctx, reads: readonly ChildrenWindowRe
     for (let tries = 0; tries < 3; tries++) {
       const sorted = reads.flatMap((read) => {
         const ordered = orderedView(ctx, read.parentId)
-        return ordered === null ? [] : [{ read, view: ordered, kept: keeper.ready(ctx, read.parentId!, ordered, orphansOnly(read)) }]
+        return ordered === null ? [] : [{ read, view: ordered, kept: keeper.ready(ctx, present(read.parentId), ordered, orphansOnly(read)) }]
       })
       if (sorted.length === 0) break
       const kept = await Promise.all(sorted.map((s) => s.kept))
       // A write between the sort and now that let an order go: it's sorted again.
-      if (sorted.every((s, i) => !kept[i] || keeper.kept(ctx, s.read.parentId!, s.view, orphansOnly(s.read)) !== null)) break
+      if (sorted.every((s, i) => !kept[i] || keeper.kept(ctx, present(s.read.parentId), s.view, orphansOnly(s.read)) !== null)) break
     }
   }
   return readChildrenWindows(ctx, reads)
@@ -70,9 +70,9 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
   // few rows are sorted at the read.
   const filter = read.within === undefined || read.within === LIBRARY_BLOCK_ID ? null : (ctx.filters?.get(read.within) ?? null)
   const shows = library === null ? undefined : (block: string) => library.shows(block)
-  const kept = ordered && filter === null ? (ctx.lists?.kept(ctx, parentId!, view, orphansOnly(read), shows) ?? null) : null
+  const kept = ordered && filter === null ? (ctx.lists?.kept(ctx, present(parentId), view, orphansOnly(read), shows) ?? null) : null
   if (kept !== null) {
-    const window = fromKept(ctx, parentId!, view!, kept, read.at, count)
+    const window = fromKept(ctx, present(parentId), present(view), kept, read.at, count)
     finishWindow(ctx, parentId, window.rows)
     return window
   }
@@ -84,7 +84,7 @@ export function readChildrenWindow(ctx: Ctx, read: ChildrenWindowRead): ListWind
     base.only = library.shownIds()
   }
   if (filter !== null) base.shown = parentId === null ? [] : (filter.shownIn.get(parentId) ?? [])
-  const window = ordered ? inViewOrder(ctx, parentId!, view, base, read.at, count) : inYourOrder(ctx, parentId, view, base, read.at, count)
+  const window = ordered ? inViewOrder(ctx, present(parentId), view, base, read.at, count) : inYourOrder(ctx, parentId, view, base, read.at, count)
   finishWindow(ctx, parentId, window.rows)
   // A row's count is of its rows the filter shows: its bullet says what opening it shows.
   if (filter !== null) for (const row of window.rows) if (row.facts !== undefined) row.facts = { ...row.facts, children: filter.shownIn.get(row.block.id)?.length ?? 0 }

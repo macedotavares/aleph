@@ -608,7 +608,7 @@ function insertNode(
   // doesn't hold is kept, with its times and other names.
   const kept = block.id !== null && !blockExists(db, block.id) && !ANCHORS.has(block.id)
   if (kept && given !== undefined) throw AppError.invalidInput(`The copy keeps an ID the index lacks: ${block.id}`)
-  const blockId = given?.blockId ?? (kept ? block.id! : newBlockId(run.now))
+  const blockId = given?.blockId ?? (kept && block.id !== null ? block.id : newBlockId(run.now))
   const createdAt = kept ? (block.createdAt ?? run.now) : run.now
   const updatedAt = kept ? (block.updatedAt ?? createdAt) : run.now
   const isCode = block.kind === 'code'

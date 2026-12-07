@@ -339,7 +339,7 @@ export function installSave(s: SessionOpen): void {
           const full = renderFolder(on)
           const records = readOrgFileRecords(on)
           const rendered = new Map(files.map((file) => [file.path, file.blob]))
-          const blob = (path: string) => (rendered.has(path) ? rendered.get(path)! : (records.get(path)?.blob ?? null))
+          const blob = (path: string) => (rendered.has(path) ? (rendered.get(path) ?? null) : (records.get(path)?.blob ?? null))
           const apart = apartFrom([...records.keys(), ...rendered.keys()], full.files, blob)
           if (apart.length > 0) {
             const savedText = (path: string): string => {
@@ -433,7 +433,7 @@ export function installSave(s: SessionOpen): void {
       const records = readOrgFileRecords(s.db)
       const blob = (path: string) => {
         if (!changes.has(path)) return records.get(path)?.blob ?? null
-        const text = changes.get(path)!
+        const text = changes.get(path) ?? null
         return text === null ? null : blobId(text)
       }
       const apart = apartFrom([...records.keys(), ...changes.keys()], full.files, blob)
@@ -603,7 +603,7 @@ export function installSave(s: SessionOpen): void {
         console.log(`[org] nothing to write ${took()} (${how})`)
         return
       }
-      commit(changes, blobs, staged!, trash, unwritten, by, clean, labels, at.away === true)
+      commit(changes, blobs, present(staged), trash, unwritten, by, clean, labels, at.away === true)
       console.log(`[org] saved ${changes.size} ${changes.size === 1 ? 'file' : 'files'} ${took()} (${how})`)
     } finally {
       afterFlight()

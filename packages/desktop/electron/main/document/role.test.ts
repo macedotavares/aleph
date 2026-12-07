@@ -33,7 +33,7 @@ describe('decideRole', () => {
     const other = state({ used: T - 1000 })
     expect(decideRole('a', holder, new Map([['b', other]]), T)).toEqual({ do: 'yield', to: 'b' })
     expect(decideRole('b', other, new Map([['a', holder]]), T)).toEqual({ do: 'wait', on: 'a' })
-    const yielded = { ...holder, writes: { ...holder.writes!, yielded: T } }
+    const yielded = { ...holder, writes: { ...present(holder.writes), yielded: T } }
     expect(decideRole('b', other, new Map([['a', yielded]]), T)).toEqual({ do: 'take', from: 'a' })
     expect(decideRole('a', yielded, new Map([['b', other]]), T)).toEqual({ do: 'none' })
   })
@@ -400,7 +400,7 @@ describe('two computers over one folder', () => {
     computer('b')
     a.role.tick()
     const folder = new DocumentFolder(join(root, 'folder'), 'b')
-    const seen = () => folder.readDevice('a')!.seen
+    const seen = () => present(folder.readDevice('a')).seen
     const first = seen()
     pass(25_000, a)
     expect(seen()).toBe(first)

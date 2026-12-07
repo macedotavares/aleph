@@ -8,11 +8,12 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import { renderPlaceGroups, type PlacesReply, type PlacesRequest } from './graph-places.js'
+import { present } from '@aleph/shared'
 
 const { indexPath } = workerData as { indexPath: string }
 const open = () => new Database(indexPath, { readonly: true, fileMustExist: true })
 let db = open()
-const port = parentPort!
+const port = present(parentPort)
 
 port.on('message', (message: PlacesRequest) => {
   switch (message.type) {

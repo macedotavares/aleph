@@ -110,7 +110,7 @@ function reachOf(ctx: Ctx, changes: SemanticChanges): Set<string> {
     const seen = new Set([id])
     for (let at = id; ; ) {
       if (!parent.has(at)) parent.set(at, pageParentsOf(ctx, [at]).get(at) ?? null)
-      const p = parent.get(at)!
+      const p = parent.get(at) ?? null
       if (p === null || seen.has(p)) return chain
       chain.push(p)
       seen.add(p)

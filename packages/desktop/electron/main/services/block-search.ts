@@ -71,7 +71,7 @@ export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
   const match = matchQuery(typed, PICKER_SCOPE)
   if (match === null) return []
   // The blocks whose text starts with what was typed.
-  const starts = startsQuery(typed.words)!
+  const starts = present(startsQuery(typed.words))
 
   // The 40 the list draws from: twice the rows listed, as the block named
   // what was typed goes first (below). Those whose text starts with what was

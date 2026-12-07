@@ -934,7 +934,7 @@ describe("the folder's shared files (EA13c)", () => {
       updateBlock(a.ctx, PERSON, 'Ana Sousa Lima', null)
       settled(a)
       a.doc.settle()
-      const base = a.doc.folder.latestBase()!
+      const base = present(a.doc.folder.latestBase())
       expect(base.made).toBe(a.clock.now)
       expect(base.logs).toEqual({ [a.doc.identity.id]: '2026-12/06', [b.doc.identity.id]: '2026-11/05' })
       expect(bases()).toEqual([base.version])
@@ -1012,7 +1012,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
       settled(a)
       exchange([a, b])
       rebase()
-      const base = a.doc.folder.latestBase()!.version
+      const base = present(a.doc.folder.latestBase()).version
       expect(a.doc.held(), 'no files saved since the base').toBeNull()
       // The files as the writer saved them, the trash file beside them.
       const saved = renderWorkspace(a.ctx.db)
@@ -1025,7 +1025,7 @@ describe('a computer new to the workspace (EA13c, §8)', () => {
       a.doc.rendered()
       const held = a.doc.held()
       expect(held?.base).toBe(base)
-      a.doc.folder.writeDevice({ name: 'a', kind: 'desktop', seen: a.clock.now, used: 0, writes: { since: 0, yielded: null, files: {}, trash: null, heard: {}, held: held! } })
+      a.doc.folder.writeDevice({ name: 'a', kind: 'desktop', seen: a.clock.now, used: 0, writes: { since: 0, yielded: null, files: {}, trash: null, heard: {}, held: present(held) } })
       if (files === 'named with an older base') {
         rebase()
         expect(a.doc.held(), 'no files saved since the newer base').toBeNull()

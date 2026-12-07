@@ -175,7 +175,7 @@ export function sectionsByField(db: Database, refs: ReadonlyArray<{ blockId: str
   if (byTag.length > 0) {
     const names = holderSections(
       db,
-      byTag.map((i) => ({ blockId: present(refs[i]).blockId, propertyId: present(refs[i]).propertyId! })),
+      byTag.map((i) => ({ blockId: present(refs[i]).blockId, propertyId: present(present(refs[i]).propertyId) })),
     )
     byTag.forEach((i, k) => {
       out[i] = names[k] ?? null

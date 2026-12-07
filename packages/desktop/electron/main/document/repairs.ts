@@ -178,7 +178,7 @@ export class Repairs {
         if (to === undefined || to === '' || this.live.get(to) === undefined || to === edge.child) return null
         return members.has(to) || (this.above.all(to) as string[]).includes(edge.child) ? null : to
       }
-      const pick = edges.find(edge => back(edge) !== null) ?? edges[0]!
+      const pick = edges.find(edge => back(edge) !== null) ?? present(edges[0])
       const to = back(pick) ?? HOME_BLOCK_ID
       w.list(pick.parent, (list, entries) => {
         const i = entries.findIndex(x => x.b === pick.child)

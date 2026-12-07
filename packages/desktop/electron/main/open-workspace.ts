@@ -395,7 +395,7 @@ export function openWorkspaceIndex(dir: string, folder: string, opts: OpenOption
             else found.set(path, recordOf(folder, path, text))
             copies.write(new Map([[path, text]]))
             records.delete(path)
-            if (text !== null) records.set(path, found.get(path)!)
+            if (text !== null) records.set(path, present(found.get(path)))
             changed.delete(path)
           } else if (opts.named.leave) changed.delete(path)
         }

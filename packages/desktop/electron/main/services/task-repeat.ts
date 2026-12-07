@@ -5,7 +5,7 @@
 // not written.
 
 import type { Database } from 'better-sqlite3'
-import { formatDateValue, parseOrgDate, repeatOrgDates, type RepeatReceipt } from '@aleph/shared'
+import { formatDateValue, parseOrgDate, repeatOrgDates, type RepeatReceipt, present } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { nowMs, type Ctx } from './context.js'
 
@@ -51,7 +51,7 @@ export function repeatTask(db: Database, blockId: string, now: number): RepeatRe
   for (const v of values) {
     statement(db, 'UPDATE blocks SET content = ?, updated_at = ? WHERE id = ?').run(v.next, now, v.refBlockId)
     // A Date value keeps its value string; any other keeps its text.
-    const read = v.type === 'date' ? parseOrgDate(v.next!) : null
+    const read = v.type === 'date' ? parseOrgDate(present(v.next)) : null
     statement(db, 'UPDATE block_property_values SET value = ?, updated_at = ? WHERE id = ?').run(
       read === null ? v.next : formatDateValue(read.value),
       now,

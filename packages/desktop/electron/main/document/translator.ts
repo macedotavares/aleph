@@ -462,11 +462,11 @@ export class Translator {
       const was = this.store.projection(id)
       const hash = rec === null ? null : recordHash(rec)
       if ((was?.hash ?? null) === hash) {
-        if (rec !== null && present(was).names !== reader.names(id)) projections.set(id, { hash: hash!, names: reader.names(id) })
+        if (rec !== null && present(was).names !== reader.names(id)) projections.set(id, { hash: present(hash), names: reader.names(id) })
         continue
       }
       records.set(id, rec)
-      projections.set(id, rec === null ? null : { hash: hash!, names: reader.names(id) })
+      projections.set(id, rec === null ? null : { hash: present(hash), names: reader.names(id) })
     }
     const lists = new Map<string, DocumentEntry[]>()
     for (const parent of listed) if (parent !== LIBRARY_BLOCK_ID) lists.set(parent, reader.list(parent))

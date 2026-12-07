@@ -544,7 +544,7 @@ class Keep {
       }
     }
     for (const a of [x, ...foldedInto(x, v => this.folded(v), v => this.valuesOf(v))]) {
-      const fa = this.factsOf(a)!
+      const fa = present(this.factsOf(a))
       for (const t of this.valuesOf(a)) link(t)
       for (const t of this.ids('SELECT y.id FROM graph_dates o JOIN graph_days y ON y.day = o.day WHERE o.owner = ?', a)) link(t)
       if (fa.kind !== CODE_KIND) for (const t of extractInlineLinkTargets(fa.content)) link(t)

@@ -237,7 +237,7 @@ export function sortCalendar(db: Database, only?: ReadonlyArray<{ parentId: stri
     const slots = rows.flatMap((r, i) => (calendarOrder(depth, r.content) === null ? [] : [i]))
     const dated = slots.map(i => present(rows[i]))
     const sorted = [...dated].sort(
-      (a, b) => calendarOrder(depth, a.content)! - calendarOrder(depth, b.content)!,
+      (a, b) => present(calendarOrder(depth, a.content)) - present(calendarOrder(depth, b.content)),
     )
     // Under the Calendar and a year, the rows that are no year or month go
     // after the dated ones: each year and month is a file of its own, which
@@ -250,7 +250,7 @@ export function sortCalendar(db: Database, only?: ReadonlyArray<{ parentId: stri
       })
     } else {
       sorted.forEach((row, k) => {
-        const slot = rows[present(slots[k])]!
+        const slot = present(rows[present(slots[k])])
         if (row.id !== slot.id) setPosition.run(slot.position, row.id)
       })
     }

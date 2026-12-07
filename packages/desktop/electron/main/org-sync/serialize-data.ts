@@ -893,7 +893,7 @@ export class SerializeModel {
    * the block's hidden marks, as `:HIDDEN:`.
    */
   private setDrawer(holder: string): void {
-    const g = this.globals!
+    const g = present(this.globals)
     const properties: PropertyValues[] = []
     for (const r of this.propRowsOf.get(holder) ?? []) {
       if (r.values.length === 0) continue
@@ -1043,7 +1043,7 @@ function readPropertyDefs(db: Database, which: Which): PropertyDef[] {
     if (own === undefined) return d
     return {
       ...d,
-      inverseFor: own.filter(r => r.inverse_name !== null).map(r => ({ tag: r.tag, name: r.inverse_name! })),
+      inverseFor: own.filter(r => r.inverse_name !== null).map(r => ({ tag: r.tag, name: present(r.inverse_name) })),
       partOfFor: own.filter(r => r.part_of !== null).map(r => ({ tag: r.tag, partOf: r.part_of !== 0 })),
     }
   })

@@ -235,9 +235,9 @@ export function listSemanticDocuments(ctx: Ctx, options: { rows?: boolean } = {}
   // A node with no row of its own has its first live holder for a parent.
   const heldBy = new Map<string, string | null>()
   const parentOf = (id: string): string | null => {
-    if (parent.has(id)) return parent.get(id)!
+    if (parent.has(id)) return parent.get(id) ?? null
     if (!heldBy.has(id)) heldBy.set(id, firstLiveFieldHolder(ctx.db, id))
-    return heldBy.get(id)!
+    return heldBy.get(id) ?? null
   }
   const valueRows = new Map<string, DocumentRow | undefined>()
   const rowOf = (id: string): DocumentRow | undefined => {

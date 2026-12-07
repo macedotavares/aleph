@@ -734,7 +734,7 @@ export function readTree(blocks: readonly OrgBlock[], definitionIdOf: ReadonlyMa
     // A year takes its date's id, which no file need keep (EA12c), and a
     // month and a day theirs, as Aleph makes them (EA13).
     const dated = minted ? datedId(parentId, block.content) : null
-    const blockId = dated !== null && !seenIds.has(dated) ? dated : minted ? newBlockId(block.createdAt ?? now) : block.id!
+    const blockId = dated !== null && !seenIds.has(dated) ? dated : minted ? newBlockId(block.createdAt ?? now) : present(block.id)
     seenIds.add(blockId)
     // A month's or a day's id holds its midnight wherever its heading
     // stands, as the drawer leaves it out (EA13).
@@ -944,7 +944,7 @@ export function* writeTreeSteps(
     }
 
     const position = step.slot !== null && parentId !== null ? scope.place(parentId, step.slot) : null
-    if (position !== null) insertPlacement.run(scope.placementId(blockId, parentId!), blockId, parentId!, position, now)
+    if (position !== null) insertPlacement.run(scope.placementId(blockId, present(parentId)), blockId, present(parentId), position, now)
     if (!own) {
       if (position !== null) yield step
       continue

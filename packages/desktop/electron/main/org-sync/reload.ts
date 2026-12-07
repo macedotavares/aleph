@@ -58,7 +58,6 @@
 // reads texts past a million characters or plans many headings goes on in
 // turns (`readTries`' `Turn`, `reloadByFilesLong`): each try is a task of
 // its own, the session's write line held from the first turn to the landing.
-
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import {
@@ -1490,9 +1489,10 @@ export function textsInPart(
     after.set(path, part.after)
     parts.add(path)
     for (const id of part.ajar) ajar.set(id, path)
-    if (part.topAjar && top) ajar.set(partNode(path, part)!, path)
+    const node = partNode(path, part)
+    if (node !== null && part.topAjar && top) ajar.set(node, path)
     for (const id of part.windowed) windowed.set(id, path)
-    if (part.topWindowed) windowed.set(partNode(path, part)!, path)
+    if (node !== null && part.topWindowed) windowed.set(node, path)
     headings += part.headings.after
     kept += part.kept.after
   }

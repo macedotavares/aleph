@@ -576,7 +576,7 @@ export function* refileInLibrarySteps(db: Database, blockIds: readonly string[])
       }>
       for (const r of rows) if (r.moving === 0) stay.run(r.created, r.position, r.id)
       if (rows.length < REFILE_READ) break
-      const last = rows[rows.length - 1]!
+      const last = present(rows[rows.length - 1])
       at = { position: last.position, row: last.row }
       yield
     }
@@ -621,7 +621,7 @@ export function sortLibrary(db: Database): void {
     if (present(keys[i]) > present(keys[i - 1])) continue
     let next = i + 1
     while (next < keys.length && present(keys[next]) <= present(keys[i - 1])) next++
-    keys[i] = generateKeyBetween(keys[i - 1]!, keys[next] ?? null)
+    keys[i] = generateKeyBetween(present(keys[i - 1]), keys[next] ?? null)
   }
   // Stable: pages made at one time keep their order.
   const sorted = [...rows].sort((a, b) => a.created - b.created)

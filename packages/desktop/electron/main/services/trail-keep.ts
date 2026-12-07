@@ -41,7 +41,7 @@ function liveLabels(db: Database, stops: string[]): Map<string, string> {
 
 /** One row per stop: the hop into it, an arrow, its link, as the answer showed it (`trail-rows.ts`). */
 function stopRows(path: TrailPathIds, labels: Map<string, string>, level: number): FragmentNode[] {
-  return pathRows(path, labels)!.map((text) => ({ block: plainOrgBlock(text, level), children: [] }))
+  return present(pathRows(path, labels)).map((text) => ({ block: plainOrgBlock(text, level), children: [] }))
 }
 
 /** Keep: the path as a trail, last on today's day. */

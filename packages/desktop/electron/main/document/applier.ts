@@ -470,8 +470,8 @@ export class Applier {
     // `:CREATED:` does.
     if (row['created_at'] === null) {
       if (had !== undefined) {
-        row['created_at'] = had['created_at']!
-        row['updated_at'] ??= had['updated_at']!
+        row['created_at'] = had['created_at'] ?? null
+        row['updated_at'] ??= had['updated_at'] ?? null
       } else {
         row['created_at'] = createdOfId(id) ?? Date.now()
       }

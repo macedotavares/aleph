@@ -1008,7 +1008,7 @@ export class WorkspaceHistory implements HistoryPort {
    */
   private *writeBundle(dir: string, build: string, land: () => boolean = () => true): Generator<GitCall | MoveCall, void, string> {
     yield* this.readBundles(dir)
-    const bundled = this.bundled!
+    const bundled = present(this.bundled)
     const name = monthBundle(this.now(), this.opts.zone ?? hostTimeZone())
     const month = bundled.get(name)
     if (month?.read === false) return

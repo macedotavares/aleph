@@ -2408,7 +2408,7 @@
   },
   "packages/desktop/electron/main/document/applier.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 2
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -2448,9 +2448,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/require-await": {
       "count": 21
     },
@@ -2471,9 +2468,6 @@
     "@typescript-eslint/no-meaningless-void-operator": {
       "count": 3
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/require-await": {
       "count": 1
     },
@@ -2487,9 +2481,6 @@
   "packages/desktop/electron/main/document/document.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
@@ -2557,9 +2548,6 @@
     "@typescript-eslint/no-dynamic-delete": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
@@ -2574,9 +2562,6 @@
     }
   },
   "packages/desktop/electron/main/document/repairs.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "aleph/no-sql-interpolation": {
       "count": 1
     },
@@ -2587,15 +2572,9 @@
   "packages/desktop/electron/main/document/role.test.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/document/role.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -2610,9 +2589,6 @@
     }
   },
   "packages/desktop/electron/main/document/store.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
@@ -2648,9 +2624,6 @@
     }
   },
   "packages/desktop/electron/main/document/translator.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 3
     },
@@ -2749,9 +2722,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -2846,9 +2816,6 @@
   "packages/desktop/electron/main/history/workspace-history.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -2968,9 +2935,6 @@
       "count": 8
     },
     "@typescript-eslint/no-dynamic-delete": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-boolean-literal-compare": {
@@ -3122,9 +3086,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
     },
@@ -3133,9 +3094,6 @@
     }
   },
   "packages/desktop/electron/main/map/tile-cut-worker.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     }
@@ -3203,9 +3161,6 @@
   },
   "packages/desktop/electron/main/open-workspace.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "@typescript-eslint/unbound-method": {
@@ -3282,9 +3237,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/file-scope.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 3
     },
@@ -3341,9 +3293,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/load.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
@@ -3393,9 +3342,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/org-writer.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     },
@@ -3487,9 +3433,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/reload.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -3541,9 +3484,6 @@
     }
   },
   "packages/desktop/electron/main/org-sync/serialize-data.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -3725,11 +3665,6 @@
       "count": 2
     }
   },
-  "packages/desktop/electron/main/places-worker.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/places.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -3779,9 +3714,6 @@
     }
   },
   "packages/desktop/electron/main/save-bytes-worker.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -3852,9 +3784,6 @@
   "packages/desktop/electron/main/search-worker.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/semantic/answers.test.ts": {
@@ -3880,12 +3809,6 @@
     }
   },
   "packages/desktop/electron/main/semantic/indexer.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "aleph/no-sql-interpolation": {
       "count": 5
     }
@@ -3923,9 +3846,6 @@
   "packages/desktop/electron/main/semantic/worker.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 5
@@ -4019,9 +3939,6 @@
     }
   },
   "packages/desktop/electron/main/services/block-search.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     },
@@ -4030,9 +3947,6 @@
     }
   },
   "packages/desktop/electron/main/services/calendar-blocks.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "aleph/no-sql-interpolation": {
       "count": 1
     }
@@ -4137,9 +4051,6 @@
     }
   },
   "packages/desktop/electron/main/services/connection-tools.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
@@ -4237,9 +4148,6 @@
     "@typescript-eslint/consistent-type-definitions": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "max-params": {
       "count": 1
     }
@@ -4326,9 +4234,6 @@
       "count": 2
     },
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
@@ -4507,12 +4412,6 @@
     }
   },
   "packages/desktop/electron/main/services/library-filing.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     },
@@ -4596,9 +4495,6 @@
     }
   },
   "packages/desktop/electron/main/services/list-kept.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -4635,9 +4531,6 @@
     }
   },
   "packages/desktop/electron/main/services/list-window.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
     "aleph/no-sql-interpolation": {
       "count": 1
     },
@@ -4750,9 +4643,6 @@
   },
   "packages/desktop/electron/main/services/paste-rows.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
@@ -5037,11 +4927,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/search-rank.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "packages/desktop/electron/main/services/search-runs.test.ts": {
     "@typescript-eslint/require-await": {
       "count": 1
@@ -5099,9 +4984,6 @@
     }
   },
   "packages/desktop/electron/main/services/semantic-documents.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
@@ -5183,9 +5065,6 @@
     }
   },
   "packages/desktop/electron/main/services/tag-field-settings.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -5265,9 +5144,6 @@
     }
   },
   "packages/desktop/electron/main/services/tag-replace.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "aleph/no-sql-interpolation": {
       "count": 2
     },
@@ -5302,9 +5178,6 @@
   "packages/desktop/electron/main/services/tag-tasks.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -5346,11 +5219,6 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/desktop/electron/main/services/task-repeat.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -5423,9 +5291,6 @@
     }
   },
   "packages/desktop/electron/main/services/trail-keep.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     }
@@ -5653,9 +5518,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 14
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-promise-reject-errors": {
       "count": 1
     },
@@ -5711,9 +5573,6 @@
   "packages/desktop/electron/main/session/devices.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     },
     "@typescript-eslint/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -5818,12 +5677,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 6
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 21
     },
@@ -5900,9 +5753,6 @@
   },
   "packages/desktop/electron/main/snapshot-worker.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -6027,9 +5877,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 5
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -6069,9 +5916,6 @@
     }
   },
   "packages/desktop/electron/main/workspace-trash.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "aleph/no-prepare-in-loop": {
       "count": 3
     }

@@ -14,6 +14,7 @@ import { runRejoinImport } from '../document/rejoin.js'
 import type { TakeImportJob } from '../document/take-import.js'
 import { settingsTaken } from '../workspace-settings.js'
 import { type SessionOpen, DOCUMENT_BACKLOG } from './context.js'
+import { present } from '@aleph/shared'
 
 /** After a change in the devices' folder, how long the watch waits for the rest of it (EA13b). */
 const DEVICES_SETTLE_MS = 200
@@ -211,7 +212,7 @@ export function installDevices(s: SessionOpen): void {
       auditScope('take-apply', () => {
         let step: ReturnType<WorkspaceDocument['takeStep']>
         try {
-          step = s.document!.takeStep(undefined, TAKE_STEP_MS)
+          step = present(s.document).takeStep(undefined, TAKE_STEP_MS)
         } catch (err) {
           console.error("[document] another device's large change could not be applied; the next open takes it up:", err)
           endTake('failed')
@@ -221,7 +222,7 @@ export function installDevices(s: SessionOpen): void {
         // while the take lands then names that call's rows alone, the landing's own one step's (part 7).
         const body = s.changes.drain()
         if (body !== null) s.semantic?.changed(body)
-        s.takeLine.counting(s.document!.takeProgress())
+        s.takeLine.counting(present(s.document).takeProgress())
         if (!step.done) return void afterTakeStep(tick)
         landTake(step.applied, started)
       })

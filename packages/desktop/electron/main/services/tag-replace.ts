@@ -49,7 +49,7 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
   const oldId = liveTagIdOf(db, old)
   if (oldId === null) throw AppError.notFound(`#${old}`)
 
-  let out: ReplacedTag | null = null
+  let out = null as ReplacedTag | null
   db.transaction(() => {
     // `next` exists from here: a name typed in the picker makes the tag.
     const nextId = liveTagIdOf(db, next) ?? getOrCreateTagBlock(ctx, next)
@@ -159,7 +159,7 @@ export function replaceTag(ctx: Ctx, old: string, next: string): ReplacedTag {
     out = { old, next, added, copiesTrashed, marksCleared, queries, lineage, links, values, clippingsTag, ownRole, childTags, deleted }
   })()
   ctx.requestOrgSync()
-  return out!
+  return present(out)
 }
 
 interface TemplateCopy {

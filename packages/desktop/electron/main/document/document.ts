@@ -448,7 +448,7 @@ export class WorkspaceDocument {
           if (keys.length === 0) continue
           let owners = names.settings.get(root)
           if (owners === undefined) names.settings.set(root, (owners = new Set()))
-          for (const key of keys) owners.add(ownerOf(SETTINGS_BY_TABLE.get(root)!, key))
+          for (const key of keys) owners.add(ownerOf(present(SETTINGS_BY_TABLE.get(root)), key))
         }
       } finally {
         doc.free()
@@ -599,7 +599,7 @@ export class WorkspaceDocument {
   }
 
   private seedStep(): void {
-    const s = this.seeding!
+    const s = present(this.seeding)
     const start = performance.now()
     this.store.transaction(() => {
       do {
@@ -907,7 +907,7 @@ export class WorkspaceDocument {
     const start = this.clock()
     try {
       do {
-        if (t.steps!.next().done === true) {
+        if (present(t.steps).next().done === true) {
           this.endLanding()
           return { done: true, applied: t.agg }
         }
@@ -1499,7 +1499,7 @@ export class WorkspaceDocument {
   }
 
   private baseStep(): void {
-    const b = this.basing!
+    const b = present(this.basing)
     // The role given up meanwhile: the next writer writes it.
     if (!this.writes()) {
       this.basing = null

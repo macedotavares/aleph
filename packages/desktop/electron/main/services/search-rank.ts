@@ -53,7 +53,7 @@ export function rankOneList(candidates: readonly RankCandidate[], limit: number)
   const cosines = rest.map((c) => c.cosine).filter((c): c is number => c !== null)
   let ranked: RankCandidate[]
   if (cosines.length === 0) {
-    ranked = rest.filter((c) => c.textRank !== null).sort((a, b) => a.textRank! - b.textRank!)
+    ranked = rest.filter((c) => c.textRank !== null).sort((a, b) => (a.textRank ?? 0) - (b.textRank ?? 0))
   } else {
     const floor = Math.min(...cosines)
     const score = (c: RankCandidate) => (c.cosine ?? floor) + WORD_LIFT * c.words + PHRASE_LIFT * c.phrase

@@ -21,6 +21,7 @@ import { unlinkedColumns } from './services/unlinked-kept.js'
 import type { UnlinkedRule } from './services/unlinked-mentions.js'
 import { compileQuery, matchBlocks, type MeaningResolution } from './services/search.js'
 import type { SearchRunReply, SearchRunsRequest } from './services/search-runs.js'
+import { present } from '@aleph/shared'
 
 const { indexPath } = workerData as { indexPath: string }
 const open = () => {
@@ -29,7 +30,7 @@ const open = () => {
   return db
 }
 let db = open()
-const port = parentPort!
+const port = present(parentPort)
 
 port.on('message', (message: SearchRunsRequest) => {
   switch (message.type) {

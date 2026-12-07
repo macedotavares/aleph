@@ -187,7 +187,7 @@ function fieldIsDone(db: Database, blockId: string, m: Mapping): boolean {
     if (v === undefined) return false
     return (contentOf(db, v.ref_block_id) ?? v.value).trim() === 'true'
   }
-  return values.some(v => v.ref_block_id === m.done!.id)
+  return values.some(v => v.ref_block_id === present(m.done).id)
 }
 
 /** A value block nothing else uses: no placement, no children, one value row. */
@@ -247,7 +247,7 @@ function newValueBlock(db: Database, content: string, now: number): string {
 
 /** Set the mapped field to Done or Not done. A no-op when it already reads so. */
 function setField(db: Database, blockId: string, m: Mapping, done: boolean, now: number): void {
-  if (fieldIsDone(db, blockId, m) === done && (m.boolean || done || fieldHolds(db, blockId, m, m.todo!.id))) return
+  if (fieldIsDone(db, blockId, m) === done && (m.boolean || done || fieldHolds(db, blockId, m, present(m.todo).id))) return
   const rowId = fieldRowFor(db, blockId, m.fieldId, now)
   if (m.boolean) {
     const text = done ? 'true' : 'false'
@@ -261,7 +261,7 @@ function setField(db: Database, blockId: string, m: Mapping, done: boolean, now:
       insertValue(db, rowId, text, newValueBlock(db, text, now), 0, now)
     }
   } else {
-    const target = done ? m.done! : m.todo!
+    const target = done ? present(m.done) : present(m.todo)
     clearValues(db, rowId, now)
     insertValue(db, rowId, target.label, target.id, 0, now)
   }
@@ -505,7 +505,7 @@ export function getTagTask(ctx: Ctx, tagId: string): TagTaskInfo {
 function pinned(db: Database, setting: TagTaskSetting): TagTaskSetting {
   const m = mappingOf(db, setting)
   if (m === null || m.boolean) return setting
-  return { ...setting, doneId: m.done!.id, todoId: m.todo!.id }
+  return { ...setting, doneId: present(m.done).id, todoId: present(m.todo).id }
 }
 
 /**

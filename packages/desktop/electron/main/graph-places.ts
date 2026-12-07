@@ -487,7 +487,7 @@ export class PlacesCopy {
         // Changed since this computer wrote or read it: the writer's to take.
         if (takePlaces(this.db, new Map([[g, file]]), undefined, records, now).length > 0) {
           wrote.push([name, file.sha256])
-          text = renderPlaceGroups(this.db, [g])[0]![1]
+          text = present(renderPlaceGroups(this.db, [g])[0])[1]
           if (text === file.text) return wrote
         }
       } else if (file.kind === 'missing' && text === EMPTY) {

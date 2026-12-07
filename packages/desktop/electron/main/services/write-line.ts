@@ -288,8 +288,8 @@ export class WriteLine implements WriteLinePort {
     try {
       for (;;) {
         if (this.running !== null) this.running.tick(true)
-        else if (this.held.length > 0) this.held.shift()!()
-        else if (this.waiting.length > 0) this.waiting.shift()!()
+        else if (this.held.length > 0) present(this.held.shift())()
+        else if (this.waiting.length > 0) present(this.waiting.shift())()
         else break
       }
     } finally {

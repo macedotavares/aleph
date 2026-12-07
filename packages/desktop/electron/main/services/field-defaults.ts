@@ -6,7 +6,7 @@
 // moment, Block created the block's own; an option is named by its link;
 // anything else is the text. A field set by a variable takes no default.
 
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, present } from '@aleph/shared'
 import { formatDateValue, picksNodes, readValuesMode, resolveSystemVariable, systemVariable, type PrimitiveType } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { nowMs } from './context.js'
@@ -69,7 +69,7 @@ function waitsForDefault(r: ReturnType<typeof reads>, blockId: string, propertyI
 /** Writes `d` into the block's empty field; the value's id, or null when it can't. */
 function writeDefault(ctx: Ctx, r: ReturnType<typeof reads>, blockId: string, propertyId: string, d: Def, now: number): string | null {
   const field = { id: fieldRowId(blockId, propertyId), blockId, propertyId }
-  const raw = d.default_value!
+  const raw = present(d.default_value)
   if (d.type === 'date') {
     const variable = systemVariable(raw)
     if (variable === null || !variable.copies || variable.type !== 'date') return null

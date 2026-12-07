@@ -268,7 +268,7 @@ export class MapPieces {
     const base = this.options.base
     if (key.kind === 'file') {
       if (key.path.startsWith('sprites/')) return `${base}${SPRITE_PATH.replace(/ofm$/, '')}${key.path.slice('sprites/'.length)}`
-      const m = /^fonts\/(.+)\/(\d+-\d+)\.pbf$/.exec(key.path)!
+      const m = present(/^fonts\/(.+)\/(\d+-\d+)\.pbf$/.exec(key.path))
       return fontUrl(base, present(m[1]), present(m[2]))
     }
     if (this.index === null || this.now() - this.index.at > INDEX_MS) {

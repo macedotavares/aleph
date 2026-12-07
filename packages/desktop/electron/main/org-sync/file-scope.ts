@@ -334,7 +334,7 @@ export class IndexFiles extends IndexWalk {
       const holder = this.firstHolder.get(id, id) as string | null | undefined
       return holder === null || holder === undefined ? null : this.headingFile(holder, depth + 1)
     }
-    const parent = this.canonical(id) ?? parents[0]!
+    const parent = this.canonical(id) ?? present(parents[0])
     return this.fileStartedUnder(id, parent) ?? (parent === ROOT_BLOCK_ID ? HOME_FILE : this.headingFile(parent, depth + 1))
   }
 
@@ -492,7 +492,7 @@ export class HeldFile {
    */
   private fold(): void {
     if (this.pages.size === 0) return
-    const cut = this.cut!
+    const cut = present(this.cut)
     const pages = [...this.pages].sort(([a], [b]) => a - b)
     this.cut = HeadingCut.spliced(
       cut,
@@ -588,7 +588,7 @@ export class HeldFile {
     const whole = () => ({ chars: this.render()?.length ?? 0, byPages: false })
     const changes = this.pending
     if (changes.library || changes.definitions || changes.unreached.size > 0) return whole()
-    const cut = this.cut!
+    const cut = present(this.cut)
     // What the writes named, and the pages each is in: read and changed nothing yet.
     const globals = readGlobals(this.db)
     const named = new Set(changes.blocks)
@@ -647,7 +647,7 @@ export class HeldFile {
     const subtrees = new CutSet(source)
     const held = (id: string, parent: string): boolean => source(id, parent) !== null
     const tops = [...open.keys()].sort((a, b) => a - b)
-    const pageIds = tops.map(at => cut.idAt(at)!)
+    const pageIds = tops.map(at => present(cut.idAt(at)))
     const { scope } = this.walker.walk([this.path], held, pageIds)
     this.read = { rows: scope.blocks.size, lists: scope.parents.size }
     const model = SerializeModel.loadFiles(this.db, scope, globals)
@@ -678,7 +678,7 @@ export class HeldFile {
 
   /** The level-1 headings of `cut` whose text, or whose page rendered since, holds a heading of `id`. */
   private topsOf(id: string): number[] {
-    const tops = this.cut!.topsOf(id).filter(at => this.pages.get(at)?.cut.has(id) ?? true)
+    const tops = present(this.cut).topsOf(id).filter(at => this.pages.get(at)?.cut.has(id) ?? true)
     for (const at of this.pageOf.get(id) ?? []) if (!tops.includes(at)) tops.push(at)
     return tops
   }
@@ -694,7 +694,7 @@ export class HeldFile {
         if (left.length === 0) this.pageOf.delete(id)
         else this.pageOf.set(id, left)
       }
-    } else this.cut!.dropSubtree(at)
+    } else present(this.cut).dropSubtree(at)
     this.pages.set(at, { text, cut })
     this.ahead.add(at)
     for (const id of cut.blocks()) {
@@ -880,7 +880,7 @@ class FileScopeWalk extends IndexWalk {
     const out = new Map<string, string | null>(empty.map(path => [path, null]))
     const model = SerializeModel.loadFiles(this.db, scope)
     for (const [path, text] of serializeFiles(model.data, requests)) out.set(path, text)
-    return new Map(paths.map(path => [path, out.get(path)!]))
+    return new Map(paths.map(path => [path, out.get(path) ?? null]))
   }
 
   /**

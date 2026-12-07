@@ -661,7 +661,7 @@ export async function runTool(ctx: Ctx, app: string, name: string, x: Args): Pro
       const id = found.id
       const block = getBlock(ctx, id)
       const date = dayDate(ctx, id)
-      if (name === 'today') return { text: json({ id, date, text: dayText(date!), rows: rowsUnder(ctx, id, 2) }) }
+      if (name === 'today') return { text: json({ id, date, text: dayText(present(date)), rows: rowsUnder(ctx, id, 2) }) }
       const tags = getBlockTags(ctx, id).map((t) => t.tag)
       const search = isSearchNode(ctx, id) ? (getSearchQuery(ctx, id) ?? { filter: null }) : null
       return {

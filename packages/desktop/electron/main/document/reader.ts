@@ -495,8 +495,8 @@ export class DocumentReader {
     // The place that leads to the Calendar: a block filed in the Library stands there too.
     for (const [a, b, c] of up) {
       if (a === DAYS_BLOCK_ID) return []
-      if (b === DAYS_BLOCK_ID) return [a!]
-      if (c === DAYS_BLOCK_ID) return [a!, b!]
+      if (b === DAYS_BLOCK_ID) return [present(a)]
+      if (c === DAYS_BLOCK_ID) return [present(a), present(b)]
     }
     return []
   }

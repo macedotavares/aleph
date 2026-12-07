@@ -922,11 +922,11 @@ export class OrgWriter {
       // Otherwise each is rendered again by heading with what it heard, as any kept file is.
       const again = renderHeld(rendering.filter(file => !stands.has(file)))
       let files: Map<string, OrgText | null> | null =
-        again === null ? null : new Map(rendering.map(file => [file.path, stands.has(file) ? file.taken() : again.get(file.path)!]))
+        again === null ? null : new Map(rendering.map(file => [file.path, stands.has(file) ? file.taken() : (again.get(file.path) ?? null)]))
       // A month's file that went or came may take its year's with it.
       if (files !== null) {
         const more = yearsOf(files, readOrgFileRecords(db))
-          .filter(path => !files!.has(path))
+          .filter(path => !present(files).has(path))
           .map(path => this.held.get(path) ?? this.start(path, reached.changes))
         const yearsRendered = more.length === 0 ? new Map() : renderHeld(more)
         if (yearsRendered === null) files = null

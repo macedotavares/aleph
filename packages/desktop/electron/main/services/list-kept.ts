@@ -424,7 +424,7 @@ export class ListKeeper implements ListsPort {
         return shown.map((entry, i) => {
           const group = present(entry.key).group
           const prev = i === 0 ? before : shown[i - 1]
-          return { placement: entry.placement, group, headed: group !== null && prev?.key!.group?.key !== group.key }
+          return { placement: entry.placement, group, headed: group !== null && prev?.key?.group?.key !== group.key }
         })
       },
     }

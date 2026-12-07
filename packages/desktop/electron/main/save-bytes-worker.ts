@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto'
 import { parentPort } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import { PartsFile, type WrittenParts } from './parts-file.js'
+import { present } from '@aleph/shared'
 
 export type BytesRequest =
   | {
@@ -81,13 +82,13 @@ parentPort?.on('message', (req: BytesRequest) => {
       const db = new Database(req.checkpoint, { fileMustExist: true })
       try {
         const [row] = db.pragma('wal_checkpoint(PASSIVE)') as Array<{ busy: number; log: number; checkpointed: number }>
-        parentPort!.postMessage({ id: req.id, checkpointed: { log: row?.log ?? 0, copied: row?.checkpointed ?? 0 } } satisfies BytesAnswer)
+        present(parentPort).postMessage({ id: req.id, checkpointed: { log: row?.log ?? 0, copied: row?.checkpointed ?? 0 } } satisfies BytesAnswer)
       } finally {
         db.close()
       }
     } catch (err) {
       // why: the error goes back in the answer, and the main process rejects the request's promise with it.
-      parentPort!.postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies BytesAnswer)
+      present(parentPort).postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies BytesAnswer)
     }
     return
   }
@@ -103,9 +104,9 @@ parentPort?.on('message', (req: BytesRequest) => {
       const blob = createHash('sha1').update(buf).digest('hex')
       made.push([path, blob, buf.buffer as ArrayBuffer, size])
     }
-    parentPort!.postMessage({ id: req.id, made } satisfies BytesAnswer, made.map(m => m[2]))
+    present(parentPort).postMessage({ id: req.id, made } satisfies BytesAnswer, made.map(m => m[2]))
   } catch (err) {
     // why: the error goes back in the answer, and the main process rejects the request's promise with it.
-    parentPort!.postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies BytesAnswer)
+    present(parentPort).postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies BytesAnswer)
   }
 })
