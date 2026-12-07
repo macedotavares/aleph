@@ -392,7 +392,13 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
   (`node -e`, a script) is out of its reach, and the ratchet and the commit hook
   are the backstop.
 
-**The override.** A change to a protected file goes through the user. The user
+**The override.** A change to a protected file goes through the user, who
+delegated the routine ones on 2026-12-07: the gates session (started with the
+override) makes the changes CLAUDE.md names (moved code on known edges, a count
+that stays or falls, a one-line ceiling raise) and the `ratchet:` commit for
+them, and a sub-agent hands such a change to it, because the permission check
+refuses a sub-agent's write to a gate file. Anything that worsens the code
+still goes to the user. The user
 allows it for one session by starting Claude Code with
 `ALEPH_GATES_OVERRIDE=<reason> claude` (the variable is read from the
 environment Claude Code started with, so a session cannot set it: a command's

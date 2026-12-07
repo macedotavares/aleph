@@ -127,10 +127,16 @@ pass or fail with no one judging: ESLint's frozen suppressions, knip,
 dependency-cruiser, jscpd, `pnpm check:ratchet`, the commit hook (lefthook)
 and the Claude Code hooks in `.claude/settings.json`. **No number a gate
 holds may rise: a commit that raises one starts with `ratchet:`**, which is
-the user's call, and a session makes one only on the user's word. A session
-does not edit a gate's configuration, its frozen lists or the baseline (the
-hooks refuse it; the user allows it for a session with
-`ALEPH_GATES_OVERRIDE`), and a commit does not skip the hooks
+the user's call, delegated on 2026-12-07 ("i always go with your
+recommendations ... change whatever is needed"): the session that runs the
+code-health program (the gates session, started with `ALEPH_GATES_OVERRIDE`)
+edits the frozen lists, the baselines and the ceilings itself, and makes the
+`ratchet:` commit, when the change is moved code with every edge already
+known, a count that stays or falls, or a one-line ceiling raise for an import
+line, each named in the message. The goal is a pristine tree before CH ends:
+a rise that makes the code worse than before the change still stops and goes
+to the user. Other sessions leave a gate's configuration, its frozen lists and
+the baseline alone (the hooks refuse it), and a commit does not skip the hooks
 (`--no-verify`): a gate in the way gets fixed. A dependency a `package.json`
 gains has a line in `docs/dependencies.md` with its reason, in the same
 commit. Read the gates doc before adding a lint rule, a suppression or a
