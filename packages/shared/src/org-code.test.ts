@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { findCodeSpans, readInline, type InlinePiece } from './org-code.js'
 import { codeMarkFor } from './org-inline.js'
 import { plainInline, writeInline } from './org-inline.js'
+import { present } from './present.js'
 
 const Z = '​'
 const LINK = '[[id:x][y]]'
@@ -139,7 +140,7 @@ describe('writing inline code', () => {
         if (p.kind === 'raw') { intended.push(p); continue }
         const t = p.text.replaceAll(Z, '')
         if (p.kind === 'text') { if (t) intended.push({ kind: 'text', text: t }); continue }
-        const lead = /^\s*/u.exec(t)![0]
+        const lead = present(/^\s*/u.exec(t))[0]
         const body = t.slice(lead.length).replace(/\s+$/u, '')
         if (lead) intended.push({ kind: 'text', text: lead })
         if (body) intended.push({ kind: 'code', text: body, mark: codeMarkFor(body, p.mark) })

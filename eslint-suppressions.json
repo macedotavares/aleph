@@ -12144,9 +12144,6 @@
     }
   },
   "packages/shared/src/calendar-names.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
@@ -12160,9 +12157,6 @@
     }
   },
   "packages/shared/src/date-value.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
     }
@@ -12265,9 +12259,6 @@
     "@typescript-eslint/array-type": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     },
@@ -12309,11 +12300,6 @@
       "count": 2
     }
   },
-  "packages/shared/src/org-code.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/shared/src/org-code.ts": {
     "@typescript-eslint/no-misused-spread": {
       "count": 2
@@ -12323,12 +12309,6 @@
     }
   },
   "packages/shared/src/org-inline.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/restrict-plus-operands": {
       "count": 1
     },
@@ -12379,11 +12359,8 @@
     "@typescript-eslint/array-type": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 156
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 2
@@ -12424,11 +12401,6 @@
   "packages/shared/src/passage-text.ts": {
     "no-irregular-whitespace": {
       "count": 1
-    }
-  },
-  "packages/shared/src/paste-outline.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
     }
   },
   "packages/shared/src/paste-outline.ts": {
@@ -12587,9 +12559,6 @@
     }
   },
   "packages/shared/src/word-match.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
     }

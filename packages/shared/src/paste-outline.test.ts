@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseOutlineText, pasteHasStructure, pasteIsOrg, type OutlineNode } from './paste-outline.js'
+import { present } from './present.js'
 
 function shape(nodes: OutlineNode[]): unknown[] {
   return nodes.map(n => (n.children.length === 0 ? n.text : [n.text, shape(n.children)]))
@@ -54,9 +55,9 @@ describe('parseOutlineText', () => {
   it('takes off list markers and reads task boxes', () => {
     const roots = parseOutlineText('- [ ] buy milk\n  - [x] call Ana\n* plain\n1. first\n2) second')
     expect(shape(roots)).toEqual([['buy milk', ['call Ana']], 'plain', 'first', 'second'])
-    expect(roots[0]!.task).toBe('todo')
-    expect(roots[0]!.children[0]!.task).toBe('done')
-    expect(roots[1]!.task).toBeNull()
+    expect(present(roots[0]).task).toBe('todo')
+    expect(present(present(roots[0]).children[0]).task).toBe('done')
+    expect(present(roots[1]).task).toBeNull()
   })
 
   it('nests what follows a Markdown heading under it', () => {

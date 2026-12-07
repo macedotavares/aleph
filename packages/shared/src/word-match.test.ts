@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sameWord } from './search-words.js'
 import { phraseRanges, sharedWordShare } from './word-match.js'
+import { present } from './present.js'
 
 describe('the words a result shares with a query', () => {
   it('match with accents and case ignored', () => {
@@ -24,7 +25,7 @@ describe('the words a result shares with a query', () => {
       ['boxes', 'box'],
       ['notes', 'note'],
       ['reuniões', 'reuniões'],
-    ]) expect(sameWord(a!, b!), `${a} ~ ${b}`).toBe(true)
+    ]) expect(sameWord(present(a), present(b)), `${a} ~ ${b}`).toBe(true)
   })
 
   it('never match a word another merely starts like', () => {
@@ -35,7 +36,7 @@ describe('the words a result shares with a query', () => {
       ['reunião', 'reun'],
       ['class', 'clas'],
       ['casa', 'caso'],
-    ]) expect(sameWord(a!, b!), `${a} ≁ ${b}`).toBe(false)
+    ]) expect(sameWord(present(a), present(b)), `${a} ≁ ${b}`).toBe(false)
   })
 })
 

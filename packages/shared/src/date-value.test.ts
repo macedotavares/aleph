@@ -17,6 +17,7 @@ import {
   readTypedTime,
   repeatOrgDates,
 } from './date-value.js'
+import { present } from './present.js'
 
 // docs/plans/datetime.md, DT1: the plan's table, row by row.
 const TABLE: Array<[string, string]> = [
@@ -29,29 +30,29 @@ const TABLE: Array<[string, string]> = [
 
 describe('a Date value', () => {
   it.each(TABLE)('%s is %s in the file, both ways', (value, org) => {
-    const v = parseDateValue(value)!
+    const v = present(parseDateValue(value))
     expect(v).not.toBeNull()
     expect(formatDateValue(v)).toBe(value)
     expect(formatOrgDate(v)).toBe(org)
-    expect(formatDateValue(parseOrgDate(org)!.value)).toBe(value)
+    expect(formatDateValue(present(parseOrgDate(org)).value)).toBe(value)
   })
 
   it('reads a stamp as Emacs varies it', () => {
     // A localised day name, none at all, an hour of one digit.
-    expect(formatDateValue(parseOrgDate('<2026-10-08 qui. 9:05>')!.value)).toBe('2026-10-08T09:05')
-    expect(formatDateValue(parseOrgDate('<2026-10-08>')!.value)).toBe('2026-10-08')
+    expect(formatDateValue(present(parseOrgDate('<2026-10-08 qui. 9:05>')).value)).toBe('2026-10-08T09:05')
+    expect(formatDateValue(present(parseOrgDate('<2026-10-08>')).value)).toBe('2026-10-08')
     // A span written as two stamps on one day.
-    expect(formatDateValue(parseOrgDate('<2026-10-08 Thu 14:00>--<2026-10-08 Thu 15:30>')!.value)).toBe(
+    expect(formatDateValue(present(parseOrgDate('<2026-10-08 Thu 14:00>--<2026-10-08 Thu 15:30>')).value)).toBe(
       '2026-10-08T14:00/2026-10-08T15:30',
     )
   })
 
   it('keeps a repeater and a warning apart from the value', () => {
-    const r = parseOrgDate('<2026-10-09 Fri 09:00 .+1w -2d>')!
+    const r = present(parseOrgDate('<2026-10-09 Fri 09:00 .+1w -2d>'))
     expect(formatDateValue(r.value)).toBe('2026-10-09T09:00')
     expect(r.cookies).toBe('.+1w -2d')
     expect(formatOrgDate(r.value, r.cookies)).toBe('<2026-10-09 Fri 09:00 .+1w -2d>')
-    expect(parseOrgDate('<2026-10-09 Fri ++2d/4d>')!.cookies).toBe('++2d/4d')
+    expect(present(parseOrgDate('<2026-10-09 Fri ++2d/4d>')).cookies).toBe('++2d/4d')
   })
 
   it('reads anything else as no date', () => {
@@ -72,18 +73,18 @@ describe('a Date value', () => {
   })
 
   it('puts an end before its start first, and drops an end equal to it', () => {
-    expect(formatDateValue(parseDateValue('2026-10-10/2026-10-08')!)).toBe('2026-10-08/2026-10-10')
-    expect(formatDateValue(parseDateValue('2026-10-08T14:00/2026-10-08T14:00')!)).toBe('2026-10-08T14:00')
+    expect(formatDateValue(present(parseDateValue('2026-10-10/2026-10-08')))).toBe('2026-10-08/2026-10-10')
+    expect(formatDateValue(present(parseDateValue('2026-10-08T14:00/2026-10-08T14:00')))).toBe('2026-10-08T14:00')
   })
 
   it('names its days', () => {
-    const v = parseDateValue('2026-10-30T22:00/2026-11-02T01:00')!
+    const v = present(parseDateValue('2026-10-30T22:00/2026-11-02T01:00'))
     expect(dateValueDays(v)).toEqual(['2026-10-30', '2026-11-02'])
     expect(dateValueDayList(v)).toEqual(['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02'])
   })
 
   it('reads as the cell shows it', () => {
-    const label = (s: string) => dateValueLabel(parseDateValue(s)!)
+    const label = (s: string) => dateValueLabel(present(parseDateValue(s)))
     expect(label('2026-10-08')).toBe('Thursday, 8 October')
     expect(label('2026-10-08T14:00')).toBe('Thursday, 8 October, 14:00')
     expect(label('2026-10-08T14:00/2026-10-08T15:30')).toBe('Thursday, 8 October, 14:00–15:30')
@@ -198,17 +199,17 @@ describe('a repeater set in Aleph (DT4)', () => {
   })
 
   it('reads back in its Org form and in words', () => {
-    expect(formatRepeater(repeaterOf('+2w -1d')!)).toBe('+2w')
-    expect(repeaterWords(repeaterOf('+1w')!)).toBe('Every week')
-    expect(repeaterWords(repeaterOf('+2w')!)).toBe('Every 2 weeks')
-    expect(repeaterWords(repeaterOf('++1d')!)).toBe('Every day, skipping missed ones')
-    expect(repeaterWords(repeaterOf('.+1m')!)).toBe('Every month from when it’s done')
-    expect(repeaterWords(repeaterOf('+3h')!)).toBe('Every 3 hours')
+    expect(formatRepeater(present(repeaterOf('+2w -1d')))).toBe('+2w')
+    expect(repeaterWords(present(repeaterOf('+1w')))).toBe('Every week')
+    expect(repeaterWords(present(repeaterOf('+2w')))).toBe('Every 2 weeks')
+    expect(repeaterWords(present(repeaterOf('++1d')))).toBe('Every day, skipping missed ones')
+    expect(repeaterWords(present(repeaterOf('.+1m')))).toBe('Every month from when it’s done')
+    expect(repeaterWords(present(repeaterOf('+3h')))).toBe('Every 3 hours')
     expect(repeaterOf('-2d')).toBeNull()
   })
 
   it('goes into the stamp as Org writes it', () => {
-    const v = parseDateValue('2026-10-15T09:00')!
+    const v = present(parseDateValue('2026-10-15T09:00'))
     expect(formatOrgDate(v, setRepeater('', '+1w'))).toBe('<2026-10-15 Thu 09:00 +1w>')
   })
 })

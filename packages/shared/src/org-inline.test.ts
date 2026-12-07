@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Emphasis, InlinePiece } from './org-code.js'
 import { codeStyles, emphasisClosedAt, emphasisKey, plainInline, readStyled, settleHighlight, writeInline, type InlineSegment } from './org-inline.js'
+import { present } from './present.js'
 
 const ZWSP = '​'
 
@@ -9,13 +10,13 @@ function read(s: string): string[] {
   const segments: InlineSegment[] = []
   let at = 0
   for (const m of s.matchAll(/\[\[[^\]]*\]\[[^\]]*\]\]/g)) {
-    if (m.index! > at) segments.push({ kind: 'text', text: s.slice(at, m.index) })
+    if (present(m.index) > at) segments.push({ kind: 'text', text: s.slice(at, m.index) })
     segments.push({ kind: 'atom', text: m[0] })
-    at = m.index! + m[0].length
+    at = present(m.index) + m[0].length
   }
   if (at < s.length) segments.push({ kind: 'text', text: s.slice(at) })
   return readStyled(segments).map(p => {
-    const body = p.kind === 'atom' ? `<${segments[p.index]!.text}>` : p.kind === 'code' ? `~${p.text}~` : p.text
+    const body = p.kind === 'atom' ? `<${present(segments[p.index]).text}>` : p.kind === 'code' ? `~${p.text}~` : p.text
     return p.em.length === 0 ? body : `${body}{${emphasisKey(p.em)}}`
   })
 }
@@ -168,7 +169,7 @@ describe('writing emphasis', () => {
       const got = styledChars(again)
       expect(got.map(c => c.ch).join(''), JSON.stringify(pieces)).toBe(want.map(c => c.ch).join(''))
       want.forEach((c, i) => {
-        if (c.ch.trim() !== '') expect(got[i]!.em, `${JSON.stringify(pieces)} at ${i}`).toBe(c.em)
+        if (c.ch.trim() !== '') expect(present(got[i]).em, `${JSON.stringify(pieces)} at ${i}`).toBe(c.em)
       })
     }
   })
@@ -189,9 +190,9 @@ function segmentsOf(s: string): InlineSegment[] {
   const out: InlineSegment[] = []
   let at = 0
   for (const m of s.matchAll(/\[\[id:x\]\[A\]\]/g)) {
-    if (m.index! > at) out.push({ kind: 'text', text: s.slice(at, m.index) })
+    if (present(m.index) > at) out.push({ kind: 'text', text: s.slice(at, m.index) })
     out.push({ kind: 'atom', text: m[0] })
-    at = m.index! + m[0].length
+    at = present(m.index) + m[0].length
   }
   if (at < s.length) out.push({ kind: 'text', text: s.slice(at) })
   return out
@@ -200,7 +201,7 @@ function segmentsOf(s: string): InlineSegment[] {
 const toPiece = (s: string) => {
   const segs = segmentsOf(s)
   return (p: ReturnType<typeof readStyled>[number]): InlinePiece =>
-    p.kind === 'atom' ? { kind: 'raw', text: segs[p.index]!.text, em: p.em } : p
+    p.kind === 'atom' ? { kind: 'raw', text: present(segs[p.index]).text, em: p.em } : p
 }
 
 describe('a closing marker typed at the caret', () => {

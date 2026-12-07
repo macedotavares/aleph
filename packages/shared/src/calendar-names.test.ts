@@ -8,6 +8,7 @@ import {
   readMonthHeading,
   readYearHeading,
 } from './calendar-names.js'
+import { present } from './present.js'
 
 describe('calendar names (docs/plans/datetree-names.md)', () => {
   it('names a month and a day as Org datetree does', () => {
@@ -44,7 +45,7 @@ describe('calendar names (docs/plans/datetree-names.md)', () => {
     expect(calendarLabel('year', '2026')).toBe('2026')
     expect(calendarLabel('month', '2026-09 setembro')).toBe('September')
     const y = new Date().getFullYear()
-    const thisYears = calendarLabel('day', `${y}-09-24 quinta`)!
+    const thisYears = present(calendarLabel('day', `${y}-09-24 quinta`))
     expect(thisYears).toMatch(/^\w+day, 24 September$/)
     // A day of another year names it (your answer, 2026-10-28), but where
     // its year shows beside it.

@@ -12,6 +12,7 @@ import { approxEqual } from '../numbers.js'
 import { DOT, testWorld, type TestNode } from '../test-world.js'
 import { date, fail } from '../values.js'
 import { ORACLE_CORPUS, ORACLE_LISTS, ORACLE_TODAY, ORACLE_VALUES, type OracleCell } from './corpus.js'
+import { present } from '../../present.js'
 
 type Answer =
   | { kind: 'number'; value: number }
@@ -43,7 +44,7 @@ function cellValue(c: OracleCell): FormulaValue | undefined {
 function node(c: OracleCell): TestNode {
   if (c === null) return {}
   if (typeof c === 'number' || typeof c === 'string') return { value: c }
-  return { value: cellValue(c)! }
+  return { value: present(cellValue(c)) }
 }
 
 /** The corpus's lists and values as nodes: a list a node of plain text holding a row per item. */
@@ -106,12 +107,12 @@ describe('the oracle', () => {
     )
   })
 
-  it.each(ORACLE_CORPUS.map((e, i) => [e.formula, e, oracle.results[i]!.result] as const))(
+  it.each(ORACLE_CORPUS.map((e, i) => [e.formula, e, present(oracle.results[i]).result] as const))(
     '%s',
     (_formula, entry, answer) => {
       const result = evaluateText(aleph(entry.formula), world(), DOT)
       expect(result).not.toBeNull()
-      const v = result!.value
+      const v = present(result).value
       if (entry.aleph !== undefined) {
         expect(show(v), entry.why).toBe(entry.aleph)
         expect(matches(v, answer), `LibreOffice agrees, so ${entry.formula} needs no answer of its own`).toBe(false)
