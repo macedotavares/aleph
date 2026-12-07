@@ -7,7 +7,7 @@
     },
     "asUnknownAs": {
       "desktop/source": 38,
-      "desktop/test": 198,
+      "desktop/test": 196,
       "desktop/tooling": 48,
       "org/test": 5,
       "shared/source": 1,
@@ -16,7 +16,7 @@
       "site/test": 2
     },
     "eslintDisable": {
-      "desktop/source": 7
+      "desktop/source": 6
     },
     "fixme": {},
     "only": {
@@ -28,7 +28,7 @@
       "site/test": 2
     },
     "suppressionWithoutReason": {
-      "desktop/source": 7,
+      "desktop/source": 6,
       "desktop/tooling": 1
     },
     "todo": {
