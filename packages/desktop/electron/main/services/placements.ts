@@ -60,6 +60,7 @@ import {
 import { fieldsParentOfPlacement, reconcileTagFields } from './typed-field-rows.js'
 import { assertCalendarStays, assertNotIntoCalendar, isCalendarBlock } from './calendar-blocks.js'
 import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-routing.js'
+import { bringBackEmptied, takeAwayForGood } from './taken-rows.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
 import { assertNotIntoLibrary, isFileable, libraryOrphans, libraryPositionAt, livenessOf, placesOutsideLibrary, reconcileLibraryFiling } from './library-filing.js'
@@ -1287,19 +1288,17 @@ export function bareRowButTrashed(ctx: Ctx, placementId: string): RemovedRow | n
   return bareRow(ctx, placementId, BARE_BUT_TRASHED_SQL)
 }
 
-/** A row `bareRow` read, gone for good: its place, then the row. */
-function removeForGood(ctx: Ctx, row: RemovedRow): void {
-  statement(ctx.db, 'DELETE FROM placements WHERE id = ?').run(row.placement.id)
-  statement(ctx.db, 'DELETE FROM blocks WHERE id = ?').run(row.block.id)
-  ctx.requestOrgSync()
-}
-
-/** A row taken away for good, made again as it was, in its place: its undo. */
+/**
+ * A row taken away for good, made again as it was, in its place: its undo.
+ * The session holds the whole row (`taken-rows.ts`); the receipt the window
+ * keeps names it, and makes it from its own five columns only if none is held.
+ */
 export function restoreRemovedRow(ctx: Ctx, row: RemovedRow): void {
   const { block, placement } = row
   if (pluckGet(ctx.db, 'SELECT 1 FROM blocks WHERE id = ?', block.id) !== undefined) {
     throw AppError.invalidInput(`The row is here already: ${block.id}`)
   }
+  if (bringBackEmptied(ctx, block.id, 'swapped')) return
   statement(ctx.db, 'INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
     .run(block.id, block.content, block.type, block.createdAt, block.updatedAt)
   statement(ctx.db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)')
@@ -1434,7 +1433,8 @@ export function convertToClone(
     if (removed !== null) removed.held = held
   }
   if (removed !== null) {
-    removeForGood(ctx, removed)
+    // Held whole for its undo, every column (backlog #156).
+    takeAwayForGood(ctx, containerBlockId, removed.held ?? [], 'swapped')
   } else {
     ctx.db
       .prepare('INSERT OR REPLACE INTO trash (block_id, trashed_at) VALUES (?, ?)')

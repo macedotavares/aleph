@@ -10,6 +10,7 @@ import { generateKeyBetween } from '@aleph/shared'
 import { addTag, createBlock, getTagContainer, renameTag, updateBlock } from '../services/blocks.js'
 import { getChildren, movePlacement } from '../services/placements.js'
 import { addTagSlotRow } from '../services/tag-containers.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'
@@ -253,6 +254,29 @@ describe('moves onto a tag', () => {
       expect(() => movePlacement(ctx, placementId, BOOK, 'zz')).toThrow(/stay in its Fields or Template/)
       expect(names(ctx, second)).toEqual(['Index'])
       expect(names(ctx, TEMPLATE)).toEqual(['Fields'])
+    })
+  })
+})
+
+describe('a Template restored beside the live one', () => {
+  // Deleted, then content added to the tag, which made a new Template, then
+  // restored: the tag held two, and only the first fed its blocks. It joins
+  // the live one (backlog #155, your answer of 2026-12-07).
+  it('joins it: its rows move in after the live rows, and it goes', () => {
+    withCtx((ctx) => {
+      const first = addTagSlotRow(ctx, RECIPE, 'template')
+      updateBlock(ctx, first.row.block.id, 'Ingredients', null)
+      trashBlock(ctx, first.containerId)
+      const second = addTagSlotRow(ctx, RECIPE, 'template')
+      updateBlock(ctx, second.row.block.id, 'Steps', null)
+      expect(second.containerId).not.toBe(first.containerId)
+
+      expect(restoreBlock(ctx, first.containerId)).toEqual({ joinedInto: second.containerId })
+      expect(kindOf(ctx, first.containerId)).toBeUndefined()
+      expect(getTagContainer(ctx, RECIPE, 'template')).toBe(second.containerId)
+      expect(names(ctx, second.containerId)).toEqual(['Steps', 'Ingredients'])
+      // Each row reaches the tagged block once: its copy back from the trash, and the other's.
+      expect(names(ctx, PASTA).sort()).toEqual(['Ingredients', 'Steps'])
     })
   })
 })
