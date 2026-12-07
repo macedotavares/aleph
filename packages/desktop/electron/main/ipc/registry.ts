@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as typedFieldRows from '../services/typed-field-rows.js'
 import * as propertyDefinitions from '../services/property-definitions.js'
 import * as blockSearch from '../services/block-search.js'
 import * as resultRows from '../services/result-rows.js'
@@ -136,7 +137,7 @@ const UNCHECKED: Record<string, Handler> = {
   replace_tag: (c, x) => tagReplace.replaceTag(c, a(x, 'old'), a(x, 'next')),
   clear_template_marks: (c, x) => tagReplace.clearTemplateMarks(c, a<string[]>(x, 'blockIds')),
   restore_template_marks: (c, x) => tagReplace.restoreTemplateMarks(c, a<ClearedTemplateMark[]>(x, 'marks')),
-  unbind_typed_field_row: (c, x) => blocks.unbindTypedFieldRow(c, a(x, 'bound')),
+  unbind_typed_field_row: (c, x) => typedFieldRows.unbindTypedFieldRow(c, a(x, 'bound')),
   get_tag_usage: (c, x) => blocks.getTagUsage(c, a(x, 'tag')),
   get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
   list_tag_colors: c => tagColors.listTagColors(c),
@@ -223,10 +224,10 @@ const UNCHECKED: Record<string, Handler> = {
   fill_field_default: (c, x) => fieldDefaults.fillFieldDefault(c, a(x, 'propertyId')),
   delete_property_definition: (c, x) => propertyDefinitions.deletePropertyDefinition(c, a(x, 'id')),
   get_options_container: (c, x) => propertyDefinitions.getOptionsContainer(c, a(x, 'defId')),
-  bind_typed_field_row: (c, x) => blocks.bindTypedFieldRow(c, a(x, 'blockId'), x['defId'] as string | null | undefined),
+  bind_typed_field_row: (c, x) => typedFieldRows.bindTypedFieldRow(c, a(x, 'blockId'), x['defId'] as string | null | undefined),
   promote_adhoc_key: (c, x) => adhoc.promoteAdhocKey(c, a(x, 'key')),
   unpromote_adhoc_key: (c, x) => adhoc.unpromoteAdhocKey(c, a(x, 'receipt')),
-  search_field_candidates: (c, x) => blocks.searchFieldCandidates(c, a(x, 'tag'), a(x, 'query')),
+  search_field_candidates: (c, x) => typedFieldRows.searchFieldCandidates(c, a(x, 'tag'), a(x, 'query')),
   add_tag_slot_row: (c, x) => tagContainers.addTagSlotRow(c, a(x, 'tagBlockId'), a(x, 'kind')),
   get_property_definitions: c => propertyDefinitions.getPropertyDefinitions(c),
   get_property_definition: (c, x) => propertyDefinitions.getPropertyDefinition(c, a(x, 'id')),

@@ -53,10 +53,11 @@ import { isCodeBlock, notCode } from './code-blocks.js'
 import { batchPlaceCounts, cloneRule, linkOnlyRow, type PlaceCount } from './clone-rule.js'
 import { tagCarrierCounts } from './kept-counts.js'
 import { madeHereCount, madeHerePlacements } from './place-pins.js'
-import { resolveTagForTemplateBlock, syncTagTemplate,
-  fieldsParentOfPlacement,
-  reconcileTagFields,
+import {
+  resolveTagForTemplateBlock,
+  syncTagTemplate,
 } from './blocks.js'
+import { fieldsParentOfPlacement, reconcileTagFields } from './typed-field-rows.js'
 import { assertCalendarStays, assertNotIntoCalendar, isCalendarBlock } from './calendar-blocks.js'
 import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-containers.js'
 import { isPropertyDefinition } from './properties-anchor.js'

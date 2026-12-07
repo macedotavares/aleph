@@ -11,7 +11,8 @@
 
 import { FIELDS_KIND, TAGS_BLOCK_ID } from '@aleph/org'
 import type { RestoredBlock } from '@aleph/shared'
-import { fieldsParentsOfBlock, getTagContainer, reconcileTagFields, syncTagTemplate } from './blocks.js'
+import { getTagContainer, syncTagTemplate } from './blocks.js'
+import { fieldsParentsOfBlock, reconcileTagFields } from './typed-field-rows.js'
 import { AppError, nowMs, type Ctx, type WriteSteps } from './context.js'
 import { fileIfOrphaned, reconcileSubtree } from './library-filing.js'
 import { ensureTagColors } from './tag-colors.js'

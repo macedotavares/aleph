@@ -26,9 +26,8 @@ import {
   updateBlock,
   putTagBackOnBlocks,
   removeTagFromBlocks,
-  bindTypedFieldRow,
-  unbindTypedFieldRow,
 } from '../electron/main/services/blocks.js'
+import { bindTypedFieldRow, unbindTypedFieldRow } from '../electron/main/services/typed-field-rows.js'
 import { createPropertyDefinition, updatePropertyDefinition, deletePropertyDefinition } from '../electron/main/services/property-definitions.js'
 import { createLinkTarget, linkUnlinkedMention } from '../electron/main/services/mention-links.js'
 import { applyStepOps } from '../electron/main/services/connection-tools.js'

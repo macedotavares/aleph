@@ -4846,10 +4846,10 @@
       "count": 3
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
@@ -4859,9 +4859,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
-    },
-    "aleph/no-prepare-in-loop": {
-      "count": 4
     },
     "aleph/no-sql-interpolation": {
       "count": 1
@@ -6596,6 +6593,17 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
+    }
+  },
+  "packages/desktop/electron/main/services/typed-field-rows.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "aleph/no-prepare-in-loop": {
+      "count": 4
     }
   },
   "packages/desktop/electron/main/services/unlinked-kept.test.ts": {

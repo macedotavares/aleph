@@ -239,6 +239,7 @@ seam:
    `createPropertyDefinition` and `findOrCreatePropertyDefinition` side by
    side in a formatted file, where jscpd found their two statements written
    twice: they write them through one helper, `insertDefinitionBlock`.
+   Seam 10 leaves the known list as it was.
 6. The tags and the writes: `tag-blocks`, `tag-schema`, `block-edits`,
    `tag-edits` (12 to 15). `blocks.ts` then holds seam 2's re-export and any
    seam that waited for a held file.
