@@ -86,7 +86,7 @@ import { createPlacement, getChildren, getChildrenOf, movePlacement } from './pl
 import { duplicateRows } from './paste-rows.js'
 import { batchFieldFacts } from './row-facts.js'
 import { isTagBlock } from './tag-routing.js'
-import { getPlaceCount } from './blocks.js'
+import { getPlaceCount } from './block-reads.js'
 import { addTag } from './tag-edits.js'
 import { createBlock, setBlockNote, setTaskState } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'

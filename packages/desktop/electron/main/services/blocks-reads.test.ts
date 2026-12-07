@@ -11,7 +11,7 @@ import { DIRECTOR, FILM, NOTE_TAG, PERSON, PROJECT, SOURCE, STATUS, STEP, valueB
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { existingBlocks, findPropertyOwner, getPlacementCount } from './blocks.js'
+import { existingBlocks, findPropertyOwner, getPlacementCount } from './block-reads.js'
 import { addTag } from './tag-edits.js'
 import { createBlock } from './block-edits.js'
 import { getTagsWithProperties, searchTags } from './tag-schema.js'

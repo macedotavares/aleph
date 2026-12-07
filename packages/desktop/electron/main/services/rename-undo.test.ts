@@ -5,7 +5,7 @@
 // dropped. Now the relabel returns what it changed, and undo restores that.
 
 import { describe, expect, it } from 'vitest'
-import { getBlock } from './blocks.js'
+import { getBlock } from './block-reads.js'
 import { addTag, renameTag } from './tag-edits.js'
 import { updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'

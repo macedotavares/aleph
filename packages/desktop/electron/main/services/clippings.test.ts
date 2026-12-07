@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { getBlock } from './blocks.js'
+import { getBlock } from './block-reads.js'
 import { createBlock, updateBlock } from './block-edits.js'
 import { getBlockTags, getOrCreateTagBlock } from './tag-blocks.js'
 import { trashBlock } from './trash.js'

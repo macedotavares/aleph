@@ -11,7 +11,7 @@
 
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
-import * as blocks from '../services/blocks.js'
+import * as blockReads from '../services/block-reads.js'
 import * as calendarDates from '../services/calendar-dates.js'
 import * as tagEdits from '../services/tag-edits.js'
 import * as blockEdits from '../services/block-edits.js'
@@ -97,12 +97,12 @@ function a<T>(args: Args, key: string): T {
 
 const UNCHECKED: Record<string, Handler> = {
   // --- blocks ---------------------------------------------------------------
-  get_block: (c, x) => blocks.getBlock(c, a(x, 'id')),
-  existing_blocks: (c, x) => blocks.existingBlocks(c, a(x, 'ids')),
-  get_placement_count: (c, x) => blocks.getPlacementCount(c, a(x, 'id')),
-  get_rendering_count: (c, x) => blocks.getRenderingCount(c, a(x, 'id')),
-  get_place_count: (c, x) => blocks.getPlaceCount(c, a(x, 'id')),
-  get_reference_count: (c, x) => blocks.getReferenceCount(c, a(x, 'id')),
+  get_block: (c, x) => blockReads.getBlock(c, a(x, 'id')),
+  existing_blocks: (c, x) => blockReads.existingBlocks(c, a(x, 'ids')),
+  get_placement_count: (c, x) => blockReads.getPlacementCount(c, a(x, 'id')),
+  get_rendering_count: (c, x) => blockReads.getRenderingCount(c, a(x, 'id')),
+  get_place_count: (c, x) => blockReads.getPlaceCount(c, a(x, 'id')),
+  get_reference_count: (c, x) => blockReads.getReferenceCount(c, a(x, 'id')),
   is_clone_placement: (c, x) => placements.isClonePlacement(c, a(x, 'placementId')),
   link_row_clone_of: (c, x) => placements.linkRowCloneOf(c, a(x, 'blockId'), a(x, 'target')),
   link_unlinked_mention: (c, x) => mentionLinks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId')),
@@ -172,7 +172,7 @@ const UNCHECKED: Record<string, Handler> = {
   undo_repeat: (c, x) => taskRepeat.undoRepeat(c, a(x, 'receipt')),
   search_blocks: (c, x) => blockSearch.searchBlocks(c, a(x, 'query')),
   recent_blocks: (c) => blockSearch.recentBlocks(c),
-  find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),
+  find_property_owner: (c, x) => blockReads.findPropertyOwner(c, a(x, 'blockId')),
   read_entries_windows: (c, x) => entriesWindow.readEntriesWindowsKept(c, a(x, 'reads')),
   search_tags: (c, x) => tagSchema.searchTags(c, a(x, 'query')),
   get_tags_with_properties: (c, x) => tagSchema.getTagsWithProperties(c, a(x, 'propertyIds')),
@@ -404,7 +404,7 @@ const UNCHECKED: Record<string, Handler> = {
   // ancestor the version doesn't hold by its name today. Null when gone.
   history_today_block: (c, x) => {
     try {
-      return blocks.getBlock(c, a(x, 'id'))
+      return blockReads.getBlock(c, a(x, 'id'))
     } catch {
       // why: a block gone from the workspace since has no path to show today.
       return null

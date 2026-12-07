@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { fileNodeFor, relinkAsset } from './asset-links.js'
-import { getBlock } from './blocks.js'
+import { getBlock } from './block-reads.js'
 import type { Ctx } from './context.js'
 import { trashBlock } from './trash.js'
 import { withIndex } from '../../../test-support/with-index.js'

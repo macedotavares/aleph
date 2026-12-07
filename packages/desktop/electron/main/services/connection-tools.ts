@@ -27,7 +27,7 @@ import {
 } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
-import { getBlock } from './blocks.js'
+import { getBlock } from './block-reads.js'
 import { getOrCreateDate } from './calendar-dates.js'
 import { getTagFieldIds } from './tag-schema.js'
 import { getBlockTags } from './tag-blocks.js'

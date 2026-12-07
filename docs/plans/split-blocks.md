@@ -142,7 +142,8 @@ own commit: `blocks.ts` re-exports nothing of it, and every importer (modules,
 tests, `test-support/`, `ipc/registry.ts` with a namespace a module) takes the
 names from the new module in that commit. Without the hub, seams 3 to 5
 measured 263 → 260 with no new violation; seam 4 landed at 262, and seam 5
-measured 262 → 260 (it waits on a size ceiling, The numbers the split moves).
+measured 262 → 260 (it waited on a size ceiling, The numbers the split moves,
+until it landed in step 6 with none raised).
 Every later seam, 6 to 15, holds a
 function that names `Ctx`, `AppError` or `nowMs`, so each moves its importers
 the same way. Step 7 shrinks to what is left (Order, below).
@@ -271,7 +272,12 @@ seam:
    Seams 3 and 5 then land, one commit each, under the same rules. Seam 3
    moves the Calendar's dates to `calendar-dates.ts`, and `blocks.ts`
    re-exports `getOrCreateDate` for the held files that take it. The known
-   list stays at 37 cycles.
+   list stays at 37 cycles. Seam 5 moves the reads and counts to
+   `block-reads.ts`, with no line more in `outline-edit.test.ts`, whose every
+   name from `blocks.ts` had left by then: its import changes path. The
+   known list stays at 37 cycles. `blocks.ts` is then 59 lines of one-way
+   re-exports, each comment naming the files that still take it: the held
+   files of every seam, and seam 2's two importers.
 7. What is left, since each seam moves its own importers (2026-12-07): a seam
    that waited for a held file, the importers of seam 2's `rewriteFilterField`,
    `blocks.ts` gone, and the docs that link its lines pointed at the new files: `docs/test-audit.md` (15 links),
@@ -354,9 +360,11 @@ files that import `blocks.ts` stand at their ceiling in
 `document/devices.test.ts`, `document/document.ts`, `org-sync/load.ts`,
 `org-sync/org-writer.test.ts`, `org-sync/reload.test.ts`,
 `org-sync/reload.ts`, `services/graph-kept.ts` and `services/search.ts`. Each
-line one of them gains is a `ratchet:` raise, the user's call. Seam 5 waits on
-the first: `outline-edit.test.ts` takes `getPlaceCount` beside eleven other
-names, so it goes from 1,848 lines to 1,849.
+line one of them gains is a `ratchet:` raise, the user's call. Seam 5 waited on
+the first: `outline-edit.test.ts` took `getPlaceCount` beside eleven other
+names, so it would have gone from 1,848 lines to 1,849. By the time it landed
+(step 6) the other eleven had left with their seams, and the line only
+changed its path.
 
 ## Checks before the commit that ends it
 

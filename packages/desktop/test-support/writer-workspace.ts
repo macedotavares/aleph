@@ -8,7 +8,7 @@ import type { Database } from 'better-sqlite3'
 import { DAYS_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, monthBlockId, yearBlockId, type PasteReceipt, type RelabelReceipt } from '@aleph/shared'
 import {
   getBlock,
-} from '../electron/main/services/blocks.js'
+} from '../electron/main/services/block-reads.js'
 import { getOrCreateDate } from '../electron/main/services/calendar-dates.js'
 import { addTag, deleteTag, removeTag, renameTag } from '../electron/main/services/tag-edits.js'
 import { createBlock, setBlockNote, setTaskState, updateBlock } from '../electron/main/services/block-edits.js'
