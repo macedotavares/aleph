@@ -395,7 +395,7 @@ with `{"decision": "block", "reason": …}`. The default timeout of a command is
 **The override.** A change to a protected file goes through the user, who
 delegated the routine ones on 2026-12-07: the gates session (started with the
 override) makes the changes CLAUDE.md names (moved code on known edges, a count
-that stays or falls, a one-line ceiling raise) and the `ratchet:` commit for
+that stays or falls, a ceiling raise equal to the import lines a repoint adds) and the `ratchet:` commit for
 them, and a sub-agent hands such a change to it, because the permission check
 refuses a sub-agent's write to a gate file. Anything that worsens the code
 still goes to the user. The user

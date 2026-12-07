@@ -132,8 +132,8 @@ recommendations ... change whatever is needed"): the session that runs the
 code-health program (the gates session, started with `ALEPH_GATES_OVERRIDE`)
 edits the frozen lists, the baselines and the ceilings itself, and makes the
 `ratchet:` commit, when the change is moved code with every edge already
-known, a count that stays or falls, or a one-line ceiling raise for an import
-line, each named in the message. The goal is a pristine tree before CH ends:
+known, a count that stays or falls, or a ceiling raise equal to the import lines a
+repoint adds, each named in the message. The goal is a pristine tree before CH ends:
 a rise that makes the code worse than before the change still stops and goes
 to the user. Other sessions leave a gate's configuration, its frozen lists and
 the baseline alone (the hooks refuse it), and a commit does not skip the hooks
