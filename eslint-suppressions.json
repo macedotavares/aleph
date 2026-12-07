@@ -9050,9 +9050,6 @@
   "packages/desktop/src/lib/held-graph.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 42
     }
   },
   "packages/desktop/src/lib/held-keys.test.ts": {
