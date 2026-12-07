@@ -17,7 +17,7 @@ import { findTagBlock, getTagContainer } from './tag-blocks.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import type { Ctx } from './context.js'
 import { mayHaveOtherNames } from './other-names.js'
-import { movePlacement } from './placements.js'
+import { movePlacement } from './placement-edits.js'
 
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: [2026-09-28 Mon 09:00]\n:END:\n`
 

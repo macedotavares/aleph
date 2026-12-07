@@ -28,6 +28,7 @@ import * as takeAway from '../services/take-away.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
+import * as placementEdits from '../services/placement-edits.js'
 import * as favorites from '../services/favorites.js'
 import * as unlinkedMentions from '../services/unlinked-mentions.js'
 import * as childRows from '../services/child-rows.js'
@@ -269,7 +270,7 @@ const UNCHECKED: Record<string, Handler> = {
   placements_under: (c, x) => childRows.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
   count_rows_under: (c, x) => childRows.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
-    placements.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), { isReference: a(x, 'isReference'), placementId: a(x, 'placementId') }),
+    placementEdits.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), { isReference: a(x, 'isReference'), placementId: a(x, 'placementId') }),
   // A gesture's move fills a field from the row above, and its undo takes
   // the fill away (docs/plans/field-from-parent.md).
   move_placement: (c, x) =>
@@ -285,7 +286,7 @@ const UNCHECKED: Record<string, Handler> = {
         ...(typeof x['unfill'] === 'string' ? { unfill: x['unfill'] } : {}),
       },
     ),
-  remove_placement: (c, x) => placements.removePlacement(c, a(x, 'placementId')),
+  remove_placement: (c, x) => placementEdits.removePlacement(c, a(x, 'placementId')),
   // A row's gesture as the window made it at the key (P4): one transaction, refused whole.
   apply_outline_edit: (c, x) => outlineEdit.applyOutlineEdit(c, a(x, 'edit')),
   // The lists as they would read after an edit, written and rolled back: read ahead (P4).

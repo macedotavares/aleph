@@ -14,9 +14,9 @@ import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import {
   convertToClone,
-  movePlacement,
   stripOrgLinks,
 } from './placements.js'
+import { movePlacement } from './placement-edits.js'
 import { childPlaces, getChildren, getChildUnder, placementsUnder } from './child-rows.js'
 import { canonicalParents, pickCanonicalPlacement } from './ancestor-paths.js'
 

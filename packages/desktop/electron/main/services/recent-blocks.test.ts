@@ -10,7 +10,7 @@ import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { recentBlocks } from './block-search.js'
-import { movePlacement } from './placements.js'
+import { movePlacement } from './placement-edits.js'
 import { connectCandidates } from './trail-candidates.js'
 
 let dir: string

@@ -24,7 +24,7 @@ import { replaceTag } from './tag-replace.js'
 import { madeIn, metersBetween, namedPlaces, namePlaceHere, placeChains, placeFor, rowsMadeSince, setPlaceQuiet, stampMadeAt, type Lookup } from './places.js'
 import { positionAfterLast } from './positions.js'
 import { deleteDecision, fileIfUnplaced, libraryOrphans, libraryOrphansAmong } from './library-filing.js'
-import { createPlacement } from './placements.js'
+import { createPlacement } from './placement-edits.js'
 import { trashBlock } from './trash.js'
 import { executeSearchQuery } from './search.js'
 

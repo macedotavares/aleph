@@ -5830,6 +5830,23 @@
       "count": 1
     }
   },
+  "packages/desktop/electron/main/services/placement-edits.ts": {
+    "@typescript-eslint/non-nullable-type-assertion-style": {
+      "count": 2
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "packages/desktop/electron/main/services/placements.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -5842,20 +5859,8 @@
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
-    "@typescript-eslint/non-nullable-type-assertion-style": {
-      "count": 2
-    },
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
+      "count": 3
     }
   },
   "packages/desktop/electron/main/services/places.test.ts": {

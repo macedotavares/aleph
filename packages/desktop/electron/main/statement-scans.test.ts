@@ -39,7 +39,7 @@ import { readChildrenWindow, readListWindows } from './services/list-window.js'
 import {
   createPlacement,
   movePlacement,
-} from './services/placements.js'
+} from './services/placement-edits.js'
 import { getBlockReferences, getInverseRelations } from './services/references.js'
 import { getChildren } from './services/child-rows.js'
 import { isClonePlacement } from './services/complete-rows.js'

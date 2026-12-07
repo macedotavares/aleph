@@ -34,7 +34,7 @@ import { UnlinkedKeeper, unlinkedColumns, type UnlinkedColumns } from './unlinke
 import { readUnlinked, unlinkedRule } from './unlinked-mentions.js'
 import { fieldRowId } from './tag-fields.js'
 import { setTagFieldSetting } from './tag-field-settings.js'
-import { movePlacement } from './placements.js'
+import { movePlacement } from './placement-edits.js'
 import type { Ctx, WriteSteps } from './context.js'
 import { ListKeeper, sortWhole, type OrderColumns } from './list-kept.js'
 import { readChildrenWindows, readListWindows } from './list-window.js'

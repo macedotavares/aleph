@@ -1,0 +1,258 @@
+// Placing a row: a placement made, removed and moved, and the check that
+// keeps a block out of its own subtree
+// (docs/plans/split-placements.md, seam 10).
+
+import { randomUUID } from 'node:crypto'
+import { LIBRARY_BLOCK_ID, type Placement } from '@aleph/shared'
+import { PROPERTIES_BLOCK_ID, FIELDS_KIND, TEMPLATE_KIND } from '@aleph/org'
+import { AppError, nowMs, toPlacement, type Ctx } from './context.js'
+import { requireRow, rawGet } from './sql-rows.js'
+import { resolveTagForTemplateBlock, syncTagTemplate } from './tag-blocks.js'
+import { fieldsParentOfPlacement, reconcileTagFields } from './typed-field-rows.js'
+import { assertNotIntoCalendar, assertCalendarStays } from './calendar-blocks.js'
+import { routeUnderTag, isTagBlock, isTagContainerOnTag } from './tag-routing.js'
+import { positionAfterLast } from './positions.js'
+import { assertNotIntoLibrary, reconcileLibraryFiling, libraryPositionAt } from './library-filing.js'
+import { assertCanPlaceUnderProperties, assertCanEnterProperties, leaveProperties, ensureDefinitionRow } from './properties-anchor.js'
+import { noteCopyMoved } from './template-declines.js'
+
+// --- placement CRUD --------------------------------------------------------
+
+/** What `routeUnderTag` needs to know about a block. */
+function blockShape(ctx: Ctx, blockId: string): { id: string; kind: string | null; content: string } {
+  const row = ctx.db.prepare('SELECT kind, content FROM blocks WHERE id = ?').get(blockId) as { kind: string | null; content: string } | undefined
+  if (row === undefined) throw AppError.notFound(blockId)
+  return { id: blockId, kind: row.kind, content: row.content }
+}
+
+export function createPlacement(
+  ctx: Ctx,
+  blockId: string,
+  requestedParentId: string | null,
+  requestedPosition: string,
+  { isReference, placementId: givenId }: { isReference?: boolean; placementId?: string } = {},
+): Placement {
+  // Placed directly on a tag, a plain block goes into its Template (C2).
+  const parentId = routeUnderTag(ctx, requestedParentId, blockShape(ctx, blockId))
+  const position = parentId === requestedParentId ? requestedPosition : positionAfterLast(ctx.db, parentId as string)
+  if (parentId === PROPERTIES_BLOCK_ID) assertCanPlaceUnderProperties(ctx.db, blockId)
+  assertNotIntoLibrary(null, parentId)
+  assertNotIntoCalendar(ctx.db, parentId)
+  // A clone dropped into its own subtree would place the block inside
+  // itself, as a move or a mention there would (both refuse it): cut off
+  // from every root, and a cycle every walk down the tree has to survive.
+  if (parentId !== null && isInsideItself(ctx.db, blockId, parentId)) {
+    throw AppError.invalidInput('a block cannot be placed inside itself')
+  }
+  const now = nowMs()
+  const placementId = givenId ?? randomUUID()
+  const reference = isReference ?? false
+
+  ctx.db
+    .prepare('INSERT INTO placements (id, block_id, parent_id, position, created_at, is_reference) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(placementId, blockId, parentId, position, now, reference ? 1 : 0)
+  // Pasting a definition into a tag's `Fields` as a reference binds it, as
+  // dragging it there does.
+  const fieldsParent = fieldsParentOfPlacement(ctx, placementId)
+  if (fieldsParent !== null) reconcileTagFields(ctx, fieldsParent)
+
+  const result: Placement = {
+    id: placementId,
+    blockId,
+    parentId,
+    position,
+    createdAt: now,
+    isReference: reference,
+  }
+  // A second place files an untagged node in the Library (./library-filing.ts).
+  reconcileLibraryFiling(ctx, blockId)
+
+  ctx.requestOrgSync()
+
+  return result
+}
+
+/**
+ * Detach a single placement of a block. Used to delete *this rendering* of
+ * a clone without trashing the underlying block (which would wipe every
+ * other rendering too). Frontends should call this on multi-placement
+ * rows; trashBlock remains the right call when only one placement exists.
+ */
+export function removePlacement(ctx: Ctx, placementId: string): void {
+  // Captured BEFORE the delete: afterwards there is no row to ask.
+  const fieldsParent = fieldsParentOfPlacement(ctx, placementId)
+  const row = ctx.db.prepare('SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
+    | { block_id: string; parent_id: string | null }
+    | undefined
+  if (row === undefined) throw AppError.notFound(placementId)
+  // A Library entry is the rule's to add and remove; the rule would put it
+  // straight back. Deleting a Library row is `dissolveLibraryNode`.
+  if (row.parent_id === LIBRARY_BLOCK_ID) {
+    throw AppError.invalidInput('A Library entry is not removed on its own.')
+  }
+  ctx.db.prepare('DELETE FROM placements WHERE id = ?').run(placementId)
+  // Deleting the row inside a tag's `Fields` container IS unbinding the
+  // property from the tag. No separate "remove from schema" command.
+  if (fieldsParent !== null) reconcileTagFields(ctx, fieldsParent)
+  // One place fewer: an untagged node down to one place leaves the Library.
+  reconcileLibraryFiling(ctx, row.block_id)
+
+  ctx.requestOrgSync()
+}
+
+/**
+ * Is `parentId` the block itself, or somewhere below it? Walks up from the
+ * parent through every placement, since a cloned block has more than one
+ * way to the root and any of them can lead back to `blockId`.
+ */
+export function isInsideItself(db: Ctx['db'], blockId: string, parentId: string): boolean {
+  const parentsOf = db.prepare('SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL').pluck()
+  const seen = new Set<string>()
+  const frontier = [parentId]
+  for (let current = frontier.pop(); current !== undefined; current = frontier.pop()) {
+    if (current === blockId) return true
+    if (seen.has(current)) continue
+    seen.add(current)
+    for (const next of parentsOf.all(current) as string[]) frontier.push(next)
+  }
+  return false
+}
+
+export function movePlacement(
+  ctx: Ctx,
+  placementId: string,
+  requestedParentId: string | null,
+  requestedPosition: string,
+  /**
+   * Set only by undo of a move that brought a plain block INTO Properties
+   * (a Shift+Tab out of a definition's subtree). Taking a definition out is
+   * refused otherwise; this is the one case where the block is going back
+   * to being what it was.
+   */
+  undoingPromotion = false,
+  /**
+   * Set only by undo of a move that took a row OUT of the Library (an orphan
+   * moved to Home): putting it back is the one move into the Library.
+   */
+  restoringLibrary = false,
+): Placement {
+  // Both ends matter: dragging a definition OUT of a Fields container
+  // unbinds it, dragging one IN binds it, and reordering inside one changes
+  // the schema's column order.
+  const fromFields = fieldsParentOfPlacement(ctx, placementId)
+  // Entering or leaving the Properties anchor changes what the block IS
+  // (./properties-anchor.ts). Both checks run before the move is written.
+  const before = ctx.db.prepare('SELECT block_id, parent_id FROM placements WHERE id = ?').get(placementId) as
+    | { block_id: string; parent_id: string | null }
+    | undefined
+  if (before === undefined) throw AppError.notFound(placementId)
+  assertCalendarStays(ctx.db, before.parent_id, before.block_id) // a year, a month or a day stays at its date (#1308), before any write
+  // Moved directly onto a tag, a plain block goes into its Template (C2).
+  // A row of the tag's own Fields or Template is refused (Shift+Tab out of
+  // either rings): a tag holds its configuration alone, and out of Template
+  // the row would only go back to its end
+  // (docs/plans/tag-page-config-only.md). Any Fields or Template on the
+  // tag, as the window reads a row (`configRowOf`): from a second one the
+  // move went through, into the first (backlog #155).
+  if (
+    requestedParentId !== null &&
+    before.parent_id !== requestedParentId &&
+    before.parent_id !== null &&
+    isTagBlock(ctx, requestedParentId) &&
+    isTagContainerOnTag(ctx, before.parent_id, [FIELDS_KIND, TEMPLATE_KIND], requestedParentId)
+  ) {
+    throw AppError.invalidInput('A tag’s rows stay in its Fields or Template.')
+  }
+  // And a tag's Fields and Template stay on it.
+  if (before.parent_id !== requestedParentId && isTagContainerOnTag(ctx, before.block_id, [FIELDS_KIND, TEMPLATE_KIND])) {
+    throw AppError.invalidInput('A tag’s Fields and Template stay on it.')
+  }
+  const newParentId = before.parent_id === requestedParentId ? requestedParentId : routeUnderTag(ctx, requestedParentId, blockShape(ctx, before.block_id))
+  if (newParentId !== null && isInsideItself(ctx.db, before.block_id, newParentId)) {
+    // A block placed under itself or one of its descendants is cut off from
+    // every root: nothing reaches it again, and the org file can't write it.
+    throw AppError.invalidInput('A block cannot move inside itself.')
+  }
+  if (!restoringLibrary) assertNotIntoLibrary(before.parent_id, newParentId)
+  assertNotIntoCalendar(ctx.db, newParentId) // rows go in a day, never straight under the Calendar, a year or a month
+  // The Library keeps its pages in the order they were made (EA12): a page
+  // goes back where it was when that keeps the order, else to its
+  // creation's place, and none is moved within it.
+  if (before.parent_id === LIBRARY_BLOCK_ID && newParentId === LIBRARY_BLOCK_ID && !restoringLibrary) {
+    throw AppError.invalidInput('The Library keeps its pages in the order they were made.')
+  }
+  const newPosition =
+    newParentId === LIBRARY_BLOCK_ID
+      ? libraryPositionAt(ctx.db, before.block_id, requestedPosition)
+      : newParentId === requestedParentId
+        ? requestedPosition
+        : positionAfterLast(ctx.db, newParentId as string)
+  const entering = newParentId === PROPERTIES_BLOCK_ID && before.parent_id !== PROPERTIES_BLOCK_ID
+  const leaving = before.parent_id === PROPERTIES_BLOCK_ID && newParentId !== PROPERTIES_BLOCK_ID
+  if (entering) assertCanEnterProperties(ctx.db, before.block_id, placementId)
+  if (leaving) leaveProperties(ctx.db, before.block_id, undoingPromotion)
+
+  // A tagged node or a clone moved out was filed again by the rule; the
+  // row coming back takes that entry's place.
+  if (restoringLibrary && newParentId === LIBRARY_BLOCK_ID) {
+    ctx.db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ? AND id != ?').run(before.block_id, LIBRARY_BLOCK_ID, placementId)
+  }
+  const rows = ctx.db.prepare('UPDATE placements SET parent_id = ?, position = ? WHERE id = ?').run(newParentId, newPosition, placementId).changes
+
+  if (rows === 0) {
+    throw AppError.notFound(placementId)
+  }
+  if (entering) ensureDefinitionRow(ctx.db, before.block_id, nowMs())
+  // Out of the Library (to Home), or under a parent that is gone: where the
+  // node sits changed, so does whether it is filed.
+  if (!restoringLibrary) reconcileLibraryFiling(ctx, before.block_id)
+  const toFields = fieldsParentOfPlacement(ctx, placementId)
+  if (fromFields !== null) reconcileTagFields(ctx, fromFields)
+  if (toFields !== null && toFields !== fromFields) reconcileTagFields(ctx, toFields)
+
+  const row = requireRow(rawGet(ctx.db, 'SELECT id, block_id, parent_id, position, created_at, is_reference FROM placements WHERE id = ?', placementId)) as [
+    string,
+    string,
+    string | null,
+    string,
+    number,
+    number,
+  ]
+
+  const placement = toPlacement({
+    id: row[0],
+    block_id: row[1],
+    parent_id: row[2],
+    position: row[3],
+    created_at: row[4],
+    is_reference: row[5],
+  })
+
+  // A Template row's copy moved out of the node it came with stays out of
+  // it; moved into one, that node takes it again
+  // (docs/plans/template-rows-you-delete.md).
+  if (before.parent_id !== newParentId) noteCopyMoved(ctx, before.block_id, before.parent_id, newParentId)
+
+  // Template broadcast: if the move puts the block inside a tag block's
+  // subtree, push the resulting template state out to every existing tagged
+  // block. Same hook as createBlock — keeps tagged nodes in sync with the
+  // canonical template. A failure to resolve the tag is not fatal: the move
+  // itself already succeeded.
+  if (newParentId !== null) {
+    let resolved: [string, string] | null
+    try {
+      resolved = resolveTagForTemplateBlock(ctx, newParentId)
+    } catch {
+      resolved = null // why: as createBlock reads it: an error walking the chain leaves the templates alone.
+    }
+    if (resolved !== null) {
+      const tag = resolved[1]
+      const now = nowMs()
+      syncTagTemplate(ctx, tag, now)
+    }
+  }
+
+  ctx.requestOrgSync()
+
+  return placement
+}

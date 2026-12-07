@@ -162,6 +162,11 @@ a commit of its own (`ratchet:` where a number rises):
    `placements.ts`.
 6. The writing side: `placement-edits`, `clones` (10, 11). `placements.ts` is
    then re-exports alone.
+   Seam 10 leaves the known list at 37 cycles and the ceilings as they
+   were; its six frozen findings move with `movePlacement` and
+   `createPlacement`. Eleven held tests take `createPlacement`,
+   `removePlacement` or `movePlacement` through `placements.ts`, and the
+   clones take `isInsideItself` from the new module.
 7. The importers rewritten, `placements.ts` gone, and the docs that link its
    lines pointed at the new files: `docs/test-audit.md` (2 links) and the
    comments in the code.
