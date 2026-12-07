@@ -37,6 +37,7 @@ import type { AuditMain } from '@aleph/shared'
 import type { ElectronApplication, Page } from 'playwright'
 import { openSession, type Measured, type Peer, type Session } from './harness.js'
 import { findTargets } from './targets.js'
+import { recordHolds, takeHolds } from '../test-support/in-app.js'
 
 const label = process.env['AUDIT_LABEL'] ?? 'tk'
 const outDir = resolve(import.meta.dirname, 'results')
@@ -47,28 +48,6 @@ const ROWS = Number(process.env['PROBE_ROWS'] ?? 1000)
 const invokeOn = <T,>(page: Page, channel: string, args: Record<string, unknown>): Promise<T> =>
   page.evaluate(([c, a]) => (window as unknown as { aleph: { invoke<R>(channel: string, args: unknown): Promise<R> } }).aleph.invoke<unknown>(c as string, a), [channel, args] as const) as Promise<T>
 
-/** The main process's holds from now on: each gap past 20 ms in a 5 ms timer, with its time. */
-async function install(app: ElectronApplication): Promise<void> {
-  await app.evaluate(() => {
-    const g = globalThis as unknown as { __probe?: unknown }
-    let holds: Array<{ at: number; ms: number }> = []
-    let last = performance.now()
-    setInterval(() => {
-      const now = performance.now()
-      const gap = now - last - 5
-      last = now
-      if (gap > 20) holds.push({ at: Date.now(), ms: Math.round(gap) })
-    }, 5)
-    g.__probe = {
-      take() {
-        const out = holds
-        holds = []
-        return out
-      },
-    }
-  })
-}
-const holdsOf = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { __probe: { take(): Array<{ at: number; ms: number }> } }).__probe.take())
 
 /** The main process's audit since its last record, taken now (`take` starts it again). */
 const auditRest = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { __alephAudit: { take(): unknown } }).__alephAudit.take()) as Promise<AuditMain>
@@ -185,8 +164,8 @@ test("another computer's changes taken", async () => {
     console.log(`[probe] ${s.run.blocks} blocks; day ${t.day.id}, page ${t.page.id}, tag #${t.tag.name} (${t.tag.rows} rows, ${tagged.length} found)`)
     const joinFrom = s.run.log.length
     const peer: Peer = await s.joinPeer()
-    await install(peer.app)
-    await install(s.app)
+    await recordHolds(peer.app)
+    await recordHolds(s.app)
     // Opening Aleph on a second computer, with no edit there, leaves the role where it is.
     await new Promise(r => setTimeout(r, 20_000))
     roleAtJoin = s.run.log.slice(joinFrom).some(l => l.includes('[role]')) ? 'moved' : 'stayed'
@@ -197,14 +176,14 @@ test("another computer's changes taken", async () => {
       if (ONLY.length > 0 && !ONLY.includes(slug)) return
       try {
         await peer.watch()
-        await holdsOf(peer.app)
+        await takeHolds(peer.app)
         const logFrom = s.run.log.length
         await profStart(peer.app)
         const started = Date.now()
         await s.measure(name, act, { max: 900_000 })
         const m: Measured = await peer.took(`taken: ${name}`)
         await profStop(peer.app, join(outDir, `${label}-${slug}.cpuprofile`))
-        const holds = (await holdsOf(peer.app)).map(h => ({ after: h.at - h.ms - started, ms: h.ms }))
+        const holds = (await takeHolds(peer.app)).map(h => ({ after: h.at - h.ms - started, ms: h.ms }))
         const log = s.run.log.slice(logFrom).filter(l => l.includes('[peer]'))
         const scopes = Object.fromEntries(Object.entries(m.main.scopes).map(([k, v]) => [k, { count: v.count, ms: Math.round(v.ms) }]))
         const sql = [...m.main.sql].sort((a, b) => b.ms - a.ms).slice(0, 12).map(q => ({ ms: Math.round(q.ms), count: q.count, whole: q.whole ?? [], scopes: q.scopes, sql: q.sql.slice(0, 200) }))
@@ -246,8 +225,8 @@ test("another computer's changes taken", async () => {
       if (ONLY.length > 0 && !ONLY.includes(slug)) return
       try {
         await peer.watch()
-        await holdsOf(peer.app)
-        await holdsOf(s.app)
+        await takeHolds(peer.app)
+        await takeHolds(s.app)
         const logFrom = s.run.log.length
         const resultsFrom = s.run.results.length
         const started = Date.now()
@@ -266,8 +245,8 @@ test("another computer's changes taken", async () => {
         const firsts = [first, ...s.run.results.slice(resultsFrom).filter(r => r !== first && r.gesture === `${name}, after`)].map(r => r.main)
         firsts.push(await auditRest(s.app))
         const sides = {
-          first: sideOf(await holdsOf(s.app), firsts, first.memory?.heap.main ?? null, started, tookAt),
-          second: sideOf(await holdsOf(peer.app), [second.main], second.memory?.heap.main ?? null, started, tookAt),
+          first: sideOf(await takeHolds(s.app), firsts, first.memory?.heap.main ?? null, started, tookAt),
+          second: sideOf(await takeHolds(peer.app), [second.main], second.memory?.heap.main ?? null, started, tookAt),
         }
         const yielder = on === 'peer' ? 'first' : 'second'
         const rec = {

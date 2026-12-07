@@ -124,9 +124,12 @@ export interface Session {
   /**
    * A second computer opening the same folder for the first time, with its
    * own app data: its open, the join of the document included, measured as
-   * `a second computer joins` (EA15).
+   * `a second computer joins` (EA15). `env` adds to its environment;
+   * `gesture` names its open; `measure` records the open and its later work
+   * (the default), the open alone, or nothing, for a probe that meters what
+   * follows the open itself (#1368).
    */
-  joinPeer(): Promise<Peer>
+  joinPeer(opts?: { env?: Record<string, string>; gesture?: string; measure?: 'open and after' | 'open' | 'none' }): Promise<Peer>
   close(): Promise<void>
 }
 
@@ -193,10 +196,23 @@ async function launch(userData: string, log: string[], tag = '', env: Record<str
   return { app, page }
 }
 
+/**
+ * When the harness heard a line of the app's, from the time of day `launch`
+ * stamps it with (UTC), in ms since the epoch; null for a line with no stamp.
+ * A stamp later than now is yesterday's.
+ */
+export function stampOf(line: string): number | null {
+  const hms = /^(\d\d:\d\d:\d\d\.\d{3}) /.exec(line)?.[1]
+  if (hms === undefined) return null
+  const now = Date.now()
+  const at = Date.parse(`${new Date(now).toISOString().slice(0, 10)}T${hms}Z`)
+  return at > now + 1000 ? at - 86_400_000 : at
+}
+
 type Cpu = Record<string, number>
 
 /** Each kind of process's CPU time so far, ms, and its resident memory now, MB. */
-async function metricsNow(app: ElectronApplication): Promise<{ cpu: Cpu; resident: Record<string, number> }> {
+export async function metricsNow(app: ElectronApplication): Promise<{ cpu: Cpu; resident: Record<string, number> }> {
   return app.evaluate(({ app: a }) => {
     const cpu: Record<string, number> = {}
     const resident: Record<string, number> = {}
@@ -432,11 +448,12 @@ function meters(now: () => Running, run: Run) {
   /**
    * An open: everything since the process started, until quiet, its CPU
    * since the start too. Then what it set off, the semantic index's build
-   * included, as `<gesture>, after`.
+   * included, as `<gesture>, after`. `after` false records the open alone.
    */
-  const measureOpen = async (gesture: string, since: number): Promise<void> => {
+  const measureOpen = async (gesture: string, since: number, after = true): Promise<void> => {
     const { busy, timedOut } = await waitQuiet(QUIET_MS * 2, OPEN_MS, since)
     await record(gesture, { acted: 0, busy, timedOut, cpuBefore: {}, path: lastOpen() })
+    if (!after) return
     const cpu = await cpuNow(now().app)
     await indexed()
     await settle(`${gesture}, after`, cpu)
@@ -448,8 +465,11 @@ function meters(now: () => Running, run: Run) {
 /**
  * Copy `source` (a workspace folder), open it, and measure the open: the
  * index built from the file, History from the folder's bundle if it has one.
+ * `measure: false` leaves the open unrecorded: the session comes back once its
+ * window shows the workspace, for a probe that meters what follows the open
+ * itself (#1368).
  */
-export async function openSession(label: string, source = sourceFolder()): Promise<Session> {
+export async function openSession(label: string, source = sourceFolder(), opts: { measure?: boolean } = {}): Promise<Session> {
   const root = mkdtempSync(join(tmpdir(), 'aleph-audit-'))
   // A session that never opens has no close to remove its copy (the
   // million's, 8.5 GB, stayed behind in EA15a): a failure before then
@@ -533,7 +553,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
       running.cdp = await next.page.context().newCDPSession(next.page)
       await meter.measureOpen('open, index kept', relaunched)
     },
-    async joinPeer() {
+    async joinPeer(opts: NonNullable<Parameters<Session['joinPeer']>[0]> = {}) {
       // Another computer: its own app data, the same folder (EA13; two
       // sessions on this Mac stand for two Macs, your answer of 2026-11-04).
       const peerData = join(root, `userdata-peer-${peers.length + 1}`)
@@ -545,10 +565,11 @@ export async function openSession(label: string, source = sourceFolder()): Promi
       const peerTmp = join(root, `tmp-peer-${peers.length + 1}`)
       mkdirSync(peerTmp, { recursive: true })
       const joined = Date.now()
-      const opened = await launch(peerData, run.log, '[peer]', { TMPDIR: peerTmp })
+      const opened = await launch(peerData, run.log, '[peer]', { TMPDIR: peerTmp, ...opts.env })
       const peer: Running = { ...opened, cdp: await opened.page.context().newCDPSession(opened.page), userData: peerData }
       const peerMeter = meters(() => peer, run)
-      await peerMeter.measureOpen('a second computer joins', joined)
+      const measure = opts.measure ?? 'open and after'
+      if (measure !== 'none') await peerMeter.measureOpen(opts.gesture ?? 'a second computer joins', joined, measure === 'open and after')
       let watched = 0
       let cpuBefore: Cpu = {}
       const handle: Peer = {
@@ -582,7 +603,7 @@ export async function openSession(label: string, source = sourceFolder()): Promi
   }
 
   try {
-    await meter.measureOpen('open, index built', started)
+    if (opts.measure !== false) await meter.measureOpen('open, index built', started)
   } catch (error) {
     await session.close()
     throw error
