@@ -27,10 +27,9 @@ import { getOptionsContainer, getPropertyDefinition, updatePropertyDefinition } 
 import { getChildren } from '../services/child-rows.js'
 import {
   executeSearchQuery,
-  getSearchQuery,
   setBlockKind,
-  setSearchQuery,
 } from '../services/search.js'
+import { getSearchQuery, setSearchQuery } from '../services/search-queries.js'
 import type { Ctx } from '../services/context.js'
 import { loadWorkspace } from './load.js'
 import { serializeWorkspace } from './sync.js'

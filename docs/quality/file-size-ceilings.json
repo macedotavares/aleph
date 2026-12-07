@@ -17,7 +17,7 @@
     "packages/desktop/electron/main/org-sync/serialize-data.ts": 1278,
     "packages/desktop/electron/main/services/graph-kept.ts": 1162,
     "packages/desktop/electron/main/services/outline-edit.test.ts": 1855,
-    "packages/desktop/electron/main/services/search.ts": 1637,
+    "packages/desktop/electron/main/services/search.ts": 1632,
     "packages/desktop/src/App.tsx": 1509,
     "packages/desktop/src/components/PropertyValueOutlineItem.tsx": 1159,
     "packages/desktop/src/components/SearchClauseRow.tsx": 1275,

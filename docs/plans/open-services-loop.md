@@ -158,6 +158,16 @@ one `ratchet:` commit, for the reason in Cuts A and B, measured, below.
 | 3b | The blocks.ts split resumes at step 5, with no rise of the loop count. | the split's own | the split's note |
 | 4 | Once the save path is released: the held importers take `stripOrgLinks` and the query store from their leaves, both re-exports go, and Cut C. | `document/document.test.ts`, the devices walks, `org-sync/reload.test.ts` | `document/*`, `org-sync/*`, `session/*` |
 
+Step 4 ran 2026-12-07, beside the two splits' last steps, once the save
+path's session released its files. `document/applier.ts`,
+`document/reader.ts`, `org-sync/load.ts` and `services/placements.test.ts`
+take `stripOrgLinks` from `org-links.ts`, and its re-export went with
+`placements.ts` (`split-placements.md`, step 7). The query store's eight
+importers, `document/document.test.ts`'s dynamic import among them, take
+it from `search-queries.ts`, and `search.ts` drops its re-export and five
+lines. The known list stays at 136 entries and 37 cycles. Cut C waits for
+a step of its own.
+
 ## Predicted and measured counts
 
 The scoping simulated each cut on the `import` lines of `packages/desktop`,

@@ -1226,11 +1226,6 @@ export function setBlockKind(ctx: Ctx, blockId: string, kind: string | null): vo
   ctx.requestOrgSync()
 }
 
-// The query store lives in search-queries.ts. The importers the save path
-// holds (document/, org-sync/) take it from here until their release
-// (docs/plans/open-services-loop.md, Cut D).
-export { getSearchQuery, setSearchQuery } from './search-queries.js'
-
 // The workspace's own structure, which no search lists: the anchors, the
 // calendar's year / month / day nodes, and the schema (tag blocks, property
 // definitions, and the Fields / Template / Options containers). A negated

@@ -72,7 +72,8 @@ import { VALUE_IS_FILLED_SQL } from '../services/filled-values.js'
 import { libraryOrphans } from '../services/library-filing.js'
 import { batchPlaceCounts, cloneRule } from '../services/clone-rule.js'
 import { batchLinkOnlyTargets } from '../services/complete-rows.js'
-import { executeSearchQuery, getSearchQuery } from '../services/search.js'
+import { executeSearchQuery } from '../services/search.js'
+import { getSearchQuery } from '../services/search-queries.js'
 import { getBlockView, placeInView } from '../services/views.js'
 
 /** How long after the last save the snapshot waits for quiet. */
