@@ -15,7 +15,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
 import { linkUnlinkedMention } from './mention-links.js'
-import { getUnlinkedMentions, mentionsUnlinked } from './placements.js'
+import { getUnlinkedMentions, mentionsUnlinked } from './unlinked-mentions.js'
 import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-09-29 Tue 10:00]'

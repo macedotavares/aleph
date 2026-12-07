@@ -16,7 +16,7 @@ import { linkUnlinkedMention } from './mention-links.js'
 import type { Ctx } from './context.js'
 import { settleAllLabels, settleLabels, writtenLabel } from './labels.js'
 import { makeMainName, mayHaveOtherNames, restoreNames, setOtherNames } from './other-names.js'
-import { getUnlinkedMentions } from './placements.js'
+import { getUnlinkedMentions } from './unlinked-mentions.js'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`

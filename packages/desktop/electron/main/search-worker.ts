@@ -18,7 +18,7 @@ import { sortWhole } from './services/list-kept.js'
 import { holderColumns } from './services/holders-kept.js'
 import { readCalendarYears } from './services/calendar-blocks.js'
 import { unlinkedColumns } from './services/unlinked-kept.js'
-import type { UnlinkedRule } from './services/placements.js'
+import type { UnlinkedRule } from './services/unlinked-mentions.js'
 import { compileQuery, matchBlocks, type MeaningResolution } from './services/search.js'
 import type { SearchRunReply, SearchRunsRequest } from './services/search-runs.js'
 

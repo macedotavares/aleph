@@ -154,6 +154,9 @@ a commit of its own (`ratchet:` where a number rises):
    clone that stays). Seam 7 then leaves the known list at 37 cycles, the
    ceilings and the jscpd baseline as they were; two held org-sync tests
    take `getBlockReferences` through `placements.ts`.
+   Seam 8 leaves the known list at 37 cycles and no held file takes its
+   names. `placements.ts` falls to 1,000 lines, so its `max-lines`
+   suppression goes.
 6. The writing side: `placement-edits`, `clones` (10, 11). `placements.ts` is
    then re-exports alone.
 7. The importers rewritten, `placements.ts` gone, and the docs that link its

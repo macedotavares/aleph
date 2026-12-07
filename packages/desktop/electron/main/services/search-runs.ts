@@ -17,7 +17,7 @@ import { auditSend } from '../audit.js'
 import type { OrderColumns } from './list-kept.js'
 import type { HolderColumns } from './holders-kept.js'
 import type { UnlinkedColumns } from './unlinked-kept.js'
-import type { UnlinkedRule } from './placements.js'
+import type { UnlinkedRule } from './unlinked-mentions.js'
 import type { MeaningResolution, SearchMatch } from './search.js'
 
 /**

@@ -5845,13 +5845,7 @@
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 2
     },
-    "aleph/no-sql-interpolation": {
-      "count": 1
-    },
     "complexity": {
-      "count": 1
-    },
-    "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
@@ -6707,6 +6701,11 @@
       "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/services/unlinked-mentions.ts": {
+    "aleph/no-sql-interpolation": {
       "count": 1
     }
   },

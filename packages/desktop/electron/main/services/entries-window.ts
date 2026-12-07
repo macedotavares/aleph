@@ -15,7 +15,7 @@ import { madeHereWindows } from './place-pins.js'
 import {
   getUnlinkedMentions,
   readUnlinkedWindows,
-} from './placements.js'
+} from './unlinked-mentions.js'
 import { getBlockReferences, getInverseRelations, placementEntries, readFieldWindows, readMentionsWindows, readNamedWindows, type WindowAsked } from './references.js'
 
 /**

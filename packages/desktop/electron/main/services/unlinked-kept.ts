@@ -23,7 +23,7 @@
 import { LIST_FIRST_WINDOW, type ChangeSet } from '@aleph/shared'
 import type { Ctx, UnlinkedPort } from './context.js'
 import { denser } from './newest-walk.js'
-import { compareUnlinked, readUnlinked, unlinkedRule, type UnlinkedEntry, type UnlinkedRule } from './placements.js'
+import { compareUnlinked, readUnlinked, unlinkedRule, type UnlinkedEntry, type UnlinkedRule } from './unlinked-mentions.js'
 
 /** Pages kept at most: each change set tests its rows against every one. */
 const KEPT_PAGES = 4

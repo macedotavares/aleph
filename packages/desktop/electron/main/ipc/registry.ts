@@ -28,6 +28,7 @@ import * as takeAway from '../services/take-away.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
+import * as unlinkedMentions from '../services/unlinked-mentions.js'
 import * as childRows from '../services/child-rows.js'
 import * as completeRows from '../services/complete-rows.js'
 import * as breadcrumbs from '../services/breadcrumbs.js'
@@ -316,7 +317,7 @@ const UNCHECKED: Record<string, Handler> = {
     ),
   get_unlinked_mentions: (c, x) =>
     entriesWindow.readUnlinkedMentionsKept(c, a(x, 'blockId'), a(x, 'limit'), a(x, 'offset')),
-  mentions_unlinked: (c, x) => placements.mentionsUnlinked(c, a(x, 'blockId'), a(x, 'ids')),
+  mentions_unlinked: (c, x) => unlinkedMentions.mentionsUnlinked(c, a(x, 'blockId'), a(x, 'ids')),
   convert_to_clone: (c, x) =>
     placements.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'asReference')),
   reify_placement_to_wrapper: (c, x) =>
