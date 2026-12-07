@@ -6996,9 +6996,6 @@
     }
   },
   "packages/desktop/src/components/graph-view/camera.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
@@ -7016,17 +7013,11 @@
     }
   },
   "packages/desktop/src/components/graph-view/drag.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "packages/desktop/src/components/graph-view/focus.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     },
@@ -7044,9 +7035,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 15
-    },
     "complexity": {
       "count": 1
     },
@@ -7061,9 +7049,6 @@
     }
   },
   "packages/desktop/src/components/graph-view/hover.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 2
     },
@@ -7078,9 +7063,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 21
-    },
     "@typescript-eslint/prefer-for-of": {
       "count": 1
     },
@@ -7092,9 +7074,6 @@
     }
   },
   "packages/desktop/src/components/graph-view/layout-local.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 14
-    },
     "max-lines-per-function": {
       "count": 1
     },
@@ -7103,9 +7082,6 @@
     }
   },
   "packages/desktop/src/components/graph-view/layout-whole.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 27
-    },
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     },
@@ -7114,9 +7090,6 @@
     }
   },
   "packages/desktop/src/components/graph-view/run.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 21
-    },
     "complexity": {
       "count": 1
     },
@@ -7125,9 +7098,6 @@
     }
   },
   "packages/desktop/src/components/graph-view/snapshot.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 22
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     },

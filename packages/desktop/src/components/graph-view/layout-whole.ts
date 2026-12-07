@@ -1,3 +1,4 @@
+import { present } from '@aleph/shared'
 import { cosmosForces, settleForces } from '../../lib/graph-tuning.js'
 import { placeLevel, type LayoutLevels } from '../../lib/graph-levels.js'
 import { levelsAway } from '../../lib/graph-levels-worker.js'
@@ -44,11 +45,11 @@ export function installLayoutWhole(run: GraphRun): () => void {
     const count = nodes.length
     const boxes: LabelBoxes = { half: new Float64Array(count), above: new Float64Array(count), below: new Float64Array(count) }
     for (let k = 0; k < count; k++) {
-      const i = nodes[k]!
-      const r = scene.r[i]! * disc
+      const i = Number(nodes[k])
+      const r = Number(scene.r[i]) * disc
       const label = known[i] !== 0
-      const width = label ? (scene.width[i]! * px) / LABEL_REF_PX : 0
-      const lines = label ? scene.lines[i]!.length : 0
+      const width = label ? (Number(scene.width[i]) * px) / LABEL_REF_PX : 0
+      const lines = label ? (scene.lines[i]?.length ?? 0) : 0
       boxes.half[k] = LABEL_ROOM * (Math.max(r, width / 2) + 2)
       boxes.above[k] = LABEL_ROOM * (r + 1)
       boxes.below[k] = LABEL_ROOM * (r + (lines > 0 ? (LABEL_GAP_EM + lines * LABEL_LINE_EM) * px : 0) + 1)
@@ -84,8 +85,8 @@ export function installLayoutWhole(run: GraphRun): () => void {
     for (const ms of phases) total += ms
     if (total <= 0) return 0
     let done = 0
-    for (let k = 0; k < phase && k < phases.length; k++) done += phases[k]!
-    const under = phase < phases.length ? phases[phase]! : 0
+    for (let k = 0; k < phase && k < phases.length; k++) done += Number(phases[k])
+    const under = phase < phases.length ? Number(phases[phase]) : 0
     const share = run.moving === 'whole' ? layout.progress : run.moving === 'local' ? run.finishProgress : 0
     return Math.min(1, (done + under * share) / total)
   }
@@ -112,9 +113,9 @@ export function installLayoutWhole(run: GraphRun): () => void {
     layoutEnded()
     const moved: number[] = []
     for (let i = 0; i < n; i++) {
-      const x = scene.x[i]!
-      const y = scene.y[i]!
-      if ((run.restAt !== null && Math.hypot(x - run.restAt.x[i]!, y - run.restAt.y[i]!) > 0.5) || saved[i] === 0) {
+      const x = Number(scene.x[i])
+      const y = Number(scene.y[i])
+      if ((run.restAt !== null && Math.hypot(x - Number(run.restAt.x[i]), y - Number(run.restAt.y[i])) > 0.5) || saved[i] === 0) {
         moved.push(i)
         if (saved[i] === 0) run.savedCount++
         saved[i] = 1
@@ -159,8 +160,8 @@ export function installLayoutWhole(run: GraphRun): () => void {
     const links = new Float32Array(2 * m)
     let linked = 0
     for (let e = 0; e < m; e++) {
-      const a = at[scene.source[e]!]!
-      const b = at[scene.target[e]!]!
+      const a = Number(at[Number(scene.source[e])])
+      const b = Number(at[Number(scene.target[e])])
       if (a < 0 || b < 0 || a === b) continue
       links[2 * linked] = a
       links[2 * linked + 1] = b
@@ -170,9 +171,9 @@ export function installLayoutWhole(run: GraphRun): () => void {
     const pinned = new Uint8Array(count)
     const radii = new Float32Array(count)
     for (let k = 0; k < count; k++) {
-      const i = nodes[k]!
+      const i = Number(nodes[k])
       pinned[k] = keep(i) ? 1 : 0
-      radii[k] = scene.r[i]! * nodeSize
+      radii[k] = Number(scene.r[i]) * nodeSize
     }
     layout.start({
       nodes,
@@ -241,14 +242,16 @@ export function installLayoutWhole(run: GraphRun): () => void {
   }
   run.firstInLevels = firstInLevels
   function nextLevel() {
-    const plan = levels!
+    const plan = present(levels, 'the plan of levels')
     level++
     phase = level
-    const from = level === 0 ? 0 : plan.ends[level - 1]!
-    const to = plan.ends[level]!
-    placeLevel(plan, from, to, shape.firstNeighbour, shape.neighbours, scene.x, scene.y, tuningRef.current.linkDistance / 2, (i) => slotHash(shape.slots[i]!))
-    const waits = run.waitingFor!
-    for (let k = from; k < to; k++) waits[plan.order[k]!] = 0
+    const from = level === 0 ? 0 : Number(plan.ends[level - 1])
+    const to = Number(plan.ends[level])
+    placeLevel(plan, from, to, shape.firstNeighbour, shape.neighbours, scene.x, scene.y, tuningRef.current.linkDistance / 2, (i) =>
+      slotHash(Number(shape.slots[i])),
+    )
+    const waits = present(run.waitingFor, "the levels' waiting list")
+    for (let k = from; k < to; k++) waits[Number(plan.order[k])] = 0
     applyVisibility()
     layer.visibilityChanged()
     layer.placesChanged()
@@ -267,9 +270,9 @@ export function installLayoutWhole(run: GraphRun): () => void {
     dropOrder?.()
     dropOrder = null
     if (levels !== null) {
-      const from = levels.ends[Math.max(0, level)]!
+      const from = Number(levels.ends[Math.max(0, level)])
       placeLevel(levels, from, levels.order.length, shape.firstNeighbour, shape.neighbours, scene.x, scene.y, tuningRef.current.linkDistance / 2, (i) =>
-        slotHash(shape.slots[i]!),
+        slotHash(Number(shape.slots[i])),
       )
       layer.placesChanged()
     }
@@ -290,8 +293,8 @@ export function installLayoutWhole(run: GraphRun): () => void {
       return
     }
     const t = tuningRef.current
-    const x = Float64Array.from(nodes, (i) => scene.x[i]!)
-    const y = Float64Array.from(nodes, (i) => scene.y[i]!)
+    const x = Float64Array.from(nodes, (i) => Number(scene.x[i]))
+    const y = Float64Array.from(nodes, (i) => Number(scene.y[i]))
     run.settleHeld = Int32Array.from(nodes)
     run.settleFree = new Uint8Array(count).fill(1)
     run.moving = 'local'
@@ -299,7 +302,7 @@ export function installLayoutWhole(run: GraphRun): () => void {
       {
         x,
         y,
-        r: Float64Array.from(nodes, (i) => scene.r[i]! * t.nodeSize),
+        r: Float64Array.from(nodes, (i) => Number(scene.r[i]) * t.nodeSize),
         free: run.settleFree,
         anchorX: x,
         anchorY: y,

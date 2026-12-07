@@ -33,7 +33,7 @@ export function installFocus(run: GraphRun): () => void {
     const insets = run.getViewportInsets()
     const cx = (insets.left + w - insets.right) / 2
     const cy = (insets.top + h - insets.bottom) / 2
-    const t = zoomIdentity.translate(cx - k * scene.x[i]!, cy - k * scene.y[i]!).scale(k)
+    const t = zoomIdentity.translate(cx - k * Number(scene.x[i]), cy - k * Number(scene.y[i])).scale(k)
     canvasSel.call(zoomBehavior.transform, t)
   }
   run.centerOn = centerOn
@@ -50,7 +50,7 @@ export function installFocus(run: GraphRun): () => void {
     if (i < 0 || i >= n) return
     // The node's label and those around it read first, so the zoom its
     // label needs is its own.
-    const around = run.aroundNode(i).nodes.map((j) => shape.slots[j]!)
+    const around = run.aroundNode(i).nodes.map((j) => Number(shape.slots[j]))
     void names.want(around).then(() => {
       if (!run.alive) return
       centerOn(i)
@@ -71,16 +71,16 @@ export function installFocus(run: GraphRun): () => void {
   const returnSlot = localView === null ? returnToRef.current : null
   returnToRef.current = null
   if (returnSlot !== null) {
-    const i = returnSlot < shape.indexOf.length ? shape.indexOf[returnSlot]! : -1
+    const i = returnSlot < shape.indexOf.length ? Number(shape.indexOf[returnSlot]) : -1
     if (i >= 0 && scene.hidden[i] === 0) {
       run.selected = i
       run.applyHover(i)
       const { w, h } = viewSize()
       const insets = run.getViewportInsets()
-      const sx = scene.x[i]! * run.camera.k + run.camera.x
-      const sy = scene.y[i]! * run.camera.k + run.camera.y
+      const sx = Number(scene.x[i]) * run.camera.k + run.camera.x
+      const sy = Number(scene.y[i]) * run.camera.k + run.camera.y
       if (sx < insets.left || sx > w - insets.right || sy < insets.top || sy > h - insets.bottom) {
-        void names.want(run.aroundNode(i).nodes.map((j) => shape.slots[j]!)).then(() => {
+        void names.want(run.aroundNode(i).nodes.map((j) => Number(shape.slots[j]))).then(() => {
           if (run.alive) centerOn(i)
         })
       }

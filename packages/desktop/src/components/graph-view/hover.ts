@@ -28,7 +28,7 @@ export function installHover(run: GraphRun): () => void {
   // click event, so we can't rely on the browser's native dblclick — we
   // disambiguate by deferring the single-click action ~220ms and
   // cancelling it if a second click on the same node lands first.
-  selectionRef.current = () => (run.selected >= 0 && run.selected < n ? shape.slots[run.selected]! : null)
+  selectionRef.current = () => (run.selected >= 0 && run.selected < n ? Number(shape.slots[run.selected]) : null)
   let pendingClick: { i: number; timer: number } | null = null
   const DOUBLE_CLICK_MS = 220
 
@@ -42,7 +42,7 @@ export function installHover(run: GraphRun): () => void {
 
   /** Node `i`'s id, read by its slot. */
   async function idOf(i: number): Promise<string | undefined> {
-    const slot = shape.slots[i]!
+    const slot = Number(shape.slots[i])
     await names.want([slot])
     return names.id(slot)
   }
@@ -70,7 +70,7 @@ export function installHover(run: GraphRun): () => void {
       // With the local graph's switch on, a click moves the focus to the
       // node (EA14e): a busy node's links are one click away.
       if (localOnRef.current) {
-        if (localView === null || i !== localView.focus) focusOnSlotRef.current(shape.slots[i]!)
+        if (localView === null || i !== localView.focus) focusOnSlotRef.current(Number(shape.slots[i]))
         return
       }
       run.selected = i
@@ -207,7 +207,7 @@ export function installHover(run: GraphRun): () => void {
   // A block's tags are read with its label (your Inbox of 2026-11-13: XPTO
   // showed #reunião alone of its two).
   function showTooltip(i: number) {
-    const slot = shape.slots[i]!
+    const slot = Number(shape.slots[i])
     const tag = tagName(shape, i)
     const tags =
       isTag(i) || tag === null
@@ -265,7 +265,7 @@ export function installHover(run: GraphRun): () => void {
     const previewing = ev.altKey && !isTag(i)
     run.hovered = { i, x: ev.clientX, y: ev.clientY, previewing }
     // Its name, read while the hover waits.
-    void names.want([shape.slots[i]!])
+    void names.want([Number(shape.slots[i])])
     hoverSoon(i, HOVER_DELAY_MS)
     if (previewing) previewNode(i)
   }
