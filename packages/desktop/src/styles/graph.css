@@ -292,47 +292,6 @@
   user-select: none;
 }
 
-/* The panel's glass while a view's fade carries the graph in or out
-   (TASKS.md, Graph, 01a200e2). Its backdrop filter frosts nothing inside
-   the fade's pictures (D45), measured: the scene's dots showed sharp
-   through the panel for the fade's 280 ms. For those 280 ms the panel
-   draws its frost itself: the surface under the same filter (blurred flat,
-   so a flat colour; it reaches well past the panel's edge so the blur's
-   own edge stays outside) with the glass over it. The scene's dots, sparse
-   under 24 px of blur, add next to nothing to the live frost, so the
-   hand-off at the fade's end doesn't show. The first build's fade is the
-   canvases' alone, so the live glass frosts it.
-
-   Only while the graph is the section showing: a visible child of the hidden
-   keeper still paints, so a fade between two other sections drew the panel's
-   glass as a bare rectangle in the window's top right (2026-12-07). The
-   leaving graph's picture is taken before the keeper hides, and carries its
-   own panel. */
-.graph-controls::before,
-.graph-controls::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  visibility: hidden;
-}
-
-.graph-controls::before {
-  inset: -80px;
-  background: var(--surface);
-  filter: var(--overlay-blur);
-}
-
-.graph-controls::after {
-  inset: 0;
-  background: var(--overlay-glass);
-}
-
-.view-fading .graph-keeper[data-showing='true'] .graph-controls::before,
-.view-fading .graph-keeper[data-showing='true'] .graph-controls::after {
-  visibility: visible;
-}
-
 .graph-controls-header {
   display: flex;
   align-items: center;
