@@ -1544,50 +1544,6 @@
   {
     "type": "cycle",
     "from": "packages/desktop/electron/main/services/blocks.ts",
-    "to": "packages/desktop/electron/main/services/node-sources.ts",
-    "unresolvedTo": "./node-sources.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/node-sources.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/search.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/placements.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/electron/main/services/blocks.ts",
     "to": "packages/desktop/electron/main/services/placements.ts",
     "unresolvedTo": "./placements.js",
     "dependencyTypes": [

@@ -6048,6 +6048,11 @@
       "count": 4
     }
   },
+  "packages/desktop/electron/main/services/search-queries.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    }
+  },
   "packages/desktop/electron/main/services/search-rank.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
@@ -6074,7 +6079,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 11
+      "count": 10
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1

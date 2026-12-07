@@ -5,7 +5,8 @@
 import { OPTIONS_KIND, effectiveValuesMode, picksNodes } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { getBlockProperties } from './blocks.js'
-import { executeSearchQuery, getSearchQuery } from './search.js'
+import { executeSearchQuery } from './search.js'
+import { getSearchQuery } from './search-queries.js'
 import { statement } from '../db/statements.js'
 
 /** The block's options, as a fixed field resolves them: the container's leaves, or a group's children. */

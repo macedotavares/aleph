@@ -105,6 +105,30 @@ importers the save-path session holds (`document/applier.ts`,
 stripOrgLinks` runs first: reader.ts and applier.ts rebuild the same label
 rule, and a later step can let them call `nodeValueLabel`.
 
+## Cut D: the search query store in a leaf (2026-12-07)
+
+Found at the split's step 5, after Cuts A and B landed. The step's modules
+(property-definitions.ts, block-properties.ts) call `sourceOf` in
+node-sources.ts, and node-sources.ts took `getSearchQuery` and
+`setSearchQuery` from search.ts, 1,689 lines that reach placements.ts and
+blocks.ts. blocks.ts imports the step's modules back, so each closed new
+loops: step 5 measured 52 cycles to 58, with new edges.
+
+The two functions, 58 lines that read and write a search node's JSON row,
+move as they are to the new leaf `services/search-queries.ts`, which imports
+only `@aleph/shared` and context.ts. Its 18 importers outside the save path
+take them from there (`ipc/registry.ts` with a namespace of its own).
+search.ts takes `getSearchQuery` from the leaf and keeps
+`export { getSearchQuery, setSearchQuery } from './search-queries.js'`, one
+way, for the eight importers the save path holds: `document/document.test.ts`
+and, in `org-sync/`, `snapshot.ts` and the tests `serialize-canonical`,
+`property-value-modes`, `snapshot`, `kept-index`, `options-from-search` and
+`search-tag-clause`. They take the leaf at step 4.
+
+Measured: cycles 52 to 51, entries 151 to 150, none re-recorded. With step 5
+on top (a trial): cycles 48, entries 147, two loops re-recorded, all of old
+edges.
+
 ## Cut C, later: the database layer stops importing services
 
 `db/query-functions.ts` imports `services/value-labels.ts`, a database module
@@ -130,8 +154,9 @@ one `ratchet:` commit, for the reason in Cuts A and B, measured, below.
 | 0 | Measure the known list on main (above). | none | none |
 | 1 | Cut A: the ports, `implements` on the classes, the moved types. | `pnpm typecheck`; the keepers', the filters', the write line's, the activity log's, History's and the semantic index's tests; the save-path walks | none: the session's files see the same shapes |
 | 2 | Cut B: `org-links.ts`, nine importers, the re-export. Closes #1414. | value-labels, placements, views, `document/document.test.ts`, the load tests | `document/*`, `org-sync/load.ts` untouched |
-| 3 | The blocks.ts split resumes at step 5, with no rise of the loop count. | the split's own | the split's note |
-| 4 | Once the save path is released: the held importers take `stripOrgLinks` from the leaf, the re-export goes, and Cut C. | `document/document.test.ts`, the devices walks, `org-sync/reload.test.ts` | `document/*`, `org-sync/*`, `session/*` |
+| 3 | Cut D: the search query store in a leaf, 18 importers, the re-export. | the query store's importers' tests, the held org-sync tests through the re-export, the walks | `document/*`, `org-sync/*` untouched |
+| 3b | The blocks.ts split resumes at step 5, with no rise of the loop count. | the split's own | the split's note |
+| 4 | Once the save path is released: the held importers take `stripOrgLinks` and the query store from their leaves, both re-exports go, and Cut C. | `document/document.test.ts`, the devices walks, `org-sync/reload.test.ts` | `document/*`, `org-sync/*`, `session/*` |
 
 ## Predicted and measured counts
 

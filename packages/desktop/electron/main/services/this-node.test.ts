@@ -12,7 +12,8 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { addTag } from './blocks.js'
-import { executeSearchQuery, getSearchQuery, setSearchQuery } from './search.js'
+import { executeSearchQuery } from './search.js'
+import { getSearchQuery, setSearchQuery } from './search-queries.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>

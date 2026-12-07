@@ -34,7 +34,7 @@ import type { Ctx } from './context.js'
 import { createBlock, updatePropertyDefinition } from './blocks.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import { applyStepOps, GUIDE, runTool, TOOLS, type ToolAnswer } from './connection-tools.js'
-import { getSearchQuery } from './search.js'
+import { getSearchQuery } from './search-queries.js'
 
 let dir: string
 let db: Database

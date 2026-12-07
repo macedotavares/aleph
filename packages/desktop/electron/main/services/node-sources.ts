@@ -23,7 +23,7 @@ import { randomUUID } from 'node:crypto'
 import { newBlockId } from '@aleph/shared'
 import { nowMs, type Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
-import { getSearchQuery, setSearchQuery } from './search.js'
+import { getSearchQuery, setSearchQuery } from './search-queries.js'
 
 type TagClause = Extract<FilterNode, { kind: 'tag' }>
 

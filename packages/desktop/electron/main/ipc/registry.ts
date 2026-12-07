@@ -28,6 +28,7 @@ import * as placePins from '../services/place-pins.js'
 import * as entriesWindow from '../services/entries-window.js'
 import * as outlineEdit from '../services/outline-edit.js'
 import * as search from '../services/search.js'
+import * as searchQueries from '../services/search-queries.js'
 import * as tagReplace from '../services/tag-replace.js'
 import * as related from '../services/related.js'
 import * as trailAnswer from '../services/trail-answer.js'
@@ -355,9 +356,9 @@ const UNCHECKED: Record<string, Handler> = {
   clip_passage: (c, x) => clippings.clipPassage(c, a(x, 'hostId'), a(x, 'passage'), a(x, 'place'), a(x, 'path')),
   list_clippings: (c, x) => clippings.listClippings(c, a(x, 'path'), a<string | null>(x, 'hostId')),
   list_clipping_ids: c => clippings.listClippingIds(c),
-  get_search_query: (c, x) => search.getSearchQuery(c, a(x, 'blockId')),
+  get_search_query: (c, x) => searchQueries.getSearchQuery(c, a(x, 'blockId')),
   set_search_query: (c, x) =>
-    search.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
+    searchQueries.setSearchQuery(c, a(x, 'blockId'), a<SearchQuery>(x, 'query')),
   // --- Cmd+F (S3): Matches, then By meaning ----------------------------------
   // Cmd+F's one list: the text search and the meaning index, merged.
   search_all: (c, x) => globalSearch.searchAll(c, a(x, 'query'), a(x, 'limit')),
