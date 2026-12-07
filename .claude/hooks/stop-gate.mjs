@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Stop hook (docs/quality/gates.md, The Claude Code hooks): when a session is
-// about to end, runs the ratchet and the checks of the commit hook on what the
-// working tree changed since HEAD, and keeps the session going until they
-// pass. The checks are the jobs of lefthook.yml, by the same names.
+// about to end, runs the ratchet and the checks of the commit hook on the files
+// this session edited (the list post-edit.mjs keeps) that the working tree
+// changed since HEAD, and keeps the session going until they pass. A session
+// that edited none through the tools has nothing held. The checks are the jobs of lefthook.yml, by the same names.
 //
 // A session cannot be trapped here. The hook ends the session, and says so,
 // when (a) its 50-second budget runs out, (b) a check cannot run (a tool is not
@@ -17,17 +18,15 @@
 // (shown to the person) where the hook has something to say.
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { findRoot, readInput } from './io.mjs'
+import { findRoot, readEdited, readInput, sessionKey, stateDir } from './io.mjs'
 import { changedFiles, findBin, run } from '../../scripts/quality/hooks/lib.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const BUDGET_MS = Number(process.env.ALEPH_STOP_BUDGET_MS ?? 50_000)
 /** A failure that comes back this many times with no change is let through. */
 const MAX_TRIES = Number(process.env.ALEPH_STOP_MAX_TRIES ?? 3)
-const STATE_DIR = process.env.ALEPH_STOP_STATE_DIR ?? os.tmpdir()
 
 const say = (o) => process.stdout.write(JSON.stringify(o))
 const sha = (s) => createHash('sha1').update(s).digest('hex')
@@ -76,7 +75,9 @@ async function main() {
   const input = await readInput()
   const root = findRoot(input?.cwd ?? process.cwd())
   if (root === null) return
-  const changed = changedFiles(root)
+  // Only the files this session edited through the tools: another session's uncommitted work is not this one's to fix.
+  const mine = readEdited(input?.session_id, root)
+  const changed = changedFiles(root).filter((f) => mine.has(f))
   if (changed.length === 0) return
 
   const head = (await run('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim()
@@ -89,7 +90,7 @@ async function main() {
       }),
     ].join('\n'),
   )
-  const stateFile = path.join(STATE_DIR, `aleph-stop-gate-${sha(`${input?.session_id ?? 'none'}:${root}`).slice(0, 16)}.json`)
+  const stateFile = path.join(stateDir(), `aleph-stop-gate-${sessionKey(input?.session_id, root)}.json`)
   const state = readState(stateFile)
   if (state.passed === fingerprint) return
 

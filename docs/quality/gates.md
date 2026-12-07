@@ -318,9 +318,18 @@ memory; the names held, and what differed is below).
 | Event | Matcher | Script | What it does |
 | --- | --- | --- | --- |
 | `PreToolUse` | `Edit\|Write\|MultiEdit\|NotebookEdit\|Bash` | `pre-tool-use.mjs` | refuses what would loosen a gate |
-| `PostToolUse` | `Edit\|Write\|MultiEdit` | `post-edit.mjs` | ESLint, the Prettier check and the size ceiling on the file just written |
+| `PostToolUse` | `Edit\|Write\|MultiEdit` | `post-edit.mjs` | ESLint, the Prettier check and the size ceiling on the file just written; adds the file's path to the session's list of edited files (since 2026-12-07, for the Stop gate) |
 | `SessionStart`, `UserPromptSubmit`, `PreToolUse` (Bash, only a `git push`), `PostToolUse` (every tool, at most every 45 s) | `startup\|resume\|clear\|compact` for the first, none or `Bash` or `*` for the rest | `session-board.mjs` | not a gate: puts the session board's open notes in front of the session, all of them at its start and the new or changed ones after (since 2026-12-06, so the board's read-before-each-task rule no longer depends on a session remembering it) |
-| `Stop` | none | `stop-gate.mjs` | the ratchet (with `--skip-rises`, since 2026-12-06: a rise is judged at the commit, by its message, and an uncommitted one in a shared tree stopped sessions that had not made it) and the commit hook's checks on what changed since HEAD; keeps the session going until they pass |
+| `Stop` | none | `stop-gate.mjs` | the ratchet (with `--skip-rises`, since 2026-12-06: a rise is judged at the commit, by its message, and an uncommitted one in a shared tree stopped sessions that had not made it) and the commit hook's checks on the files this session edited that changed since HEAD (since 2026-12-07; a session that edited none through the tools holds nothing); keeps the session going until they pass |
+
+**The per-session list (since 2026-12-07).** `post-edit.mjs` appends each edited
+path, relative to the repository, to `aleph-stop-edited-<key>.txt` in the state
+folder of the Stop gate (`ALEPH_STOP_STATE_DIR`, the system's temporary folder
+by default). The key is the first 16 characters of the SHA-1 of the session id
+and the repository folder, the key of the gate's own state file, and both come
+from `.claude/hooks/io.mjs`. The Stop gate intersects the files changed since
+HEAD with that list and runs its checks on the result. Another session's
+uncommitted work in the same tree no longer fails this session's Stop.
 
 **The contract, as the reference states it.** A hook is `{"type": "command",
 "command": …, "timeout": <seconds>}` inside a matcher group; a matcher of letters,

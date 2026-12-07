@@ -15,6 +15,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 // @ts-expect-error: a plain JavaScript module with no declarations
+import { readEdited, recordEdit, sessionKey } from '../../.claude/hooks/io.mjs'
 import { bashVerdict, isProtected, PROTECTED_FILES, segments } from '../../.claude/hooks/gate-lib.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -228,6 +229,27 @@ describe('PostToolUse', () => {
     }
   }
 
+  it("adds the edited path, repo-relative, to the session's list for the Stop gate, whatever the file is", () => {
+    const state = mkdtempSync(path.join(tmpdir(), 'aleph-stop-state-'))
+    try {
+      const run = (file: string): void => {
+        hook('post-edit.mjs', { ...(input(file) as object), session_id: 'sx' }, { env: { ALEPH_STOP_STATE_DIR: state } })
+      }
+      run(path.join(root, 'docs/quality/gates.md'))
+      run(path.join(root, 'packages/api/src/index.ts'))
+      const before = process.env.ALEPH_STOP_STATE_DIR
+      process.env.ALEPH_STOP_STATE_DIR = state
+      try {
+        expect([...readEdited('sx', root)]).toEqual(['docs/quality/gates.md', 'packages/api/src/index.ts'])
+      } finally {
+        if (before === undefined) delete process.env.ALEPH_STOP_STATE_DIR
+        else process.env.ALEPH_STOP_STATE_DIR = before
+      }
+    } finally {
+      rmSync(state, { recursive: true, force: true })
+    }
+  }, 60_000)
+
   it('returns what remains of a seeded violation on stderr with exit 2', () => {
     const r = withSeed('export function f(x: any): unknown {\n  return x\n}\n', () => hook('post-edit.mjs', input(seed)))
     expect(r.status).toBe(2)
@@ -305,18 +327,60 @@ describe('Stop', () => {
     )
     return { status: r.status, out: r.stdout === '' ? null : (JSON.parse(r.stdout) as { decision?: string }), ms: Date.now() - t }
   }
+  /** What post-edit.mjs does for each edit: this session's list gets the path. */
+  const own = (dir: string, state: string, file: string, session = 's1'): void => {
+    const before = process.env.ALEPH_STOP_STATE_DIR
+    process.env.ALEPH_STOP_STATE_DIR = state
+    try {
+      recordEdit(session, dir, file)
+    } finally {
+      if (before === undefined) delete process.env.ALEPH_STOP_STATE_DIR
+      else process.env.ALEPH_STOP_STATE_DIR = before
+    }
+  }
   const LEAK = 'export const x = (1 as any) as number\n'
 
   it('lets a session end on a tree that has no change since HEAD, and on one whose changes pass', () => {
     const { dir, state } = repo()
     expect(stop(dir, state)).toMatchObject({ status: 0, out: null })
     write(dir, 'packages/a/src/more.ts', 'export const b = 2\n')
+    own(dir, state, 'packages/a/src/more.ts')
     expect(stop(dir, state).out?.decision).toBeUndefined()
   }, 60_000)
+
+  it("holds only the files this session edited: another session's violation, or no list at all, lets it end", () => {
+    const { dir, state } = repo()
+    write(dir, 'packages/a/src/theirs.ts', 'export const   t = 1;\n')
+    expect(stop(dir, state)).toMatchObject({ status: 0, out: null })
+    write(dir, 'packages/a/src/mine.ts', 'export const m = 1\n')
+    own(dir, state, 'packages/a/src/mine.ts')
+    expect(stop(dir, state).out).toBeNull()
+    own(dir, state, 'packages/a/src/theirs.ts', 's2')
+    expect(stop(dir, state, {}, 's1').out).toBeNull()
+    expect(stop(dir, state, {}, 's2').out?.decision).toBe('block')
+  }, 60_000)
+
+  it('keeps a list per session and checkout, under the key of the stop gate', () => {
+    const { dir, state } = repo()
+    own(dir, state, 'a.ts')
+    own(dir, state, 'b.ts', 's2')
+    const before = process.env.ALEPH_STOP_STATE_DIR
+    process.env.ALEPH_STOP_STATE_DIR = state
+    try {
+      expect([...readEdited('s1', dir)]).toEqual(['a.ts'])
+      expect([...readEdited('s2', dir)]).toEqual(['b.ts'])
+      expect(readEdited('s3', dir).size).toBe(0)
+    } finally {
+      if (before === undefined) delete process.env.ALEPH_STOP_STATE_DIR
+      else process.env.ALEPH_STOP_STATE_DIR = before
+    }
+    expect(sessionKey('s1', dir)).toHaveLength(16)
+  })
 
   it('keeps the session going on a seeded violation, with the finding as the reason, and lets it end once it is fixed', () => {
     const { dir, state } = repo()
     write(dir, 'packages/a/src/seed.ts', LEAK)
+    own(dir, state, 'packages/a/src/seed.ts')
     const r = stop(dir, state)
     expect(r.status).toBe(0)
     expect(r.out?.decision).toBe('block')
@@ -334,6 +398,7 @@ describe('Stop', () => {
     git(dir, 'add', '-A')
     git(dir, 'commit', '-q', '-m', 'suppressions')
     write(dir, 'eslint-suppressions.json', '{"packages/a/src/clean.ts":{"no-console":{"count":3}}}')
+    own(dir, state, 'eslint-suppressions.json')
     const r = stop(dir, state)
     expect(r.out?.decision).toBe('block')
     expect(r.out?.reason).toContain('no-console')
@@ -342,6 +407,7 @@ describe('Stop', () => {
   it('cannot trap a session: the same failure is let through after three tries, with a word to the person', () => {
     const { dir, state } = repo()
     write(dir, 'packages/a/src/seed.ts', LEAK)
+    own(dir, state, 'packages/a/src/seed.ts')
     const tries = [1, 2, 3].map(() => stop(dir, state).out?.decision)
     expect(tries).toEqual(['block', 'block', 'block'])
     const fourth = stop(dir, state)
@@ -353,6 +419,7 @@ describe('Stop', () => {
   it('cannot trap a session: a check cut off by the budget lets it end, and says what did not run', () => {
     const { dir, state } = repo()
     write(dir, 'packages/a/src/seed.ts', LEAK)
+    own(dir, state, 'packages/a/src/seed.ts')
     const r = stop(dir, state, { ALEPH_STOP_BUDGET_MS: '1' })
     expect(r.status).toBe(0)
     expect(r.out?.decision).toBeUndefined()
@@ -361,9 +428,12 @@ describe('Stop', () => {
   }, 60_000)
 
   it('cannot trap a session: a failure of the hook itself lets it end, and says so', () => {
-    const { dir } = repo()
+    const { dir, state } = repo()
     write(dir, 'packages/a/src/seed.ts', LEAK)
-    const r = stop(dir, path.join(dir, 'no-such-folder', 'nor-this'))
+    own(dir, state, 'packages/a/src/seed.ts')
+    // why: a folder where the state file belongs makes the write of it fail
+    mkdirSync(path.join(state, `aleph-stop-gate-${sessionKey('s1', dir)}.json`))
+    const r = stop(dir, state)
     expect(r.status).toBe(0)
     expect(r.out?.decision).toBeUndefined()
     expect(r.out?.systemMessage).toContain('the hook failed')
@@ -372,6 +442,7 @@ describe('Stop', () => {
   it('does not check a tree again that passed and has not changed since', () => {
     const { dir, state } = repo()
     write(dir, 'packages/a/src/more.ts', 'export const b = 2\n')
+    own(dir, state, 'packages/a/src/more.ts')
     stop(dir, state)
     const again = stop(dir, state)
     expect(again.out).toBeNull()

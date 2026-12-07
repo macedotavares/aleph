@@ -5,7 +5,7 @@
 // message the session reads (exit 2: Claude Code shows stderr to the model
 // after the tool has run). Nothing is rewritten here: a hook that changes the
 // file under the session makes its next edit fail. A clean file prints nothing.
-// Only TypeScript under packages/ is read; frozen violations (the suppressions) stay silent.
+// Every edited path joins this session's list for the Stop gate. Only TypeScript under packages/ is read; frozen violations (the suppressions) stay silent.
 //
 // Contract: input on stdin as JSON (`tool_input.file_path`, `cwd`); exit 0 with
 // no output for a clean file, exit 2 with the findings on stderr, any other
@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findRoot, readInput } from './io.mjs'
+import { findRoot, readInput, recordEdit } from './io.mjs'
 import { run } from '../../scripts/quality/hooks/lib.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -27,6 +27,8 @@ try {
   const root = findRoot(file)
   if (root === null) process.exit(0)
   const rel = path.relative(root, path.resolve(file)).split(path.sep).join('/')
+  // The Stop gate checks the files of this list only, so another session's uncommitted work does not fail this one.
+  if (!rel.startsWith('../')) recordEdit(input?.session_id, root, rel)
   if (!/^packages\/.*\.(ts|tsx)$/.test(rel) || rel.endsWith('.d.ts') || !fs.existsSync(path.join(root, rel))) process.exit(0)
 
   // The scripts come from the checkout the file is in when it has them, and from this one otherwise.
