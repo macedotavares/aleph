@@ -35,6 +35,7 @@ import {
   formatOrgFileLink,
   formatOrgLink,
   formatOrgWebLink,
+  present,
   settleHighlight,
   sortEmphasis,
   writeInline,
@@ -59,12 +60,11 @@ const ZWSP_RE = /\u200B/g
  * `serializeEditorDOM`. */
 function appendPieces(parent: Node, pieces: readonly LinkPiece[]): void {
   let k = 0
-  while (k < pieces.length) {
-    const em = pieces[k]!.em
+  for (let first = pieces[k]; first !== undefined; first = pieces[k]) {
+    const em = first.em
     const key = emphasisKey(em)
     const host = em.length === 0 ? parent : parent.appendChild(buildEmphasis(em))
-    for (; k < pieces.length && emphasisKey(pieces[k]!.em) === key; k++) {
-      const p = pieces[k]!
+    for (let p: LinkPiece | undefined = first; p !== undefined && emphasisKey(p.em) === key; p = pieces[++k]) {
       if (p.kind === 'text') appendLinkifiedText(host, p.text)
       else if (p.kind === 'code') host.appendChild(buildInlineCode(p.text, p.mark))
       else if (p.kind === 'file') host.appendChild(buildFileChip(p.path, p.label))
@@ -269,9 +269,9 @@ function syncRun(run: ChildNode[], caret: number | null): boolean {
   let wordEnd = -1
   if (caret !== null && caret >= 0 && caret <= text.length) {
     wordStart = caret
-    while (wordStart > 0 && !/\s/.test(text[wordStart - 1]!)) wordStart--
+    while (wordStart > 0 && !/\s/.test(text.charAt(wordStart - 1))) wordStart--
     wordEnd = caret
-    while (wordEnd < text.length && !/\s/.test(text[wordEnd]!)) wordEnd++
+    while (wordEnd < text.length && !/\s/.test(text.charAt(wordEnd))) wordEnd++
   }
   let at = 0
   const want = mergeText(splitUrlSegments(text).map(seg => {
@@ -284,11 +284,13 @@ function syncRun(run: ChildNode[], caret: number | null): boolean {
     kind: isAutoLink(n) ? 'url' as const : 'text' as const,
     value: n.textContent ?? '',
   })))
-  if (want.length === have.length && want.every((w, i) => w.kind === have[i]!.kind && w.value === have[i]!.value)) {
+  if (want.length === have.length && want.every((w, i) => w.kind === have[i]?.kind && w.value === have[i].value)) {
     return false
   }
-  const parent = run[0]!.parentNode!
-  const before = run[run.length - 1]!.nextSibling
+  const parent = run[0]?.parentNode
+  const lastNode = run[run.length - 1]
+  if (!parent || !lastNode) return false
+  const before = lastNode.nextSibling
   for (const n of run) n.remove()
   for (const seg of want) {
     parent.insertBefore(seg.kind === 'url' ? buildAutoLink(seg.value) : document.createTextNode(seg.value), before)
@@ -975,11 +977,15 @@ function readEditor(root: Node, points: readonly DomPoint[] = []): EditorRead {
     const zones = { before: newSink(), body: newSink(), after: newSink() }
     let zone: keyof typeof zones = 'before'
     const kids = Array.from(code.childNodes)
+    const head = kids[0]
+    const tail = kids[kids.length - 1]
     const shaped =
       !nested &&
+      head !== undefined &&
+      tail !== undefined &&
       kids.length >= 3 &&
-      isCodeMark(kids[0]!) && kids[0]!.textContent === '`' &&
-      isCodeMark(kids[kids.length - 1]!) && kids[kids.length - 1]!.textContent === '`' &&
+      isCodeMark(head) && head.textContent === '`' &&
+      isCodeMark(tail) && tail.textContent === '`' &&
       kids.slice(1, -1).every((n) => n.nodeType === Node.TEXT_NODE && !(n.textContent ?? '').includes(ZWSP))
     if (!shaped) canonical = false
     kids.forEach((child, ci) => {
@@ -1117,12 +1123,11 @@ function rebuildEditor(el: HTMLElement, pieces: readonly ReadPiece[], anchorAt =
   let anchor: Text | null = null
   let k = 0
   // A run of neighbours with the same styles in one `span.em` (E1).
-  while (k < pieces.length) {
-    const em = pieces[k]!.em
+  for (let first = pieces[k]; first !== undefined; first = pieces[k]) {
+    const em = first.em
     const key = emphasisKey(em)
     const host: Node = em.length === 0 ? fragment : fragment.appendChild(buildEmphasis(em))
-    for (; k < pieces.length && emphasisKey(pieces[k]!.em) === key; k++) {
-      const p = pieces[k]!
+    for (let p: ReadPiece | undefined = first; p !== undefined && emphasisKey(p.em) === key; p = pieces[++k]) {
       if (k === anchorAt) {
         anchor = document.createTextNode(ZWSP)
         host.appendChild(anchor)
@@ -1246,8 +1251,7 @@ function typedInText(read: EditorRead, event: Event | undefined, accepts: (data:
   const [start, end] = read.offsets
   if (start === undefined || start < 0 || start !== end) return null
   let base = 0
-  for (let k = 0; k < read.pieces.length; k++) {
-    const p = read.pieces[k]!
+  for (const [k, p] of read.pieces.entries()) {
     const len = visibleLength(p)
     if (p.kind === 'text' && start > base && start <= base + len) return { k, p, at: start - base, start }
     base += len
@@ -1285,8 +1289,7 @@ function swallowTypedSpace(el: HTMLElement, read: EditorRead, event: Event | und
   const [start, end] = read.offsets
   if (start !== kept.at + 1 || end !== start) return false
   let base = 0
-  for (let k = 0; k < read.pieces.length; k++) {
-    const p = read.pieces[k]!
+  for (const [k, p] of read.pieces.entries()) {
     const len = visibleLength(p)
     if (p.kind === 'text' && kept.at - 1 >= base && start <= base + len) {
       const from = kept.at - 1 - base
@@ -1321,15 +1324,16 @@ function closeTypedEmphasis(el: HTMLElement, read: EditorRead, event: Event | un
   const span = emphasisClosedAt(p.text, at)
   if (span === null) return false
   const m = emphasisMark(span.em).length
+  const caret: ReadPiece = { kind: 'text', text: '\u200B', em: p.em }
   const parts: ReadPiece[] = [
     { kind: 'text', text: p.text.slice(0, span.start), em: p.em },
     { kind: 'text', text: p.text.slice(span.start + m, span.end - m), em: sortEmphasis([...p.em, span.em]) },
-    { kind: 'text', text: '\u200B', em: p.em },
+    caret,
     { kind: 'text', text: p.text.slice(span.end), em: p.em },
   ]
-  const kept = parts.filter((q, i) => i === 2 || (q.kind === 'text' && q.text !== ''))
+  const kept = parts.filter((q) => q === caret || (q.kind === 'text' && q.text !== ''))
   const pieces = [...read.pieces.slice(0, k), ...kept, ...read.pieces.slice(k + 1)]
-  const anchor = rebuildEditor(el, pieces, k + kept.indexOf(parts[2]!))
+  const anchor = rebuildEditor(el, pieces, k + kept.indexOf(caret))
   placeCaret(anchor)
   return true
 }
@@ -1388,8 +1392,8 @@ export function toggleEmphasis(el: HTMLElement, style: Emphasis): 'changed' | 'r
     let anchorAt = -1
     const pushChar = (u: Unit) => {
       const last = pieces[pieces.length - 1]
-      if (last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(u.em) && anchorAt !== pieces.length - 1) last.text += u.ch!
-      else pieces.push({ kind: 'text', text: u.ch!, em: u.em })
+      if (last?.kind === 'text' && emphasisKey(last.em) === emphasisKey(u.em) && anchorAt !== pieces.length - 1) last.text += u.ch ?? ''
+      else pieces.push({ kind: 'text', text: u.ch ?? '', em: u.em })
     }
     const anchor = () => {
       anchorAt = pieces.length
@@ -1406,8 +1410,8 @@ export function toggleEmphasis(el: HTMLElement, style: Emphasis): 'changed' | 'r
   }
 
   const picked = units.filter((u) => u.at < e && u.at + u.len > s)
-  while (picked.length > 0 && picked[0]!.ch !== null && /\s/u.test(picked[0]!.ch!)) picked.shift()
-  while (picked.length > 0 && picked[picked.length - 1]!.ch !== null && /\s/u.test(picked[picked.length - 1]!.ch!)) picked.pop()
+  while (/\s/u.test(picked[0]?.ch ?? '')) picked.shift()
+  while (/\s/u.test(picked.at(-1)?.ch ?? '')) picked.pop()
   const judged = style === 'highlight' ? picked.filter((u) => !isAtom(u.piece)) : picked
   if (judged.length === 0) return 'refused'
   const on = !judged.every((u) => u.em.includes(style))
@@ -1457,7 +1461,7 @@ export function anchorComposition(el: HTMLElement): void {
     const len = node.textContent?.length ?? 0
     if (isInlineCode(node)) {
       const code = node as HTMLElement
-      const host = code.parentNode!
+      const host = present(code.parentNode, 'a parent')
       const prev = code.previousSibling
       const textBefore = prev?.nodeType === Node.TEXT_NODE && (prev.textContent ?? '').replace(ZWSP_RE, '') !== ''
       let parent: Node | null = null
@@ -1588,8 +1592,8 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
   } else {
     if (units.some((u) => u.kind === 'island' && u.at < e && u.at + u.len > s)) return 'refused'
     picked = chars.filter((c) => c.at >= s && c.at < e)
-    while (picked.length > 0 && /\s/u.test(picked[0]!.ch)) picked.shift()
-    while (picked.length > 0 && /\s/u.test(picked[picked.length - 1]!.ch)) picked.pop()
+    while (/\s/u.test(picked[0]?.ch ?? '')) picked.shift()
+    while (/\s/u.test(picked.at(-1)?.ch ?? '')) picked.pop()
     if (picked.length === 0) return 'refused'
   }
   const makeCode = !picked.every((c) => c.code)
@@ -1602,7 +1606,7 @@ export function toggleInlineCode(el: HTMLElement): 'changed' | 'refused' {
   if (s === e) {
     selectOffsets(el, s - 1, s - 1)
   } else {
-    selectOffsets(el, newAt.get(picked[0]!)!, newAt.get(picked[picked.length - 1]!)! + 1)
+    selectOffsets(el, Number(newAt.get(present(picked[0]))), Number(newAt.get(present(picked.at(-1)))) + 1)
   }
   return 'changed'
 }
@@ -1630,9 +1634,9 @@ export function clearFormatting(el: HTMLElement): 'changed' | 'refused' {
   const { pieces, newAt } = piecesOfUnits(units, (u) => u.mark)
   rebuildEditor(el, settleHighlight(pieces, isAtom))
   syncAutoLinks(el, null)
-  const first = picked[0]!
-  const last = picked[picked.length - 1]!
-  selectOffsets(el, newAt.get(first)!, newAt.get(last)! + (last.kind === 'island' ? last.len : 1))
+  const first = present(picked[0])
+  const last = present(picked.at(-1))
+  selectOffsets(el, Number(newAt.get(first)), Number(newAt.get(last)) + (last.kind === 'island' ? last.len : 1))
   return 'changed'
 }
 
@@ -1646,9 +1650,9 @@ export function selectWebLinkAround(el: HTMLElement): { href: string; label: str
   if (holder === null) return null
   const links = holder.querySelectorAll<HTMLElement>('.web-link')
   if (links.length !== 1 || holder.querySelector('.inline-link, .file-chip, .auto-link') !== null) return null
-  const link = links[0]!
+  const link = present(links[0])
   if ((holder.textContent ?? '').replace(ZWSP_RE, '').trim() !== (link.textContent ?? '').trim()) return null
-  return { href: link.dataset['href']!, label: (link.textContent ?? '').replace(ZWSP_RE, '') }
+  return { href: link.dataset['href'] ?? '', label: (link.textContent ?? '').replace(ZWSP_RE, '') }
 }
 
 /**
@@ -1673,21 +1677,21 @@ export function linkSelection(el: HTMLElement, href: string): 'changed' | 'refus
     return 'changed'
   }
   const picked = units.filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
-  const blank = (u: Unit) => u.kind === 'char' && /\s/u.test(u.ch)
-  while (picked.length > 0 && blank(picked[0]!)) picked.shift()
-  while (picked.length > 0 && blank(picked[picked.length - 1]!)) picked.pop()
+  const blank = (u: Unit | undefined) => u?.kind === 'char' && /\s/u.test(u.ch)
+  while (blank(picked[0])) picked.shift()
+  while (blank(picked.at(-1))) picked.pop()
   if (picked.length === 0) return 'refused'
   if (picked.some((u) => (u.kind === 'island' ? u.piece.kind !== 'web' : u.code))) return 'refused'
   const emOf = (u: Unit) => (u.kind === 'char' ? u.em : u.piece.em)
   const label = picked.map((u) => (u.kind === 'char' ? u.ch : pieceText(u.piece))).join('').replace(ZWSP_RE, '')
   const em = EMPHASES.filter((style) => picked.every((u) => emOf(u).includes(style)))
-  const link: Unit = { kind: 'island', piece: { kind: 'web', href, label, em }, at: picked[0]!.at, len: label.length }
-  const first = units.indexOf(picked[0]!)
-  const last = units.indexOf(picked[picked.length - 1]!)
+  const link: Unit = { kind: 'island', piece: { kind: 'web', href, label, em }, at: present(picked[0]).at, len: label.length }
+  const first = units.indexOf(present(picked[0]))
+  const last = units.indexOf(present(picked.at(-1)))
   const { pieces, newAt } = piecesOfUnits([...units.slice(0, first), link, ...units.slice(last + 1)], (u) => u.mark)
   rebuildEditor(el, settleHighlight(pieces, isAtom))
   syncAutoLinks(el, null)
-  const at = newAt.get(link)!
+  const at = Number(newAt.get(link))
   selectOffsets(el, at, at + label.length)
   return 'changed'
 }
@@ -1723,9 +1727,9 @@ export function selectionStyles(el: HTMLElement): { em: Emphasis[]; code: boolea
   if (reading === null) return null
   const { read, s, e } = reading
   const picked = charUnits(read.pieces).filter((u) => u.at < e && u.at + (u.kind === 'island' ? u.len : 1) > s)
-  const blank = (u: Unit) => u.kind === 'char' && /\s/u.test(u.ch)
-  while (picked.length > 0 && blank(picked[0]!)) picked.shift()
-  while (picked.length > 0 && blank(picked[picked.length - 1]!)) picked.pop()
+  const blank = (u: Unit | undefined) => u?.kind === 'char' && /\s/u.test(u.ch)
+  while (blank(picked[0])) picked.shift()
+  while (blank(picked.at(-1))) picked.pop()
   if (picked.length === 0) return { em: [], code: false }
   const emOf = (u: Unit) => (u.kind === 'char' ? u.em : u.piece.em)
   const em = EMPHASES.filter((style) => {
@@ -1869,10 +1873,10 @@ function locateVisibleOffset(
     } else {
       const len = (node.textContent ?? '').length
       if (remaining === 0) {
-        return positionBefore(node)
+        return positionBeside(node, 0)
       }
       if (remaining < len) {
-        return positionAfter(node)
+        return positionBeside(node, 1)
       }
       remaining -= len
     }
@@ -1880,16 +1884,10 @@ function locateVisibleOffset(
   return { node: root, offset: root.childNodes.length }
 }
 
-function positionBefore(node: Node): { node: Node; offset: number } {
-  const parent = node.parentNode!
-  const idx = Array.from(parent.childNodes).indexOf(node as ChildNode)
-  return { node: parent, offset: idx }
-}
-
-function positionAfter(node: Node): { node: Node; offset: number } {
-  const parent = node.parentNode!
-  const idx = Array.from(parent.childNodes).indexOf(node as ChildNode)
-  return { node: parent, offset: idx + 1 }
+/** The position before `node` (`past` 0) or after it (1), in its parent. */
+function positionBeside(node: Node, past: 0 | 1): { node: Node; offset: number } {
+  const parent = present(node.parentNode, 'a parent')
+  return { node: parent, offset: Array.from(parent.childNodes).indexOf(node as ChildNode) + past }
 }
 
 // ---------------------------------------------------------------------------
