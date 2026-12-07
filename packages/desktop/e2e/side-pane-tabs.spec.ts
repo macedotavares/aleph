@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Locator, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { centreBelow, elementInk, inkIn, textInk, type Ink } from './ink.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-21 Sat 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -59,7 +60,7 @@ async function inkOf(page: Page, el: Locator): Promise<Ink> {
   try {
     return await elementInk(page, el, 0)
   } catch {
-    const b = (await el.boundingBox())!
+    const b = present(await el.boundingBox())
     const ink = await inkIn(page, b, 25)
     if (ink === null) throw new Error('the element draws nothing')
     return ink
@@ -84,7 +85,7 @@ test('one thing alone shows today\'s bar; Connect\'s names the tool alone, its Ã
     await expect(side(page).locator('.side-pane-bar')).toHaveText('Connect')
     await expect(side(page).locator('.titlebar-tabs')).toHaveCount(0)
     const close = side(page).getByRole('button', { name: 'Close Connect' })
-    expect((await close.boundingBox())!.width).toBeGreaterThanOrEqual(31.5)
+    expect(present(await close.boundingBox()).width).toBeGreaterThanOrEqual(31.5)
   } finally {
     await ws.close()
   }
@@ -165,10 +166,10 @@ test('a tab behind takes no drop: a row dragged over Connect leaves the page und
     await openToSide(page, 'Project')
     await expect(side(page).locator('.hoist-title').last()).toHaveText('Project')
     // Where the page's own row stands, which Connect then covers.
-    const step = (await row(side(page), 'A step').boundingBox())!
+    const step = present(await row(side(page), 'A step').boundingBox())
     await connectOn(page, 'Notes')
 
-    const bullet = (await row(main(page), 'Notes').locator('.outline-item-bullet').first().boundingBox())!
+    const bullet = present(await row(main(page), 'Notes').locator('.outline-item-bullet').first().boundingBox())
     await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
     await page.mouse.down()
     await page.mouse.move(step.x + step.width / 2, step.y + step.height - 3, { steps: 12 })
@@ -200,10 +201,10 @@ test('a long name ends in an ellipsis in a 320 px pane, whole on hover', async (
     const first = strip(page).first()
     expect(await first.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
     await expect(first).toHaveAttribute('title', LONG)
-    const paneRight = (await side(page).boundingBox())!.x + (await side(page).boundingBox())!.width
+    const paneRight = present(await side(page).boundingBox()).x + present(await side(page).boundingBox()).width
     const tabs = side(page).locator('.titlebar-tab')
     for (let i = 0; i < 2; i++) {
-      const b = (await tabs.nth(i).boundingBox())!
+      const b = present(await tabs.nth(i).boundingBox())
       expect(b.width).toBeGreaterThanOrEqual(64)
       expect(b.x + b.width).toBeLessThanOrEqual(paneRight)
     }

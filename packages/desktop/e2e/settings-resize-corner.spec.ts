@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test'
 import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { inkIn } from './ink.js'
+import { present } from '@aleph/shared'
 
 for (const theme of ['light', 'dark']) {
   test(`settings window corner draws no grip and still resizes (${theme})`, async () => {
@@ -17,7 +18,7 @@ for (const theme of ['light', 'dark']) {
       const pane = page.locator('.settings-pane')
       await expect(pane).toBeVisible()
       await pane.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
-      const box = (await pane.boundingBox())!
+      const box = present(await pane.boundingBox())
       // Read off a device-scale screenshot of the grip: its lines run 2 to 8px
       // in from the corner. The rounded edge (radius ~12px) crosses the 4 to
       // 9px square at most 6px in on the diagonal, so any ink reaching further
@@ -34,7 +35,7 @@ for (const theme of ['light', 'dark']) {
       await page.mouse.down()
       await page.mouse.move(box.x + box.width - 3 + 40, box.y + box.height - 3 + 30, { steps: 5 })
       await page.mouse.up()
-      const after = (await pane.boundingBox())!
+      const after = present(await pane.boundingBox())
       expect(after.width).toBeGreaterThan(box.width + 10)
     } finally {
       await ws.close()

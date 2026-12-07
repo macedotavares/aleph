@@ -11,7 +11,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { joinFolder, namedByLayout, splitText } from '@aleph/org'
-import { hostTimeZone } from '@aleph/shared'
+import { hostTimeZone, present } from '@aleph/shared'
 import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
 import { quitApp } from '../test-support/quit-app.js'
 
@@ -739,7 +739,7 @@ export function workspaceHash(dir: string): string {
       .digest('hex')
   const files = workspaceFiles(dir)
   const hash = createHash('sha256')
-  for (const path of [...files.keys()].sort()) hash.update(`${path} ${blob(files.get(path)!)}\n`)
+  for (const path of [...files.keys()].sort()) hash.update(`${path} ${blob(present(files.get(path)))}\n`)
   return hash.digest('hex')
 }
 

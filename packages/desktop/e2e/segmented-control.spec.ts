@@ -7,6 +7,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { present } from '@aleph/shared'
 
 /** The mark's left edge in each frame from now until `pick` has settled. */
 async function slide(page: Page, pick: string): Promise<number[]> {
@@ -44,16 +45,16 @@ test('a segmented control stands as tall as a dropdown, and its mark slides to a
     // Its frames pass between the two options: it travels.
     const wide = page.getByRole('radio', { name: 'Wide' })
     const sliding = await slide(page, 'Wide')
-    const start = sliding[0]!
-    const end = sliding.at(-1)!
-    expect(end).toBeCloseTo((await wide.boundingBox())!.x, 0)
+    const start = present(sliding[0])
+    const end = present(sliding.at(-1))
+    expect(end).toBeCloseTo(present(await wide.boundingBox()).x, 0)
     expect(sliding.filter((x) => x > start + 1 && x < end - 1).length).toBeGreaterThan(2)
 
     // Reduced motion: from one option to the other with nothing between.
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const jumping = await slide(page, 'Full')
-    const from = jumping[0]!
-    const to = jumping.at(-1)!
+    const from = present(jumping[0])
+    const to = present(jumping.at(-1))
     expect(to).toBeGreaterThan(from)
     expect(jumping.filter((x) => x > from + 1 && x < to - 1)).toEqual([])
   } finally {

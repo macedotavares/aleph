@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -82,9 +83,9 @@ test('Enter after a fresh pill-only row leaves the pill where it is', async () =
     // No stand-in was left for it.
     expect(frames.every((f) => f.standins === 0)).toBe(true)
     // And it did become the node's placement: the wrapper went.
-    const last = frames[frames.length - 1]!.pill!
+    const last = present(present(frames[frames.length - 1]).pill)
     expect(last.blockId).toBe(GASPAR)
-    expect(frames[0]!.pill!.blockId).not.toBe(GASPAR)
+    expect(present(present(frames[0]).pill).blockId).not.toBe(GASPAR)
     // The new row sits under it, with the caret.
     await expect(page.locator('.block-editor-input:focus')).toHaveText('')
   } finally {

@@ -12,6 +12,7 @@
 import { expect, test } from '@playwright/test'
 import { launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 /** A token's resolved colour, as the page would paint it. */
 async function resolved(page: Page, token: string): Promise<string> {
@@ -36,7 +37,7 @@ async function pressStrip(page: Page, name: string, at: number): Promise<void> {
   // The pane scrolls: the colours sit below its first screen, so bring the
   // strip up before pressing on its pixels.
   await strip.scrollIntoViewIfNeeded()
-  const box = (await strip.boundingBox())!
+  const box = present(await strip.boundingBox())
   await page.mouse.click(box.x + Math.max(1, Math.min(box.width - 1, box.width * at)), box.y + box.height / 2)
 }
 
@@ -164,15 +165,15 @@ test.describe('settings appearance', () => {
       const list = page.locator('.settings-pane-nav-list')
       const first = list.locator('.sidebar-item').first()
       const close = page.getByRole('button', { name: 'Close settings' })
-      const tall = (await first.boundingBox())!
-      const box = (await list.boundingBox())!
+      const tall = present(await first.boundingBox())
+      const box = present(await list.boundingBox())
       expect(Math.round(tall.x - box.x)).toBe(8)
       expect(Math.round(box.x + box.width - (tall.x + tall.width))).toBe(11)
       // Too short for its rows: it scrolls, the rows as wide as before.
       await page.evaluate(() => { (document.querySelector('.settings-pane') as HTMLElement).style.height = '400px' })
       await expect.poll(() => list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
-      expect((await first.boundingBox())!.width).toBe(tall.width)
-      const lights = (await close.boundingBox())!
+      expect(present(await first.boundingBox()).width).toBe(tall.width)
+      const lights = present(await close.boundingBox())
       await list.evaluate((el) => { el.scrollTop = el.scrollHeight })
       await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
       expect(await close.boundingBox()).toEqual(lights)
@@ -206,7 +207,7 @@ test.describe('settings appearance', () => {
         ctx.fillRect(0, 0, 1, 1)
         return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)]
       })
-      expect(Math.max(r!, g!, b!) - Math.min(r!, g!, b!)).toBeGreaterThan(10)
+      expect(Math.max(present(r), present(g), present(b)) - Math.min(present(r), present(g), present(b))).toBeGreaterThan(10)
     } finally {
       await ws.close()
     }
@@ -259,16 +260,16 @@ test.describe('settings appearance', () => {
       // grows from 0.97 over `base`, and these checks can all pass within a
       // frame of it mounting, so a box read mid-growth is off by up to 11px.
       await pane.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
-      const before = (await pane.boundingBox())!
+      const before = present(await pane.boundingBox())
       const header = page.locator('.settings-pane-toolbar')
-      const hb = (await header.boundingBox())!
+      const hb = present(await header.boundingBox())
       await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2)
       await page.mouse.down()
       await page.mouse.move(hb.x + hb.width / 2 - 120, hb.y + hb.height / 2 + 60, { steps: 4 })
       await page.mouse.up()
       // The centred start sits on a fractional x, so the move lands within a
       // couple of pixels of the gesture.
-      const after = (await pane.boundingBox())!
+      const after = present(await pane.boundingBox())
       expect(Math.abs(after.x - before.x + 120)).toBeLessThan(4)
       expect(Math.abs(after.y - before.y - 60)).toBeLessThan(4)
 
@@ -325,18 +326,18 @@ test.describe('settings appearance', () => {
 
       // One page across the change: a section that fits, then grown past the
       // window, as a page grows when a switch shows the rows under it.
-      const fits = seen.find((s) => !s.scrolls)!
+      const fits = present(seen.find((s) => !s.scrolls))
       await rows.filter({ hasText: fits.name }).click()
       await expect(page.locator('.settings-pane-title')).toHaveText(fits.name)
       const control = page.locator('.settings-pane-content .settings-item-control').first()
-      const before = (await control.boundingBox())!
+      const before = present(await control.boundingBox())
       await pane.evaluate((el) => {
         const sheet = el.querySelector('.settings-pane-content .settings-page') as HTMLElement
         // Taller than any window: the page scrolls whatever the pane's height.
         sheet.style.minHeight = '2000px'
       })
       expect((await read()).scrolls).toBe(true)
-      const after = (await control.boundingBox())!
+      const after = present(await control.boundingBox())
       expect(after.x).toBeCloseTo(before.x, 1)
       expect(after.width).toBeCloseTo(before.width, 1)
     } finally {

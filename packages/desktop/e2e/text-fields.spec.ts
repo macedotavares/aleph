@@ -24,6 +24,7 @@ import { colourDistance, elementInk, inkIn, mainColour, oklabLightness, type Rgb
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
 import { waitForGraph } from './graph.js'
 import { pdfOf } from './pdf-fixture.js'
+import { present } from '@aleph/shared'
 
 const THEMES = ['light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
@@ -67,7 +68,7 @@ async function farthest(page: Page, area: { x: number; y: number; width: number;
     for (let i = 0; i < data.length; i += 4) out.push([data[i]!, data[i + 1]!, data[i + 2]!])
     return out
   }, png.toString('base64'))
-  let best = pixels[0]!
+  let best = present(pixels[0])
   let far = -1
   for (const p of pixels) {
     const k = d(p, from)
@@ -112,15 +113,15 @@ async function diagonalEdge(page: Page, box: { x: number; y: number }): Promise<
     }
     return [scale, ...out]
   }, { b64: png.toString('base64'), inside: 2 + (box.x - Math.floor(box.x)) + 6 })
-  const scale = along[0]!
+  const scale = present(along[0])
   const samples = along.slice(1)
   let top = 0
   samples.forEach((v, k) => {
-    if (v > samples[top]!) top = k
+    if (v > present(samples[top])) top = k
   })
   const near = [top - 1, top, top + 1].filter((k) => k >= 0 && k < samples.length)
-  const weight = near.reduce((sum, k) => sum + samples[k]!, 0)
-  const centre = near.reduce((sum, k) => sum + (k + 0.5) * samples[k]!, 0) / weight
+  const weight = near.reduce((sum, k) => sum + present(samples[k]), 0)
+  const centre = near.reduce((sum, k) => sum + (k + 0.5) * present(samples[k]), 0) / weight
   // On the diagonal a pixel step is one in x as in y.
   return centre / scale - (box.x - x0)
 }
@@ -174,7 +175,7 @@ interface Look {
 }
 
 async function look(page: Page, box: Locator): Promise<Look> {
-  const b = (await box.boundingBox())!
+  const b = present(await box.boundingBox())
   const fill = await mainColour(page, { x: b.x + b.width * 0.8, y: b.y + b.height * 0.3, width: b.width * 0.15, height: b.height * 0.4 })
   const edge = await farthest(page, { x: b.x - 1, y: b.y + b.height * 0.35, width: 3, height: b.height * 0.3 }, fill)
   const ring = await mainColour(page, { x: b.x + b.width * 0.6, y: b.y - 3, width: b.width * 0.2, height: 2 })
@@ -199,14 +200,14 @@ async function cornersOf(page: Page, field: Field): Promise<Corner[]> {
     await field.input.focus()
     await page.waitForTimeout(300)
     const radius = await field.box.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
-    out.push({ key: `${theme}-${field.size}`, name: field.name, at: await diagonalEdge(page, (await field.box.boundingBox())!), radius: parseFloat(radius) })
+    out.push({ key: `${theme}-${field.size}`, name: field.name, at: await diagonalEdge(page, present(await field.box.boundingBox())), radius: parseFloat(radius) })
   }
   return out
 }
 
 async function shot(page: Page, field: Field, theme: Theme, state: string): Promise<void> {
   if (SHOTS === undefined) return
-  const b = (await field.box.boundingBox())!
+  const b = present(await field.box.boundingBox())
   const png = await page.screenshot({
     clip: { x: Math.max(0, b.x - 12), y: Math.max(0, b.y - 12), width: b.width + 24, height: b.height + 24 },
     scale: 'device',
@@ -226,10 +227,10 @@ async function checkField(page: Page, field: Field): Promise<void> {
     await page.waitForTimeout(300)
 
     // 1. Size and corner.
-    const b = (await box.boundingBox())!
+    const b = present(await box.boundingBox())
     // The bar's own height is its row's, 56 under the modal's edge; the modal also holds its results.
     const height = { regular: 28, large: 32, bar: 56 }[field.size]
-    const tall = field.size === 'bar' ? (await page.locator('.global-search-input-row').boundingBox())!.height : b.height
+    const tall = field.size === 'bar' ? present(await page.locator('.global-search-input-row').boundingBox()).height : b.height
     expect(Math.abs(tall - height), `${label}: height ${tall}`).toBeLessThanOrEqual(0.5)
     const token = { regular: 'sm', large: 'md', bar: 'lg' }[field.size] as 'sm' | 'md' | 'lg'
     const radius = await box.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
@@ -269,12 +270,12 @@ async function checkField(page: Page, field: Field): Promise<void> {
       await page.addStyleTag({ content: '.drawn-caret { visibility: hidden !important } input { caret-color: transparent !important }' })
       await input.fill('HELLO 28')
       await page.waitForTimeout(200)
-      const ib = (await input.boundingBox())!
+      const ib = present(await input.boundingBox())
       const text = await inkIn(page, { x: ib.x + 1, y: ib.y + 3, width: Math.min(ib.width - 2, 70), height: ib.height - 6 })
       expect(text, `${label}: the typed text draws`).not.toBeNull()
       const icon = await elementInk(page, box.locator('.input-box-icon'), 0)
-      const gap = Math.abs((icon.top + icon.bottom) / 2 - (text!.top + text!.bottom) / 2)
-      console.log(`${label}: magnifier centre ${((icon.top + icon.bottom) / 2).toFixed(2)}, capitals ${((text!.top + text!.bottom) / 2).toFixed(2)}`)
+      const gap = Math.abs((icon.top + icon.bottom) / 2 - (present(text).top + present(text).bottom) / 2)
+      console.log(`${label}: magnifier centre ${((icon.top + icon.bottom) / 2).toFixed(2)}, capitals ${((present(text).top + present(text).bottom) / 2).toFixed(2)}`)
       expect(gap, `${label}: the magnifier's ink centre against the capitals' centre`).toBeLessThanOrEqual(0.75)
       await input.fill('')
     }

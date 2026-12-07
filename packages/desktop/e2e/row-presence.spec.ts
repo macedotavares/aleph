@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-05 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -98,7 +99,7 @@ async function open(): Promise<{ ws: Workspace; page: Page }> {
 /** No row's top moves by more than `px` between two frames. */
 function noJumps(frames: Frame[], text: string, px = 8) {
   const tops = frames.map((f) => rowIn(f, text)?.top).filter((t): t is number => t !== undefined)
-  for (let i = 1; i < tops.length; i++) expect(Math.abs(tops[i]! - tops[i - 1]!), `${text}: ${tops.join(',')}`).toBeLessThanOrEqual(px)
+  for (let i = 1; i < tops.length; i++) expect(Math.abs(present(tops[i]) - present(tops[i - 1])), `${text}: ${tops.join(',')}`).toBeLessThanOrEqual(px)
 }
 
 test.describe('rows arrive and leave', () => {
@@ -107,26 +108,26 @@ test.describe('rows arrive and leave', () => {
     try {
       await caretAt(page, 'Charlie', 'end')
       const entering = await record(page, 450, () => page.keyboard.press('Enter'))
-      const firstWithNew = entering.find((f) => f.rows.length === 6)!
+      const firstWithNew = present(entering.find((f) => f.rows.length === 6))
       expect(firstWithNew, JSON.stringify(entering.map(texts))).toBeDefined()
-      const fresh = firstWithNew.rows.find((r) => r.text === '')!
+      const fresh = present(firstWithNew.rows.find((r) => r.text === ''))
       expect(fresh.opacity).toBeLessThan(0.6)
-      expect(entering[entering.length - 1]!.rows.find((r) => r.text === '')!.opacity).toBe(1)
+      expect(present(present(entering[entering.length - 1]).rows.find((r) => r.text === '')).opacity).toBe(1)
       noJumps(entering, 'Delta four', 12)
 
       await page.waitForTimeout(200)
-      const before = rowIn(entering[entering.length - 1]!, 'Delta four')!.top
+      const before = present(rowIn(present(entering[entering.length - 1]), 'Delta four')).top
       const leaving = await record(page, 600, () => page.keyboard.press('Backspace'))
       // The row is gone from every lookup at once; a stand-in holds its place.
       const firstGone = leaving.findIndex((f) => f.rows.length === 5)
       expect(firstGone).toBeGreaterThanOrEqual(0)
-      expect(leaving[firstGone]!.standIns.length).toBe(1)
-      expect(rowIn(leaving[firstGone]!, 'Delta four')!.top).toBe(before)
+      expect(present(leaving[firstGone]).standIns.length).toBe(1)
+      expect(present(rowIn(present(leaving[firstGone]), 'Delta four')).top).toBe(before)
       // The rows below rise with it, frame by frame, and it goes.
       noJumps(leaving, 'Delta four')
-      const last = leaving[leaving.length - 1]!
+      const last = present(leaving[leaving.length - 1])
       expect(last.standIns).toEqual([])
-      expect(rowIn(last, 'Delta four')!.top).toBeLessThan(before - 20)
+      expect(present(rowIn(last, 'Delta four')).top).toBeLessThan(before - 20)
       expect(last.pictures).toBe(1)
     } finally {
       await ws.close()
@@ -161,9 +162,9 @@ test.describe('rows arrive and leave', () => {
 
       await page.waitForTimeout(200)
       const undoing = await record(page, 450, () => page.keyboard.press('ControlOrMeta+z'))
-      const back = undoing.find((f) => rowIn(f, 'Charlie') !== undefined)!
-      expect(rowIn(back, 'Charlie')!.opacity).toBeLessThan(0.6)
-      expect(rowIn(undoing[undoing.length - 1]!, 'Charlie')!.opacity).toBe(1)
+      const back = present(undoing.find((f) => rowIn(f, 'Charlie') !== undefined))
+      expect(present(rowIn(back, 'Charlie')).opacity).toBeLessThan(0.6)
+      expect(present(rowIn(present(undoing[undoing.length - 1]), 'Charlie')).opacity).toBe(1)
 
       await page.waitForTimeout(200)
       const redoing = await record(page, 600, () => page.keyboard.press('ControlOrMeta+Shift+z'))
@@ -182,12 +183,12 @@ test.describe('rows arrive and leave', () => {
       await page.locator('.block-editor-input', { hasText: /^Bravo one$/ }).click({ modifiers: ['ControlOrMeta'] })
       await page.waitForTimeout(150)
       const deleting = await record(page, 600, () => page.keyboard.press('Backspace'))
-      const gone = deleting.find((f) => rowIn(f, 'Bravo one') === undefined)!
+      const gone = present(deleting.find((f) => rowIn(f, 'Bravo one') === undefined))
       expect(texts(gone)).not.toContain('b1')
       // One stand-in, three rows high (Bravo, b1, b2), and one picture.
       expect(gone.standIns.length).toBe(1)
-      expect(gone.standIns[0]!).toBeGreaterThan(70)
-      expect(deleting[deleting.length - 1]!.pictures).toBe(1)
+      expect(present(gone.standIns[0])).toBeGreaterThan(70)
+      expect(present(deleting[deleting.length - 1]).pictures).toBe(1)
       // 83 px close on the row spring: up to ~14 px a frame at its fastest.
       noJumps(deleting, 'Charlie', 20)
     } finally {
@@ -208,7 +209,7 @@ test.describe('rows arrive and leave', () => {
         expect(texts(f).filter((t) => t === 'Delta four').length, JSON.stringify(texts(f))).toBeLessThanOrEqual(1)
       }
       expect(merging.some((f) => f.standIns.length === 1)).toBe(true)
-      expect(merging[merging.length - 1]!.pictures).toBe(0)
+      expect(present(merging[merging.length - 1]).pictures).toBe(0)
       // Echo's path isn't checked: the merge opens Bravo, whose children
       // grow on a fast-starting tween while Echo travels on the spring, so it
       // overshoots by about 16 px and settles.

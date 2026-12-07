@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -217,7 +218,7 @@ ${drawer('md300000-0000-4000-a000-000000000013')}`
     await page.waitForSelector('.sidebar-item-label', { timeout: 30_000 })
     await gotoSection(page, 'Notebook')
     const rowWith = (inner: string) => page.locator('.outline-item-row[data-row-key]', { has: page.locator(inner) }).first()
-    const left = async (selector: string, row: ReturnType<typeof rowWith>) => (await row.locator(selector).first().boundingBox())!.x
+    const left = async (selector: string, row: ReturnType<typeof rowWith>) => present(await row.locator(selector).first().boundingBox()).x
 
     await switchPreview(page, pills(page).first(), 'Show preview')
     await expect(page.locator('.web-embed-card')).toHaveCount(1)
@@ -467,7 +468,7 @@ ${drawer('md300000-0000-4000-a000-000000000052')}`
       })
       const mark = await inkIn(page, clip)
       expect(mark, theme).not.toBeNull()
-      expect(Math.abs(centreBelow(mark!, await textInk(page, row, 'READ'))), theme).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(centreBelow(present(mark), await textInk(page, row, 'READ'))), theme).toBeLessThanOrEqual(0.75)
     }
   } finally {
     await ws.close()

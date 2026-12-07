@@ -11,6 +11,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -79,14 +80,14 @@ test('opening and closing a result moves its child’s own result only with the 
     await bullet.click()
     let frames = await recording
     await expect(rowsOf(page, CHILD)).toHaveCount(2)
-    const opened = frames[frames.length - 1]!
+    const opened = present(frames[frames.length - 1])
     expect(opened.under, JSON.stringify(frames)).not.toBeNull()
-    const before = frames[0]!.result!
+    const before = present(present(frames[0]).result)
     for (const f of frames) {
       expect(f.result, JSON.stringify(frames)).not.toBeNull()
-      expect(f.result!, JSON.stringify(frames)).toBeGreaterThanOrEqual(Math.min(before, opened.result!) - 1)
-      expect(f.result!, JSON.stringify(frames)).toBeLessThanOrEqual(Math.max(before, opened.result!) + 1)
-      if (f.under !== null) expect(f.under, JSON.stringify(frames)).toBeLessThanOrEqual(opened.under! + 1)
+      expect(present(f.result), JSON.stringify(frames)).toBeGreaterThanOrEqual(Math.min(before, present(opened.result)) - 1)
+      expect(present(f.result), JSON.stringify(frames)).toBeLessThanOrEqual(Math.max(before, present(opened.result)) + 1)
+      if (f.under !== null) expect(f.under, JSON.stringify(frames)).toBeLessThanOrEqual(present(opened.under) + 1)
     }
 
     // Close: the copy goes, and the child's result moves only up with the
@@ -97,13 +98,13 @@ test('opening and closing a result moves its child’s own result only with the 
     await bullet.click()
     frames = await recording
     await expect(rowsOf(page, CHILD)).toHaveCount(1)
-    const closed = frames[frames.length - 1]!
+    const closed = present(frames[frames.length - 1])
     expect(closed.under, JSON.stringify(frames)).toBeNull()
-    const open = frames[0]!.result!
+    const open = present(present(frames[0]).result)
     for (const f of frames) {
       expect(f.result, JSON.stringify(frames)).not.toBeNull()
-      expect(f.result!, JSON.stringify(frames)).toBeGreaterThanOrEqual(Math.min(open, closed.result!) - 1)
-      expect(f.result!, JSON.stringify(frames)).toBeLessThanOrEqual(Math.max(open, closed.result!) + 1)
+      expect(present(f.result), JSON.stringify(frames)).toBeGreaterThanOrEqual(Math.min(open, present(closed.result)) - 1)
+      expect(present(f.result), JSON.stringify(frames)).toBeLessThanOrEqual(Math.max(open, present(closed.result)) + 1)
     }
   } finally {
     await ws.close()
@@ -138,8 +139,8 @@ test('a row Tab moves under an open result still slides there', async () => {
     const lefts = await recording
     await expect(rowsOf(page, KID_A).locator('xpath=..').locator(`.outline-item-row[data-row-block-id="${KID_B}"]`)).toHaveCount(1)
     // It travels: frames between where it stood and where it lands.
-    const from = lefts[0]!
-    const to = lefts[lefts.length - 1]!
+    const from = present(lefts[0])
+    const to = present(lefts[lefts.length - 1])
     expect(to - from, JSON.stringify(lefts)).toBeGreaterThan(10)
     expect(lefts.some((x) => x > from + 2 && x < to - 2), JSON.stringify(lefts)).toBe(true)
   } finally {

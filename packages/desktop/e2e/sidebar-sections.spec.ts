@@ -10,6 +10,7 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { centreBelow, elementInk, inkIn, pixelsDiffer, textInk } from './ink.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-16 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -31,11 +32,11 @@ test('Pinned folds from its head, its title in place, and stays folded across a 
     const chevron = head.locator('.sidebar-section-chevron')
     await page.mouse.move(600, 400)
     await expect(chevron).toHaveCSS('visibility', 'hidden')
-    const box = (await head.boundingBox())!
+    const box = present(await head.boundingBox())
     await page.mouse.move(box.x + 30, box.y + box.height / 2)
     await expect(chevron).toHaveCSS('visibility', 'visible')
     // The chevron at the head's right.
-    const mark = (await chevron.boundingBox())!
+    const mark = present(await chevron.boundingBox())
     expect(mark.x + mark.width).toBeGreaterThan(box.x + box.width - 16)
 
     const title = await page.locator('.sidebar-section-title', { hasText: 'Pinned' }).boundingBox()
@@ -175,7 +176,7 @@ test('the chevron folds the bottom group with one of its sections in view, which
     // Arriving at one of its sections opens it again: Home, then Back.
     await gotoSection(page, 'Notebook')
     await expect(library).toHaveCount(0)
-    const back = (await page.getByRole('button', { name: 'Back', exact: true }).boundingBox())!
+    const back = present(await page.getByRole('button', { name: 'Back', exact: true }).boundingBox())
     await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2)
     await expect(library).toBeVisible()
   } finally {
@@ -195,7 +196,7 @@ test('Settings stands across from the disclosure, the two glyphs on one line', a
       const r = el.getBoundingClientRect()
       return { x: r.left + el.clientLeft, width: el.clientWidth }
     })
-    const [f, s] = [(await fold.boundingBox())!, (await settings.boundingBox())!]
+    const [f, s] = [present(await fold.boundingBox()), present(await settings.boundingBox())]
     expect(Math.abs((f.x - side.x) - (side.x + side.width - (s.x + s.width)))).toBeLessThanOrEqual(0.5)
     await page.mouse.move(600, 300)
     for (const scheme of ['light', 'dark'] as const) {
@@ -227,24 +228,24 @@ ${drawer('00000000-0000-0000-0000-000000000006')}${ids.map((id, i) => `*** [[id:
     const lists = page.locator('.sidebar-lists')
     await expect(page.locator('.sidebar-outline .outline-item-row')).toHaveCount(60)
     const home = page.locator('.sidebar-sections .sidebar-item', { hasText: 'Notebook' })
-    const before = (await home.boundingBox())!.y
+    const before = present(await home.boundingBox()).y
     const scrolled = await lists.evaluate((el) => {
       el.scrollTop = 400
       return { top: el.scrollTop, overflows: el.scrollHeight > el.clientHeight }
     })
     expect(scrolled).toEqual({ top: 400, overflows: true })
     await page.waitForTimeout(100)
-    expect((await home.boundingBox())!.y).toBe(before)
+    expect(present(await home.boundingBox()).y).toBe(before)
     // The whole sidebar never scrolls; its lists do.
     expect(await page.locator('.sidebar-sections').evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
 
     // Pinned's head stays at the lists' top while its rows scroll, and they
     // fade out before they reach it (D112).
     const head = page.locator('.sidebar-lists .sidebar-section-head').first()
-    const listsTop = (await lists.boundingBox())!.y
-    expect(Math.abs((await head.boundingBox())!.y - listsTop)).toBeLessThanOrEqual(1)
+    const listsTop = present(await lists.boundingBox()).y
+    expect(Math.abs(present(await head.boundingBox()).y - listsTop)).toBeLessThanOrEqual(1)
     // Its rows fade out before they reach it: none draws under the head.
-    const headBox = (await head.boundingBox())!
+    const headBox = present(await head.boundingBox())
     const under = await inkIn(page, { x: headBox.x + headBox.width * 0.55, y: headBox.y, width: headBox.width * 0.4, height: headBox.height })
     expect(under, 'ink under the head, right of its title').toBeNull()
     // At rest the first row draws whole: its ink as with no mask at all.
@@ -253,7 +254,7 @@ ${drawer('00000000-0000-0000-0000-000000000006')}${ids.map((id, i) => `*** [[id:
     const first = page.locator('.sidebar-outline .outline-item-row').first()
     const masked = await first.evaluate((el) => el.closest('.sidebar-section-body')!.getAnimations().length)
     expect(masked).toBeGreaterThan(0)
-    const clip = (await first.boundingBox())!
+    const clip = present(await first.boundingBox())
     const atRest = await page.screenshot({ clip })
     await page.addStyleTag({ content: '.sidebar-lists .sidebar-section-body { mask-image: none !important; }' })
     await page.waitForTimeout(200)

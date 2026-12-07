@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -44,7 +45,7 @@ test('a search node\'s task rows mount with their checkboxes, and their height n
     expect(frames.length, 'the result row showed').toBeGreaterThan(5)
     // The checkbox is there from the first frame the row is, and the row's
     // height never changes after that.
-    expect(frames[0]!.box, JSON.stringify(frames.slice(0, 5))).toBe(true)
+    expect(present(frames[0]).box, JSON.stringify(frames.slice(0, 5))).toBe(true)
     expect(new Set(frames.map((f) => f.height)).size, JSON.stringify(frames)).toBe(1)
   } finally {
     await ws.close()

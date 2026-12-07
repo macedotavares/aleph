@@ -14,6 +14,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-12-01 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -39,7 +40,7 @@ const overlayOf = (page: Page) =>
 async function rightOf(el: Locator): Promise<number> {
   const box = await el.boundingBox()
   expect(box).not.toBeNull()
-  return box!.x + box!.width
+  return present(box).x + present(box).width
 }
 
 test('the window’s controls stand at the top right, clear of the titlebar and the side pane’s ×', async () => {
@@ -84,7 +85,7 @@ const LOOK = process.platform === 'darwin' ? 'lights' : process.platform === 'wi
 async function boxOf(el: Locator): Promise<{ x: number; y: number; right: number; middle: number }> {
   const box = await el.boundingBox()
   expect(box).not.toBeNull()
-  return { x: box!.x, y: box!.y, right: box!.x + box!.width, middle: box!.y + box!.height / 2 }
+  return { x: present(box).x, y: present(box).y, right: present(box).x + present(box).width, middle: present(box).y + present(box).height / 2 }
 }
 
 test('the sidebar makes room for traffic lights on the Mac alone', async () => {

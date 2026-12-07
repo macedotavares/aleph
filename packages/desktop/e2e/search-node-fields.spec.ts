@@ -10,6 +10,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 import { valueLines } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-11 Sun 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -57,16 +58,16 @@ test("a tagged search node shows its fields above its setup, on its row and on i
     await expect(page.locator(`${rowScope} .property-table`)).toContainText('Phase 2')
     await expect(page.locator(`${rowScope} .search-setup-panel`)).toBeVisible()
     const onRow = await order(page, rowScope)
-    expect(onRow.props!).toBeLessThan(onRow.setup!)
-    expect(onRow.setup!).toBeLessThan(onRow.result!)
+    expect(present(onRow.props)).toBeLessThan(present(onRow.setup))
+    expect(present(onRow.setup)).toBeLessThan(present(onRow.result))
 
     await searchRow(page).locator('.outline-item-bullet').first().dblclick()
     await expect(page.locator('.hoist-title')).toHaveText('Open tasks')
     await expect(page.locator('.property-table')).toContainText('Phase 2')
     await expect(page.locator('.search-setup-panel')).toBeVisible()
     const onPage = await order(page, 'body')
-    expect(onPage.props!).toBeLessThan(onPage.setup!)
-    expect(onPage.setup!).toBeLessThan(onPage.result!)
+    expect(present(onPage.props)).toBeLessThan(present(onPage.setup))
+    expect(present(onPage.setup)).toBeLessThan(present(onPage.result))
   } finally {
     await ws.close()
   }

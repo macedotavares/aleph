@@ -3,6 +3,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { present } from '@aleph/shared'
 
 test('Cmd+1, 2, 3 open the sidebar sections, even from a row being edited', async () => {
   const ws = await launchWith(ONE_PROPERTY_ONE_TAG)
@@ -54,7 +55,7 @@ test('Cmd+Shift+1 opens Today, where Cmd+1 returns to the day left', async () =>
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Notebook')
     await page.keyboard.press('ControlOrMeta+1')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Calendar')
-    await expect(day).toHaveText(yesterday!)
+    await expect(day).toHaveText(present(yesterday))
 
     await page.keyboard.press('ControlOrMeta+2')
     await expect(page.locator('.sidebar-item--active .sidebar-item-label')).toHaveText('Notebook')

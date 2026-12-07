@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -679,7 +680,7 @@ test('a row made where a done task hides takes a position of its own', async () 
     }, id(30))
     expect(read.rows.map(([content]) => content)).toEqual(['Post office', 'Envelopes', 'Pharmacy'])
     expect(read.hidden).toHaveLength(1)
-    const envelopes = read.rows.find(([content]) => content === 'Envelopes')![1]
+    const envelopes = present(read.rows.find(([content]) => content === 'Envelopes'))[1]
     expect(read.hidden).not.toContain(envelopes)
   } finally {
     await ws.close()
@@ -717,7 +718,7 @@ test('a row tabbed into a closed row whose view hides its done tasks takes a pos
     }, id(40))
     expect(read.rows.map(([content]) => content)).toEqual(['Buy bread'])
     expect(read.hidden).toHaveLength(1)
-    expect(read.hidden).not.toContain(read.rows[0]![1])
+    expect(read.hidden).not.toContain(present(read.rows[0])[1])
   } finally {
     await ws.close()
   }

@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -69,7 +70,7 @@ test('the trail holds at the top, and grows by the title and the rows scrolled i
     // the page. A person's click scrolls nothing before it.
     const crumb = await trail(page).last().boundingBox()
     expect(crumb).not.toBeNull()
-    await page.mouse.click(crumb!.x + crumb!.width / 2, crumb!.y + crumb!.height / 2)
+    await page.mouse.click(present(crumb).x + present(crumb).width / 2, present(crumb).y + present(crumb).height / 2)
     await expect(trail(page)).toHaveText(['Notebook', 'Projects'])
     // The smooth scroll may still be moving when the trail first reads so:
     // wait for Aleph's row to rest, then hold it to where the code aims
@@ -119,7 +120,7 @@ test('a page with no path shows none at rest, and the title once it scrolls out'
     // before it.
     const crumb = await trail(page).first().boundingBox()
     expect(crumb).not.toBeNull()
-    await page.mouse.click(crumb!.x + crumb!.width / 2, crumb!.y + crumb!.height / 2)
+    await page.mouse.click(present(crumb).x + present(crumb).width / 2, present(crumb).y + present(crumb).height / 2)
     await expect.poll(() => page.locator('.app-main').evaluate((el) => el.scrollTop)).toBe(0)
     await expect(page.locator('.breadcrumb-bar')).toHaveCount(0)
   } finally {

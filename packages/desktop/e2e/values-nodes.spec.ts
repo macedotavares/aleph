@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { settingsRowLabels } from './field-settings.js'
 import { gotoSection, launchWith, openFieldFromTray, type Workspace, workspaceText } from './workspace.js'
 import { valueLinks } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -128,7 +129,7 @@ async function newMercury(ws: Workspace): Promise<string> {
   await page.keyboard.press('Enter')
   await expect(valueText(page)).toHaveText('Mercury')
   await expect.poll(() => named(launchDrawer(ws))?.[2]).toBe('Mercury')
-  return named(launchDrawer(ws))![1]!
+  return present(present(named(launchDrawer(ws)))[1])
 }
 
 test('Values · Nodes writes its search to build, lists what it finds, and survives a restart', async () => {
@@ -354,7 +355,7 @@ test('undoing a first pick, then clicking elsewhere before the caret returns, le
     await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
     expect(org(ws)).not.toContain('Mercury')
     const text = org(ws)
-    const launch = text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0]!
+    const launch = present(text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0])
     expect(launch).not.toMatch(/^\*+ $/m)
   } finally {
     await ws.close()
@@ -380,7 +381,7 @@ test('undoing a first pick, then clicking on no row before the caret returns, le
     await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
     expect(org(ws)).not.toContain('Mercury')
     const text = org(ws)
-    const launch = text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0]!
+    const launch = present(text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0])
     expect(launch).not.toMatch(/^\*+ $/m)
   } finally {
     await ws.close()
@@ -416,7 +417,7 @@ test('undoing a first pick, then opening another page within 250 ms, leaves no e
     await expect.poll(() => launchDrawer(ws)).not.toContain(':project:')
     expect(org(ws)).not.toContain('Mercury')
     const text = org(ws)
-    const launch = text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0]!
+    const launch = present(text.slice(text.indexOf(':ID: tv000000-0000-4000-a000-000000000010')).split(/^\*\*\* /m)[0])
     expect(launch).not.toMatch(/^\*+ $/m)
   } finally {
     await ws.close()

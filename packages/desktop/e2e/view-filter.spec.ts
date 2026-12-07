@@ -14,6 +14,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { centreBelow, textInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -133,14 +134,14 @@ test('the panel opens wide with its filter, Sort and Group on one line, Complete
     await openView(page)
     let b = await boxes(page)
     expect(b.filter).not.toBeNull()
-    expect(b.panel!.right - b.panel!.left).toBeGreaterThanOrEqual(600)
+    expect(present(b.panel).right - present(b.panel).left).toBeGreaterThanOrEqual(600)
     // One line, the sort's direction shown too.
     await expect(page.locator('.view-panel').getByRole('radiogroup', { name: 'Sort direction' })).toBeVisible()
-    expect(Math.abs(b.sort!.mid - b.group!.mid)).toBeLessThanOrEqual(1)
+    expect(Math.abs(present(b.sort).mid - present(b.group).mid)).toBeLessThanOrEqual(1)
     // Completed follows on the line, wrapping to the next where this one is full.
-    expect(b.completed!.right).toBeLessThanOrEqual(b.panel!.right)
-    expect(b.panel!.left).toBeGreaterThanOrEqual(b.area.left)
-    expect(b.panel!.right).toBeLessThanOrEqual(b.area.right)
+    expect(present(b.completed).right).toBeLessThanOrEqual(present(b.panel).right)
+    expect(present(b.panel).left).toBeGreaterThanOrEqual(b.area.left)
+    expect(present(b.panel).right).toBeLessThanOrEqual(b.area.right)
     expect(b.scrolls).toBe(false)
     // Filter's label above its editor, which view-panel-layout.spec.ts measures.
     await expect(page.locator('.view-panel .view-panel-row--filter > .view-panel-label')).toHaveText('Filter')
@@ -153,8 +154,8 @@ test('the panel opens wide with its filter, Sort and Group on one line, Complete
     await openView(page)
     b = await boxes(page)
     expect(b.area.left).toBeGreaterThan(0)
-    expect(b.panel!.left).toBeGreaterThanOrEqual(b.area.left)
-    expect(b.panel!.right).toBeLessThanOrEqual(b.area.right)
+    expect(present(b.panel).left).toBeGreaterThanOrEqual(b.area.left)
+    expect(present(b.panel).right).toBeLessThanOrEqual(b.area.right)
     expect(b.scrolls).toBe(false)
     expect(b.filter).not.toBeNull()
   } finally {

@@ -6,6 +6,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, tapInvokes } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-27 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -74,7 +75,9 @@ test('a search node opens whole: no frame shows its body before its Search panel
     // height before growing again.
     const full = Math.max(...shown.map((f) => f.h))
     expect(shown.filter((f) => f.h < full - 0.5).length).toBeGreaterThan(0)
-    const stalls = shown.filter((f, i) => i >= 2 && f.h < full - 2 && Math.abs(f.h - shown[i - 1]!.h) < 0.1 && Math.abs(f.h - shown[i - 2]!.h) < 0.1)
+    const stalls = shown.filter(
+      (f, i) => i >= 2 && f.h < full - 2 && Math.abs(f.h - present(shown[i - 1]).h) < 0.1 && Math.abs(f.h - present(shown[i - 2]).h) < 0.1,
+    )
     expect(stalls).toEqual([])
   } finally {
     await ws.close()

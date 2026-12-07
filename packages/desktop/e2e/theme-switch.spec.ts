@@ -11,6 +11,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { launchWith, ONE_PROPERTY_ONE_TAG, type Workspace } from './workspace.js'
+import { present } from '@aleph/shared'
 
 interface Frame {
   t: number
@@ -109,7 +110,7 @@ async function paintedFrames(page: Page): Promise<() => Promise<Array<{ t: numbe
       }
       return out
     }, shots.map((s) => s.data))
-    return shots.map((s, i) => ({ t: s.t, ...lumas[i]! }))
+    return shots.map((s, i) => ({ t: s.t, ...present(lumas[i]) }))
   }
 }
 
@@ -144,17 +145,17 @@ test('a theme switch fades the whole window at once over slow, and the native th
     // The root is pictured and fades over `--motion-theme`, 400 ms.
     const fading = seen.filter((f) => f.rootFade !== null)
     expect(fading.length, 'frames of the root fade').toBeGreaterThan(5)
-    expect(fading[0]!.rootFade).toBeGreaterThanOrEqual(300)
+    expect(present(fading[0]).rootFade).toBeGreaterThanOrEqual(300)
     // It starts at once: within a few frames of the click.
-    expect(fading[0]!.t - clickAt).toBeLessThan(150)
+    expect(present(fading[0]).t - clickAt).toBeLessThan(150)
     // Nothing runs a transition of its own while it does.
     expect(seen.filter((f) => f.switching).map((f) => f.transitions)).toEqual(seen.filter((f) => f.switching).map(() => 0))
     // The system is told at the fade's midpoint, the traffic lights changing
     // while the rest of the window does, under the cover over the sidebar's
     // material, which rises to full from a third of the fade to two thirds
     // (a native material sits behind it on macOS).
-    const toDark = changes.find((c) => c.source === 'dark')!
-    const start = fading[0]!.t
+    const toDark = present(changes.find((c) => c.source === 'dark'))
+    const start = present(fading[0]).t
     if (process.platform === 'darwin') {
       expect(toDark.t - start).toBeGreaterThan(400 * 0.35 - 20)
       expect(toDark.t - start).toBeLessThan(400 * 0.65)
@@ -173,21 +174,21 @@ test('a theme switch fades the whole window at once over slow, and the native th
     const spreads = shots.map((x) => Math.round(x.sideSpread)).join(' ')
     const early = shots.filter((x) => x.t >= start && x.t < start + 80)
     expect(early.length, spreads).toBeGreaterThan(0)
-    for (const x of early) expect(x.sideSpread, spreads).toBeGreaterThan(shots[0]!.sideSpread * 0.7)
+    for (const x of early) expect(x.sideSpread, spreads).toBeGreaterThan(present(shots[0]).sideSpread * 0.7)
 
     // The pixels: from light to dark through the frames between, each a
     // step further, over at least 200 ms. Before, one frame went all the way.
-    const first = shots[0]!.luma
-    const last = shots[shots.length - 1]!.luma
+    const first = present(shots[0]).luma
+    const last = present(shots[shots.length - 1]).luma
     expect(first - last, 'light to dark').toBeGreaterThan(100)
     const between = shots.filter((s) => s.luma < first - 4 && s.luma > last + 4)
     const lumas = shots.map((s) => Math.round(s.luma)).join(' ')
     expect(between.length, `frames between: ${lumas}`).toBeGreaterThanOrEqual(8)
-    expect(between[between.length - 1]!.t - between[0]!.t, lumas).toBeGreaterThanOrEqual(250)
-    for (let i = 1; i < between.length; i++) expect(between[i]!.luma).toBeLessThanOrEqual(between[i - 1]!.luma + 1)
+    expect(present(between[between.length - 1]).t - present(between[0]).t, lumas).toBeGreaterThanOrEqual(250)
+    for (let i = 1; i < between.length; i++) expect(present(between[i]).luma).toBeLessThanOrEqual(present(between[i - 1]).luma + 1)
     // An even curve: no frame takes a quarter of the change (on ease-out the
     // first frame took 60%, which read as a snap).
-    for (let i = 1; i < shots.length; i++) expect(shots[i - 1]!.luma - shots[i]!.luma, lumas).toBeLessThan((first - last) / 4)
+    for (let i = 1; i < shots.length; i++) expect(present(shots[i - 1]).luma - present(shots[i]).luma, lumas).toBeLessThan((first - last) / 4)
 
     // Auto paints the system's scheme by name for the fade, and gives the
     // page back to the media query once the native theme follows the system.

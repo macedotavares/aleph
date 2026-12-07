@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test'
 import { textInk, elementInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText, quitApp } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { present } from '@aleph/shared'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -230,7 +231,7 @@ ${drawer(DEEP)}`
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
     const pad = (n: number) => String(n).padStart(2, '0')
     const stamp = `[${before.getFullYear()}-${pad(before.getMonth() + 1)}-${pad(before.getDate())} ${days[before.getDay()]} 10:00]`
-    writeFileSync(join(ws.dir, '.aleph', 'trash.org'), readTrash(ws)!.replace(/:TRASHED: \[[^\]]+\]/u, `:TRASHED: ${stamp}`))
+    writeFileSync(join(ws.dir, '.aleph', 'trash.org'), present(readTrash(ws)).replace(/:TRASHED: \[[^\]]+\]/u, `:TRASHED: ${stamp}`))
     // The files alone: the document between devices, which keeps the trash
     // too, would bring back the time it went.
     rmSync(join(ws.dir, '.aleph', 'document'), { recursive: true, force: true })
@@ -255,7 +256,7 @@ ${drawer(DEEP)}`
     // Each path's icon over its row's first letter, to the pixel's three quarters.
     for (const entry of [deep, lone]) {
       const editor = entry.locator(':scope > .references-entry-row .block-editor-input').first()
-      const first = ((await editor.textContent()) ?? '').trim()[0]!
+      const first = present(((await editor.textContent()) ?? '').trim()[0])
       const letter = await textInk(page, editor, first)
       const icon = await elementInk(page, entry.locator('.crumbs--compact .crumb-slot').first().locator('.icon').first(), 0)
       expect(Math.abs(icon.left - letter.left), `${first}: ${icon.left} ${letter.left}`).toBeLessThanOrEqual(0.75)

@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const DUNE = 'aa000000-0000-4000-a000-000700000001'
@@ -51,17 +52,17 @@ function selection(page: Page) {
 const whole = async (page: Page) => {
   const s = await selection(page)
   expect(s).not.toBeNull()
-  expect(s!.total).toBeGreaterThan(0)
-  expect(s!.start).toBe(0)
-  expect(s!.end).toBe(s!.total)
-  return s!
+  expect(present(s).total).toBeGreaterThan(0)
+  expect(present(s).start).toBe(0)
+  expect(present(s).end).toBe(present(s).total)
+  return present(s)
 }
 
 const editor = (page: Page, text: string) => page.locator('.block-editor-input', { hasText: text }).first()
 
 /** Triple-click at `x` px into the editor's line. */
 async function triple(page: Page, el: ReturnType<typeof editor>, x: number) {
-  const box = (await el.boundingBox())!
+  const box = present(await el.boundingBox())
   await el.click({ clickCount: 3, position: { x, y: box.height / 2 } })
   await page.waitForTimeout(100)
 }
@@ -140,7 +141,7 @@ test('a triple-click on a hoisted title with a pill selects the whole title', as
     await bullet.dblclick()
     const title = page.locator('.hoist-title')
     await expect(title).toHaveText('Read Dune next')
-    const box = (await title.boundingBox())!
+    const box = present(await title.boundingBox())
     await title.click({ clickCount: 3, position: { x: 8, y: box.height / 2 } })
     await page.waitForTimeout(100)
     const s = await whole(page)

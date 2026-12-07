@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import type { BlockWithPlacement, SemanticStatus } from '@aleph/shared'
+import { present, type BlockWithPlacement, type SemanticStatus } from '@aleph/shared'
 import { launchWith } from './workspace.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
@@ -36,12 +36,13 @@ const invoke = <T>(page: Page, channel: string, args: Record<string, unknown> = 
   page.evaluate(([c, a]) => (window as unknown as { aleph: { invoke: (c: string, a: unknown) => Promise<unknown> } }).aleph.invoke(c, a), [channel, args] as const) as Promise<T>
 
 async function indexed(page: Page): Promise<SemanticStatus> {
-  let status: SemanticStatus | null = null
+  const seen: { status?: SemanticStatus } = {}
   await expect.poll(async () => {
-    status = await invoke<SemanticStatus>(page, 'semantic_status')
+    const status = await invoke<SemanticStatus>(page, 'semantic_status')
+    seen.status = status
     return status.total > 0 && status.indexed === status.total && !status.indexing
   }, { timeout: 60_000, intervals: [500] }).toBe(true)
-  return status!
+  return present(seen.status)
 }
 
 const search = async (page: Page, query: string) =>
@@ -69,7 +70,7 @@ test.describe('the semantic index', () => {
         { timeout: 30_000, intervals: [500] }).toBe(BREAD)
 
       // The vectors live beside the index, and a relaunch finds them all.
-      const folder = readdirSync(join(ws.dir, 'userdata', 'workspaces'))[0]!
+      const folder = present(readdirSync(join(ws.dir, 'userdata', 'workspaces'))[0])
       expect(existsSync(join(ws.dir, 'userdata', 'workspaces', folder, 'vectors.db'))).toBe(true)
       const page = await ws.relaunch()
       await indexed(page)

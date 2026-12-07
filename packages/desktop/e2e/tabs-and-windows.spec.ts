@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -34,8 +35,8 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await expect(page.locator('.hoist-title')).toHaveText('Project')
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
     // A tab is as tall as the titlebar's buttons, on their line.
-    const tab = (await page.locator('.titlebar-tab').first().boundingBox())!
-    const back = (await page.locator('.main-titlebar .titlebar-btn[aria-label="Back"]').boundingBox())!
+    const tab = present(await page.locator('.titlebar-tab').first().boundingBox())
+    const back = present(await page.locator('.main-titlebar .titlebar-btn[aria-label="Back"]').boundingBox())
     expect([tab.y, tab.height]).toEqual([back.y, back.height])
 
     // The first tab kept its view.
@@ -45,7 +46,7 @@ test('a row opens in a new tab; each tab keeps its view; Ctrl+Tab steps; × clos
     await expect(text(page, 'Notes')).toBeVisible()
 
     // Anywhere on a tab shows it: its corner, clear of its title's text.
-    const other = (await page.locator('.titlebar-tab').nth(1).boundingBox())!
+    const other = present(await page.locator('.titlebar-tab').nth(1).boundingBox())
     await page.mouse.click(other.x + 3, other.y + 3)
     await expect(page.locator('.titlebar-tab.is-active .titlebar-tab-title')).toHaveText('Project')
     await page.keyboard.press('Control+Tab')
@@ -99,7 +100,7 @@ test('a tab shows as active from the press, while the page fades to it', async (
     // The bar's active tab, read at the click and a frame on: the press is
     // answered at once, where the bar waited for the page (a recording,
     // 2026-10-17).
-    const home = (await page.locator('.titlebar-tab', { hasText: 'Notebook' }).boundingBox())!
+    const home = present(await page.locator('.titlebar-tab', { hasText: 'Notebook' }).boundingBox())
     // The listener is in before the press: a page still busy with the new
     // tab's fade runs the click before an evaluate sent ahead of it, and
     // the reads waited for a click that had passed (2026-11-20, 1 run in 20).
@@ -254,7 +255,7 @@ test('a tab switched back to keeps its scroll, its open rows and a row’s Refer
     await page.keyboard.press('Enter')
     await expect(page.locator('.hoist-title')).toHaveText('far node')
 
-    const first = (await page.locator('.titlebar-tab').first().boundingBox())!
+    const first = present(await page.locator('.titlebar-tab').first().boundingBox())
     await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2)
     await expect(page.locator('.hoist-title')).toHaveCount(0)
     await expect(text(page, "alpha's child")).toBeVisible()
@@ -295,14 +296,14 @@ test('a tab fades in as it comes, and the tabs after a closed one move up as it 
     await text(page, 'Notes').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open in new tab' }).click()
     // Three tabs, the new one after Home: on some frame it is part-way in.
-    expect((await sampled).some((f) => f.length === 3 && f[1]![0] > 0.05 && f[1]![0] < 0.95)).toBe(true)
+    expect((await sampled).some((f) => f.length === 3 && present(f[1])[0] > 0.05 && present(f[1])[0] < 0.95)).toBe(true)
     await expect(tabs(page)).toHaveText(['Notebook', 'Notes', 'Project'])
 
-    const last = (await page.locator('.titlebar-tab').nth(2).boundingBox())!.x
+    const last = present(await page.locator('.titlebar-tab').nth(2).boundingBox()).x
     sampled = frames(500)
     await page.locator('.titlebar-tab').nth(1).locator('.titlebar-tab-close').click({ force: true })
     // While Notes fades, Project is already on its way left.
-    expect((await sampled).some((f) => f.length === 3 && f[1]![0] < 0.9 && f[1]![0] > 0 && f[2]![1] < last - 2)).toBe(true)
+    expect((await sampled).some((f) => f.length === 3 && present(f[1])[0] < 0.9 && present(f[1])[0] > 0 && present(f[2])[1] < last - 2)).toBe(true)
     await expect(tabs(page)).toHaveText(['Notebook', 'Project'])
   } finally {
     await ws.close()
@@ -333,8 +334,8 @@ test('a tab drags to a new place, and the drag is no click', async () => {
       .toBe(true)
 
     // Project, pressed and dragged past Home: first.
-    const project = (await page.locator('.titlebar-tab', { hasText: 'Project' }).boundingBox())!
-    const home = (await page.locator('.titlebar-tab', { hasText: 'Notebook' }).boundingBox())!
+    const project = present(await page.locator('.titlebar-tab', { hasText: 'Project' }).boundingBox())
+    const home = present(await page.locator('.titlebar-tab', { hasText: 'Notebook' }).boundingBox())
     await page.mouse.move(project.x + project.width / 2, project.y + project.height / 2)
     await page.mouse.down()
     await page.mouse.move(home.x + 4, home.y + home.height / 2, { steps: 20 })

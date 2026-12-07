@@ -13,13 +13,13 @@
 // Text grouping, as built (`text-edit-coalesce.ts`): one visit to a row is one
 // step. The visit ends on blur, before any undo, and before a key that acts on
 // the row, whose step then undoes first (docs/plans/undo-gestures.md).
-
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, openFieldFromTray, UNDO_HOME as SOURCE, UNDO_IDS, type Workspace, workspaceText } from './workspace.js'
 import { writtenValues } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const { EDUARDO } = UNDO_IDS
 
@@ -87,16 +87,16 @@ function parseOrg(text: string): Heading[] {
     const m = /^(\*+)\s+(.*)$/.exec(line)
     if (m) {
       inDrawer = false
-      let title = m[2]!
+      let title = present(m[2])
       let tags: string[] = []
       const t = /^(.*?)\s+(:[^\s]+:)\s*$/.exec(title)
       if (t) {
-        title = t[1]!
-        tags = t[2]!.split(':').filter(Boolean)
+        title = present(t[1])
+        tags = present(t[2]).split(':').filter(Boolean)
       }
-      const h: Heading = { depth: m[1]!.length, title: title.trim(), tags, id: null, drawer: [], children: [] }
-      while (stack.length && stack[stack.length - 1]!.depth >= h.depth) stack.pop()
-      if (stack.length) stack[stack.length - 1]!.children.push(h)
+      const h: Heading = { depth: present(m[1]).length, title: title.trim(), tags, id: null, drawer: [], children: [] }
+      while (stack.length && present(stack[stack.length - 1]).depth >= h.depth) stack.pop()
+      if (stack.length) present(stack[stack.length - 1]).children.push(h)
       else roots.push(h)
       stack.push(h)
       continue
@@ -108,7 +108,7 @@ function parseOrg(text: string): Heading[] {
     if (inDrawer) {
       top.drawer.push(line.trim())
       const id = /^:ID:\s+(\S+)/.exec(line.trim())
-      if (id) top.id = id[1]!
+      if (id) top.id = present(id[1])
     }
   }
   return roots
@@ -149,7 +149,7 @@ function fileHome(ws: Workspace): string[] {
   const label = (s: string) => s.replace(/\[\[(?:id|ref):[^\]]+\]\[((?:[^\]]|\](?!\]))*)\]\]/g, '[$1]').replace(/\u200B/g, '')
   const render = (h: Heading, depth: number) => {
     const sole = /^\[\[id:([^\]]+)\]\[[^\]]*\]\]$/.exec(h.title)
-    const target = sole && h.id === null ? byId.get(sole[1]!) : undefined
+    const target = sole && h.id === null ? byId.get(present(sole[1])) : undefined
     const node = target ?? h
     lines.push('  '.repeat(depth) + label(node.title) + node.tags.map((t) => ` #${t}`).join(''))
     for (const c of node.children) if (!values(c)) render(c, depth + 1)
@@ -416,7 +416,7 @@ test.describe('text', () => {
       await caretIn(page, 'Plans for May', 'end')
       await page.keyboard.type('!')
       const input = page.locator('.block-editor-input', { hasText: 'Plans for May!' }).first()
-      const box = (await input.boundingBox())!
+      const box = present(await input.boundingBox())
       await page.mouse.click(box.x + 2, box.y + box.height / 2)
       await page.keyboard.type('Big ')
       await blur(page)

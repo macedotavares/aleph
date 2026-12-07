@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -50,8 +51,8 @@ function expectNoOverlap(frames: Frame[], names: string[]) {
   for (const f of frames) {
     const boxes = f.rows.filter((r) => names.includes(r.text)).sort((a, b) => a.top - b.top)
     for (let i = 1; i < boxes.length; i++) {
-      const above = boxes[i - 1]!
-      const below = boxes[i]!
+      const above = present(boxes[i - 1])
+      const below = present(boxes[i])
       expect(below.top, `t=${f.t}: "${below.text}" at ${below.top} over "${above.text}" ending at ${above.bottom}`).toBeGreaterThanOrEqual(above.bottom - 1)
     }
   }

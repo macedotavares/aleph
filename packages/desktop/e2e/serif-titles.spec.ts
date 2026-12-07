@@ -9,6 +9,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import { pixelsIn } from './ink.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-23 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -34,7 +35,7 @@ const style = (el: Locator) =>
 
 /** The darkness the element's text puts down, summed over its pixels. */
 async function inkMass(page: Page, el: Locator): Promise<number> {
-  const b = (await el.boundingBox())!
+  const b = present(await el.boundingBox())
   const px = await pixelsIn(page, b)
   const ground = px.at(px.x, px.y)
   const step = 1 / px.scale

@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-12 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -82,7 +83,7 @@ test('a mouse selection brings the toolbar, its buttons style it, and highlight 
     expect(icon.svg).toBeGreaterThanOrEqual(16)
     const bar = await toolbar(page).boundingBox()
     const word = (await textBox(row, 'review')).mid
-    expect(bar!.y + bar!.height).toBeLessThan(word.y)
+    expect(present(bar).y + present(bar).height).toBeLessThan(word.y)
 
     // Bold, and the button shows on; the selection stays.
     await button(page, 'text.bold').click()

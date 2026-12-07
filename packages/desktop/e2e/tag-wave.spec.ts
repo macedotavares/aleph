@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-04 Sun 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n${extra}:END:\n`
@@ -83,7 +84,7 @@ test('adding a tag sweeps its colour over the text once, a wrapped block as one'
     await expect.poll(() => waves(page)).toHaveLength(1)
     const [first] = await waves(page)
     expect(first).toMatchObject({ text: 'Plans for May', tint: 'var(--tag-green)', clip: 'text' })
-    expect(first!.gradientWidth).toBeCloseTo(first!.textWidth * 3, 0)
+    expect(present(first).gradientWidth).toBeCloseTo(present(first).textWidth * 3, 0)
     await expect(editorOf(page, 'Plans for May')).not.toHaveAttribute('data-tag-wave', /.*/, { timeout: 2000 })
 
     // A tag this add creates: the wave waits for its colour, so it never
@@ -93,7 +94,7 @@ test('adding a tag sweeps its colour over the text once, a wrapped block as one'
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('fresh')
     await page.keyboard.press('Enter')
     await expect.poll(() => waves(page)).toHaveLength(2)
-    expect((await waves(page))[1]!.tint).toMatch(/^var\(--tag-[a-z]+\)$/)
+    expect(present((await waves(page))[1]).tint).toMatch(/^var\(--tag-[a-z]+\)$/)
 
     // A block that wraps: one gradient across the whole text box, so every
     // line takes the band at the same moment.
@@ -102,7 +103,7 @@ test('adding a tag sweeps its colour over the text once, a wrapped block as one'
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText('trip')
     await page.keyboard.press('Enter')
     await expect.poll(() => waves(page)).toHaveLength(3)
-    const long = (await waves(page))[2]!
+    const long = present((await waves(page))[2])
     expect(long.lines).toBeGreaterThan(1)
     expect(long.gradientWidth).toBeCloseTo(long.textWidth * 3, 0)
   } finally {
@@ -233,14 +234,14 @@ async function tagAndHoldColumn(page: Page, start: string): Promise<number> {
   })
   const { lines, out } = await bandByLine(page, editor)
   expect(lines.length).toBeGreaterThanOrEqual(3)
-  const middle = lines[0]!.x + lines[0]!.width / 2
+  const middle = present(lines[0]).x + present(lines[0]).width / 2
   for (const [i, line] of out.entries()) {
     // Ink to the line's end: a line past the gradient's reach drew none.
     expect(line.inkRight, `line ${i + 1}'s ink`).not.toBeNull()
-    expect(line.inkRight!, `line ${i + 1}'s ink`).toBeGreaterThan(lines[i]!.x + lines[i]!.width - 12)
+    expect(present(line.inkRight), `line ${i + 1}'s ink`).toBeGreaterThan(present(lines[i]).x + present(lines[i]).width - 12)
     // The band on every line, in one column at the text's middle.
     expect(line.band, `line ${i + 1}'s band`).not.toBeNull()
-    expect(Math.abs(line.band! - middle), `line ${i + 1}'s band`).toBeLessThan(lines[0]!.width * 0.08)
+    expect(Math.abs(present(line.band) - middle), `line ${i + 1}'s band`).toBeLessThan(present(lines[0]).width * 0.08)
   }
   return duration
 }
@@ -263,7 +264,7 @@ const MISSPELT = WRAPPED.replace(LONGER, UNKNOWN)
 
 /** The spell checker's dots under `el`'s text: its red pixels, the ink and the ground being grey. */
 async function spellingDots(page: Page, el: ReturnType<typeof editorOf>): Promise<number> {
-  const b = (await el.boundingBox())!
+  const b = present(await el.boundingBox())
   const clip = { x: Math.floor(b.x), y: Math.floor(b.y), width: Math.ceil(b.width), height: Math.ceil(b.height) + 4 }
   const png = await page.screenshot({ clip, scale: 'device', caret: 'hide' })
   return page.evaluate(async (b64) => {

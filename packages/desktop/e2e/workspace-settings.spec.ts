@@ -12,6 +12,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { launchWith, ONE_PROPERTY_ONE_TAG, writeWorkspaceText } from './workspace.js'
 import { centreBelow, elementInk, textInk } from './ink.js'
+import { present } from '@aleph/shared'
 
 async function openWorkspacePage(page: Page): Promise<void> {
   await page.keyboard.press('ControlOrMeta+,')
@@ -58,8 +59,8 @@ test('a name and an emoji set in Settings show in the switcher and the title, an
     await expect(page.locator('.settings-workspace-emoji')).toHaveText('🦊')
     // Its remove button sits inside its box (the Inbox, 2026-10-28), on the
     // emoji's line, as far from the box's right as the emoji from its left.
-    const emojiBox = (await page.locator('.settings-workspace-emoji').boundingBox())!
-    const removeBox = (await page.getByLabel('Remove the emoji').boundingBox())!
+    const emojiBox = present(await page.locator('.settings-workspace-emoji').boundingBox())
+    const removeBox = present(await page.getByLabel('Remove the emoji').boundingBox())
     expect(removeBox.x).toBeGreaterThan(emojiBox.x)
     expect(removeBox.x + removeBox.width).toBeLessThan(emojiBox.x + emojiBox.width)
     expect(removeBox.y).toBeGreaterThan(emojiBox.y)
@@ -207,7 +208,7 @@ test('the emoji panel opens whole at the first click, with Recent, its tabs and 
     // Nine emoji a row fit inside it: the grid scrolls down alone, with no bar or corner along its bottom.
     const sideways = await panel.locator('.emoji-panel-viewport').evaluate((v) => v.scrollWidth - v.clientWidth)
     expect(sideways).toBeLessThanOrEqual(0)
-    expect(seen[0]!.t - clickAt).toBeLessThan(200)
+    expect(present(seen[0]).t - clickAt).toBeLessThan(200)
     // The caret is in the search; no Recent before a pick.
     await expect(page.getByLabel('Search emoji')).toBeFocused()
     await expect(panel.getByRole('tab', { name: 'Recent' })).toHaveCount(0)
@@ -215,7 +216,7 @@ test('the emoji panel opens whole at the first click, with Recent, its tabs and 
     // Each picture centred in its cell: a face, which fills its square.
     const cell = grid.first()
     await expect(cell).toHaveText('😀')
-    const cellBox = (await cell.boundingBox())!
+    const cellBox = present(await cell.boundingBox())
     const face = await elementInk(page, cell, 0)
     expect(Math.abs((face.top + face.bottom) / 2 - (cellBox.y + cellBox.height / 2)), JSON.stringify({ face, cellBox })).toBeLessThanOrEqual(0.75)
 

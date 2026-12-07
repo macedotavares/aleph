@@ -12,6 +12,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-20 Fri 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -93,9 +94,9 @@ async function check(page: Page, expected: readonly string[], shot: string): Pro
   for (const f of r.fields) {
     // One distance from each label to its control.
     gaps[f.name] = f.control.left - f.label.right
-    expect(Math.abs(gaps[f.name]! - GAP), `${f.name}: label to control`).toBeLessThanOrEqual(0.75)
+    expect(Math.abs(present(gaps[f.name]) - GAP), `${f.name}: label to control`).toBeLessThanOrEqual(0.75)
     // The label's ink level with the control's middle, from the pixels.
-    const ink = await textInk(page, panel.locator('.view-panel-line > .view-panel-field > .view-panel-label', { hasText: new RegExp(`^${f.name}$`) }), f.name[0]!)
+    const ink = await textInk(page, panel.locator('.view-panel-line > .view-panel-field > .view-panel-label', { hasText: new RegExp(`^${f.name}$`) }), present(f.name[0]))
     expect(Math.abs((ink.top + ink.bottom) / 2 - f.control.mid), `${f.name}: label level with its control`).toBeLessThanOrEqual(0.75)
     // Inside the panel.
     expect(f.field.left).toBeGreaterThanOrEqual(r.panel.left)
@@ -110,10 +111,10 @@ async function check(page: Page, expected: readonly string[], shot: string): Pro
   }
   if (r.filterLabel !== null) {
     // Filter's label above its editor, both from the line's first label's left.
-    const first = r.fields[0]!.label.left
-    expect(Math.abs(r.editor!.left - first), 'editor left to the first label').toBeLessThanOrEqual(0.75)
+    const first = present(r.fields[0]).label.left
+    expect(Math.abs(present(r.editor).left - first), 'editor left to the first label').toBeLessThanOrEqual(0.75)
     expect(Math.abs(r.filterLabel.left - first), 'Filter label left to the first label').toBeLessThanOrEqual(0.75)
-    expect(r.filterLabel.bottom).toBeLessThanOrEqual(r.editor!.top + 0.5)
+    expect(r.filterLabel.bottom).toBeLessThanOrEqual(present(r.editor).top + 0.5)
     const f = await textInk(page, panel.locator('.view-panel-row--filter > .view-panel-label'), 'F')
     expect(Math.abs(f.left - first)).toBeLessThanOrEqual(2)
   }
@@ -140,8 +141,8 @@ test('the View panel on a page: one line of settings at one distance, the filter
       await openView(page, 'Recipes')
       const { gaps, r } = await check(page, ['Sort', 'Group', 'Show', 'Completed'], `page-${theme}-wide`)
       // Show on the first line, with Sort and Group.
-      expect(Math.abs(r.fields[2]!.field.top - r.fields[0]!.field.top)).toBeLessThanOrEqual(1)
-      console.log(`page ${theme} wide gaps`, JSON.stringify(gaps), 'editor-left minus first-label-left', (r.editor!.left - r.fields[0]!.label.left).toFixed(2))
+      expect(Math.abs(present(r.fields[2]).field.top - present(r.fields[0]).field.top)).toBeLessThanOrEqual(1)
+      console.log(`page ${theme} wide gaps`, JSON.stringify(gaps), 'editor-left minus first-label-left', (present(r.editor).left - present(r.fields[0]).label.left).toFixed(2))
       await page.keyboard.press('Escape')
     }
 
@@ -172,7 +173,7 @@ test("the View panel on a search node: Sort, Group, Show and Paths on one line a
       await openView(page, 'Cities')
       const { gaps, r } = await check(page, ['Sort', 'Group', 'Show', 'Paths'], `search-${theme}-wide`)
       expect(r.filterLabel).toBeNull()
-      expect(Math.abs(r.fields[2]!.field.top - r.fields[0]!.field.top)).toBeLessThanOrEqual(1)
+      expect(Math.abs(present(r.fields[2]).field.top - present(r.fields[0]).field.top)).toBeLessThanOrEqual(1)
       console.log(`search ${theme} wide gaps`, JSON.stringify(gaps))
       await page.keyboard.press('Escape')
     }

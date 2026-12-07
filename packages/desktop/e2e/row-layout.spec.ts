@@ -15,6 +15,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -67,8 +68,8 @@ test.describe('a row’s tags follow its text', () => {
       await expect(chips(long)).toHaveCount(2)
       const lines = await textLines(long)
       expect(lines.length).toBe(2)
-      const last = lines[1]!
-      const first = (await chips(long).first().boundingBox())!
+      const last = present(lines[1])
+      const first = present(await chips(long).first().boundingBox())
       const mid = first.y + first.height / 2
       expect(mid).toBeGreaterThan(last.top)
       expect(mid).toBeLessThan(last.bottom)
@@ -77,20 +78,20 @@ test.describe('a row’s tags follow its text', () => {
 
       // Many tags: they wrap one by one, a wrapped one starting at the text's left edge.
       const many = rowOf(page, 'Many tags')
-      const text = (await textLines(many))[0]!
+      const text = present((await textLines(many))[0])
       const boxes = await chips(many).evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y } }))
       const rows = [...new Set(boxes.map((b) => Math.round(b.y)))]
       expect(rows.length).toBeGreaterThan(1)
-      const wrapped = boxes.find((b) => Math.round(b.y) === rows[1])!
+      const wrapped = present(boxes.find((b) => Math.round(b.y) === rows[1]))
       expect(Math.abs(wrapped.x - text.left)).toBeLessThanOrEqual(1)
 
       // A row with its tags on one line stands as tall as a plain row.
-      const plain = (await rowOf(page, 'A plain row').boundingBox())!.height
-      expect(Math.abs((await rowOf(page, 'Weekly sales').boundingBox())!.height - plain)).toBeLessThanOrEqual(0.5)
+      const plain = present(await rowOf(page, 'A plain row').boundingBox()).height
+      expect(Math.abs(present(await rowOf(page, 'Weekly sales').boundingBox()).height - plain)).toBeLessThanOrEqual(0.5)
       // A task's tags beside its text.
       const task = rowOf(page, 'A short task')
-      const taskText = (await textLines(task))[0]!
-      const taskChip = (await chips(task).first().boundingBox())!
+      const taskText = present((await textLines(task))[0])
+      const taskChip = present(await chips(task).first().boundingBox())
       expect(taskChip.y + taskChip.height / 2).toBeLessThan(taskText.bottom)
       expect(taskChip.x).toBeGreaterThan(taskText.right)
     } finally {
@@ -111,7 +112,7 @@ test.describe('a row’s tags follow its text', () => {
       for (const theme of ['light', 'dark']) {
         await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
         const digits = await textInk(page, editorOf(row), '2026')
-        const chip = (await chips(row).first().boundingBox())!
+        const chip = present(await chips(row).first().boundingBox())
         const off = chip.y + chip.height / 2 - (digits.top + digits.bottom) / 2
         expect(Math.abs(off), `${theme}: ${off}`).toBeLessThanOrEqual(0.75)
       }
@@ -131,10 +132,10 @@ test.describe('a row’s tags follow its text', () => {
       await gotoSection(page, 'Notebook')
       const row = rowOf(page, 'Weekly sales')
       const chip = chips(row).first()
-      const resting = (await chip.boundingBox())!
+      const resting = present(await chip.boundingBox())
       // Into the row, at its end.
       const lines = await textLines(row)
-      await page.mouse.click(lines[0]!.right - 2, lines[0]!.top + 8)
+      await page.mouse.click(present(lines[0]).right - 2, present(lines[0]).top + 8)
       await expect.poll(async () => (await caretAtEnd(page))?.text).toBe('Weekly sales 2026')
       await page.keyboard.press('End')
       expect(await chip.boundingBox()).toEqual(resting)
@@ -163,10 +164,10 @@ test.describe('a row’s tags follow its text', () => {
       expect(seen.length).toBeGreaterThan(10)
       // On the last word's line, 4px after it; or wrapped, at the text's edge.
       for (const f of seen) expect(f.gap === 0 || (f.gap > 2 && f.gap < 7) || Math.abs(f.gap) <= 1, JSON.stringify(f)).toBe(true)
-      expect(seen[seen.length - 1]!.text).toContain('past the edge')
+      expect(present(seen[seen.length - 1]).text).toContain('past the edge')
 
       // Out of the row: nothing moves.
-      const typed = (await chip.boundingBox())!
+      const typed = present(await chip.boundingBox())
       await page.keyboard.press('Escape')
       await expect(editorOf(row)).not.toBeFocused()
       expect(await chip.boundingBox()).toEqual(typed)
@@ -181,8 +182,8 @@ test.describe('a row’s tags follow its text', () => {
     try {
       await gotoSection(page, 'Notebook')
       const row = rowOf(page, 'Weekly sales')
-      const chip = (await chips(row).first().boundingBox())!
-      const cell = (await row.locator('.block-title-cell').boundingBox())!
+      const chip = present(await chips(row).first().boundingBox())
+      const cell = present(await row.locator('.block-title-cell').boundingBox())
       await page.mouse.click(cell.x + cell.width - 6, chip.y + chip.height / 2)
       await expect.poll(() => caretAtEnd(page)).toEqual({ text: 'Weekly sales 2026', atEnd: true })
 
@@ -194,8 +195,8 @@ test.describe('a row’s tags follow its text', () => {
       // The empty row: typed into, its text before its tag.
       await page.keyboard.type('Novo')
       const empty = page.locator('.outline-item-row', { has: page.locator('.block-editor-input:focus') })
-      const words = (await textLines(empty))[0]!
-      const tag = (await chips(empty).first().boundingBox())!
+      const words = present((await textLines(empty))[0])
+      const tag = present(await chips(empty).first().boundingBox())
       expect(tag.x).toBeGreaterThan(words.right)
     } finally {
       await ws.close()
@@ -208,7 +209,7 @@ test.describe('a row’s tags follow its text', () => {
     try {
       await gotoSection(page, 'Notebook')
       const empty = page.locator('.outline-item-row', { has: page.locator('.block-tag', { hasText: 'idea' }) }).first()
-      const cell = (await empty.locator('.block-title-cell').boundingBox())!
+      const cell = present(await empty.locator('.block-title-cell').boundingBox())
       await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
       await expect(editorOf(empty)).toBeFocused()
       await page.keyboard.type('Ola')
@@ -217,8 +218,8 @@ test.describe('a row’s tags follow its text', () => {
 
       const row = rowOf(page, 'Weekly sales')
       const lines = await textLines(row)
-      const chip = (await chips(row).first().boundingBox())!
-      await page.mouse.move(lines[0]!.left + 2, lines[0]!.top + 8)
+      const chip = present(await chips(row).first().boundingBox())
+      await page.mouse.move(present(lines[0]).left + 2, present(lines[0]).top + 8)
       await page.mouse.down()
       await page.mouse.move(chip.x + chip.width + 20, chip.y + chip.height / 2, { steps: 8 })
       await page.mouse.up()
@@ -247,7 +248,7 @@ test.describe('a row’s tags follow its text', () => {
       const gap = async (row: Locator) => {
         await expect(page.locator('.drawn-caret:not([data-off])')).toBeVisible()
         const textEnd = (await textLines(row)).at(-1)?.right ?? null
-        const caret = async () => (await page.locator('.drawn-caret').boundingBox())!
+        const caret = async () => present(await page.locator('.drawn-caret').boundingBox())
         await expect.poll(async () => textEnd === null || Math.abs((await caret()).x + 1.25 - textEnd) < 2).toBe(true)
         // An empty row has no text to tell the caret's new place from its old
         // one (a row just emptied still held the typed letter's place, 8.1px
@@ -266,7 +267,7 @@ test.describe('a row’s tags follow its text', () => {
             return still
           })
           .toBe(true)
-        const chip = (await chips(row).first().boundingBox())!
+        const chip = present(await chips(row).first().boundingBox())
         const c = await caret()
         return chip.x - (c.x + c.width)
       }
@@ -278,7 +279,7 @@ test.describe('a row’s tags follow its text', () => {
       expect(afterText).toBeGreaterThan(1)
 
       const empty = page.locator('.outline-item-row', { has: page.locator('.block-tag', { hasText: 'idea' }) }).first()
-      const cell = (await empty.locator('.block-title-cell').boundingBox())!
+      const cell = present(await empty.locator('.block-title-cell').boundingBox())
       await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
       await expect(editorOf(empty)).toBeFocused()
       expect(Math.abs((await gap(empty)) - afterText)).toBeLessThanOrEqual(0.75)
@@ -305,13 +306,13 @@ test.describe('a row’s tags follow its text', () => {
       const check = async (row: Locator, label: string) => {
         await expect(page.locator('.drawn-caret:not([data-off])')).toBeVisible()
         await page.waitForTimeout(100)
-        const c = (await page.locator('.drawn-caret').boundingBox())!
-        const caret = (await inkIn(page, { x: c.x - 2, y: c.y - 3, width: c.width + 4, height: c.height + 6 }))!
+        const c = present(await page.locator('.drawn-caret').boundingBox())
+        const caret = present(await inkIn(page, { x: c.x - 2, y: c.y - 3, width: c.width + 4, height: c.height + 6 }))
         // The chip's fill differs from the page by little: a low threshold.
-        const b = (await chips(row).first().boundingBox())!
-        const chip = (await inkIn(page, { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4 }, 12))!
-        const g = (await row.locator('.outline-item-bullet > *').first().boundingBox())!
-        const bullet = (await inkIn(page, { x: g.x - 1, y: g.y - 1, width: g.width + 2, height: g.height + 2 }, 30))!
+        const b = present(await chips(row).first().boundingBox())
+        const chip = present(await inkIn(page, { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4 }, 12))
+        const g = present(await row.locator('.outline-item-bullet > *').first().boundingBox())
+        const bullet = present(await inkIn(page, { x: g.x - 1, y: g.y - 1, width: g.width + 2, height: g.height + 2 }, 30))
         expect(Math.abs(centre(caret) - centre(chip)), `${label}: caret ${centre(caret)}, chip ${centre(chip)}`).toBeLessThanOrEqual(0.75)
         expect(Math.abs(centre(caret) - centre(bullet)), `${label}: caret ${centre(caret)}, bullet ${centre(bullet)}`).toBeLessThanOrEqual(0.75)
       }
@@ -325,7 +326,7 @@ test.describe('a row’s tags follow its text', () => {
       await check(task, 'a task')
 
       const empty = page.locator('.outline-item-row', { has: page.locator('.block-tag', { hasText: 'idea' }) }).first()
-      const cell = (await empty.locator('.block-title-cell').boundingBox())!
+      const cell = present(await empty.locator('.block-title-cell').boundingBox())
       await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
       await expect(editorOf(empty)).toBeFocused()
       await check(empty, 'empty')

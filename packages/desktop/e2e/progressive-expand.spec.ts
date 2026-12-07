@@ -24,6 +24,7 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, IDS, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { present } from '@aleph/shared'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -134,7 +135,7 @@ test('in the continuous calendar Cmd+Opt+← stops at the days, and leaves a day
     const today = page.locator('.outline-item.is-day-heading', { has: page.locator('.today-marker') })
     await expect(today).toBeVisible()
     // Today's row open on its month's page: the stream shares that page's state.
-    const dayKey = (await today.locator(':scope > .outline-item-row').getAttribute('data-row-key'))!
+    const dayKey = present(await today.locator(':scope > .outline-item-row').getAttribute('data-row-key'))
     await page.evaluate(([store, key]) => localStorage.setItem(store!, JSON.stringify([key])), [CALENDAR_STATE, dayKey])
     await page.reload()
     await expect(today).toBeVisible()

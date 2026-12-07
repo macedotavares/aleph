@@ -8,7 +8,7 @@
 
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { dayHeading, monthHeading } from '@aleph/shared'
+import { dayHeading, monthHeading, present } from '@aleph/shared'
 import { pixelsDiffer } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
@@ -79,12 +79,12 @@ function arrivesWhole(frames: Frame[], titles: [string, string]) {
     expect(f.title, JSON.stringify(frames.map((x) => [x.title, x.rows.length]))).not.toBe('')
     expect(f.rows.length, `${f.title}: ${JSON.stringify(frames.map((x) => [x.title, x.rows.length]))}`).toBeGreaterThan(0)
   }
-  expect(frames[0]!.title).toContain(titles[0])
-  expect(frames[frames.length - 1]!.title).toContain(titles[1])
+  expect(present(frames[0]).title).toContain(titles[0])
+  expect(present(frames[frames.length - 1]).title).toContain(titles[1])
   expect(frames.some((f) => f.fading)).toBe(true)
   // Over `slow`, long enough to be seen (TASKS.md, 2026-10-18).
   expect(frames.find((f) => f.duration !== null)?.duration).toBe(280)
-  expect(frames[frames.length - 1]!.fading).toBe(false)
+  expect(present(frames[frames.length - 1]).fading).toBe(false)
 }
 
 const sidebar = (page: Page, label: string) => page.locator('.sidebar-item-label', { hasText: label }).first()
@@ -120,7 +120,7 @@ test.describe('views cross-fade', () => {
       // The next day is empty: its title changes, and no frame is blank.
       for (const f of frames) expect(f.title).not.toBe('')
       expect(frames.some((f) => f.fading)).toBe(true)
-      expect(frames[frames.length - 1]!.title).not.toContain('Today')
+      expect(present(frames[frames.length - 1]).title).not.toContain('Today')
     } finally {
       await ws.close()
     }
@@ -134,15 +134,15 @@ test.describe('views cross-fade', () => {
       const frames = await record(page, 700, () =>
         page.locator(`.outline-item-row[data-row-block-id="${BRAVO}"] .outline-item-bullet`).first().dblclick())
       expect(frames.some((f) => f.fading)).toBe(false)
-      const first = frames.find((f) => f.title === 'Bravo one')!
+      const first = present(frames.find((f) => f.title === 'Bravo one'))
       expect(first.rows.map((r) => r.text)).toEqual(['b1', 'b2'])
       // Still fading in when the title first shows, and opaque by the end: a
       // row that popped in would be opaque from its first frame. The fade
       // runs on the clock, so a slow first frame after the hoist finds it
       // further along (0.6 at worst seen), and a bound below that was a
       // frame-timing race (TASKS.md, Tests & tooling, 2026-10-15).
-      expect(first.rows[0]!.opacity).toBeLessThan(1)
-      expect(frames[frames.length - 1]!.rows.every((r) => r.opacity === 1)).toBe(true)
+      expect(present(first.rows[0]).opacity).toBeLessThan(1)
+      expect(present(frames[frames.length - 1]).rows.every((r) => r.opacity === 1)).toBe(true)
     } finally {
       await ws.close()
     }
@@ -206,14 +206,14 @@ test.describe('views cross-fade', () => {
         const out = await record(page, 700, () => sidebar(page, 'Notebook').click())
         expect(out.some((f) => f.fading)).toBe(true)
         expect(out.find((f) => f.duration !== null)?.duration).toBe(280)
-        expect(out[out.length - 1]!.fading).toBe(false)
+        expect(present(out[out.length - 1]).fading).toBe(false)
         await page.waitForTimeout(200)
         // The kept scene comes back under the view's fade alone: its own
         // was its first build's.
         const into = await record(page, 700, () => sidebar(page, 'Graph').click())
         expect(into.some((f) => f.fading)).toBe(true)
         expect(into.some((f) => f.graphFade)).toBe(false)
-        expect(into[into.length - 1]!.fading).toBe(false)
+        expect(present(into[into.length - 1]).fading).toBe(false)
         await page.waitForTimeout(200)
       }
     } finally {

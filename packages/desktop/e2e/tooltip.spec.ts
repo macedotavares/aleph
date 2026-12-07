@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -24,13 +25,13 @@ test('a title shows in the app tooltip, and the native one stays off', async () 
     await button.hover()
     await expect(button).not.toHaveAttribute('title', /.*/)
     const tip = page.locator('.app-tooltip')
-    await expect(tip).toHaveText(text!)
-    const [b, t] = [(await button.boundingBox())!, (await tip.boundingBox())!]
+    await expect(tip).toHaveText(present(text))
+    const [b, t] = [present(await button.boundingBox()), present(await tip.boundingBox())]
     expect(t.y).toBeGreaterThan(b.y + b.height - 1)
 
     await page.mouse.move(600, 400)
     await expect(tip).toHaveCount(0)
-    await expect(button).toHaveAttribute('title', text!)
+    await expect(button).toHaveAttribute('title', present(text))
   } finally {
     await ws.close()
   }

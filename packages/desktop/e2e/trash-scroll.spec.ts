@@ -13,6 +13,7 @@
 
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const id = (n: number) => `ts000000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -76,7 +77,7 @@ test('scrolling up the Trash moves only up, and reaches its top', async () => {
       ;(window as unknown as { __scroller: HTMLElement | null }).__scroller = el
       return el === null ? null : { height: el.scrollHeight, view: el.clientHeight }
     })
-    expect((await scroller())!.height).toBeGreaterThan((await scroller())!.view * 2)
+    expect(present(await scroller()).height).toBeGreaterThan(present(await scroller()).view * 2)
     for (let i = 0; i < 3; i++) {
       await page.evaluate(() => { const el = (window as unknown as { __scroller: HTMLElement }).__scroller; el.scrollTop = el.scrollHeight })
       await page.waitForTimeout(500)
@@ -97,7 +98,7 @@ test('scrolling up the Trash moves only up, and reaches its top', async () => {
       }
       requestAnimationFrame(tick)
     }))
-    const box = (await page.locator('.trash-outline').boundingBox())!
+    const box = present(await page.locator('.trash-outline').boundingBox())
     const x = box.x + 200
     const y = 400
     const cdp = await page.context().newCDPSession(page)
@@ -109,7 +110,7 @@ test('scrolling up the Trash moves only up, and reaches its top', async () => {
       if (await page.evaluate(() => (window as unknown as { __scroller: HTMLElement }).__scroller.scrollTop === 0)) break
     }
     const offsets = await recording
-    const back = offsets.flatMap((at, i) => (i > 0 && at > offsets[i - 1]! + 1 ? [`${offsets[i - 1]} → ${at}`] : []))
+    const back = offsets.flatMap((at, i) => (i > 0 && at > present(offsets[i - 1]) + 1 ? [`${offsets[i - 1]} → ${at}`] : []))
     expect(back, JSON.stringify(offsets)).toEqual([])
     expect(offsets[offsets.length - 1], JSON.stringify(offsets)).toBe(0)
   } finally {
@@ -124,7 +125,7 @@ test('an entry’s buttons wait for the pointer to settle, a scroll under it sho
     await openFullTrash(page)
     const cdp = await page.context().newCDPSession(page)
     const entry = page.locator('.trash-entry').nth(2)
-    const box = (await entry.boundingBox())!
+    const box = present(await entry.boundingBox())
     const x = box.x + box.width / 2
     const y = box.y + box.height - 10
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x, y: 20 })
@@ -137,9 +138,9 @@ test('an entry’s buttons wait for the pointer to settle, a scroll under it sho
     let frames = await recording
     const first = frames.find((f) => f.opacity > 0.02)
     expect(first, JSON.stringify(frames)).toBeDefined()
-    expect(first!.t, JSON.stringify(frames)).toBeGreaterThan(200)
+    expect(present(first).t, JSON.stringify(frames)).toBeGreaterThan(200)
     expect(frames.some((f) => f.opacity > 0.1 && f.opacity < 0.9), JSON.stringify(frames)).toBe(true)
-    expect(frames[frames.length - 1]!.opacity).toBe(1)
+    expect(present(frames[frames.length - 1]).opacity).toBe(1)
 
     // A scroll under the still pointer, a wheel's notches: once the
     // settled entry's buttons have gone, none shows.
@@ -158,7 +159,7 @@ test('an entry’s buttons wait for the pointer to settle, a scroll under it sho
     // its buttons: the scroll's wait, then the pointer's.
     recording = recordButtons(page, 1200)
     frames = await recording
-    expect(frames[frames.length - 1]!.opacity, JSON.stringify(frames)).toBe(1)
+    expect(present(frames[frames.length - 1]).opacity, JSON.stringify(frames)).toBe(1)
 
     // Focus, where a key acts: at once.
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 })
@@ -168,7 +169,7 @@ test('an entry’s buttons wait for the pointer to settle, a scroll under it sho
     frames = await recording
     const shown = frames.find((f) => f.opacity > 0.5)
     expect(shown, JSON.stringify(frames)).toBeDefined()
-    expect(shown!.t, JSON.stringify(frames)).toBeLessThan(150)
+    expect(present(shown).t, JSON.stringify(frames)).toBeLessThan(150)
   } finally {
     await ws.close()
   }

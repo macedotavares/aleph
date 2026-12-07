@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const OLD = '[2026-01-05 Mon 09:00]'
 const SEARCH = 'aa000000-0000-4000-a000-000800000099'
@@ -35,8 +36,8 @@ function row(page: Page, title: string) {
 /** How far the section's box starts from the left of its heading's chevron. */
 async function insetOf(page: Page, heading: string) {
   const item = page.locator('.block-properties-item', { has: page.locator('.disclosure-toggle-label', { hasText: heading }) }).first()
-  const icon = (await item.locator('.disclosure-toggle-icon').first().boundingBox())!
-  const box = (await item.locator('.property-table, .search-setup-panel').first().boundingBox())!
+  const icon = present(await item.locator('.disclosure-toggle-icon').first().boundingBox())
+  const box = present(await item.locator('.property-table, .search-setup-panel').first().boundingBox())
   return Math.round((box.x - icon.x) * 10) / 10
 }
 
@@ -78,13 +79,13 @@ ${drawer('00000000-0000-0000-0000-000000000002')}`
 
 /** Pixels from the setup panel's bottom edge to the top of the first row under it. */
 async function roomUnderPanel(page: Page) {
-  const panel = (await page.locator('.search-setup-panel').first().boundingBox())!
+  const panel = present(await page.locator('.search-setup-panel').first().boundingBox())
   const bottom = panel.y + panel.height
   const rows = await page.locator('.outline-item-row[data-row-key]').evaluateAll((els) =>
     els.map((el) => el.getBoundingClientRect().top),
   )
   const below = rows.filter((top) => top >= bottom - 1).sort((a, b) => a - b)
-  return Math.round(below[0]! - bottom)
+  return Math.round(present(below[0]) - bottom)
 }
 
 test('the first result starts a step below the setup panel, hoisted and in a row', async () => {

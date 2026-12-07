@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const DUNE = 'tb000000-0000-4000-a000-000000000001'
@@ -287,7 +288,7 @@ ${drawer('tb000000-0000-4000-a000-0000000000b1')}`)
   try {
     await gotoSection(page, 'Notebook')
     const tagged = page.locator('.outline-item-row[data-row-key]', { has: page.locator('.block-tag', { hasText: 'bug' }) }).first()
-    const cell = (await tagged.locator('.block-title-cell').boundingBox())!
+    const cell = present(await tagged.locator('.block-title-cell').boundingBox())
     await page.mouse.click(cell.x + cell.width - 6, cell.y + cell.height / 2)
     await expect(tagged.locator('.block-editor-input')).toBeFocused()
     await expect(page.locator('.drawn-caret:not([data-off])')).toBeVisible()

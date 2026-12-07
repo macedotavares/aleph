@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -58,7 +59,7 @@ async function scrollToEnd(page: Page, lastText: string): Promise<void> {
 /** A click at the end of a row's text, where the caret goes. */
 async function clickEnd(page: Page, text: string): Promise<void> {
   const el = editor(page, text)
-  const box = (await el.boundingBox())!
+  const box = present(await el.boundingBox())
   await el.click({ position: { x: box.width - 2, y: box.height / 2 } })
 }
 
@@ -134,8 +135,8 @@ for (const N of SIZES) {
       await expect.poll(() => focusedText(page)).toBe('Row 81')
       // In view, as the focus's own scroll leaves it: it aligns the editor's
       // box and lets a few pixels of its padding sit under the edge.
-      const box = (await editor(page, 'Row 81').boundingBox())!
-      const scroller = (await main(page).boundingBox())!
+      const box = present(await editor(page, 'Row 81').boundingBox())
+      const scroller = present(await main(page).boundingBox())
       expect(box.y).toBeGreaterThanOrEqual(scroller.y)
       expect(box.y + box.height).toBeLessThanOrEqual(scroller.y + scroller.height + 8)
     } finally {
@@ -166,8 +167,8 @@ for (const N of SIZES) {
     try {
       const { page } = ws
       await gotoSection(page, 'Notebook')
-      const bullet = (await row(page, rowId(1)).locator('.outline-item-bullet').first().boundingBox())!
-      const target = (await row(page, rowId(5)).boundingBox())!
+      const bullet = present(await row(page, rowId(1)).locator('.outline-item-bullet').first().boundingBox())
+      const target = present(await row(page, rowId(5)).boundingBox())
       await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
       await page.mouse.down()
       await page.mouse.move(bullet.x + bullet.width / 2, target.y + target.height - 2, { steps: 10 })

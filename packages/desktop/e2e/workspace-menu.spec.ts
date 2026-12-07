@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { FLUENT_ICONS } from '../src/assets/icons/fluent-icons.js'
 import { elementInk } from './ink.js'
 import { launchWith, writeWorkspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -44,8 +45,8 @@ test('the tick lines up with the remove button, and Show in Finder reveals the f
     // The menu grows from its anchor (`aleph-pop`): measured mid-growth, the
     // two boxes come from two frames of it and stand a few pixels apart.
     await page.locator('.workspace-menu').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
-    const tick = (await rows.nth(0).locator('.app-menu-check').boundingBox())!
-    const cross = (await rows.nth(1).locator('.recent-workspace-forget').boundingBox())!
+    const tick = present(await rows.nth(0).locator('.app-menu-check').boundingBox())
+    const cross = present(await rows.nth(1).locator('.recent-workspace-forget').boundingBox())
     expect(tick.x + tick.width / 2).toBeCloseTo(cross.x + cross.width / 2, 0)
 
     await rows.nth(1).hover()
@@ -61,8 +62,8 @@ test('the tick lines up with the remove button, and Show in Finder reveals the f
       const dismiss = await elementInk(page, rows.nth(1).locator('.recent-workspace-forget .icon'), 0)
       // The buttons stand side by side: each mark's ink sits at the centre of
       // its own button across, and the two share a centre down.
-      const gb = (await reveal.boundingBox())!
-      const db = (await rows.nth(1).locator('.recent-workspace-forget').boundingBox())!
+      const gb = present(await reveal.boundingBox())
+      const db = present(await rows.nth(1).locator('.recent-workspace-forget').boundingBox())
       const mid = (i: { left: number; right: number }) => (i.left + i.right) / 2
       const midY = (i: { top: number; bottom: number }) => (i.top + i.bottom) / 2
       expect(Math.abs(mid(glass) - (gb.x + gb.width / 2))).toBeLessThanOrEqual(0.75)

@@ -10,6 +10,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-14 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -113,8 +114,8 @@ test('a web link is one piece, a press selects it and shows its toolbar, and Cmd
     await expect(toolbar(page)).toBeVisible()
     // Its preview is shown from here, for a link amid text as for one alone on its row.
     expect(await toolbar(page).locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Open link', 'Copy address', 'Keep page', 'Show preview', 'Edit link'])
-    const bar = (await toolbar(page).boundingBox())!
-    const pill = (await link.boundingBox())!
+    const bar = present(await toolbar(page).boundingBox())
+    const pill = present(await link.boundingBox())
     expect(bar.y + bar.height).toBeLessThanOrEqual(pill.y)
     expect(page.url()).toBe(url)
     expect(await opened()).toEqual([])
@@ -357,7 +358,7 @@ ${drawer('wl000000-0000-4000-a000-000000000021')}`)
         const mark = await inkIn(page, clip, selected ? 120 : 60)
         expect(mark, `${theme}, selected ${selected}`).not.toBeNull()
         const caps = await textInk(page, see, selected ? 'SEE' : 'OK 2026')
-        expect(Math.abs(centreBelow(mark!, caps)), `${theme}, selected ${selected}`).toBeLessThanOrEqual(0.75)
+        expect(Math.abs(centreBelow(present(mark), caps)), `${theme}, selected ${selected}`).toBeLessThanOrEqual(0.75)
         if (selected) {
           await page.keyboard.press('Escape')
           await expect(link).not.toHaveAttribute('data-selected', 'true')

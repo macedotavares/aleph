@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -94,8 +95,8 @@ test('Cmd+drag adds a marquee to the selection', async () => {
     await text(page, 'Alpha').click({ modifiers: ['ControlOrMeta'] })
 
     // Drag from the whitespace right of Delta down past Echo, holding Cmd.
-    const d = (await row(page, 'Delta').boundingBox())!
-    const e = (await row(page, 'Echo').boundingBox())!
+    const d = present(await row(page, 'Delta').boundingBox())
+    const e = present(await row(page, 'Echo').boundingBox())
     await page.keyboard.down('ControlOrMeta')
     await page.mouse.move(d.x + d.width - 4, d.y + d.height / 2)
     await page.mouse.down()
@@ -299,7 +300,7 @@ test('a marquee dragged to the bottom edge scrolls and keeps selecting', async (
   const { page } = ws
   try {
     await gotoSection(page, 'Notebook')
-    const first = (await row(page, 'Row 01').boundingBox())!
+    const first = present(await row(page, 'Row 01').boundingBox())
     const view = page.viewportSize() ?? { width: 1200, height: 800 }
     await page.mouse.move(first.x + first.width - 4, first.y + first.height / 2)
     await page.mouse.down()
@@ -403,7 +404,7 @@ test("a text drag past its line's start stays the text's, and one into the next 
     const selection = () => page.evaluate(() => window.getSelection()?.toString() ?? '')
 
     // From mid-row toward its start, past the text's left edge, on its line.
-    const words = (await text(page, 'Selecting some words here').boundingBox())!
+    const words = present(await text(page, 'Selecting some words here').boundingBox())
     const y = words.y + words.height / 2
     await page.mouse.move(words.x + words.width / 2, y)
     await page.mouse.down()
@@ -422,7 +423,7 @@ test("a text drag past its line's start stays the text's, and one into the next 
     await expect(page.locator('.floating-toolbar')).toHaveCount(0)
 
     // The title from its end, past its left edge: the whole title.
-    const title = (await page.locator('.hoist-title [contenteditable="true"], .hoist-title[contenteditable="true"]').first().boundingBox())!
+    const title = present(await page.locator('.hoist-title [contenteditable="true"], .hoist-title[contenteditable="true"]').first().boundingBox())
     const ty = title.y + title.height / 2
     await page.mouse.move(title.x + title.width - 2, ty)
     await page.mouse.down()
@@ -432,7 +433,7 @@ test("a text drag past its line's start stays the text's, and one into the next 
     expect(await selection()).toBe('A page title')
 
     // Into the next row: the rows, as before.
-    const next = (await text(page, 'The next row').boundingBox())!
+    const next = present(await text(page, 'The next row').boundingBox())
     await page.mouse.move(words.x + words.width / 2, y)
     await page.mouse.down()
     await page.mouse.move(next.x + 10, next.y + next.height / 2, { steps: 12 })

@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -379,7 +380,7 @@ test('a click on the title’s line past its end puts the caret at the end', asy
   try {
     await gotoSection(page, 'Notebook')
     await hoist(page, 'Ideas')
-    const box = (await title(page).boundingBox())!
+    const box = present(await title(page).boundingBox())
     // Well right of the text, on the title's line.
     await page.mouse.click(box.x + box.width + 200, box.y + box.height / 2)
     await expect.poll(() => focused(page)).toBe('title:Ideas')

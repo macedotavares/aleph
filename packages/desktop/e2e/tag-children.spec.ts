@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-18 Sun 10:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -45,7 +46,7 @@ test('Children on a tag’s page: a row made under its block takes the tag, and 
     await page.locator('.outline-item-row', { has: editor(page, 'Launch') }).locator('.outline-item-bullet').first().click()
     const here = editor(page, 'already here')
     await expect(here).toBeVisible()
-    const box = (await here.boundingBox())!
+    const box = present(await here.boundingBox())
     await here.click({ position: { x: box.width - 2, y: box.height / 2 } })
     await page.keyboard.press('Enter')
     await page.keyboard.type('next step')

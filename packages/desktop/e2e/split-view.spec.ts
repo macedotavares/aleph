@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { dayHeading, monthHeading } from '@aleph/shared'
+import { dayHeading, monthHeading, present } from '@aleph/shared'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 
@@ -108,25 +108,25 @@ test('a row dragged from the page into the pane lands there, and only the pane u
     await expect(text(side(page), 'A step')).toBeVisible()
 
     const notes = main(page).locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Notes on/ }) }).first()
-    const bullet = (await notes.locator('.outline-item-bullet').first().boundingBox())!
-    const projectRow = (await main(page).locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Project$/ }) }).first().boundingBox())!
+    const bullet = present(await notes.locator('.outline-item-bullet').first().boundingBox())
+    const projectRow = present(await main(page).locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^Project$/ }) }).first().boundingBox())
     const stepRow = side(page).locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: /^A step$/ }) }).first()
-    const stepBullet = (await stepRow.locator('.outline-item-bullet').first().boundingBox())!
+    const stepBullet = present(await stepRow.locator('.outline-item-bullet').first().boundingBox())
 
     // The overlays draw on the body, so the panes are told apart by where
     // the line is; one line in the window is the point.
-    const sideLeft = (await side(page).boundingBox())!.x
+    const sideLeft = present(await side(page).boundingBox()).x
     const line = page.locator('.outliner-dnd-indicator')
     await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
     await page.mouse.down()
     // Over the page: its line alone.
     await page.mouse.move(bullet.x + bullet.width / 2, projectRow.y + 3, { steps: 8 })
     await expect(line).toHaveCount(1)
-    await expect.poll(async () => (await line.boundingBox())!.x).toBeLessThan(sideLeft)
+    await expect.poll(async () => present(await line.boundingBox()).x).toBeLessThan(sideLeft)
     // Over the pane, at A step's depth: the pane's line alone, one ghost.
     await page.mouse.move(stepBullet.x + bullet.width / 2, stepBullet.y + 3, { steps: 12 })
     await expect(line).toHaveCount(1)
-    await expect.poll(async () => (await line.boundingBox())!.x).toBeGreaterThanOrEqual(sideLeft)
+    await expect.poll(async () => present(await line.boundingBox()).x).toBeGreaterThanOrEqual(sideLeft)
     await expect(page.locator('.outliner-dnd-ghost')).toHaveCount(1)
     await page.mouse.up()
 
@@ -168,7 +168,7 @@ async function sourceToTheSide(page: Page) {
 /** Presses an item's bullet in the pane and moves to (x, y), the button held. */
 async function pickUpInPane(page: Page, item: string, x: number, y: number) {
   const row = side(page).locator('.outline-item-row[data-row-key]', { has: page.locator('.block-editor-input', { hasText: new RegExp(`^${item}$`) }) }).first()
-  const b = (await row.locator('.outline-item-bullet').first().boundingBox())!
+  const b = present(await row.locator('.outline-item-bullet').first().boundingBox())
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
   await page.mouse.down()
   await page.mouse.move(x, y, { steps: 15 })
@@ -181,10 +181,10 @@ test('a row dropped from the pane on an empty day lands in the day, its line on 
     await sourceToTheSide(page)
     await gotoSection(page, 'Calendar')
     await expect(main(page).locator('.references-section')).toBeVisible()
-    const add = (await main(page).locator('.outline-item-add-row').first().boundingBox())!
-    const refs = (await main(page).locator('.references-section').boundingBox())!
+    const add = present(await main(page).locator('.outline-item-add-row').first().boundingBox())
+    const refs = present(await main(page).locator('.references-section').boundingBox())
     await pickUpInPane(page, 'Item A', add.x + 40, add.y + add.height / 2)
-    const line = (await page.locator('.outliner-dnd-indicator').boundingBox())!
+    const line = present(await page.locator('.outliner-dnd-indicator').boundingBox())
     expect(Math.abs(line.y - add.y)).toBeLessThan(6)
     expect(line.y).toBeLessThan(refs.y)
     await page.mouse.up()
@@ -205,9 +205,9 @@ test('a row dropped from the pane on an empty page: the line under the title, th
     await expect(title).toHaveText('Empty')
     // The title flies in from the row (the hoist's morph): measured once it lands.
     await page.waitForTimeout(700)
-    const t = (await title.boundingBox())!
+    const t = present(await title.boundingBox())
     await pickUpInPane(page, 'Item B', t.x + 40, t.y + t.height + 30)
-    const line = (await page.locator('.outliner-dnd-indicator').boundingBox())!
+    const line = present(await page.locator('.outliner-dnd-indicator').boundingBox())
     expect(line.y).toBeGreaterThan(t.y + t.height)
     // The title and the scroller, frame by frame, from the release.
     const frames = page.evaluate(() => new Promise<Array<{ x: number; scroll: number }>>((resolve) => {
@@ -241,7 +241,7 @@ test('Cmd+Z after a drop from the pane takes back the drop, then the typing befo
     await text(main(page), 'Existing').click()
     await page.keyboard.press('End')
     await page.keyboard.type(' typed')
-    const row = (await text(main(page), 'Existing typed').boundingBox())!
+    const row = present(await text(main(page), 'Existing typed').boundingBox())
     await pickUpInPane(page, 'Item A', row.x + 10, row.y + row.height - 2)
     await page.mouse.up()
     await expect(text(main(page), 'Item A')).toBeVisible()
@@ -280,13 +280,13 @@ test("the pane's own menu opens a new tab in the window, offers no Open to the s
     await expect(side(page).locator('.breadcrumb-bar')).toBeVisible()
 
     // The pane's left edge drags its width.
-    const before = (await side(page).boundingBox())!
-    const handle = (await side(page).locator('.side-pane-resize-handle').boundingBox())!
+    const before = present(await side(page).boundingBox())
+    const handle = present(await side(page).locator('.side-pane-resize-handle').boundingBox())
     await page.mouse.move(handle.x + handle.width / 2, handle.y + 200)
     await page.mouse.down()
     await page.mouse.move(handle.x + handle.width / 2 - 80, handle.y + 200, { steps: 4 })
     await page.mouse.up()
-    const after = (await side(page).boundingBox())!
+    const after = present(await side(page).boundingBox())
     expect(Math.round(after.width - before.width)).toBe(80)
     // Kept: closed and opened again, the pane takes the same width.
     await side(page).getByRole('button', { name: 'Close the side pane' }).click()
@@ -295,7 +295,7 @@ test("the pane's own menu opens a new tab in the window, offers no Open to the s
     await text(main(page), 'Project').click({ button: 'right' })
     await page.locator('.block-context-menu-item', { hasText: 'Open to the side' }).click()
     await expect(side(page)).toBeVisible()
-    expect(Math.round((await side(page).boundingBox())!.width)).toBe(Math.round(after.width))
+    expect(Math.round(present(await side(page).boundingBox()).width)).toBe(Math.round(after.width))
   } finally {
     await ws.close()
   }

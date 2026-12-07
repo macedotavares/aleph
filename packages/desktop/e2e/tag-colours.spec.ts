@@ -18,6 +18,7 @@ import { elementInk, inkIn } from './ink.js'
 import { graphNode, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -207,19 +208,19 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     const boxes = await cells.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })))
     expect(new Set(boxes.slice(0, 7).map((b) => Math.round(b.y))).size).toBe(1)
     expect(new Set(boxes.slice(7).map((b) => Math.round(b.y))).size).toBe(1)
-    expect(boxes[7]!.y).toBeGreaterThan(boxes[0]!.y)
-    const pop = (await page.locator('.tag-swatches .overlay-scroll').boundingBox())!
+    expect(present(boxes[7]).y).toBeGreaterThan(present(boxes[0]).y)
+    const pop = present(await page.locator('.tag-swatches .overlay-scroll').boundingBox())
     for (const b of boxes) {
       expect(b.x - 3).toBeGreaterThanOrEqual(pop.x)
       expect(b.x + b.w + 3).toBeLessThanOrEqual(pop.x + pop.width)
     }
-    for (let i = 1; i < 7; i++) expect(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.w)).toBeGreaterThanOrEqual(6)
+    for (let i = 1; i < 7; i++) expect(present(boxes[i]).x - (present(boxes[i - 1]).x + present(boxes[i - 1]).w)).toBeGreaterThanOrEqual(6)
 
     // Your own colour: a hue strip and a strength strip under the grid (the answers of 2026-11-17).
     await page.locator('.tag-swatches-item[aria-label="Your own colour"]').click()
     const strips = page.locator('.tag-swatches-picker .color-strip')
     await expect(strips).toHaveCount(2)
-    const hue = (await strips.first().boundingBox())!
+    const hue = present(await strips.first().boundingBox())
     await page.mouse.move(hue.x + hue.width * 0.4, hue.y + hue.height / 2)
     await page.mouse.down()
     await page.mouse.move(hue.x + hue.width * 0.42, hue.y + hue.height / 2)
@@ -248,11 +249,11 @@ test('a colour of your own and a random one, each kept as the drawer keeps it, d
     for (const theme of ['light', 'dark']) {
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
       await page.waitForTimeout(200)
-      const disc = (await badge.boundingBox())!
-      const sw = (await ownCell.locator('.tag-swatch').boundingBox())!
+      const disc = present(await badge.boundingBox())
+      const sw = present(await ownCell.locator('.tag-swatch').boundingBox())
       expect(Math.abs(disc.x + disc.width / 2 - (sw.x + sw.width)), `${theme}: disc on the corner, x`).toBeLessThanOrEqual(0.75)
       expect(Math.abs(disc.y + disc.height / 2 - (sw.y + sw.height)), `${theme}: disc on the corner, y`).toBeLessThanOrEqual(0.75)
-      const glyph = (await inkIn(page, { x: disc.x + 2, y: disc.y + 2, width: disc.width - 4, height: disc.height - 4 }, 40))!
+      const glyph = present(await inkIn(page, { x: disc.x + 2, y: disc.y + 2, width: disc.width - 4, height: disc.height - 4 }, 40))
       expect(glyph, theme).not.toBeNull()
       expect(Math.abs((glyph.left + glyph.right) / 2 - (disc.x + disc.width / 2)), `${theme}: pencil centred, x`).toBeLessThanOrEqual(0.75)
       expect(Math.abs((glyph.top + glyph.bottom) / 2 - (disc.y + disc.height / 2)), `${theme}: pencil centred, y`).toBeLessThanOrEqual(0.75)
@@ -350,9 +351,9 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
       e => (e.source === ALPHA_ROW && e.target === PLAIN_ROW) || (e.source === PLAIN_ROW && e.target === ALPHA_ROW),
     )
     expect(edge).toBeDefined()
-    expect(edge!.stroke).toBeNull()
-    expect(edge!.stops).toHaveLength(2)
-    expect(edge!.stops![0]).not.toBe(edge!.stops![1])
+    expect(present(edge).stroke).toBeNull()
+    expect(present(edge).stops).toHaveLength(2)
+    expect(present(present(edge).stops)[0]).not.toBe(present(present(edge).stops)[1])
 
     // The tooltip draws each tag as its chip draws in the outline, its
     // colour and its wash, the page's own theme's, in both themes (the
@@ -390,7 +391,7 @@ test('the graph fills a tagged disc with the tint, and a mixed edge runs a gradi
     const both = await graphNode(page, BOTH_ROW)
     await page.mouse.move(both.sx, both.sy)
     await expect(chips).toHaveText(['alpha', 'beta'])
-    const [a, b] = [(await chips.nth(0).boundingBox())!, (await chips.nth(1).boundingBox())!]
+    const [a, b] = [present(await chips.nth(0).boundingBox()), present(await chips.nth(1).boundingBox())]
     const sameLine = Math.abs(a.y - b.y) < 1
     if (sameLine) expect(b.x - (a.x + a.width)).toBeCloseTo(4, 0)
     else expect(b.y - (a.y + a.height)).toBeCloseTo(4, 0)
@@ -503,8 +504,8 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
         return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
       }, colour)
     const peak = async (i: number) => {
-      const box = (await widgets.nth(i).boundingBox())!
-      const cell = (await widgets.nth(i).locator('xpath=ancestor::*[contains(@class, "block-title-cell")][1]').boundingBox())!
+      const box = present(await widgets.nth(i).boundingBox())
+      const cell = present(await widgets.nth(i).locator('xpath=ancestor::*[contains(@class, "block-title-cell")][1]').boundingBox())
       await page.mouse.click(cell.x + cell.width - 8, box.y + box.height / 2)
       await expect(widgets.nth(i)).toHaveAttribute('data-slot', 'caretRight')
       const pill = widgets.nth(i).locator('.clone-pill')
@@ -517,7 +518,7 @@ ${drawer('00000000-0000-0000-0000-000000000004')}*** pessoa
       })
       return bytes(page, colour)
     }
-    const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i]!)))
+    const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - present(b[i]))))
     expect(apart(await peak(0), await bytes(page, await resolve(page, 'var(--tag-teal)')))).toBeLessThanOrEqual(2)
     // An untagged node's breathes to the accent.
     expect(apart(await peak(1), await bytes(page, await resolve(page, 'var(--accent)')))).toBeLessThanOrEqual(2)

@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { centreBelow, elementInk, textInk } from './ink.js'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -124,8 +125,8 @@ test('a pin drags to a new place, the press opening nothing, and Cmd+Z puts it b
     await gotoSection(page, 'Notebook')
     await expect.poll(() => pinNames(page)).toContain('Plain page')
     const before = await page.locator('.hoist-title').allTextContents()
-    const from = (await pinRow(page, 'Meeting with Ana').locator('.sidebar-row-name').boundingBox())!
-    const to = (await pinRow(page, 'Project Alpha').boundingBox())!
+    const from = present(await pinRow(page, 'Meeting with Ana').locator('.sidebar-row-name').boundingBox())
+    const to = present(await pinRow(page, 'Project Alpha').boundingBox())
     await page.mouse.move(from.x + 10, from.y + from.height / 2)
     await page.mouse.down()
     // Up along Pinned in steps, past Project Alpha's middle.
@@ -170,8 +171,8 @@ test('the lists reorder by dragging a head, the press folding nothing, and the o
     const heads = () => page.locator('.sidebar-lists .sidebar-section-title').allTextContents()
     await expect.poll(heads).toEqual(['Pinned', 'Recent'])
     const head = (name: string) => page.locator('.sidebar-section-head', { has: page.locator('.sidebar-section-title', { hasText: name }) })
-    const from = (await head('Recent').boundingBox())!
-    const to = (await head('Pinned').boundingBox())!
+    const from = present(await head('Recent').boundingBox())
+    const to = present(await head('Pinned').boundingBox())
     await page.mouse.move(from.x + 20, from.y + from.height / 2)
     await page.mouse.down()
     const steps = 14
@@ -208,7 +209,7 @@ test('a pin opening leaves the pins below it in their places', async () => {
       const r = el.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom }
     }))
-    for (let i = 1; i < boxes.length; i++) expect(Math.abs(boxes[i]!.top - boxes[i - 1]!.bottom)).toBeLessThan(2)
+    for (let i = 1; i < boxes.length; i++) expect(Math.abs(present(boxes[i]).top - present(boxes[i - 1]).bottom)).toBeLessThan(2)
   } finally {
     await ws.close()
   }

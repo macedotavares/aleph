@@ -17,6 +17,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { colourDistance, elementInk, mainColour, textInk, type Rgb } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-18 Wed 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -82,7 +83,7 @@ async function pixelsOf(page: Page, clip: { x: number; y: number; width: number;
   for (let y = 0; y < raw.h; y++) {
     for (let x = 0; x < raw.w; x++) {
       const i = (y * raw.w + x) * 4
-      const px: Rgb = [raw.d[i]!, raw.d[i + 1]!, raw.d[i + 2]!]
+      const px: Rgb = [present(raw.d[i]), present(raw.d[i + 1]), present(raw.d[i + 2])]
       if (colourDistance(px, colour) < 0.08) hits.push({ x: at.x + x / scale, y: at.y + y / scale, size: 1 / scale })
       // A glyph's core: well clear of the ground.
       if (colourDistance(px, ground) > 0.25) counts.set(px.join(), (counts.get(px.join()) ?? 0) + 1)
@@ -192,10 +193,10 @@ test('a selected pill row draws one box its width around its text and tags: its 
         const caps = await capsAt()
         await long.locator('.clone-pill').click({ position: { x: 20, y: 8 } })
         await expect(long).toHaveAttribute('data-slot', 'selected')
-        const cell = (await cellOf(long).boundingBox())!
-        const chip = (await cellOf(long).locator('.block-tag').first().boundingBox())!
-        const count = (await rowOf(page, LONG).locator('.block-reference-count').boundingBox())!
-        const below = (await plainBelow(page).locator('.block-title-cell').boundingBox())!
+        const cell = present(await cellOf(long).boundingBox())
+        const chip = present(await cellOf(long).locator('.block-tag').first().boundingBox())
+        const count = present(await rowOf(page, LONG).locator('.block-reference-count').boundingBox())
+        const below = present(await plainBelow(page).locator('.block-title-cell').boundingBox())
         expect(cell.height, at).toBeGreaterThan(60)
         expect(Math.abs(cell.x + cell.width - (below.x + below.width)), `${at}: the column's width`).toBeLessThan(1)
         const ring = await ringOf(page, cell, red, ground)
@@ -204,18 +205,18 @@ test('a selected pill row draws one box its width around its text and tags: its 
         // centred on its lines, from the first line's capitals to the last
         // line's chip (centred on its line, D1, on a line of its own at the
         // large size), more than 4px above the capitals, the chip clear.
-        expect(Math.abs(caps.left - (ring.left! + 1) - 4), `${at}: left`).toBeLessThan(0.75)
+        expect(Math.abs(caps.left - (present(ring.left) + 1) - 4), `${at}: left`).toBeLessThan(0.75)
         const lines = ((caps.top + caps.bottom) / 2 + chip.y + chip.height / 2) / 2
-        const off = (ring.top! + ring.bottom!) / 2 - lines
+        const off = (present(ring.top) + present(ring.bottom)) / 2 - lines
         expect(Math.abs(off), `${at}: ${off.toFixed(2)}px below its lines' middle`).toBeLessThanOrEqual(0.75)
-        expect(caps.top - (ring.top! + 1), `${at}: room above`).toBeGreaterThan(4)
-        expect(ring.bottom! - 1 - (chip.y + chip.height), `${at}: the chip clear`).toBeGreaterThanOrEqual(1)
+        expect(caps.top - (present(ring.top) + 1), `${at}: room above`).toBeGreaterThan(4)
+        expect(present(ring.bottom) - 1 - (chip.y + chip.height), `${at}: the chip clear`).toBeGreaterThanOrEqual(1)
         // The cell's right edge, clear of the reference count after it, and
         // every line of text 4px short of the ring.
-        expect(Math.abs(ring.right! - (cell.x + cell.width)), `${at}: right`).toBeLessThan(0.75)
-        expect(ring.right!, `${at}: clear of the count`).toBeLessThanOrEqual(count.x - 1)
+        expect(Math.abs(present(ring.right) - (cell.x + cell.width)), `${at}: right`).toBeLessThan(0.75)
+        expect(present(ring.right), `${at}: clear of the count`).toBeLessThanOrEqual(count.x - 1)
         const widest = await long.locator('.clone-pill').evaluate((el) => Math.max(...[...el.getClientRects()].map((r) => r.right)))
-        expect(widest, `${at}: the text inside`).toBeLessThanOrEqual(ring.right! - 1 - 4 + 0.75)
+        expect(widest, `${at}: the text inside`).toBeLessThanOrEqual(present(ring.right) - 1 - 4 + 0.75)
         // No fill behind the text: the cell's ground is the page's.
         const fill = await mainColour(page, { x: cell.x + 4, y: cell.y + 6, width: cell.width / 2, height: cell.height - 12 })
         expect(colourDistance(fill, ground), `${at}: no fill`).toBeLessThan(0.02)
@@ -223,7 +224,7 @@ test('a selected pill row draws one box its width around its text and tags: its 
         // An untagged node's box is the accent's, and the first one went.
         await short.locator('.clone-pill').click()
         await expect(short).toHaveAttribute('data-slot', 'selected')
-        expect((await ringOf(page, (await cellOf(short).boundingBox())!, accent, ground)).left, `${at}: the untagged ring`).not.toBeNull()
+        expect((await ringOf(page, present(await cellOf(short).boundingBox()), accent, ground)).left, `${at}: the untagged ring`).not.toBeNull()
         expect((await ringOf(page, cell, red, ground)).left, `${at}: the first box gone`).toBeNull()
       }
     }
@@ -301,9 +302,9 @@ test("a one-line pill row's box sits centred on its bullet and on its text: a fi
           const ink = await textInk(page, cell, text)
           await row.locator('.clone-pill').first().click({ position: { x: 8, y: 8 } })
           await expect(row.locator('[data-row-pill]').first()).toHaveAttribute('data-slot', 'selected')
-          const ring = await ringOf(page, (await cell.boundingBox())!, await painted(page, colour), ground)
+          const ring = await ringOf(page, present(await cell.boundingBox()), await painted(page, colour), ground)
           for (const side of ['top', 'bottom'] as const) expect(ring[side], `${at}: the ring's ${side}`).not.toBeNull()
-          const middle = (ring.top! + ring.bottom!) / 2
+          const middle = (present(ring.top) + present(ring.bottom)) / 2
           const onBullet = middle - (bullet.top + bullet.bottom) / 2
           const onText = middle - (ink.top + ink.bottom) / 2
           expect(Math.abs(onBullet), `${at}: ${onBullet.toFixed(2)}px below the bullet's middle`).toBeLessThanOrEqual(0.75)
@@ -312,7 +313,7 @@ test("a one-line pill row's box sits centred on its bullet and on its text: a fi
           // the ring after its last word or tag, as before its first (held
           // on the wrapped row above, whose middle line no bullet stands on).
           expect(ring.right, `${at}: the ring's right`).not.toBeNull()
-          const after = ring.right! - 1 - (await runOf(cell)).right
+          const after = present(ring.right) - 1 - (await runOf(cell)).right
           expect(Math.abs(after - 4), `${at}: ${after.toFixed(2)}px after the text`).toBeLessThanOrEqual(0.75)
         }
       }
@@ -342,23 +343,23 @@ test('with the caret beside a pill row, no ring: its text breathes, and right of
         const chipBefore = (await tag.count()) > 0 ? await tag.boundingBox() : null
         await page.keyboard.press('ArrowRight')
         await expect(w).toHaveAttribute('data-slot', 'caretRight')
-        const cell = (await cellOf(w).boundingBox())!
+        const cell = present(await cellOf(w).boundingBox())
         expect((await ringOf(page, cell, colour, ground)).left, `${theme}: no ring`).toBeNull()
         if (chipBefore !== null) {
           // The tag stays put, and the caret stands after it, on its line.
-          const chip = (await cellOf(w).locator('.block-tag').first().boundingBox())!
+          const chip = present(await cellOf(w).locator('.block-tag').first().boundingBox())
           expect(Math.abs(chip.x - chipBefore.x), `${theme}: the tag stays`).toBeLessThan(0.5)
           await expect.poll(async () => (await page.locator('.drawn-caret:visible').first().boundingBox())?.x ?? 0).toBeGreaterThan(chip.x + chip.width)
-          const caret = (await page.locator('.drawn-caret:visible').first().boundingBox())!
+          const caret = present(await page.locator('.drawn-caret:visible').first().boundingBox())
           expect(Math.abs(caret.y + caret.height / 2 - (chip.y + chip.height / 2)), `${theme}: on the tag's line`).toBeLessThan(1)
         }
         // Its first line's glyphs, at either end of the breath.
         const line = { x: cell.x, y: cell.y, width: Math.min(cell.width, 160), height: 22 }
         await atPeak(w, false)
-        const rest = (await pixelsOf(page, line, colour, ground)).ink!
+        const rest = present((await pixelsOf(page, line, colour, ground)).ink)
         expect(colourDistance(rest, ink), `${theme}: the breath starts at the ink`).toBeLessThan(0.06)
         await atPeak(w, true)
-        const peak = (await pixelsOf(page, line, colour, ground)).ink!
+        const peak = present((await pixelsOf(page, line, colour, ground)).ink)
         expect(colourDistance(peak, colour), `${theme}: the breath reaches the node's colour`).toBeLessThan(0.06)
       }
     }
@@ -375,8 +376,8 @@ test('a press beside a pill row places the caret at the nearer side, from its ce
     const long = widget(page, LONG)
     await expect(long).toBeVisible()
     const elsewhere = () => plainBelow(page).locator('.block-editor-input').click()
-    const cell = async () => (await cellOf(long).boundingBox())!
-    const chip = async () => (await cellOf(long).locator('.block-tag').first().boundingBox())!
+    const cell = async () => present(await cellOf(long).boundingBox())
+    const chip = async () => present(await cellOf(long).locator('.block-tag').first().boundingBox())
 
     // The blank after the tags, from elsewhere and from the pill selected.
     await elsewhere()
@@ -393,7 +394,7 @@ test('a press beside a pill row places the caret at the nearer side, from its ce
 
     // The row's margin past the cell's right, and the room left of the text,
     // inside the box, where the bullet's box ends.
-    const row = (await rowOf(page, LONG).boundingBox())!
+    const row = present(await rowOf(page, LONG).boundingBox())
     await elsewhere()
     c = await cell()
     await page.mouse.click(row.x + row.width - 3, c.y + c.height - 6)
@@ -413,7 +414,7 @@ test("a pill row's tag stands still from rest to selected, the caret beside it, 
     const long = widget(page, LONG)
     await expect(long).toBeVisible()
     const tag = rowOf(page, LONG).locator('.block-tag').first()
-    const x = async () => (await tag.boundingBox())!.x
+    const x = async () => present(await tag.boundingBox()).x
     const rest = await x()
     await long.locator('.clone-pill').click({ position: { x: 20, y: 8 } })
     await expect(long).toHaveAttribute('data-slot', 'selected')
@@ -438,7 +439,7 @@ test('text typed after a pill row and taken back leaves a row that looks as the 
     const long = widget(page, LONG)
     await expect(long).toBeVisible()
     const tagOf = (row: Locator) => row.locator('.block-tag').first()
-    const x = async (row: Locator) => (await tagOf(row).boundingBox())!.x
+    const x = async (row: Locator) => present(await tagOf(row).boundingBox()).x
     const rest = await x(rowOf(page, LONG))
     const ground = await painted(page, 'var(--surface)')
     const red = await painted(page, 'var(--tag-red)')
@@ -466,15 +467,15 @@ test('text typed after a pill row and taken back leaves a row that looks as the 
     // No ring line by line round the link.
     expect(await link.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)')
     // The caret after the tag, on its line.
-    const chip = (await tagOf(row).boundingBox())!
+    const chip = present(await tagOf(row).boundingBox())
     await expect.poll(async () => (await page.locator('.drawn-caret:visible').first().boundingBox())?.x ?? 0).toBeGreaterThan(chip.x + chip.width)
-    const caret = (await page.locator('.drawn-caret:visible').first().boundingBox())!
+    const caret = present(await page.locator('.drawn-caret:visible').first().boundingBox())
     expect(Math.abs(caret.y + caret.height / 2 - (chip.y + chip.height / 2)), "the caret on the tag's line").toBeLessThan(1)
 
     // Backspace once more selects the link: the row's box, in its colour.
     await page.keyboard.press('Backspace')
     await expect(link).toHaveAttribute('data-selected', 'true')
-    const cell = (await row.locator('.block-title-cell').boundingBox())!
+    const cell = present(await row.locator('.block-title-cell').boundingBox())
     expect((await ringOf(page, cell, red, ground)).left, 'the box').not.toBeNull()
 
     // Left, it's the pill row again, its tag still in place.
@@ -528,8 +529,8 @@ test('# typed beside a tagged pill row opens its tag query with the row still wr
     await expect(query).toBeVisible()
     const lines = await query.locator('.clone-pill').evaluate((el) => el.getClientRects().length)
     expect(lines).toBeGreaterThan(2)
-    const cell = (await rowOf(page, LONG).locator('.block-title-cell').boundingBox())!
-    const below = (await plainBelow(page).locator('.block-title-cell').boundingBox())!
+    const cell = present(await rowOf(page, LONG).locator('.block-title-cell').boundingBox())
+    const below = present(await plainBelow(page).locator('.block-title-cell').boundingBox())
     expect(cell.x + cell.width).toBeLessThanOrEqual(below.x + below.width + 1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await page.keyboard.press('Escape')
