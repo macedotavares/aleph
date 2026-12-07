@@ -108,8 +108,18 @@ The file's one jscpd clone, two 30-line statements inside
 `getBlockReferences` (2277–2306 and 2315–2346), moves with it into
 `references.ts`: its fingerprint changes file, one removed from
 `.jscpd-baseline.json` and one added, the count as it was, as `c57ff14`'s two
-did. Merging them means rewriting the 376-line function, which is a pass of
-its own, not a move.
+did. Merging them means rewriting the 376-line function, a pass of its own.
+
+2026-12-07: the swap could not be made. The permission check refused the
+session's write to `.jscpd-baseline.json`, and the write stays with the user.
+Measured with seam 7 moved, the swap held two clones under new
+fingerprints: the two tag lists' row mapping, and `mentionRow` against the
+pins' mapping once they sat in two files. So a commit before seam 7 reads
+those rows in one place each: `blockAndPlaceOf` for the twelve columns the
+tag lists and the clippings select, `tagEntry` for a tag's row, and
+`mentionRow` for the pins as for References. The statements keep their
+text; the function's other sections stay as they were. jscpd then finds no
+new clone with seam 7 on top, and the baseline is not written.
 
 ## Order, one commit each
 

@@ -41,7 +41,7 @@ import type {
   UnlinkedMentions,
 } from '@aleph/shared'
 import { FIELDS_KIND, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
-import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
+import { AppError, nowMs, toBlock, toPlacement, type BlockRow, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { countOr, pluckAll, pluckGet, rawAll, rawGet, requireRow } from './sql-rows.js'
 import { splitTags, otherPlaces, countBlockMentions, batchUnlistedPlacements, isClonePlacement, completeRows, IN_FIELDS_SQL } from './complete-rows.js'
@@ -993,17 +993,59 @@ function entryRows(ctx: Ctx, placementIds: readonly string[]): MentionRow[] {
   })
 }
 
-/** A joined row as a References entry's block and place, before its path. */
-function mentionRow(row: JoinedRow): MentionRow {
+/**
+ * A joined row as a listed entry's block and place, with its counts, before
+ * its path: what References reads, and the sidebar's pins
+ * (`getPinnedBlocks`), whose rows carry their tags after these columns.
+ */
+function mentionRow(row: readonly [...JoinedRow, ...unknown[]]): MentionRow {
   const placementCount = row[10]
   const propValueRefs = row[11]
   return {
     block: toBlock({ id: row[0], content: row[1], type: row[2], kind: row[12], created_at: row[3], updated_at: row[4], template_tag: null }),
-    // A References listing: the reify rule doesn't fire here.
+    // A listing's row, References' or a pin's: the reify rule doesn't fire here.
     placement: toPlacement({ id: row[5], block_id: row[6], parent_id: row[7], position: row[8], created_at: row[9], is_reference: 0 }),
     placementCount,
     referenceCount: placementCount + propValueRefs,
   }
+}
+
+/**
+ * A block and its place, from the twelve columns the tag lists and the
+ * clippings of `getBlockReferences` select first: the block's id, content,
+ * type, kind and times, then the place's id, block, parent, position, time
+ * and reference flag. `more` holds the block's columns a list selects after
+ * them.
+ */
+function blockAndPlaceOf(r: unknown[], more: Partial<BlockRow> = {}): { block: Block; placement: Placement } {
+  return {
+    block: toBlock({
+      id: r[0] as string,
+      content: r[1] as string,
+      type: r[2] as string | null,
+      kind: r[3] as string | null,
+      created_at: r[4] as number,
+      updated_at: r[5] as number,
+      ...more,
+    }),
+    placement: toPlacement({
+      id: r[6] as string,
+      block_id: r[7] as string,
+      parent_id: r[8] as string | null,
+      position: r[9] as string,
+      created_at: r[10] as number,
+      is_reference: r[11] as number,
+    }),
+  }
+}
+
+/**
+ * A tag's row under Tags as a References entry. Its ancestor is the Tags
+ * anchor, and the entry needs it: the bullet hoists along `ancestors`, so an
+ * empty list lands nowhere.
+ */
+function tagEntry(r: unknown[]): ReferenceEntry {
+  return { ...blockAndPlaceOf(r), placementCount: 1, referenceCount: 0, ancestors: [{ blockId: TAGS_BLOCK_ID, content: 'Tags' }] }
 }
 
 /** `rows` as References entries, each with the path to where it is listed, each a row its list brought (EA6). */
@@ -1290,29 +1332,7 @@ export function getBlockReferences(
       TAGS_BLOCK_ID,
       blockId,
     )
-  ).map((r) => ({
-    block: toBlock({
-      id: r[0] as string,
-      content: r[1] as string,
-      type: r[2] as string | null,
-      kind: r[3] as string | null,
-      created_at: r[4] as number,
-      updated_at: r[5] as number,
-    }),
-    placement: toPlacement({
-      id: r[6] as string,
-      block_id: r[7] as string,
-      parent_id: r[8] as string | null,
-      position: r[9] as string,
-      created_at: r[10] as number,
-      is_reference: r[11] as number,
-    }),
-    placementCount: 1,
-    referenceCount: 0,
-    // A tag block's ancestor is the Tags anchor, and the entry needs it:
-    // the bullet hoists along `ancestors`, so an empty list lands nowhere.
-    ancestors: [{ blockId: TAGS_BLOCK_ID, content: 'Tags' }],
-  }))
+  ).map(tagEntry)
 
   // --- 8. Tags that extend this one (T7), when this block is a tag ---
   const extendedBy: ReferenceEntry[] = (
@@ -1328,27 +1348,7 @@ export function getBlockReferences(
       TAGS_BLOCK_ID,
       blockId,
     )
-  ).map((r) => ({
-    block: toBlock({
-      id: r[0] as string,
-      content: r[1] as string,
-      type: r[2] as string | null,
-      kind: r[3] as string | null,
-      created_at: r[4] as number,
-      updated_at: r[5] as number,
-    }),
-    placement: toPlacement({
-      id: r[6] as string,
-      block_id: r[7] as string,
-      parent_id: r[8] as string | null,
-      position: r[9] as string,
-      created_at: r[10] as number,
-      is_reference: r[11] as number,
-    }),
-    placementCount: 1,
-    referenceCount: 0,
-    ancestors: [{ blockId: TAGS_BLOCK_ID, content: 'Tags' }],
-  }))
+  ).map(tagEntry)
 
   // --- 9. The clippings of the PDF this block holds (MD2b), wherever they
   // are: every quote block whose `:NOTER_DOCUMENT:` names the PDF, and the
@@ -1372,24 +1372,7 @@ export function getBlockReferences(
     return rows.map((r) => {
       const pid = pathParentId(ctx, r[0] as string, r[8] as string | null)
       return {
-        block: toBlock({
-          id: r[0] as string,
-          content: r[1] as string,
-          type: r[2] as string | null,
-          kind: r[3] as string | null,
-          created_at: r[4] as number,
-          updated_at: r[5] as number,
-          clip_place: r[12] as string | null,
-          clip_document: r[13] as string | null,
-        }),
-        placement: toPlacement({
-          id: r[6] as string,
-          block_id: r[7] as string,
-          parent_id: r[8] as string | null,
-          position: r[9] as string,
-          created_at: r[10] as number,
-          is_reference: r[11] as number,
-        }),
+        ...blockAndPlaceOf(r, { clip_place: r[12] as string | null, clip_document: r[13] as string | null }),
         placementCount: r[14] as number,
         referenceCount: 0,
         ancestors: (pid !== null ? ancestorsOf.get(pid) : undefined) ?? [],
@@ -1810,33 +1793,8 @@ export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
   ) as PinnedRow[]
 
   const items: BlockWithPlacement[] = rows.map((row) => {
-    const placementCount = row[10]
-    const propValueRefs = row[11]
-    return {
-      block: toBlock({
-        id: row[0],
-        content: row[1],
-        type: row[2],
-        kind: row[12],
-        created_at: row[3],
-        updated_at: row[4],
-        template_tag: null,
-      }),
-      placement: toPlacement({
-        id: row[5],
-        block_id: row[6],
-        parent_id: row[7],
-        position: row[8],
-        created_at: row[9],
-        // Pinned-blocks listing — reify rule isn't reachable from sidebar.
-        is_reference: 0,
-      }),
-      placementCount,
-      propValueRefCount: propValueRefs,
-      referenceCount: placementCount + propValueRefs,
-      tags: splitTags(row[13]),
-      ancestors: [],
-    }
+    const { block, placement, placementCount, referenceCount } = mentionRow(row)
+    return { block, placement, placementCount, propValueRefCount: row[11], referenceCount, tags: splitTags(row[13]), ancestors: [] }
   })
 
   // Each pin is a row of the sidebar's outline (R4), its block whole and
