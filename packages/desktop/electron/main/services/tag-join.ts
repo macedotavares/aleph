@@ -8,7 +8,7 @@
 import { FIELDS_KIND, TEMPLATE_KIND } from '@aleph/org'
 import { TAGS_BLOCK_ID, formatOrgLink } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { updateBlock } from './blocks.js'
+import { updateBlock } from './block-edits.js'
 import { ensureTagContainer, getTagContainer } from './tag-blocks.js'
 import { rebindPropertyValueRef } from './block-properties.js'
 import { reconcileTagFields } from './typed-field-rows.js'

@@ -12,7 +12,7 @@ import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import { cascadeTrashTemplateCopies, restoreBlock, restoreBlocks } from './trash.js'
 import { bringBack } from './take-away.js'
-import { createBlock } from './blocks.js'
+import { createBlock } from './block-edits.js'
 import { deleteRendering } from './delete-rendering.js'
 import { loadWorkspace } from '../org-sync/load.js'
 

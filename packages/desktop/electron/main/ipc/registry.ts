@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as blockEdits from '../services/block-edits.js'
 import * as tagSchema from '../services/tag-schema.js'
 import * as tagBlocks from '../services/tag-blocks.js'
 import * as blockProperties from '../services/block-properties.js'
@@ -107,12 +108,12 @@ const UNCHECKED: Record<string, Handler> = {
   // child tags of the block it is made under (tag-children.ts).
   create_block: (c, x) => {
     const origin = a<string | undefined>(x, 'origin')
-    const made = blocks.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'), origin !== undefined ? { origin } : {})
+    const made = blockEdits.createBlock(c, a(x, 'content'), a(x, 'blockType'), a(x, 'parentId'), a(x, 'position'), origin !== undefined ? { origin } : {})
     const took = tagChildren.applyChildTags(c, a<string | null>(x, 'parentId'), made.block.id)
     return took.length === 0 ? made : { ...made, tags: [...(made.tags ?? []), ...took] }
   },
   update_block: (c, x) =>
-    blocks.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType'), {
+    blockEdits.updateBlock(c, a(x, 'id'), a(x, 'content'), a(x, 'blockType'), {
       labels: a<'now' | 'later' | 'keep' | undefined>(x, 'labels') ?? 'now',
       // An origin the write sets (F6): present only then, null to clear it.
       ...('origin' in (x as Record<string, unknown>) ? { origin: a<string | null>(x, 'origin') } : {}),
@@ -126,8 +127,8 @@ const UNCHECKED: Record<string, Handler> = {
     otherNames.setOtherNames(c, a(x, 'id'), a<string[]>(x, 'names'), a<Array<{ from: string; to: string }>>(x, 'renamed')),
   make_main_name: (c, x) => otherNames.makeMainName(c, a(x, 'id'), a(x, 'name')),
   restore_names: (c, x) => otherNames.restoreNames(c, a(x, 'id'), a(x, 'content'), a<string[]>(x, 'names')),
-  set_block_note: (c, x) => blocks.setBlockNote(c, a(x, 'id'), a(x, 'note')),
-  set_task_state: (c, x) => blocks.setTaskState(c, a(x, 'id'), a(x, 'state')),
+  set_block_note: (c, x) => blockEdits.setBlockNote(c, a(x, 'id'), a(x, 'note')),
+  set_task_state: (c, x) => blockEdits.setTaskState(c, a(x, 'id'), a(x, 'state')),
   get_block_tags: (c, x) => tagBlocks.getBlockTags(c, a(x, 'blockId')),
   add_tag: (c, x) => blocks.addTag(c, a(x, 'blockId'), a(x, 'tag')),
   remove_tag: (c, x) => blocks.removeTag(c, a(x, 'blockId'), a(x, 'tag')),

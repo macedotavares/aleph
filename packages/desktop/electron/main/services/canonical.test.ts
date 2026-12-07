@@ -20,7 +20,7 @@ import {
   resolveCanonicalTarget,
   soleLinkTarget,
 } from './canonical.js'
-import { updateBlock } from './blocks.js'
+import { updateBlock } from './block-edits.js'
 import { searchBlocks } from './block-search.js'
 import { convertToClone, reifyPlacementToWrapper } from './placements.js'
 

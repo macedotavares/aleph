@@ -35,7 +35,7 @@ import { blobId, readOrgFileRecords, readOrgFileState } from './org-file-state.j
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { runSaveJob } from './save-job.js'
-import { updateBlock } from './services/blocks.js'
+import { updateBlock } from './services/block-edits.js'
 import { trashBlock } from './services/trash.js'
 import { lastWrittenDir, orgWriteStaging } from './workspace-folder.js'
 import { workspaceIndexDir, workspaceKey } from './workspace-index.js'

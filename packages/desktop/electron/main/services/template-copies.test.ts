@@ -11,7 +11,7 @@ import type { Database } from 'better-sqlite3'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { loadBroadcast } from '../org-sync/load-files.js'
-import { updateBlock } from './blocks.js'
+import { updateBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
 import { setBlockKind } from './search.js'
 

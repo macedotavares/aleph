@@ -35,7 +35,7 @@ import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, ROOT_BLOCK_ID } f
 import type { WorkspaceReload } from '@aleph/shared'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
-import { updateBlock } from './services/blocks.js'
+import { updateBlock } from './services/block-edits.js'
 import { inLine } from './services/write-line.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'

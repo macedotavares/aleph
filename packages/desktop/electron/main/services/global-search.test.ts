@@ -12,7 +12,7 @@ import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { namedFrom, searchAll, searchMatches } from './global-search.js'
 import { restoreBlock, trashBlock } from './trash.js'
-import { setBlockNote } from './blocks.js'
+import { setBlockNote } from './block-edits.js'
 import { planning } from './candidates.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'

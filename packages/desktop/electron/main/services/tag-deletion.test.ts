@@ -26,8 +26,8 @@ import {
   removeTag,
   removeTagFromBlocks,
   removeTagFromBlocksSteps,
-  setTaskState,
 } from './blocks.js'
+import { setTaskState } from './block-edits.js'
 import { addTagProperty } from './tag-schema.js'
 import { getBlockProperties, removePropertyValue } from './block-properties.js'
 import { deleteRendering } from './delete-rendering.js'

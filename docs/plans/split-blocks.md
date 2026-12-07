@@ -120,7 +120,8 @@ through `blocks.ts` before; it stays as it is, a follow-up of its own. The
 direct edges between `blocks.ts` and `placements.ts` go: `placements.ts`
 takes `resolveTagForTemplateBlock`, `syncTagTemplate` and `getTagContainer`
 from `tag-blocks.ts` and `fieldsParentOfPlacement` and `reconcileTagFields`
-from `typed-field-rows.ts`, neither of which imports `placements.ts`. `field-defaults.ts`, `field-from-parent.ts` and `tag-join.ts`
+from `typed-field-rows.ts`, neither of which imports `placements.ts`.
+(2026-12-07: the direct cycle went with seam 14, Order, step 6.) `field-defaults.ts`, `field-from-parent.ts` and `tag-join.ts`
 lose theirs the same way. The longer chains are measured, not estimated:
 `pnpm depcruise` before and after each step, the commit naming the count.
 
@@ -249,7 +250,13 @@ seam:
    ceilings by a line each (`audit/crdt/measure.ts`,
    `services/outline-edit.test.ts`).
    Seam 13 leaves the known list as it was and raises
-   `services/outline-edit.test.ts` a line.
+   `services/outline-edit.test.ts` a line. Seam 14 would have kept the
+   direct loop of The cycles, `tag-containers.ts` with `block-edits.ts`, on
+   two new edges; the reads a block's write asks of a tag (`isTagBlock`,
+   `isTagContainerOnTag`, `routeUnderTag`) move to the leaf `tag-routing.ts`
+   in the seam's commit, and `tag-containers.ts` keeps `addTagSlotRow`, the
+   one gesture that writes through `createBlock`. The loop goes: 45 cycles
+   to 40, none re-recorded, and `blocks.ts` is 800 lines.
 7. What is left, since each seam moves its own importers (2026-12-07): a seam
    that waited for a held file, the importers of seam 2's `rewriteFilterField`,
    `blocks.ts` gone, and the docs that link its lines pointed at the new files: `docs/test-audit.md` (15 links),

@@ -10,7 +10,7 @@
 
 import { newBlockId, type LongWriteKind, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, TEMPLATE_KIND, withFillTokens, type BlockWithPlacement, type CopyOp, type CreateOp, type MadeUnder, type MoveOp, type NoteOp, type OutlineEdit, type OutlineEditAnswer, type OutlineOp, type ReifyOp, type RemovedRow, type RestoreOp, type TaskOp, type TaskStateChange, type TextOp, type TrashOp, type UnwrapOp } from '@aleph/shared'
 import { randomUUID } from 'node:crypto'
-import { createBlock, setBlockNote, setTaskState, updateBlock } from './blocks.js'
+import { createBlock, setBlockNote, setTaskState, updateBlock } from './block-edits.js'
 import { findTagBlock, getTagContainer } from './tag-blocks.js'
 import { AppError, type Ctx, type WriteSteps } from './context.js'
 import { statement } from '../db/statements.js'

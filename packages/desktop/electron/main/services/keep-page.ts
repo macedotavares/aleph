@@ -13,7 +13,7 @@
 
 import { MONTH_NAMES, OWN_FIELDS, type ArticleBlock, type KeptPageRef, type OwnFieldRole } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { createBlock } from './blocks.js'
+import { createBlock } from './block-edits.js'
 import { addTagProperty, getTagSchema } from './tag-schema.js'
 import { addOwnTag, ownField, ownFieldId } from './own-roles.js'
 import { positionAfterLast } from './positions.js'

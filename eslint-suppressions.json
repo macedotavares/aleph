@@ -4830,6 +4830,29 @@
       "count": 1
     }
   },
+  "packages/desktop/electron/main/services/block-edits.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    },
+    "@typescript-eslint/non-nullable-type-assertion-style": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-collapsible-if": {
+      "count": 2
+    }
+  },
   "packages/desktop/electron/main/services/block-properties.ts": {
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -4865,35 +4888,11 @@
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
-    "@typescript-eslint/no-unnecessary-condition": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
     },
-    "@typescript-eslint/non-nullable-type-assertion-style": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 6
-    },
-    "complexity": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "max-params": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-collapsible-if": {
-      "count": 2
     }
   },
   "packages/desktop/electron/main/services/calendar-blocks.ts": {
@@ -6222,11 +6221,6 @@
       "count": 1
     }
   },
-  "packages/desktop/electron/main/services/tag-containers.ts": {
-    "aleph/no-sql-interpolation": {
-      "count": 1
-    }
-  },
   "packages/desktop/electron/main/services/tag-deletion.test.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 4
@@ -6347,6 +6341,11 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
+    }
+  },
+  "packages/desktop/electron/main/services/tag-routing.ts": {
+    "aleph/no-sql-interpolation": {
+      "count": 1
     }
   },
   "packages/desktop/electron/main/services/tag-schema.ts": {

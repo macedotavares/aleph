@@ -28,7 +28,7 @@ import { WorkspaceDocument } from './document/document.js'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
 import { setAssetWidth } from './services/asset-widths.js'
-import { updateBlock } from './services/blocks.js'
+import { updateBlock } from './services/block-edits.js'
 import { workspaceIndexDir } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 

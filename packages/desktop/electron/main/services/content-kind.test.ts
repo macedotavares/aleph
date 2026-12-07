@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { createBlock, updateBlock } from './blocks.js'
+import { createBlock, updateBlock } from './block-edits.js'
 import { executeSearchQuery } from './search.js'
 
 const STAMP = '[2026-10-09 Fri 09:00]'

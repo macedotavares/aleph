@@ -2,7 +2,7 @@
   "about": "The ratchet's file-size ceilings (scripts/quality/ratchet.ts): a file over the limit holds its length when it was last lowered, and may only shrink. A file with no entry may not pass the limit. `pnpm check:ratchet --tighten` lowers them; a raise needs a commit that starts with `ratchet:`.",
   "limit": 1000,
   "files": {
-    "packages/desktop/audit/crdt/measure.ts": 1305,
+    "packages/desktop/audit/crdt/measure.ts": 1306,
     "packages/desktop/e2e/attachments.spec.ts": 1066,
     "packages/desktop/e2e/undo-gestures.spec.ts": 1610,
     "packages/desktop/electron/main/document/devices.test.ts": 1603,
@@ -17,7 +17,7 @@
     "packages/desktop/electron/main/org-sync/serialize-data.ts": 1278,
     "packages/desktop/electron/main/services/blocks.ts": 4081,
     "packages/desktop/electron/main/services/graph-kept.ts": 1162,
-    "packages/desktop/electron/main/services/outline-edit.test.ts": 1852,
+    "packages/desktop/electron/main/services/outline-edit.test.ts": 1853,
     "packages/desktop/electron/main/services/placements.ts": 3044,
     "packages/desktop/electron/main/services/search.ts": 1689,
     "packages/desktop/src/App.tsx": 1509,

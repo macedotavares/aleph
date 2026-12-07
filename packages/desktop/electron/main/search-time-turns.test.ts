@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeFolderText } from './org-sync/test-support.js'
-import { createBlock } from './services/blocks.js'
+import { createBlock } from './services/block-edits.js'
 import { executeSearchQuery } from './services/search.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 

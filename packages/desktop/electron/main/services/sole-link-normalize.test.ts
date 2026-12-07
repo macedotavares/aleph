@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { updateBlock } from './blocks.js'
+import { updateBlock } from './block-edits.js'
 
 const STAMP = '[2026-10-04 Sat 09:00]'
 const ALPHA = 'aa000000-0000-4000-a000-000000000001'

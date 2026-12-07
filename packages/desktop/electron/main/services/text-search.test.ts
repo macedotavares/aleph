@@ -10,7 +10,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { executeSearchQuery } from './search.js'
-import { setBlockNote } from './blocks.js'
+import { setBlockNote } from './block-edits.js'
 import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-09-27 Sun 09:00]'

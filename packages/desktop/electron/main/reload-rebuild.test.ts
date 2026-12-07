@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import type { WorkspaceReload } from '@aleph/shared'
 import { serializeWorkspace } from './org-sync/sync.js'
 import { readFolderText, writeFolderText } from './org-sync/test-support.js'
-import { updateBlock } from './services/blocks.js'
+import { updateBlock } from './services/block-edits.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil } from '../../test-support/session-waits.js'
 

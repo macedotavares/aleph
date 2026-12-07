@@ -11,12 +11,12 @@
 
 import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, generateKeyBetween } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { createBlock } from './blocks.js'
+import { createBlock } from './block-edits.js'
 import { nowMs, type Ctx } from './context.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { calendarDepth } from './rows-clipboard.js'
-import { isTagBlock } from './tag-containers.js'
+import { isTagBlock } from './tag-routing.js'
 
 /** The copy's first child: the device whose text it holds, when, and whose edit the row kept. */
 export function copyNote(device: string, at: number, kept: string): string {

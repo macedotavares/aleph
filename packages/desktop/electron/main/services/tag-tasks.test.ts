@@ -13,11 +13,9 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import { generateKeyBetween } from '@aleph/shared'
 import {
   addTag,
-  createBlock,
   removeTag,
-  setTaskState,
-  updateBlock,
 } from './blocks.js'
+import { createBlock, setTaskState, updateBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties, removePropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { getTagTask, restoreTaskFields, setTagTask, undoTagTask } from './tag-tasks.js'

@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { setBlockNote } from './blocks.js'
+import { setBlockNote } from './block-edits.js'
 import { searchBlocks } from './block-search.js'
 
 const STAMP = '[2026-10-14 Wed 09:00]'

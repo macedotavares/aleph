@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { DAYS_BLOCK_ID, dayHeading, monthHeading } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { createBlock } from './blocks.js'
+import { createBlock } from './block-edits.js'
 import { movePlacement } from './placements.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { getDayRows, settleDayRows } from './day-rows.js'

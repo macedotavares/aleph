@@ -12,7 +12,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { trashShown } from '../org-sync/trash-render.js'
 import type { Ctx } from './context.js'
-import { createBlock } from './blocks.js'
+import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { removeValue, restoreRemovedValue } from './value-removal.js'
 

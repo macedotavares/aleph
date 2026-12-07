@@ -4,14 +4,14 @@
 
 import { ANCHOR_BLOCK_IDS, CODE_KIND, CONTAINER_KINDS, type BlockKind, type NodeNames } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { updateBlock } from './blocks.js'
+import { updateBlock } from './block-edits.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { blockLabel } from './code-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { followRenamedLabels, rewriteMentionLabels, rewriteTrailLabels, rewriteValueLabels, settleLabels } from './labels.js'
 import { namesColumn, normalizeNames, readNames } from './names.js'
 import { isPropertyDefinition } from './properties-anchor.js'
-import { isTagBlock } from './tag-containers.js'
+import { isTagBlock } from './tag-routing.js'
 import { nodeValueLabel } from './value-labels.js'
 
 interface NamesRow {

@@ -1579,66 +1579,6 @@
   {
     "type": "cycle",
     "from": "packages/desktop/electron/main/services/blocks.ts",
-    "to": "packages/desktop/electron/main/services/tag-containers.ts",
-    "unresolvedTo": "./tag-containers.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/tag-containers.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/electron/main/services/blocks.ts",
-    "to": "packages/desktop/electron/main/services/tag-join.ts",
-    "unresolvedTo": "./tag-join.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/tag-join.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/electron/main/services/blocks.ts",
     "to": "packages/desktop/electron/main/services/take-away.ts",
     "unresolvedTo": "./take-away.js",
     "dependencyTypes": [
@@ -1719,43 +1659,6 @@
   },
   {
     "type": "cycle",
-    "from": "packages/desktop/electron/main/services/placements.ts",
-    "to": "packages/desktop/electron/main/services/tag-containers.ts",
-    "unresolvedTo": "./tag-containers.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/tag-containers.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/placements.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
     "from": "packages/desktop/electron/main/services/take-away.ts",
     "to": "packages/desktop/electron/main/services/trash.ts",
     "unresolvedTo": "./trash.js",
@@ -1777,94 +1680,6 @@
       },
       {
         "name": "packages/desktop/electron/main/services/take-away.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/electron/main/services/trash.ts",
-    "to": "packages/desktop/electron/main/services/tag-containers.ts",
-    "unresolvedTo": "./tag-containers.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/tag-containers.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/take-away.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/trash.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/electron/main/services/trash.ts",
-    "to": "packages/desktop/electron/main/services/tag-join.ts",
-    "unresolvedTo": "./tag-join.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/tag-join.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/take-away.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/trash.ts",
         "dependencyTypes": [
           "local",
           "import"

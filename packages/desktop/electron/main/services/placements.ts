@@ -59,7 +59,7 @@ import {
 } from './tag-blocks.js'
 import { fieldsParentOfPlacement, reconcileTagFields } from './typed-field-rows.js'
 import { assertCalendarStays, assertNotIntoCalendar, isCalendarBlock } from './calendar-blocks.js'
-import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-containers.js'
+import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-routing.js'
 import { isPropertyDefinition } from './properties-anchor.js'
 import { positionAfterLast } from './positions.js'
 import { assertNotIntoLibrary, isFileable, libraryOrphans, libraryPositionAt, livenessOf, placesOutsideLibrary, reconcileLibraryFiling } from './library-filing.js'

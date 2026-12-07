@@ -17,10 +17,9 @@ import { renderFolder, serializeWorkspace } from '../org-sync/sync.js'
 import { saveFolder, writeFolderText } from '../org-sync/test-support.js'
 import {
   addTag,
-  createBlock,
   removeTag,
-  updateBlock,
 } from './blocks.js'
+import { createBlock, updateBlock } from './block-edits.js'
 import { addTagProperty, getTagSchema, removeSchemaProperty, removeTagProperty, reorderTagProperties } from './tag-schema.js'
 import { syncTagTemplate } from './tag-blocks.js'
 import { addPropertyValue, getBlockProperties, hideBlockField, unhideBlockField, removePropertyValue, showBlockField } from './block-properties.js'
