@@ -5,10 +5,10 @@ import type { GraphShape } from './held-graph.js'
 // computer (components/GraphView.tsx, CH3 step 4).
 
 /** A block with no tag: a calendar day too. */
-export const isMuted = (shape: GraphShape, i: number): boolean => shape.kind[i] !== GRAPH_NODE_TAG && shape.tag[i]! < 0
+export const isMuted = (shape: GraphShape, i: number): boolean => shape.kind[i] !== GRAPH_NODE_TAG && Number(shape.tag[i]) < 0
 
 /** The node's tag's name: a block's first tag, a tag node's own; null for none. */
-export const tagName = (shape: GraphShape, i: number): string | null => (shape.tag[i]! < 0 ? null : (shape.tags[shape.tag[i]!] ?? null))
+export const tagName = (shape: GraphShape, i: number): string | null => (Number(shape.tag[i]) < 0 ? null : (shape.tags[Number(shape.tag[i])] ?? null))
 
 /** What the switches hide. */
 /** The card's switches. */

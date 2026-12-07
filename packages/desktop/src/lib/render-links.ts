@@ -304,13 +304,11 @@ function emphasisHtml(em: readonly Emphasis[], inner: string): string {
 function emphasisRuns<T extends { em: Emphasis[] }>(items: readonly T[], draw: (item: T) => string): string {
   let html = ''
   let k = 0
-  while (k < items.length) {
-    const key = emphasisKey(items[k]!.em)
+  for (let first = items[k]; first !== undefined; first = items[k]) {
+    const key = emphasisKey(first.em)
     let inner = ''
-    let end = k
-    while (end < items.length && emphasisKey(items[end]!.em) === key) inner += draw(items[end++]!)
-    html += emphasisHtml(items[k]!.em, inner)
-    k = end
+    for (let item: T | undefined = first; item !== undefined && emphasisKey(item.em) === key; item = items[++k]) inner += draw(item)
+    html += emphasisHtml(first.em, inner)
   }
   return html
 }

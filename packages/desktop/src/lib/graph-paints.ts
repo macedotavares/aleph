@@ -158,10 +158,10 @@ export class ColorChannels {
     ctx.fillStyle = css
     ctx.fillRect(0, 0, 1, 1)
     const d = ctx.getImageData(0, 0, 1, 1).data
-    const a = d[3]! / 255
+    const a = Number(d[3]) / 255
     // The store is premultiplied: undo it for a translucent colour.
-    if (a > 0 && a < 1) return [d[0]! / a, d[1]! / a, d[2]! / a, a]
-    return [d[0]!, d[1]!, d[2]!, a]
+    if (a > 0 && a < 1) return [Number(d[0]) / a, Number(d[1]) / a, Number(d[2]) / a, a]
+    return [Number(d[0]), Number(d[1]), Number(d[2]), a]
   }
 }
 

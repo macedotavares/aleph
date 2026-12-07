@@ -6975,9 +6975,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     }
@@ -8223,9 +8220,6 @@
     }
   },
   "packages/desktop/src/hooks/useListWindow.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -8798,11 +8792,6 @@
       "count": 1
     }
   },
-  "packages/desktop/src/lib/graph-hit.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    }
-  },
   "packages/desktop/src/lib/graph-label-worker.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
@@ -8825,11 +8814,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
-    }
-  },
-  "packages/desktop/src/lib/graph-labels.worker.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
     }
   },
   "packages/desktop/src/lib/graph-layout.test.ts": {
@@ -8936,29 +8920,15 @@
   "packages/desktop/src/lib/graph-names.ts": {
     "@typescript-eslint/array-type": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     }
   },
   "packages/desktop/src/lib/graph-paints.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
     }
   },
-  "packages/desktop/src/lib/graph-runs.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/desktop/src/lib/graph-scene.ts": {
     "@typescript-eslint/array-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -8996,9 +8966,6 @@
     }
   },
   "packages/desktop/src/lib/graph-switches.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -9163,9 +9130,6 @@
     }
   },
   "packages/desktop/src/lib/natural-dates.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     }
@@ -9250,9 +9214,6 @@
     }
   },
   "packages/desktop/src/lib/render-links.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }

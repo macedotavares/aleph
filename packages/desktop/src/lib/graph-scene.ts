@@ -165,7 +165,7 @@ export function paintIds(scene: GraphScene, css: readonly (string | null)[]): Ui
 
 /** A paint by its index; null for `NO_PAINT`. */
 export function paintOf(scene: GraphScene, id: number): string | null {
-  return id === NO_PAINT ? null : scene.palette[id]!
+  return id === NO_PAINT ? null : scene.palette[id] ?? null
 }
 
 /** The screen measures at a zoom: a node body's scale and a label's font size. */

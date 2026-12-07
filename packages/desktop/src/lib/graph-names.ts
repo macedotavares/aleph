@@ -75,7 +75,10 @@ export class GraphNames {
       waits.add(out)
     }
     if (waits.size === 0) return Promise.resolve()
-    if (waits.size === 1) return [...waits][0]!
+    if (waits.size === 1) {
+      const [only] = waits
+      if (only !== undefined) return only
+    }
     return Promise.all(waits).then(() => undefined)
   }
 

@@ -71,13 +71,13 @@ const PT_EXTRA: chrono.Parser[] = [
     // The coming one, never today: "próxima sexta" on a Friday is next week's.
     pattern: () => /(?:pr[óo]xim[ao]\s+(domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)(?:-feira)?|(domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)(?:-feira)?\s+que\s+vem)/i,
     extract: (context, m) => {
-      const want = PT_WEEKDAYS[present((m[1] ?? m[2])).toLowerCase()]!
+      const want = Number(PT_WEEKDAYS[present((m[1] ?? m[2])).toLowerCase()])
       return daysOn(context, daysToComing(context.refDate, want))
     },
   },
   {
     pattern: () => /(?:daqui\s+a|em|dentro\s+de)\s+(\d+)\s+(dias?|semanas?)/i,
-    extract: (context, m) => daysOn(context, Number(m[1]) * UNIT_DAYS[present(m[2]).toLowerCase()]!),
+    extract: (context, m) => daysOn(context, Number(m[1]) * Number(UNIT_DAYS[present(m[2]).toLowerCase()])),
   },
   {
     pattern: () => /(?:semana\s+que\s+vem|pr[óo]xima\s+semana)/i,
