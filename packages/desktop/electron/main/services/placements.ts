@@ -45,7 +45,7 @@ import type {
 import { DAYS_BLOCK_ID, FIELDS_KIND, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { countOr, pluckAll, pluckGet, rawAll, rawGet } from './sql-rows.js'
+import { countOr, pluckAll, pluckGet, rawAll, rawGet, requireRow } from './sql-rows.js'
 import { searchText } from '../db/search-words.js'
 import { ftsQuote } from './search-match.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
@@ -125,14 +125,6 @@ function isAnchorId(id: string): boolean {
 // and `p.created_at`). An object-mode row would silently collapse those into
 // one key, so every multi-column read runs in better-sqlite3's raw mode and
 // is indexed positionally, exactly as the original `row.get(n)` calls were.
-
-/** Stands in for rusqlite's `?` on a `query_row` that found nothing. */
-function requireRow<T>(row: T | undefined): T {
-  if (row === undefined) {
-    throw new AppError('Database', 'Query returned no rows')
-  }
-  return row
-}
 
 /** `.skip(offset).take(limit)` over an already-materialised vector. */
 function paginate<T>(items: T[], offset: number, limit: number): T[] {

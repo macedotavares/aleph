@@ -118,8 +118,12 @@ a commit of its own (`ratchet:` where a number rises):
 
 1. The test the gap below names, on `main` as it is.
 2. The read helpers, written once (seam 1), unless `split-blocks.md` has done
-   it.
+   it. It had, but for `requireRow`, which moved to `sql-rows.ts` on
+   2026-12-07, beside the four reads.
 3. The leaves: `link-text`, `ancestor-paths`, `breadcrumbs` (2 to 4).
+   `stripOrgLinks` had already left for the leaf `org-links.ts`
+   ([`open-services-loop.md`](open-services-loop.md), Cut B), so seam 2 is
+   done and `link-text.ts` is not made.
 4. The rows: `complete-rows`, `child-rows` (5, 6).
 5. The reading side: `references`, `unlinked-mentions`, `favorites` (7 to 9).
 6. The writing side: `placement-edits`, `clones` (10, 11). `placements.ts` is

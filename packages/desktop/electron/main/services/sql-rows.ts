@@ -12,6 +12,7 @@
 
 import type { Database } from 'better-sqlite3'
 import { statement } from '../db/statements.js'
+import { AppError } from './context.js'
 
 /** Rows as positional arrays. */
 export function rawAll(db: Database, sql: string, ...params: unknown[]): unknown[][] {
@@ -40,4 +41,12 @@ export function countOr(db: Database, fallback: number, sql: string, ...params: 
   } catch {
     return fallback // why: the Rust's `.unwrap_or(0)`: a fixed statement fails only when the index does, which the call's other statements throw on.
   }
+}
+
+/** Stands in for rusqlite's `?` on a `query_row` that found nothing. */
+export function requireRow<T>(row: T | undefined): T {
+  if (row === undefined) {
+    throw new AppError('Database', 'Query returned no rows')
+  }
+  return row
 }
