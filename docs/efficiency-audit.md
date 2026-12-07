@@ -3576,9 +3576,51 @@ Found 2026-12-04. `locator.click: Timeout 30000ms exceeded` in the full run at 0
 
 Found 2026-12-04 in every run of the night (pass 1 at 00:03:49, the probes at 01:10:32 and 01:24:53): a synchronous `git` call overflowing its output buffer drops the version the first open makes. Whether the next save makes it is not shown by the log.
 
-### E121 — A computer that seeded apart joins again in one pass over every bucket, and the open's wait reads the folder each second *(open, unmeasured at scale; #1368 measures it)*
+### E121 — A computer that seeded apart joins again in one pass over every bucket, and the open's wait reads the folder each second *(measured 2026-12-07 at 100k and a million: misses at a million, the landing's hold of 1,113 ms and the first computer's take's hold of 349 ms; #1368)*
 
 Added 2026-12-06 with #1378 ([plan](plans/seeded-apart-rejoin.md)). The rejoin (`document/rejoin.ts`) builds the joined document in the jobs process: the base's packs and the other devices' logs read into a second store, then one pass over all 4,096 buckets, each forked at the seed's frontiers, its own changes merged three ways into the joined one, and the differing names collected. Its landing in the index is in proportion to what differs from the old document, a part a step through the take line, as any large take. The poll adds reads while a computer waits or is apart: the wait for the base reads `baseState` and the device files once a second for at most two minutes (`base-wait.ts`), and the session's `rejoinDue` reads `baseState` once a role tick (0.41 ms measured on the live folder, 2026-12-06). Neither the rejoin at 100k and a million blocks nor its landing is measured yet: #1368 measures them.
+
+Measured 2026-12-07 (main at 0fd9841d, `audit/seed-and-rejoin.spec.ts`, labels `dv-100k` and `dv-1m`, the runner of [the plan](plans/save-path-timings.md), 10:05 to 10:35, the scratch build's model set aside, folders grown with `pnpm grow-workspace` and no History). The user's Aleph stayed open beside it. Past a fifth of a core in the 10 s samples: WindowServer (43 samples, at most 47%), a Dia browser and its renderer (21 samples, at most 115%), Dropbox (12 samples, at most 82%), Microsoft Defender (6 samples, at most 28%) and Spotlight's import (2 samples, at most 61%). Free and inactive memory fell to 2.5 GB at its lowest, during the million's first open.
+
+| | 100k | a million |
+|---|---|---|
+| Blocks, as the probe counts them | 102,597 | 1,002,272 |
+| The base came back by | the probe | the probe |
+| From the base whole to the import's end, ms (jobs process) | 8,603 | 59,837 |
+| The landing, ms; names written | 685; 1,037 | 2,013; 1,037 |
+| The second computer's longest hold during the import; during the landing; holds past 250 ms | 35; 221; 0 | 57; 1,113; 1 |
+| The jobs process's peak resident memory, MB | 411 | 719 |
+| The second computer's main and window heaps held alive after, MB | 19.6 and 17.4 | 25.2 and 37.2 |
+| The first computer's take of the rows written again: ms; longest hold | 1; 0 | 13,549; 349 |
+| `baseState()` once: median and longest, ms | 0.37 and 1.86 | 0.34 and 0.65 |
+
+- From the base whole to the landing, 30 minutes at most at a million: pass, 9.3 s at 100k and 61.9 s at a million.
+- A hold of 250 ms or less on either main process, at 100k: pass, the longest 221 ms, in the landing.
+- The same at a million: miss, twice. The landing held the second computer's main process 1,113 ms in one tick. Its take ticks ran 24 scopes over 2,001 ms, and inserting the 1,000 rows' placements took 906 ms of statements (about 0.9 ms a row) and their blocks 308 ms: the tick is not cut by time at this size.
+- The first computer's take of the rows written again held its main process 349 ms, with the take in ticks at 605 ms (101 blocks). No record splits that take from the reload of the large file the second computer had just written (164 M characters), so which of the two held 349 ms is not shown.
+- Memory: pass. The heaps held alive stay under 40 MB after the rejoin, the jobs process peaks at 719 MB, and no process quit.
+- The poll: `baseState()` reads in under 2 ms at both sizes, a count of files that does not grow with blocks.
+
+### E122 — A computer's first document at scale: its seed, the base it writes, and a new computer's join *(measured 2026-12-07; misses: the writes on the computer apart hold 1,070 ms at 100k and 17,522 ms at a million; #1368)*
+
+Measured in the same run as E121 (main at 0fd9841d, labels `dv-100k` and `dv-1m`). The probe's first four steps: a first computer opens the folder with no index and no document, seeds its document and writes the workspace's base; a new computer opens the folder and joins that base; with the base taken out of the folder, a third computer finds other devices and no base, and seeds a document of its own (the issue's case); that computer then writes apart, a note and a paste of 100 rows at the busiest page's end, while the first computer pastes 1,000 rows at the same place (E113's paste). The rejoin that follows is E121's.
+
+| | 100k | a million |
+|---|---|---|
+| The first open, launch to index, ms (the copy's clone included) | 19,616 | 304,335 |
+| The first computer's seed: wall ms; longest hold; holds past 250 ms; the recorder's start, ms after the index | 15,479; 30; 0; 434 | 173,911; 143; 0; 4,679 |
+| Its base: wall ms; longest hold; packs, MB | 83; 0; 64, 70 | 1,050; 27; 64, 659 |
+| A new computer's join: the open's busy ms; the join's own ms (its line); the index built in the jobs process, ms; longest main hold; heaps after, MB | 28,551; 9,857; 15,923; 113; 16.2 and 14.6 | 415,348; 127,289; 239,371; 520; 23.0 and 23.5 |
+| A computer that seeds apart: launch to index, ms; the seed's wall ms; longest hold; holds past 250 ms | 16,579; 15,513; 30; 0 | 232,267; 188,216; 79; 0 |
+| Its writes while apart (a note, 100 rows): longest hold | 1,070 | 17,522 |
+| The first computer's paste of 1,000 rows (E113's): longest hold | 108 | 142 |
+
+- The first open to its index, 30 minutes at most at a million: pass, 5.1 minutes for the first computer and 3.9 for the one that seeds apart.
+- A new computer's join: it ends, in 6.9 minutes at a million, 4 of them the index built in the jobs process. Its main-process hold is written down, 520 ms, with no bound.
+- The seed's and the base's ticks, each hold 250 ms or less: pass at both sizes, the longest 143 ms. Their wall time, 30 minutes at most at a million: pass, 2.9 and 3.1 minutes for the two seeds and 1.1 s for the base. Holds in the first 4.7 s of the million's seed fell before the recorder started.
+- The writes on the computer apart, each hold 250 ms or less: miss at both sizes, 1,070 ms at 100k and 17,522 ms at a million. The time is one save on the main process: "1 file held back for the computer that writes them in 17,948 ms, 17,477 ms of it on the main process (101 blocks and 1 child lists named, 1 file rendered, 385,674 rows read)". The page's Library month file holds about 385,000 rows and 164 M characters in the grown folder. A save goes to the jobs process when it names more than 500 blocks and lists, reaches more than 8 files, or reaches several files past 64 MiB (`docs/engine.md`), so a small edit to one very large file renders it whole on the main process. The first computer's paste of 1,000 rows into the same file went to the jobs process and held its main process 19 ms. During that save the computer's main heap reached 1,442 MB and its resident memory 2.1 GB; 518 MB was held alive after.
+- The first computer's paste of 1,000 rows: written down, the longest hold 142 ms at a million.
+- Also past a quarter second, with no bound of its own: the computer apart, as the first computer's paste reached the folder, held its main process 283 ms at a million (21 ms at 100k), while it read again the 164 M-character file the paste had written (`watch-reload`, 280 ms in 6 scopes).
 
 ## EA15, the finish-line run at a million (2026-12-03 and 04)
 

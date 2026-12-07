@@ -1,5 +1,7 @@
 # A computer's document at scale: the seed, the base, a join and a rejoin (backlog #1368)
 
+**Done 2026-12-07.** Steps 0 to 9 ran; the numbers are in [Measured](#measured-2026-12-07), at the end, and in `docs/efficiency-audit.md`, E121 and E122.
+
 Planned 2026-12-07 by an Opus planner, on `main` at c93daff2, from issue #1368 and its comments, `docs/plans/seeded-apart-rejoin.md`, `docs/plans/save-path-risks.md`, `docs/efficiency-audit.md` (E80, E116, E121), `docs/engine.md` (Devices in step; Launch), `docs/testing.md`, `docs/plans/ea15-million-run.md`, and the code. The planner changed no file.
 
 What it ran, and what each run gave:
@@ -827,3 +829,36 @@ The trial at about 10k (`dv-10k`) is its first run. The rejoin's correctness at 
 ## 6. Open questions
 
 None.
+
+## Measured (2026-12-07)
+
+**Main's commit:** 0fd9841d, built in a scratch worktree, the model set aside (`app.asar` 115 MB).
+
+**The run, from `run.log`:** 10:05:57 to 10:35:09, 29 minutes, the user's Aleph open beside it. The runner found 5 GB of free and inactive memory, its floor, and 97 GB of disk.
+
+| Part | Minutes |
+|---|---|
+| The build | 0.5 |
+| The two grows (39 MB and 380 MB of Org) | 0.1 |
+| The trial at about 10k (`dv-10k`) | 0.9 |
+| 100k (`dv-100k`) | 2.4 |
+| A million (`dv-1m`) | 25.3 |
+
+Each probe passed with `[probe] converged: true`. The base came back by the probe's rename at both sizes (`rebased: false`), and no other base stood in the folder before the rejoin. No app quit, and no crash report was written.
+
+**Each size's phases:** the two tables in `docs/efficiency-audit.md`, [E121](../efficiency-audit.md) for the rejoin and the poll, and [E122](../efficiency-audit.md) for the seed, the base and the join.
+
+**What else took the CPU** (10 s samples, past a fifth of a core): WindowServer, at most 47%; a Dia browser and its renderer, at most 115%; Dropbox, at most 82%; Microsoft Defender, at most 28%; Spotlight's import, at most 61%. Free and inactive memory fell to 2.5 GB at its lowest (10:12:50, the million's first open), above the 1 GB stop. The run's own processes peaked at 3.0 GB (a utility process), 2.3 GB (a main process) and 1.5 GB (History's `git pack-objects`).
+
+**The misses, one item per cause, for the session to file:**
+
+1. **A small save into one very large file renders on the main process** (E122). The computer apart wrote a note and 100 rows on a page whose Library month file holds about 385,000 rows (164 M characters): one save held its main process 17,477 ms at a million and about 1,070 ms at 100k. A save goes to the jobs process past 500 named blocks, past 8 files, or with several files past 64 MiB, so a single large file stays on the main process. The same file's 1,001-row save went to the jobs process.
+2. **The rejoin's landing holds the main process 1,113 ms in one tick at a million** (E121). The 1,000 rows' placements took 906 ms of inserts, the blocks 308 ms; at 100k the longest landing hold was 221 ms.
+3. **The first computer's take of the rows the rejoin wrote again holds its main process 349 ms at a million** (E121). The take in ticks reports 605 ms for 101 blocks, and the reload of the 164 M-character file the other computer had just written ran in the same span; no record splits them.
+4. **Reading again a very large file another computer wrote holds the main process 283 ms at a million** (E122, no bound of its own). The computer apart read the file the first computer's paste had written (`watch-reload`, 280 ms in 6 scopes). Causes 3 and 4 may be one: a record split by scope would tell.
+
+**Seen beside the records, no bound applying:**
+
+- At the first computer's quit, after the probe's checks, a save of 101 blocks held its main process 1,021 ms with 111 rows read and 1 file rendered.
+- At that quit, History logged "a line in the folder's copy diverged from this history" and kept the line under `refs/kept/`. Whether the probe's moves of the base caused it is not shown.
+- The million's join spent 4 of its 6.9 minutes building the index in the jobs process (E116 measured 235.5 s; this run 239.4 s).
