@@ -1,0 +1,311 @@
+[
+  {
+    "folder": "packages/api/src",
+    "forbids": [
+      "packages/desktop",
+      "packages/site"
+    ]
+  },
+  {
+    "folder": "packages/api/src/db",
+    "forbids": [
+      "packages/api/src/routers",
+      "packages/api/src/services"
+    ]
+  },
+  {
+    "folder": "packages/api/src/routers",
+    "forbids": [
+      "packages/api/src/db"
+    ]
+  },
+  {
+    "folder": "packages/api/src/services",
+    "forbids": [
+      "packages/api/src/routers"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main",
+    "forbids": [
+      "packages/api",
+      "packages/desktop/src",
+      "packages/site"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/db",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/db/activity",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/services",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/db/migrations",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/services",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/document",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/history",
+    "forbids": [
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/ipc",
+    "forbids": [
+      "packages/desktop/src"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/map",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/org-sync",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/semantic",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/services",
+    "forbids": [
+      "packages/desktop/electron/main/ipc",
+      "packages/desktop/electron/main/session"
+    ]
+  },
+  {
+    "folder": "packages/desktop/electron/main/session",
+    "forbids": [
+      "packages/desktop/electron/main/map"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop/electron",
+      "packages/site"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/components",
+    "forbids": [
+      "packages/api",
+      "packages/desktop/electron"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/components/buttons",
+    "forbids": [
+      "packages/desktop/src/contexts",
+      "packages/desktop/src/hooks",
+      "packages/desktop/src/services"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/components/graph-view",
+    "forbids": [
+      "packages/desktop/src/services"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/components/map",
+    "forbids": [
+      "packages/desktop/src/components/outliner",
+      "packages/desktop/src/components/settings"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/components/outline-item",
+    "forbids": [
+      "packages/desktop/src/components/map",
+      "packages/desktop/src/components/settings"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/components/outliner",
+    "forbids": [
+      "packages/desktop/src/components/map",
+      "packages/desktop/src/components/settings"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/components/picker",
+    "forbids": [
+      "packages/desktop/src/components/outliner",
+      "packages/desktop/src/components/settings"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/components/settings",
+    "forbids": [
+      "packages/desktop/src/components/graph-view",
+      "packages/desktop/src/components/outliner"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/contexts",
+    "forbids": [
+      "packages/desktop/src/components"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/hooks",
+    "forbids": [
+      "packages/api",
+      "packages/desktop/electron"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/lib",
+    "forbids": [
+      "packages/desktop/src/components",
+      "packages/desktop/src/hooks"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/lib/map",
+    "forbids": [
+      "packages/desktop/src/components",
+      "packages/desktop/src/hooks",
+      "packages/desktop/src/services"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/services",
+    "forbids": [
+      "packages/desktop/src/components",
+      "packages/desktop/src/hooks"
+    ]
+  },
+  {
+    "folder": "packages/desktop/src/services/history",
+    "forbids": [
+      "packages/desktop/src/components",
+      "packages/desktop/src/hooks"
+    ]
+  },
+  {
+    "folder": "packages/embeddings/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/org",
+      "packages/site"
+    ]
+  },
+  {
+    "folder": "packages/org/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/embeddings",
+      "packages/site"
+    ]
+  },
+  {
+    "folder": "packages/shared/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/embeddings",
+      "packages/org",
+      "packages/site"
+    ]
+  },
+  {
+    "folder": "packages/shared/src/constants",
+    "forbids": [
+      "packages/shared/src/formula",
+      "packages/shared/src/types"
+    ]
+  },
+  {
+    "folder": "packages/shared/src/formula",
+    "forbids": [
+      "packages/shared/src/constants"
+    ]
+  },
+  {
+    "folder": "packages/shared/src/formula/oracle",
+    "forbids": [
+      "packages/shared/src/types"
+    ]
+  },
+  {
+    "folder": "packages/shared/src/types",
+    "forbids": [
+      "packages/shared/src/formula"
+    ]
+  },
+  {
+    "folder": "packages/site/src",
+    "forbids": [
+      "packages/api",
+      "packages/desktop",
+      "packages/embeddings"
+    ]
+  },
+  {
+    "folder": "packages/site/src/components",
+    "forbids": [
+      "packages/site/src/pages"
+    ]
+  },
+  {
+    "folder": "packages/site/src/inserts",
+    "forbids": [
+      "packages/site/src/pages"
+    ]
+  },
+  {
+    "folder": "packages/site/src/inserts/drawings",
+    "forbids": [
+      "packages/site/src/pages"
+    ]
+  },
+  {
+    "folder": "packages/site/src/lib",
+    "forbids": [
+      "packages/site/src/components",
+      "packages/site/src/pages"
+    ]
+  },
+  {
+    "folder": "packages/site/src/pages",
+    "forbids": [
+      "packages/api",
+      "packages/desktop"
+    ]
+  }
+]
