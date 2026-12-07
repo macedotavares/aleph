@@ -16,7 +16,7 @@ import { AppError, nowMs, type Ctx } from './context.js'
 import { fileIfOrphaned, reconcileSubtree } from './library-filing.js'
 import { ensureTagColors } from './tag-colors.js'
 import { isTagContainerOnTag } from './tag-containers.js'
-import { joinTag } from './tag-join.js'
+import { joinRestoredContainer, joinTag } from './tag-join.js'
 import { blocksAtOrBelow } from './tag-lineage.js'
 import { settleTrashHeld } from './trash-held.js'
 import { takeAwayEmpty } from './take-away.js'
@@ -151,6 +151,13 @@ export function restoreBlock(ctx: Ctx, blockId: string): RestoredBlock {
   noteCopyBroughtBack(ctx, blockId)
   // A Template row back: the copies its Delete took with it come back too.
   for (const copy of cascadedCopies(ctx, blockId, trashedAt)) restoreBlock(ctx, copy)
+  // A tag's Fields or Template beside a live one of its kind joins it, its
+  // copies back first, and leaves no step for an undo (backlog #155).
+  const joinedContainer = joinRestoredContainer(ctx, blockId, nowMs())
+  if (joinedContainer !== null) {
+    ctx.requestOrgSync()
+    return { joinedInto: joinedContainer }
+  }
   // A restored tag is live again. Its colour row survived the trash; one
   // whose row is gone takes a colour here (docs/plans/tag-colours.md).
   const isTag =
@@ -225,7 +232,7 @@ function joinRestoredTag(ctx: Ctx, blockId: string): string | null {
 
 /**
  * Whether `blockId` is no live block: in the trash, or gone for good, as a
- * row Aleph took away as it tidied the outline is (`removeForGood`). A row
+ * row Aleph took away as it tidied the outline is (`takeAwayForGood`). A row
  * an undo or a redo takes away that way blurs on its way out, and its blur
  * must see it gone.
  */

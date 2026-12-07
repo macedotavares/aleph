@@ -3,15 +3,30 @@
 // links taken by the first, and the second gone. Two devices that each made
 // #book before they met join them at the merge (`document/merge-upkeep.ts`),
 // and a tag restored from the trash beside one made since joins it
-// (`trash.ts`, your answer of 2026-11-07): a tag's name is one tag.
+// (`trash.ts`, your answer of 2026-11-07): a tag's name is one tag. A
+// tag's Fields or Template restored beside a live one of its kind joins it
+// the same way (`joinRestoredContainer`, backlog #155).
 
 import { FIELDS_KIND, TEMPLATE_KIND } from '@aleph/org'
 import { TAGS_BLOCK_ID, formatOrgLink } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { ensureTagContainer, getTagContainer, rebindPropertyValueRef, reconcileTagFields, updateBlock } from './blocks.js'
+import { ensureTagContainer, getTagContainer, rebindPropertyValueRef, reconcileTagFields, syncTagTemplate, updateBlock } from './blocks.js'
 import type { Ctx } from './context.js'
 import { positionAfterLast } from './positions.js'
-import { wouldCycle } from './tag-lineage.js'
+import { blocksAtOrBelow, wouldCycle } from './tag-lineage.js'
+
+/** The rows under `from` moved to the end of `to`; one whose block `to` holds already goes. */
+function moveRowsInto(ctx: Ctx, from: string, to: string): void {
+  const { db } = ctx
+  const holds = statement(db, 'SELECT 1 FROM placements WHERE parent_id = ? AND block_id = ?', { pluck: true })
+  const moveTo = statement(db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
+  const dropPlace = statement(db, 'DELETE FROM placements WHERE id = ?')
+  const rows = statement(db, 'SELECT id, block_id FROM placements WHERE parent_id = ? ORDER BY position, rowid').all(from) as Array<{ id: string; block_id: string }>
+  for (const c of rows) {
+    if (holds.get(to, c.block_id) !== undefined) dropPlace.run(c.id)
+    else moveTo.run(to, positionAfterLast(db, to), c.id)
+  }
+}
 
 /** `other`, a second tag block of `name`, joined into `kept`. */
 export function joinTag(ctx: Ctx, now: number, kept: string, other: string, name: string): void {
@@ -20,12 +35,6 @@ export function joinTag(ctx: Ctx, now: number, kept: string, other: string, name
   const holds = statement(db, 'SELECT 1 FROM placements WHERE parent_id = ? AND block_id = ?', { pluck: true })
   const moveTo = statement(db, 'UPDATE placements SET parent_id = ?, position = ? WHERE id = ?')
   const dropPlace = statement(db, 'DELETE FROM placements WHERE id = ?')
-  const moveAll = (from: string, to: string) => {
-    for (const c of childrenOf.all(from) as Array<{ id: string; block_id: string }>) {
-      if (holds.get(to, c.block_id) !== undefined) dropPlace.run(c.id)
-      else moveTo.run(to, positionAfterLast(db, to), c.id)
-    }
-  }
 
   // Its fields, its Template's rows, and any row of its own, which the
   // containers' pass files into the Template.
@@ -34,7 +43,7 @@ export function joinTag(ctx: Ctx, now: number, kept: string, other: string, name
     const from = getTagContainer(ctx, other, kind)
     if (from === null) continue
     containers.push(from)
-    moveAll(from, ensureTagContainer(ctx, kept, kind, now))
+    moveRowsInto(ctx, from, ensureTagContainer(ctx, kept, kind, now))
   }
   for (const c of childrenOf.all(other) as Array<{ id: string; block_id: string }>) {
     if (containers.includes(c.block_id)) continue
@@ -86,4 +95,36 @@ export function joinTag(ctx: Ctx, now: number, kept: string, other: string, name
   const gone = [other, ...containers]
   db.prepare('DELETE FROM placements WHERE block_id IN (SELECT value FROM json_each(?))').run(JSON.stringify(gone))
   db.prepare('DELETE FROM blocks WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(gone))
+}
+
+/**
+ * A tag's Fields or Template back from the trash beside a live one of its
+ * kind, which the tag made while it was gone, joins it: its rows move into
+ * the live one, after the rows there, and it goes, as a restored tag joins
+ * a live tag of its name (backlog #155, your answer of 2026-12-07). Left
+ * two, only the first by position fed the tag's blocks. The live one, or
+ * null when there is none to join.
+ */
+export function joinRestoredContainer(ctx: Ctx, blockId: string, now: number): string | null {
+  const { db } = ctx
+  const own = statement(
+    db,
+    'SELECT b.kind, p.parent_id AS tag, t.content AS name FROM blocks b JOIN placements p ON p.block_id = b.id ' +
+      'JOIN blocks t ON t.id = p.parent_id JOIN placements tp ON tp.block_id = t.id AND tp.parent_id = ? WHERE b.id = ?',
+  ).get(TAGS_BLOCK_ID, blockId) as { kind: string | null; tag: string; name: string } | undefined
+  if (own === undefined || (own.kind !== FIELDS_KIND && own.kind !== TEMPLATE_KIND)) return null
+  const live = statement(
+    db,
+    'SELECT b.id FROM placements p JOIN blocks b ON b.id = p.block_id ' +
+      'WHERE p.parent_id = ? AND b.kind = ? AND b.id != ? AND b.id NOT IN (SELECT block_id FROM trash) ORDER BY p.position, p.rowid',
+    { pluck: true },
+  ).get(own.tag, own.kind, blockId) as string | undefined
+  if (live === undefined) return null
+  moveRowsInto(ctx, blockId, live)
+  // Emptied, it goes: History keeps the version before.
+  statement(db, 'DELETE FROM placements WHERE block_id = ?').run(blockId)
+  statement(db, 'DELETE FROM blocks WHERE id = ?').run(blockId)
+  if (own.kind === FIELDS_KIND) reconcileTagFields(ctx, live)
+  else if (blocksAtOrBelow(db, own.name).length > 0) syncTagTemplate(ctx, own.name, now)
+  return live
 }
