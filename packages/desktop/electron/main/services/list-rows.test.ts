@@ -25,6 +25,7 @@ import { batchChildFacts } from './row-facts.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { schemaList, setBlockView } from './views.js'
+import { present } from '@aleph/shared'
 
 let dir: string
 let db: Database
@@ -134,7 +135,7 @@ describe('the kept list counts', () => {
     db.prepare('DELETE FROM blocks WHERE id = ?').run(WRITE)
     expect(listRowsApart(db, 'deleted, its placements with it')).toBe('')
     expect(listRows(db, [HOME]).get(HOME)).toMatchObject({ tasks: 0, done: 0 })
-    expect(listRows(db, [HOME]).get(HOME)!.rows).toBeGreaterThan(0)
+    expect(present(listRows(db, [HOME]).get(HOME)).rows).toBeGreaterThan(0)
     // And one whose list empties, its own rows going with it.
     setTaskState(ctx, STEP, 'done')
     db.prepare('DELETE FROM blocks WHERE id = ?').run(STEP)

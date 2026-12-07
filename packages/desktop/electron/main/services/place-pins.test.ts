@@ -32,6 +32,7 @@ import { placeFor, type Lookup } from './places.js'
 import { positionAfterLast } from './positions.js'
 import { fieldRowId } from './tag-fields.js'
 import { counted } from '../../../test-support/counted.js'
+import { present } from '@aleph/shared'
 
 let dir: string
 let db: Db
@@ -93,12 +94,12 @@ function random(seed: number): () => number {
 
 describe('the Map’s pins', () => {
   it('counts a note made at a place and naming it once, and no place as another’s note', async () => {
-    const aleixo = (await placeFor(ctx(), CASA, 'neighbourhood', lookup))!
+    const aleixo = present(await placeFor(ctx(), CASA, 'neighbourhood', lookup))
     const pins = () => new Map(readPins(ctx()).map((p) => [p.name, p]))
     // Aleixo within Porto within Portugal: three places, none of them a note.
     expect([...pins().keys()].sort()).toEqual(['Aleixo', 'Porto', 'Portugal'])
-    expect(pins().get('Porto')).toMatchObject({ notes: 0, within: pins().get('Portugal')!.id })
-    expect(pins().get('Aleixo')!.within).toBe(pins().get('Porto')!.id)
+    expect(pins().get('Porto')).toMatchObject({ notes: 0, within: present(pins().get('Portugal')).id })
+    expect(present(pins().get('Aleixo')).within).toBe(present(pins().get('Porto')).id)
 
     const a = note('a coffee')
     db.prepare('UPDATE blocks SET made_at = ? WHERE id = ?').run(aleixo, a)
@@ -142,7 +143,7 @@ describe('the Map’s pins', () => {
   })
 
   it('lists a place’s Made here newest first, by window, on its page only', async () => {
-    const aleixo = (await placeFor(ctx(), CASA, 'neighbourhood', lookup))!
+    const aleixo = present(await placeFor(ctx(), CASA, 'neighbourhood', lookup))
     const made: string[] = []
     for (let i = 0; i < 7; i++) {
       const id = note(`note ${i}`)
@@ -150,17 +151,17 @@ describe('the Map’s pins', () => {
       made.push(id)
     }
     expect(getInverseRelations(ctx(), aleixo, 3).find((s) => s.made)).toBeUndefined()
-    const section = getInverseRelations(ctx(), aleixo, 3, true)[0]!
+    const section = present(getInverseRelations(ctx(), aleixo, 3, true)[0])
     expect(section).toMatchObject({ name: 'Made here', made: true, total: 7 })
     expect(section.entries.map((e) => e.block.id)).toEqual([made[6], made[5], made[4]])
     const [window] = readEntriesWindows(ctx(), [{ list: { kind: 'made', blockId: aleixo }, start: 5, count: 5 }])
     expect(window).toMatchObject({ length: 7, start: 5 })
-    expect(window!.rows.map((e) => e.block.id)).toEqual([made[1], made[0]])
+    expect(present(window).rows.map((e) => e.block.id)).toEqual([made[1], made[0]])
   })
 
   it('names in each change set the places whose pin changed', async () => {
-    const aleixo = (await placeFor(ctx(), CASA, 'neighbourhood', lookup))!
-    const porto = readPins(ctx()).find((p) => p.name === 'Porto')!.id
+    const aleixo = present(await placeFor(ctx(), CASA, 'neighbourhood', lookup))
+    const porto = present(readPins(ctx()).find((p) => p.name === 'Porto')).id
     const sets = new ChangeSets(db)
     sets.install()
     try {
@@ -185,7 +186,7 @@ describe('the Map’s pins', () => {
   })
 
   it('reads what a write needs: no statement of a settle or a read takes a large table whole', async () => {
-    const aleixo = (await placeFor(ctx(), CASA, 'neighbourhood', lookup))!
+    const aleixo = present(await placeFor(ctx(), CASA, 'neighbourhood', lookup))
     const field = createPropertyDefinition(ctx(), 'visited', 'node', true).id
     const n = note('n')
     const seen = new Set<string>()
@@ -220,7 +221,7 @@ describe('the Map’s pins', () => {
   })
 
   it('settles a log of thousands of notes in a few statements, as a count from scratch counts them (E92)', async () => {
-    const aleixo = (await placeFor(ctx(), CASA, 'neighbourhood', lookup))!
+    const aleixo = present(await placeFor(ctx(), CASA, 'neighbourhood', lookup))
     // 2,500 notes, a third of them made at the place, then each logged again, as a tag taken off them logs them.
     const notes = Array.from({ length: 2_500 }, (_, i) => note(`note ${i}`))
     settlePins(db)
@@ -277,7 +278,7 @@ describe('the Map’s pins', () => {
     for (let i = 0; i < 8; i++) notes.push(note(`n${i}`))
     for (let seed = 1; seed <= SEEDS; seed++) {
       const r = random(seed)
-      const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!
+      const pick = <T,>(xs: readonly T[]): T => present(xs[Math.floor(r() * xs.length)])
       for (let step = 0; step < STEPS; step++) {
         const n = pick(notes)
         const p = pick(places())

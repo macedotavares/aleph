@@ -74,10 +74,10 @@ describe('the search thread', () => {
       const pool = [PROJECT, PERSON, MENTION, FILM].map((blockId, i) => ({ blockId, score: 1 - i / 10 }))
       const byMeaning: Ctx = { ...ctx, semantic: { pool: async () => pool } as unknown as NonNullable<Ctx['semantic']> }
       const ranked: FilterNode = { kind: 'any', children: [{ kind: 'meaning', text: 'rows', count: 4 }, TASKS] }
-      const compiled = (await compileQuery(byMeaning, structuredClone(ranked)))!
+      const compiled = present(await compileQuery(byMeaning, structuredClone(ranked)))
       const thread = await runs.run(compiled.filter, 50, compiled.meaning)
       expect(thread).toEqual(matchBlocks(ctx, compiled, new Set(), 50, { kept: true }))
-      expect(thread!.length).toBeGreaterThan((await here(TASKS, 50)).length)
+      expect(present(thread).length).toBeGreaterThan((await here(TASKS, 50)).length)
     } finally {
       runs.stop()
     }
@@ -92,10 +92,10 @@ describe('the search thread', () => {
     try {
       const page = createBlock(ctx, 'Porto', null, HOME, positionAfterLast(db, HOME)).block.id
       for (const text of ['went to Porto', 'see https://porto.example and Porto', `[[id:${page}][Porto]] again`]) createBlock(ctx, text, null, HOME, positionAfterLast(db, HOME))
-      const rule = unlinkedRule(ctx, page)!
+      const rule = present(unlinkedRule(ctx, page))
       const thread = await runs.unlinked(page, rule)
       expect(thread).toEqual(unlinkedColumns(ctx, page, rule))
-      expect(thread!.places).toHaveLength(2)
+      expect(present(thread).places).toHaveLength(2)
     } finally {
       runs.stop()
     }
@@ -274,7 +274,7 @@ describe("a window's search reads (EA15b part 11, E89)", () => {
     const node = createBlock(ctx, 'Tasks', null, HOME, positionAfterLast(db, HOME)).block.id
     setBlockKind(ctx, node, 'search')
     setSearchQuery(ctx, node, { filter: TASKS })
-    const query = getSearchQuery(ctx, node)!
+    const query = present(getSearchQuery(ctx, node))
     addTag(ctx, STEP, 'task')
     const done: string[] = []
     // Asked together, as Home asks its search nodes in one round trip.

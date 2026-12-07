@@ -38,6 +38,7 @@ import { DOCUMENTS_VERSION, documentText, listSemanticDocuments, semanticDocumen
 import { setTagExtends } from './tag-extends.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-29 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -115,7 +116,7 @@ function differences(ctx: Ctx, label: string, random: () => number): string {
 
 describe('semantic documents', () => {
   const all = docs()
-  const doc = (n: number) => all.get(id(n))!
+  const doc = (n: number) => present(all.get(id(n)))
 
   it('read a block, its tags and field values', () => {
     const risotto = doc(1)
@@ -164,7 +165,7 @@ describe('semantic documents', () => {
   })
 
   it('mark what each rule would leave out', () => {
-    expect(all.get('00000000-0000-0000-0000-000000000002')!.excludedBy).toContain('anchor')
+    expect(present(all.get('00000000-0000-0000-0000-000000000002')).excludedBy).toContain('anchor')
     expect(doc(5).excludedBy).toContain('calendar')
     expect(doc(7).excludedBy).toContain('calendar')
     expect(doc(11).excludedBy).toEqual(expect.arrayContaining(['container', 'schema']))

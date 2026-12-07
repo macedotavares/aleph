@@ -195,7 +195,7 @@ describe('a kept list follows', () => {
     const rows = ['went to Porto', 'Porto again', 'nothing here'].map((text) => createBlock(s.ctx, text, null, HOME, positionAfterLast(db, HOME)).block.id)
     s.step()
     expect(await s.unlinked.ready(s.ctx, page)).toBe(true)
-    expect(s.unlinked.keptOf(page)!.map((e) => e.block).sort()).toEqual([rows[0], rows[1]].sort())
+    expect(present(s.unlinked.keptOf(page)).map((e) => e.block).sort()).toEqual([rows[0], rows[1]].sort())
     // A millisecond later at least, so a write is the newest edit.
     await new Promise((resolve) => setTimeout(resolve, 5))
     await write(s.ctx, page, rows)
@@ -208,52 +208,52 @@ describe('a kept list follows', () => {
     const when = late ? ', its read answered late' : ''
 
     it(`a row that comes to say the name comes first${when}`, async () => {
-      const r = await after(late, (ctx, _page, rows) => updateBlock(ctx, rows[2]!, 'and Porto too', null))
+      const r = await after(late, (ctx, _page, rows) => updateBlock(ctx, present(rows[2]), 'and Porto too', null))
       expect(r.kept).toEqual(r.fresh)
-      expect(r.kept![0]!.block).toBe(r.rows[2])
+      expect(present(present(r.kept)[0]).block).toBe(r.rows[2])
     })
 
     it(`a row linked by "Link this" leaves${when}`, async () => {
-      const r = await after(late, (ctx, page, rows) => linkUnlinkedMention(ctx, rows[0]!, page))
+      const r = await after(late, (ctx, page, rows) => linkUnlinkedMention(ctx, present(rows[0]), page))
       expect(r.kept).toEqual(r.fresh)
-      expect(r.kept!.some((e) => e.block === r.rows[0])).toBe(false)
+      expect(present(r.kept).some((e) => e.block === r.rows[0])).toBe(false)
     })
 
     it(`a row whose name moves into an address leaves${when}`, async () => {
-      const r = await after(late, (ctx, _page, rows) => updateBlock(ctx, rows[0]!, 'see https://porto.example/x', null))
+      const r = await after(late, (ctx, _page, rows) => updateBlock(ctx, present(rows[0]), 'see https://porto.example/x', null))
       expect(r.kept).toEqual(r.fresh)
-      expect(r.kept!.some((e) => e.block === r.rows[0])).toBe(false)
+      expect(present(r.kept).some((e) => e.block === r.rows[0])).toBe(false)
     })
 
     it(`a row trashed leaves, and comes back restored${when}`, async () => {
-      const r = await after(late, (ctx, _page, rows) => trashBlock(ctx, rows[1]!))
+      const r = await after(late, (ctx, _page, rows) => trashBlock(ctx, present(rows[1])))
       expect(r.kept).toEqual(r.fresh)
-      expect(r.kept!.some((e) => e.block === r.rows[1])).toBe(false)
-      restoreBlock(r.ctx, r.rows[1]!)
+      expect(present(r.kept).some((e) => e.block === r.rows[1])).toBe(false)
+      restoreBlock(r.ctx, present(r.rows[1]))
       r.step()
-      const rule = unlinkedRule(r.whole, r.page)!
+      const rule = present(unlinkedRule(r.whole, r.page))
       expect(r.unlinked.keptOf(r.page)).toEqual(readUnlinked(r.whole, r.page, rule))
-      expect(r.unlinked.keptOf(r.page)!.some((e) => e.block === r.rows[1])).toBe(true)
+      expect(present(r.unlinked.keptOf(r.page)).some((e) => e.block === r.rows[1])).toBe(true)
     })
 
     it(`a row made a code block leaves${when}`, async () => {
-      const r = await after(late, (ctx, _page, rows) => setBlockKind(ctx, rows[0]!, 'code'))
+      const r = await after(late, (ctx, _page, rows) => setBlockKind(ctx, present(rows[0]), 'code'))
       expect(r.kept).toEqual(r.fresh)
-      expect(r.kept!.some((e) => e.block === r.rows[0])).toBe(false)
+      expect(present(r.kept).some((e) => e.block === r.rows[0])).toBe(false)
     })
 
     it(`the page renamed lets its list go, and the next read reads the new name${when}`, async () => {
       const r = await after(late, (ctx, page) => updateBlock(ctx, page, 'nothing', null))
       expect(r.kept).toBeNull()
       expect(await r.unlinked.ready(r.ctx, r.page)).toBe(true)
-      expect(r.unlinked.keptOf(r.page)!.map((e) => e.block)).toEqual([r.rows[2]])
+      expect(present(r.unlinked.keptOf(r.page)).map((e) => e.block)).toEqual([r.rows[2]])
     })
 
     it(`the page given another name lets its list go${when}`, async () => {
       const r = await after(late, (ctx, page) => setOtherNames(ctx, page, ['nothing'], []))
       expect(r.kept).toBeNull()
       expect(await r.unlinked.ready(r.ctx, r.page)).toBe(true)
-      expect(r.unlinked.keptOf(r.page)!.map((e) => e.block).sort()).toEqual([...r.rows].sort())
+      expect(present(r.unlinked.keptOf(r.page)).map((e) => e.block).sort()).toEqual([...r.rows].sort())
     })
 
     it(`the page's own edit that keeps its names keeps its list${when}`, async () => {
@@ -452,7 +452,7 @@ describe("a page whose name 20,000 rows say reads its Unlinked mentions as at 1,
         const { entries, total } = getUnlinkedMentions(ctx, page, 20, 0)
         if (entries.length !== 20 || total !== count) throw new Error(`${entries.length} entries of ${total}`)
         const [window] = readEntriesWindows(ctx, [{ list: { kind: 'unlinked', blockId: page }, start: 500, count: 100 }])
-        if (window!.rows.length !== 100) throw new Error(`a window of ${window!.rows.length} rows`)
+        if (present(window).rows.length !== 100) throw new Error(`a window of ${present(window).rows.length} rows`)
       }
     }
     try {

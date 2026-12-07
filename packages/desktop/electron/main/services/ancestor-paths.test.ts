@@ -14,6 +14,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { buildAncestorPaths } from './ancestor-paths.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-28 Sat 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -61,7 +62,7 @@ describe("a list's paths", () => {
     expect(large.runs).toBe(small.runs)
     expect(large.runs).toBeLessThanOrEqual(16)
     // Each path from Home down, the Root left out, through the chain's place under Home and not its Library entry.
-    const path = large.result.get(id(7 * 10 + 4))!
+    const path = present(large.result.get(id(7 * 10 + 4)))
     expect(path.map((e) => e.content)).toEqual(['Home', 'Chain 7 level 0', 'Chain 7 level 1', 'Chain 7 level 2', 'Chain 7 level 3', 'Chain 7 level 4'])
   })
 })

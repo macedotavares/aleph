@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { MoveOp } from '@aleph/shared'
+import { present, type MoveOp } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -242,7 +242,7 @@ describe('a row a gesture puts under a new parent', () => {
     const payload = JSON.stringify(copyRows(ctx(), { rows: [{ placementId: placement, blockId: t }], mode: 'cut' }).payload)
     deleteRendering(ctx(), placement)
     const pasted = pasteRows(ctx(), { target: { kind: 'end', parentId: MEETING }, payload, text: '', asClones: false })
-    expect(pasted.rows[0]!.blockId).toBe(t)
+    expect(present(pasted.rows[0]).blockId).toBe(t)
     expect(valuesOf(t, PROJECTO)).toEqual([['CardAvantaj', CARD]])
     const filled = valueIds(t, PROJECTO)
     undoPasteRows(ctx(), pasted.receipt)
@@ -255,7 +255,7 @@ describe('a row a gesture puts under a new parent', () => {
     const t = task()
     const payload = JSON.stringify(copyRows(ctx(), { rows: [{ placementId: placementOf(t, HOME).id, blockId: t }], mode: 'copy' }).payload)
     const pasted = pasteRows(ctx(), { target: { kind: 'end', parentId: MEETING }, payload, text: '', asClones: true })
-    expect(pasted.rows[0]!.blockId).toBe(t)
+    expect(present(pasted.rows[0]).blockId).toBe(t)
     expect(valuesOf(t, PROJECTO)).toEqual([['CardAvantaj', CARD]])
     undoPasteRows(ctx(), pasted.receipt)
     expect(valuesOf(t, PROJECTO)).toEqual([])

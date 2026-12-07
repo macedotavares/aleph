@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { HOME_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { HOME_BLOCK_ID, present, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -115,7 +115,7 @@ describe('recentBlocks and field values', () => {
     expect(ids).toContain(FACT)
     expect(ids).toContain(WHEN)
     expect(ids).toContain(COUNT)
-    const value = found.find((b) => b.block.id === FACT)!
+    const value = present(found.find((b) => b.block.id === FACT))
     expect(value.heldIn?.field).toBe('finding')
     expect(value.heldIn?.path.at(-1)?.blockId).toBe(MEET)
   })

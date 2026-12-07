@@ -13,6 +13,7 @@ import { v02 } from '../db/activity/v02.js'
 import { v03 } from '../db/activity/v03.js'
 import type { PreferenceStore, Preferences } from '../preferences.js'
 import { createActivityLog, IDLE_FLOOR_MS } from './activity-log.js'
+import { present } from '@aleph/shared'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -80,9 +81,9 @@ describe('the activity log', () => {
       ['action', 'row-1', 'page-a'],
       ['row', 'row-1', 'page-a'],
     ])
-    expect(s.rows()[1]!.detail).toEqual({ via: 'hoist', stack: ['home'], pathFrom: 0 })
-    expect(s.rows()[2]!.detail).toEqual({ channel: 'update_block' })
-    expect(s.rows()[3]!.detail).toEqual({ ms: 500, placement: 'p-1' })
+    expect(present(s.rows()[1]).detail).toEqual({ via: 'hoist', stack: ['home'], pathFrom: 0 })
+    expect(present(s.rows()[2]).detail).toEqual({ channel: 'update_block' })
+    expect(present(s.rows()[3]).detail).toEqual({ ms: 500, placement: 'p-1' })
   })
 
   it('logs no read, and no upkeep', () => {
@@ -197,7 +198,7 @@ describe('the activity log', () => {
     const logged = log.beforeCall(s.index, 'delete_rendering', { placementId: 'p-9' })
     s.index.prepare('DELETE FROM placements').run()
     logged?.({})
-    const action = s.rows().find(r => r.kind === 'action')!
+    const action = present(s.rows().find(r => r.kind === 'action'))
     expect([action.block, action.detail]).toEqual(['block-9', { channel: 'delete_rendering', parent: 'parent-9' }])
   })
 
@@ -247,7 +248,7 @@ describe('the activity log', () => {
     log.windowFocus(false)
     const kinds = s.rows().map(r => [r.kind, r.detail])
     expect(kinds.slice(-2)).toEqual([['idle', { ms: 19_000 }], ['window', { focused: false }]])
-    expect(s.rows().find(r => r.kind === 'idle')!.at).toBe(since)
+    expect(present(s.rows().find(r => r.kind === 'idle')).at).toBe(since)
   })
 
   it('writes nothing while off, and marks the switch', () => {

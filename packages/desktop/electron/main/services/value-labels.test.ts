@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FilterNode, SearchQuery } from '@aleph/shared'
+import { present, type FilterNode, type SearchQuery } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { OrgWriter } from '../org-sync/org-writer.js'
@@ -63,7 +63,7 @@ const stored = (ctx: Ctx, holder: string, property: string) =>
     .pluck()
     .get(holder, property) as string
 /** The holder's label as the files write it and a view sorts by it; the window reads it as stored. */
-const shown = (ctx: Ctx, holder: string) => writtenLabel(ctx.db, getBlockProperties(ctx, holder).find(p => p.propertyId === SPOUSE)!.values[0]!.id)
+const shown = (ctx: Ctx, holder: string) => writtenLabel(ctx.db, present(present(getBlockProperties(ctx, holder).find(p => p.propertyId === SPOUSE)).values[0]).id)
 /** The text the writer's render gave every file it wrote, joined. */
 const rendered = (writer: OrgWriter) => [...writer.render().files.values()].join('\n')
 /** The spouse value `holder`'s Properties outline writes, as its line (docs/plans/fields-as-rows.md). */
@@ -189,7 +189,7 @@ describe('a word typed in a node 10,000 values name (E22)', () => {
       for (const [id, query] of Object.values(nodes)) expect(await executeSearchQuery(ctx, id, query)).toHaveLength(50)
       const read = { parentId: TASKS, at: { index: 0 }, count: 20 }
       await readListWindows(ctx, [read])
-      expect(lists.kept(ctx, TASKS, getBlockView(db, TASKS)!, false)).not.toBeNull()
+      expect(lists.kept(ctx, TASKS, present(getBlockView(db, TASKS)), false)).not.toBeNull()
       // Every write to a value from here on, counted.
       db.exec(`CREATE TEMP TABLE value_writes (n INTEGER);
         CREATE TEMP TRIGGER value_writes_u AFTER UPDATE ON block_property_values BEGIN INSERT INTO value_writes VALUES (1); END;
@@ -200,7 +200,7 @@ describe('a word typed in a node 10,000 values name (E22)', () => {
       // A word typed: the node's row alone, and its holders tested by no query.
       const typed = counted(db, () => {
         updateBlock(ctx, PHASE, 'Phase 1 — Local', null, { labels: 'later' })
-        const body = changes.drain()!
+        const body = present(changes.drain())
         lists.take(ctx, body)
         return { body, named: searches.take(ctx, body) }
       })
@@ -209,13 +209,13 @@ describe('a word typed in a node 10,000 values name (E22)', () => {
       expect(typed.result.body.fields).toEqual([])
       // The queries on the field run whole once the typing pauses; the one on tasks stays.
       expect(typed.result.named.now).toEqual([])
-      expect(typed.result.named.later.sort()).toEqual([nodes['node']![0], nodes['text']![0]].sort())
+      expect(typed.result.named.later.sort()).toEqual([present(nodes['node'])[0], present(nodes['text'])[0]].sort())
       expect(typed.runs).toBeLessThan(150)
 
       // The edit ends: each holder is named once, and no query re-tests one.
       const ended = counted(db, () => {
         settleLabels(ctx, PHASE)
-        const body = changes.drain()!
+        const body = present(changes.drain())
         return { body, named: searches.take(ctx, { ...body, followers: body.followers ?? [] }) }
       })
       expect(valueWrites()).toBe(0)
@@ -268,11 +268,11 @@ describe('a word typed in a node 20,000 values name costs what it costs at 1,000
       changes.drain()
       expect(await executeSearchQuery(ctx, search, query)).toHaveLength(50)
       await readListWindows(ctx, [{ parentId: NAMED_HOLDERS, at: { index: 0 }, count: 20 }])
-      expect(lists.kept(ctx, NAMED_HOLDERS, getBlockView(db, NAMED_HOLDERS)!, false)).not.toBeNull()
+      expect(lists.kept(ctx, NAMED_HOLDERS, present(getBlockView(db, NAMED_HOLDERS)), false)).not.toBeNull()
       let n = 0
       return () => {
         updateBlock(ctx, NAMED, `done ${n++}`, null, { labels: 'later' })
-        const body = changes.drain()!
+        const body = present(changes.drain())
         lists.take(ctx, body)
         searches.take(ctx, body)
         batchPlaceCounts(ctx, [NAMED])
@@ -338,7 +338,7 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
       expect([...folder.values()].some(text => text.includes('* Phase 1 — Local\n:PROPERTIES:'))).toBe(true)
       // The holders' lines keep the name from before until the catch-up reaches them.
       for (const n of [0, HOLDERS - 1]) {
-        expect(writtenValues(folder.get('home.org')!, holder(n)).map(v => v.title)).toEqual([`[[id:${PHASE}][Phase 1]]`])
+        expect(writtenValues(present(folder.get('home.org')), holder(n)).map(v => v.title)).toEqual([`[[id:${PHASE}][Phase 1]]`])
       }
 
       // The catch-up, a step at a time: the steps that read the holders'
@@ -373,8 +373,8 @@ describe("a rename's catch-up at 10,000 holders, in a file of 50,000 rows (EA15b
       expect(folder.get('home.org')).toBe(renderFolder(db).files.get('home.org'))
       const sorted = [...steps].sort((a, b) => a - b)
       console.log(
-        `[catch-up] ${steps.length} steps over ${folder.get('home.org')!.length} characters: ` +
-          `median ${sorted[sorted.length >> 1]!.toFixed(1)} ms, slowest ${sorted[sorted.length - 1]!.toFixed(1)} ms; ` +
+        `[catch-up] ${steps.length} steps over ${present(folder.get('home.org')).length} characters: ` +
+          `median ${present(sorted[sorted.length >> 1]).toFixed(1)} ms, slowest ${present(sorted[sorted.length - 1]).toFixed(1)} ms; ` +
           `the word ${typed.ms.toFixed(1)} ms, the edit's end ${ended.ms.toFixed(1)} ms`,
       )
       expect(sorted[sorted.length >> 1]).toBeLessThan(onTheMac(50))

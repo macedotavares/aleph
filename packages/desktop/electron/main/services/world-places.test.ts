@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { WorldPlace } from '@aleph/shared'
+import { present, type WorldPlace } from '@aleph/shared'
 import { SOURCE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { searchWorld, worldPlacesFrom } from '../map/world-search.js'
@@ -64,12 +64,12 @@ describe("Photon's answer", () => {
       asked.push({ url, headers })
       return { features: [] }
     }, 'Aleph')
-    const url = new URL(asked[0]!.url)
+    const url = new URL(present(asked[0]).url)
     expect(url.searchParams.get('q')).toBe('clérigos')
     expect([url.searchParams.get('lat'), url.searchParams.get('lon')]).toEqual(['41.17', '-8.61'])
     // Photon names places in English, German and French; Portuguese gets each place's own name.
     expect(url.searchParams.has('lang')).toBe(false)
-    expect(asked[0]!.headers).toEqual({ 'User-Agent': 'Aleph' })
+    expect(present(asked[0]).headers).toEqual({ 'User-Agent': 'Aleph' })
   })
 })
 
@@ -79,20 +79,20 @@ describe('a place of the world added to yours', () => {
     expect(added.made).toHaveLength(4)
     expect(added.made.at(-1)).toBe(added.id)
     const p = pins()
-    expect(p.get('Torre dos Clérigos')).toMatchObject({ lat: 41.1457, lon: -8.6146, radius: 150, within: p.get('Vitória')!.id })
-    expect(p.get('Vitória')!.within).toBe(p.get('Porto')!.id)
-    expect(p.get('Porto')!.within).toBe(p.get('Portugal')!.id)
+    expect(p.get('Torre dos Clérigos')).toMatchObject({ lat: 41.1457, lon: -8.6146, radius: 150, within: present(p.get('Vitória')).id })
+    expect(present(p.get('Vitória')).within).toBe(present(p.get('Porto')).id)
+    expect(present(p.get('Porto')).within).toBe(present(p.get('Portugal')).id)
 
     // Another in Porto makes only itself; a city's own reach is its grain's.
     const majestic = await addWorldPlace(ctx(), { ...TOWER, name: 'Café Majestic', lat: 41.147, lon: -8.6067 }, lookup)
     expect(majestic.made).toEqual([majestic.id])
     const lisboa = await addWorldPlace(ctx(), { name: 'Lisboa', lat: 38.72, lon: -9.14, grain: 'city', kind: 'City', where: 'Portugal' }, async () => ({ city: 'Lisboa', country: 'Portugal' }))
     expect(lisboa.made).toEqual([lisboa.id])
-    expect(pins().get('Lisboa')).toMatchObject({ radius: 10_000, within: p.get('Portugal')!.id })
+    expect(pins().get('Lisboa')).toMatchObject({ radius: 10_000, within: present(p.get('Portugal')).id })
   })
 
   it('takes a place you have by its name, or by the name it had before you renamed it, and makes nothing', async () => {
-    const aleixo = (await placeFor(ctx(), { lat: 41.1652, lon: -8.6106, accuracy: 10 }, 'neighbourhood', async () => ({ neighbourhood: 'Aleixo', city: 'Porto', country: 'Portugal' })))!
+    const aleixo = present(await placeFor(ctx(), { lat: 41.1652, lon: -8.6106, accuracy: 10 }, 'neighbourhood', async () => ({ neighbourhood: 'Aleixo', city: 'Porto', country: 'Portugal' })))
     const before = readPins(ctx()).length
     expect(await addWorldPlace(ctx(), { ...TOWER, name: 'Aleixo', lat: 41.165, lon: -8.611 }, lookup)).toEqual({ id: aleixo, made: [] })
     updateBlock(ctx(), aleixo, 'Bairro do Aleixo', null, { labels: 'now' })

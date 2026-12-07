@@ -24,7 +24,7 @@ import { createPlacement } from './placement-edits.js'
 import { getBlockReferences } from './references.js'
 import { getChildren } from './child-rows.js'
 import { countBlockMentions } from './complete-rows.js'
-import { LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { dissolveLibraryNode } from './library-dissolve.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { deleteForGood, emptyTrash, readTrashWindows } from './trash-view.js'
@@ -80,26 +80,26 @@ function relaunch(): WorkspaceSession {
 }
 
 const trashFile = () => join(root, 'workspace', '.aleph', 'trash.org')
-const held = (s: WorkspaceSession, id: string) => s.getCtx()!.db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
+const held = (s: WorkspaceSession, id: string) => present(s.getCtx()).db.prepare('SELECT 1 FROM blocks WHERE id = ?').get(id) !== undefined
 
 describe('the Trash view', () => {
   it('lists a trashed block after a relaunch with its rows, from the index, and restores it', () => {
     let s = start()
-    trashBlock(s.getCtx()!, NOTE)
+    trashBlock(present(s.getCtx()), NOTE)
     s.flush()
     expect(readFolderText(join(root, 'workspace'))).not.toContain(NOTE)
     expect(readFileSync(trashFile(), 'utf8')).toContain(`:ID: ${NOTE}`)
     s = relaunch()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     // Held across the open, rows and all.
     expect(held(s, NOTE)).toBe(true)
     expect(held(s, CHILD)).toBe(true)
 
-    const entries = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows
+    const entries = present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows
     expect(entries).toHaveLength(1)
-    expect(entries[0]!.ids).toEqual([NOTE])
-    expect(entries[0]!.entry.block.content).toBe('A note worth keeping')
-    expect(entries[0]!.entry.ancestors.map(a => a.blockId)).toContain(HOME)
+    expect(present(entries[0]).ids).toEqual([NOTE])
+    expect(present(entries[0]).entry.block.content).toBe('A note worth keeping')
+    expect(present(entries[0]).entry.ancestors.map(a => a.blockId)).toContain(HOME)
     expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
 
     // The list keeps an id the index no longer holds: no foreign key (v44).
@@ -115,30 +115,30 @@ describe('the Trash view', () => {
 
   it('forgets a block deleted for good, and empties', () => {
     let s = start()
-    trashBlock(s.getCtx()!, NOTE)
-    trashBlock(s.getCtx()!, OTHER)
+    trashBlock(present(s.getCtx()), NOTE)
+    trashBlock(present(s.getCtx()), OTHER)
     s.flush()
     s = relaunch()
-    const ctx = s.getCtx()!
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([OTHER, NOTE])
+    const ctx = present(s.getCtx())
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0])).toEqual([OTHER, NOTE])
     deleteForGood(ctx, [NOTE])
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([OTHER])
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0])).toEqual([OTHER])
     expect(ctx.db.prepare('SELECT 1 FROM blocks WHERE id IN (?, ?)').get(NOTE, CHILD)).toBeUndefined()
     expect(ctx.db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([OTHER])
     emptyTrash(ctx)
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows).toEqual([])
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows).toEqual([])
     s.flush()
     expect(readFileSync(trashFile(), 'utf8')).toBe('')
   })
 
   it('shows a tagged row deleted everywhere under the page it stood on, and Restore puts it back there, after a relaunch too', () => {
     let s = start()
-    addTag(s.getCtx()!, NOTE, 'tarefa')
-    dissolveLibraryNode(s.getCtx()!, NOTE, true)
+    addTag(present(s.getCtx()), NOTE, 'tarefa')
+    dissolveLibraryNode(present(s.getCtx()), NOTE, true)
     s.flush()
     s = relaunch()
-    const ctx = s.getCtx()!
-    const entry = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.find(e => e.ids[0] === NOTE)!
+    const ctx = present(s.getCtx())
+    const entry = present(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.find(e => e.ids[0] === NOTE))
     // The page it was deleted from, ahead of the Library that also held it.
     expect(entry.entry.ancestors.map(a => a.blockId)).toContain(HOME)
     expect(entry.entry.ancestors.map(a => a.blockId)).not.toContain(LIBRARY_BLOCK_ID)
@@ -148,17 +148,17 @@ describe('the Trash view', () => {
 
   it('names the Library as the place of a node whose only place it was', () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     addTag(ctx, NOTE, 'tarefa')
     // Keep plain copies leaves a copy on Home: the node keeps the Library alone.
     dissolveLibraryNode(ctx, NOTE)
-    const entry = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.find(e => e.ids[0] === NOTE)!
+    const entry = present(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.find(e => e.ids[0] === NOTE))
     expect(entry.entry.ancestors.map(a => a.blockId)).toContain(LIBRARY_BLOCK_ID)
   })
 
   it("lists a trashed block's rows under it, for the view to open", () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     trashBlock(ctx, NOTE)
     expect(getChildren(ctx, HOME).map(c => c.block.id)).not.toContain(NOTE)
     expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
@@ -166,7 +166,7 @@ describe('the Trash view', () => {
 
   it('leaves out a block with nothing to show, which the next open drops', () => {
     let s = start()
-    let ctx = s.getCtx()!
+    let ctx = present(s.getCtx())
     // A block with no place: a field's own value block, trashed when its
     // value went; and an id the index never held.
     ctx.db.prepare("INSERT INTO blocks (id, content, type, created_at, updated_at) VALUES (?, '4', NULL, 1, 1)").run('ae000000-0000-4000-a000-000000000077')
@@ -174,9 +174,9 @@ describe('the Trash view', () => {
     insert.run('ae000000-0000-4000-a000-000000000077', Date.now())
     insert.run('ae000000-0000-4000-a000-000000000099', Date.now())
     trashBlock(ctx, OTHER)
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([OTHER])
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0])).toEqual([OTHER])
     s = relaunch()
-    ctx = s.getCtx()!
+    ctx = present(s.getCtx())
     expect(ctx.db.prepare('SELECT block_id FROM trash').pluck().all()).toEqual([OTHER])
     expect(held(s, 'ae000000-0000-4000-a000-000000000077')).toBe(false)
   })
@@ -187,7 +187,7 @@ describe('the Trash view', () => {
   // and nor is anything under it.
   it('Delete for good keeps the rows of a node the trashed block only held a place of', () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     const holder = createBlock(ctx, 'testing', null, HOME, 'zz')
     createPlacement(ctx, NOTE, holder.block.id, 'a0', { isReference: true })
     trashBlock(ctx, holder.block.id)
@@ -200,7 +200,7 @@ describe('the Trash view', () => {
 
   it('Empty trash keeps them too after a relaunch, the place it held kept as a placement line', () => {
     let s = start()
-    let ctx = s.getCtx()!
+    let ctx = present(s.getCtx())
     const holder = createBlock(ctx, 'testing', null, HOME, 'zz')
     createPlacement(ctx, NOTE, holder.block.id, 'a0', { isReference: true })
     trashBlock(ctx, holder.block.id)
@@ -208,11 +208,11 @@ describe('the Trash view', () => {
     // The note lives in the org file; the trash file holds the place.
     expect(readFileSync(trashFile(), 'utf8')).toContain(`[[ref:${NOTE}]`)
     s = relaunch()
-    ctx = s.getCtx()!
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([holder.block.id])
+    ctx = present(s.getCtx())
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0])).toEqual([holder.block.id])
     expect(getChildren(ctx, holder.block.id).map(c => c.block.id)).toEqual([NOTE])
     emptyTrash(ctx)
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows).toEqual([])
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows).toEqual([])
     expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
     s.flush()
     const text = readFolderText(join(root, 'workspace'))
@@ -224,20 +224,20 @@ describe('the Trash view', () => {
   // lost its index; opened again, its Trash is the folder's `trash.org`.
   it('lists, restores and empties from the folder’s trash file, in a fresh index', () => {
     let s = start()
-    trashBlock(s.getCtx()!, NOTE)
-    trashBlock(s.getCtx()!, OTHER)
+    trashBlock(present(s.getCtx()), NOTE)
+    trashBlock(present(s.getCtx()), OTHER)
     s.flush()
     session?.close()
     session = null
     pruneWorkspaceIndexes(join(root, 'app'), [])
     s = start()
-    const ctx = s.getCtx()!
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0]).sort()).toEqual([NOTE, OTHER])
+    const ctx = present(s.getCtx())
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0]).sort()).toEqual([NOTE, OTHER])
     expect(getChildren(ctx, NOTE).map(c => c.block.id)).toEqual([CHILD])
     restoreBlock(ctx, NOTE)
     emptyTrash(ctx)
     s.flush()
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows).toEqual([])
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows).toEqual([])
     const text = readFolderText(join(root, 'workspace'))
     expect(text).toContain(`:ID: ${NOTE}`)
     expect(text).toContain(`:ID: ${CHILD}`)
@@ -248,14 +248,14 @@ describe('the Trash view', () => {
 
   it('takes the widths of what Delete for good and Empty trash delete', () => {
     let s = start()
-    let ctx = s.getCtx()!
+    let ctx = present(s.getCtx())
     setAssetWidth(ctx, NOTE, 'assets/a.png', 300)
     setAssetWidth(ctx, CHILD, 'assets/c.png', 100)
     setAssetWidth(ctx, OTHER, 'assets/b.png', 200)
     trashBlock(ctx, NOTE)
     trashBlock(ctx, OTHER)
     s = relaunch()
-    ctx = s.getCtx()!
+    ctx = present(s.getCtx())
     const widths = () => ctx.db.prepare('SELECT block_id FROM asset_widths ORDER BY 1').pluck().all()
     // In the trash, each keeps its width for a restore, the rows under it too.
     expect(widths()).toEqual([NOTE, CHILD, OTHER])
@@ -267,49 +267,49 @@ describe('the Trash view', () => {
 
   it('leaves an empty node out, and shows duplicates from one place as one', () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     const empty = createBlock(ctx, '', null, HOME, 'zz')
     const a = createBlock(ctx, 'Call Ana', null, HOME, 'zza')
     const b = createBlock(ctx, 'Call Ana', null, HOME, 'zzb')
     trashBlock(ctx, empty.block.id)
     trashBlock(ctx, a.block.id)
     trashBlock(ctx, b.block.id)
-    const entries = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows
+    const entries = present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows
     expect(entries).toHaveLength(1)
-    expect(entries[0]!.ids.sort()).toEqual([a.block.id, b.block.id].sort())
+    expect(present(entries[0]).ids.sort()).toEqual([a.block.id, b.block.id].sort())
   })
 
   it('lists a row trashed under a trashed one with it, and one under a live row of its own', () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     // CHILD goes first, then NOTE above it: CHILD is NOTE's, listed under it.
     trashBlock(ctx, CHILD)
     trashBlock(ctx, NOTE)
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([NOTE])
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0])).toEqual([NOTE])
     // A row under OTHER, which lives on: an entry of its own.
     const under = createBlock(ctx, 'under another', null, OTHER, 'a0')
     trashBlock(ctx, under.block.id)
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([under.block.id, NOTE])
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0])).toEqual([under.block.id, NOTE])
   })
 
   // 2026-10-22: deleting a tag put two fields it bound in the trash, listed
   // inside the tag, where Restore couldn't reach them.
   it('lists a field in the trash as an entry of its own, even under a trashed tag', () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     const tags = createBlock(ctx, 'a tag', null, HOME, 'zz')
     const field = createBlock(ctx, 'a field', null, HOME, 'zzz')
     ctx.db.prepare("INSERT INTO property_definitions (id, type, multi, created_at, updated_at) VALUES (?, 'text', 0, 0, 0)").run(field.block.id)
     createPlacement(ctx, field.block.id, tags.block.id, 'a0', { isReference: true })
     trashBlock(ctx, field.block.id)
     trashBlock(ctx, tags.block.id)
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.ids[0])).toEqual([tags.block.id, field.block.id])
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.ids[0])).toEqual([tags.block.id, field.block.id])
   })
 
   // 2026-10-22: deleting a tag put the fields its Fields bound in the trash.
   it('deleting a tag leaves the fields it binds, bound to the other tags, after a relaunch too', () => {
     let s = start()
-    let ctx = s.getCtx()!
+    let ctx = present(s.getCtx())
     const field = createPropertyDefinition(ctx, 'subject', 'free', false)
     for (const tag of ['kept', 'gone']) {
       findOrCreateTagBlock(ctx, tag, Date.now())
@@ -318,7 +318,7 @@ describe('the Trash view', () => {
     // A row that carried the tag, with a value in its field.
     const carrier = createBlock(ctx, 'Lunch notes', null, HOME, 'zz')
     addTag(ctx, carrier.block.id, 'gone')
-    const subject = getBlockProperties(ctx, carrier.block.id).find(p => p.propertyId === field.id)!
+    const subject = present(getBlockProperties(ctx, carrier.block.id).find(p => p.propertyId === field.id))
     addPropertyValue(ctx, subject, 'Ana', null)
     const kept = () => getBlockProperties(ctx, carrier.block.id).find(p => p.propertyId === field.id)?.values.map(v => v.value)
     deleteTag(ctx, 'gone')
@@ -328,8 +328,8 @@ describe('the Trash view', () => {
     // The row keeps the field and its value, as the delete's confirmation says.
     expect(kept()).toEqual(['Ana'])
     s = relaunch()
-    ctx = s.getCtx()!
-    expect(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows.map(e => e.entry.block.content)).toEqual(['gone'])
+    ctx = present(s.getCtx())
+    expect(present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows.map(e => e.entry.block.content)).toEqual(['gone'])
     expect(bound()).toEqual(['kept'])
     expect(kept()).toEqual(['Ana'])
     expect(readFolderText(join(root, 'workspace'))).toContain(`:ID: ${field.id}`)
@@ -339,12 +339,12 @@ describe('the Trash view', () => {
   // reference count leave it out, after a relaunch as before it.
   it('holds the rows under a trashed block, and lets them go with a restore', () => {
     let s = start()
-    let ctx = s.getCtx()!
+    let ctx = present(s.getCtx())
     const held = () => ctx.db.prepare('SELECT block_id, root_id FROM trash WHERE root_id IS NOT NULL').all()
     trashBlock(ctx, NOTE)
     expect(held()).toEqual([{ block_id: CHILD, root_id: NOTE }])
     s = relaunch()
-    ctx = s.getCtx()!
+    ctx = present(s.getCtx())
     expect(held()).toEqual([{ block_id: CHILD, root_id: NOTE }])
     restoreBlock(ctx, NOTE)
     expect(held()).toEqual([])
@@ -357,7 +357,7 @@ describe('the Trash view', () => {
   // References and count leave it out from the delete on.
   it('leaves a row the trash holds out of References and the reference count, across a relaunch', () => {
     let s = start()
-    let ctx = s.getCtx()!
+    let ctx = present(s.getCtx())
     const mentions = createBlock(ctx, `Lunch with [[id:${OTHER}][Another]]`, null, CHILD, 'a0')
     const listed = () => getBlockReferences(ctx, OTHER, 50, 0, 50, 0, 50, 0, null).mentionedIn.map(m => m.block.id)
     expect(countBlockMentions(ctx, OTHER)).toBe(1)
@@ -366,7 +366,7 @@ describe('the Trash view', () => {
     expect(countBlockMentions(ctx, OTHER)).toBe(0)
     expect(listed()).toEqual([])
     s = relaunch()
-    ctx = s.getCtx()!
+    ctx = present(s.getCtx())
     expect(countBlockMentions(ctx, OTHER)).toBe(0)
     expect(listed()).toEqual([])
     restoreBlock(ctx, NOTE)
@@ -378,7 +378,7 @@ describe('the Trash view', () => {
   // (2026-11-30).
   it('Delete for good of a field and a tag leaves no row naming either', () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     const field = createPropertyDefinition(ctx, 'rating', 'free', false).id
     const kept = findOrCreateTagBlock(ctx, 'kept', Date.now())
     addTagProperty(ctx, 'kept', field)
@@ -400,7 +400,7 @@ describe('the Trash view', () => {
   // This item happened because a table's key was left out silently.
   it('every foreign key to a block or a field is one Delete for good settles', () => {
     const s = start()
-    const db = s.getCtx()!.db
+    const db = present(s.getCtx()).db
     const keys = db
       .prepare(
         `SELECT m.name || '.' || k."from" FROM sqlite_master m, pragma_foreign_key_list(m.name) k
@@ -437,20 +437,20 @@ describe('a Template row deleted for good', () => {
   beforeEach(() => writeFolderText(join(root, 'workspace'), TEXT))
 
   const copyUnder = (s: WorkspaceSession, parent: string, source: string) =>
-    s.getCtx()!.db
+    present(s.getCtx()).db
       .prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id WHERE p.parent_id = ? AND b.template_source_id = ?')
       .pluck()
       .get(parent, source) as string
   const marks = (s: WorkspaceSession, id: string) =>
-    s.getCtx()!.db.prepare('SELECT template_tag AS tag, template_source_id AS source FROM blocks WHERE id = ?').get(id) as {
+    present(s.getCtx()).db.prepare('SELECT template_tag AS tag, template_source_id AS source FROM blocks WHERE id = ?').get(id) as {
       tag: string | null
       source: string | null
     }
-  const trashedIn = (s: WorkspaceSession, id: string) => s.getCtx()!.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
+  const trashedIn = (s: WorkspaceSession, id: string) => present(s.getCtx()).db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(id) !== undefined
 
   /** A row with a row under it in the Template, and a second row that stays; the Shop's copy built on. */
   function setUp(s: WorkspaceSession) {
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     const row = createBlock(ctx, 'Checklist', null, TEMPLATE, 'a0').block.id
     const inner = createBlock(ctx, 'A step', null, row, 'a0').block.id
     const stays = createBlock(ctx, 'Budget', null, TEMPLATE, 'b0').block.id
@@ -463,12 +463,12 @@ describe('a Template row deleted for good', () => {
   }
 
   for (const [how, forGood] of [
-    ['Delete for good', (s: WorkspaceSession, row: string) => deleteForGood(s.getCtx()!, [row])],
-    ['Empty Trash', (s: WorkspaceSession) => emptyTrash(s.getCtx()!)],
+    ['Delete for good', (s: WorkspaceSession, row: string) => deleteForGood(present(s.getCtx()), [row])],
+    ['Empty Trash', (s: WorkspaceSession) => emptyTrash(present(s.getCtx()))],
   ] as const) {
     it(`${how}: the copies still naming it lose the tie, keeping their text and rows`, () => {
       const s = start()
-      const ctx = s.getCtx()!
+      const ctx = present(s.getCtx())
       const { row, inner, stays, websiteCopy, shopCopy, shopInner, shopStays, mine } = setUp(s)
       expect(marks(s, shopCopy)).toEqual({ tag: 'proj', source: row })
 
@@ -510,7 +510,7 @@ describe('a Template row deleted for good', () => {
 
   it('emptying other entries clears nothing', () => {
     const s = start()
-    const ctx = s.getCtx()!
+    const ctx = present(s.getCtx())
     const { row, shopCopy, shopStays, stays } = setUp(s)
     trashBlock(ctx, NOTE)
     emptyTrash(ctx)

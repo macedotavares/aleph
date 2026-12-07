@@ -28,7 +28,7 @@ import {
   listKey,
   outdentEdit,
   outdentOp,
-  splitEdit,
+  present, splitEdit,
   childEdit,
   linesEdit,
   removeEdit,
@@ -160,7 +160,7 @@ function elsewhere(edit: OutlineEdit, before: Map<string, BlockWithPlacement[]>,
   // a place taken files or lets go: the filing's upkeep, elsewhere.
   const out = new Set<string>([LIBRARY_BLOCK_ID, ...repointed])
   const linkedFrom = (text: string) => {
-    for (const target of [...text.matchAll(/\[\[id:([^\]]+)\]/g)].map((m) => m[1]!)) out.add(target)
+    for (const target of [...text.matchAll(/\[\[id:([^\]]+)\]/g)].map((m) => present(m[1]))) out.add(target)
   }
   for (const op of edit.ops) {
     if (op.kind === 'reify') {
@@ -403,7 +403,7 @@ function hiddenUnder(blockId: string): boolean {
   const seen = new Set<string>()
   const below = [blockId]
   while (below.length > 0) {
-    const id = below.pop()!
+    const id = present(below.pop())
     if (seen.has(id)) continue
     seen.add(id)
     const hides = getBlockView(db, id)?.hideDone === true
@@ -510,7 +510,7 @@ function copied(row: BlockWithPlacement, lists: Map<string, BlockWithPlacement[]
     Object.values(row.facts.links).every((tags) => tags !== null)
   if (!plain) return null
   const own = lists.get(listKey(b.id)) ?? []
-  if (own.length !== row.facts!.children) return null
+  if (own.length !== present(row.facts).children) return null
   const children: PastedNode[] = []
   for (const r of own) {
     const child = copied(r, lists)
@@ -522,9 +522,9 @@ function copied(row: BlockWithPlacement, lists: Map<string, BlockWithPlacement[]
     note: b.note ?? '',
     task: b.task ?? null,
     closedAt: b.closedAt ?? null,
-    links: row.facts!.links,
+    links: present(row.facts).links,
     children,
-    ...(row.facts!.origin !== undefined ? { origin: row.facts!.origin } : {}),
+    ...(present(row.facts).origin !== undefined ? { origin: present(row.facts).origin } : {}),
   }
 }
 
@@ -768,13 +768,13 @@ describe('a gesture made at the key', () => {
         // The preview wrote nothing.
         expect(differences(before, everyList(ctx))).toEqual([])
         if (read === null) return null
-        overrides = new Map([[listKey(op.to.parentId), read[0]!]])
+        overrides = new Map([[listKey(op.to.parentId), present(read[0])]])
         return { edit: { ops: [op] }, lists: new Map() }
       }
       // A row with a clone above, half the time, so the clone rule's
       // wrapper is met as often as the walk makes clones.
       const underClones = rows.filter((r) => {
-        const list = before.get(listKey(r.placement.parentId))!
+        const list = present(before.get(listKey(r.placement.parentId)))
         return list[list.findIndex((x) => x.placement.id === r.placement.id) - 1]?.isClone === true
       })
       const towardClone = underClones.length > 0 && random() < 0.5
@@ -800,17 +800,17 @@ describe('a gesture made at the key', () => {
       const givers = new Set<string>()
       const towardTags = !towardClone && !towardUnwrap && !towardLink && meeting() < 0.17
       if (towardTags) {
-        for (const id of new Set(rows.flatMap((r) => [r.placement.parentId!, r.block.id]))) if (childTagsUnder(ctx, id).length > 0) givers.add(id)
+        for (const id of new Set(rows.flatMap((r) => [present(r.placement.parentId), r.block.id]))) if (childTagsUnder(ctx, id).length > 0) givers.add(id)
       }
-      const tagKind = towardTags ? (['enter', 'shiftEnter', 'paste', 'rows', 'duplicate'] as const)[Math.floor(meeting() * 5)]! : null
+      const tagKind = towardTags ? present((['enter', 'shiftEnter', 'paste', 'rows', 'duplicate'] as const)[Math.floor(meeting() * 5)]) : null
       // Shift+Enter's row gives its new row a tag; the others' parent does.
-      const tagRows = rows.filter((r) => givers.has(tagKind === 'shiftEnter' ? r.block.id : r.placement.parentId!))
+      const tagRows = rows.filter((r) => givers.has(tagKind === 'shiftEnter' ? r.block.id : present(r.placement.parentId)))
       const leanTags = tagKind !== null && tagRows.length > 0
       // What a row made under a block takes, read as the window reads it
       // ahead, once a step: the read writes nothing.
       const reads = new Map<string, MadeUnder | null>()
       const readUnder = (id: string): MadeUnder | null => {
-        if (reads.has(id)) return reads.get(id)!
+        if (reads.has(id)) return reads.get(id) ?? null
         const was = written()
         const under = madeUnder(ctx, id)
         expect(written()).toEqual(was)
@@ -826,15 +826,15 @@ describe('a gesture made at the key', () => {
         gestureKind = ''
         meant = null
         const row = leanTags
-          ? tagRows[Math.floor(meeting() * tagRows.length)]!
+          ? present(tagRows[Math.floor(meeting() * tagRows.length)])
           : towardClone
           ? pick(underClones)
           : towardUnwrap
-            ? soleUnderWrappers[Math.floor(unwrapping() * soleUnderWrappers.length)]!
+            ? present(soleUnderWrappers[Math.floor(unwrapping() * soleUnderWrappers.length)])
             : towardLink
-              ? (soleLinkRows.length > 0 && linking() < 0.5 ? soleLinkRows[Math.floor(linking() * soleLinkRows.length)]! : linkRows[Math.floor(linking() * linkRows.length)]!)
+              ? (soleLinkRows.length > 0 && linking() < 0.5 ? present(soleLinkRows[Math.floor(linking() * soleLinkRows.length)]) : present(linkRows[Math.floor(linking() * linkRows.length)]))
               : pick(rows)
-        const list = before.get(listKey(row.placement.parentId))!
+        const list = present(before.get(listKey(row.placement.parentId)))
         const gesture = leanTags
           ? (tagKind === 'enter' ? 0.2 : tagKind === 'shiftEnter' ? 0.4 : 0.5)
           : towardClone ? 0.5 : towardUnwrap ? 0.99 : towardLink ? (linking() < 0.4 ? 0.2 : 0.5) : random()
@@ -842,14 +842,14 @@ describe('a gesture made at the key', () => {
           // Enter: a split at a word's edge (the editor never splits a link),
           // an empty row above, or a first row under an open row with rows.
           const where = pick(['above', 'after', 'after', 'first'] as const)
-          const under = where === 'first' ? row.block.id : row.placement.parentId!
+          const under = where === 'first' ? row.block.id : present(row.placement.parentId)
           const content = row.block.content
           // At the row's start, Enter makes the empty row above (`handleEnter`).
-          const edges = [content.length, ...[...content.matchAll(/ /g)].map((m) => m.index!)].filter((i) => i > 0 && !insideLink(content, i))
+          const edges = [content.length, ...[...content.matchAll(/ /g)].map((m) => present(m.index))].filter((i) => i > 0 && !insideLink(content, i))
           if (where === 'after' && edges.length === 0) continue
           // Toward a link, the cut just before the row's last link: its tail is the link and what follows it.
           const lastLink = [...content.matchAll(NODE_LINK_ALL)].at(-1)
-          const beforeLink = towardLink && lastLink !== undefined && edges.includes(lastLink.index! - 1) ? lastLink.index! - 1 : undefined
+          const beforeLink = towardLink && lastLink !== undefined && edges.includes(present(lastLink.index) - 1) ? present(lastLink.index) - 1 : undefined
           const cut = where === 'after' ? (beforeLink ?? pick(edges)) : 0
           const head = where === 'above' ? '' : content.slice(0, cut)
           const tail = where === 'above' ? content : content.slice(cut).replace(/^\s+/u, '')
@@ -884,12 +884,12 @@ describe('a gesture made at the key', () => {
           const kind = leanTags && (tagKind === 'paste' || tagKind === 'rows' || tagKind === 'duplicate')
             ? tagKind
             : towardLink
-            ? (['paste', 'remove', 'merge', 'merge', 'duplicate'] as const)[Math.floor(linking() * 5)]!
+            ? present((['paste', 'remove', 'merge', 'merge', 'duplicate'] as const)[Math.floor(linking() * 5)])
             : pick(['paste', 'up', 'down', 'remove', 'tick', 'tick', 'merge', 'merge', 'rows', 'duplicate'] as const)
           if (kind === 'rows' || kind === 'duplicate') {
             // A paste of whole rows, before, after or onto an empty row, or a
             // Duplicate of a row whose rows the window holds.
-            const parentId = row.placement.parentId!
+            const parentId = present(row.placement.parentId)
             // A list a view orders places rows by values the window doesn't hold.
             if (list.some((r) => r.view !== undefined)) continue
             takes = readUnder(parentId)
@@ -952,7 +952,7 @@ describe('a gesture made at the key', () => {
             gestureKind = 'tick'
             made_ = tickEdit(row, next, 1_800_000_000_000 + step)
           } else if (kind === 'paste') {
-            takes = readUnder(row.placement.parentId!)
+            takes = readUnder(present(row.placement.parentId))
             const n = 1 + Math.floor(random() * 3)
             gestureKind = 'paste'
             made_ = linesEdit({
@@ -1028,12 +1028,12 @@ describe('a gesture made at the key', () => {
             if (!own.some((r) => r.block.id === row.block.id)) made_ = viewMove(indentOp(row, target, byPosition(own), hiddenOf))
           }
         } else {
-          const parentId = row.placement.parentId!
+          const parentId = present(row.placement.parentId)
           const parentRows = [...before.values()].flat().filter((r) => r.block.id === parentId && outlineRow(r))
           if (parentRows.length === 0) continue
           const parentRow = pick(parentRows)
           gestureKind = 'shift-tab'
-          meant = { gesture: 'shift-tab', row, parentRow, grandRows: before.get(listKey(parentRow.placement.parentId))! }
+          meant = { gesture: 'shift-tab', row, parentRow, grandRows: present(before.get(listKey(parentRow.placement.parentId))) }
           // A wrapper that stands elsewhere too stays as it is when emptied
           // (`convertToClone`), and so does one whose node is in no other
           // place, read ahead (`wrapperStays`): a link to it stays a link.
@@ -1053,7 +1053,7 @@ describe('a gesture made at the key', () => {
             // The preview wrote nothing.
             expect(differences(before, everyList(ctx))).toEqual([])
           }
-          const grandparentRows = before.get(listKey(parentRow.placement.parentId))!
+          const grandparentRows = present(before.get(listKey(parentRow.placement.parentId)))
           // As the window does: a wrapper it can't read unwrapped ahead (a
           // link to a day, which the calendar keeps) goes the slow way.
           made_ = emptiesWrapper && unwrap === undefined ? null : outdentEdit(row, parentRow, grandparentRows, emptiesWrapper, unwrap, hiddenOf)
@@ -1246,7 +1246,7 @@ describe('a gesture made at the key', () => {
         // The review's kinds: a view that hides rows, a box taken off a row
         // its tags make a task, a field with a default left empty.
         const other = rows[Math.floor(more() * rows.length)]
-        if (other !== undefined && step % 7 === 5) setBlockView(ctx, other.block.id, views[Math.floor(more() * views.length)]!)
+        if (other !== undefined && step % 7 === 5) setBlockView(ctx, other.block.id, (views[Math.floor(more() * views.length)] ?? null))
         if (other !== undefined && step % 4 === 3 && (other.block.task ?? null) !== null && (other.tags ?? []).some((t) => t === 'task' || t === 'note')) setTaskState(ctx, other.block.id, null)
         const trips = rows.filter((r) => (r.tags ?? []).includes('trip'))
         const away = trips[Math.floor(more() * trips.length)]
@@ -1260,9 +1260,9 @@ describe('a gesture made at the key', () => {
       const before = everyList(ctx)
       const candidates = outline().filter((r) => copied(r, before) === null)
       if (candidates.length === 0) continue
-      const row = candidates[Math.floor(random() * candidates.length)]!
-      const parentId = row.placement.parentId!
-      const list = before.get(listKey(parentId))!
+      const row = present(candidates[Math.floor(random() * candidates.length)])
+      const parentId = present(row.placement.parentId)
+      const list = present(before.get(listKey(parentId)))
       if (list.some((r) => r.view !== undefined)) continue
       const i = list.findIndex((r) => r.placement.id === row.placement.id)
       // Now and then the row and the one after it, copied at once.
@@ -1270,7 +1270,7 @@ describe('a gesture made at the key', () => {
       const pair = next !== undefined && outlineRow(next) && (next.block.kind ?? null) === null && more() < 0.3
       const sources = pair ? [row, next] : [row]
       const hidden = hiddenOf(listKey(parentId))
-      const slot: PasteSlot = { parentId, lower: sources[sources.length - 1]!.placement.position, upper: list[i + sources.length]?.placement.position ?? null, replace: null, ...(hidden !== undefined ? { hidden } : {}), under: madeUnder(ctx, parentId) }
+      const slot: PasteSlot = { parentId, lower: present(sources[sources.length - 1]).placement.position, upper: list[i + sources.length]?.placement.position ?? null, replace: null, ...(hidden !== undefined ? { hidden } : {}), under: madeUnder(ctx, parentId) }
       const made_ = copyEdit(slot, sources, (id) => before.get(listKey(id)), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000 + step, headingAsLoaded)
       // A row the rules leave to the main process for the review's kinds: a
       // view that can hide rows, or a field that fills as the copy's tags
@@ -1288,7 +1288,7 @@ describe('a gesture made at the key', () => {
         if (fills) counts.fills++
         continue
       }
-      if (made_ === null || movesDoneOutOfSight(before, made_.edit.ops, made_.rows!)) continue
+      if (made_ === null || movesDoneOutOfSight(before, made_.edit.ops, present(made_.rows))) continue
       const edit = made_.edit
       const window = landed(before, made_)
       try {
@@ -1298,7 +1298,7 @@ describe('a gesture made at the key', () => {
         expect(differences(before, everyList(ctx))).toEqual([])
         continue
       }
-      const copies = [...made_.rows!.values()]
+      const copies = [...present(made_.rows).values()]
       counts.copied++
       if (boxOff) counts.boxOff++
       if ((row.tags?.length ?? 0) > 0) counts.tagged++
@@ -1314,7 +1314,7 @@ describe('a gesture made at the key', () => {
       // The nodes the copies' texts link to count a mention more, and the
       // nodes their fields hold a value more: elsewhere, with the change set.
       const ids = copies.map((r) => r.block.id)
-      const linked = copies.flatMap((r) => [...r.block.content.matchAll(/\[\[id:([^\]]+)\]/g)].map((m) => m[1]!))
+      const linked = copies.flatMap((r) => [...r.block.content.matchAll(/\[\[id:([^\]]+)\]/g)].map((m) => present(m[1])))
       const held = ids.flatMap((id) =>
         db.prepare('SELECT v.ref_block_id FROM block_properties bp JOIN block_property_values v ON v.property_id = bp.id WHERE bp.block_id = ? AND v.ref_block_id IS NOT NULL').pluck().all(id) as string[],
       )
@@ -1345,7 +1345,7 @@ describe('a gesture made at the key', () => {
     setTagTask(ctx, TASK, { mode: 'on', fieldId: STATUS, doneId: DONE, todoId: TODO })
     updatePropertyDefinition(ctx, STATUS, { fromParent: true })
     addTagProperty(ctx, 'task', DIRECTOR)
-    const status = (id: string) => getBlockProperties(ctx, id).find((p) => p.propertyId === STATUS)!
+    const status = (id: string) => present(getBlockProperties(ctx, id).find((p) => p.propertyId === STATUS))
     addTag(ctx, PROJECT, 'task')
     for (const v of status(PROJECT).values) removePropertyValue(ctx, v.id)
     addPropertyValue(ctx, status(PROJECT), 'Done', DONE)
@@ -1355,9 +1355,9 @@ describe('a gesture made at the key', () => {
     addTag(ctx, ROW, 'task')
     setTaskState(ctx, ROW, 'todo')
     for (const v of status(ROW).values) removePropertyValue(ctx, v.id)
-    addPropertyValue(ctx, getBlockProperties(ctx, ROW).find((p) => p.propertyId === DIRECTOR)!, 'Ana', PERSON)
-    const list = getChildrenOf(ctx, [PROJECT])[0]!
-    const row = list.find((r) => r.block.id === ROW)!
+    addPropertyValue(ctx, present(getBlockProperties(ctx, ROW).find((p) => p.propertyId === DIRECTOR)), 'Ana', PERSON)
+    const list = present(getChildrenOf(ctx, [PROJECT])[0])
+    const row = present(list.find((r) => r.block.id === ROW))
     // The row as the finding met it.
     expect(row.block.task).toBe('todo')
     expect(status(ROW).values).toEqual([])
@@ -1366,11 +1366,11 @@ describe('a gesture made at the key', () => {
     expect(row.facts?.fills).toBe(true)
     const i = list.indexOf(row)
     const slot: PasteSlot = { parentId: PROJECT, lower: row.placement.position, upper: list[i + 1]?.placement.position ?? null, replace: null, under: madeUnder(ctx, PROJECT) }
-    const lists = new Map([[listKey(PROJECT), list], ...[...list].map((r) => [listKey(r.block.id), getChildrenOf(ctx, [r.block.id])[0]!] as const)])
+    const lists = new Map([[listKey(PROJECT), list], ...[...list].map((r) => [listKey(r.block.id), present(getChildrenOf(ctx, [r.block.id])[0])] as const)])
     expect(copyEdit(slot, [row], (id) => lists.get(listKey(id)), () => ({ blockId: randomUUID(), placementId: randomUUID() }), 1_800_000_000_000, headingAsLoaded)).toBeNull()
     // Why: the main process's copy takes the parent's status, and its box ticks.
     const copied = duplicateRows(ctx, { rows: [{ placementId: row.placement.id, blockId: ROW }] })
-    const copy = getChildrenOf(ctx, [PROJECT])[0]!.find((r) => r.block.id === copied.rows[0]!.blockId)!
+    const copy = present(present(getChildrenOf(ctx, [PROJECT])[0]).find((r) => r.block.id === present(copied.rows[0]).blockId))
     expect(copy.block.task).toBe('done')
   })
 
@@ -1386,26 +1386,26 @@ describe('a gesture made at the key', () => {
     const b = createBlock(ctx, 'b', null, STATUS, generateKeyBetween(last(), null))
     // Fixed options: the Options under Values, the search hidden, a and b below.
     const drawn = () => definitionRows('fixed', getChildren(ctx, STATUS), true).listed
-    const rowOf = (id: string) => getChildren(ctx, STATUS).find((r) => r.block.id === id)!
+    const rowOf = (id: string) => present(getChildren(ctx, STATUS).find((r) => r.block.id === id))
     expect(drawn().map((r) => r.block.content)).toEqual(['a', 'b'])
     expect(getChildren(ctx, STATUS).map((r) => r.block.kind ?? r.block.content)).toEqual(['options', 'a', 'search', 'b'])
 
     // b up: past a, over the hidden search, right before a.
-    const up = swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'up', undefined, drawn())!
+    const up = present(swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'up', undefined, drawn()))
     applyOutlineEdit(ctx, up.edit)
     expect(drawn().map((r) => r.block.content)).toEqual(['b', 'a'])
     expect(getChildren(ctx, STATUS).map((r) => r.block.kind ?? r.block.content)).toEqual(['options', 'b', 'a', 'search'])
     // The first row drawn goes no higher: the Options are Values' own.
     expect(swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'up', undefined, drawn())).toBeNull()
     // b down: past a, right after it.
-    const down = swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'down', undefined, drawn())!
+    const down = present(swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'down', undefined, drawn()))
     applyOutlineEdit(ctx, down.edit)
     expect(drawn().map((r) => r.block.content)).toEqual(['a', 'b'])
     expect(getChildren(ctx, STATUS).map((r) => r.block.kind ?? r.block.content)).toEqual(['options', 'a', 'b', 'search'])
     // The last row drawn goes no lower: the search after it is hidden.
     expect(swapEdit(rowOf(b.block.id), getChildren(ctx, STATUS), 'down', undefined, drawn())).toBeNull()
     // A list drawn whole moves as it always did.
-    const whole = swapEdit(rowOf(a.block.id), getChildren(ctx, STATUS), 'up')!
+    const whole = present(swapEdit(rowOf(a.block.id), getChildren(ctx, STATUS), 'up'))
     applyOutlineEdit(ctx, whole.edit)
     expect(getChildren(ctx, STATUS).map((r) => r.block.kind ?? r.block.content)).toEqual(['a', 'options', 'b', 'search'])
   })
@@ -1421,19 +1421,19 @@ describe('a gesture made at the key', () => {
     createBlock(ctx, 'second', null, PROJECT, 'a1')
     const enterAfterFirst = (hidden?: (key: string) => readonly string[] | undefined) => {
       const list = getChildren(ctx, PROJECT)
-      const row = list.find((r) => r.block.id === a.block.id)!
-      const made = splitEdit({
+      const row = present(list.find((r) => r.block.id === a.block.id))
+      const made = present(splitEdit({
         row, list, children: null, head: 'first', tail: '', before: 'first', where: 'after',
         made: { blockId: randomUUID(), placementId: randomUUID(), at: 1_800_000_000_000 }, task: null,
         ...(hidden !== undefined ? { hidden } : {}),
-      })!
+      }))
       applyOutlineEdit(ctx, made.edit)
-      return made.edit.ops.find((op) => op.kind === 'create')!
+      return present(made.edit.ops.find((op) => op.kind === 'create'))
     }
     // A row made between the two, then ticked: the view hides it.
     const ticked = enterAfterFirst()
     if (ticked.kind !== 'create') throw new Error('no row made')
-    const tick = tickEdit(getChildren(ctx, PROJECT).find((r) => r.block.id === ticked.blockId)!, 'done', 1_800_000_000_001)!
+    const tick = present(tickEdit(present(getChildren(ctx, PROJECT).find((r) => r.block.id === ticked.blockId)), 'done', 1_800_000_000_001))
     applyOutlineEdit(ctx, tick.edit)
     expect(getChildren(ctx, PROJECT).some((r) => r.block.id === ticked.blockId)).toBe(false)
     // Enter after the first again: clear of it.
@@ -1451,7 +1451,7 @@ describe('a gesture made at the key', () => {
   it('reads a move into a list a view sorts by a field ahead with its fill made', () => {
     const ctx = ctxOf()
     updatePropertyDefinition(ctx, STATUS, { fromParent: true })
-    const statusOf = (blockId: string) => getBlockProperties(ctx, blockId).find((p) => p.propertyId === STATUS)!
+    const statusOf = (blockId: string) => present(getBlockProperties(ctx, blockId).find((p) => p.propertyId === STATUS))
     addTag(ctx, PROJECT, 'task')
     addPropertyValue(ctx, statusOf(PROJECT), 'Done', DONE)
     // The step under it holds Todo; a task on Home, after the project, holds none.
@@ -1461,16 +1461,16 @@ describe('a gesture made at the key', () => {
     setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: STATUS, desc: true }, groupPropertyId: null, hideDone: false, showFields: null, showPath: false })
     const home = getChildren(ctx, HOME)
     const after = home.findIndex((r) => r.block.id === PROJECT)
-    const task = createBlock(ctx, 'a loose task', null, HOME, generateKeyBetween(home[after]!.placement.position, home[after + 1]?.placement.position ?? null)).block.id
+    const task = createBlock(ctx, 'a loose task', null, HOME, generateKeyBetween(present(home[after]).placement.position, home[after + 1]?.placement.position ?? null)).block.id
     addTag(ctx, task, 'task')
     expect(statusOf(task).values).toEqual([])
-    const at = getChildren(ctx, HOME).find((r) => r.block.id === task)!.placement
+    const at = present(getChildren(ctx, HOME).find((r) => r.block.id === task)).placement
     const kids = getChildren(ctx, PROJECT)
     const tab: MoveOp = { kind: 'move', placementId: at.id, blockId: task, from: { parentId: HOME, position: at.position }, to: { parentId: PROJECT, position: generateKeyBetween(kids.at(-1)?.placement.position ?? null, null) } }
     const order = (rows: readonly BlockWithPlacement[]) => rows.map((r) => [r.block.id, r.facts?.fields])
-    const ahead = previewOutlineEdit(ctx, { ops: [tab] }, [PROJECT])![0]!
+    const ahead = present(present(previewOutlineEdit(ctx, { ops: [tab] }, [PROJECT]))[0])
     // Read ahead with no fill, as an undo's move carries none: another order.
-    const unfilled = previewOutlineEdit(ctx, { ops: [{ ...tab, unfill: 'none' }] }, [PROJECT])![0]!
+    const unfilled = present(present(previewOutlineEdit(ctx, { ops: [{ ...tab, unfill: 'none' }] }, [PROJECT]))[0])
     expect(order(unfilled)).not.toEqual(order(ahead))
     applyOutlineEdit(ctx, withFillTokens({ ops: [tab] }, randomUUID))
     expect(statusOf(task).values.map((v) => v.refBlockId)).toEqual([DONE])
@@ -1488,11 +1488,11 @@ describe('a gesture made at the key', () => {
     const marta = createBlock(ctx, 'Marta', null, PROJECT, generateKeyBetween(getChildren(ctx, PROJECT).at(-1)?.placement.position ?? null, null)).block.id
     const link = `[[id:${marta}][Marta]]`
     const met = createBlock(ctx, `met ${link}`, null, HOME, generateKeyBetween(getChildren(ctx, HOME).at(-1)?.placement.position ?? null, null)).block.id
-    const martaIsClone = () => getChildren(ctx, PROJECT).find((r) => r.block.id === marta)!.isClone
+    const martaIsClone = () => present(getChildren(ctx, PROJECT).find((r) => r.block.id === marta)).isClone
     expect(getPlaceCount(ctx, marta)).toBe(1)
     let before = everyList(ctx)
     let at = 1_800_000_000_000
-    const onHome = (id: string) => before.get(listKey(HOME))!.find((r) => r.block.id === id)!
+    const onHome = (id: string) => present(present(before.get(listKey(HOME))).find((r) => r.block.id === id))
     const made = () => ({ blockId: randomUUID(), placementId: randomUUID(), at: ++at })
     /** The edit, landed as the window lands it and applied: every list reads back as the window holds it. */
     const lands = (edit: KeyEdit | 'refused' | null): KeyEdit => {
@@ -1510,30 +1510,30 @@ describe('a gesture made at the key', () => {
 
     // Enter before the link: the new row is the link alone, a place of Marta's.
     const row = onHome(met)
-    const enter = lands(splitEdit({ row, list: before.get(listKey(HOME))!, children: null, head: 'met', tail: link, before: row.block.content, where: 'after', made: made(), task: null, hidden: hiddenOf }))
-    const alone = createdIn(enter)[0]!
+    const enter = lands(splitEdit({ row, list: present(before.get(listKey(HOME))), children: null, head: 'met', tail: link, before: row.block.content, where: 'after', made: made(), task: null, hidden: hiddenOf }))
+    const alone = present(createdIn(enter)[0])
     expect(getPlaceCount(ctx, marta)).toBe(2)
     expect(martaIsClone()).toBe(true)
 
     // Duplicate it: a second link alone.
-    const copy = copied(onHome(alone), before)!
-    const homeList = before.get(listKey(HOME))!
+    const copy = present(copied(onHome(alone), before))
+    const homeList = present(before.get(listKey(HOME)))
     const i = homeList.findIndex((r) => r.block.id === alone)
-    const dup = rowsEdit({ parentId: HOME, lower: homeList[i]!.placement.position, upper: homeList[i + 1]?.placement.position ?? null, replace: null }, [copy], () => ({ blockId: randomUUID(), placementId: randomUUID() }), ++at)
+    const dup = rowsEdit({ parentId: HOME, lower: present(homeList[i]).placement.position, upper: homeList[i + 1]?.placement.position ?? null, replace: null }, [copy], () => ({ blockId: randomUUID(), placementId: randomUUID() }), ++at)
     lands(dup)
-    const second = dup!.top[0]!.blockId
+    const second = present(present(dup).top[0]).blockId
     expect(getPlaceCount(ctx, marta)).toBe(3)
 
     // A paste of lines into the first: its text is the link and a word now,
     // a mention, and the line pasted is the link alone.
     const first = onHome(alone)
-    lands(linesEdit({ row: first, list: before.get(listKey(HOME))!, content: `${first.block.content} pasted`, before: first.block.content, contents: [link], made: [{ blockId: randomUUID(), placementId: randomUUID() }], at: ++at, hidden: hiddenOf }))
+    lands(linesEdit({ row: first, list: present(before.get(listKey(HOME))), content: `${first.block.content} pasted`, before: first.block.content, contents: [link], made: [{ blockId: randomUUID(), placementId: randomUUID() }], at: ++at, hidden: hiddenOf }))
     expect(getPlaceCount(ctx, marta)).toBe(3)
 
     // An empty row above the second, and Backspace at the second's start: the
     // empty row takes the link, alone, and the second goes.
-    const above = lands(splitEdit({ row: onHome(second), list: before.get(listKey(HOME))!, children: null, head: '', tail: onHome(second).block.content, before: onHome(second).block.content, where: 'above', made: made(), task: null, hidden: hiddenOf }))
-    const empty = createdIn(above)[0]!
+    const above = lands(splitEdit({ row: onHome(second), list: present(before.get(listKey(HOME))), children: null, head: '', tail: onHome(second).block.content, before: onHome(second).block.content, where: 'above', made: made(), task: null, hidden: hiddenOf }))
+    const empty = present(createdIn(above)[0])
     const into = onHome(empty)
     const away = onHome(second)
     lands(mergeEdit({ into, away, content: `${into.block.content}${away.block.content}`, before: into.block.content, note: null, awayRows: [], intoRows: [], at: ++at, hidden: hiddenOf }))
@@ -1546,8 +1546,8 @@ describe('a gesture made at the key', () => {
 
     // The row the paste made merges into the first: Marta is back to her own
     // row and the mention.
-    const list = before.get(listKey(HOME))!
-    const pastedRow = list[list.findIndex((r) => r.block.id === alone) + 1]!
+    const list = present(before.get(listKey(HOME)))
+    const pastedRow = present(list[list.findIndex((r) => r.block.id === alone) + 1])
     expect(pastedRow.block.content).toBe(link)
     const host = onHome(alone)
     lands(mergeEdit({ into: host, away: pastedRow, content: `${host.block.content}${pastedRow.block.content}`, before: host.block.content, note: null, awayRows: [], intoRows: [], at: ++at, hidden: hiddenOf }))
@@ -1567,7 +1567,7 @@ describe('a gesture made at the key', () => {
     const e2 = createBlock(ctx, '', null, HOME, next())
     let before = everyList(ctx)
     let at = 1_800_000_000_000
-    const onHome = (id: string) => before.get(listKey(HOME))!.find((r) => r.block.id === id)!
+    const onHome = (id: string) => present(present(before.get(listKey(HOME))).find((r) => r.block.id === id))
     const lands = (edit: KeyEdit | 'refused' | null): KeyEdit => {
       expect(edit).not.toBeNull()
       expect(edit).not.toBe('refused')
@@ -1612,28 +1612,28 @@ describe('a gesture made at the key', () => {
   // as text, which the window holds as it was until the change set lands.
   it('a group heading reading a node a paste renamed follows once the change set has landed', () => {
     const ctx = ctxOf()
-    const film = getChildren(ctx, HOME).find((r) => r.block.id === FILM)!.placement
+    const film = present(getChildren(ctx, HOME).find((r) => r.block.id === FILM)).placement
     movePlacement(ctx, film.id, PROJECT, generateKeyBetween(getChildren(ctx, PROJECT).at(-1)?.placement.position ?? null, null))
     setBlockView(ctx, PROJECT, { sort: { by: 'field', propertyId: STATUS, desc: false }, groupPropertyId: DIRECTOR, hideDone: false, showFields: null, showPath: false })
     const headOf = (rows: BlockWithPlacement[]) => rows.find((r) => r.block.id === FILM)?.view?.group?.label
     const before = everyList(ctx)
-    expect(headOf(before.get(listKey(PROJECT))!)).toBe('Directed by Ana')
-    const list = before.get(listKey(HOME))!
-    const row = list.find((r) => r.block.id === PERSON)!
-    const made = linesEdit({ row, list, content: 'Ana pasted', before: 'Ana', contents: ['line'], made: [{ blockId: randomUUID(), placementId: randomUUID() }], at: 1_800_000_000_000, hidden: hiddenOf })!
+    expect(headOf(present(before.get(listKey(PROJECT))))).toBe('Directed by Ana')
+    const list = present(before.get(listKey(HOME)))
+    const row = present(list.find((r) => r.block.id === PERSON))
+    const made = present(linesEdit({ row, list, content: 'Ana pasted', before: 'Ana', contents: ['line'], made: [{ blockId: randomUUID(), placementId: randomUUID() }], at: 1_800_000_000_000, hidden: hiddenOf }))
     const window = landed(before, made)
     // At the key the window may still read the old name in the heading.
-    expect(headOf(window.get(listKey(PROJECT))!)).toBe('Directed by Ana')
+    expect(headOf(present(window.get(listKey(PROJECT))))).toBe('Directed by Ana')
     applyOutlineEdit(ctx, made.edit)
     // The change set landed: the read holds the new name.
-    expect(headOf(everyList(ctx).get(listKey(PROJECT))!)).toBe('Directed by Ana pasted')
+    expect(headOf(present(everyList(ctx).get(listKey(PROJECT))))).toBe('Directed by Ana pasted')
     // The walk's comparison counts the list among the ones the change set lands.
     expect(headedByRenamed(made.edit, before)).toEqual(new Set([listKey(PROJECT)]))
   })
 
   it('refuses an edit whose row moved since it was made, writing nothing', () => {
     const ctx = ctxOf()
-    const step = getChildren(ctx, PROJECT).find((r) => r.block.id === STEP)!
+    const step = present(getChildren(ctx, PROJECT).find((r) => r.block.id === STEP))
     const edit: OutlineEdit = {
       ops: [{ kind: 'move', placementId: step.placement.id, blockId: STEP, from: { parentId: HOME, position: step.placement.position }, to: { parentId: HOME, position: 'zz' } }],
     }
@@ -1644,7 +1644,7 @@ describe('a gesture made at the key', () => {
 
   it('refuses an edit a write would put elsewhere, writing nothing', () => {
     const ctx = ctxOf()
-    const step = getChildren(ctx, PROJECT).find((r) => r.block.id === STEP)!
+    const step = present(getChildren(ctx, PROJECT).find((r) => r.block.id === STEP))
     // Onto a tag, a row goes into its Template (C2): not where the edit put it.
     const edit: OutlineEdit = {
       ops: [{
@@ -1722,9 +1722,9 @@ describe('a configuration row at the key', () => {
       const before = everyList(ctx)
       const rows = [...before.values()].flat().filter((r) => configOf(r) !== null && !trashed(r.block.id) && (r.placement.parentId === null || !trashed(r.placement.parentId)))
       if (rows.length === 0) continue
-      const row = rows[Math.floor(random() * rows.length)]!
-      const kind = configOf(row)!
-      const list = before.get(listKey(row.placement.parentId))!
+      const row = present(rows[Math.floor(random() * rows.length)])
+      const kind = present(configOf(row))
+      const list = present(before.get(listKey(row.placement.parentId)))
       const gesture = pick(['indent', 'outdent', 'enter', 'enter'] as const)
       if (gesture !== 'enter') {
         if (!configMoveRefused(kind, gesture)) continue
@@ -1740,7 +1740,7 @@ describe('a configuration row at the key', () => {
             const own = byPosition(getChildren(ctx, above.block.id))
             to = { parentId: above.block.id, position: generateKeyBetween(own.at(-1)?.placement.position ?? null, null) }
           } else {
-            const parent = row.placement.parentId!
+            const parent = present(row.placement.parentId)
             const grand = parentOf(parent)
             const around = byPosition(getChildren(ctx, grand))
             const i = around.findIndex((r) => r.block.id === parent)
@@ -1770,7 +1770,7 @@ describe('a configuration row at the key', () => {
         label = `slot ${kindOf(row.block.id)}`
       } else {
         const where = pick(['above', 'after', 'after', 'first'] as const)
-        if (childTagsUnder(ctx, where === 'first' ? row.block.id : row.placement.parentId!).length > 0) continue
+        if (childTagsUnder(ctx, where === 'first' ? row.block.id : present(row.placement.parentId)).length > 0) continue
         const content = row.block.content
         if (where === 'above' && content === '') continue
         // Half the time the caret splits the name.

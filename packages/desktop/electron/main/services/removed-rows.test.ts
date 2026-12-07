@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { emptyRowText, generateKeyBetween } from '@aleph/shared'
+import { emptyRowText, generateKeyBetween, present } from '@aleph/shared'
 import { HOME, PERSON, PROJECT, SOURCE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -68,7 +68,7 @@ describe('a row of one link, swapped for its node', () => {
     expect(inTrash(row.block.id)).toBe(0)
     expect(isBlockTrashed(ctx, row.block.id)).toBe(true)
 
-    restoreRemovedRow(ctx, swapped.removed!)
+    restoreRemovedRow(ctx, present(swapped.removed))
     removePlacement(ctx, swapped.placement.id)
     expect(rowOf(row.block.id)).toEqual(before)
     expect(isBlockTrashed(ctx, row.block.id)).toBe(false)
@@ -212,8 +212,8 @@ describe('an empty row you delete', () => {
 
     trashBlocks(ctx, ids)
     expect(db.prepare('SELECT block_id FROM trash WHERE root_id IS NULL').pluck().all()).toEqual([ids[1]])
-    expect(rowOf(ids[0]!).block).toBeUndefined()
-    expect(rowOf(ids[2]!).block).toBeUndefined()
+    expect(rowOf(present(ids[0])).block).toBeUndefined()
+    expect(rowOf(present(ids[2])).block).toBeUndefined()
   })
 
   it('leaves no stale copy when the write that took it is rolled back', () => {

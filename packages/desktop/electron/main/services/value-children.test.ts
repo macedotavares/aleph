@@ -15,6 +15,7 @@ import type { Ctx } from './context.js'
 import { createBlock } from './block-edits.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { writtenValues } from '../../../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -63,7 +64,7 @@ describe('a value that keeps children', () => {
       expect(db.prepare('SELECT kind FROM blocks WHERE id = ?').pluck().get(SUMMARY)).toBeNull()
       // The holder's own children are its own.
       expect(childrenOf(db, BOOK)).toEqual(['A note on the cover'])
-      expect(getBlockProperties(ctx, BOOK)[0]!.values[0]!.refBlockId).toBe(SUMMARY)
+      expect(present(present(getBlockProperties(ctx, BOOK)[0]).values[0]).refBlockId).toBe(SUMMARY)
     }))
 
   it('writes back as it was read, and a second load reads the same', () =>

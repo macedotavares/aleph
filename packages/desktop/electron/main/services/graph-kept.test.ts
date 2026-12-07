@@ -22,7 +22,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { GraphDelta } from '@aleph/shared'
+import { present, type GraphDelta } from '@aleph/shared'
 import { GRAPH_EDGE_LINK, GRAPH_EDGE_SUPERTAG, GRAPH_EDGE_WORDS, GRAPH_NODE_BLOCK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, GRAPH_NODE_WORDS, newBlockId } from '@aleph/shared'
 import { DAY_ROW, DONE, HOME, OPTIONS, SOURCE, STEP, TAGS, TODO, WRITE, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
@@ -129,7 +129,7 @@ function held(graph: HeldGraph): { nodes: Map<number, string>; edges: Map<number
     const at = slot * GRAPH_NODE_WORDS
     if (graph.nodes[at] === 0) continue
     const place = (v: number) => (Number.isNaN(v) ? 'NaN' : String(v))
-    nodes.set(slot, `${graph.nodes[at]} ${graph.nodes[at + 1]} ${place(graph.places[at + 2]!)} ${place(graph.places[at + 3]!)}`)
+    nodes.set(slot, `${graph.nodes[at]} ${graph.nodes[at + 1]} ${place(present(graph.places[at + 2]))} ${place(present(graph.places[at + 3]))}`)
   }
   const edges = new Map<number, string>()
   for (let slot = 0; slot < graph.edgeSlots; slot++) {
@@ -333,7 +333,7 @@ describe('the kept graph', () => {
     addTagProperty(ctx, 'task', WHEN)
     // The days the walk's values fall on, and one value on them from the start.
     for (let day = 1; day <= 5; day++) getOrCreateDate(ctx, 2026, 10, day)
-    addPropertyValue(ctx, getBlockProperties(ctx, WRITE).find(p => p.propertyId === WHEN)!, '2026-10-02', null)
+    addPropertyValue(ctx, present(getBlockProperties(ctx, WRITE).find(p => p.propertyId === WHEN)), '2026-10-02', null)
     // A text field, any block's, its values blocks of their own.
     const AKA = createPropertyDefinition(ctx, 'aka', 'free', true).id
     const values = () =>
@@ -352,7 +352,7 @@ describe('the kept graph', () => {
         const rows = getBlockProperties(ctx, pick(live())).filter(p => p.propertyId === WHEN)
         const day = 1 + Math.floor(random() * 5)
         const value = random() < 0.7 ? `2026-10-0${day}` : `2026-10-0${day}/2026-10-0${Math.min(5, day + 2)}`
-        if (rows.length > 0) addPropertyValue(ctx, rows[0]!, value, null)
+        if (rows.length > 0) addPropertyValue(ctx, present(rows[0]), value, null)
       },
       () => {
         const values = db
@@ -447,7 +447,7 @@ describe('the kept graph', () => {
       const write = () => {
         op = Math.floor(random() * ops.length)
         try {
-          ops[op]!()
+          present(ops[op])()
         } catch (err) {
           // A refused step writes nothing the graph keeps that it can't
           // settle; the graph's log refusing a write is a bug.
@@ -586,7 +586,7 @@ describe('the kept graph', () => {
     const slots = db.prepare('SELECT slot FROM graph_nodes ORDER BY slot').pluck().all() as number[]
     expect(saveLayout(ctx, slots, s => [s, -s])).toBe(slots.length)
     expect(graphOwed(db)).toBe(true)
-    const delta = takeGraphDelta(db)!
+    const delta = present(takeGraphDelta(db))
     expect(delta.chunks?.length).toBeGreaterThan(0)
     expect(graphOwed(db)).toBe(false)
     const window = held(new HeldGraph(openGraph(ctx, 0)))

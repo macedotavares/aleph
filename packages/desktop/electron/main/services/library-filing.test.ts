@@ -16,7 +16,7 @@ import { getBlock } from './block-reads.js'
 import { addTag, removeTag } from './tag-edits.js'
 import { createBlock, updateBlock } from './block-edits.js'
 import { createLinkTarget } from './mention-links.js'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { deleteRendering, deleteRenderings } from './delete-rendering.js'
 import { dissolveLibraryNode, libraryNodeUsage, undissolveLibraryNode } from './library-dissolve.js'
@@ -494,12 +494,12 @@ describe('deleting a Library row', () => {
       expect(isTrashed(ctx, alpha)).toBe(true)
       expect(receipt.copies).toHaveLength(2)
       for (const parent of [HOME, holder]) {
-        const copy = getChildren(ctx, parent).find(c => c.block.content === 'Alpha')!
+        const copy = present(getChildren(ctx, parent).find(c => c.block.content === 'Alpha'))
         expect(copy.block.id).not.toBe(alpha)
         const kids = getChildren(ctx, copy.block.id)
         expect(kids.map(k => k.block.content)).toEqual(['own child', 'shared child'])
         // The shared child is placed under each copy; the own child is copied.
-        expect(kids[1]!.block.id).toBe(shared)
+        expect(present(kids[1]).block.id).toBe(shared)
       }
       expect(getBlock(ctx, mention).content).toBe('see Alpha here')
       // The receipt holds both texts, which an undo and a redo show in an open editor.
@@ -507,8 +507,8 @@ describe('deleting a Library row', () => {
       const valueRef = ctx.db
         .prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?')
         .pluck()
-        .get(receipt.values[0]!.valueId) as string
-      expect(valueRef).toBe(receipt.values[0]!.plainId)
+        .get(present(receipt.values[0]).valueId) as string
+      expect(valueRef).toBe(present(receipt.values[0]).plainId)
       expect(getBlock(ctx, valueRef).content).toBe('Alpha')
     })
   })
@@ -553,11 +553,11 @@ describe('deleting a Library row', () => {
       expect(getChildren(ctx, idOf(ctx, 'Beta')).map(c => c.block.id)).toContain(shared)
       expect(ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(own)).toBeDefined()
       // The stand-in goes to the Trash, its row with it.
-      expect(receipt.everywhere!.standIns).toEqual([stand.block.id])
+      expect(present(receipt.everywhere).standIns).toEqual([stand.block.id])
       expect(isTrashed(ctx, stand.block.id)).toBe(true)
       expect(getChildren(ctx, idOf(ctx, 'Beta')).some(c => c.block.id === local.block.id)).toBe(false)
       expect(getBlock(ctx, mention).content).toBe('see Alpha here')
-      const valueRef = ctx.db.prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?').pluck().get(receipt.values[0]!.valueId) as string
+      const valueRef = ctx.db.prepare('SELECT ref_block_id FROM block_property_values WHERE id = ?').pluck().get(present(receipt.values[0]).valueId) as string
       expect(getBlock(ctx, valueRef).content).toBe('Alpha')
     })
   })
@@ -595,7 +595,7 @@ describe('deleting a Library row', () => {
 
   it('the Home anchor sits first under Root', () => {
     withCtx(ctx => {
-      expect(getChildren(ctx, ROOT)[0]!.block.id).toBe(HOME)
+      expect(present(getChildren(ctx, ROOT)[0]).block.id).toBe(HOME)
     })
   })
 })
@@ -690,7 +690,7 @@ describe('a refile of many pages', () => {
       // One in five keeps its key, which may still stand in the order.
       if (next() < 0.2) continue
       const at = Math.floor(next() * keys.length)
-      setKey.run(next() < 0.1 ? keys[at]! : generateKeyBetween(keys[at]!, keys[at + 1] ?? null), LIBRARY, pageId(i))
+      setKey.run(next() < 0.1 ? present(keys[at]) : generateKeyBetween(present(keys[at]), keys[at + 1] ?? null), LIBRARY, pageId(i))
     }
     return moved
   }

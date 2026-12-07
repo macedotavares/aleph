@@ -23,6 +23,7 @@ import { positionAfterLast } from './positions.js'
 import { restoreTemplateDeclines } from './template-declines.js'
 import { takeAwayMade } from './take-away.js'
 import { restoreBlock, trashBlock } from './trash.js'
+import { present } from '@aleph/shared'
 
 const WEBSITE = 'dd000000-0000-4000-a000-000000000001'
 const PLAIN = 'dd000000-0000-4000-a000-000000000002'
@@ -91,7 +92,7 @@ function afterReload(): void {
 
 describe('a Template row taken out of a node', () => {
   it('stays out after a full load once you delete it, the other rows staying', () => {
-    const tarefas = copiesUnder(WEBSITE).get(TAREFAS)!
+    const tarefas = present(copiesUnder(WEBSITE).get(TAREFAS))
     expect(copiesUnder(WEBSITE).has(NOTES)).toBe(true)
     deleteRendering(ctx(), tarefas.placement)
     expect(declines(WEBSITE)).toEqual([TAREFAS])
@@ -103,7 +104,7 @@ describe('a Template row taken out of a node', () => {
   })
 
   it('comes back with the restore, and the record goes', () => {
-    const tarefas = copiesUnder(WEBSITE).get(TAREFAS)!
+    const tarefas = present(copiesUnder(WEBSITE).get(TAREFAS))
     deleteRendering(ctx(), tarefas.placement)
     restoreBlock(ctx(), tarefas.id)
     expect(declines(WEBSITE)).toEqual([])
@@ -113,49 +114,49 @@ describe('a Template row taken out of a node', () => {
   })
 
   it('stays out at any depth: a row under a copy, taken out alone', () => {
-    const tarefas = copiesUnder(WEBSITE).get(TAREFAS)!
-    const first = copiesUnder(tarefas.id).get(FIRST)!
+    const tarefas = present(copiesUnder(WEBSITE).get(TAREFAS))
+    const first = present(copiesUnder(tarefas.id).get(FIRST))
     deleteRendering(ctx(), first.placement)
     expect(declines(WEBSITE)).toEqual([FIRST])
     afterReload()
-    const again = copiesUnder(WEBSITE).get(TAREFAS)!
+    const again = present(copiesUnder(WEBSITE).get(TAREFAS))
     expect(copiesUnder(again.id).size).toBe(0)
   })
 
   it('stays out once moved out of the node, and comes back with the move back', () => {
-    const tarefas = copiesUnder(WEBSITE).get(TAREFAS)!
+    const tarefas = present(copiesUnder(WEBSITE).get(TAREFAS))
     movePlacement(ctx(), tarefas.placement, PLAIN, positionAfterLast(db, PLAIN))
     expect(declines(WEBSITE)).toEqual([TAREFAS])
     afterReload()
     expect(copiesUnder(WEBSITE).has(TAREFAS)).toBe(false)
     expect(copiesUnder(PLAIN).has(TAREFAS)).toBe(true)
 
-    const moved = copiesUnder(PLAIN).get(TAREFAS)!
+    const moved = present(copiesUnder(PLAIN).get(TAREFAS))
     movePlacement(ctx(), moved.placement, WEBSITE, positionAfterLast(db, WEBSITE))
     expect(declines(WEBSITE)).toEqual([])
   })
 
   it('is named by the row’s text as it is now', () => {
-    deleteRendering(ctx(), copiesUnder(WEBSITE).get(TAREFAS)!.placement)
+    deleteRendering(ctx(), present(copiesUnder(WEBSITE).get(TAREFAS)).placement)
     updateBlock(ctx(), TAREFAS, 'Tasks', null)
     expect(drawerOf(WEBSITE)).toContain(`:TEMPLATE_DELETED: [[id:${TAREFAS}][Tasks]]`)
   })
 
   it('comes back with the tag taken off and put on again, and the undo of that keeps it out', () => {
-    deleteRendering(ctx(), copiesUnder(WEBSITE).get(TAREFAS)!.placement)
+    deleteRendering(ctx(), present(copiesUnder(WEBSITE).get(TAREFAS)).placement)
     removeTag(ctx(), WEBSITE, 'proj')
     expect(declines(WEBSITE)).toEqual([TAREFAS])
 
     const added = addTag(ctx(), WEBSITE, 'proj')
     expect(added.undeclined).toEqual([TAREFAS])
     expect(declines(WEBSITE)).toEqual([])
-    const back = copiesUnder(WEBSITE).get(TAREFAS)!
+    const back = present(copiesUnder(WEBSITE).get(TAREFAS))
     expect(added.seeded).toContain(back.id)
 
     // Undone as the history undoes it (`history-store.ts`, removeTag's undo):
     // what the tag seeded taken away, and the record back. The row stays out.
     for (const id of added.seeded) takeAwayMade(ctx(), id)
-    restoreTemplateDeclines(ctx(), WEBSITE, added.undeclined!)
+    restoreTemplateDeclines(ctx(), WEBSITE, present(added.undeclined))
     expect(declines(WEBSITE)).toEqual([TAREFAS])
     expect([...copiesUnder(WEBSITE).keys()]).toEqual([NOTES])
     afterReload()

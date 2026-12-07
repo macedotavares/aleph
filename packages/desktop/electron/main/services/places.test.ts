@@ -58,7 +58,7 @@ describe('where a node was made', () => {
   })
 
   it('makes the lookup’s places once, chained up to the country, and takes them after', async () => {
-    const place = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const place = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
     expect(nameOf(place)).toBe('Alvalade')
     expect(madeIn(ctx(), stampAndMade(place)).map((p) => p.name)).toEqual(['Alvalade', 'Lisboa', 'Portugal'])
     // A reading inside it takes it, with no lookup.
@@ -66,7 +66,7 @@ describe('where a node was made', () => {
     expect(lookups).toBe(1)
     // A city's grain names the city.
     db.prepare("UPDATE blocks SET geo = NULL WHERE id = ?").run(place)
-    const city = (await placeFor(ctx(), ALVALADE, 'city', lookup))!
+    const city = present(await placeFor(ctx(), ALVALADE, 'city', lookup))
     expect(nameOf(city)).toBe('Lisboa')
     expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content = 'Lisboa'").pluck().get()).toBe(1)
   })
@@ -76,19 +76,19 @@ describe('where a node was made', () => {
     // Areeiro: two kilometres from Alvalade, outside its circle, inside Lisboa's and Portugal's.
     const AREEIRO = { lat: 38.7425, lon: -9.1335, accuracy: 20 }
     expect(metersBetween(AREEIRO, ALVALADE)).toBeGreaterThan(1000)
-    const areeiro = (await placeFor(ctx(), AREEIRO, 'neighbourhood', async () => ({ neighbourhood: 'Areeiro', city: 'Lisboa', country: 'Portugal' })))!
+    const areeiro = present(await placeFor(ctx(), AREEIRO, 'neighbourhood', async () => ({ neighbourhood: 'Areeiro', city: 'Lisboa', country: 'Portugal' })))
     expect(lookups).toBe(1)
     expect(madeIn(ctx(), stampAndMade(areeiro)).map((p) => p.name)).toEqual(['Areeiro', 'Lisboa', 'Portugal'])
     expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content IN ('Lisboa', 'Portugal')").pluck().get()).toBe(2)
     // At a city's grain, a reading inside Alvalade takes Lisboa.
-    expect(nameOf((await placeFor(ctx(), ALVALADE, 'city', lookup))!)).toBe('Lisboa')
+    expect(nameOf(present(await placeFor(ctx(), ALVALADE, 'city', lookup)))).toBe('Lisboa')
     expect(madeIn(ctx(), stampAndMade(alvalade)).map((p) => p.name)).toEqual(['Alvalade', 'Lisboa', 'Portugal'])
   })
 
   it("chains places by a field of their own, never a field of yours marked part-of", async () => {
     const yours = createPropertyDefinition(ctx(), 'projecto', 'node', false).id
     updatePropertyDefinition(ctx(), yours, { partOf: true })
-    const place = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const place = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
     expect(db.prepare('SELECT COUNT(*) FROM block_properties WHERE property_id = ?').pluck().get(yours)).toBe(0)
     expect(madeIn(ctx(), stampAndMade(place)).map((p) => p.name)).toEqual(['Alvalade', 'Lisboa', 'Portugal'])
   })
@@ -145,7 +145,7 @@ describe('where a node was made', () => {
   it('stamps the rows a gesture made, none of the workspace’s own, and writes them back', async () => {
     const since = db.prepare('SELECT MAX(rowid) FROM blocks').pluck().get() as number
     const row = createBlock(ctx(), 'Written on the bus', null, HOME, positionAfterLast(db, HOME)).block.id
-    const place = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const place = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
     const made = rowsMadeSince(ctx(), since)
     expect(made).toEqual([row])
     stampMadeAt(ctx(), made, place)
@@ -174,7 +174,7 @@ describe('a place named by where rows were made', () => {
   // The orphan rule (`library-filing.ts`): a live row's Made at names its
   // place, as a link or a field's value does (your word of 2026-11-17).
   it('is no orphan while a live row was made there, and its last place deleted keeps it', async () => {
-    const place = (await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))!
+    const place = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
     fileIfUnplaced(db, place)
     expect(libraryOrphans(db).has(place)).toBe(true)
     const row = createBlock(ctx(), 'Written in Alvalade', null, HOME, positionAfterLast(db, HOME)).block.id
@@ -210,13 +210,13 @@ describe('the places renamed', () => {
   it('keeps the chain, its field and its tag through renames of both', async () => {
     const alvalade = present(await placeFor(ctx(), ALVALADE, 'neighbourhood', lookup))
     const [within] = fieldNamed('within')
-    updateBlock(ctx(), within!, 'Pertence a', null)
-    updateBlock(ctx(), tagBlock('place')!, 'lugar', null)
+    updateBlock(ctx(), present(within), 'Pertence a', null)
+    updateBlock(ctx(), present(tagBlock('place')), 'lugar', null)
     // The chain still reads up to the country, by the renamed field.
     expect(madeIn(ctx(), stampAndMade(alvalade)).map((p) => p.name)).toEqual(['Alvalade', 'Lisboa', 'Portugal'])
     // A place made after the renames joins the chain by it, tagged by the renamed tag.
     expect(metersBetween(FAR, ALVALADE)).toBeGreaterThan(10_000)
-    const montijo = (await placeFor(ctx(), FAR, 'neighbourhood', elsewhere))!
+    const montijo = present(await placeFor(ctx(), FAR, 'neighbourhood', elsewhere))
     expect(madeIn(ctx(), stampAndMade(montijo)).map((p) => p.name)).toEqual(['Montijo', 'Lisboa', 'Portugal'])
     expect(getBlockTags(ctx(), montijo).map((t) => t.tag)).toEqual(['lugar'])
     expect(fieldNamed('within')).toEqual([])
@@ -232,11 +232,11 @@ describe('the places renamed', () => {
     const lisboa = db.prepare("SELECT id FROM blocks WHERE content = 'Lisboa'").pluck().get() as string
     updateBlock(ctx(), lisboa, 'Lisbon', null)
     expect(JSON.parse(db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(lisboa) as string)).toEqual(['Lisboa'])
-    const montijo = (await placeFor(ctx(), FAR, 'neighbourhood', elsewhere))!
+    const montijo = present(await placeFor(ctx(), FAR, 'neighbourhood', elsewhere))
     expect(madeIn(ctx(), stampAndMade(montijo)).map((p) => p.name)).toEqual(['Montijo', 'Lisbon', 'Portugal'])
     expect(db.prepare("SELECT COUNT(*) FROM blocks WHERE content IN ('Lisboa', 'Lisbon')").pluck().get()).toBe(1)
     // The rename's undo puts its other names back as they were.
-    const receipt = takeRelabelReceipt(db, lisboa)!
+    const receipt = present(takeRelabelReceipt(db, lisboa))
     updateBlock(ctx(), lisboa, 'Lisboa', null, { labels: 'keep' })
     restoreLabels(ctx(), receipt)
     expect(db.prepare('SELECT aliases FROM blocks WHERE id = ?').pluck().get(lisboa)).toBeNull()
@@ -248,7 +248,7 @@ describe('the places renamed', () => {
     updateBlock(ctx(), other, 'Somewhere #sitio', null)
     const replaced = replaceTag(ctx(), 'place', 'sitio')
     expect(replaced.ownRole).toEqual({ role: 'places', before: expect.any(String), after: tagBlock('sitio') })
-    const montijo = (await placeFor(ctx(), FAR, 'neighbourhood', elsewhere))!
+    const montijo = present(await placeFor(ctx(), FAR, 'neighbourhood', elsewhere))
     expect(getBlockTags(ctx(), montijo).map((t) => t.tag)).toEqual(['sitio'])
     expect(tagBlock('place')).toBeUndefined()
   })

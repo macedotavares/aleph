@@ -14,6 +14,7 @@ import { namedFrom, searchAll, searchMatches } from './global-search.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { setBlockNote } from './block-edits.js'
 import { planning } from './candidates.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -166,7 +167,7 @@ describe('the one list', () => {
   })
 
   it('is the text search alone after the names when the index fails', async () => {
-    const failing: Ctx = { ...ctx, semantic: { ...withMeaning({}).semantic!, search: async () => { throw new Error('stopped') } } }
+    const failing: Ctx = { ...ctx, semantic: { ...present(withMeaning({}).semantic), search: async () => { throw new Error('stopped') } } }
     expect(await listed(failing, 'lusomar')).toEqual(namesThenText('lusomar'))
   })
 

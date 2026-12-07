@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_SIDEBAR_SETTINGS, readSidebarSettings } from '@aleph/shared'
+import { DEFAULT_SIDEBAR_SETTINGS, present, readSidebarSettings } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { openActivityDb } from '../db/activity/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -24,7 +24,7 @@ const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((x) => `rc000000-0000-4000-a000-00
 const SOURCE =
   `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}` +
   `** Home\n${drawer(HOME)}` +
-  `*** Alpha\n${drawer(A!)}*** Bravo\n${drawer(B!)}*** Charlie\n${drawer(C!)}*** Delta\n${drawer(D!)}` +
+  `*** Alpha\n${drawer(present(A))}*** Bravo\n${drawer(present(B))}*** Charlie\n${drawer(present(C))}*** Delta\n${drawer(present(D))}` +
   `** Calendar\n${drawer('00000000-0000-0000-0000-000000000003')}` +
   `*** 2026\n**** 2026-10 October\n***** 2026-10-18 Sunday\n${drawer(DAY)}`
 
@@ -47,13 +47,13 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
   }
 }
 
-const view = (ctx: Ctx, block: string) => ctx.activity!.report({ kind: 'view', at: Date.now(), via: 'link', block })
+const view = (ctx: Ctx, block: string) => present(ctx.activity).report({ kind: 'view', at: Date.now(), via: 'link', block })
 
 describe('Recent', () => {
   it('lists the last nodes opened, distinct, the latest first; anchors, days and the trashed left out', () => {
     withCtx((ctx) => {
-      for (const id of [A!, B!, A!, HOME, DAY, C!, D!]) view(ctx, id)
-      trashBlock(ctx, C!)
+      for (const id of [present(A), present(B), present(A), HOME, DAY, present(C), present(D)]) view(ctx, id)
+      trashBlock(ctx, present(C))
       expect(recentNodes(ctx, 3).map((r) => r.block.id)).toEqual([D, A, B])
       expect(recentNodes(ctx, 10).map((r) => r.block.id)).toEqual([D, A, B])
       expect(recentNodes(ctx, 1).map((r) => r.block.id)).toEqual([D])

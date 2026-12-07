@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { FieldAddress } from '@aleph/shared'
+import { present, type FieldAddress } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
@@ -174,10 +174,10 @@ describe('paths', () => {
   it('a listed entry’s path names the holder before the value, as it names the parent before the row', () =>
     withDb(ctx => {
       const paths = buildAncestorPaths(ctx, [V, R])
-      const twin = paths.get(R)!.map(entry => entry.blockId)
+      const twin = present(paths.get(R)).map(entry => entry.blockId)
       expect(twin.slice(-2)).toEqual([F, R])
-      expect(asRow(paths.get(V)!.map(entry => entry.blockId))).toEqual(twin)
-      expect(paths.get(V)!.map(entry => entry.content).slice(-2)).toEqual(['A film', 'A slow first act'])
+      expect(asRow(present(paths.get(V)).map(entry => entry.blockId))).toEqual(twin)
+      expect(present(paths.get(V)).map(entry => entry.content).slice(-2)).toEqual(['A film', 'A slow first act'])
     }))
 
   it('a node two fields hold takes its path through its first holder', () =>
@@ -193,7 +193,7 @@ describe('paths', () => {
       expect(references).toContain(VR)
       // Each entry's path: the film, then the value or the row.
       const mentions = getBlockReferences(ctx, M, 50, 0, 50, 0, 50, 0, null).mentionedIn
-      const pathOf = (block: string) => mentions.find(entry => entry.block.id === block)!.ancestors.map(entry => entry.blockId)
+      const pathOf = (block: string) => present(mentions.find(entry => entry.block.id === block)).ancestors.map(entry => entry.blockId)
       expect(pathOf(RR).slice(-2)).toEqual([F, R])
       expect(asRow(pathOf(VR))).toEqual(pathOf(RR))
     }))
@@ -224,10 +224,10 @@ describe('paths', () => {
             { list, start: group.total, count: 5 },
           ])
           expect(windows.map(w => w.length)).toEqual([group.total, group.total, group.total, group.total])
-          expect(windows[0]!.rows.map(entryOf)).toEqual(whole)
-          expect(windows[1]!.rows.map(entryOf)).toEqual(whole.slice(0, 1))
-          expect(windows[2]!.rows.map(entryOf)).toEqual(whole.slice(1, 6))
-          expect(windows[3]!.rows).toEqual([])
+          expect(present(windows[0]).rows.map(entryOf)).toEqual(whole)
+          expect(present(windows[1]).rows.map(entryOf)).toEqual(whole.slice(0, 1))
+          expect(present(windows[2]).rows.map(entryOf)).toEqual(whole.slice(1, 6))
+          expect(present(windows[3]).rows).toEqual([])
         }
         expect(groups.flatMap(g => g.entries.map(e => e.block.id)).sort()).toEqual([...holders].sort())
       }
@@ -372,7 +372,7 @@ describe('the Trash', () => {
         expect([P, PR].map(block => heldWith(db, block))).toEqual([OUT, OUT])
         expect([...liveAmong(db, [P, PR])].sort()).toEqual([P, PR].sort())
 
-        removeValue(ctx, valueIdOf(db, F, P)!, true)
+        removeValue(ctx, present(valueIdOf(db, F, P)), true)
         watch.settle()
         expect([P, PR].map(block => heldWith(db, block))).toEqual([X, X])
         expect(liveAmong(db, [P, PR]).size).toBe(0)
@@ -435,7 +435,7 @@ describe('the Trash', () => {
     filmTrashed((ctx, db, watch) => {
       expect(heldWith(db, W)).toBe(OUT)
       // The play's `motto` cleared: the film's field alone holds the node now.
-      expect(removeValue(ctx, valueIdOf(db, G, W)!, true)).toEqual({ trashed: null })
+      expect(removeValue(ctx, present(valueIdOf(db, G, W)), true)).toEqual({ trashed: null })
       watch.settle()
       expect(valuesOf(db, W)).toBe(1)
       expect(heldWith(db, W)).toBe(F)
@@ -611,7 +611,7 @@ describe('History and Related', () => {
 })
 
 describe('the semantic index pages above a row', () => {
-  const whole = (ctx: Ctx, block: string) => listSemanticDocuments(ctx).find(d => d.blockId === block)!
+  const whole = (ctx: Ctx, block: string) => present(listSemanticDocuments(ctx).find(d => d.blockId === block))
 
   it('the row under a value reads the value, then the holder, as its twin reads its row, then the holder', () =>
     withDb(ctx => {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { THIS_NODE, THIS_PARENT } from '@aleph/shared'
+import { present, THIS_NODE, THIS_PARENT } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -61,7 +61,7 @@ async function withWorkspace(fn: (ctx: Ctx) => Promise<void>): Promise<void> {
 }
 
 const ids = async (ctx: Ctx, searchId: string) =>
-  (await executeSearchQuery(ctx, searchId, getSearchQuery(ctx, searchId)!)).map((r) => r.block.id)
+  (await executeSearchQuery(ctx, searchId, present(getSearchQuery(ctx, searchId)))).map((r) => r.block.id)
 
 describe('"this node" in a clause', () => {
   it('names the block the search node sits under', () =>

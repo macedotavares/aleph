@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, present } from '@aleph/shared'
 import {
   addTag,
   removeTag,
@@ -99,7 +99,7 @@ function field(ctx: Ctx, blockId: string, defId: string): string[] {
   )
 }
 
-const rowOf = (ctx: Ctx, blockId: string, defId: string) => getBlockProperties(ctx, blockId).find(p => p.propertyId === defId)!
+const rowOf = (ctx: Ctx, blockId: string, defId: string) => present(getBlockProperties(ctx, blockId).find(p => p.propertyId === defId))
 
 describe('the file', () => {
   it('keeps a tag\'s task setting, and writes it back unchanged', () => {
@@ -286,7 +286,7 @@ describe('a Boolean field', () => {
       setTagTask(ctx, TASK, { mode: 'on', fieldId: FINISHED, doneId: null, todoId: null })
       setTaskState(ctx, DOCS, 'done')
       expect(field(ctx, DOCS, FINISHED)).toEqual(['true'])
-      const valueBlock = rowOf(ctx, DOCS, FINISHED).values[0]!.refBlockId!
+      const valueBlock = present(present(rowOf(ctx, DOCS, FINISHED).values[0]).refBlockId)
       updateBlock(ctx, valueBlock, 'false', null)
       expect(stateOf(ctx, DOCS)).toBe('todo')
     })

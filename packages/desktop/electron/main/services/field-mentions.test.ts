@@ -11,6 +11,7 @@ import type { Ctx } from './context.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { updatePropertyDefinition } from './property-definitions.js'
 import { fieldsTakingNode } from './field-mentions.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const h = (lvl: number, title: string, id: string, extra = '') =>
@@ -79,7 +80,7 @@ describe('the fields a mention can go into', () => {
 
   it('leaves out a field that already holds the node', () =>
     withWorkspace(async (ctx) => {
-      const field = getBlockProperties(ctx, ROW).find((f) => f.propertyId === CLIENT)!
+      const field = present(getBlockProperties(ctx, ROW).find((f) => f.propertyId === CLIENT))
       addPropertyValue(ctx, { id: field.id, blockId: ROW, propertyId: CLIENT }, 'Lardo', LARDO)
       expect(await fieldsTakingNode(ctx, ROW, LARDO)).toEqual([ANYONE])
     }))

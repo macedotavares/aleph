@@ -227,18 +227,18 @@ describe('a kept list follows', () => {
       updateBlock(r.ctx, WRITE, 'TODO Write the thing again', null)
       r.step()
       expect(r.holders.keptOf(TODO)).toEqual(readHolders(r.whole, TODO))
-      expect(r.holders.keptOf(TODO)![0]!.holder).toBe(WRITE)
+      expect(present(present(r.holders.keptOf(TODO))[0]).holder).toBe(WRITE)
     })
 
     it(`a holder trashed leaves its list, and comes back restored${when}`, async () => {
       const r = await after(late, TODO, (ctx) => trashBlock(ctx, WRITE))
       expect(r.kept).not.toBeNull()
       expect(r.kept).toEqual(r.fresh)
-      expect(r.kept!.some((e) => e.holder === WRITE)).toBe(false)
+      expect(present(r.kept).some((e) => e.holder === WRITE)).toBe(false)
       restoreBlock(r.ctx, WRITE)
       r.step()
       expect(r.holders.keptOf(TODO)).toEqual(readHolders(r.whole, TODO))
-      expect(r.holders.keptOf(TODO)!.some((e) => e.holder === WRITE)).toBe(true)
+      expect(present(r.holders.keptOf(TODO)).some((e) => e.holder === WRITE)).toBe(true)
     })
 
     it(`a value naming the node added, removed, and bound to another node${when}`, async () => {
@@ -247,18 +247,18 @@ describe('a kept list follows', () => {
         value = addPropertyValue(ctx, { id: fieldRowId(WRITE, DIRECTOR), blockId: WRITE, propertyId: DIRECTOR }, 'Ana', PERSON).id
       })
       expect(r.kept).toEqual(r.fresh)
-      expect(r.kept!.some((e) => e.holder === WRITE && e.direct)).toBe(true)
+      expect(present(r.kept).some((e) => e.holder === WRITE && e.direct)).toBe(true)
       rebindPropertyValueRef(r.ctx, value, TODO, 'Todo')
       r.step()
       expect(r.holders.keptOf(PERSON)).toEqual(readHolders(r.whole, PERSON))
-      expect(r.holders.keptOf(PERSON)!.some((e) => e.holder === WRITE)).toBe(false)
+      expect(present(r.holders.keptOf(PERSON)).some((e) => e.holder === WRITE)).toBe(false)
       rebindPropertyValueRef(r.ctx, value, PERSON, 'Ana')
       r.step()
       expect(r.holders.keptOf(PERSON)).toEqual(readHolders(r.whole, PERSON))
       removePropertyValue(r.ctx, value)
       r.step()
       expect(r.holders.keptOf(PERSON)).toEqual(readHolders(r.whole, PERSON))
-      expect(r.holders.keptOf(PERSON)!.some((e) => e.holder === WRITE)).toBe(false)
+      expect(present(r.holders.keptOf(PERSON)).some((e) => e.holder === WRITE)).toBe(false)
     })
 
     it(`a field typed by hand bound to a definition, and let go again${when}`, async () => {
@@ -272,7 +272,7 @@ describe('a kept list follows', () => {
       r.step()
       const promoted = r.holders.keptOf(PERSON) ?? (await r.holders.ready(r.ctx, PERSON), r.holders.keptOf(PERSON))
       expect(promoted).toEqual(readHolders(r.whole, PERSON))
-      expect(promoted!.some((e) => e.propertyId === receipt.definitionId)).toBe(true)
+      expect(present(promoted).some((e) => e.propertyId === receipt.definitionId)).toBe(true)
       unpromoteAdhocKey(r.ctx, receipt)
       r.step()
       const back = r.holders.keptOf(PERSON) ?? (await r.holders.ready(r.ctx, PERSON), r.holders.keptOf(PERSON))
@@ -290,12 +290,12 @@ describe('a kept list follows', () => {
       addPropertyValue(r.ctx, { id: fieldRowId(row, STATUS), blockId: row, propertyId: STATUS }, 'Todo', TODO)
       r.step()
       expect(r.holders.keptOf(TODO)).toEqual(readHolders(r.whole, TODO))
-      expect(r.holders.keptOf(TODO)!.find((e) => e.holder === row)!.section).toBeNull()
+      expect(present(present(r.holders.keptOf(TODO)).find((e) => e.holder === row)).section).toBeNull()
       addTag(r.ctx, row, 'task')
       r.step()
       const kept = r.holders.keptOf(TODO)
       expect(kept).toEqual(readHolders(r.whole, TODO))
-      expect(kept!.find((e) => e.holder === row)!.section).toBe('Tasks on it')
+      expect(present(present(kept).find((e) => e.holder === row)).section).toBe('Tasks on it')
       expect(getInverseRelations(r.ctx, TODO)).toEqual(getInverseRelations(r.whole, TODO))
     })
 
@@ -308,7 +308,7 @@ describe('a kept list follows', () => {
       expect(r.kept).toBeNull()
       expect(await r.holders.ready(r.ctx, TODO)).toBe(true)
       expect(r.holders.keptOf(TODO)).toEqual(readHolders(r.whole, TODO))
-      expect(r.holders.keptOf(TODO)!.some((e) => e.holder === FILM && !e.direct)).toBe(true)
+      expect(present(r.holders.keptOf(TODO)).some((e) => e.holder === FILM && !e.direct)).toBe(true)
     })
 
     it(`a write past 2,000 holders lets the list go${when}`, async () => {
@@ -451,7 +451,7 @@ describe('a call for several windows of a node’s holders', () => {
     const { ctx, whole, holders, step } = session()
     step()
     expect(await holders.ready(ctx, TODO)).toBe(true)
-    const name = fieldGroups(readHolders(whole, TODO))[0]!.name
+    const name = present(fieldGroups(readHolders(whole, TODO))[0]).name
     const field = { kind: 'field' as const, blockId: TODO, name }
     const reads: EntriesWindowRead[] = [
       { list: field, start: 0, count: 1 },
@@ -481,7 +481,7 @@ describe('a window of the References of a node 20,000 values name costs what it 
       const list = { kind: 'field' as const, blockId: NAMED, name: 'estado' }
       return () => {
         const [window] = readEntriesWindows(ctx, [{ list, start: 500, count: 100 }])
-        if (window!.rows.length !== 100) throw new Error(`a window of ${window!.rows.length} rows`)
+        if (present(window).rows.length !== 100) throw new Error(`a window of ${present(window).rows.length} rows`)
         getBlockReferences(ctx, NAMED, 20, 0, 20, 0, 20, 0, null)
         getInverseRelations(ctx, NAMED)
       }

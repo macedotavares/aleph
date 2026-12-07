@@ -14,6 +14,7 @@ import type { Ctx } from './context.js'
 import { convertToClone } from './clones.js'
 import { getChildren } from './child-rows.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -90,7 +91,7 @@ describe('a task through the org file', () => {
       const text = serializeWorkspace(ctx.db)
       expect(text).toContain(`*** TODO [[id:${PLATO}][Plato]]\n:PROPERTIES:\n`)
       loadWorkspace(ctx.db, text)
-      const row = getChildren(ctx, HOME).find(c => c.block.content === `[[id:${PLATO}][Plato]]`)!
+      const row = present(getChildren(ctx, HOME).find(c => c.block.content === `[[id:${PLATO}][Plato]]`))
       expect(row.block.id).not.toBe(PLATO)
       expect(row.block.task).toBe('todo')
     }, SOURCE.replace(`*** TODO Read [[id:${PLATO}][Plato]]\n${drawer('ta000000-0000-4000-a000-000000000009')}`, `*** TODO [[id:${PLATO}][Plato]]\n${drawer('ta000000-0000-4000-a000-000000000009')}`))

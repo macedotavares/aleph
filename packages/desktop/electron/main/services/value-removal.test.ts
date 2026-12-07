@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID, type FieldAddress } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, type FieldAddress } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { trashShown } from '../org-sync/trash-render.js'
@@ -49,7 +49,7 @@ afterEach(() => {
 })
 
 const field = (): FieldAddress => {
-  const f = getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)!
+  const f = present(getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO))
   return { id: f.id, blockId: MEETING, propertyId: WHO }
 }
 
@@ -62,7 +62,7 @@ function madeInField(content: string): { node: string; value: string } {
 
 const inTrash = (blockId: string) => db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(blockId) !== undefined
 const places = (blockId: string) => db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(blockId) as string[]
-const values = () => getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)!.values.map((v) => v.refBlockId)
+const values = () => present(getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)).values.map((v) => v.refBlockId)
 
 describe('a value removed from its field', () => {
   it('takes a node that lived only there and held text to the Trash, which lists it', () => {
@@ -99,7 +99,7 @@ describe('a value removed from its field', () => {
   })
 
   it('leaves a node that stands somewhere, or that another value names', () => {
-    const ana = getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)!.values.find((v) => v.refBlockId === ANA)!
+    const ana = present(present(getBlockProperties(ctx(), MEETING).find((p) => p.propertyId === WHO)).values.find((v) => v.refBlockId === ANA))
     expect(removeValue(ctx(), ana.id, true)).toEqual({ trashed: null })
     expect(inTrash(ANA)).toBe(false)
     const { node, value } = madeInField('Joaquim')

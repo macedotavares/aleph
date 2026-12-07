@@ -19,6 +19,7 @@ import { pasteRows } from './paste-rows.js'
 import { positionAfterLast } from './positions.js'
 import { fileCapture } from './quick-capture.js'
 import { executeSearchQuery } from './search.js'
+import { present } from '@aleph/shared'
 
 let dir: string
 let db: Database
@@ -56,9 +57,9 @@ describe('where a block came from', () => {
     const id = db.prepare("SELECT id FROM blocks WHERE content = 'From a web page'").pluck().get() as string
     expect(pasted).toBeTruthy()
     expect(originOf(id).origin).toBe('pasted')
-    const phone = fileCapture(you(), { id: '01a1e700-0000-7000-8000-000000000001', createdAt: Date.now(), content: 'Said on the bus', tags: [], note: '', task: null }, { day: '2026-11-16', id: '01a1e700-0000-7000-8000-000000000001', createdAt: Date.now() })!
+    const phone = present(fileCapture(you(), { id: '01a1e700-0000-7000-8000-000000000001', createdAt: Date.now(), content: 'Said on the bus', tags: [], note: '', task: null }, { day: '2026-11-16', id: '01a1e700-0000-7000-8000-000000000001', createdAt: Date.now() }))
     expect(originOf(phone.block.id).origin).toBe('phone')
-    const mac = fileCapture(you(), { id: '01a1e700-0000-7000-8000-000000000002', createdAt: Date.now(), content: 'Typed in the capture window', tags: [], note: '', task: null })!
+    const mac = present(fileCapture(you(), { id: '01a1e700-0000-7000-8000-000000000002', createdAt: Date.now(), content: 'Typed in the capture window', tags: [], note: '', task: null }))
     expect(originOf(mac.block.id).origin).toBeNull()
   })
 

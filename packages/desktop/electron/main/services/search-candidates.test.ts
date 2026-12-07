@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FilterNode } from '@aleph/shared'
+import { present, type FilterNode } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { planning } from './candidates.js'
@@ -88,14 +88,14 @@ const clauses: Array<[string, FilterNode]> = [
 const queries: Array<[string, FilterNode]> = [
   ...clauses,
   ...clauses.slice(0, 12).map(([name, c], i): [string, FilterNode] => {
-    const [other, d] = clauses[(i * 5 + 3) % clauses.length]!
+    const [other, d] = present(clauses[(i * 5 + 3) % clauses.length])
     return [`${name}, and ${other}`, { kind: 'all', children: [c, d] }]
   }),
   ...clauses.slice(0, 6).map(([name, c], i): [string, FilterNode] => {
-    const [other, d] = clauses[(i * 7 + 2) % clauses.length]!
+    const [other, d] = present(clauses[(i * 7 + 2) % clauses.length])
     return [`${name}, or ${other}`, { kind: 'any', children: [c, d] }]
   }),
-  ...clauses.slice(0, 6).map(([name, c]): [string, FilterNode] => [`not ${name}, and words`, { kind: 'all', children: [{ kind: 'not', child: c }, clauses[12]![1]] }]),
+  ...clauses.slice(0, 6).map(([name, c]): [string, FilterNode] => [`not ${name}, and words`, { kind: 'all', children: [{ kind: 'not', child: c }, present(clauses[12])[1]] }]),
 ]
 
 describe('a search node read from its candidates', () => {

@@ -19,6 +19,7 @@ import { getChildren } from './child-rows.js'
 import { countBlockMentions } from './complete-rows.js'
 import { setBlockKind } from './search.js'
 import { withIndex } from '../../../test-support/with-index.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -149,7 +150,7 @@ describe('a code block\'s kind and header', () => {
       addTag(ctx, target, 'snippet')
       const copy = getChildren(ctx, target).find(c => c.block.content === 'print(1)')
       expect(copy?.block).toMatchObject({ kind: 'code', codeHeader: 'python' })
-      const copyId = copy!.block.id
+      const copyId = present(copy).block.id
 
       setCodeHeader(ctx, TEMPLATE_CODE, 'python :session')
       expect(getBlock(ctx, copyId).codeHeader).toBe('python :session')

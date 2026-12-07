@@ -27,7 +27,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, RELATED_CONFIG, dayHeading, monthHeading, type RelatedTunables, type SemanticHit } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, present, RELATED_CONFIG, dayHeading, monthHeading, type RelatedTunables, type SemanticHit } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { updateBlock } from './block-edits.js'
@@ -179,7 +179,7 @@ describe('related blocks', () => {
     withCtx(hits, async (ctx, asked) => {
       expect(subtreeLevels(ctx, PAGE)).toEqual([[CHILD, EMBEDDED, id(14)], [GRAND]])
       await getRelated(ctx, PAGE, LOOSE)
-      expect(asked[0]!.levels).toEqual([[CHILD, EMBEDDED, id(14)], [GRAND]])
+      expect(present(asked[0]).levels).toEqual([[CHILD, EMBEDDED, id(14)], [GRAND]])
     }))
 
   it('leaves out what ties to the page, short rows, and a result inside a nearer one', () =>
@@ -199,7 +199,7 @@ describe('related blocks', () => {
   it('carries each entry’s path, and suggests nothing without an index', () =>
     withCtx(hits, async (ctx) => {
       const r = await getRelated(ctx, PAGE, LOOSE)
-      expect(r.entries[0]!.ancestors.map((a) => a.content)).toEqual(['Elsewhere', 'Kitchen notes for the autumn'])
+      expect(present(r.entries[0]).ancestors.map((a) => a.content)).toEqual(['Elsewhere', 'Kitchen notes for the autumn'])
       expect(r.indexing).toBe(false)
       delete ctx.semantic
       expect(await getRelated(ctx, PAGE, LOOSE)).toEqual({ entries: [], indexing: false })

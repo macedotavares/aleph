@@ -74,9 +74,9 @@ describe('a filtered list', () => {
     expect(home.rows.map((r) => r.block.id)).toEqual([PROJECT, DETAIL])
     expect(home.length).toBe(2)
     // The others' places, for an edit to step round (P4).
-    expect(home.hidden!.length).toBeGreaterThan(0)
+    expect(present(home.hidden).length).toBeGreaterThan(0)
     // Project's count is of the rows the filter shows under it.
-    expect(home.rows[0]!.facts?.children).toBe(1)
+    expect(present(home.rows[0]).facts?.children).toBe(1)
     // Unfiltered, the same list reads whole.
     expect(readChildrenWindow(ctx, { parentId: HOME, at: { index: 0 }, count: 50 }).rows.length).toBeGreaterThan(1)
   })
@@ -94,16 +94,16 @@ describe('a filtered list', () => {
     await filters.ready(ctx, HOME)
     filters.hold(ctx, HOME, placementOf(DETAIL))
     updateBlock(ctx, DETAIL, 'A thing', null)
-    filters.take(ctx, changes.drain()!)
-    expect(filters.get(HOME)!.shown.has(placementOf(DETAIL))).toBe(true)
-    expect(filters.get(HOME)!.matchedRows).toBe(0)
+    filters.take(ctx, present(changes.drain()))
+    expect(present(filters.get(HOME)).shown.has(placementOf(DETAIL))).toBe(true)
+    expect(present(filters.get(HOME)).matchedRows).toBe(0)
     // A row Enter makes stays while the row held is the same.
     const made = createBlock(ctx, 'Unmatched new row', null, STEP, positionAfterLast(db, STEP)).block.id
-    filters.take(ctx, changes.drain()!)
-    expect(filters.get(HOME)!.shown.has(placementOf(made))).toBe(true)
+    filters.take(ctx, present(changes.drain()))
+    expect(present(filters.get(HOME)).shown.has(placementOf(made))).toBe(true)
     // Left, it goes, and the lists it leaves are told.
     filters.hold(ctx, HOME, null)
-    expect(filters.get(HOME)!.shown.size).toBe(0)
+    expect(present(filters.get(HOME)).shown.size).toBe(0)
     expect(notified.at(-1)).toContain(STEP)
   })
 })
@@ -134,7 +134,7 @@ describe("the Library's filter", () => {
     expect(libraryNodes()).toEqual(expect.arrayContaining([PROJECT, PERSON]))
     libraryOn(ctx, { kind: 'text', text: 'project' })
     await filters.ready(ctx, LIBRARY)
-    expect([...filters.library.get()!.matched]).toEqual([PROJECT])
+    expect([...present(filters.library.get()).matched]).toEqual([PROJECT])
     const library = readChildrenWindow(ctx, { parentId: LIBRARY, at: { index: 0 }, count: 50, within: LIBRARY })
     expect(library.rows.map((r) => r.block.id)).toEqual([PROJECT])
     expect(library.length).toBe(1)
@@ -144,7 +144,7 @@ describe("the Library's filter", () => {
     expect(under).toEqual(own)
     expect(under.rows.map((r) => r.block.id)).toEqual([STEP])
     // Its count of rows is its own.
-    expect(library.rows[0]!.facts?.children).toBe(1)
+    expect(present(library.rows[0]).facts?.children).toBe(1)
   })
 
   it("keeps a node typed out of it until it's left", async () => {
@@ -161,9 +161,9 @@ describe("the Library's filter", () => {
     await filters.ready(ctx, LIBRARY)
     filters.hold(ctx, LIBRARY, libraryPlacementOf(PROJECT))
     updateBlock(ctx, PROJECT, 'A plan', null)
-    const body = changes.drain()!
+    const body = present(changes.drain())
     filters.take(ctx, body)
-    expect(filters.library.get()!.matched.size).toBe(0)
+    expect(present(filters.library.get()).matched.size).toBe(0)
     expect(filters.library.shows(PROJECT)).toBe(true)
     // Left, it goes, and the Library is told.
     expect(filters.hold(ctx, LIBRARY, null)).toEqual([LIBRARY])
@@ -184,11 +184,11 @@ describe("the Library's filter", () => {
     let wrote = false
     filters = new ListFilters(() => {}, {
       runs: async (filter, limit) => {
-        const older = matchBlocks(ctx, (await compileQuery(ctx, filter))!, new Set(), limit, { kept: true })
+        const older = matchBlocks(ctx, present(await compileQuery(ctx, filter)), new Set(), limit, { kept: true })
         if (!wrote) {
           wrote = true
           addTag(ctx, PERSON, 'task')
-          filters.take(ctx, changes.drain()!)
+          filters.take(ctx, present(changes.drain()))
         }
         return older
       },
@@ -198,8 +198,8 @@ describe("the Library's filter", () => {
     changes.drain()
     const kept = await filters.library.ready(ctx)
     expect(wrote).toBe(true)
-    expect(kept!.matched.has(PERSON)).toBe(true)
-    expect([...kept!.matched].sort()).toEqual(await freshMatches(ctx))
+    expect(present(kept).matched.has(PERSON)).toBe(true)
+    expect([...present(kept).matched].sort()).toEqual(await freshMatches(ctx))
   })
 })
 
@@ -240,7 +240,7 @@ describe.each([
     const rows = rowsToChange(ctx)
     changes.drain()
     await filters.ready(ctx, HOME)
-    const before = new Map(filters.get(HOME)!.shownIn)
+    const before = new Map(present(filters.get(HOME)).shownIn)
     const bodies: ChangeSetBody[] = []
     const slice = () => {
       const part = changes.drain()
@@ -254,15 +254,15 @@ describe.each([
     expect(size).toBeGreaterThanOrEqual(50)
     expect(slices).toBeGreaterThan(50)
     // Kept through it: no slice let the filter go.
-    const kept = filters.get(HOME)!
+    const kept = present(filters.get(HOME))
     expect(kept).not.toBeNull()
-    const fresh = (await new ListFilters().ready(ctx, HOME))!
+    const fresh = present(await new ListFilters().ready(ctx, HOME))
     // A row new to the list stays shown until the row held changes, with its parents.
     const expected = new Set(fresh.shown)
     const add = (id: string) => {
       if (expected.has(id) || !fresh.rows.has(id)) return
       expected.add(id)
-      for (const parent of fresh.rows.get(id)!.parents) if (parent !== null) add(parent)
+      for (const parent of present(fresh.rows.get(id)).parents) if (parent !== null) add(parent)
     }
     for (const id of filters.heldIn(HOME)) add(id)
     expect([...kept.shown].sort()).toEqual([...expected].sort())
@@ -330,13 +330,13 @@ describe.each(FILTERS)('a filter on %s', (list, filter) => {
       // Let go (its view changed, or a definition): built again, as a read would.
       const kept = filters.get(list) ?? (await filters.ready(ctx, list))
       if (formatViewWhere(where(filter)) === null || kept === null) continue
-      const fresh = (await new ListFilters().ready(ctx, list))!
+      const fresh = present(await new ListFilters().ready(ctx, list))
       // A row new to the list stays shown until the row held changes, with its parents.
       const expected = new Set(fresh.shown)
       const add = (id: string) => {
         if (expected.has(id) || !fresh.rows.has(id)) return
         expected.add(id)
-        for (const parent of fresh.rows.get(id)!.parents) if (parent !== null) add(parent)
+        for (const parent of present(fresh.rows.get(id)).parents) if (parent !== null) add(parent)
       }
       for (const id of filters.heldIn(list)) add(id)
       expect([...kept.shown].sort(), `step ${at.n}`).toEqual([...expected].sort())
@@ -455,10 +455,10 @@ describe.each(LIBRARY_FILTERS)("the Library's filter by %s", (_name, filter) => 
       const letGone = letGoFilter || filters.library.get() === null
       const kept = filters.library.get() ?? (await filters.library.ready(ctx))
       expect(kept, `step ${at.n}`).not.toBeNull()
-      expect([...kept!.matched].sort(), `step ${at.n}`).toEqual(await freshMatches(ctx))
+      expect([...present(kept).matched].sort(), `step ${at.n}`).toEqual(await freshMatches(ctx))
       // The Library was named whenever the nodes it shows changed, for a window to read it again.
       if (bodies.length === 0 || letGone) continue
-      const same = before.size === kept!.matched.size && [...before].every((id) => kept!.matched.has(id))
+      const same = before.size === present(kept).matched.size && [...before].every((id) => present(kept).matched.has(id))
       if (!same) expect(new Set(bodies.flatMap((b) => b.lists)).has(LIBRARY), `step ${at.n}: the Library not named`).toBe(true)
     }
   }, 300_000)

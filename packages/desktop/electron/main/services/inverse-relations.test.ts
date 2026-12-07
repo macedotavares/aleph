@@ -12,6 +12,7 @@ import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
 import { getPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import { getBlockReferences, getInverseRelations } from './references.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -59,8 +60,12 @@ describe('inverse relations', () => {
     withCtx((ctx) => {
       const sections = getInverseRelations(ctx, LARDO)
       expect(sections.map((s) => s.name)).toEqual(['People'])
-      expect(sections[0]!.propertyIds.sort()).toEqual([COMPANY, EMPLOYER].sort())
-      expect(sections[0]!.entries.map((e) => e.block.id).sort()).toEqual([ANA, RUI].sort())
+      expect(present(sections[0]).propertyIds.sort()).toEqual([COMPANY, EMPLOYER].sort())
+      expect(
+        present(sections[0])
+          .entries.map((e) => e.block.id)
+          .sort(),
+      ).toEqual([ANA, RUI].sort())
     }))
 
   it('leaves a named field’s holders out of References, and keeps a field with no name there', () =>
@@ -103,10 +108,10 @@ ${drawer(DIRECTOR, ':TYPE: free\n:MULTI: false\n:INVERSE: Films\n')}`
     withCtx((ctx) => {
       const sections = getInverseRelations(ctx, WONG)
       expect(sections.map((s) => s.name)).toEqual(['Films'])
-      expect(sections[0]!.entries.map((e) => e.block.id)).toEqual([ANOTHER])
+      expect(present(sections[0]).entries.map((e) => e.block.id)).toEqual([ANOTHER])
       const refs = getBlockReferences(ctx, WONG, 50, 0, 50, 0, 50, 0, null)
       expect(refs.appearsAsProperty.map((g) => g.propertyId)).toEqual([DIRECTOR])
-      expect(refs.appearsAsProperty[0]!.entries.map((e) => e.block.id)).toEqual([A_FILM])
+      expect(present(refs.appearsAsProperty[0]).entries.map((e) => e.block.id)).toEqual([A_FILM])
     }, films)
   })
 })

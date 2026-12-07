@@ -30,7 +30,7 @@ import { batchPlaceCounts, linkOnlyRow } from './clone-rule.js'
 import { counted, flatBetween } from '../../../test-support/counted.js'
 import { ESTADO, HOLDERS, LOOSE, NAMED, holder, namedSource } from '../../../test-support/named-node.js'
 import { fieldRowId } from './tag-fields.js'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { setTagExtends } from './tag-extends.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { TrashHeldWatch } from './trash-held.js'
@@ -116,7 +116,7 @@ function recountPlaces(on: Database, ids: readonly string[]): Map<string, { plac
     )
     .raw()
     .all(LIBRARY_BLOCK_ID, FAVORITES_BLOCK_ID, list) as Array<[string, number]>) {
-    out.get(target)!.places += Number(places ?? 0)
+    present(out.get(target)).places += Number(places ?? 0)
   }
   for (const [id, n] of on
     .prepare(
@@ -126,7 +126,7 @@ function recountPlaces(on: Database, ids: readonly string[]): Map<string, { plac
     )
     .raw()
     .all(list) as Array<[string, number]>) {
-    out.get(id)!.places += Number(n)
+    present(out.get(id)).places += Number(n)
   }
   return out
 }
@@ -371,7 +371,7 @@ describe('the places of a node many values name', () => {
     try {
       for (let n = 0; n < 10; n++) trashBlock(ctx, holder(n * 7))
       expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
-      expect(keptOf(on, NAMED)!.places).toBe(1 + 3_000 - 10)
+      expect(present(keptOf(on, NAMED)).places).toBe(1 + 3_000 - 10)
       addPropertyValue(ctx, { id: fieldRowId(LOOSE, ESTADO), blockId: LOOSE, propertyId: ESTADO }, 'done', NAMED)
       expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
       trashBlock(ctx, holder(100))
@@ -380,10 +380,10 @@ describe('the places of a node many values name', () => {
       expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
       trashBlock(ctx, HOLDERS)
       expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
-      expect(keptOf(on, NAMED)!.places).toBe(2)
+      expect(present(keptOf(on, NAMED)).places).toBe(2)
       restoreBlock(ctx, HOLDERS)
       expect(keptOf(on, NAMED)).toEqual(recountPlaces(on, [NAMED]).get(NAMED))
-      expect(keptOf(on, NAMED)!.places).toBe(1 + 3_000 - 10 + 1)
+      expect(present(keptOf(on, NAMED)).places).toBe(1 + 3_000 - 10 + 1)
     } finally {
       close()
     }
@@ -394,7 +394,7 @@ describe('the places of a node many values name', () => {
     try {
       settleCounts(on)
       const read = counted(on, () => batchPlaceCounts(ctx, [NAMED, LOOSE]))
-      expect(read.result.get(NAMED)!.places).toBe(51)
+      expect(present(read.result.get(NAMED)).places).toBe(51)
       expect(read.sources.filter(src => src.includes('block_property_values'))).toEqual([])
     } finally {
       close()

@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, present } from '@aleph/shared'
 import { DIRECTOR, HOME, PROJECT, SOURCE, STATUS, STEP, WRITE, seeded, walkOps, type Check } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { openDatabase } from '../db/index.js'
@@ -61,7 +61,7 @@ const seen = new Set<string>()
  */
 function linksRead(id: string): Record<string, string[] | null> {
   const text = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string
-  const targets = [...new Set([...text.matchAll(/\[\[id:([0-9a-f-]{36})\]/g)].map(m => m[1]!))].sort()
+  const targets = [...new Set([...text.matchAll(/\[\[id:([0-9a-f-]{36})\]/g)].map(m => present(m[1])))].sort()
   const out: Record<string, string[] | null> = {}
   for (const target of targets) {
     const live = db.prepare('SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash)').get(target) !== undefined
@@ -158,7 +158,7 @@ function wrongEntries(ctx: Ctx): string[] {
   // The sidebar's rows (R4); Recent's read the activity log, which a test has none of.
   lists.push(['the pinned rows', getPinnedBlocks(ctx)])
   // The Trash's entries, each the row of a trashed block (TV1).
-  lists.push(['the Trash', readTrashWindows(ctx, [[0, 1000]])[0]!.rows.map(t => t.entry)])
+  lists.push(['the Trash', present(readTrashWindows(ctx, [[0, 1000]])[0]).rows.map(t => t.entry)])
   const out: string[] = []
   for (const [label, entries] of lists) {
     for (const e of entries) {
@@ -233,7 +233,7 @@ describe("a row's facts are the reads they replace", () => {
   // process, whose copy fills it (docs/plans/every-paste-at-the-key.md).
   it('when a field that fills as a tag comes is empty beside one holding a value', () => {
     const ctx = ctxOf()
-    const fills = () => getChildrenOf(ctx, [HOME])[0]!.find(r => r.block.id === WRITE)?.facts?.fills
+    const fills = () => present(getChildrenOf(ctx, [HOME])[0]).find(r => r.block.id === WRITE)?.facts?.fills
     const check = (label: string) => {
       const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
       if (wrong.length > 0) expect.fail(`${label}:\n  ${wrong.join('\n  ')}`)
@@ -252,7 +252,7 @@ describe("a row's facts are the reads they replace", () => {
     updatePropertyDefinition(ctx, STATUS, { fromParent: true })
     expect(fills()).toBeUndefined()
     check('status switched on, holding a value')
-    const status = getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS)!
+    const status = present(getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS))
     for (const v of status.values) removePropertyValue(ctx, v.id)
     expect(fills()).toBe(true)
     check('status switched on, empty')
@@ -262,7 +262,7 @@ describe("a row's facts are the reads they replace", () => {
     const ctx = ctxOf()
     const place = createBlock(ctx, 'Casa', null, null, 'a0').block.id
     stampMadeAt(ctx, [STEP], place)
-    expect(getChildrenOf(ctx, [PROJECT])[0]!.find(r => r.block.id === STEP)?.facts?.madeAt).toBe(place)
+    expect(present(getChildrenOf(ctx, [PROJECT])[0]).find(r => r.block.id === STEP)?.facts?.madeAt).toBe(place)
     const wrong = [...wrongFacts(ctx), ...wrongEntries(ctx)]
     if (wrong.length > 0) expect.fail(wrong.join('\n  '))
   })
@@ -281,8 +281,8 @@ describe("a long list's facts", () => {
     const rows = getChildren(ctx, list)
     expect(rows.length).toBe(ROW_FACTS_CAP + 20)
     // The list keeps your order; its view shows the last row made first.
-    const shown = [...rows].sort((a, b) => a.view!.rank - b.view!.rank)
-    expect(shown[0]!.block.content).toBe(`row ${String(ROW_FACTS_CAP + 19).padStart(4, '0')}`)
+    const shown = [...rows].sort((a, b) => present(a.view).rank - present(b.view).rank)
+    expect(present(shown[0]).block.content).toBe(`row ${String(ROW_FACTS_CAP + 19).padStart(4, '0')}`)
     expect(shown.slice(0, ROW_FACTS_CAP).every(r => r.facts !== undefined)).toBe(true)
     expect(shown.slice(ROW_FACTS_CAP).every(r => r.facts === undefined)).toBe(true)
   })

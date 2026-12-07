@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import type { Database as Db } from 'better-sqlite3'
-import { generateKeyBetween, generateNKeysBetween, newBlockId, type BlockView, type ChildrenWindowRead, type FilterNode, type OutlineEdit, type OutlineOp, type SearchQuery } from '@aleph/shared'
+import { generateKeyBetween, generateNKeysBetween, newBlockId, present, type BlockView, type ChildrenWindowRead, type FilterNode, type OutlineEdit, type OutlineOp, type SearchQuery } from '@aleph/shared'
 import { HOME, SOURCE, STATUS, TODO } from '../../../test-support/writer-workspace.js'
 import { ChangeSets } from '../change-sets.js'
 import { DB_FILENAME, openDatabase } from '../db/index.js'
@@ -240,7 +240,7 @@ describe('a whole run on the search thread, through a large write', () => {
     expect(answers.asked).toEqual([{ inTransaction: false }, { inTransaction: false }])
     answers.release()
     await first
-    expect(readChildrenWindows(whole, [window])[0]!.rows).toHaveLength(32)
+    expect(present(readChildrenWindows(whole, [window])[0]).rows).toHaveLength(32)
     expect(await readListWindows(ctx, [window])).toEqual(readChildrenWindows(whole, [window]))
   })
 })
@@ -361,7 +361,7 @@ describe("a page's Unlinked mentions on the search thread, through a large write
     expect(answers.asked).toEqual([{ inTransaction: false }, { inTransaction: false }])
     answers.release()
     expect(await first).toBe(true)
-    const fresh = readUnlinked(whole, page, unlinkedRule(whole, page)!)
+    const fresh = readUnlinked(whole, page, present(unlinkedRule(whole, page)))
     expect(fresh).toHaveLength(10)
     expect(unlinked.keptOf(page)).toEqual(fresh)
   })

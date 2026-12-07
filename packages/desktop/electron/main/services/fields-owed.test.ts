@@ -32,6 +32,7 @@ import type { Ctx } from './context.js'
 import { setTagExtends } from './tag-extends.js'
 import { expandOwedFields, fieldRowId, settleEveryField, settleOwedChunk, settleOwedFields } from './tag-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-26 Thu 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -246,7 +247,7 @@ describe('the log of field rows an open settles', () => {
       setTagExtends(ctx, TAG_ID.sub, ['kind'])
       settleOwedFields(db)
       const random = seeded(seed)
-      const pick = <T,>(of: readonly T[]): T => of[Math.floor(random() * of.length)]!
+      const pick = <T,>(of: readonly T[]): T => present(of[Math.floor(random() * of.length)])
       const names: Record<string, string> = Object.fromEntries(TAGS.map((t) => [t, t]))
       const did: string[] = []
       const ids = (sql: string, ...args: unknown[]) => db.prepare(sql).pluck().all(...args) as string[]
@@ -256,7 +257,7 @@ describe('the log of field rows an open settles', () => {
       const through = (block: string, tag: (typeof TAGS)[number], field: string, step: number): string => {
         const roll = random()
         if (roll < 0.2) {
-          addTag(ctx, block, names[tag]!)
+          addTag(ctx, block, present(names[tag]))
           return `tag ${block.slice(-2)} ${tag}`
         }
         if (roll < 0.38) {
@@ -274,21 +275,21 @@ describe('the log of field rows an open settles', () => {
           return 'a value removed'
         }
         if (roll < 0.78) {
-          addTagProperty(ctx, names[tag]!, field)
+          addTagProperty(ctx, present(names[tag]), field)
           return `bind ${tag} ${field.slice(-2)}`
         }
         if (roll < 0.86) {
-          removeTagProperty(ctx, names[tag]!, field)
+          removeTagProperty(ctx, present(names[tag]), field)
           return `unbind ${tag} ${field.slice(-2)}`
         }
         if (roll < 0.91) {
-          const parents = TAGS.filter((t) => t !== tag && random() < 0.4).map((t) => names[t]!)
+          const parents = TAGS.filter((t) => t !== tag && random() < 0.4).map((t) => present(names[t]))
           setTagExtends(ctx, TAG_ID[tag], parents)
           return `extends ${tag} <- ${parents.join(',')}`
         }
         if (roll < 0.95) {
           const next = names[tag] === tag ? `${tag}-renamed` : tag
-          const was = names[tag]!
+          const was = present(names[tag])
           renameTag(ctx, was, next)
           names[tag] = next
           return `rename ${was} to ${next}`
@@ -299,13 +300,13 @@ describe('the log of field rows an open settles', () => {
           else trashBlock(ctx, TAG_ID[tag])
           return `${trashed ? 'restore' : 'trash'} #${tag}`
         }
-        deleteTag(ctx, names[tag]!)
+        deleteTag(ctx, present(names[tag]))
         return `delete #${tag}`
       }
 
       /** A write straight to a table the triggers watch: whatever writes it, the log hears it. */
       const straight = (block: string, tag: (typeof TAGS)[number], field: string, step: number): string => {
-        const other = names[pick(TAGS)]!
+        const other = present(names[pick(TAGS)])
         const rows = ids('SELECT id FROM block_properties ORDER BY id')
         const name = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(field) as string
         switch (Math.floor(random() * 12)) {
@@ -368,7 +369,7 @@ describe('the log of field rows an open settles', () => {
           }
           case 8: {
             const blank = db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(TAG_ID[tag]) === ''
-            db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(blank ? names[tag]! : '', TAG_ID[tag])
+            db.prepare('UPDATE blocks SET content = ? WHERE id = ?').run(blank ? present(names[tag]) : '', TAG_ID[tag])
             return `straight: #${tag}’s block ${blank ? 'named again' : 'blanked'}`
           }
           case 9: {

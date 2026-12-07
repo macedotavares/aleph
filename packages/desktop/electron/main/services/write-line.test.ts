@@ -17,7 +17,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import BetterSqlite, { type Database } from 'better-sqlite3'
-import { generateNKeysBetween, isLongWriteCancelled, LONG_WRITE_CANCELLED, newBlockId, type LongWriteProgress, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
+import { generateNKeysBetween, isLongWriteCancelled, LONG_WRITE_CANCELLED, newBlockId, present, type LongWriteProgress, type OutlineEdit, type OutlineOp, type PasteRowsRequest } from '@aleph/shared'
 import { DB_FILENAME, WAL_AUTOCHECKPOINT, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { deleteTag, deleteTagSteps } from './tag-edits.js'
@@ -189,7 +189,7 @@ describe('a large write in slices', () => {
     const taken: OutlineOp[] = pasted.rows.map((r) => ({ kind: 'trash', blockId: r.blockId, placementId: r.placementId, parentId: HOME, made: true }))
     expect(outlineEditSteps(ctx, { ops: [...taken, { ...first, content: 'Another row', before: 'pasted row 0' }] }).kind).toBe('delete')
     // The earlier kind at a tie, and a change for an edit of none of the four.
-    expect(outlineEditSteps(ctx, { ops: [first, pasted.ops[0]!] }).kind).toBe('change')
+    expect(outlineEditSteps(ctx, { ops: [first, present(pasted.ops[0])] }).kind).toBe('change')
     expect(outlineEditSteps(ctx, { ops: [first] }).kind).toBe('change')
     expect(outlineEditSteps(ctx, { ops: [] }).kind).toBe('change')
   })
@@ -215,7 +215,7 @@ describe('a large write in slices', () => {
     const line = new WriteLine(hooks, { sliceMs: 0 })
     const order: string[] = []
     const first = making(120)
-    const second = making(120, first.rows.at(-1)!.position)
+    const second = making(120, present(first.rows.at(-1)).position)
     // Each read says how many rows it found: a call answered in the middle of a write would find some of its rows.
     const reads = (name: string) => () => void order.push(`${name}: ${underHome(db)}`)
     const done = line.long(db, outlineEditSteps(ctx, first), plain).then(() => void order.push('first written'))
@@ -345,7 +345,7 @@ describe('a large write in slices', () => {
     const { seen, hooks } = hooked()
     const line = new WriteLine(hooks, { sliceMs: 0 })
     const first = making(150)
-    const second = making(150, first.rows.at(-1)!.position)
+    const second = making(150, present(first.rows.at(-1)).position)
     const answer = line.long(db, outlineEditSteps(ctx, first), plain)
     const read = line.turn(() => underHome(db))
     const next = line.turn(() => line.long(db, outlineEditSteps(ctx, second), plain))
@@ -479,7 +479,7 @@ describe('a large write in slices', () => {
     expect(underHome(db)).toBe(31)
     expect(auto()).toBe(1000)
     // One that rolls back at a step.
-    const refused = making(30, first.rows.at(-1)!.position)
+    const refused = making(30, present(first.rows.at(-1)).position)
     refused.ops[19] = { kind: 'trash', blockId: newBlockId(), placementId: randomUUID(), parentId: HOME }
     await expect(line.long(db, outlineEditSteps(ctx, refused), plain)).rejects.toThrow(/The row moved since the edit was made/)
     expect(underHome(db)).toBe(31)
@@ -491,13 +491,13 @@ describe('a large write in slices', () => {
       return exec(sql)
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    await expect(line.long(db, outlineEditSteps(ctx, making(30, first.rows.at(-1)!.position)), plain)).rejects.toThrow('the commit was refused')
+    await expect(line.long(db, outlineEditSteps(ctx, making(30, present(first.rows.at(-1)).position)), plain)).rejects.toThrow('the commit was refused')
     refusing.mockRestore()
     expect(db.inTransaction).toBe(false)
     expect(underHome(db)).toBe(31)
     expect(auto()).toBe(1000)
     // And one a quit finishes, every task of it in one.
-    const answer = line.long(db, outlineEditSteps(ctx, making(30, first.rows.at(-1)!.position)), plain)
+    const answer = line.long(db, outlineEditSteps(ctx, making(30, present(first.rows.at(-1)).position)), plain)
     expect(db.inTransaction).toBe(true)
     line.finish()
     expect(db.inTransaction).toBe(false)
@@ -517,7 +517,7 @@ describe('a large write in slices', () => {
         new Promise((resolve) =>
           releases.push(() => {
             const [row] = thread.pragma('wal_checkpoint(PASSIVE)') as Array<{ log: number; checkpointed: number }>
-            resolve({ log: row!.log, copied: row!.checkpointed })
+            resolve({ log: present(row).log, copied: present(row).checkpointed })
           }),
         ),
     })
@@ -530,12 +530,12 @@ describe('a large write in slices', () => {
     expect(line.busy).toBe(false)
     expect(auto()).toBe(0)
     // A second large write meanwhile: its checkpoint out too.
-    await line.long(db, outlineEditSteps(ctx, making(30, first.rows.at(-1)!.position)), plain)
+    await line.long(db, outlineEditSteps(ctx, making(30, present(first.rows.at(-1)).position)), plain)
     expect(releases).toHaveLength(2)
-    releases[0]!()
+    present(releases[0])()
     await new Promise((resolve) => setImmediate(resolve))
     expect(auto()).toBe(0)
-    releases[1]!()
+    present(releases[1])()
     await new Promise((resolve) => setImmediate(resolve))
     expect(auto()).toBe(WAL_AUTOCHECKPOINT)
     expect(underHome(db)).toBe(61)

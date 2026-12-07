@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FilterNode } from '@aleph/shared'
+import { present, type FilterNode } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -104,7 +104,7 @@ describe('the part-of field', () => {
     withCtx((ctx) => {
       const portugal = getInverseRelations(ctx, PT)
       expect(portugal.map((s) => s.name)).toEqual(['Parts'])
-      expect(portugal[0]!.entries.map((e) => e.block.id)).toEqual([LIS])
+      expect(present(portugal[0]).entries.map((e) => e.block.id)).toEqual([LIS])
       // The field's own name wins.
       expect(getInverseRelations(ctx, LIS).map((s) => [s.name, s.entries.map((e) => e.block.id)])).toEqual([['Districts', [ALF]]])
       // Lardo's market is no part-of field: it stays in References.

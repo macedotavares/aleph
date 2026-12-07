@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FilterNode } from '@aleph/shared'
+import { present, type FilterNode } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -101,7 +101,7 @@ describe('when a task was done', () => {
       setTaskState(ctx, water, 'done')
       const stamped = closedAt()
       expect(stamped).not.toBeNull()
-      expect(stamped!).toBeGreaterThanOrEqual(before)
+      expect(present(stamped)).toBeGreaterThanOrEqual(before)
       setTaskState(ctx, water, 'done')
       expect(closedAt()).toBe(stamped)
       setTaskState(ctx, water, 'todo')

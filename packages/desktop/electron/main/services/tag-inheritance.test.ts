@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FilterNode } from '@aleph/shared'
+import { present, type FilterNode } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -280,7 +280,7 @@ describe('a block\'s fields follow every change', () => {
       expect(fieldRows(ctx, AREAWORK)).toEqual({ [OWNER]: 'tag', [DUE]: 'tag', [PRIORITY]: 'tag' })
       addTag(ctx, PLAIN, 'area')
       expect(fieldRows(ctx, PLAIN)).toEqual({ [OWNER]: 'tag', [DUE]: 'tag', [PRIORITY]: 'tag' })
-      const priority = getBlockProperties(ctx, PLAIN).find(p => p.propertyId === PRIORITY)!
+      const priority = present(getBlockProperties(ctx, PLAIN).find(p => p.propertyId === PRIORITY))
       addPropertyValue(ctx, priority, 'high', null)
       setTagExtends(ctx, AREA, [])
       // The filled field stays, marked as no longer in the schema.

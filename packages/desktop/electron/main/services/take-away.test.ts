@@ -23,7 +23,7 @@ import { ELSEWHERE, KEPT_FROM, OWNED } from './taken-rows.js'
 import { trashBlock } from './trash.js'
 import { undoPasteRows, redoPasteRows, duplicateRows, pasteRows } from './paste-rows.js'
 import { applyOutlineEdit } from './outline-edit.js'
-import { generateNKeysBetween, newBlockId, type OutlineOp } from '@aleph/shared'
+import { generateNKeysBetween, newBlockId, present, type OutlineOp } from '@aleph/shared'
 import { copyRows } from './rows-clipboard.js'
 
 const STAMP = '[2026-11-01 Sun 09:00]'
@@ -122,7 +122,7 @@ describe('a made row an undo takes away', () => {
       const row = createBlock(ctx, 'A row', null, HOME, 'a5').block.id
       const before = index(ctx.db)
       const added = addTag(ctx, row, 'novo')
-      const tag = added.tagBlockCreated!
+      const tag = present(added.tagBlockCreated)
       expect(tag).not.toBeNull()
       const colour = ctx.db.prepare('SELECT color FROM tag_colors WHERE tag_id = ?').pluck().get(tag)
       // The tag's own rows: its block and its Fields, their places.
@@ -153,7 +153,7 @@ describe('a made row an undo takes away', () => {
   it('a tag something holds by the undo, another row carrying it, goes to the trash as before', () => {
     withCtx((ctx) => {
       const row = createBlock(ctx, 'A row', null, HOME, 'a5').block.id
-      const tag = addTag(ctx, row, 'novo').tagBlockCreated!
+      const tag = present(addTag(ctx, row, 'novo').tagBlockCreated)
       addTag(ctx, OTHER, 'novo')
       removeTag(ctx, row, 'novo')
       expect(takeAwayMade(ctx, tag)).toBe('trashed')
@@ -202,7 +202,7 @@ describe('a made row an undo takes away', () => {
       // Ids that sort against the order the paste makes them: each row's below its parent's, and the later sibling's below the earlier's.
       const ids = ['f0000000-0000-7000-8000-000000000001', 'c0000000-0000-7000-8000-000000000002', '80000000-0000-7000-8000-000000000003', '40000000-0000-7000-8000-000000000004']
       const text =
-        `* Pasted\n${drawer(ids[0]!)}** First under it\n${drawer(ids[1]!)}*** Under that\n${drawer(ids[2]!)}** Second under it\n${drawer(ids[3]!)}`
+        `* Pasted\n${drawer(present(ids[0]))}** First under it\n${drawer(present(ids[1]))}*** Under that\n${drawer(present(ids[2]))}** Second under it\n${drawer(present(ids[3]))}`
       const pasted = pasteRows(ctx, { target: { kind: 'end', parentId: HOME }, payload: null, text, asClones: false })
       const order = () => ({
         blocks: ctx.db.prepare('SELECT id FROM blocks WHERE id IN (SELECT value FROM json_each(?)) ORDER BY rowid').pluck().all(JSON.stringify(ids)),
@@ -300,7 +300,7 @@ describe('a made row an undo takes away', () => {
   it('past 500 rows held, the oldest step’s rows go and the newest stays whole', () => {
     withCtx((ctx) => {
       const first = rowsToMake(300, 'a5')
-      const second = rowsToMake(300, first[first.length - 1]!.position)
+      const second = rowsToMake(300, present(first[first.length - 1]).position)
       applyOutlineEdit(ctx, { ops: making(first) })
       applyOutlineEdit(ctx, { ops: making(second) })
       applyOutlineEdit(ctx, { ops: unmaking(second) })
@@ -376,7 +376,7 @@ describe('a Template row an undo takes away', () => {
     withCtx((ctx) => {
       const before = index(ctx.db)
       const pasted = paste(ctx)
-      const row = pasted.rows[0]!.blockId
+      const row = present(pasted.rows[0]).blockId
       expect(copiesOf(ctx.db, row)).toHaveLength(2)
       const after = index(ctx.db)
       undoPasteRows(ctx, pasted.receipt)
@@ -407,7 +407,7 @@ describe('a Template row an undo takes away', () => {
   it('with a copy someone built on: to the trash as a Delete takes it, the edited copy naming it there', () => {
     withCtx((ctx) => {
       const pasted = paste(ctx)
-      const row = pasted.rows[0]!.blockId
+      const row = present(pasted.rows[0]).blockId
       const edited = copyUnder(ctx.db, WEBSITE, row)
       const untouched = copyUnder(ctx.db, SHOP, row)
       createBlock(ctx, 'A row of mine', null, edited, 'z0')
@@ -423,7 +423,7 @@ describe('a Template row an undo takes away', () => {
   it('with a copy in the trash: to the trash as a Delete takes it, so the trashed copy names a row there', () => {
     withCtx((ctx) => {
       const pasted = paste(ctx)
-      const row = pasted.rows[0]!.blockId
+      const row = present(pasted.rows[0]).blockId
       trashBlock(ctx, copyUnder(ctx.db, SHOP, row))
       undoPasteRows(ctx, pasted.receipt)
       expect(trashed(ctx.db, row)).toBe(true)

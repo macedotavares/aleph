@@ -6,7 +6,7 @@
 // at the first read (E35).
 
 import { describe, expect, it } from 'vitest'
-import { DAYS_BLOCK_ID, dayHeading, monthHeading } from '@aleph/shared'
+import { DAYS_BLOCK_ID, dayHeading, monthHeading, present } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import { createBlock } from './block-edits.js'
 import { movePlacement } from './placement-edits.js'
@@ -87,7 +87,7 @@ describe('each day’s rows, kept', () => {
       const made: string[] = ['dr000000-0000-4000-a000-0000000000c1', 'dr000000-0000-4000-a000-0000000000c2']
       const trashed: string[] = []
       const parents = () => [...[1, 2, 3, 4].map(DAY), ...made, 'dr000000-0000-4000-a000-0000000000f1']
-      const pick = <T,>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)]!
+      const pick = <T,>(xs: readonly T[]) => present(xs[Math.floor(random() * xs.length)])
       for (let step = 0; step < 120; step++) {
         const roll = random()
         if (roll < 0.4) {
@@ -111,7 +111,7 @@ describe('each day’s rows, kept', () => {
             trashed.push(id)
           }
         } else if (trashed.length > 0) {
-          const id = trashed.splice(Math.floor(random() * trashed.length), 1)[0]!
+          const id = present(trashed.splice(Math.floor(random() * trashed.length), 1)[0])
           restoreBlock(ctx, id)
         }
         const want = counted(ctx)

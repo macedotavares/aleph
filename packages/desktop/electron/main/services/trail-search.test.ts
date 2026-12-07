@@ -27,6 +27,7 @@ import { addMeaningHops, meaningPairs } from './trail-meaning.js'
 import { connectCandidates } from './trail-candidates.js'
 import { cheapestPath, findPaths, nearest, pairKey, reachable } from './trail-search.js'
 import { trashBlock } from './trash.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -108,7 +109,7 @@ ${drawer(X)}*** Y node
 ${drawer(Y)}*** everyone: ${[X, Y, ...OTHERS].map((o) => ln(o)).join(' ')}
 ${drawer(BUSY)}*** just ${ln(X, 'X')} and ${ln(Y, 'Y')}
 ${drawer(PAIR)}${OTHERS.map((o, i) => `*** other ${i}\n${drawer(o)}`).join('')}*** a lonely row
-${drawer(LONE)}${CHAIN.map((c, i) => `*** link ${i}${i + 1 < CHAIN.length ? ` to ${ln(CHAIN[i + 1]!)}` : ''}${i === 2 ? ` and back to ${ln(CHAIN[1]!)}` : ''}\n${drawer(c)}`).join('')}*** P node
+${drawer(LONE)}${CHAIN.map((c, i) => `*** link ${i}${i + 1 < CHAIN.length ? ` to ${ln(present(CHAIN[i + 1]))}` : ''}${i === 2 ? ` and back to ${ln(present(CHAIN[1]))}` : ''}\n${drawer(c)}`).join('')}*** P node
 ${drawer(P)}*** Q node
 ${drawer(Q)}*** twin: ${ln(P, 'P')} ${ln(Q, 'Q')}
 ${drawer(TWIN_A)}*** twin: ${ln(P, 'P')} ${ln(Q, 'Q')}
@@ -183,7 +184,7 @@ describe('connect X to Y', () => {
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, CAROL, DUARTE)
       expect(answer.paths.map((p) => p.stops)).toEqual([[CAROL, MEET, DUARTE]])
-      expect(answer.paths[0]!.hops).toEqual([
+      expect(present(answer.paths[0]).hops).toEqual([
         { kind: 'field', reason: 'Reuniões' },
         { kind: 'field', reason: 'participantes' },
       ])
@@ -191,7 +192,7 @@ describe('connect X to Y', () => {
 
   it('joins nothing by a tag two blocks share', () =>
     withCtx(async (ctx) => {
-      expect((await getTrailAnswer(ctx, COLEGAS[0]!, COLEGAS[1]!)).none).toBe('no-path')
+      expect((await getTrailAnswer(ctx, present(COLEGAS[0]), present(COLEGAS[1]))).none).toBe('no-path')
     }))
 
   it('joins nothing by a value of a field with fixed values', () =>
@@ -203,16 +204,16 @@ describe('connect X to Y', () => {
   it('passes no path through a stop along a relation it has with more than twenty blocks, but starts from one', () =>
     withCtx(async (ctx) => {
       // Acme is the empresa of 21: two of them share nothing through it.
-      expect((await getTrailAnswer(ctx, STAFF[0]!, STAFF[1]!)).none).toBe('no-path')
-      expect(await stopIds(ctx, ACME, STAFF[3]!)).toEqual([[ACME, STAFF[3]]])
-      expect(await stopIds(ctx, STAFF[3]!, ACME)).toEqual([[STAFF[3], ACME]])
+      expect((await getTrailAnswer(ctx, present(STAFF[0]), present(STAFF[1]))).none).toBe('no-path')
+      expect(await stopIds(ctx, ACME, present(STAFF[3]))).toEqual([[ACME, STAFF[3]]])
+      expect(await stopIds(ctx, present(STAFF[3]), ACME)).toEqual([[STAFF[3], ACME]])
     }))
 
   it('reads a field by its name one way and "is the … of" the other, with no inverse name', () =>
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, AURORA, CAROL)
-      expect(answer.paths[0]!.stops).toEqual([AURORA, MEET, CAROL])
-      expect(answer.paths[0]!.hops.map((h) => h.reason)).toEqual(['is the projecto of', 'participantes'])
+      expect(present(answer.paths[0]).stops).toEqual([AURORA, MEET, CAROL])
+      expect(present(answer.paths[0]).hops.map((h) => h.reason)).toEqual(['is the projecto of', 'participantes'])
     }))
 
   it('prefers a specific connector to a busy one, and lists both', () =>
@@ -221,7 +222,7 @@ describe('connect X to Y', () => {
         [X, PAIR, Y],
         [X, BUSY, Y],
       ])
-      expect((await getTrailAnswer(ctx, X, Y)).paths[0]!.hops).toEqual([
+      expect(present((await getTrailAnswer(ctx, X, Y)).paths[0]).hops).toEqual([
         { kind: 'link', reason: 'mentioned in' },
         { kind: 'link', reason: 'mentions' },
       ])
@@ -233,21 +234,21 @@ describe('connect X to Y', () => {
       expect(await getTrailAnswer(ctx, LONE, X)).toEqual({ from: LONE, to: X, paths: [], none: 'no-path' })
       expect((await getTrailAnswer(ctx, DAY_ROW_1, DAY_ROW_2)).none).toBe('no-path')
       const fromDay = await getTrailAnswer(ctx, DAY, DAY_ROW_1)
-      expect(fromDay.paths[0]!.hops).toEqual([{ kind: 'parent', reason: 'holds' }])
+      expect(present(fromDay.paths[0]).hops).toEqual([{ kind: 'parent', reason: 'holds' }])
     }))
 
   it('takes a node placed twice as a clone, and its first place as its parent', () =>
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, HOLDER_1, HOLDER_2)
-      expect(answer.paths[0]!.stops).toEqual([HOLDER_1, KEPT, HOLDER_2])
-      expect(answer.paths[0]!.hops.map((h) => h.reason)).toEqual(['holds', 'also under'])
+      expect(present(answer.paths[0]).stops).toEqual([HOLDER_1, KEPT, HOLDER_2])
+      expect(present(answer.paths[0]).hops.map((h) => h.reason)).toEqual(['holds', 'also under'])
     }))
 
   it('stops at six hops, and goes round a cycle without taking it', () =>
     withCtx(async (ctx) => {
-      const six = await getTrailAnswer(ctx, CHAIN[0]!, CHAIN[6]!)
+      const six = await getTrailAnswer(ctx, present(CHAIN[0]), present(CHAIN[6]))
       expect(six.paths.map((p) => p.stops)).toEqual([CHAIN.slice(0, 7)])
-      expect((await getTrailAnswer(ctx, CHAIN[0]!, CHAIN[7]!)).none).toBe('no-path')
+      expect((await getTrailAnswer(ctx, present(CHAIN[0]), present(CHAIN[7]))).none).toBe('no-path')
     }))
 
   it('says when X and Y are one node', () =>
@@ -268,7 +269,7 @@ describe('connect X to Y', () => {
     withCtx(async (ctx) => {
       const graph = readTrailGraph(ctx)
       const walked = new Set([pairKey(P, TWIN_B), pairKey(TWIN_B, Q)])
-      expect(findPaths(graph, P, Q, walked)[0]!.stops).toEqual([P, TWIN_B, Q])
+      expect(present(findPaths(graph, P, Q, walked)[0]).stops).toEqual([P, TWIN_B, Q])
     }))
 
   it('lists paths that each bring two stops of their own, or all theirs, each stop once', () =>
@@ -278,9 +279,9 @@ describe('connect X to Y', () => {
         expect(paths.length).toBeGreaterThan(0)
         for (const p of paths) expect(new Set(p).size).toBe(p.length)
         for (let i = 0; i < paths.length; i++) {
-          const mine = paths[i]!.slice(1, -1)
+          const mine = present(paths[i]).slice(1, -1)
           for (let j = 0; j < i; j++) {
-            const theirs = new Set(paths[j]!.slice(1, -1))
+            const theirs = new Set(present(paths[j]).slice(1, -1))
             const fresh = mine.filter((x) => !theirs.has(x)).length
             expect(fresh).toBeGreaterThanOrEqual(Math.min(2, mine.length))
           }
@@ -296,14 +297,14 @@ describe('connect X to Y', () => {
   it('folds paths whose new stops stand in the same place: the same tags, neighbours and kinds of link', () =>
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, RUI, DASH)
-      const weekly = answer.paths.filter((p) => WEEKLY.includes(p.stops[1]!))
+      const weekly = answer.paths.filter((p) => WEEKLY.includes(present(p.stops[1])))
       expect(weekly).toHaveLength(1)
       const [head] = weekly
-      expect(head!.alike?.map((a) => a.stops[1]).sort()).toEqual(WEEKLY.filter((w) => w !== head!.stops[1]).sort())
-      for (const a of head!.alike ?? []) {
+      expect(present(head).alike?.map((a) => a.stops[1]).sort()).toEqual(WEEKLY.filter((w) => w !== present(head).stops[1]).sort())
+      for (const a of present(head).alike ?? []) {
         expect(a.stops).toEqual([RUI, a.stops[1], DASH])
-        expect(a.cost).toBeGreaterThanOrEqual(head!.cost)
-        expect(a.rows.length).toBe(head!.rows.length)
+        expect(a.cost).toBeGreaterThanOrEqual(present(head).cost)
+        expect(a.rows.length).toBe(present(head).rows.length)
       }
     }))
 
@@ -313,8 +314,8 @@ describe('connect X to Y', () => {
         (await getTrailAnswer(ctx, FAN_FROM, FAN_TO, null, dismissed)).paths.map((p) => p.stops)
       const way = (f: string) => [FAN_FROM, f, FAN_TO]
       expect(await ids([])).toEqual(FAN.slice(0, 5).map(way))
-      expect(await ids([way(FAN[1]!)])).toEqual([FAN[0]!, ...FAN.slice(2)].map(way))
-      expect(await ids([way(FAN[1]!), way(FAN[4]!)])).toEqual([FAN[0]!, FAN[2]!, FAN[3]!, FAN[5]!].map(way))
+      expect(await ids([way(present(FAN[1]))])).toEqual([present(FAN[0]), ...FAN.slice(2)].map(way))
+      expect(await ids([way(present(FAN[1])), way(present(FAN[4]))])).toEqual([present(FAN[0]), present(FAN[2]), present(FAN[3]), present(FAN[5])].map(way))
     }))
 
   it('leaves a near-copy of a dismissed path out, and says when no other way is left', () =>
@@ -345,7 +346,7 @@ describe('connect X to Y', () => {
   it('gives each path its rows as Keep writes them, the first "from"', () =>
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, CAROL, DUARTE)
-      expect(answer.paths[0]!.rows).toEqual([
+      expect(present(answer.paths[0]).rows).toEqual([
         `from → [[id:${CAROL}][Carolina Pires]]`,
         `Reuniões → [[id:${MEET}][Kickoff Aurora]]`,
         `participantes → [[id:${DUARTE}][Duarte Vaz]]`,
@@ -390,12 +391,12 @@ describe('meaning hops (TQ2)', () => {
       const answer = await getTrailAnswer(ctx, FISH_A, FISH_B)
       expect(answer.noExplicit).toBe(true)
       expect(answer.paths.map((p) => p.stops)).toEqual([[FISH_A, FISH_B]])
-      const hop = answer.paths[0]!.hops[0]!
+      const hop = present(present(answer.paths[0]).hops[0])
       expect(hop.kind).toBe('meaning')
       expect(hop.reason).toBe('close in meaning')
       expect(hop.score).toBeCloseTo(0.95, 5)
       // 1.5 + 10 × (1 − 0.95), with no stop in the middle.
-      expect(answer.paths[0]!.cost).toBeCloseTo(2, 5)
+      expect(present(answer.paths[0]).cost).toBeCloseTo(2, 5)
     }, fakeIndex()))
 
   it('lists a meaning path beside the explicit one, with no mark, when what you wrote joins them', () =>
@@ -406,7 +407,7 @@ describe('meaning hops (TQ2)', () => {
         [SOUP_A, SOUP_B],
         [SOUP_A, SOUPS, SOUP_B],
       ])
-      expect(answer.paths[1]!.hops.map((h) => h.kind)).toEqual(['link', 'link'])
+      expect(present(answer.paths[1]).hops.map((h) => h.kind)).toEqual(['link', 'link'])
     }, fakeIndex()))
 
   it('never joins blocks already tied: a row and its parent, two siblings', () =>
@@ -419,7 +420,7 @@ describe('meaning hops (TQ2)', () => {
       await addMeaningHops(ctx, tied, FISH_A, FISH_A2)
       expect(tied.meaning.size).toBe(0)
       const answer = await getTrailAnswer(ctx, FISH_A, FISH_A2)
-      expect(answer.paths[0]!.hops).toEqual([{ kind: 'parent', reason: 'under' }, { kind: 'parent', reason: 'holds' }])
+      expect(present(answer.paths[0]).hops).toEqual([{ kind: 'parent', reason: 'under' }, { kind: 'parent', reason: 'holds' }])
       expect(answer.paths.every((p) => p.hops.every((h) => h.kind !== 'meaning'))).toBe(true)
     }, fakeIndex()))
 
@@ -474,7 +475,7 @@ describe("Connect…'s picker: what a question reaches", () => {
     withCtx(async (ctx) => {
       const graph = readTrailGraph(ctx)
       const all = ctx.db.prepare('SELECT id FROM blocks').pluck().all() as string[]
-      for (const from of [CAROL, X, P, LONE, DAY_ROW_1, FAN_FROM, NEAR_FROM, CHAIN[0]!, ACME]) {
+      for (const from of [CAROL, X, P, LONE, DAY_ROW_1, FAN_FROM, NEAR_FROM, present(CHAIN[0]), ACME]) {
         const reach = reachable(graph, from)
         for (const to of all) {
           if (to !== from) expect([from, to, reach.has(to)]).toEqual([from, to, cheapestPath(graph, from, to) !== null])
@@ -518,7 +519,7 @@ describe("Connect…'s picker: what a question reaches", () => {
       // A colleague out of reach, beside a block in reach.
       search: async (_query, _limit, within) => {
         asked = within
-        return [{ blockId: COLEGAS[0]!, score: 0.95 }, { blockId: AURORA, score: 0.9 }]
+        return [{ blockId: present(COLEGAS[0]), score: 0.95 }, { blockId: AURORA, score: 0.9 }]
       },
     }
     return withCtx(async (ctx) => {

@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { TrailPathIds } from '@aleph/shared'
+import { present, type TrailPathIds } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
@@ -146,7 +146,7 @@ describe('Keep', () => {
   it('writes the rows the answer showed, character for character', () =>
     withCtx(async (ctx) => {
       const answer = await getTrailAnswer(ctx, CAROL, AURORA, null)
-      const path = answer.paths[0]!
+      const path = present(answer.paths[0])
       const kept = keepTrail(ctx, { from: CAROL, to: AURORA, path: { stops: path.stops, hops: path.hops } })
       expect(rowsUnder(ctx.db, kept.trailId)).toEqual(path.rows)
     }))
@@ -187,7 +187,7 @@ describe('a kept trail', () => {
       ctx.db.prepare("UPDATE block_trails SET to_label = 'the app' WHERE block_id = ?").run(kept.trailId)
       updateBlock(ctx, CAROL, 'Carolina P. Pires', null, { labels: 'later' })
       updateBlock(ctx, AURORA, 'Aurora', null, { labels: 'later' })
-      const receipt = settleLabels(ctx, CAROL)!
+      const receipt = present(settleLabels(ctx, CAROL))
       settleLabels(ctx, AURORA)
       expect(getTrail(ctx, kept.trailId)).toMatchObject({ fromLabel: 'Carolina P. Pires', toLabel: 'the app' })
       expect(receipt.trails).toEqual([{ id: kept.trailId, end: 'from', before: 'Carolina Pires', after: 'Carolina P. Pires' }])
@@ -229,9 +229,9 @@ describe('a kept trail', () => {
       const kept = keepTrail(ctx, { from: CAROL, to: AURORA, path: PATH })
       const placement = ctx.db.prepare('SELECT id FROM placements WHERE block_id = ?').pluck().get(kept.trailId) as string
       const copy = duplicateRows(ctx, { rows: [{ placementId: placement, blockId: kept.trailId }] })
-      const copyId = copy.rows[0]!.blockId
+      const copyId = present(copy.rows[0]).blockId
       expect(copyId).not.toBe(kept.trailId)
-      expect(getTrail(ctx, copyId)).toEqual({ ...getTrail(ctx, kept.trailId)!, id: copyId })
+      expect(getTrail(ctx, copyId)).toEqual({ ...present(getTrail(ctx, kept.trailId)), id: copyId })
     }))
 
   it('is found by Kind: a trail', () =>

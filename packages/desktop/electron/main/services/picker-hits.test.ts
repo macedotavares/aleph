@@ -14,6 +14,7 @@ import type { Ctx } from './context.js'
 import { searchBlocks } from './block-search.js'
 import { planning } from './candidates.js'
 import { trashBlock } from './trash.js'
+import { present } from '@aleph/shared'
 
 const pad = (n: number) => String(n).padStart(4, '0')
 const id = (n: number) => `ph000000-0000-4000-a000-00000000${pad(n)}`
@@ -28,7 +29,7 @@ function source(): string {
   let org = h(1, 'Root', 9001).replace(id(9001), '00000000-0000-0000-0000-000000000001')
   org += h(2, 'Home', 9002).replace(id(9002), '00000000-0000-0000-0000-000000000008')
   for (let n = 0; n < 700; n++) {
-    const words = [WORDS[n % WORDS.length]!, WORDS[(n * 7 + 3) % WORDS.length]!, `item ${n}`]
+    const words = [present(WORDS[n % WORDS.length]), present(WORDS[(n * 7 + 3) % WORDS.length]), `item ${n}`]
     org += h(3, words.join(' '), n, n % 13 === 0 ? ':ALIASES: "Pato"\n' : '')
     if (n % 17 === 0) org += h(4, `quarto ${n} :arquivo_morto:`, 1000 + n)
   }

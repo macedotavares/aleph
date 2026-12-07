@@ -17,6 +17,7 @@ import { getChildren } from './child-rows.js'
 import { duplicateRows } from './paste-rows.js'
 import { setBlockKind } from './search.js'
 import { withIndex } from '../../../test-support/with-index.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-15 Thu 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -109,7 +110,7 @@ describe('a clipping in the index', () => {
       // The hoisted PDF lists them all as references, in page order.
       const refs = getBlockReferences(ctx, PAPER, 50, 0, 50, 0, 50, 0, null)
       expect(refs.clippings.map(e => e.block.content)).toEqual(['Clipped from the row amid text.', 'Under the PDF.', 'An older clipping.'])
-      expect(refs.clippings[0]!.block.clipDocument).toBe('assets/paper.pdf')
+      expect(present(refs.clippings[0]).block.clipDocument).toBe('assets/paper.pdf')
       expect(getBlockReferences(ctx, NOTE, 50, 0, 50, 0, 50, 0, null).clippings).toEqual([])
     })
   })
@@ -130,7 +131,7 @@ describe('a clipping in the index', () => {
       expect(refs.otherClippings.map(e => e.block.content)).toEqual(['From page one.', 'From page three.'])
       expect(refs.otherClippings.map(e => e.block.id)).not.toContain(two.block.id)
       expect(refs.otherClippings.map(e => e.block.id)).not.toContain(other.block.id)
-      expect(refs.otherClippings[0]!.placement.parentId).toBe(AMID)
+      expect(present(refs.otherClippings[0]).placement.parentId).toBe(AMID)
       // Any other block lists neither; the PDF's row keeps its Clippings.
       const note = getBlockReferences(ctx, NOTE, 50, 0, 50, 0, 50, 0, null)
       expect([note.clipDocument, note.clippedFrom, note.otherClippings]).toEqual([null, [], []])
@@ -174,7 +175,7 @@ describe('a clipping in the index', () => {
     withCtx(ctx => {
       const made = clipPassage(ctx, PAPER, 'A passage.', '(2 . 0.5)', 'assets/paper.pdf')
       const copies = duplicateRows(ctx, { rows: [{ placementId: made.placement.id, blockId: made.block.id }] })
-      const copy = getBlock(ctx, copies.rows[0]!.blockId)
+      const copy = getBlock(ctx, present(copies.rows[0]).blockId)
       expect(copy).toMatchObject({ kind: 'quote', content: 'A passage.', clipPlace: '(2 . 0.5)' })
       setBlockKind(ctx, made.block.id, null)
       expect(getBlock(ctx, made.block.id).clipPlace).toBeUndefined()

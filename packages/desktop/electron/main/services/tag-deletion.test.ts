@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { TagBackItem, TaskBoxChange } from '@aleph/shared'
+import { present, type TagBackItem, type TaskBoxChange } from '@aleph/shared'
 import { DB_FILENAME, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { loadBroadcast } from '../org-sync/load-files.js'
@@ -384,7 +384,7 @@ describe("a tag's delete undone and redone in one call each", () => {
       addTag(made.ctx, row(i), 'proj')
       if (i % 3 === 0) setTaskState(made.ctx, row(i), 'done')
       if (cleared && i % 4 === 0) for (const v of valuesOn(db, row(i))) removePropertyValue(made.ctx, v)
-      if (i % 5 === 0) deleteRendering(made.ctx, copiesUnder(db, row(i))[0]!)
+      if (i % 5 === 0) deleteRendering(made.ctx, present(copiesUnder(db, row(i))[0]))
     }
     if (emptied) emptyTrash(made.ctx)
     expect(carriers(db)).toBe(ROWS)
@@ -418,7 +418,7 @@ describe("a tag's delete undone and redone in one call each", () => {
           // Gone already.
         }
       }
-      if ((added.undeclined?.length ?? 0) > 0) restoreTemplateDeclines(ctx, blockId, added.undeclined!)
+      if ((added.undeclined?.length ?? 0) > 0) restoreTemplateDeclines(ctx, blockId, present(added.undeclined))
       for (const value of added.defaulted ?? []) {
         try {
           removePropertyValue(ctx, value)
@@ -448,7 +448,7 @@ describe("a tag's delete undone and redone in one call each", () => {
     const at = drawn.n
     const run = async (to: Opened, back: () => void | Promise<void>): Promise<void> => {
       drawn.n = at
-      restoreBlock(to.ctx, removed.tagBlockId!)
+      restoreBlock(to.ctx, present(removed.tagBlockId))
       await back()
       for (const propertyId of [...removed.bindings].reverse()) addTagProperty(to.ctx, 'proj', propertyId)
       undoTagTask(to.ctx, null, removed.tasks)
@@ -485,7 +485,7 @@ describe("a tag's delete undone and redone in one call each", () => {
   it('a row gone for good since is skipped alone, and the rest take the tag back', () => {
     const base = tagged('Home', { cleared: true, emptied: false })
     const removed = deleteTag(base.ctx, 'proj')
-    restoreBlock(base.ctx, removed.tagBlockId!)
+    restoreBlock(base.ctx, present(removed.tagBlockId))
     const items: TagBackItem[] = [{ blockId: row(0) }, { blockId: 'ad000000-0000-4000-a009-000000000000' }, { blockId: row(1) }]
     putTagBackOnBlocks(base.ctx, 'proj', items)
     expect(carriers(db)).toBe(2)
@@ -513,7 +513,7 @@ describe("a tag's delete undone and redone in one call each", () => {
     expect(tables(inSlices.db)).toEqual(left)
 
     // And back, each with its box as it was: the redo's answer is the next undo's.
-    const items = ids.map((blockId, i) => ({ blockId, boxes: byCalls[i]! })).reverse()
+    const items = ids.map((blockId, i) => ({ blockId, boxes: present(byCalls[i]) })).reverse()
     const then = drawn.n
     backByCalls(base, items)
     drawn.n = then

@@ -159,7 +159,7 @@ async function wrongWindows(ctx: Ctx, whole: Ctx, parentId: string, orphansOnly:
     ...(orphansOnly ? { orphansOnly } : {}),
     ...(within ? { within: parentId } : {}),
   })
-  const all = readChildrenWindows(whole, [read({ index: 0 }, Number.MAX_SAFE_INTEGER)])[0]!
+  const all = present(readChildrenWindows(whole, [read({ index: 0 }, Number.MAX_SAFE_INTEGER)])[0])
   const n = all.length
   const reads: Array<[string, ChildrenWindowRead]> = [['whole', read({ index: 0 }, n + 1)]]
   const count = 1 + Math.floor(random() * 4)
@@ -167,7 +167,7 @@ async function wrongWindows(ctx: Ctx, whole: Ctx, parentId: string, orphansOnly:
   reads.push([`index ${k}`, read({ index: k }, count)])
   if (n > 0) {
     const i = Math.floor(random() * n)
-    const row = all.rows[i]!
+    const row = present(all.rows[i])
     reads.push([`after ${i}`, read({ after: row.placement.id, index: i }, count)])
     reads.push([`before ${i}`, read({ before: row.placement.id, index: i }, count)])
     reads.push([`from ${i}`, read({ from: row.placement.id, index: i }, count)])
@@ -217,7 +217,7 @@ function keptNow(ctx: Ctx, lists: ListKeeper): Map<string, { parentId: string; o
       .window(0, order.length)
       .map((r) => r.placement)
       .join(' ')
-    out.set(`${parentId}${orphansOnly ? ' orphans' : ''}`, { parentId, orphansOnly, view: view!, rows })
+    out.set(`${parentId}${orphansOnly ? ' orphans' : ''}`, { parentId, orphansOnly, view: present(view), rows })
   }
   return out
 }
@@ -236,23 +236,23 @@ describe("a long list's kept order", () => {
   it('moves a row whose text changed, and a row that joined, with no sort of the whole list', async () => {
     const { ctx, whole, step, sorts } = session(true)
     const list = longList(ctx, 300)
-    setBlockView(ctx, list, VIEWS[0]!)
+    setBlockView(ctx, list, present(VIEWS[0]))
     step()
     const read: ChildrenWindowRead = { parentId: list, at: { index: 0 }, count: 400 }
     const first = readListWindows(ctx, [read])
     expect(await first).toEqual(readChildrenWindows(whole, [read]))
     expect(sorts()).toBe(1)
-    const rows = (await first)[0]!.rows
-    updateBlock(ctx, rows[0]!.block.id, 'zzz last now', null)
+    const rows = present((await first)[0]).rows
+    updateBlock(ctx, present(rows[0]).block.id, 'zzz last now', null)
     step()
     createBlock(ctx, 'aaa first now', null, list, positionAfterLast(db, list))
     step()
-    trashBlock(ctx, rows[10]!.block.id)
+    trashBlock(ctx, present(rows[10]).block.id)
     step()
     const after = await readListWindows(ctx, [read])
     expect(after).toEqual(readChildrenWindows(whole, [read]))
-    expect(after[0]!.rows[0]!.block.content).toBe('aaa first now')
-    expect(after[0]!.rows.at(-1)!.block.content).toBe('zzz last now')
+    expect(present(present(after[0]).rows[0]).block.content).toBe('aaa first now')
+    expect(present(present(after[0]).rows.at(-1)).block.content).toBe('zzz last now')
     expect(sorts()).toBe(1)
   })
 
@@ -267,18 +267,18 @@ describe("a long list's kept order", () => {
       const [label, node] = i % 2 === 0 ? ['Ana', ana] : ['Rui', rui]
       addPropertyValue(ctx, { id: fieldRowId(row, DIRECTOR), blockId: row, propertyId: DIRECTOR }, label, node)
     }
-    setBlockView(ctx, list, VIEWS[6]!)
+    setBlockView(ctx, list, present(VIEWS[6]))
     step()
     const read: ChildrenWindowRead = { parentId: list, at: { index: 0 }, count: 20 }
     const directors = async () =>
-      (await readListWindows(ctx, [read]))[0]!.rows.map((r) =>
+      present((await readListWindows(ctx, [read]))[0]).rows.map((r) =>
         db
           .prepare('SELECT ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?')
           .pluck()
           .get(r.block.id),
       )
     expect(await directors()).toEqual([ana, ana, ana, ana, rui, rui, rui, rui])
-    const view = getBlockView(db, list)!
+    const view = present(getBlockView(db, list))
     expect(lists.kept(ctx, list, view, false)).not.toBeNull()
     // Typed: the files keep "Ana", and so does the list's order.
     updateBlock(ctx, ana, 'Marta', null, { labels: 'later' })
@@ -338,11 +338,11 @@ describe("a long list's kept order", () => {
   it('sorts again once the view changes, or the options its field sorts by', async () => {
     const { ctx, whole, lists, step } = session()
     const list = longList(ctx, 40)
-    setBlockView(ctx, list, VIEWS[3]!)
+    setBlockView(ctx, list, present(VIEWS[3]))
     step()
     const read: ChildrenWindowRead = { parentId: list, at: { index: 0 }, count: 100 }
     await readListWindows(ctx, [read])
-    const view = getBlockView(db, list)!
+    const view = present(getBlockView(db, list))
     expect(lists.kept(ctx, list, view, false)).not.toBeNull()
     // The options swapped: every row with a status compares another way.
     const [todo] = statusOptions()
@@ -356,7 +356,7 @@ describe("a long list's kept order", () => {
     expect(lists.kept(ctx, list, view, false)).toBeNull()
     expect(await readListWindows(ctx, [read])).toEqual(readChildrenWindows(whole, [read]))
     expect(lists.kept(ctx, list, view, false)).not.toBeNull()
-    setBlockView(ctx, list, VIEWS[0]!)
+    setBlockView(ctx, list, present(VIEWS[0]))
     step()
     expect(lists.kept(ctx, list, view, false)).toBeNull()
     expect(await readListWindows(ctx, [read])).toEqual(readChildrenWindows(whole, [read]))
@@ -369,9 +369,9 @@ describe("a long list's kept order", () => {
     const { ctx, whole, lists, step } = session()
     const rows = rowsToChange(ctx)
     // Home by its text, Project by its times, the Library by its text: each read once, so its order is kept.
-    setBlockView(ctx, HOME, VIEWS[0]!)
-    setBlockView(ctx, PROJECT, VIEWS[1]!)
-    setBlockView(ctx, LIBRARY_BLOCK_ID, VIEWS[0]!)
+    setBlockView(ctx, HOME, present(VIEWS[0]))
+    setBlockView(ctx, PROJECT, present(VIEWS[1]))
+    setBlockView(ctx, LIBRARY_BLOCK_ID, present(VIEWS[0]))
     step()
     const ordered = orderedLists()
     expect(ordered).toHaveLength(4)
@@ -389,7 +389,7 @@ describe("a long list's kept order", () => {
     // Home's order was kept through it, and moved.
     const after = keptNow(ctx, lists)
     expect(after.get(HOME)?.rows).toBeDefined()
-    expect(after.get(HOME)!.rows).not.toBe(before.get(HOME)!.rows)
+    expect(present(after.get(HOME)).rows).not.toBe(present(before.get(HOME)).rows)
     const random = seeded(0x51ce)
     const wrong: string[] = []
     for (let round = 0; round < 4; round++) {
@@ -419,7 +419,7 @@ describe("a long list's kept order", () => {
       const tagged = createBlock(ctx, 'Orphan D', null, HOME, 'o-Orphan D')
       addTag(ctx, tagged.block.id, 'task')
       deleteRendering(ctx, tagged.placement.id)
-      setBlockView(ctx, LIBRARY_BLOCK_ID, { ...VIEWS[0]!, where: { filter: LIBRARY_FILTER } })
+      setBlockView(ctx, LIBRARY_BLOCK_ID, { ...present(VIEWS[0]), where: { filter: LIBRARY_FILTER } })
       step()
       const live = () =>
         db
@@ -487,7 +487,7 @@ describe("a long list's kept order", () => {
             .pluck()
             .all('00000000-0000-0000-0000-%') as string[]
           try {
-            if (ids.length > 0) setBlockView(ctx, pick(ids), VIEWS[Math.floor(at.n / 10) % VIEWS.length]!)
+            if (ids.length > 0) setBlockView(ctx, pick(ids), present(VIEWS[Math.floor(at.n / 10) % VIEWS.length]))
           } catch {
             // A block that takes no view: the walk goes on.
           }
@@ -516,8 +516,8 @@ describe("a long list's kept order", () => {
               ...(o ? {} : { orphansOnly: true }),
             })),
           )
-          if (plain!.length > 0) filteredSteps++
-          if (orphans!.length > 0) orphansShown++
+          if (present(plain).length > 0) filteredSteps++
+          if (present(orphans).length > 0) orphansShown++
         }
         const wrong: string[] = []
         for (const [parentId, orphansOnly, within] of checked) {

@@ -90,9 +90,9 @@ const VIEWS: Array<BlockView | null> = [
 function wholeShown(ctx: Ctx, parentId: string | null, orphansOnly: boolean): BlockWithPlacement[] {
   const rows = getChildren(ctx, parentId).filter((row) => !orphansOnly || row.orphan === true)
   if (!rows.some((row) => row.view !== undefined)) return rows
-  const shown = [...rows].sort((a, b) => a.view!.rank - b.view!.rank)
+  const shown = [...rows].sort((a, b) => present(a.view).rank - present(b.view).rank)
   // The Library's orphans alone rank among themselves, as their window shows them.
-  return orphansOnly ? shown.map((row, i) => ({ ...row, view: { ...row.view!, rank: i } })) : shown
+  return orphansOnly ? shown.map((row, i) => ({ ...row, view: { ...present(row.view), rank: i } })) : shown
 }
 
 /** Every parent with a row, the roots among them. */
@@ -110,7 +110,7 @@ const seen = new Set<string>()
  * the whole read cut to the nodes it shows, ranked among themselves.
  */
 function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, random: () => number, within = false): string[] {
-  const library = within ? ctx.filters!.library : null
+  const library = within ? present(ctx.filters).library : null
   const whole =
     library === null
       ? wholeShown(ctx, parentId, orphansOnly)
@@ -151,7 +151,7 @@ function wrongWindows(ctx: Ctx, parentId: string | null, orphansOnly: boolean, r
   expectWindow(`index ${k}`, { index: k }, count, k)
   if (n > 0) {
     const i = Math.floor(random() * n)
-    const row = whole[i]!
+    const row = present(whole[i])
     expectWindow(`after ${i}`, { after: row.placement.id, index: i }, count, i + 1)
     expectWindow(`before ${i}`, { before: row.placement.id, index: i }, count, Math.max(0, i - count), i)
     expectWindow(`from ${i}`, { from: row.placement.id, index: i }, count, i)
@@ -218,9 +218,9 @@ function wrongEntryWindows(ctx: Ctx, blockId: string, random: () => number): str
       const [got] = readEntriesWindows(ctx, [{ list, start, count }])
       try {
         expect(total).toBe(n)
-        expect(got!.length).toBe(n)
-        expect(got!.start).toBe(Math.min(start, n))
-        expect(got!.rows).toEqual(whole.slice(start, start + count))
+        expect(present(got).length).toBe(n)
+        expect(present(got).start).toBe(Math.min(start, n))
+        expect(present(got).rows).toEqual(whole.slice(start, start + count))
       } catch (e) {
         out.push(`${blockId}, ${label} from ${start}: ${(e as Error).message.split('\n').slice(0, 6).join(' ')}`)
       }
@@ -231,13 +231,13 @@ function wrongEntryWindows(ctx: Ctx, blockId: string, random: () => number): str
 
 /** The Trash by window, against its slices; what differs. */
 function wrongTrashWindows(ctx: Ctx, random: () => number): string[] {
-  const whole = readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]!.rows
+  const whole = present(readTrashWindows(ctx, [[0, Number.MAX_SAFE_INTEGER]])[0]).rows
   if (whole.length > 0) seen.add('trash')
   const out: string[] = []
   for (let i = 0; i < 2; i++) {
     const start = Math.floor(random() * (whole.length + 1))
     const count = 1 + Math.floor(random() * 4)
-    const got = readTrashWindows(ctx, [[start, count]])[0]!
+    const got = present(readTrashWindows(ctx, [[start, count]])[0])
     try {
       expect(got.length).toBe(whole.length)
       expect(got.rows).toEqual(whole.slice(start, start + count))
@@ -294,7 +294,7 @@ describe('a list read by window', () => {
           .pluck()
           .all('00000000-0000-0000-0000-%') as string[]
         try {
-          if (ids.length > 0) setBlockView(ctx, pick(ids), VIEWS[Math.floor(at.n / 10) % VIEWS.length]!)
+          if (ids.length > 0) setBlockView(ctx, pick(ids), present(VIEWS[Math.floor(at.n / 10) % VIEWS.length]))
         } catch {
           // A block that takes no view: the walk goes on.
         }
@@ -343,7 +343,7 @@ describe('a list read by window', () => {
       expect(filters.library.get(), `step ${at.n}`).not.toBeNull()
       const wrong = [...wrongWindows(ctx, LIBRARY_BLOCK_ID, false, random, true), ...wrongWindows(ctx, LIBRARY_BLOCK_ID, true, random, true)]
       if (wrong.length > 0) expect.fail(`step ${at.n}:\n  ${wrong.join('\n  ')}`)
-      const shown = filters.library.get()!.matched.size
+      const shown = present(filters.library.get()).matched.size
       if (shown > 0 && shown < getChildren(ctx, LIBRARY_BLOCK_ID).length) cut++
     }
     // The filter left some of the Library's nodes out at most steps.

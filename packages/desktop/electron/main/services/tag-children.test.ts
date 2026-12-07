@@ -3,7 +3,7 @@
 // a row moved there doesn't, and the rows already there keep their tags.
 
 import { describe, expect, it } from 'vitest'
-import { generateKeyBetween } from '@aleph/shared'
+import { generateKeyBetween, present } from '@aleph/shared'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { HANDLERS } from '../ipc/registry.js'
 import type { Ctx } from './context.js'
@@ -35,7 +35,7 @@ function withCtx<T>(fn: (ctx: Ctx) => T): T {
 }
 
 const tagsOf = (ctx: Ctx, id: string) => getBlockTags(ctx, id).map((t) => t.tag)
-const lastUnder = (ctx: Ctx, id: string) => getChildren(ctx, id).at(-1)!
+const lastUnder = (ctx: Ctx, id: string) => present(getChildren(ctx, id).at(-1))
 
 describe('a tag’s default tag for children', () => {
   it('loads from :CHILDREN:, its tag made when none has the name, and writes back after the extends', () => {
@@ -49,14 +49,14 @@ describe('a tag’s default tag for children', () => {
 
   it('goes on a row made under a tagged block, not on the rows already there, nor on rows further down', () => {
     withCtx((ctx) => {
-      const made = HANDLERS['create_block']!(ctx, { content: 'a step', blockType: null, parentId: LAUNCH, position: generateKeyBetween(lastUnder(ctx, LAUNCH).placement.position, null) }) as { block: { id: string }; tags?: string[] }
+      const made = present(HANDLERS['create_block'])(ctx, { content: 'a step', blockType: null, parentId: LAUNCH, position: generateKeyBetween(lastUnder(ctx, LAUNCH).placement.position, null) }) as { block: { id: string }; tags?: string[] }
       expect(tagsOf(ctx, made.block.id)).toEqual(['task'])
       expect(made.tags).toEqual(['task'])
       expect(tagsOf(ctx, OLD_ROW)).toEqual([])
-      const deeper = HANDLERS['create_block']!(ctx, { content: 'under the step', blockType: null, parentId: made.block.id, position: generateKeyBetween(null, null) }) as { block: { id: string } }
+      const deeper = present(HANDLERS['create_block'])(ctx, { content: 'under the step', blockType: null, parentId: made.block.id, position: generateKeyBetween(null, null) }) as { block: { id: string } }
       expect(tagsOf(ctx, deeper.block.id)).toEqual([])
       // Elsewhere, nothing.
-      const plain = HANDLERS['create_block']!(ctx, { content: 'elsewhere', blockType: null, parentId: HOME, position: generateKeyBetween(lastUnder(ctx, HOME).placement.position, null) }) as { block: { id: string } }
+      const plain = present(HANDLERS['create_block'])(ctx, { content: 'elsewhere', blockType: null, parentId: HOME, position: generateKeyBetween(lastUnder(ctx, HOME).placement.position, null) }) as { block: { id: string } }
       expect(tagsOf(ctx, plain.block.id)).toEqual([])
     })
   })
@@ -66,7 +66,7 @@ describe('a tag’s default tag for children', () => {
       const last = lastUnder(ctx, LAUNCH)
       const pasted = pasteRows(ctx, { target: { kind: 'after', placementId: last.placement.id }, payload: null, text: 'first\nsecond' })
       for (const row of pasted.rows) expect(tagsOf(ctx, row.blockId)).toEqual(['task'])
-      const loose = getChildren(ctx, HOME).find((c) => c.block.id === LOOSE)!
+      const loose = present(getChildren(ctx, HOME).find((c) => c.block.id === LOOSE))
       movePlacement(ctx, loose.placement.id, LAUNCH, generateKeyBetween(lastUnder(ctx, LAUNCH).placement.position, null))
       expect(tagsOf(ctx, LOOSE)).toEqual([])
     })

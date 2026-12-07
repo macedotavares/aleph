@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getOrCreateDate, getOrCreateToday, peekToday } from './calendar-dates.js'
-import { dayBlockId, monthBlockId, yearBlockId, zonedInstant } from '@aleph/shared'
+import { dayBlockId, monthBlockId, present, yearBlockId, zonedInstant } from '@aleph/shared'
 import { renderFolder, renderWorkspace } from '../org-sync/sync.js'
 import { readIndexZone } from '../org-file-state.js'
 import { createBlock } from './block-edits.js'
@@ -106,7 +106,7 @@ describe('a month and a day by their date (EA13)', () => {
     withCtx(ctx => {
       const path = getOrCreateDate(ctx, 2027, 3, 14)
       createBlock(ctx, 'a row', null, path.dayId, 'a0')
-      const month = renderFolder(ctx.db).files.get('calendar/2027-03.org')!
+      const month = present(renderFolder(ctx.db).files.get('calendar/2027-03.org'))
       expect(month).toContain(`:PROPERTIES:\n:ID: ${path.monthId}\n:END:\n#+title: 2027-03 March\n`)
       expect(month).toContain(`* 2027-03-14 Sunday\n:PROPERTIES:\n:ID: ${path.dayId}\n:END:\n`)
     })

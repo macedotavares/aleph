@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID, MONTH_NAMES } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, MONTH_NAMES, present } from '@aleph/shared'
 import { HOME, SOURCE } from '../../../test-support/writer-workspace.js'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
@@ -85,12 +85,12 @@ describe('a kept page', () => {
     expect(blocksOf['Archived at']).toEqual(['https://web.archive.org/web/2026/https://example.com/a'])
     expect(blocksOf['Local copy']).toEqual(['[[file:assets/On keeping pages.html][On keeping pages]]'])
     expect(blocksOf['Picture']).toEqual(['[[file:assets/On keeping pages (picture).webp][On keeping pages]]'])
-    expect(blocksOf['Kept']![0]).toMatch(/^<\d{4}-\d{2}-\d{2} \w{3}>$/)
-    expect(fields['Kept']![0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(present(blocksOf['Kept'])[0]).toMatch(/^<\d{4}-\d{2}-\d{2} \w{3}>$/)
+    expect(present(fields['Kept'])[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     const rows = getChildren(ctx(), made.pageId)
     // The rows are the article alone.
     expect(rows.map((r) => r.block.content)).toEqual(['An opening.', 'Why', 'How'])
-    const why = rows.find((r) => r.block.content === 'Why')!.block.id
+    const why = present(rows.find((r) => r.block.content === 'Why')).block.id
     expect(getChildren(ctx(), why).map((r) => r.block.content)).toEqual(['Because links rot.', 'How fast'])
     // Nothing under the row it was kept from, which finds it by its address.
     expect(getChildren(ctx(), row)).toEqual([])
@@ -101,7 +101,7 @@ describe('a kept page', () => {
     createPlacement(ctx(), made.pageId, row, positionAfterLast(db, row), { isReference: true })
     const under = getChildren(ctx(), row)
     expect(under.map((r) => r.block.id)).toEqual([made.pageId])
-    expect(deleteRendering(ctx(), under[0]!.placement.id).kind).toBe('detached')
+    expect(deleteRendering(ctx(), present(under[0]).placement.id).kind).toBe('detached')
     expect(getChildren(ctx(), row)).toEqual([])
     expect(db.prepare('SELECT parent_id FROM placements WHERE block_id = ?').pluck().all(made.pageId)).toEqual([LIBRARY_BLOCK_ID])
     expect(libraryOrphans(db).has(made.pageId)).toBe(false)
@@ -122,10 +122,10 @@ describe('a kept page', () => {
     const named = (name: string) => db.prepare('SELECT id FROM blocks WHERE content = ?').pluck().all(name) as string[]
     const tag = db.prepare('SELECT b.id FROM blocks b JOIN placements p ON p.block_id = b.id AND p.parent_id = ? WHERE b.content = ?').pluck().get(TAGS_BLOCK_ID, 'page') as string
     updateBlock(ctx(), tag, 'guardada', null)
-    updateBlock(ctx(), named('Address')[0]!, 'URL', null)
-    updateBlock(ctx(), named('Kept')[0]!, 'Guardada em', null)
-    updateBlock(ctx(), named('Local copy')[0]!, 'Cópia', null)
-    updateBlock(ctx(), named('Picture')[0]!, 'Imagem', null)
+    updateBlock(ctx(), present(named('Address')[0]), 'URL', null)
+    updateBlock(ctx(), present(named('Kept')[0]), 'Guardada em', null)
+    updateBlock(ctx(), present(named('Local copy')[0]), 'Cópia', null)
+    updateBlock(ctx(), present(named('Picture')[0]), 'Imagem', null)
     const again = makeKeptPage(ctx(), {
       url: 'https://example.com/b',
       title: 'B',

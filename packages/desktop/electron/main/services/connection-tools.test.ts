@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { calendarLabel, dayBlockId, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { calendarLabel, dayBlockId, LIBRARY_BLOCK_ID, present, TAGS_BLOCK_ID } from '@aleph/shared'
 import {
   DAY,
   DAY_ROW,
@@ -115,9 +115,9 @@ describe('a connection', () => {
   })
 
   it('names a day of the Calendar as Aleph shows it, as a place and along a path', async () => {
-    const day = calendarLabel('day', '2026-09-30 Wednesday')!
+    const day = present(calendarLabel('day', '2026-09-30 Wednesday'))
     const { read } = await call<{ places: Array<{ parent: { id: string; text: string }; path: string }> }>('references', { id: DAY_ROW })
-    const onDay = read.places.find((p) => p.parent.id === DAY)!
+    const onDay = present(read.places.find((p) => p.parent.id === DAY))
     expect(onDay.parent.text).toBe(day)
     expect(onDay.path).toBe('Calendar › 2026 › September')
     const { read: month } = await call<{ rows: Array<{ id: string; text: string }> }>('read_node', { id: MONTH })
@@ -145,21 +145,21 @@ describe('a connection', () => {
     expect(read.made.map((m) => m.id).sort()).toEqual(made.map((m) => m.id).sort())
     expect(made.map((m) => m.origin)).toEqual(['mcp Claude', 'mcp Claude'])
     expect(serializeWorkspace(db)).toContain(':ORIGIN: mcp Claude')
-    applyStepOps(ctx(), answer.step!.undo, null)
+    applyStepOps(ctx(), present(answer.step).undo, null)
     expect(made.every((m) => !live(m.id))).toBe(true)
-    applyStepOps(ctx(), answer.step!.redo, 'Claude')
+    applyStepOps(ctx(), present(answer.step).redo, 'Claude')
     expect(made.every((m) => live(m.id))).toBe(true)
   })
 
   it('puts nodes on a day by its date, making the day, and refuses a date that is none', async () => {
     const { read: onDay } = await call<{ made: Array<{ id: string }> }>('add_nodes', { parent: '2026-09-30', nodes: [{ text: 'On the last of September' }] })
-    expect(parents(onDay.made[0]!.id)).toEqual([DAY])
+    expect(parents(present(onDay.made[0]).id)).toEqual([DAY])
     const { read: newDay } = await call<{ parent: { id: string; text: string }; made: Array<{ id: string }> }>('add_nodes', {
       parent: '2026-10-02',
       nodes: [{ text: 'A new day' }],
     })
     expect(newDay.parent).toEqual({ id: dayBlockId(2026, 10, 2), text: 'Friday, 2 October' })
-    expect(parents(newDay.made[0]!.id)).toEqual([dayBlockId(2026, 10, 2)])
+    expect(parents(present(newDay.made[0]).id)).toEqual([dayBlockId(2026, 10, 2)])
     const before = blocks()
     await expect(call('add_nodes', { parent: '2026-02-30', nodes: [{ text: 'Nowhere' }] })).rejects.toThrow(
       '“2026-02-30” is no date in the Calendar: write YYYY-MM-DD.',
@@ -188,9 +188,9 @@ describe('a connection', () => {
     expect(page.task).toBe('open')
     expect(page.properties['status']).toEqual(['Todo'])
     expect(page.properties['director']).toEqual([{ node: PERSON, text: 'Ana' }])
-    applyStepOps(ctx(), answer.step!.undo, null)
+    applyStepOps(ctx(), present(answer.step).undo, null)
     expect([task, place, hall].some(live)).toBe(false)
-    applyStepOps(ctx(), answer.step!.redo, 'Claude')
+    applyStepOps(ctx(), present(answer.step).redo, 'Claude')
     expect([task, place, hall].every(live)).toBe(true)
 
     const before = blocks()
@@ -234,11 +234,11 @@ describe('a connection', () => {
   })
 
   it('counts a node whose whole text is one link as a place of the linked node, as the guide says', async () => {
-    const before = batchPlaceCounts(ctx(), [SHARED]).get(SHARED)!.places
+    const before = present(batchPlaceCounts(ctx(), [SHARED]).get(SHARED)).places
     const { read } = await call<{ made: Array<{ id: string }> }>('add_nodes', { parent: HOME, nodes: [{ text: `[[id:${SHARED}][A shared node]]` }] })
-    expect(batchPlaceCounts(ctx(), [SHARED]).get(SHARED)!.places).toBe(before + 1)
+    expect(present(batchPlaceCounts(ctx(), [SHARED]).get(SHARED)).places).toBe(before + 1)
     const { read: refs } = await call<{ mentions: Array<{ id: string }> }>('references', { id: SHARED })
-    expect(refs.mentions.map((m) => m.id)).toContain(read.made[0]!.id)
+    expect(refs.mentions.map((m) => m.id)).toContain(present(read.made[0]).id)
   })
 
   it('makes a node whose whole text is one link to a node in another place a place of that node, undone as one', async () => {
@@ -262,7 +262,7 @@ describe('a connection', () => {
       again.close()
       rmSync(againDir, { recursive: true, force: true })
     }
-    applyStepOps(ctx(), answer.step!.undo, null)
+    applyStepOps(ctx(), present(answer.step).undo, null)
     expect(parents(PERSON)).not.toContain(PROJECT)
     expect(blocks()).toBe(before)
   })
@@ -270,9 +270,9 @@ describe('a connection', () => {
   it('keeps a node whose whole text is one link to a node in no other place a node holding the link', async () => {
     db.prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?').run(SHARED, HOME)
     const { read } = await call<{ made: Array<{ id: string }> }>('add_nodes', { parent: PROJECT, nodes: [{ text: `[[id:${SHARED}][A shared node]]` }] })
-    expect(read.made[0]!.id).not.toBe(SHARED)
-    expect(text(read.made[0]!.id)).toBe(`[[id:${SHARED}][A shared node]]`)
-    expect(parents(read.made[0]!.id)).toEqual([PROJECT])
+    expect(present(read.made[0]).id).not.toBe(SHARED)
+    expect(text(present(read.made[0]).id)).toBe(`[[id:${SHARED}][A shared node]]`)
+    expect(parents(present(read.made[0]).id)).toEqual([PROJECT])
   })
 
   it('lists the tags and the properties, with what each gives', async () => {
@@ -318,9 +318,9 @@ describe('a connection', () => {
     })
     expect(read.rows.map((r) => r.id)).toEqual([WRITE])
     expect(read.total).toBe(1)
-    applyStepOps(ctx(), answer.step!.undo, null)
+    applyStepOps(ctx(), present(answer.step).undo, null)
     expect(db.prepare('SELECT 1 FROM block_search_queries WHERE block_id = ?').get(read.id)).toBeUndefined()
-    applyStepOps(ctx(), answer.step!.redo, 'Claude')
+    applyStepOps(ctx(), present(answer.step).redo, 'Claude')
     expect(getSearchQuery(ctx(), read.id)).toEqual(stored)
 
     const before = blocks()
@@ -349,7 +349,7 @@ describe('a connection', () => {
   it('edits a search, its undo putting the old one back, and refuses a node that is no search node', async () => {
     const { answer } = await call('edit_search_node', { id: SEARCH, query: { kind: 'task', state: 'any' } })
     expect(getSearchQuery(ctx(), SEARCH)).toEqual({ filter: { kind: 'task', state: 'any' } })
-    applyStepOps(ctx(), answer.step!.undo, null)
+    applyStepOps(ctx(), present(answer.step).undo, null)
     expect(getSearchQuery(ctx(), SEARCH)).toEqual({ filter: { kind: 'relation', target: PROJECT } })
     await expect(call('edit_search_node', { id: PROJECT, query: { kind: 'task', state: 'any' } })).rejects.toThrow('is no search node')
   })
@@ -358,22 +358,22 @@ describe('a connection', () => {
     const { answer } = await call('edit_node', { id: STEP, text: 'A step, said better' })
     expect(text(STEP)).toBe('A step, said better')
     expect(db.prepare('SELECT changed_by FROM blocks WHERE id = ?').pluck().get(STEP)).toBe('Claude')
-    applyStepOps(ctx(), answer.step!.undo, null)
+    applyStepOps(ctx(), present(answer.step).undo, null)
     expect(text(STEP)).toBe('A step')
   })
 
   it('ticks, moves and deletes, each undone exactly', async () => {
     const { answer: tick } = await call('tick', { id: STEP })
     expect(db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(STEP)).toBe('done')
-    applyStepOps(ctx(), tick.step!.undo, null)
+    applyStepOps(ctx(), present(tick.step).undo, null)
     expect(db.prepare('SELECT task_state FROM blocks WHERE id = ?').pluck().get(STEP)).toBeNull()
     const { answer: move } = await call('move_node', { id: STEP, to: HOME })
     expect(parents(STEP)).toContain(HOME)
-    applyStepOps(ctx(), move.step!.undo, null)
+    applyStepOps(ctx(), present(move.step).undo, null)
     expect(parents(STEP)).toEqual([PROJECT])
     const { answer: trash } = await call('delete_node', { id: STEP })
     expect(live(STEP)).toBe(false)
-    applyStepOps(ctx(), trash.step!.undo, null)
+    applyStepOps(ctx(), present(trash.step).undo, null)
     expect(live(STEP)).toBe(true)
   })
 
@@ -424,7 +424,7 @@ describe('a connection', () => {
     const { answer } = await call('delete_node', { id: block.id })
     expect(live(block.id)).toBe(false)
     expect(db.prepare('SELECT 1 FROM trash WHERE block_id = ?').get(block.id)).toBeUndefined()
-    applyStepOps(ctx(), answer.step!.undo, null)
+    applyStepOps(ctx(), present(answer.step).undo, null)
     expect(live(block.id)).toBe(true)
   })
 
@@ -437,7 +437,7 @@ describe('a connection', () => {
         .filter((p) => p !== LIBRARY_BLOCK_ID)
         .sort()
     expect(outside()).toEqual([HOME, PROJECT].sort())
-    applyStepOps(ctx(), answer.step!.undo, null)
+    applyStepOps(ctx(), present(answer.step).undo, null)
     expect(outside()).toEqual([HOME, STEP].sort())
   })
 

@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, present, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import { stripOrgLinks } from './org-links.js'
@@ -213,7 +213,7 @@ describe('convertToClone and the Library', () => {
 describe('movePlacement and cycles', () => {
   // A > B > C, and C cloned under D at the top.
   beforeEach(() => {
-    for (const [id, text] of [['A', 'a'], ['B', 'b'], ['C', 'c'], ['D', 'd']]) insertBlock(id!, text!)
+    for (const [id, text] of [['A', 'a'], ['B', 'b'], ['C', 'c'], ['D', 'd']]) insertBlock(present(id), present(text))
     insertPlacement('pA', 'A', LIBRARY_BLOCK_ID, 'a0', 1)
     insertPlacement('pB', 'B', 'A', 'a0', 2)
     insertPlacement('pC', 'C', 'B', 'a0', 3)

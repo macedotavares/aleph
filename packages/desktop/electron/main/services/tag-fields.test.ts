@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, hostTimeZone } from '@aleph/shared'
+import { generateKeyBetween, hostTimeZone, present } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { markIndexDirty } from '../org-file-state.js'
 import { openWorkspaceIndex, type LaunchPath } from '../open-workspace.js'
@@ -120,7 +120,7 @@ function fields(ctx: Ctx, blockId: string): string[] {
 }
 
 const field = (ctx: Ctx, blockId: string, propertyId: string) =>
-  getBlockProperties(ctx, blockId).find(p => p.propertyId === propertyId)!
+  present(getBlockProperties(ctx, blockId).find(p => p.propertyId === propertyId))
 
 const storedRows = (ctx: Ctx) =>
   ctx.db.prepare('SELECT block_id, property_id FROM block_properties ORDER BY 1, 2').all()
@@ -163,7 +163,7 @@ describe('a block reads its fields from its tags', () => {
     nextOpen(
       (ctx) => {
         const rating = field(ctx, DUNE, RATING)
-        removePropertyValue(ctx, rating.values[0]!.id)
+        removePropertyValue(ctx, present(rating.values[0]).id)
         expect(storedRows(ctx)).toEqual([{ block_id: DUNE, property_id: RATING }])
       },
       (ctx, path) => {

@@ -13,7 +13,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { DAYS_BLOCK_ID, newCaptureDraft, type CaptureDraft } from '@aleph/shared'
+import { DAYS_BLOCK_ID, newCaptureDraft, present, type CaptureDraft } from '@aleph/shared'
 import { getBlock } from './block-reads.js'
 import { getOrCreateDate, getOrCreateToday, peekToday } from './calendar-dates.js'
 import { getBlockTags } from './tag-blocks.js'
@@ -60,7 +60,7 @@ describe('quick capture', () => {
 
   it('lands with its tags, note and checkbox', () =>
     withWorkspace((ctx) => {
-      const row = fileCapture(ctx, draft({ content: 'call Ana', tags: ['idea'], note: 'about the trip', task: 'todo' }))!
+      const row = present(fileCapture(ctx, draft({ content: 'call Ana', tags: ['idea'], note: 'about the trip', task: 'todo' })))
       const block = getBlock(ctx, row.block.id)
       expect(block.content).toBe('call Ana')
       expect(block.note).toBe('about the trip')
@@ -72,7 +72,7 @@ describe('quick capture', () => {
     withWorkspace((ctx) => {
       const row = fileCapture(ctx, draft({ tags: ['idea'] }))
       expect(row).not.toBeNull()
-      expect(getBlockTags(ctx, row!.block.id).map((t) => t.tag)).toEqual(['idea'])
+      expect(getBlockTags(ctx, present(row).block.id).map((t) => t.tag)).toEqual(['idea'])
     }))
 
   it('lands nothing for a blank draft, and makes no day', () =>
@@ -98,7 +98,7 @@ describe('a phone’s capture', () => {
     withWorkspace((ctx) => {
       const { dayId } = getOrCreateDate(ctx, 2026, 10, 18)
       fileCapture(ctx, draft({ content: 'already there' }), landing({ id: 'qc000000-0000-4000-a000-0000000000c0' }))
-      const row = fileCapture(ctx, draft({ content: 'on the train', task: 'todo' }), landing())!
+      const row = present(fileCapture(ctx, draft({ content: 'on the train', task: 'todo' }), landing()))
       expect(row.block.id).toBe(CAPTURED)
       expect(row.placement.parentId).toBe(dayId)
       expect(contents(ctx, dayId)).toEqual(['already there', 'on the train'])
@@ -142,7 +142,7 @@ describe('a phone’s capture', () => {
 
   it('names its tags in Org form, as typing one does, so the heading carries them', () =>
     withWorkspace((ctx) => {
-      const row = fileCapture(ctx, draft({ content: 'Lisbon', tags: ['Trip Ideas', 'idea', ' - '] }), landing())!
+      const row = present(fileCapture(ctx, draft({ content: 'Lisbon', tags: ['Trip Ideas', 'idea', ' - '] }), landing()))
       expect(getBlockTags(ctx, row.block.id).map((t) => t.tag).sort()).toEqual(['idea', 'trip_ideas'])
       expect(serializeWorkspace(ctx.db)).toMatch(/\* Lisbon {2}:(idea:trip_ideas|trip_ideas:idea):\n/)
     }))

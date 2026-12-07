@@ -19,6 +19,7 @@ import type { Ctx } from './context.js'
 import { DATE_FIELD_SQL, DATE_FIRST_DAY_SQL, DATE_LAST_DAY_SQL, DATE_VALUES_COVERING_DAY_SQL } from './date-values.js'
 import { positionAfterLast } from './positions.js'
 import { fieldRowId } from './tag-fields.js'
+import { present } from '@aleph/shared'
 
 let dir: string
 let db: Database
@@ -65,7 +66,7 @@ describe("a day's Date values", () => {
         `${day(a)}/${day(b)}`,
         `${day(a)}T09:00/${day(b)}T17:00`,
       ]
-      addPropertyValue(ctx(), { id: fieldRowId(holder, when), blockId: holder, propertyId: when }, forms[i % 4]!, null)
+      addPropertyValue(ctx(), { id: fieldRowId(holder, when), blockId: holder, propertyId: when }, present(forms[i % 4]), null)
       // Text that looks like a date, and a web link, in a field that holds no dates.
       addPropertyValue(ctx(), { id: fieldRowId(holder, note), blockId: holder, propertyId: note }, i % 2 === 0 ? `${day(a)} notes` : `https://x.test/${day(a)}/a`, null)
     }

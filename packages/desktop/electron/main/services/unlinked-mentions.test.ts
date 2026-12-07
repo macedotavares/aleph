@@ -17,6 +17,7 @@ import type { Ctx } from './context.js'
 import { linkUnlinkedMention } from './mention-links.js'
 import { getUnlinkedMentions, mentionsUnlinked } from './unlinked-mentions.js'
 import { withIndex } from '../../../test-support/with-index.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-29 Tue 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -187,8 +188,8 @@ describe('a row with no link or address takes the index match (EA15b part 10, E8
         const each = rows.filter((id) => mentionsUnlinked(ctx, PORTO, [id]))
         expect([...listed].filter((id) => rows.includes(id)).sort()).toEqual(each.sort())
         // The plain rows are among them.
-        expect(listed.has(rows[0]!)).toBe(true)
-        expect(listed.has(rows[1]!)).toBe(true)
+        expect(listed.has(present(rows[0]))).toBe(true)
+        expect(listed.has(present(rows[1]))).toBe(true)
       })
     })
   }

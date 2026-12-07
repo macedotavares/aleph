@@ -19,7 +19,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { FilterNode, SearchQuery, SemanticHit } from '@aleph/shared'
+import { present, type FilterNode, type SearchQuery, type SemanticHit } from '@aleph/shared'
 import { DETAIL, DIRECTOR, DONE, HOME, MENTION, NOTE_TAG, PERSON, PROJECT, SOURCE, STATUS, STEP, TODO, seeded, walkOps } from '../../../test-support/writer-workspace.js'
 import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { ChangeSets, type ChangeSetBody } from '../change-sets.js'
@@ -184,11 +184,11 @@ function session(): {
   PART_OF = createPropertyDefinition(ctx, 'part of', 'node', false).id
   updatePropertyDefinition(ctx, PART_OF, { partOf: true })
   const parts = ['A whole', 'A part', 'A part of a part', 'A last part'].map((text) => createBlock(ctx, text, null, HOME, positionAfterLast(db, HOME)).block.id)
-  for (let i = 1; i < parts.length; i++) partOfValue(ctx, parts[i]!, parts[i - 1]!)
+  for (let i = 1; i < parts.length; i++) partOfValue(ctx, present(parts[i]), present(parts[i - 1]))
   const queries: typeof QUERIES = [
     ...QUERIES,
-    ['part of the whole', { kind: 'relation', relation: 'part-of', target: parts[0]! }],
-    ['a direct part of the part', { kind: 'relation', relation: 'part-of', target: parts[1]!, depth: 1 }, 2],
+    ['part of the whole', { kind: 'relation', relation: 'part-of', target: present(parts[0]) }],
+    ['a direct part of the part', { kind: 'relation', relation: 'part-of', target: present(parts[1]), depth: 1 }, 2],
   ]
   const nodes = queries.map(([name, filter, limit, under]): [string, string, SearchQuery] => {
     const parent = under ?? HOME
@@ -312,7 +312,7 @@ describe('a search node\'s kept results', () => {
     }
     try {
       createBlock(ctx, 'One more', null, HOME, positionAfterLast(db, HOME))
-      searches.take(ctx, changes.drain()!)
+      searches.take(ctx, present(changes.drain()))
     } finally {
       proto.all = all
     }
@@ -365,7 +365,7 @@ describe('a search node\'s kept results', () => {
     for (const [, id, query] of nodes) await executeSearchQuery(ctx, id, query)
     const clock = nodes.filter(([name]) => name === 'edited this week').map(([, id]) => id)
     expect(clock).toHaveLength(1)
-    expect(ctx.searches!.midnight()).toEqual(clock)
+    expect(present(ctx.searches).midnight()).toEqual(clock)
   })
 
   // A reload of many headings lands in slices (EA15b part 4, step 7): each

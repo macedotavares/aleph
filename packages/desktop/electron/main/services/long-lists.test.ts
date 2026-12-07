@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import { generateKeyBetween, TAGS_BLOCK_ID } from '@aleph/shared'
+import { generateKeyBetween, present, TAGS_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import { deleteTag } from './tag-edits.js'
@@ -67,7 +67,7 @@ describe('a list past 32,766 rows', () => {
     const parent = longList(ROWS)
     const rows = getChildren(ctx, parent)
     expect(rows).toHaveLength(ROWS)
-    expect(rows[ROWS - 1]!.block.content).toBe(`row ${ROWS - 1}`)
+    expect(present(rows[ROWS - 1]).block.content).toBe(`row ${ROWS - 1}`)
     expect(rows.every((row) => row.isClone === false)).toBe(true)
   }, SLOW)
 

@@ -33,6 +33,7 @@ import { getChildren } from './child-rows.js'
 import { isClonePlacement, linkRowCloneOf } from './complete-rows.js'
 import { buildAncestorPaths } from './ancestor-paths.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-27 Sun 09:00]'
 const ROOT = '00000000-0000-0000-0000-000000000001'
@@ -289,7 +290,7 @@ describe('a listing', () => {
   it("follows the node: Alice, in two places, draws as a clone in a tag's page; Carol, in one, doesn't", () => {
     withCtx(ctx => {
       const rows = readTaggedWindow(ctx, 'person', 0, 200).rows
-      const alice = rows.find(r => r.block.id === ALICE)!
+      const alice = present(rows.find(r => r.block.id === ALICE))
       expect(alice.placement.parentId).toBe(LIBRARY)
       expect(alice.isClone).toBe(true)
       expect(rows.find(r => r.block.id === CAROL)?.isClone).toBe(false)
@@ -328,7 +329,7 @@ describe('a row made with @', () => {
       const id = idOf(ctx, 'Zeferino')
       expect(inLibrary(ctx, id)).toBe(true)
       expect(placementUnder(ctx, id, HOME)).toBeUndefined()
-      const link = getChildren(ctx, HOME).find(c => c.block.content === `[[id:${id}][Zeferino]]`)!
+      const link = present(getChildren(ctx, HOME).find(c => c.block.content === `[[id:${id}][Zeferino]]`))
       expect(getChildren(ctx, link.block.id).map(c => c.block.content)).toEqual(['his own row'])
       expect(getChildren(ctx, id)).toEqual([])
     }, text.text)
