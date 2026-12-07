@@ -9,7 +9,7 @@
 // searches them as Cmd+F searches the workspace.
 
 import type { BlockWithPlacement } from '@aleph/shared'
-import { recentBlocks } from './blocks.js'
+import { recentBlocks } from './block-search.js'
 import type { Ctx } from './context.js'
 import { searchAll } from './global-search.js'
 import { heldBy, readTrailGraph } from './trail-graph.js'

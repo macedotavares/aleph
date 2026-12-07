@@ -12,6 +12,8 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as blockSearch from '../services/block-search.js'
+import * as resultRows from '../services/result-rows.js'
 import * as mentionLinks from '../services/mention-links.js'
 import * as dayRows from '../services/day-rows.js'
 import * as takeAway from '../services/take-away.js'
@@ -159,8 +161,8 @@ const UNCHECKED: Record<string, Handler> = {
   undo_tag_task: (c, x) => tagTasks.undoTagTask(c, a(x, 'tagId'), a(x, 'receipt')),
   restore_task_fields: (c, x) => tagTasks.restoreTaskFields(c, a(x, 'snapshots')),
   undo_repeat: (c, x) => taskRepeat.undoRepeat(c, a(x, 'receipt')),
-  search_blocks: (c, x) => blocks.searchBlocks(c, a(x, 'query')),
-  recent_blocks: (c) => blocks.recentBlocks(c),
+  search_blocks: (c, x) => blockSearch.searchBlocks(c, a(x, 'query')),
+  recent_blocks: (c) => blockSearch.recentBlocks(c),
   find_property_owner: (c, x) => blocks.findPropertyOwner(c, a(x, 'blockId')),
   read_entries_windows: (c, x) => entriesWindow.readEntriesWindowsKept(c, a(x, 'reads')),
   search_tags: (c, x) => blocks.searchTags(c, a(x, 'query')),
@@ -202,7 +204,7 @@ const UNCHECKED: Record<string, Handler> = {
   unhide_block_field: (c, x) => blocks.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt')),
   reorder_property_values: (c, x) =>
     blocks.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')),
-  get_block_row: (c, x) => blocks.getBlockRow(c, a(x, 'blockId')),
+  get_block_row: (c, x) => resultRows.getBlockRow(c, a(x, 'blockId')),
   get_property_value_counts: (c, x) => search.getPropertyValueCounts(c, a(x, 'propertyId')),
   get_property_value_suggestions: (c, x) =>
     blocks.getPropertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),

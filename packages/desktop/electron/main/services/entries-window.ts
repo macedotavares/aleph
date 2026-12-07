@@ -6,7 +6,7 @@
 // entry, and builds rows for those on screen alone.
 
 import type { BlockReferences, EntriesList, EntriesWindowRead, InverseRelation, ListWindow, ReferenceEntry, UnlinkedMentions } from '@aleph/shared'
-import { readTaggedWindow } from './blocks.js'
+import { readTaggedWindow } from './tagged-window.js'
 import type { Ctx } from './context.js'
 import { holdersReady } from './holders-kept.js'
 import { unlinkedReady } from './unlinked-kept.js'

@@ -11,6 +11,9 @@ import { statement } from '../db/statements.js'
 /** The columns a place reads (The rule, 3): the pickers the text and other names, Cmd+F and search nodes the note too; `names` alone, a node's other names. */
 export type SearchScope = 'text' | 'names' | 'text names' | 'text names note'
 
+/** What a picker reads (S5, The rule 3): a row's text and its other names. */
+export const PICKER_SCOPE = 'text names' as const
+
 /** FTS5 quotes a word so it matches as written. */
 export function ftsQuote(word: string): string {
   return `"${word.replaceAll('"', '""')}"`

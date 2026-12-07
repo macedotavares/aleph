@@ -27,7 +27,7 @@ import {
   type SemanticHit,
 } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { notDateOrNumberValue, searchRowsFor } from './blocks.js'
+import { notDateOrNumberValue, searchRowsFor } from './block-search.js'
 import { CALENDAR_BLOCK_IDS_SQL } from './calendar-blocks.js'
 import { readNames } from './names.js'
 import { insideQuery, matchQuery, nearQuery, runQuery, startsQuery, type SearchScope } from './search-match.js'

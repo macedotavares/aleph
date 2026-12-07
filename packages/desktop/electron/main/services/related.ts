@@ -29,7 +29,7 @@
 
 import { ANCHOR_BLOCK_IDS, LIBRARY_BLOCK_ID, RELATED_CONFIG, plainInline, type ReferenceEntry, type RelatedBlocks, type RelatedTunables } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { getBlockRows } from './blocks.js'
+import { getBlockRows } from './result-rows.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { extractInlineLinkTargets, renderInlineLinks } from './graph.js'
 import { fieldAboveArm, fieldHolders, rowsAboveArm } from './node-places.js'

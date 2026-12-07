@@ -52,7 +52,6 @@ import {
   addTagProperty,
   createBlock,
   getBlockProperties,
-  readTaggedWindow,
   getOrCreateDate,
   getPropertyDefinitions,
   addPropertyValue,
@@ -67,6 +66,7 @@ import {
   updatePropertyDefinition,
   updateTagPropertyRequired,
 } from './services/blocks.js'
+import { readTaggedWindow } from './services/tagged-window.js'
 import { getBlockReferences, getChildrenOf, getInverseRelations, movePlacement } from './services/placements.js'
 import { readTrashWindows } from './services/trash-view.js'
 import { listTagColors } from './services/tag-colors.js'

@@ -17,19 +17,15 @@ import { pluckGet, rawAll } from './sql-rows.js'
 import { rewriteSavedQueries, filterNamesField } from './query-rewrite.js'
 export { rewriteFilterField } from './query-rewrite.js'
 import { runSteps, type WriteSteps } from './write-line.js'
-import { tagCarrierCounts } from './kept-counts.js'
 import type {
   AddedTag,
   HiddenBlockField,
-  AncestorEntry,
   Block,
   BlockProperty,
   BlockTag,
   BlockWithPlacement,
   CalendarPath,
-  ValueHolder,
   MissingRequiredProp,
-  Placement,
   PrimitiveType,
   ContentKind,
   PropertyDefinition,
@@ -38,8 +34,6 @@ import type {
   PropertyValue,
   ReboundValue,
   ValuesMode,
-  ReferenceEntry,
-  ListWindow,
   TagSchemaProperty,
   TagUsage,
   DeletedTag,
@@ -54,8 +48,6 @@ import type {
 import { tagSettingsByField } from './tag-field-settings.js'
 import {
   DAYS_BLOCK_ID,
-  FAVORITES_BLOCK_ID,
-  LIBRARY_BLOCK_ID,
   FIELDS_KIND,
   OPTIONS_KIND,
   PROPERTIES_BLOCK_ID,
@@ -65,7 +57,7 @@ import {
   indexToKey,
   normalizeNote,
 } from '@aleph/org'
-import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, matchesWords, rankByWords, searchWords, startsWithWords, typedWords, wordMatchOf, type Typed, dayHeading, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
+import { ANCHOR_BLOCK_IDS, newBlockId, yearBlockId, monthBlockId, dayBlockId, CODE_KIND, QUOTE_KIND, TRAIL_KIND, WordMatch, canonicalTagName, rankByWords, searchWords, typedWords, wordMatchOf, dayHeading, formatRepeater, liveVariablesFor, monthHeading, optionsApply, parseOrgDate, readDayHeading, readMonthHeading, readValuesMode, readYearHeading, repeaterOf, type SystemVariableId, zonedInstant } from '@aleph/shared'
 import { notCode } from './code-blocks.js'
 import { deferLabels, keepRelabelReceipt, relabelRename, takeDeferredLabels } from './labels.js'
 import { copyTrailQuestion } from './trail-question.js'
@@ -73,29 +65,22 @@ import { readNames } from './names.js'
 import { getBlockView } from './views.js'
 import { applyFieldDefaults } from './field-defaults.js'
 import { fillFromParent } from './field-from-parent.js'
-import { insideQuery, matchQuery, nearQuery, startsQuery } from './search-match.js'
-import { denser, walkNewest } from './newest-walk.js'
-import { blockLabel } from './code-blocks.js'
+import { PICKER_SCOPE, matchQuery } from './search-match.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { joinTag } from './tag-join.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { batchPlaceCounts } from './clone-rule.js'
 import {
-  batchCountBlockMentions,
   batchTaggedCounts,
   batchUnlistedPlacements,
-  buildAncestorPaths,
-  completeRows,
-  pathParentId,
   countBlockMentions,
   stripOrgLinks,
 } from './placements.js'
 import { isSchemaBlock } from './schema-blocks.js'
-import { CALENDAR_BLOCK_IDS_SQL, assertNotIntoCalendar, calendarBlockSql, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
-import { planning } from './candidates.js'
+import { assertNotIntoCalendar, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
 import { repeatTask } from './task-repeat.js'
-import { assertNotIntoLibrary, liveAmong, reconcileLibraryFiling, reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
+import { assertNotIntoLibrary, reconcileLibraryFiling, reconcileLibraryFilingOf, valueTargets } from './library-filing.js'
 import { settleTrashHeld } from './trash-held.js'
 import { assertDefinitionNameFree, ensureDefinitionRow } from './properties-anchor.js'
 import { positionAfterLast, positionBeforeFirst } from './positions.js'
@@ -118,7 +103,7 @@ import {
   writeBox,
 } from './tag-tasks.js'
 import { sourceOf } from './node-sources.js'
-import { fieldCount, fieldCountSql, firstLiveFieldHolder, inFieldSql } from './node-places.js'
+import { fieldCount, firstLiveFieldHolder } from './node-places.js'
 import { readIndexZone } from '../org-file-state.js'
 import { asRelabel } from '../db/relabel.js'
 
@@ -831,576 +816,6 @@ export function deleteTagSteps(ctx: Ctx, tag: string, rows: number = STEP_ROWS):
 }
 
 /**
- * The row shape every mention / global-search hit is built from. Kept as one
- * string because `canonicalizeSearchHits` re-runs it for canonical blocks the
- * FTS match didn't reach, and two drifting copies would give the picker rows
- * with different columns.
- *
- * The LEFT JOIN picks the canonical placement (Library wins, else oldest) so
- * orphan blocks — most importantly property-value blocks that intentionally
- * have no placement — still surface. NULL placement fields are coerced to
- * safe defaults; the mention-insertion path only reads `block.id`, so
- * synthetic placement metadata is harmless.
- *
- * A pin in Favorites comes last: it is a bookmark, never where the node
- * lives, and a result or a mention suggestion showed a pinned node at its
- * pin (TASKS.md, 2026-09-30). Placements loaded together share one time, so
- * "oldest" alone left that to chance.
- */
-const SEARCH_ROW_SELECT = `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                COALESCE(p.id, '') AS p_id,
-                b.id AS p_block_id,
-                p.parent_id,
-                COALESCE(p.position, '') AS p_position,
-                COALESCE(p.created_at, b.created_at) AS p_created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                ${fieldCountSql('b.id')} AS prop_value_refs,
-                b.kind, b.task_state, b.note, b.code_header, b.template_tag, b.clip_place, b.clip_document
-         FROM blocks b
-         LEFT JOIN placements p ON p.id = (
-             SELECT id FROM placements
-             WHERE block_id = b.id
-             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
-             LIMIT 1
-         )`
-
-/**
- * The block of a row whose first thirteen columns are `SEARCH_ROW_SELECT`'s
- * (a search's hit, a row of a tag's listing): its id, text, type, kind and
- * times.
- */
-function blockOfRow(row: unknown[]): Block {
-  return {
-    id: row[0] as string,
-    content: row[1] as string,
-    type: row[2] as ContentKind | null,
-    kind: row[12] as Block['kind'],
-    createdAt: row[3] as number,
-    updatedAt: row[4] as number,
-  }
-}
-
-/** The placement of such a row, columns 5 to 9. Neither list reaches the reify rule. */
-function placementOfRow(row: unknown[]): Placement {
-  return {
-    id: row[5] as string,
-    blockId: row[6] as string,
-    parentId: row[7] as string | null,
-    position: row[8] as string,
-    createdAt: row[9] as number,
-    isReference: false,
-  }
-}
-
-function toSearchItem(row: unknown[]): BlockWithPlacement {
-  const placementCount = row[10] as number
-  const propValueRefs = row[11] as number
-  const block = blockOfRow(row)
-  // What shapes the row's box comes with the row, as `toBlock` carries it,
-  // so a result paints whole: its box waited on the live block's read, and
-  // a search node's tasks grew their checkboxes a frame late (TASKS.md,
-  // 2026-10-09).
-  const task = row[13]
-  if (task === 'todo' || task === 'done') block.task = task
-  const note = row[14]
-  if (typeof note === 'string' && note !== '') block.note = note
-  const header = row[15]
-  if (typeof header === 'string' && header !== '') block.codeHeader = header
-  const templateTag = row[16]
-  if (typeof templateTag === 'string') block.templateTag = templateTag
-  // And a clipping's place (MD2) and its PDF (MD2b), so the quote's mark paints with them.
-  const place = row[17]
-  if (typeof place === 'string' && place !== '') block.clipPlace = place
-  const document = row[18]
-  if (typeof document === 'string' && document !== '') block.clipDocument = document
-  return {
-    block,
-    placement: placementOfRow(row),
-    placementCount,
-    propValueRefCount: propValueRefs,
-    referenceCount: placementCount + propValueRefs,
-    tags: [],
-    ancestors: [],
-  }
-}
-
-/**
- * Replace every hit that is a wrapper — a block whose whole content is a link
- * — with the identity it renders, and drop the duplicates that collapse onto.
- *
- * FTS indexes `blocks.content`, and a wrapper's content carries the
- * canonical's label verbatim, so searching "lara" returns the canonical block
- * AND every wrapper of it. `SuggestionRow` renders all of them as the same
- * plain text, so the list shows one name several times with no way to tell
- * which row is the thing itself. Picking a wrapper writes a link to a
- * rendering, which is how a clone of a clone gets made. See ./canonical.ts.
- *
- * A wrapper whose chain has no canonical at the end of it (a cycle) resolves
- * to itself and stays in the list — an already-damaged node stays findable.
- */
-function canonicalizeSearchHits(
-  ctx: Ctx,
-  hits: BlockWithPlacement[],
-): BlockWithPlacement[] {
-  const { db } = ctx
-  const canonicalOf = new Map<string, string>()
-  const needed: string[] = []
-  for (const hit of hits) {
-    const canonical = resolveCanonicalTarget(db, hit.block.id)
-    canonicalOf.set(hit.block.id, canonical)
-    if (canonical !== hit.block.id) needed.push(canonical)
-  }
-  if (needed.length === 0) return hits
-
-  // One extra query for the canonicals the match itself didn't reach.
-  const byId = new Map<string, BlockWithPlacement>()
-  const placeholders = needed.map(() => '?').join(',')
-  const rows = rawAll(
-    db,
-    `${SEARCH_ROW_SELECT} WHERE b.id IN (${placeholders}) ` +
-      'AND b.id NOT IN (SELECT block_id FROM trash)',
-    LIBRARY_BLOCK_ID,
-    ...needed,
-  )
-  for (const row of rows) {
-    const item = toSearchItem(row)
-    byId.set(item.block.id, item)
-  }
-
-  const seen = new Set<string>()
-  const out: BlockWithPlacement[] = []
-  for (const hit of hits) {
-    const canonical = canonicalOf.get(hit.block.id) ?? hit.block.id
-    if (seen.has(canonical)) continue
-    seen.add(canonical)
-    out.push(canonical === hit.block.id ? hit : byId.get(canonical) ?? hit)
-  }
-  return out
-}
-
-/**
- * `alias` is no Date or Number field's value with no place in the outline:
- * such a block is a value, never a node to link, and the pickers leave it
- * out (Miguel's answer of 2026-10-15).
- */
-export function notDateOrNumberValue(alias: string): string {
-  // Asked of the block at hand, by its values (EA5): read as the set of
-  // every such value, it read every value at each keystroke.
-  return (
-    `(NOT EXISTS (SELECT 1 FROM block_property_values dv ` +
-    `JOIN block_properties dbp ON dbp.id = dv.property_id ` +
-    `JOIN property_definitions dpd ON dpd.id = dbp.property_id ` +
-    `WHERE dv.ref_block_id = ${alias}.id AND dpd.type IN ('date', 'number')) ` +
-    `OR EXISTS (SELECT 1 FROM placements dp WHERE dp.block_id = ${alias}.id))`
-  )
-}
-
-export function searchBlocks(ctx: Ctx, query: string): BlockWithPlacement[] {
-  const { db } = ctx
-
-  // The calendar's years, months and days are left out: their headings
-  // carry weekday and month names ("@mon" would list every Monday), and a
-  // date comes in through the @ menu's date row, which finds its day
-  // (docs/plans/datetree-names.md). So are the Date and Number fields'
-  // values (`<2026-09-21 Mon>`, `12`), for the same words and digits.
-
-  // The search rule (S5, docs/plans/s5-one-search.md): every word typed
-  // starts one of the row's words, or is one of its forms, in any order,
-  // read from its text as it shows and its other names. The index holds a
-  // link by its label, so "pedido da marta" finds "pedido da [[id:…][Marta
-  // Miranda]]" (your Move to… of 2026-10-27).
-  const typed = typedWords(query)
-  const match = matchQuery(typed, PICKER_SCOPE)
-  if (match === null) return []
-  // The blocks whose text starts with what was typed.
-  const starts = startsQuery(typed.words)!
-
-  // The 40 the list draws from: twice the rows listed, as the block named
-  // what was typed goes first (below). Those whose text starts with what was
-  // typed come first, so the block named it stays however many newer rows
-  // hold its words apart; then the ones changed last.
-  const hitIds = pickerHits(ctx, typed, match, starts, tagsNamed(db, query))
-  const rank = new Map(hitIds.map((hit, i) => [hit, i]))
-  const rows = rawAll(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, LIBRARY_BLOCK_ID, JSON.stringify(hitIds)).sort((a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!)
-  const merged = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
-
-  // A node one of whose other names holds what was typed, where its own
-  // name doesn't (docs/plans/other-names.md): the @ menu lists a row for
-  // each such name. A node whose own name matches is one row (Miguel's
-  // answer of 2026-10-22).
-  const aliases = new Map(
-    (db
-      .prepare('SELECT id, aliases FROM blocks WHERE aliases IS NOT NULL AND id IN (SELECT value FROM json_each(?))')
-      .all(JSON.stringify(merged.map((h) => h.block.id))) as Array<{ id: string; aliases: string }>)
-      .map((r) => [r.id, readNames(r.aliases)]),
-  )
-  const ownWords = (h: BlockWithPlacement) => searchWords(blockLabel(h.block.content, h.block.kind))
-  // The block named what was typed, whole, or one of whose other names is,
-  // leads; the rest keep their order by date (Miguel's look of 2026-10-10:
-  // "Marta Pereira" sat under two tasks edited later that mention her).
-  const exact = (h: BlockWithPlacement) =>
-    wordMatchOf(ownWords(h), typed) === WordMatch.Exactly ||
-    (aliases.get(h.block.id)?.some((name) => wordMatchOf(searchWords(name), typed) === WordMatch.Exactly) ?? false)
-  const ordered = [...merged.filter(exact), ...merged.filter((h) => !exact(h))]
-  const items = decorateSearchItems(ctx, ordered.slice(0, PICKER_ROWS))
-  for (const item of items) {
-    const names = (aliases.get(item.block.id) ?? []).filter((name) => wordMatchOf(searchWords(name), typed) !== null)
-    if (names.length > 0 && wordMatchOf(ownWords(item), typed) === null) item.matchedNames = names
-  }
-  return items.length < PICKER_ROWS ? [...items, ...nearPickerRows(ctx, typed, items, PICKER_ROWS - items.length)] : items
-}
-
-/** How many rows a picker lists. */
-const PICKER_ROWS = 20
-
-/**
- * A picker with room left takes the rows what was typed may have meant
- * (S5, docs/plans/s5-one-search.md, The rule 5; your answer of 2026-10-27):
- * a typed word no row holds finds its typo's neighbours, or else the words
- * holding it inside them, and a typed word every row holds finds those
- * holding it inside a longer word too. Newest first, after the rest, each
- * marked `near`: the picker lists them under a label, and Enter alone never
- * picks one. None when the index lists more such rows than a walk would
- * read: a word that common inside others names nothing.
- */
-function nearPickerRows(ctx: Ctx, typed: Typed, listed: readonly BlockWithPlacement[], room: number): BlockWithPlacement[] {
-  const { db } = ctx
-  const typo = nearQuery(db, typed, PICKER_SCOPE)
-  const query = typo?.query ?? insideQuery(db, typed, PICKER_SCOPE)
-  if (query === null || denser(db, query, planning.lookupCap(db, PICKER_HITS))) return []
-  const ids = db
-    .prepare(
-      `SELECT b.id FROM search_words f CROSS JOIN blocks b ON b.rowid = f.rowid
-        WHERE search_words MATCH ? AND ${PICKER_LISTS_SQL('b')} AND b.id NOT IN (SELECT value FROM json_each(?))
-        ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${room * 2}`,
-    )
-    .pluck()
-    .all(query, JSON.stringify(listed.map((h) => h.block.id))) as string[]
-  if (ids.length === 0) return []
-  const rank = new Map(ids.map((id, i) => [id, i]))
-  const rows = rawAll(db, `${SEARCH_ROW_SELECT} WHERE b.id IN (SELECT value FROM json_each(?))`, LIBRARY_BLOCK_ID, JSON.stringify(ids))
-    .sort((a, b) => rank.get(a[0] as string)! - rank.get(b[0] as string)!)
-  const shown = new Set(listed.map((h) => h.block.id))
-  const near = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem))).filter((h) => !shown.has(h.block.id))
-  return decorateSearchItems(ctx, near.slice(0, room)).map((h) => ({ ...h, near: [...(typo?.near ?? [])] }))
-}
-
-/** What a picker reads (S5, The rule 3): a row's text and its other names. */
-const PICKER_SCOPE = 'text names' as const
-
-/**
- * The tags whose name the rule finds what was typed in, by the match
- * alone: a tag picker creates what was typed on Enter, so it lists no tag
- * a typo would find. Their names read off the index on `block_tags(tag)`
- * one at a time, as a tag needs no block under Tags to be carried.
- */
-function tagsNamed(db: Database, query: string): string[] {
-  const names = statement(
-    db,
-    `WITH RECURSIVE names(tag) AS (
-       SELECT MIN(tag) FROM block_tags
-       UNION ALL SELECT (SELECT MIN(tag) FROM block_tags WHERE tag > names.tag) FROM names WHERE names.tag IS NOT NULL
-     )
-     SELECT tag FROM names WHERE tag IS NOT NULL`,
-    { pluck: true },
-  ).all() as string[]
-  return rankByWords(names, query, (t) => t.replace(/_/g, ' '), 0).map((r) => r.item)
-}
-
-/** How many rows a picker draws its list from. */
-const PICKER_HITS = 40
-
-/** What a picker leaves out: the trash, the calendar's years, months and days, the Date and Number values. */
-const PICKER_LISTS_SQL = (b: string) =>
-  `${b}.id NOT IN (SELECT block_id FROM trash) AND ${b}.id NOT IN (${CALENDAR_BLOCK_IDS_SQL}) AND ${notDateOrNumberValue(b)}`
-
-/**
- * A picker's 40: the rows whose text starts with what was typed, newest
- * first, then the rest the words find, or that carry a tag `tags` names,
- * newest first. Each kind is read from the index's list while it holds
- * fewer rows than a walk would read (EA5's `lookupCap`), and else by
- * walking the rows newest first, each tested by the rule, until the 40 are
- * found: one letter matched half the workspace, which the list read and
- * sorted at each keystroke (E19, docs/plans/s5-one-search.md).
- */
-function pickerHits(ctx: Ctx, typed: Typed, match: string, starts: string, tags: readonly string[]): string[] {
-  const { db } = ctx
-  const cap = planning.lookupCap(db, PICKER_HITS)
-  const listed = (query: string, skip: readonly string[]) =>
-    db
-      .prepare(
-        `SELECT b.id FROM search_words f CROSS JOIN blocks b ON b.rowid = f.rowid
-          WHERE search_words MATCH ? AND ${PICKER_LISTS_SQL('b')} AND b.id NOT IN (SELECT value FROM json_each(?))
-          ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${PICKER_HITS}`,
-      )
-      .pluck()
-      .all(query, JSON.stringify(skip)) as string[]
-  // Of the rows a walk's page takes, those a picker lists: no calendar year,
-  // month or day, no Date or Number value, asked of those rows alone.
-  const listable = (ids: string[]) =>
-    new Set(
-      statement(
-        db,
-        `SELECT b.id FROM blocks b WHERE b.id IN (SELECT value FROM json_each(?)) AND NOT ${calendarBlockSql('b.id')} AND ${notDateOrNumberValue('b')}`,
-        { pluck: true },
-      ).all(JSON.stringify(ids)) as string[],
-    )
-
-  const first = denser(db, starts, cap)
-    ? walkNewest(db, (r) => startsWithWords(r.text, typed.words), PICKER_HITS, cap, { listable })
-    : null
-  const startsFirst = first?.map((r) => r.id) ?? listed(starts, [])
-  if (startsFirst.length >= PICKER_HITS) return startsFirst
-  const held = new Set(startsFirst)
-  const want = PICKER_HITS - held.size
-
-  if (denser(db, match, cap)) {
-    const carried = new Set(carriersOf(db, tags))
-    const rest = walkNewest(db, (r) => carried.has(r.id) || matchesWords([...r.text, ...r.names], typed), want, cap, {
-      skip: held,
-      listable,
-    })
-    if (rest !== null) return [...startsFirst, ...rest.map((r) => r.id)]
-  }
-  // The words' rows and the tags' carriers, newest first, as one list.
-  const byWords = listed(match, [...held])
-  const byTags = tags.length === 0
-    ? []
-    : (db
-        .prepare(
-          `SELECT b.id FROM (SELECT DISTINCT block_id AS id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?))) c
-            CROSS JOIN blocks b ON b.id = c.id
-            WHERE ${PICKER_LISTS_SQL('b')} AND b.id NOT IN (SELECT value FROM json_each(?))
-            ORDER BY b.updated_at DESC, b.rowid DESC LIMIT ${PICKER_HITS}`,
-        )
-        .pluck()
-        .all(JSON.stringify(tags), JSON.stringify([...held])) as string[])
-  const order = new Map(
-    (db
-      .prepare('SELECT id, updated_at AS at, rowid FROM blocks WHERE id IN (SELECT value FROM json_each(?))')
-      .all(JSON.stringify([...byWords, ...byTags])) as Array<{ id: string; at: number; rowid: number }>)
-      .map((r) => [r.id, r]),
-  )
-  const rest = [...new Set([...byWords, ...byTags])].sort((a, b) => {
-    const x = order.get(a)!
-    const y = order.get(b)!
-    return y.at - x.at || y.rowid - x.rowid
-  })
-  return [...startsFirst, ...rest.slice(0, want)]
-}
-
-/** The blocks carrying one of `tags`, for the walk's test. */
-function carriersOf(db: Database, tags: readonly string[]): string[] {
-  if (tags.length === 0) return []
-  return db
-    .prepare('SELECT DISTINCT block_id FROM block_tags WHERE tag IN (SELECT value FROM json_each(?))')
-    .pluck()
-    .all(JSON.stringify(tags)) as string[]
-}
-
-/**
- * The search rows of `ids`, in that order, drawn as `searchBlocks` draws
- * them: clones folded into their node, what the outline doesn't hold left
- * out, tags and path filled in. Cmd+F's two groups list their hits through it
- * (docs/plans/s3-search-box.md).
- */
-export function searchRowsFor(ctx: Ctx, ids: readonly string[]): BlockWithPlacement[] {
-  if (ids.length === 0) return []
-  const rows = rawAll(
-    ctx.db,
-    `${SEARCH_ROW_SELECT} WHERE b.id IN (${ids.map(() => '?').join(',')}) ` +
-      'AND b.id NOT IN (SELECT block_id FROM trash)',
-    LIBRARY_BLOCK_ID,
-    ...ids,
-  )
-  const byId = new Map(rows.map((r) => {
-    const item = toSearchItem(r)
-    return [item.block.id, item] as const
-  }))
-  const ordered = ids.map((id) => byId.get(id)).filter((x): x is BlockWithPlacement => x !== undefined)
-  return decorateSearchItems(ctx, inOutline(ctx, canonicalizeSearchHits(ctx, ordered)))
-}
-
-/**
- * The hits the outline holds (`liveAmong`): the rows of a block in the
- * Trash go with it, though the Trash names it alone. Asked after clones
- * fold into their node, so a clone under a trashed block still finds its
- * node where it lives.
- */
-function inOutline(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlacement[] {
-  const live = liveAmong(ctx.db, items.map((i) => i.block.id))
-  return items.filter((i) => live.has(i.block.id))
-}
-
-/**
- * `alias` has no place of its own and is the node of a field's value: its
- * only place is the field (FD5), which a node picker counts as a place, as
- * `liveBlocks` does ("a named entry is where it's named"). `inOutline` then
- * keeps it when its holder is live. `placed` is the alias of the row's
- * chosen placement, null for a block with none.
- */
-const VALUE_NODE_SQL = (alias: string, placed: string) =>
-  `(${placed}.id IS NULL AND ${inFieldSql(`${alias}.id`)})`
-
-/**
- * The blocks edited most recently, for a node picker with nothing typed yet:
- * the search node's node clause and `move to…` open on these. Live, placed
- * blocks with a name, drawn like a search hit, and a field's value that is a
- * node of its own (shown by its field's breadcrumb), Date and Number values
- * too, as nothing is typed to match; anchors, schema blocks and calendar
- * structure are left out.
- */
-export function recentBlocks(ctx: Ctx, limit = 12, within?: ReadonlySet<string>): BlockWithPlacement[] {
-  const { db } = ctx
-  // `within` keeps the list to those blocks (Connect…'s picker).
-  const rows = rawAll(
-    db,
-    `${SEARCH_ROW_SELECT}
-         WHERE b.id NOT IN (SELECT block_id FROM trash)
-         AND TRIM(b.content) <> ''
-         AND (p.parent_id IS NOT NULL OR ${VALUE_NODE_SQL('b', 'p')})
-         ${within === undefined ? '' : 'AND b.id IN (SELECT value FROM json_each(?))'}
-         ORDER BY b.updated_at DESC
-         LIMIT ?`,
-    // Over-fetched: the filters below drop some, and a wrapper collapses
-    // into the block it links to.
-    ...(within === undefined ? [LIBRARY_BLOCK_ID, limit * 4] : [LIBRARY_BLOCK_ID, JSON.stringify([...within]), limit * 4]),
-  )
-  const items = inOutline(ctx, canonicalizeSearchHits(ctx, rows.map(toSearchItem)))
-    .filter((h) => !ANCHOR_BLOCK_IDS.has(h.block.id) && !isSchemaBlock(db, h.block.id) && !isCalendarBlock(db, h.block.id))
-    .slice(0, limit)
-  return decorateSearchItems(ctx, items)
-}
-
-/**
- * Fill in what a mention / global-search row displays beyond the block
- * itself: its reference count, its #tags and the breadcrumb of its
- * canonical placement. Batched, one query per kind for the whole list.
- */
-function decorateSearchItems(ctx: Ctx, items: BlockWithPlacement[]): BlockWithPlacement[] {
-  const { db } = ctx
-  const ids = items.map((i) => i.block.id)
-  const mentionCounts = batchCountBlockMentions(ctx, ids)
-  // A Library entry and a pin are placements References never lists
-  // (`batchUnlistedPlacements`).
-  const unlisted = batchUnlistedPlacements(ctx, ids)
-
-  // Batch-load tags so mention / global-search rows can render the
-  // block's #tags inline without a per-row fetch. One IN-list query
-  // for the whole result set.
-  const tagMap = new Map<string, string[]>()
-  if (ids.length > 0) {
-    const placeholders = ids.map(() => '?').join(',')
-    const sql = `SELECT block_id, tag FROM block_tags
-             WHERE block_id IN (${placeholders})
-             ORDER BY tag ASC`
-    for (const row of rawAll(db, sql, ...ids)) {
-      const blockId = row[0] as string
-      const tag = row[1] as string
-      const list = tagMap.get(blockId)
-      if (list === undefined) {
-        tagMap.set(blockId, [tag])
-      } else {
-        list.push(tag)
-      }
-    }
-  }
-
-  // Batch-walk ancestor chains for breadcrumb display. Reuses the same
-  // helper that powers the references panel breadcrumbs.
-  // Where each node lives, past its Library entry or pin
-  // (docs/plans/library-out-of-paths.md, §3).
-  const parentIds = items.map((i) => pathParentId(ctx, i.block.id, i.placement.parentId))
-  const ancestorMap = buildAncestorPaths(ctx, parentIds)
-  const holders = valueHolders(ctx, items.filter((i) => i.placementCount === 0).map((i) => i.block.id))
-
-  for (const item of items) {
-    const c = mentionCounts.get(item.block.id)
-    if (c !== undefined) {
-      item.referenceCount += c
-    }
-    item.referenceCount -= unlisted.get(item.block.id) ?? 0
-    const tags = tagMap.get(item.block.id)
-    if (tags !== undefined) {
-      item.tags = tags
-      tagMap.delete(item.block.id)
-    }
-    const pid = pathParentId(ctx, item.block.id, item.placement.parentId)
-    if (pid !== null && pid !== undefined) {
-      const entries = ancestorMap.get(pid)
-      if (entries !== undefined) {
-        item.ancestors = [...entries]
-      }
-    }
-    const heldIn = holders.get(item.block.id)
-    if (heldIn !== undefined) item.heldIn = heldIn
-  }
-  return items
-}
-
-/**
- * Where each field value among `valueIds` is held: its node's path, the node
- * last, and the field's name, the definition's title. A value held twice
- * names its first holder.
- */
-function valueHolders(ctx: Ctx, valueIds: string[]): Map<string, ValueHolder> {
-  const out = new Map<string, ValueHolder>()
-  if (valueIds.length === 0) return out
-  const rows = rawAll(
-    ctx.db,
-    `SELECT v.ref_block_id, bp.block_id, hb.content, COALESCE(db.content, bp.key)
-       FROM block_property_values v
-       JOIN block_properties bp ON bp.id = v.property_id
-       JOIN blocks hb ON hb.id = bp.block_id
-       LEFT JOIN blocks db ON db.id = bp.property_id
-      WHERE v.ref_block_id IN (${valueIds.map(() => '?').join(', ')})
-        AND hb.id NOT IN (SELECT block_id FROM trash)
-      ORDER BY v.created_at ASC, v.position ASC`,
-    ...valueIds,
-  )
-  const first = new Map<string, { holder: string; content: string; field: string }>()
-  for (const row of rows) {
-    const value = row[0] as string
-    if (!first.has(value)) first.set(value, { holder: row[1] as string, content: row[2] as string, field: row[3] as string })
-  }
-  const holderParents = [...first.values()].map(({ holder }) => {
-    const parent = pluckGet<string>(ctx.db, 'SELECT parent_id FROM placements WHERE block_id = ? AND parent_id IS NOT NULL ORDER BY created_at ASC LIMIT 1', holder)
-    return pathParentId(ctx, holder, parent ?? null)
-  })
-  const paths = buildAncestorPaths(ctx, holderParents)
-  ;[...first.entries()].forEach(([value, { holder, content, field }], i) => {
-    const parent = holderParents[i]
-    const above = parent === null || parent === undefined ? [] : (paths.get(parent) ?? [])
-    out.set(value, { path: [...above, { blockId: holder, content }], field })
-  })
-  return out
-}
-
-/**
- * One block as a row: its canonical placement (Library first, else the
- * oldest), decorated like a search hit. Null for a block that is gone or in
- * the trash. The search node's node clause renders its target through this
- * (O2b), as a real outline row.
- */
-export function getBlockRow(ctx: Ctx, blockId: string): BlockWithPlacement | null {
-  return getBlockRows(ctx, [blockId]).get(blockId) ?? null
-}
-
-/** Several blocks as rows, as `getBlockRow` makes one, in one read: Recent's. */
-export function getBlockRows(ctx: Ctx, blockIds: string[]): Map<string, BlockWithPlacement> {
-  const ids = [...new Set(blockIds)]
-  if (ids.length === 0) return new Map()
-  const rows = rawAll(
-    ctx.db,
-    `${SEARCH_ROW_SELECT}
-         WHERE b.id IN (${ids.map(() => '?').join(', ')}) AND b.id NOT IN (SELECT block_id FROM trash)`,
-    LIBRARY_BLOCK_ID,
-    ...ids,
-  )
-  return new Map(decorateSearchItems(ctx, rows.map(toSearchItem)).map(r => [r.block.id, r]))
-}
-
-/**
  * Count visible "renderings" of this block: outline placements +
  * property-value references. Drives the clone-bullet decision in both
  * outline rows and property-value rows: a block with `> 1` rendering is
@@ -1936,100 +1351,6 @@ export function updateBlock(
   ctx.requestOrgSync()
 
   return block
-}
-
-/**
- * A window of a tag's rows (EA10, docs/plans/ea10-long-lists-by-window.md,
- * §2): the blocks carrying it or a tag extending it, newest edit first,
- * `count` of them from `start`, and how many carry it, from the count kept as
- * they change (EA8, `tag_carriers`), which counts the rows this lists.
- */
-export function readTaggedWindow(ctx: Ctx, tag: string, start: number, count: number): ListWindow<ReferenceEntry> {
-  const length = tagCarrierCounts(ctx.db, [tag]).get(tag) ?? 0
-  const from = Math.max(0, Math.min(Math.floor(start), length))
-  return { length, start: from, rows: taggedRows(ctx, tag, from, Math.max(0, Math.floor(count)), length) }
-}
-
-/** A tag's rows, newest edit first, `limit` of them past `offset`; `carriers` is how many carry it. */
-function taggedRows(ctx: Ctx, tag: string, offset: number, limit: number, carriers: number): ReferenceEntry[] {
-  const { db } = ctx
-  // One row per tagged block, at its canonical placement (Library wins;
-  // otherwise oldest), so the Tagged blocks listing isn't multiplied by
-  // clones. A pin in Favorites comes last, as in search results
-  // (`SEARCH_ROW_SELECT`): a listing shows a node where it lives. The file's
-  // own rule, `pickCanonicalPlacement`, stays as it is.
-  // A block tagged with a tag that extends this one counts as its (T7),
-  // once however many it carries. Its carriers are looked up first when they
-  // are few, and the walk in update order finds them when most rows carry
-  // it (`planning.lookupCap`, EA5).
-  const TAGS = '(bt.tag = ? OR bt.tag IN (SELECT tag FROM tag_lineage WHERE ancestor = ?))'
-  const from = carriers <= planning.lookupCap(db, 200)
-    ? `FROM (SELECT DISTINCT bt.block_id AS id FROM block_tags bt WHERE ${TAGS}) c CROSS JOIN blocks b ON b.id = c.id`
-    : 'FROM blocks b'
-  const tagged = from === 'FROM blocks b' ? `EXISTS (SELECT 1 FROM block_tags bt WHERE bt.block_id = b.id AND ${TAGS}) AND ` : ''
-  // The window's ids are ordered first, and its rows alone are built: a
-  // placement and two counts for every carrier cost 8 µs each, 35 ms a window
-  // of a tag on 4,500 rows (EA10's probe).
-  const rawResults = rawAll(
-    db,
-    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                ${fieldCountSql('b.id')} AS prop_value_refs,
-                b.kind
-         FROM (
-             SELECT b.id, b.updated_at AS at, b.rowid AS r
-             ${from}
-             WHERE ${tagged}b.id NOT IN (SELECT block_id FROM trash)
-               AND EXISTS (SELECT 1 FROM placements WHERE block_id = b.id)
-             ORDER BY b.updated_at DESC, b.rowid DESC
-             LIMIT ${limit} OFFSET ${offset}
-         ) w
-         CROSS JOIN blocks b ON b.id = w.id
-         JOIN placements p ON p.id = (
-             SELECT id FROM placements
-             WHERE block_id = b.id
-             ORDER BY (parent_id = ?) DESC, (parent_id = '${FAVORITES_BLOCK_ID}') ASC, created_at ASC
-             LIMIT 1
-         )
-         ORDER BY w.at DESC, w.r DESC`,
-    // The placeholders in the statement's order: the window's tag, then the
-    // ordering clause's Library.
-    tag,
-    tag,
-    LIBRARY_BLOCK_ID,
-  )
-
-  const rows = rawResults.map((row) => {
-    const placementCount = row[10] as number
-    const propValueRefs = row[11] as number
-    const block = blockOfRow(row)
-    const placement = placementOfRow(row)
-    return {
-      block,
-      placement,
-      placementCount,
-      referenceCount: placementCount + propValueRefs,
-    }
-  })
-
-  const parentIds = rows.map((r) => pathParentId(ctx, r.block.id, r.placement.parentId))
-  const ancestorMap = buildAncestorPaths(ctx, parentIds)
-
-  const entries: ReferenceEntry[] = rows.map(({ block, placement, placementCount, referenceCount }) => {
-    const pid = pathParentId(ctx, block.id, placement.parentId)
-    const ancestors: AncestorEntry[] =
-      pid !== null && pid !== undefined ? [...(ancestorMap.get(pid) ?? [])] : []
-    return {
-      block,
-      placement,
-      placementCount,
-      referenceCount,
-      ancestors,
-    }
-  })
-  // Each as a row its list brought, with its counts and facts (EA6).
-  return completeRows(ctx, entries)
 }
 
 // ---------------------------------------------------------------------------

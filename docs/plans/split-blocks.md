@@ -56,7 +56,7 @@ One module per concern, flat under `electron/main/services/` beside the ones
 | 3 | `calendar-dates.ts` | The Calendar's dates | 165 | |
 | 4 | `mention-links.ts` | Linking a mention | 215 | 1 |
 | 5 | `block-reads.ts` | Reads and counts | 125 | 1 |
-| 6 | `result-rows.ts` | A result row's shape, and `PICKER_SCOPE`, which the value suggestions share | 280 | 1 |
+| 6 | `result-rows.ts` | A result row's shape, with the row clone's `blockOfRow` and `placementOfRow` | 280 | 1 |
 | 7 | `block-search.ts` | The picker's search and the recent rows | 285 | 1, 6 |
 | 8 | `tagged-window.ts` | A tag's window of rows | 110 | 1, 6 |
 | 9 | `property-definitions.ts` | Property definitions; `readDeclaration` and `liveVariable` exported for 11 | 330 | 1, 2 |
@@ -73,8 +73,12 @@ nothing of what has left: each seam's commit points the importers of its names
 at the new module (The cycles, the note of 2026-12-07). Internal helpers another module now needs are
 exported: `scalar`'s and `rawRows`' replacements, `SEARCH_ROW_SELECT`,
 `toSearchItem`, `canonicalizeSearchHits`, `decorateSearchItems`, `inOutline`,
-`PICKER_SCOPE`, `readDeclaration`, `liveVariable`, `rewriteSavedQueries`. Each
-has an importer, so knip stays quiet.
+`blockOfRow`, `placementOfRow`, `readDeclaration`, `liveVariable`,
+`rewriteSavedQueries`. Each has an importer, so knip stays quiet.
+`PICKER_SCOPE`, what a picker reads, went to `search-match.ts` beside the
+`SearchScope` it names (2026-12-07): the value suggestions use it too, and
+from `result-rows.ts` it kept `blocks.ts` importing that module until seam 11,
+three cycles through `placements.ts` and `context.ts`.
 
 Each new file opens with a header of two or three lines naming its concern.
 The old header's note on the SQL (carried over verbatim from the Tauri port,
@@ -170,7 +174,9 @@ one jscpd clone. `result-rows.ts` gains `blockOfRow(row)` and
 reify rule), both use them, and the clone goes. `toSearchItem` keeps its own
 reads of the columns after the thirteenth (the task, the note, the code
 header, the template's tag, a clipping's place and PDF), which `taggedRows`'
-statement doesn't select.
+statement doesn't select. It landed in `blocks.ts` first, a commit of its own
+before step 4 (2026-12-07), so the seams carried the two builders and the
+clone's fingerprints left the jscpd baseline with no swap.
 
 ## Order, one commit each
 
@@ -183,7 +189,9 @@ seam:
 3. The leaves: `query-rewrite`, `calendar-dates`, `mention-links`,
    `block-reads` (2 to 5).
 4. The rows and the search: `result-rows` with the row clone, `block-search`,
-   `tagged-window` (6 to 8).
+   `tagged-window` (6 to 8). One commit for the three since 2026-12-07:
+   seam 6 alone leaves `blocks.ts` importing it back for the search and the
+   tag's window, a cycle through `placements.ts`.
 5. The fields: `property-definitions`, `typed-field-rows`, `block-properties`
    (9 to 11).
 6. The tags and the writes: `tag-blocks`, `tag-schema`, `block-edits`,

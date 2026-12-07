@@ -4,7 +4,7 @@
 // tasks edited later that mention her.
 import { describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
-import { searchBlocks } from './blocks.js'
+import { searchBlocks } from './block-search.js'
 import { withIndex } from '../../../test-support/with-index.js'
 
 const OLD = '[2026-09-01 Tue 09:00]'

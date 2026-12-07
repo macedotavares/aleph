@@ -9,7 +9,7 @@ import { HOME_BLOCK_ID, PROPERTIES_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { recentBlocks } from './blocks.js'
+import { recentBlocks } from './block-search.js'
 import { movePlacement } from './placements.js'
 import { connectCandidates } from './trail-candidates.js'
 

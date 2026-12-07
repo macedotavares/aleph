@@ -4830,15 +4830,26 @@
       "count": 1
     }
   },
+  "packages/desktop/electron/main/services/block-search.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 3
+    },
+    "aleph/no-sql-interpolation": {
+      "count": 4
+    }
+  },
   "packages/desktop/electron/main/services/blocks.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 10
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 9
+      "count": 7
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 4
@@ -4853,13 +4864,13 @@
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
-      "count": 12
+      "count": 7
     },
     "aleph/no-prepare-in-loop": {
       "count": 4
     },
     "aleph/no-sql-interpolation": {
-      "count": 5
+      "count": 1
     },
     "complexity": {
       "count": 3
@@ -4874,13 +4885,13 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 5
+      "count": 4
     },
     "sonarjs/no-collapsible-if": {
       "count": 2
     },
     "sonarjs/no-duplicate-string": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/desktop/electron/main/services/calendar-blocks.ts": {
@@ -5928,6 +5939,14 @@
       "count": 3
     }
   },
+  "packages/desktop/electron/main/services/result-rows.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "packages/desktop/electron/main/services/row-facts.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
@@ -6330,6 +6349,14 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 1
+    }
+  },
+  "packages/desktop/electron/main/services/tagged-window.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
     }
   },
   "packages/desktop/electron/main/services/take-away.test.ts": {

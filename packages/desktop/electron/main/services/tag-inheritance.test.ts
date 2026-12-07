@@ -15,13 +15,13 @@ import {
   addTag,
   deleteTag,
   getBlockProperties,
-  readTaggedWindow,
   getMissingRequiredProps,
   getTagFieldIds,
   getTagUsage,
   removeTag,
   syncTagTemplate,
 } from './blocks.js'
+import { readTaggedWindow } from './tagged-window.js'
 import type { Ctx } from './context.js'
 import { batchTaggedCounts, getBlockReferences } from './placements.js'
 import { executeSearchQuery } from './search.js'

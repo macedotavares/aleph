@@ -17,12 +17,12 @@ import {
   createBlock,
   existingBlocks,
   findPropertyOwner,
-  getBlockRow,
   getPlacementCount,
   getPropertyValueSuggestions,
   getTagsWithProperties,
   searchTags,
 } from './blocks.js'
+import { getBlockRow } from './result-rows.js'
 import { trashBlock } from './trash.js'
 
 let dir: string

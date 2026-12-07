@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
-import { searchBlocks } from './blocks.js'
+import { searchBlocks } from './block-search.js'
 
 const STAMP = '[2026-09-30 Wed 10:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
