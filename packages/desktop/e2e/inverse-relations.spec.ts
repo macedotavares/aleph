@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { elementInk } from './ink.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -41,9 +42,9 @@ test('a node lists who points at it under the field’s name, and the name is se
     // Below the page's content, above References, under a heading of its own (the answer of 2026-11-17).
     const relations = page.locator('.inverse-relations-section')
     await expect(relations.locator('.references-heading')).toHaveText('Relations')
-    const box = (await relations.boundingBox())!
-    const content = (await page.locator('.outline-item-add-row').last().boundingBox())!
-    const references = (await page.locator('.references-section:not(.inverse-relations-section)').first().boundingBox())!
+    const box = present(await relations.boundingBox())
+    const content = present(await page.locator('.outline-item-add-row').last().boundingBox())
+    const references = present(await page.locator('.references-section:not(.inverse-relations-section)').first().boundingBox())
     expect(box.y).toBeGreaterThanOrEqual(content.y + content.height)
     expect(box.y + box.height).toBeLessThanOrEqual(references.y)
     await expect(people.locator('.block-editor-input', { hasText: /^Ana$/ })).toBeVisible()

@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { clearInvokedCalls, gotoSection, invokedCalls, launchWith, tapInvokes, type Workspace, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-27 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -118,7 +119,7 @@ test('the Trash scrolls through 600 entries', async () => {
     await gotoSection(page, 'Notebook')
     await expect(editor(page, 'Gone 1')).toBeVisible()
     const el = editor(page, 'Gone 1')
-    const box = (await el.boundingBox())!
+    const box = present(await el.boundingBox())
     await el.click({ position: { x: box.width - 2, y: box.height / 2 } })
     // The row's text, then its siblings: the page's every row, then gone.
     await clickMenu(ws, 'Select All')
@@ -330,7 +331,7 @@ test('a long page opened from a link reads its first window, and a row made at i
     await page.waitForTimeout(500)
     await clearInvokedCalls(app, 'reads')
     const last = editor(page, `Row ${N}`)
-    const box = (await last.boundingBox())!
+    const box = present(await last.boundingBox())
     await last.click({ position: { x: box.width - 2, y: box.height / 2 } })
     await page.keyboard.press('Enter')
     await page.keyboard.type('made at the end')

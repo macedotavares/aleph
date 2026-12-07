@@ -14,6 +14,7 @@
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 function row(page: Page, text: string) {
   return page
@@ -30,11 +31,11 @@ function row(page: Page, text: string) {
 function alphaOf(bg: string): number {
   const t = bg.trim()
   const slash = /\/\s*([\d.]+%?)\s*\)$/.exec(t)
-  if (slash) return slash[1]!.endsWith('%') ? parseFloat(slash[1]!) / 100 : parseFloat(slash[1]!)
+  if (slash) return present(slash[1]).endsWith('%') ? parseFloat(present(slash[1])) / 100 : parseFloat(present(slash[1]))
   const m = /^rgba?\(([^)]+)\)$/.exec(t)
   if (!m) return NaN
-  const parts = m[1]!.split(',').map(p => parseFloat(p.trim()))
-  return parts.length > 3 ? parts[3]! : 1
+  const parts = present(m[1]).split(',').map(p => parseFloat(p.trim()))
+  return parts.length > 3 ? present(parts[3]) : 1
 }
 
 /**
@@ -211,7 +212,7 @@ test("Cmd+F's scrim blurs as it darkens: the container never fades", async () =>
     expect(samples.every((s) => s.container === 1)).toBe(true)
     // The scrim itself fades in.
     expect(samples.some((s) => s.scrim < 1)).toBe(true)
-    expect(samples[samples.length - 1]!.scrim).toBe(1)
+    expect(present(samples[samples.length - 1]).scrim).toBe(1)
     await page.keyboard.press('Escape')
   } finally {
     await ws.close()

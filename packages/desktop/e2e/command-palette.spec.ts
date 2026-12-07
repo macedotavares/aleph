@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -78,7 +79,7 @@ test('Enter runs the best match wherever the pointer rests', async () => {
   try {
     await gotoSection(page, 'Notebook')
     await page.keyboard.press('ControlOrMeta+k')
-    const third = (await palette(ws).locator('.palette-item').nth(2).boundingBox())!
+    const third = present(await palette(ws).locator('.palette-item').nth(2).boundingBox())
     await page.keyboard.press('Escape')
     await expect(palette(ws)).toHaveCount(0)
     // The pointer rests over the third row's place, and the palette opens.

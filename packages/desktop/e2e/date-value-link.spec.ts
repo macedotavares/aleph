@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test'
 import { graphNode, waitForSettled } from './graph.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { propertyTexts } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -74,7 +75,7 @@ test('a press beside a date places the caret; two Backspaces take the value; typ
     const pill = widget.locator('.clone-pill')
 
     // The room right of the date, past the calendar icon: the caret after the pill.
-    const box = (await widget.boundingBox())!
+    const box = present(await widget.boundingBox())
     await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2)
     await expect(widget).toBeFocused()
     await expect(widget).toHaveAttribute('data-slot', 'caretRight')
@@ -123,7 +124,7 @@ test("Tab and Shift+Tab on a Date value's pill ring; ← from its left goes to t
   try {
     const value = await openMeeting(ws)
     const widget = value.locator('.pill-widget')
-    const box = (await widget.boundingBox())!
+    const box = present(await widget.boundingBox())
     await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2)
     await expect(widget).toBeFocused()
     for (const key of ['Shift+Tab', 'Tab']) {

@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-05 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -176,8 +177,8 @@ test('the caret stops inside and outside each edge, and typing lands on its side
       xs.push(await page.evaluate(() => document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect().left))
     }
     // Each mark is a step of its own, about 3px (`--tracking-code-mark`).
-    expect(xs[1]! - xs[0]!).toBeGreaterThan(1.5)
-    expect(xs[3]! - xs[2]!).toBeGreaterThan(1.5)
+    expect(present(xs[1]) - present(xs[0])).toBeGreaterThan(1.5)
+    expect(present(xs[3]) - present(xs[2])).toBeGreaterThan(1.5)
 
     const cases: Array<[number, string]> = [
       [2, `a X${code('npm')} b`],

@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import { elementInk, textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-17 Sat 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -37,7 +38,7 @@ test('a References entry’s path starts over its row’s first letter, ends at 
       await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme)
       for (const entry of [lone, deep]) {
         const editor = entry.locator('.block-editor-input').first()
-        const first = ((await editor.textContent()) ?? '').trim()[0]!
+        const first = present(((await editor.textContent()) ?? '').trim()[0])
         const letter = await textInk(page, editor, first)
         const icon = await elementInk(page, entry.locator('.crumbs--compact .crumb-slot').first().locator('.icon').first(), 0)
         expect(Math.abs(icon.left - letter.left), `${theme}, ${first}: ${icon.left} ${letter.left}`).toBeLessThanOrEqual(0.75)

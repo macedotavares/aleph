@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { inkIn, textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const THEMES = ['light', 'dark'] as const
 const STAMP = '[2026-10-06 Tue 09:00]'
@@ -38,7 +39,7 @@ const centre = (ink: { top: number; bottom: number }) => (ink.top + ink.bottom) 
 
 /** The ink of a button's glyph. */
 async function glyphInk(page: Page, button: Locator) {
-  const b = (await button.locator('svg').first().boundingBox())!
+  const b = present(await button.locator('svg').first().boundingBox())
   const ink = await inkIn(page, { x: b.x - 1, y: b.y - 1, width: b.width + 2, height: b.height + 2 })
   if (ink === null) throw new Error('the glyph draws nothing')
   return ink
@@ -63,7 +64,7 @@ test('the small buttons stand on the centre of their neighbour, both themes', as
       await page.waitForTimeout(450)
       const tools = page.locator('.code-block-tools').first()
       const copy = tools.locator('.code-block-copy')
-      expect((await copy.boundingBox())!.height, `copy's height, ${theme}`).toBeCloseTo(20, 0)
+      expect(present(await copy.boundingBox()).height, `copy's height, ${theme}`).toBeCloseTo(20, 0)
       const language = await textInk(page, tools.locator('.code-block-language'), 'P')
       const dy = centre(await glyphInk(page, copy)) - centre(language)
       console.log(`the copy glyph against the language's capital, ${theme}: ${dy.toFixed(2)}px`)
@@ -113,7 +114,7 @@ test('the small buttons stand on the centre of their neighbour, both themes', as
       await page.waitForTimeout(450)
       const action = row.locator('.sidebar-item-action')
       await expect(action).toBeVisible()
-      const box = (await action.boundingBox())!
+      const box = present(await action.boundingBox())
       expect([box.width, box.height]).toEqual([20, 20])
       const dy = centre(await glyphInk(page, action)) - centre(await textInk(page, row.locator('.sidebar-item-label'), 'C'))
       console.log(`Today's glyph against the label's "C", ${theme}: ${dy.toFixed(2)}px`)
@@ -131,9 +132,9 @@ test('the small buttons stand on the centre of their neighbour, both themes', as
       await clause.hover()
       await page.waitForTimeout(450)
       const remove = clause.locator('.remove-button')
-      const rb = (await remove.boundingBox())!
+      const rb = present(await remove.boundingBox())
       expect([rb.width, rb.height]).toEqual([20, 20])
-      const field = (await clause.locator('.search-clause-input').first().boundingBox())!
+      const field = present(await clause.locator('.search-clause-input').first().boundingBox())
       const dy = centre(await glyphInk(page, remove)) - (field.y + field.height / 2)
       console.log(`the remove glyph against its field's centre, ${theme}: ${dy.toFixed(2)}px`)
       expect(Math.abs(dy), `the remove glyph against its field's centre, ${theme}: ${dy.toFixed(2)}px`).toBeLessThanOrEqual(0.75)

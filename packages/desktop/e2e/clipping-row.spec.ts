@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { pdfOf } from './pdf-fixture.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-17 Sat 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -58,12 +59,12 @@ test('a clipping’s arrow follows its passage’s last word, and its guide star
     await expect(tag).toHaveCount(1)
     const end = await pillEnd(row.locator('.clone-pill'))
     expect(end.lines).toBe(2)
-    const a = (await arrow.boundingBox())!
+    const a = present(await arrow.boundingBox())
     expect(a.x).toBeGreaterThan(end.right)
     expect(a.x).toBeLessThan(end.right + 12)
     expect(a.y + a.height / 2).toBeGreaterThan(end.top)
     expect(a.y + a.height / 2).toBeLessThan(end.bottom)
-    const t = (await tag.boundingBox())!
+    const t = present(await tag.boundingBox())
     expect(t.x).toBeGreaterThan(a.x + a.width)
     expect(t.y + t.height / 2).toBeGreaterThan(end.top)
     expect(t.y + t.height / 2).toBeLessThan(end.bottom)
@@ -97,12 +98,12 @@ test('a press beside a wrapped clipping’s last line puts the caret after it; a
     // Right of the last line, past the arrow and the tag: the caret after
     // the pill. The pill's box is as wide as its first line, so this press
     // selected it.
-    const tag = (await row.locator('.block-tags-inline > .block-tag').boundingBox())!
+    const tag = present(await row.locator('.block-tags-inline > .block-tag').boundingBox())
     await page.mouse.click(tag.x + tag.width + 30, (end.top + end.bottom) / 2)
     await expect(widget).toBeFocused()
     await expect(widget).toHaveAttribute('data-slot', 'caretRight')
     // On the text of its first line: the pill.
-    const pill = (await row.locator('.clone-pill').boundingBox())!
+    const pill = present(await row.locator('.clone-pill').boundingBox())
     await page.mouse.click(pill.x + 40, pill.y + 8)
     await expect(widget).toHaveAttribute('data-slot', 'selected')
   } finally {
@@ -142,12 +143,12 @@ ${drawer('cr000000-0000-4000-a000-000000000004')}`)
       })
     })
     const [clip, plain] = await read()
-    expect(clip!.text).toBe('a passage worth keeping')
-    expect(clip!.mask).toBe(true)
-    expect(Math.abs(clip!.lineWidth - clip!.room - clip!.textWidth)).toBeLessThanOrEqual(1)
-    expect(clip!.room).toBeGreaterThan(8)
-    expect(plain!.mask).toBe(false)
-    expect(plain!.room).toBe(0)
+    expect(present(clip).text).toBe('a passage worth keeping')
+    expect(present(clip).mask).toBe(true)
+    expect(Math.abs(present(clip).lineWidth - present(clip).room - present(clip).textWidth)).toBeLessThanOrEqual(1)
+    expect(present(clip).room).toBeGreaterThan(8)
+    expect(present(plain).mask).toBe(false)
+    expect(present(plain).room).toBe(0)
     // The row saves the link alone: no mark in its text.
     await expect(editor).toHaveText('see a passage worth keeping beside plain node')
   } finally {
@@ -227,7 +228,7 @@ ${drawer('cr000000-0000-4000-a000-000000000007')}`)
     // The arrow follows the passage's last word, on its line; the corner
     // keeps the View button.
     const end = await lastLine(wrapper.locator('.hoist-title'))
-    const a = (await arrow.boundingBox())!
+    const a = present(await arrow.boundingBox())
     expect(a.x).toBeGreaterThan(end.right)
     expect(a.x).toBeLessThan(end.right + 12)
     expect(a.y + a.height / 2).toBeGreaterThan(end.top)
@@ -260,14 +261,14 @@ ${drawer('cr000000-0000-4000-a000-000000000009', ':KIND: quote\n:NOTER_PAGE: 3\n
     await untilStill(arrow)
     const end = await lastLine(title)
     expect(end.lines).toBeGreaterThan(1)
-    const a = (await arrow.boundingBox())!
+    const a = present(await arrow.boundingBox())
     expect(a.x).toBeGreaterThan(end.right)
     expect(a.y + a.height / 2).toBeGreaterThan(end.top)
     expect(a.y + a.height / 2).toBeLessThan(end.bottom)
     // Past the arrow on the last line is the morph's: the caret goes to the end.
     // The press lands halfway into the room past the arrow, however the face
     // wraps the passage.
-    const morph = (await page.locator('.hoist-title-morph').boundingBox())!
+    const morph = present(await page.locator('.hoist-title-morph').boundingBox())
     const room = morph.x + morph.width - (a.x + a.width)
     expect(room).toBeGreaterThan(6)
     await page.mouse.click(a.x + a.width + Math.min(16, room / 2), a.y + a.height / 2)
@@ -315,7 +316,7 @@ ${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\
     await expect.poll(org).toMatch(/#\+end_quote\n\*\*\*\* a thought under it\n/)
 
     // A click beside it puts the caret on its right; Enter makes the row after it.
-    const box = (await pill.boundingBox())!
+    const box = present(await pill.boundingBox())
     await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
     await expect(clipRow.locator('.pill-widget')).toHaveAttribute('data-slot', 'caretRight')
     await page.keyboard.press('Enter')
@@ -329,7 +330,7 @@ ${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\
     await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
     await page.keyboard.type('contradicts Smith')
     await expect.poll(org).toContain(`[[id:${CLIP}][the passage that matters]] contradicts Smith\n`)
-    const library = org().split('** Library')[1]!.split('\n** ')[0]!
+    const library = present(present(org().split('** Library')[1]).split('\n** ')[0])
     expect(library).toContain(`:ID: ${CLIP}`)
     expect(library).toContain(':NOTER_DOCUMENT: assets/paper.pdf')
     expect(library).toContain('a thought under it')
@@ -346,7 +347,7 @@ ${drawer(CLIP, ':KIND: quote\n:NOTER_PAGE: 2\n:NOTER_DOCUMENT: assets/paper.pdf\
     await expect.poll(() => org().split('\n** Library')[0]).toContain(`*** [[id:${CLIP}][the passage that matters]]\n`)
     expect(org().split('\n** Library')[0]).not.toContain(`:ID: ${CLIP}`)
     expect(org()).not.toContain(`[[ref:${CLIP}]`)
-    const kept = org().split('\n** Library')[1]!.split('\n** ')[0]!
+    const kept = present(present(org().split('\n** Library')[1]).split('\n** ')[0])
     expect(kept).toContain(`:ID: ${CLIP}`)
     expect(kept).toContain(':NOTER_DOCUMENT: assets/paper.pdf')
     expect(kept).toContain('a thought under it')
@@ -380,7 +381,7 @@ ${drawer('cr000000-0000-4000-a000-000000000013')}`)
     await gotoSection(page, 'Notebook')
     // The caret past the chip, then the row's delete.
     const row = page.locator('.block-editor-input', { has: page.locator('.file-chip') }).first()
-    const box = (await row.boundingBox())!
+    const box = present(await row.boundingBox())
     await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2)
     await expect(row).toBeFocused()
     await page.keyboard.press('ControlOrMeta+Shift+Backspace')

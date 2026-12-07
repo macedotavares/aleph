@@ -10,6 +10,7 @@ import { basename, join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const DUNE = 'ab000000-0000-4000-a000-000000000001'
@@ -173,7 +174,7 @@ test("the Library's top level shows no drop line and takes no reorder; a node dr
     const before = await libraryRows(page)
 
     // Ada moved up past Lonely, in the Library: a drag, and no line.
-    const lonely = (await rowOf(page, 'Lonely').boundingBox())!
+    const lonely = present(await rowOf(page, 'Lonely').boundingBox())
     await pressAndMoveTo(page, 'Ada', { y: lonely.y + 3 })
     await expect(page.locator('body.outliner-dnd-active')).toHaveCount(1)
     await expect(page.locator('.outliner-dnd-indicator, .outliner-dnd-drop-on')).toHaveCount(0)
@@ -183,7 +184,7 @@ test("the Library's top level shows no drop line and takes no reorder; a node dr
     expect(await libraryRows(page)).toEqual(before)
 
     // Ada dragged into Ideas, to the side: a line there, and Ada lands.
-    const title = (await side.locator('.hoist-title').last().boundingBox())!
+    const title = present(await side.locator('.hoist-title').last().boundingBox())
     await pressAndMoveTo(page, 'Ada', { x: title.x + 40, y: title.y + title.height + 18 })
     await expect(page.locator('.outliner-dnd-indicator:not(.is-invalid)')).toHaveCount(1)
     await page.mouse.up()
@@ -203,7 +204,7 @@ test("the Library's top level shows no drop line and takes no reorder; a node dr
     await main.locator('.block-editor-input', { hasText: /^Lonely\u200B?$/ }).first().click()
     await page.keyboard.press('ControlOrMeta+ArrowDown')
     await expect(rowOf(page, 'Second thought')).toBeVisible()
-    const first = (await rowOf(page, 'First thought').boundingBox())!
+    const first = present(await rowOf(page, 'First thought').boundingBox())
     await pressAndMoveTo(page, 'Second thought', { y: first.y + 3 })
     await expect(page.locator('.outliner-dnd-indicator:not(.is-invalid)')).toHaveCount(1)
     await page.mouse.up()

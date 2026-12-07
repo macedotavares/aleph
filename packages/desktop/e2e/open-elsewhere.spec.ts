@@ -10,6 +10,7 @@ import { centreBelow, inkIn, textInk } from './ink.js'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-14 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -136,9 +137,9 @@ test('Shift inside the side pane opens the node in the main view, and the paneâ€
     await expect(item.locator('.block-context-menu-shortcut')).toHaveText('â‡§')
     // The key's ink centred on the label's capitals (the rule of 2026-10-28).
     await page.waitForTimeout(300)
-    const box = (await item.locator('.block-context-menu-shortcut').boundingBox())!
+    const box = present(await item.locator('.block-context-menu-shortcut').boundingBox())
     // A muted key, fainter than the label's ink.
-    const shift = (await inkIn(page, { x: box.x - 2, y: box.y - 2, width: box.width + 4, height: box.height + 4 }, 25))!
+    const shift = present(await inkIn(page, { x: box.x - 2, y: box.y - 2, width: box.width + 4, height: box.height + 4 }, 25))
     const capital = await textInk(page, item.locator('.block-context-menu-label'), 'O')
     expect(Math.abs(centreBelow(shift, capital))).toBeLessThanOrEqual(0.75)
     await item.click()

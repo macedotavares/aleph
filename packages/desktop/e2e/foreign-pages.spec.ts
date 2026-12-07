@@ -10,6 +10,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-09 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -162,7 +163,7 @@ test('a web link dropped on the quick-capture window leaves it on its page', asy
     const box = await centreOf(capture, '.capture-window')
     // Its edge, outside the row's editor, then the row itself.
     const edge = await capture.locator('.capture-window').first().boundingBox()
-    await dropLink(capture, edge!.x + 4, edge!.y + 4, `${origin}/capture-edge`)
+    await dropLink(capture, present(edge).x + 4, present(edge).y + 4, `${origin}/capture-edge`)
     await stillAleph(capture, own)
     await dropLink(capture, box.x, box.y, `${origin}/capture`)
     await stillAleph(capture, own)

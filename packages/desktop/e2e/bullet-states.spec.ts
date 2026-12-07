@@ -8,6 +8,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -55,7 +56,7 @@ async function bulletL(page: Page, id: string): Promise<number> {
   const color = await page.locator(`.outline-item-row[data-row-block-id="${id}"] .outline-item-bullet`).first().evaluate((el) => getComputedStyle(el).color)
   const l = /^oklch\(([\d.]+) /.exec(color)
   expect(l, `${color} is an oklch() colour`).not.toBeNull()
-  return Number(l![1])
+  return Number(present(l)[1])
 }
 
 test('a tagged bullet stands as bright as a plain one: dot and magnifier, at rest and active', async () => {

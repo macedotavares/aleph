@@ -691,20 +691,15 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
+      "count": 2
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
   },
-  "packages/desktop/e2e/activity-log.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "packages/desktop/e2e/address-paste.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -716,11 +711,6 @@
       "count": 2
     },
     "no-irregular-whitespace": {
-      "count": 1
-    }
-  },
-  "packages/desktop/e2e/adhoc-properties.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -737,7 +727,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 19
+      "count": 9
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
@@ -762,9 +752,6 @@
     }
   },
   "packages/desktop/e2e/block-notes.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     },
@@ -781,9 +768,6 @@
     }
   },
   "packages/desktop/e2e/bullet-click.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     }
@@ -792,16 +776,13 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
   },
   "packages/desktop/e2e/bullet-states.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
@@ -810,9 +791,6 @@
   "packages/desktop/e2e/button-ink.spec.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
     },
     "@typescript-eslint/prefer-regexp-exec": {
       "count": 1
@@ -833,7 +811,7 @@
   },
   "packages/desktop/e2e/clipping-row.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 29
+      "count": 8
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -860,7 +838,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 6
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -878,17 +856,11 @@
     }
   },
   "packages/desktop/e2e/command-palette.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
   "packages/desktop/e2e/connect-trail.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
@@ -914,7 +886,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 29
+      "count": 12
     },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
@@ -926,15 +898,9 @@
   "packages/desktop/e2e/corners.spec.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
     }
   },
   "packages/desktop/e2e/crumb-fold.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
@@ -951,13 +917,10 @@
   },
   "packages/desktop/e2e/date-value-link.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/desktop/e2e/datetree-names.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     },
@@ -967,7 +930,7 @@
   },
   "packages/desktop/e2e/day-bars.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
+      "count": 2
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
@@ -993,7 +956,7 @@
       "count": 5
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 61
+      "count": 46
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 8
@@ -1017,9 +980,6 @@
     "@typescript-eslint/no-meaningless-void-operator": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     },
@@ -1029,9 +989,6 @@
   },
   "packages/desktop/e2e/entry-paths.spec.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
@@ -1051,7 +1008,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
+      "count": 4
     }
   },
   "packages/desktop/e2e/field-content-disc.spec.ts": {
@@ -1080,7 +1037,7 @@
   },
   "packages/desktop/e2e/field-own-rows.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 43
+      "count": 6
     },
     "@typescript-eslint/require-await": {
       "count": 1
@@ -1090,17 +1047,11 @@
     }
   },
   "packages/desktop/e2e/fields-picker.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
   "packages/desktop/e2e/fixed-options-picker.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
@@ -1110,7 +1061,7 @@
       "count": 1
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 2
     },
     "@typescript-eslint/require-await": {
       "count": 1
@@ -1122,9 +1073,6 @@
   "packages/desktop/e2e/global-search.spec.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
@@ -1269,9 +1217,6 @@
     }
   },
   "packages/desktop/e2e/history.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
@@ -1287,9 +1232,6 @@
     }
   },
   "packages/desktop/e2e/home-and-library.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     },
@@ -1310,7 +1252,7 @@
       "count": 3
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
+      "count": 4
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
@@ -1326,7 +1268,7 @@
   },
   "packages/desktop/e2e/ink.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 30
+      "count": 20
     },
     "prefer-const": {
       "count": 1
@@ -1334,7 +1276,7 @@
   },
   "packages/desktop/e2e/inline-code.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 20
+      "count": 16
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -1358,9 +1300,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 2
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
@@ -1369,9 +1308,6 @@
     }
   },
   "packages/desktop/e2e/keep-page.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
     }
@@ -1383,7 +1319,7 @@
   },
   "packages/desktop/e2e/large-write.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -1393,11 +1329,6 @@
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
-    }
-  },
-  "packages/desktop/e2e/layout-measures.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
     }
   },
   "packages/desktop/e2e/leaner-files.spec.ts": {
@@ -1442,7 +1373,7 @@
   },
   "packages/desktop/e2e/live-reload.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 14
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -1469,9 +1400,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unsafe-call": {
       "count": 1
     },
@@ -1488,9 +1416,6 @@
   "packages/desktop/e2e/long-page-enter-typing.spec.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -1515,7 +1440,7 @@
       "count": 5
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
@@ -1545,20 +1470,12 @@
       "count": 2
     }
   },
-  "packages/desktop/e2e/mention-order.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/desktop/e2e/mention-space.spec.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
   "packages/desktop/e2e/month-page-drop.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     },
@@ -1572,9 +1489,6 @@
     }
   },
   "packages/desktop/e2e/natural-dates.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     },
@@ -1584,7 +1498,7 @@
   },
   "packages/desktop/e2e/one-commit-edits.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -1604,15 +1518,7 @@
       "count": 1
     }
   },
-  "packages/desktop/e2e/open-elsewhere.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "packages/desktop/e2e/origin.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
     }
@@ -1629,17 +1535,11 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
   },
   "packages/desktop/e2e/overlay-surface.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
     "@typescript-eslint/prefer-includes": {
       "count": 1
     }
@@ -1675,27 +1575,19 @@
     }
   },
   "packages/desktop/e2e/pdf-annotation.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     }
   },
   "packages/desktop/e2e/pdf-fixture.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 15
-    }
-  },
-  "packages/desktop/e2e/phone-snapshot.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
     }
   },
   "packages/desktop/e2e/pill-backspace.spec.ts": {
@@ -1707,17 +1599,11 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     }
   },
   "packages/desktop/e2e/pill-modified-enter.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
     },

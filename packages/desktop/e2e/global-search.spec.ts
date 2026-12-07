@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from 'playwright'
-import type { SemanticStatus } from '@aleph/shared'
+import { present, type SemanticStatus } from '@aleph/shared'
 import { colourDistance, mainColour } from './ink.js'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 
@@ -147,8 +147,8 @@ test('a long row’s result starts its line a few words before its match, which 
   const hit = item.locator('.suggestion-row-hit').first()
   await expect(hit).toHaveText('a folder of .org files')
   // Inside the line, left of its cut.
-  const line = (await title.boundingBox())!
-  const mark = (await hit.boundingBox())!
+  const line = present(await title.boundingBox())
+  const mark = present(await hit.boundingBox())
   expect(mark.x + mark.width).toBeLessThanOrEqual(line.x + line.width)
 })
 
@@ -178,8 +178,8 @@ test('a mark stands out from its row in both themes, the selected row too', asyn
       await expect.poll(() => marked.count()).toBeGreaterThanOrEqual(2)
       await expect(marked.first()).toHaveClass(/global-search-item--selected/)
       for (const item of [marked.nth(0), marked.nth(1)]) {
-        const band = await mainColour(page, (await item.locator('.suggestion-row-hit').first().boundingBox())!)
-        const ground = await mainColour(page, (await item.boundingBox())!)
+        const band = await mainColour(page, present(await item.locator('.suggestion-row-hit').first().boundingBox()))
+        const ground = await mainColour(page, present(await item.boundingBox()))
         expect(colourDistance(band, ground), `${theme}: ${band} on ${ground}`).toBeGreaterThan(0.07)
       }
       await page.keyboard.press('Escape')
@@ -210,7 +210,7 @@ test('the arrow keys run down the list, and Enter opens the result', async () =>
 test('Enter opens the best match wherever the pointer rests', async () => {
   await openSearch(ws.page, TWO_LETTERS)
   await expect.poll(async () => (await titles(ws.page)).length, { timeout: 10_000 }).toBeGreaterThan(1)
-  const second = (await ws.page.locator('.global-search-item').nth(1).boundingBox())!
+  const second = present(await ws.page.locator('.global-search-item').nth(1).boundingBox())
   await ws.page.keyboard.press('Escape')
   await expect(ws.page.locator('.global-search-modal')).toHaveCount(0)
   // The pointer rests where the second result will show, and the box opens.
@@ -219,7 +219,7 @@ test('Enter opens the best match wherever the pointer rests', async () => {
   await expect.poll(async () => (await titles(ws.page)).length, { timeout: 10_000 }).toBeGreaterThan(1)
   // The hover a row under the pointer gets lands at a frame after it shows.
   await ws.page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  const first = (await titles(ws.page))[0]!
+  const first = present((await titles(ws.page))[0])
   await expect(ws.page.locator('.global-search-item--selected .suggestion-row-title')).toHaveText(first)
   await ws.page.keyboard.press('Enter')
   // From one page to another the titles cross-fade: one title, once it ends.

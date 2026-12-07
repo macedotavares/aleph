@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { colourDistance, mainColour, type Rgb } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-17 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -54,7 +55,7 @@ function contrast(a: Rgb, b: Rgb): number {
 
 /** The fill of `pill`, the colour most of its box draws. */
 async function fillOf(page: Page, pill: Locator): Promise<Rgb> {
-  const b = (await pill.boundingBox())!
+  const b = present(await pill.boundingBox())
   return mainColour(page, { x: b.x + 1, y: b.y + 1, width: b.width - 2, height: b.height - 2 })
 }
 

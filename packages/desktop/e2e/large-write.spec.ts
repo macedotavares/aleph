@@ -17,6 +17,7 @@
 import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText, type Workspace } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const ENV = { ALEPH_LONG_ROWS: '20', ALEPH_SAVE_JOB_BLOCKS: '20', ALEPH_VERIFY_CHANGES: '1', ALEPH_VERIFY_ORG_WRITES: '1' }
 /** A step a slice, and 40 ms between slices: a write of 60 rows takes about 2.5 s. */
@@ -219,7 +220,7 @@ test('a large write that takes a while shows its count at the bottom, takes no k
     await expect(line).toHaveText(LINE, { timeout: 700 })
     await expect(toast).toHaveAttribute('role', 'status')
     await expect(toast.locator('.toast-action', { hasText: 'Cancel' })).toBeVisible()
-    const first = Number(LINE.exec((await line.textContent())!)![1])
+    const first = Number(present(LINE.exec(present(await line.textContent())))[1])
     // The window takes no key and no click: its root is inert, and the pointer says so.
     await expect(page.locator('#root')).toHaveAttribute('inert', '')
     await expect(page.locator('html')).toHaveAttribute('data-long-write', '')

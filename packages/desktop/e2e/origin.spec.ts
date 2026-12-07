@@ -8,6 +8,7 @@
 
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-16 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -34,7 +35,7 @@ function originIn(dir: string, text: string): string | null | undefined {
   const i = at.findIndex((l) => /^\*+ /.test(l) && l.replace(/^\*+ /, '') === text)
   if (i === -1) return undefined
   for (let j = i + 1; j < at.length && at[j] !== ':END:'; j++) {
-    if (at[j]!.startsWith(':ORIGIN: ')) return at[j]!.slice(':ORIGIN: '.length)
+    if (present(at[j]).startsWith(':ORIGIN: ')) return present(at[j]).slice(':ORIGIN: '.length)
   }
   return null
 }

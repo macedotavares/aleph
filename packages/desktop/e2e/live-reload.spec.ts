@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { writtenValues } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -114,7 +115,7 @@ test('Show what changed opens the place in History at the reload’s version, or
       expect(it.rowTop).toBeGreaterThanOrEqual(it.top)
       expect(it.rowBottom).toBeLessThanOrEqual(it.bottom)
     }
-    expect(layout.items[1]!.top).toBeGreaterThanOrEqual(layout.items[0]!.bottom - 0.5)
+    expect(present(layout.items[1]).top).toBeGreaterThanOrEqual(present(layout.items[0]).bottom - 0.5)
     expect(layout.scrolls).toBe(false)
     // The toast stays while the list is open; a pick opens that place.
     await expect(page.locator('.toast')).toHaveCount(1)
@@ -189,7 +190,7 @@ test("today's page, a day with no rows, keeps its day through a reload", async (
     const today = await title.textContent()
     writeFileSync(org, readFileSync(org, 'utf8').replace('* Second row\n', '* Written by Claude\n* Second row\n'))
     await expect(page.locator('.toast .toast-text')).toHaveText('Updated from the file: 1 heading')
-    await expect(title).toHaveText(today!)
+    await expect(title).toHaveText(present(today))
     // A row made there lands in the day, and the file then holds it.
     await page.locator('.outline-item-add-row').last().click()
     await page.keyboard.type('after the reload')
@@ -250,7 +251,7 @@ test('a change of many nodes made outside lands in slices: the line counts them,
     // The line shows once the reload has run 0.3 s, with its count.
     await expect(toast).toHaveText(LINE, { timeout: 6000 })
     await expect(toast).toHaveAttribute('role', 'status')
-    const first = Number(LINE.exec((await toast.textContent())!)![1])
+    const first = Number(present(LINE.exec(present(await toast.textContent())))[1])
     // The window takes no key and no click meanwhile: its root is inert.
     await expect(page.locator('#root')).toHaveAttribute('inert', '')
     await expect(page.locator('html')).toHaveAttribute('data-long-write', '')
@@ -270,7 +271,7 @@ test('a change of many nodes made outside lands in slices: the line counts them,
     expect(logged.filter(l => /\[org\] a large write \(outside, 60\) ran in \d+ slices over/u.test(l))).toHaveLength(1)
     expect(logged.filter(l => /\[org\] reloaded 1 file by heading .*, in slices\)/u.test(l))).toHaveLength(1)
     const seen = await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
-    const counts = seen.filter(s => s.startsWith('toast toast--status|')).map(s => Number(LINE.exec(s.split('|')[1]!)?.[1]))
+    const counts = seen.filter(s => s.startsWith('toast toast--status|')).map(s => Number(LINE.exec(present(s.split('|')[1]))?.[1]))
     expect(counts.length).toBeGreaterThan(3)
     expect(counts).toEqual([...counts].sort((a, b) => a - b))
     // The reload's toast took the line's place as the last slice landed: the line, then the toast, and nothing else.
@@ -370,7 +371,7 @@ ${drawer('lr000000-0000-4000-a000-000000000006')}${filler}`,
     // The count takes the line's place, and rises in it: the same line, no second one.
     await expect(toast).toHaveText(LINE, { timeout: 10_000 })
     await expect(toast).toHaveAttribute('role', 'status')
-    const first = Number(LINE.exec((await toast.textContent())!)![1])
+    const first = Number(present(LINE.exec(present(await toast.textContent())))[1])
     await page.keyboard.type(' typed while it lands')
     await expect.poll(async () => Number(LINE.exec((await toast.textContent()) ?? '')?.[1] ?? first), { timeout: 20_000 }).toBeGreaterThan(first)
     await expect(toast).toHaveCount(1)
@@ -395,10 +396,10 @@ ${drawer('lr000000-0000-4000-a000-000000000006')}${filler}`,
     expect(toastAt).toBeGreaterThan(from + 3)
     const line = seen.slice(from, toastAt).map(s => s.split('|'))
     expect(line.every(([cls]) => cls === 'toast toast--status')).toBe(true)
-    const counting = line.findIndex(([, text]) => LINE.test(text!))
+    const counting = line.findIndex(([, text]) => LINE.test(present(text)))
     expect(counting).toBeGreaterThan(0)
     expect(line.slice(0, counting).every(([, text]) => text === READING)).toBe(true)
-    const counts = line.slice(counting).map(([, text]) => Number(LINE.exec(text!)?.[1]))
+    const counts = line.slice(counting).map(([, text]) => Number(LINE.exec(present(text))?.[1]))
     expect(counts.length).toBeGreaterThan(3)
     expect(counts).toEqual([...counts].sort((a, b) => a - b))
     // Nothing showed before the line: the reload drew nothing in its first 0.3 s.
@@ -535,7 +536,7 @@ ${drawer(SECOND)}`)
     }
     await expect(page.locator('.app-main .outline-item-row', { hasText: /\[\[id:/u })).toHaveCount(0)
     // Its row under it in the new place, once open: the node's own.
-    await open(places[1]!)
+    await open(present(places[1]))
     await expect(page.locator(`.app-main .block-editor-input[data-block-id="${CHILD}"]`)).toHaveCount(1)
     await expect(rowsOf(FIRST, 'A row under the first')).toHaveCount(1)
     // The save after the reload writes the name in as the line's label.

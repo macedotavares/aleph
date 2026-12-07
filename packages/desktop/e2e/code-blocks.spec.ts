@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -120,7 +121,7 @@ test('the caret walks the lines, empty ones too, and ↑/↓ leave from the firs
       await page.waitForTimeout(80)
       tops.push(await page.evaluate(() => document.querySelector<HTMLElement>('.drawn-caret')!.getBoundingClientRect().top))
     }
-    for (let i = 1; i < tops.length; i++) expect(tops[i]! - tops[i - 1]!).toBeGreaterThan(15)
+    for (let i = 1; i < tops.length; i++) expect(present(tops[i]) - present(tops[i - 1])).toBeGreaterThan(15)
 
     await caretTo(page, 2)
     const offsets: number[] = []

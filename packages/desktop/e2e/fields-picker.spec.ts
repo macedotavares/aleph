@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 function row(page: Page, text: string) {
   return page
@@ -42,7 +43,7 @@ function bindingNames(ws: Workspace): string[] {
   const org = workspaceText(ws.dir)
   const start = org.indexOf(':KIND: fields')
   const end = org.indexOf('** Properties', start)
-  return [...org.slice(start, end).matchAll(/\[\[ref:[^\]]+\]\[([^\]]*)\]\]/g)].map(m => m[1]!)
+  return [...org.slice(start, end).matchAll(/\[\[ref:[^\]]+\]\[([^\]]*)\]\]/g)].map(m => present(m[1]))
 }
 
 function definitionCount(ws: Workspace): number {

@@ -18,6 +18,7 @@ import type { Locator, Page } from 'playwright'
 import { colourDistance, inkIn, mainColour, type Rgb } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
 import { waitForGraph } from './graph.js'
+import { present } from '@aleph/shared'
 
 const THEMES = ['light', 'dark'] as const
 const SHOTS = process.env['CLEAR_SHOTS']
@@ -57,7 +58,7 @@ async function farthestFrom(page: Page, area: { x: number; y: number; width: num
     for (let i = 0; i < data.length; i += 4) out.push([data[i]!, data[i + 1]!, data[i + 2]!])
     return out
   }, png.toString('base64'))
-  let best = pixels[0]!
+  let best = present(pixels[0])
   let far = -1
   for (const p of pixels) {
     const k = colourDistance(p, from)
@@ -71,7 +72,7 @@ async function farthestFrom(page: Page, area: { x: number; y: number; width: num
 
 /** The ink of the cross's glyph. */
 async function glyphInk(page: Page, clear: Locator) {
-  const b = (await clear.locator('svg').first().boundingBox())!
+  const b = present(await clear.locator('svg').first().boundingBox())
   const ink = await inkIn(page, { x: b.x - 1, y: b.y - 1, width: b.width + 2, height: b.height + 2 }, 40)
   if (ink === null) throw new Error('the cross draws nothing')
   return ink
@@ -91,15 +92,15 @@ async function measureClear(page: Page, name: string, input: Locator, box: Locat
     await page.mouse.move(1, 1)
     await page.waitForTimeout(300)
     const label = `${name}, ${theme}`
-    const ib = (await input.boundingBox())!
+    const ib = present(await input.boundingBox())
     const text = await inkIn(page, { x: ib.x + 1, y: ib.y + 3, width: Math.min(ib.width - 2, 110), height: ib.height - 6 })
     expect(text, `${label}: the typed text draws`).not.toBeNull()
     const glyph = await glyphInk(page, clear)
-    const bb = (await box.boundingBox())!
-    const cb = (await clear.boundingBox())!
-    const againstText = centre(glyph) - centre(text!)
+    const bb = present(await box.boundingBox())
+    const cb = present(await clear.boundingBox())
+    const againstText = centre(glyph) - centre(present(text))
     const againstBox = centre(glyph) - (cb.y + cb.height / 2)
-    console.log(`${label}: cross centre ${centre(glyph).toFixed(2)}, capitals ${centre(text!).toFixed(2)} (${againstText.toFixed(2)}px), its button ${againstBox.toFixed(2)}px; box ${(bb.y + bb.height / 2).toFixed(2)}`)
+    console.log(`${label}: cross centre ${centre(glyph).toFixed(2)}, capitals ${centre(present(text)).toFixed(2)} (${againstText.toFixed(2)}px), its button ${againstBox.toFixed(2)}px; box ${(bb.y + bb.height / 2).toFixed(2)}`)
     expect(Math.abs(againstText), `${label}: the cross's ink centre against the capitals' centre`).toBeLessThanOrEqual(0.75)
     expect(Math.abs(againstBox), `${label}: the cross's ink centre against its button's centre`).toBeLessThanOrEqual(0.75)
     // On the field's fill: a patch of it just left of the button.
@@ -249,7 +250,7 @@ ${drawer('fc000000-0000-4000-a000-000000000003')}`
     await caretIsIn(page, input)
     // The clause is a field of the panel's row: the box keeps the row's layout.
     const box = await page.locator('.search-setup-panel .input-box').first().boundingBox()
-    expect(box!.height).toBeGreaterThanOrEqual(24)
+    expect(present(box).height).toBeGreaterThanOrEqual(24)
     await measureClear(page, 'clause', input, page.locator('.search-setup-panel .input-box').first(), clear)
   } finally {
     await ws.close()

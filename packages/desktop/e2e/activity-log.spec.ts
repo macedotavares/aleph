@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-07 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -69,10 +70,10 @@ test('views, rows and writes are recorded with their page, and the switch stops 
       ['hoist', PROJECT],
       ['back', HOME],
     ])
-    expect(views(ws.dir)[0]![0]).toBe('launch')
+    expect(present(views(ws.dir)[0])[0]).toBe('launch')
 
     const events = log(ws.dir)
-    expect(events[0]!.kind).toBe('open')
+    expect(present(events[0]).kind).toBe('open')
     // Typing in the row is one write, on the page it was typed on.
     const writes = events.filter(e => e.kind === 'action' && e.block === STEP)
     expect(writes).toHaveLength(1)

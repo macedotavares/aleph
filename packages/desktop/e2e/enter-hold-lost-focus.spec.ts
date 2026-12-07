@@ -14,6 +14,7 @@
 // of it again would, and the keeper puts the caret in the copy.
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-27 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -94,7 +95,7 @@ test('Enter and a phrase typed while focus is on the page make one row holding t
     await gotoSection(page, 'Notebook')
     await expect(rows(page)).toHaveText(['Row 1', 'Row 2', 'Row 3'])
     const row1 = rows(page).first()
-    const box = (await row1.boundingBox())!
+    const box = present(await row1.boundingBox())
     await row1.click({ position: { x: box.width - 2, y: box.height / 2 } })
     await expect(row1).toBeFocused()
     await holdNewRowsFocus(page, rowId(1))
@@ -121,7 +122,7 @@ test('Enter and a phrase typed partly after the focus keeper put the caret in th
     await gotoSection(page, 'Notebook')
     await expect(rows(page)).toHaveText(['Row 1', 'Row 2', 'Row 3'])
     const row1 = rows(page).first()
-    const box = (await row1.boundingBox())!
+    const box = present(await row1.boundingBox())
     await row1.click({ position: { x: box.width - 2, y: box.height / 2 } })
     await expect(row1).toBeFocused()
     await holdNewRowsFocus(page, rowId(1), 'remount')

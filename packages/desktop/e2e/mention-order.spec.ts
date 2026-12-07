@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const OLD = '[2026-09-01 Tue 09:00]'
 const NEW = '[2026-10-09 Fri 18:00]'
@@ -34,7 +35,7 @@ test('the node named what was typed leads the @ menu', async () => {
     const items = page.locator('.mention-autocomplete-item')
     await expect(items).toHaveCount(3)
     const titles = await items.allTextContents()
-    expect(titles[0]!.startsWith('Clara Nogueira'), JSON.stringify(titles)).toBe(true)
+    expect(present(titles[0]).startsWith('Clara Nogueira'), JSON.stringify(titles)).toBe(true)
   } finally {
     await ws.close()
   }

@@ -4,6 +4,7 @@
 // near it, tag groups apart, link lengths even. On screen, each disc at the
 // size it's drawn.
 import type { GraphSnapshot } from './graph.js'
+import { present } from '@aleph/shared'
 
 export interface LayoutMeasures {
   nodes: number
@@ -33,15 +34,15 @@ export function measureLayout(scene: GraphSnapshot): LayoutMeasures {
   }
   const nb = nodes.map(() => new Set<number>())
   for (const [a, b] of links) {
-    nb[a]!.add(b)
-    nb[b]!.add(a)
+    present(nb[a]).add(b)
+    present(nb[b]).add(a)
   }
-  const dist = (i: number, j: number) => Math.hypot(X[i]! - X[j]!, Y[i]! - Y[j]!)
+  const dist = (i: number, j: number) => Math.hypot(present(X[i]) - present(X[j]), present(Y[i]) - present(Y[j]))
   // Covered.
   const covered = new Set<number>()
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
-      if (dist(i, j) < R[i]! + R[j]! - 0.1 * Math.min(R[i]!, R[j]!)) {
+      if (dist(i, j) < present(R[i]) + present(R[j]) - 0.1 * Math.min(present(R[i]), present(R[j]))) {
         covered.add(i)
         covered.add(j)
       }
@@ -51,13 +52,13 @@ export function measureLayout(scene: GraphSnapshot): LayoutMeasures {
   let np = 0
   let npCount = 0
   for (let i = 0; i < n; i++) {
-    const d = nb[i]!.size
+    const d = present(nb[i]).size
     if (d === 0 || d > 200) continue
     const nearest = Array.from({ length: n }, (_, j) => j)
       .filter(j => j !== i)
       .sort((a, b) => dist(i, a) - dist(i, b))
       .slice(0, d)
-    np += nearest.filter(j => nb[i]!.has(j)).length / d
+    np += nearest.filter(j => present(nb[i]).has(j)).length / d
     npCount++
   }
   // Groups apart.

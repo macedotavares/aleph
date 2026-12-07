@@ -2,6 +2,7 @@
 // viewer's clip as a person makes it.
 
 import { expect, type Page } from '@playwright/test'
+import { present } from '@aleph/shared'
 
 /** A PDF of `pages`, each a list of lines of text drawn down the page, its offsets counted. */
 export function pdfOf(pages: string[][]): Buffer {
@@ -53,7 +54,7 @@ export async function clip(page: Page, pageNumber: number, text: string, drag = 
   const span = await waitForText(page, pageNumber, text)
   if (drag) {
     await span.scrollIntoViewIfNeeded()
-    const box = (await span.boundingBox())!
+    const box = present(await span.boundingBox())
     await page.mouse.move(box.x + 2, box.y + box.height / 2)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 10 })

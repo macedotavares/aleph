@@ -6,6 +6,7 @@
 // descender ("28", capitals) against the centre of the mark's ink.
 
 import type { Locator, Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 export interface Ink {
   top: number
@@ -88,7 +89,7 @@ export async function textInk(page: Page, within: Locator, text: string): Promis
 
 /** The ink of an element, its box and `pad` around it. */
 export async function elementInk(page: Page, el: Locator, pad = 2): Promise<Ink> {
-  const b = (await el.boundingBox())!
+  const b = present(await el.boundingBox())
   const ink = await inkIn(page, { x: b.x - pad, y: b.y - pad, width: b.width + 2 * pad, height: b.height + 2 * pad })
   if (ink === null) throw new Error('the element draws nothing')
   return ink
@@ -157,7 +158,7 @@ export async function pixelsIn(page: Page, area: Clip): Promise<Pixels> {
       const px = Math.min(read.width - 1, Math.max(0, Math.floor((cssX - x) * scale)))
       const py = Math.max(0, Math.floor((cssY - y) * scale))
       const i = (py * read.width + px) * 4
-      return [read.data[i]!, read.data[i + 1]!, read.data[i + 2]!] as const
+      return [present(read.data[i]), present(read.data[i + 1]), present(read.data[i + 2])] as const
     },
   }
 }
@@ -256,14 +257,14 @@ export async function cornerCut(page: Page, box: { x: number; y: number }): Prom
   // comes later. Sub-pixel: the three pixels round the step hold the part of the way from what is outside it to
   // what is just inside, and that part says where in them the edge falls.
   const win = along.slice(0, Math.round(15 * scale))
-  let star = win.findIndex((v, k) => k > 0 && v - win[k - 1]! >= 8 / Math.max(1, scale / 2))
+  let star = win.findIndex((v, k) => k > 0 && v - present(win[k - 1]) >= 8 / Math.max(1, scale / 2))
   if (star < 1) return NaN
-  const before = win[Math.max(0, star - 2)]!
-  const after = Math.max(win[star]!, win[star + 1]!, win[Math.min(win.length - 1, star + 2)]!)
+  const before = present(win[Math.max(0, star - 2)])
+  const after = Math.max(present(win[star]), present(win[star + 1]), present(win[Math.min(win.length - 1, star + 2)]))
   const total = after - before
   if (total < 8) return NaN
   let covered = 0
-  for (let j = star - 1; j <= star + 1; j++) covered += Math.min(1, Math.max(0, (win[j]! - before) / total))
+  for (let j = star - 1; j <= star + 1; j++) covered += Math.min(1, Math.max(0, (present(win[j]) - before) / total))
   const at = star + 2 - covered
   const offset = (box.x - Math.floor(box.x) + (box.y - Math.floor(box.y))) / 2
   return at / scale - pad - offset

@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -46,7 +47,7 @@ async function pasteImage(page: Page, name: string, width: number, height: numbe
   )
 }
 
-const box = async (page: Page) => (await page.locator('.attachment-lightbox-image').boundingBox())!
+const box = async (page: Page) => present(await page.locator('.attachment-lightbox-image').boundingBox())
 const percent = (page: Page) => page.locator('.attachment-lightbox .zoom-controls-value')
 const settled = async (page: Page) => {
   // A step eases over `base` (180 ms): read the image once it holds still.

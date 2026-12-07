@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-07 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -31,18 +32,18 @@ test('a deep path stays on one line, folding its middle into a … that lists it
     await gotoSection(page, 'Notebook')
     for (let i = 0; i < LEVELS.length; i++) {
       await page.locator(`.outline-item-row[data-row-block-id="${id(i)}"] .outline-item-bullet`).first().dblclick()
-      await expect(page.locator('.hoist-title').last()).toHaveText(LEVELS[i]!)
+      await expect(page.locator('.hoist-title').last()).toHaveText(present(LEVELS[i]))
     }
 
     // One line: the bar is one crumb tall.
-    const crumb = (await bar(page).locator('.crumb-slot:not(.crumb-slot--folded) .crumb').first().boundingBox())!
-    const box = (await bar(page).boundingBox())!
+    const crumb = present(await bar(page).locator('.crumb-slot:not(.crumb-slot--folded) .crumb').first().boundingBox())
+    const box = present(await bar(page).boundingBox())
     expect(box.height).toBeLessThan(crumb.height * 1.8 + 8)
 
     // Home, then the …, then the last levels.
     const shown = bar(page).locator('.crumb-slot:not(.crumb-slot--folded) .crumb')
     await expect(shown.first()).toHaveText('Notebook')
-    await expect(shown.last()).toHaveAttribute('title', LEVELS[5]!)
+    await expect(shown.last()).toHaveAttribute('title', present(LEVELS[5]))
     // The path ends at its last crumb: a chevron between crumbs, none after the last (the answer of 2026-11-17).
     await expect(bar(page).locator('.crumb-slot:not(.crumb-slot--folded)').last().locator('.crumb-sep')).toBeHidden()
     await expect(bar(page).locator('.crumb-slot:not(.crumb-slot--folded)').first().locator('.crumb-sep')).toBeVisible()
@@ -55,10 +56,10 @@ test('a deep path stays on one line, folding its middle into a … that lists it
     await more.click()
     const items = page.locator('.crumb-menu .crumb')
     await expect(items).toHaveCount(folded)
-    await expect(items.first()).toHaveAttribute('title', LEVELS[0]!)
+    await expect(items.first()).toHaveAttribute('title', present(LEVELS[0]))
     await items.first().click()
     await expect(page.locator('.crumb-menu')).toHaveCount(0)
-    await expect(page.locator('.hoist-title').last()).toHaveText(LEVELS[0]!)
+    await expect(page.locator('.hoist-title').last()).toHaveText(present(LEVELS[0]))
 
     // A path that fits folds nothing.
     await expect(bar(page).locator('.crumb-more')).toBeHidden()

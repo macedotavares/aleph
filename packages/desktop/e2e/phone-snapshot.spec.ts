@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
-import { SNAPSHOT_FILE, type GraphSnapshot } from '@aleph/shared'
+import { present, SNAPSHOT_FILE, type GraphSnapshot } from '@aleph/shared'
 import { gotoSection, launchWith, workspaceText, workspaceHash, quitApp } from './workspace.js'
 
 const STAMP = '[2026-10-20 Tue 09:00]'
@@ -53,10 +53,10 @@ test('the snapshot follows the open, the saves and the quit, with runs, rows and
   try {
     // At open: none in the folder, so one follows, naming the file the index holds.
     await expect.poll(() => readSnapshot(ws.dir)?.orgSha256 ?? null, { timeout: 20_000 }).toBe(workspaceHash(ws.dir))
-    const opened = readSnapshot(ws.dir)!
+    const opened = present(readSnapshot(ws.dir))
     expect(opened.resultsSha256).toBe(opened.orgSha256)
     expect(opened.roots.home).toBe(HOME)
-    expect(opened.nodes[HOME]!.rows!.map(r => r.id)).toEqual([ANA, MARKED, IDEA, SEARCH])
+    expect(present(present(opened.nodes[HOME]).rows).map(r => r.id)).toEqual([ANA, MARKED, IDEA, SEARCH])
     expect(opened.nodes[MARKED]).toMatchObject({
       title: 'See Ana and run pnpm backlog',
       runs: [
@@ -66,7 +66,7 @@ test('the snapshot follows the open, the saves and the quit, with runs, rows and
         { t: 'code', s: 'pnpm backlog' },
       ],
     })
-    expect(opened.nodes[ANA]!.runs).toBeUndefined()
+    expect(present(opened.nodes[ANA]).runs).toBeUndefined()
     expect(opened.nodes[SEARCH]).toMatchObject({ kind: 'search', results: [IDEA] })
     expect(opened.tags['idea']).toMatchObject({ id: expect.any(String) })
 
@@ -74,15 +74,15 @@ test('the snapshot follows the open, the saves and the quit, with runs, rows and
     await typeInNewHomeRow(ws.page, 'typed for the phone')
     await expect.poll(() => orgText(ws.dir)).toContain('typed for the phone')
     await expect.poll(() => titles(ws.dir), { timeout: 20_000 }).toContain('typed for the phone')
-    expect(readSnapshot(ws.dir)!.orgSha256).toBe(workspaceHash(ws.dir))
+    expect(present(readSnapshot(ws.dir)).orgSha256).toBe(workspaceHash(ws.dir))
 
     // Typed just before quitting: the quit's own save, and its snapshot.
     await typeInNewHomeRow(ws.page, 'typed before quitting')
     await expect.poll(() => orgText(ws.dir)).toContain('typed before quitting')
     expect(titles(ws.dir)).not.toContain('typed before quitting')
     await quitApp(ws.app)
-    const quit = readSnapshot(ws.dir)!
-    expect(quit.nodes[HOME]!.rows!.map(r => quit.nodes[r.id]!.title)).toContain('typed before quitting')
+    const quit = present(readSnapshot(ws.dir))
+    expect(present(present(quit.nodes[HOME]).rows).map(r => present(quit.nodes[r.id]).title)).toContain('typed before quitting')
     expect(quit.orgSha256).toBe(workspaceHash(ws.dir))
     // Its searches ran again on the quit's file (the author's answer of 2026-10-21).
     expect(quit.resultsSha256).toBe(quit.orgSha256)

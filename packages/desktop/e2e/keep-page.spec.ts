@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { present } from '@aleph/shared'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -114,7 +115,7 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await expect(panel.locator('.web-embed-keep-line', { hasText: 'Picture' })).toContainText('MB')
     const pictures = readdirSync(join(ws.dir, 'assets')).filter((f) => f.endsWith('.webp'))
     expect(pictures).toHaveLength(1)
-    const head = readFileSync(join(ws.dir, 'assets', pictures[0]!))
+    const head = readFileSync(join(ws.dir, 'assets', present(pictures[0])))
     expect([head.subarray(0, 4).toString(), head.subarray(8, 12).toString()]).toEqual(['RIFF', 'WEBP'])
     // Its value, a heading in the page's Properties outline (docs/plans/fields-as-rows.md).
     await expect.poll(() => workspaceText(ws.dir)).toMatch(/^\*+ .*\[\[file:assets\/[^\]]+\.webp\]\[On keeping pages\]\]$/mu)
@@ -122,7 +123,7 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     // The copy: the image inside it, the page's script gone.
     const files = readdirSync(join(ws.dir, 'assets')).filter((f) => f.endsWith('.html'))
     expect(files).toHaveLength(1)
-    const copy = readFileSync(join(ws.dir, 'assets', files[0]!), 'utf8')
+    const copy = readFileSync(join(ws.dir, 'assets', present(files[0])), 'utf8')
     expect(copy).toContain('data:image/png;base64,')
     expect(copy).not.toContain('<script')
     expect(copy).toContain('Links rot')
@@ -167,8 +168,8 @@ ${drawer('kp000000-0000-4000-a000-000000000001')}`, { env: { ALEPH_ARCHIVE_URL: 
     await expect.poll(() => workspaceText(ws.dir)).toMatch(addressLine(url))
     const cell = await field('Address').locator('.property-table-values').boundingBox()
     const box = await card.boundingBox()
-    expect(cell!.width).toBeLessThan(480)
-    expect(box!.x + box!.width).toBeLessThanOrEqual(cell!.x + cell!.width)
+    expect(present(cell).width).toBeLessThan(480)
+    expect(present(box).x + present(box).width).toBeLessThanOrEqual(present(cell).x + present(cell).width)
 
     // One undo takes the page back.
     await page.keyboard.press('ControlOrMeta+[')

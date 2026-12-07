@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { CLONE_ROW, gotoSection, launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 // The first António pill on Home, at rest and selected.
 async function selectPill(page: Page) {
@@ -86,7 +87,7 @@ test('a space typed first beside a pill keeps one space between the link and the
   try {
     const { page } = ws
     const pill = await selectPill(page)
-    const box = (await pill.locator('.clone-pill').boundingBox())!
+    const box = present(await pill.locator('.clone-pill').boundingBox())
     await page.mouse.click(box.x + box.width + 30, box.y + box.height / 2)
     await expect(pill).toHaveAttribute('data-slot', 'caretRight')
     await page.keyboard.type(' still here')

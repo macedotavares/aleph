@@ -10,6 +10,7 @@ import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
 import { colourDistance, mainColour, pixelsDiffer, textInk, type Rgb } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { present } from '@aleph/shared'
 
 /** A stand-in for OpenFreeMap: the tiles' index, and an empty answer for every piece. */
 async function standIn(): Promise<{ url: string; asked: IncomingMessage[]; close: () => Promise<void> }> {
@@ -62,7 +63,7 @@ test('the Map draws the built-in world, asks once, and reaches the web only afte
 
     // The world, from the app alone: the open Atlantic off Portugal is water.
     await jumpTo(page, -20, 38, 4)
-    const box = (await page.locator('.map-view').boundingBox())!
+    const box = present(await page.locator('.map-view').boundingBox())
     const sea = await mainColour(page, { x: box.x + box.width * 0.55, y: box.y + box.height / 2 - 20, width: 40, height: 40 })
     expect(colourDistance(sea, WATER.light)).toBeLessThan(0.03)
 
@@ -135,12 +136,12 @@ test('the credit unfolds and folds, its words centred on its glass, in both them
       await page.evaluate((s) => document.documentElement.setAttribute('data-theme', s), scheme)
       await jumpTo(page, -20, 38, 4)
       // The map takes the theme's colours.
-      const box = (await page.locator('.map-view').boundingBox())!
+      const box = present(await page.locator('.map-view').boundingBox())
       const sea = await mainColour(page, { x: box.x + box.width * 0.55, y: box.y + box.height / 2 - 20, width: 40, height: 40 })
       expect(colourDistance(sea, WATER[scheme])).toBeLessThan(0.03)
 
       // A capital's ink, centred on the glass it sits on.
-      const pill = (await credit.boundingBox())!
+      const pill = present(await credit.boundingBox())
       const letter = await textInk(page, credit, 'O')
       const middle = pill.y + pill.height / 2
       expect(Math.abs((letter.top + letter.bottom) / 2 - middle), `${scheme}: the credit's words off its middle`).toBeLessThanOrEqual(0.75)
@@ -149,7 +150,7 @@ test('the credit unfolds and folds, its words centred on its glass, in both them
     // A click unfolds the sources; a click on the map folds them.
     await credit.getByRole('button').click()
     await expect(credit.getByRole('link')).toHaveText(['OpenFreeMap', '© OpenMapTiles', '© OpenStreetMap'])
-    const box = (await page.locator('.map-view').boundingBox())!
+    const box = present(await page.locator('.map-view').boundingBox())
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await expect(credit.getByRole('link')).toHaveCount(0)
     await expect(credit).toHaveText('© OpenStreetMap')
@@ -305,7 +306,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     await expect(group(CASA)).toHaveText('2')
 
     // A pin's number sits on its middle, read from the pixels.
-    const box = (await pin(page, PORTO).boundingBox())!
+    const box = present(await pin(page, PORTO).boundingBox())
     const digit = await textInk(page, pin(page, PORTO), '1')
     expect(Math.abs((digit.top + digit.bottom) / 2 - (box.y + box.height / 2))).toBeLessThanOrEqual(0.75)
     expect(Math.abs((digit.left + digit.right) / 2 - (box.x + box.width / 2))).toBeLessThanOrEqual(0.75)
@@ -351,7 +352,7 @@ test('every place is a pin with its notes, opened by a click beside the map and 
     // A click on the map, off every pin, lets Casa go and its reach with it,
     // its page still open beside the map (the note, 2026-11-18: the outline's
     // sweep took the release, and Portugal stayed selected).
-    const side = (await page.locator('aside.sidebar').boundingBox())!
+    const side = present(await page.locator('aside.sidebar').boundingBox())
     await page.mouse.click(side.x + side.width + 80, 560)
     await expect(page.locator('.map-view [data-selected="true"]')).toHaveCount(0)
     // Let go, Casa joins Kitchen again, which shares its point.
@@ -401,8 +402,8 @@ test('the first-open question stays in reach with a page open to the side', asyn
     // The card's transition over, then its box against the pane's left edge.
     await page.waitForFunction(() => document.querySelector('.map-ask')?.getAnimations().length === 0)
     await page.waitForTimeout(600)
-    const card = (await ask.boundingBox())!
-    const pane = (await page.locator('.side-pane').boundingBox())!
+    const card = present(await ask.boundingBox())
+    const pane = present(await page.locator('.side-pane').boundingBox())
     expect(card.x + card.width).toBeLessThanOrEqual(pane.x + 0.5)
     await ask.getByRole('button', { name: 'Keep it offline' }).click()
     await expect(ask).toHaveCount(0)
@@ -463,7 +464,7 @@ test('a pin with a page open to the side takes a tab of its own; the next pin re
     await expect(page.locator('.picker-popover')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(strip).toHaveText(['Coffee at Casa', 'Porto', 'Connect'])
-    expect((await sampled).some((f) => f.length === 3 && f[2]! > 0.05 && f[2]! < 0.95)).toBe(true)
+    expect((await sampled).some((f) => f.length === 3 && present(f[2]) > 0.05 && present(f[2]) < 0.95)).toBe(true)
 
     // Closing Connect shows the tab shown before it, not its neighbour.
     await side.locator('.titlebar-tab', { hasText: 'Coffee at Casa' }).locator('.titlebar-tab-title').click()
@@ -583,7 +584,7 @@ test('the search finds your places at once, and the world’s after a yes, one o
     await search.fill('Torre')
     await results.getByRole('button', { name: 'Search the world' }).click()
     await expect(results.getByRole('option')).toHaveText([/^Torre dos ClérigosAttraction · Porto$/])
-    expect(photon.asked.at(-1)!.searchParams.get('q')).toBe('Torre')
+    expect(present(photon.asked.at(-1)).searchParams.get('q')).toBe('Torre')
     await results.getByRole('option').click()
     const card = page.getByRole('group', { name: 'Torre dos Clérigos' })
     await expect(card).toBeVisible()
@@ -631,7 +632,7 @@ test('with no network, an area never seen draws its coast cut from the built-in 
     await expect(page.locator('.map-credit')).toContainText('Offline')
     expect(await page.evaluate(() => (window as unknown as { __mapErrors: string[] }).__mapErrors)).toEqual([])
     // The Atlantic west of Porto is water, cut from zoom 5; with no cut it would be bare land.
-    const box = (await page.locator('.map-view').boundingBox())!
+    const box = present(await page.locator('.map-view').boundingBox())
     const sea = await mainColour(page, { x: box.x + box.width / 2 - 260, y: box.y + box.height / 2 - 20, width: 40, height: 40 })
     expect(colourDistance(sea, WATER.light)).toBeLessThan(0.03)
   } finally {

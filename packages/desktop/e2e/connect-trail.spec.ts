@@ -13,7 +13,7 @@
 // meaning (TQ4).
 
 import { expect, test } from '@playwright/test'
-import type { SemanticStatus } from '@aleph/shared'
+import { present, type SemanticStatus } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
 
@@ -235,7 +235,7 @@ test('Connect…’s picker finds Y by meaning, as Cmd+F does', async () => {
     await page.keyboard.type('baked sea bream')
     await expect(titles.filter({ hasText: 'Renovar o seguro do carro antes de março' })).toHaveCount(0)
     await expect(titles.first()).toHaveText(/^Dourada (no|assada no) forno com batatas e cebola/)
-    const picked = (await titles.first().textContent())!.trim()
+    const picked = present(await titles.first().textContent()).trim()
     await page.keyboard.press('Enter')
     await expect(pane(page).locator('.connect-question')).toHaveText(`Reunião com a Marenor sobre a loja online → ${picked}`)
   } finally {

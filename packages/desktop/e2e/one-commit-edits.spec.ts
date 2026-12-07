@@ -15,6 +15,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-29 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -295,7 +296,7 @@ test.describe('moves', () => {
       await expect(page.locator('.picker-item .suggestion-row-title')).toHaveText(['b1'])
       const states = await statesDuring(page, () => page.keyboard.press('Enter'))
       // b1 shows its new child or stays closed; either way, one commit.
-      const after = states.at(-1)!
+      const after = present(states.at(-1))
       expect(after).not.toContain('Echo')
       expectOneCommit(states, HOME, after)
     })

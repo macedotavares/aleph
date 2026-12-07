@@ -8,6 +8,7 @@
 import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith, tapInvokes } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-05 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -89,8 +90,8 @@ test.describe('a click on a bullet', () => {
       // The children mount once the wait is over, within a frame or two.
       const first = open.find((f) => f.t >= 0 && f.b1)
       expect(first, JSON.stringify(open)).toBeDefined()
-      expect(first!.t).toBeGreaterThanOrEqual(100)
-      expect(first!.t).toBeLessThan(170)
+      expect(present(first).t).toBeGreaterThanOrEqual(100)
+      expect(present(first).t).toBeLessThan(170)
 
       await page.waitForTimeout(400)
       const closing = recordChildren(page, 600)
@@ -100,9 +101,9 @@ test.describe('a click on a bullet', () => {
       // The body starts shrinking once the wait is over and is gone by the end.
       const shrinking = closed.find((f) => f.t >= 0 && f.height !== null && f.height < 50)
       expect(shrinking, JSON.stringify(closed)).toBeDefined()
-      expect(shrinking!.t).toBeGreaterThanOrEqual(100)
-      expect(shrinking!.t).toBeLessThan(170)
-      expect(closed[closed.length - 1]!.b1).toBe(false)
+      expect(present(shrinking).t).toBeGreaterThanOrEqual(100)
+      expect(present(shrinking).t).toBeLessThan(170)
+      expect(present(closed[closed.length - 1]).b1).toBe(false)
     } finally {
       await ws.close()
     }
@@ -116,7 +117,7 @@ test.describe('a click on a bullet', () => {
       await expect(bullet(page)).toBeVisible()
       // Pressed where the bullet stands: a locator's click first waits for
       // it to hold still, which can carry the second press past the window.
-      const box = (await bullet(page).boundingBox())!
+      const box = present(await bullet(page).boundingBox())
       const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
       await page.mouse.click(at.x, at.y)
       // Past the 100 ms wait, inside the 250 ms window: the row has opened.
@@ -153,9 +154,9 @@ test.describe('a click on a bullet', () => {
       const heights = frames.map((f) => f.height).filter((h): h is number => h !== null)
       // Measured before the fix: 55 px for b1 and b2, then a snap to 110 px
       // when g1 and g2 landed. Now the last steps are the grow settling.
-      const steps = heights.slice(1).map((h, i) => h - heights[i]!).filter((d) => d !== 0)
+      const steps = heights.slice(1).map((h, i) => h - present(heights[i])).filter((d) => d !== 0)
       expect(steps.length, JSON.stringify(frames)).toBeGreaterThan(3)
-      expect(Math.abs(steps[steps.length - 1]!), JSON.stringify(frames)).toBeLessThan(10)
+      expect(Math.abs(present(steps[steps.length - 1])), JSON.stringify(frames)).toBeLessThan(10)
       expect(steps.every((d) => d > 0), JSON.stringify(frames)).toBe(true)
     } finally {
       await ws.close()

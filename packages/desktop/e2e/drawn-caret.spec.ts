@@ -14,6 +14,7 @@
 import { expect, test } from '@playwright/test'
 import { CLONE_ROW, gotoSection, launchWith } from './workspace.js'
 import type { Page } from 'playwright'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -124,8 +125,8 @@ async function expectAligned(page: Page, label: string) {
   }
   expect(drawn, `${label}: a drawn caret`).not.toBeNull()
   expect(native, `${label}: a native caret`).not.toBeNull()
-  expect(Math.abs(drawn!.cx - native!.cx), `${label}: across (drawn ${drawn!.cx}, native ${native!.cx})`).toBeLessThanOrEqual(1.5)
-  expect(Math.abs(drawn!.cy - native!.cy), `${label}: down (drawn ${drawn!.cy}, native ${native!.cy})`).toBeLessThanOrEqual(2)
+  expect(Math.abs(present(drawn).cx - present(native).cx), `${label}: across (drawn ${present(drawn).cx}, native ${present(native).cx})`).toBeLessThanOrEqual(1.5)
+  expect(Math.abs(present(drawn).cy - present(native).cy), `${label}: down (drawn ${present(drawn).cy}, native ${present(native).cy})`).toBeLessThanOrEqual(2)
 }
 
 const editor = (page: Page, text: RegExp) => page.locator('.block-editor-input', { hasText: text }).first()
@@ -213,8 +214,8 @@ async function caretAndBand(page: Page) {
 async function expectBandTall(page: Page, label: string) {
   const { caret, band } = await caretAndBand(page)
   expect(band, `${label}: a selection band`).not.toBeNull()
-  expect(Math.abs(caret.top - band!.top), `${label}: top (caret ${caret.top}, band ${band!.top})`).toBeLessThanOrEqual(1)
-  expect(Math.abs(caret.bottom - band!.bottom), `${label}: bottom (caret ${caret.bottom}, band ${band!.bottom})`).toBeLessThanOrEqual(1)
+  expect(Math.abs(caret.top - present(band).top), `${label}: top (caret ${caret.top}, band ${present(band).top})`).toBeLessThanOrEqual(1)
+  expect(Math.abs(caret.bottom - present(band).bottom), `${label}: bottom (caret ${caret.bottom}, band ${present(band).bottom})`).toBeLessThanOrEqual(1)
 }
 
 test.describe('the drawn caret', () => {
@@ -496,7 +497,7 @@ test.describe('the drawn caret', () => {
       // The long row's second line.
       await editor(page, /^one two/).click()
       const { lines } = await linesOf(page)
-      await collapseAt(page, lines[1]!.start + 4)
+      await collapseAt(page, present(lines[1]).start + 4)
       await expectBandTall(page, 'a wrapped row')
 
       // Just after an inline pill.
@@ -589,7 +590,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}`)
     await expect(link).toHaveText('Clara')
     const stands = async () => {
       const bar = await drawnCaret(page)
-      const box = (await link.boundingBox())!
+      const box = present(await link.boundingBox())
       return bar !== null && Math.abs(bar.cx - (box.x + box.width)) < 3
     }
     // Right after the pick, and after walking to it from the row's start.
@@ -598,7 +599,7 @@ ${drawer('00000000-0000-0000-0000-000000000003')}`)
     for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight')
     await expect.poll(stands).toBe(true)
     // A click right of the link puts it there too.
-    const box = (await editor.boundingBox())!
+    const box = present(await editor.boundingBox())
     await page.keyboard.press('ControlOrMeta+ArrowLeft')
     await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2)
     await expect.poll(stands).toBe(true)

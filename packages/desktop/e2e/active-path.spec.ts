@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
 import { inkIn } from './ink.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-14 Tue 09:00]'
 const d = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -93,8 +94,8 @@ test('the thread runs from each ancestor down to the active row, and goes with f
  * null when nothing draws there.
  */
 async function guideBelow(page: Page, list: string, text: string) {
-  const box = (await item(page, list).locator(':scope > .outline-item-children').boundingBox())!
-  const bullet = (await item(page, text).locator('.outline-item-bullet').first().boundingBox())!
+  const box = present(await item(page, list).locator(':scope > .outline-item-children').boundingBox())
+  const bullet = present(await item(page, text).locator('.outline-item-bullet').first().boundingBox())
   const from = bullet.y + bullet.height / 2 + 2
   // The guide is faint: a few levels from the ground in either theme.
   return inkIn(page, { x: box.x + 7, y: from, width: 5, height: box.y + box.height - from }, 12)
@@ -122,8 +123,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.waitForTimeout(400)
       const below = await guideBelow(page, 'Beta', 'One')
       expect(below).not.toBeNull()
-      const list = (await item(page, 'Beta').locator(':scope > .outline-item-children').boundingBox())!
-      expect(below!.bottom).toBeGreaterThan(list.y + list.height - 2)
+      const list = present(await item(page, 'Beta').locator(':scope > .outline-item-children').boundingBox())
+      expect(present(below).bottom).toBeGreaterThan(list.y + list.height - 2)
       // Gamma, last under Projects, a level up: Projects' guide ends at its curve.
       await editor(page, 'Gamma').click()
       await page.waitForTimeout(400)
@@ -246,7 +247,7 @@ test('the thread fades in under a new parent, and stays put within a list', asyn
     expect(frames.slice(0, first).every((f) => f.at !== 'One' && f.at !== 'Two')).toBe(true)
     const drawn = frames.slice(first).map((f) => f.beta)
     expect(drawn.every((o) => o !== null)).toBe(true)
-    expect(drawn[0]!).toBeLessThan(0.9)
+    expect(present(drawn[0])).toBeLessThan(0.9)
     const whole = drawn.findIndex((o) => o === 1)
     expect(whole).toBeGreaterThan(0)
     expect(drawn.slice(whole).every((o) => o === 1), JSON.stringify(drawn)).toBe(true)

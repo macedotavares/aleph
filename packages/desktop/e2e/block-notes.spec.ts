@@ -8,6 +8,7 @@ import type { Page } from 'playwright'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
 import { inkIn, textInk } from './ink.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const TARGET = 'ee000000-0000-4000-a000-000000000001'
@@ -251,13 +252,13 @@ test("a row's note starts where its text starts, past a task's box", async () =>
         const b = el.getBoundingClientRect()
         return { x: b.x + parseFloat(getComputedStyle(el).paddingLeft), y: b.y }
       })
-      const textBox = (await text(page, title).boundingBox())!
+      const textBox = present(await text(page, title).boundingBox())
       expect(Math.abs(box.x - textBox.x), title).toBeLessThan(0.5)
       // And by ink: the note's first letter against the row's, both a T.
       const noteInk = await inkIn(page, { x: box.x - 3, y: box.y, width: 12, height: 14 })
       const rowInk = await textInk(page, text(page, title), 'T')
       expect(noteInk, title).not.toBeNull()
-      expect(Math.abs(noteInk!.left - rowInk.left), title).toBeLessThan(0.75)
+      expect(Math.abs(present(noteInk).left - rowInk.left), title).toBeLessThan(0.75)
     }
   } finally {
     await ws.close()

@@ -14,6 +14,7 @@ import { expect, test } from '@playwright/test'
 import type { ElectronApplication, Page } from 'playwright'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { withoutPropertyDrawers } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-18 Sun 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -33,7 +34,7 @@ ${drawer('ap000000-0000-4000-a000-000000000005')}`
 
 const org = (dir: string) => withoutPropertyDrawers(workspaceText(dir))
 /** Home's part of the file: the Library follows it. */
-const home = (dir: string) => org(dir).split('** Library')[0]!
+const home = (dir: string) => present(org(dir).split('** Library')[0])
 const editor = (page: Page, text: RegExp) => page.locator('.block-editor-input', { hasText: text }).first()
 const texts = (page: Page) =>
   page.locator('.app-main .outline-item-row .block-editor-input').evaluateAll(els => els.map(el => (el.textContent ?? '').replace(/​/g, '')))

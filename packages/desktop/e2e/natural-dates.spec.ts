@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { MONTH_NAMES, dateValueLabel, dayHeading, formatDayLabel, monthHeading } from '@aleph/shared'
+import { MONTH_NAMES, dateValueLabel, dayHeading, formatDayLabel, monthHeading, present } from '@aleph/shared'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { propertyTexts } from '../test-support/org-text.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
@@ -70,7 +70,7 @@ test('@ offers a date in words first, and links its day', async () => {
     // The coming Friday, a week on when today is one.
     const t = new Date()
     t.setDate(t.getDate() + (((5 - t.getDay() + 7) % 7) || 7))
-    const label = formatDayLabel(t.getDate(), MONTH_NAMES[t.getMonth()]!, t.getFullYear())
+    const label = formatDayLabel(t.getDate(), present(MONTH_NAMES[t.getMonth()]), t.getFullYear())
     await expect(page.locator('.mention-autocomplete-item--selected')).toContainText(label)
     await page.keyboard.press('Enter')
     await expect(page.locator('.pill-widget, .inline-link', { hasText: label }).first()).toBeVisible()

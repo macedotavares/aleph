@@ -5,7 +5,7 @@
 // one line, bar or none.
 
 import { expect, test } from '@playwright/test'
-import { dayHeading, monthHeading } from '@aleph/shared'
+import { dayHeading, monthHeading, present } from '@aleph/shared'
 import { gotoSection, launchWith } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
 
@@ -43,7 +43,7 @@ test('a day’s bar is as wide as its rows, every level down, on a curve to the 
   const { page } = ws
   try {
     await gotoSection(page, 'Calendar')
-    const box = (await page.locator('.calendar-nav-pick').first().boundingBox())!
+    const box = present(await page.locator('.calendar-nav-pick').first().boundingBox())
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     const picker = page.locator('.calendar-date-picker')
     await expect(picker).toBeVisible()
@@ -63,7 +63,7 @@ test('a day’s bar is as wide as its rows, every level down, on a curve to the 
       const bar = el.querySelector('.calendar-date-picker-cell-bar')!.getBoundingClientRect()
       return [num.left + num.width / 2, bar.left + bar.width / 2, bar.height]
     })
-    expect(Math.abs(centres[0]! - centres[1]!)).toBeLessThanOrEqual(0.75)
+    expect(Math.abs(present(centres[0]) - present(centres[1]))).toBeLessThanOrEqual(0.75)
     expect(centres[2]).toBeCloseTo(2, 1)
   } finally {
     await ws.close()

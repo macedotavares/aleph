@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { colourDistance, inkIn, pixelsIn, type Pixels, type Rgb } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-22 Sun 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -44,7 +45,7 @@ const haloOf = (page: Page, name: string) => bulletOf(page, name).locator('.outl
 
 /** The halo's box and its centre, in page CSS px. */
 async function haloBox(page: Page, name: string) {
-  const b = (await haloOf(page, name).boundingBox())!
+  const b = present(await haloOf(page, name).boundingBox())
   return { ...b, cx: b.x + b.width / 2, cy: b.y + b.height / 2 }
 }
 
@@ -119,7 +120,7 @@ test('a folded row\'s halo is a seamless oklab gradient through its tags\' colou
         expect(hit.length, `${theme} ${name}: the dot draws`).toBeGreaterThan(40)
         const [gcx, gcy] = [box.cx + hit.reduce((t, h) => t + h[0], 0) / hit.length + 0.125, box.cy + hit.reduce((t, h) => t + h[1], 0) / hit.length + 0.125]
         expect(disc, `${theme} ${name}: the halo draws`).not.toBeNull()
-        const [dcx, dcy] = [(disc!.left + disc!.right) / 2, (disc!.top + disc!.bottom) / 2]
+        const [dcx, dcy] = [(present(disc).left + present(disc).right) / 2, (present(disc).top + present(disc).bottom) / 2]
         expect(Math.abs(dcx - gcx), `${theme} ${name}: halo across`).toBeLessThanOrEqual(0.75)
         expect(Math.abs(dcy - gcy), `${theme} ${name}: halo down`).toBeLessThanOrEqual(0.75)
         // A disc, not the app's squircle: the corner of its box is bare ground,
@@ -128,15 +129,15 @@ test('a folded row\'s halo is a seamless oklab gradient through its tags\' colou
         expect(colourDistance(px.at(box.x + 1.2, box.y + 1.2), ground), `${theme} ${name}: the box's corner is bare`).toBeLessThan(0.004)
         expect(colourDistance(px.at(box.cx + 5.1, box.cy + 5.1), ground), `${theme} ${name}: the ring at 45° draws`).toBeGreaterThan(0.01)
         // The size it always had: 16 px across.
-        expect(disc!.right - disc!.left, `${theme} ${name}: width`).toBeGreaterThan(15)
-        expect(disc!.right - disc!.left, `${theme} ${name}: width`).toBeLessThan(16.6)
+        expect(present(disc).right - present(disc).left, `${theme} ${name}: width`).toBeGreaterThan(15)
+        expect(present(disc).right - present(disc).left, `${theme} ${name}: width`).toBeLessThan(16.6)
       }
 
       // For the reader: the rows as they draw, and each halo close up (E2E_SHOTS).
       const shots = process.env['E2E_SHOTS']
       if (shots) {
-        const first = (await bulletOf(page, ROWS[0].name).boundingBox())!
-        const last = (await bulletOf(page, ROWS.at(-1)?.name ?? '').boundingBox())!
+        const first = present(await bulletOf(page, ROWS[0].name).boundingBox())
+        const last = present(await bulletOf(page, ROWS.at(-1)?.name ?? '').boundingBox())
         await page.screenshot({ path: join(shots, `halo-rows-${theme}.png`), scale: 'device', clip: { x: first.x - 16, y: first.y - 8, width: 300, height: last.y + last.height - first.y + 16 } })
         for (const { name } of ROWS) {
           const b = await haloBox(page, name)

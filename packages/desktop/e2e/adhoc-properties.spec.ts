@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG, type Workspace, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { writtenTitles } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const WITH_MOOD = ONE_PROPERTY_ONE_TAG.replace(
   ':status: [[id:aa000000-0000-4000-a000-000100000009][in progress]]\n',
@@ -33,7 +34,7 @@ function bindingNames(ws: Workspace): string[] {
   const text = org(ws)
   const start = text.indexOf(':KIND: fields')
   const end = text.indexOf('** Properties', start)
-  return [...text.slice(start, end).matchAll(/\[\[ref:[^\]]+\]\[([^\]]*)\]\]/g)].map(m => m[1]!)
+  return [...text.slice(start, end).matchAll(/\[\[ref:[^\]]+\]\[([^\]]*)\]\]/g)].map(m => present(m[1]))
 }
 
 async function openProperties(page: Page) {

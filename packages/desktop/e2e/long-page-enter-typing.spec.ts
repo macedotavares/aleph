@@ -10,6 +10,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { fileHolding, gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-27 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -62,7 +63,7 @@ async function caretAtEndOf(page: Page, text: string) {
       return row.isVisible()
     }, { timeout: 20_000 })
     .toBe(true)
-  const box = (await row.boundingBox())!
+  const box = present(await row.boundingBox())
   await row.click({ position: { x: box.width - 2, y: box.height / 2 } })
   await expect(row).toBeFocused()
 }
@@ -116,7 +117,7 @@ test('a page grown past 500 rows by an edit outside Aleph while it is open: Ente
     const text = readFileSync(file, 'utf8')
     const at = text.indexOf(`:ID: ${rowId(START)}\n`)
     const end = text.indexOf(':END:\n', at) + ':END:\n'.length
-    const stars = /^(\*+) Row /m.exec(text)![1]!
+    const stars = present(present(/^(\*+) Row /m.exec(text))[1])
     writeFileSync(file, text.slice(0, end) + rowsOf(START + 1, N, stars) + text.slice(end), 'utf8')
     await enterAndType(page)
   } finally {

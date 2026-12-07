@@ -13,6 +13,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from 'playwright'
 import { cornerCut } from './ink.js'
 import { gotoSection, launchWith, ONE_PROPERTY_ONE_TAG } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const THEMES = ['light', 'dark'] as const
 const SQUIRCLE = 1 - 2 ** -0.25
@@ -42,7 +43,7 @@ async function expectCorner(page: Page, label: string, el: Locator, kind: 'squir
   // The shape is what is read: a drop shadow's smooth fall-off round it would blur the edge.
   await target.evaluate((node) => { node.style.boxShadow = 'none' })
   await page.waitForTimeout(100)
-  const box = (await target.boundingBox())!
+  const box = present(await target.boundingBox())
   const cut = await cornerCut(page, box)
   const expected = radius * (kind === 'squircle' ? SQUIRCLE : ROUND)
   console.log(`${label}, ${theme}: ${kind} r ${radius.toFixed(1)}, cut ${cut.toFixed(2)}, expected ${expected.toFixed(2)}`)
@@ -68,7 +69,7 @@ test('a field, a button, a chip, a menu and the Cmd+F modal are squircles; a swi
 
     // A row's menu.
     // Right-clicked on the row's empty stretch, so the menu's corner opens over a plain ground.
-    const rowBox = (await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Write the thing' }) }).first().boundingBox())!
+    const rowBox = present(await page.locator('.outline-item-row', { has: page.locator('.block-editor-input', { hasText: 'Write the thing' }) }).first().boundingBox())
     await page.mouse.click(rowBox.x + rowBox.width * 0.55, rowBox.y + rowBox.height / 2, { button: 'right' })
     const menu = page.locator('.block-context-menu')
     await expect(menu).toBeVisible()
@@ -193,7 +194,7 @@ test('a ::before layer is a squircle: a tag chip keeps its corners on hover, and
         return { shape: s.getPropertyValue('corner-shape'), left: parseFloat(s.left), radius: Math.min(parseFloat(s.borderTopLeftRadius), b.height / 2) }
       })
       expect(fill.shape, `a tag chip's hover fill, ${theme}: its corner-shape`).toBe(SHAPE.squircle)
-      const box = (await chip.boundingBox())!
+      const box = present(await chip.boundingBox())
       const cut = await cornerCut(page, { x: box.x + fill.left, y: box.y })
       const expected = fill.radius * SQUIRCLE
       console.log(`a tag chip's hover fill, ${theme}: squircle r ${fill.radius.toFixed(1)}, cut ${cut.toFixed(2)}, expected ${expected.toFixed(2)}`)

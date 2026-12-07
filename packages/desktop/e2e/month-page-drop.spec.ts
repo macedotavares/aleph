@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { launchWith, workspaceText } from './workspace.js'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { present } from '@aleph/shared'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -44,7 +45,7 @@ test('on a month’s page a row dragged between two days stays in its day', asyn
   const { page } = ws
   try {
     // The month's page, from today's crumbs.
-    await page.locator('.breadcrumb-bar .crumb', { hasText: MONTHS[m - 1]! }).first().click()
+    await page.locator('.breadcrumb-bar .crumb', { hasText: present(MONTHS[m - 1]) }).first().click()
     await expect(page.locator('.section-title')).toHaveText(`${MONTHS[m - 1]} ${y}`)
     const dayRow = (d: number) => page.locator(`.outline-item-row:has(.calendar-label)`, { hasText: new RegExp(`, ${d} `) }).first()
     await dayRow(10).locator('.outline-item-bullet').first().click()
@@ -52,9 +53,9 @@ test('on a month’s page a row dragged between two days stays in its day', asyn
     await expect(rowOf('tenth two')).toBeVisible()
 
     // To the days' depth, below the 12th: the drop is refused.
-    const bullet = (await rowOf('tenth two').locator('.outline-item-bullet').first().boundingBox())!
-    const target = (await dayRow(12).boundingBox())!
-    const dayBullet = (await dayRow(12).locator('.outline-item-bullet').first().boundingBox())!
+    const bullet = present(await rowOf('tenth two').locator('.outline-item-bullet').first().boundingBox())
+    const target = present(await dayRow(12).boundingBox())
+    const dayBullet = present(await dayRow(12).locator('.outline-item-bullet').first().boundingBox())
     await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
     await page.mouse.down()
     await page.mouse.move(dayBullet.x + dayBullet.width / 2, target.y + target.height - 2, { steps: 10 })

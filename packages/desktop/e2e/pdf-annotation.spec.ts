@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, workspaceText } from './workspace.js'
 import { clip, pdfOf } from './pdf-fixture.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-15 Thu 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -112,9 +113,9 @@ test('a passage selected in the viewer becomes a quote pill under the PDF, in pa
 
     // Zoom grows the page; the rail shows a thumbnail per page.
     const pageBox = page.locator('.pdf-viewer-pane .page[data-page-number="1"]')
-    const before = (await pageBox.boundingBox())!.width
+    const before = present(await pageBox.boundingBox()).width
     await page.locator('.zoom-controls-btn[aria-label="Zoom in"]').click()
-    await expect.poll(async () => (await pageBox.boundingBox())!.width).toBeGreaterThan(before)
+    await expect.poll(async () => present(await pageBox.boundingBox()).width).toBeGreaterThan(before)
     await page.locator('.pdf-viewer-btn[aria-label="Thumbnails"]').click()
     await expect(page.locator('.pdf-viewer-thumb')).toHaveCount(2)
     await page.locator('.pdf-viewer-btn[aria-label="Thumbnails"]').click()

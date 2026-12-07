@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoSection, launchWith, openFieldFromTray, VALUE_EDITING, type Workspace, workspaceText } from './workspace.js'
 import { valueLines } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const org = (ws: Workspace) => workspaceText(ws.dir)
 
@@ -24,13 +25,13 @@ function optionsOf(ws: Workspace): string[] {
   const lines = org(ws).split('\n')
   const at = lines.findIndex((l) => /^\*+ Options$/.test(l))
   if (at === -1) return []
-  const depth = lines[at]!.indexOf(' ')
+  const depth = present(lines[at]).indexOf(' ')
   const out: string[] = []
   for (const line of lines.slice(at + 1)) {
     const m = /^(\*+) (.*)$/.exec(line)
     if (!m) continue
-    if (m[1]!.length <= depth) break
-    if (m[1]!.length === depth + 1) out.push(m[2]!)
+    if (present(m[1]).length <= depth) break
+    if (present(m[1]).length === depth + 1) out.push(present(m[2]))
   }
   return out
 }

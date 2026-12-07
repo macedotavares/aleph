@@ -5,7 +5,6 @@
 // from the OS onto a row (append as chips, drop-on highlight), into the gap
 // between rows (accent rule, new row there), or onto empty space (new row
 // at the bottom).
-
 import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -13,6 +12,7 @@ import { join } from 'node:path'
 import type { Page } from 'playwright'
 import { VALUE_EDITING, gotoSection, launchWith, openFieldFromTray, workspaceText } from './workspace.js'
 import { writtenTitles } from '../test-support/org-text.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-28 Mon 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:UPDATED: ${STAMP}\n:END:\n`
@@ -142,7 +142,7 @@ ${drawer('at000000-0000-4000-a000-0000000000f1')}`)
     await page.locator('.file-chip').click()
     await expect(page.locator('.attachment-previews img, .attachment-image')).not.toHaveCount(0)
     await expect(page.locator('.file-chip[data-selected]')).toHaveCount(1)
-    const text = (await page.locator('.block-editor-input', { hasText: /^see the pic/ }).boundingBox())!
+    const text = present(await page.locator('.block-editor-input', { hasText: /^see the pic/ }).boundingBox())
     await page.mouse.click(text.x + 20, text.y + 10)
     await expect(page.locator('.file-chip[data-selected]')).toHaveCount(0)
     await page.keyboard.type('X')
@@ -158,7 +158,7 @@ test('a file dropped on a row appends at the end, with the drop-on highlight', a
     const { page } = ws
     await gotoSection(page, 'Notebook')
     const alpha = page.locator('.outline-item-row', { hasText: 'Alpha' }).first()
-    const box = (await alpha.boundingBox())!
+    const box = present(await alpha.boundingBox())
 
     // Mid-row: the row is the target and wears the drop-on box.
     const x = box.x + 40
@@ -222,7 +222,7 @@ test('a file dropped in the gap between rows makes a new row there, under the ac
     const { page } = ws
     await gotoSection(page, 'Notebook')
     const omega = page.locator('.outline-item-row', { hasText: 'Omega' }).first()
-    const box = (await omega.boundingBox())!
+    const box = present(await omega.boundingBox())
 
     // The top band of Omega: the gap between Alpha and Omega.
     const x = box.x + 40
@@ -255,7 +255,7 @@ test('a file dropped on empty space lands as a new row at the bottom', async () 
     const { page } = ws
     await gotoSection(page, 'Notebook')
     const addRow = page.locator('.outline-item-add-row').first()
-    const box = (await addRow.boundingBox())!
+    const box = present(await addRow.boundingBox())
     await dragFileTo(page, 'bottom.png', box.x + 40, box.y + box.height / 2)
     await expect(page.locator('.file-chip')).toHaveCount(1)
     // After Omega: the outline's last row.
@@ -309,7 +309,7 @@ test('the figure resizes by its thumb and keeps the width across a relaunch, and
     // folder's `.aleph/` (V2).
     await figure.hover()
     const thumb = figure.locator('.attachment-image-thumb')
-    const box = (await thumb.boundingBox())!
+    const box = present(await thumb.boundingBox())
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width / 2 + 140, box.y + box.height / 2, { steps: 4 })
@@ -400,7 +400,7 @@ test('a value cell takes the same image actions: paste, drop, figure, delete', a
     // A drop on the cell appends beside it, the whole row the target. The
     // pasted figure stays open, as set above, and the dropped one opens as
     // it lands.
-    const box = (await cell.boundingBox())!
+    const box = present(await cell.boundingBox())
     await dragFileTo(page, 'extra.png', box.x + Math.min(60, box.width / 2), box.y + box.height / 2)
     const chips = cell.locator('.file-chip')
     await expect(chips).toHaveCount(2)
@@ -478,7 +478,7 @@ test('an empty field takes files too: + then Backspace, the menu, and a drop on 
 
     // A file dropped on the + row becomes the field's value: a chip, and
     // its figure, open as it lands.
-    const box = (await addRow.boundingBox())!
+    const box = present(await addRow.boundingBox())
     await dragFileTo(page, 'foto.png', box.x + 40, box.y + box.height / 2)
     const chip = statusRow.locator('.file-chip')
     await expect(chip.locator('.file-chip-label')).toHaveText('foto.png')
@@ -979,7 +979,7 @@ ${drawer('aa000000-0000-4000-a000-000000000005')}**** [[ref:${node}][eu e mais]]
         }]
       })
     })
-    const plain = rows.find(r => r.text === 'Alpha')!
+    const plain = present(rows.find(r => r.text === 'Alpha'))
     expect(rows.filter(r => r.label !== null).length).toBe(3)
     for (const r of rows) {
       expect(r.height, r.text ?? '').toBe(plain.height)
@@ -989,7 +989,7 @@ ${drawer('aa000000-0000-4000-a000-000000000005')}**** [[ref:${node}][eu e mais]]
 
     // Selected, the clone's pill has the same room above the chip as below.
     const widget = page.locator('.pill-widget', { hasText: 'eu e mais' }).first()
-    const box = (await widget.boundingBox())!
+    const box = present(await widget.boundingBox())
     await widget.click({ position: { x: box.width - 4, y: box.height / 2 } })
     await page.keyboard.press('ArrowLeft')
     await expect(widget).toHaveAttribute('data-slot', 'selected')
@@ -1053,7 +1053,7 @@ ${drawer('aa000000-0000-4000-a000-000000000004')}**** [[ref:${node}][Omega]]
     // A node pill has no text to select: Cmd+A selects the pill, and its row
     // draws its box (D133, e2e/pill-row-box.spec.ts reads its pixels).
     const widget = page.locator(`.pill-widget[data-block-id="${node}"]`).first()
-    const box = (await widget.boundingBox())!
+    const box = present(await widget.boundingBox())
     await widget.click({ position: { x: box.width - 4, y: box.height / 2 } })
     await expect(widget).toHaveAttribute('data-slot', 'caretRight')
     await page.keyboard.press('ControlOrMeta+a')

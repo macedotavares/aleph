@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-06 Tue 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -33,17 +34,17 @@ test('the workspace picker backs the sidebar strip it covers, and the backing go
     // The menu's own box and shape, cut where the sidebar ends: the part
     // past the sidebar's right edge is clipped away.
     const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(2)
-    near(b!.x, m!.x)
-    near(b!.y, m!.y)
-    near(b!.width, m!.width)
-    near(b!.height, m!.height)
+    near(present(b).x, present(m).x)
+    near(present(b).y, present(m).y)
+    near(present(b).width, present(m).width)
+    near(present(b).height, present(m).height)
     const style = await backing.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, radius: getComputedStyle(el).borderRadius, shape: getComputedStyle(el).getPropertyValue('corner-shape'), clip: el.style.clipPath }))
     expect(style.bg).not.toBe('rgba(0, 0, 0, 0)')
     expect(style.radius).toBe(await menu.evaluate((el) => getComputedStyle(el).borderRadius))
     // Its corners are the menu's, shape and all (D137).
     expect(style.shape).toBe(await menu.evaluate((el) => getComputedStyle(el).getPropertyValue('corner-shape')))
     expect(style.shape).toBe('superellipse(2)')
-    const overRight = Math.max(0, Math.round(m!.x + m!.width - (s!.x + s!.width)))
+    const overRight = Math.max(0, Math.round(present(m).x + present(m).width - (present(s).x + present(s).width)))
     expect(style.clip).toMatch(new RegExp(`^inset\\(0px ${overRight}(\\.\\d+)?px 0px 0px\\)$`))
 
     await page.keyboard.press('Escape')

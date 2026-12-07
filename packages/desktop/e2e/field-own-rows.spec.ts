@@ -12,6 +12,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { gotoSection, launchWith, type Workspace, workspaceText } from './workspace.js'
 import { centreBelow, elementInk, inkIn, textInk, type Ink } from './ink.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-26 Sat 09:00]'
 const d = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -160,10 +161,10 @@ async function measureNesting(page: Page, nested: Locator, nestedCapital: string
     const reference = await bulletOnText(page, sibling, siblingCapital)
     expect(Math.abs(onText - reference), `the nested bullet ${onText.toFixed(2)}px below its text's middle, a row's ${reference.toFixed(2)} (${scheme})`).toBeLessThanOrEqual(0.75)
     // The guide down from the ◦, on its middle.
-    const valuesBox = (await valuesRow(page).boundingBox())!
+    const valuesBox = present(await valuesRow(page).boundingBox())
     const guide = await guideAt(page, cx(dot), valuesBox.y + valuesBox.height)
     expect(guide, `a guide under the Values ◦ (${scheme})`).not.toBeNull()
-    const guideOff = cx(guide!) - cx(dot)
+    const guideOff = cx(present(guide)) - cx(dot)
     expect(Math.abs(guideOff - rowGuide), `the guide ${guideOff.toFixed(2)}px right of the ◦'s middle, a row's ${rowGuide.toFixed(2)} (${scheme})`).toBeLessThanOrEqual(0.75)
     out.push(`${scheme}: ◦ vs rows' bullets ${(cx(dot) - cx(next)).toFixed(2)}, nested bullet ${inset.toFixed(2)} in (level ${step.toFixed(2)}), on text ${onText.toFixed(2)} vs ${reference.toFixed(2)}, guide ${guideOff.toFixed(2)} vs ${rowGuide.toFixed(2)}`)
   }
@@ -174,10 +175,10 @@ async function measureNesting(page: Page, nested: Locator, nestedCapital: string
 /** The step a field's rows take in from its bullet, a level; and its guide's place against its bullet. */
 async function levelStep(page: Page, field: string, child: string): Promise<{ step: number; rowGuide: number }> {
   const bullet = await bulletInk(page, rowOf(page, field))
-  const box = (await rowOf(page, field).boundingBox())!
+  const box = present(await rowOf(page, field).boundingBox())
   const guide = await guideAt(page, cx(bullet), box.y + box.height)
   expect(guide, 'a guide under the field\'s bullet').not.toBeNull()
-  return { step: cx(await bulletInk(page, rowOf(page, child))) - cx(bullet), rowGuide: cx(guide!) - cx(bullet) }
+  return { step: cx(await bulletInk(page, rowOf(page, child))) - cx(bullet), rowGuide: cx(present(guide)) - cx(bullet) }
 }
 
 test('a field\'s search sits under Values · Nodes, on its row and on its page, walked and listed where it is drawn', async () => {
@@ -201,7 +202,7 @@ test('a field\'s search sits under Values · Nodes, on its row and on its page, 
 
     // The model lists the rows in the order they are drawn, every one.
     const drawn = await drawnKeys(page)
-    expect(drawn.indexOf((await keyOf(page, PROJECT_SEARCH))!)).toBeLessThan(drawn.indexOf((await keyOf(page, PROJECT_NOTE))!))
+    expect(drawn.indexOf(present(await keyOf(page, PROJECT_SEARCH)))).toBeLessThan(drawn.indexOf(present(await keyOf(page, PROJECT_NOTE))))
     expect(await modelKeys(page)).toEqual({ visible: drawn, unlisted: 0 })
 
     // The arrows: the field, its search under Values, then its row below.
@@ -264,7 +265,7 @@ test('a field\'s Options sit under Values · Fixed options, its kept search hidd
     await expect(underValues(page).locator('.outline-item-row .block-editor-input')).toHaveText(['Options', 'Draft', 'Final'])
     const drawn = await drawnKeys(page)
     expect(await modelKeys(page)).toEqual({ visible: drawn, unlisted: 0 })
-    const options = (await keyOf(page, STAGE_OPTIONS))!
+    const options = present(await keyOf(page, STAGE_OPTIONS))
     const at = drawn.indexOf(options)
     // Options, its two, then the field's row below.
     expect(drawn.slice(at, at + 4)).toEqual([options, drawn[at + 1], drawn[at + 2], await keyOf(page, STAGE_NOTE)])
@@ -299,11 +300,11 @@ async function fileOrder(ws: Workspace, field: string): Promise<string[]> {
   const text = workspaceText(ws.dir)
   const at = text.indexOf(`:ID: ${field}\n`)
   const head = text.lastIndexOf('\n*', at)
-  const level = /^\n(\*+)/.exec(text.slice(head))![1]!.length
+  const level = present(present(/^\n(\*+)/.exec(text.slice(head)))[1]).length
   const out: string[] = []
   for (const m of text.slice(at).matchAll(/^(\*+) (.*)\n:PROPERTIES:\n(?:.*\n)*?:END:\n/gm)) {
-    if (m[1]!.length <= level) break
-    if (m[1]!.length === level + 1) out.push(/:KIND: (\w+)/.exec(m[0])?.[1] ?? m[2]!)
+    if (present(m[1]).length <= level) break
+    if (present(m[1]).length === level + 1) out.push(/:KIND: (\w+)/.exec(m[0])?.[1] ?? present(m[2]))
   }
   return out
 }
@@ -361,10 +362,10 @@ test('a row dragged beside a field\'s own row under Values is refused', async ()
   try {
     await gotoSection(page, 'Properties')
     await expandRow(page, PROJECT)
-    const bullet = (await rowOf(page, PROJECT_LATER).locator('.outline-item-bullet').first().boundingBox())!
+    const bullet = present(await rowOf(page, PROJECT_LATER).locator('.outline-item-bullet').first().boundingBox())
     const search = rowOf(page, PROJECT_SEARCH)
-    const box = (await search.boundingBox())!
-    const searchBullet = (await search.locator('.outline-item-bullet').first().boundingBox())!
+    const box = present(await search.boundingBox())
+    const searchBullet = present(await search.locator('.outline-item-bullet').first().boundingBox())
     await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
     await page.mouse.down()
     await page.mouse.move(searchBullet.x + searchBullet.width / 2, box.y + box.height - 2, { steps: 10 })
@@ -498,7 +499,7 @@ test('Enter in a field\'s search or Options row under Values rings and makes no 
       await caretIn(page, id(23))
       await page.keyboard.press('Enter')
       await expect(underValues(page).locator('.outline-item-row .block-editor-input')).toHaveCount(4)
-      await expect.poll(() => workspaceText(ws.dir).split(`:KIND: options\n`)[1]!.split(/\n\*+ .*\n:PROPERTIES:/).length).toBeGreaterThan(3)
+      await expect.poll(() => present(workspaceText(ws.dir).split(`:KIND: options\n`)[1]).split(/\n\*+ .*\n:PROPERTIES:/).length).toBeGreaterThan(3)
       expect((await fileOrder(ws, STAGE)).length).toBe(before)
       await page.keyboard.press('Escape')
       // Take the option back out for the next surface.
@@ -570,7 +571,7 @@ async function recordArrival(page: Page, below: string, ms: number, gesture: () 
 }
 
 /** The values a series takes in order, each once. */
-const steps = (xs: number[]) => xs.filter((x, i) => i === 0 || Math.abs(x - xs[i - 1]!) > 0.05)
+const steps = (xs: number[]) => xs.filter((x, i) => i === 0 || Math.abs(x - present(xs[i - 1])) > 0.05)
 
 // The user's answer of 2026-11-26: a field's search or Options list brought
 // under Values by a choice opens its space on the row spring, pushing the
@@ -594,7 +595,7 @@ test('a field\'s search or Options brought under Values open their space on the 
     const frames = await recordArrival(page, below, 900, () => page.locator('.settings-popover').getByText(choice, { exact: true }).click())
     await expect(valuesRow(page).locator('.settings-row-value')).toHaveText([choice])
     await page.waitForTimeout(300)
-    const rest = (await recordArrival(page, below, 60, async () => {})).at(-1)!
+    const rest = present((await recordArrival(page, below, 60, async () => {})).at(-1))
     return { frames, rest }
   }
   const log: string[] = []
@@ -617,29 +618,29 @@ test('a field\'s search or Options brought under Values open their space on the 
           expect(final, `${what}: their space at rest`).toBeGreaterThan(10)
           // Opening from nothing: no frame shows the rows below at their place
           // before the spring runs.
-          expect(spaces[0]!, `${what}: the space in the rows' first frame, ${spaces.join(', ')}`).toBeLessThanOrEqual(final * 0.35)
+          expect(present(spaces[0]), `${what}: the space in the rows' first frame, ${spaces.join(', ')}`).toBeLessThanOrEqual(final * 0.35)
           // Over several frames, never back, and to its place at rest.
-          for (let i = 1; i < spaces.length; i++) expect(spaces[i]!, `${what}: ${spaces.join(', ')}`).toBeGreaterThanOrEqual(spaces[i - 1]! - 0.5)
+          for (let i = 1; i < spaces.length; i++) expect(present(spaces[i]), `${what}: ${spaces.join(', ')}`).toBeGreaterThanOrEqual(present(spaces[i - 1]) - 0.5)
           expect(spaces.filter((s) => s > 1 && s < final - 1).length, `${what}: ${spaces.join(', ')}`).toBeGreaterThanOrEqual(4)
-          expect(Math.abs(spaces.at(-1)! - final), `${what}: ends at rest`).toBeLessThanOrEqual(0.5)
+          expect(Math.abs(present(spaces.at(-1)) - final), `${what}: ends at rest`).toBeLessThanOrEqual(0.5)
           // It settles without an edge: its last change is a small one.
           const changes = steps(spaces)
-          expect(changes.at(-1)! - changes.at(-2)!, `${what}: the last change, ${changes.join(', ')}`).toBeLessThanOrEqual(0.5)
+          expect(present(changes.at(-1)) - present(changes.at(-2)), `${what}: the last change, ${changes.join(', ')}`).toBeLessThanOrEqual(0.5)
           // The rows fade in at base.
-          expect(shown[0]!.opacity, `${what}: the first frame's fade`).toBeLessThan(0.6)
-          expect(shown.at(-1)!.opacity).toBe(1)
+          expect(present(shown[0]).opacity, `${what}: the first frame's fade`).toBeLessThan(0.6)
+          expect(present(shown.at(-1)).opacity).toBe(1)
           // The model lists what is drawn on every frame of it.
           expect(shown.every((f) => f.model), `${what}: the visible rows' model`).toBe(true)
           // Fixed options changes no other setting: the row below the
           // settings moves with the space, frame by frame, to its place.
           if (choice === 'Fixed options') {
             const tops = frames.map((f) => f.below)
-            for (let i = 1; i < tops.length; i++) expect(tops[i]!, `${what}: the row below, ${steps(tops).join(', ')}`).toBeGreaterThanOrEqual(tops[i - 1]! - 0.5)
+            for (let i = 1; i < tops.length; i++) expect(present(tops[i]), `${what}: the row below, ${steps(tops).join(', ')}`).toBeGreaterThanOrEqual(present(tops[i - 1]) - 0.5)
             expect(steps(tops).length, `${what}: the row below, ${steps(tops).join(', ')}`).toBeGreaterThanOrEqual(5)
-            expect(Math.abs(tops.at(-1)! - rest.below)).toBeLessThanOrEqual(0.5)
+            expect(Math.abs(present(tops.at(-1)) - rest.below)).toBeLessThanOrEqual(0.5)
           }
           const rested = shown.findIndex((f) => Math.abs(f.space - final) <= 0.05)
-          log.push(`${what}: space ${steps(spaces).join(', ')} px, whole ${Math.round(shown[rested]!.t - shown[0]!.t)} ms after the first frame; opacity ${steps(shown.map((f) => f.opacity)).join(', ')}; row below ${steps(frames.map((f) => f.below)).join(', ')}`)
+          log.push(`${what}: space ${steps(spaces).join(', ')} px, whole ${Math.round(present(shown[rested]).t - present(shown[0]).t)} ms after the first frame; opacity ${steps(shown.map((f) => f.opacity)).join(', ')}; row below ${steps(frames.map((f) => f.below)).join(', ')}`)
           // The arrows walk the rows where they are drawn once at rest.
           const drawn = await drawnKeys(page)
           expect((await modelKeys(page)).visible).toEqual(drawn)
@@ -655,12 +656,12 @@ test('a field\'s search or Options brought under Values open their space on the 
     await expandRow(page, STAGE)
     const { frames, rest } = await bring(STAGE_NOTE, 'Fixed options')
     const shown = frames.filter((f) => f.shown)
-    expect(Math.abs(shown[0]!.space - rest.space), `reduced: ${steps(shown.map((f) => f.space)).join(', ')}`).toBeLessThanOrEqual(0.5)
-    expect(Math.abs(shown[0]!.below - rest.below), 'reduced: the row below in place in the first frame').toBeLessThanOrEqual(0.5)
-    expect(shown[0]!.opacity).toBeLessThan(1)
-    expect(shown.at(-1)!.opacity).toBe(1)
+    expect(Math.abs(present(shown[0]).space - rest.space), `reduced: ${steps(shown.map((f) => f.space)).join(', ')}`).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(present(shown[0]).below - rest.below), 'reduced: the row below in place in the first frame').toBeLessThanOrEqual(0.5)
+    expect(present(shown[0]).opacity).toBeLessThan(1)
+    expect(present(shown.at(-1)).opacity).toBe(1)
     const faded = shown.findIndex((f) => f.opacity === 1)
-    log.push(`reduced: space ${steps(shown.map((f) => f.space)).join(', ')}; opacity ${steps(shown.map((f) => f.opacity)).join(', ')} (1 ${Math.round(shown[faded]!.t - shown[0]!.t)} ms after the first frame)`)
+    log.push(`reduced: space ${steps(shown.map((f) => f.space)).join(', ')}; opacity ${steps(shown.map((f) => f.opacity)).join(', ')} (1 ${Math.round(present(shown[faded]).t - present(shown[0]).t)} ms after the first frame)`)
   } finally {
     console.log(log.join('\n'))
     await page.emulateMedia({ reducedMotion: 'no-preference' })

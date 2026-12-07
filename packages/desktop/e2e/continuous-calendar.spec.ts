@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test'
 import { launchWith, workspaceText } from './workspace.js'
 import type { Page } from 'playwright'
 import { awayFromMidnight } from '../test-support/away-from-midnight.js'
+import { present } from '@aleph/shared'
 
 // A run that crosses midnight between the runner's clock and the app's would
 // name two days: the spec waits out the minutes around midnight first
@@ -28,7 +29,7 @@ function dated(offset: number) {
   const d = new Date()
   d.setHours(12, 0, 0, 0)
   d.setDate(d.getDate() + offset)
-  return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), weekday: DAYS[d.getDay()]! }
+  return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), weekday: present(DAYS[d.getDay()]) }
 }
 
 /**
@@ -95,7 +96,7 @@ const headings = (page: Page) =>
  * into view first, and the trail's buttons sit in the scroller's top padding.
  */
 async function press(page: Page, label: string) {
-  const box = (await page.locator('.sticky-trail').getByRole('button', { name: label, exact: true }).boundingBox())!
+  const box = present(await page.locator('.sticky-trail').getByRole('button', { name: label, exact: true }).boundingBox())
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
 }
 
@@ -256,7 +257,7 @@ test('a date picked past the week takes its place among the days ahead, in the l
   const { page } = ws
   try {
     await continuous(page)
-    const box = (await page.locator('.sticky-trail .calendar-nav-pick').boundingBox())!
+    const box = present(await page.locator('.sticky-trail .calendar-nav-pick').boundingBox())
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     const picker = page.locator('.calendar-date-picker')
     await expect(picker).toBeVisible()
@@ -356,8 +357,8 @@ test('a row opened from a day walks the calendar path, and Back lands on the day
     await page.keyboard.press('ControlOrMeta+Period')
     await expect(page.locator('.hoist-title')).toHaveText('yesterday one')
     const t = dated(-1)
-    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Calendar', String(t.y), MONTHS[t.m - 1]!, dayName(-1)])
-    const back = (await page.locator('button[aria-label="Back"]').first().boundingBox())!
+    await expect(page.locator('.breadcrumb-bar .crumb')).toHaveText(['Calendar', String(t.y), present(MONTHS[t.m - 1]), dayName(-1)])
+    const back = present(await page.locator('button[aria-label="Back"]').first().boundingBox())
     await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2)
     await expect(page.locator('.day-stream')).toBeVisible()
     await expect.poll(() => dayAtLine(page)).toBe(dayName(-1))
@@ -393,8 +394,8 @@ test('a row dragged into another day moves there; between two days it stays', as
       page.locator('.outline-item.is-day-heading', { has: page.locator('.day-heading-label', { hasText: dayName(offset) }) }).locator('.block-editor-input')
 
     // At the rows' own depth, after yesterday's row: it moves into yesterday.
-    let bullet = (await rowOf('today two').locator('.outline-item-bullet').first().boundingBox())!
-    let target = (await rowOf('yesterday one').boundingBox())!
+    let bullet = present(await rowOf('today two').locator('.outline-item-bullet').first().boundingBox())
+    let target = present(await rowOf('yesterday one').boundingBox())
     await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
     await page.mouse.down()
     await page.mouse.move(bullet.x + bullet.width / 2, target.y + target.height - 2, { steps: 10 })
@@ -403,8 +404,8 @@ test('a row dragged into another day moves there; between two days it stays', as
     await expect(dayRows(-1)).toHaveText(['yesterday one', 'today two'])
     await expect(dayRows(0)).toHaveText(['today one'])
     // Left of the rows' bullets, between today and yesterday: under Calendar itself, refused.
-    bullet = (await rowOf('today one').locator('.outline-item-bullet').first().boundingBox())!
-    target = (await rowOf('yesterday one').boundingBox())!
+    bullet = present(await rowOf('today one').locator('.outline-item-bullet').first().boundingBox())
+    target = present(await rowOf('yesterday one').boundingBox())
     await page.mouse.move(bullet.x + bullet.width / 2, bullet.y + bullet.height / 2)
     await page.mouse.down()
     await page.mouse.move(bullet.x - 40, target.y + target.height - 2, { steps: 10 })
@@ -459,14 +460,14 @@ ${drawer('00000000-0000-0000-0000-000000000003')}${calendar(days)}`)
   try {
     await continuous(page)
     // From the oldest day, up.
-    const box = (await page.locator('.sticky-trail .calendar-nav-pick').boundingBox())!
+    const box = present(await page.locator('.sticky-trail .calendar-nav-pick').boundingBox())
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     const t = dated(-19)
     if (t.m !== new Date().getMonth() + 1) await page.locator('.calendar-date-picker').getByRole('button', { name: 'Previous month' }).click()
     await page.locator('.calendar-date-picker-cell', { hasText: new RegExp(`^${t.d}$`) }).first().click()
     await expect.poll(() => dayAtLine(page)).toBe(dayName(-19))
     await page.waitForTimeout(800)
-    const scroller = (await page.locator('.app-main').boundingBox())!
+    const scroller = present(await page.locator('.app-main').boundingBox())
     await page.mouse.move(scroller.x + scroller.width / 2, scroller.y + scroller.height / 2)
     const seen: string[] = []
     for (let i = 0; i < 40; i++) {
@@ -476,8 +477,8 @@ ${drawer('00000000-0000-0000-0000-000000000003')}${calendar(days)}`)
     }
     // Each step's day is the same as the last or newer; never an older one.
     const offsets = seen.map((name) => Array.from({ length: 40 }, (_, k) => k - 20).find((o) => name.endsWith(dayName(o))) ?? NaN)
-    for (let i = 1; i < offsets.length; i++) expect(offsets[i], seen.join(' | ')).toBeGreaterThanOrEqual(offsets[i - 1]!)
-    expect(offsets[offsets.length - 1]! - offsets[0]!, seen.join(' | ')).toBeGreaterThan(8)
+    for (let i = 1; i < offsets.length; i++) expect(offsets[i], seen.join(' | ')).toBeGreaterThanOrEqual(present(offsets[i - 1]))
+    expect(present(offsets[offsets.length - 1]) - present(offsets[0]), seen.join(' | ')).toBeGreaterThan(8)
   } finally {
     await ws.close()
   }
@@ -561,8 +562,8 @@ test('a day mounts at its full height from its first frame, scrolling either way
   }))
   // A row with rows under it, three days back; a row whose tag gives it a
   // field, six back. Home mentions two days, for their References.
-  days[3]!.rows.push(`an open row\n${drawer('dd000000-0000-4000-a000-0000000000b1')}******* under it\n******* and again`)
-  days[6]!.rows.push(`a task  :task:\n:PROPERTIES:\n:ID: dd000000-0000-4000-a000-0000000000b2\n:CREATED: ${STAMP}\n:status: [[id:${VALUE}][doing]]\n:END:`)
+  present(days[3]).rows.push(`an open row\n${drawer('dd000000-0000-4000-a000-0000000000b1')}******* under it\n******* and again`)
+  present(days[6]).rows.push(`a task  :task:\n:PROPERTIES:\n:ID: dd000000-0000-4000-a000-0000000000b2\n:CREATED: ${STAMP}\n:status: [[id:${VALUE}][doing]]\n:END:`)
   const ws = await launchWith(`* Root
 ${drawer('00000000-0000-0000-0000-000000000001')}** Home
 ${drawer('00000000-0000-0000-0000-000000000008')}*** see [[id:${dayId(12)}][that day]]
@@ -667,7 +668,7 @@ test('Select All covers the caret’s day and no other; with no caret it selects
   try {
     await continuous(page)
     const one = page.locator('.block-editor-input', { hasText: /^today one$/ })
-    const box = (await one.boundingBox())!
+    const box = present(await one.boundingBox())
     await one.click({ position: { x: box.width - 2, y: box.height / 2 } })
     await selectAll()
     await selectAll()
