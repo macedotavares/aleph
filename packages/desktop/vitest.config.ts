@@ -46,7 +46,7 @@ export default defineConfig({
           include: ['electron/**/*.test.ts', 'test-support/**/*.test.ts', '../../scripts/quality/**/*.test.ts'],
           exclude: ['**/node_modules/**', '../../scripts/quality/**/fixtures/**'],
           // A turn of the event loop after each test (macedotavares/aleph-backlog#1268).
-          setupFiles: ['./test-support/turn-between-tests.ts'],
+          setupFiles: ['./test-support/turn-between-tests.ts', './test-support/no-base-wait.ts'],
         },
       },
     ],
