@@ -7,7 +7,7 @@
 import type { Database } from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { buildPropertySlugIndex, parsePropertyValues, resolveDrawerKey } from '@aleph/org'
-import { stripOrgLinks } from './placements.js'
+import { stripOrgLinks } from './org-links.js'
 import { fieldRowId } from './tag-fields.js'
 
 /** What resolves a drawer key to a field, read from the definitions and bindings. */

@@ -22,9 +22,9 @@
 // `list-kept.test.ts` holds each kept order to `placeInView`, and the
 // orphans to `libraryOrphans`, after every write of the writer's walk.
 
-import { LIST_FIRST_WINDOW, OPTIONS_KIND, type BlockView, type ChangeSet, type ViewGroup } from '@aleph/shared'
+import { LIST_FIRST_WINDOW, OPTIONS_KIND, type BlockView, type ChangeSet } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import type { Ctx } from './context.js'
+import type { Ctx, KeptOrder, ListsPort } from './context.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
 import { childOrderRows, countChildRows, type OrderRow } from './placements.js'
 import { getBlockView, viewOrder, type ViewKey } from './views.js'
@@ -111,16 +111,7 @@ interface Running {
   done: Promise<boolean>
 }
 
-/** A kept order as a window reads it, synchronously, as it is now. */
-export interface KeptOrder {
-  length: number
-  /** A row's index, by its placement or by its block's first row; -1 when it isn't in the list. */
-  indexOf(id: string, byBlock: boolean): number
-  /** The rows from `start`, `count` of them at most: each one's placement, its group, and whether it heads it. */
-  window(start: number, count: number): Array<{ placement: string; group: ViewGroup | null; headed: boolean }>
-}
-
-export class ListKeeper {
+export class ListKeeper implements ListsPort {
   private readonly lists = new Map<string, KeptList>()
   private readonly running = new Map<string, Running>()
   private orphanSet: Set<string> | null = null

@@ -38,21 +38,7 @@
 import type { Database } from 'better-sqlite3'
 import { LONG_WRITE_CANCELLED, LONG_WRITE_PROGRESS_MS, type LongWriteKind, type LongWriteOutcome, type LongWriteProgress } from '@aleph/shared'
 import { WAL_AUTOCHECKPOINT } from '../db/index.js'
-import type { Ctx } from './context.js'
-
-/**
- * A write as steps. Each `yield` is a place it may pause, and gives how
- * many of `total` are done; the generator's return is the call's answer. A
- * step never yields with a statement's iterator open, and reads nothing
- * through another connection.
- */
-export interface WriteSteps<T> {
-  kind: LongWriteKind
-  total: number
-  steps: Generator<number, T, void>
-  /** A write that goes on under a line already held (`WriteLine.reserve`) takes its id. */
-  id?: number
-}
+import type { Ctx, WriteLinePort, WriteSteps } from './context.js'
 
 /** The line held for a reload's turns (`WriteLine.reserve`). */
 export interface HeldLine {
@@ -131,7 +117,7 @@ interface Running {
 const cancellableKind = (kind: LongWriteKind): boolean => kind !== 'outside'
 
 /** One a session: the line every call waits in, and the runner of a large write. */
-export class WriteLine {
+export class WriteLine implements WriteLinePort {
   private running: Running | null = null
   /** Large writes that wait for the session (`ready`), each started by `resume`. */
   private readonly held: Array<() => void> = []

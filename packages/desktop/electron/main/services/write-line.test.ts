@@ -21,7 +21,7 @@ import { generateNKeysBetween, isLongWriteCancelled, LONG_WRITE_CANCELLED, newBl
 import { DB_FILENAME, WAL_AUTOCHECKPOINT, openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { deleteTag, deleteTagSteps } from './blocks.js'
-import type { Ctx } from './context.js'
+import type { Ctx, WriteSteps } from './context.js'
 import { settleDayRows } from './day-rows.js'
 import { deleteRenderings, deleteRenderingsSteps } from './delete-rendering.js'
 import { settleCounts } from './kept-counts.js'
@@ -45,7 +45,7 @@ import { setTagTask, undoTagTask, undoTagTaskSteps } from './tag-tasks.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { restoreBlocks, restoreBlocksSteps, trashBlocks, trashBlocksSteps } from './trash.js'
 import { everyTable, fixClockAndDrawBytes } from '../../../test-support/twin-writes.js'
-import { WriteLine, runSteps, type WriteLineHooks, type WriteSteps } from './write-line.js'
+import { WriteLine, runSteps, type WriteLineHooks } from './write-line.js'
 
 // The ids a write makes are drawn in the same order on a twin: one counter
 // behind both makers, set to the same number before each of the two runs.

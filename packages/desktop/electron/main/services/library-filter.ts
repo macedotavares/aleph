@@ -19,7 +19,7 @@
 // fresh build after each write of the writer's walk.
 
 import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type ChangeSet, type FilterNode } from '@aleph/shared'
-import type { Ctx } from './context.js'
+import type { Ctx, LibraryFilterPort } from './context.js'
 import { statement } from '../db/statements.js'
 import { countChildRows } from './placements.js'
 import { compileQuery, matchBlocks, retestBlocks, type CompiledQuery } from './search.js'
@@ -55,7 +55,7 @@ interface Running {
   done: Promise<KeptLibraryFilter | null>
 }
 
-export class LibraryFilter {
+export class LibraryFilter implements LibraryFilterPort {
   private kept: KeptLibraryFilter | null = null
   /** The node held shown while it's typed in. */
   private held: string | null = null

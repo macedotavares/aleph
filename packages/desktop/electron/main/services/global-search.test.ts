@@ -141,10 +141,6 @@ describe('the one list', () => {
       status: async () => ({ model: 'test', indexed: 1, total: 1, indexing: false, error: null }),
       related: async () => [],
       similarity: async () => new Float32Array(),
-      changed: () => {},
-      saved: () => {},
-      reopened: () => {},
-      stop: () => {},
     },
   })
   const listed = async (c: Ctx, query: string) => (await searchAll(c, query)).map((r) => r.block.id)

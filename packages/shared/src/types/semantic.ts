@@ -28,3 +28,9 @@ export interface SemanticStatus {
    */
   pass?: { kind: 'build' | 'check'; done: number; of: number; secondsLeft: number | null }
 }
+
+/** A block to rank: its id, and its rows' ids, a level a list, as `subtreeLevels` reads them. */
+export interface RankInput {
+  blockId: string
+  levels: string[][]
+}

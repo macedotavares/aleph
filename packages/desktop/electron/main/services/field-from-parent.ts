@@ -23,7 +23,8 @@ import { statement } from '../db/statements.js'
 import { addPropertyValue, removePropertyValue } from './blocks.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { fieldRowId } from './tag-fields.js'
-import { movePlacement, stripOrgLinks } from './placements.js'
+import { movePlacement } from './placements.js'
+import { stripOrgLinks } from './org-links.js'
 
 const PLUCK = { pluck: true }
 

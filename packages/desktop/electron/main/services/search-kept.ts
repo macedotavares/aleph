@@ -34,7 +34,7 @@ import type { ChangeSet, FilterNode, SearchQuery } from '@aleph/shared'
 import { DAYS_BLOCK_ID, isThisNode, keptByRetest, meaningTexts, readsClock } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { calendarBlockSql } from './calendar-blocks.js'
-import type { Ctx } from './context.js'
+import type { Ctx, SearchesPort } from './context.js'
 import { liveAmong } from './library-filing.js'
 import {
   ABOVE_SQL,
@@ -154,7 +154,7 @@ interface Kept {
 const IN = 'IN (SELECT value FROM json_each(?))'
 
 /** The open workspace's kept search results. */
-export class SearchKeeper {
+export class SearchKeeper implements SearchesPort {
   private readonly kept = new Map<string, Kept>()
   /** The queries that need a node, by it. */
   private readonly byAnchor = new Map<string, Set<Kept>>()

@@ -11,7 +11,7 @@
 
 import { CODE_KIND, codeTitle } from '@aleph/shared'
 import { flattenOrgLabel } from '@aleph/org'
-import { stripOrgLinks } from './placements.js'
+import { stripOrgLinks } from './org-links.js'
 
 /** The name a value shows for a node: its plain text, a code block's title. */
 export function nodeValueLabel(content: string, kind: string | null): string {

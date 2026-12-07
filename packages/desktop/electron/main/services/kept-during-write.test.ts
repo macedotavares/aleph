@@ -34,7 +34,7 @@ import { readUnlinked, unlinkedRule } from './placements.js'
 import { fieldRowId } from './tag-fields.js'
 import { setTagFieldSetting } from './tag-field-settings.js'
 import { movePlacement } from './placements.js'
-import type { Ctx } from './context.js'
+import type { Ctx, WriteSteps } from './context.js'
 import { ListKeeper, sortWhole, type OrderColumns } from './list-kept.js'
 import { readChildrenWindows, readListWindows } from './list-window.js'
 import { outlineEditSteps } from './outline-edit.js'
@@ -43,7 +43,7 @@ import { compileQuery, matchBlocks, setBlockKind, setSearchQuery, type SearchMat
 import { SearchKeeper, type WholeRuns } from './search-kept.js'
 import { TrashHeldWatch } from './trash-held.js'
 import { setBlockView } from './views.js'
-import { WriteLine, type WriteSteps } from './write-line.js'
+import { WriteLine } from './write-line.js'
 
 let dir: string
 let db: Db

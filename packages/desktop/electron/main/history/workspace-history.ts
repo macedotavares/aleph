@@ -67,6 +67,7 @@ import { SETTINGS_DIR } from '../workspace-settings.js'
 import { writeWhole, type FolderChanges, type FolderTexts } from '../workspace-folder.js'
 import { createGit, type Git } from './git.js'
 import { parseBatch, scanChanged, type ScanFile, type Scanned } from './version-scan.js'
+import type { HistoryEntry, HistoryPort } from '../services/context.js'
 
 export const HISTORY_REPO = 'history.git'
 const BRANCH = 'refs/heads/main'
@@ -158,18 +159,6 @@ export interface HistoryOptions {
    */
   scan?: (files: ScanFile[]) => Promise<Scanned[]>
   now?: () => number
-}
-
-/** A version, as the log reads it back. */
-export interface HistoryEntry {
-  commit: string
-  /** When it was committed, in ms. */
-  at: number
-  writer: HistoryWriter
-  /** Blocks whose own lines or child list changed; null for the first version. */
-  blocks: string[] | null
-  /** Pages above them. */
-  pages: string[]
 }
 
 /** Past this many loose objects (three a commit), the repo is packed. */
@@ -291,7 +280,7 @@ function parseEntry(commit: string, at: number, body: string): HistoryEntry {
   return { commit, at, writer, blocks: first ? null : list('Blocks'), pages: first ? [] : list('Pages') }
 }
 
-export class WorkspaceHistory {
+export class WorkspaceHistory implements HistoryPort {
   private readonly git: Git
   /** Upkeep's own runner, and the background bundle's: close stops them, never a commit. */
   private readonly upkeepGit: Git

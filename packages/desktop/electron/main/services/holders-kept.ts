@@ -23,8 +23,8 @@
 
 import { LIST_FIRST_WINDOW, type ChangeSet } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import type { Ctx } from './context.js'
-import { compareHolders, holdersAmong, readHolders, type HolderEntry } from './holders.js'
+import type { Ctx, HolderEntry, HoldersPort } from './context.js'
+import { compareHolders, holdersAmong, readHolders } from './holders.js'
 
 /** Nodes kept at most: each change set tests its holders against every one. */
 const KEPT_NODES = 4
@@ -93,7 +93,7 @@ interface Build {
   done: Promise<boolean>
 }
 
-export class HolderKeeper {
+export class HolderKeeper implements HoldersPort {
   private readonly kept = new Map<string, Kept>()
   private readonly builds = new Map<string, Build>()
   /** One more each time the index is built again, which drops the sorts out. */

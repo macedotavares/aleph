@@ -15,26 +15,10 @@
 
 import { statement } from '../db/statements.js'
 import { calendarDayDate } from './calendar-blocks.js'
-import type { Ctx } from './context.js'
+import type { Ctx, HolderEntry } from './context.js'
 import { DATE_VALUES_COVERING_DAY_SQL } from './date-values.js'
 import { CANONICAL_ORDER, HOLDER_VALUES_SQL, holderOtherValuesSql, holderValuesAmongSql } from './node-places.js'
 import { sectionsByField } from './tag-field-settings.js'
-
-/** One value holding a node, as References lists it. */
-export interface HolderEntry {
-  /** The field's name, as its holder's row keeps it. */
-  key: string
-  propertyId: string | null
-  holder: string
-  /** The value's id. */
-  value: string
-  /** The holder's last edit. */
-  at: number
-  /** The value names the node itself; false for a value that mentions it beside other words, and for a Date value covering a day. */
-  direct: boolean
-  /** The section its field lists the holder under, for a direct value; null where it stays in References. */
-  section: string | null
-}
 
 /**
  * Two strings by code point, as SQLite's byte order compares UTF-8: a

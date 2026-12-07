@@ -18,7 +18,7 @@
 // over the list's rows, after each write of a walk.
 
 import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type ChangeSet, type SearchQuery, type SnapshotFilter } from '@aleph/shared'
-import type { Ctx } from './context.js'
+import type { Ctx, FiltersPort } from './context.js'
 import { statement } from '../db/statements.js'
 import { LibraryFilter } from './library-filter.js'
 import { libraryOrphans } from './library-filing.js'
@@ -109,7 +109,7 @@ function shownOf(rows: Map<string, Row>, matched: ReadonlySet<string>, held: Rea
   return { shown, shownIn, matchedRows }
 }
 
-export class ListFilters {
+export class ListFilters implements FiltersPort {
   /**
    * `notify` tells the windows of lists whose shown rows changed with no
    * write. `runs`: where the Library's whole run goes, the search thread;

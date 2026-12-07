@@ -9,10 +9,11 @@
 // carries the page on screen, the node of the last view.
 
 import type { Database } from 'better-sqlite3'
-import { ACTIVITY_RETENTION_DAYS, type ActivityEventKind, type ActivityReport } from '@aleph/shared'
+import { ACTIVITY_RETENTION_DAYS, type ActivityEventKind } from '@aleph/shared'
 import { openActivityDb } from '../db/activity/index.js'
 import type { PreferenceStore } from '../preferences.js'
 import { CHANNELS, type Placed } from './activity-channels.js'
+import type { ActivityPort } from './context.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -22,31 +23,8 @@ export const IDLE_FLOOR_MS = 10_000
 /** A repeat of the last action within this long extends it: typing in a row is one event. */
 const REPEAT_MS = 30_000
 
-export interface ActivityLog {
-  /** An event the renderer reports. */
-  report(report: ActivityReport): void
-  /**
-   * Before an IPC call: for a write, what logs it once the call returns; null
-   * for a read. `index` is the workspace's index, read for a placement the
-   * call may move or remove.
-   */
-  beforeCall(index: Database, channel: string, args: Record<string, unknown>): ((result: unknown) => void) | null
-  /** The window gained or lost focus. */
-  windowFocus(focused: boolean): void
-  /** The system's idle time, in seconds, read while the window has focus. */
-  idleSample(seconds: number): void
-  /** The screen locked or unlocked, the machine slept or woke. */
-  system(what: 'lock' | 'unlock' | 'suspend' | 'resume'): void
-  isRecording(): boolean
-  setRecording(on: boolean): void
-  /**
-   * The views' nodes, the latest first, up to `limit`, with ids below
-   * `beforeId` when given: what Recent reads.
-   */
-  recentViews(limit: number, beforeId?: number): Array<{ id: number; block: string }>
-  /** Ends what is open, records the close, and closes the file. */
-  close(): void
-}
+/** The activity log: what a service asks of it is all it has (`ActivityPort`, context.ts). */
+export type ActivityLog = ActivityPort
 
 export interface ActivityLogOptions {
   preferences: PreferenceStore

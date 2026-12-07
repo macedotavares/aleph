@@ -15,7 +15,7 @@ import { addPropertyValue } from './blocks.js'
 import { setDatePropertyValue } from './date-values.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { fieldRowId } from './tag-fields.js'
-import { stripOrgLinks } from './placements.js'
+import { stripOrgLinks } from './org-links.js'
 
 /** The node an option default names, `[[id:X][Label]]`, or null for text. */
 function optionTarget(raw: string): string | null {

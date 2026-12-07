@@ -1,7 +1,6 @@
 // What the main process and the semantic index's worker say to each other.
 
-import type { SemanticHit, SemanticStatus } from '@aleph/shared'
-import type { RankInput } from './related-vector.js'
+import type { RankInput, SemanticHit, SemanticStatus } from '@aleph/shared'
 
 /**
  * What the writes since the last pass named that a document reads (EA9,

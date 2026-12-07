@@ -9,30 +9,14 @@ import { auditSend } from '../audit.js'
 import { existsSync } from 'node:fs'
 import { availableParallelism, setPriority } from 'node:os'
 import { APP_MODEL } from '@aleph/embeddings'
-import type { SemanticHit, SemanticStatus } from '@aleph/shared'
-import type { Ctx } from './context.js'
+import type { RankInput, SemanticStatus } from '@aleph/shared'
+import type { Ctx, SemanticPort } from './context.js'
 import type { ChangeSetBody } from '../change-sets.js'
 import { GatheredChanges } from '../semantic/changes.js'
 import { openVectorStore } from '../semantic/vector-store.js'
-import type { RankInput } from '../semantic/related-vector.js'
 import type { WorkerReply, WorkerRequest } from '../semantic/worker-protocol.js'
 
-export interface SemanticIndex {
-  /** The blocks nearest `query` in meaning; `within` keeps the search to those blocks. */
-  search(query: string, limit: number, within?: readonly string[]): Promise<SemanticHit[]>
-  /**
-   * A search node's clause by meaning: what `search` answers, kept by the
-   * worker, which names the clause's text when a pass changes it (EA9).
-   */
-  pool(query: string, limit: number): Promise<SemanticHit[]>
-  /** The blocks nearest a page's rank vector (RB1): its own and its descendants', a level a list. */
-  related(blockId: string, levels: string[][], decay: number, limit: number): Promise<SemanticHit[]>
-  /**
-   * Each row block's cosine with each column block by their rank vectors
-   * (TQ2): `scores[r * cols.length + c]`, NaN where either has no vector.
-   */
-  similarity(rows: RankInput[], cols: RankInput[], decay: number): Promise<Float32Array>
-  status(): Promise<SemanticStatus>
+export interface SemanticIndex extends SemanticPort {
   /** A change set went out: what it names that a document reads waits for the next pass. */
   changed(body: ChangeSetBody): void
   /** A save: the next pass follows once the saves settle. */

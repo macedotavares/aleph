@@ -16,7 +16,7 @@ import { statement } from '../db/statements.js'
 import { pluckGet, rawAll } from './sql-rows.js'
 import { rewriteSavedQueries, filterNamesField } from './query-rewrite.js'
 export { rewriteFilterField } from './query-rewrite.js'
-import { runSteps, type WriteSteps } from './write-line.js'
+import { runSteps } from './write-line.js'
 import type {
   AddedTag,
   HiddenBlockField,
@@ -66,17 +66,13 @@ import { getBlockView } from './views.js'
 import { applyFieldDefaults } from './field-defaults.js'
 import { fillFromParent } from './field-from-parent.js'
 import { PICKER_SCOPE, matchQuery } from './search-match.js'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { AppError, nowMs, type Ctx, type WriteSteps } from './context.js'
 import { joinTag } from './tag-join.js'
 import { FILLED_PROPERTY_ROW_IDS_SQL } from './filled-values.js'
 import { canonicalizeContentLinks, resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { batchPlaceCounts } from './clone-rule.js'
-import {
-  batchTaggedCounts,
-  batchUnlistedPlacements,
-  countBlockMentions,
-  stripOrgLinks,
-} from './placements.js'
+import { batchTaggedCounts, batchUnlistedPlacements, countBlockMentions } from './placements.js'
+import { stripOrgLinks } from './org-links.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { assertNotIntoCalendar, calendarPosition, findCalendarChild, isCalendarBlock } from './calendar-blocks.js'
 import { repeatTask } from './task-repeat.js'

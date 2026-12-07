@@ -6,6 +6,8 @@
 // document), so a parent's heading weighs a little more, which RB1's
 // evaluation judges. A trail's meaning hops (TQ2) score blocks by it too.
 
+import type { RankInput } from '@aleph/shared'
+
 /** The rank vector: `own + Σ decay^d · mean(level d)`, as a unit vector. */
 export function rankVector(own: Float32Array, levels: ReadonlyArray<ReadonlyArray<Float32Array>>, decay: number): Float32Array {
   const out = Float32Array.from(own)
@@ -21,12 +23,6 @@ export function rankVector(own: Float32Array, levels: ReadonlyArray<ReadonlyArra
   norm = Math.sqrt(norm)
   if (norm > 0) for (let k = 0; k < out.length; k++) out[k]! /= norm
   return out
-}
-
-/** A block to rank: its id, and its rows' ids, a level a list, as `subtreeLevels` reads them. */
-export interface RankInput {
-  blockId: string
-  levels: string[][]
 }
 
 /** A block's rank vector from the stored ones, or undefined while it has no vector of its own. */

@@ -39,7 +39,7 @@ import {
 import { updateWorkspaceSettings } from '../workspace-settings.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { stripOrgLinks } from './placements.js'
+import { stripOrgLinks } from './org-links.js'
 import { shownLabel } from './value-labels.js'
 import { deferredLabelsFrom } from './labels.js'
 

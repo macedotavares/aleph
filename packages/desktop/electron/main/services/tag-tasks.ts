@@ -28,10 +28,10 @@ import {
   type TaskFieldSnapshot,
   type TaskState,
 } from '@aleph/shared'
-import { AppError, nowMs, type Ctx } from './context.js'
+import { AppError, nowMs, type Ctx, type WriteSteps } from './context.js'
 import { statement } from '../db/statements.js'
 import { fieldCount } from './node-places.js'
-import { runSteps, type WriteSteps } from './write-line.js'
+import { runSteps } from './write-line.js'
 import { isCalendarBlock } from './calendar-blocks.js'
 import { isSchemaBlock } from './schema-blocks.js'
 import { blocksAtOrBelow, effectiveFieldIds, lineageOf, liveTagIdOf } from './tag-lineage.js'

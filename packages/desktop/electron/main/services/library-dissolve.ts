@@ -31,7 +31,7 @@ import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { fieldCount } from './node-places.js'
 import { liveAmong, livenessOf, reconcileLibraryFiling, standIns, type Liveness } from './library-filing.js'
-import { stripOrgLinks } from './placements.js'
+import { stripOrgLinks } from './org-links.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { notCode } from './code-blocks.js'
 

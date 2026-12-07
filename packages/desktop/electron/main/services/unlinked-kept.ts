@@ -21,7 +21,7 @@
 // write of the writer's walk, with its read answered at once and late.
 
 import { LIST_FIRST_WINDOW, type ChangeSet } from '@aleph/shared'
-import type { Ctx } from './context.js'
+import type { Ctx, UnlinkedPort } from './context.js'
 import { denser } from './newest-walk.js'
 import { compareUnlinked, readUnlinked, unlinkedRule, type UnlinkedEntry, type UnlinkedRule } from './placements.js'
 
@@ -77,7 +77,7 @@ interface Build {
   done: Promise<boolean>
 }
 
-export class UnlinkedKeeper {
+export class UnlinkedKeeper implements UnlinkedPort {
   private readonly kept = new Map<string, Kept>()
   private readonly builds = new Map<string, Build>()
   /** One more each time the index is built again, which drops the reads out. */

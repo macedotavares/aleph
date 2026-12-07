@@ -15,12 +15,12 @@
 
 import type { DeletedRendering } from '@aleph/shared'
 import { FAVORITES_BLOCK_ID } from '@aleph/shared'
-import type { Ctx } from './context.js'
+import type { Ctx, WriteSteps } from './context.js'
 import { deleteDecision, fileIfUnplaced, placesOutsideLibrary } from './library-filing.js'
 import { removePlacement } from './placements.js'
 import { trashBlock } from './trash.js'
 import { statement } from '../db/statements.js'
-import { runSteps, type WriteSteps } from './write-line.js'
+import { runSteps } from './write-line.js'
 import { libraryNodeUsage } from './library-dissolve.js'
 import { noteCopyTakenOut } from './template-declines.js'
 

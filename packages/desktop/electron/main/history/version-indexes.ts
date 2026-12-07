@@ -10,7 +10,7 @@ import type { Database as Db } from 'better-sqlite3'
 import { versionPage } from '@aleph/org'
 import { isCommitId, type OpenedVersion } from '@aleph/shared'
 import { runMigrations, seedIfNeeded } from '../db/index.js'
-import type { Ctx } from '../services/context.js'
+import type { Ctx, VersionsPort } from '../services/context.js'
 import type { WorkspaceHistory } from './workspace-history.js'
 
 /** How many versions stay open: Older and Newer step back and forth. */
@@ -22,7 +22,7 @@ interface Open {
   text: string
 }
 
-export class VersionIndexes {
+export class VersionIndexes implements VersionsPort {
   private readonly open = new Map<string, Open>()
 
   constructor(

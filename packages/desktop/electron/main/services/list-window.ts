@@ -14,10 +14,9 @@
 // read, over the writer's random walk.
 
 import { LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type ChildrenWindowRead, type ListAt, type ListWindow } from '@aleph/shared'
-import type { Ctx } from './context.js'
+import type { Ctx, KeptOrder } from './context.js'
 import { statement } from '../db/statements.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
-import type { KeptOrder } from './list-kept.js'
 import { childRowsIn, countChildRows, countChildRowsUpTo, finishRows, type ChildRowsWindow } from './placements.js'
 import { attachRowFacts } from './row-facts.js'
 import { attachViews, getBlockView, placeInView, placeWindowInView, viewDetails } from './views.js'
