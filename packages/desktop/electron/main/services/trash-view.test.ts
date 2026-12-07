@@ -30,6 +30,7 @@ import { restoreBlock, trashBlock } from './trash.js'
 import { deleteForGood, emptyTrash, readTrashWindows } from './trash-view.js'
 import { setAssetWidth } from './asset-widths.js'
 import { pruneWorkspaceIndexes } from '../workspace-index.js'
+import { DocumentFolder } from '../document/folder.js'
 import { createWorkspaceSession, type WorkspaceSession } from '../workspace-session.js'
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => [] } }))
@@ -222,11 +223,17 @@ describe('the Trash view', () => {
 
   // V2, EA4: the folder carries the trash. A workspace that left the recents
   // lost its index; opened again, its Trash is the folder's `trash.org`.
-  it('lists, restores and empties from the folder’s trash file, in a fresh index', () => {
+  it('lists, restores and empties from the folder’s trash file, in a fresh index', async () => {
     let s = start()
     trashBlock(present(s.getCtx()), NOTE)
     trashBlock(present(s.getCtx()), OTHER)
     s.flush()
+    // The first session runs until its document has written the workspace's base, as an open does in its first
+    // second. A fresh index on this computer then joins that base and writes the files. A session closed before
+    // its base leaves a seed no base will follow, and the fresh index is seeded apart from it (backlog #1433).
+    await vi.waitFor(() => {
+      expect(new DocumentFolder(join(root, 'workspace'), 'reader').latestBase()).not.toBeNull()
+    })
     session?.close()
     session = null
     pruneWorkspaceIndexes(join(root, 'app'), [])
