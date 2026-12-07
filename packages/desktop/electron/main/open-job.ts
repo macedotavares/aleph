@@ -140,7 +140,10 @@ export function runOpenJob(job: OpenJob, progress: (p: OpeningProgress) => void)
     const intoIndex = opened.path === 'rebuilt' && (anotherWrites || opened.heldBack === true)
     {
       const seeded = documentSeeded(job.dir)
-      const base = new DocumentFolder(job.folder, identity.id).latestBase()
+      const probe = new DocumentFolder(job.folder, identity.id)
+      const whole = probe.latestBase()
+      // A log past the base kept online only is waited for first (#1392, `base-wait.ts`): the join would show older text.
+      const base = whole !== null && probe.logsAwayPast(whole).length === 0 ? whole : null
       if ((!seeded && base !== null) || (seeded && intoIndex)) {
         // Constructed only when it will open: a close without an open would
         // flush triggers that were never installed.

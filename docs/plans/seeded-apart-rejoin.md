@@ -843,7 +843,9 @@ briefed the executor, never by the executor.
    computer left when it joined again. Built as #1391
    ([seeding-rejoin-follow-ups.md](seeding-rejoin-follow-ups.md), step 2): a log
    names its lineage, and a document takes only its own lineage's logs.
-2. A base whose packs iCloud keeps as placeholders reads as arriving for good.
+2. A base whose packs iCloud keeps as placeholders reads as arriving for good. Built as
+   #1392 ([seeding-rejoin-follow-ups.md](seeding-rejoin-follow-ups.md), steps 3 and 4),
+   with the device files and logs kept online only.
 3. #1368 (open): its measurement is unblocked; it now also measures the rejoin at 100k
    and a million blocks.
 

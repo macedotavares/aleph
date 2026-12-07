@@ -3604,6 +3604,7 @@ Measured 2026-12-07 (main at 0fd9841d, `audit/seed-and-rejoin.spec.ts`, labels `
 - Memory: pass. The heaps held alive stay under 40 MB after the rejoin, the jobs process peaks at 719 MB, and no process quit.
 - The poll: `baseState()` reads in under 2 ms at both sizes, a count of files that does not grow with blocks.
 - Since #1390 (2026-12-07, [plan](plans/seeding-rejoin-follow-ups.md)) a lineage's `seededAt` marks its seed's start: the probe reads each seed's end from the line `[document] seeded its document: <n> buckets`.
+- Since #1392 the wait's poll also lists the other devices' logs past a whole base, and asks for a base or a log kept online only at most once a minute a file (`askAway`). The work added per poll is a listing of the logs' months, which does not grow with blocks; the devices probe's re-run at 10k and 100k is owed.
 
 ### E122 — A computer's first document at scale: its seed, the base it writes, and a new computer's join *(measured 2026-12-07; misses: the writes on the computer apart hold 1,070 ms at 100k and 17,522 ms at a million; #1368)*
 

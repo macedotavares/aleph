@@ -78,6 +78,8 @@ interface Second {
   app: ElectronApplication
   page: Page
   started: number
+  /** What its main process printed, a line at a time, from its launch. */
+  lines: string[]
   close: () => Promise<void>
 }
 
@@ -95,11 +97,16 @@ async function second(dir: string, env: Record<string, string>): Promise<Second>
     args: [`--user-data-dir=${userData}`, ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : [])],
     env: { ...process.env, ALEPH_BACKGROUND: HIDDEN_WINDOW, ALEPH_VERIFY_CHANGES: '0', TMPDIR: temp, ...env } as Record<string, string>,
   })
+  const lines: string[] = []
+  const keep = (chunk: Buffer) => void lines.push(...chunk.toString().split('\n'))
+  app.process().stdout?.on('data', keep)
+  app.process().stderr?.on('data', keep)
   const page = await app.firstWindow()
   return {
     app,
     page,
     started,
+    lines,
     close: async () => {
       await quitApp(app)
       rmSync(root, { recursive: true, force: true })
@@ -203,6 +210,33 @@ test.describe('the wait for the workspace’s base (#1365, #1378)', () => {
       expect(await seededOfB(dir, base), 'B joined A’s document').toBe(base.seededAt)
     } finally {
       await b.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('asks for a pack iCloud keeps online only, and joins once it downloads (#1392)', async () => {
+    const { dir, base } = await firstWithBase()
+    const pack = join(dir, '.aleph', 'document', base.version, 'pack-05.loro')
+    const aside = join(dir, '..', `${base.version}-pack-05.loro`)
+    const placeholder = join(dir, '.aleph', 'document', base.version, '.pack-05.loro.icloud')
+    // As macOS 13's iCloud leaves a file it keeps online only: a hidden placeholder beside where it was.
+    writeFileSync(placeholder, 'bplist00 iCloud placeholder (test)')
+    renameSync(pack, aside)
+    const b = await second(dir, { ALEPH_BASE_WAIT_MS: '20000' })
+    try {
+      const { page } = b
+      await expect(page.locator('.workspace-opening-line')).toHaveText(`${WAITING}: 63 of 64 files…`, { timeout: 15_000 })
+      // Asked for: Aleph's own line, or the system's answer where the folder is not in iCloud.
+      const asked = (line: string) =>
+        line.includes('pack-05.loro') && (line.includes('is kept online only (') || line.includes('iCloud could not be asked for'))
+      await expect.poll(() => b.lines.some(asked), { timeout: 10_000 }).toBe(true)
+      renameSync(aside, pack)
+      rmSync(placeholder)
+      await opened(page)
+      expect(await seededOfB(dir, base), 'B joined A’s document').toBe(base.seededAt)
+    } finally {
+      await b.close()
+      rmSync(aside, { force: true })
       rmSync(dir, { recursive: true, force: true })
     }
   })

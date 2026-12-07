@@ -26,6 +26,7 @@ import { deviceNameOf } from './take-line.js'
 import { mergeList, mergeRecord, mergeRows, sameRecord } from './three-way.js'
 import { listOf, setList, writeRecord, writeSettings, type Beside } from './translator.js'
 import { olderLineage, type Lineage } from './lineage.js'
+import { askAway } from '../workspace-folder.js'
 
 /** The joined document's own database, beside `document.db` while the rejoin builds it. */
 const REJOIN_DB = 'document.rejoin.db'
@@ -309,5 +310,9 @@ export function rejoinBase(folder: DocumentFolder, mine: Lineage | null): BaseMa
   if (mine === null) return null
   const state = folder.baseState()
   if (state.kind !== 'whole') return null
-  return olderLineage({ seed: state.manifest.seed, at: state.manifest.seededAt }, mine) ? state.manifest : null
+  if (!olderLineage({ seed: state.manifest.seed, at: state.manifest.seededAt }, mine)) return null
+  // The others' logs past the base come with it (#1392): asked for while a sync service keeps one online only.
+  const away = folder.logsAwayPast(state.manifest)
+  for (const [file, code] of away) askAway(file, code)
+  return away.length === 0 ? state.manifest : null
 }

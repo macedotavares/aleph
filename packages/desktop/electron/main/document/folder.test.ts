@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE } from '@aleph/shared'
 import { askCloudForFile, downloadByReading, isOnlineOnly } from '../platform.js'
-import { download, evict } from '../../../test-support/icloud-placeholders.js'
+import { download, evict, placeholderOf } from '../../../test-support/icloud-placeholders.js'
 import { downloadReads, forgetDataless, isMadeDataless, makeDataless, materialize } from '../../../test-support/dataless-files.js'
 import { DocumentFolder, type BaseManifest } from './folder.js'
 
@@ -190,6 +191,47 @@ describe('a base a sync service keeps online only (#1392)', () => {
     expect(folder.baseState()).toEqual({ kind: 'arriving', here: 0, total: null })
     await aTurn()
     expect(askCloudForFile).toHaveBeenCalledWith(file)
+  })
+})
+
+describe('device files and logs a sync service keeps online only (#1392)', () => {
+  const zone = 'UTC'
+  const today = Date.UTC(2026, 10, 5, 12)
+
+  it('a device file kept online only reads as none, is asked for, and is never written over', async () => {
+    const other = new DocumentFolder(root, 'device-b')
+    other.writeDevice({ name: 'Another Mac', kind: 'desktop' })
+    const theirs = join(root, '.aleph', 'devices', 'device-b', 'device.json')
+    evict(theirs)
+    expect(folder.readDevice('device-b')).toBeNull()
+    await aTurn()
+    expect(askCloudForFile).toHaveBeenCalledWith(theirs)
+    folder.writeDevice({ name: 'Mac', kind: 'desktop' })
+    const mine = join(root, '.aleph', 'devices', 'device-a', 'device.json')
+    evict(mine)
+    folder.writeDevice({ name: 'Mac', kind: 'desktop', seed: '42', seededAt: 7 })
+    expect(existsSync(mine), 'a device file written beside its placeholder').toBe(false)
+    expect(existsSync(placeholderOf(mine))).toBe(true)
+  })
+
+  it('a log iCloud keeps as a placeholder is listed away at size 0, and removing it removes the placeholder', () => {
+    folder.append([[3, new Uint8Array([1])]], today, zone, '7')
+    const { path, day } = folder.logFile(today, zone)
+    evict(path)
+    expect(folder.logs()).toEqual([{ day, path, size: 0, mtime: 0, away: CLOUD_ONLY_CODE }])
+    folder.removeLog(path)
+    expect(existsSync(placeholderOf(path))).toBe(false)
+    expect(folder.logs()).toEqual([])
+  })
+
+  it('a dataless log is listed away at its size and time, and nothing reads it', () => {
+    folder.append([[3, new Uint8Array([1])]], today, zone, '7')
+    const { path, day } = folder.logFile(today, zone)
+    makeDataless(path)
+    const { size, mtime } = folder.logFile(today, zone)
+    expect(size).toBeGreaterThan(0)
+    expect(folder.logs()).toEqual([{ day, path, size, mtime, away: ONLINE_ONLY_CODE }])
+    expect(downloadReads(path)).toBe(0)
   })
 })
 

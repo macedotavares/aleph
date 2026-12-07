@@ -844,7 +844,9 @@ workspace whose base has not arrived waits for it on the opening card, up to
 two minutes, with `Open now` to open from its own files at once (#1365,
 #1378). A computer that opened so starts its own document, keeps what you
 write on it, says so in the quiet line, and joins the shared document once
-the base arrives, what was typed on it kept. The org files are the
+the base arrives, what was typed on it kept. Where iCloud keeps the base or
+the other devices' changes online only, Aleph asks iCloud for them and waits
+for them (#1392). The org files are the
 document's projection, written by one computer, the one in use: the others
 write their edits into their logs alone, and the role follows your hands.
 Settings › Workspace lists the computers, with the one that writes the

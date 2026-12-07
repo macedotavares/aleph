@@ -143,6 +143,11 @@ export interface LogFile {
   path: string
   size: number
   mtime: number
+  /**
+   * Set when a sync service keeps the log online only (#1392): `CLOUD_ONLY_CODE` for macOS 13's placeholder, listed
+   * at size 0 and time 0; `ONLINE_ONLY_CODE` for a dataless log, listed at its own size and time.
+   */
+  away?: string
 }
 
 export class DocumentFolder {
@@ -181,10 +186,13 @@ export class DocumentFolder {
     return join(this.aleph, 'document')
   }
 
-  /** A device's facts, as it wrote them; null where it wrote none, or none that read. */
+  /** A device's facts, as it wrote them; null where it wrote none, or none that read, or one a sync service keeps online only, which `readText` asks for (#1392). */
   readDevice(device: string): DeviceFile | null {
+    const found = readText(this.folder, join('devices', device, 'device.json'))
+    if (found.kind === 'unreadable') console.error(`[document] the facts of device ${device} could not be read:`, found.error)
+    if (found.kind !== 'text') return null
     try {
-      const read = JSON.parse(readFileSync(join(this.dirOf(device), 'device.json'), 'utf8')) as Partial<DeviceFile>
+      const read = JSON.parse(found.text) as Partial<DeviceFile>
       if (typeof read.name !== 'string') return null
       return {
         name: read.name,
@@ -196,8 +204,8 @@ export class DocumentFolder {
         ...(typeof read.seededAt === 'number' ? { seededAt: read.seededAt } : {}),
       }
     } catch (err) {
-      // why: a device that wrote no file yet has no facts; a file that won't read or parse is printed, since its tenure goes unheard.
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the facts of device ${device} could not be read:`, err)
+      // why: a file that won't parse is printed, since its tenure goes unheard.
+      console.error(`[document] the facts of device ${device} could not be read:`, err)
       return null
     }
   }
@@ -217,6 +225,15 @@ export class DocumentFolder {
   writeDevice(file: DeviceFile): void {
     const path = join(this.deviceDir, 'device.json')
     const text = `${JSON.stringify(file, null, 2)}\n`
+    // Bytes a sync service keeps online only are asked for, and nothing is written over them (#1392).
+    if (!existsSync(path) && existsSync(cloudPlaceholder(path))) {
+      askAway(path, CLOUD_ONLY_CODE)
+      return
+    }
+    if (onlineOnlyFile(path)) {
+      askAway(path, ONLINE_ONLY_CODE)
+      return
+    }
     try {
       if (readFileSync(path, 'utf8') === text) return
     } catch {
@@ -260,14 +277,18 @@ export class DocumentFolder {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the logs of device ${device} could not be listed:`, err)
       return out
     }
-    for (const month of months) {
-      for (const file of readdirSync(join(root, month)).filter(f => /^\d{2}\.loro$/u.test(f)).sort()) {
-        const path = join(root, month, file)
-        const st = statSync(path)
-        out.push({ day: `${month}/${file.slice(0, 2)}`, path, size: st.size, mtime: Math.floor(st.mtimeMs) })
-      }
-    }
+    for (const month of months) out.push(...monthLogs(join(root, month), month))
     return out
+  }
+
+  /** The other devices' logs a base does not hold whole that a sync service keeps online only (#1392). */
+  logsAwayPast(manifest: BaseManifest): AwayFiles {
+    const away: AwayFiles = []
+    for (const device of this.others()) {
+      const held = manifest.logs[device] ?? ''
+      for (const log of this.logs(device)) if (log.day >= held && log.away !== undefined) away.push([log.path, log.away])
+    }
+    return away
   }
 
   /** Whether a log is folded, and the seed of the lineage it names (#1391), read from its first bytes alone. */
@@ -311,9 +332,10 @@ export class DocumentFolder {
     renameSync(staged, path)
   }
 
-  /** A log the base holds, gone: its records live in the base. */
+  /** A log the base holds, gone: its records live in the base. Its placeholder too, where iCloud keeps it online only (#1392). */
   removeLog(path: string): void {
     rmSync(path, { force: true })
+    rmSync(cloudPlaceholder(path), { force: true })
   }
 
   /**
@@ -496,6 +518,25 @@ export class DocumentFolder {
     if (!existsSync(path)) throw new Error(`pack ${String(pack)} of base ${manifest.version} is missing`)
     return decodeRecords(readFileSync(path))
   }
+}
+
+/**
+ * A month's logs, by day (#1392): each `DD.loro`, marked away when a sync service keeps its bytes online only, and
+ * each `.DD.loro.icloud` placeholder of macOS 13 whose log is gone, listed at size 0 and time 0.
+ */
+function monthLogs(dir: string, month: string): LogFile[] {
+  const names = readdirSync(dir)
+  const out: LogFile[] = []
+  for (const file of names) {
+    const held = /^\.(\d{2}\.loro)\.icloud$/u.exec(file)?.[1]
+    if (held !== undefined && !names.includes(held)) out.push({ day: `${month}/${held.slice(0, 2)}`, path: join(dir, held), size: 0, mtime: 0, away: CLOUD_ONLY_CODE })
+    if (!/^\d{2}\.loro$/u.test(file)) continue
+    const path = join(dir, file)
+    const st = statSync(path)
+    const log: LogFile = { day: `${month}/${file.slice(0, 2)}`, path, size: st.size, mtime: Math.floor(st.mtimeMs) }
+    out.push(st.size > 0 && st.blocks === 0 && onlineOnlyFile(path) ? { ...log, away: ONLINE_ONLY_CODE } : log)
+  }
+  return out.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
 }
 
 /**

@@ -576,6 +576,22 @@ describe('a computer new to the folder waits for the base (#1365, #1378)', () =>
     expect(await seedOfB(a.device), 'B joined A’s document').toBe(a.seed)
   }, 30_000)
 
+  it('waits while another device’s log past the base is kept online only, and asks for it (#1392)', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '10000')
+    await firstWithBase()
+    const [device] = probe().others()
+    const log = device === undefined ? undefined : probe().logs(device).at(-1)?.path
+    if (log === undefined) throw new Error('computer A left no log')
+    evict(log)
+    vi.mocked(askCloudForFile).mockImplementation((...files: string[]) => {
+      for (const file of files) download(file)
+    })
+    const { b, statuses } = second()
+    await ready(b)
+    expect(baseHeard(statuses), 'it waited for the log').toBe(true)
+    expect(askCloudForFile).toHaveBeenCalledWith(log)
+  }, 30_000)
+
   it('skipped, it starts its own document at once', async () => {
     vi.stubEnv('ALEPH_BASE_WAIT_MS', '60000')
     const a = await firstWithBase()
