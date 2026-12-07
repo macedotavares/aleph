@@ -4313,19 +4313,6 @@ span.file-chip-thumb {
   opacity: 1;
 }
 
-/* Across a view's fade (D45) the band lies over the live window, where the
-   Graph's and the Map's backdrops hold a copy of their frame: frosting that
-   copy from the fade's first frame, the band arrives at once, and on its
-   way out holds until the backdrop has faded, then goes over `quick`. A
-   band half there showed the copy sharp through it (backlog 74). */
-.view-fading .main-titlebar[data-chrome='frosted']::before {
-  transition: left var(--motion-travel) var(--ease-spring);
-}
-
-.view-fading .main-titlebar[data-chrome='clear']::before {
-  transition-delay: var(--motion-slow), 0s;
-}
-
 /* The sticky trail holds under the buttons: the band takes its line, one
    band, and what the browser scrolls to stops under it. A trail with
    controls takes the room under them too. */
@@ -4793,34 +4780,41 @@ span.file-chip-thumb {
   clip-path: inset(var(--chrome-band) 0 0 var(--fade-left, 0px));
 }
 
-/* A full-window view's frame in its backdrop (`BackdropMirror`, the Graph's
-   and the Map's), what the bars frost while the pictures are cut under them
-   (backlog 74). The sidebar's glass frosts nothing while the backdrop fades:
-   measured in a hidden window, a backdrop under 1 in opacity came
-   through it sharp. So for the
-   fade the sidebar's filter is off, and the backdrop holds the frame frosted
-   as the filter frosts it, cut at the sidebar's edge: the same picture
-   whether the glass would have worked or not. */
-.backdrop-mirror,
-.backdrop-mirror canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
+/* While views fade, the bars show a full-window view's frame from its
+   backdrop (`BackdropMirror`, the Graph's and the Map's), the main column
+   being a picture cut at them. Their glass frosts nothing inside a layer
+   whose opacity is under 1, and the backdrop fades by its opacity: sharp,
+   the copy showed the view behind both bars on every way out, the Map's
+   included (your recordings of 2026-12-07). So the copy is frosted itself,
+   and kept from the glass at every moment, the fade's ends included, by an
+   opacity of its own just under 1: frosted once, never twice. Its blur is
+   the one that comes closest to the glass at rest, measured in a hidden
+   window: 1.6 levels off under the top bar and 2.8 under the sidebar, with
+   blur(10px); the glass's own filter, saturate(180%) blur(20px), came to
+   4.5 and 8.3. Cut to the bars; under the main column the backdrop stays
+   its flat ground. */
+.backdrop-mirror {
+  opacity: 0.99;
+  filter: blur(10px);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% var(--chrome-band),
+    var(--fade-left, 0px) var(--chrome-band),
+    var(--fade-left, 0px) 100%,
+    0 100%
+  );
 }
 
-.backdrop-mirror-frost {
-  visibility: hidden;
-  filter: saturate(180%) blur(20px);
-  clip-path: inset(0 calc(100% - var(--fade-left, 0px)) 0 0);
-}
-
-.view-fading .backdrop-mirror-frost {
-  visibility: visible;
-}
-
-.view-fading .sidebar {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+/* Leaving a frosted view, the band's tint goes last: over `slow`, easing
+   in and out, so the backdrop under it, fading over `slow` on `ease-out`, has
+   mostly gone before the tint does. On `quick` the tint was gone while
+   the backdrop was still half there, and the frost under it showed bare,
+   a flash under the top bar on every way out of the Graph and the Map
+   (your recordings of 2026-12-07). Coming in, the tint goes first, on
+   `quick`, as it always has. */
+.view-fading .main-titlebar:not([data-chrome='frosted'])::before {
+  transition: opacity var(--motion-slow) var(--ease-in-out), left var(--motion-travel) var(--ease-spring);
 }
 
 /* Keep the scrollbar out of the chrome. The scroll box now runs to the top of

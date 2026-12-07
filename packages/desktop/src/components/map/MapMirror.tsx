@@ -16,7 +16,7 @@ import { BackdropMirror } from '../BackdropMirror.js'
  * map's canvas. Its fade-in is the map canvas's own (map.css).
  */
 export function MapMirror({ map, loading }: { map: MapLibreMap | null; loading: boolean }) {
-  const [mirror, setMirror] = useState<HTMLDivElement | null>(null)
+  const [mirror, setMirror] = useState<HTMLCanvasElement | null>(null)
   useEffect(() => {
     if (mirror === null) return
     clearMirror(mirror)
@@ -35,5 +35,5 @@ export function MapMirror({ map, loading }: { map: MapLibreMap | null; loading: 
       clearMirror(mirror)
     }
   }, [map, mirror])
-  return <BackdropMirror host=".map-backdrop" className={`map-mirror${loading ? ' map-mirror--loading' : ''}`} mirrorRef={setMirror} />
+  return <BackdropMirror host=".map-backdrop" className={`map-mirror${loading ? ' map-mirror--loading' : ''}`} canvasRef={setMirror} />
 }

@@ -1,14 +1,14 @@
 /* Full-window layer. Sits beneath the full-bleed sidebar (z-index 22) and
    main-titlebar (z-index 20) so the glass chrome blurs the graph behind it.
-
-   Deliberately unpainted — the background is `.graph-backdrop` below. This
-   element mounts and unmounts with the view, and a background on it therefore
-   could only ever snap. */
+   Painted the backdrop's own surface, as the Map's view is its land: it
+   covers the frame's copy in the backdrop (`.graph-mirror`) at rest, and
+   arrives with the view, in the view's fade (backlog 74). */
 .graph-view {
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  background: var(--surface);
   /* A tinted block disc at rest: the tag's colour mixed into the surface in
      oklab, at the weight that lands on `--ink-faint` (docs/plans/tag-colours.md,
      "The palette"). The other rest weights are the same in both themes and
@@ -251,39 +251,16 @@
   animation: aleph-fade-in var(--motion-slow) var(--ease-out) backwards;
 }
 
-/* The scene's frame in its backdrop (`BackdropMirror`, outliner.css;
-   graph-view/frames.ts copies it at rest and on each frame a view's fade
-   draws). While views cross-fade, the main column is a picture cut at the
-   top bar and the sidebar's edge (D45), so the live window shows under the
-   bars, the graph's backdrop alone: this copy is what they frost then, from
-   the fade's first frame, into the graph and out of it. Shown for the fade
-   alone, and under the bars alone, where the pictures are cut: the scene's
-   canvases draw on no ground of their own, so at rest a copy under them
-   would show through as the camera moves, and under the fading pictures it
-   showed sharp through the panel's frost. The frame as it is goes under the
-   top bar; under the sidebar, the frosted copy. */
+/* The scene's frame in its backdrop (`BackdropMirror`; graph-view/frames.ts
+   copies it at rest and on each frame a view's fade draws), as the Map's
+   (`.map-mirror`): the view covers it at rest, and while views fade it is
+   what the bars show (`.backdrop-mirror`, outliner.css, frosts it). */
 .graph-mirror {
+  position: absolute;
   inset: 0;
-}
-
-.graph-mirror canvas {
   width: 100%;
   height: 100%;
-}
-
-.graph-mirror .backdrop-mirror-frame {
-  visibility: hidden;
-}
-
-/* The sidebar's glass frosts the scene on its ground: the frosted copy
-   carries the ground too, so its filter saturates the same colours. */
-.graph-mirror .backdrop-mirror-frost {
   background: var(--surface);
-}
-
-.view-fading .graph-mirror .backdrop-mirror-frame {
-  visibility: visible;
-  clip-path: inset(0 0 calc(100% - var(--chrome-band)) var(--fade-left, 0px));
 }
 
 .empty-state.graph-empty-message {

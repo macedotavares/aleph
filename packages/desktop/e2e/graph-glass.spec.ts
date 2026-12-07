@@ -242,89 +242,154 @@ async function difference(page: Page, a: Buffer, b: Buffer): Promise<number> {
 }
 
 // The top bar and the sidebar frost what lies behind them. While a view's
-// fade carries the graph in or out, the main column is a picture cut at
-// both bars (D45), so behind them the live window shows the graph's
+// fade carries a full-window view in or out, the main column is a picture
+// cut at both bars (D45), so behind them the live window shows the view's
 // backdrop alone: a flat colour, and the bars took the graph's look only as
 // the fade ended, into the graph, or at once on the way out (backlog 74,
-// your report on your build: the frost about 100 ms late). The backdrop now
-// holds the scene's frame, as the Map's does, frosted under the sidebar as
-// its glass frosts it (`BackdropMirror`). Read from pixels: each bar at the
-// fade's last frame into the graph and at its first out of it, against the
-// bar over the graph at rest. Measured before the fix: 9 to 11 levels off
-// in both themes, the bars over the Notebook's ground. The sidebar's native
-// material can't show in a hidden window; the web glass over it can.
-for (const theme of ['light', 'dark'] as const) {
-  test(`the bars frost the graph from the first frame of a fade into it and out of it, in the ${theme} theme`, async () => {
-    const ws = await launchWith(ORG)
-    const { page } = ws
-    try {
-      await gotoSection(page, 'Notebook')
-      await page.evaluate((t) => {
-        document.documentElement.setAttribute('data-theme', t)
-      }, theme)
-      await sidebar(page, 'Graph').click()
-      await waitForGraph(page)
-      await page.waitForTimeout(3000)
-      // Close in, so the scene reaches under both bars.
-      const view = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
-      await page.mouse.move(view.width / 2, view.height / 2)
-      await zoomTo(page, 2.5)
-      // The pointer off the scene, where the sidebar's clicks leave it: a
-      // node under it dims the rest.
-      await sidebar(page, 'Graph').hover()
-      await page.waitForTimeout(800)
+// your recording: 250 to 283 ms late). The backdrop holds the view's frame,
+// the Graph's and the Map's alike (`BackdropMirror`), frosted with the
+// glass's own filter under the bars alone: the glass frosts nothing over a
+// fading backdrop, and an unfrosted copy showed sharp behind both bars on
+// every way out, the Map's included (your recordings of 2026-12-07). Read
+// from pixels: each bar at the fade's last frame into the view and at its
+// first out of it, against the bar over the view at rest, and every step of
+// the way out. Measured before the fix: 9 to 11 levels off in both themes,
+// the bars over the Notebook's ground. The sidebar's native material can't
+// show in a hidden window; the web glass over it can.
 
-      const side = await page.locator('aside.sidebar').boundingBox()
-      if (side === null) throw new Error('no sidebar')
-      const band = await page.evaluate(() => document.querySelector('.main-titlebar')?.getBoundingClientRect().bottom ?? 0)
-      const edge = Math.ceil(side.x + side.width)
-      // The top bar past its buttons, short of the panel; the sidebar's
-      // lower half, which holds no rows.
-      const regions = {
-        top: { x: edge + 8, y: 2, width: view.width - edge - 300, height: Math.floor(band) - 4 },
-        side: { x: 8, y: Math.floor(view.height / 2), width: Math.floor(side.width) - 16, height: Math.floor(view.height / 2) - 60 },
-      }
-      const shoot = async () => ({ top: await page.screenshot({ clip: regions.top }), side: await page.screenshot({ clip: regions.side }) })
-      const pause = async (at: number) => {
-        await pauseInFade(page, 'view', at)
-        await page.waitForTimeout(50)
-      }
+/** Opens the Graph, close in, with the scene under both bars. */
+async function openGraph(page: Page): Promise<void> {
+  await sidebar(page, 'Graph').click()
+  await waitForGraph(page)
+  await page.waitForTimeout(3000)
+  const view = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  await page.mouse.move(view.width / 2, view.height / 2)
+  await zoomTo(page, 2.5)
+  // The pointer off the scene, where the sidebar's clicks leave it: a node
+  // under it dims the rest.
+  await sidebar(page, 'Graph').hover()
+  await page.waitForTimeout(800)
+}
 
-      const rest = await shoot()
-      await sidebar(page, 'Notebook').click()
-      await pause(1)
-      const out = await shoot()
-      await resume(page)
-      await page.waitForTimeout(1200)
-      const notebook = await shoot()
-      await sidebar(page, 'Graph').click()
-      await pause(279)
-      const into = await shoot()
-      await resume(page)
+type MapHandle = HTMLElement & { __map: { loaded(): boolean; jumpTo(o: object): void; addSource(id: string, s: object): void; addLayer(l: object): void; once(e: string, f: () => void): void; triggerRepaint(): void } }
 
-      const report: Record<string, { scene: number; out: number; into: number }> = {}
-      for (const bar of ['top', 'side'] as const) {
-        report[bar] = {
-          scene: await difference(page, notebook[bar], rest[bar]),
-          out: await difference(page, out[bar], rest[bar]),
-          into: await difference(page, into[bar], rest[bar]),
-        }
-      }
-      const text = JSON.stringify(report)
-      if (process.env.GLASS_REPORT) console.log(theme, text)
-      for (const bar of ['top', 'side'] as const) {
-        const r = report[bar]
-        expect(r?.scene, `the graph shows under the ${bar} bar: ${text}`).toBeGreaterThan(3)
-        // The bar over the graph's own frame, a level or so off. Under the
-        // sidebar the frost is the copy's own filter, whose blur meets the
-        // sidebar's edge as the glass's doesn't: up to 3 levels off there
-        // (measured 1.0 to 2.8), against 9 to 12 before.
-        const most = bar === 'top' ? 1.5 : 3.5
-        expect(r?.out, text).toBeLessThan(most)
-        expect(r?.into, text).toBeLessThan(most)
-      }
-    } finally {
-      await ws.close()
+/** Opens the Map, offline, with a grid of lines drawn on it: the built-in world is a plain ground at this size, which would hide a sharp copy. */
+async function openMap(page: Page): Promise<void> {
+  await gotoSection(page, 'Map')
+  await page.waitForFunction(() => document.querySelector<MapHandle>('.map-canvas')?.__map.loaded() === true, undefined, { timeout: 20_000 })
+  await page.locator('.map-ask').getByRole('button', { name: 'Keep it offline' }).click()
+  await page.evaluate(async () => {
+    const canvas = document.querySelector<MapHandle>('.map-canvas')
+    if (canvas === null) throw new Error('no map')
+    const map = canvas.__map
+    const lines: object[] = []
+    for (let k = -40; k <= 40; k++) {
+      lines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[k * 0.25, -10], [k * 0.25, 10]] } })
+      lines.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[-10, k * 0.25], [10, k * 0.25]] } })
     }
+    map.addSource('glass-grid', { type: 'geojson', data: { type: 'FeatureCollection', features: lines } })
+    map.addLayer({ id: 'glass-grid', type: 'line', source: 'glass-grid', paint: { 'line-color': '#c0392b', 'line-width': 2 } })
+    map.jumpTo({ center: [0, 0], zoom: 7 })
+    await new Promise<void>((done) => { map.once('idle', done); map.triggerRepaint() })
   })
+  await sidebar(page, 'Map').hover()
+  await page.waitForTimeout(800)
+}
+
+for (const [label, open] of [['Graph', openGraph], ['Map', openMap]] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the bars frost the ${label} from the first frame of a fade into it and out of it, and every step of the way out, in the ${theme} theme`, async () => {
+      const ws = await launchWith(ORG, label === 'Map' ? { env: { ALEPH_MAP_URL: 'http://127.0.0.1:9' } } : undefined)
+      const { page } = ws
+      try {
+        await gotoSection(page, 'Notebook')
+        await page.evaluate((t) => {
+          document.documentElement.setAttribute('data-theme', t)
+        }, theme)
+        await open(page)
+
+        const view = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+        const side = await page.locator('aside.sidebar').boundingBox()
+        if (side === null) throw new Error('no sidebar')
+        const band = await page.evaluate(() => document.querySelector('.main-titlebar')?.getBoundingClientRect().bottom ?? 0)
+        const edge = Math.ceil(side.x + side.width)
+        // The top bar past its buttons, short of the panel; the sidebar's
+        // lower half, which holds no rows.
+        const regions = {
+          top: { x: edge + 8, y: 2, width: view.width - edge - 300, height: Math.floor(band) - 4 },
+          side: { x: 8, y: Math.floor(view.height / 2), width: Math.floor(side.width) - 16, height: Math.floor(view.height / 2) - 60 },
+        }
+        const shoot = async () => ({ top: await page.screenshot({ clip: regions.top }), side: await page.screenshot({ clip: regions.side }) })
+        const pause = async (at: number) => {
+          await pauseInFade(page, 'view', at)
+          await page.waitForTimeout(50)
+        }
+
+        const rest = await shoot()
+        await sidebar(page, 'Notebook').click()
+        await pause(1)
+        const out = await shoot()
+        const leaving: Array<{ top: Buffer; side: Buffer }> = []
+        for (const at of [20, 60, 100, 140, 180, 220, 260]) {
+          await page.evaluate((at) => {
+            for (const a of document.getAnimations()) if (a.timeline instanceof DocumentTimeline) a.currentTime = at
+          }, at)
+          await page.waitForTimeout(50)
+          leaving.push(await shoot())
+        }
+        await resume(page)
+        await page.waitForTimeout(1200)
+        const notebook = await shoot()
+        await sidebar(page, label).click()
+        await pause(279)
+        const into = await shoot()
+        await resume(page)
+
+        const report: Record<string, unknown> = {}
+        const bars: Record<string, { scene: number; out: number; into: number }> = {}
+        for (const bar of ['top', 'side'] as const) {
+          bars[bar] = {
+            scene: await difference(page, notebook[bar], rest[bar]),
+            out: await difference(page, out[bar], rest[bar]),
+            into: await difference(page, into[bar], rest[bar]),
+          }
+          // Each step out: its grain, and how far it stands from where the
+          // fade ends, against how far the bar at rest stood.
+          const restGrain = await grain(page, rest[bar])
+          const start = await difference(page, rest[bar], notebook[bar])
+          const steps: Array<{ grain: number; fromEnd: number }> = []
+          for (const shot of leaving) steps.push({ grain: +(await grain(page, shot[bar])).toFixed(2), fromEnd: +(await difference(page, shot[bar], notebook[bar])).toFixed(2) })
+          report[bar] = { ...bars[bar], restGrain: +restGrain.toFixed(2), start: +start.toFixed(2), steps }
+        }
+        const text = JSON.stringify(report)
+        if (process.env.GLASS_REPORT) console.log(label, theme, text)
+        for (const bar of ['top', 'side'] as const) {
+          const r = report[bar] as { scene: number; out: number; into: number; restGrain: number; start: number; steps: Array<{ grain: number; fromEnd: number }> }
+          expect(r.scene, `the ${label} shows under the ${bar} bar: ${text}`).toBeGreaterThan(3)
+          // The bar over the view's own frame, against the bar over the
+          // view at rest: a small part of what the view shows there (the
+          // copy's blur against the glass's), where before the fix it was
+          // the whole of it, 9 to 12 levels on a scene of 10 to 12. Measured:
+          // 1.5 to 2.8 levels on the Graph, a quarter of its scene at most;
+          // 0.9 to 5.2 on the Map's grid, a scene of 15 to 35.
+          expect(r.out, text).toBeLessThan(r.scene * 0.3)
+          expect(r.into, text).toBeLessThan(r.scene * 0.3)
+          for (const step of r.steps) {
+            // Never sharper than its glass at rest: your recordings showed
+            // the view sharp behind the bars as it left.
+            expect(step.grain, `the ${bar} bar shows the ${label} sharp as it leaves: ${text}`).toBeLessThan(r.restGrain * 1.5 + 0.05)
+            // Never further from where the fade ends than where it began:
+            // a step past the rest look is a flash. The band's tint going
+            // before the frost under it read so (your recordings of
+            // 2026-12-07): measured at 20 ms, 11.5 to 12.5 levels from the
+            // end against 10.5 at rest on the Graph, 21 to 24 against 15 to
+            // 18 on the Map; now 6.6 to 13 against those.
+            expect(step.fromEnd, `the ${bar} bar flashes as the ${label} leaves: ${text}`).toBeLessThan(r.start + 0.75)
+          }
+        }
+      } finally {
+        await ws.close()
+      }
+    })
+  }
 }

@@ -50,9 +50,14 @@
   animation: aleph-fade-in var(--motion-slow) var(--ease-out) backwards;
 }
 
-/* The map's frame in its backdrop (MapMirror.tsx; `.backdrop-mirror` in
-   outliner.css), sized as the map's canvas, fading in with it on the same
-   class change. */
+/* The map's frame in its backdrop, placed and sized as the map's canvas
+   (MapMirror.tsx), fading in with it on the same class change. */
+.map-mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
 .map-mirror:not(.map-mirror--loading) {
   animation: aleph-fade-in var(--motion-slow) var(--ease-out) backwards;
 }
