@@ -110,7 +110,7 @@ describe('without the folder', () => {
       const db = openDatabase(root)
       try {
         loadWorkspace(db, SOURCE)
-        expect(assetStorageStats(root, db)).toEqual({ files: 0, bytes: 0, unused: [] })
+        expect(assetStorageStats(root, db)).toEqual({ files: 0, bytes: 0, unused: [], held: null })
       } finally {
         db.close()
       }
@@ -143,6 +143,7 @@ it('tries every unused file, reports each the OS refuses, and leaves named ones 
       expect(result).toEqual({
         moved: 3,
         failed: [{ name: 'b.png', relPath: 'assets/b.png', reason: '“b.png” couldn’t be moved to the Bin because you don’t have permission to access it.' }],
+        held: null,
       })
     } finally {
       db.close()
@@ -150,4 +151,57 @@ it('tries every unused file, reports each the OS refuses, and leaves named ones 
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+// The index names a file only once this computer has taken the log that does: a computer seeded apart, or one
+// that has not taken a log it has heard of, would list the other's files as unused, and Clean up would move them
+// to the OS Trash, which sync carries to every computer (backlog #1353). `held` says the computer may not tell.
+describe.each(['not-writer', 'not-in-step'] as const)('on a computer held as %s', (held) => {
+  it('lists nothing as unused, though the folder holds a file no block names, and says why', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+    try {
+      const assets = join(root, 'assets')
+      mkdirSync(assets)
+      writeFileSync(join(assets, 'used.png'), Buffer.alloc(10))
+      writeFileSync(join(assets, 'orphan.png'), Buffer.alloc(40))
+      const db = openDatabase(root)
+      try {
+        loadWorkspace(db, SOURCE)
+        expect(assetStorageStats(root, db, held)).toEqual({ files: 2, bytes: 50, unused: [], held })
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('moves no file to the trash, and returns the state', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-asset-storage-'))
+    try {
+      const assets = join(root, 'assets')
+      mkdirSync(assets)
+      writeFileSync(join(assets, 'orphan.png'), Buffer.alloc(40))
+      const db = openDatabase(root)
+      try {
+        loadWorkspace(db, SOURCE)
+        const asked: string[] = []
+        const result = await trashUnusedAssets(
+          root,
+          db,
+          (path) => {
+            asked.push(path)
+            return Promise.resolve()
+          },
+          held,
+        )
+        expect(asked).toEqual([])
+        expect(result).toEqual({ moved: 0, failed: [], held })
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })

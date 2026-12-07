@@ -11,7 +11,7 @@
 import { MAKES_ROWS, lookupCentre, lookupPlace, type Places, type PlacesSettings } from '../places.js'
 import { addWorldPlace, namePlaceHere, placeFor } from '../services/places.js'
 import { searchWorld } from '../map/world-search.js'
-import type { UnreadFile, WorldPlace } from '@aleph/shared'
+import type { AssetCleanupHold, UnreadFile, WorldPlace } from '@aleph/shared'
 import { keepGraph } from '../services/graph-kept.js'
 import type { ArticleBlock, KeepParts, KeepProgress, KeptPage, KeptPageRef } from '@aleph/shared'
 import { ARCHIVES, capturePicture, estimateKeep, foldCopy, readArticle } from '../keep-page.js'
@@ -83,6 +83,8 @@ export interface IpcDeps {
   getWorkspaceStatus: () => WorkspaceStatus
   /** The person's skip of the opening card's wait for the workspace's base (#1378). */
   skipBaseWait: () => void
+  /** Why this computer may not tell which attachments nothing names; null when it may (backlog #1353). */
+  assetHold: () => AssetCleanupHold | null
   /** The files the load left out that no window has heard of yet (EA12a). */
   takeLeftOut?: () => string[]
   /** The files the session couldn't read that no window has heard of yet (#1362). */
@@ -470,8 +472,8 @@ export function registerIpc(deps: IpcDeps): void {
     inTurn(() => {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
-      if (dir === null || ctx === null) return { files: 0, bytes: 0, unused: [] }
-      return assetStorageStats(dir, ctx.db)
+      if (dir === null || ctx === null) return { files: 0, bytes: 0, unused: [], held: null }
+      return assetStorageStats(dir, ctx.db, deps.assetHold())
     }),
   )
   handleFromApp('aleph:trash_unused_assets', () =>
@@ -479,7 +481,7 @@ export function registerIpc(deps: IpcDeps): void {
       const dir = deps.getWorkspaceDir()
       const ctx = deps.getCtx()
       if (dir === null || ctx === null) throw AppError.invalidInput('No workspace is open')
-      return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file))
+      return trashUnusedAssets(dir, ctx.db, (file) => shell.trashItem(file), deps.assetHold())
     }),
   )
   handleFromApp('aleph:rename_asset', (_e, relPath: string, newName: string) =>

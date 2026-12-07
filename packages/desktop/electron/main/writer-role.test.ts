@@ -748,12 +748,15 @@ describe('a computer that seeded its own document apart (#1378)', () => {
       await sleep(12_000)
       expect(b.writesFiles()).toBe(false)
       expect(file()).toContain('Written on the first after the second came')
+      // A computer that does not write the files, apart or not, may not tell which attachments are unused (#1353).
+      expect(b.assetHold()).toBe('not-writer')
       // The base arrives: the second joins the first's document, its edit made again, and takes the files at its gesture.
       // (The second may have written a base of its own while it seeded: the first's, of the older lineage, is the one joined.)
       cpSync(join(root, 'held-base'), documentDir, { recursive: true })
       await until(() => contentOf(b, OTHER) === 'Written on the first after the second came', 30_000)
       await until(() => contentOf(a, NOTE) === 'Typed on the second', 30_000)
       await until(() => b.writesFiles(), 30_000)
+      await until(() => b.assetHold() === null, 30_000)
       await until(() => file().includes('Typed on the second') && file().includes('Written on the first after the second came'), 30_000)
     } finally {
       vi.unstubAllEnvs()

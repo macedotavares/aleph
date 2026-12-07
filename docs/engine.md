@@ -1112,6 +1112,7 @@ finds itself apart drops it, and the writer never yields to an apart computer, s
 no computer writes the files from an index that lacks the others' edits
 (`role.test.ts`, `writer-role.test.ts`). A pack the manifest names that is
 missing is an error (`readPack` throws), so a join never reads on past it.
+Storage's list of unused attachments and its Clean up read the index, which names a file only once this computer has taken the log that does, and sync can bring a file before that log (backlog #1353). Both ask `assetHold` (`session/asset-hold.ts`): a computer that does not write the files (`role.writing`), whose document is apart (`role.apart`), or that has a log of another device unheard or a take waiting to land (`WorkspaceDocument.inStep`) lists nothing as unused and moves no file, and `AssetStorageStats.held` and `TrashedAssets.held` say why (`not-writer`, `not-in-step`). `asset-storage.test.ts`, `devices-in-step.test.ts` and `asset-hold.test.ts` hold it.
 A write the org files don't hold reaches the log once the writes pause.
 `devices.test.ts` holds two devices alike after each crossing of a walk,
 each device's document to its own index, and a third joining late, and

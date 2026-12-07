@@ -48,7 +48,7 @@ export function StorageSection() {
     localDataService
       .assetStorageStats()
       .then(setStats)
-      .catch(() => setStats({ files: 0, bytes: 0, unused: [] }))
+      .catch(() => setStats({ files: 0, bytes: 0, unused: [], held: null }))
   }, [])
   // Counted again when a file link comes or goes anywhere (EA6): the numbers
   // follow edits made while the pane is open, and a mount that races a
@@ -66,7 +66,7 @@ export function StorageSection() {
       } catch (err) {
         // The call failed whole: the row says so in its own words, the reason to the log.
         console.error('[storage] the clean-up failed:', err)
-        setCleaned({ moved: 0, failed: [{ name: '', relPath: '', reason: err instanceof Error ? err.message : String(err) }] })
+        setCleaned({ moved: 0, failed: [{ name: '', relPath: '', reason: err instanceof Error ? err.message : String(err) }], held: null })
       } finally {
         setMoving(null)
         refresh()

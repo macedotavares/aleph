@@ -1009,6 +1009,11 @@ export class WorkspaceDocument {
     this.store.setMeta('apartLogs', null)
   }
 
+  /** Whether this device has taken every log it has heard of, with no take waiting to land (#1353). */
+  inStep(): boolean {
+    return !this.closed && this.db.open && this.seeding === null && this.takeApply === null && !this.pendingTake() && unheardDevices(this.folder, this.store).size === 0
+  }
+
   /** The base of an older lineage this computer joins again, once whole (#1378, `rejoin.ts`); null with none due. */
   rejoinDue(): BaseManifest | null {
     if (this.closed || !this.db.open || this.seeding !== null || this.parked || this.takeApply !== null || this.pendingTake()) return null

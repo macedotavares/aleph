@@ -26,7 +26,7 @@ import type { Database } from 'better-sqlite3'
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { namedByLayout } from '@aleph/org'
-import { hostTimeZone, type OpeningProgress, type UnreadFile, type WorkspaceStatus } from '@aleph/shared'
+import { hostTimeZone, type AssetCleanupHold, type OpeningProgress, type UnreadFile, type WorkspaceStatus } from '@aleph/shared'
 import { loadBroadcast, loadFiles } from './org-sync/load-files.js'
 import { type BehindEntry } from './services/labels-behind.js'
 import { reloadByHeading } from './org-sync/reload.js'
@@ -54,6 +54,7 @@ import type { PreferenceStore } from './preferences.js'
 import { HISTORY_REPO, historyBundleDir, WorkspaceHistory } from './history/workspace-history.js'
 import { VersionIndexes } from './history/version-indexes.js'
 import { type SessionOpen, ORG_FLUSH_DEBOUNCE_MS, type StartSemanticIndex, type StartSearchRuns, type StartSnapshots, type StartPlaces, type ReloadListener, type OpenWorkspace } from './session/context.js'
+import { assetHold } from './session/asset-hold.js'
 import { installRole } from './session/role.js'
 import { installServices } from './session/services.js'
 import { installDocument } from './session/document.js'
@@ -124,6 +125,8 @@ export interface WorkspaceSession {
   takeUnread(): UnreadFile[]
   /** Whether this computer writes the folder's files now (EA13b, `document/role.ts`). */
   writesFiles(): boolean
+  /** Why this computer may not tell which attachments nothing names, or null when it may (backlog #1353, `./session/asset-hold.ts`). */
+  assetHold(): AssetCleanupHold | null
   /** The person's skip of the wait for the workspace's base: the open goes on now (#1378, `./base-wait.ts`). */
   skipBaseWait(): void
 }
@@ -774,6 +777,7 @@ export function createWorkspaceSession(
     },
     takeUnread: unreadNotices.take,
     writesFiles: () => current?.role.writing ?? false,
+    assetHold: () => (current === null ? 'not-writer' : assetHold(current.role, current.document)),
     skipBaseWait: () => {
       baseWait?.skip()
     },

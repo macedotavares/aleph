@@ -61,7 +61,16 @@ export interface AssetStorageStats {
   files: number
   bytes: number
   unused: Array<{ name: string; bytes: number }>
+  /** Why `unused` is held empty on this computer (backlog #1353): its index
+   *  may lag the folder, so it names no file unused. Null when it can. */
+  held: AssetCleanupHold | null
 }
+
+/** Why this computer lists no file as unused and cleans none up: another
+ *  computer writes the folder's files (`not-writer`), or this one has not yet
+ *  taken every log it has heard of, or its document is apart from the
+ *  workspace's (`not-in-step`). */
+export type AssetCleanupHold = 'not-writer' | 'not-in-step'
 
 /** What a cleanup of the unused attachments did (A3): how many files went to
  *  the OS trash, and each file the OS refused, by its name and its path in
@@ -70,6 +79,8 @@ export interface AssetStorageStats {
 export interface TrashedAssets {
   moved: number
   failed: Array<{ name: string; relPath: string; reason: string }>
+  /** Set when the cleanup did nothing because this computer may not tell what is unused (backlog #1353). */
+  held: AssetCleanupHold | null
 }
 
 /** The extensions a row draws in place as an image; anything else is a chip. */

@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, normalize, sep } from 'node:path'
 import type { Database } from 'better-sqlite3'
-import type { TrashedAssets } from '@aleph/shared'
+import type { AssetCleanupHold, TrashedAssets } from '@aleph/shared'
 
 const ASSETS_DIR = 'assets'
 
@@ -120,14 +120,19 @@ export interface AssetStorageStats {
   bytes: number
   /** The ones no block names: the cleanup command's list. */
   unused: Array<{ name: string; bytes: number }>
+  /** Set when this computer may not tell what is unused, so `unused` is empty (backlog #1353). */
+  held: AssetCleanupHold | null
 }
 
 /** What assets/ holds and which of it nothing names (A3, the Storage
- *  section's numbers). An absent assets/ is zero of everything. */
-export function assetStorageStats(workspaceDir: string, db: Database): AssetStorageStats {
+ *  section's numbers). An absent assets/ is zero of everything. The index
+ *  names a file only once this computer has taken the log that does, so
+ *  `held` (the session's `assetHold`) says it may not tell: nothing is
+ *  listed unused then (backlog #1353). */
+export function assetStorageStats(workspaceDir: string, db: Database, held: AssetCleanupHold | null = null): AssetStorageStats {
   const dir = join(workspaceDir, ASSETS_DIR)
-  if (!existsSync(dir)) return { files: 0, bytes: 0, unused: [] }
-  const used = usedAssetPaths(db)
+  if (!existsSync(dir)) return { files: 0, bytes: 0, unused: [], held }
+  const used = held === null ? usedAssetPaths(db) : new Set<string>()
   let files = 0
   let bytes = 0
   const unused: Array<{ name: string; bytes: number }> = []
@@ -136,10 +141,10 @@ export function assetStorageStats(workspaceDir: string, db: Database): AssetStor
     const size = statSync(join(dir, entry.name)).size
     files += 1
     bytes += size
-    if (!used.has(foundAs(`${ASSETS_DIR}/${entry.name}`))) unused.push({ name: entry.name, bytes: size })
+    if (held === null && !used.has(foundAs(`${ASSETS_DIR}/${entry.name}`))) unused.push({ name: entry.name, bytes: size })
   }
   unused.sort((a, b) => a.name.localeCompare(b.name))
-  return { files, bytes, unused }
+  return { files, bytes, unused, held }
 }
 
 /**
@@ -150,15 +155,18 @@ export function assetStorageStats(workspaceDir: string, db: Database): AssetStor
  * window, which counted nothing again and kept the number it showed
  * (your Inbox, 2026-11-16: 26 unused before and after; 18 had gone).
  * `trash` is the OS's (Electron's `shell.trashItem`), a parameter for tests.
+ * With `held` set it trashes nothing and returns it (backlog #1353).
  */
 export async function trashUnusedAssets(
   workspaceDir: string,
   db: Database,
   trash: (path: string) => Promise<void>,
+  held: AssetCleanupHold | null = null,
 ): Promise<TrashedAssets> {
+  if (held !== null) return { moved: 0, failed: [], held }
   let moved = 0
   const failed: TrashedAssets['failed'] = []
-  for (const { name } of assetStorageStats(workspaceDir, db).unused) {
+  for (const { name } of assetStorageStats(workspaceDir, db, null).unused) {
     try {
       await trash(join(workspaceDir, ASSETS_DIR, name))
       moved += 1
@@ -167,5 +175,5 @@ export async function trashUnusedAssets(
       failed.push({ name, relPath: `${ASSETS_DIR}/${name}`, reason: err instanceof Error ? err.message : String(err) })
     }
   }
-  return { moved, failed }
+  return { moved, failed, held: null }
 }
