@@ -294,7 +294,7 @@ describe('a list read by window', () => {
           .pluck()
           .all('00000000-0000-0000-0000-%') as string[]
         try {
-          if (ids.length > 0) setBlockView(ctx, pick(ids), present(VIEWS[Math.floor(at.n / 10) % VIEWS.length]))
+          if (ids.length > 0) setBlockView(ctx, pick(ids), (VIEWS[Math.floor(at.n / 10) % VIEWS.length] ?? null))
         } catch {
           // A block that takes no view: the walk goes on.
         }
