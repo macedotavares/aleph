@@ -150,3 +150,14 @@ Pushed: `packages/shared` sources and the formula oracle, `packages/embeddings`,
 - Per-frame Graph kernels (`src/lib/graph-*.ts`, `held-graph.ts`,
   `components/graph-view/`, `lib/map/clusters.ts`) and `lib/editor-dom.ts` (typing)
   are left for the measured pass.
+
+End state of the source phase (2026-12-07, night): origin/main c5282394 holds
+every folder but the deferred ones. Verification on a scratch build: 270 of 273
+e2e specs pass (the 3 others lacked the model or flaked once and pass on rerun),
+a second run of 27 selection and graph specs passes, and the budgets run shows
+the same numbers as a clean base build (32 failures against 43, identical on
+typing, picker, merge, drag and capture). 1,014 `no-non-null-assertion`
+findings stay, all in the deferred areas: `src/lib/graph-*.ts` and `held-graph.ts`
+(about 580 with `editor-dom.ts` and `map/clusters.ts`), `components/graph-view/`
+and the rest of `src/components` (137), `audit/graph/src` (284), `electron/main` (12).
+Each deferred file takes one commit with a timing check of its own.
