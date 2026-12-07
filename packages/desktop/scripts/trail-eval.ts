@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import Database from 'better-sqlite3'
 import { APP_MODEL } from '@aleph/embeddings'
-import { TRAIL_CONFIG, plainInline, type TrailAnswer, type TrailMeaningTunables } from '@aleph/shared'
+import { present, TRAIL_CONFIG, plainInline, type TrailAnswer, type TrailMeaningTunables } from '@aleph/shared'
 import type { Ctx } from '../electron/main/services/context.js'
 import { renderInlineLinks } from '../electron/main/services/graph.js'
 import type { SemanticIndex } from '../electron/main/services/semantic-search.js'
@@ -91,7 +91,7 @@ function resolveEnd(end: string): string {
     return id
   }
   const named = blocks.filter((b) => textOf(b.content) === end.trim())
-  if (named.length === 1) return named[0]!.id
+  if (named.length === 1) return present(named[0]).id
   throw new Error(named.length === 0 ? `no block reads "${end}"` : `"${end}" names ${named.length} blocks: ${named.map((b) => b.id).join(', ')}`)
 }
 
@@ -114,7 +114,7 @@ function report(answer: TrailAnswer): string[] {
 
 console.log(`Trail evaluation: ${index.size} blocks with vectors; scale ${base.scale}, side ${base.side}, per block ${base.perBlock}\n`)
 for (const [x, y] of pairs) {
-  const title = (id: string) => short(textOf(blocks.find((b) => b.id === id)!.content))
+  const title = (id: string) => short(textOf(present(blocks.find((b) => b.id === id)).content))
   console.log(`## ${title(x)} → ${title(y)}`)
   for (const set of sets) {
     const started = performance.now()

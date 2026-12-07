@@ -49,7 +49,7 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { formatOrgTimestamp, HOME_FILE, joinFolder, namedByLayout, splitText } from '@aleph/org'
-import { hostTimeZone, newBlockId } from '@aleph/shared'
+import { hostTimeZone, newBlockId, present } from '@aleph/shared'
 import { historyBundleDir, historyBundles, monthBundle } from '../electron/main/history/workspace-history.js'
 import { listWholeFolder, readOrgTexts } from '../electron/main/workspace-folder.js'
 
@@ -57,7 +57,7 @@ import { listWholeFolder, readOrgTexts } from '../electron/main/workspace-folder
 const LONG_LIST = '5b5b5b5b-0000-4000-8000-000000000001'
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
-const level = (line: string): number => /^(\*+) /.exec(line)?.[1]!.length ?? 0
+const level = (line: string): number => (/^(\*+) /.exec(line)?.[1] ?? '').length
 const blocks = (text: string[]) => text.filter(l => l.startsWith(':ID: ')).length
 
 /** The id copy `copy` gives `id`: the same in every version, so History's copies name the folder's. */
@@ -90,9 +90,9 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
 
   /** Where a heading's subtree ends: the next heading at its level or above. */
   function subtreeEnd(at: number): number {
-    const lvl = level(lines[at]!)
+    const lvl = level(present(lines[at]))
     for (let i = at + 1; i < lines.length; i++) {
-      const l = level(lines[i]!)
+      const l = level(present(lines[i]))
       if (l > 0 && l <= lvl) return i
     }
     return lines.length
@@ -101,7 +101,7 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
   /** The first line after a heading's drawer and note: where its children start. */
   function childrenStart(at: number): number {
     let i = at + 1
-    while (i < lines.length && level(lines[i]!) === 0) i++
+    while (i < lines.length && level(present(lines[i])) === 0) i++
     return i
   }
 
@@ -112,8 +112,8 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
   const years = lines
     .map((l, i) => ({ l, i }))
     .filter(({ l, i }) => i > calendar && i < calendarEnd && level(l) === 3)
-  const yearAt = years.at(-1)!.i
-  const year = Number(lines[yearAt]!.slice(4).trim())
+  const yearAt = present(years.at(-1)).i
+  const year = Number(present(lines[yearAt]).slice(4).trim())
   if (!Number.isInteger(year)) throw new Error(`the calendar's last year is not a year: ${lines[yearAt]}`)
   const yearRows = lines.slice(yearAt, subtreeEnd(yearAt))
 
@@ -148,7 +148,7 @@ function grow(lines: string[], size: { copies: number } | { blocks: number }): G
     if (i === libraryEnd) {
       for (let c = 1; c <= n; c++) grown.push(...copyRows(libraryRows, c, false))
     }
-    grown.push(lines[i]!)
+    grown.push(present(lines[i]))
   }
   return { lines: grown, copies: n, defined, base, libraryBlocks: blocks(libraryRows), yearBlocks: blocks(yearRows), year }
 }
@@ -221,7 +221,7 @@ function filesAt(gitDir: string, commit: string): Map<string, string> {
   const out = new Map<string, string>()
   for (const entry of git(gitDir, ['ls-tree', '-r', '-z', commit]).split('\0')) {
     const m = /^\d+ blob ([0-9a-f]{40})\t(.+)$/su.exec(entry)
-    if (m !== null) out.set(m[2]!, git(gitDir, ['cat-file', 'blob', m[1]!]))
+    if (m !== null) out.set(present(m[2]), git(gitDir, ['cat-file', 'blob', present(m[1])]))
   }
   return out
 }
@@ -231,9 +231,9 @@ function grownMessage(message: string, defined: Set<string>, copies: number): st
   const lines = message.split('\n')
   let blocksNamed: number | null = null
   for (let i = 0; i < lines.length; i++) {
-    const m = /^(Blocks|Pages): (.*)$/.exec(lines[i]!)
+    const m = /^(Blocks|Pages): (.*)$/.exec(present(lines[i]))
     if (m === null) continue
-    const ids = m[2]!.split(' ').filter(s => s !== '')
+    const ids = present(m[2]).split(' ').filter(s => s !== '')
     const all = ids.flatMap(id => (defined.has(id) ? [id, ...Array.from({ length: copies }, (_, c) => copyId(c + 1, id))] : [id]))
     lines[i] = `${m[1]}: ${all.join(' ')}`
     if (m[1] === 'Blocks') blocksNamed = all.length
@@ -241,7 +241,7 @@ function grownMessage(message: string, defined: Set<string>, copies: number): st
   if (blocksNamed !== null) {
     const n = blocksNamed
     // The summary's count, in the words its version was written with: "blocks" before 2026-11-22, "nodes" since.
-    lines[0] = lines[0]!.replace(/[\d,]+ (block|node)s?\b/, (_all, word: string) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`)
+    lines[0] = present(lines[0]).replace(/[\d,]+ (block|node)s?\b/, (_all, word: string) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`)
   }
   return lines.join('\n')
 }

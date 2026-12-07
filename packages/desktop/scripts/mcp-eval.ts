@@ -26,7 +26,7 @@ import { createConnection } from 'node:net'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { joinFolder } from '@aleph/org'
-import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, calendarLabel, dayHeading, type WorkspaceOp } from '@aleph/shared'
+import { HOME_BLOCK_ID, LIBRARY_BLOCK_ID, calendarLabel, dayHeading, present, type WorkspaceOp } from '@aleph/shared'
 import { openDatabase } from '../electron/main/db/index.js'
 import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
@@ -175,7 +175,7 @@ function buildWorkspace(zone: string): { files: Files; ids: Ids } {
       { op: 'add', parent: HOME_BLOCK_ID, text: 'Reading', as: 'reading' },
       { op: 'add', parent: '$reading', text: 'Books on the list', query: { filter: { kind: 'tag', op: 'has-any', tags: ['book'] } }, as: 'books' },
     ])
-    const id = (name: string) => named.get(name)!
+    const id = (name: string) => present(named.get(name))
     run([
       { op: 'add', parent: days.d0, text: 'Water the seedlings', as: 'water' },
       task('$water', 'todo'),
@@ -447,7 +447,7 @@ function chat(p: Paths, token: string, calls: Call[]): Promise<Array<{ isError: 
         resolve(out)
         return
       }
-      const call = calls[next]!
+      const call = present(calls[next])
       next += 1
       send({ id: next + 1, method: 'tools/call', params: { name: call.tool, arguments: call.args } })
     }
@@ -472,7 +472,7 @@ async function replay(p: Paths): Promise<void> {
   const { token, tasks } = readRun(p)
   for (const t of tasks) {
     const answers = await chat(p, token, t.calls)
-    console.log(`${t.id}: ${answers.map((a, i) => `${t.calls[i]!.tool}${a.isError ? ' (refused)' : ''}`).join(', ') || 'no calls'}`)
+    console.log(`${t.id}: ${answers.map((a, i) => `${present(t.calls[i]).tool}${a.isError ? ' (refused)' : ''}`).join(', ') || 'no calls'}`)
   }
 }
 
@@ -511,7 +511,7 @@ const names = (call: Logged, id: string) => stringsOf(call.args).some((s) => (s.
 async function settle(p: Paths): Promise<void> {
   for (;;) {
     const writes = readCalls(p).filter((c) => c.tool !== undefined && !READS.has(c.tool))
-    const last = writes.length === 0 ? 0 : Date.parse(writes[writes.length - 1]!.at)
+    const last = writes.length === 0 ? 0 : Date.parse(present(writes[writes.length - 1]).at)
     const quiet = Date.now() - Math.max(last, existsSync(p.calls) ? statSync(p.calls).mtimeMs : 0)
     if (quiet >= 10_000) return
     await sleep(Math.min(10_000 - quiet + 100, 2_000))
@@ -681,7 +681,7 @@ async function score(p: Paths): Promise<void> {
   let failed = 0
   for (const t of run.tasks) {
     if (only !== undefined && !only.includes(t.id)) continue
-    const v = verdicts.get(t.id)!
+    const v = present(verdicts.get(t.id))
     const mark = v.pass === null ? 'READ' : v.pass ? 'PASS' : 'FAIL'
     if (v.pass === false) failed += 1
     console.log(`${mark} ${t.id}: ${v.why}${v.pattern === undefined ? '' : `; followed the pattern: ${v.pattern ? 'yes' : 'no'}`}`)

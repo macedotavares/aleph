@@ -4,6 +4,7 @@
 // every statement run, on every connection, until the act returns.
 
 import Database, { type Statement } from 'better-sqlite3'
+import { present } from '@aleph/shared'
 
 const METHODS = ['run', 'get', 'all', 'iterate'] as const
 
@@ -17,7 +18,7 @@ export function counted<T>(db: Database.Database, fn: () => T): { result: T; run
   const sources: string[] = []
   const times: number[] = []
   for (const method of METHODS) {
-    const original = proto[method]!
+    const original = present(proto[method])
     originals.set(method, original)
     proto[method] = function (this: Statement, ...args: unknown[]) {
       sources.push(this.source)
@@ -71,7 +72,7 @@ export function flatBetween(small: () => void, large: () => void): { small: Meas
         }
       }
       const bySource = new Map<string, number>()
-      best.sources.forEach((src, i) => bySource.set(src, (bySource.get(src) ?? 0) + best.times[i]!))
+      best.sources.forEach((src, i) => bySource.set(src, (bySource.get(src) ?? 0) + present(best.times[i])))
       return { runs: best.runs, ms, sources: best.sources, bySource }
     }
     const s = at(small)

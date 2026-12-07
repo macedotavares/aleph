@@ -27,7 +27,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { PbfReader } from 'pbf'
-import { MAP_BUILT_IN_MAX_ZOOM } from '@aleph/shared'
+import { MAP_BUILT_IN_MAX_ZOOM, present } from '@aleph/shared'
 import { prepareArchive } from '../electron/main/map/map-archive.js'
 import { BUILT_IN_RANGES, FONTS, MAX_REQUESTS, SPRITE_FILES, SPRITE_PATH, TILE_INDEX_PATH, fontPath, fontUrl, openFreeMapBase, tileUrl } from '../electron/main/map/openfreemap.js'
 
@@ -68,12 +68,12 @@ async function fetchServed(): Promise<void> {
   const pool = async <T>(jobs: T[], run: (job: T) => Promise<void>): Promise<void> => {
     let next = 0
     await Promise.all(Array.from({ length: MAX_REQUESTS }, async () => {
-      while (next < jobs.length) await run(jobs[next++]!)
+      while (next < jobs.length) await run(present(jobs[next++]))
     }))
   }
 
-  const index = JSON.parse((await get(`${base}${TILE_INDEX_PATH}`))!.toString('utf8')) as { tiles: string[]; version: string; attribution: string }
-  const template = index.tiles[0]!
+  const index = JSON.parse(present(await get(`${base}${TILE_INDEX_PATH}`)).toString('utf8')) as { tiles: string[]; version: string; attribution: string }
+  const template = present(index.tiles[0])
   const partial = `${served}.partial`
   rmSync(partial, { force: true })
   const db = new Database(partial)
@@ -168,7 +168,7 @@ function drawnAt(gzipped: Buffer, z: number, drawers: Drawer[]): Buffer {
       // A filter that reads the zoom is asked at both ends of the tile's span.
       if (drawing.some((d) => d.filter.filter({ zoom: z }, f as never) || d.filter.filter({ zoom: z + 0.999 }, f as never))) kept.push(feature)
     }
-    if (kept.length > 0) layers[name] = { name, version: layer.version, extent: layer.extent, length: kept.length, feature: (i) => kept[i]! }
+    if (kept.length > 0) layers[name] = { name, version: layer.version, extent: layer.extent, length: kept.length, feature: (i) => present(kept[i]) }
   }
   return Object.keys(layers).length === 0 ? Buffer.alloc(0) : gzipSync(fromVectorTileJs({ layers } as never), { level: 9 })
 }

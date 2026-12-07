@@ -4,11 +4,17 @@
 // with the load truly elsewhere. Run under tsx; argv[2] is the job as JSON.
 
 import { runOpenJob, type OpenJob } from '../electron/main/open-job.js'
+import { present } from '@aleph/shared'
 
-const job = JSON.parse(process.argv[2]!) as OpenJob
+function report(message: object): void {
+  if (process.send === undefined) throw new Error('expected a parent process')
+  process.send(message)
+}
+
+const job = JSON.parse(present(process.argv[2])) as OpenJob
 try {
   const opened = runOpenJob(job, () => {})
-  process.send!({ ok: true, opened })
+  report({ ok: true, opened })
 } catch (err) {
-  process.send!({ ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) })
+  report({ ok: false, error: err instanceof Error ? (err.stack ?? err.message) : String(err) })
 }

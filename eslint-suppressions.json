@@ -6886,9 +6886,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     },
@@ -6917,9 +6914,6 @@
     }
   },
   "packages/desktop/scripts/grow-workspace.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 27
     }
@@ -6927,9 +6921,6 @@
   "packages/desktop/scripts/map-styles.ts": {
     "@typescript-eslint/consistent-type-definitions": {
       "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 20
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 6
@@ -6941,9 +6932,6 @@
   "packages/desktop/scripts/map-world.ts": {
     "@typescript-eslint/consistent-type-definitions": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 3
@@ -6960,9 +6948,6 @@
   },
   "packages/desktop/scripts/mcp-eval.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 5
     },
     "@typescript-eslint/restrict-template-expressions": {
@@ -6982,9 +6967,6 @@
     }
   },
   "packages/desktop/scripts/related-eval.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
     },
@@ -6996,9 +6978,6 @@
     }
   },
   "packages/desktop/scripts/trail-eval.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/require-await": {
       "count": 5
     },
@@ -10938,24 +10917,13 @@
     }
   },
   "packages/desktop/test-support/audit-budgets.test.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
     }
   },
   "packages/desktop/test-support/counted.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
-    }
-  },
-  "packages/desktop/test-support/graph-read.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
     }
   },
   "packages/desktop/test-support/link-rows.ts": {
@@ -10973,22 +10941,9 @@
       "count": 1
     }
   },
-  "packages/desktop/test-support/open-job-child.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    }
-  },
-  "packages/desktop/test-support/org-text.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 17
-    }
-  },
   "packages/desktop/test-support/outside-reload.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
@@ -11001,9 +10956,6 @@
   },
   "packages/desktop/test-support/writer-workspace.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 5
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 5
     },
     "@typescript-eslint/restrict-template-expressions": {

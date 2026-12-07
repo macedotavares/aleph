@@ -14,7 +14,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MAP_SCHEME, MAP_WEB_MAX_ZOOM } from '@aleph/shared'
+import { MAP_SCHEME, MAP_WEB_MAX_ZOOM, present } from '@aleph/shared'
 import { openFreeMapBase } from '../electron/main/map/openfreemap.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -55,9 +55,9 @@ function palette(): Record<Theme, Record<string, string>> {
   const css = readFileSync(TOKENS, 'utf8')
   const out: Record<Theme, Record<string, string>> = { light: {}, dark: {} }
   for (const m of css.matchAll(/--map-([a-z-]+):\s*light-dark\((.*)\);/g)) {
-    const [light, dark] = args(m[2]!)
-    out.light[m[1]!] = mapColour(light!)
-    out.dark[m[1]!] = mapColour(dark!)
+    const [light, dark] = args(present(m[2]))
+    out.light[present(m[1])] = mapColour(present(light))
+    out.dark[present(m[1])] = mapColour(present(dark))
   }
   if (Object.keys(out.light).length === 0) throw new Error('map:styles: no --map-* tokens in tokens.css')
   return out
@@ -113,11 +113,11 @@ const PLACE_LABEL = { 'text-color': 'label', 'text-halo-color': 'halo' }
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  return 0.2126 * present(r) + 0.7152 * present(g) + 0.0722 * present(b)
 }
 function contrast(a: string, b: string): number {
   const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (l1! + 0.05) / (l2! + 0.05)
+  return (present(l1) + 0.05) / (present(l2) + 0.05)
 }
 
 const res = await fetch(`${openFreeMapBase()}/styles/positron`, { headers: { 'User-Agent': 'Aleph (map styles)' } })
@@ -163,11 +163,11 @@ for (const theme of ['light', 'dark'] as const) {
     if (theme === 'dark' && layer.type === 'symbol' && layer.paint['text-halo-color'] !== undefined) layer.paint['text-halo-width'] = 1.4
   }
   const checks: Array<[string, string, string]> = [
-    ['label on land', p['label']!, p['land']!],
-    ['label on residential', p['label']!, p['land-residential']!],
-    ['label on park', p['label']!, p['park']!],
-    ['road label on land', p['label-road']!, p['land']!],
-    ['water label on water', p['label-water']!, p['water']!],
+    ['label on land', present(p['label']), present(p['land'])],
+    ['label on residential', present(p['label']), present(p['land-residential'])],
+    ['label on park', present(p['label']), present(p['park'])],
+    ['road label on land', present(p['label-road']), present(p['land'])],
+    ['water label on water', present(p['label-water']), present(p['water'])],
   ]
   console.log(`${theme}: ${touched} colours; ${checks.map(([n, fg, bg]) => `${n} ${contrast(fg, bg).toFixed(1)}:1`).join(', ')}`)
   const failing = checks.filter(([, fg, bg]) => contrast(fg, bg) < 4.5)

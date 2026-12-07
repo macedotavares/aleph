@@ -5,7 +5,7 @@
 // well. Each case drives the services and calls `check` after each step.
 
 import type { Database } from 'better-sqlite3'
-import { DAYS_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, monthBlockId, yearBlockId, type PasteReceipt, type RelabelReceipt } from '@aleph/shared'
+import { DAYS_BLOCK_ID, FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, dayBlockId, monthBlockId, present, yearBlockId, type PasteReceipt, type RelabelReceipt } from '@aleph/shared'
 import {
   getBlock,
 } from '../electron/main/services/block-reads.js'
@@ -231,7 +231,7 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
       check('a row of one link')
       const swapped = convertToClone(ctx, row.placement.id, PERSON)
       check('swapped for its node, the row gone for good')
-      restoreRemovedRow(ctx, swapped.removed!)
+      restoreRemovedRow(ctx, present(swapped.removed))
       removePlacement(ctx, swapped.placement.id)
       check('the swap undone')
       const blank = createBlock(ctx, '', null, HOME, 'zz')
@@ -297,10 +297,10 @@ export const BASE_SCENARIOS: ReadonlyArray<readonly [name: string, run: (ctx: Ct
   [
     'after values, and a value written as its own line',
     (ctx, check) => {
-      const status = getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS)!
+      const status = present(getBlockProperties(ctx, WRITE).find(p => p.propertyId === STATUS))
       addPropertyValue(ctx, status, 'Done', DONE)
       check('a ref value')
-      removePropertyValue(ctx, status.values[0]!.id)
+      removePropertyValue(ctx, present(status.values[0]).id)
       check('a value removed')
       const director = valueBlockOf(ctx.db, FILM)
       updateBlock(ctx, director, `Shot by [[id:${PERSON}][Ana]]`, null)
@@ -560,7 +560,7 @@ export function walkOps(
                    JOIN placements p1 ON p2.parent_id = p1.block_id WHERE p1.parent_id = '${DAYS_BLOCK_ID}')`
       : ''
   const at = { n: 0 }
-  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!
+  const pick = <T>(xs: readonly T[]): T => present(xs[Math.floor(random() * xs.length)])
   // Every list the walk picks from is in the order its rows came, so
   // the seed makes the same walk each run: by id, which a new row
   // takes at random, each run walked another path, and its clipboard
@@ -615,7 +615,7 @@ export function walkOps(
     },
     () => {
       const rows = getBlockProperties(ctx, pick(live())).filter(p => p.propertyId === STATUS)
-      if (rows.length > 0) addPropertyValue(ctx, rows[0]!, pick(['Todo', 'Done']), pick([TODO, DONE]))
+      if (rows.length > 0) addPropertyValue(ctx, present(rows[0]), pick(['Todo', 'Done']), pick([TODO, DONE]))
     },
     // "Status" slugs as "status" does: the two keys carry their ids. A name
     // another field has is refused (EA13d).

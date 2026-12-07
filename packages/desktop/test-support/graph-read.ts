@@ -2,7 +2,7 @@
 // opened from its chunks as a shape by slot, every node's id and label read
 // by slot, as nodes and edges by id for a test to compare.
 
-import { GRAPH_EDGE_LINK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG } from '@aleph/shared'
+import { GRAPH_EDGE_LINK, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, present } from '@aleph/shared'
 import type { Ctx } from '../electron/main/services/context.js'
 import { graphNames, openGraph } from '../electron/main/services/graph-kept.js'
 import { HeldGraph, shapeOf } from '../src/lib/held-graph.js'
@@ -32,24 +32,24 @@ export function readGraph(ctx: Ctx): { nodes: ReadNode[]; edges: ReadEdge[] } {
   const names = graphNames(ctx, [...shape.slots])
   const nodes: ReadNode[] = []
   shape.slots.forEach((_, i) => {
-    const tag = shape.tag[i]!
+    const tag = present(shape.tag[i])
     nodes.push({
-      id: names.ids[i]!,
+      id: present(names.ids[i]),
       kind: shape.kind[i] === GRAPH_NODE_TAG ? 'tag' : 'block',
       label: names.labels[i] ?? '',
       tag: tag < 0 ? null : (shape.tags[tag] ?? null),
       ...(shape.kind[i] === GRAPH_NODE_DAY ? { day: true as const } : {}),
       ...(shape.kind[i] === GRAPH_NODE_OPTION ? { option: true as const } : {}),
-      degree: shape.degree[i]!,
-      x: Number.isNaN(shape.x[i]!) ? null : shape.x[i]!,
-      y: Number.isNaN(shape.y[i]!) ? null : shape.y[i]!,
+      degree: present(shape.degree[i]),
+      x: Number.isNaN(present(shape.x[i])) ? null : present(shape.x[i]),
+      y: Number.isNaN(present(shape.y[i])) ? null : present(shape.y[i]),
     })
   })
   const edges: ReadEdge[] = []
   for (let e = 0; e < shape.source.length; e++) {
     edges.push({
-      source: nodes[shape.source[e]!]!.id,
-      target: nodes[shape.target[e]!]!.id,
+      source: present(nodes[present(shape.source[e])]).id,
+      target: present(nodes[present(shape.target[e])]).id,
       kind: shape.edgeKind[e] === GRAPH_EDGE_LINK ? 'link' : 'supertag',
     })
   }

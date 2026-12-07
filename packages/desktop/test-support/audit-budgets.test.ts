@@ -5,7 +5,7 @@
 // line to a million, a gesture with no budget, and the ceilings `--set`
 // writes.
 import { describe, expect, it } from 'vitest'
-import type { AuditFile, AuditMain, AuditRenderer, AuditSql } from '@aleph/shared'
+import { present, type AuditFile, type AuditMain, type AuditRenderer, type AuditSql } from '@aleph/shared'
 import {
   budgetsFrom,
   check,
@@ -175,7 +175,7 @@ describe('check, the ceilings (decisions 7 and 9)', () => {
       run('budget-grown', 28_000, [made('Tab', { statements: 1000, files: 3, bytes: 300_000 })]),
     )
     expect(r.failures).toHaveLength(1)
-    const f = r.failures[0]!
+    const f = present(r.failures[0])
     expect(f.rule).toBe('count')
     expect(f.gesture).toBe('Tab')
     expect(f.message).toContain('statements')
@@ -193,7 +193,7 @@ describe('check, the ceilings (decisions 7 and 9)', () => {
     expect(check(b, small, run('budget-grown', 28_000, [made('a day', { statements: 320 })])).failures).toEqual([])
     const over = check(b, small, run('budget-grown', 28_000, [made('a day', { statements: 350 })]))
     expect(rulesOf(over)).toEqual(['count'])
-    expect(over.failures[0]!.message).toContain('grown')
+    expect(present(over.failures[0]).message).toContain('grown')
   })
 })
 
@@ -236,14 +236,14 @@ describe('wholeReadsOf and check, a large table read whole (decision 8)', () => 
     const reads = { 'SELECT block_id FROM block_tags WHERE tag = ? UNION SELECT id FROM blocks WHERE template_tag': 'E82, made up.' }
     const left = wholeReadsOf(m, reads)
     expect(left.map(w => w.sql)).toEqual(['SELECT id FROM blocks WHERE template_tag = ?'])
-    expect(left[0]!.whole).toEqual(['blocks: SCAN blocks'])
+    expect(present(left[0]).whole).toEqual(['blocks: SCAN blocks'])
     const r = check(
       budgets({ 'delete the tag on the most rows': budget({ reads }) }),
       run('budget-small', 10_000, [m]),
       run('budget-grown', 28_000, [made('delete the tag on the most rows', { statements: 4 })]),
     )
     expect(rulesOf(r)).toEqual(['whole'])
-    expect(r.failures[0]!.message).toContain('template_tag')
+    expect(present(r.failures[0]).message).toContain('template_tag')
   })
 
   it('notes a named read no run made', () => {
@@ -285,11 +285,11 @@ describe('the memory line to a million (decision 11)', () => {
     const heavy = run('budget-grown', 28_000, [made('Home', { live: { main: 22, window: 160 } }), made('relaunch', { live: { main: 60, window: 187 } })])
     const r = check(b, small, heavy)
     expect(rulesOf(r)).toEqual(['memory'])
-    expect(r.failures[0]!.message).toContain('main')
+    expect(present(r.failures[0]).message).toContain('main')
     // A run that read no live heap fails, for each process.
     const bare = (g: string) => {
       const m = made(g)
-      delete m.memory!.live
+      delete present(m.memory).live
       return m
     }
     const none = check(b, run('budget-small', 10_000, [bare('Home'), bare('relaunch')]), grown)
@@ -327,7 +327,7 @@ describe('budgetsFrom, the file `--set` writes (decision 12)', () => {
     expect(b.measured.small.blocks).toBe(9_817)
     expect(b.measured.grown.blocks).toBe(28_307)
     expect(b.gestures['Home']).toEqual({ ceiling: { ...COUNTS0, statements: 506 } })
-    const g = b.gestures['the Graph']!
+    const g = present(b.gestures['the Graph'])
     expect(g.ceiling).toEqual({ ...COUNTS0, statements: 718, files: 33, bytes: 70_000 })
     expect(g.grown).toEqual({ statements: 6762, files: 64, bytes: 357_000 })
     expect(g.grows).toEqual({ statements: 'Every node, made up.', files: '', bytes: '' })
@@ -341,7 +341,7 @@ describe('budgetsFrom, the file `--set` writes (decision 12)', () => {
   it('makes a file the same runs pass once the reasons are written', () => {
     const b = budgetsFrom(small, grown)
     expect(rulesOf(check(b, small, grown))).toEqual(['grows', 'grows', 'grows'])
-    b.gestures['the Graph']!.grows = { statements: 'Every node.', files: 'The places files.', bytes: 'The places files.' }
+    present(b.gestures['the Graph']).grows = { statements: 'Every node.', files: 'The places files.', bytes: 'The places files.' }
     expect(check(b, small, grown).failures).toEqual([])
   })
 })

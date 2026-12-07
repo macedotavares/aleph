@@ -17,6 +17,7 @@ import type { Ctx } from '../electron/main/services/context.js'
 import { positionAfterLast } from '../electron/main/services/positions.js'
 import { WriteLine } from '../electron/main/services/write-line.js'
 import { HOME, PERSON, PROJECT, STAMP } from './writer-workspace.js'
+import { present } from '@aleph/shared'
 
 /** `n` plain rows made in Aleph under Home, for the change outside to rewrite: their ids, in order. */
 export function rowsToChange(ctx: Ctx, n = 40): string[] {
@@ -30,7 +31,7 @@ const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
 function headingOf(text: string, id: string): { at: number; end: number; stars: string; title: string; drawer: string } {
   const m = new RegExp(`^(\\*+) (.*)\\n(:PROPERTIES:\\n:ID: ${escaped(id)}\\n(?:.*\\n)*?:END:\\n)`, 'mu').exec(text)
   if (m === null) throw new Error(`no heading of ${id} in the text`)
-  return { at: m.index, end: m.index + m[0].length, stars: m[1]!, title: m[2]!, drawer: m[3]! }
+  return { at: m.index, end: m.index + m[0].length, stars: present(m[1]), title: present(m[2]), drawer: present(m[3]) }
 }
 
 const outsideId = (i: number) => `fe200000-0000-4000-a000-${String(i).padStart(12, '0')}`

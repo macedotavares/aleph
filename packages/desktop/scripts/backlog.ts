@@ -68,7 +68,7 @@ import { loadFiles } from '../electron/main/org-sync/load-files.js'
 import { renderFolder } from '../electron/main/org-sync/sync.js'
 import { listWholeFolder, readOrgTexts, writeOrgFiles } from '../electron/main/workspace-folder.js'
 import type { Ctx } from '../electron/main/services/context.js'
-import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, type WorkspaceOp } from '@aleph/shared'
+import { FAVORITES_BLOCK_ID, LIBRARY_BLOCK_ID, present, type WorkspaceOp } from '@aleph/shared'
 import { applyOp, resolveRef } from '../electron/main/services/workspace-ops.js'
 import { isFileable, reconcileLibraryFiling } from '../electron/main/services/library-filing.js'
 import { batchPlaceCounts } from '../electron/main/services/clone-rule.js'
@@ -334,7 +334,7 @@ export function show(db: Db, rootId: string, depth: number): string[] {
 function inboxRows(text: string): Map<string, string> {
   const sections = scanSections(text)
   const rows = new Map<string, string>()
-  for (const id of sections.byId.get(LISTS.inbox!)?.children ?? []) {
+  for (const id of sections.byId.get(present(LISTS.inbox))?.children ?? []) {
     rows.set(id, (sections.byId.get(id)?.own.split('\n')[0] ?? '').trim())
   }
   return rows

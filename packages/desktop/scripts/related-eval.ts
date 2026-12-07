@@ -25,7 +25,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import Database from 'better-sqlite3'
 import { APP_MODEL } from '@aleph/embeddings'
-import { RELATED_CONFIG, plainInline, type RelatedTunables } from '@aleph/shared'
+import { present, RELATED_CONFIG, plainInline, type RelatedTunables } from '@aleph/shared'
 import type { Ctx } from '../electron/main/services/context.js'
 import { renderInlineLinks } from '../electron/main/services/graph.js'
 import { enoughQueryText, getRelated, subtreeLevels, suggestible, tiedTo } from '../electron/main/services/related.js'
@@ -112,10 +112,10 @@ function pageTerms(id: string): Map<string, number> {
   let weight = 1
   for (const level of subtreeLevels(ctx, id, config.subtreeMaxDepth)) {
     weight *= config.subtreeDecay
-    const present = level.filter((c) => termsOf.has(c))
-    if (present.length === 0) continue
-    for (const c of present) {
-      for (const [w, x] of weights(termsOf.get(c)!)) out.set(w, (out.get(w) ?? 0) + (weight / present.length) * x)
+    const inCluster = level.filter((c) => termsOf.has(c))
+    if (inCluster.length === 0) continue
+    for (const c of inCluster) {
+      for (const [w, x] of weights(present(termsOf.get(c)))) out.set(w, (out.get(w) ?? 0) + (weight / inCluster.length) * x)
     }
   }
   return out
@@ -146,7 +146,7 @@ function lexical(id: string, score: (a: Map<string, number>, b: Map<string, numb
   const page = pageTerms(id)
   return indexed
     .filter((c) => !tied.has(c) && suggestible(ctx, c, contentOf.get(c) ?? '', config))
-    .map((c) => ({ id: c, score: score(page, weights(termsOf.get(c)!)) }))
+    .map((c) => ({ id: c, score: score(page, weights(present(termsOf.get(c)))) }))
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, config.limit)
@@ -210,7 +210,7 @@ if (summary) {
       .filter((h) => !tied.has(h.blockId) && suggestible(ctx, h.blockId, contentOf.get(h.blockId) ?? '', config))
       .map((h) => h.score)
     // The page's background: the median of every candidate it could list.
-    const median = all.length === 0 ? 0 : all[Math.floor(all.length / 2)]!
+    const median = all.length === 0 ? 0 : present(all[Math.floor(all.length / 2)])
     const top = all[0] ?? 0
     const scores = all.slice(0, 8).map((s) => s.toFixed(3)).join(' ')
     const text = textOf(id)
