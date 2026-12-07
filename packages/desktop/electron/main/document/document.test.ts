@@ -38,7 +38,7 @@ import { SCENARIOS } from '../../../test-support/scenarios.js'
 import { settleLabels } from '../services/labels.js'
 import { setTagChildTag } from '../services/tag-children.js'
 import { fieldRowId } from '../services/tag-fields.js'
-import { trashBlock } from '../services/trash.js'
+import { restoreBlock, trashBlock } from '../services/trash.js'
 import { WorkspaceDocument } from './document.js'
 import { DocumentFolder } from './folder.js'
 import { DocumentReader } from './reader.js'
@@ -327,6 +327,33 @@ describe('the document (EA13a)', () => {
         expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
         addPropertyValue(ctx, { id: fieldRowId(B, STAGE), blockId: B, propertyId: STAGE }, '', value)
         doc.settle()
+        expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
+      },
+      phaseSource(1, n => (n === 0 ? ':stage: [[https://example.org][Example]]\n' : '')),
+    )
+  })
+
+  // A value's block goes to the trash with the one row whose field holds it,
+  // and in the trash it is no longer that row's line (`ownLine`): the trash
+  // and the restore each read it and its holder again (backlog #1406, where
+  // devices.test.ts's walk met it about once in fifty runs).
+  it("a row holding a value written as its line, trashed and restored: the document reads as the index", async () => {
+    const A = holderId(0)
+    await withDocument(
+      ({ ctx, doc }) => {
+        const value = ctx.db
+          .prepare('SELECT v.ref_block_id FROM block_property_values v JOIN block_properties bp ON bp.id = v.property_id WHERE bp.block_id = ?')
+          .pluck()
+          .get(A) as string
+        const inTrash = () => ctx.db.prepare('SELECT 1 FROM trash WHERE block_id = ?').pluck().get(value) === 1
+        expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
+        trashBlock(ctx, A)
+        doc.settle()
+        expect(inTrash()).toBe(true)
+        expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
+        restoreBlock(ctx, A)
+        doc.settle()
+        expect(inTrash()).toBe(false)
         expect(differences(documentState(doc.store), indexState(ctx.db))).toEqual([])
       },
       phaseSource(1, n => (n === 0 ? ':stage: [[https://example.org][Example]]\n' : '')),

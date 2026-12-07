@@ -1015,7 +1015,8 @@ each again in the document's form (`document/reader.ts`: what the files
 hold, a name another block shows kept by id, a value written as its own line
 kept as that line, a year, month or day the files leave out left out, times
 to the minute) and loads a bucket only where a record reads differently from
-its projection. A tick translates 10 ids at a time for 25 ms, and a save that comes due with more than 20 ids still to translate waits for the translator (`whenCaughtUp`), so this device's log holds what its files hold when it names them (`role.wrote`). The log's timer follows the translator the same way. `document/document.test.ts` holds the document to the index
+its projection. A value's block is its holder's line only out of the trash:
+one that goes in or out of it is read again with its holders (#1406). A tick translates 10 ids at a time for 25 ms, and a save that comes due with more than 20 ids still to translate waits for the translator (`whenCaughtUp`), so this device's log holds what its files hold when it names them (`role.wrote`). The log's timer follows the translator the same way. `document/document.test.ts` holds the document to the index
 after each write of a walk and to a seed of the saved files after each of
 the writer's cases: a table, column or rule the files gain that the document
 must keep joins the reader, and the write that changes it the triggers.

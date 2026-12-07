@@ -362,6 +362,10 @@ export class Translator {
     // child under it, a day with its first row or its last).
     for (const parent of listed) if (parent !== DOCUMENT_ROOTS) blocks.add(parent)
     for (const id of get('s:trash')) for (const parent of this.parents.all(id) as string[]) blocks.add(parent)
+    // A value's block in or out of the trash: in it, it is no line of its
+    // holder's (`ownLine`), so it and its holders are read again, below. It
+    // goes there with the one row whose field holds it (#1406).
+    for (const id of get('s:trash')) if (reader.hasHolders(id)) blocks.add(id)
     // A clone placed under a block in or out of the trash: the place its
     // heading is written under may be another now.
     for (const id of get('s:trash')) for (const clone of this.clonesUnder.all(id) as string[]) blocks.add(clone)
