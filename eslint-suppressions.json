@@ -10419,9 +10419,6 @@
     }
   },
   "packages/embeddings/src/onnx-embedder.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 19
-    },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 2
     },
