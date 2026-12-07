@@ -78,7 +78,7 @@ export function wrapLabel(
   let line = ''
   let i = 0
   while (i < words.length && lines.length < maxLines) {
-    const word = words[i]!
+    const word = words[i] ?? ''
     const candidate = line ? `${line} ${word}` : word
     if (measure(candidate) <= maxWidth) {
       line = candidate
@@ -99,7 +99,7 @@ export function wrapLabel(
   if (line && lines.length < maxLines) lines.push(line)
   if (i < words.length) {
     // The text runs past the last line.
-    let last = lines[lines.length - 1]!
+    let last = lines[lines.length - 1] ?? ''
     while (last.length > 0 && measure(last + ELLIPSIS) > maxWidth) last = last.slice(0, -1)
     lines[lines.length - 1] = last.trimEnd() + ELLIPSIS
   }
@@ -145,16 +145,21 @@ export interface LabelSite {
 // range: the floor below which no label shows is a display choice (and
 // tunable), so placement covers every zoom the camera can reach.
 const LADDER_STEPS = 96
-const LADDER = Array.from({ length: LADDER_STEPS + 1 }, (_, m) => {
+const rung = (m: number) => {
   const k = GRAPH_ZOOM_MIN * Math.pow(GRAPH_ZOOM_MAX / GRAPH_ZOOM_MIN, m / LADDER_STEPS)
   const px = labelScreenPx(k)
   return { k, s: nodeScreenScale(k), px, scale: px / LABEL_REF_PX }
-})
+}
+const LADDER = Array.from({ length: LADDER_STEPS + 1 }, (_, m) => rung(m))
+/** What a step past the ladder reads as: its last. */
+const END_RUNG = rung(LADDER_STEPS)
+/** What a missing site reads as. */
+const NO_SITE: LabelSite = { x: 0, y: 0, r: 0, width: 0, lines: 0 }
 
 // Whether `a`'s label, at ladder step `m`, runs into `b`'s node, and into
 // `b`'s label too when `withLabel` is set. Screen px, relative to `a`.
 function clashes(m: number, a: LabelSite, b: LabelSite, withLabel: boolean): boolean {
-  const { k, s, px, scale } = LADDER[m]!
+  const { k, s, px, scale } = LADDER[m] ?? END_RUNG
   const X = (b.x - a.x) * k
   const Y = (b.y - a.y) * k
   const ra = a.r * s
@@ -202,7 +207,7 @@ export function labelReach(
   maxWidth = LABEL_MAX_WIDTH_PX,
   maxLines = LABEL_MAX_LINES,
 ): { x: number; y: number } {
-  const { k, s, px, scale } = LADDER[fromStep(floor)]!
+  const { k, s, px, scale } = LADDER[fromStep(floor)] ?? END_RUNG
   const reach = Math.max((maxWidth * scale) / 2 + CLEAR_X_PX, maxR * s)
   return {
     x: (2 * reach) / k,
@@ -214,7 +219,7 @@ export function labelReach(
 // it does from the ladder's start, once the floor applies.
 function fromStep(floor: number): number {
   let from = 0
-  while (from < LADDER_STEPS && LADDER[from + 1]!.k <= floor) from++
+  while (from < LADDER_STEPS && (LADDER[from + 1] ?? END_RUNG).k <= floor) from++
   return from
 }
 
@@ -254,7 +259,7 @@ export function labelZooms(sites: readonly LabelSite[], floor = GRAPH_ZOOM_MIN, 
 
 /** A ladder step as `labelZooms` answers it: 0 for room from the floor, Infinity for none. */
 function zoomAt(step: number, from: number): number {
-  return step === from ? 0 : step > LADDER_STEPS ? Infinity : LADDER[step]!.k
+  return step === from ? 0 : step > LADDER_STEPS ? Infinity : (LADDER[step] ?? END_RUNG).k
 }
 
 /**
@@ -284,9 +289,10 @@ class SiteGrid {
     this.ix = new Int32Array(n)
     this.iy = new Int32Array(n)
     for (let i = 0; i < n; i++) {
-      this.ix[i] = Math.floor(sites[i]!.x / cellX)
-      this.iy[i] = Math.floor(sites[i]!.y / cellY)
-      const key = cellKey(this.ix[i]!, this.iy[i]!)
+      const site = sites[i] ?? NO_SITE
+      this.ix[i] = Math.floor(site.x / cellX)
+      this.iy[i] = Math.floor(site.y / cellY)
+      const key = cellKey(Number(this.ix[i]), Number(this.iy[i]))
       const cell = this.cells.get(key)
       if (cell) cell.push(i)
       else this.cells.set(key, [i])
@@ -297,7 +303,7 @@ class SiteGrid {
   around(i: number, visit: (j: number) => boolean): void {
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
-        const cell = this.cells.get(cellKey(this.ix[i]! + dx, this.iy[i]! + dy))
+        const cell = this.cells.get(cellKey(Number(this.ix[i]) + dx, Number(this.iy[i]) + dy))
         if (!cell) continue
         for (const j of cell) if (j !== i && !visit(j)) return
       }
@@ -306,12 +312,12 @@ class SiteGrid {
 
   /** The first ladder step from which site `i`'s label has room, past the ladder's end for none. */
   stepOf(sites: readonly LabelSite[], i: number): number {
-    const a = sites[i]!
+    const a = sites[i] ?? NO_SITE
     let step = this.from
     // A site before this one is more important: its label is kept clear of
     // too. One after it is cleared by its node alone.
     this.around(i, j => {
-      step = Math.max(step, firstClearStep(this.from, a, sites[j]!, j < i))
+      step = Math.max(step, firstClearStep(this.from, a, sites[j] ?? NO_SITE, j < i))
       return step <= LADDER_STEPS
     })
     return step
@@ -373,9 +379,9 @@ export function labelNeeds(
     const step = grid.stepOf(narrow, i)
     if (step > LADDER_STEPS || Math.max(zoomAt(step, grid.from), floor) > zoom) continue
     if (known[i] === 0) need[i] = 1
-    const a = sites[i]!
+    const a = sites[i] ?? NO_SITE
     grid.around(i, j => {
-      if (j < i && known[j] === 0 && need[j] === 0 && clashes(step, a, sites[j]!, true)) need[j] = 1
+      if (j < i && known[j] === 0 && need[j] === 0 && clashes(step, a, sites[j] ?? NO_SITE, true)) need[j] = 1
       return true
     })
   }

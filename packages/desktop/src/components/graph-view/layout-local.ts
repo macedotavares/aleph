@@ -1,3 +1,4 @@
+import { present } from '@aleph/shared'
 import { settleNodes } from '../../lib/graph-settle.js'
 import { settleAway } from '../../lib/graph-settle-worker.js'
 import { prefersReducedMotion } from '../../lib/motion.js'
@@ -58,19 +59,19 @@ export function installLayoutLocal(run: GraphRun): () => void {
     const links: number[] = []
     const degree = new Int32Array(nodes.length)
     for (let e = 0; e < m; e++) {
-      const a = scene.source[e]!
-      const b = scene.target[e]!
+      const a = Number(scene.source[e])
+      const b = Number(scene.target[e])
       if (scene.hidden[a] !== 0 || scene.hidden[b] !== 0) continue
       const ka = at.get(a)
       const kb = at.get(b)
-      if (ka !== undefined) degree[ka]!++
-      if (kb !== undefined) degree[kb]!++
+      if (ka !== undefined) degree[ka] = Number(degree[ka]) + 1
+      if (kb !== undefined) degree[kb] = Number(degree[kb]) + 1
       if (ka !== undefined && kb !== undefined) links.push(ka, kb)
     }
     const isFree = new Uint8Array(nodes.length)
-    for (const i of free) isFree[at.get(i)!] = 1
-    const x = Float64Array.from(nodes, (i) => scene.x[i]!)
-    const y = Float64Array.from(nodes, (i) => scene.y[i]!)
+    for (const i of free) isFree[Number(at.get(i))] = 1
+    const x = Float64Array.from(nodes, (i) => Number(scene.x[i]))
+    const y = Float64Array.from(nodes, (i) => Number(scene.y[i]))
     run.settleHeld = nodes
     run.settleFree = isFree
     run.moving = 'local'
@@ -78,7 +79,7 @@ export function installLayoutLocal(run: GraphRun): () => void {
       {
         x,
         y,
-        r: Float64Array.from(nodes, (i) => scene.r[i]! * t.nodeSize),
+        r: Float64Array.from(nodes, (i) => Number(scene.r[i]) * t.nodeSize),
         free: isFree,
         anchorX: x.slice(),
         anchorY: y.slice(),
@@ -98,7 +99,7 @@ export function installLayoutLocal(run: GraphRun): () => void {
   }
   run.localRun = localRun
   function applySettleTick() {
-    const tick = run.settleTick!
+    const tick = present(run.settleTick, 'a settle tick')
     run.settleTick = null
     run.finishProgress = tick.progress
     const nodes = run.settleHeld
@@ -106,8 +107,8 @@ export function installLayoutLocal(run: GraphRun): () => void {
     if (nodes === null || free === null) return
     for (let k = 0; k < nodes.length; k++) {
       if (free[k] === 0) continue
-      scene.x[nodes[k]!] = tick.x[k]!
-      scene.y[nodes[k]!] = tick.y[k]!
+      scene.x[Number(nodes[k])] = Number(tick.x[k])
+      scene.y[Number(nodes[k])] = Number(tick.y[k])
     }
     placesMoved()
     layer.placesChanged()
@@ -196,7 +197,8 @@ export function installLayoutLocal(run: GraphRun): () => void {
     // A local graph re-settles under the slider on its own thread, the focus held.
     if (roomy) {
       const free: number[] = []
-      for (let i = 0; i < n; i++) if (i !== localView!.focus) free.push(i)
+      const focus = present(localView, 'the local view').focus
+      for (let i = 0; i < n; i++) if (i !== focus) free.push(i)
       localRun(new Map(free.map((i) => [i, 0])), TUNE_RUN.alpha)
       return
     }

@@ -23,15 +23,15 @@ export function nodeAt(scene: GraphScene, camera: GraphCamera, px: number, py: n
   const { k, x: tx, y: ty } = camera
   const s = nodeScreenScale(k) * scene.nodeSize
   const hits = (i: number): boolean => {
-    const dx = scene.x[i]! * k + tx - px
-    const dy = scene.y[i]! * k + ty - py
-    const sr = scene.r[i]! * s
+    const dx = Number(scene.x[i]) * k + tx - px
+    const dy = Number(scene.y[i]) * k + ty - py
+    const sr = Number(scene.r[i]) * s
     return dx * dx + dy * dy <= sr * sr
   }
   if (scene.raisedNodes.size > 0) {
     const raised = Array.from(scene.raisedNodes.keys())
     for (let j = raised.length - 1; j >= 0; j--) {
-      const i = raised[j]!
+      const i = Number(raised[j])
       if (scene.hidden[i] === 0 && hits(i)) return i
     }
   }

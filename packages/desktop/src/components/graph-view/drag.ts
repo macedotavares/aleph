@@ -76,7 +76,7 @@ export function installDrag(run: GraphRun): () => void {
   const subjectAt = (event: DragEvent): DragSubject | null => {
     const i = hitAt(event.x, event.y)
     if (i === -1) return null
-    return { x: scene.x[i]! * run.camera.k + run.camera.x, y: scene.y[i]! * run.camera.k + run.camera.y, i }
+    return { x: Number(scene.x[i]) * run.camera.k + run.camera.x, y: Number(scene.y[i]) * run.camera.k + run.camera.y, i }
   }
   dragBehavior
     .container(canvas)

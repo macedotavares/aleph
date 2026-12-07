@@ -56,8 +56,8 @@ export function seedPlaces(
     const seeds = seedLocal(
       graph,
       (slot) => {
-        const i = last !== null && slot < last.indexOf.length ? last.indexOf[slot]! : -1
-        return i < 0 ? null : [last!.x[i]!, last!.y[i]!]
+        const i = last !== null && slot < last.indexOf.length ? Number(last.indexOf[slot]) : -1
+        return i < 0 || last === null ? null : [Number(last.x[i]), Number(last.y[i])]
       },
       slotHash,
       linkDistance,
@@ -77,12 +77,12 @@ export function seedPlaces(
   for (let i = 0; i < n; i++) {
     if (left !== null && left.saved[i] !== 0) {
       placed[i] = 1
-      x[i] = left.x[i]!
-      y[i] = left.y[i]!
-    } else if (!Number.isNaN(data.x[i]!) && !Number.isNaN(data.y[i]!)) {
+      x[i] = Number(left.x[i])
+      y[i] = Number(left.y[i])
+    } else if (!Number.isNaN(Number(data.x[i])) && !Number.isNaN(Number(data.y[i]))) {
       placed[i] = 1
-      x[i] = data.x[i]!
-      y[i] = data.y[i]!
+      x[i] = Number(data.x[i])
+      y[i] = Number(data.y[i])
     }
   }
   for (let i = 0; i < n; i++) {
@@ -92,14 +92,14 @@ export function seedPlaces(
     let sx = 0
     let sy = 0
     let count = 0
-    for (let k = data.firstNeighbour[i]!; k < data.firstNeighbour[i + 1]!; k++) {
-      const j = data.neighbours[k]!
+    for (let k = Number(data.firstNeighbour[i]); k < Number(data.firstNeighbour[i + 1]); k++) {
+      const j = Number(data.neighbours[k])
       if (placed[j] === 0) continue
-      sx += data.x[j]!
-      sy += data.y[j]!
+      sx += Number(data.x[j])
+      sy += Number(data.y[j])
       count++
     }
-    const hash = slotHash(data.slots[i]!)
+    const hash = slotHash(Number(data.slots[i]))
     if (count > 0) {
       x[i] = sx / count + ((hash & 0xff) / 0xff - 0.5) * 40
       y[i] = sy / count + (((hash >>> 8) & 0xff) / 0xff - 0.5) * 40

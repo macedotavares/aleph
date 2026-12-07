@@ -22,8 +22,8 @@ export function installCamera(run: GraphRun): () => void {
       maxX = -Infinity,
       maxY = -Infinity
     const take = (i: number) => {
-      const x = scene.x[i]!,
-        y = scene.y[i]!
+      const x = Number(scene.x[i]),
+        y = Number(scene.y[i])
       if (x < minX) minX = x
       if (y < minY) minY = y
       if (x > maxX) maxX = x

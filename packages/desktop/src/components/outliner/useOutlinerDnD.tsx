@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading } from '@aleph/shared'
+import { DAYS_BLOCK_ID, LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID, dropEdit, generateKeyBetween, readDayHeading, present } from '@aleph/shared'
 import { editAtKey } from '../../services/outline-edit.js'
 import { wrapperFor } from '../../lib/clone-wrapper.js'
 import { localDataService } from '../../services/local-data-service.js'
@@ -253,8 +253,8 @@ export function useOutlinerDnD({
     function emptyPageTarget(): DropTarget {
       const page = hoistedBlockIdRef.current
       const add = model.all().find((e) => e.kind === 'stop' && e.key === `stop:add:${page}`)?.el ?? null
-      const title = container!.querySelector<HTMLElement>('.hoist-title, .section-title')
-      const cr = container!.getBoundingClientRect()
+      const title = present(container).querySelector<HTMLElement>('.hoist-title, .section-title')
+      const cr = present(container).getBoundingClientRect()
       let indicatorY = cr.top + 4
       let indicatorLeft = cr.left + 24
       let right = cr.right - 24
@@ -348,7 +348,7 @@ export function useOutlinerDnD({
       // of `siblings`, defaulting `idx` to the end of the list and
       // slamming the row to the bottom.
       if (desiredDepth > anchorDepth) {
-        newParentId = anchor.blockId!
+        newParentId = present(anchor.blockId)
         // Nest INTO anchor — the new parent IS anchor: before its first row
         // not being dragged, from its children list.
         newParentPlacementId = anchor.placementId
@@ -364,7 +364,7 @@ export function useOutlinerDnD({
       } else {
         const stepsUp = anchorDepth - desiredDepth
         const parentRow = ancestors[stepsUp + 1] ?? null
-        const referenceRow = ancestors[stepsUp]!
+        const referenceRow = present(ancestors[stepsUp])
         newParentId = parentRow?.blockId ?? hoistedBlockIdRef.current
         // Sibling drop — newParent's row is `parentRow` (null when the
         // chosen depth is the hoisted root). The drop lands before the row
@@ -384,7 +384,7 @@ export function useOutlinerDnD({
       const draggedSet = new Set(stateRef.current?.draggedBlockIds ?? [])
       // Beside a field's own row under its Values setting: the field draws
       // any other row below its settings, never where the line stands.
-      const besideOwnRow = desiredDepth <= anchorDepth && isOwnRow(itemOf(ancestors[anchorDepth - desiredDepth]!))
+      const besideOwnRow = desiredDepth <= anchorDepth && isOwnRow(itemOf(present(ancestors[anchorDepth - desiredDepth])))
       const invalid = draggedSet.has(newParentId) || besideOwnRow
       return {
         kind: 'placement',
@@ -407,7 +407,7 @@ export function useOutlinerDnD({
      */
     function movesOwnRowInItsField(state: DragState, target: { newParentId: string }): boolean {
       return state.placementIds.some((p) => {
-        const row = container!.querySelector<HTMLElement>(`.outline-item-row[data-placement-id="${CSS.escape(p)}"]`)
+        const row = present(container).querySelector<HTMLElement>(`.outline-item-row[data-placement-id="${CSS.escape(p)}"]`)
         return isOwnRow(row?.closest<HTMLElement>('.outline-item') ?? null) && row?.dataset.parentBlockId === target.newParentId
       })
     }
@@ -488,11 +488,11 @@ export function useOutlinerDnD({
         state.dropOnPendingId = null
         state.dropOnReadyId = null
       } else if (state.dropOnReadyId === bandRowId) {
-        const r = bandRow!.el.getBoundingClientRect()
+        const r = present(bandRow).el.getBoundingClientRect()
         return {
           kind: 'placement',
           newParentId: bandRowId,
-          newParentPlacementId: bandRow!.placementId,
+          newParentPlacementId: present(bandRow).placementId,
           insertBeforePlacementId: null,
           indicatorY: 0,
           indicatorLeft: 0,
@@ -577,14 +577,14 @@ export function useOutlinerDnD({
         if (state) state.scrollRaf = null
         return
       }
-      outlineScroller(container!).scrollBy(0, state.scrollDy)
+      outlineScroller(present(container)).scrollBy(0, state.scrollDy)
       state.scrollRaf = requestAnimationFrame(autoScrollTick)
     }
 
     function updateAutoScroll(clientY: number) {
       const state = stateRef.current
       if (!state) return
-      const dy = edgeScrollDelta(clientY, outlineScroller(container!))
+      const dy = edgeScrollDelta(clientY, outlineScroller(present(container)))
       state.scrollDy = dy
       if (dy !== 0 && state.scrollRaf === null) {
         state.scrollRaf = requestAnimationFrame(autoScrollTick)
@@ -638,7 +638,7 @@ export function useOutlinerDnD({
         clearTimeout(state.dropOnTimer)
         state.dropOnTimer = null
       }
-      container!.querySelectorAll<HTMLElement>('.is-drag-source').forEach((row) => {
+      present(container).querySelectorAll<HTMLElement>('.is-drag-source').forEach((row) => {
         row.classList.remove('is-drag-source')
       })
       pins.clear('drag')
@@ -701,7 +701,7 @@ export function useOutlinerDnD({
 
       let lastMovedPlacementId: string | null = null
       for (let i = 0; i < state.placementIds.length; i++) {
-        const placementId = state.placementIds[i]!
+        const placementId = present(state.placementIds[i])
         const old = oldByPlacement.get(placementId)
         const oldParentId = old?.parentId ?? state.startParentBlockIds[i] ?? null
         const oldPos = old?.pos ?? ''
@@ -727,8 +727,8 @@ export function useOutlinerDnD({
         } else {
           idx = filtered.length
         }
-        const before = idx > 0 ? filtered[idx - 1]!.placement.position : null
-        const after = idx < filtered.length ? filtered[idx]!.placement.position : null
+        const before = idx > 0 ? present(filtered[idx - 1]).placement.position : null
+        const after = idx < filtered.length ? present(filtered[idx]).placement.position : null
         const newPos = generateKeyBetween(before, after)
 
         await recordMovePlacement(placementId, oldParentId, oldPos, newParentId, newPos)
@@ -761,7 +761,7 @@ export function useOutlinerDnD({
       const visited = new Set<string>()
       const queue: string[] = [...draggedBlockIds]
       while (queue.length > 0) {
-        const id = queue.shift()!
+        const id = present(queue.shift())
         if (visited.has(id)) continue
         visited.add(id)
         const children = await localDataService.getChildren(id)
@@ -782,11 +782,11 @@ export function useOutlinerDnD({
       const config = new Set<string>([TAGS_BLOCK_ID, PROPERTIES_BLOCK_ID])
       if (outlinerCtx.readOnly || config.has(target.newParentId) || state.startParentBlockIds.some((p) => config.has(p))) return false
       const held = heldListRef.current
-      const rows = state.placementIds.map((p, i) => held(state.startParentBlockIds[i]!)?.find((r) => r.placement.id === p))
+      const rows = state.placementIds.map((p, i) => held(present(state.startParentBlockIds[i]))?.find((r) => r.placement.id === p))
       if (rows.some((r) => r === undefined)) return false
       let parentRow = null
       if (target.newParentPlacementId !== null) {
-        const el = container!.querySelector<HTMLElement>(`.outline-item-row[data-placement-id="${CSS.escape(target.newParentPlacementId)}"]`)
+        const el = present(container).querySelector<HTMLElement>(`.outline-item-row[data-placement-id="${CSS.escape(target.newParentPlacementId)}"]`)
         const key = el?.dataset.parentBlockId
         parentRow = key === undefined ? undefined : held(key)?.find((r) => r.placement.id === target.newParentPlacementId)
         if (parentRow === undefined) return false
@@ -796,7 +796,7 @@ export function useOutlinerDnD({
       if (made === null) return false
       // The typing before the drag is its own step, undone after the drop's.
       flushTextEdit()
-      if (!editAtKey({ label: 'drop', ...made, primaryBlockId: state.draggedBlockIds[0] ?? state.placementIds[0]! })) return false
+      if (!editAtKey({ label: 'drop', ...made, primaryBlockId: state.draggedBlockIds[0] ?? present(state.placementIds[0]) })) return false
       if (state.draggedBlockIds[0]) outlinerCtx.forcePendingFocus(state.draggedBlockIds[0])
       return true
     }
@@ -832,8 +832,8 @@ export function useOutlinerDnD({
         // Defer to the next frame so the expanded children container is
         // mounted before we measure / scroll.
         requestAnimationFrame(() => {
-          const targetRow = container!.querySelector<HTMLElement>(
-            `.outline-item-row[data-row-block-id="${CSS.escape(target.dropOnBlockId!)}"]`,
+          const targetRow = present(container).querySelector<HTMLElement>(
+            `.outline-item-row[data-row-block-id="${CSS.escape(present(target.dropOnBlockId))}"]`,
           )
           if (!targetRow) return
           const item = targetRow.closest('.outline-item') as HTMLElement | null
@@ -892,9 +892,9 @@ export function useOutlinerDnD({
         const movableRows = visibleRows().filter(
           (r) => sel.has(r.key) && !isValueRow(r) && r.placementId !== null && r.parentBlockId !== null,
         )
-        draggedBlockIds = movableRows.map((r) => r.blockId!)
-        placementIds = movableRows.map((r) => r.placementId!)
-        startParentBlockIds = movableRows.map((r) => r.parentBlockId!)
+        draggedBlockIds = movableRows.map((r) => present(r.blockId))
+        placementIds = movableRows.map((r) => present(r.placementId))
+        startParentBlockIds = movableRows.map((r) => present(r.parentBlockId))
         ghostLabel = rowLabel(movableRows[0]?.el)
       } else {
         draggedBlockIds = [blockId]
@@ -939,7 +939,7 @@ export function useOutlinerDnD({
     // nothing (W3 review, 2026-10-09: both drew a line, each at the row of
     // its own nearest the pointer's height, and both moved the row).
     function pointerOverCanvas(clientX: number, clientY: number): boolean {
-      const r = container!.getBoundingClientRect()
+      const r = present(container).getBoundingClientRect()
       return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom
     }
 

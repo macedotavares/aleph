@@ -45,13 +45,13 @@ export class HeldGraph {
     if (delta.whole === true) return false
     for (const [index, tag] of delta.tags) this.tags[index] = tag
     for (let i = 0; i < delta.nodes.length; i += 5) {
-      const slot = delta.nodes[i]!
+      const slot = Number(delta.nodes[i])
       this.holdNode(slot)
       const at = slot * GRAPH_NODE_WORDS
-      this.nodes[at] = delta.nodes[i + 1]!
-      this.nodes[at + 1] = delta.nodes[i + 2]!
-      this.places[at + 2] = delta.nodes[i + 3]!
-      this.places[at + 3] = delta.nodes[i + 4]!
+      this.nodes[at] = Number(delta.nodes[i + 1])
+      this.nodes[at + 1] = Number(delta.nodes[i + 2])
+      this.places[at + 2] = Number(delta.nodes[i + 3])
+      this.places[at + 3] = Number(delta.nodes[i + 4])
     }
     // A run of the whole graph's places: node chunks as stored (EA14d, part 5).
     for (const [chunk, data] of delta.chunks ?? []) {
@@ -67,9 +67,9 @@ export class HeldGraph {
       }
     }
     for (let i = 0; i < delta.edges.length; i += 4) {
-      const slot = delta.edges[i]!
+      const slot = Number(delta.edges[i])
       this.holdEdge(slot)
-      this.edges.set([delta.edges[i + 1]!, delta.edges[i + 2]!, delta.edges[i + 3]!], slot * GRAPH_EDGE_WORDS)
+      this.edges.set([Number(delta.edges[i + 1]), Number(delta.edges[i + 2]), Number(delta.edges[i + 3])], slot * GRAPH_EDGE_WORDS)
     }
     return true
   }
@@ -138,23 +138,23 @@ export function shapeOf(held: HeldGraph): GraphShape {
   const x = new Float64Array(n)
   const y = new Float64Array(n)
   for (let slot = 0; slot < held.nodeSlots; slot++) {
-    const i = indexOf[slot]!
+    const i = Number(indexOf[slot])
     if (i < 0) continue
     const at = slot * GRAPH_NODE_WORDS
     slots[i] = slot
-    kind[i] = held.nodes[at]!
-    tag[i] = held.nodes[at + 1]!
-    x[i] = held.places[at + 2]!
-    y[i] = held.places[at + 3]!
+    kind[i] = Number(held.nodes[at])
+    tag[i] = Number(held.nodes[at + 1])
+    x[i] = Number(held.places[at + 2])
+    y[i] = Number(held.places[at + 3])
   }
   const ends: number[] = []
   const kinds: number[] = []
   for (let slot = 0; slot < held.edgeSlots; slot++) {
     const at = slot * GRAPH_EDGE_WORDS
-    const k = held.edges[at + 2]!
+    const k = Number(held.edges[at + 2])
     if (k === 0) continue
-    const s = indexOf[held.edges[at]!] ?? -1
-    const t = indexOf[held.edges[at + 1]!] ?? -1
+    const s = indexOf[Number(held.edges[at])] ?? -1
+    const t = indexOf[Number(held.edges[at + 1])] ?? -1
     if (s < 0 || t < 0) continue
     ends.push(s, t)
     kinds.push(k)
@@ -185,8 +185,8 @@ export function edgeColumns(ends: readonly number[]): { source: Int32Array; targ
   const source = new Int32Array(m)
   const target = new Int32Array(m)
   for (let e = 0; e < m; e++) {
-    source[e] = ends[2 * e]!
-    target[e] = ends[2 * e + 1]!
+    source[e] = Number(ends[2 * e])
+    target[e] = Number(ends[2 * e + 1])
   }
   return { source, target }
 }
@@ -204,26 +204,30 @@ export function adjacency(
   const m = source.length
   const degree = new Int32Array(n)
   for (let e = 0; e < m; e++) {
-    degree[source[e]!]!++
-    degree[target[e]!]!++
+    degree[Number(source[e])] = Number(degree[Number(source[e])]) + 1
+    degree[Number(target[e])] = Number(degree[Number(target[e])]) + 1
   }
   const firstNeighbour = new Int32Array(n + 1)
-  for (let i = 0; i < n; i++) firstNeighbour[i + 1] = firstNeighbour[i]! + degree[i]!
-  const raw = new Int32Array(firstNeighbour[n]!)
+  for (let i = 0; i < n; i++) firstNeighbour[i + 1] = Number(firstNeighbour[i]) + Number(degree[i])
+  const raw = new Int32Array(Number(firstNeighbour[n]))
   const fill = firstNeighbour.slice(0, n)
   for (let e = 0; e < m; e++) {
-    raw[fill[source[e]!]!++] = target[e]!
-    raw[fill[target[e]!]!++] = source[e]!
+    const s = Number(source[e])
+    const t = Number(target[e])
+    raw[Number(fill[s])] = t
+    fill[s] = Number(fill[s]) + 1
+    raw[Number(fill[t])] = s
+    fill[t] = Number(fill[t]) + 1
   }
   const seen = new Int32Array(n).fill(-1)
   const neighbours = new Int32Array(raw.length)
   let at = 0
   for (let i = 0; i < n; i++) {
-    const from = firstNeighbour[i]!
-    const to = firstNeighbour[i + 1]!
+    const from = Number(firstNeighbour[i])
+    const to = Number(firstNeighbour[i + 1])
     firstNeighbour[i] = at
     for (let k = from; k < to; k++) {
-      const j = raw[k]!
+      const j = Number(raw[k])
       if (seen[j] === i) continue
       seen[j] = i
       neighbours[at++] = j
@@ -239,13 +243,13 @@ export function heldRecords(held: HeldGraph): { nodes: number[][]; edges: number
   for (let slot = 0; slot < held.nodeSlots; slot++) {
     const at = slot * GRAPH_NODE_WORDS
     if (held.nodes[at] === 0) continue
-    nodes.push([slot, held.nodes[at]!, held.nodes[at + 1]!, held.places[at + 2]!, held.places[at + 3]!])
+    nodes.push([slot, Number(held.nodes[at]), Number(held.nodes[at + 1]), Number(held.places[at + 2]), Number(held.places[at + 3])])
   }
   const edges: number[][] = []
   for (let slot = 0; slot < held.edgeSlots; slot++) {
     const at = slot * GRAPH_EDGE_WORDS
     if (held.edges[at + 2] === 0) continue
-    edges.push([slot, held.edges[at]!, held.edges[at + 1]!, held.edges[at + 2]!])
+    edges.push([slot, Number(held.edges[at]), Number(held.edges[at + 1]), Number(held.edges[at + 2])])
   }
   return { nodes, edges, tags: [...held.tags] }
 }

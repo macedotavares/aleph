@@ -38,7 +38,7 @@ const join = (...parts: ReadonlyArray<string | false | undefined>) => parts.filt
 
 /** Empty an input the way typing would: React's `onChange` runs with `''`, then the caret returns. */
 function clearInput(input: HTMLInputElement) {
-  present(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')).set!.call(input, '')
+  present(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')).set?.call(input, '')
   input.dispatchEvent(new Event('input', { bubbles: true }))
   input.focus()
 }

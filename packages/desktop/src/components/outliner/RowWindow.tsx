@@ -4,6 +4,7 @@ import { ROW_WANTED_EVENT, useOutlinerContext } from '../../contexts/OutlinerCon
 import { outlineScroller } from '../../lib/edge-scroll.js'
 import { OVERSCAN_ROWS, ROW_ESTIMATE_PX, spanByDistance, windowIndexes } from '../../lib/row-window.js'
 import { RowsModel } from '../../lib/visible-rows.js'
+import { present } from '@aleph/shared'
 
 // The window over a page's top-level rows (VZ1, stage 3,
 // docs/plans/virtualization.md). A layout around the same entries the page
@@ -141,8 +142,8 @@ export function RowWindow(props: RowWindowProps) {
         base = []
         for (let i = span.lo; i <= span.hi; i++) base.push(i)
       } else if (keep > 0 && base.length > 0) {
-        const first = base[0]!
-        const last = base[base.length - 1]!
+        const first = present(base[0])
+        const last = present(base[base.length - 1])
         const kept = keptRef.current
         const lo = kept === null || first < kept.lo || first - kept.lo > keep ? Math.max(0, first - (kept === null || first < kept.lo ? 0 : keep)) : kept.lo
         const hi = kept === null || last > kept.hi || kept.hi - last > keep ? Math.min(range.count - 1, last + (kept === null || last > kept.hi ? 0 : keep)) : kept.hi

@@ -22,7 +22,7 @@ export function installSnapshot(run: GraphRun): () => void {
   // answers at once with what the last read found, for a probe sampling
   // every frame.
   function nameOf(i: number): { id: string; label: string } | null {
-    const slot = shape.slots[i]!
+    const slot = Number(shape.slots[i])
     const probed = probeNames.get(slot)
     if (probed !== undefined) return probed
     const id = names.id(slot)
@@ -39,18 +39,18 @@ export function installSnapshot(run: GraphRun): () => void {
       searching: scene.matches !== null,
       lod: layer.levelOfDetail(),
       nodes: Array.from({ length: n }, (_, i) => {
-        const sx = scene.x[i]! * k + tx
-        const sy = scene.y[i]! * k + ty
-        const sr = scene.r[i]! * ms.s
+        const sx = Number(scene.x[i]) * k + tx
+        const sy = Number(scene.y[i]) * k + ty
+        const sr = Number(scene.r[i]) * ms.s
         const raised = scene.raisedNodes.get(i)
         const name = nameOf(i)
         // A label the placement hasn't read, wrapped for the probe alone.
-        let lines = scene.lines[i]!
-        let width = scene.width[i]!
+        let lines = scene.lines[i] ?? []
+        let width = Number(scene.width[i])
         if (known[i] === 0) {
           const measure = run.measureOf(i)
           lines = wrapLabel(name?.label ?? '', measure)
-          if (scene.more[i]! > 0) lines.push(`+${scene.more[i]}`)
+          if (Number(scene.more[i]) > 0) lines.push(`+${scene.more[i]}`)
           width = Math.max(...lines.map(measure))
         }
         const w = width * ms.labelScale
@@ -58,8 +58,8 @@ export function installSnapshot(run: GraphRun): () => void {
           id: name?.id ?? '',
           kind: isTag(i) ? ('tag' as const) : ('block' as const),
           tag: tagName(shape, i),
-          x: scene.x[i]!,
-          y: scene.y[i]!,
+          x: Number(scene.x[i]),
+          y: Number(scene.y[i]),
           sx,
           sy,
           sr,
@@ -68,11 +68,11 @@ export function installSnapshot(run: GraphRun): () => void {
           raised: raised !== undefined,
           match: scene.matches?.has(i) ?? false,
           focused: scene.focusedNode === i,
-          fill: scene.palette[scene.fill[i]!]!,
-          fillHi: scene.palette[scene.fillHi[i]!]!,
+          fill: scene.palette[Number(scene.fill[i])] ?? '',
+          fillHi: scene.palette[Number(scene.fillHi[i])] ?? '',
           label: {
             lines,
-            opacity: labelOpacity(k, scene.labelZoom[i]!, scene.fadeZoom),
+            opacity: labelOpacity(k, Number(scene.labelZoom[i]), scene.fadeZoom),
             px: ms.px,
             left: sx - w / 2,
             top: sy + sr + LABEL_GAP_EM * ms.px,
@@ -82,20 +82,23 @@ export function installSnapshot(run: GraphRun): () => void {
         }
       }),
       edges: Array.from({ length: m }, (_, e) => ({
-        source: nameOf(scene.source[e]!)?.id ?? '',
-        target: nameOf(scene.target[e]!)?.id ?? '',
+        source: nameOf(Number(scene.source[e]))?.id ?? '',
+        target: nameOf(Number(scene.target[e]))?.id ?? '',
         kind: scene.dashed[e] !== 0 ? ('supertag' as const) : ('link' as const),
         hidden: scene.edgeHidden[e] !== 0,
         lit: scene.raisedEdges.get(e)?.lit ?? false,
-        stroke: paintOf(scene, scene.stroke[e]!),
-        stops: scene.stroke[e] === NO_PAINT ? ([scene.palette[scene.stopA[e]!]!, scene.palette[scene.stopB[e]!]!] as [string, string]) : null,
+        stroke: paintOf(scene, Number(scene.stroke[e])),
+        stops:
+          scene.stroke[e] === NO_PAINT
+            ? ([scene.palette[Number(scene.stopA[e])] ?? '', scene.palette[Number(scene.stopB[e])] ?? ''] as [string, string])
+            : null,
       })),
     }
   }
   async function snapshot(): Promise<GraphSnapshot> {
     const wanted: number[] = []
     for (let i = 0; i < n; i++) {
-      const slot = shape.slots[i]!
+      const slot = Number(shape.slots[i])
       if (!probeNames.has(slot) || probeStale.has(slot)) wanted.push(slot)
     }
     for (const slot of wanted) probeStale.delete(slot)

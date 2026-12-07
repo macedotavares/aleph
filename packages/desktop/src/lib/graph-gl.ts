@@ -41,6 +41,7 @@ import {
   type LodSample,
 } from './graph-lod.js'
 import type { ColorChannels, GraphPaints, Rgba } from './graph-paints.js'
+import { edgeOrder, type EdgeGroup } from './graph-edge-order.js'
 import { NO_PAINT, screenMeasures, type GraphCamera, type GraphScene, type GraphViewport } from './graph-scene.js'
 
 /** The dim a veil gives what is under it: the edge veil's and the node veil's. */
@@ -69,53 +70,6 @@ const POINT_MOST_PX = 6
 /** An edge at rest: its opacity, whatever its paint. */
 export function edgeAlpha(scene: GraphScene, e: number, lit: boolean): number {
   return scene.matches !== null ? SEARCH_EDGE_ALPHA : !lit && scene.dashed[e] !== 0 ? DASHED_ALPHA : 1
-}
-
-/** A run of edges drawn together: solid ones of one paint, or the gradient ones. */
-export interface EdgeGroup {
-  /** The paint, or null for the gradient edges. */
-  stroke: string | null
-  dashed: boolean
-  /** Into `order`. */
-  start: number
-  count: number
-}
-
-/**
- * The edges by paint: solid edges grouped by paint and dash, the dashed
- * groups first and then the rest, each in the order its paint first appears
- * by index, then every gradient edge by index. The dashed groups sit
- * together so their coverage gathers four to a pass (part 6, 2026-11-11);
- * the canvas took them in the order they first appeared, among the links.
- */
-export function edgeOrder(scene: GraphScene): { order: Int32Array; groups: EdgeGroup[] } {
-  // A group's key: its paint's index and its dash, the gradient edges last.
-  // Counted, then each edge placed by its key, in index order.
-  const { stroke, dashed, edgeCount } = scene
-  const keys = 2 * scene.palette.length + 1
-  const gradientKey = keys - 1
-  const keyOf = (e: number) => (stroke[e] === NO_PAINT ? gradientKey : 2 * stroke[e]! + (dashed[e] !== 0 ? 1 : 0))
-  const count = new Int32Array(keys)
-  const firstSeen: number[] = []
-  for (let e = 0; e < edgeCount; e++) {
-    const key = keyOf(e)
-    if (count[key]!++ === 0 && key !== gradientKey) firstSeen.push(key)
-  }
-  const ordered = [...firstSeen.filter(k => k % 2 === 1), ...firstSeen.filter(k => k % 2 === 0)]
-  if (count[gradientKey]! > 0) ordered.push(gradientKey)
-  const at = new Int32Array(keys)
-  const groups: EdgeGroup[] = []
-  let start = 0
-  for (const key of ordered) {
-    at[key] = start
-    groups.push(key === gradientKey
-      ? { stroke: null, dashed: false, start, count: count[key]! }
-      : { stroke: scene.palette[key >> 1]!, dashed: key % 2 === 1, start, count: count[key]! })
-    start += count[key]!
-  }
-  const order = new Int32Array(edgeCount)
-  for (let e = 0; e < edgeCount; e++) order[at[keyOf(e)]!++] = e
-  return { order, groups }
 }
 
 /**
@@ -192,15 +146,15 @@ export function nodeLists(scene: GraphScene): NodeLists {
       tags.push(i)
       continue
     }
-    most = Math.max(most, scene.r[i]!)
-    least = Math.min(least, scene.r[i]!)
+    most = Math.max(most, Number(scene.r[i]))
+    least = Math.min(least, Number(scene.r[i]))
   }
   const lists: number[][] = [tags]
   const from: { radius: number; offset: number; count: number }[] = []
   let offset = tags.length
   for (let radius = most / 1.25; radius > least; radius /= 1.25) {
     const list: number[] = []
-    for (let i = 0; i < scene.count; i++) if (scene.tag[i] === 0 && scene.r[i]! >= radius) list.push(i)
+    for (let i = 0; i < scene.count; i++) if (scene.tag[i] === 0 && Number(scene.r[i]) >= radius) list.push(i)
     if (list.length > scene.count / 2) break
     lists.push(list)
     from.push({ radius, offset, count: list.length })
@@ -544,9 +498,11 @@ void main() {
 type Program = { program: WebGLProgram; uniforms: Map<string, WebGLUniformLocation | null> }
 
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Program {
-  const program = gl.createProgram()!
+  const program = gl.createProgram()
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
-    const shader = gl.createShader(type)!
+    const shader = gl.createShader(type)
+    // A lost context makes none; every call after it would do nothing.
+    if (shader === null) continue
     gl.shaderSource(shader, src)
     gl.compileShader(shader)
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) {
@@ -732,8 +688,8 @@ export class GraphLayer {
     let minRadius = Infinity
     for (let i = 0; i < scene.count; i++) {
       if (scene.tag[i] !== 0) continue
-      maxRadius = Math.max(maxRadius, scene.r[i]!)
-      minRadius = Math.min(minRadius, scene.r[i]!)
+      maxRadius = Math.max(maxRadius, Number(scene.r[i]))
+      minRadius = Math.min(minRadius, Number(scene.r[i]))
     }
     this.maxRadius = maxRadius
     this.minRadius = minRadius
@@ -758,17 +714,17 @@ export class GraphLayer {
     this.nodeProgram = compile(gl, NODE_VS, NODE_FS)
     this.screenProgram = compile(gl, SCREEN_VS, SCREEN_FS)
     this.pictureProgram = compile(gl, SCREEN_VS, PICTURE_FS)
-    this.corners = gl.createBuffer()!
+    this.corners = gl.createBuffer()
     gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
 
-    this.edgeCorners = gl.createBuffer()!
+    this.edgeCorners = gl.createBuffer()
     gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeCorners)
     gl.bufferData(gl.ARRAY_BUFFER, edgeStrip(), gl.STATIC_DRAW)
 
-    this.edgeData = gl.createBuffer()!
-    this.edgeSkipBuffer = gl.createBuffer()!
-    this.edgeVao = gl.createVertexArray()!
+    this.edgeData = gl.createBuffer()
+    this.edgeSkipBuffer = gl.createBuffer()
+    this.edgeVao = gl.createVertexArray()
     gl.bindVertexArray(this.edgeVao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeCorners)
     gl.enableVertexAttribArray(0)
@@ -778,15 +734,15 @@ export class GraphLayer {
       gl.vertexAttribDivisor(at, 1)
     }
 
-    this.listBuffer = gl.createBuffer()!
+    this.listBuffer = gl.createBuffer()
     gl.bindBuffer(gl.ARRAY_BUFFER, this.listBuffer)
     gl.bufferData(gl.ARRAY_BUFFER, this.lists.nodes, gl.STATIC_DRAW)
-    this.squareVao = gl.createVertexArray()!
+    this.squareVao = gl.createVertexArray()
     gl.bindVertexArray(this.squareVao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-    this.listVao = gl.createVertexArray()!
+    this.listVao = gl.createVertexArray()
     gl.bindVertexArray(this.listVao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.corners)
     gl.enableVertexAttribArray(0)
@@ -795,14 +751,14 @@ export class GraphLayer {
     gl.enableVertexAttribArray(1)
     gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0)
     gl.vertexAttribDivisor(1, 1)
-    this.pointVao = gl.createVertexArray()!
+    this.pointVao = gl.createVertexArray()
     // The node's list entry, read only from a list: elsewhere WebGL2 still
     // wants its default value an integer, as the shader declares it.
     gl.vertexAttribI4ui(1, 0, 0, 0, 0)
-    this.emptyVao = gl.createVertexArray()!
+    this.emptyVao = gl.createVertexArray()
     gl.bindVertexArray(null)
 
-    this.places = gl.createTexture()!
+    this.places = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, this.places)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, TEX_WIDTH, this.rows)
     this.filter(gl.NEAREST)
@@ -813,8 +769,8 @@ export class GraphLayer {
       this.writeRunIndex()
     }
 
-    this.cover = gl.createTexture()!
-    this.coverFrame = gl.createFramebuffer()!
+    this.cover = gl.createTexture()
+    this.coverFrame = gl.createFramebuffer()
     this.coverW = 0
     this.coverH = 0
     this.pictures = []
@@ -829,7 +785,7 @@ export class GraphLayer {
     // The nodes' textures, and the radii and tags, which a build fixes.
     const scene = this.scene
     const texture = (format: number) => {
-      const t = gl.createTexture()!
+      const t = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, t)
       gl.texStorage2D(gl.TEXTURE_2D, 1, format, TEX_WIDTH, this.rows)
       this.filter(gl.NEAREST)
@@ -842,8 +798,8 @@ export class GraphLayer {
     const radii = new Float32Array(TEX_WIDTH * this.rows)
     const tags = new Uint8Array(TEX_WIDTH * this.rows)
     for (let i = 0; i < scene.count; i++) {
-      radii[i] = scene.r[i]!
-      tags[i] = scene.tag[i]!
+      radii[i] = Number(scene.r[i])
+      tags[i] = Number(scene.tag[i])
     }
     gl.bindTexture(gl.TEXTURE_2D, this.nodeRadius)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RED, gl.FLOAT, radii)
@@ -932,7 +888,7 @@ export class GraphLayer {
   private makeLayoutCopy(): void {
     const gl = this.gl
     if (!gl.getExtension('EXT_color_buffer_float')) return
-    const frame = gl.createFramebuffer()!
+    const frame = gl.createFramebuffer()
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.places, 0)
     const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
@@ -941,7 +897,7 @@ export class GraphLayer {
       gl.deleteFramebuffer(frame)
       return
     }
-    const runIndex = gl.createTexture()!
+    const runIndex = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, runIndex)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32I, TEX_WIDTH, this.rows)
     this.filter(gl.NEAREST)
@@ -980,8 +936,8 @@ export class GraphLayer {
   private writePlaces(): void {
     const { scene, placeData, gl } = this
     for (let i = 0; i < scene.count; i++) {
-      placeData[2 * i] = scene.x[i]!
-      placeData[2 * i + 1] = scene.y[i]!
+      placeData[2 * i] = Number(scene.x[i])
+      placeData[2 * i + 1] = Number(scene.y[i])
     }
     gl.bindTexture(gl.TEXTURE_2D, this.places)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RG, gl.FLOAT, placeData)
@@ -1000,10 +956,10 @@ export class GraphLayer {
       bytesOf[1] = c[1]
       bytesOf[2] = c[2]
       bytesOf[3] = Math.round(c[3] * 255)
-      paints[id] = wordOf[0]!
+      paints[id] = Number(wordOf[0])
     })
     const colors = new Uint32Array(TEX_WIDTH * this.rows)
-    for (let i = 0; i < scene.count; i++) colors[i] = paints[scene.fill[i]!]!
+    for (let i = 0; i < scene.count; i++) colors[i] = Number(paints[Number(scene.fill[i])])
     gl.bindTexture(gl.TEXTURE_2D, this.nodeFill)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, this.rows, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(colors.buffer))
 
@@ -1014,15 +970,15 @@ export class GraphLayer {
     const words = new Uint32Array(data)
     const STRIDE = EDGE_STRIDE / 4
     for (let slot = 0; slot < order.length; slot++) {
-      const e = order[slot]!
+      const e = Number(order[slot])
       this.slotOfEdge[e] = slot
       const at = slot * STRIDE
-      words[at] = scene.source[e]!
-      words[at + 1] = scene.target[e]!
-      const solid = scene.stroke[e]!
-      words[at + 2] = paints[solid === NO_PAINT ? scene.stopA[e]! : solid]!
-      words[at + 3] = paints[solid === NO_PAINT ? scene.stopB[e]! : solid]!
-      words[at + 4] = scene.dashed[e]!
+      words[at] = Number(scene.source[e])
+      words[at + 1] = Number(scene.target[e])
+      const solid = Number(scene.stroke[e])
+      words[at + 2] = Number(paints[solid === NO_PAINT ? Number(scene.stopA[e]) : solid])
+      words[at + 3] = Number(paints[solid === NO_PAINT ? Number(scene.stopB[e]) : solid])
+      words[at + 4] = Number(scene.dashed[e])
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeData)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(data))
@@ -1037,10 +993,10 @@ export class GraphLayer {
     const nodeFlags = this.nodeFlags
     for (let i = 0; i < scene.count; i++) nodeFlags[i] = scene.hidden[i] !== 0 ? HIDDEN : 0
     const matches = scene.matches
-    if (matches) for (const i of matches) nodeFlags[i]! |= MATCH
-    for (const i of scene.raisedNodes.keys()) nodeFlags[i]! |= RAISED
-    for (let e = 0; e < scene.edgeCount; e++) this.edgeSkip[this.slotOfEdge[e]!] = scene.edgeHidden[e] !== 0 ? EDGE_HIDDEN : 0
-    for (const e of scene.raisedEdges.keys()) this.edgeSkip[this.slotOfEdge[e]!]! |= EDGE_RAISED
+    if (matches) for (const i of matches) nodeFlags[i] = Number(nodeFlags[i]) | MATCH
+    for (const i of scene.raisedNodes.keys()) nodeFlags[i] = Number(nodeFlags[i]) | RAISED
+    for (let e = 0; e < scene.edgeCount; e++) this.edgeSkip[Number(this.slotOfEdge[e])] = scene.edgeHidden[e] !== 0 ? EDGE_HIDDEN : 0
+    for (const e of scene.raisedEdges.keys()) this.edgeSkip[Number(this.slotOfEdge[e])] = Number(this.edgeSkip[Number(this.slotOfEdge[e])]) | EDGE_RAISED
     this.flaggedNodes = new Set(scene.raisedNodes.keys())
     this.flaggedEdges = new Set(scene.raisedEdges.keys())
     this.matches = matches
@@ -1064,8 +1020,8 @@ export class GraphLayer {
     const { scene } = this
     let changed = false
     if (scene.matches !== this.matches) {
-      for (let i = 0; i < scene.count; i++) this.nodeFlags[i]! &= ~MATCH
-      if (scene.matches) for (const i of scene.matches) this.nodeFlags[i]! |= MATCH
+      for (let i = 0; i < scene.count; i++) this.nodeFlags[i] = Number(this.nodeFlags[i]) & ~MATCH
+      if (scene.matches) for (const i of scene.matches) this.nodeFlags[i] = Number(this.nodeFlags[i]) | MATCH
       this.matches = scene.matches
       changed = true
       // A search fades every edge: a kept picture draws again.
@@ -1073,25 +1029,25 @@ export class GraphLayer {
     }
     for (const i of this.flaggedNodes) {
       if (scene.raisedNodes.has(i)) continue
-      this.nodeFlags[i]! &= ~RAISED
+      this.nodeFlags[i] = Number(this.nodeFlags[i]) & ~RAISED
       this.flaggedNodes.delete(i)
       changed = true
     }
     for (const i of scene.raisedNodes.keys()) {
       if (this.flaggedNodes.has(i)) continue
-      this.nodeFlags[i]! |= RAISED
+      this.nodeFlags[i] = Number(this.nodeFlags[i]) | RAISED
       this.flaggedNodes.add(i)
       changed = true
     }
     for (const e of this.flaggedEdges) {
       if (scene.raisedEdges.has(e)) continue
-      this.edgeSkip[this.slotOfEdge[e]!]! &= ~EDGE_RAISED
+      this.edgeSkip[Number(this.slotOfEdge[e])] = Number(this.edgeSkip[Number(this.slotOfEdge[e])]) & ~EDGE_RAISED
       this.flaggedEdges.delete(e)
       changed = true
     }
     for (const e of scene.raisedEdges.keys()) {
       if (this.flaggedEdges.has(e)) continue
-      this.edgeSkip[this.slotOfEdge[e]!]! |= EDGE_RAISED
+      this.edgeSkip[Number(this.slotOfEdge[e])] = Number(this.edgeSkip[Number(this.slotOfEdge[e])]) | EDGE_RAISED
       this.flaggedEdges.add(e)
       changed = true
     }
@@ -1103,7 +1059,7 @@ export class GraphLayer {
     const gl = this.gl
     if (width === this.coverW && height === this.coverH) return
     gl.deleteTexture(this.cover)
-    this.cover = gl.createTexture()!
+    this.cover = gl.createTexture()
     gl.bindTexture(gl.TEXTURE_2D, this.cover)
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height)
     this.filter(gl.NEAREST)
@@ -1285,8 +1241,7 @@ export class GraphLayer {
     let left = budget
     gl.bindFramebuffer(gl.FRAMEBUFFER, target)
     gl.bindVertexArray(this.edgeVao)
-    while (at.step < steps.length && left > 0) {
-      const step = steps[at.step]!
+    for (let step = steps[at.step]; step !== undefined && left > 0; step = steps[at.step]) {
       if (step.kind === 'clear') {
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.coverFrame)
         gl.clearColor(0, 0, 0, 0)
@@ -1410,11 +1365,11 @@ export class GraphLayer {
     const gl = this.gl
     let picture = this.pictures.find(p => p !== this.shown)
     if (!picture) {
-      const texture = gl.createTexture()!
+      const texture = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, texture)
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, this.coverW, this.coverH)
       this.filter(gl.LINEAR)
-      const frame = gl.createFramebuffer()!
+      const frame = gl.createFramebuffer()
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -1468,7 +1423,7 @@ export class GraphLayer {
       draw()
       return
     }
-    const query = gl.createQuery()!
+    const query = gl.createQuery()
     gl.beginQuery(timer.TIME_ELAPSED_EXT, query)
     draw()
     gl.endQuery(timer.TIME_ELAPSED_EXT)
@@ -1479,8 +1434,8 @@ export class GraphLayer {
     const gl = this.gl
     const timer = this.timer
     if (!timer) return
-    while (this.timings.length > 0) {
-      const { query, kind, fill } = this.timings[0]!
+    for (let first = this.timings[0]; first !== undefined; first = this.timings[0]) {
+      const { query, kind, fill } = first
       if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) break
       const disjoint = gl.getParameter(timer.GPU_DISJOINT_EXT) as boolean
       const ms = (gl.getQueryParameter(query, gl.QUERY_RESULT) as number) / 1e6
@@ -1532,29 +1487,29 @@ export class GraphLayer {
       let fill = 0
       for (let n = 0; n < count; n++) {
         const p = n % (pairs.length / 2)
-        const a = pairs[2 * p]!
-        const b = pairs[2 * p + 1]!
+        const a = Number(pairs[2 * p])
+        const b = Number(pairs[2 * p + 1])
         const at = n * EDGE_STRIDE
         words[at / 4] = a
         words[at / 4 + 1] = b
         bytes.set([200, 80, 60, 255], at + 8)
         bytes.set([60, 120, 200, 255], at + 12)
         words[at / 4 + 4] = 0
-        const len = Math.hypot(placeData[2 * b]! - placeData[2 * a]!, placeData[2 * b + 1]! - placeData[2 * a + 1]!)
+        const len = Math.hypot(Number(placeData[2 * b]) - Number(placeData[2 * a]), Number(placeData[2 * b + 1]) - Number(placeData[2 * a + 1]))
         fill += (len + 2) * 3
       }
-      const places = gl.createTexture()!
+      const places = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, places)
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, TEX_WIDTH, 1)
       this.filter(gl.NEAREST)
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_WIDTH, 1, gl.RG, gl.FLOAT, placeData)
-      const edges = gl.createBuffer()!
+      const edges = gl.createBuffer()
       gl.bindBuffer(gl.ARRAY_BUFFER, edges)
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
-      const skip = gl.createBuffer()!
+      const skip = gl.createBuffer()
       gl.bindBuffer(gl.ARRAY_BUFFER, skip)
       gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(count), gl.STATIC_DRAW)
-      const vao = gl.createVertexArray()!
+      const vao = gl.createVertexArray()
       gl.bindVertexArray(vao)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.edgeCorners)
       gl.enableVertexAttribArray(0)
@@ -1573,11 +1528,11 @@ export class GraphLayer {
       gl.vertexAttribIPointer(5, 1, gl.UNSIGNED_BYTE, 1, 0)
       for (const at of [1, 2, 3, 4, 5]) gl.vertexAttribDivisor(at, 1)
       gl.bindVertexArray(null)
-      const texture = gl.createTexture()!
+      const texture = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, texture)
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, SIDE, SIDE)
       this.filter(gl.NEAREST)
-      const frame = gl.createFramebuffer()!
+      const frame = gl.createFramebuffer()
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame)
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)

@@ -137,7 +137,7 @@ export function useListWindow<T>(
   )
   useShownCheck(
     label,
-    () => readRef.current(sorted.map((c) => [c * ENTRIES_CHUNK, ENTRIES_CHUNK] as const)).then((ws) => ws.map((w, i) => [w.length, w.rows.slice(0, held.chunks.get(present(sorted[i]))!.length)])),
+    () => readRef.current(sorted.map((c) => [c * ENTRIES_CHUNK, ENTRIES_CHUNK] as const)).then((ws) => ws.map((w, i) => [w.length, w.rows.slice(0, present(held.chunks.get(present(sorted[i]))).length)])),
     sorted.map((c) => [held.length, held.chunks.get(c)]),
   )
 

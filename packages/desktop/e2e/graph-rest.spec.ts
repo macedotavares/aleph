@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test'
 import { graphScene, waitForGraph, worldPositions } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const id = (n: number) => `cd000000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -21,7 +22,7 @@ for (let i = 1; i <= N; i++) {
 const ORG = `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}${rows}`
 
 const moved = (a: Record<string, [number, number]>, b: Record<string, [number, number]>) =>
-  Object.keys(a).filter(k => Math.hypot(a[k]![0] - b[k]![0], a[k]![1] - b[k]![1]) > 0.5).length
+  Object.keys(a).filter(k => Math.hypot(present(a[k])[0] - present(b[k])[0], present(a[k])[1] - present(b[k])[1]) > 0.5).length
 
 test('leaving the Graph while its layout settles stops it, and coming back goes on from there', async () => {
   const ws = await launchWith(ORG)
@@ -62,7 +63,7 @@ const WITH_PLAIN = `${ORG}*** Plain [[id:${id(1)}][Node 1]]\n${drawer(PLAIN)}`
 test('a colour dragged in Settings while the Graph is hidden costs it nothing, and it shows the colour when it comes back', async () => {
   const ws = await launchWith(WITH_PLAIN)
   const { page } = ws
-  const plainLift = async () => (await graphScene(page)).nodes.find(node => node.id === PLAIN)!.fillHi
+  const plainLift = async () => present((await graphScene(page)).nodes.find(node => node.id === PLAIN)).fillHi
   try {
     await gotoSection(page, 'Graph')
     await waitForGraph(page)
@@ -84,7 +85,7 @@ test('a colour dragged in Settings while the Graph is hidden costs it nothing, a
     await expect(page.locator('.settings-pane')).toBeVisible()
     const strip = page.getByRole('slider', { name: 'Accent hue' })
     await strip.scrollIntoViewIfNeeded()
-    const box = (await strip.boundingBox())!
+    const box = present((await strip.boundingBox()))
     const y = box.y + box.height / 2
     await page.mouse.move(box.x + box.width * 0.2, y)
     await page.mouse.down()

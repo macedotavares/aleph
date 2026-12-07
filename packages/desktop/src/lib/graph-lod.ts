@@ -110,28 +110,28 @@ export function screenLoad(
   const buckets = new Float64Array(BUCKETS)
   let fill = 0
   for (let s = 0; s < sample.edges.length; s++) {
-    const e = sample.edges[s]!
+    const e = Number(sample.edges[s])
     if (scene.edgeHidden[e] !== 0) continue
-    const a = scene.source[e]!
-    const b = scene.target[e]!
-    const x0 = (scene.x[a]! * k + tx) * dpr
-    const y0 = (scene.y[a]! * k + ty) * dpr
-    const x1 = (scene.x[b]! * k + tx) * dpr
-    const y1 = (scene.y[b]! * k + ty) * dpr
+    const a = Number(scene.source[e])
+    const b = Number(scene.target[e])
+    const x0 = (Number(scene.x[a]) * k + tx) * dpr
+    const y0 = (Number(scene.y[a]) * k + ty) * dpr
+    const x1 = (Number(scene.x[b]) * k + tx) * dpr
+    const y1 = (Number(scene.y[b]) * k + ty) * dpr
     const inside = clippedLength(x0, y0, x1, y1, W, H)
     if (inside < 0) continue
     const cost = (inside + 2) * across
     const len = Math.hypot(x1 - x0, y1 - y0)
     const bucket = len <= 1 ? 0 : Math.min(BUCKETS - 1, Math.floor(Math.log2(len) * PER_OCTAVE))
-    buckets[bucket]! += cost
+    buckets[bucket] = Number(buckets[bucket]) + cost
     fill += cost
   }
   let nodes = 0
   for (let s = 0; s < sample.nodes.length; s++) {
-    const i = sample.nodes[s]!
+    const i = Number(sample.nodes[s])
     if (scene.hidden[i] !== 0) continue
-    const sx = (scene.x[i]! * k + tx) * dpr
-    const sy = (scene.y[i]! * k + ty) * dpr
+    const sx = (Number(scene.x[i]) * k + tx) * dpr
+    const sy = (Number(scene.y[i]) * k + ty) * dpr
     if (sx >= 0 && sy >= 0 && sx <= W && sy <= H) nodes++
   }
   return { nodes: nodes * sample.nodeScale, fill: fill * sample.edgeScale, buckets, scale: sample.edgeScale }
@@ -185,7 +185,7 @@ export function linkFade(load: ScreenLoad, budget: number): LinkFade {
   const want = budget / load.scale
   let before = 0
   for (let b = 0; b < BUCKETS; b++) {
-    const here = load.buckets[b]!
+    const here = Number(load.buckets[b])
     if (before + here < want) {
       before += here
       continue

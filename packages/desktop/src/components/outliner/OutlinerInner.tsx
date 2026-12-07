@@ -1,6 +1,6 @@
 import React, { Fragment, memo, useContext, useMemo } from 'react'
 import { LayoutGroupContext } from 'motion/react'
-import { FIELDS_KIND, type BlockWithPlacement } from '@aleph/shared'
+import { FIELDS_KIND, type BlockWithPlacement, present } from '@aleph/shared'
 import { ListFilterContext } from '../../contexts/ListFilterContext.js'
 import { ReadOnlyRows } from '../../contexts/OutlinerContext.js'
 import { HiddenRows } from '../../contexts/RowsModelContext.js'
@@ -192,7 +192,7 @@ function OutlinerInnerBody({ hoistedBlockId, hoistStack, onHoist, listsCalendar 
       {partial ? (
         <RowWindow {...lookups} render={renderHeld} onShown={onShown} />
       ) : windowed ? (
-        <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(entries[i]!)} />
+        <RowWindow keys={windowKeys} blockIds={windowBlockIds} render={(i) => renderEntry(present(entries[i]))} />
       ) : (
         entries.map(renderEntry)
       )}

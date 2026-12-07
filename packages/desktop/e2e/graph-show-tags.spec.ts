@@ -10,6 +10,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { graphNode, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -201,7 +202,7 @@ test('flipping a switch re-arranges the layout, not just what is drawn', async (
     const read = async () => {
       const scene = await graphScene(page)
       return [ANA, EVA].map(id => {
-        const n = scene.nodes.find(n => n.id === id)!
+        const n = present(scene.nodes.find(n => n.id === id))
         return [n.x, n.y] as [number, number]
       })
     }
@@ -211,7 +212,7 @@ test('flipping a switch re-arranges the layout, not just what is drawn', async (
     const after = await read()
     // The tag's links join the forces and pull Ana and Eva toward their
     // shared ring.
-    const moved = before.map((p, i) => Math.hypot(after[i]![0] - p[0], after[i]![1] - p[1]))
+    const moved = before.map((p, i) => Math.hypot(present(after[i])[0] - p[0], present(after[i])[1] - p[1]))
     expect(Math.max(...moved)).toBeGreaterThan(1)
   } finally {
     await ws.close()

@@ -1,4 +1,4 @@
-import { GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG } from '@aleph/shared'
+import { GRAPH_EDGE_SUPERTAG, GRAPH_NODE_DAY, GRAPH_NODE_OPTION, GRAPH_NODE_TAG, present } from '@aleph/shared'
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react'
 import { drag as d3Drag, type DragBehavior } from 'd3-drag'
 import { select, type Selection } from 'd3-selection'
@@ -403,8 +403,8 @@ function edgeFlags(shape: GraphShape, scene: GraphScene): { mutedEdge: Uint8Arra
   const optionEdge = new Uint8Array(m)
   const dayEdge = new Uint8Array(m)
   for (let e = 0; e < m; e++) {
-    const a = shape.source[e]!
-    const b = shape.target[e]!
+    const a = Number(shape.source[e])
+    const b = Number(shape.target[e])
     scene.dashed[e] = shape.edgeKind[e] === GRAPH_EDGE_SUPERTAG ? 1 : 0
     if (isMuted(shape, a) || isMuted(shape, b)) mutedEdge[e] = 1
     if (shape.kind[a] === GRAPH_NODE_OPTION || shape.kind[b] === GRAPH_NODE_OPTION) optionEdge[e] = 1
@@ -467,18 +467,18 @@ export function createRun(hand: RunHandIns): GraphRun | null {
   // The labels' order of importance: the most connected node first, as
   // its radius says, then by index.
   Int32Array.from({ length: n }, (_, i) => i)
-    .sort((a, b) => scene.r[b]! - scene.r[a]! || a - b)
+    .sort((a, b) => Number(scene.r[b]) - Number(scene.r[a]) || a - b)
     .forEach((i, at) => {
       scene.rank[i] = at
     })
   let maxR = 0
-  for (let i = 0; i < n; i++) maxR = Math.max(maxR, scene.r[i]!)
+  for (let i = 0; i < n; i++) maxR = Math.max(maxR, Number(scene.r[i]))
   scene.source.set(shape.source)
   scene.target.set(shape.target)
   const { mutedEdge, optionEdge, dayEdge } = edgeFlags(shape, scene)
   /** Each neighbour of node `i`, once. */
   function eachNeighbour(i: number, visit: (j: number) => void) {
-    for (let k = shape.firstNeighbour[i]!; k < shape.firstNeighbour[i + 1]!; k++) visit(shape.neighbours[k]!)
+    for (let k = Number(shape.firstNeighbour[i]); k < Number(shape.firstNeighbour[i + 1]); k++) visit(Number(shape.neighbours[k]))
   }
   // Hover reads a grid of the places (lib/graph-grid.ts, EA14c), built on
   // a thread of its own as the layout moves them. `drift` is how far any
@@ -491,7 +491,7 @@ export function createRun(hand: RunHandIns): GraphRun | null {
   function driftFrom(fromX: Float64Array, fromY: Float64Array): number {
     let most = 0
     for (let i = 0; i < n; i++) {
-      most = Math.max(most, Math.abs(scene.x[i]! - fromX[i]!), Math.abs(scene.y[i]! - fromY[i]!))
+      most = Math.max(most, Math.abs(Number(scene.x[i]) - Number(fromX[i])), Math.abs(Number(scene.y[i]) - Number(fromY[i])))
     }
     return most
   }
@@ -512,10 +512,10 @@ export function createRun(hand: RunHandIns): GraphRun | null {
   // The scene holds the places (EA14d): the layout writes them there, and
   // the grid's drift follows.
   function placesMoved() {
-    if (gridX === null || run.near === null) return
+    if (gridX === null || gridY === null || run.near === null) return
     let drift = 0
     for (let i = 0; i < n; i++) {
-      drift = Math.max(drift, Math.abs(scene.x[i]! - gridX[i]!), Math.abs(scene.y[i]! - gridY![i]!))
+      drift = Math.max(drift, Math.abs(Number(scene.x[i]) - Number(gridX[i])), Math.abs(Number(scene.y[i]) - Number(gridY[i])))
     }
     run.near.drift = drift
     if (drift > run.near.grid.cell / 2) askGrid()
@@ -537,7 +537,7 @@ export function createRun(hand: RunHandIns): GraphRun | null {
         (switched && optionEdge[e] !== 0 && !showOptions) ||
         (switched && mutedEdge[e] !== 0 && !showUntagged) ||
         (switched && dayEdge[e] !== 0 && !showDays) ||
-        (waits !== null && (waits[scene.source[e]!] !== 0 || waits[scene.target[e]!] !== 0))
+        (waits !== null && (waits[Number(scene.source[e])] !== 0 || waits[Number(scene.target[e])] !== 0))
           ? 1
           : 0
     }
@@ -552,7 +552,7 @@ export function createRun(hand: RunHandIns): GraphRun | null {
   const layer = new GraphLayer(gpuCanvas, scene, channels)
   const saved = seeded.placed.slice()
   let savedCount = 0
-  for (let i = 0; i < n; i++) savedCount += saved[i]!
+  for (let i = 0; i < n; i++) savedCount += Number(saved[i])
   const run: GraphRun = {
     ...hand,
     container,
@@ -582,7 +582,7 @@ export function createRun(hand: RunHandIns): GraphRun | null {
     dragBehavior: d3Drag<HTMLCanvasElement, unknown, DragSubject>(),
     canvasSel: select<HTMLCanvasElement, unknown>(canvas),
     zoomBehavior: d3Zoom<HTMLCanvasElement, unknown>(),
-    layout: new GpuLayout(gpuCanvas.getContext('webgl2')!, layer, scene),
+    layout: new GpuLayout(present(gpuCanvas.getContext('webgl2'), 'a WebGL2 context'), layer, scene),
     saved,
     roomy: localView !== null && n <= ROOM_MOST,
     ...startState(paints, savedCount),

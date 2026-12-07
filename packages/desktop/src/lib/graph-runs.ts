@@ -21,7 +21,7 @@ export const LOCAL_CHARGE = 0.3
 
 /** A node's radius, by its links alone, tagged or not (`lib/graph-node-size.ts`). */
 export function nodeRadius(shape: GraphShape, i: number): number {
-  return nodeRadiusFor(shape.degree[i]!)
+  return nodeRadiusFor(Number(shape.degree[i]))
 }
 
 // The layout (EA14d, docs/plans/ea14-the-graph-at-a-million.md). cosmos.gl

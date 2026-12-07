@@ -10,7 +10,7 @@
 // edges, so a wobbling pinch doesn't flip between two. Levels are built in
 // slices of 4 ms, so the map keeps its frames.
 
-import type { MapPin } from '@aleph/shared'
+import { present, type MapPin } from '@aleph/shared'
 
 /** One marker on the map: a place's pin, or a group of them at its places' centre. `members[0]` leads it. */
 export interface PinGroup {
@@ -103,7 +103,8 @@ function mergeLevel(entries: Node[], zoom: number): Node[] {
   let maxY = -Infinity
   let widest = 0
   for (let i = 0; i < n; i++) {
-    const e = entries[i]!
+    const e = entries[i]
+    if (e === undefined) continue
     const count = e.members.length
     const { w, h } = footprint(e.notes, count > 1)
     xs[i] = (e.sx / count) * size
@@ -111,9 +112,9 @@ function mergeLevel(entries: Node[], zoom: number): Node[] {
     ws[i] = w
     hs[i] = h
     widest = Math.max(widest, w)
-    minX = Math.min(minX, xs[i]!)
-    minY = Math.min(minY, ys[i]!)
-    maxY = Math.max(maxY, ys[i]!)
+    minX = Math.min(minX, Number(xs[i]))
+    minY = Math.min(minY, Number(ys[i]))
+    maxY = Math.max(maxY, Number(ys[i]))
   }
   // Room for a group's number growing past the widest member's.
   widest += FOOTPRINT.perDigit * 2
@@ -126,15 +127,15 @@ function mergeLevel(entries: Node[], zoom: number): Node[] {
   const grid = new Map<number, number[]>()
   const cells = new Float64Array(n)
   const place = (i: number) => {
-    const key = Math.floor((xs[i]! - ox) / cellW) * row + Math.floor((ys[i]! - oy) / cellH)
+    const key = Math.floor((Number(xs[i]) - ox) / cellW) * row + Math.floor((Number(ys[i]) - oy) / cellH)
     cells[i] = key
     const list = grid.get(key)
     if (list) list.push(i)
     else grid.set(key, [i])
   }
   const lift = (i: number) => {
-    const list = grid.get(cells[i]!)!
-    list.splice(list.indexOf(i), 1)
+    const list = grid.get(Number(cells[i]))
+    list?.splice(list.indexOf(i), 1)
   }
   /** The nearest marker touching one at (x, y) of size w × h, skipping one; searched in the nine cells around it. */
   const nearestTouching = (x: number, y: number, w: number, h: number, skip: number): number => {
@@ -147,9 +148,9 @@ function mergeLevel(entries: Node[], zoom: number): Node[] {
         const list = grid.get((cx + a) * row + cy + b)
         if (!list) continue
         for (const m of list) {
-          const dx = xs[m]! - x
-          const dy = ys[m]! - y
-          if (m === skip || Math.abs(dx) >= (ws[m]! + w) / 2 + FOOTPRINT.gap || Math.abs(dy) >= (hs[m]! + h) / 2 + FOOTPRINT.gap) continue
+          const dx = Number(xs[m]) - x
+          const dy = Number(ys[m]) - y
+          if (m === skip || Math.abs(dx) >= (Number(ws[m]) + w) / 2 + FOOTPRINT.gap || Math.abs(dy) >= (Number(hs[m]) + h) / 2 + FOOTPRINT.gap) continue
           if (dx * dx + dy * dy < bestD) {
             best = m
             bestD = dx * dx + dy * dy
@@ -163,7 +164,7 @@ function mergeLevel(entries: Node[], zoom: number): Node[] {
   let merged = false
   const kept: number[] = []
   for (let i = 0; i < n; i++) {
-    const target = nearestTouching(xs[i]!, ys[i]!, ws[i]!, hs[i]!, -1)
+    const target = nearestTouching(Number(xs[i]), Number(ys[i]), Number(ws[i]), Number(hs[i]), -1)
     if (target < 0) {
       place(i)
       kept.push(i)
@@ -174,8 +175,8 @@ function mergeLevel(entries: Node[], zoom: number): Node[] {
     let other = i
     while (other >= 0) {
       lift(target)
-      const a = nodes[target]!
-      const b = nodes[other]!
+      const a = present(nodes[target])
+      const b = present(nodes[other])
       const [lead, rest] = a.rank <= b.rank ? [a, b] : [b, a]
       const group: Node = { members: lead.members.concat(rest.members), sx: a.sx + b.sx, sy: a.sy + b.sy, rank: lead.rank, notes: a.notes + b.notes }
       nodes[target] = group
@@ -186,7 +187,7 @@ function mergeLevel(entries: Node[], zoom: number): Node[] {
       ws[target] = w
       hs[target] = h
       place(target)
-      other = nearestTouching(xs[target]!, ys[target]!, w, h, target)
+      other = nearestTouching(xs[target], ys[target], w, h, target)
       if (other >= 0) lift(other)
     }
   }
@@ -218,8 +219,9 @@ export class PinLevels {
     let groups = this.groups.get(level)
     if (groups === undefined) {
       while (this.nodes.length <= level) this.next()
-      groups = this.nodes[level]!.map(({ members, sx, sy, notes }): PinGroup => {
-        const [lng, lat] = members.length === 1 ? [members[0]!.lon, members[0]!.lat] : unitLngLat(sx / members.length, sy / members.length)
+      groups = present(this.nodes[level]).map(({ members, sx, sy, notes }): PinGroup => {
+        const only = members[0]
+        const [lng, lat] = only !== undefined && members.length === 1 ? [only.lon, only.lat] : unitLngLat(sx / members.length, sy / members.length)
         return { members, lng, lat, notes }
       })
       this.groups.set(level, groups)
@@ -251,8 +253,10 @@ export class PinLevels {
     let hi = list.length - 1
     while (lo <= hi) {
       const mid = (lo + hi) >> 1
-      if (list[mid]!.rank === rank) return list[mid]
-      if (list[mid]!.rank < rank) lo = mid + 1
+      const probe = list[mid]
+      if (probe === undefined) break
+      if (probe.rank === rank) return probe
+      if (probe.rank < rank) lo = mid + 1
       else hi = mid - 1
     }
     return undefined
@@ -272,7 +276,7 @@ export class PinLevels {
 
   private next(): void {
     const level = this.nodes.length
-    this.nodes.push(mergeLevel(level === 0 ? this.alone : this.nodes[level - 1]!, levelZoom(level)))
+    this.nodes.push(mergeLevel(level === 0 ? this.alone : present(this.nodes[level - 1]), levelZoom(level)))
   }
 }
 
@@ -282,7 +286,8 @@ export function withoutPlace(group: PinGroup, id: string): PinGroup | null {
   const members = group.members.filter((p) => p.id !== id)
   if (members.length === 0) return null
   const notes = members.reduce((sum, p) => sum + p.notes, 0)
-  if (members.length === 1) return { members, lng: members[0]!.lon, lat: members[0]!.lat, notes }
+  const [only] = members
+  if (only !== undefined && members.length === 1) return { members, lng: only.lon, lat: only.lat, notes }
   let sx = 0
   let sy = 0
   for (const p of members) {

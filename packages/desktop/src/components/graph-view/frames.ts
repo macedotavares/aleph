@@ -72,36 +72,39 @@ export function installFrames(run: GraphRun): () => void {
     })
     const tintOf = new Int32Array(n)
     for (let i = 0; i < n; i++) {
-      const t = shape.tag[i]!
+      const t = Number(shape.tag[i])
       const tagged = t >= 0 && t < shape.tags.length
-      const k = tagged ? tintOfTag[t]! : -1
+      const k = tagged ? Number(tintOfTag[t]) : -1
       tintOf[i] = k
-      if (k >= 0) {
-        scene.fill[i] = isTag(i) ? tints[k]!.tint : tints[k]!.disc
-        scene.fillHi[i] = tints[k]!.tint
+      const tinted = k >= 0 ? tints[k] : undefined
+      if (tinted !== undefined) {
+        scene.fill[i] = isTag(i) ? tinted.tint : tinted.disc
+        scene.fillHi[i] = tinted.tint
       } else {
         scene.fill[i] = isTag(i) ? inkMuted : tagged ? inkFaint : inkGhost
         scene.fillHi[i] = accent
       }
     }
     for (let e = 0; e < m; e++) {
-      const a = tintOf[scene.source[e]!]!
-      const b = tintOf[scene.target[e]!]!
+      const a = Number(tintOf[Number(scene.source[e])])
+      const b = Number(tintOf[Number(scene.target[e])])
+      const ta = a < 0 ? undefined : tints[a]
+      const tb = b < 0 ? undefined : tints[b]
       if (a === b) {
         // Both untinted: the edge's grey, lifting to the accent. Both one
         // tint: that tint's stop.
-        scene.stroke[e] = a < 0 ? rule : tints[a]!.stop
-        scene.strokeHi[e] = a < 0 ? accent : tints[a]!.tint
+        scene.stroke[e] = ta === undefined ? rule : ta.stop
+        scene.strokeHi[e] = ta === undefined ? accent : ta.tint
         continue
       }
       // The ends differ. An untagged end runs from the edge's own grey and
       // lifts to the accent, as an untinted edge does.
       scene.stroke[e] = NO_PAINT
       scene.strokeHi[e] = NO_PAINT
-      scene.stopA[e] = a < 0 ? rule : tints[a]!.stop
-      scene.stopB[e] = b < 0 ? rule : tints[b]!.stop
-      scene.stopAHi[e] = a < 0 ? accent : tints[a]!.tint
-      scene.stopBHi[e] = b < 0 ? accent : tints[b]!.tint
+      scene.stopA[e] = ta === undefined ? rule : ta.stop
+      scene.stopB[e] = tb === undefined ? rule : tb.stop
+      scene.stopAHi[e] = ta === undefined ? accent : ta.tint
+      scene.stopBHi[e] = tb === undefined ? accent : tb.tint
     }
     layer.paintsChanged()
     requestFrame()

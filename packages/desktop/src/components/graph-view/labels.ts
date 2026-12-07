@@ -47,12 +47,12 @@ export function installLabels(run: GraphRun): () => void {
   /** Whether node `i`'s label is read and measured; measured now if it's read. */
   function measureNode(i: number): boolean {
     if (known[i] !== 0) return true
-    const label = names.label(shape.slots[i]!)
+    const label = names.label(Number(shape.slots[i]))
     if (label === undefined) return false
     const measure = measureOf(i)
     const lines = wrapLabel(label, measure)
     // A busy node's count, a line of its own under its label (EA14e).
-    if (scene.more[i]! > 0) lines.push(`+${scene.more[i]}`)
+    if (Number(scene.more[i]) > 0) lines.push(`+${scene.more[i]}`)
     scene.lines[i] = lines
     scene.width[i] = Math.max(...lines.map(measure))
     known[i] = 1
@@ -72,7 +72,7 @@ export function installLabels(run: GraphRun): () => void {
     if (!run.alive) return
     let any = false
     for (const slot of slots) {
-      const i = slot < shape.indexOf.length ? shape.indexOf[slot]! : -1
+      const i = slot < shape.indexOf.length ? Number(shape.indexOf[slot]) : -1
       if (i < 0) continue
       known[i] = 0
       scene.lines[i] = ['']
@@ -128,22 +128,22 @@ export function installLabels(run: GraphRun): () => void {
     const nodes: number[] = []
     for (let i = 0; i < n; i++) {
       if (scene.hidden[i] !== 0) continue
-      if (inBox(box, scene.x[i]!, scene.y[i]!, reach.x, reach.y)) nodes.push(i)
+      if (inBox(box, Number(scene.x[i]), Number(scene.y[i]), reach.x, reach.y)) nodes.push(i)
     }
-    nodes.sort((a, b) => scene.rank[a]! - scene.rank[b]!)
+    nodes.sort((a, b) => Number(scene.rank[a]) - Number(scene.rank[b]))
     const targets = new Uint8Array(nodes.length)
     const read = new Uint8Array(nodes.length)
     const nodeSize = tuningRef.current.nodeSize
     const sites = nodes.map((i, at): LabelSite => {
-      const x = scene.x[i]!
-      const y = scene.y[i]!
+      const x = Number(scene.x[i])
+      const y = Number(scene.y[i])
       targets[at] = inBox(box, x, y) ? 1 : 0
-      const r = scene.r[i]! * nodeSize
+      const r = Number(scene.r[i]) * nodeSize
       if (!measureNode(i)) return { x, y, r, width: LABEL_MAX_WIDTH_PX, lines: LABEL_MAX_LINES }
       read[at] = 1
-      return { x, y, r, width: scene.width[i]!, lines: scene.lines[i]!.length }
+      return { x, y, r, width: Number(scene.width[i]), lines: scene.lines[i]?.length ?? 0 }
     })
-    names.touch(nodes.map((i) => shape.slots[i]!))
+    names.touch(nodes.map((i) => Number(shape.slots[i])))
     return { nodes, sites, targets, read, box }
   }
   // The screen and half a screen around it, or a label's reach where that
@@ -172,7 +172,7 @@ export function installLabels(run: GraphRun): () => void {
   function landZooms(region: Region, zooms: Float64Array) {
     scene.labelZoom.fill(Infinity)
     region.nodes.forEach((i, at) => {
-      if (region.targets[at] !== 0 && known[i] !== 0) scene.labelZoom[i] = zooms[at]!
+      if (region.targets[at] !== 0 && known[i] !== 0) scene.labelZoom[i] = Number(zooms[at])
     })
     placedBox = region.box
     run.requestFrame()
@@ -183,7 +183,7 @@ export function installLabels(run: GraphRun): () => void {
   function readNeeds(region: Region, needs: ArrayLike<number>, asked: number) {
     const slots: number[] = []
     for (let k = 0; k < needs.length; k++) {
-      const slot = shape.slots[region.nodes[needs[k]!]!]!
+      const slot = Number(shape.slots[Number(region.nodes[Number(needs[k])])])
       if (!names.isMissing(slot)) slots.push(slot)
     }
     if (slots.length === 0) return
@@ -195,7 +195,7 @@ export function installLabels(run: GraphRun): () => void {
         // Measured as they land, so a label the store lets go later stays placed.
         let any = false
         for (const slot of slots) {
-          const i = shape.indexOf[slot]!
+          const i = Number(shape.indexOf[slot])
           if (known[i] === 0 && measureNode(i)) any = true
         }
         if (any && asked === placement) place('camera')
@@ -256,8 +256,8 @@ export function installLabels(run: GraphRun): () => void {
   // in graph" zooms in until its label is in, once their labels are read
   // (`applyFocusRef`); an unread one leaves it further in.
   function aroundNode(i: number): Region {
-    const x = scene.x[i]!
-    const y = scene.y[i]!
+    const x = Number(scene.x[i])
+    const y = Number(scene.y[i])
     return labelRegion({ x0: x, y0: y, x1: x, y1: y })
   }
   run.aroundNode = aroundNode
@@ -265,7 +265,7 @@ export function installLabels(run: GraphRun): () => void {
     const region = aroundNode(i)
     const at = region.nodes.indexOf(i)
     if (at === -1) return Infinity
-    return labelZooms(region.sites, tuningRef.current.fadeZoom, region.targets)[at]!
+    return Number(labelZooms(region.sites, tuningRef.current.fadeZoom, region.targets)[at])
   }
   run.zoomOfNode = zoomOfNode
   applySwitchesRef.current = () => {

@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { graphCamera, graphNode, waitForGraph, waitForSettled, worldPositions } from './graph.js'
 import { fileHolding, gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-25 Thu 09:00]'
 const id = (n: number) => `aa000000-0000-4000-a000-0000000009${String(n).padStart(2, '0')}`
@@ -23,7 +24,7 @@ test('a node dragged fast keeps its highlight, and its tooltip waits for the rel
   const { page } = ws
   try {
     await gotoSection(page, 'Graph')
-    const nodeId = (await waitForGraph(page)).nodes[0]!.id
+    const nodeId = present((await waitForGraph(page)).nodes[0]).id
     await page.waitForTimeout(2500) // the layout settles
     // Every frame: whether the node is in the highlight, and a tooltip
     // coming up.
@@ -92,7 +93,7 @@ test('a press moves nothing, a drag moves its node alone, and the release settle
     await page.waitForTimeout(800)
     const held = await worldPositions(page)
     for (const [k, p] of Object.entries(before)) {
-      expect(Math.hypot(held[k]![0] - p[0], held[k]![1] - p[1]), `${k} moved under a press`).toBeLessThan(0.01)
+      expect(Math.hypot(present(held[k])[0] - p[0], present(held[k])[1] - p[1]), `${k} moved under a press`).toBeLessThan(0.01)
     }
     await page.mouse.up()
     await page.waitForTimeout(400)
@@ -106,16 +107,16 @@ test('a press moves nothing, a drag moves its node alone, and the release settle
     await page.waitForTimeout(400)
     // Under the drag the rest of the graph holds still.
     const dragging = await worldPositions(page)
-    expect(Math.hypot(dragging[id(1)]![0] - before[id(1)]![0], dragging[id(1)]![1] - before[id(1)]![1])).toBeGreaterThan(10)
+    expect(Math.hypot(present(dragging[id(1)])[0] - present(before[id(1)])[0], present(dragging[id(1)])[1] - present(before[id(1)])[1])).toBeGreaterThan(10)
     for (const n of [2, 3, 4, 5, 6]) {
       const k = id(n)
-      expect(Math.hypot(dragging[k]![0] - before[k]![0], dragging[k]![1] - before[k]![1]), `${k} moved under the drag`).toBeLessThan(0.01)
+      expect(Math.hypot(present(dragging[k])[0] - present(before[k])[0], present(dragging[k])[1] - present(before[k])[1]), `${k} moved under the drag`).toBeLessThan(0.01)
     }
     await page.mouse.up()
     await page.waitForTimeout(2000) // the simulation cools and re-pins
 
     const after = await worldPositions(page)
-    const moved = (k: string) => Math.hypot(after[k]![0] - before[k]![0], after[k]![1] - before[k]![1])
+    const moved = (k: string) => Math.hypot(present(after[k])[0] - present(before[k])[0], present(after[k])[1] - present(before[k])[1])
     expect(moved(id(1))).toBeGreaterThan(10)
     // The release reached past the dragged node itself.
     const others = [2, 3, 4, 5, 6].filter(n => moved(id(n)) > 1)
@@ -125,8 +126,8 @@ test('a press moves nothing, a drag moves its node alone, and the release settle
     const ids = Object.keys(after)
     for (let a = 0; a < ids.length; a++) {
       for (let b = a + 1; b < ids.length; b++) {
-        const A = after[ids[a]!]!
-        const B = after[ids[b]!]!
+        const A = present(after[present(ids[a])])
+        const B = present(after[present(ids[b])])
         expect(Math.hypot(A[0] - B[0], A[1] - B[1]), `${ids[a]} rests on ${ids[b]}`).toBeGreaterThan(8)
       }
     }
@@ -134,7 +135,7 @@ test('a press moves nothing, a drag moves its node alone, and the release settle
     await page.waitForTimeout(300)
     const later = await worldPositions(page)
     for (const k of ids) {
-      expect(Math.hypot(later[k]![0] - after[k]![0], later[k]![1] - after[k]![1])).toBeLessThan(0.05)
+      expect(Math.hypot(present(later[k])[0] - present(after[k])[0], present(later[k])[1] - present(after[k])[1])).toBeLessThan(0.05)
     }
   } finally {
     await ws.close()
@@ -162,7 +163,7 @@ test('a middle-button drag pans the graph, from a node too', async () => {
     expect(after.sy - was.sy).toBeGreaterThan(40)
     const now = await worldPositions(page)
     for (const [k, p] of Object.entries(before)) {
-      expect(Math.hypot(now[k]![0] - p[0], now[k]![1] - p[1])).toBeLessThan(0.01)
+      expect(Math.hypot(present(now[k])[0] - p[0], present(now[k])[1] - p[1])).toBeLessThan(0.01)
     }
   } finally {
     await ws.close()
@@ -241,7 +242,7 @@ async function dragAndSave(page: Page, dir: string, nodeId: string): Promise<[nu
     return now !== undefined && (was === undefined || Math.abs(now[0] - was[0]) > 60)
   }, { timeout: 10_000 }).toBe(true)
   await page.waitForTimeout(2500) // the drop's neighbourhood settles, and saves
-  return savedPlaces(dir).get(nodeId)!
+  return present(savedPlaces(dir).get(nodeId))
 }
 
 // Node places are no undo step (2026-11-12, at the word): Cmd+Z after a
@@ -252,7 +253,7 @@ test('a drag is no undo step, and Reset layout asks before it clears the places'
   const { page } = ws
   try {
     await gotoSection(page, 'Graph')
-    const nodeId = (await waitForGraph(page)).nodes[0]!.id
+    const nodeId = present((await waitForGraph(page)).nodes[0]).id
     const dropped = await dragAndSave(page, ws.dir, nodeId)
 
     await page.keyboard.press('ControlOrMeta+z')
@@ -293,7 +294,7 @@ test('a dragged node keeps its place with the app’s data gone, the folder carr
   try {
     const { page } = ws
     await gotoSection(page, 'Graph')
-    const nodeId = (await waitForGraph(page)).nodes[0]!.id
+    const nodeId = present((await waitForGraph(page)).nodes[0]).id
     const dragged = await dragAndSave(page, ws.dir, nodeId)
 
     const reopened = await ws.reopen()
@@ -432,7 +433,7 @@ test('a tooltip over a node at the bottom-right corner stays inside the window',
     const tooltip = page.locator('.graph-tooltip')
     await expect(tooltip).toBeVisible()
     await page.waitForTimeout(200)
-    const box = (await tooltip.boundingBox())!
+    const box = present((await tooltip.boundingBox()))
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(view.width)

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { chipPageId } from '../../lib/file-nodes.js'
-import {
-  LIBRARY_BLOCK_ID,
+import { LIBRARY_BLOCK_ID,
   PROPERTIES_BLOCK_ID,
   ROWS_CLIPBOARD_MIME,
   TAGS_BLOCK_ID,
@@ -12,8 +11,7 @@ import {
   type ClipboardSourceRow,
   type CopiedRows,
   type PasteTarget,
-  type TaskState,
-} from '@aleph/shared'
+  type TaskState, present } from '@aleph/shared'
 import { useSelectionContext } from '../../contexts/SelectionContext.js'
 import { useCollapseContext } from '../../contexts/CollapseContext.js'
 import { useOutlinerContext } from '../../contexts/OutlinerContext.js'
@@ -515,7 +513,7 @@ export function useSelectionActions(
             const positions = new Map<string, Map<string, string>>()
             const deleting: Array<{ placementId: string; blockId: string; parentId: string | null; position: string }> = []
             for (const row of renderings) {
-              const placementId = row.placementId!
+              const placementId = present(row.placementId)
               const parentId = row.parentBlockId
               let position = ''
               if (parentId !== null) {
@@ -526,11 +524,11 @@ export function useSelectionActions(
                 }
                 position = under.get(placementId) ?? ''
               }
-              deleting.push({ placementId, blockId: row.blockId!, parentId, position })
+              deleting.push({ placementId, blockId: present(row.blockId), parentId, position })
             }
             // Every row in one call, one transaction and one save.
             await recordDeleteRenderings(deleting)
-            for (const row of libraryRows) await recordDissolveLibraryNode(row.blockId!, everywhere)
+            for (const row of libraryRows) await recordDissolveLibraryNode(present(row.blockId), everywhere)
           }, null)
           bump()
           clear()
@@ -541,7 +539,7 @@ export function useSelectionActions(
         return
       }
       await requestDissolveRef.current(
-        libraryRows.map((r) => r.blockId!),
+        libraryRows.map((r) => present(r.blockId)),
         libraryRows.map((r) => contentToPlainText(r.content)),
         run,
       )
@@ -590,14 +588,14 @@ export function useSelectionActions(
             // direction is unselected swaps with that neighbor.
             if (direction === 'up') {
               for (let i = 1; i < ordered.length; i++) {
-                if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i - 1]!)) {
-                  ;[ordered[i - 1], ordered[i]] = [ordered[i]!, ordered[i - 1]!]
+                if (selectedSet.has(present(ordered[i])) && !selectedSet.has(present(ordered[i - 1]))) {
+                  ;[ordered[i - 1], ordered[i]] = [present(ordered[i]), present(ordered[i - 1])]
                 }
               }
             } else {
               for (let i = ordered.length - 2; i >= 0; i--) {
-                if (selectedSet.has(ordered[i]!) && !selectedSet.has(ordered[i + 1]!)) {
-                  ;[ordered[i], ordered[i + 1]] = [ordered[i + 1]!, ordered[i]!]
+                if (selectedSet.has(present(ordered[i])) && !selectedSet.has(present(ordered[i + 1]))) {
+                  ;[ordered[i], ordered[i + 1]] = [present(ordered[i + 1]), present(ordered[i])]
                 }
               }
             }
@@ -614,15 +612,15 @@ export function useSelectionActions(
             if (idx === -1) continue
 
             let newPos: string
-            const oldPos = siblings[idx]!.placement.position
+            const oldPos = present(siblings[idx]).placement.position
             if (direction === 'up') {
               if (idx === 0) continue
-              const prev = siblings[idx - 1]!
+              const prev = present(siblings[idx - 1])
               const beforePrev = siblings[idx - 2]
               newPos = generateKeyBetween(beforePrev?.placement.position ?? null, prev.placement.position)
             } else {
               if (idx === siblings.length - 1) continue
-              const next = siblings[idx + 1]!
+              const next = present(siblings[idx + 1])
               const afterNext = siblings[idx + 2]
               newPos = generateKeyBetween(next.placement.position, afterNext?.placement.position ?? null)
             }
@@ -662,7 +660,7 @@ export function useSelectionActions(
         moved(row: KnownRow, fromId: string, toId: string, position: string) {
           const from = lists.get(fromId)
           const idx = from?.findIndex((c) => c.placement.id === row.placementId) ?? -1
-          const entry = idx === -1 ? undefined : from!.splice(idx, 1)[0]
+          const entry = idx === -1 ? undefined : present(from).splice(idx, 1)[0]
           const to = lists.get(toId)
           if (entry === undefined || to === undefined) return
           const landed = { ...entry, placement: { ...entry.placement, parentId: toId, position } }
@@ -685,7 +683,7 @@ export function useSelectionActions(
         for (let at: KnownRow | null = r; at !== null; at = at.parent) {
           if (config.has(at.blockId) || config.has(at.parentBlockId)) return null
         }
-        const row = heldListRef.current(r.parentBlockId!)?.find((c) => c.placement.id === r.placementId)
+        const row = heldListRef.current(present(r.parentBlockId))?.find((c) => c.placement.id === r.placementId)
         if (row === undefined) return null
         out.push(row)
       }
@@ -701,7 +699,7 @@ export function useSelectionActions(
       // the rows they go under opened in its commit.
       const shown = rowsAtKey(rows)
       const made = shown === null ? null : indentRunsEdit(shown, selectedIdsRef.current, (key) => heldListRef.current(key), (key) => hiddenInRef.current(key))
-      if (made !== null && editAtKey({ label: 'selection-indent', ...made, primaryBlockId: null, bellBlockId: shown![0]!.block.id })) {
+      if (made !== null && editAtKey({ label: 'selection-indent', ...made, primaryBlockId: null, bellBlockId: present(present(shown)[0]).block.id })) {
         for (const id of made.open) ensureExpandedRef.current(id)
         return
       }
@@ -712,17 +710,17 @@ export function useSelectionActions(
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-indent', async () => {
           for (const row of rows) {
-            const placementId = row.placementId!
-            const parentId = row.parentBlockId!
+            const placementId = present(row.placementId)
+            const parentId = present(row.parentBlockId)
             // The Library files itself (O7): its rows stay at its top level.
             if (parentId === LIBRARY_BLOCK_ID) continue
             const siblings = await lists.get(parentId)
             const idx = siblings.findIndex((c) => c.placement.id === placementId)
             if (idx <= 0) continue
             let targetIdx = idx - 1
-            while (targetIdx >= 0 && keys.has(siblings[targetIdx]!.placement.id)) targetIdx--
+            while (targetIdx >= 0 && keys.has(present(siblings[targetIdx]).placement.id)) targetIdx--
             if (targetIdx < 0) continue
-            let target = siblings[targetIdx]!
+            let target = present(siblings[targetIdx])
             // A clone as the new parent becomes a local wrapper first, so the
             // moved rows don't appear under every place of the node
             // (single-row Tab's rule, docs/plans/library-home-clones.md, D4).
@@ -743,7 +741,7 @@ export function useSelectionActions(
             }
             const kids = await lists.get(target.block.id)
             const position = generateKeyBetween(kids[kids.length - 1]?.placement.position ?? null, null)
-            await recordMovePlacement(placementId, parentId, siblings[idx]!.placement.position, target.block.id, position)
+            await recordMovePlacement(placementId, parentId, present(siblings[idx]).placement.position, target.block.id, position)
             lists.moved(row, parentId, target.block.id, position)
             ensureExpandedRef.current(target.placement.id)
             touched.add(parentId).add(target.block.id)
@@ -766,14 +764,14 @@ export function useSelectionActions(
       const shown = rowsAtKey(rows)
       const parentRow = (r: KnownRow) =>
         r.parent?.placementId != null && r.parent.parentBlockId !== null
-          ? heldListRef.current(r.parent.parentBlockId)?.find((c) => c.placement.id === r.parent!.placementId)
+          ? heldListRef.current(r.parent.parentBlockId)?.find((c) => c.placement.id === present(r.parent).placementId)
           : undefined
       if (shown !== null && !rows.some((r) => r.parent === null || r.parent.calendar)) {
-        const parents = new Map(rows.map((r, i) => [shown[i]!.placement.id, parentRow(r)]))
+        const parents = new Map(rows.map((r, i) => [present(shown[i]).placement.id, parentRow(r)]))
         // A wrapper that stands elsewhere too stays as it is when emptied.
-        const wrappers = new Set([...parents.values()].filter((p) => p !== undefined && parseSoleLink(p.block.content) !== null && p.placementCount <= 1).map((p) => p!.block.id))
+        const wrappers = new Set([...parents.values()].filter((p) => p !== undefined && parseSoleLink(p.block.content) !== null && p.placementCount <= 1).map((p) => present(p).block.id))
         const made = outdentRunsEdit(shown, (row) => parents.get(row.placement.id), (key) => heldListRef.current(key), wrappers, (key) => hiddenInRef.current(key))
-        if (made !== null && editAtKey({ label: 'selection-outdent', ...made, primaryBlockId: null, bellBlockId: shown[0]!.block.id })) return
+        if (made !== null && editAtKey({ label: 'selection-outdent', ...made, primaryBlockId: null, bellBlockId: present(shown[0]).block.id })) return
       }
       const touched = new Set<string>()
       // Where the last row taken out of each parent landed, so the next one
@@ -786,7 +784,7 @@ export function useSelectionActions(
           for (const row of rows) {
             const up = row.parent
             if (up === null || up.calendar) continue
-            const parentId = row.parentBlockId!
+            const parentId = present(row.parentBlockId)
             const grandparentId = up.parentBlockId
             const parentPlacementId = up.placementId
             if (grandparentId === null || parentPlacementId === null) continue
@@ -830,7 +828,7 @@ export function useSelectionActions(
       await outlinerCtxRef.current.runWithBlurSuppressed(async () => {
         await historyStore.batch('selection-move-to', async () => {
           for (const row of rows) {
-            const parentId = row.parentBlockId!
+            const parentId = present(row.parentBlockId)
             const own = (await localDataService.getChildren(parentId)).find(
               (c) => c.placement.id === row.placementId,
             )
@@ -885,14 +883,14 @@ export function useSelectionActions(
         return
       }
       const result = await rowsClipboardRef.current.duplicate(
-        rows.map((r) => ({ placementId: r.placementId!, blockId: r.blockId! })),
+        rows.map((r) => ({ placementId: present(r.placementId), blockId: present(r.blockId) })),
         rows.every((r) => r.el?.dataset.atKey === 'true'),
       )
       if (result === null || result.rows.length === 0) {
         ringRowBell(last.el ?? undefined)
         return
       }
-      anchorRef.current = result.rows[0]!.placementId
+      anchorRef.current = present(result.rows[0]).placementId
       setSelectedIds(new Set(result.rows.map((r) => r.placementId)))
     }
 
@@ -900,7 +898,7 @@ export function useSelectionActions(
       deleteSelected,
       moveSelectedTo,
       duplicateSelected,
-      selectedBlockIds: () => structuralRows().map((r) => r.blockId!).filter(Boolean),
+      selectedBlockIds: () => structuralRows().map((r) => r.blockId ?? '').filter(Boolean),
     }
 
     // Shift+↑/↓ grow or shrink the selection a row at a time. The anchor,
@@ -918,9 +916,9 @@ export function useSelectionActions(
       const head = last - anchor >= anchor - first ? last : first
       const next = head + dir
       if (next < 0 || next >= keys.length) return
-      anchorRef.current = keys[anchor]!
+      anchorRef.current = present(keys[anchor])
       setSelectedIds(new Set(keys.slice(Math.min(anchor, next), Math.max(anchor, next) + 1)))
-      rows[next]!.el?.scrollIntoView({ block: 'nearest' })
+      present(rows[next]).el?.scrollIntoView({ block: 'nearest' })
     }
 
     function handleKeyDown(e: KeyboardEvent) {
@@ -1062,7 +1060,7 @@ export function useSelectionActions(
           bellAtSelection()
           return
         }
-        target = { kind: 'after', placementId: last.placementId! }
+        target = { kind: 'after', placementId: present(last.placementId) }
         selectAfter = true
         atKey = last.el?.dataset.atKey === 'true'
       } else if (!field && !active?.isContentEditable && pageIdRef.current !== null && (active === null || active === document.body)) {
@@ -1090,7 +1088,7 @@ export function useSelectionActions(
         }
         if (result.refused > 0) ringRowBell(bellRow)
         if (selectAfter) {
-          anchorRef.current = result.rows[0]!.placementId
+          anchorRef.current = present(result.rows[0]).placementId
           setSelectedIds(new Set(result.rows.map((r) => r.placementId)))
         } else if (result.lastBlockId !== null) {
           outlinerCtxRef.current.requestFocus(result.lastBlockId)
@@ -1420,7 +1418,7 @@ export function useOutlinerShortcuts(
      */
     async function openGuarded(opening: VisibleRow[], keys: string): Promise<void> {
       if (opening.length === 0) return
-      const open = () => ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: collapseKeyOf(row)!, collapsed: false })))
+      const open = () => ctxRef.current.setManyCollapsed(opening.map((row) => ({ key: present(collapseKeyOf(row)), collapsed: false })))
       const blockIds = opening.map((row) => row.blockId).filter((id): id is string => id !== null)
       let count: number
       try {
@@ -1487,7 +1485,7 @@ export function useOutlinerShortcuts(
       const focusedEditor = (() => {
         const a = document.activeElement
         if (!(a instanceof HTMLElement)) return null
-        if (!container!.contains(a)) return null
+        if (!present(container).contains(a)) return null
         return a.closest<HTMLElement>('.block-editor-input') ?? null
       })()
       // The focused row's ancestors, nearest first: a row that stays
@@ -1576,7 +1574,7 @@ export function useOutlinerShortcuts(
       // sidebar, etc. We allow body as a fallback so the user doesn't have
       // to be focused on a row for global gestures (toggle-all, hoist-up).
       const active = document.activeElement as Element | null
-      if (active && !container!.contains(active) && active !== document.body) return
+      if (active && !present(container).contains(active) && active !== document.body) return
 
       if (e.key === '.') {
         e.preventDefault()
@@ -1746,7 +1744,7 @@ export function useFocusKeeper(
       // Still connected AND still a row focusable: React can reuse a node
       // for a different element (the editor div becoming a pill's wrapper),
       // and focusing that does nothing.
-      if (r.el.isConnected && container!.contains(r.el) && r.el.matches(ROW_FOCUSABLE)) return r.el
+      if (r.el.isConnected && present(container).contains(r.el) && r.el.matches(ROW_FOCUSABLE)) return r.el
       const view = viewRef.current
       if (view.changed) {
         const left = view.left
@@ -1809,7 +1807,7 @@ export function useFocusKeeper(
       deliberateAt = Date.now()
     }
     function onKeyDownCapture(e: KeyboardEvent) {
-      if (!container!.contains(document.activeElement)) return
+      if (!present(container).contains(document.activeElement)) return
       // Escape is "stop editing". Any other key means a focus loss that
       // follows is the key's doing (Cmd+Shift+Backspace deleting the row), not the
       // click that came before it.
@@ -1827,7 +1825,7 @@ export function useFocusKeeper(
       const onBody = focusIsLost()
       const onOutsideButton =
         a !== null &&
-        !container!.contains(a) &&
+        !present(container).contains(a) &&
         (a.tagName === 'BUTTON' || a.getAttribute('role') === 'button') &&
         a.closest('.sidebar, .main-titlebar') !== null
       if (!onBody && !onOutsideButton) return
@@ -1839,13 +1837,13 @@ export function useFocusKeeper(
       if (typesCharacter(e) && e.key !== ' ') {
         if (keyboardOwnerOpen()) return
         const offer: { start?: () => Promise<void> } = {}
-        container!.dispatchEvent(new CustomEvent('aleph:start-row', { detail: offer }))
+        present(container).dispatchEvent(new CustomEvent('aleph:start-row', { detail: offer }))
         const start = offer.start
         if (start === undefined) return
         e.preventDefault()
         e.stopPropagation()
         const accepts = (editor: HTMLElement) =>
-          container!.contains(editor) && editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined
+          present(container).contains(editor) && editor.dataset.blockId !== undefined && editor.dataset.titleRow === undefined
         void typeHeldKeysInto(accepts, start, e.key).then(() => {
           const editor = document.activeElement as HTMLElement | null
           const blockId = editor !== null && accepts(editor) ? editor.dataset.blockId : undefined

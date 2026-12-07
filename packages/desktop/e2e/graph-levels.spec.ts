@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const id = (n: number) => `cf000000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -68,15 +69,15 @@ test('a large first layout shows its summary first, names its progress, and ends
     let links = 0
     for (const e of scene.edges) {
       if (e.hidden) continue
-      const a = at.get(e.source)!
-      const b = at.get(e.target)!
+      const a = present(at.get(e.source))
+      const b = present(at.get(e.target))
       linkSum += Math.hypot(a.x - b.x, a.y - b.y)
       links++
     }
     let pairSum = 0
     for (let k = 0; k < 5_000; k++) {
-      const a = blocks[Math.floor(rand() * blocks.length)]!
-      const b = blocks[Math.floor(rand() * blocks.length)]!
+      const a = present(blocks[Math.floor(rand() * blocks.length)])
+      const b = present(blocks[Math.floor(rand() * blocks.length)])
       pairSum += Math.hypot(a.x - b.x, a.y - b.y)
     }
     expect(linkSum / links).toBeLessThan(0.25 * (pairSum / 5_000))
@@ -115,14 +116,14 @@ test('a switch flipped during the levels lays out every node it shows, and the l
     expect(scene.nodes.length).toBe(N + 1)
     expect(scene.nodes.every(n => !n.hidden && Number.isFinite(n.x) && Number.isFinite(n.y))).toBe(true)
     // The tag stands among its blocks, not on the seed's disc.
-    const tag = scene.nodes.find(n => n.kind === 'tag')!
+    const tag = present(scene.nodes.find(n => n.kind === 'tag'))
     const tagged = scene.nodes.filter(n => n.kind === 'block' && n.tag === 't')
     const mean = tagged.reduce((a, n) => a + Math.hypot(n.x - tag.x, n.y - tag.y), 0) / tagged.length
     const blocks = scene.nodes.filter(n => n.kind === 'block')
     let spread = 0
     for (let k = 0; k < 2_000; k++) {
-      const a = blocks[Math.floor(rand() * blocks.length)]!
-      const b = blocks[Math.floor(rand() * blocks.length)]!
+      const a = present(blocks[Math.floor(rand() * blocks.length)])
+      const b = present(blocks[Math.floor(rand() * blocks.length)])
       spread += Math.hypot(a.x - b.x, a.y - b.y)
     }
     expect(mean).toBeLessThan(spread / 2_000)

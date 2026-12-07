@@ -17,7 +17,7 @@ self.onmessage = (event: MessageEvent<Ask>) => {
   const { seq, sites, floor, targets, known, zoom } = event.data
   const list: LabelSite[] = []
   for (let i = 0; i < sites.length; i += 5) {
-    list.push({ x: sites[i]!, y: sites[i + 1]!, r: sites[i + 2]!, width: sites[i + 3]!, lines: sites[i + 4]! })
+    list.push({ x: Number(sites[i]), y: Number(sites[i + 1]), r: Number(sites[i + 2]), width: Number(sites[i + 3]), lines: Number(sites[i + 4]) })
   }
   const zooms = labelZooms(list, floor, targets)
   const needs = Int32Array.from(labelNeeds(list, known, floor, targets, zoom))

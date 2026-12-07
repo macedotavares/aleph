@@ -20,6 +20,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { waitForGraph, zoomTo } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-22 Sun 09:00]'
 const id = (n: number) => `gg000000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -39,7 +40,8 @@ async function grain(page: Page, png: Buffer): Promise<number> {
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = canvas.getContext('2d')
+    if (g === null) throw new Error('no 2d context')
     g.drawImage(bitmap, 0, 0)
     const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
     let sum = 0
@@ -47,7 +49,7 @@ async function grain(page: Page, png: Buffer): Promise<number> {
     for (let y = 0; y < bitmap.height; y++) {
       for (let x = 1; x < bitmap.width; x++) {
         const i = (y * bitmap.width + x) * 4
-        for (let c = 0; c < 3; c++) sum += Math.abs(d[i + c]! - d[i + c - 4]!)
+        for (let c = 0; c < 3; c++) sum += Math.abs((d[i + c] ?? 0) - (d[i + c - 4] ?? 0))
         n++
       }
     }
@@ -81,7 +83,7 @@ async function pauseInFade(page: Page, which: 'view' | 'first build', at = 100):
 
 /** The panel's glass, its rows hidden, and the scene under it with the panel gone. */
 async function panel(page: Page): Promise<{ glass: number; scene: number }> {
-  const box = (await page.locator('.graph-controls').boundingBox())!
+  const box = present((await page.locator('.graph-controls').boundingBox()))
   const clip = { x: box.x + 8, y: box.y + 8, width: box.width - 16, height: Math.min(box.height - 16, 200) }
   await probeCss(page, '.graph-controls > * { visibility: hidden !important; }')
   await page.waitForTimeout(50)
