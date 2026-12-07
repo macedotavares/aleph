@@ -18,8 +18,10 @@
 
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { wallTime } from '@aleph/shared'
-import { olderLineage, type Lineage } from './lineage.js'
+import { CLOUD_ONLY_CODE, ONLINE_ONLY_CODE, wallTime } from '@aleph/shared'
+import { readText } from '../workspace-files.js'
+import { askAway, cloudPlaceholder, onlineOnlyFile } from '../workspace-folder.js'
+import { lineageOf, olderLineage, type Lineage } from './lineage.js'
 import type { Tenure } from './role.js'
 
 const ALEPH_DIR = '.aleph'
@@ -120,6 +122,19 @@ export interface BaseManifest {
  * whole and how many it names (null while its manifest has not come); else none.
  */
 export type BaseState = { kind: 'whole'; manifest: BaseManifest } | { kind: 'arriving'; here: number; total: number | null } | { kind: 'none' }
+
+/** Files a sync service keeps online only, each with the code it was met with (#1392). */
+type AwayFiles = Array<[file: string, code: string]>
+
+/**
+ * One base as it stands (#1392): whole, every pack on disk and downloaded; kept, every pack on disk or kept online
+ * only; else arriving. Each with the files it found kept online only.
+ */
+type Found = (
+  | { kind: 'whole'; manifest: BaseManifest }
+  | { kind: 'kept'; manifest: BaseManifest; here: number; total: number }
+  | { kind: 'arriving'; here: number; total: number | null }
+) & { away: AwayFiles }
 
 /** A device's log file, by its day. */
 export interface LogFile {
@@ -318,7 +333,8 @@ export class DocumentFolder {
   /**
    * The base a computer joins (`baseState`'s whole one), or null: a base whose
    * packs have not all arrived reads as none. With `lineage`, that lineage's
-   * newest whole base: the writer's upkeep counts its own.
+   * newest base, whole or kept: the writer's upkeep counts its own, also when a
+   * sync service keeps its packs online only (#1392).
    */
   latestBase(lineage?: Lineage): BaseManifest | null {
     if (lineage === undefined) {
@@ -327,7 +343,7 @@ export class DocumentFolder {
     }
     for (const v of this.versions()) {
       const found = this.baseFound(v)
-      if (found.kind === 'whole' && found.manifest.seed === lineage.seed) return found.manifest
+      if ((found.kind === 'whole' || found.kind === 'kept') && found.manifest.seed === lineage.seed) return found.manifest
     }
     return null
   }
@@ -340,20 +356,37 @@ export class DocumentFolder {
    * lineage, from before they were written, reads as not whole; the writer
    * writes a new base at its next upkeep. Of the whole ones, the newest of
    * the oldest lineage (#1378): the workspace's, which a computer seeded
-   * apart joins.
+   * apart joins. With none whole, the oldest lineage's base kept online only
+   * reads as arriving, counting the packs downloaded (#1392); else the newest
+   * one arriving. Nothing here asks for a file.
    */
   baseState(): BaseState {
     let whole: BaseManifest | null = null
+    let kept: Extract<Found, { kind: 'kept' }> | null = null
     let arriving: BaseState | null = null
     for (const v of this.versions()) {
       const found = this.baseFound(v)
+      // Newest first: a version replaces the one held only when its lineage is older.
       if (found.kind === 'whole') {
-        // Newest first: a version replaces the one held only when its lineage is older.
         if (whole === null || olderBase(found.manifest, whole)) whole = found.manifest
-      } else arriving ??= found
+      } else if (found.kind === 'kept') {
+        if (kept === null || olderBase(found.manifest, kept.manifest)) kept = found
+      } else arriving ??= { kind: 'arriving', here: found.here, total: found.total }
     }
     if (whole !== null) return { kind: 'whole', manifest: whole }
+    if (kept !== null) return { kind: 'arriving', here: kept.here, total: kept.total }
     return arriving ?? { kind: 'none' }
+  }
+
+  /** Each base not whole whose lineage is older than `mine`, or unknown, or any with `mine` null, asked for where a sync service keeps its files online only (#1392). */
+  askForBases(mine: Lineage | null): void {
+    for (const v of this.versions()) {
+      const found = this.baseFound(v)
+      if (found.kind === 'whole') continue
+      const theirs = found.kind === 'kept' ? lineageOf(found.manifest) : null
+      if (mine !== null && theirs !== null && !olderLineage(theirs, mine)) continue
+      for (const [file, code] of found.away) askAway(file, code)
+    }
   }
 
   /** The bases' versions, newest first, partials left out. */
@@ -367,27 +400,39 @@ export class DocumentFolder {
     }
   }
 
-  /** One base, whole or still arriving. */
-  private baseFound(version: string): Exclude<BaseState, { kind: 'none' }> {
-    let manifest: BaseManifest | null = null
-    try {
-      manifest = JSON.parse(readFileSync(join(this.documentDir, version, 'manifest.json'), 'utf8')) as BaseManifest
-    } catch (err) {
-      // why: a base's manifest is written before the base takes its name, so one missing is a sync still arriving; a manifest that won't parse is printed.
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] the manifest of base ${version} could not be read:`, err)
-    }
+  /** One base, whole, kept online only, or still arriving (`Found`). */
+  private baseFound(version: string): Found {
+    const away: AwayFiles = []
+    const manifest = this.manifestOf(version, away)
     const sizes = manifest !== null && Array.isArray(manifest.sizes) && manifest.sizes.length === manifest.packs ? manifest.sizes : null
     let here = 0
     for (let p = 0; p < (manifest?.packs ?? 0); p++) {
-      try {
-        if (statSync(this.packPath(version, p)).size === sizes?.[p]) here++
-      } catch (err) {
-        // why: a pack missing is one still arriving; any other failure is printed, since the base then reads as not whole.
-        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.error(`[document] pack ${String(p)} of base ${version} could not be read:`, err)
-      }
+      const path = this.packPath(version, p)
+      const got = packFound(path, sizes?.[p])
+      if (got === true) here++
+      else if (got !== false) away.push([path, got])
     }
-    if (manifest !== null && sizes !== null && namesLineage(manifest) && here === manifest.packs) return { kind: 'whole', manifest }
-    return { kind: 'arriving', here, total: manifest?.packs ?? null }
+    if (manifest !== null && sizes !== null && namesLineage(manifest)) {
+      if (here === manifest.packs) return { kind: 'whole', manifest, away }
+      if (here + away.length === manifest.packs) return { kind: 'kept', manifest, here, total: manifest.packs, away }
+    }
+    return { kind: 'arriving', here, total: manifest?.packs ?? null, away }
+  }
+
+  /** A base's manifest, through `readText` (#1392): one kept online only joins `away`, and `readText` has asked for it. */
+  private manifestOf(version: string, away: AwayFiles): BaseManifest | null {
+    const read = readText(this.folder, join('document', version, 'manifest.json'))
+    if (read.kind === 'away') away.push([join(this.documentDir, version, 'manifest.json'), read.code])
+    // A base's manifest is written before the base takes its name, so one missing is a sync still arriving.
+    if (read.kind === 'unreadable') console.error(`[document] the manifest of base ${version} could not be read:`, read.error)
+    if (read.kind !== 'text') return null
+    try {
+      return JSON.parse(read.text) as BaseManifest
+    } catch (err) {
+      // why: a manifest that won't parse is printed, and its base reads as arriving.
+      console.error(`[document] the manifest of base ${version} could not be read:`, err)
+      return null
+    }
   }
 
   private packPath(version: string, pack: number): string {
@@ -416,7 +461,8 @@ export class DocumentFolder {
   /**
    * The base complete: its manifest written, it takes its name, and the
    * others go, partials too, but for a whole base of an older lineage
-   * (#1378): the workspace's, which a computer seeded apart joins.
+   * (#1378): the workspace's, which a computer seeded apart joins; one a
+   * sync service keeps online only is kept too (#1392).
    */
   finishBase(manifest: BaseManifest): void {
     const partial = join(this.documentDir, `${manifest.version}.partial`)
@@ -426,7 +472,7 @@ export class DocumentFolder {
       if (v === manifest.version) continue
       if (!v.endsWith('.partial') && !v.startsWith('.')) {
         const found = this.baseFound(v)
-        if (found.kind === 'whole' && olderBase(found.manifest, manifest)) continue
+        if ((found.kind === 'whole' || found.kind === 'kept') && olderBase(found.manifest, manifest)) continue
       }
       rmSync(join(this.documentDir, v), { recursive: true, force: true })
     }
@@ -450,6 +496,24 @@ export class DocumentFolder {
     if (!existsSync(path)) throw new Error(`pack ${String(pack)} of base ${manifest.version} is missing`)
     return decodeRecords(readFileSync(path))
   }
+}
+
+/**
+ * A pack of a base as it stands (#1392): true on disk at `size` and downloaded; the code of one a sync service keeps
+ * online only (a placeholder of macOS 13, or a dataless file at its size); false when missing or not yet at its size.
+ */
+function packFound(path: string, size: number | undefined): boolean | string {
+  let st
+  try {
+    st = statSync(path, { throwIfNoEntry: false })
+  } catch (err) {
+    // why: a pack whose size won't read is printed, since the base then reads as not whole.
+    console.error(`[document] ${path} could not be read:`, err)
+    return false
+  }
+  if (st === undefined) return existsSync(cloudPlaceholder(path)) ? CLOUD_ONLY_CODE : false
+  if (st.size !== size) return false
+  return st.size > 0 && st.blocks === 0 && onlineOnlyFile(path) ? ONLINE_ONLY_CODE : true
 }
 
 /** Whether a manifest names its lineage (#1378): one from before lineages reads as not whole. */

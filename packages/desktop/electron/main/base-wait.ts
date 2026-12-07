@@ -24,7 +24,11 @@ export function baseComing(dir: string, folder: string, device: string): BaseCom
     const probe = new DocumentFolder(folder, device)
     const state = probe.baseState()
     if (state.kind === 'whole') return { kind: 'whole' }
-    if (state.kind === 'arriving') return { kind: 'arriving', here: state.here, total: state.total }
+    if (state.kind === 'arriving') {
+      // A base a sync service keeps online only, asked for (#1392).
+      probe.askForBases(null)
+      return { kind: 'arriving', here: state.here, total: state.total }
+    }
     return probe.others().some((d) => probe.readDevice(d)?.kind !== 'phone') ? { kind: 'devices' } : { kind: 'none' }
   } catch (err) {
     // why: a probe that only decides whether the open waits; anything unreadable opens at once, as before the wait.
