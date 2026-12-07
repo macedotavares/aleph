@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { addPropertyValue, getBlockProperties } from './blocks.js'
+import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { updatePropertyDefinition } from './property-definitions.js'
 import { fieldsTakingNode } from './field-mentions.js'
 

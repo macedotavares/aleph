@@ -4830,6 +4830,23 @@
       "count": 1
     }
   },
+  "packages/desktop/electron/main/services/block-properties.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 1
+    },
+    "aleph/no-sql-interpolation": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
   "packages/desktop/electron/main/services/block-search.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
@@ -4849,7 +4866,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
@@ -4860,29 +4877,26 @@
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
     },
-    "aleph/no-sql-interpolation": {
-      "count": 1
-    },
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 3
+      "count": 2
     },
     "max-params": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/no-collapsible-if": {
       "count": 2
     },
     "sonarjs/no-duplicate-string": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/desktop/electron/main/services/calendar-blocks.ts": {

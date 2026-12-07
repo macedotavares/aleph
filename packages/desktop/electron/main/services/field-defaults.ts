@@ -11,7 +11,7 @@ import { formatDateValue, picksNodes, readValuesMode, resolveSystemVariable, sys
 import type { Ctx } from './context.js'
 import { nowMs } from './context.js'
 import { statement } from '../db/statements.js'
-import { addPropertyValue } from './blocks.js'
+import { addPropertyValue } from './block-properties.js'
 import { setDatePropertyValue } from './date-values.js'
 import { effectiveFieldIds } from './tag-lineage.js'
 import { fieldRowId } from './tag-fields.js'

@@ -16,23 +16,18 @@ import { loadWorkspace } from '../org-sync/load.js'
 import { renderFolder, serializeWorkspace } from '../org-sync/sync.js'
 import { saveFolder, writeFolderText } from '../org-sync/test-support.js'
 import {
-  addPropertyValue,
   addTag,
   addTagProperty,
   createBlock,
-  getBlockProperties,
   getTagSchema,
-  hideBlockField,
-  unhideBlockField,
-  removePropertyValue,
   removeSchemaProperty,
   removeTag,
   removeTagProperty,
   reorderTagProperties,
-  showBlockField,
   syncTagTemplate,
   updateBlock,
 } from './blocks.js'
+import { addPropertyValue, getBlockProperties, hideBlockField, unhideBlockField, removePropertyValue, showBlockField } from './block-properties.js'
 import { deletePropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import type { Ctx } from './context.js'
 import { fieldRowId } from './tag-fields.js'

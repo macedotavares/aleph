@@ -11,7 +11,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
 import { LIBRARY_BLOCK_ID, type WorkspaceOp } from '@aleph/shared'
-import { getBlockProperties } from './blocks.js'
+import { getBlockProperties } from './block-properties.js'
 import { addFieldValue, applyOp } from './workspace-ops.js'
 
 const STAMP = '[2026-11-24 Tue 09:00]'

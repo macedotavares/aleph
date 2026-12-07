@@ -7,7 +7,8 @@
 // the backlog's tool, a connection) goes through here.
 
 import type { PropertyValue } from '@aleph/shared'
-import { addPropertyValue, createBlock } from './blocks.js'
+import { createBlock } from './blocks.js'
+import { addPropertyValue } from './block-properties.js'
 import type { Ctx } from './context.js'
 import { setDatePropertyValue } from './date-values.js'
 

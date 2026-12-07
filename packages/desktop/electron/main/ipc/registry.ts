@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as blockProperties from '../services/block-properties.js'
 import * as typedFieldRows from '../services/typed-field-rows.js'
 import * as propertyDefinitions from '../services/property-definitions.js'
 import * as blockSearch from '../services/block-search.js'
@@ -181,7 +182,7 @@ const UNCHECKED: Record<string, Handler> = {
     blocks.reorderTagProperties(c, a(x, 'tag'), a(x, 'orderedPropertyIds')),
   get_missing_required_props: (c, x) =>
     blocks.getMissingRequiredProps(c, a(x, 'blockId'), a(x, 'tag')),
-  get_block_properties: (c, x) => blocks.getBlockProperties(c, a(x, 'blockId')),
+  get_block_properties: (c, x) => blockProperties.getBlockProperties(c, a(x, 'blockId')),
   // The named sections under a block's Properties (inverse relations).
   get_inverse_relations: (c, x) => entriesWindow.readInverseRelationsKept(c, a(x, 'blockId'), a(x, 'limit'), (x as { withMade?: boolean }).withMade === true),
   get_related: (c, x) => related.getRelated(c, a(x, 'blockId')),
@@ -192,7 +193,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_trail: (c, x) => trailKeep.getTrail(c, a(x, 'id')),
   get_kept_trails: (c, x) => trailKeep.getKeptTrails(c, a(x, 'from'), a(x, 'to')),
   add_property_value: (c, x) =>
-    blocks.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a<string | undefined>(x, 'id')),
+    blockProperties.addPropertyValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a<string | undefined>(x, 'id')),
   set_date_property_value: (c, x) =>
     dateValues.setDatePropertyValue(c, a(x, 'valueId'), a(x, 'value'), a<string | undefined>(x, 'repeat')),
   // Whether a tick can happen on a block, so its Date values offer a repeat (DT4).
@@ -202,15 +203,15 @@ const UNCHECKED: Record<string, Handler> = {
   remove_property_value: (c, x) => valueRemoval.removeValue(c, a(x, 'valueId'), a<boolean | undefined>(x, 'trashNode') === true),
   restore_removed_value: (c, x) =>
     valueRemoval.restoreRemovedValue(c, a(x, 'field'), a(x, 'value'), a(x, 'refBlockId'), a(x, 'trashed')),
-  hide_block_field: (c, x) => blocks.hideBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
-  show_block_field: (c, x) => blocks.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
-  unhide_block_field: (c, x) => blocks.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt')),
+  hide_block_field: (c, x) => blockProperties.hideBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
+  show_block_field: (c, x) => blockProperties.showBlockField(c, a(x, 'blockId'), a(x, 'propertyId')),
+  unhide_block_field: (c, x) => blockProperties.unhideBlockField(c, a<HiddenBlockField>(x, 'receipt')),
   reorder_property_values: (c, x) =>
-    blocks.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')),
+    blockProperties.reorderPropertyValues(c, a(x, 'propertyId'), a(x, 'valueIds')),
   get_block_row: (c, x) => resultRows.getBlockRow(c, a(x, 'blockId')),
   get_property_value_counts: (c, x) => search.getPropertyValueCounts(c, a(x, 'propertyId')),
   get_property_value_suggestions: (c, x) =>
-    blocks.getPropertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),
+    blockProperties.getPropertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),
   create_property_definition: (c, x) =>
     propertyDefinitions.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
   update_property_definition: (c, x) =>

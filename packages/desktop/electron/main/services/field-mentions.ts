@@ -4,7 +4,7 @@
 
 import { OPTIONS_KIND, effectiveValuesMode, picksNodes } from '@aleph/shared'
 import type { Ctx } from './context.js'
-import { getBlockProperties } from './blocks.js'
+import { getBlockProperties } from './block-properties.js'
 import { executeSearchQuery } from './search.js'
 import { getSearchQuery } from './search-queries.js'
 import { statement } from '../db/statements.js'

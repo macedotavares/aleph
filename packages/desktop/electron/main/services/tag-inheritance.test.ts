@@ -11,16 +11,15 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import {
-  addPropertyValue,
   addTag,
   deleteTag,
-  getBlockProperties,
   getMissingRequiredProps,
   getTagFieldIds,
   getTagUsage,
   removeTag,
   syncTagTemplate,
 } from './blocks.js'
+import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { readTaggedWindow } from './tagged-window.js'
 import type { Ctx } from './context.js'
 import { batchTaggedCounts, getBlockReferences } from './placements.js'

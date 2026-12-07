@@ -13,16 +13,15 @@ import { flattenOrgLabel } from '@aleph/org'
 import { generateKeyBetween, LIBRARY_BLOCK_ID, NO_VIEW, picksNodes, type At, type FieldValue, type WorkspaceOp } from '@aleph/shared'
 import type { Ctx } from './context.js'
 import {
-  addPropertyValue,
   addTag,
   addTagProperty,
   createBlock,
-  removePropertyValue,
   removeTag,
   setBlockNote,
   setTaskState,
   updateBlock,
 } from './blocks.js'
+import { addPropertyValue, removePropertyValue } from './block-properties.js'
 import { createPropertyDefinition, getOptionsContainer, getPropertyDefinitions, updatePropertyDefinition } from './property-definitions.js'
 import { deleteRendering } from './delete-rendering.js'
 import { movePlacement } from './placements.js'

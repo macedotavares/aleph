@@ -10,23 +10,19 @@ import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { newBlockId, type WorkspaceOp } from '@aleph/shared'
 import {
-  addPropertyValue,
   addTag,
   addTagProperty,
   createBlock,
-  getBlockProperties,
   findOrCreateTagBlock,
-  hideBlockField,
-  reorderPropertyValues,
   removeTag,
   reorderTagProperties,
   setTaskState,
-  unhideBlockField,
   setBlockNote,
   updateBlock,
   putTagBackOnBlocks,
   removeTagFromBlocks,
 } from '../electron/main/services/blocks.js'
+import { addPropertyValue, getBlockProperties, hideBlockField, reorderPropertyValues, unhideBlockField } from '../electron/main/services/block-properties.js'
 import { bindTypedFieldRow, unbindTypedFieldRow } from '../electron/main/services/typed-field-rows.js'
 import { createPropertyDefinition, updatePropertyDefinition, deletePropertyDefinition } from '../electron/main/services/property-definitions.js'
 import { createLinkTarget, linkUnlinkedMention } from '../electron/main/services/mention-links.js'

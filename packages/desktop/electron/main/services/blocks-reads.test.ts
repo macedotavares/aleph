@@ -11,17 +11,8 @@ import { DIRECTOR, FILM, NOTE_TAG, PERSON, PROJECT, SOURCE, STATUS, STEP, valueB
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import {
-  addPropertyValue,
-  addTag,
-  createBlock,
-  existingBlocks,
-  findPropertyOwner,
-  getPlacementCount,
-  getPropertyValueSuggestions,
-  getTagsWithProperties,
-  searchTags,
-} from './blocks.js'
+import { addTag, createBlock, existingBlocks, findPropertyOwner, getPlacementCount, getTagsWithProperties, searchTags } from './blocks.js'
+import { addPropertyValue, getPropertyValueSuggestions } from './block-properties.js'
 import { getBlockRow } from './result-rows.js'
 import { trashBlock } from './trash.js'
 

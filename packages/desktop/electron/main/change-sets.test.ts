@@ -51,10 +51,7 @@ import {
   addTag,
   addTagProperty,
   createBlock,
-  getBlockProperties,
   getOrCreateDate,
-  addPropertyValue,
-  removePropertyValue,
   removeTag,
   removeTagProperty,
   renameTag,
@@ -64,6 +61,7 @@ import {
   updateBlock,
   updateTagPropertyRequired,
 } from './services/blocks.js'
+import { getBlockProperties, addPropertyValue, removePropertyValue } from './services/block-properties.js'
 import { getPropertyDefinitions, updatePropertyDefinition } from './services/property-definitions.js'
 import { readTaggedWindow } from './services/tagged-window.js'
 import { getBlockReferences, getChildrenOf, getInverseRelations, movePlacement } from './services/placements.js'

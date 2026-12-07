@@ -21,16 +21,15 @@ import {
   addTag,
   addTagProperty,
   deleteTag,
-  getBlockProperties,
   getTagUsage,
   putTagBackOnBlocks,
   putTagBackSteps,
-  removePropertyValue,
   removeTag,
   removeTagFromBlocks,
   removeTagFromBlocksSteps,
   setTaskState,
 } from './blocks.js'
+import { getBlockProperties, removePropertyValue } from './block-properties.js'
 import { deleteRendering } from './delete-rendering.js'
 import { settleDayRows } from './day-rows.js'
 import { settleGraph } from './graph-kept.js'

@@ -16,7 +16,8 @@ import { LIBRARY_BLOCK_ID, type FieldAddress, type PropertyValue, type RebindTex
 import type { Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { inFieldSql } from './node-places.js'
-import { addPropertyValue, rebindPropertyValueRef, removePropertyValue, updateBlock } from './blocks.js'
+import { updateBlock } from './blocks.js'
+import { addPropertyValue, rebindPropertyValueRef, removePropertyValue } from './block-properties.js'
 import { fileInLibrary } from './library-filing.js'
 import { restoreBlock, trashBlock } from './trash.js'
 
