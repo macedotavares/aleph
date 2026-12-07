@@ -21,7 +21,7 @@
 import { LIBRARY_BLOCK_ID, formatViewWhere, parseViewWhere, type ChangeSet, type FilterNode } from '@aleph/shared'
 import type { Ctx, LibraryFilterPort } from './context.js'
 import { statement } from '../db/statements.js'
-import { countChildRows } from './placements.js'
+import { countChildRows } from './child-rows.js'
 import { compileQuery, matchBlocks, retestBlocks, type CompiledQuery } from './search.js'
 import type { WholeRuns } from './search-kept.js'
 import { getBlockView } from './views.js'

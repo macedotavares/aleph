@@ -39,10 +39,10 @@ import { readChildrenWindow, readListWindows } from './services/list-window.js'
 import {
   createPlacement,
   getBlockReferences,
-  getChildren,
   getInverseRelations,
   movePlacement,
 } from './services/placements.js'
+import { getChildren } from './services/child-rows.js'
 import { isClonePlacement } from './services/complete-rows.js'
 import { compileQuery, executeSearchQuery, retestBlocks } from './services/search.js'
 import { madeUnder } from './services/outline-edit.js'

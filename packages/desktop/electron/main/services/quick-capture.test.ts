@@ -17,7 +17,7 @@ import { DAYS_BLOCK_ID, newCaptureDraft, type CaptureDraft } from '@aleph/shared
 import { getBlock } from './block-reads.js'
 import { getOrCreateDate, getOrCreateToday, peekToday } from './calendar-dates.js'
 import { getBlockTags } from './tag-blocks.js'
-import { getChildren } from './placements.js'
+import { getChildren } from './child-rows.js'
 import { fileCapture, type CaptureLanding } from './quick-capture.js'
 import { trashBlock } from './trash.js'
 

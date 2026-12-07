@@ -17,7 +17,7 @@ import { LIBRARY_BLOCK_ID, type BlockView, type BlockWithPlacement, type Childre
 import type { Ctx, KeptOrder } from './context.js'
 import { statement } from '../db/statements.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
-import { childRowsIn, countChildRows, countChildRowsUpTo, type ChildRowsWindow } from './placements.js'
+import { childRowsIn, countChildRows, countChildRowsUpTo, type ChildRowsWindow } from './child-rows.js'
 import { finishRows } from './complete-rows.js'
 import { attachRowFacts } from './row-facts.js'
 import { attachViews, getBlockView, placeInView, placeWindowInView, viewDetails } from './views.js'

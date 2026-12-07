@@ -26,7 +26,7 @@ import { LIST_FIRST_WINDOW, OPTIONS_KIND, type BlockView, type ChangeSet } from 
 import { statement } from '../db/statements.js'
 import type { Ctx, KeptOrder, ListsPort } from './context.js'
 import { libraryOrphans, libraryOrphansAmong } from './library-filing.js'
-import { childOrderRows, countChildRows, type OrderRow } from './placements.js'
+import { childOrderRows, countChildRows, type OrderRow } from './child-rows.js'
 import { getBlockView, viewOrder, type ViewKey } from './views.js'
 
 /** Rows kept across every list, at most: the lists asked least lately go first. */

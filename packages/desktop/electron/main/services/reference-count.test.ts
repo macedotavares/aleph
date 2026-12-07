@@ -12,7 +12,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { getReferenceCount } from './block-reads.js'
 import type { Ctx } from './context.js'
-import { getChildren } from './placements.js'
+import { getChildren } from './child-rows.js'
 import { trashBlock } from './trash.js'
 import { withIndex } from '../../../test-support/with-index.js'
 

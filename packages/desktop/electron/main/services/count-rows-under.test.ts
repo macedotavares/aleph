@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import type { Ctx } from './context.js'
-import { countRowsUnder } from './placements.js'
+import { countRowsUnder } from './child-rows.js'
 import { trashBlock } from './trash.js'
 
 const STAMP = '[2026-10-20 Tue 09:00]'

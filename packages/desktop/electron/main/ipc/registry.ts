@@ -28,6 +28,7 @@ import * as takeAway from '../services/take-away.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
+import * as childRows from '../services/child-rows.js'
 import * as completeRows from '../services/complete-rows.js'
 import * as breadcrumbs from '../services/breadcrumbs.js'
 import * as listWindow from '../services/list-window.js'
@@ -160,7 +161,7 @@ const UNCHECKED: Record<string, Handler> = {
   set_own_tag_role: (c, x) => ownRoles.setOwnTagRole(c, a<OwnTagRole>(x, 'role'), a<string | null>(x, 'tagId')),
   get_tag_child_tag: (c, x) => tagChildren.getTagChildTag(c, a(x, 'tagId')),
   set_tag_child_tag: (c, x) => tagChildren.setTagChildTag(c, a(x, 'tagId'), a<string | null>(x, 'childId')),
-  child_places: (c, x) => placements.childPlaces(c, a(x, 'parentId')),
+  child_places: (c, x) => childRows.childPlaces(c, a(x, 'parentId')),
   // What a row made under each block takes from its tags, read ahead for
   // Enter, a paste and a Duplicate at the key (P4): null where it takes nothing.
   made_under: (c, x) => Object.fromEntries(a<string[]>(x, 'ids').map(id => [id, outlineEdit.madeUnder(c, id)])),
@@ -247,9 +248,9 @@ const UNCHECKED: Record<string, Handler> = {
   is_calendar_block: (c, x) => calendarBlocks.isCalendarBlock(c.db, a(x, 'blockId')),
 
   // --- placements -----------------------------------------------------------
-  get_children: (c, x) => placements.getChildren(c, a(x, 'parentId')),
-  get_child_under: (c, x) => placements.getChildUnder(c, a(x, 'parentId'), a(x, 'blockId')),
-  get_children_of: (c, x) => placements.getChildrenOf(c, a(x, 'parentIds')),
+  get_children: (c, x) => childRows.getChildren(c, a(x, 'parentId')),
+  get_child_under: (c, x) => childRows.getChildUnder(c, a(x, 'parentId'), a(x, 'blockId')),
+  get_children_of: (c, x) => childRows.getChildrenOf(c, a(x, 'parentIds')),
   read_children_windows: (c, x) => listWindow.readListWindows(c, a(x, 'reads')),
   hold_filter_row: (c, x) => listFilter.holdFilterRow(c, a(x, 'list'), a(x, 'row')),
   // A connection's step undone or redone (docs/plans/mcp-and-api.md): an
@@ -263,8 +264,8 @@ const UNCHECKED: Record<string, Handler> = {
   // The Map's pins (docs/plans/map-section.md, part 2): all, or those a change set named.
   map_pins: (c, x) => placePins.readPins(c, (x as { ids?: string[] } | undefined)?.ids),
   set_place_quiet: (c, x) => places.setPlaceQuiet(c, a(x, 'id'), a(x, 'quiet')),
-  placements_under: (c, x) => placements.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
-  count_rows_under: (c, x) => placements.countRowsUnder(c, a(x, 'blockIds')),
+  placements_under: (c, x) => childRows.placementsUnder(c, a(x, 'rootId'), a(x, 'placementIds')),
+  count_rows_under: (c, x) => childRows.countRowsUnder(c, a(x, 'blockIds')),
   create_placement: (c, x) =>
     placements.createPlacement(c, a(x, 'blockId'), a(x, 'parentId'), a(x, 'position'), { isReference: a(x, 'isReference'), placementId: a(x, 'placementId') }),
   // A gesture's move fills a field from the row above, and its undo takes

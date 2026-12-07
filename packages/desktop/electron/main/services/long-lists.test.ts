@@ -14,7 +14,7 @@ import { generateKeyBetween, TAGS_BLOCK_ID } from '@aleph/shared'
 import { openDatabase } from '../db/index.js'
 import type { Ctx } from './context.js'
 import { deleteTag } from './tag-edits.js'
-import { getChildren } from './placements.js'
+import { getChildren } from './child-rows.js'
 
 /** Past SQLite's 32,766 parameters. */
 const ROWS = 33_000

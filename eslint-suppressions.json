@@ -4939,6 +4939,20 @@
       "count": 1
     }
   },
+  "packages/desktop/electron/main/services/child-rows.ts": {
+    "@typescript-eslint/array-type": {
+      "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "@typescript-eslint/restrict-template-expressions": {
+      "count": 2
+    },
+    "aleph/no-sql-interpolation": {
+      "count": 3
+    }
+  },
   "packages/desktop/electron/main/services/clippings.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
@@ -5823,10 +5837,10 @@
   },
   "packages/desktop/electron/main/services/placements.ts": {
     "@typescript-eslint/array-type": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
+      "count": 3
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 1
@@ -5834,11 +5848,8 @@
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 3
     },
-    "@typescript-eslint/restrict-template-expressions": {
-      "count": 2
-    },
     "aleph/no-sql-interpolation": {
-      "count": 4
+      "count": 1
     },
     "complexity": {
       "count": 1

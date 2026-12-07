@@ -16,7 +16,7 @@ import { DAYS_BLOCK_ID, PHONE_CAPTURES_DIR, type CaptureDraft, type PhoneCapture
 import { GRAPH_CHANGED_CHANNEL } from './ipc/graph-changed.js'
 import { readOrgFileState } from './org-file-state.js'
 import { updateBlock } from './services/block-edits.js'
-import { getChildren } from './services/placements.js'
+import { getChildren } from './services/child-rows.js'
 import { workspaceKey } from './workspace-index.js'
 import { createWorkspaceSession, type WorkspaceSession } from './workspace-session.js'
 import { sleep, waitUntil as until } from '../../test-support/session-waits.js'
