@@ -8958,12 +8958,6 @@
     }
   },
   "packages/desktop/src/lib/graph-local.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 35
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

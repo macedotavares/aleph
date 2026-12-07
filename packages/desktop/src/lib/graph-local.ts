@@ -56,22 +56,22 @@ export function localShape(shape: GraphShape, focus: number, depth: number, show
   const busy: number[] = []
   at[focus] = 0
   for (let w = 0; w < walk.length; w++) {
-    const i = walk[w]!
+    const i = Number(walk[w])
     if (i !== focus) {
       let shown = 0
-      for (let k = first[i]!; k < first[i + 1]!; k++) if (shows(neighbours[k]!)) shown++
+      for (let k = Number(first[i]); k < Number(first[i + 1]); k++) if (shows(Number(neighbours[k]))) shown++
       if (shown > BUSY_MOST) {
         busy.push(i)
         continue
       }
     }
-    if (steps[w]! >= depth) continue
-    for (let k = first[i]!; k < first[i + 1]!; k++) {
-      const j = neighbours[k]!
+    if (Number(steps[w]) >= depth) continue
+    for (let k = Number(first[i]); k < Number(first[i + 1]); k++) {
+      const j = Number(neighbours[k])
       if (at[j] !== -1 || !shows(j)) continue
       at[j] = walk.length
       walk.push(j)
-      steps.push(steps[w]! + 1)
+      steps.push(Number(steps[w]) + 1)
     }
   }
 
@@ -80,10 +80,10 @@ export function localShape(shape: GraphShape, focus: number, depth: number, show
   const whole = Int32Array.from(walk).sort()
   const hop = new Uint8Array(n)
   const walkAt = Int32Array.from(walk)
-  for (let k = 0; k < n; k++) at[whole[k]!] = k
-  const order = walkAt.map(i => at[i]!)
+  for (let k = 0; k < n; k++) at[Number(whole[k])] = k
+  const order = walkAt.map(i => Number(at[i]))
   walk.forEach((i, w) => {
-    hop[at[i]!] = steps[w]!
+    hop[Number(at[i])] = Number(steps[w])
   })
   const slots = new Int32Array(n)
   const indexOf = new Int32Array(shape.indexOf.length).fill(-1)
@@ -91,32 +91,32 @@ export function localShape(shape: GraphShape, focus: number, depth: number, show
   const tag = new Int32Array(n)
   const degree = new Int32Array(n)
   for (let k = 0; k < n; k++) {
-    const i = whole[k]!
-    slots[k] = shape.slots[i]!
-    indexOf[slots[k]!] = k
-    kind[k] = shape.kind[i]!
-    tag[k] = shape.tag[i]!
-    degree[k] = shape.degree[i]!
+    const i = Number(whole[k])
+    slots[k] = Number(shape.slots[i])
+    indexOf[Number(slots[k])] = k
+    kind[k] = Number(shape.kind[i])
+    tag[k] = Number(shape.tag[i])
+    degree[k] = Number(shape.degree[i])
   }
   const more = new Int32Array(n)
   for (const i of busy) {
     let left = 0
-    for (let k = first[i]!; k < first[i + 1]!; k++) {
-      const j = neighbours[k]!
+    for (let k = Number(first[i]); k < Number(first[i + 1]); k++) {
+      const j = Number(neighbours[k])
       if (at[j] === -1 && shows(j)) left++
     }
-    more[at[i]!] = left
+    more[Number(at[i])] = left
   }
 
   // Every edge between two nodes it holds, in the whole shape's order.
   const ends: number[] = []
   const kinds: number[] = []
   for (let e = 0; e < shape.source.length; e++) {
-    const a = at[shape.source[e]!]!
-    const b = at[shape.target[e]!]!
+    const a = Number(at[Number(shape.source[e])])
+    const b = Number(at[Number(shape.target[e])])
     if (a === -1 || b === -1) continue
     ends.push(a, b)
-    kinds.push(shape.edgeKind[e]!)
+    kinds.push(Number(shape.edgeKind[e]))
   }
   const { source, target } = edgeColumns(ends)
   const { firstNeighbour, neighbours: near } = adjacency(n, source, target)
@@ -135,7 +135,7 @@ export function localShape(shape: GraphShape, focus: number, depth: number, show
     firstNeighbour,
     neighbours: near,
     tags: shape.tags,
-    focus: at[focus]!,
+    focus: at[focus],
     whole,
     order,
     hop,
@@ -170,7 +170,7 @@ export function seedLocal(
   const known = new Uint8Array(n)
   const seeded = new Uint8Array(n)
   for (const i of local.order) {
-    const slot = local.slots[i]!
+    const slot = Number(local.slots[i])
     const was = prior(slot)
     seeded[i] = 1
     if (was !== null && Number.isFinite(was[0]) && Number.isFinite(was[1])) {
@@ -182,11 +182,11 @@ export function seedLocal(
     let sx = 0
     let sy = 0
     let count = 0
-    for (let k = local.firstNeighbour[i]!; k < local.firstNeighbour[i + 1]!; k++) {
-      const j = local.neighbours[k]!
+    for (let k = Number(local.firstNeighbour[i]); k < Number(local.firstNeighbour[i + 1]); k++) {
+      const j = Number(local.neighbours[k])
       if (seeded[j] === 0 || j === i) continue
-      sx += x[j]!
-      sy += y[j]!
+      sx += Number(x[j])
+      sy += Number(y[j])
       count++
     }
     if (count === 0) continue
