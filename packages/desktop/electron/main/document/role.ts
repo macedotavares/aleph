@@ -205,6 +205,8 @@ export interface RoleHooks {
   lineage(): Lineage | null
   /** The lineage of the base a computer joins, whole in the folder; null for none. */
   baseLineage(): Lineage | null
+  /** The version of the base this computer's document holds; null while it holds none (#1435). */
+  base(): string | null
 }
 
 /**
@@ -225,6 +227,8 @@ export class WriterRole {
   private handing: { since: number; versionsSince: number | null } | null = null
   /** Its files sealed while History's versions go: the tenure is open, and it writes nothing shared. */
   private sealed = false
+  /** Whether this computer wrote its file this session: from then on it keeps it current, alone too, to its close (#1435). */
+  private told = false
   /** The oldest lineage in the folder at the last read (#1378): a document of another is apart. */
   private oldest: Lineage | null = null
 
@@ -481,17 +485,27 @@ export class WriterRole {
     return false
   }
 
+  /** Whether this computer's document has a lineage and holds no base of it yet (#1435). */
+  private unbased(): boolean {
+    return this.hooks.lineage() !== null && this.hooks.base() === null
+  }
+
   /** This computer's file written, saying it runs (`seen` now, or 0 at its close); kept for later while it is alone. */
   private flushFile(seen = this.now()): void {
     this.mine.seen = seen
-    if (!this.shared()) {
+    // Alone, a computer writes its file only while its document holds no base, and keeps it current once written, to
+    // its close (#1435): one opening beside it reads it running, and its lineage stands until its base is written or it
+    // closes; at its close the file says so, its tenure ended.
+    if (!this.shared() && !this.unbased() && !this.told) {
       this.owed = true
       return
     }
     this.lastWrite = this.now()
     this.owed = false
+    this.told = true
     try {
       const l = this.hooks.lineage()
+      const base = this.hooks.base()
       this.folder.writeDevice({
         name: this.name,
         kind: 'desktop',
@@ -499,6 +513,7 @@ export class WriterRole {
         used: this.mine.used,
         writes: this.mine.writes,
         ...(l === null ? {} : { seed: l.seed, seededAt: l.at }),
+        ...(base === null ? {} : { base }),
       })
     } catch (err) {
       console.error('[role] the device file could not be written:', err)

@@ -37,7 +37,7 @@ import { settleTrashHeld } from '../services/trash-held.js'
 import { SETTINGS, SETTINGS_BY_TABLE, ownerOf } from './reader.js'
 import { Applier, DocumentSide, nameChanges, noNames, type Applied, type DocumentNames } from './applier.js'
 import { deviceIdentity, newPeer, type DeviceIdentity } from './device.js'
-import { DocumentFolder, PACK_BUCKETS, type BaseManifest, type DocumentRecord, type LogFile } from './folder.js'
+import { DocumentFolder, PACK_BUCKETS, type BaseManifest, type DeviceFile, type DocumentRecord, type LogFile } from './folder.js'
 import { foldRecords } from './fold-log.js'
 import { importBase } from './join-buckets.js'
 import { besideRejoin, rejoinBase, wasOf, type RejoinWas } from './rejoin.js'
@@ -251,13 +251,7 @@ export class WorkspaceDocument {
    */
   open(how: { intoIndex?: boolean; whole?: boolean } = {}): void {
     this.triggers.install()
-    try {
-      // Its part in the role (`role.ts`) kept as it stands.
-      const l = this.lineage()
-      this.folder.writeDevice({ ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: 'desktop', ...(l === null ? {} : { seed: l.seed, seededAt: l.at }) })
-    } catch (err) {
-      console.error('[document] the device file could not be written:', err)
-    }
+    this.writeFacts()
     if (this.store.meta('seeded') !== '1') {
       this.store.clearAll()
       this.store.setMeta('base', null)
@@ -272,7 +266,7 @@ export class WorkspaceDocument {
       this.seeding = { plan: seedPlan(this.db, this.reader, this.store.n), next: 0, peer: seedPeer(signature) }
       // The lineage is fixed as the seed begins (#1390): beside an older document this computer is apart from its first tick.
       this.store.setLineage({ seed: this.seeding.peer.toString(), at: this.now() })
-      this.publishLineage()
+      this.writeFacts()
       this.schedule()
     } else if (how.intoIndex === true) {
       this.intoIndex()
@@ -298,7 +292,6 @@ export class WorkspaceDocument {
     })
     this.store.setMeta('seeded', '1')
     this.store.setLineage({ seed: base.seed, at: base.seededAt })
-    this.publishLineage()
     const named = this.filesHeldWith(base.version)
     this.holdBase(base.version)
     if (named) this.sinceBase(based)
@@ -328,6 +321,7 @@ export class WorkspaceDocument {
   private holdBase(version: string): void {
     this.store.setMeta('base', version)
     this.store.setMeta('held', null)
+    this.writeFacts()
   }
 
   /**
@@ -346,6 +340,11 @@ export class WorkspaceDocument {
     const base = this.store.meta('base')
     const files = this.store.meta('held')
     return base === null || files === null ? null : { files, base }
+  }
+
+  /** The version of the base this document holds, wrote, joined or joined again; null while it holds none (#1435). */
+  heldBase(): string | null {
+    return this.closed ? null : this.store.meta('base')
   }
 
   /**
@@ -622,12 +621,16 @@ export class WorkspaceDocument {
     return seed === null ? null : { seed, at: Number(this.store.meta('seededAt') ?? 0) }
   }
 
-  /** The lineage named in the device file, for the other computers' role and rejoin. */
-  publishLineage(): void {
+  /** This computer's facts in its device file (#1378, #1435): its name, its document's lineage and the base it holds; what the role keeps there stays. */
+  private writeFacts(): void {
     const l = this.lineage()
-    if (l === null) return
+    const base = this.store.meta('base')
     try {
-      this.folder.writeDevice({ ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: 'desktop', seed: l.seed, seededAt: l.at })
+      const facts: DeviceFile = { ...this.folder.readDevice(this.identity.id), name: this.identity.name, kind: 'desktop' }
+      delete facts.seed
+      delete facts.seededAt
+      delete facts.base
+      this.folder.writeDevice({ ...facts, ...(l === null ? {} : { seed: l.seed, seededAt: l.at }), ...(base === null ? {} : { base }) })
     } catch (err) {
       console.error('[document] the device file could not be written:', err)
     }
@@ -998,7 +1001,7 @@ export class WorkspaceDocument {
   /** A rejoin landed (#1378): the old log retired, the lineage named, and said. */
   private rejoined(version: string, names: number): void {
     this.retireOwnLogs()
-    this.publishLineage()
+    this.writeFacts()
     this.joined = 'rejoined'
     console.warn(`[document] joined the workspace's document again from base ${version}: ${String(names)} names written`)
   }

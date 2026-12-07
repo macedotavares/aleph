@@ -171,6 +171,7 @@ describe('a computer new to the workspace that finds no base, seeding apart from
   it('names its lineage as its seed begins: apart, with no role, before its seed ends (#1390)', async () => {
     await withDevices(
       (a) => {
+        const held = a.doc.store.meta('base')
         const { c, close } = apartComputer(a)
         try {
           // Opened with no settle: its seed is still to run.
@@ -180,6 +181,10 @@ describe('a computer new to the workspace that finds no base, seeding apart from
           expect(lineage?.at, 'the seed’s start').toBe(c.clock.now)
           expect(lineage?.seed, 'a seed apart from the first computer’s').not.toBe(a.doc.lineage()?.seed)
           expect(c.doc.folder.readDevice(c.doc.identity.id)).toMatchObject({ seed: lineage?.seed, seededAt: c.clock.now })
+          // The device file names the base its document holds (#1435): none yet here, the one it wrote on the first.
+          expect(c.doc.folder.readDevice(c.doc.identity.id)?.base, 'no base held yet').toBeUndefined()
+          expect(held, 'the first computer holds a base').not.toBeNull()
+          expect(a.doc.folder.readDevice(a.doc.identity.id)?.base, 'the base it wrote').toBe(held)
           expect(roleBeside(c, a)).toEqual({ do: 'none' })
           c.doc.settle()
           expect(c.doc.lineage(), 'the seed’s end keeps the lineage its start fixed').toEqual(lineage)
