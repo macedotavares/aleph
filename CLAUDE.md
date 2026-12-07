@@ -145,6 +145,13 @@ dependency, and check the ledger with the other three when the user asks
 `pnpm find-similar <words>`** (by name, by signature, or `--like <file>` for
 one built the same way): it reads every function under `packages/`, and finds a
 copy written again under other names that jscpd misses (since 2026-12-02).
+The repo map (`docs/repo-map.md`, `pnpm repo-map`) lists each area's most-imported
+exported symbols: read the area's part before writing a helper. Each code folder
+under a package's `src` and under `electron/main` holds a three-line `README.md`
+(purpose, exports, what it must not import), held by `pnpm check:readmes`: read the
+folder's before adding a file to it. Before a split or a move, ask who calls the
+code with Codebase-Memory's command line (`docs/quality/gates.md`, Finding what
+exists), then grep the test files, which it leaves out.
 
 The test audit's ledger lives at `docs/test-audit.md` (since 2026-12-02,
 `docs/plans/test-audit.md`, backlog item 77): for every test area, whether its

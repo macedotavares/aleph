@@ -570,10 +570,45 @@ two seconds. Nothing is cached, so it cannot go stale.
   `dateOrder` (the same body under two names, in `calendar-blocks.ts` and
   `trash.ts`) and `parseGeo` in `place-pins.ts` and `places.ts`. They are the
   cleanup's first list of merges (CH3 step 3).
-- Not built yet from CH2: the repo map, the three-line README in each folder, the
-  session-start scoreboard, and the reminder when a session creates a file in
-  `lib/`, `utils/` or `services/` (it needs a `PreToolUse` hook, and the hooks
-  protect `.claude/settings.json`).
+- **The repo map** (`pnpm repo-map`, `docs/repo-map.md`, since 2026-12-08). The top
+  exported symbols of each area (shared 50, org 40, desktop renderer 60, desktop
+  main process 60, api, embeddings and site 15 each), ranked by the number of
+  source files that import them, tests left out, through barrels too. It is read
+  with the TypeScript parser, with no type checker, so it takes about 2 s and gives
+  the same bytes on an unchanged tree. It is at most 30,000 bytes, about 7,500
+  tokens. `pnpm repo-map --staged` reads the git index and is what the commit hook
+  runs, so another session's uncommitted files never enter a commit's map;
+  `--check` fails when the file is stale and writes nothing. A symbol used only as
+  a default import or a dynamic `import()` shows fewer files, and `.astro` files
+  are not read. `pnpm find-similar` answers signatures. Held by
+  `scripts/quality/repo-map.test.ts`.
+- **A README in each code folder** (`pnpm check:readmes`, since 2026-12-08). A
+  folder under a package's `src` or under `packages/desktop/electron/main` that
+  holds a source file (`.ts`, `.tsx`, `.astro`, `.mjs`; tests, declaration files,
+  generated files, corpus and fixtures do not count) holds a README of five lines:
+  its heading, a blank line, then `Purpose:`, `Exports:` and `Must not import:`.
+  The third line names folders or workspace packages in backticks, or `none.`.
+  `docs/quality/readme-rules.json` is generated from those lines
+  (`pnpm check:readmes --write`); dependency-cruiser turns each entry into a
+  forbidden import for the folder and its sub-folders. A folder with none, a
+  malformed one, a target that does not exist and a stale rules file each fail the
+  check. Held by `scripts/quality/check-readmes.test.ts`.
+- **Codebase-Memory's command line.** The code graph is a local binary that company
+  policy lets Claude run from Bash and refuses as an MCP server. Use it before a
+  split or a move, to ask who calls a function. `CBM_CACHE_DIR` defaults to
+  `~/.cache/codebase-memory-mcp`; `B=~/.local/share/codebase-memory-mcp/codebase-memory-mcp`.
+  `$B cli --quiet index_repository '{"repo_path":"<absolute path to the repo>"}'`
+  takes about 6 s (run it again when the tree changed).
+  `$B cli --quiet trace_path '{"project":"<the repo path with each / replaced by - and the leading one dropped>","function_name":"<qualified name>","direction":"inbound","depth":1}'`
+  lists callers; an ambiguous name returns suggestions, so give the qualified one.
+  `$B cli --quiet get_architecture '{"project":"…","aspects":["cycles"]}'` shows
+  cycles. It reads syntax only, so links through re-exports can be missed, and it
+  leaves the test files out: grep them (`grep -rn "<name>" packages --include='*.test.ts*'`).
+  A cloud session has no binary: it uses the repo map, `pnpm find-similar` and grep.
+- Not built yet from CH2: the session-start scoreboard, and the reminder when a
+  session creates a file in `lib/`, `utils/` or `services/`. Both are Claude Code
+  hooks, and the hooks protect `.claude/settings.json`, so the gates session lands
+  them (`docs/plans/ch2-readmes-and-repo-map.md`, Track H).
 - Held by `scripts/quality/find-similar.test.ts`: a function written again under
   other names, with other locals and another type parameter, has the same body
   hash and is reported by `--like`; a changed operator makes another body; a body
