@@ -16,8 +16,8 @@ import {
   propertyValueSuggestions,
   reorderPropertyValues,
   rewriteFilterField,
-  spliceFirstWholeWord,
 } from './blocks.js'
+import { spliceFirstWholeWord } from './mention-links.js'
 
 describe('rewriteFilterField', () => {
   it('rewrites a property key node', () => {

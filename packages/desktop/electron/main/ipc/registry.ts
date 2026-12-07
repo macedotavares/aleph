@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as mentionLinks from '../services/mention-links.js'
 import * as dayRows from '../services/day-rows.js'
 import * as takeAway from '../services/take-away.js'
 import * as templateDeclines from '../services/template-declines.js'
@@ -93,7 +94,7 @@ const UNCHECKED: Record<string, Handler> = {
   get_reference_count: (c, x) => blocks.getReferenceCount(c, a(x, 'id')),
   is_clone_placement: (c, x) => placements.isClonePlacement(c, a(x, 'placementId')),
   link_row_clone_of: (c, x) => placements.linkRowCloneOf(c, a(x, 'blockId'), a(x, 'target')),
-  link_unlinked_mention: (c, x) => blocks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId')),
+  link_unlinked_mention: (c, x) => mentionLinks.linkUnlinkedMention(c, a(x, 'sourceBlockId'), a(x, 'targetBlockId')),
   // A row you make (Enter, the + row, a line pasted as text) takes the
   // child tags of the block it is made under (tag-children.ts).
   create_block: (c, x) => {
@@ -285,7 +286,7 @@ const UNCHECKED: Record<string, Handler> = {
   redo_paste_rows: (c, x) => pasteRows.redoPasteRows(c, a(x, 'receipt')),
   duplicate_rows: (c, x) => pasteRows.duplicateRows(c, a(x, 'request')),
   library_node_usage: (c, x) => libraryDissolve.libraryNodeUsage(c, a(x, 'blockId')),
-  create_link_target: (c, x) => blocks.createLinkTarget(c, a(x, 'content')),
+  create_link_target: (c, x) => mentionLinks.createLinkTarget(c, a(x, 'content')),
   create_source_search: (c, x) => nodeSources.createSourceSearch(c, a(x, 'defId')),
   get_block_references: (c, x) =>
     entriesWindow.readBlockReferencesKept(

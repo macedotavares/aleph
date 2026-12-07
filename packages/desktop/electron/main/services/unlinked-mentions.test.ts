@@ -14,7 +14,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
-import { linkUnlinkedMention } from './blocks.js'
+import { linkUnlinkedMention } from './mention-links.js'
 import { getUnlinkedMentions, mentionsUnlinked } from './placements.js'
 import { withIndex } from '../../../test-support/with-index.js'
 

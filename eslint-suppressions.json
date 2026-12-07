@@ -4835,7 +4835,7 @@
       "count": 3
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 13
+      "count": 10
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 9
@@ -4874,13 +4874,13 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 6
+      "count": 5
     },
     "sonarjs/no-collapsible-if": {
       "count": 2
     },
     "sonarjs/no-duplicate-string": {
-      "count": 8
+      "count": 6
     }
   },
   "packages/desktop/electron/main/services/calendar-blocks.ts": {
@@ -5597,6 +5597,14 @@
     },
     "@typescript-eslint/require-await": {
       "count": 10
+    }
+  },
+  "packages/desktop/electron/main/services/mention-links.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
     }
   },
   "packages/desktop/electron/main/services/newest-walk.ts": {

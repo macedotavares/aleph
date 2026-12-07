@@ -14,7 +14,6 @@ import {
   addTag,
   addTagProperty,
   createBlock,
-  createLinkTarget,
   getBlockProperties,
   createPropertyDefinition,
   findOrCreateTagBlock,
@@ -28,12 +27,12 @@ import {
   updateBlock,
   updatePropertyDefinition,
   deletePropertyDefinition,
-  linkUnlinkedMention,
   putTagBackOnBlocks,
   removeTagFromBlocks,
   bindTypedFieldRow,
   unbindTypedFieldRow,
 } from '../electron/main/services/blocks.js'
+import { createLinkTarget, linkUnlinkedMention } from '../electron/main/services/mention-links.js'
 import { applyStepOps } from '../electron/main/services/connection-tools.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { dissolveLibraryNode, undissolveLibraryNode } from '../electron/main/services/library-dissolve.js'
