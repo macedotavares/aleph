@@ -142,7 +142,7 @@ pnpm jscpd           # jscpd --baseline .jscpd-baseline.json --fail-on-new-clone
   config's `path` from the config's own folder.
 - **Two limits, both from today's tree.** The threshold is today's
   duplication, 0.72% of source lines (1,236 of 172,133, 116 clones): the run
-  fails above it. `.jscpd-baseline.json` lists the 116 fingerprints of today's
+  fails above it. `.jscpd-baseline.json` lists the 57 fingerprints of today's
   clones: the run also fails on a clone with a fingerprint it does not hold,
   so a new clone fails while the percentage still sits under the threshold
   (the threshold alone leaves room as clean code is added). `jscpd --baseline
