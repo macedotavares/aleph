@@ -244,6 +244,10 @@ seam:
 6. The tags and the writes: `tag-blocks`, `tag-schema`, `block-edits`,
    `tag-edits` (12 to 15). `blocks.ts` then holds seam 2's re-export and any
    seam that waited for a held file.
+   Run 2026-12-07 under step 5's rules. Seam 12 takes the known list from 48
+   cycles to 45, re-records three loops of old edges, and raises two
+   ceilings by a line each (`audit/crdt/measure.ts`,
+   `services/outline-edit.test.ts`).
 7. What is left, since each seam moves its own importers (2026-12-07): a seam
    that waited for a held file, the importers of seam 2's `rewriteFilterField`,
    `blocks.ts` gone, and the docs that link its lines pointed at the new files: `docs/test-audit.md` (15 links),

@@ -55,12 +55,12 @@ import {
   removeTag,
   removeTagProperty,
   renameTag,
-  syncTagTemplate,
   setBlockNote,
   setTaskState,
   updateBlock,
   updateTagPropertyRequired,
 } from './services/blocks.js'
+import { syncTagTemplate } from './services/tag-blocks.js'
 import { getBlockProperties, addPropertyValue, removePropertyValue } from './services/block-properties.js'
 import { getPropertyDefinitions, updatePropertyDefinition } from './services/property-definitions.js'
 import { readTaggedWindow } from './services/tagged-window.js'

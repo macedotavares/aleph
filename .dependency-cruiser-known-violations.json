@@ -1510,6 +1510,20 @@
         ]
       },
       {
+        "name": "packages/desktop/electron/main/services/place-pins.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/electron/main/services/own-roles.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
         "name": "packages/desktop/electron/main/services/blocks.ts",
         "dependencyTypes": [
           "local",
@@ -1534,6 +1548,20 @@
     "cycle": [
       {
         "name": "packages/desktop/electron/main/services/placements.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/electron/main/services/place-pins.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/electron/main/services/own-roles.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -1637,6 +1665,20 @@
         ]
       },
       {
+        "name": "packages/desktop/electron/main/services/place-pins.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/desktop/electron/main/services/own-roles.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
         "name": "packages/desktop/electron/main/services/blocks.ts",
         "dependencyTypes": [
           "local",
@@ -1668,101 +1710,6 @@
       },
       {
         "name": "packages/desktop/electron/main/services/clone-rule.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/electron/main/services/own-roles.ts",
-    "to": "packages/desktop/electron/main/services/blocks.ts",
-    "unresolvedTo": "./blocks.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/field-from-parent.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/placements.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/place-pins.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/own-roles.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/electron/main/services/placements.ts",
-    "to": "packages/desktop/electron/main/services/place-pins.ts",
-    "unresolvedTo": "./place-pins.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/place-pins.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/own-roles.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/placements.ts",
         "dependencyTypes": [
           "local",
           "import"
@@ -1830,43 +1777,6 @@
       },
       {
         "name": "packages/desktop/electron/main/services/take-away.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/electron/main/services/trash.ts",
-    "to": "packages/desktop/electron/main/services/blocks.ts",
-    "unresolvedTo": "./blocks.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/take-away.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/trash.ts",
         "dependencyTypes": [
           "local",
           "import"

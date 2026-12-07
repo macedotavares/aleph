@@ -4860,7 +4860,7 @@
   },
   "packages/desktop/electron/main/services/blocks.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -4894,9 +4894,6 @@
     },
     "sonarjs/no-collapsible-if": {
       "count": 2
-    },
-    "sonarjs/no-duplicate-string": {
-      "count": 1
     }
   },
   "packages/desktop/electron/main/services/calendar-blocks.ts": {
@@ -6193,6 +6190,11 @@
   },
   "packages/desktop/electron/main/services/sql-rows.ts": {
     "@typescript-eslint/no-unnecessary-type-parameters": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/services/tag-blocks.ts": {
+    "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     }
   },

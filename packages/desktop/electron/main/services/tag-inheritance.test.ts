@@ -17,8 +17,8 @@ import {
   getTagFieldIds,
   getTagUsage,
   removeTag,
-  syncTagTemplate,
 } from './blocks.js'
+import { syncTagTemplate } from './tag-blocks.js'
 import { addPropertyValue, getBlockProperties } from './block-properties.js'
 import { readTaggedWindow } from './tagged-window.js'
 import type { Ctx } from './context.js'

@@ -24,9 +24,9 @@ import {
   removeTag,
   removeTagProperty,
   reorderTagProperties,
-  syncTagTemplate,
   updateBlock,
 } from './blocks.js'
+import { syncTagTemplate } from './tag-blocks.js'
 import { addPropertyValue, getBlockProperties, hideBlockField, unhideBlockField, removePropertyValue, showBlockField } from './block-properties.js'
 import { deletePropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import type { Ctx } from './context.js'

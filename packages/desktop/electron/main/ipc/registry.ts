@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as tagBlocks from '../services/tag-blocks.js'
 import * as blockProperties from '../services/block-properties.js'
 import * as typedFieldRows from '../services/typed-field-rows.js'
 import * as propertyDefinitions from '../services/property-definitions.js'
@@ -126,7 +127,7 @@ const UNCHECKED: Record<string, Handler> = {
   restore_names: (c, x) => otherNames.restoreNames(c, a(x, 'id'), a(x, 'content'), a<string[]>(x, 'names')),
   set_block_note: (c, x) => blocks.setBlockNote(c, a(x, 'id'), a(x, 'note')),
   set_task_state: (c, x) => blocks.setTaskState(c, a(x, 'id'), a(x, 'state')),
-  get_block_tags: (c, x) => blocks.getBlockTags(c, a(x, 'blockId')),
+  get_block_tags: (c, x) => tagBlocks.getBlockTags(c, a(x, 'blockId')),
   add_tag: (c, x) => blocks.addTag(c, a(x, 'blockId'), a(x, 'tag')),
   remove_tag: (c, x) => blocks.removeTag(c, a(x, 'blockId'), a(x, 'tag')),
   rename_tag: (c, x) => blocks.renameTag(c, a(x, 'oldName'), a(x, 'newName')),
@@ -140,7 +141,7 @@ const UNCHECKED: Record<string, Handler> = {
   restore_template_marks: (c, x) => tagReplace.restoreTemplateMarks(c, a<ClearedTemplateMark[]>(x, 'marks')),
   unbind_typed_field_row: (c, x) => typedFieldRows.unbindTypedFieldRow(c, a(x, 'bound')),
   get_tag_usage: (c, x) => blocks.getTagUsage(c, a(x, 'tag')),
-  get_or_create_tag_block: (c, x) => blocks.getOrCreateTagBlock(c, a(x, 'tag')),
+  get_or_create_tag_block: (c, x) => tagBlocks.getOrCreateTagBlock(c, a(x, 'tag')),
   list_tag_colors: c => tagColors.listTagColors(c),
   get_link_tags: (c, x) => rowFacts.linkTags(c, a(x, 'ids')),
   get_list_counts: (c, x) => rowFacts.listCounts(c, a(x, 'ids')),

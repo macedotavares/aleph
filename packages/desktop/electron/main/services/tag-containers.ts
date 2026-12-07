@@ -13,7 +13,8 @@ import type {
   TagContainerKind,
 } from '@aleph/shared'
 import { TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
-import { createBlock, ensureTagContainer, getTagContainer } from './blocks.js'
+import { createBlock } from './blocks.js'
+import { ensureTagContainer, getTagContainer } from './tag-blocks.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 import { positionAfterLast } from './positions.js'

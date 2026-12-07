@@ -13,7 +13,6 @@ import {
   addTag,
   addTagProperty,
   createBlock,
-  findOrCreateTagBlock,
   removeTag,
   reorderTagProperties,
   setTaskState,
@@ -22,6 +21,7 @@ import {
   putTagBackOnBlocks,
   removeTagFromBlocks,
 } from '../electron/main/services/blocks.js'
+import { findOrCreateTagBlock } from '../electron/main/services/tag-blocks.js'
 import { addPropertyValue, getBlockProperties, hideBlockField, reorderPropertyValues, unhideBlockField } from '../electron/main/services/block-properties.js'
 import { bindTypedFieldRow, unbindTypedFieldRow } from '../electron/main/services/typed-field-rows.js'
 import { createPropertyDefinition, updatePropertyDefinition, deletePropertyDefinition } from '../electron/main/services/property-definitions.js'

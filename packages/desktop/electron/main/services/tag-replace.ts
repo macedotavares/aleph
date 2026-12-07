@@ -26,7 +26,8 @@
 
 import { formatOrgLink, type ClearedTemplateMark, type ReplacedTag } from '@aleph/shared'
 import { AppError, type Ctx } from './context.js'
-import { addTag, deleteTag, getOrCreateTagBlock, rewriteFilterField, updateBlock } from './blocks.js'
+import { addTag, deleteTag, rewriteFilterField, updateBlock } from './blocks.js'
+import { getOrCreateTagBlock } from './tag-blocks.js'
 import { rebindPropertyValueRef } from './block-properties.js'
 import { getSearchQuery, setSearchQuery } from './search-queries.js'
 import { setTagExtends } from './tag-extends.js'

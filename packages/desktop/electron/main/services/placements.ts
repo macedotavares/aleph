@@ -56,7 +56,7 @@ import { madeHereCount, madeHerePlacements } from './place-pins.js'
 import {
   resolveTagForTemplateBlock,
   syncTagTemplate,
-} from './blocks.js'
+} from './tag-blocks.js'
 import { fieldsParentOfPlacement, reconcileTagFields } from './typed-field-rows.js'
 import { assertCalendarStays, assertNotIntoCalendar, isCalendarBlock } from './calendar-blocks.js'
 import { isTagBlock, isTagContainerOnTag, routeUnderTag } from './tag-containers.js'

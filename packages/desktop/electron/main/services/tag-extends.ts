@@ -11,7 +11,7 @@
 import type { InheritedTagField, SetTagExtendsResult, TagExtends } from '@aleph/shared'
 import { TAGS_BLOCK_ID, TEMPLATE_KIND } from '@aleph/org'
 import { AppError, nowMs, type Ctx } from './context.js'
-import { getTagContainer, seedLineageTemplates } from './blocks.js'
+import { getTagContainer, seedLineageTemplates } from './tag-blocks.js'
 import {
   blocksAtOrBelow,
   inheritedTagFields,
