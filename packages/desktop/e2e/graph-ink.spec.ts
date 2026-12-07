@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { graphNode, waitForSettled, zoomTo } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const drawer = (id: string, extra = '') => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n${extra}:END:\n`
@@ -40,10 +41,11 @@ async function centreOf(page: Page, clip: { x: number; y: number; width: number;
     const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const g = canvas.getContext('2d')!
+    const g = canvas.getContext('2d')
+    if (g === null) throw new Error('no 2d context')
     g.drawImage(bitmap, 0, 0)
     const d = g.getImageData(0, 0, bitmap.width, bitmap.height).data
-    const [r0, g0, b0] = color.match(/[\d.]+/g)!.map(Number) as [number, number, number]
+    const [r0, g0, b0] = (color.match(/[\d.]+/g) ?? []).map(Number) as [number, number, number]
     const scale = bitmap.width / clip.width
     let left = Infinity
     let right = -Infinity
@@ -52,7 +54,7 @@ async function centreOf(page: Page, clip: { x: number; y: number; width: number;
     for (let py = 0; py < bitmap.height; py++) {
       for (let px = 0; px < bitmap.width; px++) {
         const i = (py * bitmap.width + px) * 4
-        if (Math.abs(d[i]! - r0) + Math.abs(d[i + 1]! - g0) + Math.abs(d[i + 2]! - b0) > 36) continue
+        if (Math.abs((d[i] ?? 0) - r0) + Math.abs((d[i + 1] ?? 0) - g0) + Math.abs((d[i + 2] ?? 0) - b0) > 36) continue
         left = Math.min(left, px)
         right = Math.max(right, px + 1)
         top = Math.min(top, py)
@@ -72,10 +74,13 @@ function token(page: Page, expr: string): Promise<string> {
   return page.evaluate(expr => {
     const probe = document.createElement('span')
     probe.style.color = expr
-    document.querySelector('.graph-view')!.appendChild(probe)
+    const view = document.querySelector('.graph-view')
+    if (view === null) throw new Error('no graph view')
+    view.appendChild(probe)
     const computed = getComputedStyle(probe).color
     probe.remove()
-    const g = new OffscreenCanvas(1, 1).getContext('2d')!
+    const g = new OffscreenCanvas(1, 1).getContext('2d')
+    if (g === null) throw new Error('no 2d context')
     g.fillStyle = computed
     g.fillRect(0, 0, 1, 1)
     const [r, gr, b] = g.getImageData(0, 0, 1, 1).data
@@ -106,13 +111,13 @@ test("a tag's ring stands on its node and its label under it, across the two can
       const reach = node.sr + 6
       const ring = await centreOf(page, { x: node.sx - reach, y: node.sy - reach, width: 2 * reach, height: 2 * reach }, node.fill)
       expect(ring, theme).not.toBeNull()
-      expect(Math.abs(ring!.x - node.sx), `${theme}: the ring across`).toBeLessThanOrEqual(0.75)
-      expect(Math.abs(ring!.y - node.sy), `${theme}: the ring down`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(present(ring).x - node.sx), `${theme}: the ring across`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(present(ring).y - node.sy), `${theme}: the ring down`).toBeLessThanOrEqual(0.75)
       // The label, in the muted ink, centred under the ring.
       const { left, top, width, height } = node.label
       const label = await centreOf(page, { x: left - 4, y: top, width: width + 8, height }, await token(page, 'var(--ink-muted)'))
       expect(label, theme).not.toBeNull()
-      expect(Math.abs(label!.x - ring!.x), `${theme}: the label under the ring`).toBeLessThanOrEqual(0.75)
+      expect(Math.abs(present(label).x - present(ring).x), `${theme}: the label under the ring`).toBeLessThanOrEqual(0.75)
     }
   } finally {
     await ws.close()

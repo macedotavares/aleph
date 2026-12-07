@@ -999,9 +999,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 29
-    },
     "@typescript-eslint/non-nullable-type-assertion-style": {
       "count": 1
     },
@@ -1013,9 +1010,6 @@
     }
   },
   "packages/desktop/e2e/graph-frames.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 5
     }
@@ -1023,9 +1017,6 @@
   "packages/desktop/e2e/graph-glass.spec.ts": {
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
@@ -1035,9 +1026,6 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 11
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     }
@@ -1045,9 +1033,6 @@
   "packages/desktop/e2e/graph-labels.spec.ts": {
     "@typescript-eslint/array-type": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 4
@@ -1062,9 +1047,6 @@
     "@typescript-eslint/array-type": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -1076,17 +1058,11 @@
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     }
   },
   "packages/desktop/e2e/graph-rest.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
     }
@@ -1094,11 +1070,6 @@
   "packages/desktop/e2e/graph-show-in-graph.spec.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
-    }
-  },
-  "packages/desktop/e2e/graph-show-tags.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
     }
   },
   "packages/desktop/e2e/graph.ts": {
@@ -7480,9 +7451,6 @@
     }
   },
   "packages/desktop/src/components/outliner/OutlinerInner.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "complexity": {
       "count": 1
     },
@@ -7499,9 +7467,6 @@
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -7534,9 +7499,6 @@
     },
     "@typescript-eslint/no-invalid-void-type": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 46
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 5
@@ -7591,9 +7553,6 @@
   "packages/desktop/src/components/outliner/useOutlinerDnD.tsx": {
     "@typescript-eslint/array-type": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 24
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 6

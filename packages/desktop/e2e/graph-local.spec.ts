@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { graphNode, graphScene, waitForGraph, waitForSettled, worldPositions } from './graph.js'
 import { centreBelow, elementInk, textInk } from './ink.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-11-13 Fri 09:00]'
 const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
@@ -121,7 +122,7 @@ test("a drag in the local graph leaves the map's places, on screen and in the in
     // place to the whole unit (`graph-kept.ts`): up to 0.71 off once read back.
     const near = (got: Record<string, [number, number]>, within = 0.5) => {
       const moved = Object.entries(before)
-        .map(([node, [x, y]]) => [node, Math.hypot(got[node]![0] - x, got[node]![1] - y)] as const)
+        .map(([node, [x, y]]) => [node, Math.hypot(present(got[node])[0] - x, present(got[node])[1] - y)] as const)
         .filter(([, d]) => !(d < within))
       expect(moved).toEqual([])
     }

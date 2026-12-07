@@ -15,6 +15,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { graphScene, waitForGraph, zoomTo } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-09-30 Wed 09:00]'
 const id = (n: number) => `cc000000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -46,7 +47,7 @@ function frames(page: Page, ms: number): Promise<number[]> {
 
 function p95(t: number[]): number {
   const s = [...t].sort((a, b) => a - b)
-  return s[Math.min(s.length - 1, Math.floor(s.length * 0.95))]!
+  return present(s[Math.min(s.length - 1, Math.floor(s.length * 0.95))])
 }
 
 test('a zoom burst and hover hops on 300 nodes keep their frames in budget', async () => {
@@ -57,7 +58,7 @@ test('a zoom burst and hover hops on 300 nodes keep their frames in budget', asy
     await waitForGraph(page)
     await page.waitForTimeout(2500) // the layout settles
 
-    const canvas = (await page.locator('.graph-canvas').boundingBox())!
+    const canvas = present((await page.locator('.graph-canvas').boundingBox()))
     await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2)
     // The page at rest, for the budget: what the frame clock gives with
     // nothing to draw.

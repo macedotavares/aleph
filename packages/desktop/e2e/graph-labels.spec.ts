@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { graphCamera, graphScene, waitForGraph } from './graph.js'
 import { gotoSection, launchWith } from './workspace.js'
+import { present } from '@aleph/shared'
 
 const STAMP = '[2026-10-01 Thu 09:00]'
 const id = (n: number) => `cd000000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -52,7 +53,7 @@ test('labels on screen never overlap, and more show as the camera zooms in', asy
     // The whole layout on screen, now that it has spread out.
     await page.locator('.graph-controls-action', { hasText: 'Zoom to fit' }).click()
     await page.waitForTimeout(400)
-    const canvas = (await page.locator('.graph-canvas').boundingBox())!
+    const canvas = present(await page.locator('.graph-canvas').boundingBox())
     await page.mouse.move(canvas.x + canvas.width * 0.6, canvas.y + canvas.height / 2)
     const share: number[] = []
     for (let step = 0; step < 5; step++) {
@@ -64,8 +65,8 @@ test('labels on screen never overlap, and more show as the camera zooms in', asy
       }
       for (let a = 0; a < labels.length; a++) {
         for (let b = a + 1; b < labels.length; b++) {
-          const A = labels[a]!
-          const B = labels[b]!
+          const A = present(labels[a])
+          const B = present(labels[b])
           const overlap = A.left < B.right - 1 && B.left < A.right - 1 && A.top < B.bottom - 1 && B.top < A.bottom - 1
           expect(overlap, `two labels overlap at zoom ${(await graphCamera(page)).k}`).toBe(false)
         }
@@ -77,7 +78,7 @@ test('labels on screen never overlap, and more show as the camera zooms in', asy
       await page.waitForTimeout(400)
     }
     // Of the nodes on screen, a larger share shows its label further in.
-    expect(share.at(-1)!).toBeGreaterThan(share[0]!)
+    expect(present(share.at(-1))).toBeGreaterThan(present(share[0]))
   } finally {
     await ws.close()
   }
