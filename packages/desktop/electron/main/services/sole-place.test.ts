@@ -5,7 +5,7 @@
 // with no such place or several, keeps the home path, with no path shown.
 import { describe, expect, it } from 'vitest'
 import type { Ctx } from './context.js'
-import { getBlockBreadcrumbs } from './placements.js'
+import { getBlockBreadcrumbs } from './breadcrumbs.js'
 import { withIndex } from '../../../test-support/with-index.js'
 
 const STAMP = '[2026-10-06 Tue 09:00]'

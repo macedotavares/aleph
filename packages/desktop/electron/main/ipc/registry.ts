@@ -28,6 +28,7 @@ import * as takeAway from '../services/take-away.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
+import * as breadcrumbs from '../services/breadcrumbs.js'
 import * as listWindow from '../services/list-window.js'
 import * as listFilter from '../services/list-filter.js'
 import * as connectionTools from '../services/connection-tools.js'
@@ -318,8 +319,8 @@ const UNCHECKED: Record<string, Handler> = {
     placements.convertToClone(c, a(x, 'containerPlacementId'), a(x, 'referencedBlockId'), a(x, 'asReference')),
   reify_placement_to_wrapper: (c, x) =>
     placements.reifyPlacementToWrapper(c, a(x, 'placementId')),
-  get_block_ancestors: (c, x) => placements.getBlockAncestors(c, a(x, 'blockId')),
-  get_block_breadcrumbs: (c, x) => placements.getBlockBreadcrumbs(c, a(x, 'blockId')),
+  get_block_ancestors: (c, x) => breadcrumbs.getBlockAncestors(c, a(x, 'blockId')),
+  get_block_breadcrumbs: (c, x) => breadcrumbs.getBlockBreadcrumbs(c, a(x, 'blockId')),
   pin_block: (c, x) => placements.pinBlock(c, a(x, 'blockId')),
   unpin_block: (c, x) => placements.unpinBlock(c, a(x, 'blockId')),
   get_pinned_blocks: c => placements.getPinnedBlocks(c),
