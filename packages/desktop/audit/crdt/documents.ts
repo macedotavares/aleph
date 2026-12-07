@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import type { Database, Statement } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present, PROPERTIES_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
 import type * as Loro from 'loro-crdt'
 
 const require = createRequire(import.meta.url)
@@ -325,7 +325,7 @@ function buildLists(db: Database, doc: Loro.LoroDoc, reader: IndexReader, { grow
   for (const k of ks) {
     for (const { id } of db.prepare('SELECT id FROM blocks ORDER BY rowid').iterate() as Iterable<{ id: string }>) {
       if (k > 0 && growth.shared.has(id)) continue
-      const data = growth.block(k, reader.block(id)!)
+      const data = growth.block(k, present(reader.block(id)))
       if (shape.fields === 'values') blocks.set(data.row.id, blockValue(data) as Loro.Value)
       else writeBlockMap(blocks.setContainer(data.row.id, new loro.LoroMap()), data, shape)
       if (++count === 1000) sample = data.row.id
@@ -354,13 +354,13 @@ function buildLists(db: Database, doc: Loro.LoroDoc, reader: IndexReader, { grow
   }
   let group: PlaceRow[] = []
   for (const p of db.prepare('SELECT id, block_id, parent_id, is_reference FROM placements ORDER BY parent_id, position').iterate() as Iterable<PlaceRow>) {
-    if (group.length > 0 && p.parent_id !== group[0]!.parent_id) {
-      emit(group[0]!.parent_id, group)
+    if (group.length > 0 && p.parent_id !== present(group[0]).parent_id) {
+      emit(present(group[0]).parent_id, group)
       group = []
     }
     group.push(p)
   }
-  if (group.length > 0) emit(group[0]!.parent_id, group)
+  if (group.length > 0) emit(present(group[0]).parent_id, group)
   return { blocks: count, places, sample: { block: sample, node: null } }
 }
 
@@ -376,10 +376,10 @@ function homes(db: Database): Map<string, string> {
   const home = new Map<string, string>()
   for (let i = 0; i < rows.length; ) {
     let j = i
-    while (j < rows.length && rows[j]!.block_id === rows[i]!.block_id) j++
+    while (j < rows.length && present(rows[j]).block_id === present(rows[i]).block_id) j++
     const group = rows.slice(i, j)
-    const wins = defs.has(rows[i]!.block_id) ? PROPERTIES_BLOCK_ID : LIBRARY_BLOCK_ID
-    home.set(rows[i]!.block_id, (group.find(p => p.parent_id === wins) ?? group[0]!).id)
+    const wins = defs.has(present(rows[i]).block_id) ? PROPERTIES_BLOCK_ID : LIBRARY_BLOCK_ID
+    home.set(present(rows[i]).block_id, (group.find(p => p.parent_id === wins) ?? present(group[0])).id)
     i = j
   }
   return home
@@ -400,7 +400,7 @@ function buildTree(db: Database, doc: Loro.LoroDoc, reader: IndexReader, { growt
   const queue: { block: string; copy: number }[] = []
   let head = 0
   const make = (id: string, k: number, under: string | undefined) => {
-    const data = growth.block(k, reader.block(id)!)
+    const data = growth.block(k, present(reader.block(id)))
     const node = tree.createNode(under as Loro.TreeID | undefined)
     // A node is named by its block's id, which every other device and the
     // files know it by; the tree's own ids are Loro's.
@@ -425,8 +425,8 @@ function buildTree(db: Database, doc: Loro.LoroDoc, reader: IndexReader, { growt
   }
   const drain = () => {
     for (; head < queue.length; head++) {
-      const { block: id, copy: k } = queue[head]!
-      const at = nodeOf.get(growth.id(k, id))!
+      const { block: id, copy: k } = present(queue[head])
+      const at = present(nodeOf.get(growth.id(k, id)))
       const rows = children.all(id) as PlaceRow[]
       // A shared parent: its own children, then each copy's.
       if (growth.shared.has(id)) {

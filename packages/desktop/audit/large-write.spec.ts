@@ -24,6 +24,7 @@ import type { Page } from 'playwright'
 import { gotoSection } from '../e2e/workspace.js'
 import { openSession, type Measured, type Session } from './harness.js'
 import { findTargets } from './targets.js'
+import { present } from '@aleph/shared'
 
 const label = process.env['AUDIT_LABEL'] ?? 'lw'
 const outDir = resolve(import.meta.dirname, 'results')
@@ -96,10 +97,10 @@ function said(lines: readonly string[]): { writes: Written[]; saves: Saved[] } {
   const saves: Saved[] = []
   for (const line of lines) {
     const w = WRITTEN.exec(line)
-    if (w !== null) writes.push({ kind: w[1]!, total: Number(w[2]), slices: Number(w[3]), over: Number(w[4]), longest: Number(w[5]), commit: Number(w[6]) })
+    if (w !== null) writes.push({ kind: present(w[1]), total: Number(w[2]), slices: Number(w[3]), over: Number(w[4]), longest: Number(w[5]), commit: Number(w[6]) })
     const v = SAVED.exec(line)
     if (v === null) continue
-    const j = IN_JOB.exec(v[4]!)
+    const j = IN_JOB.exec(present(v[4]))
     saves.push({
       files: Number(v[1] ?? 0),
       took: Number(v[2]),
@@ -110,7 +111,7 @@ function said(lines: readonly string[]): { writes: Written[]; saves: Saved[] } {
   return { writes, saves }
 }
 
-const median = (ns: readonly number[]): number => (ns.length === 0 ? 0 : [...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)]!)
+const median = (ns: readonly number[]): number => (ns.length === 0 ? 0 : present([...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)]))
 
 const take = (s: Session) => s.app.evaluate(() => (globalThis as unknown as { __probe: { take(): unknown } }).__probe.take()) as Promise<Taken>
 

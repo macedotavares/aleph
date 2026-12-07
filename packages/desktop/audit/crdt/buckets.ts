@@ -18,7 +18,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
 import type { Database } from 'better-sqlite3'
-import { LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import type * as Loro from 'loro-crdt'
 import { Growth, IndexReader, loro, record, type BlockData } from './documents.js'
 
@@ -99,7 +99,7 @@ export interface SettingsRow {
 
 /** A settings table's row as a bucket keeps it. */
 export function settingsRow(table: string, row: Record<string, unknown>, tagIds: Map<string, string>): SettingsRow {
-  const [, key, ownerCol] = SETTINGS.find(s => s[0] === table)!
+  const [, key, ownerCol] = present(SETTINGS.find(s => s[0] === table))
   const value: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(row)) if (!key.includes(k) && v !== null) value[k] = v
   // tag_properties names its tag; the bucket keeps tags by id.
@@ -168,8 +168,8 @@ export function buildBuckets(db: Database, n: number, copies: number, out: strin
   const members: number[][] = Array.from({ length: n }, () => [])
   for (let k = 0; k < copies; k++) {
     for (let i = 0; i < ids.length; i++) {
-      if (k > 0 && growth.shared.has(ids[i]!)) continue
-      members[bucketOf(growth.id(k, ids[i]!), n)]!.push(k * ids.length + i)
+      if (k > 0 && growth.shared.has(present(ids[i]))) continue
+      present(members[bucketOf(growth.id(k, present(ids[i])), n)]).push(k * ids.length + i)
     }
   }
 
@@ -214,10 +214,10 @@ export function buildBuckets(db: Database, n: number, copies: number, out: strin
       listCount++
     }
     let sample: string | null = null
-    for (const m of members[b]!) {
+    for (const m of present(members[b])) {
       const k = Math.floor(m / ids.length)
-      const id = ids[m % ids.length]!
-      const data = growth.block(k, reader.block(id)!)
+      const id = present(ids[m % ids.length])
+      const data = growth.block(k, present(reader.block(id)))
       // The detached map's handle keeps the document alive once attached.
       const detached = new loro.LoroMap()
       const map = blocks.setContainer(data.row.id, detached)
@@ -241,7 +241,7 @@ export function buildBuckets(db: Database, n: number, copies: number, out: strin
     doc.free()
     buckets.push({
       bucket: b,
-      blocks: members[b]!.length,
+      blocks: present(members[b]).length,
       entries,
       lists: listCount,
       snapshot: snapshot.byteLength,

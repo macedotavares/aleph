@@ -26,7 +26,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { join, resolve } from 'node:path'
 import { gzipSync, zstdCompressSync } from 'node:zlib'
 import { openDatabase } from '../../electron/main/db/index.js'
-import { LIBRARY_BLOCK_ID } from '@aleph/shared'
+import { LIBRARY_BLOCK_ID, present } from '@aleph/shared'
 import { loadWorkspace } from '../../electron/main/org-sync/load.js'
 import { addTag } from '../../electron/main/services/tag-edits.js'
 import { updateBlock } from '../../electron/main/services/block-edits.js'
@@ -85,7 +85,7 @@ const time = <T>(f: () => T): [T, number] => {
 function index(): void {
   const folder = resolve(need('workspace'))
   const out = resolve(need('out'))
-  const org = readdirSync(folder).find(f => f.endsWith('.org'))!
+  const org = present(readdirSync(folder).find(f => f.endsWith('.org')))
   const text = readFileSync(join(folder, org), 'utf8')
   const trashPath = join(folder, '.aleph', 'trash.org')
   const trash = existsSync(trashPath) ? readFileSync(trashPath, 'utf8') : ''
@@ -164,7 +164,7 @@ function buildAm(): void {
 /** An Automerge document loaded into a handle in this fresh process, as `load` loads Loro's. */
 function loadAm(): void {
   const name = need('document') as AutomergeName
-  const block = need('sample').split(':')[0]!
+  const block = present(need('sample').split(':')[0])
   const bytes = readFileSync(resolve(need('snapshot')))
   const base = memory()
   const [doc, loadMs] = time(() => loadHandle(bytes))
@@ -214,7 +214,7 @@ function load(): void {
 
   const [, firstWriteMs] = time(() => {
     if (shape.outline === 'tree') {
-      const data = doc.getTree('outline').getNodeByID(node as `${number}@${number}`)!.data
+      const data = present(doc.getTree('outline').getNodeByID(node as `${number}@${number}`)).data
       if (shape.text === 'text') {
         const t = data.get('text') as InstanceType<typeof loro.LoroText>
         t.insert(t.length, ' x')
@@ -285,11 +285,11 @@ function step(runtime: 'node' | 'electron', stepArgs: string[]): Record<string, 
     maxBuffer: 64 * 1024 * 1024,
   })
   if (r.status !== 0) throw new Error(`${stepArgs[0]} failed (${r.status ?? r.signal}):\n${r.stderr}`)
-  const line = r.stdout.trim().split('\n').at(-1)!
+  const line = present(r.stdout.trim().split('\n').at(-1))
   return JSON.parse(line) as Record<string, unknown>
 }
 
-const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!
+const median = (xs: number[]) => present([...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)])
 const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`
 
 function run(): void {
@@ -337,15 +337,15 @@ function run(): void {
     const size = built['size'] as Record<string, number>
     const mem = built['memory'] as { after: Memory }
     const ms = (k: string) => loads.map(l => l[k] as number)
-    const loaded = loads.map(l => (l['memory'] as Record<string, Memory>)['loaded']!)
-    const readAll = loads.map(l => (l['memory'] as Record<string, Memory>)['readAll']!)
+    const loaded = loads.map(l => present((l['memory'] as Record<string, Memory>)['loaded']))
+    const readAll = loads.map(l => present((l['memory'] as Record<string, Memory>)['readAll']))
     if (am) {
-      const rss = (step: string) => median(loads.map(l => (l['memory'] as Record<string, Memory>)[step]!.rss - (l['memory'] as Record<string, Memory>)['base']!.rss))
+      const rss = (step: string) => median(loads.map(l => present((l['memory'] as Record<string, Memory>)[step]).rss - present((l['memory'] as Record<string, Memory>)['base']).rss))
       console.log(
         [
           `${label} ${name}: ${String(built['blocks'])} blocks, ${String(built['places'])} places`,
           `  build ${String(built['buildMs'])} ms, then resident ${mb(mem.after.rss)}`,
-          `  saved ${mb(size['snapshot']!)} (zstd ${mb(size['snapshotZstd']!)})`,
+          `  saved ${mb(present(size['snapshot']))} (zstd ${mb(present(size['snapshotZstd']))})`,
           `  load ${median(ms('loadMs')).toFixed(1)} ms (worst ${Math.max(...ms('loadMs')).toFixed(1)}), first write ${median(ms('firstWriteMs')).toFixed(1)} ms, read every block ${median(ms('readAllMs')).toFixed(0)} ms`,
           `  resident over the base: loaded +${mb(rss('loaded'))}, written +${mb(rss('written'))}, every block read +${mb(rss('readAll'))}`,
           `  in Electron's Node, load ${(electronLoad['loadMs'] as number).toFixed(1)} ms`,
@@ -357,11 +357,11 @@ function run(): void {
       [
         `${label} ${name}: ${String(built['blocks'])} blocks, ${String(built['places'])} places`,
         `  build ${String(built['buildMs'])} ms, then the main process's WASM ${mb(mem.after.wasm)}`,
-        `  snapshot ${mb(size['snapshot']!)} (zstd ${mb(size['snapshotZstd']!)}), shallow ${mb(size['shallow']!)} (zstd ${mb(size['shallowZstd']!)})`,
+        `  snapshot ${mb(present(size['snapshot']))} (zstd ${mb(present(size['snapshotZstd']))}), shallow ${mb(present(size['shallow']))} (zstd ${mb(present(size['shallowZstd']))})`,
         `  load ${median(ms('loadMs')).toFixed(1)} ms (worst ${Math.max(...ms('loadMs')).toFixed(1)}), first write ${median(ms('firstWriteMs')).toFixed(1)} ms, read every block ${median(ms('readAllMs')).toFixed(0)} ms`,
-        `  memory loaded: WASM ${mb(median(loaded.map(m => m.wasm)))}, resident +${mb(median(loaded.map((m, i) => m.rss - (loads[i]!['memory'] as Record<string, Memory>)['base']!.rss)))}`,
+        `  memory loaded: WASM ${mb(median(loaded.map(m => m.wasm)))}, resident +${mb(median(loaded.map((m, i) => m.rss - present((present(loads[i])['memory'] as Record<string, Memory>)['base']).rss)))}`,
         `  memory after reading every block: WASM ${mb(median(readAll.map(m => m.wasm)))}, resident ${mb(median(readAll.map(m => m.rss)))}`,
-        `  shallow load ${(shallowLoad!['loadMs'] as number).toFixed(1)} ms; in Electron's Node, load ${(electronLoad['loadMs'] as number).toFixed(1)} ms, WASM ${mb((electronLoad['memory'] as Record<string, Memory>)['readAll']!.wasm)}`,
+        `  shallow load ${(present(shallowLoad)['loadMs'] as number).toFixed(1)} ms; in Electron's Node, load ${(electronLoad['loadMs'] as number).toFixed(1)} ms, WASM ${mb(present((electronLoad['memory'] as Record<string, Memory>)['readAll']).wasm)}`,
       ].join('\n'),
     )
   }
@@ -375,14 +375,14 @@ function nativeLoads(snapshot: string, name: DocumentName, sampleArg: string, ru
   for (let i = 0; i < runs; i++) {
     const r = spawnSync(swift, ['load', snapshot, name, sampleArg], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     if (r.status !== 0) throw new Error(`native load failed (${r.status ?? r.signal}):\n${r.stderr}`)
-    loads.push(JSON.parse(r.stdout.trim().split('\n').at(-1)!) as Record<string, unknown>)
+    loads.push(JSON.parse(present(r.stdout.trim().split('\n').at(-1))) as Record<string, unknown>)
   }
   return loads
 }
 
 function printNative(label: string, name: DocumentName, loads: Record<string, unknown>[]): void {
   const ms = (k: string) => loads.map(l => l[k] as number)
-  const fp = (step: string) => median(loads.map(l => (l['memory'] as Record<string, { footprint: number }>)[step]!.footprint))
+  const fp = (step: string) => median(loads.map(l => present((l['memory'] as Record<string, { footprint: number }>)[step]).footprint))
   console.log(
     `${label} ${name}, native: load ${median(ms('loadMs')).toFixed(1)} ms, first write ${median(ms('firstWriteMs')).toFixed(1)} ms, ` +
       `read every block ${median(ms('readAllMs')).toFixed(0)} ms; footprint from the start: loaded +${mb(fp('loaded') - fp('start'))}, ` +
@@ -456,7 +456,7 @@ function grow(): void {
     const shallow = join(outDir, `${name}.shallow`)
     const m = spawnSync(swift, ['merge', snapshot, shallow, base, ...updates], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     if (m.status !== 0) throw new Error(`merge failed (${m.status ?? m.signal}):\n${m.stderr}`)
-    const merge = JSON.parse(m.stdout.trim().split('\n').at(-1)!) as Record<string, unknown>
+    const merge = JSON.parse(present(m.stdout.trim().split('\n').at(-1))) as Record<string, unknown>
     for (const u of updates) rmSync(u)
     const snap = readFileSync(snapshot)
     const shal = readFileSync(shallow)
@@ -484,10 +484,10 @@ function grow(): void {
     const ok = loads.filter(l => l['failed'] === undefined)
     if (ok.length > 0) {
       const ms = (k: string) => ok.map(l => l[k] as number)
-      const mem = (step: string) => median(ok.map(l => (l['memory'] as Record<string, Memory>)[step]!.wasm))
+      const mem = (step: string) => median(ok.map(l => present((l['memory'] as Record<string, Memory>)[step]).wasm))
       console.log(`  WASM: load ${median(ms('loadMs')).toFixed(1)} ms, first write ${median(ms('firstWriteMs')).toFixed(1)} ms, read every block ${median(ms('readAllMs')).toFixed(0)} ms; WASM loaded ${mb(mem('loaded'))}, written ${mb(mem('written'))}, every block read ${mb(mem('readAll'))}`)
     }
-    if (ok.length < loads.length) console.log(`  WASM: ${loads.length - ok.length} of ${loads.length} loads failed: ${String(loads.find(l => l['failed'] !== undefined)!['failed']).split('\n')[0]}`)
+    if (ok.length < loads.length) console.log(`  WASM: ${loads.length - ok.length} of ${loads.length} loads failed: ${String(present(loads.find(l => l['failed'] !== undefined))['failed']).split('\n')[0]}`)
   }
 }
 
@@ -514,15 +514,15 @@ function report(): void {
       }
       const size = (r['built'] as { size: Record<string, number> }).size
       const loads = (r['loads'] as Record<string, unknown>[]) ?? []
-      const wasm = (step: string) => median(loads.filter(l => l['failed'] === undefined).map(l => (l['memory'] as Record<string, Memory>)[step]!.wasm))
-      const rss = (step: string) => median(loads.filter(l => l['failed'] === undefined).map(l => (l['memory'] as Record<string, Memory>)[step]!.rss - (l['memory'] as Record<string, Memory>)['base']!.rss))
+      const wasm = (step: string) => median(loads.filter(l => l['failed'] === undefined).map(l => present((l['memory'] as Record<string, Memory>)[step]).wasm))
+      const rss = (step: string) => median(loads.filter(l => l['failed'] === undefined).map(l => present((l['memory'] as Record<string, Memory>)[step]).rss - present((l['memory'] as Record<string, Memory>)['base']).rss))
       const native = Array.isArray(r['nativeLoads']) ? (r['nativeLoads'] as Record<string, unknown>[]) : []
-      const fp = (step: string) => median(native.map(l => (l['memory'] as Record<string, { footprint: number }>)[step]!.footprint - (l['memory'] as Record<string, { footprint: number }>)['start']!.footprint))
+      const fp = (step: string) => median(native.map(l => present((l['memory'] as Record<string, { footprint: number }>)[step]).footprint - present((l['memory'] as Record<string, { footprint: number }>)['start']).footprint))
       const am = name.startsWith('am-')
       const mem = am ? `+${mb(rss('loaded'))} / +${mb(rss('readAll'))} resident` : loads.some(l => l['failed'] === undefined) ? `${mb(wasm('loaded'))} / ${mb(wasm('readAll'))}` : 'failed'
       const nat = native.length > 0 ? `+${mb(fp('loaded'))} / +${mb(fp('readAll'))}` : '–'
       console.log(
-        `| ${name} | ${mb(size['snapshot']!)} (${mb(size['snapshotZstd']!)}) | ${fmt(median(pick(loads, 'loadMs')), 'ms')} | ${fmt(median(pick(loads, 'firstWriteMs')), 'ms')} | ${fmt(median(pick(loads, 'readAllMs')), 'ms')} | ${mem} | ${nat} |`,
+        `| ${name} | ${mb(present(size['snapshot']))} (${mb(present(size['snapshotZstd']))}) | ${fmt(median(pick(loads, 'loadMs')), 'ms')} | ${fmt(median(pick(loads, 'firstWriteMs')), 'ms')} | ${fmt(median(pick(loads, 'readAllMs')), 'ms')} | ${mem} | ${nat} |`,
       )
     }
   }
@@ -607,7 +607,7 @@ function bucketsLoad(): void {
   const base = memory()
   const kept: Loro.LoroDoc[] = []
   const loads = picks.map(b => {
-    const info = built.buckets[b]!
+    const info = present(built.buckets[b])
     const [doc, loadMs] = loadBucket(dir, b)
     doc.setPeerId(2)
     const [, firstWriteMs] = time(() => {
@@ -665,7 +665,7 @@ function bucketsEvery(): void {
   )
 }
 
-const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))]!
+const pct = (xs: number[], p: number) => present([...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))])
 
 function bucketsRun(): void {
   const label = need('label')
@@ -957,7 +957,7 @@ function crossingsOf(db: Database): Crossings {
   const rows = db
     .prepare(`SELECT p.id AS place, p.block_id AS block FROM placements p JOIN blocks b ON b.id = p.block_id WHERE p.parent_id = ? AND b.kind IS NULL ORDER BY p.position LIMIT 5`)
     .all(page) as { place: string; block: string }[]
-  return { moved: { ...rows[0]!, to: [x, y] }, pair: [rows[1]!, rows[2]!], text: rows[3]!.block, tagged: rows[4]!.block }
+  return { moved: { ...present(rows[0]), to: [x, y] }, pair: [present(rows[1]), present(rows[2])], text: present(rows[3]).block, tagged: present(rows[4]).block }
 }
 
 /** One side of the crossings, each its own write. */
@@ -1210,7 +1210,7 @@ function bucketsReport(): void {
   }
   const ms = (x: number | undefined, d = 1) => (x === undefined ? '–' : `${x.toFixed(d)} ms`)
   const s = (x: number) => `${(x / 1000).toFixed(1)} s`
-  const crdt = (w: Record<string, number>) => w['readMs']! + w['loadMs']! + w['opsMs']! + w['commitMs']!
+  const crdt = (w: Record<string, number>) => present(w['readMs']) + present(w['loadMs']) + present(w['opsMs']) + present(w['commitMs'])
 
   console.log(`\n${label}: a bucket\n`)
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)
@@ -1221,9 +1221,9 @@ function bucketsReport(): void {
   row('Snapshots, all (zstd)', r => `${mb(r['buckets'].reduce((t: number, b: BucketInfo) => t + b.snapshot, 0))} (${mb(r['buckets'].reduce((t: number, b: BucketInfo) => t + b.snapshotZstd, 0))})`)
   row('A bucket\'s snapshot, median', r => mb(median(r['buckets'].map((b: BucketInfo) => b.snapshot))))
   const loads = (r: Record<string, any>) => (r['loads'] as Record<string, any>[]).flatMap(l => l['loads'] as Record<string, number>[])
-  row('Load, median (p95)', r => `${ms(median(loads(r).map(l => l['loadMs']!)), 2)} (${ms(pct(loads(r).map(l => l['loadMs']!), 0.95), 2)})`)
-  row('First write, median (p95)', r => `${ms(median(loads(r).map(l => l['firstWriteMs']!)), 2)} (${ms(pct(loads(r).map(l => l['firstWriteMs']!), 0.95), 2)})`)
-  row('Read every block', r => ms(median(loads(r).map(l => l['readAllMs']!))))
+  row('Load, median (p95)', r => `${ms(median(loads(r).map(l => present(l['loadMs']))), 2)} (${ms(pct(loads(r).map(l => present(l['loadMs'])), 0.95), 2)})`)
+  row('First write, median (p95)', r => `${ms(median(loads(r).map(l => present(l['firstWriteMs']))), 2)} (${ms(pct(loads(r).map(l => present(l['firstWriteMs'])), 0.95), 2)})`)
+  row('Read every block', r => ms(median(loads(r).map(l => present(l['readAllMs'])))))
   row('Memory a bucket holds (WASM)', r => mb(median((r['loads'] as Record<string, any>[]).map(l => l['memory']['perBucket']['wasm'] as number))))
   row('A new device reads every bucket', r => `${s(r['every']['totalMs'])}, ${s(r['electronEvery']['totalMs'])} in Electron`)
   row('Its peak WASM', r => mb(r['every']['memory']['end']['wasm']))
@@ -1252,15 +1252,15 @@ function bucketsReport(): void {
   const takes = ns.map(n => read(`${n}-take`))
   const etakes = ns.map(n => read(`${n}-take-electron`))
   const drow = (name: string, f: (i: number) => string) => console.log(`| ${name} | ${ns.map((_, i) => f(i)).join(' | ')} |`)
-  drow('A write\'s CRDT work, median / p95 / p99 / max', i => (days[i] === null ? '–' : `${ms(days[i]!['crdtMs']['median'], 2)} / ${ms(days[i]!['crdtMs']['p95'])} / ${ms(days[i]!['crdtMs']['p99'])} / ${ms(days[i]!['crdtMs']['max'])}`))
-  drow('The day\'s CRDT work, all', i => (days[i] === null ? '–' : s(days[i]!['crdtMs']['total'])))
-  drow('Buckets it changed', i => (days[i] === null ? '–' : String(days[i]!['buckets'])))
-  drow('Its updates (bytes)', i => (days[i] === null ? '–' : `${days[i]!['updates']} (${mb(days[i]!['bytes'])})`))
-  drow('Peak WASM of the device writing', i => (days[i] === null ? '–' : mb(days[i]!['memory']['wasm'])))
-  drow('Another device takes it', i => (takes[i] === null ? '–' : `${s(takes[i]!['totalMs'] - takes[i]!['compactMs'])} (loads ${s(takes[i]!['loadMs'])}, imports ${s(takes[i]!['importMs'])})`))
-  drow('In Electron\'s Node', i => (etakes[i] === null ? '–' : s(etakes[i]!['totalMs'])))
-  drow('Compacting what it took', i => (takes[i] === null ? '–' : s(takes[i]!['compactMs'])))
-  drow('Its peak WASM', i => (takes[i] === null ? '–' : mb(takes[i]!['memory']['end']['wasm'])))
+  drow('A write\'s CRDT work, median / p95 / p99 / max', i => (days[i] === null ? '–' : `${ms(present(days[i])['crdtMs']['median'], 2)} / ${ms(present(days[i])['crdtMs']['p95'])} / ${ms(present(days[i])['crdtMs']['p99'])} / ${ms(present(days[i])['crdtMs']['max'])}`))
+  drow('The day\'s CRDT work, all', i => (days[i] === null ? '–' : s(present(days[i])['crdtMs']['total'])))
+  drow('Buckets it changed', i => (days[i] === null ? '–' : String(present(days[i])['buckets'])))
+  drow('Its updates (bytes)', i => (days[i] === null ? '–' : `${present(days[i])['updates']} (${mb(present(days[i])['bytes'])})`))
+  drow('Peak WASM of the device writing', i => (days[i] === null ? '–' : mb(present(days[i])['memory']['wasm'])))
+  drow('Another device takes it', i => (takes[i] === null ? '–' : `${s(present(takes[i])['totalMs'] - present(takes[i])['compactMs'])} (loads ${s(present(takes[i])['loadMs'])}, imports ${s(present(takes[i])['importMs'])})`))
+  drow('In Electron\'s Node', i => (etakes[i] === null ? '–' : s(present(etakes[i])['totalMs'])))
+  drow('Compacting what it took', i => (takes[i] === null ? '–' : s(present(takes[i])['compactMs'])))
+  drow('Its peak WASM', i => (takes[i] === null ? '–' : mb(present(takes[i])['memory']['end']['wasm'])))
 
   console.log(`\n${label}: two devices, half a day each, merged\n`)
   console.log(`| | ${ns.map(n => `${n} buckets`).join(' | ')} |`)

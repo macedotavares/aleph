@@ -15,6 +15,7 @@ import { test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { gotoSection } from '../e2e/workspace.js'
 import { openSession, type Measured, type Session } from './harness.js'
+import { present } from '@aleph/shared'
 
 const label = process.env['AUDIT_LABEL'] ?? 'lf'
 const outDir = resolve(import.meta.dirname, 'results')
@@ -153,7 +154,7 @@ test('the Library filter', async () => {
       // 5. The orphans under the filter.
       await step(slug, 'a window of the orphans under it', () => readWindow(s, { ...filtered, orphansOnly: true, at: { index: 0 }, count: 50 }))
       // 6. A node filed by a tag, and the window read after it.
-      const row = homeRows[0]!.rows[i]?.block.id
+      const row = present(homeRows[0]).rows[i]?.block.id
       if (row !== undefined) {
         await step(slug, 'a node filed by a tag, then the window', async () => {
           const tagged = await invoke(s, 'add_tag', { blockId: row, tag: 'probe-filter' })
@@ -163,7 +164,7 @@ test('the Library filter', async () => {
       }
       // 7. A Library node's text changed.
       const node = (await invoke(s, 'read_children_windows', { reads: [{ parentId: LIBRARY, at: { index: 0 }, count: 1 }] })).answer as Win[]
-      const first = node[0]!.rows[0]
+      const first = present(node[0]).rows[0]
       if (first !== undefined) {
         await step(slug, "a Library node's text changed", async () => {
           const changed = await invoke(s, 'update_block', { id: first.block.id, content: `${first.block.content} probe ${i}`, blockType: null })

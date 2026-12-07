@@ -18,7 +18,7 @@ import { listWholeFolder, readOrgTexts } from '../electron/main/workspace-folder
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type CDPSession, type ElectronApplication, type Page } from 'playwright'
-import type { AuditMain, AuditRenderer } from '@aleph/shared'
+import { present, type AuditMain, type AuditRenderer } from '@aleph/shared'
 import { quitApp } from '../test-support/quit-app.js'
 import { modelIn } from './model.js'
 
@@ -274,7 +274,7 @@ function topSelf(profile: CpuProfile, n: number): Ran[] {
   const self = new Map<number, number>()
   const samples = profile.samples ?? []
   const deltas = profile.timeDeltas ?? []
-  for (let i = 0; i < samples.length; i++) self.set(samples[i]!, (self.get(samples[i]!) ?? 0) + (deltas[i] ?? 0) / 1000)
+  for (let i = 0; i < samples.length; i++) self.set(present(samples[i]), (self.get(present(samples[i])) ?? 0) + (deltas[i] ?? 0) / 1000)
   const byFn = new Map<string, Ran>()
   for (const node of profile.nodes) {
     const ms = self.get(node.id) ?? 0

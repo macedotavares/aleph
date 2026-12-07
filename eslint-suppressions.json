@@ -23,17 +23,11 @@
     }
   },
   "packages/desktop/audit/budget-check.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 20
     }
   },
   "packages/desktop/audit/budgets.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 7
     }
@@ -44,17 +38,11 @@
     },
     "@typescript-eslint/no-base-to-string": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
     }
   },
   "packages/desktop/audit/crdt/buckets.ts": {
     "@typescript-eslint/array-type": {
       "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
     },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 1
@@ -63,9 +51,6 @@
   "packages/desktop/audit/crdt/documents.ts": {
     "@typescript-eslint/array-type": {
       "count": 10
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 12
     },
     "@typescript-eslint/prefer-for-of": {
       "count": 1
@@ -89,9 +74,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 8
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 63
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 7
@@ -133,9 +115,6 @@
     },
     "@typescript-eslint/no-confusing-void-expression": {
       "count": 3
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 14
     },
     "@typescript-eslint/no-unsafe-argument": {
       "count": 8
@@ -469,9 +448,6 @@
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 4
     },
@@ -499,7 +475,7 @@
       "count": 4
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 7
+      "count": 4
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -525,7 +501,7 @@
   },
   "packages/desktop/audit/library-filter.spec.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 4
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
@@ -592,7 +568,7 @@
       "count": 4
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 23
+      "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -620,9 +596,6 @@
     }
   },
   "packages/desktop/audit/relaunch.spec.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
@@ -639,9 +612,6 @@
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 1
@@ -669,9 +639,6 @@
     }
   },
   "packages/desktop/audit/report.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 3
     },
@@ -684,9 +651,6 @@
       "count": 3
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 4
     },
     "@typescript-eslint/no-unnecessary-condition": {
@@ -715,9 +679,6 @@
     }
   },
   "packages/desktop/audit/targets.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 16
-    },
     "@typescript-eslint/prefer-string-starts-ends-with": {
       "count": 1
     }

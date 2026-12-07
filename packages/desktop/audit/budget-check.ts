@@ -8,7 +8,7 @@
 // reads this file without the probe's (`harness.ts`), which runs in
 // Playwright beside the window's code.
 
-import type { AuditMain, AuditRenderer } from '@aleph/shared'
+import { present, type AuditMain, type AuditRenderer } from '@aleph/shared'
 import { WALK_BY_CHANGE } from '../electron/main/db/whole-scans.js'
 
 /** A gesture's six counts (decision 4). */
@@ -72,7 +72,7 @@ export interface RunOf {
 /** The workspace folder's part of a path, from the probe's raw path or a report's `<workspace>` one; null outside it. */
 export function inFolder(path: string): string | null {
   const m = /^(?:.*\/aleph-audit-[^/]+\/workspace|<workspace>)\/(.+)$/.exec(path)
-  return m === null ? null : m[1]!
+  return m === null ? null : present(m[1])
 }
 
 /** Runs of a statement outside the ticks and the snapshot. */
@@ -364,8 +364,8 @@ export function budgetsFrom(small: RunOf, grown: RunOf, before?: Budgets): Budge
   for (const g of names) {
     const s = small.results.find(m => m.gesture === g)
     const gr = grown.results.find(m => m.gesture === g)
-    const cs = countsOf((s ?? gr)!)
-    const cg = countsOf((gr ?? s)!)
+    const cs = countsOf(present(s ?? gr))
+    const cg = countsOf(present(gr ?? s))
     const old = before?.gestures[g]
     const b: Budget = { ceiling: cs }
     const apartAt: Partial<Counts> = {}

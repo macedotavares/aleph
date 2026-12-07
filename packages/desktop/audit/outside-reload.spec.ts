@@ -29,6 +29,7 @@ import { test } from '@playwright/test'
 import type { Page } from 'playwright'
 import { openSession, type Measured, type Session } from './harness.js'
 import { findTargets } from './targets.js'
+import { present } from '@aleph/shared'
 
 const label = process.env['AUDIT_LABEL'] ?? 'or'
 const outDir = resolve(import.meta.dirname, 'results')
@@ -135,7 +136,7 @@ function said(lines: readonly string[]) {
     if (p !== null) parts.push({ files: Number(p[1]), ms: Number(p[2]), kept: Number(p[3]), headings: Number(p[4]) })
     const r = RELOADED.exec(line)
     if (r !== null) {
-      const away = /read in the jobs process in (\d+) ms/u.exec(r[10]!)
+      const away = /read in the jobs process in (\d+) ms/u.exec(present(r[10]))
       reloads.push({
         files: Number(r[1]),
         took: Number(r[2]),
@@ -146,13 +147,13 @@ function said(lines: readonly string[]) {
         headings: Number(r[7]),
         lists: Number(r[8]),
         outside: Number(r[9]),
-        merged: r[10]!.includes('merged with an unsaved edit'),
+        merged: present(r[10]).includes('merged with an unsaved edit'),
         away: away === null ? null : Number(away[1]),
-        sliced: r[10]!.includes('in slices'),
+        sliced: present(r[10]).includes('in slices'),
       })
     }
     const w = WRITTEN.exec(line)
-    if (w !== null) writes.push({ kind: w[1]!, total: Number(w[2]), slices: Number(w[3]), over: Number(w[4]), longest: Number(w[5]), commit: Number(w[6]), checkpoint: w[7] === undefined ? null : Number(w[7]) })
+    if (w !== null) writes.push({ kind: present(w[1]), total: Number(w[2]), slices: Number(w[3]), over: Number(w[4]), longest: Number(w[5]), commit: Number(w[6]), checkpoint: w[7] === undefined ? null : Number(w[7]) })
     if (SAVED.test(line)) saves.push(line.replace(/^.*\[org\] /u, '').slice(0, 300))
     if (/reloaded from the files|its answer is dropped|in the jobs process failed|refused/u.test(line)) other.push(line.slice(0, 300))
   }
@@ -162,7 +163,7 @@ function said(lines: readonly string[]) {
 const median = (xs: readonly number[]): number => {
   if (xs.length === 0) return 0
   const sorted = [...xs].sort((a, b) => a - b)
-  return sorted[Math.floor(sorted.length / 2)]!
+  return present(sorted[Math.floor(sorted.length / 2)])
 }
 
 const take = (s: Session) => s.app.evaluate(() => (globalThis as unknown as { __probe: { take(): unknown } }).__probe.take()) as Promise<Taken>
@@ -173,7 +174,7 @@ function headingsOf(text: string): Array<{ at: number; level: number; line: stri
   const re = /^(\*+) .*$/gmu
   for (let m = re.exec(text); m !== null; m = re.exec(text)) {
     const end = m.index + m[0].length
-    out.push({ at: m.index, level: m[1]!.length, line: m[0], drawer: text.startsWith('\n:PROPERTIES:\n', end) })
+    out.push({ at: m.index, level: present(m[1]).length, line: m[0], drawer: text.startsWith('\n:PROPERTIES:\n', end) })
   }
   return out
 }
@@ -215,7 +216,7 @@ test('a large file changed outside Aleph', async () => {
   const s = await openSession(label)
   const t = findTargets(s.text())
   const lib = join(s.dir, 'library')
-  const name = readdirSync(lib).filter(f => f.endsWith('.org')).sort((a, b) => statSync(join(lib, b)).size - statSync(join(lib, a)).size)[0]!
+  const name = present(readdirSync(lib).filter(f => f.endsWith('.org')).sort((a, b) => statSync(join(lib, b)).size - statSync(join(lib, a)).size)[0])
   const file = join(lib, name)
   const read = () => readFileSync(file, 'utf8')
   console.log(`[probe] ${s.run.blocks} blocks; library/${name}, ${(statSync(file).size / 1_048_576).toFixed(1)} MB, ${headingsOf(read()).length} headings`)
@@ -334,7 +335,7 @@ test('a large file changed outside Aleph', async () => {
       }
       for (const w of heard.writes) console.log(`[probe] ${gesture}: a large write (${w.kind}, ${w.total}) in ${w.slices} slices over ${w.over} ms, the longest ${w.longest} ms, its commit ${w.commit} ms, its checkpoint ${w.checkpoint ?? 'not run'}${w.checkpoint === null ? '' : ' ms'}`)
       // The reading line and its count, as runs: each text's first time, a count's digits left out.
-      const shown = toasts.map(x => ({ after: x.after, text: x.text.replace(/\d[\d,.]*/gu, 'N') })).filter((x, i, all) => i === 0 || all[i - 1]!.text !== x.text)
+      const shown = toasts.map(x => ({ after: x.after, text: x.text.replace(/\d[\d,.]*/gu, 'N') })).filter((x, i, all) => i === 0 || present(all[i - 1]).text !== x.text)
       if (shown.length > 0) console.log(`[probe] ${gesture}: the window showed ${shown.map(x => `${x.text === '' ? '(nothing)' : `"${x.text}"`}@${x.after}`).join(', ')}`)
       for (const v of heard.saves.slice(0, 4)) console.log(`[probe] ${gesture}: ${v}`)
       for (const o of heard.other.slice(0, 4)) console.log(`[probe] ${gesture}: app: ${o}`)
@@ -350,7 +351,7 @@ test('a large file changed outside Aleph', async () => {
     await step('a word changed in a row', 'word', async () => {
       const text = read()
       const hs = headingsOf(text)
-      const h = hs.slice(Math.floor(hs.length / 2)).find(x => x.level >= 2 && x.drawer && !x.line.includes('[[') && !/:\S+:\s*$/u.test(x.line))!
+      const h = present(hs.slice(Math.floor(hs.length / 2)).find(x => x.level >= 2 && x.drawer && !x.line.includes('[[') && !/:\S+:\s*$/u.test(x.line)))
       const end = h.at + h.line.length
       writeFileSync(file, `${text.slice(0, end)} edited${text.slice(end)}`)
     })
@@ -358,7 +359,7 @@ test('a large file changed outside Aleph', async () => {
     await step('a heading added', 'added', async () => {
       const text = read()
       const hs = headingsOf(text)
-      const h = hs.slice(Math.floor(hs.length * 0.4)).find(x => x.level === 2 && x.drawer)!
+      const h = present(hs.slice(Math.floor(hs.length * 0.4)).find(x => x.level === 2 && x.drawer))
       writeFileSync(file, `${text.slice(0, h.at)}** A row typed outside Aleph\n${text.slice(h.at)}`)
     })
     // Twenty rows of one page, each with what hangs under it, moved under another page.
@@ -370,15 +371,15 @@ test('a large file changed outside Aleph', async () => {
       let to = -1
       for (const { i } of tops.filter(x => x.i > hs.length / 4)) {
         const kids: number[] = []
-        for (let k = i + 1; k < hs.length && hs[k]!.level > 1; k++) if (hs[k]!.level === 2) kids.push(k)
+        for (let k = i + 1; k < hs.length && present(hs[k]).level > 1; k++) if (present(hs[k]).level === 2) kids.push(k)
         if (kids.length >= 21) {
-          from = hs[kids[0]!]!.at
-          to = hs[kids[20]!]!.at
+          from = present(hs[present(kids[0])]).at
+          to = present(hs[present(kids[20])]).at
           break
         }
       }
       if (from === -1) throw new Error('no page with 21 rows')
-      const dest = tops.find(x => x.i > (hs.length * 3) / 4 && x.h.at > to)!.h.at
+      const dest = present(tops.find(x => x.i > (hs.length * 3) / 4 && x.h.at > to)).h.at
       const block = text.slice(from, to)
       console.log(`[probe] moving ${headingsOf(block).length} headings, ${block.length} characters`)
       writeFileSync(file, text.slice(0, from) + text.slice(to, dest) + block + text.slice(dest))
@@ -392,7 +393,7 @@ test('a large file changed outside Aleph', async () => {
     await step('the file replaced by an older one, a tenth of its pages gone', 'much-older', async () => {
       const text = read()
       const tops = headingsOf(text).filter(h => h.level === 1)
-      cutAt = tops[Math.floor(tops.length * (1 - OLDER))]!.at
+      cutAt = present(tops[Math.floor(tops.length * (1 - OLDER))]).at
       console.log(`[probe] the older version lacks ${headingsOf(text.slice(cutAt)).length} headings, ${((text.length - cutAt) / 1_048_576).toFixed(1)} M characters`)
       writeFileSync(file, text.slice(0, cutAt))
     })
@@ -422,7 +423,7 @@ test('a large file changed outside Aleph', async () => {
       await step('an older file found by the save of an unsaved edit', 'pending', async () => {
         const text = read()
         const tops = headingsOf(text).filter(h => h.level === 1)
-        const at = tops[Math.floor(tops.length * (1 - OLDER))]!.at
+        const at = present(tops[Math.floor(tops.length * (1 - OLDER))]).at
         tail = text.slice(at)
         console.log(`[probe] the older version lacks ${headingsOf(tail).length} headings`)
         await s.page.keyboard.type(' typed')
@@ -440,7 +441,7 @@ test('a large file changed outside Aleph', async () => {
     await step('a word changed while Aleph holds an unsaved edit', 'merge', async () => {
       const text = read()
       const hs = headingsOf(text)
-      const h = hs.slice(Math.floor(hs.length / 3)).find(x => x.level >= 2 && x.drawer && !x.line.includes('[[') && !/:\S+:\s*$/u.test(x.line))!
+      const h = present(hs.slice(Math.floor(hs.length / 3)).find(x => x.level >= 2 && x.drawer && !x.line.includes('[[') && !/:\S+:\s*$/u.test(x.line)))
       const end = h.at + h.line.length
       await s.page.keyboard.type(' typed')
       writeFileSync(file, `${text.slice(0, end)} merged${text.slice(end)}`)

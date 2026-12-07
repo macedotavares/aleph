@@ -27,6 +27,7 @@ import { openSession, type Measured, type Session } from './harness.js'
 import { findTargets } from './targets.js'
 import { STEP_COSTS, tooLargeForAStep } from '../electron/main/org-sync/step-costs.js'
 import { mostWritesOfALargeMonth } from './landings.js'
+import { present } from '@aleph/shared'
 
 const label = process.env['AUDIT_LABEL'] ?? 'rename'
 const outDir = resolve(import.meta.dirname, 'results')
@@ -84,10 +85,10 @@ function stepsIn(s: Session, from: number): Step[] {
   for (const line of s.run.log.slice(from)) {
     const saved = /^(\S+) \[org\] (?:saved (\d+) files?|nothing to write) in (\d+) ms, (\d+) ms of it on the main process \((.*)\)$/.exec(line)
     if (saved !== null) {
-      const how = saved[5]!
+      const how = present(saved[5])
       const read = /(\d+) files? rendered, (\d+) rows read/.exec(how)
       out.push({
-        at: saved[1]!,
+        at: present(saved[1]),
         kind: how.startsWith("a rename's catch-up landing") ? 'landed' : 'save',
         files: Number(saved[2] ?? 0),
         took: Number(saved[3]),
@@ -102,7 +103,7 @@ function stepsIn(s: Session, from: number): Step[] {
     if (rendered !== null) {
       const ms = Number(rendered[3])
       out.push({
-        at: rendered[1]!,
+        at: present(rendered[1]),
         kind: 'rendered',
         files: 0,
         took: ms,
@@ -119,21 +120,21 @@ function stepsIn(s: Session, from: number): Step[] {
     const gathered = /^(\S+) \[org\] a step of a rename's catch-up read (\d+) of its holders in (\d+) ms$/.exec(line)
     if (gathered !== null) {
       const ms = Number(gathered[3])
-      out.push({ at: gathered[1]!, kind: 'gathered', files: 0, took: ms, main: ms, rendered: null, rows: null, holders: Number(gathered[2]), how: 'the holders read' })
+      out.push({ at: present(gathered[1]), kind: 'gathered', files: 0, took: ms, main: ms, rendered: null, rows: null, holders: Number(gathered[2]), how: 'the holders read' })
       continue
     }
     const file = /^(\S+) \[org\] a step of a rename's catch-up read (.+?)( \(cut\))? \(([\d.]+) MB\) in (\d+) ms$/.exec(line)
     if (file !== null) {
       const ms = Number(file[5])
       out.push({
-        at: file[1]!,
+        at: present(file[1]),
         kind: file[3] === undefined ? 'read' : 'cut',
         files: 0,
         took: ms,
         main: ms,
         rendered: null,
         rows: null,
-        path: file[2]!,
+        path: present(file[2]),
         mb: Number(file[4]),
         how: file[3] === undefined ? 'a file read ahead' : 'a file cut',
       })
@@ -334,14 +335,14 @@ test('a word typed in a node many values name, and the catch-up', async () => {
 
     // `measure` waited out the saves the end set off (`, after`); the steps are in the log.
     const measures = s.run.results.slice(resultsFrom)
-    const after = measures.at(-1)!
+    const after = present(measures.at(-1))
     const all = stepsIn(s, logFrom)
     const steps = all.filter(x => x.kind !== 'save')
     const landings = steps.filter(x => x.kind === 'landed')
     const first = steps[0]
     const last = steps.at(-1)
     const held = most(measures.map(m => m.main.held ?? 0))
-    const drawn = steps.filter(x => x.kind === 'rendered' && x.drawn !== undefined).map(x => x.drawn!)
+    const drawn = steps.filter(x => x.kind === 'rendered' && x.drawn !== undefined).map(x => present(x.drawn))
     const mb = (bytes: number) => Math.round(bytes / 1_048_576)
     // The longest wait from the first step that rendered since a landing to the landing that wrote it (E107).
     let lagMs = 0

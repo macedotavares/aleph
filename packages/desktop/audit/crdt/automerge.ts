@@ -14,6 +14,7 @@ import { createRequire } from 'node:module'
 import type { Database } from 'better-sqlite3'
 import type * as Am from '@automerge/automerge'
 import { Growth, IndexReader, record, type BlockData } from './documents.js'
+import { present } from '@aleph/shared'
 
 const require = createRequire(import.meta.url)
 let loaded: typeof Am | undefined
@@ -89,7 +90,7 @@ export function buildAutomerge(db: Database, name: AutomergeName, copies = 1, ba
   for (const k of ks) {
     for (const { id } of db.prepare('SELECT id FROM blocks ORDER BY rowid').iterate() as Iterable<{ id: string }>) {
       if (k > 0 && growth.shared.has(id)) continue
-      const data = growth.block(k, reader.block(id)!)
+      const data = growth.block(k, present(reader.block(id)))
       pending.push([data.row.id, block(data, name)])
       if (++count === 1000) sample = data.row.id
       if (pending.length === batch) flush()
@@ -128,13 +129,13 @@ export function buildAutomerge(db: Database, name: AutomergeName, copies = 1, ba
   }
   let group: { block_id: string; parent_id: string | null; is_reference: number }[] = []
   for (const p of db.prepare('SELECT block_id, parent_id, is_reference FROM placements ORDER BY parent_id, position').iterate() as Iterable<{ block_id: string; parent_id: string | null; is_reference: number }>) {
-    if (group.length > 0 && p.parent_id !== group[0]!.parent_id) {
-      emit(group[0]!.parent_id, group)
+    if (group.length > 0 && p.parent_id !== present(group[0]).parent_id) {
+      emit(present(group[0]).parent_id, group)
       group = []
     }
     group.push(p)
   }
-  if (group.length > 0) emit(group[0]!.parent_id, group)
+  if (group.length > 0) emit(present(group[0]).parent_id, group)
   if (lists.length > 0) flushLists()
 
   return { doc, blocks: count, places, sample: { block: sample, node: null } }

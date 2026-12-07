@@ -14,6 +14,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Measured, Run } from './harness.js'
+import { present } from '@aleph/shared'
 
 const dir = resolve(import.meta.dirname, 'results')
 const args = process.argv.slice(2)
@@ -22,10 +23,10 @@ let top = 12
 let log = false
 const labels: string[] = []
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--gesture') gesture = args[++i]!
+  if (args[i] === '--gesture') gesture = present(args[++i])
   else if (args[i] === '--top') top = Number(args[++i])
   else if (args[i] === '--log') log = true
-  else labels.push(args[i]!)
+  else labels.push(present(args[i]))
 }
 
 const runs: Run[] = (labels.length > 0 ? labels.map(l => `${l}.json`) : readdirSync(dir).filter(f => f.endsWith('.json')))

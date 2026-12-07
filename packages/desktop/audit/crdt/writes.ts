@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Database, Statement } from 'better-sqlite3'
-import { generateKeyBetween, LIBRARY_BLOCK_ID, TAGS_BLOCK_ID } from '@aleph/shared'
+import { generateKeyBetween, LIBRARY_BLOCK_ID, present, TAGS_BLOCK_ID } from '@aleph/shared'
 import type * as Loro from 'loro-crdt'
 import { ChangeSets } from '../../electron/main/change-sets.js'
 import { getOrCreateToday } from '../../electron/main/services/calendar-dates.js'
@@ -422,7 +422,7 @@ function setList(list: Loro.LoroMovableList, target: Entry[], known: (b: string)
   const want = new Set(target.map(e => e.b))
   const cur = list.toArray() as unknown as Entry[]
   for (let i = cur.length - 1; i >= 0; i--) {
-    if (known(cur[i]!.b) && !want.has(cur[i]!.b)) {
+    if (known(present(cur[i]).b) && !want.has(present(cur[i]).b)) {
       list.delete(i, 1)
       cur.splice(i, 1)
     }
@@ -439,8 +439,8 @@ function setList(list: Loro.LoroMovableList, target: Entry[], known: (b: string)
     }
     if (j > prev) {
       // In order. A known entry between `prev` and it is one the target puts later.
-      if ((cur[j]!.r ?? 0) !== (e.r ?? 0)) {
-        const entry: Entry = { ...cur[j]!, ...(e.r ? { r: 1 } : {}) }
+      if ((present(cur[j]).r ?? 0) !== (e.r ?? 0)) {
+        const entry: Entry = { ...present(cur[j]), ...(e.r ? { r: 1 } : {}) }
         if (!e.r) delete entry.r
         list.set(j, entry as unknown as Loro.Value)
         cur[j] = entry
@@ -451,14 +451,14 @@ function setList(list: Loro.LoroMovableList, target: Entry[], known: (b: string)
     // Before the previous entry: moved down to just after it.
     list.move(j, prev)
     const [moving] = cur.splice(j, 1)
-    cur.splice(prev, 0, moving!)
+    cur.splice(prev, 0, present(moving))
   }
 }
 
 /** A block's settings rows set to what the index holds, table by table. */
 function reconcileSettings(doc: Loro.LoroDoc, owner: string, byTable: Map<string, SettingsRows>): void {
   for (const [table, rows] of byTable) {
-    const [, key] = SETTINGS.find(s => s[0] === table)!
+    const [, key] = present(SETTINGS.find(s => s[0] === table))
     const map = doc.getMap(table)
     const want = new Map(rows.map(r => [r.key.join('/'), r.value]))
     if (key.length === 1) {
@@ -553,7 +553,7 @@ export class Gestures {
   }
 
   private pick<T>(xs: T[]): T {
-    return xs[Math.floor(this.random() * xs.length)]!
+    return present(xs[Math.floor(this.random() * xs.length)])
   }
 
   private placeUnder(blockId: string, parentId: string): Place {
@@ -572,7 +572,7 @@ export class Gestures {
   private dayRow(): { id: string; text: string } | null {
     const under = new Set(this.childrenOf(this.today).map(c => c.block_id))
     const live = this.rows.filter(r => under.has(r.id))
-    return live.length === 0 ? null : this.random() < 0.7 ? live.at(-1)! : this.pick(live)
+    return live.length === 0 ? null : this.random() < 0.7 ? present(live.at(-1)) : this.pick(live)
   }
 
   private enter(): void {
@@ -584,7 +584,7 @@ export class Gestures {
 
   private type(): void {
     const own = this.rows.length > 0 && this.random() < 0.8
-    const row = own ? (this.random() < 0.8 ? this.rows.at(-1)! : this.pick(this.rows)) : null
+    const row = own ? (this.random() < 0.8 ? present(this.rows.at(-1)) : this.pick(this.rows)) : null
     const id = row?.id ?? this.pick(this.others)
     const before = row?.text ?? (this.ctx.db.prepare('SELECT content FROM blocks WHERE id = ?').pluck().get(id) as string)
     const after = `${before}${before === '' ? '' : ' '}word${++this.word}`
@@ -603,8 +603,8 @@ export class Gestures {
     if (row === null) return false
     const i = kids.findIndex(k => k.block_id === row.id)
     if (i < 1) return false
-    const above = kids[i - 1]!
-    const place = kids[i]!
+    const above = present(kids[i - 1])
+    const place = present(kids[i])
     const next = kids[i + 1]?.position ?? null
     const lastUnder = this.childrenOf(above.block_id).at(-1)?.position ?? null
     const into = generateKeyBetween(lastUnder, null)
@@ -636,7 +636,7 @@ export class Gestures {
   }
 
   private tick(): void {
-    const id = this.todos.length > 0 ? this.todos.splice(Math.floor(this.random() * this.todos.length), 1)[0]! : this.dayRow()?.id
+    const id = this.todos.length > 0 ? present(this.todos.splice(Math.floor(this.random() * this.todos.length), 1)[0]) : this.dayRow()?.id
     if (id === undefined) return
     setTaskState(this.ctx, id, 'done')
     this.last = { undo: () => setTaskState(this.ctx, id, 'todo'), redo: () => setTaskState(this.ctx, id, 'done') }
@@ -765,7 +765,7 @@ export class Gestures {
     for (const [g, count] of DAY) for (let i = 0; i < Math.round(count * scale); i++) out.push(g)
     for (let i = out.length - 1; i > 0; i--) {
       const j = Math.floor(this.random() * (i + 1))
-      ;[out[i], out[j]] = [out[j]!, out[i]!]
+      ;[out[i], out[j]] = [present(out[j]), present(out[i])]
     }
     return out
   }

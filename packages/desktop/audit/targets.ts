@@ -1,3 +1,5 @@
+import { present } from '@aleph/shared'
+
 // What the gestures act on, found in the workspace's file by its shape, so
 // the same catalogue runs on showoff and on any workspace grown from it.
 
@@ -30,19 +32,19 @@ function headings(text: string): Heading[] {
   const out: Heading[] = []
   const open: Heading[] = []
   for (let i = 0; i < lines.length; i++) {
-    const m = /^(\*+) (.*)$/.exec(lines[i]!)
+    const m = /^(\*+) (.*)$/.exec(present(lines[i]))
     if (m === null) {
       const h = out.at(-1)
       if (h === undefined) continue
-      const id = /^:ID: (\S+)/.exec(lines[i]!)
-      if (id !== null && h.id === null) h.id = id[1]!
-      const kind = /^:KIND: (\S+)/.exec(lines[i]!)
-      if (kind !== null) h.kind = kind[1]!
+      const id = /^:ID: (\S+)/.exec(present(lines[i]))
+      if (id !== null && h.id === null) h.id = present(id[1])
+      const kind = /^:KIND: (\S+)/.exec(present(lines[i]))
+      if (kind !== null) h.kind = present(kind[1])
       continue
     }
-    const h: Heading = { line: i, level: m[1]!.length, text: m[2]!, id: null, kind: null, children: 0 }
-    while (open.length > 0 && open.at(-1)!.level >= h.level) open.pop()
-    if (open.length > 0) open.at(-1)!.children += 1
+    const h: Heading = { line: i, level: present(m[1]).length, text: present(m[2]), id: null, kind: null, children: 0 }
+    while (open.length > 0 && present(open.at(-1)).level >= h.level) open.pop()
+    if (open.length > 0) present(open.at(-1)).children += 1
     open.push(h)
     out.push(h)
   }
@@ -52,8 +54,8 @@ function headings(text: string): Heading[] {
 export function findTargets(org: string): Targets {
   const all = headings(org)
   const top = (name: string) => all.find(h => h.level === 2 && h.text === name)
-  const calendar = top('Calendar')!
-  const tagsAt = top('Tags')!
+  const calendar = present(top('Calendar'))
+  const tagsAt = present(top('Tags'))
   const inCalendar = (h: Heading) => h.line > calendar.line && h.line < tagsAt.line
 
   const pages = all.filter(h => h.id !== null && !SYSTEM.test(h.id) && h.kind === null && h.level > 2 && !inCalendar(h))
@@ -77,11 +79,11 @@ export function findTargets(org: string): Targets {
     if (outline.kind !== 'properties') continue
     const holds = new Set<string>()
     for (let j = i + 1; j < all.length; j++) {
-      const v = all[j]!
+      const v = present(all[j])
       if (v.level <= outline.level) break
       if (v.level !== outline.level + 2) continue
       const link = /^\[\[id:([^\]]+)\](?:\[[^\]]*\])?\]$/.exec(v.text)
-      const id = link !== null ? link[1]! : v.id
+      const id = link !== null ? present(link[1]) : v.id
       if (id !== null) holds.add(id)
     }
     for (const id of holds) valuesOf.set(id, (valuesOf.get(id) ?? 0) + 1)
@@ -92,9 +94,9 @@ export function findTargets(org: string): Targets {
   const title = page.text.replace(/\[\[[^\]]*\]\[([^\]]*)\]\]/g, '$1')
   const word = title.split(/\s+/).find(w => /^\p{L}{4,}$/u.test(w)) ?? 'reun'
   return {
-    page: { id: page.id!, title, rows: page.children },
-    day: { id: day.id!, title: day.text, rows: day.children },
-    tag: { id: tag.t.id!, name: tag.t.text, rows: tag.rows },
+    page: { id: present(page.id), title, rows: page.children },
+    day: { id: present(day.id), title: day.text, rows: day.children },
+    tag: { id: present(tag.t.id), name: tag.t.text, rows: tag.rows },
     word: word.slice(0, 4).toLowerCase(),
     named: { id: namedId, title: namedHeading?.text ?? '', values },
   }

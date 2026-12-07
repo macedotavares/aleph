@@ -40,6 +40,7 @@ import {
   type RunOf,
   type Size,
 } from './budget-check.js'
+import { present } from '@aleph/shared'
 
 const DESKTOP = resolve(import.meta.dirname, '..')
 const RESULTS = join(import.meta.dirname, 'results')
@@ -72,7 +73,7 @@ function valueOf(name: string): string | undefined {
 }
 const KNOWN = new Set(['--workspaces', '--from', '--again', '--read', '--set'])
 for (let i = 0; i < args.length; i++) {
-  if (!KNOWN.has(args[i]!)) stop(`usage: pnpm test:budgets [--workspaces [--from <folder>] [--again]] [--read] [--set]; "${args[i]}" is none of them`)
+  if (!KNOWN.has(present(args[i]))) stop(`usage: pnpm test:budgets [--workspaces [--from <folder>] [--again]] [--read] [--set]; "${args[i]}" is none of them`)
   if (args[i] === '--from') i++
 }
 
@@ -187,7 +188,7 @@ const time = (n: number | null) => (n === null ? '–' : `${Math.round(n)}${n > 
 function printTable(runs: Record<Size, RunOf>): void {
   const head = ['gesture', 'size', ...COUNTS, 'answer', 'hold', 'felt', 'live MB']
   const widths = [48, 6, 6, 6, 8, 6, 10, 8, 7, 6, 7, 12]
-  const line = (cells: string[]) => cells.map((c, i) => (i < 2 ? pad(c, widths[i]!) : left(c, widths[i]!))).join(' ')
+  const line = (cells: string[]) => cells.map((c, i) => (i < 2 ? pad(c, present(widths[i])) : left(c, present(widths[i])))).join(' ')
   console.log(line(head))
   const gestures = [...new Set([...runs.small.results, ...runs.grown.results].map(m => m.gesture))]
   for (const g of gestures) {

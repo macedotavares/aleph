@@ -33,7 +33,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from '@playwright/test'
-import type { AuditMain } from '@aleph/shared'
+import { present, type AuditMain } from '@aleph/shared'
 import type { ElectronApplication, Page } from 'playwright'
 import { openSession, type Measured, type Peer, type Session } from './harness.js'
 import { findTargets } from './targets.js'
@@ -141,11 +141,11 @@ function carriers(text: string, tag: string): string[] {
   const out: string[] = []
   const lines = text.split('\n')
   for (let i = 0; i < lines.length; i++) {
-    if (!/^\*+ /.test(lines[i]!) || !lines[i]!.includes(`:${tag}:`)) continue
+    if (!/^\*+ /.test(present(lines[i])) || !present(lines[i]).includes(`:${tag}:`)) continue
     for (let j = i + 1; j < Math.min(i + 6, lines.length); j++) {
-      const id = /^:ID: (\S+)/.exec(lines[j]!)
+      const id = /^:ID: (\S+)/.exec(present(lines[j]))
       if (id !== null) {
-        out.push(id[1]!)
+        out.push(present(id[1]))
         break
       }
     }
