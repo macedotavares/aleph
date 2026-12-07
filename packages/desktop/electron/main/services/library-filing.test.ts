@@ -30,7 +30,8 @@ import {
   refileInLibrarySteps,
   sortLibrary,
 } from './library-filing.js'
-import { createPlacement, movePlacement, pinBlock, removePlacement } from './placements.js'
+import { createPlacement, movePlacement, removePlacement } from './placements.js'
+import { pinBlock } from './favorites.js'
 import { getChildren } from './child-rows.js'
 import { restoreBlock, restoreBlocks, trashBlock, trashBlocks } from './trash.js'
 import { withoutPropertyDrawers } from '../org-sync/test-support.js'

@@ -28,6 +28,7 @@ import * as takeAway from '../services/take-away.js'
 import * as templateDeclines from '../services/template-declines.js'
 import * as devices from '../services/devices.js'
 import * as placements from '../services/placements.js'
+import * as favorites from '../services/favorites.js'
 import * as unlinkedMentions from '../services/unlinked-mentions.js'
 import * as childRows from '../services/child-rows.js'
 import * as completeRows from '../services/complete-rows.js'
@@ -324,9 +325,9 @@ const UNCHECKED: Record<string, Handler> = {
     placements.reifyPlacementToWrapper(c, a(x, 'placementId')),
   get_block_ancestors: (c, x) => breadcrumbs.getBlockAncestors(c, a(x, 'blockId')),
   get_block_breadcrumbs: (c, x) => breadcrumbs.getBlockBreadcrumbs(c, a(x, 'blockId')),
-  pin_block: (c, x) => placements.pinBlock(c, a(x, 'blockId')),
-  unpin_block: (c, x) => placements.unpinBlock(c, a(x, 'blockId')),
-  get_pinned_blocks: c => placements.getPinnedBlocks(c),
+  pin_block: (c, x) => favorites.pinBlock(c, a(x, 'blockId')),
+  unpin_block: (c, x) => favorites.unpinBlock(c, a(x, 'blockId')),
+  get_pinned_blocks: c => favorites.getPinnedBlocks(c),
 
   // --- trash ----------------------------------------------------------------
   trash_block: (c, x) => trash.trashBlock(c, a(x, 'blockId')),

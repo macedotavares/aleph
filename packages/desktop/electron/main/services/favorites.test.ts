@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { FAVORITES_BLOCK_ID, HOME_BLOCK_ID } from '@aleph/shared'
 import { createBlock } from './block-edits.js'
 import type { Ctx } from './context.js'
-import { getPinnedBlocks, pinBlock, unpinBlock } from './placements.js'
+import { getPinnedBlocks, pinBlock, unpinBlock } from './favorites.js'
 import { withIndex } from '../../../test-support/with-index.js'
 
 /** A node's places outside Favorites, as parent and position. */

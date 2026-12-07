@@ -24,7 +24,7 @@ import { getBlockProperties, hideBlockField, removePropertyValue } from './block
 import { updatePropertyDefinition } from './property-definitions.js'
 import { readTaggedWindow } from './tagged-window.js'
 import type { Ctx } from './context.js'
-import { getPinnedBlocks } from './placements.js'
+import { getPinnedBlocks } from './favorites.js'
 import { getUnlinkedMentions } from './unlinked-mentions.js'
 import { getBlockReferences, getInverseRelations } from './references.js'
 import { getChildren, getChildrenOf } from './child-rows.js'

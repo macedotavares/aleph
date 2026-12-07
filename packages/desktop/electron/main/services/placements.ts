@@ -8,8 +8,6 @@
 import { randomUUID } from 'node:crypto'
 import { newBlockId } from '@aleph/shared'
 import {
-  ANCHOR_BLOCK_IDS,
-  FAVORITES_BLOCK_ID,
   LIBRARY_BLOCK_ID,
   codeTitle,
   formatOrgLink,
@@ -23,13 +21,11 @@ import type {
   Placement,
   RemovedRow,
 } from '@aleph/shared'
-import { FIELDS_KIND, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel, indexToKey } from '@aleph/org'
+import { FIELDS_KIND, PROPERTIES_BLOCK_ID, TEMPLATE_KIND, flattenOrgLabel } from '@aleph/org'
 import { AppError, nowMs, toBlock, toPlacement, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
-import { countOr, pluckGet, rawAll, rawGet, requireRow } from './sql-rows.js'
-import { mentionRow, type JoinedRow } from './references.js'
-import { splitTags, otherPlaces, countBlockMentions, batchUnlistedPlacements, isClonePlacement, completeRows } from './complete-rows.js'
-import { fetchAncestorEntries, walkAncestors } from './breadcrumbs.js'
+import { countOr, pluckGet, rawGet, requireRow } from './sql-rows.js'
+import { otherPlaces, countBlockMentions, batchUnlistedPlacements, isClonePlacement } from './complete-rows.js'
 import { resolveCanonicalTarget, soleLinkTarget } from './canonical.js'
 import { isCodeBlock } from './code-blocks.js'
 import {
@@ -49,7 +45,7 @@ import {
   leaveProperties,
 } from './properties-anchor.js'
 import { noteCopyMoved } from './template-declines.js'
-import { fieldCount, fieldCountSql, inFieldSql } from './node-places.js'
+import { fieldCount, inFieldSql } from './node-places.js'
 // Re-exported for the files the save path holds, until the split's last step
 // (docs/plans/split-placements.md, seam 3): session/reload.ts.
 export { buildAncestorPaths } from './ancestor-paths.js'
@@ -66,10 +62,9 @@ export { countChildRows, getChildren } from './child-rows.js'
 // Re-exported for the org-sync tests the save path holds, until the split's
 // last step (seam 7): datetime and property-values-roundtrip.
 export { getBlockReferences } from './references.js'
-
-function isAnchorId(id: string): boolean {
-  return ANCHOR_BLOCK_IDS.has(id)
-}
+// Re-exported for the org-sync test the save path holds, until the split's
+// last step (seam 9): snapshot.
+export { pinBlock } from './favorites.js'
 
 // --- placement CRUD --------------------------------------------------------
 
@@ -885,116 +880,3 @@ export function reifyPlacementToWrapper(
 // take it from here until their release (docs/plans/open-services-loop.md,
 // step 4).
 export { stripOrgLinks } from './org-links.js'
-
-// --- pinned (Favorites) — sidebar quick-access -----------------------------
-
-export function pinBlock(ctx: Ctx, blockId: string): Placement {
-  const now = nowMs()
-
-  if (isAnchorId(blockId)) {
-    throw AppError.invalidInput('anchor blocks cannot be pinned')
-  }
-
-  const exists =
-    (pluckGet<number>(
-      ctx.db,
-      'SELECT EXISTS(SELECT 1 FROM blocks WHERE id = ? AND id NOT IN (SELECT block_id FROM trash))',
-      blockId,
-    ) ?? 0) !== 0
-  if (!exists) {
-    throw AppError.notFound(blockId)
-  }
-
-  const existing = rawGet(
-    ctx.db,
-    'SELECT id, block_id, parent_id, position, created_at, is_reference ' +
-      'FROM placements WHERE block_id = ? AND parent_id = ?',
-    blockId,
-    FAVORITES_BLOCK_ID,
-  ) as [string, string, string | null, string, number, number] | undefined
-  if (existing !== undefined) {
-    return toPlacement({
-      id: existing[0],
-      block_id: existing[1],
-      parent_id: existing[2],
-      position: existing[3],
-      created_at: existing[4],
-      is_reference: existing[5],
-    })
-  }
-
-  const childCount = countOr(
-    ctx.db,
-    0,
-    'SELECT COUNT(*) FROM placements WHERE parent_id = ?',
-    FAVORITES_BLOCK_ID,
-  )
-  const position = indexToKey(childCount)
-  const placementId = randomUUID()
-
-  ctx.db
-    .prepare(
-      'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)',
-    )
-    .run(placementId, blockId, FAVORITES_BLOCK_ID, position, now)
-
-  ctx.requestOrgSync()
-
-  return {
-    id: placementId,
-    blockId,
-    parentId: FAVORITES_BLOCK_ID,
-    position,
-    createdAt: now,
-    // Pin is a categorization/sidebar entry, not a reference.
-    isReference: false,
-  }
-}
-
-export function unpinBlock(ctx: Ctx, blockId: string): void {
-  ctx.db
-    .prepare('DELETE FROM placements WHERE block_id = ? AND parent_id = ?')
-    .run(blockId, FAVORITES_BLOCK_ID)
-
-  ctx.requestOrgSync()
-}
-
-// b.id, b.content, b.type, b.created_at, b.updated_at,
-// p.id, p.block_id, p.parent_id, p.position, p.created_at,
-// placement_count, prop_value_refs, b.kind, tags_csv
-type PinnedRow = [...JoinedRow, string | null]
-
-export function getPinnedBlocks(ctx: Ctx): BlockWithPlacement[] {
-  const rows = rawAll(
-    ctx.db,
-    `SELECT b.id, b.content, b.type, b.created_at, b.updated_at,
-                p.id, p.block_id, p.parent_id, p.position, p.created_at,
-                (SELECT COUNT(*) FROM placements WHERE block_id = b.id) AS placement_count,
-                ${fieldCountSql('b.id')} AS prop_value_refs,
-                b.kind,
-                (SELECT GROUP_CONCAT(tag, char(31)) FROM block_tags WHERE block_id = b.id) AS tags_csv
-         FROM placements p
-         JOIN blocks b ON b.id = p.block_id
-         WHERE p.parent_id = ?
-         AND b.id NOT IN (SELECT block_id FROM trash)
-         ORDER BY p.position ASC`,
-    FAVORITES_BLOCK_ID,
-  ) as PinnedRow[]
-
-  const items: BlockWithPlacement[] = rows.map((row) => {
-    const { block, placement, placementCount, referenceCount } = mentionRow(row)
-    return { block, placement, placementCount, propValueRefCount: row[11], referenceCount, tags: splitTags(row[13]), ancestors: [] }
-  })
-
-  // Each pin is a row of the sidebar's outline (R4), its block whole and
-  // its view with it, as a list of entries brings them.
-  completeRows(ctx, items)
-  // A calendar year, month or day reads its date by where it sits
-  // (`getBlockRole`), so a pinned one carries its chain; the calendar's
-  // blocks never move, so no landing has to follow it.
-  for (const item of items) {
-    if (isCalendarBlock(ctx.db, item.block.id)) item.ancestors = fetchAncestorEntries(ctx, walkAncestors(ctx, item.block.id))
-  }
-  return items
-}
-

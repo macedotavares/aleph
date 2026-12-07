@@ -157,6 +157,9 @@ a commit of its own (`ratchet:` where a number rises):
    Seam 8 leaves the known list at 37 cycles and no held file takes its
    names. `placements.ts` falls to 1,000 lines, so its `max-lines`
    suppression goes.
+   Seam 9 leaves the known list, the ceilings and the suppressions as they
+   were; the held `org-sync/snapshot.test.ts` takes `pinBlock` through
+   `placements.ts`.
 6. The writing side: `placement-edits`, `clones` (10, 11). `placements.ts` is
    then re-exports alone.
 7. The importers rewritten, `placements.ts` gone, and the docs that link its
