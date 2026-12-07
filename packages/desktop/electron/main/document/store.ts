@@ -25,6 +25,7 @@ import type { Database as Db } from 'better-sqlite3'
 import { DOCUMENT_BUCKETS } from '@aleph/shared'
 import { statement } from '../db/statements.js'
 import { loro, type Loro } from './loro.js'
+import type { Lineage } from './lineage.js'
 
 export const DOCUMENT_DB = 'document.db'
 
@@ -339,6 +340,12 @@ export class BucketStore {
   setMeta(key: string, value: string | null): void {
     if (value === null) statement(this.db, 'DELETE FROM meta WHERE key = ?').run(key)
     else statement(this.db, 'INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(key, value)
+  }
+
+  /** The document's lineage (`lineage.ts`): its seed's peer and when the seed began. */
+  setLineage(l: Lineage): void {
+    this.setMeta('seed', l.seed)
+    this.setMeta('seededAt', String(l.at))
   }
 
   get cached(): number {

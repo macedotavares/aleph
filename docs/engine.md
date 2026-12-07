@@ -1150,7 +1150,16 @@ manifest from before the sizes reads as not whole, and the
 writer writes a new base at its next upkeep. A document names its lineage
 (`document/lineage.ts`, backlog #1378): the seed's peer and when the seed was made,
 `seed` and `seededAt` in its store's meta, its base's manifest and its `device.json`.
-A seed records its own, a join copies the base's. A manifest that names no lineage
+A seed records its own as it begins, and names it in the device file then (#1390):
+the seed's peer comes from the files' signature, so it is known before the first
+bucket is written, and `seededAt` is when the seed began. A join copies the base's.
+A log names its lineage too (#1391): one written since starts with `ALG2`, its 4 flag
+bytes and its seed's peer in 64 bits, little-endian; an `ALG1` log, from before,
+names none and belongs to any lineage. A document takes only its own lineage's logs
+(`unheardLogs`, `unheardDevices`, `importLog` read a log's head first): another's is
+recorded as heard at offset 0 with nothing taken, and read from its start once it
+changes, which its owner's rejoin does as it retires it. Before, each computer took
+the other lineage's operations and held them pending for good, in every base after. A manifest that names no lineage
 reads as not whole. Of the whole bases, the newest of the oldest lineage is the one
 a computer joins (`baseState`), a base's `finishBase` keeps any whole base of an
 older lineage, and the writer's upkeep counts its own lineage's bases
@@ -1208,7 +1217,13 @@ The rules this area keeps, and the tests that hold them:
   seed made again three ways (`three-way.ts`). While it waits the take line
   says what you write stays on this computer (`TakeLine.holding`), and the
   rejoin's take follows it under the same id. `listRowsApart` is empty on
-  both computers after a rejoin in every test.
+  both computers after a rejoin in every test. A computer still seeding is
+  apart from its first tick beside an older lineage: it takes no role and
+  writes no base (#1390; `devices-seeded-apart.test.ts`, `writer-role.test.ts`).
+  A document takes only its own lineage's logs; another's is heard at offset 0
+  and read from its start once it changes; a log from before #1391 belongs to
+  any (#1391; `folder.test.ts`, `devices-seeded-apart.test.ts`,
+  `devices-joining.test.ts`).
 
 ## Launch, reload and the kept index
 

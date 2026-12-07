@@ -20,6 +20,7 @@
 
 import { LONG_WRITE_PROGRESS_MS, type LongWriteOutcome, type LongWriteProgress } from '@aleph/shared'
 import type { DocumentFolder } from './folder.js'
+import { sameSeed } from './lineage.js'
 import type { BucketStore } from './store.js'
 
 /**
@@ -43,15 +44,28 @@ export function afterTakeStep(next: () => void): NodeJS.Immediate | NodeJS.Timeo
 /** The other devices whose logs hold bytes this one has not heard, with how many. */
 export function unheardDevices(folder: DocumentFolder, store: BucketStore): Map<string, number> {
   const waiting = new Map<string, number>()
+  const mine = store.meta('seed')
   for (const device of folder.others()) {
     for (const log of folder.logs(device)) {
       const was = store.heard(device, log.day)
       if (was?.size === log.size && was.mtime === log.mtime) continue
+      // Another lineage's log (#1391) is never taken: nothing of it waits.
+      if (otherLineage(folder, log.path, mine)) continue
       const bytes = Math.max(0, log.size - (was?.offset ?? 0))
       if (bytes > 0) waiting.set(device, (waiting.get(device) ?? 0) + bytes)
     }
   }
   return waiting
+}
+
+/** Whether a log names another lineage than `mine` (#1391). */
+function otherLineage(folder: DocumentFolder, path: string, mine: string | null): boolean {
+  try {
+    return !sameSeed(folder.logHead(path).seed, mine)
+  } catch {
+    // why: a log gone since the listing counts as unheard, as before #1391; the take that reads it finds it gone.
+    return false
+  }
 }
 
 /**

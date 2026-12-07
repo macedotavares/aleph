@@ -47,40 +47,58 @@ interface Apart {
 }
 
 /**
+ * The first computer writes after its seed and saves; the new one loads those files with no base there, its document
+ * made a minute later and not yet opened. `putBack` puts the first computer's base back where the new one finds it.
+ */
+function apartComputer(a: Device): { c: Apart['c']; putBack: () => string; close: () => void } {
+  // A write after the first computer's seed: the files change, and so would a seed of them.
+  updateBlock(a.ctx, PROJECT, 'Written after the first seed', null)
+  settled(a)
+  const base = a.doc.folder.latestBase()
+  expect(base, 'the first computer wrote a base').not.toBeNull()
+  const version = base?.version ?? ''
+  const saved = renderWorkspace(a.ctx.db)
+  const trash = renderTrash(a.ctx.db, saved.written).text
+  // The base has not arrived on the new computer: sync brought the devices' folders first.
+  const documentDir = join(a.doc.folder.folder, '.aleph', 'document')
+  const aside = join(a.doc.folder.folder, '..', 'held-base')
+  cpSync(documentDir, aside, { recursive: true })
+  rmSync(documentDir, { recursive: true, force: true })
+  const dir = join(a.doc.folder.folder, '..', 'c')
+  const db = openDatabase(dir)
+  const zone = hostTimeZone()
+  loadWorkspace(db, saved.text, { zone, trash })
+  // The files it loaded, recorded as an open records them: what its seed's peer comes from.
+  recordOrgFiles(db, new Map([['home.org', { blob: blobId(saved.text), size: saved.text.length, mtimeMs: 0 }]]), [], { all: [] }, 'test')
+  // Its seed is later than the first computer's: its document is the newer.
+  const clock = { now: a.clock.now + 60_000 }
+  const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => clock.now, writes: () => false })
+  return {
+    c: { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes: false }, dir },
+    putBack: () => {
+      cpSync(aside, documentDir, { recursive: true })
+      return version
+    },
+    close: () => {
+      doc.close()
+      db.close()
+    },
+  }
+}
+
+/**
  * The first computer writes and saves; the new one loads those files with no base there, seeds a minute later, and
  * each writes once (the first PERSON, the new one STEP) and the two exchange. Then `check`.
  */
 async function seededApart(check: (x: Apart) => void): Promise<void> {
   await withDevices(
     (a) => {
-      // A write after the first computer's seed: the files change, and so would a seed of them.
-      updateBlock(a.ctx, PROJECT, 'Written after the first seed', null)
-      settled(a)
-      const base = a.doc.folder.latestBase()
-      expect(base, 'the first computer wrote a base').not.toBeNull()
-      const version = base?.version ?? ''
-      const saved = renderWorkspace(a.ctx.db)
-      const trash = renderTrash(a.ctx.db, saved.written).text
-      // The base has not arrived on the new computer: sync brought the devices' folders first.
-      const documentDir = join(a.doc.folder.folder, '.aleph', 'document')
-      const aside = join(a.doc.folder.folder, '..', 'held-base')
-      cpSync(documentDir, aside, { recursive: true })
-      rmSync(documentDir, { recursive: true, force: true })
-      const dir = join(a.doc.folder.folder, '..', 'c')
-      const db = openDatabase(dir)
-      const zone = hostTimeZone()
-      loadWorkspace(db, saved.text, { zone, trash })
-      // The files it loaded, recorded as an open records them: what its seed's peer comes from.
-      recordOrgFiles(db, new Map([['home.org', { blob: blobId(saved.text), size: saved.text.length, mtimeMs: 0 }]]), [], { all: [] }, 'test')
-      // Its seed is later than the first computer's: its document is the newer.
-      const clock = { now: a.clock.now + 60_000 }
-      const doc = new WorkspaceDocument(db, { dir, folder: a.doc.folder.folder, zone, later: () => {}, now: () => clock.now, writes: () => false })
-      const c = { ctx: { db, requestOrgSync: () => {} }, doc, clock, role: { writes: false }, dir }
+      const { c, putBack, close } = apartComputer(a)
       try {
-        doc.open()
-        doc.settle()
-        expect(doc.joined, 'no base to join: it seeded its own').toBeNull()
-        expect(doc.store.meta('seed'), 'a seed apart from the first computer’s').not.toBe(a.doc.store.meta('seed'))
+        c.doc.open()
+        c.doc.settle()
+        expect(c.doc.joined, 'no base to join: it seeded its own').toBeNull()
+        expect(c.doc.store.meta('seed'), 'a seed apart from the first computer’s').not.toBe(a.doc.store.meta('seed'))
         expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'its index, from the files').toEqual([])
         // A write on each after the new computer came, each taking the other's.
         updateBlock(a.ctx, PERSON, FIRST, null, { at: a.clock.now })
@@ -88,20 +106,27 @@ async function seededApart(check: (x: Apart) => void): Promise<void> {
         updateBlock(c.ctx, STEP, SECOND, null, { at: c.clock.now })
         settled(c)
         exchange([a, c])
-        check({
-          a,
-          c,
-          putBack: () => {
-            cpSync(aside, documentDir, { recursive: true })
-            return version
-          },
-        })
+        check({ a, c, putBack })
       } finally {
-        doc.close()
-        db.close()
+        close()
       }
     },
     [true, false],
+  )
+}
+
+/** The role `c` takes beside `a`, both seen now and `a` used nine seconds before. */
+function roleBeside(c: Device, a: Device): ReturnType<typeof decideRole> {
+  const mine = c.doc.lineage()
+  const theirs = a.doc.lineage()
+  const now = c.clock.now
+  const state = { kind: 'desktop' as const, seen: now, used: now, writes: null }
+  return decideRole(
+    c.doc.identity.id,
+    { ...state, lineage: mine },
+    new Map([[a.doc.identity.id, { ...state, used: now - 9000, lineage: theirs }]]),
+    now,
+    oldestLineage([mine, theirs]),
   )
 }
 
@@ -127,25 +152,34 @@ describe('a computer new to the workspace that finds no base, seeding apart from
 
   it('is apart while the base is away: it takes no role, and has no base to join', async () => {
     await seededApart(({ a, c }) => {
-      const mine = c.doc.lineage()
-      const theirs = a.doc.lineage()
-      expect(mine).not.toBeNull()
-      expect(theirs).not.toBeNull()
-      const now = c.clock.now
-      const state = { kind: 'desktop' as const, seen: now, used: now, writes: null }
-      expect(
-        decideRole(
-          c.doc.identity.id,
-          { ...state, lineage: mine },
-          new Map([[a.doc.identity.id, { ...state, used: now - 9000, lineage: theirs }]]),
-          now,
-          oldestLineage([mine, theirs]),
-        ),
-      ).toEqual({
-        do: 'none',
-      })
+      expect(c.doc.lineage()).not.toBeNull()
+      expect(a.doc.lineage()).not.toBeNull()
+      expect(roleBeside(c, a)).toEqual({ do: 'none' })
       expect(c.doc.rejoinDue()).toBeNull()
     })
+  }, 120_000)
+
+  it('names its lineage as its seed begins: apart, with no role, before its seed ends (#1390)', async () => {
+    await withDevices(
+      (a) => {
+        const { c, close } = apartComputer(a)
+        try {
+          // Opened with no settle: its seed is still to run.
+          c.doc.open()
+          const lineage = c.doc.lineage()
+          expect(typeof lineage?.seed, 'a lineage named before the seed ends').toBe('string')
+          expect(lineage?.at, 'the seed’s start').toBe(c.clock.now)
+          expect(lineage?.seed, 'a seed apart from the first computer’s').not.toBe(a.doc.lineage()?.seed)
+          expect(c.doc.folder.readDevice(c.doc.identity.id)).toMatchObject({ seed: lineage?.seed, seededAt: c.clock.now })
+          expect(roleBeside(c, a)).toEqual({ do: 'none' })
+          c.doc.settle()
+          expect(c.doc.lineage(), 'the seed’s end keeps the lineage its start fixed').toEqual(lineage)
+        } finally {
+          close()
+        }
+      },
+      [true, false],
+    )
   }, 120_000)
 
   it("takes the others' writes, and they take its own, once the base is back (#1378)", async () => {
@@ -209,6 +243,21 @@ describe('a computer new to the workspace that finds no base, seeding apart from
       expect(content(a, PERSON)).toBe('Typed on the new one while it lands')
       expect(differences(indexState(c.ctx.db), indexState(a.ctx.db)), 'the two indexes').toEqual([])
       for (const d of [a, c]) expect(listRowsApart(d.ctx.db, 'after')).toBe('')
+    })
+  }, 120_000)
+
+  it('holds no operation of the other lineage pending, on either computer, before the rejoin or after (#1391)', async () => {
+    await seededApart(({ a, c, putBack }) => {
+      const pendingIn = (d: Device) => d.doc.store.stored().filter((b) => d.doc.store.snapshot(b)?.pending !== undefined)
+      expect(pendingIn(a), 'buckets pending on the first computer').toEqual([])
+      expect(pendingIn(c), 'buckets pending on the new computer').toEqual([])
+      const day = c.doc.folder.logs()[0]?.day ?? ''
+      expect(a.doc.store.heard(c.doc.identity.id, day)?.offset, "the new computer's log, heard with nothing taken").toBe(0)
+      rejoinThroughRecord(c, putBack())
+      exchange([a, c])
+      expect(pendingIn(a), 'buckets pending on the first computer, after the rejoin').toEqual([])
+      expect(pendingIn(c), 'buckets pending on the new computer, after the rejoin').toEqual([])
+      expect(content(a, STEP)).toBe(SECOND)
     })
   }, 120_000)
 

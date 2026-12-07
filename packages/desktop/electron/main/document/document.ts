@@ -270,6 +270,9 @@ export class WorkspaceDocument {
       }
       const signature = filesSignature(this.db)
       this.seeding = { plan: seedPlan(this.db, this.reader, this.store.n), next: 0, peer: seedPeer(signature) }
+      // The lineage is fixed as the seed begins (#1390): beside an older document this computer is apart from its first tick.
+      this.store.setLineage({ seed: this.seeding.peer.toString(), at: this.now() })
+      this.publishLineage()
       this.schedule()
     } else if (how.intoIndex === true) {
       this.intoIndex()
@@ -294,8 +297,7 @@ export class WorkspaceDocument {
       this.hear(device, bytes)
     })
     this.store.setMeta('seeded', '1')
-    this.store.setMeta('seed', base.seed)
-    this.store.setMeta('seededAt', String(base.seededAt))
+    this.store.setLineage({ seed: base.seed, at: base.seededAt })
     this.publishLineage()
     const named = this.filesHeldWith(base.version)
     this.holdBase(base.version)
@@ -609,10 +611,8 @@ export class WorkspaceDocument {
     if (s.next < s.plan.buckets.length) return
     this.seeding = null
     this.store.setMeta('seeded', '1')
-    this.store.setMeta('seed', s.peer.toString())
-    this.store.setMeta('seededAt', String(this.now()))
     this.store.setMeta('files', filesSignature(this.db))
-    this.publishLineage()
+    console.warn(`[document] seeded its document: ${String(s.plan.buckets.length)} buckets`)
     if (this.writes()) this.startBase()
   }
 
@@ -752,7 +752,7 @@ export class WorkspaceDocument {
     const records = this.store.takeOutbox()
     if (records.length === 0) return
     try {
-      this.folder.append(records, this.now(), this.opts.zone)
+      this.folder.append(records, this.now(), this.opts.zone, this.lineage()?.seed ?? null)
     } catch (err) {
       // Kept in the buckets: the base will hold them.
       console.error('[document] the log could not be written:', err)
@@ -1005,7 +1005,7 @@ export class WorkspaceDocument {
 
   /** This device's log from before a rejoin retired (`DocumentFolder.retireLogs`); a stop before the end has `writeLog` run it again. */
   private retireOwnLogs(): void {
-    this.folder.retireLogs(this.now(), this.opts.zone)
+    this.folder.retireLogs(this.now(), this.opts.zone, this.lineage()?.seed ?? null)
     this.store.setMeta('apartLogs', null)
   }
 
@@ -1441,8 +1441,8 @@ export class WorkspaceDocument {
     for (const log of this.folder.logs()) {
       if (log.day >= today || this.folded.has(log.day)) continue
       if (!this.folder.isFolded(log.path)) {
-        const { records } = this.folder.readLog(log.path)
-        if (records.length > 0) this.folder.writeFolded(log.path, foldRecords(this.store, records))
+        const { records, seed } = this.folder.readLog(log.path)
+        if (records.length > 0) this.folder.writeFolded(log.path, foldRecords(this.store, records), seed)
       }
       this.folded.add(log.day)
     }

@@ -12,7 +12,9 @@
 // update a bucket once the day is over. A log or a pack is a run of records,
 // each a bucket's number and its bytes' length (32 bits each, little-endian)
 // and the bytes; a reader stops at a record cut short, which the next append
-// completes.
+// completes. A log starts with `ALG1` and its flags, or since #1391 with `ALG2`,
+// its flags and its lineage's seed (64 bits, little-endian): a document takes
+// only its own lineage's logs.
 
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -24,7 +26,28 @@ const ALEPH_DIR = '.aleph'
 
 /** A log's first bytes, then its flags: whether it is folded. */
 const LOG_MAGIC = Buffer.from('ALG1', 'ascii')
+/** A log that names its lineage (#1391): then its flags, then its seed's peer in 64 bits. */
+const NAMED_MAGIC = Buffer.from('ALG2', 'ascii')
 const FOLDED = 1
+
+/** A log's first bytes: its marker, its flags, and the seed of its lineage when `seed` names one (#1391). */
+function logHeader(flags: number, seed: string | null): Buffer {
+  const head = Buffer.alloc(seed === null ? 8 : 16)
+  ;(seed === null ? LOG_MAGIC : NAMED_MAGIC).copy(head, 0)
+  head.writeUInt32LE(flags, 4)
+  if (seed !== null) head.writeBigUInt64LE(BigInt(seed), 8)
+  return head
+}
+
+/** A log's header read: whether it is folded, its lineage's seed (null for an `ALG1` log), and where its records start; null for one that won't read. */
+function readHeader(buf: Buffer): { folded: boolean; seed: string | null; start: number } | null {
+  if (buf.length < 8) return null
+  const folded = (buf.readUInt32LE(4) & FOLDED) !== 0
+  const magic = buf.subarray(0, 4)
+  if (magic.equals(LOG_MAGIC)) return { folded, seed: null, start: 8 }
+  if (!magic.equals(NAMED_MAGIC) || buf.length < 16) return null
+  return { folded, seed: buf.readBigUInt64LE(8).toString(), start: 16 }
+}
 
 /** Buckets a pack holds: 4,096 buckets in 64 packs. */
 export const PACK_BUCKETS = 64
@@ -201,12 +224,12 @@ export class DocumentFolder {
     return { day, path, size: st?.size ?? 0, mtime: Math.floor(st?.mtimeMs ?? 0) }
   }
 
-  /** The records appended to the log of the day `at` falls on. */
-  append(records: readonly DocumentRecord[], at: number, zone: string): void {
+  /** The records appended to the log of the day `at` falls on; a new log names `seed`, its lineage's (#1391). */
+  append(records: readonly DocumentRecord[], at: number, zone: string, seed: string | null): void {
     if (records.length === 0) return
     const { path } = this.logFile(at, zone)
     mkdirSync(join(path, '..'), { recursive: true })
-    const head = existsSync(path) ? Buffer.alloc(0) : Buffer.concat([LOG_MAGIC, Buffer.alloc(4)])
+    const head = existsSync(path) ? Buffer.alloc(0) : logHeader(0, seed)
     appendFileSync(path, Buffer.concat([head, encodeRecords(records)]))
   }
 
@@ -232,38 +255,44 @@ export class DocumentFolder {
     return out
   }
 
-  /** Whether a log is folded, read from its first bytes alone. */
-  isFolded(path: string): boolean {
-    const head = Buffer.alloc(8)
+  /** Whether a log is folded, and the seed of the lineage it names (#1391), read from its first bytes alone. */
+  logHead(path: string): { folded: boolean; seed: string | null } {
+    const head = Buffer.alloc(16)
     const fd = openSync(path, 'r')
+    let read: number
     try {
-      if (readSync(fd, head, 0, 8, 0) < 8 || !head.subarray(0, 4).equals(LOG_MAGIC)) return false
+      read = readSync(fd, head, 0, 16, 0)
     } finally {
       closeSync(fd)
     }
-    return (head.readUInt32LE(4) & FOLDED) !== 0
+    const h = readHeader(head.subarray(0, read))
+    return h === null ? { folded: false, seed: null } : { folded: h.folded, seed: h.seed }
   }
 
-  /** A log's records, and whether it is folded. */
-  readLog(path: string): { folded: boolean; records: DocumentRecord[] } {
-    const { folded, records } = this.readLogFrom(path, 0)
-    return { folded, records }
+  /** Whether a log is folded, read from its first bytes alone. */
+  isFolded(path: string): boolean {
+    return this.logHead(path).folded
   }
 
-  /** A log's records from `offset` on (its start, with 0), whether it is folded, and where its last whole record ends. */
-  readLogFrom(path: string, offset: number): { folded: boolean; records: DocumentRecord[]; end: number } {
+  /** A log's records, whether it is folded, and its lineage's seed. */
+  readLog(path: string): { folded: boolean; seed: string | null; records: DocumentRecord[] } {
+    const { folded, seed, records } = this.readLogFrom(path, 0)
+    return { folded, seed, records }
+  }
+
+  /** A log's records from `offset` on (its start, with 0), whether it is folded, its lineage's seed, and where its last whole record ends. */
+  readLogFrom(path: string, offset: number): { folded: boolean; seed: string | null; records: DocumentRecord[]; end: number } {
     const buf = readFileSync(path)
-    if (buf.length < 8 || !buf.subarray(0, 4).equals(LOG_MAGIC)) return { folded: false, records: [], end: 0 }
-    const { records, end } = decodeRecordsTo(buf, Math.max(8, offset))
-    return { folded: (buf.readUInt32LE(4) & FOLDED) !== 0, records, end }
+    const h = readHeader(buf)
+    if (h === null) return { folded: false, seed: null, records: [], end: 0 }
+    const { records, end } = decodeRecordsTo(buf, Math.max(h.start, offset))
+    return { folded: h.folded, seed: h.seed, records, end }
   }
 
-  /** A day's log written again, folded: one update a bucket. */
-  writeFolded(path: string, records: readonly DocumentRecord[]): void {
-    const flags = Buffer.alloc(4)
-    flags.writeUInt32LE(FOLDED, 0)
+  /** A day's log written again, folded: one update a bucket, under the lineage `seed` names. */
+  writeFolded(path: string, records: readonly DocumentRecord[], seed: string | null): void {
     const staged = `${path}.folding`
-    writeFileSync(staged, Buffer.concat([LOG_MAGIC, flags, encodeRecords(records)]))
+    writeFileSync(staged, Buffer.concat([logHeader(FOLDED, seed), encodeRecords(records)]))
     renameSync(staged, path)
   }
 
@@ -276,12 +305,12 @@ export class DocumentFolder {
    * This device's logs retired once it joined another lineage (#1378): the
    * days before the one `at` falls on removed, and that day's written again
    * empty and folded, so another device reads it whole again from its start
-   * and finds only what comes after.
+   * and finds only what comes after, under the lineage `seed` names.
    */
-  retireLogs(at: number, zone: string): void {
+  retireLogs(at: number, zone: string, seed: string | null): void {
     const today = this.logFile(at, zone)
     for (const log of this.logs()) if (log.day < today.day) this.removeLog(log.path)
-    if (existsSync(today.path)) this.writeFolded(today.path, [])
+    if (existsSync(today.path)) this.writeFolded(today.path, [], seed)
   }
 
   // --- the base -----------------------------------------------------------------

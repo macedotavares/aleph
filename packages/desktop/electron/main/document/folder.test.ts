@@ -2,7 +2,7 @@
 // manifest names is there at the size the manifest gives it; a base whose packs are still arriving reads as none.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DocumentFolder, type BaseManifest } from './folder.js'
@@ -142,13 +142,57 @@ describe('retireLogs', () => {
     const zone = 'UTC'
     const yesterday = Date.UTC(2026, 10, 4, 12)
     const today = Date.UTC(2026, 10, 5, 12)
-    folder.append([[1, new Uint8Array([1])]], yesterday, zone)
-    folder.append([[2, new Uint8Array([2])]], today, zone)
+    folder.append([[1, new Uint8Array([1])]], yesterday, zone, '7')
+    folder.append([[2, new Uint8Array([2])]], today, zone, '7')
     expect(folder.logs().map((l) => l.day)).toEqual(['2026-11/04', '2026-11/05'])
-    folder.retireLogs(today, zone)
+    folder.retireLogs(today, zone, '7')
     expect(folder.logs().map((l) => l.day)).toEqual(['2026-11/05'])
     const log = folder.logFile(today, zone)
-    expect(folder.readLog(log.path)).toEqual({ folded: true, records: [] })
+    expect(folder.readLog(log.path)).toEqual({ folded: true, seed: '7', records: [] })
+  })
+})
+
+describe("a log's lineage (#1391)", () => {
+  const zone = 'UTC'
+  const today = Date.UTC(2026, 10, 5, 12)
+
+  it('a log names its lineage in its first 16 bytes, and an old one names none (#1391)', () => {
+    const { path } = folder.logFile(today, zone)
+    folder.append([[3, new Uint8Array([9, 8])]], today, zone, '123')
+    folder.append([[4, new Uint8Array([7])]], today, zone, '123')
+    expect(readFileSync(path).subarray(0, 4).toString('ascii')).toBe('ALG2')
+    expect(folder.logHead(path)).toEqual({ folded: false, seed: '123' })
+    expect(folder.readLog(path)).toEqual({
+      folded: false,
+      seed: '123',
+      records: [
+        [3, new Uint8Array([9, 8])],
+        [4, new Uint8Array([7])],
+      ],
+    })
+    // A log written before #1391: `ALG1`, its flags, then its records.
+    const record = Buffer.alloc(9)
+    record.writeUInt32LE(5, 0)
+    record.writeUInt32LE(1, 4)
+    record[8] = 6
+    writeFileSync(path, Buffer.concat([Buffer.from('ALG1', 'ascii'), Buffer.alloc(4), record]))
+    expect(folder.logHead(path)).toEqual({ folded: false, seed: null })
+    expect(folder.readLog(path)).toEqual({ folded: false, seed: null, records: [[5, new Uint8Array([6])]] })
+    // A log written under no lineage keeps the old header.
+    rmSync(path)
+    folder.append([[3, new Uint8Array([1])]], today, zone, null)
+    expect(readFileSync(path).subarray(0, 4).toString('ascii')).toBe('ALG1')
+    expect(folder.readLog(path)).toEqual({ folded: false, seed: null, records: [[3, new Uint8Array([1])]] })
+  })
+
+  it('a fold and a retire keep the seed they are given', () => {
+    const { path } = folder.logFile(today, zone)
+    folder.append([[3, new Uint8Array([1])]], today, zone, '123')
+    folder.writeFolded(path, [[3, new Uint8Array([2])]], '123')
+    expect(folder.logHead(path)).toEqual({ folded: true, seed: '123' })
+    expect(folder.readLog(path)).toEqual({ folded: true, seed: '123', records: [[3, new Uint8Array([2])]] })
+    folder.retireLogs(today, zone, '456')
+    expect(folder.readLog(path)).toEqual({ folded: true, seed: '456', records: [] })
   })
 })
 

@@ -730,17 +730,22 @@ describe('one History (EA13c)', () => {
 })
 
 describe('a computer that seeded its own document apart (#1378)', () => {
+  /** The first computer types, writes the files and a base, and the base is moved aside: a second computer seeds apart, from other files under another peer. */
+  async function baseHeldAway(): Promise<{ a: WorkspaceSession; documentDir: string }> {
+    const a = await computer('a')
+    typeOn(a, NOTE, 'Typed on the first')
+    await until(() => file().includes('Typed on the first'))
+    const documentDir = join(folder, '.aleph', 'document')
+    await until(() => existsSync(documentDir) && readdirSync(documentDir).some(v => existsSync(join(documentDir, v, 'manifest.json'))), 30_000)
+    renameSync(documentDir, join(root, 'held-base'))
+    return { a, documentDir }
+  }
+
   it('never gives the files to a computer that seeded apart, and gives them once it has joined the first one’s document (#1378)', async () => {
     // The second computer must seed at once, with no wait on a base (the wait reads this from #1365's step on).
     vi.stubEnv('ALEPH_BASE_WAIT_MS', '0')
     try {
-      const a = await computer('a')
-      typeOn(a, NOTE, 'Typed on the first')
-      await until(() => file().includes('Typed on the first'))
-      const documentDir = join(folder, '.aleph', 'document')
-      await until(() => existsSync(documentDir) && readdirSync(documentDir).some(v => existsSync(join(documentDir, v, 'manifest.json'))), 30_000)
-      // The base has not reached the second computer: it seeds apart, from other files under another peer.
-      renameSync(documentDir, join(root, 'held-base'))
+      const { a, documentDir } = await baseHeldAway()
       const b = await computer('b')
       updateBlock(ctxOf(a), OTHER, 'Written on the first after the second came', null)
       await until(() => file().includes('Written on the first after the second came'))
@@ -752,7 +757,6 @@ describe('a computer that seeded its own document apart (#1378)', () => {
       // A computer that does not write the files, apart or not, may not tell which attachments are unused (#1353).
       expect(b.assetHold()).toBe('not-writer')
       // The base arrives: the second joins the first's document, its edit made again, and takes the files at its gesture.
-      // (The second may have written a base of its own while it seeded: the first's, of the older lineage, is the one joined.)
       cpSync(join(root, 'held-base'), documentDir, { recursive: true })
       await until(() => contentOf(b, OTHER) === 'Written on the first after the second came', 30_000)
       await until(() => contentOf(a, NOTE) === 'Typed on the second', 30_000)
@@ -763,4 +767,29 @@ describe('a computer that seeded its own document apart (#1378)', () => {
       vi.unstubAllEnvs()
     }
   }, 150_000)
+
+  it('a computer still seeding takes no role, and writes no base of its own (#1390)', async () => {
+    vi.stubEnv('ALEPH_BASE_WAIT_MS', '0')
+    try {
+      const { a, documentDir } = await baseHeldAway()
+      const devicesDir = join(folder, '.aleph', 'devices')
+      const before = new Set(readdirSync(devicesDir))
+      const b = await computer('b')
+      let wrote = false
+      const end = Date.now() + 7000
+      while (Date.now() < end) {
+        if (b.writesFiles()) wrote = true
+        await sleep(50)
+      }
+      expect(wrote, 'the second computer took the files while it seeded').toBe(false)
+      expect(a.writesFiles()).toBe(true)
+      const bIds = readdirSync(devicesDir).filter(d => !before.has(d))
+      expect(bIds).toHaveLength(1)
+      const bases = existsSync(documentDir) ? readdirSync(documentDir).filter(v => existsSync(join(documentDir, v, 'manifest.json'))) : []
+      const by = bases.map(v => (JSON.parse(readFileSync(join(documentDir, v, 'manifest.json'), 'utf8')) as { by: string }).by)
+      expect(by, 'a base the second computer wrote').not.toContain(bIds[0])
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  }, 60_000)
 })

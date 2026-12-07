@@ -840,7 +840,9 @@ briefed the executor, never by the executor.
 **Follow-ups to file** (the session files them, labelled as `docs/backlog.md` says):
 
 1. A computer keeps for good the operations it holds pending from a document another
-   computer left when it joined again.
+   computer left when it joined again. Built as #1391
+   ([seeding-rejoin-follow-ups.md](seeding-rejoin-follow-ups.md), step 2): a log
+   names its lineage, and a document takes only its own lineage's logs.
 2. A base whose packs iCloud keeps as placeholders reads as arriving for good.
 3. #1368 (open): its measurement is unblocked; it now also measures the rejoin at 100k
    and a million blocks.
