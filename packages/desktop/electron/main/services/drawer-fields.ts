@@ -36,8 +36,9 @@ export function fieldLookups(
  * The definitions and the bindings, as a drawer key resolves against them.
  * Read once for the tree pass, which would otherwise be N+1. A definition in
  * the trash names a field by its id alone (`fieldOfKey`): its holders' headings
- * link it and the trash file holds it (backlog #1366). A slug, a hidden mark, a
- * view and a tag's binding resolve against the live definitions only (EA4).
+ * link it and the trash file holds it (backlog #1366), and a hidden mark and a
+ * view take it by its id too (backlog #1376). A slug and a tag's binding
+ * resolve against the live definitions only (EA4).
  */
 export function readFieldLookups(db: Database): FieldLookups {
   const propDefIds = new Set(

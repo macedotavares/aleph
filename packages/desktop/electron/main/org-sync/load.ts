@@ -59,7 +59,7 @@ import { loadTagExtends, type PendingExtends } from '../services/tag-lineage.js'
 import { loadTagChildren, type PendingChildren } from '../services/tag-children.js'
 import { reconcileTaskFieldsAtLoad } from '../services/tag-tasks.js'
 import { restFieldsOwedTriggers, settleStoredSources } from '../services/tag-fields.js'
-import { drawerFieldRow, groupDrawerValues, readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
+import { drawerFieldRow, fieldOfKey, groupDrawerValues, readFieldLookups, type FieldLookups } from '../services/drawer-fields.js'
 import { positionAfterLast } from '../services/positions.js'
 import { setTrailQuestionFromOrg } from '../services/trail-question.js'
 import { followBehind, seedBehind, type BehindEntry } from '../services/labels-behind.js'
@@ -1011,7 +1011,7 @@ export function* writeTreeSteps(
     // mark on a field the block holds a value in: an edit outside Aleph
     // that wrote both shows the value.
     for (const key of block.hiddenKeys) {
-      const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
+      const propertyId = fieldOfKey(lookups, key)
       if (propertyId === null || hasFieldRow.get(blockId, propertyId) !== undefined) continue
       insertHidden.run(blockId, propertyId, now)
     }
@@ -1024,7 +1024,7 @@ export function* writeTreeSteps(
     // The list's view (V1, docs/plans/views.md). A field named by a key that
     // names no definition is dropped, and the rest of the view stays.
     // Not the Library's, which the folder's settings hold (EA12c).
-    const view = readDrawerView(block, (key) => resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds))
+    const view = readDrawerView(block, (key) => fieldOfKey(lookups, key))
     if (view !== null && blockId !== LIBRARY_BLOCK_ID) writeViewRow(db, blockId, view, now)
     yield step
   }

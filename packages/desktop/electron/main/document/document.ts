@@ -337,7 +337,7 @@ export class WorkspaceDocument {
    */
   rendered(): void {
     if (this.closed || !this.db.open || this.store.meta('base') === null) return
-    this.store.setMeta('held', namesTrashed(this.db) ? null : filesSignature(this.db))
+    this.store.setMeta('held', namesTrashedSchema(this.db) ? null : filesSignature(this.db))
   }
 
   /** The last files a save wrote since the document held its base, and the base (`Tenure.held`); null for none. */
@@ -1628,24 +1628,3 @@ interface LostText {
 /** The tables whose rows the document keeps by their owner. */
 const SETTINGS_TABLES = new Set(SETTINGS.map(t => t.table))
 
-/**
- * Whether a row of the index names a field or a tag in the trash: a
- * binding, a tag extending one or taking it for its children, a task
- * setting, a view's sort, group or shown fields, a hidden mark. The index keeps it for an undo and the files leave it out (EA4), so
- * until the next open rebuilds without it a load of the files builds another
- * index, and the files vouch for no join that reads past the base (EA13d).
- */
-function namesTrashed(db: Database): boolean {
-  if (namesTrashedSchema(db)) return true
-  const trashed = 'IN (SELECT block_id FROM trash)'
-  return (
-    db
-      .prepare(
-        `SELECT EXISTS (SELECT 1 FROM block_views WHERE sort_property_id ${trashed} OR group_property_id ${trashed}) ` +
-          `OR EXISTS (SELECT 1 FROM block_views v JOIN trash t ON instr(v.show_fields, t.block_id) > 0) ` +
-          `OR EXISTS (SELECT 1 FROM block_hidden_fields WHERE property_id ${trashed})`,
-      )
-      .pluck()
-      .get() === 1
-  )
-}

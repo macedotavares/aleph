@@ -2550,7 +2550,10 @@ shows only once the list is known empty.
   leaves it out, and the next open drops it.
 - A field whose definition is in the trash stays its definition's: it
   shows on no row, after a relaunch too, and comes back with its values
-  when the definition is restored. A definition or a tag in the trash that
+  when the definition is restored. A list sorted, grouped or showing by
+  it keeps that view, and a row that hid it keeps it hidden, after a
+  relaunch too, so Restore finds both as they were (since 2026-12-07). A
+  definition or a tag in the trash that
   a tag's binding, Extends, child tag or task setting names is a reference
   no load keeps: the load leaves it out, and an open whose index still
   holds such a reference rebuilds, once. Restoring a field brings back its

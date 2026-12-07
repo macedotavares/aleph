@@ -15,7 +15,10 @@ import { loadFiles } from './load-files.js'
 import { renderWorkspace } from './sync.js'
 import { renderTrash } from './trash-render.js'
 import { corpusText } from './test-support.js'
-import { addPropertyValue, getBlockProperties } from '../services/block-properties.js'
+import { addPropertyValue, getBlockProperties, hideBlockField } from '../services/block-properties.js'
+import { addTagProperty } from '../services/tag-schema.js'
+import { addTag } from '../services/tag-edits.js'
+import { getBlockView, setBlockView } from '../services/views.js'
 import { createPropertyDefinition } from '../services/property-definitions.js'
 import { getRenderingCount } from '../services/block-reads.js'
 import { restoreBlock, trashBlock } from '../services/trash.js'
@@ -333,6 +336,65 @@ describe('a field whose definition is in the trash (backlog #1366)', () => {
           loadFiles(loaded, text, { zone, trash, now: NOW })
           expect(fieldsOf(loaded, FIRST)).toEqual([['Venue', null, 'adhoc']])
           expect(shown(loaded, FIRST).map(([key]) => key)).toEqual(['Venue'])
+        } finally {
+          loaded.close()
+        }
+      } finally {
+        db.close()
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('a view and a hidden mark naming a field in the trash (backlog #1376)', () => {
+  // The writer left out a view's sort, group and shown place, and a hidden mark, on a field in the trash, and the
+  // kept open dropped them from the index: Restore brought back none of them.
+  const STAMP = '[2026-11-24 Tue 09:00]'
+  const drawer = (id: string) => `:PROPERTIES:\n:ID: ${id}\n:CREATED: ${STAMP}\n:END:\n`
+  const LIST = '01a00000-0000-7000-8000-0000000000e1'
+  const ROW = '01a00000-0000-7000-8000-0000000000e2'
+  const HIDING = '01a00000-0000-7000-8000-0000000000e3'
+  const SOURCE =
+    `* Root\n${drawer('00000000-0000-0000-0000-000000000001')}** Home\n${drawer('00000000-0000-0000-0000-000000000008')}` +
+    `*** A list\n${drawer(LIST)}**** A row in it\n${drawer(ROW)}*** A row hiding a field\n${drawer(HIDING)}` +
+    `** Library\n${drawer('00000000-0000-0000-0000-000000000002')}`
+  const hiddenOf = (db: Database) =>
+    db.prepare('SELECT block_id, property_id FROM block_hidden_fields ORDER BY block_id').raw().all()
+
+  it('writes them by the field’s id, and a load and a Restore keep them', () => {
+    const root = mkdtempSync(join(tmpdir(), 'aleph-trashed-field-view-'))
+    const zone = hostTimeZone()
+    try {
+      const db = openDatabase(join(root, 'session'))
+      try {
+        loadFiles(db, SOURCE, { zone, now: NOW })
+        const ctx = { db, requestOrgSync: () => {} }
+        const venue = createPropertyDefinition(ctx, 'Venue', 'free', false).id
+        const seats = createPropertyDefinition(ctx, 'Seats', 'number', false).id
+        addPropertyValue(ctx, { id: fieldRowId(ROW, venue), blockId: ROW, propertyId: venue }, 'Cinema Nova', null)
+        const view = { sort: { by: 'field' as const, propertyId: venue, desc: false }, groupPropertyId: venue, hideDone: false, showFields: [venue, seats], showPath: false }
+        setBlockView(ctx, LIST, view)
+        addTagProperty(ctx, 'event', venue)
+        addTag(ctx, HIDING, 'event')
+        hideBlockField(ctx, HIDING, venue)
+        expect(hiddenOf(db)).toEqual([[HIDING, venue]])
+        trashBlock(ctx, venue)
+        const { text, written } = renderWorkspace(db)
+        const trash = renderTrash(db, written).text
+        expect(text).toContain(`:SORT: field prop@${venue}\n`)
+        expect(text).toContain(`:GROUP: field prop@${venue}\n`)
+        expect(text).toContain(`:HIDDEN: prop@${venue}\n`)
+        const loaded = openDatabase(join(root, 'loaded'))
+        try {
+          loadFiles(loaded, text, { zone, trash, now: NOW })
+          expect(getBlockView(loaded, LIST)).toEqual(getBlockView(db, LIST))
+          expect(getBlockView(loaded, LIST)).toEqual(view)
+          expect(hiddenOf(loaded)).toEqual([[HIDING, venue]])
+          restoreBlock({ db: loaded, requestOrgSync: () => {} }, venue)
+          expect(getBlockView(loaded, LIST)).toEqual(view)
+          expect(hiddenOf(loaded)).toEqual([[HIDING, venue]])
         } finally {
           loaded.close()
         }

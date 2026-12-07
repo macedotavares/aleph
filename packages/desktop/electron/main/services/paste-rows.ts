@@ -43,7 +43,6 @@ import {
   indexToKey,
   parseFragment,
   parsePlacementLine,
-  resolveDrawerKey,
   textFragmentRoots,
   walkLink,
   type FragmentNode,
@@ -62,7 +61,7 @@ import { isInsideItself, movePlacement, removePlacement } from './placement-edit
 import { stripOrgLinks } from './org-links.js'
 import { calendarDepth, duplicateText } from './rows-clipboard.js'
 import { routeUnderTag } from './tag-routing.js'
-import { drawerFieldRow, groupDrawerValues, readFieldLookups, type FieldLookups } from './drawer-fields.js'
+import { drawerFieldRow, fieldOfKey, groupDrawerValues, readFieldLookups, type FieldLookups } from './drawer-fields.js'
 import { restoreBlock, trashBlock } from './trash.js'
 import { beginTaking, bringBack as bringBackTaken, isHeld, takeAwayMade } from './take-away.js'
 import { isEmptied } from './taken-rows.js'
@@ -649,7 +648,7 @@ function insertNode(
   if (block.kind === TRAIL_KIND) setTrailQuestionFromOrg(db, blockId, block.trailFrom, block.trailTo, run.now)
   // The list's view, as a load reads it (`load.ts`): a field its keys name
   // that this workspace lacks is dropped, and the rest of the view stays.
-  const view = readDrawerView(block, (key) => resolveDrawerKey(key, run.lookups.propDefIds, run.lookups.propSlugToIds))
+  const view = readDrawerView(block, (key) => fieldOfKey(run.lookups, key))
   if (view !== null) writeViewRow(db, blockId, view, run.now)
   const placementId = given?.placementId ?? randomUUID()
   statement(db, 'INSERT INTO placements (id, block_id, parent_id, position, created_at) VALUES (?, ?, ?, ?, ?)').run(
@@ -720,7 +719,7 @@ function writeFields(
   }
   const hasFieldRow = statement(db, 'SELECT 1 FROM block_properties WHERE block_id = ? AND property_id = ?')
   for (const key of hiddenKeys) {
-    const propertyId = resolveDrawerKey(key, lookups.propDefIds, lookups.propSlugToIds)
+    const propertyId = fieldOfKey(lookups, key)
     if (propertyId === null || hasFieldRow.get(blockId, propertyId) !== undefined) continue
     statement(db, 'INSERT OR IGNORE INTO block_hidden_fields (block_id, property_id, created_at) VALUES (?, ?, ?)').run(
       blockId,

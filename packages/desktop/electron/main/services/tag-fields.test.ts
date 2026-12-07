@@ -86,7 +86,8 @@ function withCtx<T>(fn: (ctx: Ctx) => T, source = SOURCE): T {
 function nextOpen<T>(act: (ctx: Ctx) => void, check: (ctx: Ctx, path: LaunchPath) => T): T {
   const root = mkdtempSync(join(tmpdir(), 'aleph-tag-fields-open-'))
   const folder = join(root, 'w')
-  const opts = { load: (db: Database, content: string) => loadWorkspace(db, content), loadVersion: 'b', zone: hostTimeZone() }
+  // The trash file reaches the load, as the app's open passes it: a field in the trash is named by its id (#1376).
+  const opts = { load: (db: Database, content: string, trash: string) => loadWorkspace(db, content, { trash }), loadVersion: 'b', zone: hostTimeZone() }
   const open = () => {
     const opened = openWorkspaceIndex(join(root, 'index'), folder, opts)
     if (!opened.ok) throw opened.error
@@ -313,14 +314,15 @@ describe('× hides a tag field on one block', () => {
     })
   })
 
-  it('a mark on a definition in the trash is gone at the next open', () => {
+  it('a mark on a definition in the trash stays at the next open', () => {
+    // The file names the field in the trash by its id, and a load reads it back (backlog #1376).
     nextOpen(
       (ctx) => {
         hideBlockField(ctx, DUNE, AUTHOR)
         deletePropertyDefinition(ctx, AUTHOR)
-        expect(serializeWorkspace(ctx.db)).not.toContain(':HIDDEN:')
+        expect(serializeWorkspace(ctx.db)).toContain(`:HIDDEN: prop@${AUTHOR}\n`)
       },
-      (ctx) => expect(ctx.db.prepare('SELECT COUNT(*) FROM block_hidden_fields').pluck().get()).toBe(0),
+      (ctx) => expect(ctx.db.prepare('SELECT block_id, property_id FROM block_hidden_fields').raw().all()).toEqual([[DUNE, AUTHOR]]),
     )
   })
 })

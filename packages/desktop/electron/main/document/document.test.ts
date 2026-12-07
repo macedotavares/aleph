@@ -118,17 +118,10 @@ const SEED_STOPS: ReadonlyArray<[caseStart: string, step: string]> = [
   ['after a trail kept', 'the Keep undone'],
   // A value's block linked from elsewhere is written as a link, and loads back from that link's label.
   ['after values, and a value written as its own line', 'the own-line value linked to'],
-  // A field in the trash: the index keeps its rows and views for an undo, the
-  // files key the rows by their own names and drop the views' sort and group,
-  // and the next open rebuilds (EA4).
-  ['after a view set, its field renamed and made to collide', 'its group field trashed, a field shown'],
   // The row typed into a tag's Fields is trashed once the field replaces it, with no place left: the index and the document keep its trash entry, the files leave it out.
   ['after a field bound by a typed row', 'the typed row bound to a new field'],
   // The plain copy a dissolve made of a value stays in the trash, with no place, for a redo: the files leave it out.
   ['after a Library row named by a value', 'brought back'],
-  // A view naming a definition in the trash: the files drop its sort and shown fields (EA4), which #1366 leaves as
-  // they were, so a seed of the files holds another view until the next open rebuilds.
-  ['after fields holding values go to the Trash', 'both fields in the Trash'],
 ]
 
 // A node many values name, shaped as `value-labels.test.ts`'s `phaseSource`:

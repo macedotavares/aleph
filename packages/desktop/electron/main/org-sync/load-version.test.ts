@@ -118,7 +118,9 @@ import { listWholeFolder, readOrgTexts } from '../workspace-folder.js'
 // switched off the digest differs, which it did not before.
 // Version 34 binds a field whose definition is in the trash to it, by the id its property heading links (backlog
 // #1366), where 33 read it as a field of its own named by its key; the first screening's "Venue".
-const RECORDED = { version: 34, digest: 'af48c810986f63ce' }
+// Version 35 reads a hidden mark and a view naming a field in the trash by its id, `prop@<id>` (backlog #1376), where
+// 34 dropped them; the first screening sorts by the "Venue" in the trash, and a row named with @ hides it.
+const RECORDED = { version: 35, digest: '31cc1bcf84494f42' }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu
 
