@@ -26,7 +26,7 @@ import {
 import { flattenOrgLabel } from '@aleph/org'
 import type { Ctx } from './context.js'
 import { AppError } from './context.js'
-import { getOptionsContainer, getPropertyDefinitions } from './blocks.js'
+import { getOptionsContainer, getPropertyDefinitions } from './property-definitions.js'
 import { liveTagIdOf } from './tag-lineage.js'
 
 type Db = Ctx['db']

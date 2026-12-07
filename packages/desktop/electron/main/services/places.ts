@@ -11,7 +11,8 @@
 
 import type { Ctx } from './context.js'
 import { inLine } from './write-line.js'
-import { addPropertyValue, addTagProperty, createBlock, getPropertyDefinitions, getTagSchema, updatePropertyDefinition } from './blocks.js'
+import { addPropertyValue, addTagProperty, createBlock, getTagSchema } from './blocks.js'
+import { getPropertyDefinitions, updatePropertyDefinition } from './property-definitions.js'
 import { addOwnTag, ownField, ownFieldId, ownTagName } from './own-roles.js'
 import { fieldRowId } from './tag-fields.js'
 import { parseGeo } from './place-pins.js'

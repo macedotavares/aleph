@@ -13,7 +13,7 @@
 
 import type { PromotedAdhocKey } from '@aleph/shared'
 import { PROPERTIES_BLOCK_ID, resolveDrawerKey, slugifyPropertyName } from '@aleph/org'
-import { findOrCreatePropertyDefinition } from './blocks.js'
+import { findOrCreatePropertyDefinition } from './property-definitions.js'
 import { AppError, nowMs, type Ctx } from './context.js'
 import { statement } from '../db/statements.js'
 

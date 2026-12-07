@@ -8,7 +8,8 @@
 
 import { OWN_FIELDS, OWN_TAGS, TAGS_BLOCK_ID, type OwnFieldRole, type OwnTagRole } from '@aleph/shared'
 import { statement } from '../db/statements.js'
-import { addTag, createPropertyDefinition } from './blocks.js'
+import { addTag } from './blocks.js'
+import { createPropertyDefinition } from './property-definitions.js'
 import { nowMs, type Ctx } from './context.js'
 
 /** The live tag carrying `role`, the first under Tags when two do (an edit outside Aleph); null when none does. */

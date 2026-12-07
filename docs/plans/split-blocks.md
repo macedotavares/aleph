@@ -171,6 +171,18 @@ So the split cannot keep the known-violation count from rising, step by step
 or at its end. Going on needs the user's word on a `ratchet:` rise for the
 count, beside the size ceilings below, or a plan that opens the loop first.
 
+**2026-12-07: the loop opened first, and step 5 resumes.**
+[`open-services-loop.md`](open-services-loop.md) took `context.ts` out of the
+loop with ports (Cut A), `stripOrgLinks` to a leaf (Cut B) and the search
+query store to a leaf (Cut D): 162 known cycles to 51. Step 5 then measures
+a fall. A seam may re-record a known loop in a `ratchet:` commit when the
+total falls or stays, every edge of the loop was already known, and the
+message names it (that plan, Re-recording a known loop). The save path's
+files hold their import on `blocks.js`: `document/devices.test.ts` and every
+file under `org-sync/` and `document/` that takes a moved name keep it, and
+`blocks.ts` re-exports those names, one way, until step 7. Each seam's commit
+names them.
+
 **Two fixes ride along, each a commit of its own and named in it**, since
 each touches lines the move rewrites anyway and neither changes what the app
 does:
@@ -220,11 +232,13 @@ seam:
    seam 6 alone leaves `blocks.ts` importing it back for the search and the
    tag's window, a cycle through `placements.ts`.
 5. The fields: `property-definitions`, `typed-field-rows`, `block-properties`
-   (9 to 11). Waits since 2026-12-07 (The cycles, The numbers the split
-   moves): seam 9's importers include `document/devices.test.ts` and
-   `services/outline-edit.test.ts`, seam 11's those two and
-   `org-sync/reload.test.ts`, each at its size ceiling, and the three raise
-   the known violations by 12.
+   (9 to 11). Resumed 2026-12-07 after the loop opened (The cycles): one
+   commit a seam, the held files' names re-exported by `blocks.ts`, and
+   `services/outline-edit.test.ts` one line longer a seam, its ceiling
+   raised in a `ratchet:` commit on the user's word. Seam 9's move put
+   `createPropertyDefinition` and `findOrCreatePropertyDefinition` side by
+   side in a formatted file, where jscpd found their two statements written
+   twice: they write them through one helper, `insertDefinitionBlock`.
 6. The tags and the writes: `tag-blocks`, `tag-schema`, `block-edits`,
    `tag-edits` (12 to 15). `blocks.ts` then holds seam 2's re-export and any
    seam that waited for a held file.

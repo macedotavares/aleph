@@ -20,7 +20,6 @@ import {
   addTag,
   addTagProperty,
   createBlock,
-  deletePropertyDefinition,
   getBlockProperties,
   getTagSchema,
   hideBlockField,
@@ -33,8 +32,8 @@ import {
   showBlockField,
   syncTagTemplate,
   updateBlock,
-  updatePropertyDefinition,
 } from './blocks.js'
+import { deletePropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import type { Ctx } from './context.js'
 import { fieldRowId } from './tag-fields.js'
 import { setTagExtends } from './tag-extends.js'

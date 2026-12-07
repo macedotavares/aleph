@@ -53,7 +53,6 @@ import {
   createBlock,
   getBlockProperties,
   getOrCreateDate,
-  getPropertyDefinitions,
   addPropertyValue,
   removePropertyValue,
   removeTag,
@@ -63,9 +62,9 @@ import {
   setBlockNote,
   setTaskState,
   updateBlock,
-  updatePropertyDefinition,
   updateTagPropertyRequired,
 } from './services/blocks.js'
+import { getPropertyDefinitions, updatePropertyDefinition } from './services/property-definitions.js'
 import { readTaggedWindow } from './services/tagged-window.js'
 import { getBlockReferences, getChildrenOf, getInverseRelations, movePlacement } from './services/placements.js'
 import { readTrashWindows } from './services/trash-view.js'

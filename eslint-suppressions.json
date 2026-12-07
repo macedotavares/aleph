@@ -4849,18 +4849,12 @@
       "count": 3
     },
     "@typescript-eslint/no-unnecessary-condition": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 4
+      "count": 5
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 3
     },
     "@typescript-eslint/non-nullable-type-assertion-style": {
-      "count": 1
-    },
-    "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
     },
     "@typescript-eslint/restrict-template-expressions": {
@@ -4873,7 +4867,7 @@
       "count": 1
     },
     "complexity": {
-      "count": 3
+      "count": 2
     },
     "max-lines": {
       "count": 1
@@ -4885,13 +4879,13 @@
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 4
+      "count": 3
     },
     "sonarjs/no-collapsible-if": {
       "count": 2
     },
     "sonarjs/no-duplicate-string": {
-      "count": 5
+      "count": 2
     }
   },
   "packages/desktop/electron/main/services/calendar-blocks.ts": {
@@ -5873,6 +5867,23 @@
       "count": 1
     },
     "aleph/no-sql-interpolation": {
+      "count": 1
+    }
+  },
+  "packages/desktop/electron/main/services/property-definitions.ts": {
+    "@typescript-eslint/no-unnecessary-condition": {
+      "count": 2
+    },
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 4
+    },
+    "@typescript-eslint/prefer-nullish-coalescing": {
+      "count": 1
+    },
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
       "count": 1
     }
   },

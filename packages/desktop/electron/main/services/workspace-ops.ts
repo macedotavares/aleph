@@ -17,16 +17,13 @@ import {
   addTag,
   addTagProperty,
   createBlock,
-  createPropertyDefinition,
-  getOptionsContainer,
-  getPropertyDefinitions,
   removePropertyValue,
   removeTag,
   setBlockNote,
   setTaskState,
   updateBlock,
-  updatePropertyDefinition,
 } from './blocks.js'
+import { createPropertyDefinition, getOptionsContainer, getPropertyDefinitions, updatePropertyDefinition } from './property-definitions.js'
 import { deleteRendering } from './delete-rendering.js'
 import { movePlacement } from './placements.js'
 import { setBlockKind } from './search.js'

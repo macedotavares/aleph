@@ -11,7 +11,6 @@ import {
   addTag,
   addTagProperty,
   createBlock,
-  createPropertyDefinition,
   deleteTag,
   getBlock,
   getBlockProperties,
@@ -25,9 +24,9 @@ import {
   setTaskState,
   showBlockField,
   updateBlock,
-  updatePropertyDefinition,
   updateTagPropertyRequired,
 } from '../electron/main/services/blocks.js'
+import { createPropertyDefinition, updatePropertyDefinition } from '../electron/main/services/property-definitions.js'
 import type { Ctx } from '../electron/main/services/context.js'
 import { setCodeHeader } from '../electron/main/services/code-blocks.js'
 import { clipPassage } from '../electron/main/services/clippings.js'

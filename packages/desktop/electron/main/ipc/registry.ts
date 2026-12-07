@@ -12,6 +12,7 @@
 import { TRAIL_CONFIG, checkRegistryArguments, registryChecks, type ActivityReport, type BlockKind, type BlockView, type CaptureDraft, type ClearedTemplateMark, type GraphPlaces, type HiddenBlockField, type KeepTrailRequest, type OwnTagRole, type RebindText, type RelabelReceipt, type ReplaceTrailPathRequest, type RestoreReceipt, type SearchQuery } from '@aleph/shared'
 import { AppError, type Ctx } from '../services/context.js'
 import * as blocks from '../services/blocks.js'
+import * as propertyDefinitions from '../services/property-definitions.js'
 import * as blockSearch from '../services/block-search.js'
 import * as resultRows from '../services/result-rows.js'
 import * as mentionLinks from '../services/mention-links.js'
@@ -210,9 +211,9 @@ const UNCHECKED: Record<string, Handler> = {
   get_property_value_suggestions: (c, x) =>
     blocks.getPropertyValueSuggestions(c, a(x, 'propertyDefId'), a(x, 'query'), a(x, 'excludeBlockId')),
   create_property_definition: (c, x) =>
-    blocks.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
+    propertyDefinitions.createPropertyDefinition(c, a(x, 'name'), a(x, 'propType'), a(x, 'multi')),
   update_property_definition: (c, x) =>
-    blocks.updatePropertyDefinition(c, a(x, 'id'), a(x, 'patch')),
+    propertyDefinitions.updatePropertyDefinition(c, a(x, 'id'), a(x, 'patch')),
   // A field's heading and part-of switch for one tag (docs/plans/inverse-by-tag.md).
   set_tag_field_setting: (c, x) =>
     tagFieldSettings.setTagFieldSetting(c, a(x, 'propertyId'), a(x, 'tag'), a(x, 'patch')),
@@ -220,15 +221,15 @@ const UNCHECKED: Record<string, Handler> = {
   // blocks already tagged (TASKS.md, your answer of 2026-10-13).
   count_field_default_fill: (c, x) => fieldDefaults.countFieldDefaultFill(c, a(x, 'propertyId')),
   fill_field_default: (c, x) => fieldDefaults.fillFieldDefault(c, a(x, 'propertyId')),
-  delete_property_definition: (c, x) => blocks.deletePropertyDefinition(c, a(x, 'id')),
-  get_options_container: (c, x) => blocks.getOptionsContainer(c, a(x, 'defId')),
+  delete_property_definition: (c, x) => propertyDefinitions.deletePropertyDefinition(c, a(x, 'id')),
+  get_options_container: (c, x) => propertyDefinitions.getOptionsContainer(c, a(x, 'defId')),
   bind_typed_field_row: (c, x) => blocks.bindTypedFieldRow(c, a(x, 'blockId'), x['defId'] as string | null | undefined),
   promote_adhoc_key: (c, x) => adhoc.promoteAdhocKey(c, a(x, 'key')),
   unpromote_adhoc_key: (c, x) => adhoc.unpromoteAdhocKey(c, a(x, 'receipt')),
   search_field_candidates: (c, x) => blocks.searchFieldCandidates(c, a(x, 'tag'), a(x, 'query')),
   add_tag_slot_row: (c, x) => tagContainers.addTagSlotRow(c, a(x, 'tagBlockId'), a(x, 'kind')),
-  get_property_definitions: c => blocks.getPropertyDefinitions(c),
-  get_property_definition: (c, x) => blocks.getPropertyDefinition(c, a(x, 'id')),
+  get_property_definitions: c => propertyDefinitions.getPropertyDefinitions(c),
+  get_property_definition: (c, x) => propertyDefinitions.getPropertyDefinition(c, a(x, 'id')),
   get_or_create_today: c => blocks.getOrCreateToday(c),
   peek_today: c => blocks.peekToday(c),
   get_or_create_date: (c, x) =>

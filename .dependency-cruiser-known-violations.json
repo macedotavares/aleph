@@ -1900,50 +1900,6 @@
   {
     "type": "cycle",
     "from": "packages/desktop/electron/main/services/trash.ts",
-    "to": "packages/desktop/electron/main/services/adhoc-properties.ts",
-    "unresolvedTo": "./adhoc-properties.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-circular"
-    },
-    "cycle": [
-      {
-        "name": "packages/desktop/electron/main/services/adhoc-properties.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/blocks.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/take-away.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "packages/desktop/electron/main/services/trash.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "packages/desktop/electron/main/services/trash.ts",
     "to": "packages/desktop/electron/main/services/blocks.ts",
     "unresolvedTo": "./blocks.js",
     "dependencyTypes": [

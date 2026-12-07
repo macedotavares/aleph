@@ -12,7 +12,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import { readWorkspaceSettings } from '../workspace-settings.js'
-import { createPropertyDefinition } from './blocks.js'
+import { createPropertyDefinition } from './property-definitions.js'
 import type { Ctx } from './context.js'
 import { applyLibraryView, getBlockView, setBlockView } from './views.js'
 

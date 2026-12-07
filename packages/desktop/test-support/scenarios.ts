@@ -15,7 +15,6 @@ import {
   addTagProperty,
   createBlock,
   getBlockProperties,
-  createPropertyDefinition,
   findOrCreateTagBlock,
   hideBlockField,
   reorderPropertyValues,
@@ -25,13 +24,12 @@ import {
   unhideBlockField,
   setBlockNote,
   updateBlock,
-  updatePropertyDefinition,
-  deletePropertyDefinition,
   putTagBackOnBlocks,
   removeTagFromBlocks,
   bindTypedFieldRow,
   unbindTypedFieldRow,
 } from '../electron/main/services/blocks.js'
+import { createPropertyDefinition, updatePropertyDefinition, deletePropertyDefinition } from '../electron/main/services/property-definitions.js'
 import { createLinkTarget, linkUnlinkedMention } from '../electron/main/services/mention-links.js'
 import { applyStepOps } from '../electron/main/services/connection-tools.js'
 import type { Ctx } from '../electron/main/services/context.js'

@@ -10,7 +10,7 @@ import { openDatabase } from '../db/index.js'
 import { loadWorkspace } from '../org-sync/load.js'
 import { serializeWorkspace } from '../org-sync/sync.js'
 import type { Ctx } from './context.js'
-import { getPropertyDefinition, updatePropertyDefinition } from './blocks.js'
+import { getPropertyDefinition, updatePropertyDefinition } from './property-definitions.js'
 import { getBlockReferences, getInverseRelations } from './placements.js'
 
 const STAMP = '[2026-10-19 Mon 09:00]'
