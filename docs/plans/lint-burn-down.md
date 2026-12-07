@@ -91,3 +91,43 @@ no-non-null-assertion, backlog 78)`.
 7. No `--no-verify`. A write the permission check refuses, a counter that would
    rise, or anything touching `.jscpd-baseline.json` stops the pass and goes to
    the gates session as a patch.
+
+## Pass 1: state and what is left (2026-12-07)
+
+Frozen findings of the rule: 6,215 at the start. Tests, harnesses, scripts, the
+site, `shared` tests and org sources are done except the lists below.
+
+Lessons the codemod carries:
+
+- `present` throws on `null` and on `undefined`. A `!` over a value whose type
+  holds `null` as a real value (a `BlockView | null` list, a `string | null` id
+  column) must not become `present`. The source codemod reads the type
+  (`TSCONFIG=<package tsconfig>`) and leaves those sites.
+- A `!` on a pick from a list that can be empty, inside a random walk whose
+  `catch` counts a throw as a refused step, changes the walk. Such picks take
+  `as T` or `?? null`, never `present`. Found and fixed: `list-window.test.ts`,
+  `test-support/writer-workspace.ts`, `audit/crdt/writes.ts`.
+- A `!` that narrows (`a[0]!.kind === 'x'`) needs a local const.
+- A file whose token sequence sits in a known jscpd clone keeps its `!`
+  (changing it moves the clone's fingerprint, and `.jscpd-baseline.json` is the
+  gates session's): `org/src/aliases.ts`, `merge.ts`, `sections.ts`,
+  `version-page.ts`.
+- A file over 1,000 lines may not grow: an import line is paid for by a blank
+  line removed after the header comment.
+
+### Skipped, for a later round
+
+- Held by the save-path session: `electron/main/document/*` and `session/*`
+  with their tests, `open-offload.test.ts`.
+- Held by the gates session: `Outliner.tsx`, `GraphView.tsx`,
+  `components/outliner/`, `components/graph/`, the `e2e/graph-*.spec.ts` specs.
+- `packages/desktop/audit/graph/src` (284): timing kernels over typed arrays in
+  separate browser bundles. A helper call per read would move the numbers they
+  measure; each kernel needs its own rewrite.
+- `org/src`: 17 reads of a `string | null` id column (`cut.ts`, `part.ts`,
+  `folder.ts`, `serialize.ts`, `trash.ts`) and the four files that hold known
+  clones.
+- `packages/shared/scripts/formula-oracle.ts` (8).
+- Source: `packages/shared/src` (94, parsers on the typing path),
+  `packages/embeddings/src` (19, per batch), `packages/desktop/src` and
+  `electron/main` outside the held folders (about 1,560).
