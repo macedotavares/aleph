@@ -23,6 +23,7 @@
     "audit:osv": "tsx scripts/quality/audit-deps.ts --osv",
     "check:dependencies": "tsx scripts/quality/check-dependencies.ts",
     "find-similar": "tsx scripts/quality/find-similar.ts",
+    "repo-map": "tsx scripts/quality/repo-map.ts",
     "test:inventory": "tsx scripts/quality/test-inventory.ts"
   },
   "devDependencies": {
