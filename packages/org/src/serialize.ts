@@ -20,7 +20,7 @@
 // two can't disagree on a byte.
 
 import { formatInverseFor, formatPartOfFor } from './tag-field-settings.js'
-import { CODE_KIND, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
+import { CODE_KIND, present, QUOTE_KIND, codeTitle, dateOfId, formatOrgLink, readDayHeading, readMonthHeading, readYearHeading, yearOfId } from '@aleph/shared'
 import { formatAliases } from './aliases.js'
 import { ANCHOR_FILE, HOME_FILE, isQuietNode, libraryFile, monthFile, ownLinesAsTop, quietTop, yearFile } from './folder.js'
 import { flattenOrgLabel } from './links.js'
@@ -433,7 +433,7 @@ function writeOutline(holderId: string, level: number, out: string[], w: Walk): 
   pushHeading(out, w, null, level + 1, true, renderPropertiesNode())
   const homes = w.data.valueHeadings.get(holderId)
   const done = new Set<string>()
-  for (const p of w.data.propertyValues.get(holderId)!) {
+  for (const p of present(w.data.propertyValues.get(holderId))) {
     if (p.values.length === 0) continue
     pushHeading(out, w, null, level + 2, propertyDrawer(p), renderPropertyHeading(p))
     for (const [line, ref] of p.values) {
@@ -456,7 +456,7 @@ function writeOutline(holderId: string, level: number, out: string[], w: Walk): 
 function outlineAsLines(data: SerializeData, holderId: string, level: number): string {
   if (!holdsValues(data, holderId)) return ''
   const out = [starsFor(level + 1), renderPropertiesNode()]
-  for (const p of data.propertyValues.get(holderId)!) {
+  for (const p of present(data.propertyValues.get(holderId))) {
     if (p.values.length === 0) continue
     out.push(starsFor(level + 2), renderPropertyHeading(p))
     for (const [line] of p.values) out.push(starsFor(level + 3), renderValueLine(line))
@@ -509,14 +509,14 @@ function isDated(blockId: string, parentId: string, depth: number, w: Walk): boo
  * one that is no block and no link line (`scanHeadings`).
  */
 function pushHeading(out: string[], w: Walk, blockId: string | null, level: number, full: boolean, own: string): void {
-  if (out === w.traced) w.trace!.heading(out.length, blockId, level, full)
+  if (out === w.traced) present(w.trace).heading(out.length, blockId, level, full)
   out.push(starsFor(level))
   out.push(own)
 }
 
 /** A subtree taken whole into `out`, told to the trace when it follows `out`. */
 function pushHeld(out: string[], w: Walk, blockId: string, parentId: string, level: number, text: string): void {
-  if (out === w.traced) w.trace!.held(out.length, blockId, parentId, level)
+  if (out === w.traced) present(w.trace).held(out.length, blockId, parentId, level)
   out.push(text)
 }
 
@@ -908,7 +908,7 @@ export function serializeTrash(data: SerializeData, entries: readonly TrashNode[
     const values = new Map(node.children.filter(c => c.as === 'value' && !c.asLink).map(c => [c.blockId, c]))
     if (holdsValues(data, node.blockId)) {
       out.push(starsFor(level + 1), renderPropertiesNode())
-      for (const p of data.propertyValues.get(node.blockId)!) {
+      for (const p of present(data.propertyValues.get(node.blockId))) {
         if (p.values.length === 0) continue
         out.push(starsFor(level + 2), renderPropertyHeading(p))
         for (const [line, ref] of p.values) {

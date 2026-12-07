@@ -21,7 +21,7 @@
 // is read again, and the map from blocks to headings keeps its ids, whose
 // hashes V8 keeps: at 106 MB, 5 ms where a scan takes 90.
 
-import { datedIdOfHeading } from '@aleph/shared'
+import { datedIdOfHeading, present } from '@aleph/shared'
 import type { SubtreeCache, WriteTrace } from './serialize-types.js'
 
 const STAR = 42
@@ -67,7 +67,7 @@ function starsAt(text: string, at: number): number {
   if (text.charCodeAt(at + n) === SPACE) return n
   for (let i = at + n; i < text.length; i++) {
     if (text.charCodeAt(i) === NEWLINE) return n
-    if (!WHITE.test(text[i]!)) return 0
+    if (!WHITE.test(present(text[i]))) return 0
   }
   return n
 }
@@ -101,9 +101,9 @@ export function scanHeadings(text: string): Headings {
   let at = starsAt(text, 0) > 0 ? 0 : nextHeading(text, 0)
   while (at !== -1) {
     const n = starsAt(text, at)
-    while (outlines.length > 0 && outlines[outlines.length - 1]! >= n) outlines.pop()
+    while (outlines.length > 0 && present(outlines[outlines.length - 1]) >= n) outlines.pop()
     /** A property heading, or a value's: its outline's own, which keys no line. */
-    const inOutline = outlines.length > 0 && n <= outlines[outlines.length - 1]! + 2
+    const inOutline = outlines.length > 0 && n <= present(outlines[outlines.length - 1]) + 2
     const eol = endOfLine(text, at)
     let line = Math.min(eol + 1, text.length)
     const c = text.charCodeAt(line)
@@ -147,9 +147,9 @@ export function scanHeadings(text: string): Headings {
 /** The node a file's top names: its drawer's `:ID:`, or a month written bare, by its `#+title:` (docs/plans/leaner-files.md). */
 export function fileTopNode(top: string): string | null {
   const id = /^:ID: (\S+)$/mu.exec(top)
-  if (id !== null) return id[1]!
+  if (id !== null) return present(id[1])
   const title = /^#\+title:(.*)$/imu.exec(top)
-  return title === null ? null : datedIdOfHeading(title[1]!)
+  return title === null ? null : datedIdOfHeading(present(title[1]))
 }
 
 /** The next line from `from` on that is a heading; -1 with none. */
@@ -212,25 +212,25 @@ export class CutTrace implements WriteTrace {
     let length = 0
     for (let i = 0; i < parts.length; i++) {
       offsets[i] = length
-      length += parts[i]!.length
+      length += present(parts[i]).length
     }
     if (length !== text.length) return null
     const out: Headings = { starts: [], levels: [], ids: [], full: [] }
     for (let e = 0; e < this.at.length; e++) {
-      const index = this.at[e]!
+      const index = present(this.at[e])
       if (index >= 0) {
-        out.starts.push(offsets[index]!)
-        out.levels.push(this.levels[e]!)
+        out.starts.push(present(offsets[index]))
+        out.levels.push(present(this.levels[e]))
         out.ids.push(this.ids[e] ?? null)
         out.full.push(this.under[e] === '')
-      } else if (last === null || !last.copyInto(out, this.ids[e]!, this.under[e]!, offsets[-1 - index]!, this.levels[e]!)) {
+      } else if (last === null || !last.copyInto(out, this.ids[e]!, this.under[e]!, present(offsets[-1 - index]), present(this.levels[e]))) {
         return null
       }
     }
     // Each heading where it says: its stars, and a space after them.
     for (let i = 0; i < out.starts.length; i++) {
-      const at = out.starts[i]!
-      if (text.charCodeAt(at + out.levels[i]! - 1) !== STAR || text.charCodeAt(at + out.levels[i]!) !== SPACE || (at > 0 && text.charCodeAt(at - 1) !== NEWLINE)) return null
+      const at = present(out.starts[i])
+      if (text.charCodeAt(at + present(out.levels[i]) - 1) !== STAR || text.charCodeAt(at + present(out.levels[i])) !== SPACE || (at > 0 && text.charCodeAt(at - 1) !== NEWLINE)) return null
     }
     return out
   }
@@ -285,10 +285,10 @@ export class HeadingCut implements SubtreeCache, CutSource {
     for (let i = 0; i < count; ) {
       const page = pages[p]
       if (page === undefined || page.at !== i) {
-        out.starts.push(base.starts[i]! + delta)
-        out.levels.push(base.levels[i]!)
+        out.starts.push(present(base.starts[i]) + delta)
+        out.levels.push(present(base.levels[i]))
         out.ids.push(base.ids[i]!)
-        out.full.push(base.full[i]!)
+        out.full.push(present(base.full[i]))
         i++
         continue
       }
@@ -298,10 +298,10 @@ export class HeadingCut implements SubtreeCache, CutSource {
       const n = cut.starts.length
       if (n !== size) same = false
       for (let k = 0; k < n; k++) {
-        out.starts.push(start + delta + cut.starts[k]!)
-        out.levels.push(cut.levels[k]!)
+        out.starts.push(start + delta + present(cut.starts[k]))
+        out.levels.push(present(cut.levels[k]))
         out.ids.push(cut.ids[k]!)
-        out.full.push(cut.full[k]!)
+        out.full.push(present(cut.full[k]))
         if (same && (cut.ids[k] !== base.ids[i + k] || cut.levels[k] !== base.levels[i + k] || cut.full[k] !== base.full[i + k])) same = false
       }
       i += size
@@ -336,8 +336,8 @@ export class HeadingCut implements SubtreeCache, CutSource {
     this.byBlock = byBlock ?? new Map()
     const open: number[] = []
     for (let i = 0; i < count; i++) {
-      while (open.length > 0 && levels[open[open.length - 1]!]! >= levels[i]!) this.ends[open.pop()!] = starts[i]!
-      this.ups[i] = open.length === 0 ? -1 : open[open.length - 1]!
+      while (open.length > 0 && present(levels[present(open[open.length - 1])]) >= present(levels[i])) this.ends[present(open.pop())] = present(starts[i])
+      this.ups[i] = open.length === 0 ? -1 : present(open[open.length - 1])
       open.push(i)
       if (!index) continue
       const id = ids[i]
@@ -387,14 +387,14 @@ export class HeadingCut implements SubtreeCache, CutSource {
 
   /** Where heading `i`'s subtree starts and ends in the text. */
   range(i: number): readonly [start: number, end: number] {
-    return [this.starts[i]!, this.ends[i]!]
+    return [present(this.starts[i]), present(this.ends[i])]
   }
 
   /** The headings of `i`'s subtree, itself included. */
   subtreeSize(i: number): number {
-    const end = this.ends[i]!
+    const end = present(this.ends[i])
     let k = i + 1
-    while (k < this.starts.length && this.starts[k]! < end) k++
+    while (k < this.starts.length && present(this.starts[k]) < end) k++
     return k - i
   }
 
@@ -405,7 +405,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
     const tops = new Set<number>()
     for (const start of typeof at === 'number' ? [at] : at) {
       let i = start
-      while (this.ups[i] !== -1) i = this.ups[i]!
+      while (this.ups[i] !== -1) i = present(this.ups[i])
       tops.add(i)
     }
     return [...tops].sort((a, b) => a - b)
@@ -437,7 +437,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
     if (id === this.top) return true
     const at = this.byBlock.get(id)
     if (at === undefined) return false
-    return typeof at === 'number' ? this.full[at]! : at.some(i => this.full[i])
+    return typeof at === 'number' ? present(this.full[at]) : at.some(i => this.full[i])
   }
 
   /**
@@ -467,7 +467,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
     const at = this.byBlock.get(id)
     if (at === undefined) return
     for (const start of typeof at === 'number' ? [at] : at) {
-      for (let i = start; i !== -1 && this.dropped[i] === 0; i = this.ups[i]!) this.dropped[i] = 1
+      for (let i = start; i !== -1 && this.dropped[i] === 0; i = present(this.ups[i])) this.dropped[i] = 1
     }
   }
 
@@ -484,7 +484,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
   get(blockId: string, parentId: string, level: number): string | undefined {
     const i = this.find(blockId, parentId)
     if (i === -1) return undefined
-    return restar(this.text.slice(this.starts[i], this.ends[i]), level - this.levels[i]!)
+    return restar(this.text.slice(this.starts[i], this.ends[i]), level - present(this.levels[i]))
   }
 
   /**
@@ -495,14 +495,14 @@ export class HeadingCut implements SubtreeCache, CutSource {
   copyInto(into: Headings, blockId: string, parentId: string, start: number, level: number): boolean {
     const i = this.find(blockId, parentId)
     if (i === -1) return false
-    const delta = level - this.levels[i]!
-    const first = this.starts[i]!
-    const end = this.ends[i]!
-    for (let k = i; k < this.starts.length && (k === i || this.starts[k]! < end); k++) {
-      into.starts.push(start + (this.starts[k]! - first) + delta * (k - i))
-      into.levels.push(this.levels[k]! + delta)
+    const delta = level - present(this.levels[i])
+    const first = present(this.starts[i])
+    const end = present(this.ends[i])
+    for (let k = i; k < this.starts.length && (k === i || present(this.starts[k]) < end); k++) {
+      into.starts.push(start + (present(this.starts[k]) - first) + delta * (k - i))
+      into.levels.push(present(this.levels[k]) + delta)
       into.ids.push(this.ids[k]!)
-      into.full.push(this.full[k]!)
+      into.full.push(present(this.full[k]))
     }
     return true
   }
@@ -522,7 +522,7 @@ export class HeadingCut implements SubtreeCache, CutSource {
   }
 
   private parentOf(i: number): string | null {
-    const up = this.ups[i]!
+    const up = present(this.ups[i])
     return up === -1 ? this.node : this.ids[up]!
   }
 }

@@ -20,7 +20,7 @@
 // The Properties node and the property headings are no blocks: a heading
 // with an `:ID:` is a row, whatever its drawer says.
 
-import { newBlockId } from '@aleph/shared'
+import { newBlockId, present } from '@aleph/shared'
 import { escapeOrgLabel, parsePlacementLine } from './links.js'
 import { PROPERTIES_KIND, VALUE_HEADING_KIND, type OrgBlock } from './types.js'
 
@@ -75,9 +75,9 @@ function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
   const above: OrgBlock[] = []
   let i = 0
   while (i < blocks.length) {
-    const b = blocks[i]!
-    while (above.length > 0 && above[above.length - 1]!.level >= b.level) above.pop()
-    const holder = above.length > 0 ? above[above.length - 1]! : null
+    const b = present(blocks[i])
+    while (above.length > 0 && present(above[above.length - 1]).level >= b.level) above.pop()
+    const holder = above.length > 0 ? present(above[above.length - 1]) : null
     // A Properties node carries its marker and no id of its own: a heading
     // with an id is a row, whatever its drawer says.
     if (b.kind !== PROPERTIES_KIND || b.id !== null || holder === null) {
@@ -89,11 +89,11 @@ function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
     folded++
     // The Properties node's subtree: its properties, their values, and the values' rows.
     let end = i + 1
-    while (end < blocks.length && blocks[end]!.level > b.level) end++
+    while (end < blocks.length && present(blocks[end]).level > b.level) end++
     let key: string | null = null
     let j = i + 1
     while (j < end) {
-      const x = blocks[j]!
+      const x = present(blocks[j])
       if (x.level === b.level + 1) {
         key = keyOf(x)
         j++
@@ -101,7 +101,7 @@ function foldOnce(blocks: OrgBlock[]): { out: OrgBlock[]; folded: number } {
       }
       // A value, with the rows under it.
       let last = j + 1
-      while (last < end && blocks[last]!.level > x.level) last++
+      while (last < end && present(blocks[last]).level > x.level) last++
       if (key !== null) {
         const rows = blocks.slice(j + 1, last)
         if (x.id === null && rows.length === 0) holder.properties.push([key, valueLine(x.content)])

@@ -12,6 +12,7 @@
 // recursive boundary into a byte slice.
 
 import { unescapeOrgLabel } from './links.js'
+import { present } from '@aleph/shared'
 
 /** Every `[[id:uuid][label]]` in `s`, as (uuid, label) pairs. */
 export function extractInlineLinks(s: string): Array<[string, string]> {
@@ -73,7 +74,7 @@ function linkList(s: string): Array<[string, string]> | null {
     if (closeLabel === -1) return null
     out.push([unescapeOrgLabel(labelPart.slice(0, closeLabel)), s.slice(i + 5, closeUuid)])
     i = closeUuid + 2 + closeLabel + 2
-    while (i < s.length && /\s/u.test(s[i]!)) i += 1
+    while (i < s.length && /\s/u.test(present(s[i]))) i += 1
   }
   return out
 }

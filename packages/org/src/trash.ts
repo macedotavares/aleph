@@ -9,7 +9,7 @@
 // that the org file still has, after its row, and every other place as a
 // placement line, so the load builds the whole outline in one pass.
 
-import { CODE_KIND, DAYS_BLOCK_ID, codeTitle, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, readDayHeading, readMonthHeading, readYearHeading, yearBlockId } from '@aleph/shared'
+import { CODE_KIND, DAYS_BLOCK_ID, codeTitle, dateOfId, datedIdOfHeading, dayBlockId, dayHeading, formatOrgLink, monthBlockId, monthHeading, present, readDayHeading, readMonthHeading, readYearHeading, yearBlockId } from '@aleph/shared'
 import { plainOrgBlock } from './fragment.js'
 import { flattenOrgLabel, parsePlacementLine } from './links.js'
 import { LIBRARY_BLOCK_ID, ROOT_BLOCK_ID, type OrgBlock } from './types.js'
@@ -35,9 +35,9 @@ const LINK_ID = /\[\[id:([^\]]+)\]/gu
 
 /** A place as `formatTrashPlace` writes it, or null when it names no parent. */
 export function parseTrashPlace(raw: string): TrashPlace | null {
-  const ids = [...raw.matchAll(LINK_ID)].map(m => m[1]!.trim())
+  const ids = [...raw.matchAll(LINK_ID)].map(m => present(m[1]).trim())
   if (ids.length === 0) return null
-  return { parentId: ids[0]!, afterId: ids[1] ?? null, reference: /\sreference$/u.test(raw.trim()) }
+  return { parentId: present(ids[0]), afterId: ids[1] ?? null, reference: /\sreference$/u.test(raw.trim()) }
 }
 
 /** The org file's headings with the trash's put back, and what the trash holds. */
@@ -88,18 +88,18 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
     raw.map(parseTrashPlace).filter((p): p is TrashPlace => p !== null && at.has(p.parentId))
 
   for (const entry of entries(trash)) {
-    const root = entry[0]!
+    const root = present(entry[0])
     if (root.id === null || root.trashedAt === null || at.has(root.id)) continue
     const rows = withoutHeld(entry, at)
     const places = resolved(root.trashedFrom)
     const home = places[0] ?? orphanPlace(at)
     if (home === null) continue
-    const parent = at.get(home.parentId)!
-    const shift = main[parent]!.level
+    const parent = present(at.get(home.parentId))
+    const shift = present(main[parent]).level
     place(parent, { id: root.id, afterId: home.afterId, blocks: rows.map(b => ({ ...b, level: b.level + shift })) })
     for (const p of places.slice(1)) {
-      const under = at.get(p.parentId)!
-      place(under, { id: root.id, afterId: p.afterId, blocks: [linkLine(root, { reference: p.reference, level: main[under]!.level + 1 })] })
+      const under = present(at.get(p.parentId))
+      place(under, { id: root.id, afterId: p.afterId, blocks: [linkLine(root, { reference: p.reference, level: present(main[under]).level + 1 })] })
     }
     for (const b of rows) {
       if (b.id === null || b.trashedAt === null) continue
@@ -107,8 +107,8 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
       // A block trashed inside the entry: its places outside it.
       if (b === root) continue
       for (const p of resolved(b.trashedFrom)) {
-        const under = at.get(p.parentId)!
-        place(under, { id: b.id, afterId: p.afterId, blocks: [linkLine(b, { reference: p.reference, level: main[under]!.level + 1 })] })
+        const under = present(at.get(p.parentId))
+        place(under, { id: b.id, afterId: p.afterId, blocks: [linkLine(b, { reference: p.reference, level: present(main[under]).level + 1 })] })
       }
     }
   }
@@ -116,7 +116,7 @@ export function graftTrash(files: readonly OrgBlock[], trash: readonly OrgBlock[
   // Where each item goes, in the order the places name.
   const inserts = new Map<number, Array<{ level: number; blocks: OrgBlock[] }>>()
   for (const [parent, items] of byParent) {
-    const level = main[parent]!.level
+    const level = present(main[parent]).level
     for (const [index, list] of ordered(main, end, parent, items)) {
       const slot = inserts.get(index) ?? []
       for (const item of list) slot.push({ level, blocks: item.blocks })
@@ -173,24 +173,24 @@ function withCalendarPlaces(main: readonly OrgBlock[], trash: readonly OrgBlock[
       let before = -1
       let lastDated = -1
       let found = -1
-      for (let j = parent + 1; j < end[parent]!; j = end[j]!) {
+      for (let j = parent + 1; j < present(end[parent]); j = present(end[j])) {
         // By its id, or by its heading's date: a month or a day written bare
         // has no id in the text (docs/plans/leaner-files.md), and a month
         // made before ids held their dates has a random one.
-        if (out[j]!.id === own || datedIdOfHeading(out[j]!.content) === own) found = j
-        const at = dateOrder(depth + 1, out[j]!.content)
+        if (present(out[j]).id === own || datedIdOfHeading(present(out[j]).content) === own) found = j
+        const at = dateOrder(depth + 1, present(out[j]).content)
         if (at === null) continue
         if (at > order && before === -1) before = j
         lastDated = j
       }
       if (found === -1) {
-        const at = before !== -1 ? before : lastDated !== -1 ? end[lastDated]! : end[parent]!
-        out.splice(at, 0, { ...plainOrgBlock(title, out[parent]!.level + 1), id: own })
+        const at = before !== -1 ? before : lastDated !== -1 ? present(end[lastDated]) : present(end[parent])
+        out.splice(at, 0, { ...plainOrgBlock(title, present(out[parent]).level + 1), id: own })
         found = at
-      } else if (out[found]!.id === null) {
+      } else if (present(out[found]).id === null) {
         // Written bare: the id its date gives it, as the load gives it
         // (`datedId`), so the entry finds its place under it.
-        out[found] = { ...out[found]!, id: own }
+        out[found] = { ...present(out[found]), id: own }
       }
       parent = found
     }
@@ -214,9 +214,9 @@ function entries(trash: readonly OrgBlock[]): OrgBlock[][] {
   const out: OrgBlock[][] = []
   for (const b of trash) {
     if (b.level === 1 || out.length === 0) out.push([b])
-    else out[out.length - 1]!.push(b)
+    else present(out[out.length - 1]).push(b)
   }
-  return out.filter(e => e[0]!.level === 1)
+  return out.filter(e => present(e[0]).level === 1)
 }
 
 /** `entry` without the headings the org file holds, and the rows under them. */
@@ -248,7 +248,7 @@ function subtreeEnds(blocks: readonly OrgBlock[]): number[] {
   const end = new Array<number>(blocks.length).fill(blocks.length)
   const open: number[] = []
   blocks.forEach((b, i) => {
-    while (open.length > 0 && blocks[open[open.length - 1]!]!.level >= b.level) end[open.pop()!] = i
+    while (open.length > 0 && present(blocks[present(open[open.length - 1])]).level >= b.level) end[present(open.pop())] = i
     open.push(i)
   })
   return end
@@ -266,9 +266,9 @@ function placedId(b: OrgBlock): string | null {
  */
 function ordered(main: readonly OrgBlock[], end: readonly number[], parent: number, items: Item[]): Map<number, Item[]> {
   const childEnd = new Map<string, number>()
-  for (let j = parent + 1; j < end[parent]!; j = end[j]!) {
-    const id = placedId(main[j]!)
-    if (id !== null && !childEnd.has(id)) childEnd.set(id, end[j]!)
+  for (let j = parent + 1; j < present(end[parent]); j = present(end[j])) {
+    const id = placedId(present(main[j]))
+    if (id !== null && !childEnd.has(id)) childEnd.set(id, present(end[j]))
   }
   const ids = new Set(items.map(i => i.id))
   const after = new Map<string, Item[]>()
@@ -278,7 +278,7 @@ function ordered(main: readonly OrgBlock[], end: readonly number[], parent: numb
       after.set(item.afterId, [...(after.get(item.afterId) ?? []), item])
       continue
     }
-    const index = item.afterId === null ? parent + 1 : (childEnd.get(item.afterId) ?? end[parent]!)
+    const index = item.afterId === null ? parent + 1 : (childEnd.get(item.afterId) ?? present(end[parent]))
     anchored.push([index, item])
   }
   const out = new Map<number, Item[]>()
@@ -297,9 +297,9 @@ function ordered(main: readonly OrgBlock[], end: readonly number[], parent: numb
   // A chain that never reaches an anchor (an edit made a loop): last.
   for (const item of items) {
     if (seen.has(item)) continue
-    const list = out.get(end[parent]!) ?? []
+    const list = out.get(present(end[parent])) ?? []
     chain(item, list)
-    out.set(end[parent]!, list)
+    out.set(present(end[parent]), list)
   }
   return out
 }

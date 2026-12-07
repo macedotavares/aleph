@@ -1,3 +1,5 @@
+import { present } from '@aleph/shared'
+
 // A code block's source block (C3, docs/plans/code-and-type.md): the lines
 // between `#+begin_src` and `#+end_src` under a `:KIND: code` heading.
 //
@@ -27,7 +29,7 @@ export function readSrcBegin(line: string): { indent: string; header: string | n
   const m = BEGIN.exec(line)
   if (m === null) return null
   const header = (m[2] ?? '').trim()
-  return { indent: m[1]!, header: header === '' ? null : header }
+  return { indent: present(m[1]), header: header === '' ? null : header }
 }
 
 export function isSrcEnd(line: string): boolean {

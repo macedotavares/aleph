@@ -10462,7 +10462,7 @@
   },
   "packages/org/src/cut.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 48
+      "count": 6
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
@@ -10487,7 +10487,7 @@
   },
   "packages/org/src/folder.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 22
+      "count": 1
     },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
@@ -10500,16 +10500,6 @@
     },
     "sonarjs/cognitive-complexity": {
       "count": 2
-    }
-  },
-  "packages/org/src/fragment.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
-  "packages/org/src/heading-tags.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
     }
   },
   "packages/org/src/home-zone.test.ts": {
@@ -10531,9 +10521,6 @@
     }
   },
   "packages/org/src/links.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "sonarjs/cognitive-complexity": {
       "count": 3
     }
@@ -10567,9 +10554,6 @@
     }
   },
   "packages/org/src/parse.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2
     },
@@ -10605,7 +10589,7 @@
   },
   "packages/org/src/part.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 74
+      "count": 6
     },
     "complexity": {
       "count": 2
@@ -10631,18 +10615,10 @@
     }
   },
   "packages/org/src/properties-outline.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
-    },
     "max-depth": {
       "count": 1
     },
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "packages/org/src/property-values.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   },
@@ -10662,7 +10638,7 @@
       "count": 2
     },
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 1
     },
     "@typescript-eslint/no-unnecessary-condition": {
       "count": 2
@@ -10690,9 +10666,6 @@
     }
   },
   "packages/org/src/slugify.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "@typescript-eslint/prefer-optional-chain": {
       "count": 1
     },
@@ -10700,15 +10673,7 @@
       "count": 1
     }
   },
-  "packages/org/src/src-block.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/org/src/tag-field-settings.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
     "@typescript-eslint/restrict-plus-operands": {
       "count": 2
     },
@@ -10717,9 +10682,6 @@
     }
   },
   "packages/org/src/timestamp.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "@typescript-eslint/restrict-template-expressions": {
       "count": 10
     },
@@ -10734,7 +10696,7 @@
   },
   "packages/org/src/trash.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 35
+      "count": 3
     },
     "complexity": {
       "count": 1

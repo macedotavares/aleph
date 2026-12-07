@@ -43,7 +43,7 @@ import { isQuoteBegin, isQuoteEnd, joinQuoteLines } from './quote-block.js'
 import { createdOfId, parseCreatedValue, parseOrgLocalTimestamp } from './timestamp.js'
 import { RESERVED_KEYS, type OrgBlock, type OrgTagTask } from './types.js'
 import { foldPropertiesOutlines } from './properties-outline.js'
-import { CODE_KIND, QUOTE_KIND, type TaskState } from '@aleph/shared'
+import { CODE_KIND, present, QUOTE_KIND, type TaskState } from '@aleph/shared'
 import { scanHeadings } from './cut.js'
 
 /**
@@ -107,7 +107,7 @@ function parsePlanning(line: string, zone: string): { closedAt: number | null; p
   const kept: string[] = []
   for (const [, keyword, stamp] of line.matchAll(PLANNING_ENTRY)) {
     if (keyword === 'CLOSED') {
-      closedAt = parseOrgLocalTimestamp(stamp!, zone)
+      closedAt = parseOrgLocalTimestamp(present(stamp), zone)
       if (closedAt === null) return null
     } else {
       kept.push(`${keyword}: ${stamp}`)
@@ -501,7 +501,7 @@ function parseLines(content: string, zone: string): OrgBlock[] {
       } else if (t.startsWith(':TEMPLATE_DELETED:')) {
         // The Template rows taken out of this block, as links to them
         // (docs/plans/template-rows-you-delete.md).
-        cur.templateDeleted = [...t.slice(':TEMPLATE_DELETED:'.length).matchAll(/\[\[id:([^\]\s]+)\]/gu)].map(m => m[1]!)
+        cur.templateDeleted = [...t.slice(':TEMPLATE_DELETED:'.length).matchAll(/\[\[id:([^\]\s]+)\]/gu)].map(m => present(m[1]))
       } else if (t.startsWith(':KIND:')) {
         cur.kind = emptyToNull(t.slice(':KIND:'.length))
       } else if (t.startsWith(':NOTER_PAGE:')) {

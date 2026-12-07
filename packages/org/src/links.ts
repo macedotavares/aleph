@@ -9,7 +9,7 @@
 //
 // See docs/plans/a1-org-spec/read-path.md and compat-and-edges.md.
 
-import { codeTitle, escapeOrgLabel, readStyled, readWebLinkAt, unescapeOrgLabel, type InlineSegment } from '@aleph/shared'
+import { codeTitle, escapeOrgLabel, present, readStyled, readWebLinkAt, unescapeOrgLabel, type InlineSegment } from '@aleph/shared'
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -175,7 +175,7 @@ export function flattenOrgLabel(s: string): string {
     }
     if (textStart < b.length) segments.push({ kind: 'text', text: fromBytes(b.subarray(textStart)) })
     return readStyled(segments)
-      .map(p => (p.kind === 'atom' ? labels[p.index]! : p.text))
+      .map(p => (p.kind === 'atom' ? present(labels[p.index]) : p.text))
       .join('')
   }
 
@@ -270,5 +270,5 @@ export function parsePlacementLine(
   const labelled = parseSolePlacementHeading(s)
   if (labelled !== null) return labelled
   const bare = BARE_LINK.exec(s.trim())
-  return bare === null ? null : { uuid: bare[2]!, label: '', isReference: bare[1] === 'ref' }
+  return bare === null ? null : { uuid: present(bare[2]), label: '', isReference: bare[1] === 'ref' }
 }

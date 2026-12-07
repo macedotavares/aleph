@@ -1,3 +1,5 @@
+import { present } from '@aleph/shared'
+
 // `parse_heading_tags` — split supertags off the end of a heading.
 //
 // The tags are the heading's last word when it is a colon run (`:a:b:`)
@@ -26,7 +28,7 @@ export function parseHeadingTags(text: string): { content: string; tags: string[
   const run = /[ \t](:[^\s]+:)$/u.exec(trimmed)
   if (run !== null) {
     const at = run.index
-    const tokens = run[1]!.slice(1, -1).split(':').filter(t => t.length > 0)
+    const tokens = present(run[1]).slice(1, -1).split(':').filter(t => t.length > 0)
     if (trimmed.slice(at - 1, at + 1) === '  ') {
       // The writer's two spaces. Tokens failing the char filter are silently
       // dropped while the rest are kept, and the whole "  :…:" run is still

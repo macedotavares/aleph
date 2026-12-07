@@ -4,7 +4,7 @@
 // docs/plans/row-ids-and-times.md). Each is a moment: Aleph shows it in the
 // Mac's zone. RFC 3339, as other Org tools write it, reads too.
 
-import { timeOfId, wallTime, zonedInstant } from '@aleph/shared'
+import { present, timeOfId, wallTime, zonedInstant } from '@aleph/shared'
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
@@ -55,11 +55,11 @@ export function parseCreatedValue(raw: string, zone: string): number | null {
     const inner = s.slice(1, -1)
     const parts = inner.split(/\s+/u).filter(p => p.length > 0)
     if (parts.length === 3) {
-      const date = parseYmd(parts[0]!)
-      const time = parseHm(parts[2]!)
+      const date = parseYmd(present(parts[0]))
+      const time = parseHm(present(parts[2]))
       if (date && time) return zonedInstant(date.y, date.m, date.d, time.h, time.min, zone)
     } else if (parts.length === 2) {
-      const date = parseYmd(parts[0]!)
+      const date = parseYmd(present(parts[0]))
       if (date) return zonedInstant(date.y, date.m, date.d, 0, 0, zone)
     }
     // Any other token count falls through to the forms below.
